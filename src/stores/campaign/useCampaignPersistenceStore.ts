@@ -383,6 +383,13 @@ function restartSaveRetries(): void {
   retryCount = 0;
 }
 
+/** Whether this campaign is still the open one and has unsaved edits. */
+function isOpenAndUnsaved(get: PersistenceGet, campaignId: string): boolean {
+  const { dirty, campaignId: bound } = get();
+  const liveId = readLiveCampaign()?.id;
+  return dirty && liveId === campaignId && (bound ?? liveId) === campaignId;
+}
+
 /**
  * Try a failed or cancelled save again after the next wait, through the ordinary
  * save path and its version token. It sends nothing unless the same campaign
@@ -400,11 +407,8 @@ function armSaveRetry(
   retryCount += 1;
   const retry = (): void => {
     clearAutoSaveTimer();
-    const { dirty, saveState, campaignId: bound } = get();
-    const liveId = readLiveCampaign()?.id;
-    if (!dirty || saveState === 'conflict') return;
-    if (liveId !== campaignId || (bound ?? liveId) !== campaignId) return;
-    void performSave(set, get);
+    if (get().saveState === 'conflict') return;
+    if (isOpenAndUnsaved(get, campaignId)) void performSave(set, get);
   };
   waitingRetry = retry;
   autoSaveTimer = setTimeout(retry, SAVE_RETRY_WAITS_MS[step]);
@@ -1060,6 +1064,7 @@ async function runSave(
   get: PersistenceGet,
   options?: ICampaignSaveOptions,
   mayResend = true,
+  resendsOpened = false,
 ): Promise<CampaignPersistenceSaveResult> {
   // A load in flight is about to replace `baseVersion`; writing before it
   // lands sends a version the server has already superseded.
@@ -1116,8 +1121,10 @@ async function runSave(
   const savedEditSeq = get().editSeq;
   // A load or reset during the request owns what happens next: no retry.
   const generation = loadGeneration;
-  // This attempt stands in for a waiting retry.
-  if (waitingRetry !== null) clearAutoSaveTimer();
+  // This attempt stands in for a waiting retry, and for the save the read above
+  // armed: what is unsaved now goes out here. A later edit arms its own.
+  const opened = resendsOpened || (opening !== null && unopened === null);
+  if (waitingRetry !== null || opened) clearAutoSaveTimer();
   dispatchSaveEvent(set, { type: 'operation-started' });
 
   try {
@@ -1169,7 +1176,7 @@ async function runSave(
       generation === loadGeneration &&
       adoptOwnRefusingRow(set, campaignId, attempt.conflictServerRecord)
     ) {
-      return runSave(set, get, options, false);
+      return runSave(set, get, options, false, opened);
     }
 
     noteEditsRefused(campaignId);
@@ -1217,6 +1224,11 @@ async function runSave(
       message,
       retries,
     });
+    // This save did not replace the one the read armed after all. A load that
+    // fails too drops a waiting retry, but not this one.
+    if (opened && autoSaveTimer === null && isOpenAndUnsaved(get, campaignId)) {
+      armAutoSaveTimer(set, get);
+    }
     if (retries) {
       armSaveRetry(set, get, campaignId);
       if (announcedFailureFor !== campaignId) {

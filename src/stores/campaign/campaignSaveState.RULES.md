@@ -167,6 +167,12 @@ ordinary save, with its queue and version token. An edit, a manual save, a
 success, a load or `reset` drops the waiting retry and starts the waits over.
 One toast announces the failure until a save works.
 
+A save on a page with only the browser's copy reads the record first, and that
+read arms an autosave. The save sends the same change, so it cancels that
+autosave and the change goes out once. If the save fails, the
+autosave is armed again while the same campaign is open and dirty. It is an
+ordinary autosave: a load that fails does not drop it.
+
 ## Authoritative load
 
 A successful read sets the campaign's read-only status before resolving any
