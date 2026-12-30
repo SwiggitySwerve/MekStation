@@ -20,6 +20,7 @@ export function BoardOrder({
   readonly dialog: (close: () => void) => React.ReactNode;
 }): React.ReactElement {
   const [open, setOpen] = useState(false);
+  const dialogOpen = open && !disabled;
   return (
     <>
       <BattleOutlet into="systems">
@@ -27,13 +28,15 @@ export function BoardOrder({
           id={id}
           label={label}
           disabled={disabled}
+          dialogOpen={dialogOpen}
           onClick={() => setOpen(true)}
         />
       </BattleOutlet>
+      {/* Keep the dialog nested so the button is visible before focus returns. */}
       {!disabled && (
         <>
           <MapMenuOrders items={[{ id, label, run: () => setOpen(true) }]} />
-          {open && dialog(() => setOpen(false))}
+          {dialogOpen && dialog(() => setOpen(false))}
         </>
       )}
     </>

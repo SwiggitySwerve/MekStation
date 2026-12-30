@@ -14,7 +14,10 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import { viewerKnownTokenPosition } from '@/components/gameplay/fogVisibility';
+import {
+  isTokenVisibleToViewer,
+  viewerKnownTokenPosition,
+} from '@/components/gameplay/fogVisibility';
 import { withSameHexMovementOptions } from '@/lib/battle-session/planning/movementRangeOptions';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { GamePhase, GameSide, TerrainType } from '@/types/gameplay';
@@ -165,6 +168,9 @@ export function useOrderedTokens({
             return a.token.isSelected ? 1 : -1;
           }
         }
+        const wreckA = isTokenVisibleToViewer(a.token) && a.token.isDestroyed;
+        const wreckB = isTokenVisibleToViewer(b.token) && b.token.isDestroyed;
+        if (wreckA !== wreckB) return wreckA ? -1 : 1;
         const aAnimating = movementAnimationsByUnit.has(a.token.unitId);
         const bAnimating = movementAnimationsByUnit.has(b.token.unitId);
         if (aAnimating === bAnimating) return 0;

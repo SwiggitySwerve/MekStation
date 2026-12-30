@@ -6,6 +6,8 @@ import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 
 import { viewerSideOf } from '../GameplayLayout.types';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
+import { turnInstruction } from '../turnSequence/turnPresentation';
+import { BattleAction, BattleRow, BattleSection } from './BattleWindow';
 
 /** What wins this battle and how it stands, for the one who reads it. */
 export function BattleGoal({
@@ -14,18 +16,48 @@ export function BattleGoal({
   readonly view: IGameplayLayoutViewProps;
 }): React.ReactElement {
   const { currentState, config } = view.session;
+  const [expanded, setExpanded] = React.useState(false);
+  const instructions = React.useId();
+  const live = currentState.status !== GameStatus.Completed;
   const goal = shownBattleGoal(
     currentState,
     config.turnLimit,
     viewerSideOf(view),
   );
   return (
-    <p data-testid="battle-goal-full">
-      <strong>{goal.label}</strong>
-      {currentState.status !== GameStatus.Completed && (
-        <span>{goal.detail}</span>
+    <BattleSection data-testid="battle-goal-full">
+      <BattleRow>
+        <span>
+          <strong>{goal.label}</strong>
+          {live && (
+            <span title={goal.summary ? goal.detail : undefined}>
+              {goal.summary ?? goal.detail}
+            </span>
+          )}
+          {goal.standing && <span>{goal.standing}</span>}
+        </span>
+        {live && (
+          <BattleAction
+            label="Phase instructions"
+            icon={expanded ? 'chevron-up' : 'info'}
+            aria-controls={instructions}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          />
+        )}
+      </BattleRow>
+      {live && (
+        <BattleSection id={instructions} hidden={!expanded}>
+          <BattleRow>
+            <span className="whitespace-pre-line">
+              {turnInstruction(currentState, viewerSideOf(view)).replaceAll(
+                '. ',
+                '.\n',
+              )}
+            </span>
+          </BattleRow>
+        </BattleSection>
       )}
-      {goal.standing && <span>{goal.standing}</span>}
-    </p>
+    </BattleSection>
   );
 }

@@ -7,6 +7,7 @@ import type {
 
 import { HEX_COLORS } from '@/constants/hexMap';
 
+import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { GAIT_CHEVRONS } from '../turnSequence/movementTraceModel';
 import { formatMovementModeTitleLabel } from './HexCell.movementOptionSummaries';
 import {
@@ -16,6 +17,7 @@ import {
   INK,
   RouteKeyItem,
   TileGlyph,
+  ZoneSwatch,
   type ILegendTile,
 } from './HexMapDisplay.mpLegendGlyphs';
 
@@ -25,6 +27,17 @@ interface MapMovementPointLegendProps extends MapMovementPointLegendState {
   readonly paintKey?: React.ReactNode;
   /** Shown inside the map key, which has the panel and the button. */
   readonly inMapKey?: boolean;
+  /** What the board paints now, so each gait's one line shows its mark. */
+  readonly mapMarks?: IMapMovementMarks;
+}
+
+export interface IMapMovementMarks {
+  /** The letters of the prices standing in hexes, such as W or R. */
+  readonly prices: Partial<Record<MapMovementKind, string>>;
+  /** The gaits whose zone is painted. */
+  readonly zones: readonly ('walk' | 'run')[];
+  /** A +N mark stands on the map, and the key lists it. */
+  readonly threshold: boolean;
 }
 
 interface MovementLegendKindConfig extends ILegendTile {
@@ -169,11 +182,12 @@ function MovementLegendButton({
 function MapMovementKey({
   inMapKey,
   jumpAvailable,
+  mapMarks,
   movementMode,
   movementModeLabel,
   mpByKind,
   paintKey,
-}: Pick<MapMovementPointLegendProps, 'inMapKey' | 'paintKey'> & {
+}: Pick<MapMovementPointLegendProps, 'inMapKey' | 'mapMarks' | 'paintKey'> & {
   readonly jumpAvailable: boolean;
   readonly movementMode?: string;
   readonly movementModeLabel?: string;
@@ -184,7 +198,7 @@ function MapMovementKey({
       className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 ${
         inMapKey
           ? ''
-          : 'bg-surface-base/80 text-text-theme-secondary rounded-tag pointer-events-none absolute bottom-20 left-2 max-w-[calc(100%-12rem)] px-2 py-1 text-[11px] leading-tight shadow lg:bottom-2 lg:max-w-none'
+          : `${battleWindowClass} text-tactical-text-strong pointer-events-none absolute bottom-20 left-2 max-w-[calc(100%-12rem)] px-2 py-1 text-xs leading-tight lg:bottom-2 lg:max-w-none`
       }`}
       data-testid="mp-legend"
       data-legend-presentation="key"
@@ -203,6 +217,8 @@ function MapMovementKey({
           kind,
           jumpAvailable,
         );
+        const price = mapMarks?.prices[kind];
+        const zone = mapMarks?.zones.find((painted) => painted === kind);
         return (
           <span
             key={kind}
@@ -221,8 +237,14 @@ function MapMovementKey({
             })}
             title={disabledReason}
           >
-            <TileGlyph tile={config} />
-            <span aria-hidden="true">
+            {zone ? (
+              <ZoneSwatch zone={zone} chevrons={config.chevrons} />
+            ) : (
+              <TileGlyph tile={config} />
+            )}
+            {price && <b data-price="">{price}</b>}{' '}
+            {/* Read out beside its letter; alone, the label above says it. */}
+            <span aria-hidden={price ? undefined : true}>
               {mp === undefined ? label : `${label} ${mp}`}
             </span>
           </span>
@@ -237,8 +259,8 @@ function MapMovementKey({
         <TileGlyph tile={BLOCKED_TILE} />
         <span aria-hidden="true">Blocked</span>
       </span>
-      <EvasionKeyItem />
-      <RouteKeyItem />
+      <EvasionKeyItem inMapKey={inMapKey} markListed={mapMarks?.threshold} />
+      <RouteKeyItem inMapKey={inMapKey} />
       {paintKey}
     </div>
   );
@@ -249,6 +271,7 @@ export function MapMovementPointLegend({
   inMapKey,
   jumpAvailable,
   keyOnly = false,
+  mapMarks,
   movementMode,
   walkMP,
   runMP,
@@ -270,6 +293,7 @@ export function MapMovementPointLegend({
       <MapMovementKey
         inMapKey={inMapKey}
         jumpAvailable={jumpAvailable}
+        mapMarks={mapMarks}
         movementMode={movementMode}
         movementModeLabel={movementModeLabel}
         mpByKind={mpByKind}
@@ -280,7 +304,7 @@ export function MapMovementPointLegend({
 
   return (
     <div
-      className="bg-surface-base/90 rounded-tag pointer-events-none absolute bottom-4 left-4 flex flex-col gap-1 p-2 text-xs shadow"
+      className={`${battleWindowClass} pointer-events-none absolute bottom-4 left-4 flex flex-col gap-1 p-2 text-xs`}
       data-testid="mp-legend"
       data-non-color-encodings={NON_COLOR_ENCODINGS}
       data-movement-mode={movementMode}
@@ -290,7 +314,7 @@ export function MapMovementPointLegend({
     >
       {movementModeLabel && (
         <div
-          className="bg-surface-base text-text-theme-primary rounded-tag pointer-events-auto px-1 py-0.5 font-semibold"
+          className="text-tactical-text-strong pointer-events-auto px-1 py-0.5 font-semibold"
           data-testid="mp-legend-motive"
           data-movement-mode={movementMode}
           aria-label={`Movement motive ${movementModeLabel}`}
@@ -320,7 +344,7 @@ export function MapMovementPointLegend({
         <span>Blocked</span>
       </div>
       <div
-        className="text-text-theme-secondary flex flex-wrap items-center gap-x-2 gap-y-0.5 px-1 text-[11px] leading-tight"
+        className="text-text-theme-secondary flex flex-wrap items-center gap-x-2 gap-y-0.5 px-1 text-xs leading-tight"
         data-testid="mp-legend-consequences"
       >
         <EvasionKeyItem />

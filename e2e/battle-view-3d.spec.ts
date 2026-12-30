@@ -38,6 +38,7 @@ import {
   completePhase,
   startInteractiveQuickSkirmish,
 } from './helpers/interactiveQuickSkirmish';
+import { expectClearBoard } from './helpers/mobileBattle';
 import {
   aimWheelAtFirstTarget,
   battlePanel,
@@ -47,6 +48,7 @@ import {
   mapTools,
   showEventLogToggle,
 } from './helpers/sharedBattle';
+import { angleGap, screenAngle } from './helpers/tabletopPickGeometry';
 import { GameSessionPage } from './pages/game.page';
 
 test.use({
@@ -425,11 +427,6 @@ async function checkOrbitRoute(page: Page, unitId: string) {
       .getByTestId('waypoint-route-total')
       .getAttribute('aria-label')) ?? '';
   expect(label).toMatch(/\d+ MP, facing \w+$/);
-  const controls = [
-    '[data-testid="battle-view-3d-heading-controls"]',
-    '[data-testid="compact-controls"] button',
-    '[data-testid="focused-movement-effects"]',
-  ].join(', ');
   for (const viewport of [
     { width: 320, height: 568 },
     { width: 390, height: 844 },
@@ -440,21 +437,36 @@ async function checkOrbitRoute(page: Page, unitId: string) {
   ]) {
     await page.setViewportSize(viewport);
     await settle(page);
-    await expect(total).toBeVisible();
+    await expect(total).toHaveRole('status');
     await expect(total).toHaveText(label);
+    await expect(total).toHaveCSS('clip-path', 'inset(50%)');
     if (SHOT_DIR) {
       await page.screenshot({
         path: path.join(SHOT_DIR, `route-${viewport.width}.png`),
       });
     }
     const size = `Orbit route at ${viewport.width}x${viewport.height}`;
-    await expect(total, size).toBeInViewport({ ratio: 1 });
-    expect(await mapControlsOverlapping(page, id, controls), size).toEqual([]);
     // In the opening camera view the mover sits just above the short
     // landscape control row. Lifting the label too far hides its token.
     const coversMover = await total.evaluate((element, mover) => {
       const point = window.__MEKSTATION_BATTLE_VIEW_3D__?.projectUnit(mover);
       if (!point) throw new Error('Orbit lost the active mover');
+      const name = document
+        .querySelector('[data-testid="orbit-unit-name"]')
+        ?.getBoundingClientRect();
+      if (
+        !name ||
+        name.width === 0 ||
+        name.left < 0 ||
+        name.right > innerWidth ||
+        name.top < 0 ||
+        name.bottom > innerHeight ||
+        name.left > point.x ||
+        name.right < point.x ||
+        (name.bottom > point.y && name.top < point.y)
+      ) {
+        throw new Error('Orbit name must follow the mover without hiding it');
+      }
       const box = element.getBoundingClientRect();
       return (
         point.x >= box.left &&
@@ -594,10 +606,11 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     await expect(page.getByTestId('hex-grid')).toBeHidden();
     await expect(page.getByTestId('battle-view-3d-notice')).toHaveCount(0);
 
-    // Controls that act on the hidden SVG board are gone; a hint says why.
+    // Zoom now drives Orbit. Only tools for the hidden board disappear.
+    for (const id of ['zoom-in-btn', 'zoom-out-btn']) {
+      await expect(page.getByTestId(id)).toBeVisible();
+    }
     for (const testId of [
-      'zoom-in-btn',
-      'zoom-out-btn',
       'reset-view-btn',
       'projection-toggle',
       'overlay-toggle-arcs',
@@ -786,12 +799,131 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     expect(threeWarnings, 'three / R3F deprecation warnings').toEqual([]);
   });
 
+  test('the movement facing arrow follows Orbit yaw without turning the unit', async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/gameplay/games/demo');
+    await beginPlayerMovement(page);
+    const glyph = page
+      .getByTestId('facing-picker-trigger')
+      .getByTestId('facing-picker-glyph');
+    await expect(glyph).toHaveAttribute('data-facing', /^[0-5]$/);
+    const facing = (await glyph.getAttribute('data-facing'))!;
+    const direction = async () => {
+      await expect(glyph).toBeVisible();
+      await expect(glyph).toHaveAttribute('data-facing', facing);
+      // Read the painted arrow in screen coordinates, independently of the
+      // hidden board and the glyph's own reported heading.
+      const vector = await glyph
+        .locator('[data-part="shaft"]')
+        .evaluate((el) => {
+          const shaft = el as SVGLineElement;
+          const matrix = shaft.getScreenCTM()!;
+          const tail = shaft.getPointAtLength(0).matrixTransform(matrix);
+          const tip = shaft
+            .getPointAtLength(shaft.getTotalLength())
+            .matrixTransform(matrix);
+          return { x: tip.x - tail.x, y: tip.y - tail.y };
+        });
+      expect(Math.hypot(vector.x, vector.y)).toBeGreaterThan(0);
+      return screenAngle(vector);
+    };
+    const tabletop = await direction();
+    const tools = await mapTools(page, 'View');
+    await tools.getByTestId('battle-view-3d-toggle').click();
+    await waitForNextFrame(page, 0);
+    await closeBattlePanel(page);
+    const host = page.getByTestId('battle-view-3d');
+    await expect(host).toHaveAttribute('data-heading-step', '0');
+    // The heading button reports the destination before a tween finishes.
+    // Wait for world east on the rendered camera, at one common elevation.
+    const { player } = await unitIdsBySide(page);
+    const waitForEast = async (degrees: 90 | 270) => {
+      await expect
+        .poll(
+          async () => {
+            const east = await page.evaluate((id) => {
+              const camera = window.__MEKSTATION_BATTLE_VIEW_3D__!;
+              const a = camera.projectHexAtUnitHeight(0, 0, id)!;
+              const b = camera.projectHexAtUnitHeight(2, -1, id)!;
+              return { x: b.x - a.x, y: b.y - a.y };
+            }, player);
+            return angleGap(screenAngle(east), degrees);
+          },
+          { timeout: 30_000 },
+        )
+        .toBeLessThan(0.01);
+      await settle(page);
+    };
+    await waitForEast(90);
+    const initial = await direction();
+    await page.screenshot({ path: info.outputPath('orbit-facing-0.png') });
+    for (let step = 1; step <= 3; step++) {
+      const frame = Number(await host.getAttribute('data-frame-count'));
+      await host.getByTestId('battle-view-3d-rotate-right').click();
+      await expect(host).toHaveAttribute('data-heading-step', String(step));
+      await waitForNextFrame(page, frame);
+    }
+    await expect(page.getByTestId('hex-grid')).toBeHidden();
+    await waitForEast(270);
+    expect.soft(angleGap(await direction(), initial + 180)).toBeLessThan(1);
+    await page.screenshot({ path: info.outputPath('orbit-facing-180.png') });
+
+    // At a half turn South is above North and the left arm selects East.
+    // Read top to bottom and left to right, independently of DOM order.
+    await battleMenu(page).click();
+    await page.getByTestId('withdraw-disclosure-toggle').click();
+    const pad = page.getByTestId('withdraw-edge-picker');
+    const keys = pad.getByRole('radio');
+    await expect(keys).toHaveCount(4);
+    const arms = await keys.evaluateAll((buttons) =>
+      buttons
+        .map((button) => {
+          const { x, y } = button.getBoundingClientRect();
+          return {
+            x,
+            y,
+            letter: button.textContent,
+            name: button.getAttribute('aria-label'),
+          };
+        })
+        .sort((a, b) => a.y - b.y || a.x - b.x)
+        .map(({ letter, name }) => [letter, name]),
+    );
+    expect(arms).toEqual([
+      ['S', 'South'],
+      ['E', 'East'],
+      ['W', 'West'],
+      ['N', 'North'],
+    ]);
+    await pad.getByRole('radio', { checked: true }).press('ArrowLeft');
+    await expect(pad.getByRole('radio', { name: 'East' })).toBeChecked();
+    await expect(
+      page.getByTestId('withdraw-declare-button'),
+    ).toHaveAccessibleName('Withdraw unit toward east edge');
+    await page.screenshot({
+      path: info.outputPath('orbit-withdrawal-180.png'),
+    });
+    await page.getByTestId('withdraw-cancel').click();
+    await closeBattlePanel(page);
+    await mapTools(page, 'View');
+    await page.getByTestId('orbit-return-tabletop').click();
+    await closeBattlePanel(page);
+    await expect(host).toHaveCount(0);
+    await expect(page.getByTestId('hex-grid')).toBeVisible();
+    expect(angleGap(await direction(), tabletop)).toBeLessThan(1);
+  });
+
   // A record inspection and a trip through history must leave the
   // camera and map controls usable at both desktop and phone widths.
   for (const viewport of [
     { width: 1920, height: 1080 },
     { width: 1280, height: 720 },
     { width: 390, height: 844 },
+    { width: 320, height: 568 },
+    { width: 568, height: 320 },
+    { width: 1440, height: 900 },
   ]) {
     test(`Orbit camera buttons rotate both ways and exit at ${viewport.width}x${viewport.height}`, async ({
       page,
@@ -823,10 +955,24 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       const logToggle = await showEventLogToggle(page);
       await logToggle.click();
       await expect(logToggle).toHaveAttribute('aria-expanded', 'true');
+      if (viewport.width <= 568) {
+        await expect(page.getByTestId('event-log-close')).toBeFocused();
+        await page.getByTestId('event-log-search-open').click();
+      }
       await expect(page.getByTestId('event-log-search')).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(battleMenu(page)).toBeFocused();
 
+      // The initial perspective must keep both units inside a phone's sides.
+      const { enemy } = await unitIdsBySide(page);
+      const expectUnitsInView = async () => {
+        for (const id of [unitId, enemy]) {
+          const point = await projectUnit(page, id);
+          expect(point?.x).toBeGreaterThan(16);
+          expect(point?.x).toBeLessThan(viewport.width - 16);
+        }
+      };
+      await expectUnitsInView();
       const left = page.getByTestId('battle-view-3d-rotate-left');
       const right = page.getByTestId('battle-view-3d-rotate-right');
       for (const button of [left, right]) {
@@ -840,21 +986,133 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       await expect(host).toHaveAttribute('data-heading-step', '0');
       await right.click();
       await expect(host).toHaveAttribute('data-heading-step', '1');
+      await expectUnitsInView();
       await left.click();
       await expect(host).toHaveAttribute('data-heading-step', '0');
       await left.click();
       await expect(host).toHaveAttribute('data-heading-step', '5');
-      await expect(page.getByTestId('battle-view-3d-heading')).toHaveText(
-        'View 300 deg',
-      );
+      const heading = page.getByTestId('battle-view-3d-heading');
+      await expect(heading).toHaveText('View 300 deg');
+      await expect(heading).toHaveRole('status');
+      await expect(heading).toHaveCSS('clip-path', 'inset(50%)');
 
-      // Exit: Back to Tabletop leaves Orbit for the playable board.
+      // Check both plates at every snap, including the two headings
+      // that place the opposing unit against a phone's right edge.
+      for (let step = 0; step < 6; step++) {
+        await right.click();
+        await expect(host).toHaveAttribute('data-heading-step', String(step));
+        await settle(page);
+        await expectUnitsInView();
+        for (const id of [unitId, enemy]) {
+          const plate = host.locator(`svg[data-unit-id="${id}"]`);
+          await expect(plate).toBeVisible();
+          const box = (await plate.boundingBox())!;
+          expect(box.x).toBeGreaterThanOrEqual(8);
+          expect(box.x + box.width).toBeLessThanOrEqual(viewport.width - 8);
+        }
+      }
+
+      // Enlarge the actual 3D board from the same tools as the tabletop.
       await mapTools(page, 'View');
+      if (viewport.width <= 568) {
+        const spacing = async () => {
+          const a = (await projectUnit(page, unitId))!;
+          const b = (await projectUnit(page, enemy))!;
+          return Math.hypot(a.x - b.x, a.y - b.y);
+        };
+        await page.waitForTimeout(400);
+        const initial = await spacing();
+        await page.getByTestId('zoom-in-btn').click({ timeout: 3000 });
+        await expect.poll(spacing).toBeGreaterThan(initial * 1.1);
+        await page.getByTestId('zoom-out-btn').click();
+        await expect.poll(spacing).toBeCloseTo(initial, 0);
+      }
+      // Exit: Back to Tabletop leaves Orbit for the playable board.
       await page.getByTestId('orbit-return-tabletop').click();
       await closeBattlePanel(page);
       await expect(toggle).toHaveAttribute('aria-pressed', 'false');
       await expect(host).toHaveCount(0);
       await expect(page.getByTestId('hex-grid')).toBeVisible();
+    });
+  }
+
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`the movement record keeps both Orbit figures clear at ${viewport.width}x${viewport.height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto('/gameplay/games/demo');
+      await beginPlayerMovement(page);
+      const { player, enemy } = await unitIdsBySide(page);
+      const tools = await mapTools(page, 'View');
+      await tools.getByTestId('battle-view-3d-toggle').click();
+      await waitForNextFrame(page, 0);
+      await closeBattlePanel(page);
+      const host = page.getByTestId('battle-view-3d');
+      // Covering a unit or waypoint while reading must leave the player's
+      // projection, selected actor and destination intact on return.
+      for (const state of ['initial', 'draft', 'opposite']) {
+        const heading = state === 'opposite' ? 3 : 0;
+        for (let step = 0; step < heading; step++) {
+          const frame = Number(await host.getAttribute('data-frame-count'));
+          await host.getByTestId('battle-view-3d-rotate-right').click();
+          await waitForNextFrame(page, frame);
+        }
+        await expect(host).toHaveAttribute(
+          'data-heading-step',
+          String(heading),
+        );
+        await settle(page);
+        let waypoint: Point | null = null;
+        if (state === 'draft') {
+          // The reachable W3 hex just below and to the right of the Atlas.
+          const hex = { q: -1, r: 5 };
+          waypoint = await page.evaluate(({ q, r }) => {
+            const probe = window.__MEKSTATION_BATTLE_VIEW_3D__!;
+            return probe.projectHex(q, r);
+          }, hex);
+          if (!waypoint) throw new Error('Orbit lost the draft hex');
+          await page.mouse.click(waypoint.x, waypoint.y);
+          await expect.poll(() => composedWaypoint(page)).toEqual(hex);
+          await settle(page);
+        }
+        const units = [player, enemy];
+        const projections = () =>
+          Promise.all(units.map((id) => projectUnit(page, id)));
+        const before = await projections();
+        expect(before).not.toContain(null);
+        const selected = await selectedUnitId(page);
+        const destination = await composedWaypoint(page);
+        await page.getByTestId('compact-focus').click();
+        await page.getByTestId('compact-unit').click();
+        const sheet = battlePanel(page);
+        await expect(sheet.getByTestId('record-sheet')).toBeVisible();
+        await expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
+        await expect(sheet).toHaveAttribute('data-unit-record', 'read-only');
+        await settle(page);
+        await expectClearBoard(page, 'Orbit movement record');
+        await expect(sheet).toBeInViewport({ ratio: 1 });
+        expect(await projections()).toEqual(before);
+        await sheet.getByTestId('compact-panel-close').click();
+        await expect(sheet).toBeHidden();
+        await settle(page);
+        await expect(host).toHaveAttribute(
+          'data-heading-step',
+          String(heading),
+        );
+        expect(await projections()).toEqual(before);
+        expect(await selectedUnitId(page)).toBe(selected);
+        expect(await composedWaypoint(page)).toEqual(destination);
+        await expectClearBoard(page, 'Return to Orbit movement');
+        if (waypoint) {
+          await page.getByTestId('undo-step').click();
+          await expect.poll(() => composedWaypoint(page)).toBeNull();
+        }
+      }
     });
   }
 
@@ -948,6 +1206,30 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       'data-move-step',
       'plot-or-stay',
     );
+
+    const nameplate = page.getByTestId('orbit-unit-name');
+    await expect(
+      nameplate.getByTestId('tabletop-label-side-allied'),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByTestId('orbit-other-name')
+        .getByTestId('tabletop-label-side-opposing')
+        .first(),
+    ).toBeVisible();
+    await expect(
+      page.locator('[data-testid="orbit-cost"]:visible text').first(),
+    ).toHaveText(/^[WRJ]\d+/);
+    await expect(nameplate).toHaveAttribute('data-unit-id', unitId);
+    await expect(nameplate).toHaveCSS('pointer-events', 'none');
+    await expect(nameplate).toHaveText(/\S/);
+
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect(
+      page.getByTestId('compact-hold').getByTestId('movement-lock-in-btn'),
+    ).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await settle(page);
 
     // One click on the clearest reachable hex the scene's pick resolves to
     // itself: that exact hex must become the composed waypoint.

@@ -10,6 +10,7 @@ import type {
 
 import { selectPhysicalWeaponUsage } from '@/lib/battle-session/planning/selectPhysicalWeaponUsage';
 import {
+  LockState,
   MovementType,
   type IGameSession,
   type IHexGrid,
@@ -94,6 +95,20 @@ export function buildMeleeTargets({
     );
   }
   return list;
+}
+
+/**
+ * The target a unit need not tap: the only one listed, while the unit has not
+ * declared or finished its melee. Listing its attacks stages and sends nothing.
+ */
+export function soleMeleeTarget(
+  selected: ISelectedUnitProjection | null,
+  meleeTargets: readonly MeleeTarget[],
+): MeleeTarget | undefined {
+  return meleeTargets.length === 1 &&
+    selected?.state.lockState === LockState.Pending
+    ? meleeTargets[0]
+    : undefined;
 }
 
 export function selectCurrentMeleeTarget(

@@ -304,9 +304,11 @@ test.describe('ux walkthrough audit — desktop', () => {
       await walk.step('inspect replay tab', async () => {
         await page.getByRole('tab', { name: /replay/i }).click();
         const replay = page.getByTestId('quickgame-replay-panel');
-        await expect(
-          replay.getByText(/Event 1 of \d+.*Press Play/),
-        ).toBeVisible();
+        await expect(replay.getByTestId('replay-event-count')).toHaveText(
+          /Event 1 of \d+/,
+        );
+        await expect(replay.getByTestId('replay-event-count')).toBeVisible();
+        await expect(replay.getByText('Press Play to start')).toBeVisible();
         // The first frame precedes combat: future attack effects must not
         // animate the entire battle while the replay is stopped at event 1.
         await expect(
@@ -315,6 +317,10 @@ test.describe('ux walkthrough audit — desktop', () => {
       });
 
       await walk.step('exit to games', async () => {
+        await page.getByTestId('back-to-results').click();
+        const summary = page.getByRole('tab', { name: 'Summary' });
+        await expect(summary).toHaveAttribute('aria-selected', 'true');
+        await expect(summary).toBeFocused();
         await page.getByTestId('exit-btn').click();
         await expect(page).toHaveURL(/\/gameplay\/games/);
         await assertNoMekStationLoading(page);

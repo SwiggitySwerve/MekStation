@@ -8,11 +8,13 @@ import { logger } from '@/utils/logger';
 
 import type { IBattleMiniature } from './types';
 
+import { useBattleViewer } from '../battleSidesContext';
 import { TEAM_PAINT } from '../miniatureAssets/paint';
 import {
   useEffectiveMiniatureChoices,
   useMiniaturePaint,
 } from '../miniatureAssets/preferences';
+import { sideLook } from '../sideLook';
 import { paintedPalette } from '../tabletop/mechPalette';
 import { tabletopMiniature } from '../tabletop/tabletopMiniature';
 import { BattleMiniatureContext } from './BattleMiniatureContext';
@@ -186,6 +188,7 @@ export function BattleMiniatures({
     [tokens, roster, choices],
   );
   const loaded = useFittedParts(disclosed);
+  const viewer = useBattleViewer();
   const paint = useMiniaturePaint();
   // @spec docs/miniature-weapon-mounts.md
   // Filter synchronously. No previous model or its bounds can be observed
@@ -201,14 +204,14 @@ export function BattleMiniatures({
         parts,
         pose: miniaturePose(token, tabletopMiniature(token).posture),
         palette: paintedPalette(
-          token.side,
+          sideLook(token.side, viewer).paint,
           token.isDestroyed,
           own && !watching ? paint : TEAM_PAINT,
         ),
       });
     }
     return out;
-  }, [disclosed, loaded, paint, watching]);
+  }, [disclosed, loaded, paint, viewer, watching]);
   return (
     <BattleMiniatureContext.Provider value={models}>
       {children}

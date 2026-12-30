@@ -18,7 +18,6 @@ import {
   LobbyMatchHeader,
   MatchPageHeader,
   MatchSignIn,
-  sessionErrorNotice,
   signInEndedText,
 } from '@/pages-modules/multiplayer/LobbyMatchFrame';
 import { useDeviceSignIn } from '@/pages-modules/multiplayer/useDeviceSignIn';
@@ -154,8 +153,9 @@ export default function SpectatePage(): React.ReactElement {
   if (session.status === 'reload-required') return <ReplayReloadRequired />;
 
   return (
-    <LobbyMatchFrame notice={sessionErrorNotice(session)}>
+    <LobbyMatchFrame>
       <NetworkedGameSurface
+        sessionError={session.error}
         roomHeader={
           <LobbyMatchHeader
             finished={

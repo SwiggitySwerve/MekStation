@@ -16,9 +16,14 @@ import {
   projectionBadgeLayout,
   type ProjectionBadgeFacts,
 } from '@/components/gameplay/HexMapDisplay/HexCell.projectionBadges';
-import { coordToKey, hexesInRange } from '@/utils/gameplay/hexMath';
+import {
+  coordToKey,
+  hexDistance,
+  hexesInRange,
+} from '@/utils/gameplay/hexMath';
 
 import type { ILabelPoint, ILabelRect } from './labelLayout';
+import type { INearbyPrice } from './labelTypes';
 
 import { NEIGHBOUR_SPACING } from './labelMetrics';
 
@@ -72,15 +77,23 @@ export function projectionBadgeKeepouts(
 }
 
 export function movementChipKeepouts(
+  ...args: Parameters<typeof movementReservations>
+): ILabelRect[] {
+  return movementReservations(...args).chips;
+}
+
+export function movementReservations(
   centres: readonly IHexCoordinate[],
   lookup: ReadonlyMap<string, ILabelMovementSource>,
   screen: (hex: IHexCoordinate) => ILabelPoint,
   scale: number,
   view?: IChipView & { readonly protectTaps?: boolean },
-): ILabelRect[] {
-  if (lookup.size === 0 || !(scale > 0)) return [];
-  if (!centres.length) return [];
-  const rects: ILabelRect[] = [];
+  mover?: IHexCoordinate,
+): { chips: ILabelRect[]; nearbyPrices: INearbyPrice[] } {
+  const chips: ILabelRect[] = [];
+  const nearbyPrices: INearbyPrice[] = [];
+  if (!lookup.size || !(scale > 0) || !centres.length)
+    return { chips, nearbyPrices };
   const cells = view?.protectTaps
     ? lookup.values()
     : nearbyCells(centres, lookup);
@@ -92,14 +105,16 @@ export function movementChipKeepouts(
     const chip = compactMovementChip(movement, 0, 0, { ...view, scale });
     if (!chip && !view?.protectTaps) continue;
     const at = screen(movement.hex);
+    let price: ILabelRect | undefined;
     if (chip) {
       const { rect } = chip;
-      rects.push({
+      price = {
         x: (at.x + rect.x) * scale,
         y: (at.y + rect.y) * scale,
         width: rect.width * scale,
         height: rect.height * scale,
-      });
+      };
+      chips.push(price);
     }
     // The cost may sit at the back edge of a tile behind a miniature.
     // Reserve the central part of its actual tap area independently.
@@ -108,13 +123,24 @@ export function movementChipKeepouts(
       // Using its full width blocks even the gaps between adjacent rows.
       const width = chip?.rect.width ?? NEIGHBOUR_SPACING / 2;
       const radius = Math.min(10, (width * scale) / 2);
-      rects.push({
+      const tap = {
         x: at.x * scale - radius,
         y: at.y * scale - radius,
         width: 2 * radius,
         height: 2 * radius,
-      });
+      };
+      chips.push(tap);
+      if (price && mover) {
+        const ring = hexDistance(mover, movement.hex);
+        if (ring > 0 && ring <= LABEL_KEEPOUT_RINGS)
+          nearbyPrices.push({
+            key: coordToKey(movement.hex),
+            price,
+            tap,
+            ring,
+          });
+      }
     }
   }
-  return rects;
+  return { chips, nearbyPrices };
 }

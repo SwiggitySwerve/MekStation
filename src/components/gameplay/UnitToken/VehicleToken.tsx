@@ -23,6 +23,8 @@ import { VehicleMotionType } from '@/types/gameplay';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
+import { useSideLook } from '../battleSidesContext';
+import { miniaturePalette } from '../sprites/mechMiniatureProfiles';
 import { FrontMarker, tokenFrontPoints } from './FrontMarker';
 import {
   DestroyedCrossOverlay,
@@ -32,11 +34,8 @@ import {
   selectionTargetRingColor,
   tokenSideBodyColor,
 } from './tokenVisuals';
+import { BODY_W, BODY_H, RING_R } from './vehicleGeometry';
 
-// Token geometry — rectangular body fits inside the hex.
-const BODY_W = HEX_SIZE * 0.9;
-const BODY_H = HEX_SIZE * 0.6;
-const RING_R = HEX_SIZE * 0.65;
 const TURRET_R = HEX_SIZE * 0.18;
 const DUAL_TURRET_R = HEX_SIZE * 0.12;
 /** How far each of two turrets sits from the middle, along the hull. */
@@ -168,12 +167,15 @@ export const VehicleToken = React.memo(function VehicleToken({
   token,
   eventState,
 }: VehicleTokenProps): React.ReactElement {
+  const { paint } = useSideLook(token.side);
   const isDestroyed = token.isDestroyed || eventState.destroyed;
   const shouldRenderAltitudeBadge =
     isAltitudeBadgeMotion(token.vehicleMotionType) &&
     token.altitude !== undefined;
 
-  const bodyColor = tokenSideBodyColor(token.side, isDestroyed);
+  const projection = useTabletopProjection();
+  const team = projection && miniaturePalette({ side: paint, isDestroyed });
+  const bodyColor = team?.accent ?? tokenSideBodyColor(paint, isDestroyed);
 
   const ringColor = selectionTargetRingColor(token);
 
@@ -193,14 +195,20 @@ export const VehicleToken = React.memo(function VehicleToken({
           width={BODY_W}
           height={BODY_H}
           rx={4}
-          fill={bodyColor}
-          stroke={TOKEN_BODY_OUTLINE_COLOR}
+          fill={team?.base ?? bodyColor}
+          stroke={team?.accent ?? TOKEN_BODY_OUTLINE_COLOR}
           strokeWidth={TOKEN_BODY_STROKE_WIDTH}
         />
 
         {!isDestroyed && (
           <FrontMarker
-            points={tokenFrontPoints(HEX_SIZE * 0.85, BODY_H / 2 - 2)}
+            points={
+              team
+                ? tokenFrontPoints(RING_R, BODY_H / 2)
+                : tokenFrontPoints(HEX_SIZE * 0.85, BODY_H / 2 - 2)
+            }
+            fill={team?.accent}
+            outline={team?.keyline}
           />
         )}
       </g>
@@ -226,7 +234,11 @@ export const VehicleToken = React.memo(function VehicleToken({
 
       {/* Motion-type label rendered after body so it stays legible */}
       <text
-        y={2}
+        y={projection ? 3 : 2}
+        transform={projection?.upright}
+        paintOrder="stroke"
+        stroke={team?.base}
+        strokeWidth={team ? 3 : undefined}
         textAnchor="middle"
         fontSize={9}
         fontWeight="bold"
@@ -266,9 +278,11 @@ export const VehicleToken = React.memo(function VehicleToken({
         <PassengersBadge count={token.passengersAboard} sideColor={bodyColor} />
       )}
 
-      <TokenDesignationLabel y={BODY_H / 2 + 10} fontSize={8}>
-        {token.designation}
-      </TokenDesignationLabel>
+      {!projection && (
+        <TokenDesignationLabel y={BODY_H / 2 + 10} fontSize={8}>
+          {token.designation}
+        </TokenDesignationLabel>
+      )}
 
       {isDestroyed && (
         <DestroyedCrossOverlay xRadius={14} yRadius={10} strokeWidth={3} />

@@ -1,3 +1,4 @@
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 /**
  * HotkeyHelpOverlay — modal that lists every in-app keyboard
  * shortcut, grouped by category (Camera, Movement, Overlays, Combat, Help).
@@ -24,12 +25,15 @@
  * that clicks stand in for taps and the wheel zooms.
  */
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-
 import { trapFocus } from '@/components/ui/ModalOverlay';
 
 import { ShotSymbolKey } from '../AttackIntentComposer/ShotSymbols';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
+import {
+  BattleAction,
+  BattleBlocker,
+  BattleHeading,
+} from '../compactBattle/BattleWindow';
 import {
   BATTLE_SCREEN_GUIDE,
   BATTLE_SCREEN_GUIDE_TITLE,
@@ -176,7 +180,7 @@ const HOTKEY_GROUPS: readonly IHotkeyGroup[] = [
 
 function KeyCap({ label }: { label: string }): React.ReactElement {
   return (
-    <kbd className="border-border-theme bg-surface-base text-text-theme-primary inline-flex min-w-[22px] items-center justify-center rounded border px-1.5 py-0.5 font-mono text-xs shadow-sm">
+    <kbd className="border-edge-box text-text-theme-primary rounded-tag inline-flex min-w-[22px] items-center justify-center border px-2 py-0.5 font-mono text-xs">
       {label}
     </kbd>
   );
@@ -253,15 +257,16 @@ export function HotkeyHelpOverlay({
 
   return (
     <div
-      className="bg-surface-deep/70 absolute inset-0 z-40 flex items-center justify-center p-4"
+      className="absolute inset-0 z-40 flex items-start justify-end p-2"
       onClick={onClose}
       data-testid="hotkey-help-overlay-backdrop"
       role="presentation"
     >
-      <div
+      <BattleBlocker
+        at="tools"
         ref={dialogRef}
         tabIndex={-1}
-        className="border-border-theme bg-surface-deep max-h-[80vh] w-full max-w-md overflow-y-auto rounded-lg border p-5 shadow-xl"
+        className="flex max-h-[min(50svh,24rem)] w-full max-w-xs flex-col"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(event) => {
           // `?` reaches the board hook, which toggles help closed.
@@ -272,37 +277,32 @@ export function HotkeyHelpOverlay({
             onClose();
           } else trapFocus(event, false);
         }}
-        role="dialog"
-        aria-modal="true"
         aria-labelledby={HOTKEY_HELP_TITLE_ID}
         data-testid="hotkey-help-overlay"
       >
-        <div className="mb-3 flex items-center justify-between">
-          <h2
-            id={HOTKEY_HELP_TITLE_ID}
-            className="text-text-theme-primary text-lg font-semibold"
-          >
-            {coarse ? 'Touch and Keyboard Help' : 'Keyboard Shortcuts'}
-          </h2>
-          <button
+        <BattleHeading
+          id={HOTKEY_HELP_TITLE_ID}
+          icon="help"
+          label={coarse ? 'Touch and Keyboard Help' : 'Keyboard Shortcuts'}
+        >
+          <BattleAction
             ref={closeRef}
-            type="button"
-            onClick={onClose}
-            className="text-text-theme-secondary hover:bg-surface-base rounded px-2 py-1 text-sm"
-            aria-label="Close shortcuts help"
+            icon="close"
+            label="Close shortcuts help"
             data-testid="hotkey-help-close"
-          >
-            Close
-          </button>
-        </div>
-
-        <div className="flex flex-col gap-4">
+            onClick={onClose}
+          />
+        </BattleHeading>
+        <div
+          data-battle-scroll=""
+          className="flex min-h-0 flex-col gap-2 overflow-auto p-2"
+        >
           {coarse && (
             <section data-testid="hotkey-group-touch">
-              <h3 className="mb-1.5 text-xs font-semibold tracking-wider text-amber-300 uppercase">
+              <h3 className="text-tactical-text-strong mb-1 text-xs font-semibold tracking-wider uppercase">
                 Touch
               </h3>
-              <ul className="text-text-theme-secondary flex list-disc flex-col gap-1 pl-4 text-sm">
+              <ul className="text-tactical-text-strong flex list-disc flex-col gap-1 pl-4 text-sm">
                 {touchHelp(surface).map((line) => (
                   <li key={line}>{line}</li>
                 ))}
@@ -311,10 +311,10 @@ export function HotkeyHelpOverlay({
           )}
           {surface && (
             <section data-testid="hotkey-group-battle-screen">
-              <h3 className="mb-1.5 text-xs font-semibold tracking-wider text-amber-300 uppercase">
+              <h3 className="text-tactical-text-strong mb-1 text-xs font-semibold tracking-wider uppercase">
                 {BATTLE_SCREEN_GUIDE_TITLE}
               </h3>
-              <ul className="text-text-theme-secondary flex list-disc flex-col gap-1 pl-4 text-sm">
+              <ul className="text-tactical-text-strong flex list-disc flex-col gap-1 pl-4 text-sm">
                 {!coarse && <li>{BATTLE_SCREEN_POINTER_GUIDE}</li>}
                 {BATTLE_SCREEN_GUIDE.map((line) => (
                   <li key={line}>{line}</li>
@@ -328,7 +328,7 @@ export function HotkeyHelpOverlay({
               key={group.title}
               data-testid={`hotkey-group-${group.title.toLowerCase()}`}
             >
-              <h3 className="mb-1.5 text-xs font-semibold tracking-wider text-amber-300 uppercase">
+              <h3 className="text-tactical-text-strong mb-1 text-xs font-semibold tracking-wider uppercase">
                 {group.title}
               </h3>
               <ul className="flex flex-col gap-1">
@@ -342,12 +342,12 @@ export function HotkeyHelpOverlay({
                         <React.Fragment key={`${group.title}-${idx}-${i}`}>
                           <KeyCap label={k} />
                           {i < entry.keys.length - 1 && (
-                            <span className="text-text-theme-muted">/</span>
+                            <span className="text-tactical-text-strong">/</span>
                           )}
                         </React.Fragment>
                       ))}
                     </span>
-                    <span className="text-text-theme-secondary text-right">
+                    <span className="text-tactical-text-strong text-right">
                       {entry.description}
                     </span>
                   </li>
@@ -356,7 +356,7 @@ export function HotkeyHelpOverlay({
             </section>
           ))}
         </div>
-      </div>
+      </BattleBlocker>
     </div>
   );
 }

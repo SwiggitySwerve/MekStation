@@ -8,6 +8,7 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 import type { IIntentPayload, IOwnPicks } from '@/types/multiplayer/Protocol';
 
+import { BattleViewer } from '@/components/gameplay/battleSidesContext';
 import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { Button } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
@@ -18,6 +19,7 @@ import {
   reassignSeat,
 } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
+import { localSidesFromSeats } from '@/lib/multiplayer/turnOwnership';
 import { TerrainPreset } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
@@ -341,6 +343,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
   const ownSeats = seats.filter(
     (seat) => seat.occupant?.playerId === myPlayerId,
   );
+  const local = localSidesFromSeats(seats, myPlayerId);
   const grouped = groupSeatsBySide(seats);
   const battleSides = battleSidesOfSeats(seats);
   // A host who plays may not choose for the computer: that is the enemy.
@@ -372,103 +375,106 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
     </section>
   );
   return (
-    <div className="flex flex-1 flex-col gap-2 md:gap-4">
-      {props.pendingRequest ? [network, setup] : [setup, network]}
-      <div className="grid gap-4 md:grid-cols-2">
-        {Array.from(grouped.entries()).map(([side, sideSeats]) => (
-          <SidePanel
-            key={side}
-            name={side}
-            battleSide={battleSides.get(side) ?? GameSide.Player}
-          >
-            {sideSeats.map((seat) => (
-              <SeatRow
-                key={seat.slotId}
-                seat={seat}
-                units={
-                  match?.units[seat.slotId] ??
-                  (match?.choosesUnits && seat.kind === 'ai' && hostPlays
-                    ? ['Unit Drawn at Launch']
-                    : [])
-                }
-                controls={unitPicks.controls(seat)}
-                numbered={sideSeats.length > 1}
-                isOwn={seat.occupant?.playerId === myPlayerId}
-                disconnected={lobbyState.disconnectedSlots?.includes(
-                  seat.slotId,
-                )}
-                isHostSeat={seat.occupant?.playerId === hostPlayerId}
-                canOccupy={isAllowed(() =>
-                  occupySeat(
-                    lobbyState.seats,
+    <BattleViewer.Provider value={local.length === 1 ? local[0] : null}>
+      <div className="flex flex-1 flex-col gap-2 md:gap-4">
+        {props.pendingRequest ? [network, setup] : [setup, network]}
+        <div className="grid gap-4 md:grid-cols-2">
+          {Array.from(grouped.entries()).map(([side, sideSeats]) => (
+            <SidePanel
+              key={side}
+              name={side}
+              battleSide={battleSides.get(side) ?? GameSide.Player}
+            >
+              {sideSeats.map((seat) => (
+                <SeatRow
+                  key={seat.slotId}
+                  seat={seat}
+                  units={
+                    match?.units[seat.slotId] ??
+                    (match?.choosesUnits && seat.kind === 'ai' && hostPlays
+                      ? ['Unit Drawn at Launch']
+                      : [])
+                  }
+                  controls={unitPicks.controls(seat)}
+                  numbered={sideSeats.length > 1}
+                  isOwn={seat.occupant?.playerId === myPlayerId}
+                  disconnected={lobbyState.disconnectedSlots?.includes(
                     seat.slotId,
-                    { playerId: myPlayerId, displayName: '' },
-                    match?.unitsPerPlayer,
-                  ),
-                )}
-                canHostManage={isHost}
-                moveTargets={
-                  isHost
-                    ? moveTargetsFor(seats, seat, match?.unitsPerPlayer)
-                    : []
-                }
-                onLeave={
-                  ownSeats.length > 1 && ownSeats.includes(seat)
-                    ? () => onIntent({ kind: 'LeaveSeat', slotId: seat.slotId })
-                    : undefined
-                }
-                onMove={(target) =>
-                  onIntent({
-                    kind: 'ReassignSeat',
-                    slotId: seat.slotId,
-                    toSide: target.side,
-                    toSeat: target.seatNumber,
-                  })
-                }
-                onOccupy={() =>
-                  onIntent({ kind: 'OccupySeat', slotId: seat.slotId })
-                }
-                onSetAi={() =>
-                  onIntent({ kind: 'SetAiSlot', slotId: seat.slotId })
-                }
-                onSetHuman={() =>
-                  onIntent({ kind: 'SetHumanSlot', slotId: seat.slotId })
-                }
-              />
-            ))}
-          </SidePanel>
-        ))}
-      </div>
-      {match && (match.terrain ?? match.mission) && (
-        <Disclosure title="Map" frame="box" className="max-w-xl">
-          <DeploymentZonePreview
-            radius={match.mapRadius}
-            preset={match.terrain ?? TerrainPreset.Clear}
-            mapNumber={match.mapNumber}
-            mission={match.mission}
-          />
-        </Disclosure>
-      )}
-      {isHost &&
-        match?.hiddenInformation &&
-        !match.roles?.launchRefusal &&
-        (ownSeats.length > 0 || !match.roles) && (
-          <p className="text-text-theme-secondary text-sm">
-            {ownSeats.length > 0
-              ? 'To run the battle as game master, leave your seat. You then see everything and can reveal units to any side.'
-              : 'You have no seat, so you run the battle as game master: you see everything and can reveal units to any side.'}
-          </p>
+                  )}
+                  isHostSeat={seat.occupant?.playerId === hostPlayerId}
+                  canOccupy={isAllowed(() =>
+                    occupySeat(
+                      lobbyState.seats,
+                      seat.slotId,
+                      { playerId: myPlayerId, displayName: '' },
+                      match?.unitsPerPlayer,
+                    ),
+                  )}
+                  canHostManage={isHost}
+                  moveTargets={
+                    isHost
+                      ? moveTargetsFor(seats, seat, match?.unitsPerPlayer)
+                      : []
+                  }
+                  onLeave={
+                    ownSeats.length > 1 && ownSeats.includes(seat)
+                      ? () =>
+                          onIntent({ kind: 'LeaveSeat', slotId: seat.slotId })
+                      : undefined
+                  }
+                  onMove={(target) =>
+                    onIntent({
+                      kind: 'ReassignSeat',
+                      slotId: seat.slotId,
+                      toSide: target.side,
+                      toSeat: target.seatNumber,
+                    })
+                  }
+                  onOccupy={() =>
+                    onIntent({ kind: 'OccupySeat', slotId: seat.slotId })
+                  }
+                  onSetAi={() =>
+                    onIntent({ kind: 'SetAiSlot', slotId: seat.slotId })
+                  }
+                  onSetHuman={() =>
+                    onIntent({ kind: 'SetHumanSlot', slotId: seat.slotId })
+                  }
+                />
+              ))}
+            </SidePanel>
+          ))}
+        </div>
+        {match && (match.terrain ?? match.mission) && (
+          <Disclosure title="Map" frame="box" className="max-w-xl">
+            <DeploymentZonePreview
+              radius={match.mapRadius}
+              preset={match.terrain ?? TerrainPreset.Clear}
+              mapNumber={match.mapNumber}
+              mission={match.mission}
+            />
+          </Disclosure>
         )}
-      {unitPicks.dialog}
-      <ActionBar
-        {...props}
-        hasAuthority={!!authority}
-        message={
-          props.offline
-            ? ''
-            : nextStep(lobbyState, grouped, myPlayerId, ownPicks)
-        }
-      />
-    </div>
+        {isHost &&
+          match?.hiddenInformation &&
+          !match.roles?.launchRefusal &&
+          (ownSeats.length > 0 || !match.roles) && (
+            <p className="text-text-theme-secondary text-sm">
+              {ownSeats.length > 0
+                ? 'To run the battle as game master, leave your seat. You then see everything and can reveal units to any side.'
+                : 'You have no seat, so you run the battle as game master: you see everything and can reveal units to any side.'}
+            </p>
+          )}
+        {unitPicks.dialog}
+        <ActionBar
+          {...props}
+          hasAuthority={!!authority}
+          message={
+            props.offline
+              ? ''
+              : nextStep(lobbyState, grouped, myPlayerId, ownPicks)
+          }
+        />
+      </div>
+    </BattleViewer.Provider>
   );
 }

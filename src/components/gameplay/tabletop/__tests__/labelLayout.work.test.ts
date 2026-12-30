@@ -9,7 +9,7 @@ import {
   layoutTabletopScene,
   type ILabelLayoutItem,
 } from '../labelLayout';
-import { rectsIntersect } from '../labelSlots';
+import { leaderSpans, rectsIntersect } from '../labelSlots';
 
 /** A hosted match on a 390 px phone with Details open, from the page corner. */
 const CONTROLS = [
@@ -38,7 +38,9 @@ describe('work in one label layout', () => {
   it.each([
     {
       board: 'two units, one half under the open panel',
-      names: 1,
+      // The Atlas base extends just past the panel. Its rim is reachable
+      // without crossing the panel, even though its centre is covered.
+      names: 2,
       corner: { x: -202.081, y: -329.441 },
       units: [
         unit('Atlas', -42.737, -131.267),
@@ -83,8 +85,11 @@ describe('work in one label layout', () => {
     });
     const named = placements.filter((p) => p.detail !== LabelDetail.Arrow);
     expect(named).toHaveLength(names);
-    for (const { rect } of named)
-      expect(controls.filter((c) => rectsIntersect(rect, c))).toEqual([]);
+    for (const { rect, leader } of named) {
+      const parts = leader ? [rect, ...leaderSpans(leader)] : [rect];
+      for (const part of parts)
+        expect(controls.filter((c) => rectsIntersect(part, c))).toEqual([]);
+    }
     expect(looks / controls.length).toBeLessThan(5_000);
   });
 });

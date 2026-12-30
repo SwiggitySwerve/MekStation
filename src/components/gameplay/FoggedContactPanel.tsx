@@ -88,7 +88,7 @@ export function FoggedContactPanel({
         )}
       </div>
       <span
-        className="self-start rounded border border-amber-500 bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800"
+        className="text-tactical-warning self-start py-1 text-xs font-semibold"
         data-testid="fogged-contact-status"
       >
         {words.status}
@@ -113,7 +113,7 @@ export function FoggedContactPanel({
           label={told ? 'Shown by the Game Master' : 'Last Seen'}
           testId="fogged-contact-turn"
         >
-          Turn {seenOnTurn}
+          Round {seenOnTurn}
         </ContactRow>
       )}
       {inSight?.flight && (

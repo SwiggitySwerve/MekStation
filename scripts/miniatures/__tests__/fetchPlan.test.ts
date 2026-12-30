@@ -56,12 +56,12 @@ const PIN = {
 describe('pin and index contract', () => {
   it('reads the committed pin', () => {
     const pin = parsePin(readJson('config/miniature-packs.json'));
-    expect(pin.tag).toBe('pack-5');
-    expect(pin.baseUrl.endsWith('/releases/download/pack-5')).toBe(true);
+    expect(pin.tag).toBe('pack-6');
+    expect(pin.baseUrl.endsWith('/releases/download/pack-6')).toBe(true);
     expect(pin.index).toEqual({
       sha256:
-        '2ee3c57250d15aa3c77e588ce2ad203c4bc45f683a55cb3d651dc1ba039ce03f',
-      bytes: 768594,
+        '62cc185c02122d7ec9fc95c568d62bed9b94f9bd4f295d60738f1691caad681c',
+      bytes: 778265,
     });
   });
 

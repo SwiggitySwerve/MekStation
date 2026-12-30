@@ -22,7 +22,7 @@ import {
   preparePhysicalLayout,
   startInteractiveQuickSkirmish,
 } from './helpers/interactiveQuickSkirmish';
-import { showPad } from './helpers/mobileBattle';
+import { expectClearBoard, showPad } from './helpers/mobileBattle';
 import {
   battleAdvance as phaseAdvance,
   declineActivation as passActivation,
@@ -128,7 +128,12 @@ for (const viewport of [
     await expectSharedBattle(page, wide);
     const panel = page.getByTestId('compact-panel');
     const orders = page.getByTestId('compact-orders');
+    const planning = panel.getByTestId('combat-planning-panel-physical');
+    // The battle corner's Pass is the one way to end an activation without an
+    // attack. The melee panel mounts no Skip of its own.
+    const pass = passActivation(page);
     const skip = page.getByTestId('physical-attack-skip-button');
+    const opening = await readPhysicalLayoutProof(page);
     await expect(panel).toBeHidden();
     if (wide) {
       // The unit sheet opens in the shared panel from the unit chip. It must
@@ -144,26 +149,52 @@ for (const viewport of [
       await expect(panel.getByTestId('record-sheet-unit-name')).toContainText(
         'Atlas',
       );
-      await expect(skip).toHaveCount(1);
-      await expect(skip).toBeHidden();
+      await expect(pass).toHaveCount(1);
+      await pass.click({ trial: true });
+      await expect(skip).toHaveCount(0);
+      // The shared panel keeps the orders mounted behind the sheet. None
+      // of their controls may be visible or exposed to a screen reader.
+      await expect(orders).toHaveAttribute('aria-expanded', 'false');
+      await expect(planning).toBeHidden();
+      await expect(
+        panel.locator('[data-testid^="physical-attack-"]:visible'),
+      ).toHaveCount(0);
+      await expect(
+        planning.getByRole('radio').or(planning.getByRole('button')),
+      ).toHaveCount(0);
+      expect(await readPhysicalLayoutProof(page)).toEqual(opening);
       await page.keyboard.press('Escape');
       await expect(inspect).toBeFocused();
       await expect(sheet).toBeHidden();
       await expect(panel).toBeHidden();
+      await expect(pass).toHaveCount(1);
+      await expect(pass).toBeInViewport({ ratio: 1 });
     }
     // Melee orders sit behind the same Orders button at every width.
     await expect(orders).toHaveAttribute('aria-expanded', 'false');
     await orders.click();
     await expect(orders).toHaveAttribute('aria-expanded', 'true');
     await expect(panel).toHaveAttribute('data-battle-panel', 'orders');
-    const planning = panel.getByTestId('combat-planning-panel-physical');
     await expect(planning).toBeVisible();
-    expect(
-      await planning.locator('[data-testid^="weapon-row-"]').count(),
-    ).toBeGreaterThanOrEqual(6);
-    await expect(skip).toHaveCount(1);
-    await skip.scrollIntoViewIfNeeded();
-    await expect(skip).toBeInViewport({ ratio: 1 });
+    // The one enemy in reach needs no tap: it is picked and its attacks are
+    // listed. Nothing is staged or declared.
+    await expect(planning.getByRole('radio')).toHaveCount(1);
+    await expect(planning.getByRole('radio')).toBeChecked();
+    await expect(planning.getByText(/Tap a target/)).toHaveCount(0);
+    const attacks = planning.locator(
+      '[data-testid^="physical-attack-option-"][data-eligible="true"]',
+    );
+    await expect(attacks.first()).toBeVisible();
+    expect(await attacks.count()).toBeGreaterThanOrEqual(6);
+    await expect(planning.getByTestId('physical-attack-preview')).toHaveCount(
+      0,
+    );
+    expect((await readPhysicalLayoutProof(page)).eventCount).toBe(
+      opening.eventCount,
+    );
+    await expect(skip).toHaveCount(0);
+    await expect(pass).toHaveCount(1);
+    await expect(pass).toBeInViewport({ ratio: 1 });
     await expect(page.getByTestId('weapon-list-locked')).toBeHidden();
     if (wide) {
       const map = await page.getByTestId('map-panel').boundingBox();
@@ -173,7 +204,7 @@ for (const viewport of [
         .evaluate((el) => el.scrollHeight - el.clientHeight);
       expect(extraHeight).toBeLessThanOrEqual(1);
     }
-    await skip.click();
+    await pass.click();
     // The finished activation closes its own Orders panel and hands the
     // corner to the phase control.
     await expect(panel).toBeHidden();
@@ -1565,7 +1596,7 @@ async function playPassedTurn(page: Page): Promise<void> {
   await completePhase(page, 'Resolve Melee');
   await expect(phaseAdvance(page)).toContainText('Resolve Heat');
   await phaseAdvance(page).click();
-  await expect(phaseAdvance(page)).toContainText('End Turn');
+  await expect(phaseAdvance(page)).toContainText('End Round');
   await phaseAdvance(page).click();
   await expect(phaseAdvance(page)).toContainText('Roll Initiative');
 }
@@ -1682,7 +1713,8 @@ test.describe('battle history drawer @game @command-screen', () => {
     // Jump to latest shares this row when it appears. The count keeps its
     // top-left anchor and line height while giving the button room.
     expect(await heading.boundingBox()).toMatchObject({ x, y, height });
-    await expect(search).toBeInViewport({ ratio: 1 });
+    const openSearch = drawer.getByTestId('event-log-search-open');
+    await expect(openSearch).toBeInViewport({ ratio: 1 });
 
     // Earlier turns stay readable: End reaches the oldest rows from turn 1.
     await list.focus();
@@ -1703,7 +1735,7 @@ test.describe('battle history drawer @game @command-screen', () => {
     const newest = drawer.locator('[data-row-index="0"]');
     await expect(newest).toBeInViewport();
     await expect(drawer.getByTestId('event-log-turn').first()).toHaveText(
-      'Turn 3',
+      'Round 3',
     );
 
     // Find every initiative roll, then step with Enter and Shift+Enter.
@@ -1711,17 +1743,39 @@ test.describe('battle history drawer @game @command-screen', () => {
     expect(rolls).toBeGreaterThanOrEqual(3);
     const count = drawer.getByTestId('event-log-search-count');
     const current = drawer.locator('[role="listitem"][aria-current="true"]');
-    await search.fill('Initiative: Player');
+    await openSearch.click();
+    await expect(search).toBeFocused();
+    await search.fill('Initiative: Your side');
     await expect(count).toHaveText(`1 of ${rolls}`);
-    await expect(current).toContainText(/Initiative .*\d+ vs /);
+    await expect(current).toContainText(/Initiative Your side .*\d+ vs Enemy /);
     await expect(current).toBeInViewport();
     const firstRoll = await current.getAttribute('data-row-id');
     await search.press('Enter');
     await expect(count).toHaveText(`2 of ${rolls}`);
-    await expect(current).toContainText(/Initiative .*\d+ vs /);
+    await expect(current).toContainText(/Initiative Your side .*\d+ vs Enemy /);
     await expect(current).toBeInViewport();
     await expect(current).not.toHaveAttribute('data-row-id', firstRoll!);
     await page.screenshot({ path: info.outputPath('history-search.png') });
+
+    // A match can start in view, then slide under the edge as the buttons
+    // above it grow to their phone height. Check after both layouts settle.
+    const secondRoll = await current.getAttribute('data-row-id');
+    const rowsSettled = () =>
+      expect
+        .poll(() =>
+          list.evaluate((el) => el.getAnimations({ subtree: true }).length),
+        )
+        .toBe(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.locator('[data-phone-battle]')).toHaveCount(0);
+    await rowsSettled();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect(drawer).toHaveAttribute('data-phone-log', 'true');
+    await rowsSettled();
+    await expect(current).toHaveAttribute('data-row-id', secondRoll!);
+    await expect(current).toBeInViewport({ ratio: 1 });
+    await expectClearBoard(page, 'Search result after resizing the battle log');
+
     await search.press('Shift+Enter');
     await expect(count).toHaveText(`1 of ${rolls}`);
     await expect(current).toHaveAttribute('data-row-id', firstRoll!);
@@ -1729,7 +1783,7 @@ test.describe('battle history drawer @game @command-screen', () => {
     await page.setViewportSize({ width: 1920, height: 1080 });
 
     await expect(page.locator('[data-phone-battle]')).toHaveCount(0);
-    await expect(search).toHaveValue('Initiative: Player');
+    await expect(search).toHaveValue('Initiative: Your side');
     await expect(current).toHaveAttribute('data-row-id', firstRoll!);
     // First Escape clears the search and keeps the drawer open.
     await page.keyboard.press('Escape');

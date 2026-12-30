@@ -2,10 +2,8 @@
  * TacticalTurnRail status derivation — which compact state a rail token
  * shows and the text that names it.
  *
- * Phase progress has one owner: the phase queue projection. A unit is
- * pending exactly when the projection lists it in `unresolvedUnits` (the
- * same list behind the pending badge and the End Phase gate). The rail never
- * re-derives completion from lock states or selection.
+ * The live queue decides when a phase can end. Both the list and count
+ * keep an unseen exit pending until a public lock proves the unit acted.
  *
  * V211-03: only units that cannot act this phase are skipped (shut down,
  * ejected, or unconscious pilot, the engine's `isPhaseActivationEligible` gate). A
@@ -103,6 +101,27 @@ export function deriveHiddenUnitStatus(
     lock === LockState.Planning
     ? 'upcoming'
     : 'completed';
+}
+
+// Filter in public turn order so an unseen loss cannot change a name,
+// its position or the number in the bar. Never change phase eligibility.
+export function pendingUnitIds(
+  queue: IPhaseQueueProjection,
+  isHidden: TacticalTurnRailProps['isHiddenFromViewer'],
+  states: TacticalTurnRailProps['unitStates'],
+): readonly string[] {
+  const { activeUnitId, unresolvedUnits, initiativeOrder } = queue;
+  // The visible queue alone cannot tell us when the last unseen turn ends.
+  if (!unresolvedUnits.length && !queue.fogTurnInProgress) return [];
+  const pending = initiativeOrder.filter(
+    (id) =>
+      unresolvedUnits.includes(id) ||
+      (isHidden(id) &&
+        deriveHiddenUnitStatus(id, queue, states) === 'upcoming'),
+  );
+  return activeUnitId && pending.includes(activeUnitId)
+    ? [activeUnitId, ...pending.filter((id) => id !== activeUnitId)]
+    : pending;
 }
 
 /** Token text; a prone unit that still owes its turn is flagged Prone. */

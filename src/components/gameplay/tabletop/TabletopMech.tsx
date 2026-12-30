@@ -21,18 +21,22 @@ import {
   raisedArtYieldClipPath,
   useRaisedArtCover,
 } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.raisedArtHitPriority';
+import { TABLETOP_DEPTH } from '@/components/gameplay/HexMapDisplay/projection';
 import {
-  useHexPlaces,
-  useTabletopSpacing,
+  useTabletopOccupied,
   useTabletopScale,
 } from '@/components/gameplay/HexMapDisplay/TabletopContext';
-import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
-import { isExtraSide } from '@/components/gameplay/sideLook';
+import {
+  projectTabletopVertex,
+  tabletopFrontNeighbour,
+} from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { miniaturePalette } from '@/components/gameplay/sprites/mechMiniatureProfiles';
-import { GameSide } from '@/types/gameplay';
+import { Facing } from '@/types/gameplay';
+import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatures';
 import { miniaturePose } from '../battleMiniatures/pose';
+import { useSideLook } from '../battleSidesContext';
 import { FrontMarker } from '../UnitToken/FrontMarker';
 import { sculptPalette } from './mechPalette';
 import {
@@ -49,7 +53,6 @@ import {
   MINIATURE_KEYLINE,
   tabletopMiniature,
 } from './tabletopMiniature';
-import { miniatureTransform } from './tabletopSpacing';
 
 export interface ITabletopMechProps {
   readonly token: IMechToken;
@@ -145,32 +148,47 @@ function VisibleMiniature({
   const yields = covers.length > 0;
   const paintedHits = yields ? 'none' : undefined;
 
-  const spacing = useTabletopSpacing().get(token.unitId) ?? 0;
-  // The whole token already stands at its place in a shared hex.
-  const shift = useHexPlaces().has(token.unitId) ? 0 : spacing;
   const { profile, kit, posture, radius } = tabletopMiniature(token, destroyed);
   const { headingSteps: facing, twistSteps: twist } = miniaturePose(
     token,
     posture,
   );
   const headingSteps = cameraSteps + facing;
+  const occupied = useTabletopOccupied();
+  const facesForegroundUnit =
+    headingSteps % 6 === Facing.South &&
+    occupied.has(
+      coordToKey(tabletopFrontNeighbour(token.position, cameraSteps)),
+    );
   const fitted = useBattleMiniatures().get(token.unitId);
   const zoom = useTabletopScale();
+  const { paint, tone } = useSideLook(token.side);
   const team = miniaturePalette({
-    side: token.side,
+    side: paint,
     isDestroyed: destroyed,
   });
 
   const image = useMiniatureImage(
     fitted?.parts,
     { headingSteps, twistSteps: twist, posture },
-    // A destruction event can precede the fitted model's next token snapshot.
-    destroyed || !fitted
-      ? sculptPalette(token.side, destroyed)
-      : fitted.palette,
+    // The fitted palette already follows the viewer. A destruction event can
+    // precede the fitted model's next token snapshot.
+    destroyed || !fitted ? sculptPalette(paint, destroyed) : fitted.palette,
     projectTabletopVertex,
     { step: cameraSteps, scale: zoom },
   );
+  // Only the painted figure yields to a neighbour's plinth. Its own
+  // ground anchor, team base and heading stay at full size on the hex.
+  const rear = hexNeighbors(token.position)[(6 - cameraSteps) % 6];
+  let artScale = 1;
+  if (image && image.y < 0 && occupied.has(coordToKey(rear))) {
+    const gap = projection.screen(token.position).y - projection.screen(rear).y;
+    // On a steep rise keep at least half the figure legible.
+    artScale = Math.max(
+      0.5,
+      Math.min(1, (gap - BASE_RADIUS * TABLETOP_DEPTH) / -image.y),
+    );
+  }
   const outline = React.useMemo(
     () => (image ? image.outline : tacticalMarkerPath(radius, headingSteps)),
     [image, radius, headingSteps],
@@ -183,16 +201,16 @@ function VisibleMiniature({
       data-kit={kit}
       data-posture={posture}
       data-heading-steps={headingSteps}
-      transform={miniatureTransform(projection, shift)}
+      transform={projection.upright}
     >
       <TabletopMechBase
         clipId={clipId}
         clearance={clearance}
         radius={radius}
         shape={
-          isExtraSide(token.side)
+          tone === 'side'
             ? TabletopBaseShape.Square
-            : token.side === GameSide.Opponent
+            : tone === 'opposing'
               ? TabletopBaseShape.Hex
               : TabletopBaseShape.Round
         }
@@ -204,6 +222,7 @@ function VisibleMiniature({
       />
       <g
         data-testid="tabletop-mech-model"
+        transform={artScale < 1 ? `scale(${artScale})` : undefined}
         data-miniature-asset={image ? fitted?.parts[0]?.assetId : undefined}
         data-tactical-marker={image ? undefined : 'true'}
       >
@@ -219,7 +238,11 @@ function VisibleMiniature({
         {yields && (
           <>
             <clipPath id={`${clipId}-yield`} clipPathUnits="userSpaceOnUse">
-              <path d={raisedArtYieldClipPath(covers)} clipRule="evenodd" />
+              <path
+                d={raisedArtYieldClipPath(covers)}
+                clipRule="evenodd"
+                transform={artScale < 1 ? `scale(${1 / artScale})` : undefined}
+              />
             </clipPath>
             <path
               data-testid={RAISED_ART_HIT_PROXY_TEST_ID}
@@ -235,7 +258,12 @@ function VisibleMiniature({
       {!destroyed && (
         <FrontMarker
           testId="tabletop-mech-wedge"
-          points={tabletopWedge(radius, headingSteps, { clearance, shift })
+          points={tabletopWedge(
+            radius,
+            headingSteps,
+            clearance,
+            facesForegroundUnit,
+          )
             .map(({ x, y }) => `${x},${y}`)
             .join(' ')}
           fill={team.accent}

@@ -10,6 +10,7 @@ import type { IGameEvent } from '@/types/gameplay';
 import type { IQuickGameUnit } from '@/types/quickgame/QuickGameInterfaces';
 import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 
+import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import { UNIT_STATUS_LABEL } from '@/components/gameplay/soloReview/unitStatusWording';
 import { Card } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -296,6 +297,7 @@ export function UnitStatusRow({
   events: readonly IGameEvent[];
   condition?: IQuickGameUnitCondition;
 }): React.ReactElement {
+  const look = pickerLook(forceType);
   const performance = projectUnitPerformance(events, unit.instanceId);
 
   const statusSign = unitStatusSign(unit, condition);
@@ -315,11 +317,7 @@ export function UnitStatusRow({
             {unit.pilotName && (
               <span className="min-w-0 break-words">{unit.pilotName}</span>
             )}
-            <span
-              className={
-                forceType === 'player' ? 'text-cyan-400' : 'text-red-400'
-              }
-            >
+            <span className={look.text}>
               {forceType === 'player' ? 'Player' : 'OpFor'}
             </span>
           </div>

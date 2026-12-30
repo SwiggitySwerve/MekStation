@@ -1,4 +1,4 @@
-import { TARGET_BAND_LABEL } from '@/components/gameplay/TacticalUnitInspector/TacticalUnitInspectorTargetViews';
+import { TARGET_BAND_LABEL } from '@/components/gameplay/TacticalUnitInspector/damageBandLabels';
 import { damageBandForUnit } from '@/hooks/gameplay/useUnitInspectorProjection';
 import {
   GameEventType,

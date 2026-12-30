@@ -15,6 +15,7 @@ import type { ICompactShooting } from '../compactBattle/useBattleShots';
 import type { IAimControl, IWeaponPaletteRow } from './composer.types';
 import type { ShotSymbol } from './shotSymbolCatalog';
 
+import { roundWording } from '../battleLog/roundLabel';
 import { requiredRoll } from '../rollReadout';
 import { AimControl, WeaponAimControl, WeaponCallControl } from './AimControl';
 import { signedModifier, weaponStamp } from './compactShotFlow';
@@ -102,6 +103,7 @@ export function ShotDetails({
         />
       )}
       <div className={styles.settings}>
+        {target && selected && <ModeButton row={selected} onMode={onMode} />}
         {children}
         {target && aim && <AimControl aim={aim} className={styles.button} />}
         {target && selected && (
@@ -112,7 +114,6 @@ export function ShotDetails({
               className={styles.button}
             />
             <WeaponCallControl row={selected} className={styles.button} />
-            <ModeButton row={selected} onMode={onMode} />
           </>
         )}
       </div>
@@ -226,7 +227,7 @@ function ShotMath({
           className={`${styles.figure} ${styles.warning}`}
           data-testid={'weapon-blocked-reason-' + selected.weaponId}
         >
-          {reason}
+          {roundWording(reason)}
         </span>
       )}
       {stats?.damage != null && (

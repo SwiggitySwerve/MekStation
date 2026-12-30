@@ -2,20 +2,40 @@ import Link from 'next/link';
 
 import { ReplaySpeedSelector } from '@/components/audit/replay';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
-import { Notice } from '@/components/ui';
+import {
+  BattleRow,
+  BattleWindow,
+} from '@/components/gameplay/compactBattle/BattleWindow';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { plural } from '@/utils/formatting/plural';
 
 import type { ReplayProjection } from './GameReplayPage.types';
 import type { IReplayBattleRules } from './replayBattleRules';
 
+import { REPLAY_TOOL_SELECTED } from './replayToolClass';
+
+function headerToolClass(open: boolean) {
+  return `touch-target rounded-control flex items-center justify-center transition-colors ${
+    open
+      ? REPLAY_TOOL_SELECTED
+      : 'text-text-theme-secondary hover:text-text-theme-primary'
+  }`;
+}
+
 interface ReplayHeaderProps {
   readonly gameId: string;
+  readonly back?: React.ReactNode;
+  readonly title?: string;
+  readonly inResults?: boolean;
+  readonly counter?: string;
   readonly replaySourceLabel: string | null;
   readonly replay: ReplayProjection;
   readonly showKeyboardHelp: boolean;
   readonly onToggleKeyboardHelp: () => void;
-  /** Opens the compact details surface. The button renders only when supplied. */
+  /** Map details open on request. An empty desktop keeps its file picker. */
+  readonly compact?: boolean;
+  readonly detailsRef?: React.Ref<HTMLButtonElement>;
+  readonly showingEvent?: boolean;
   readonly onOpenDetails?: () => void;
   /** Whether the details surface is open; drives aria-expanded. */
   readonly detailsOpen?: boolean;
@@ -29,18 +49,16 @@ export function ReplayBattleRules({
   readonly battleRules: IReplayBattleRules;
 }): React.ReactElement {
   return (
-    <div
-      className="border-edge-box bg-surface-base border-b px-4 py-2"
-      data-testid="replay-battle-rules"
-    >
+    <div className="border-edge-box border-t" data-testid="replay-battle-rules">
       {battleRules.kind === 'unreadable' ? (
-        <Notice>
+        <BattleRow role="alert">
           The battle rules in this replay could not be read. Nothing was assumed
           in their place.
-        </Notice>
+        </BattleRow>
       ) : (
         <BattleRulesSummary
           title={BATTLE_RULES_TITLE}
+          compactTitle="Rules"
           chosen={
             battleRules.kind === 'recorded' ? battleRules.chosen : undefined
           }
@@ -55,33 +73,45 @@ export function ReplayBattleRules({
 
 export function ReplayHeader({
   gameId,
+  back,
+  title,
+  inResults,
+  counter,
   replaySourceLabel,
   replay,
   showKeyboardHelp,
   onToggleKeyboardHelp,
   onOpenDetails,
+  compact,
+  detailsRef,
+  showingEvent,
   detailsOpen = false,
 }: ReplayHeaderProps): React.ReactElement {
+  const Heading = inResults ? 'h2' : 'h1';
   return (
-    <div
-      className="bg-surface-base/85 lg:bg-surface-base border-edge-box flex h-12 flex-shrink-0 items-center justify-between gap-1 border-b pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))] backdrop-blur-sm sm:gap-3 sm:pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] lg:h-14"
+    <BattleWindow
+      at="playback"
+      className="flex h-11 shrink-0 items-center justify-between sm:h-12 sm:gap-3 sm:px-2"
       data-testid="replay-header"
     >
       <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-4">
-        <Link
-          href={gameId ? `/gameplay/games/${gameId}` : '/gameplay/games'}
-          className="text-text-theme-secondary hover:text-text-theme-primary touch-target rounded-control flex flex-shrink-0 items-center justify-center transition-colors"
-          aria-label="Back to Game Details"
-        >
-          <AppIcon name="arrow-left" />
-        </Link>
+        {back ?? (
+          <Link
+            href={gameId ? `/gameplay/games/${gameId}` : '/gameplay/games'}
+            className="text-text-theme-secondary hover:text-text-theme-primary touch-target rounded-control flex flex-shrink-0 items-center justify-center transition-colors"
+            title="Back to Game Details"
+            aria-label="Back to Game Details"
+          >
+            <AppIcon name="arrow-left" />
+          </Link>
+        )}
         <div className="flex min-w-0 flex-col sm:flex-row sm:items-center sm:gap-4">
-          <h1
-            className="text-text-theme-primary text-card truncate leading-tight"
+          <Heading
+            className="text-text-theme-primary sm:text-card truncate text-sm leading-tight"
             data-testid="replay-title"
           >
-            Game Replay
-          </h1>
+            {title ?? 'Game Replay'}
+          </Heading>
           {replaySourceLabel !== null && (
             <span
               className="bg-accent/20 text-accent hidden flex-shrink-0 rounded-full px-2 py-0.5 text-xs font-normal whitespace-nowrap sm:inline"
@@ -90,16 +120,18 @@ export function ReplayHeader({
               {replaySourceLabel}
             </span>
           )}
-          <span
-            className="text-text-theme-muted truncate text-xs whitespace-nowrap sm:text-sm"
-            data-testid="replay-event-count"
-          >
-            {plural(replay.totalEvents, 'event')}
-          </span>
+          {!showingEvent && (
+            <span
+              className="text-text-theme-muted truncate text-xs whitespace-nowrap sm:text-sm"
+              data-testid="replay-event-count"
+            >
+              {counter ?? plural(replay.totalEvents, 'event')}
+            </span>
+          )}
         </div>
       </div>
 
-      <div className="flex flex-shrink-0 items-center gap-1 sm:gap-3">
+      <div className="flex shrink-0 items-center sm:gap-3">
         <ReplaySpeedSelector
           speed={replay.speed}
           onSpeedChange={replay.setSpeed}
@@ -107,11 +139,7 @@ export function ReplayHeader({
         <button
           type="button"
           onClick={onToggleKeyboardHelp}
-          className={`touch-target rounded-control flex items-center justify-center transition-colors ${
-            showKeyboardHelp
-              ? 'bg-accent/20 text-accent'
-              : 'text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised'
-          }`}
+          className={headerToolClass(showKeyboardHelp)}
           title="Keyboard Shortcuts (?)"
           aria-label="Show Keyboard Shortcuts"
           aria-expanded={showKeyboardHelp}
@@ -121,15 +149,12 @@ export function ReplayHeader({
         {onOpenDetails && (
           <button
             type="button"
+            ref={detailsRef}
             onClick={onOpenDetails}
-            className={`touch-target rounded-control flex items-center justify-center transition-colors ${
-              detailsOpen
-                ? 'bg-accent/20 text-accent'
-                : 'text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised'
-            }`}
+            className={headerToolClass(detailsOpen)}
             title="Replay Details"
             aria-label="Replay Details"
-            aria-haspopup="dialog"
+            aria-haspopup={compact ? 'dialog' : undefined}
             aria-expanded={detailsOpen}
             data-testid="replay-details-toggle"
           >
@@ -141,6 +166,6 @@ export function ReplayHeader({
           </button>
         )}
       </div>
-    </div>
+    </BattleWindow>
   );
 }

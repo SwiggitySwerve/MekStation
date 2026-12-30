@@ -48,6 +48,7 @@ import {
   type IGameUnit,
 } from '@/types/gameplay';
 import { MEK_AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
+import { plural } from '@/utils/formatting/plural';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
@@ -539,14 +540,17 @@ describe('fix-battle-phase-progression Task Group 2', () => {
       const reason = screen.getByTestId('sp-advance-phase-button-reasons');
       expect(reason.textContent).toMatch(/\S/);
       expect(status).toHaveAccessibleDescription(reason.textContent!);
-      // The same pill opens the turn order with both forces.
+      // The opponent still owes a move. The completed ally stays under its side.
       fireEvent.click(status);
       expect(status).toHaveAttribute('aria-expanded', 'true');
       const order = screen.getByTestId('compact-panel');
       expect(order).toHaveAttribute('data-battle-panel', 'roster');
-      for (const id of ['atlas-as7-d', 'marauder-mad-3r']) {
-        expect(within(order).getByTestId('rail-unit-' + id)).toBeVisible();
-      }
+      const roster = within(order);
+      expect(roster.getByTestId('rail-unit-marauder-mad-3r')).toBeVisible();
+      expect(roster.queryByTestId('rail-unit-atlas-as7-d')).toBeNull();
+      fireEvent.click(roster.getByRole('button', { name: 'Allied 1' }));
+      expect(roster.getByTestId('rail-unit-atlas-as7-d')).toBeVisible();
+      expect(roster.queryByTestId('rail-unit-marauder-mad-3r')).toBeNull();
       fireEvent.click(status);
       expect(order).not.toHaveAttribute('data-battle-panel');
       act(() => useGameplayStore.getState().runAITurn('marauder-mad-3r'));
@@ -592,7 +596,9 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         expectSharedBattle(width);
         const panel = screen.getByTestId('compact-panel');
         const explanation = () =>
-          within(panel).getByText(/Evading units cannot attack.*Pass/);
+          within(screen.getByTestId('compact-panel')).getByText(
+            /Evading units cannot attack.*Pass/,
+          );
         const melee = phase === GamePhase.PhysicalAttack;
         // Shooting has no Orders sheet. Melee keeps one that says why.
         if (melee) {
@@ -606,7 +612,10 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         if (width === WIDE) {
           const status = screen.getByTestId('compact-status');
           fireEvent.click(status);
-          expect(panel).toHaveAttribute('data-battle-panel', 'roster');
+          expect(screen.getByTestId('compact-panel')).toHaveAttribute(
+            'data-battle-panel',
+            'roster',
+          );
           expect(explanation()).toBeVisible();
           fireEvent.click(status);
           expect(panel).not.toHaveAttribute('data-battle-panel');
@@ -676,9 +685,10 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         ).toBeNull();
 
         // Every weapon that reaches the picked enemy is ordered with it.
+        fireEvent.click(screen.getByTestId('target-list-toggle'));
         fireEvent.click(
           within(screen.getByTestId('compact-targets')).getByRole('button', {
-            name: /Target 1,/,
+            name: /^Marauder,/,
           }),
         );
         const ordered = useGameplayStore.getState().attackIntent.assignments;
@@ -689,15 +699,14 @@ describe('fix-battle-phase-progression Task Group 2', () => {
             .getSession()
             .events.some((e) => e.type === GameEventType.AttackDeclared),
         ).toBe(false);
-        if (width === PHONE) {
+        {
           expect(
             screen.getByTestId('compact-shot-modifiers'),
           ).not.toBeVisible();
           fireEvent.click(screen.getByTestId('shot-details'));
         }
         expect(screen.getByTestId('compact-shot-modifiers')).toBeVisible();
-        if (width === PHONE)
-          fireEvent.click(screen.getByTestId('compact-menu'));
+        fireEvent.click(screen.getByTestId('compact-panel-close'));
         // Only the chosen mount's preview belongs on the board. The full
         // loadout's range and damage badges would cover its target number.
         expect(screen.getByTestId('cover-shot-preview-need')).toBeVisible();
@@ -743,7 +752,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         });
         expect(host.getState().phase).not.toBe(GamePhase.WeaponAttack);
         const review = screen.getByRole('button', {
-          name: /^Review \d+ shots$/,
+          name: `Review ${plural(ordered.length, 'shot')}`,
         });
         expect(controls).toContainElement(review);
         expect(review).toHaveAttribute('aria-expanded', 'false');
@@ -757,7 +766,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         expect(within(results).getByTestId('shot-outcome')).toBeVisible();
         expect(
           within(results).getByTestId('shooting-review-position'),
-        ).toHaveTextContent(/^1 of \d+$/);
+        ).toHaveTextContent(new RegExp(`^1 of ${ordered.length}$`));
         expect(results).toHaveTextContent(/Atlas/);
         expect(screen.queryByRole('dialog')).toBeNull();
         fireEvent.click(review);
@@ -785,7 +794,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
     expect(advanced?.currentState.firstMover).toBeDefined();
     expect(screen.getByTestId('phase-name')).toHaveTextContent('Movement');
     expect(screen.getByTestId('compact-status').title).toMatch(
-      /^Your side goes first/,
+      /^Round 1\nYour side goes first/,
     );
     expect(screen.getByTestId('rail-unit-atlas-as7-d')).toBeInTheDocument();
     expect(screen.getByTestId('rail-unit-marauder-mad-3r')).toBeInTheDocument();
@@ -849,7 +858,11 @@ describe('fix-battle-phase-progression Task Group 2', () => {
     renderAdoptedSession(interactiveSession, 'gm');
 
     expect(interactiveSession.getState().phase).toBe(GamePhase.Initiative);
-    fireEvent.click(screen.getByTestId('command-btn-gm.advance-phase'));
+    const advance = screen.getByTestId('command-btn-gm.advance-phase');
+    // The first mover is already known, so this starts movement.
+    expect(interactiveSession.getState().firstMover).toBeDefined();
+    expect(advance.querySelector('[data-icon-name="movement"]')).toBeVisible();
+    fireEvent.click(advance);
 
     expect(screen.getByTestId('gm-intervention-confirmation')).toBeVisible();
     fireEvent.click(screen.getByTestId('gm-intervention-approve'));

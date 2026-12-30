@@ -1,11 +1,20 @@
+import { act } from '@testing-library/react';
+
 import type { IHexTerrain, ILocomotionLeg } from '@/types/gameplay';
 
-import { Facing, GamePhase, MovementType, TerrainType } from '@/types/gameplay';
+import {
+  Facing,
+  GamePhase,
+  MovementType,
+  TerrainType,
+  TokenUnitType,
+} from '@/types/gameplay';
 
 import {
   fireEvent,
   GameSide,
   HexMapDisplay,
+  makeAerospaceCombatState,
   makeCombatState,
   makeToken,
   render,
@@ -52,6 +61,42 @@ const visible = (key: string) => screen.queryByTestId('sight-hex-' + key);
 const area = () => screen.getByTestId('los-area');
 
 describe('Sight while plotting a move', () => {
+  it('outlines the front arc once in flight and restores cell colours on landing', async () => {
+    const flight = (altitude: number) => (
+      <HexMapDisplay
+        {...props}
+        tokens={[{ ...pilot, unitType: TokenUnitType.Aerospace, altitude }]}
+        combatState={{
+          ...makeCombatState({
+            pilot: {
+              side: GameSide.Player,
+              position: start,
+              combatState: {
+                kind: 'aero',
+                state: makeAerospaceCombatState(altitude),
+              },
+            },
+          }),
+          phase: GamePhase.Movement,
+        }}
+      />
+    );
+    const view = render(flight(5));
+    expect(
+      screen
+        .getByTestId('front-arc-edge')
+        .querySelector('path')
+        ?.getAttribute('d'),
+    ).toMatch(/^M/);
+    expect(screen.queryAllByTestId(/^firing-arc-fill-/)).toHaveLength(0);
+    expect(
+      screen.getAllByTestId(/^firing-arc-shape-front-/).length,
+    ).toBeGreaterThan(0);
+    await act(async () => view.rerender(flight(0)));
+    expect(screen.queryByTestId('front-arc-edge')).toBeNull();
+    expect(screen.getByTestId('firing-arc-fill-0,-1')).toBeInTheDocument();
+  });
+
   it('shows clear and partial areas without an aim tap, leaves blocked ground blank and never pins a line', () => {
     const click = jest.fn();
     render(<HexMapDisplay {...props} onHexClick={click} />);

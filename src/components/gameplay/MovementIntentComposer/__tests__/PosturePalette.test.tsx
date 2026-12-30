@@ -123,6 +123,8 @@ describe('PosturePalette', () => {
     const chosen = screen.getByRole('button', { name: 'Hull Down, 2 MP' });
     expect(chosen).toBeEnabled();
     expect(chosen).toHaveAttribute('aria-pressed', 'true');
+    expect(chosen).toHaveClass('focus-visible:ring-tactical-text-strong');
+    expect(chosen.className).not.toContain('tactical-primary');
     const other = screen.getByRole('button', { name: 'Go Prone, 1 MP' });
     expect(other).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(chosen);

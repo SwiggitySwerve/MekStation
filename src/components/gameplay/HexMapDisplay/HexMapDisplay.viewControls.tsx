@@ -146,7 +146,7 @@ export function CameraRotationControls({
         // Phones under 360px drop the compass so both turns, zoom and reset
         // fit beside one whole scroll-strip control; the turn buttons'
         // labels still carry the heading.
-        className={`text-tactical-text-muted pointer-events-none items-center justify-center gap-1 text-center text-[10px] font-semibold tracking-wide tabular-nums lg:col-span-2 ${tabletop ? 'hidden px-1 min-[360px]:flex' : 'hidden lg:flex'}`}
+        className={`text-tactical-text-muted pointer-events-none items-center justify-center gap-1 text-center text-xs font-semibold tracking-wide tabular-nums lg:col-span-2 ${tabletop ? 'hidden px-1 min-[360px]:flex' : 'hidden lg:flex'}`}
         role="img"
         aria-label={`${cameraTitle} camera heading ${degrees} degrees`}
         data-testid="isometric-rotation-heading"
@@ -168,7 +168,7 @@ export function CameraRotationControls({
         data-control-tone="idle"
         {...isometricCameraControlAttributes(step, 'left')}
       >
-        <AppIcon name="rotate-left" />
+        <AppIcon name="turn-map-left" />
       </button>
       <button
         type="button"
@@ -180,7 +180,7 @@ export function CameraRotationControls({
         data-control-tone="idle"
         {...isometricCameraControlAttributes(step, 'right')}
       >
-        <AppIcon name="rotate-right" />
+        <AppIcon name="turn-map-right" />
       </button>
     </div>
   );
@@ -197,10 +197,15 @@ const TOOLBAR_ZOOM_STEP = 1.2;
 export function ZoomButtons({
   interaction,
   withReset = true,
-}: {
-  readonly interaction: MapInteractionState;
-  readonly withReset?: boolean;
-}): React.ReactElement {
+}:
+  | {
+      readonly interaction: Pick<MapInteractionState, 'zoomBy'>;
+      readonly withReset: false;
+    }
+  | {
+      readonly interaction: MapInteractionState;
+      readonly withReset?: true;
+    }): React.ReactElement {
   return (
     <>
       <button
@@ -225,7 +230,9 @@ export function ZoomButtons({
       >
         <AppIcon name="zoom-out" />
       </button>
-      {withReset && <ResetViewButton interaction={interaction} />}
+      {withReset && 'resetView' in interaction && (
+        <ResetViewButton interaction={interaction} />
+      )}
     </>
   );
 }
@@ -242,13 +249,13 @@ export function ResetViewButton({
       type="button"
       onClick={interaction.resetView}
       className={controlButtonClass('idle', extraClass)}
-      title="Reset view"
+      title="Reset View"
       aria-label="Reset map view"
       data-testid="reset-view-btn"
       data-control-tone="idle"
     >
       <AppIcon name="reset-view" />
-      {extraClass && <span aria-hidden="true">Reset view</span>}
+      {extraClass && <span aria-hidden="true">Reset View</span>}
     </button>
   );
 }

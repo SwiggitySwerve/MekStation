@@ -18,8 +18,9 @@ import { useSharedReplayPlayer } from '@/hooks/replay';
 import { BattleLogRow } from '../battleLog/BattleLogRow';
 import { replayLog } from '../battleLog/replayLogRows';
 import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
-import { panelClass, unitNames } from '../soloUnitDisplay';
+import { unitNames } from '../soloUnitDisplay';
 import { NoValue, pilotColumn } from './SoloBattleReview.sections';
+import { panelClass } from './soloReportStyles';
 import { reviewUnitRows, sideLabel } from './soloReviewModel';
 
 export interface ISoloBattleReplayProps {

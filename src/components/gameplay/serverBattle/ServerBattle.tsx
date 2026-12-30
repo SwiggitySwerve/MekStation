@@ -18,6 +18,7 @@ import {
   hasPendingActivation,
   projectActiveUnitId,
 } from '@/hooks/gameplay/phaseQueueProjection';
+import { activeSideFromSession } from '@/lib/multiplayer/turnOwnership';
 import { BattleDraftContext } from '@/stores/useGameplayStore';
 import { deriveSupplementalDisplayData } from '@/stores/useGameplayStore.session';
 import {
@@ -46,7 +47,7 @@ import type { IFreeOrder } from './useFreeOrder';
 import { useGameMovementPlanning } from '../battleMovement/useGameMovementPlanning';
 import { GameplayLayout } from '../GameplayLayout';
 import { lobbyPilotNames } from '../pilotDisplayName';
-import { advanceIcon, advanceLabel } from '../turnSequence/turnPresentation';
+import { playerPhaseAction } from '../turnSequence/turnPresentation';
 import { useServerMelee } from './useServerMelee';
 import { serverOrderKey, useServerOrders } from './useServerOrders';
 
@@ -60,6 +61,7 @@ export interface IServerBattleProps {
   readonly gate: CommandAvailability;
   readonly commandedBy?: IServerBattleControls['commandedBy'];
   readonly sideNames?: IServerBattleControls['sideNames'];
+  readonly result?: IServerBattleControls['result'];
   readonly opponentName?: IServerBattleControls['opponentName'];
   /**
    * The player picks the unit, in a hosted match from before units took turns.
@@ -204,7 +206,8 @@ function ProjectedBattle({
   waitingFor,
   commandedBy,
   sideNames,
-  opponentName,
+  result,
+  opponentName: soleOpponent,
   viewerId,
   mode,
   paused,
@@ -297,12 +300,18 @@ function ProjectedBattle({
   const active = state.status === GameStatus.Active;
   const allowed = active && gate.available && inSync;
   const waiting = opponent && !onOpponent;
-  // Rolling initiative also opens the movement phase in an old battle.
-  const rolls = !state.sequencedTurns && state.phase === GamePhase.Initiative;
-  const phaseEnd = {
-    label: rolls ? 'Roll Initiative' : advanceLabel(state),
-    icon: rolls ? ('roll' as const) : advanceIcon(state),
-  };
+  // The visible label, tooltip and spoken announcement use the same public
+  // name. A fogged turn may name the side without identifying its unit.
+  const activeSide =
+    waiting && !waitingFor && !soleOpponent && sideNames
+      ? activeSideFromSession(session)
+      : null;
+  const opponentName =
+    soleOpponent ??
+    (activeSide && activeSide !== playerSide
+      ? sideNames?.[activeSide]
+      : undefined);
+  const phaseEnd = playerPhaseAction(state);
   const advance =
     !active || actor || winner || watching
       ? undefined
@@ -354,6 +363,7 @@ function ProjectedBattle({
         viewerId,
         commandedBy,
         sideNames,
+        result,
         opponentName,
         paused,
         answering,

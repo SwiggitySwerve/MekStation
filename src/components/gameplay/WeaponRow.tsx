@@ -64,6 +64,7 @@ function InlineAmmoCounter({
   const low =
     max !== undefined && max > 0 && weapon.ammoRemaining / max <= 0.25;
   const empty = weapon.ammoRemaining === 0;
+  const capacity = max !== undefined ? `/${max}` : '';
   const color = empty
     ? 'text-tactical-danger'
     : low
@@ -71,12 +72,14 @@ function InlineAmmoCounter({
       : 'text-tactical-text';
   return (
     <span
+      role="img"
+      aria-label={`Ammo ${weapon.ammoRemaining}${capacity}`}
       className={`${color} text-xs`}
       data-testid={`weapon-ammo-${weapon.id}`}
       data-ammo-low={low || empty}
     >
       <LogSign icon="ammo" word="Ammo" title="Ammo" /> {weapon.ammoRemaining}
-      {max !== undefined ? `/${max}` : ''}
+      {capacity && <span data-ammo-capacity>{capacity}</span>}
     </span>
   );
 }
@@ -92,7 +95,7 @@ function WeaponStatusBadges({
     <>
       {weapon.destroyed && (
         <span
-          className="border-tactical-danger/50 bg-tactical-danger/15 text-tactical-danger rounded-sm border px-1.5 py-px text-[10px] font-semibold tracking-wide uppercase"
+          className={`${styles.status} border-tactical-danger/50 bg-tactical-danger/15 text-tactical-danger rounded-tag border px-2 py-px text-xs font-semibold tracking-wide uppercase`}
           data-testid={`weapon-destroyed-${weapon.id}`}
         >
           Destroyed
@@ -100,7 +103,7 @@ function WeaponStatusBadges({
       )}
       {weapon.jammed && !weapon.destroyed && (
         <span
-          className="border-tactical-primary/50 bg-tactical-primary/15 text-tactical-primary rounded-sm border px-1.5 py-px text-[10px] font-semibold tracking-wide uppercase"
+          className={`${styles.status} border-tactical-primary/50 bg-tactical-primary/15 text-tactical-primary rounded-tag border px-2 py-px text-xs font-semibold tracking-wide uppercase`}
           data-testid={`weapon-jammed-${weapon.id}`}
         >
           Jammed
@@ -116,14 +119,20 @@ export function WeaponRow({
   names,
 }: WeaponRowProps): React.ReactElement {
   const name =
-    names === 'compact' ? weaponDisplayName(weapon.name) : weapon.name;
-  const rowClasses = weapon.destroyed
-    ? 'opacity-50'
-    : weapon.jammed
-      ? 'opacity-70'
-      : weapon.firedThisTurn
-        ? 'bg-tactical-primary/[0.08]'
-        : '';
+    names === 'compact'
+      ? weaponDisplayName(
+          weapon.name,
+          weapon.ammoRemaining === undefined ? undefined : 'with-ammo',
+        )
+      : weapon.name;
+  const rowClasses =
+    !names && weapon.destroyed
+      ? 'opacity-50'
+      : !names && weapon.jammed
+        ? 'opacity-70'
+        : weapon.firedThisTurn && !weapon.destroyed && !weapon.jammed
+          ? 'bg-tactical-primary/[0.08]'
+          : '';
   const strike = weapon.destroyed ? 'line-through' : '';
   const sheets = mapSheetRangeText(weapon.id, weapon.name);
 
@@ -134,18 +143,23 @@ export function WeaponRow({
       data-testid={`weapon-row-${weapon.id}`}
       data-destroyed={weapon.destroyed}
       data-jammed={weapon.jammed ?? false}
+      data-map-sheets={sheets ? true : undefined}
     >
       <div role="rowheader" className={styles.identity}>
-        <span
-          className={`font-semibold ${strike}`}
-          data-testid={`weapon-name-${weapon.id}`}
-          title={name === weapon.name ? undefined : weapon.name}
-          aria-hidden={name !== weapon.name || undefined}
-        >
-          {name}
+        <span className={styles.designation}>
+          <span
+            className={`font-semibold ${strike}`}
+            data-testid={`weapon-name-${weapon.id}`}
+            title={name === weapon.name ? undefined : weapon.name}
+            aria-hidden={name !== weapon.name || undefined}
+          >
+            {name}
+          </span>
+          {name !== weapon.name && (
+            <span className="sr-only">{weapon.name}</span>
+          )}
+          <WeaponStatusBadges weapon={weapon} />
         </span>
-        {name !== weapon.name && <span className="sr-only">{weapon.name}</span>}
-        <WeaponStatusBadges weapon={weapon} />
         <InlineAmmoCounter weapon={weapon} />
       </div>
       <WeaponLocation

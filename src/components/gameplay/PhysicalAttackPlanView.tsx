@@ -48,23 +48,17 @@ export function PhysicalAttackPlanView({
   );
   return (
     <section
-      className="bg-surface-base border-border-theme-subtle flex flex-col gap-3 border-t p-3"
+      className="flex min-w-0 flex-col text-sm"
       aria-label="Physical attack planning"
       data-testid="physical-attack-panel"
     >
-      <header
-        data-attack-chosen={(!isSquad && !!selectedTargetId) || undefined}
-      >
-        <h3 className="text-text-theme-primary text-sm font-semibold">
-          Physical Attacks
-        </h3>
-        {meleeTargets.length > 0 && !(isSquad && sharesHex) && (
-          <p className="text-text-theme-muted text-xs">
-            {isSquad
-              ? "A leg attack needs a 'Mech in this squad's own hex. Move into its hex first."
-              : selectedTargetId
-                ? 'Choose an attack.'
-                : 'Tap a target below, then an attack.'}
+      <header>
+        <h3 className="sr-only">Physical Attacks</h3>
+        {isSquad && meleeTargets.length > 0 && !sharesHex && (
+          <p className="px-2 py-1 text-xs">
+            {
+              "A leg attack needs a 'Mech in this squad's own hex. Move into its hex first."
+            }
           </p>
         )}
       </header>
@@ -77,12 +71,14 @@ export function PhysicalAttackPlanView({
         {announcement}
       </p>
       {notices}
-      <PhysicalAttackTargetList
-        meleeTargets={meleeTargets}
-        selectedTargetId={selectedTargetId}
-        onSelectTarget={onSelectTarget}
-        eligibleCount={rows.hasTarget ? eligibleCount : 0}
-      />
+      {!rows.preview && (
+        <PhysicalAttackTargetList
+          meleeTargets={meleeTargets}
+          selectedTargetId={selectedTargetId}
+          onSelectTarget={onSelectTarget}
+          eligibleCount={rows.hasTarget ? eligibleCount : 0}
+        />
+      )}
       {targetOptions}
       <PhysicalAttackOptionList {...rows} />
       {children}

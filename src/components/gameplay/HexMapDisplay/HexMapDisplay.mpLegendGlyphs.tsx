@@ -85,19 +85,7 @@ export function TileGlyph({
       {hatch?.paths.map((d) => (
         <path key={d} data-hatch="" d={d} stroke={hatch.colour} />
       ))}
-      {chevronOffsets(chevrons).map((dx) => (
-        <path
-          key={dx}
-          data-chevron=""
-          d={CHEVRON_PATH}
-          transform={`translate(${8 + dx * KEY_CHEVRON_SCALE} 6) scale(${KEY_CHEVRON_SCALE})`}
-          fill="none"
-          stroke={INK}
-          strokeWidth={1.4 / KEY_CHEVRON_SCALE}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      ))}
+      <Chevrons count={chevrons} x={8} y={6} />
     </Glyph>
   );
 }
@@ -110,12 +98,20 @@ export function bandEdgeFor(tile: ILegendTile): string | undefined {
 /** The fine dark contour drawn where the target modifier steps up, keyed
  * with the generic "+N" its marks carry. Values come from the map itself
  * (shared TMM brackets), so the key repeats no thresholds. Visually hidden
- * on phones, where the map's own +N marks carry the meaning. */
-export function EvasionKeyItem(): React.ReactElement {
+ * on phones except in the key the player opened. Where the key
+ * lists the map's own +N mark, this names the line alone, so the two do not
+ * read as one mark. */
+export function EvasionKeyItem({
+  inMapKey,
+  markListed = false,
+}: {
+  readonly inMapKey?: boolean;
+  readonly markListed?: boolean;
+}): React.ReactElement {
   const contour = 'M2 9L6 1L10 9';
   return (
     <span
-      className="sr-only flex items-center gap-1 sm:not-sr-only"
+      className={`flex items-center gap-1 ${inMapKey ? '' : 'sr-only sm:not-sr-only'}`}
       data-testid="mp-legend-evasion"
       aria-label="Evasion threshold: fine black contour; +N target modifier counted from the start hex"
     >
@@ -131,10 +127,16 @@ export function EvasionKeyItem(): React.ReactElement {
           <path data-contour="" d={contour} stroke={INK} strokeWidth={1.25} />
         </g>
       </Glyph>
-      <span aria-hidden="true" className="font-semibold">
-        +N
-      </span>
-      <span aria-hidden="true">from start</span>
+      {markListed ? (
+        <span aria-hidden="true">Evasion Line From Start</span>
+      ) : (
+        <>
+          <span aria-hidden="true" className="font-semibold">
+            +N
+          </span>
+          <span aria-hidden="true">from start</span>
+        </>
+      )}
     </span>
   );
 }
@@ -160,7 +162,7 @@ function RouteGlyph({
   } as const;
   return (
     <span
-      className="flex items-center"
+      className="flex items-center gap-1"
       data-testid={`mp-legend-route-${state}`}
       data-state={state}
       data-motion={flowing ? 'flow' : 'static'}
@@ -203,25 +205,30 @@ function RouteGlyph({
           strokeDasharray={locked ? undefined : '1.5 1.25'}
         />
       </Glyph>
+      <span aria-hidden="true">{locked ? 'Locked' : 'Pending'}</span>
     </span>
   );
 }
 
-/** Pending vs locked routes; visually hidden below md so the key stays a
- * compact strip on phones (the arrows carry their own labels). */
-export function RouteKeyItem(): React.ReactElement {
+/** The opened map key wraps between routes. On the board itself, the
+ * arrows carry their own labels on small screens. */
+export function RouteKeyItem({
+  inMapKey,
+}: {
+  readonly inMapKey?: boolean;
+}): React.ReactElement {
   const still = usePrefersReducedMotion();
   return (
     <span
-      className="sr-only flex items-center gap-1 md:not-sr-only"
+      className={
+        inMapKey ? 'contents' : 'sr-only flex items-center gap-1 md:not-sr-only'
+      }
       data-testid="mp-legend-route"
       role="group"
       aria-label="Route state"
     >
       <RouteGlyph locked={false} still={still} />
-      <span aria-hidden="true">Pending</span>
       <RouteGlyph locked still={still} />
-      <span aria-hidden="true">Locked</span>
     </span>
   );
 }
@@ -244,11 +251,39 @@ const ZONES = {
   },
 };
 
-/** One hex of the zone, in the colours the map mixes for it. */
+/** The route chevrons of a gait, centred on a key tile. */
+function Chevrons({
+  count,
+  x,
+  y,
+}: {
+  readonly count: number;
+  readonly x: number;
+  readonly y: number;
+}): React.ReactNode {
+  return chevronOffsets(count).map((dx) => (
+    <path
+      key={dx}
+      data-chevron=""
+      d={CHEVRON_PATH}
+      transform={`translate(${x + dx * KEY_CHEVRON_SCALE} ${y}) scale(${KEY_CHEVRON_SCALE})`}
+      fill="none"
+      stroke={INK}
+      strokeWidth={1.4 / KEY_CHEVRON_SCALE}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  ));
+}
+
+/** One hex of the zone, in the colours the map mixes for it, with the
+ * chevrons its routes carry. */
 export function ZoneSwatch({
   zone,
+  chevrons,
 }: {
   readonly zone: keyof typeof ZONES;
+  readonly chevrons: number;
 }): React.ReactElement {
   const { movement } = useMapFillStrengths();
   const { fill, back, edge, dash } = ZONES[zone];
@@ -264,6 +299,7 @@ export function ZoneSwatch({
     >
       <path d={outline} fill={OPEN_GROUND} stroke={back} strokeWidth={2.5} />
       <path
+        data-band=""
         d={outline}
         fill={fill}
         fillOpacity={movement}
@@ -271,6 +307,7 @@ export function ZoneSwatch({
         strokeWidth={2}
         strokeDasharray={dash}
       />
+      <Chevrons count={chevrons} x={0} y={0} />
     </svg>
   );
 }

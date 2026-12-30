@@ -208,7 +208,9 @@ describe('watching a co-op mission without a side', () => {
     }
     openMatchDetails();
     expect(screen.queryByTestId('game-master-reveal')).toBeNull();
-    expect(screen.queryByText('Correct a Value')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Correct a Value' }),
+    ).toBeNull();
     expect(screen.queryByTestId('concede-button')).toBeNull();
   });
 

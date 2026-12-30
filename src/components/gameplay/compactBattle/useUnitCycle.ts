@@ -6,7 +6,7 @@ export interface IUnitCycle {
   readonly swipe: React.ButtonHTMLAttributes<HTMLButtonElement>;
 }
 
-/** Both name buttons use the same wrapping order, pointer capture and tap
+/** Swiping the unit name cycles allies with pointer capture and tap
  * suppression. The caller supplies only the units this viewer may choose. */
 export function useUnitCycle(
   units: readonly { readonly id: string }[],

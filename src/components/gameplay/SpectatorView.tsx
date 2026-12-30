@@ -1,159 +1,147 @@
-/**
- * Spectator View Component
- * AI-vs-AI battle viewer with playback controls.
- * Both sides are controlled by BotPlayer; the user watches with play/pause/speed/step controls.
- */
-
 import Head from 'next/head';
 import Link from 'next/link';
-import { useMemo } from 'react';
+import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { GameStatus } from '@/types/gameplay';
 
-import { BattleSidesProvider } from './battleSidesContext';
-import { ElectedSpottersProvider } from './ElectedSpotters';
-import { HexMapDisplay } from './HexMapDisplay/HexMapDisplay';
+import type { GameplayLayoutProps } from './GameplayLayout.types';
+
 import {
-  buildSpectatorTokens,
-  buildUnitInfoLookup,
-  terrainForInteractiveSession,
-} from './SpectatorView.logic';
-import {
-  PlaybackControls,
-  UnitRoster,
-  ResultsOverlay,
-} from './SpectatorViewPanels';
-import { shownBattleGoal } from './turnSequence/shownBattleGoal';
+  BattlePlayback,
+  SpectatorControls,
+} from './compactBattle/BattlePlayback';
+import { BattleWindow } from './compactBattle/BattleWindow';
+import { ComputerDamageContext } from './DamageFloater';
+import { GameplayLayout } from './GameplayLayout';
 import { useSpectatorPlayback } from './useSpectatorPlayback';
 
-export function SpectatorView(): React.ReactElement {
+const observe = () => {};
+const speeds = [1, 2, 4] as const;
+
+/** Reserve the transport on the map like the other battle controls. Both sides are driven by
+ * stepSpectatorTurn and only the camera and record sheets take player input. */
+export function SpectatorView({
+  unitWeapons,
+}: Required<Pick<GameplayLayoutProps, 'unitWeapons'>>): React.ReactElement {
   const session = useGameplaySelector((s) => s.session);
   const interactiveSession = useGameplaySelector((s) => s.interactiveSession);
-  const spectatorMode = useGameplaySelector((s) => s.spectatorMode);
-
+  const mode = useGameplaySelector((s) => s.spectatorMode);
+  const maxArmor = useGameplaySelector((s) => s.maxArmor);
+  const maxStructure = useGameplaySelector((s) => s.maxStructure);
+  const heatSinks = useGameplaySelector((s) => s.heatSinks);
+  const pilotNames = useGameplaySelector((s) => s.pilotNames);
+  const unitSpas = useGameplaySelector((s) => s.unitSpas);
+  const completed = session?.currentState.status === GameStatus.Completed;
   const {
     playing,
     speed,
     gameOver,
     handleTogglePlay,
-    handleStepForward,
     handleSetSpeed,
+    handleStepForward,
   } = useSpectatorPlayback({
-    interactiveSession,
-    initialPlaying: spectatorMode?.playing ?? true,
-    initialSpeed: spectatorMode?.speed ?? 1,
+    interactiveSession: completed ? null : interactiveSession,
+    initialPlaying: mode?.playing ?? true,
+    initialSpeed: mode?.speed ?? 1,
   });
-
-  const unitInfoLookup = useMemo(() => {
-    return buildUnitInfoLookup(session);
-  }, [session]);
-
-  const tokens = useMemo(() => {
-    return buildSpectatorTokens(session, unitInfoLookup);
-  }, [session, unitInfoLookup]);
-
-  const hexTerrain = useMemo(() => {
-    return terrainForInteractiveSession(interactiveSession);
-  }, [interactiveSession]);
-
-  if (!session || !interactiveSession) {
+  if (!session || !interactiveSession)
     return <LoadingState fullPage message="Preparing spectator mode..." />;
-  }
-
-  const goal = shownBattleGoal(
-    session.currentState,
-    session.config.turnLimit,
-    null,
+  const finished = gameOver || completed;
+  const controls = (
+    <BattleWindow
+      at="playback"
+      data-testid="spectator-controls"
+      role="group"
+      aria-label="AI vs AI playback"
+      data-map-fit-inset=""
+      className="absolute bottom-[max(4px,env(safe-area-inset-bottom))] left-1/2 z-30 flex w-fit -translate-x-1/2 items-center gap-2 whitespace-nowrap"
+    >
+      <Link
+        href="/gameplay/games"
+        title="Back to Games"
+        aria-label="Back to Games"
+        data-testid="spectator-back-btn"
+        className="grid size-11 place-items-center"
+      >
+        <AppIcon name="arrow-left" />
+      </Link>
+      <span className="text-sm font-semibold">AI vs AI</span>
+      {finished ? (
+        <Link
+          className="grid size-11 place-items-center"
+          href={'/gameplay/games/' + session.id + '/replay'}
+          aria-label="Watch Replay"
+          title="Watch Replay"
+          data-testid="spectator-replay-btn"
+        >
+          <AppIcon name="replay" />
+        </Link>
+      ) : (
+        <BattlePlayback
+          playing={playing}
+          toggle={{
+            label: playing ? 'Pause' : 'Play',
+            run: handleTogglePlay,
+            id: 'spectator-play-pause',
+          }}
+          next={{
+            label: 'Step Forward',
+            disabled: playing,
+            run: handleStepForward,
+            id: 'spectator-step',
+          }}
+        >
+          <select
+            aria-label="Playback Speed"
+            title="Playback Speed"
+            value={speed}
+            className="min-h-11 min-w-16 bg-transparent pr-6 pl-2 tabular-nums"
+            onChange={(event) => {
+              const value = speeds.find(
+                (s) => String(s) === event.currentTarget.value,
+              );
+              if (value) handleSetSpeed(value);
+            }}
+          >
+            {speeds.map((s) => (
+              <option key={s} value={s}>
+                {s}×
+              </option>
+            ))}
+          </select>
+        </BattlePlayback>
+      )}
+    </BattleWindow>
   );
   return (
-    <>
+    <main className="flex h-dvh min-h-0 flex-col" data-testid="spectator-view">
       <Head>
         <title>Spectator Mode - MekStation</title>
       </Head>
-
-      <BattleSidesProvider units={session.units}>
-        <ElectedSpottersProvider>
-          <div
-            className="bg-surface-deep relative flex h-screen flex-col"
-            data-testid="spectator-view"
-          >
-            <div className="border-border-theme bg-surface-base/90 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 backdrop-blur-sm">
-              <div className="flex items-center gap-3">
-                <Link
-                  href="/gameplay/games"
-                  className="text-text-theme-secondary transition-colors hover:text-white"
-                  aria-label="Back to games"
-                >
-                  <AppIcon name="arrow-left" />
-                </Link>
-                <div>
-                  <h1 className="text-sm font-semibold text-white">
-                    AI vs AI — Spectator Mode
-                  </h1>
-                </div>
-              </div>
-
-              <PlaybackControls
-                playing={playing}
-                speed={speed}
-                turn={session.currentState.turn}
-                phase={session.currentState.phase}
-                gameOver={gameOver}
-                onTogglePlay={handleTogglePlay}
-                onSetSpeed={handleSetSpeed}
-                onStepForward={handleStepForward}
-              />
-
-              <div
-                className="text-text-theme-secondary flex min-w-32 flex-col text-xs md:text-right"
-                title={goal.detail}
-              >
-                <span data-testid="battle-goal">{goal.label}</span>
-                {goal.standing && (
-                  <span
-                    className="font-semibold text-white"
-                    data-testid="battle-standing"
-                  >
-                    {goal.standing}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-1 flex-col overflow-hidden md:flex-row">
-              <div className="relative flex-1" data-testid="spectator-map">
-                <HexMapDisplay
-                  radius={session.config.mapRadius}
-                  tokens={tokens}
-                  hexTerrain={hexTerrain}
-                  objectives={session.currentState.objectives}
-                  mission={session.currentState.mission}
-                  spectator
-                  optionalRules={session.config.optionalRules}
-                  environmentalConditions={
-                    session.config.environmentalConditions
-                  }
-                  selectedHex={null}
-                  showCoordinates={false}
-                />
-
-                {gameOver && (
-                  <ResultsOverlay
-                    interactiveSession={interactiveSession}
-                    sessionId={session.id}
-                  />
-                )}
-              </div>
-
-              <div className="border-border-theme bg-surface-base/50 max-h-40 overflow-y-auto border-t md:max-h-none md:w-60 md:border-t-0 md:border-l">
-                <UnitRoster session={session} />
-              </div>
-            </div>
-          </div>
-        </ElectedSpottersProvider>
-      </BattleSidesProvider>
-    </>
+      <div className="min-h-0 min-w-0 flex-1" data-testid="spectator-map">
+        <SpectatorControls.Provider value={controls}>
+          <ComputerDamageContext.Provider value>
+            <GameplayLayout
+              session={session}
+              interactiveSession={interactiveSession}
+              unitWeapons={unitWeapons}
+              maxArmor={maxArmor}
+              maxStructure={maxStructure}
+              heatSinks={heatSinks}
+              pilotNames={pilotNames}
+              unitSpas={unitSpas}
+              shellMode="spectator"
+              isPlayerTurn={false}
+              selectedUnitId={null}
+              onUnitSelect={observe}
+              onAction={observe}
+            />
+          </ComputerDamageContext.Provider>
+        </SpectatorControls.Provider>
+      </div>
+    </main>
   );
 }

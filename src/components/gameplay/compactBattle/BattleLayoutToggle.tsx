@@ -7,8 +7,6 @@ import React, { useState } from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useTacticalViewport } from '@/hooks/gameplay/useTacticalViewport';
 
-import { battleStyles as styles } from './battleStyles';
-
 export interface IBattleLayoutToggle {
   readonly showNavigation: boolean;
   readonly toggle: () => void;
@@ -55,7 +53,6 @@ export function BattleLayoutToggle({
       type="button"
       onClick={control.toggle}
       data-testid="battle-layout-toggle"
-      className={styles.link}
       aria-label={label}
       title={label}
       aria-pressed={control.showNavigation}

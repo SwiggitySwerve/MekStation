@@ -242,7 +242,7 @@ export function vehicleCrewState(
     ...(motive.commanderHits > 0
       ? [flies ? 'Copilot Hit' : 'Commander Hit']
       : []),
-    ...(stunned > 0 ? [`Stunned, ${plural(stunned, 'Turn')}`] : []),
+    ...(stunned > 0 ? [`Stunned, ${plural(stunned, 'Round')}`] : []),
   ];
 }
 

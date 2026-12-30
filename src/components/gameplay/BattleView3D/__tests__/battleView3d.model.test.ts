@@ -6,6 +6,7 @@ import { WeightClass } from '@/types/enums/WeightClass';
 import { Facing, GameSide, TerrainType, TokenUnitType } from '@/types/gameplay';
 import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 
+import { orbitLabels } from '../../overlays/OrbitLabels';
 import {
   ACTIVE_TARGET_RING_COLOR,
   SECONDARY_TARGET_RING_COLOR,
@@ -14,11 +15,15 @@ import {
   buildBoard3D,
   buildTokens3D,
   fitCameraDistance,
+  inspectionDistance,
   headingToAzimuth,
   hexToWorld,
   LEVEL_HEIGHT,
   lockedTargetPulse,
   nearestHeading,
+  orbitFocus,
+  orbitFrame,
+  restingPolarAngle,
   PULSE_PERIOD_S,
   normaliseHeading,
   shortestTurn,
@@ -202,6 +207,30 @@ describe('buildTokens3D', () => {
     expect(actor.targetMark).toBeNull();
     expect(idle.isActive).toBe(false);
     expect(wreck.isActive).toBe(false);
+    const selected = { ...idle, isSelected: true };
+    expect(orbitFocus([selected, actor])).toBe(actor);
+    expect(orbitFocus([{ ...actor, dimmed: true }, selected])).toBe(selected);
+    expect(orbitFocus([wreck, { ...selected, dimmed: true }])).toBeUndefined();
+  });
+
+  it('opens higher over a portrait board without changing landscape framing', () => {
+    expect(restingPolarAngle(390 / 844)).toBeLessThan(0.65);
+    expect(restingPolarAngle(0.8)).toBeGreaterThan(restingPolarAngle(0.5));
+    expect(restingPolarAngle(1)).toBe(0.9);
+    expect(restingPolarAngle(16 / 9)).toBe(0.9);
+  });
+
+  it('repaints only the bodies when the same 3D board changes seats', () => {
+    const units = [
+      token({ unitId: 'host' }),
+      token({ unitId: 'guest', side: GameSide.Opponent }),
+    ];
+    const neutral = buildTokens3D(units, board);
+    const guest = buildTokens3D(units, board, undefined, GameSide.Opponent);
+    expect(guest).toEqual([
+      { ...neutral[0], bodyColour: HEX_COLORS.opponentToken },
+      { ...neutral[1], bodyColour: HEX_COLORS.playerToken },
+    ]);
   });
 
   it('gives untargeted units no ring; side is carried by the body', () => {
@@ -325,6 +354,53 @@ describe('buildTokens3D', () => {
     );
     expect(flagged.selectionRingColour).toBeNull();
     expect(projected.selectionRingColour).toBe('#f87171');
+  });
+
+  it('fits damage and the shutdown sign inside the Orbit plate', () => {
+    const tokens = [token({ unitId: 'seen', name: 'Atlas AS7-D' })];
+    const pieces = buildTokens3D(tokens, board);
+    const width = (shutdown: boolean, damage: string) =>
+      orbitLabels(
+        tokens,
+        pieces,
+        undefined,
+        board,
+        (s) => s.length * 10,
+        undefined,
+        new Map([
+          [
+            'seen',
+            {
+              shutdown,
+              damage,
+              killed: false,
+              structure: false,
+              unconscious: false,
+            },
+          ],
+        ]),
+      ).tags[0].width;
+    expect(width(false, '-12 LA') - width(false, '')).toBe(
+      ' -12 LA'.length * 10,
+    );
+    expect(width(true, '-12 LA')).toBeGreaterThan(width(false, '-12 LA'));
+  });
+
+  it('keeps hidden contacts out of Orbit names and same-side ordinals', () => {
+    const tokens = [
+      token({ unitId: 'seen', name: 'Atlas AS7-D', isActiveUnit: true }),
+      token({
+        unitId: 'lost',
+        name: 'Atlas AS7-D',
+        fogStatus: 'lastKnown',
+        lastKnownPosition: { q: 0, r: -1 },
+      }),
+    ];
+    const pieces = buildTokens3D(tokens, board);
+    const labels = orbitLabels(tokens, pieces, orbitFocus(pieces), board, null);
+    expect(labels.tags.map((tag) => [tag.name.full, tag.focused])).toEqual([
+      ['Atlas', true],
+    ]);
   });
 
   it('places last-known contacts at their last known position, dimmed', () => {
@@ -504,9 +580,120 @@ describe('camera headings', () => {
     expect(shortestTurn(Math.PI * 4, Math.PI / 3)).toBeCloseTo(Math.PI / 3);
   });
 
+  it.each([10, 22])(
+    'keeps the board of extent %i inside the horizontal field of view on a phone at any heading',
+    (extent) => {
+      const aspect = 390 / 844;
+      const halfAngle = Math.atan(aspect * Math.tan((20 * Math.PI) / 180));
+      expect(
+        fitCameraDistance(extent, aspect) * Math.sin(halfAngle),
+      ).toBeGreaterThanOrEqual(extent + 0.99);
+    },
+  );
+
+  it('keeps edge hexes visible without jumping when the viewport crosses square', () => {
+    const fits = [0.99, 1, 1.01].map((aspect) => fitCameraDistance(14, aspect));
+    expect(Math.max(...fits) - Math.min(...fits)).toBeLessThan(1);
+    expect(fits[1] * Math.sin(Math.PI / 9)).toBeGreaterThanOrEqual(14.99);
+  });
+
   it('fits the camera to the board size within bounds', () => {
-    expect(fitCameraDistance(0)).toBe(10);
-    expect(fitCameraDistance(20)).toBeCloseTo(44);
-    expect(fitCameraDistance(1000)).toBe(90);
+    expect(fitCameraDistance(0, 16 / 9)).toBe(10);
+    expect(fitCameraDistance(20, 16 / 9)).toBeCloseTo(44);
+    expect(fitCameraDistance(1000, 16 / 9)).toBe(90);
   });
 });
+
+it('moves closer on a tall phone only as far as a unit at the edge permits', () => {
+  const portrait = 390 / 844;
+  const fit = fitCameraDistance(10, portrait);
+  expect(inspectionDistance(10, 4, portrait)).toBeLessThan(fit);
+  expect(inspectionDistance(10, 9.99, portrait)).toBe(fit);
+  expect(inspectionDistance(10, 4, 1.6)).toBe(fitCameraDistance(10, 1.6));
+});
+
+it('fits the projected formation more closely down a phone than across it', () => {
+  const pieces = [
+    { x: -3, z: 7 },
+    { x: -3, z: -7 },
+  ];
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [568, 320],
+  ]) {
+    const frame = (azimuth: number) =>
+      orbitFrame(11, pieces, width, height, azimuth, true);
+    if (width < height) {
+      expect(frame(0).distance).toBeLessThan(
+        fitCameraDistance(11, width / height) * 0.7,
+      );
+      expect(frame(0).distance).toBeLessThan(frame(Math.PI / 2).distance);
+    }
+    expect(frame(0).center).toEqual({ x: -3, z: 0 });
+    for (let step = 0; step < 6; step++) {
+      const angle = headingToAzimuth(step);
+      const { distance, shift } = frame(angle);
+      for (const { z } of pieces) {
+        const depth =
+          distance -
+          z * Math.cos(angle) * Math.sin(restingPolarAngle(width / height));
+        const dx =
+          ((height / 2) * (-z * Math.sin(angle) - distance * shift)) /
+          (depth * Math.tan(Math.PI / 9));
+        expect(Math.abs(dx)).toBeLessThan(width / 2 - 16);
+      }
+    }
+  }
+  expect(orbitFrame(11, pieces, 1440, 900, 0, false).distance).toBe(
+    fitCameraDistance(11, 1.6),
+  );
+});
+
+it.each([
+  [320, 568],
+  [390, 844],
+  [568, 320],
+])(
+  'keeps every corner of both ground hexes inside a margin at all six headings on %i x %i',
+  (width, height) => {
+    const pieces = [
+      { x: -3, z: 7, baseY: 0 },
+      { x: -3, z: -7, baseY: 0.8 },
+    ];
+    const tilt = restingPolarAngle(width / height);
+    const focal = height / (2 * Math.tan(Math.PI / 9));
+    for (let step = 0; step < 6; step++) {
+      const angle = headingToAzimuth(step);
+      const { center, distance, shift, lift } = orbitFrame(
+        11,
+        pieces,
+        width,
+        height,
+        angle,
+        true,
+      );
+      for (const piece of pieces) {
+        for (let i = 0; i < 6; i++) {
+          const x = piece.x - center.x + Math.cos((Math.PI * i) / 3);
+          const z = piece.z - center.z + Math.sin((Math.PI * i) / 3);
+          const along = x * Math.sin(angle) + z * Math.cos(angle);
+          const depth =
+            distance - along * Math.sin(tilt) - piece.baseY * Math.cos(tilt);
+          const dx =
+            (focal *
+              (x * Math.cos(angle) - z * Math.sin(angle) - distance * shift)) /
+            depth;
+          const dy =
+            (focal *
+              (along * Math.cos(tilt) -
+                piece.baseY * Math.sin(tilt) -
+                distance * lift)) /
+            depth;
+          expect(Math.abs(dx)).toBeLessThanOrEqual(width / 2 - 12);
+          expect(Math.abs(dy)).toBeLessThanOrEqual(height / 2 - 12);
+        }
+      }
+    }
+  },
+);
