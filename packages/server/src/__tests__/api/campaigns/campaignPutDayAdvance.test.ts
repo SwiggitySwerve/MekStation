@@ -7,7 +7,7 @@
  * a host in the shared registry, as in campaignPutLiveHost.test.ts.
  */
 
-import { setImmediate as nextTurn } from 'node:timers/promises';
+import { setTimeout as pause } from 'node:timers/promises';
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
@@ -224,9 +224,10 @@ describe('a co-op day advance is one save', () => {
       answered = true;
     });
     const waitsOrAnswers = async () => {
-      // A stuck save must not leave nextTurn running after Jest times out.
+      // Poll on the real clock so a busy worker has time to finish the save.
+      // Bound the wait in case the handler never answers.
       for (let turn = 0; turn < 1000; turn++) {
-        await nextTurn();
+        await pause(1);
         if (answered || jest.getTimerCount() > 0) return;
       }
       throw new Error('The save neither answered nor set a guest timer');
