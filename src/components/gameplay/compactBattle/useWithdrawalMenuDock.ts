@@ -13,7 +13,7 @@ export function withdrawalMenuOffset(
   bounds: DOMRect,
   keep: readonly DOMRect[],
   prices: readonly DOMRect[],
-) {
+): { dx: number; dy: number } | undefined {
   const anchor = { dx: 0, dy: 0 };
   const sides = [...keep, ...prices].flatMap((r) => [
     { dx: Math.floor(r.left - area.right - 4), dy: 0 },
