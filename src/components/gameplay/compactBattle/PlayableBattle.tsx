@@ -151,7 +151,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   const { panel, activeId: active, focusedId } = surface;
   const { currentState } = session;
   const finished = currentState.status === GameStatus.Completed;
-  const needsMapNames = airOrderOpen || panel === 'log';
+  const needsMapNames = airOrderOpen || panel === 'log' || panel === 'menu';
   const visible = React.useMemo(
     () => labelledTokens(view.tokens, session.config.fogOfWar),
     [view.tokens, session.config.fogOfWar],
