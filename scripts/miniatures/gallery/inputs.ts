@@ -33,6 +33,7 @@ import {
   MOUNTS_FOLDER,
   parseManifests,
 } from '../fetch/manifests';
+import { NO_WEAPONS } from '../fetch/types';
 import { memory, valueKey } from '../meshMemory';
 import { assetId, readBodyRecipes } from '../mounts/bodies';
 import { readVerifiedAsset } from '../readAsset';
@@ -181,7 +182,7 @@ export function checkedGalleryJobs(
   inventory: IGalleryInventory,
   requested: readonly string[] = [],
 ): IGalleryJob[] {
-  parseManifests(inventory.gallery, inventory.mounts);
+  parseManifests(inventory.gallery, inventory.mounts, NO_WEAPONS);
   checkPrints(inventory);
   return galleryQueue(
     inventory.gallery.bodies,

@@ -19,9 +19,11 @@ import { ModelSource } from '../miniatureAssets/ModelSource';
 import {
   useEffectiveMiniatureChoices,
   useMiniaturePaint,
+  useWeaponShapes,
 } from '../miniatureAssets/preferences';
-import { useBodyOrPrint } from '../miniatureAssets/useLiveModel';
 import { useSelectedModel } from '../miniatureAssets/useSelectedModel';
+import { fittedBody } from '../miniatureSwaps/fittedBody';
+import { useFittedModel, useWeaponFit } from '../miniatureSwaps/useFittedModel';
 import { MechPosture } from '../tabletop/mechMesh';
 import { useMiniatureCanvas } from '../tabletop/miniatureRendering/miniatureImage';
 import { ComparisonStage } from './ComparisonStage';
@@ -40,6 +42,7 @@ import {
   type StockLoader,
 } from './stockLoadout';
 import { workshopVariants } from './stockVariants';
+import { WeaponShapes } from './WeaponShapes';
 import { WorkshopView } from './WorkshopView';
 
 const NO_MOUNTS: readonly IMiniatureMount[] = [];
@@ -134,9 +137,22 @@ export function ModelComparison({
       ? liveStockBody(variant.id, choice, item.tonnage, item.model.referenceId)
       : undefined;
   const equipment = stock.status === 'ready' ? mounts : undefined;
-  const studio = useBodyOrPrint(
-    live,
-    active,
+  // An unarmed body with connection points carries the weapons in the same way.
+  const known = !!active && stock.status !== 'error';
+  const { referenceId } = item.model;
+  const armory = useMemo(
+    () =>
+      known
+        ? fittedBody(variant.id, choice, item.tonnage, referenceId)
+        : undefined,
+    [known, variant.id, choice, item.tonnage, referenceId],
+  );
+  const shapes = useWeaponShapes().get(variant.id);
+  const fit = useWeaponFit(armory, equipment, item.tonnage, shapes);
+  const studio = useFittedModel(
+    armory,
+    fit,
+    { body: live, print: active },
     'studio',
     equipment,
     item.tonnage,
@@ -146,13 +162,19 @@ export function ModelComparison({
     'studio',
   );
   const onMap = compareMap || silhouette;
-  const board = useBodyOrPrint(
-    onMap ? live : undefined,
-    onMap ? active : undefined,
+  const board = useFittedModel(
+    onMap ? armory : undefined,
+    fit,
+    { body: onMap ? live : undefined, print: onMap ? active : undefined },
     'board',
     equipment,
     item.tonnage,
   );
+  // Files which did not load leave a body without the weapons it should have.
+  const unarmed = fit?.weapons.length
+    ? [studio, ...(onMap ? [board] : [])].filter((m) => !m.armed)
+    : [];
+  const broken = [studio, board, original].filter((m) => m.failed);
   const fixed = studio.parts;
   const rotate = (value: number) => setAngle(normalizeMiniatureAngle(value));
   const dims = { item, angle, posture, tabletop, side, silhouette, paint };
@@ -308,6 +330,9 @@ export function ModelComparison({
             setShowInternals(false);
           }}
         />
+        {fit && studio.armed && (
+          <WeaponShapes designId={variant.id} fit={fit} />
+        )}
         <WorkshopView
           posture={posture}
           setPosture={setPosture}
@@ -334,7 +359,7 @@ export function ModelComparison({
             Loading 3D model…
           </p>
         )}
-        {(studio.failed || board.failed || original.failed) && (
+        {broken.length + unarmed.length > 0 && (
           <div
             role="alert"
             className="flex flex-wrap items-center gap-2 text-sm"
@@ -342,17 +367,18 @@ export function ModelComparison({
             <span>
               {original.failed
                 ? 'Original model unavailable.'
-                : '3D model unavailable.'}
+                : broken.length
+                  ? '3D model unavailable.'
+                  : 'Weapon models unavailable. The body is shown without them.'}
             </span>
             <Button
               type="button"
               onClick={() => {
-                if (studio.failed) studio.retry();
-                if (board.failed) board.retry();
-                if (original.failed) original.retry();
+                for (const model of new Set([...broken, ...unarmed]))
+                  model.retry();
               }}
             >
-              Retry Model
+              {broken.length ? 'Retry Model' : 'Retry Weapons'}
             </Button>
           </div>
         )}

@@ -5,13 +5,16 @@ import { renderToString } from 'react-dom/server.node';
 import { armMountTrial, weaponMounts } from '../catalog';
 import {
   effectiveChoices,
+  resetWeaponShapes,
   setMiniatureChoice,
   setMiniaturePaint,
   setMountSwitch,
+  setWeaponShape,
   useEffectiveMiniatureChoices,
   useMiniatureChoices,
   useMiniaturePaint,
   useMountSwitch,
+  useWeaponShapes,
 } from '../preferences';
 
 const switchKey = 'mekstation.miniatures.mounts.v1';
@@ -264,5 +267,60 @@ describe('force paint', () => {
     expect(result.current).toEqual(house);
     fromOtherTab(null);
     expect(result.current).toEqual(team);
+  });
+});
+
+/** @spec docs/miniature-weapon-mounts.md */
+describe('weapon shapes', () => {
+  const key = 'mekstation.miniatures.weapons.v1';
+  const [design, other] = ['marauder-mad-3r', 'archer-arc-2r'];
+  const stored = () => JSON.parse(localStorage.getItem(key)!);
+  const shown = (result: { current: ReadonlyMap<string, unknown> }) =>
+    Object.fromEntries(result.current);
+
+  it('keeps one shape per point of a design and clears it again', () => {
+    const { result } = renderHook(() => useWeaponShapes());
+    expect(shown(result)).toEqual({});
+    act(() => setWeaponShape(design, 'left-arm-1', 'ppc-fluted-gauntlet'));
+    act(() => setWeaponShape(design, 'left-arm-2', 'laser-chin-collar'));
+    act(() => setWeaponShape(other, 'left-arm-1', 'laser-chin-collar'));
+    const all = {
+      [design]: {
+        'left-arm-1': 'ppc-fluted-gauntlet',
+        'left-arm-2': 'laser-chin-collar',
+      },
+      [other]: { 'left-arm-1': 'laser-chin-collar' },
+    };
+    expect(shown(result)).toEqual(all);
+    expect(stored()).toEqual(all);
+    act(() => setWeaponShape(other, 'left-arm-1', ''));
+    act(() => setWeaponShape(design, 'left-arm-2', ''));
+    expect(stored()).toEqual({
+      [design]: { 'left-arm-1': 'ppc-fluted-gauntlet' },
+    });
+    act(() => resetWeaponShapes(design));
+    expect(shown(result)).toEqual({});
+  });
+
+  it.each(['{', 'null', '[]', '"x"', '7'])('reads %s as no choice', (raw) => {
+    localStorage.setItem(key, raw);
+    expect(shown(renderHook(() => useWeaponShapes()).result)).toEqual({});
+    act(() => setWeaponShape(design, 'a', 'b'));
+    expect(stored()).toEqual({ [design]: { a: 'b' } });
+    act(() => resetWeaponShapes(design));
+  });
+
+  it('keeps the sound choices of a damaged record', () => {
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        [design]: { a: 'b', c: 7, d: null, e: '' },
+        [other]: ['x'],
+        third: 'y',
+        fourth: {},
+      }),
+    );
+    const { result } = renderHook(() => useWeaponShapes());
+    expect(shown(result)).toEqual({ [design]: { a: 'b' } });
   });
 });

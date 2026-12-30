@@ -182,7 +182,7 @@ async function serveDesktopModel(req, res, pathname) {
   if (
     !folder ||
     !isStandaloneRuntime ||
-    !/^\/miniature(s|-mounts)\//.test(pathname) ||
+    !/^\/miniature(s|-mounts|-weapons)\//.test(pathname) ||
     !['GET', 'HEAD'].includes(req.method)
   )
     return false;

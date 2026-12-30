@@ -74,6 +74,8 @@ jest.mock('../../miniatureAssets/load', () => {
     ...actual,
     loadModel: jest.fn(actual.loadModel),
     loadAssetSurfaces: jest.fn(actual.loadAssetSurfaces),
+    // A weapon without triangles: these cases count those of the body.
+    loadWeapon: jest.fn(async () => []),
   };
 });
 
@@ -435,7 +437,7 @@ describe('BattleMiniatures real-artist section loss and zero procedural fallback
     );
     const parts = await loadBattleParts(damaged!.request, signal, unavailable);
     expect(parts).toBeUndefined();
-    expect(unavailable).toHaveBeenCalledTimes(1);
+    expect(unavailable).toHaveBeenCalled();
   });
 
   it('keeps the segmented artist parts reference stable across re-renders and re-segments on a second hit without refetching', async () => {

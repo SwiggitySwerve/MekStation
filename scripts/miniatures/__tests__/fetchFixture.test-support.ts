@@ -1,5 +1,6 @@
-// A small made-up pack-2 for the fetch tests: two gallery bodies, three mounts
-// on two bases and their thumbnails, each bundle Brotli-compressed. The bundles
+// A small made-up pack for the fetch tests: two gallery bodies, three mounts on
+// two bases, two weapon shapes, and the thumbnails of the bodies and mounts,
+// each bundle Brotli-compressed. The bundles
 // and index are built here from the contract directly, not from the code under
 // test, so a planning bug cannot agree with itself.
 import { createHash } from 'node:crypto';
@@ -15,8 +16,13 @@ export interface IFixtureFile {
 
 export interface IFixtureBundle {
   readonly name: string;
-  /** The index key: a gallery body, a mount base, or neither for thumbnails. */
-  readonly key: { readonly referenceId?: string; readonly baseId?: string };
+  /** The index key: a gallery body, a mount base, or the name of a bundle of
+   * which there is one. */
+  readonly key: {
+    readonly referenceId?: string;
+    readonly baseId?: string;
+    readonly only?: 'thumbnails' | 'weapons';
+  };
   readonly files: IFixtureFile[];
 }
 
@@ -55,8 +61,15 @@ const MOUNT_BODIES = [
   { id: 'trial-bravo-bare', baseId: 'bravo-b2' },
 ];
 
-/** The files of both pack shapes start with the gallery's; `add` carries the
- * size sequence on to the mount files. */
+/** Shapes for the body `alpha-a1`; the other bodies have no points. */
+const WEAPONS = ['zap-long', 'boom-short'];
+const weaponPaths = WEAPONS.flatMap((id) => [
+  `miniature-weapons/${id}.board.glb`,
+  `miniature-weapons/${id}.studio.glb`,
+]);
+
+/** The files of both pack shapes start with the gallery's and the weapons';
+ * `add` carries the size sequence on to the mount files. */
 function galleryFiles() {
   const files = new Map<string, Buffer>();
   let size = 40;
@@ -65,6 +78,7 @@ function galleryFiles() {
     for (const id of body.models)
       for (const kind of ['board.glb', 'studio.glb', 'webp'])
         add(`miniatures/${id}.${kind}`);
+  weaponPaths.forEach(add);
   return { files, add };
 }
 
@@ -117,17 +131,36 @@ const mountTrial = (mount: (typeof MOUNTS)[number]) => ({
   },
 });
 
-function writeJson(root: string, gallery: object, mounts: object): void {
-  mkdirSync(join(root, 'miniatures'), { recursive: true });
-  mkdirSync(join(root, 'miniature-mounts'), { recursive: true });
-  writeFileSync(
-    join(root, 'miniatures', 'manifest.json'),
-    JSON.stringify(gallery),
-  );
-  writeFileSync(
-    join(root, 'miniature-mounts', 'manifest.json'),
-    JSON.stringify(mounts),
-  );
+function writeJson(
+  root: string,
+  files: Map<string, Buffer>,
+  gallery: object,
+  mounts: object,
+): void {
+  const mesh = (id: string, level: string) => ({
+    ...digest(files.get(`miniature-weapons/${id}.${level}.glb`)!),
+    triangles: 10,
+  });
+  const weapons = {
+    version: 1,
+    shapes: WEAPONS.map((id) => ({
+      id,
+      board: mesh(id, 'board'),
+      studio: mesh(id, 'studio'),
+    })),
+    bodies: [{ id: 'alpha-a1', seats: [] }],
+  };
+  for (const [folder, manifest] of [
+    ['miniatures', gallery],
+    ['miniature-mounts', mounts],
+    ['miniature-weapons', weapons],
+  ] as const) {
+    mkdirSync(join(root, folder), { recursive: true });
+    writeFileSync(
+      join(root, folder, 'manifest.json'),
+      JSON.stringify(manifest),
+    );
+  }
 }
 
 function writeManifests(root: string, files: Map<string, Buffer>): void {
@@ -141,7 +174,7 @@ function writeManifests(root: string, files: Map<string, Buffer>): void {
       ...model('miniature-mounts', mount.id),
     })),
   };
-  writeJson(root, gallery, mounts);
+  writeJson(root, files, gallery, mounts);
 }
 
 /** The bundles named by the contract, in contract order. `mountMembers` holds
@@ -169,8 +202,13 @@ function contractBundles(
       files: pick(paths),
     });
   bundles.push({
+    name: 'weapons.bin.br',
+    key: { only: 'weapons' },
+    files: pick(weaponPaths),
+  });
+  bundles.push({
     name: 'thumbnails.bin.br',
-    key: {},
+    key: { only: 'thumbnails' },
     files: pick([
       ...GALLERY.flatMap((b) => b.models.map((id) => `miniatures/${id}.webp`)),
       ...MOUNTS.map((m) => `miniature-mounts/${m.id}.webp`),
@@ -205,7 +243,7 @@ export interface IIndexEntryShape {
   files: IIndexMemberShape[];
 }
 
-/** The pack-2 `index.json` shape. */
+/** The format 3 `index.json` shape. */
 export interface IIndexShape {
   version: number;
   tag: string;
@@ -213,6 +251,7 @@ export interface IIndexShape {
   thumbnails: IIndexEntryShape;
   gallery: ({ referenceId: string } & IIndexEntryShape)[];
   mounts: ({ baseId: string } & IIndexEntryShape)[];
+  weapons: IIndexEntryShape;
 }
 
 /** Write `index.json` and every bundle; returns the index file's digest. */
@@ -223,7 +262,7 @@ export function writePack(
   mkdirSync(fixture.pack, { recursive: true });
   const gallery: IIndexShape['gallery'] = [];
   const mounts: IIndexShape['mounts'] = [];
-  let thumbnails: IIndexEntryShape | null = null;
+  const only: Partial<Record<'thumbnails' | 'weapons', IIndexEntryShape>> = {};
   for (const bundle of fixture.bundles) {
     let raw = Buffer.concat(bundle.files.map((f) => f.data));
     if (edits.rewrite) raw = edits.rewrite(bundle.name, raw);
@@ -239,17 +278,18 @@ export function writePack(
       gallery.push({ referenceId: bundle.key.referenceId, ...entry });
     else if (bundle.key.baseId !== undefined)
       mounts.push({ baseId: bundle.key.baseId, ...entry });
-    else thumbnails = entry;
+    else only[bundle.key.only!] = entry;
     if (edits.tamper) data = edits.tamper(bundle.name, data);
     writeFileSync(join(fixture.pack, bundle.name), data);
   }
   let index: IIndexShape = {
-    version: 2,
+    version: 3,
     tag: 'pack-2',
     encoding: 'br',
-    thumbnails: thumbnails!,
+    thumbnails: only.thumbnails!,
     gallery,
     mounts,
+    weapons: only.weapons!,
   };
   if (edits.index) index = edits.index(index);
   const bytes = Buffer.from(JSON.stringify(index, null, 2) + '\n');
@@ -342,7 +382,7 @@ export function makeV2Fixture(): IFixture {
     })),
   };
   const manifestRoot = join(root, 'public');
-  writeJson(manifestRoot, gallery, mounts);
+  writeJson(manifestRoot, files, gallery, mounts);
   const mountMembers = MOUNT_BODIES.map(
     (body) =>
       [

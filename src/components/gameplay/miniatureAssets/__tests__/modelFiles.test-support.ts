@@ -1,6 +1,6 @@
 /**
  * The miniature model files (GLB and WebP) are not in git: `npm run
- * miniatures:fetch` installs them beside the two committed manifests. Tests
+ * miniatures:fetch` installs them beside the committed manifests. Tests
  * that read model bytes run only when every described file is installed,
  * and are reported as skipped otherwise. A job that must have the files sets
  * MEKSTATION_REQUIRE_MODELS=1, which turns a missing file into a load error.
@@ -11,11 +11,12 @@ import { join } from 'node:path';
 import type {
   IMiniatureAsset,
   IMountBodyFiles,
+  IWeaponFiles,
   MiniatureFile,
   MountPartFile,
 } from '../pack';
 
-import { assetPath, mountPartPath } from '../pack';
+import { assetPath, mountPartPath, weaponPath } from '../pack';
 
 const publicDir = join(__dirname, '../../../../../public');
 const kinds: readonly MiniatureFile[] = ['board', 'studio', 'thumbnail'];
@@ -35,9 +36,9 @@ interface IDescribedFile {
   readonly bytes: number;
 }
 
-/** Every file both manifests describe (gallery GLBs/WebPs, complete mount
- * GLBs/WebPs, and for v2 assembled mounts, prepared body GLBs, piece libraries
- * and thumbnails), read from disk so module mocks of a manifest never change
+/** Every file the manifests describe (gallery GLBs/WebPs, complete mount
+ * GLBs/WebPs, for v2 assembled mounts, prepared body GLBs, piece libraries and
+ * thumbnails, and the GLBs of the weapon shapes), read from disk so module mocks of a manifest never change
  * the answer. */
 export function describedFilesForManifests(
   gallery: {
@@ -47,6 +48,7 @@ export function describedFilesForManifests(
     readonly models: readonly IMiniatureAsset[];
     readonly mountBodies?: readonly IMountBodyFiles[];
   },
+  weapons: { readonly shapes: readonly IWeaponFiles[] },
 ): IDescribedFile[] {
   const files: IDescribedFile[] = [];
   for (const body of gallery.bodies)
@@ -98,6 +100,9 @@ export function describedFilesForManifests(
           path: mountPartPath(body.id, kind),
           bytes: body[kind].bytes,
         });
+  for (const shape of weapons.shapes)
+    for (const kind of ['board', 'studio'] as const)
+      files.push({ path: weaponPath(shape, kind), bytes: shape[kind].bytes });
   return files;
 }
 
@@ -112,8 +117,11 @@ export function firstMissingFile(
     readonly models: readonly IMiniatureAsset[];
     readonly mountBodies?: readonly IMountBodyFiles[];
   },
+  weapons = readJson('miniature-weapons/manifest.json') as {
+    readonly shapes: readonly IWeaponFiles[];
+  },
 ): string | undefined {
-  for (const entry of describedFilesForManifests(gallery, mounts)) {
+  for (const entry of describedFilesForManifests(gallery, mounts, weapons)) {
     const file = join(root, entry.path);
     let size: number | undefined;
     try {
@@ -136,7 +144,7 @@ if (missing !== undefined && process.env.MEKSTATION_REQUIRE_MODELS === '1')
       '). Run `npm run miniatures:fetch` to download them.',
   );
 
-/** True only when every file the two manifests describe exists with the
+/** True only when every file the manifests describe exists with the
  * manifest's size. */
 export function modelFilesInstalled(): boolean {
   return missing === undefined;

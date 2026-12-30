@@ -9,6 +9,7 @@ import type {
   IChassisHardpointTable,
   ISectionCut,
 } from '../miniatureHierarchy/hardpoints';
+import type { IFittedAssembly } from '../miniatureSwaps/assembleFitted';
 import type { IMiniatureMount } from '../miniatureWorkshop/loadout/types';
 import type { IMechPart } from '../tabletop/mechKitParts';
 
@@ -19,6 +20,7 @@ import {
   omitSectionParts,
   SectionId,
 } from '../miniatureHierarchy/sectionHierarchy';
+import { assembleFitted } from '../miniatureSwaps/assembleFitted';
 import { boardScale } from './boardScale';
 
 export type ArtistSurfaceSource =
@@ -36,7 +38,11 @@ export type ArtistSurfaceSource =
       readonly table: IChassisHardpointTable;
       readonly loadout: readonly IMiniatureMount[];
       readonly tonnage: number;
-    };
+    }
+  | (Omit<IFittedAssembly, 'omittedSections'> & {
+      readonly kind: 'fitted';
+      readonly tonnage: number;
+    });
 
 /** Sections that look worse with a repaired cut, some only together with another
  * lost section. The guessed plane slices a gun or an armor plate lengthwise. A
@@ -123,6 +129,11 @@ export function omittedParts<T extends IMechPart>(
       tonnage: source.tonnage,
     });
     next = boardScale(assembled.parts, source.tonnage);
+  } else if (source?.kind === 'fitted') {
+    next = boardScale(
+      assembleFitted({ ...source, omittedSections: omitted }),
+      source.tonnage,
+    );
   } else {
     next = omitSectionParts(parts, omitted);
   }

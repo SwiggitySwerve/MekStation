@@ -711,7 +711,7 @@ test.describe('multiplayer live vault-auth flow', () => {
     for (const page of viewers) {
       page.on('request', (request) => {
         const path = new URL(request.url()).pathname;
-        if (path.startsWith('/miniatures/') && path.endsWith('.glb'))
+        if (/^\/miniature(s|-mounts|-weapons)\/.+\.glb$/.test(path))
           requestedModels.push(path);
       });
     }

@@ -32,16 +32,16 @@ import {
 export const MAX_PARALLEL_BUNDLES = 4;
 
 export interface IFetchOptions {
-  /** Folder holding `miniatures/manifest.json` and `miniature-mounts/manifest.json`. */
+  /** Folder holding the `manifest.json` of each of `PACK_FOLDERS`. */
   readonly manifestRoot: string;
-  /** Folder that receives `miniatures/` and `miniature-mounts/`. */
+  /** Folder that receives `PACK_FOLDERS`. */
   readonly dest: string;
   readonly source: IPackSource;
   readonly pin: IPackPin;
   readonly request: IFetchRequest;
   readonly dryRun: boolean;
   readonly force: boolean;
-  /** Delete files in the pack folders that neither manifest names. */
+  /** Delete files in the pack folders that no manifest names. */
   readonly prune: boolean;
   readonly log: (line: string) => void;
   /** Interactive downloads can stop after the current writes finish. */
@@ -67,7 +67,7 @@ export interface IFetchSummary {
   readonly bytes: number;
   /** Leftover temporary files removed at the start. */
   readonly temporaryRemoved: number;
-  /** Entries in the pack folders that neither manifest names, as `folder/name`. */
+  /** Entries in the pack folders that no manifest names, as `folder/name`. */
   readonly unnamed: readonly string[];
   readonly pruned: number;
   readonly failures: readonly string[];

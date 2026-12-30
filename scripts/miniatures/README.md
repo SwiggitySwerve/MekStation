@@ -2,7 +2,7 @@
 
 ## Model files live outside git
 
-Git keeps only the two manifests: [public/miniatures/manifest.json](../../public/miniatures/manifest.json) and [public/miniature-mounts/manifest.json](../../public/miniature-mounts/manifest.json). They record the size and SHA-256 of every model file. The model files themselves (GLB meshes and WebP previews) are published as a release of a separate repository. [config/miniature-packs.json](../../config/miniature-packs.json) is the pin. It names that repository, the release tag, the download address, and the size and SHA-256 of the pack's `index.json`. An empty index hash means the pack is not published yet.
+Git keeps only the three manifests: [public/miniatures/manifest.json](../../public/miniatures/manifest.json), [public/miniature-mounts/manifest.json](../../public/miniature-mounts/manifest.json) and [public/miniature-weapons/manifest.json](../../public/miniature-weapons/manifest.json). They record the size and SHA-256 of every model file. The model files themselves (GLB meshes and WebP previews) are published as a release of a separate repository. [config/miniature-packs.json](../../config/miniature-packs.json) is the pin. It names that repository, the release tag, the download address, and the size and SHA-256 of the pack's `index.json`. An empty index hash means the pack is not published yet.
 
 Download the files with:
 
@@ -10,18 +10,18 @@ Download the files with:
 npm run miniatures:fetch
 ```
 
-The command reads the pack index, checks it against the pin and the manifests, and downloads bundles. A bundle is several model files joined end to end and compressed with Brotli; the index records each bundle's compressed size and SHA-256 and its decoded size. Every bundle is checked before it is decoded, decoding stops at the recorded size, and every file is checked before anything is written. The thumbnails bundle is downloaded first. Decoding lives in one function, `decodeBundle` in [fetch/encoding.ts](fetch/encoding.ts). A file is written under a temporary name and then renamed. A file already on disk with the right size and hash is kept. A second run downloads nothing, and an interrupted run picks up where it stopped. Each run first removes temporary files a stopped run left behind. At the end it lists any files in the two folders that neither manifest names. `npm run miniatures:build` refuses to replace a folder that holds such files, so delete them with `--prune`. A failed download is tried three times, with a longer wait each time. The command ends with one summary line. It exits with code 0 only when every requested file is present and correct.
+The command reads the pack index, checks it against the pin and the manifests, and downloads bundles. A bundle is several model files joined end to end and compressed with Brotli; the index records each bundle's compressed size and SHA-256 and its decoded size. Every bundle is checked before it is decoded, decoding stops at the recorded size, and every file is checked before anything is written. The thumbnails bundle is downloaded first. Decoding lives in one function, `decodeBundle` in [fetch/encoding.ts](fetch/encoding.ts). A file is written under a temporary name and then renamed. A file already on disk with the right size and hash is kept. A second run downloads nothing, and an interrupted run picks up where it stopped. Each run first removes temporary files a stopped run left behind. At the end it lists any files in the three folders that no manifest names. `npm run miniatures:build` refuses to replace a folder that holds such files, so delete them with `--prune`. A failed download is tried three times, with a longer wait each time. The command ends with one summary line. It exits with code 0 only when every requested file is present and correct.
 
-| Flag                     | Effect                                                                                                                                                |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--bodies <id,id>`       | Only these gallery bodies, by `referenceId`, and any weapon mounts built on them.                                                                     |
-| `--thumbnails`           | Only the preview images. Combines with `--bodies`.                                                                                                    |
-| `--from <folder or URL>` | Read the pack from a local folder or a mirror instead of the pinned release. The pinned index hash is still checked when it is set.                   |
-| `--dest <folder>`        | Where `miniatures/` and `miniature-mounts/` are written. The default is `public`. The manifests are always read from `public`.                        |
-| `--dry-run`              | Say which bundles would be downloaded and how many bytes, and write nothing.                                                                          |
-| `--force`                | Download and write again even when the files are already correct.                                                                                     |
-| `--prune`                | Delete files in `miniatures/` and `miniature-mounts/` that neither manifest names. Without it they are only listed. `manifest.json` is never deleted. |
-| `--timeout <seconds>`    | Time limit for the index and for a stall in a bundle transfer. The default is 180. Receiving bytes restarts the bundle timer.                         |
+| Flag                     | Effect                                                                                                                                               |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--bodies <id,id>`       | Only these gallery bodies, by `referenceId`, any weapon mounts built on them, and the weapon shapes if one has points.                               |
+| `--thumbnails`           | Only the preview images. Combines with `--bodies`.                                                                                                   |
+| `--from <folder or URL>` | Read the pack from a local folder or a mirror instead of the pinned release. The pinned index hash is still checked when it is set.                  |
+| `--dest <folder>`        | Where `miniatures/`, `miniature-mounts/` and `miniature-weapons/` are written. The default is `public`. The manifests are always read from `public`. |
+| `--dry-run`              | Say which bundles would be downloaded and how many bytes, and write nothing.                                                                         |
+| `--force`                | Download and write again even when the files are already correct.                                                                                    |
+| `--prune`                | Delete files in those three folders that no manifest names. Without it they are only listed. `manifest.json` is never deleted.                       |
+| `--timeout <seconds>`    | Time limit for the index and for a stall in a bundle transfer. The default is 180. Receiving bytes restarts the bundle timer.                        |
 
 Pass flags after `--`, as in `npm run miniatures:fetch -- --bodies atlas-as7-d`. In PowerShell call `node --import tsx scripts/miniatures/fetch.ts --bodies atlas-as7-d` directly, because PowerShell drops the `--`.
 

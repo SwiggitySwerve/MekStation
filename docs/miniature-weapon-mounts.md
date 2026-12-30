@@ -655,6 +655,17 @@ With such a body installed the battle map and the Workshop SHALL draw a stock ve
 - **WHEN** an intact ON1-K is shown with the same pack
 - **THEN** the artist's print SHALL be drawn
 
+## Fitted Weapons On Unarmed Bodies
+
+The bodies which MekStation models itself have no guns. Their weapons are models of their own, and the [weapon manifest](../public/miniature-weapons/manifest.json) lists the weapon shapes and the connection points of each body. A body without points there keeps showing no guns. The model pack carries the files of all shapes in one bundle, and the [models repository](https://github.com/SwiggitySwerve/MekStation-miniatures) holds their sources. A change of the points alone needs no new pack; a new or changed shape does.
+
+- **When.** Automatic shows an unarmed body with points together with the design's weapons. A model the player chose is shown as it is, so the body chosen by hand has no guns. [One rule](../src/components/gameplay/miniatureSwaps/fittedBody.ts) serves the Workshop, the customizer and both battle views.
+- **Which weapons.** Only those of the loadout, each in its own location and facing. The customizer follows the unsaved loadout. In battle the loadout is the weapon list the viewer was shown. Without that list there is no model, and the stock record never adds a weapon. The Workshop names the weapons which have no place on the body.
+- **All or none.** If the file of one weapon is missing or damaged, the design shows what it shows without these weapons: the bare body. A warning goes to the log, and the Workshop says so and offers **Retry Weapons**. A file which is not there is asked for once, until a retry or until the desktop app has fetched its models.
+- **Lost sections.** The body is cut with its own cuts, and the weapons of a lost location go with it, together with all that hangs on it. The loaded surfaces are kept, so a later loss loads nothing.
+- **Movement.** A weapon turns with the torso. A weapon on a leg stays with the legs.
+- **Shapes.** Under **Weapon Shapes** the player can choose another shape for a weapon of a stock design. The choice belongs to this device. It is never saved in a unit, a session or a replay, and it changes no equipment. Every weapon gets its point with the usual shapes first, so a choice changes that weapon and no other. A shape which would run into a neighbor is not offered. Custom designs use the usual shapes.
+
 ## Artist bodies: section cuts and weapon swaps
 
 ### Requirement: Real Artist Mesh Section Segmentation

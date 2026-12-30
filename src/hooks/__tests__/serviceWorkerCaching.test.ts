@@ -452,6 +452,7 @@ describe('API GETs are network-only', () => {
   it.each([
     ['/miniatures/a.board.glb', ''],
     ['/miniature-mounts/b.webp', 'image'],
+    ['/miniature-weapons/c.board.glb', ''],
   ])(
     'retains web %s offline but respects desktop no-store',
     async (path, destination) => {
@@ -495,6 +496,7 @@ describe('API GETs are network-only', () => {
       [
         '/miniatures/a.studio.glb?v=1',
         '/miniature-mounts/b.webp',
+        '/miniature-weapons/c.board.glb?v=1',
         '/manifest.json',
       ].map((path) => [origin + path, assetResponse('old')]),
     );

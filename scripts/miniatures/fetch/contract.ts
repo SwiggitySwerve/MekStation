@@ -10,6 +10,7 @@ import {
   galleryBundleName,
   mountsBundleName,
   THUMBNAILS_BUNDLE,
+  WEAPONS_BUNDLE,
 } from './names';
 import {
   PackCheckError,
@@ -183,21 +184,28 @@ function parseBundle(
 }
 
 /**
- * The pack-2 index: `{ version: 2, tag, encoding: "br", thumbnails, gallery,
- * mounts }`. Returned as one list in contract order (gallery, mounts,
- * thumbnails) so planning does not depend on the index layout.
+ * The format 3 index: `{ version: 3, tag, encoding: "br", thumbnails, gallery,
+ * mounts, weapons }`. Returned as one list in contract order (gallery, mounts,
+ * weapons, thumbnails) so planning does not depend on the index layout.
  */
 export function parseIndex(value: unknown): IPackIndex {
   const where = 'index.json';
+  const { version } = record(value, where);
+  if (version !== 3)
+    throw new PackCheckError(`${where} version ${String(version)} is not 3`);
   const index = exactObject(
     value,
-    ['version', 'tag', 'encoding', 'thumbnails', 'gallery', 'mounts'],
+    [
+      'version',
+      'tag',
+      'encoding',
+      'thumbnails',
+      'gallery',
+      'mounts',
+      'weapons',
+    ],
     where,
   );
-  if (index.version !== 2)
-    throw new PackCheckError(
-      `${where} version ${String(index.version)} is not 2`,
-    );
   if (index.encoding !== PACK_ENCODING)
     throw new PackCheckError(
       `${where} encoding ${JSON.stringify(index.encoding)} is not "${PACK_ENCODING}"`,
@@ -214,6 +222,7 @@ export function parseIndex(value: unknown): IPackIndex {
   const bundles = [
     ...keyed('gallery', 'referenceId', galleryBundleName),
     ...keyed('mounts', 'baseId', mountsBundleName),
+    parseBundle(index.weapons, `${where} weapons`, () => WEAPONS_BUNDLE),
     parseBundle(
       index.thumbnails,
       `${where} thumbnails`,
@@ -227,7 +236,7 @@ export function parseIndex(value: unknown): IPackIndex {
     seen.add(bundle.name);
   }
   return {
-    version: 2,
+    version: 3,
     tag: text(index, 'tag', where),
     encoding: PACK_ENCODING,
     bundles,

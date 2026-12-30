@@ -4,6 +4,7 @@
  */
 import { sha256 } from '@/utils/events/hashUtils';
 
+import type { IWeaponShape } from '../miniatureSwaps/fittings';
 import type {
   IMiniatureIdentity,
   IMiniatureSurface,
@@ -19,14 +20,16 @@ import {
 } from './assembleMount';
 import { mountBody } from './catalog';
 import { decodeBody, decodeMiniature, decodeSurfaces } from './decode';
-import { assetIdentity, assetUrl, mountPartPath } from './pack';
+import { assetIdentity, assetUrl, mountPartPath, weaponUrl } from './pack';
 import { decodePieceLibrary } from './pieceLibrary';
 
 type Model = Readonly<ReturnType<typeof decodeMiniature>>;
 type FetchAsset = (
   path: string,
   init: { signal: AbortSignal; mode: 'same-origin'; redirect: 'error' },
-) => Promise<Pick<Response, 'ok' | 'arrayBuffer'>>;
+) => Promise<
+  Pick<Response, 'ok' | 'arrayBuffer'> & { readonly status?: number }
+>;
 type BodyLookup = (bodyId: string) => IMountBodyFiles | undefined;
 
 export interface IModelLoader {
@@ -50,6 +53,13 @@ export interface IModelLoader {
     level: MiniatureLevel,
     signal?: AbortSignal,
   ) => Promise<readonly IMiniatureSurface[] | undefined>;
+  /** Asks again for weapon files which were not there. */
+  readonly forgetMissing: () => void;
+  readonly loadWeapon: (
+    shape: IWeaponShape,
+    level: MiniatureLevel,
+    signal?: AbortSignal,
+  ) => Promise<readonly IMiniatureSurface[] | undefined>;
 }
 
 interface ILoad<T> {
@@ -64,12 +74,14 @@ async function fetchVerifiedBytes(
   expected: IAssetDigest,
   label: string,
   signal: AbortSignal,
+  onMissing?: () => void,
 ): Promise<ArrayBuffer> {
   const response = await get(url, {
     mode: 'same-origin',
     redirect: 'error',
     signal,
   });
+  if (response.status === 404) onMissing?.();
   if (!response.ok) throw Error('Unavailable ' + label);
   const bytes = await response.arrayBuffer();
   signal.throwIfAborted();
@@ -181,6 +193,41 @@ export function createModelLoader(
     studio: 2,
   });
   const libraries = createSharedCache<IPieceLibrary>({ board: 4, studio: 2 });
+
+  // Weapon models are small, and a battle or an edited design needs many.
+  const weapons = createSharedCache<readonly IMiniatureSurface[]>({
+    board: 64,
+    studio: 24,
+  });
+  // An install can lack them all. A file which is not there is asked for once,
+  // not again for each unit, lost arm or edit.
+  const missing = new Set<string>();
+
+  function loadWeaponImpl(
+    shape: IWeaponShape,
+    level: MiniatureLevel,
+    signal?: AbortSignal,
+  ): Promise<readonly IMiniatureSurface[] | undefined> {
+    const { id, sourceHash } = shape;
+    const url = weaponUrl(shape, level);
+    return weapons(
+      url,
+      level,
+      async (innerSignal) => {
+        if (missing.has(url)) throw Error('Unavailable weapon ' + id);
+        const bytes = await fetchVerifiedBytes(
+          get,
+          url,
+          shape[level],
+          'weapon ' + id,
+          innerSignal,
+          () => missing.add(url),
+        );
+        return decodeSurfaces(bytes, { id, sourceHash, level });
+      },
+      signal,
+    );
+  }
 
   async function loadBodySurfacesImpl(
     bodyFiles: IMountBodyFiles,
@@ -329,12 +376,19 @@ export function createModelLoader(
     loadAssetSurfaces: { value: loadAssetSurfacesImpl, enumerable: true },
     loadBody: { value: loadBodyImpl, enumerable: true },
     loadBodySurfaces: { value: loadBodySurfacesImpl, enumerable: true },
+    loadWeapon: { value: loadWeaponImpl, enumerable: true },
+    forgetMissing: { value: () => missing.clear(), enumerable: true },
   });
 
   return load;
 }
 
 export const loadModel = createModelLoader((url, init) => fetch(url, init));
+
+/** For a retry by hand, and once the desktop app has fetched its models. */
+export const forgetMissingWeapons = (): void => loadModel.forgetMissing();
+if (typeof window !== 'undefined')
+  window.addEventListener('mekstation:miniatures-ready', forgetMissingWeapons);
 
 /** Fetches, SHA-256 verifies, and decodes raw unnormalized surfaces for a
  * gallery print, complete mount, or v2 assembled mount using the bounded cache. */
@@ -354,6 +408,15 @@ export function loadBodySurfaces(
   signal?: AbortSignal,
 ): Promise<readonly IMiniatureSurface[] | undefined> {
   return loadModel.loadBodySurfaces(body, level, signal);
+}
+
+/** The same for one weapon model of a body with connection points. */
+export function loadWeapon(
+  shape: IWeaponShape,
+  level: MiniatureLevel,
+  signal?: AbortSignal,
+): Promise<readonly IMiniatureSurface[] | undefined> {
+  return loadModel.loadWeapon(shape, level, signal);
 }
 
 /** The same for a gallery body, with the connection points of its file. */

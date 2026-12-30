@@ -42,10 +42,12 @@ test('workshop loads the selected STL conversion and can recover a missing file 
 }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  const files = new Set<string>();
+  // Bodies only. The weapons this design carries are separate files, and a
+  // checkout may or may not hold them.
+  const bodies = new Set<string>();
   page.on('request', (r) => {
     const path = new URL(r.url()).pathname;
-    if (path.endsWith('.glb')) files.add(path);
+    if (/^\/miniatures\/.*\.glb$/.test(path)) bodies.add(path);
   });
   await page.setViewportSize({ width: 1440, height: 980 });
   const url = /\/miniatures\/atlas-original\.studio\.glb(?:\?.*)?$/;
@@ -73,7 +75,7 @@ test('workshop loads the selected STL conversion and can recover a missing file 
       .getByRole('region', { name: 'Miniature Catalog' })
       .locator('img[src*="/miniatures/"]'),
   ).toHaveCount(12);
-  expect([...files]).toEqual(['/miniatures/atlas-original.studio.glb']);
+  expect([...bodies]).toEqual(['/miniatures/atlas-original.studio.glb']);
   await viewer.getByText('Source Details', { exact: true }).click();
   await expect(
     viewer.getByRole('link', { name: 'Studio GLB' }),
