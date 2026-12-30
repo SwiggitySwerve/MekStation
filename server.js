@@ -153,10 +153,11 @@ function loadServerRuntime() {
 }
 
 /**
- * An image starts without the multiplayer runtime when no shared game waits for
- * it. Asked for here as well, so that a damaged image is refused at start and
- * not when somebody joins. Sources loaded through tsx take many seconds, longer
- * than a joining player waits, so `npm run dev` loads the runtime at start.
+ * An image starts without the multiplayer runtime when nothing has to be
+ * settled before the first answer. Asked for here as well, so that a damaged
+ * image is refused at start and not when somebody joins. Sources loaded through
+ * tsx take many seconds, longer than a joining player waits, so `npm run dev`
+ * loads the runtime at start.
  */
 function loadSoloStart() {
   prebuiltServerRuntimeFile('multiplayerRuntime');

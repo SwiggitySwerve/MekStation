@@ -1,6 +1,6 @@
 /**
- * The server starts without the match server only when its start-up sweep would
- * find nothing. Each row leaves one thing for the sweep.
+ * The server listens before its start-up sweep only when the sweep would find
+ * nothing but running battles. Each row leaves one thing for the sweep.
  *
  * @jest-environment node
  */
@@ -11,9 +11,15 @@ import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
+import {
+  GameEventType,
+  type IGameEvent,
+} from '@/types/gameplay/GameSessionInterfaces';
+
 import { DurableMatchStore } from '../DurableMatchStore';
 import { STALE_LOBBY_AGE_MS } from '../matchDatabaseFile';
-import { matchServerHasWork } from '../matchServerWork';
+import { readMatchServerWork } from '../matchServerWork';
+import { matchWithSpectators } from './spectatorSeats.test-helpers';
 
 let dir: string;
 let file: string;
@@ -59,11 +65,35 @@ async function saved(
   store.close();
 }
 
+const first = () => readMatchServerWork(main).first;
+const later = () =>
+  Array.from(readMatchServerWork(main).later, ([matchId, { names }]) => [
+    matchId,
+    names,
+  ]);
+
+const event = (type: GameEventType, payload: object) =>
+  ({
+    id: `e-${type}`,
+    gameId: 'm',
+    sequence: 0,
+    timestamp: now(),
+    type,
+    turn: 1,
+    phase: 'initiative',
+    payload,
+  }) as unknown as IGameEvent;
+
+const ended = event(GameEventType.GameEnded, {
+  winner: 'player',
+  reason: 'destruction',
+});
+
 const week = () =>
   new Date(Date.now() - STALE_LOBBY_AGE_MS - 1000).toISOString();
 
 it('has none without a match database, and makes no file', () => {
-  expect(matchServerHasWork(main)).toBe(false);
+  expect(first()).toBe(false);
   expect(fs.existsSync(file)).toBe(false);
 });
 
@@ -90,11 +120,32 @@ it.each<[string, (store: DurableMatchStore) => Promise<unknown> | void]>([
   ],
 ])('has none with %s', async (_name, write) => {
   await saved(write);
-  expect(matchServerHasWork(main)).toBe(false);
+  expect(first()).toBe(false);
 });
 
 it.each<[string, (store: DurableMatchStore) => Promise<unknown> | void]>([
-  ['a running match', (store) => store.createMatch(meta({ status: 'active' }))],
+  [
+    'a running match whose ending is stored',
+    async (store) => {
+      await store.createMatch(meta({ status: 'active' }));
+      await store.appendEvent('m', ended);
+    },
+  ],
+  [
+    'a running match whose outcome is stored',
+    async (store) => {
+      await store.createMatch(meta({ status: 'active' }));
+      store.getDatabase().exec(
+        `INSERT INTO mp_combat_outcome_outbox
+           (match_id, outcome_id, outcome_version, outcome_json, created_at)
+         VALUES ('m', 'o', 1, '{}', 'x')`,
+      );
+    },
+  ],
+  [
+    'a running match with a watcher the last run left',
+    (store) => store.createMatch(matchWithSpectators('m', 1)),
+  ],
   [
     'a lobby a week old',
     (store) => store.createMatch(meta({ updatedAt: week() })),
@@ -116,7 +167,51 @@ it.each<[string, (store: DurableMatchStore) => Promise<unknown> | void]>([
   ],
 ])('has some with %s', async (_name, write) => {
   await saved(write);
-  expect(matchServerHasWork(main)).toBe(true);
+  expect(first()).toBe(true);
+});
+
+it('puts off running battles alone, and names what each is fought for', async () => {
+  await saved(async (store) => {
+    await store.createMatch(meta({ status: 'active' }));
+    await store.appendEvent(
+      'm',
+      event(GameEventType.TurnStarted, { _type: 'turn_started' }),
+    );
+    await store.createMatch(
+      meta({
+        matchId: 'mission',
+        status: 'active',
+        coopMission: {
+          sessionId: 's',
+          campaignId: 'c',
+        } as IMatchMeta['coopMission'],
+      }),
+    );
+  });
+  expect(first()).toBe(false);
+  expect(later()).toEqual([
+    ['m', ['m']],
+    ['mission', ['mission', 's', 'c']],
+  ]);
+});
+
+it('puts off the battles that can wait although another cannot', async () => {
+  await saved(async (store) => {
+    await store.createMatch(meta({ matchId: 'goes-on', status: 'active' }));
+    await store.createMatch(meta({ status: 'active' }));
+    await store.appendEvent('m', ended);
+  });
+  expect(first()).toBe(true);
+  expect(later()).toEqual([['goes-on', ['goes-on']]]);
+});
+
+it('puts off nothing in a database it cannot read whole', async () => {
+  await saved(async (store) => {
+    await store.createMatch(meta({ status: 'active' }));
+    store.getDatabase().exec('DROP TABLE mp_match_replays');
+  });
+  expect(first()).toBe(true);
+  expect(later()).toEqual([]);
 });
 
 it('has some with a hosted encounter that is not finished', async () => {
@@ -128,15 +223,18 @@ it('has some with a hosted encounter that is not finished', async () => {
     INSERT INTO encounters VALUES ('e', 'launched', NULL);
     INSERT INTO hosted_encounter_links VALUES ('e', 'm', '2026-01-01');
   `);
-  expect(matchServerHasWork(main)).toBe(true);
+  expect(first()).toBe(true);
+  // While its battle goes on there is nothing to finish.
+  await saved((store) => store.createMatch(meta({ status: 'active' })));
+  expect(first()).toBe(false);
   main.exec(
     "UPDATE encounters SET status = 'completed', game_session_id = 'm'",
   );
-  expect(matchServerHasWork(main)).toBe(false);
+  expect(first()).toBe(false);
 });
 
 it('has none when matches are kept in memory', async () => {
   await saved((store) => store.createMatch(meta({ status: 'active' })));
   process.env.MULTIPLAYER_STORE = 'memory';
-  expect(matchServerHasWork(main)).toBe(false);
+  expect(first()).toBe(false);
 });
