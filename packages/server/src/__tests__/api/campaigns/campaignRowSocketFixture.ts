@@ -1,7 +1,6 @@
 /** The socket the co-op campaign suites bind and join rows through. */
 
 import { EventEmitter } from 'node:events';
-import { setImmediate as nextTurn } from 'node:timers/promises';
 
 import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
@@ -29,11 +28,9 @@ export class RowSocket extends EventEmitter implements IMatchSocket {
   }
 }
 
-/** Give pending socket work one turn, then poll for up to five seconds. */
+/** Resolves once `ready()` holds, or after about 5 s of 5 ms timer turns. */
 export async function until(ready: () => boolean): Promise<void> {
-  if (ready()) return;
   const deadline = Date.now() + 5000;
-  await nextTurn();
   while (!ready() && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
