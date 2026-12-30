@@ -998,6 +998,13 @@ test.describe('Replay Responsive Layout', () => {
               .toBeGreaterThanOrEqual(70);
           await page.keyboard.press('Escape');
           await expect(menu).toBeHidden();
+          if (path.endsWith('replay') && width === 568) {
+            await page.getByTestId('replay-details-toggle').click();
+            await expect(
+              page.getByTestId('replay-battle-rules'),
+            ).toBeInViewport({ ratio: 1 });
+            await page.keyboard.press('Escape');
+          }
         }
       },
     );

@@ -680,6 +680,15 @@
   width: min(22rem, calc(100% - 16px));
   max-height: min(50dvh, 28rem);
 }
+/* A single playback row leaves space for the whole Rules row above it. */
+@media (min-width: 520px) and (max-height: 400px) {
+  .dialog[open][data-battle-window='playback'] {
+    max-height: calc(
+      100dvh - max(56px, env(safe-area-inset-top)) - 52px -
+        env(safe-area-inset-bottom)
+    );
+  }
+}
 
 .refusal {
   position: absolute;
