@@ -3,6 +3,8 @@
  */
 import React, { useMemo, useSyncExternalStore } from 'react';
 
+import type { MapIsometricRotationStep } from '@/types/gameplay';
+
 import { logger } from '@/utils/logger';
 
 import type { IMechPart } from '../mechKitParts';
@@ -71,38 +73,59 @@ function draw(
   }
 }
 
-/** The committed view alone holds a raster. Continuous rotations never add
- * fractional headings to a global image cache. */
+interface IBoardCamera {
+  readonly step: MapIsometricRotationStep;
+  readonly scale: number;
+}
+
+/** The board turns at the previous scale before fitting the new view.
+ * Remember each of its six headings at the three board densities for this
+ * mounted model, pose and paint. Studio and animated views keep one image. */
 export function useMiniatureImage(
   parts: readonly IMechPart[] | undefined,
   pose: IMechPose,
   palette: IMechMaterialPalette,
   project: TabletopVertexProjector,
-  density: number,
+  sampling: number | IBoardCamera,
 ): IMiniatureImage | undefined {
   const enabled = useMiniatureCanvas();
   const { headingSteps, twistSteps, posture } = pose;
+  const facing =
+    typeof sampling === 'number' ? undefined : headingSteps - sampling.step;
+  const density =
+    typeof sampling === 'number'
+      ? sampling
+      : sampling.scale > 2.5
+        ? 5
+        : sampling.scale > 1.15
+          ? 3
+          : 2;
+  const paint = useMemo(() => {
+    if (!enabled || !parts?.length) return;
+    // For a fixed facing the six camera steps give six exact headings.
+    // Wrapping before projection can change floating-point raster edges.
+    const turns =
+      Number.isInteger(facing) && Number.isInteger(twistSteps)
+        ? new Map<string, IMiniatureImage>()
+        : undefined;
+    return (heading: number, density: number) => {
+      const key = `${heading}:${density}`;
+      const cached = turns?.get(key);
+      if (cached) return cached;
+      const image = draw(
+        parts,
+        { headingSteps: heading, twistSteps, posture },
+        palette,
+        project,
+        density,
+      );
+      if (image) turns?.set(key, image);
+      return image;
+    };
+  }, [parts, enabled, facing, twistSteps, posture, palette, project]);
   return useMemo(
-    () =>
-      enabled && parts?.length
-        ? draw(
-            parts,
-            { headingSteps, twistSteps, posture },
-            palette,
-            project,
-            density,
-          )
-        : undefined,
-    [
-      parts,
-      enabled,
-      headingSteps,
-      twistSteps,
-      posture,
-      palette,
-      project,
-      density,
-    ],
+    () => paint?.(headingSteps, density),
+    [paint, headingSteps, density],
   );
 }
 

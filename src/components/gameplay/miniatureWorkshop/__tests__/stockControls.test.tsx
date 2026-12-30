@@ -145,11 +145,12 @@ describe('workshop stock controls', () => {
     );
     expect(workshop?.detail).toBe(4);
     fireEvent.click(
-      screen.getByRole('button', { name: 'Compare current map' }),
+      screen.getByRole('button', { name: 'Compare Current Map' }),
     );
     expect(
       document.querySelector('svg[data-sculpt="current"]'),
     ).toHaveAttribute('data-loadout', '');
+    fireEvent.click(screen.getByText('View'));
     fireEvent.click(screen.getByRole('button', { name: 'Silhouette' }));
     const samples = loadouts('map');
     expect(samples).toHaveLength(2);
@@ -249,7 +250,7 @@ describe('workshop stock controls', () => {
     setup();
     await act(async () => undefined);
     expect(
-      screen.getByRole('region', { name: 'Model comparison' }),
+      screen.getByRole('region', { name: 'Model Comparison' }),
     ).toHaveTextContent(
       /Equipment stays the same.*interpretation.*Not official art/,
     );
@@ -258,12 +259,13 @@ describe('workshop stock controls', () => {
   it('offers the battle miniature right below the rotation', async () => {
     setup();
     await act(async () => undefined);
-    const choice = screen.getByRole('combobox', { name: 'Battle miniature' });
+    const choice = screen.getByRole('combobox', { name: 'Battle Miniature' });
     expect(
       screen
-        .getByRole('slider', { name: 'Rotate models' })
+        .getByRole('slider', { name: 'Rotate Models' })
         .compareDocumentPosition(choice),
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    fireEvent.click(screen.getByText('View'));
     expect(
       choice.compareDocumentPosition(
         screen.getByRole('combobox', { name: 'Pose' }),
