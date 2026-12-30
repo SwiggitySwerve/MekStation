@@ -1,7 +1,19 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
+import * as unitReference from '@/types/unit/UnitReference';
+
 import { UnitSelector, type UnitInfo } from '../UnitSelector';
+
+jest.mock('@/types/unit/UnitReference', () => {
+  const actual = jest.requireActual<
+    typeof import('@/types/unit/UnitReference')
+  >('@/types/unit/UnitReference');
+  return {
+    ...actual,
+    isUnitReferenceAssigned: jest.fn(actual.isUnitReferenceAssigned),
+  };
+});
 
 const sampleUnits: readonly UnitInfo[] = [
   {
@@ -195,6 +207,62 @@ it('lists BattleMechs before a WarShip that is worth more', () => {
   expect(rows[1]).toContain('Atlas AS7-D');
   expect(rows[2]).toContain('Leviathan III');
   expect(rows[2]).toContain('2,400,000t');
+});
+
+describe('with some units assigned', () => {
+  const mech = (id: string, name: string, bv: number): UnitInfo => ({
+    ...sampleUnits[2],
+    id,
+    name,
+    bv,
+  });
+  // Two designs of one name and value, so only the id orders them.
+  const units = [
+    mech('twin-b', 'Twin', 1000),
+    mech('top', 'Top', 3000),
+    mech('twin-a', 'Twin', 1000),
+    mech('low', 'Low', 500),
+  ];
+  const picker = (assignedUnitIds: readonly string[]) => (
+    <UnitSelector
+      isOpen
+      onClose={jest.fn()}
+      onSelect={jest.fn()}
+      units={units}
+      assignedUnitIds={assignedUnitIds}
+    />
+  );
+  const rows = () =>
+    screen
+      .queryAllByRole('listitem')
+      .map((row) => row.querySelector('span span span')?.textContent);
+
+  it('puts assigned units last and follows an assignment made while open', () => {
+    const { rerender } = render(picker(['top']));
+    expect(rows()).toEqual(['Twin', 'Twin', 'Low']);
+
+    fireEvent.click(screen.getByLabelText('Show Assigned'));
+    expect(rows()).toEqual(['Twin', 'Twin', 'Low', 'Top']);
+
+    rerender(picker(['battlemechs:low', 'twin-a']));
+    expect(rows()).toEqual(['Top', 'Twin', 'Twin', 'Low']);
+    expect(screen.getAllByText('Assigned')).toHaveLength(2);
+
+    fireEvent.click(screen.getByLabelText('Show Assigned'));
+    expect(rows()).toEqual(['Top', 'Twin']);
+  });
+
+  it('does not work out again which units are assigned on each letter', () => {
+    render(picker(['top']));
+    const lookUp = jest.mocked(unitReference.isUnitReferenceAssigned);
+    lookUp.mockClear();
+
+    fireEvent.change(screen.getByLabelText('Search units'), {
+      target: { value: 'tw' },
+    });
+    expect(rows()).toEqual(['Twin', 'Twin']);
+    expect(lookUp).not.toHaveBeenCalled();
+  });
 });
 
 describe('while the units are not there', () => {
