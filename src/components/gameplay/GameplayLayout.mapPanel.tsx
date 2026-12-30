@@ -566,5 +566,6 @@ export function GameplayMapPanel({
     session.id,
     mapTokens,
     miniatureRoster,
+    watching,
   );
 }

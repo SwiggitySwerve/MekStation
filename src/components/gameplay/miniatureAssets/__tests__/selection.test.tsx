@@ -63,10 +63,10 @@ it('keeps a trial local to one stock design, including when a saved choice is mo
   const wasp = 'wasp-wsp-3s';
   const trial = 'trial-wasp-3s';
   const { rerender } = render(<AppearanceSelect designId={wasp} preview />);
-  const select = screen.getByRole('combobox', { name: 'Battle miniature' });
+  const select = screen.getByRole('combobox', { name: 'Battle Miniature' });
   expect(select).toHaveValue('');
   expect(
-    screen.getByRole('option', { name: /^Weapon mount · .*ER medium lasers/i }),
+    screen.getByRole('option', { name: /^Weapon Mount · .*ER medium lasers/i }),
   ).toHaveValue(trial);
   fireEvent.change(select, { target: { value: trial } });
   expect(select).toHaveValue(trial);
@@ -84,7 +84,7 @@ it('keeps a trial local to one stock design, including when a saved choice is mo
   expect(own?.id).not.toBe(trial);
   expect(
     screen
-      .queryAllByRole('option', { name: /Weapon mount/ })
+      .queryAllByRole('option', { name: /Weapon Mount/ })
       .map((o) => (o as HTMLOptionElement).value),
   ).toEqual(own ? [own.id] : []);
   rerender(<AppearanceSelect designId={wasp} />);
@@ -189,7 +189,7 @@ it('applies a local appearance to an already visible unit and drops it on sight 
   );
   const { rerender } = render(ui(true));
   await waitFor(() => expect(loadBattleParts).toHaveBeenCalledTimes(1));
-  const select = screen.getByRole('combobox', { name: 'Battle miniature' });
+  const select = screen.getByRole('combobox', { name: 'Battle Miniature' });
   fireEvent.change(select, { target: { value: 'marauder-leaning' } });
   await waitFor(() => expect(loadBattleParts).toHaveBeenCalledTimes(2));
   expect(jest.mocked(loadBattleParts).mock.calls[1][0].appearance).toBe(
@@ -213,13 +213,38 @@ it('applies a local appearance to an already visible unit and drops it on sight 
     jest.mocked(loadBattleParts).mock.calls[2][0].appearance,
   ).toBeUndefined();
 });
+it.each([
+  ['powerman-sc-xi-loadermech', 'powerman-standard', 'powerman-original'],
+  ['uni-atae-70-cargomech', 'uni-atae-70-cargomech', 'uni-original'],
+  ['uni-atae-70-artillerymech', 'uni-atae-70-artillerymech', 'uni-original'],
+  ['uni-atae-70-militiamech', 'uni-atae-70-militiamech', 'uni-original'],
+])(
+  'keeps the saved print for %s and switches back to the new default',
+  (designId, print, body) => {
+    window.localStorage.setItem(
+      'mekstation.miniatures.v1',
+      JSON.stringify({ [designId]: print }),
+    );
+    render(<AppearanceSelect designId={designId} preview />);
+    const select = screen.getByRole('combobox', { name: 'Battle Miniature' });
+    expect(select).toHaveValue(print);
+    expect(document.querySelector('img')?.src).toContain(
+      `/miniatures/${print}.webp`,
+    );
+    fireEvent.change(select, { target: { value: '' } });
+    expect(select).toHaveValue('');
+    expect(document.querySelector('img')?.src).toContain(
+      `/miniatures/${body}.webp`,
+    );
+  },
+);
 it('rejects a file outside the chosen body and follows storage updates between windows', () => {
   window.localStorage.setItem(
     'mekstation.miniatures.v1',
     JSON.stringify({ [id]: 'atlas-r3' }),
   );
   render(<AppearanceSelect designId={id} />);
-  const select = screen.getByRole('combobox', { name: 'Battle miniature' });
+  const select = screen.getByRole('combobox', { name: 'Battle Miniature' });
   expect(select).toHaveValue('');
   window.localStorage.setItem(
     'mekstation.miniatures.v1',
@@ -244,8 +269,11 @@ describe('the Show Fitted Weapon Mounts switch', () => {
     const { unmount } = render(<MountSwitch />);
     expect(mountSwitch()).toHaveAttribute('aria-checked', 'false');
     expect(mountSwitch()).toHaveAccessibleDescription(
-      /fitted weapons.*weapon mount.*single design still wins\.$/,
+      /Automatic shows fitted weapons when available.*design takes priority\.$/,
     );
+    expect(
+      screen.getByText(/Automatic shows fitted weapons when available/),
+    ).toHaveClass('text-sm');
     expect(mountSwitch().className).toMatch(/min-h-11/);
     expect(mountSwitch().className).toMatch(/focus-visible:ring-2/);
     await user.click(mountSwitch());
@@ -281,16 +309,16 @@ describe('the Automatic appearance with weapon mounts', () => {
   const automatic = () => screen.getByRole('option', { name: /^Automatic/ });
   it('keeps the gallery wording while the switch is off and names the fitted weapons while it is on', () => {
     render(<AppearanceSelect designId={wasp} preview />);
-    expect(automatic().textContent).toBe('Automatic · No guns shown');
+    expect(automatic().textContent).toBe('Automatic · No Guns Shown');
     expect(document.querySelector('img')?.src).toContain(
       '/miniatures/' + stockModel(wasp)!.id + '.webp',
     );
     act(() => setMountSwitch(true));
     expect(automatic().textContent).toBe(
-      'Automatic · Fitted weapons (' + mount.name + ')',
+      'Automatic · Fitted Weapons (' + mount.name + ')',
     );
     expect(
-      screen.getByRole('combobox', { name: 'Battle miniature' }),
+      screen.getByRole('combobox', { name: 'Battle Miniature' }),
     ).toHaveValue('');
     expect(document.querySelector('img')?.src).toContain(
       '/miniature-mounts/' + mount.id + '.webp',
@@ -300,12 +328,12 @@ describe('the Automatic appearance with weapon mounts', () => {
   it('keeps the gallery wording for a design without a mount while the switch is on', () => {
     act(() => setMountSwitch(true));
     render(<AppearanceSelect designId={id} />);
-    expect(automatic().textContent).toBe('Automatic · No guns shown');
+    expect(automatic().textContent).toBe('Automatic · No Guns Shown');
   });
   it('lets an explicit choice of the original print win over the switch', () => {
     act(() => setMountSwitch(true));
     render(<AppearanceSelect designId={wasp} preview />);
-    const select = screen.getByRole('combobox', { name: 'Battle miniature' });
+    const select = screen.getByRole('combobox', { name: 'Battle Miniature' });
     const base = mount.mountTrial!.baseId;
     fireEvent.change(select, { target: { value: base } });
     expect(select).toHaveValue(base);
@@ -322,14 +350,14 @@ describe('the Automatic appearance with weapon mounts', () => {
 it('says only that the model shows no guns, and that the choice is for looks', () => {
   render(<AppearanceSelect designId="hatchetman-hct-3f" />);
   expect(screen.getByRole('option', { name: /^Automatic/ })).toHaveTextContent(
-    /^Automatic · No guns shown$/,
+    /^Automatic · No Guns Shown$/,
   );
   expect(
-    screen.getByRole('option', { name: 'No guns shown · MekStation' }),
+    screen.getByRole('option', { name: 'No Guns Shown · MekStation' }),
   ).toHaveValue('hatchetman-original');
   expect(document.body.textContent).not.toMatch(/unarmed/i);
   expect(
-    screen.getByRole('combobox', { name: 'Battle miniature' }),
+    screen.getByRole('combobox', { name: 'Battle Miniature' }),
   ).toHaveAccessibleDescription('Appearance only. Equipment stays the same.');
 });
 it('names the original designer beside the adapter of a print in the picker', () => {
@@ -342,17 +370,31 @@ it('names the original designer beside the adapter of a print in the picker', ()
 });
 it('says under the choice that a print with guns has fixed weapons', () => {
   render(<AppearanceSelect designId="atlas-as7-d" />);
-  const select = screen.getByRole('combobox', { name: 'Battle miniature' });
+  const select = screen.getByRole('combobox', { name: 'Battle Miniature' });
   fireEvent.change(select, { target: { value: 'atlas-r3' } });
   expect(select).toHaveAccessibleDescription(
-    'R3 has fixed weapons. Equipment stays the same.',
+    'Changing equipment won’t change the weapons on this miniature.',
   );
 });
-it('shows a short label and still names the unit to a screen reader', () => {
-  render(<AppearanceSelect designId="atlas-as7-d" unit="Atlas AS7-D" />);
-  expect(
-    screen.getByRole('combobox', { name: 'Battle miniature for Atlas AS7-D' }),
-  ).toBeInTheDocument();
-  expect(screen.getByText('Battle Miniature')).toBeVisible();
-  expect(screen.queryByText(/for Atlas/)).not.toBeInTheDocument();
-});
+it.each([false, true])(
+  'keeps the label and help at form size and names the unit to a screen reader (preview %s)',
+  (preview) => {
+    render(
+      <AppearanceSelect
+        designId="atlas-as7-d"
+        unit="Atlas AS7-D"
+        preview={preview}
+      />,
+    );
+    const select = screen.getByRole('combobox', {
+      name: 'Battle Miniature For Atlas AS7-D',
+    });
+    const label = screen.getByText('Battle Miniature');
+    expect(label).toBeVisible();
+    expect(label).toHaveClass('text-sm');
+    expect(
+      document.getElementById(select.getAttribute('aria-describedby')!),
+    ).toHaveClass('text-sm');
+    expect(screen.queryByText(/for Atlas/)).not.toBeInTheDocument();
+  },
+);

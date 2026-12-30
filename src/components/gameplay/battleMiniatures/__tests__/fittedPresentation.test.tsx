@@ -108,6 +108,47 @@ it('draws a clickable silhouette with a pass-through image at the actual animate
   });
 });
 
+it('paints the fitted armor pixels while keeping team markings and transient wrecks', () => {
+  const painted = {
+    ...model,
+    palette: { ...model.palette, [MechPartMaterial.Armor]: '#ff0000' },
+  };
+  withMiniatureCanvas((frames) => {
+    function draw(fitted: typeof model, destroyed = false) {
+      read.mockReturnValue(new Map([[token.unitId, fitted]]));
+      return (
+        <svg>
+          <TabletopMech
+            token={token}
+            projection={tabletop()}
+            destroyed={destroyed}
+          />
+        </svg>
+      );
+    }
+    const view = render(draw(model));
+    const markings = () =>
+      ['wedge', 'selection-ring'].map(
+        (id) => view.getByTestId(`tabletop-mech-${id}`).outerHTML,
+      );
+    const team = markings();
+    const reds = (pixels: Uint8ClampedArray) =>
+      pixels.some((r, i) => i % 4 === 0 && r > pixels[i + 2] + 60);
+    expect(reds(frames[0])).toBe(false);
+    view.rerender(draw(painted));
+    expect(reds(frames[frames.length - 1])).toBe(true);
+    expect(markings()).toEqual(team);
+
+    // An event can destroy the unit before the provider receives a new token.
+    view.rerender(draw(painted, true));
+    const transient = frames[frames.length - 1];
+    expect(reds(transient)).toBe(false);
+    view.unmount();
+    render(draw({ ...model, palette: sculptPalette(token.side, true) }, true));
+    expect(frames[frames.length - 1]).toEqual(transient);
+  });
+});
+
 it('does not consult a fitted image or its dimensions for a last-known contact', () => {
   read.mockClear();
   const fogged = {

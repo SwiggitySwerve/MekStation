@@ -164,9 +164,12 @@ function VisibleMiniature({
   const image = useMiniatureImage(
     fitted?.parts,
     { headingSteps, twistSteps: twist, posture },
-    sculptPalette(token.side, destroyed),
+    // A destruction event can precede the fitted model's next token snapshot.
+    destroyed || !fitted
+      ? sculptPalette(token.side, destroyed)
+      : fitted.palette,
     projectTabletopVertex,
-    zoom > 2.5 ? 5 : zoom > 1.15 ? 3 : 2,
+    { step: cameraSteps, scale: zoom },
   );
   const outline = React.useMemo(
     () => (image ? image.outline : tacticalMarkerPath(radius, headingSteps)),

@@ -1,4 +1,5 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
+import sharp from 'sharp';
 
 import {
   closeBattleRoster,
@@ -13,6 +14,7 @@ import {
   expectNonBlankRender,
   measureRenderedContrast,
 } from './helpers/layout';
+import { fixQuickSkirmishOpponent } from './helpers/quickSkirmishOpponents';
 import {
   battlePanel,
   declineActivation,
@@ -49,31 +51,38 @@ test('workshop loads the selected STL conversion and can recover a missing file 
   const url = /\/miniatures\/atlas-original\.studio\.glb(?:\?.*)?$/;
   await page.route(url, (r) => r.fulfill({ status: 503 }));
   await page.goto('/gameplay/miniatures', { timeout: 90_000 });
-  const viewer = page.getByRole('region', { name: 'Model comparison' });
+  const viewer = page.getByRole('region', { name: 'Model Comparison' });
   const painted = viewer.locator(
     'svg[data-miniature-asset] image[data-miniature-render="smooth"]',
   );
-  const retry = viewer.getByRole('button', { name: 'Retry model' });
+  const retry = viewer.getByRole('button', { name: 'Retry Model' });
   await expect(retry).toBeVisible({ timeout: 40_000 });
   await page.unroute(url);
   await retry.click();
   await expect(painted).toHaveCount(1, { timeout: 15_000 });
-  await page.getByRole('button', { name: '3D models', exact: true }).click();
+  const modelsOnly = page
+    .getByRole('region', { name: 'Miniature Catalog' })
+    .getByRole('button', { name: '3D Only', exact: true });
+  await expect(modelsOnly).toHaveAttribute('aria-pressed', 'false');
+  await modelsOnly.click();
+  await expect(modelsOnly).toHaveAttribute('aria-pressed', 'true');
   // next/image rewrites `src` to an absolute URL after mount when the image
   // has an error handler, so match the path rather than a prefix.
   await expect(
     page
-      .getByRole('region', { name: 'Miniature catalog' })
+      .getByRole('region', { name: 'Miniature Catalog' })
       .locator('img[src*="/miniatures/"]'),
   ).toHaveCount(12);
   expect([...files]).toEqual(['/miniatures/atlas-original.studio.glb']);
+  await viewer.getByText('Source Details', { exact: true }).click();
   await expect(
     viewer.getByRole('link', { name: 'Studio GLB' }),
   ).toHaveAttribute('download', '');
   await page.screenshot({ path: info.outputPath('atlas-workshop.png') });
-  await viewer.getByRole('button', { name: 'Compare current map' }).click();
+  await viewer.getByRole('button', { name: 'Compare Current Map' }).click();
   await expect(painted).toHaveCount(2);
-  await viewer.getByRole('button', { name: 'Rotate right' }).click();
+  await viewer.getByRole('button', { name: 'Rotate Right' }).click();
+  await viewer.getByText('View', { exact: true }).click();
   await viewer.getByRole('combobox', { name: 'Pose' }).selectOption('prone');
   const proneAtlas = viewer.locator(
     'svg[data-miniature-asset="atlas-original"][data-posture="prone"]',
@@ -88,12 +97,12 @@ test('workshop loads the selected STL conversion and can recover a missing file 
       .and(viewer.locator('[data-sculpt="candidate"]'))
       .locator('image[data-miniature-render="smooth"]'),
   ).toBeVisible();
-  await viewer.getByRole('button', { name: 'Reset view' }).click();
+  await viewer.getByRole('button', { name: 'Reset View' }).click();
   await expect(internals).toHaveAttribute('aria-pressed', 'false');
   await expect(painted).toHaveCount(1);
   await page.setViewportSize({ width: 360, height: 800 });
   await page.getByRole('searchbox').fill('MAD-3D');
-  const appearance = viewer.getByRole('combobox', { name: 'Battle miniature' });
+  const appearance = viewer.getByRole('combobox', { name: 'Battle Miniature' });
   await appearance.selectOption('marauder-leaning');
   await expect(
     viewer.locator('[data-miniature-asset="marauder-leaning"] image'),
@@ -133,7 +142,7 @@ async function unitSelection(page: Page) {
   if (await start.isVisible()) await start.click();
 }
 
-async function enterBattle(page: Page) {
+async function enterBattle(page: Page, { fixedOpponent = false } = {}) {
   await page.getByTestId('next-step-btn').click();
   // Allied Reinforcements would add a unit to the chosen roster. Keep the
   // route affordable too, since darkness or fog can add 3 MP per hex.
@@ -145,6 +154,12 @@ async function enterBattle(page: Page) {
     .getByRole('combobox', { name: 'Weather', exact: true })
     .selectOption('clear');
   await page.getByTestId('generate-scenario-btn').click();
+  if (fixedOpponent) {
+    await expect(page.getByTestId('interactive-skirmish-btn')).toBeEnabled({
+      timeout: 25_000,
+    });
+    await fixQuickSkirmishOpponent(page, true);
+  }
   await page.getByTestId('interactive-skirmish-btn').click({ timeout: 25_000 });
   await page.waitForURL(/\/gameplay\/games\/[^/?]+$/, { timeout: 90_000 });
   await expect(page.getByTestId('game-session')).toBeVisible({
@@ -179,16 +194,18 @@ test('the Workshop previews a weapon mount, compares it with the original, appli
 }, info) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto('/gameplay/miniatures', { timeout: 90_000 });
-  const viewer = page.getByRole('region', { name: 'Model comparison' });
-  const catalog = page.getByRole('region', { name: 'Miniature catalog' });
-  await catalog.getByRole('button', { name: 'Weapon mounts' }).click();
+  const viewer = page.getByRole('region', { name: 'Model Comparison' });
+  const catalog = page.getByRole('region', { name: 'Miniature Catalog' });
+  const moreFilters = catalog.getByText('More Filters', { exact: true });
+  await moreFilters.click();
+  await catalog.getByRole('button', { name: 'Weapon Mounts' }).click();
   // Mounts are paged; find this one by name as a player would.
   await catalog.getByRole('searchbox').fill('Butterbee');
   const card = catalog.getByRole('button', {
     name: /Preview Catapult .*Butterbee/,
   });
   await expect(card).toHaveCount(1);
-  const appearance = viewer.getByRole('combobox', { name: 'Battle miniature' });
+  const appearance = viewer.getByRole('combobox', { name: 'Battle Miniature' });
   await expect(appearance).toHaveValue('');
   await card.click();
   // Previewing never changes a battle appearance.
@@ -198,16 +215,16 @@ test('the Workshop previews a weapon mount, compares it with the original, appli
     await page.evaluate(() => localStorage.getItem('mekstation.miniatures.v1')),
   ).toBeNull();
   const use = catalog.getByRole('group', {
-    name: /^Battle appearance for Catapult .*Butterbee/,
+    name: /^Battle Appearance For Catapult .*Butterbee/,
   });
   await expect(use).toContainText('In battle: Automatic');
-  await use.getByRole('button', { name: 'Use in Battle' }).click();
+  await use.getByRole('button', { name: 'Use In Battle' }).click();
   await expect(appearance).toHaveValue('trial-c1-butterbee');
   await expect(use).toContainText(
     'In battle: this weapon mount, chosen for this design.',
   );
   await expect(card).toContainText('In Battle');
-  await viewer.getByRole('button', { name: 'Compare original' }).click();
+  await viewer.getByRole('button', { name: 'Compare Original' }).click();
   const original = viewer.locator(
     'svg[data-miniature-asset="catapult-cplt-c1"]',
   );
@@ -239,13 +256,15 @@ test('the Workshop previews a weapon mount, compares it with the original, appli
   const mountSwitch = catalog.getByRole('switch', {
     name: 'Show Fitted Weapon Mounts',
   });
+  if (!(await mountSwitch.isVisible())) await moreFilters.click();
+  await expect(mountSwitch).toBeVisible();
   await expect(mountSwitch).toHaveAttribute('aria-checked', 'false');
   await mountSwitch.focus();
   await page.keyboard.press('Space');
   await expect(mountSwitch).toHaveAttribute('aria-checked', 'true');
   await expect(appearance).toHaveValue('');
   await expect(appearance.locator('option[value=""]')).toHaveText(
-    /^Automatic · Fitted weapons \(.*SRM 6.*\)$/,
+    /^Automatic · Fitted Weapons \(.*SRM 6.*\)$/,
   );
   await expect(trial.locator('image')).toBeVisible();
   await expect(use).toContainText(
@@ -257,13 +276,127 @@ test('the Workshop previews a weapon mount, compares it with the original, appli
   await expect(use).toContainText('the original print');
   for (const control of [
     mountSwitch,
-    use.getByRole('button', { name: 'Use in Battle' }),
+    use.getByRole('button', { name: 'Use In Battle' }),
     use.getByRole('button', { name: 'Use Automatic' }),
   ]) {
     const size = await control.boundingBox();
     expect(size?.height).toBeGreaterThanOrEqual(44);
   }
   await expect(page.locator('body')).not.toContainText(/\btrial\b/i);
+});
+
+// Both renderers shade the armor. Look for the chosen magenta through changes
+// in brightness, away from any paint control or other UI swatch.
+async function magentaPixels(png: Buffer) {
+  const rgba = await sharp(png).ensureAlpha().raw().toBuffer();
+  let count = 0;
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (rgba[i + 3] > 128 && Math.min(rgba[i], rgba[i + 2]) > rgba[i + 1] + 65)
+      count++;
+  }
+  return count;
+}
+
+async function orbitPaint(page: Page, id: string) {
+  const point = await page.evaluate(
+    (unit) => window.__MEKSTATION_BATTLE_VIEW_3D__?.projectUnit(unit),
+    id,
+  );
+  if (!point) throw new Error('No Orbit position for ' + id);
+  const clip = { x: point.x - 40, y: point.y - 40, width: 80, height: 80 };
+  return magentaPixels(await page.screenshot({ clip }));
+}
+
+test('Force paint from Quick Game changes only the player on Tabletop and Orbit and resets live @game', async ({
+  page,
+}, info) => {
+  await unitSelection(page);
+  await page
+    .getByRole('button', { name: /Atlas AS7-D/ })
+    .first()
+    .click();
+  const appearance = page.getByRole('combobox', {
+    name: 'Battle Miniature For Atlas AS7-D',
+  });
+  await appearance.selectOption('atlas-r3');
+  const options = page.getByTestId('force-paint-options');
+  await expect(options.locator('[data-miniature-asset]')).toHaveCount(0);
+  await options.locator('summary').click();
+  const preview = options.locator('[data-miniature-asset="atlas-r3"] image');
+  await expect(preview).toBeVisible({ timeout: 25_000 });
+  const team = await preview.getAttribute('href');
+  const paint = page.getByRole('combobox', { name: 'Force Paint' });
+  await paint.selectOption({ label: 'Clan Wolf' });
+  await page.getByRole('button', { name: 'Use Team Colors' }).click();
+  await expect(paint).toHaveValue('team');
+  await expect(appearance).toHaveValue('atlas-r3');
+  await paint.selectOption('custom');
+  await page.getByLabel('Armor', { exact: true }).fill('#ff00ff');
+  await page.getByLabel('Trim', { exact: true }).fill('#00cc99');
+  await expect(appearance).toHaveValue('atlas-r3');
+  await expect.poll(() => preview.getAttribute('href')).not.toBe(team);
+  const painted = (await preview.getAttribute('href'))!;
+  expect(
+    await magentaPixels(Buffer.from(painted.split(',')[1], 'base64')),
+  ).toBeGreaterThan(5);
+  await shot(page, info, 'paint-quick-game');
+
+  // The shared skirmish fixture puts a real Awesome opposite the Atlas.
+  const players = await enterBattle(page, { fixedOpponent: true });
+  expect(players.map((unit) => unit.ref)).toEqual(['atlas-as7-d']);
+  const player = players[0].id;
+  const enemy = 'fixed-opponent-1';
+  const atlas = page.getByTestId('unit-token-' + player);
+  const image = atlas.locator('[data-miniature-asset="atlas-r3"] image');
+  const other = page
+    .getByTestId('unit-token-' + enemy)
+    .locator('[data-miniature-asset="awesome-original"] image');
+  await expect(image).toBeVisible({ timeout: 25_000 });
+  await expect(other).toBeVisible({ timeout: 25_000 });
+  const opponent = await other.getAttribute('href');
+  const wedge = atlas.getByTestId('tabletop-mech-wedge');
+  const sideColor = await wedge.getAttribute('fill');
+  const tabletopPaint = async () => {
+    const href = await image.getAttribute('href');
+    if (!href?.startsWith('data:image/png;base64,'))
+      throw new Error('Missing Atlas PNG');
+    return magentaPixels(Buffer.from(href.split(',')[1], 'base64'));
+  };
+  expect(await tabletopPaint()).toBeGreaterThan(5);
+  await shot(page, info, 'paint-tabletop');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await enterOrbit(page);
+  const models = () =>
+    page.evaluate(
+      (ids) =>
+        ids.map((id) => window.__MEKSTATION_BATTLE_VIEW_3D__?.miniatureId(id)),
+      [player, enemy],
+    );
+  await expect.poll(models).toEqual(['atlas-r3', 'awesome-original']);
+  await expect.poll(() => orbitPaint(page, player)).toBeGreaterThan(5);
+  expect(await orbitPaint(page, enemy)).toBe(0);
+  await shot(page, info, 'paint-orbit');
+
+  // Reset from the Workshop without remounting the active WebGL scene.
+  const workshop = await page.context().newPage();
+  await workshop.goto('/gameplay/miniatures');
+  await expect(workshop.getByLabel('Armor', { exact: true })).toHaveValue(
+    '#ff00ff',
+  );
+  await expect(workshop.getByLabel('Trim', { exact: true })).toHaveValue(
+    '#00cc99',
+  );
+  await workshop.getByRole('button', { name: 'Use Team Colors' }).click();
+  await workshop.close();
+  await expect.poll(() => orbitPaint(page, player)).toBe(0);
+  expect(await models()).toEqual(['atlas-r3', 'awesome-original']);
+  await shot(page, info, 'paint-orbit-reset');
+  await leaveOrbit(page);
+  await expect(image).toBeVisible({ timeout: 25_000 });
+  expect(await tabletopPaint()).toBe(0);
+  expect((await other.getAttribute('href')) === opponent).toBe(true);
+  await expect(wedge).toHaveAttribute('fill', sideColor!);
+  await shot(page, info, 'paint-tabletop-reset');
 });
 
 test('Quick Game uses the Catapult C1 and Jenner D sculpts automatically in both map views @game', async ({
@@ -284,7 +417,7 @@ test('Quick Game uses the Catapult C1 and Jenner D sculpts automatically in both
       .click();
     await expect(
       page.getByRole('combobox', {
-        name: `Battle miniature for ${name} ${code}`,
+        name: `Battle Miniature For ${name} ${code}`,
       }),
     ).toBeVisible();
   }
@@ -328,7 +461,7 @@ test('Quick Game keeps the selected stock design and displays its chosen miniatu
     .getByRole('button', { name: 'Add Argus AGS-6F', exact: true })
     .click();
   const appearance = page.getByRole('combobox', {
-    name: 'Battle miniature for Argus AGS-6F',
+    name: 'Battle Miniature For Argus AGS-6F',
   });
   await appearance.selectOption('argus-ags-5d');
   await page.screenshot({ path: info.outputPath('stock-force.png') });
@@ -782,7 +915,7 @@ for (const { title, prefix, expected } of [
       'a mixed force shows a quad, an unarmed loader and both multipart models in battle',
     prefix: 'mixed',
     expected: [
-      ['Powerman', 'powerman-sc-xi-loadermech', 'powerman-standard'],
+      ['Powerman', 'powerman-sc-xi-loadermech', 'powerman-original'],
       ['BGS-7S', 'barghest-bgs-7s', 'barghest-original'],
       ['Mad Cat', 'mad-cat-prime', 'mad-cat-pathfinder'],
       ['Vulture', 'vulture-prime', 'vulture-twin-pods'],
@@ -830,12 +963,12 @@ for (const { title, prefix, expected } of [
       ) {
         await page
           .getByRole('combobox', {
-            name: new RegExp('^Battle miniature for ' + query + ' '),
+            name: new RegExp('^Battle Miniature For ' + query + ' '),
           })
           .selectOption(model);
       } else if (prefix === 'arm-mounts') {
         const appearance = page.getByRole('combobox', {
-          name: new RegExp('^Battle miniature for .* ' + query + '$'),
+          name: new RegExp('^Battle Miniature For .* ' + query + '$'),
         });
         await expect(appearance).toHaveValue('');
         await appearance.selectOption(model);
@@ -844,7 +977,7 @@ for (const { title, prefix, expected } of [
     }
     if (prefix === 'frames') {
       await page
-        .getByRole('combobox', { name: /Battle miniature for Duan Gung/ })
+        .getByRole('combobox', { name: /Battle Miniature For Duan Gung/ })
         .selectOption('duan-gung-short-bow-stride');
     }
     const units = await enterBattle(page);

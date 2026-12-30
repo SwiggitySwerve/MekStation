@@ -8,8 +8,12 @@ import { logger } from '@/utils/logger';
 
 import type { IBattleMiniature } from './types';
 
-import { useEffectiveMiniatureChoices } from '../miniatureAssets/preferences';
-import { sculptPalette } from '../tabletop/mechPalette';
+import { TEAM_PAINT } from '../miniatureAssets/paint';
+import {
+  useEffectiveMiniatureChoices,
+  useMiniaturePaint,
+} from '../miniatureAssets/preferences';
+import { paintedPalette } from '../tabletop/mechPalette';
 import { tabletopMiniature } from '../tabletop/tabletopMiniature';
 import { BattleMiniatureContext } from './BattleMiniatureContext';
 import { omittedParts } from './omittedParts';
@@ -164,12 +168,14 @@ function useFittedParts(disclosed: readonly IDisplayModel[]): Loaded {
 interface IBattleMiniaturesProps {
   readonly roster: IBattleRoster;
   readonly tokens: readonly IUnitToken[];
+  readonly watching?: boolean;
   readonly children: React.ReactNode;
 }
 
 export function BattleMiniatures({
   roster,
   tokens,
+  watching = false,
   children,
 }: IBattleMiniaturesProps): React.ReactElement {
   // Viewer-local: the device mount switch only fills `appearance` for
@@ -180,11 +186,13 @@ export function BattleMiniatures({
     [tokens, roster, choices],
   );
   const loaded = useFittedParts(disclosed);
+  const paint = useMiniaturePaint();
+  // @spec docs/miniature-weapon-mounts.md
   // Filter synchronously. No previous model or its bounds can be observed
   // during the commit that revokes access, before the effect cleans up.
   const models = useMemo(() => {
     const out = new Map<string, IBattleMiniature>();
-    for (const { token, key, omitted } of disclosed) {
+    for (const { token, key, own, omitted } of disclosed) {
       const loadedParts = loaded.get(key);
       if (!loadedParts?.length) continue;
       const parts = omittedParts(loadedParts, omitted);
@@ -192,11 +200,15 @@ export function BattleMiniatures({
       out.set(token.unitId, {
         parts,
         pose: miniaturePose(token, tabletopMiniature(token).posture),
-        palette: sculptPalette(token.side, token.isDestroyed),
+        palette: paintedPalette(
+          token.side,
+          token.isDestroyed,
+          own && !watching ? paint : TEAM_PAINT,
+        ),
       });
     }
     return out;
-  }, [disclosed, loaded]);
+  }, [disclosed, loaded, paint, watching]);
   return (
     <BattleMiniatureContext.Provider value={models}>
       {children}
@@ -211,10 +223,16 @@ export function withBattleMiniatures(
   sessionId: string,
   tokens: readonly IUnitToken[],
   roster: IBattleRoster | null | undefined,
+  watching = false,
 ): React.ReactElement {
   if (!roster) return board;
   return (
-    <BattleMiniatures key={sessionId} tokens={tokens} roster={roster}>
+    <BattleMiniatures
+      key={sessionId}
+      tokens={tokens}
+      roster={roster}
+      watching={watching}
+    >
       {board}
     </BattleMiniatures>
   );
