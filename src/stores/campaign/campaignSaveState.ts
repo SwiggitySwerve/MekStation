@@ -331,8 +331,17 @@ export function reduceCampaignSaveState(
     case 'pending-write-conflicted':
       // No push, no replace: the local copy stays dirty and visible. The token
       // is deliberately NOT adopted, so a stray save cannot match the row.
+      // What is known of the campaign that was open before is not about this one:
+      // its version would overwrite the marker that keeps these edits.
       return {
-        ...contextOf(state),
+        ...(state.campaignId === null ||
+        state.campaignId === event.record.campaignId
+          ? contextOf(state)
+          : {
+              ...contextOf(INITIAL_CAMPAIGN_SAVE_STATE),
+              campaignId: event.record.campaignId,
+              editSeq: state.editSeq,
+            }),
         dirty: true,
         ...conflictPosture(event.record, {
           reason: PENDING_WRITE_CONFLICT_REASON,

@@ -101,6 +101,7 @@ import {
 } from './campaignUnitMaxStates';
 import {
   noteEditsRefused,
+  noteEditsSaved,
   restoreUnsavedCopy,
   startedWithForeignRoster,
 } from './campaignWindowCopies';
@@ -303,6 +304,12 @@ let issuedFlush: IIssuedCampaignFlush | null = null;
  */
 let inFlightLoad: Promise<boolean> | null = null;
 
+/** The campaign the latest load was asked for. */
+let openingId: string | null = null;
+
+/** Bumped when a load installs another campaign than the open one. */
+let visit = 0;
+
 /** Bumped by every load and reset; a guarded refresh started under an older one is stale. */
 let loadGeneration = 0;
 
@@ -427,6 +434,16 @@ function armSaveRetry(
   };
   waitingRetry = retry;
   autoSaveTimer = setTimeout(retry, SAVE_RETRY_WAITS_MS[step]);
+}
+
+/**
+ * The one check of every answer that belongs to the open campaign: true while
+ * `campaignId` has stayed open since this call. A campaign that was left and
+ * opened again was read again, so an older answer is not about that copy.
+ */
+function whileOpen(campaignId: string): () => boolean {
+  const started = visit;
+  return () => started === visit && readLiveCampaign()?.id === campaignId;
 }
 
 function isCampaignBlocked(id: string | null | undefined): boolean {
@@ -1006,12 +1023,47 @@ function adoptOwnRefusingRow(
   return true;
 }
 
+/**
+ * The save of a campaign that was left meanwhile is stored. The copy put aside
+ * for it owes nothing more, and a page that has opened it again reads the
+ * record, which can be newer than what it read then. An unsaved edit there is
+ * saved as usual, and that save knows this one by the pending-write marker.
+ */
+async function settleLeftSave(
+  get: PersistenceGet,
+  { campaignId, version }: SerializedCampaign,
+  sent: Pick<IPendingWrite, 'baseVersion' | 'editSeq'>,
+): Promise<void> {
+  // A load on its way may have read the row before this save, and needs it.
+  if (inFlightLoad === null || openingId !== campaignId)
+    noteEditsSaved(campaignId, sent);
+  await inFlightLoad;
+  const { dirty, baseVersion, refreshAfterCommittedCommand } = get();
+  if (dirty || baseVersion >= version) return;
+  void refreshAfterCommittedCommand(
+    { kind: 'committed', state: { campaignId } },
+    { isCurrent: () => !get().dirty },
+  );
+}
+
 function notifyFailedSave(message: string): void {
   toast({
     message,
     variant: 'error',
     duration: 7000,
   });
+}
+
+/** A co-op change that was not saved is not kept for later: tell its player. */
+function tellRolledBack(
+  campaign: ICampaign | null,
+  message: string,
+  options?: ICampaignSaveOptions,
+): void {
+  if (isCoopCampaign(campaign) && !options?.quiet)
+    notifyFailedSave(
+      `Co-op campaign save failed: ${message}. Your local change was rolled back.`,
+    );
 }
 
 /**
@@ -1027,11 +1079,20 @@ function performSave(
   options?: ICampaignSaveOptions,
   armedAt = Infinity,
 ): Promise<CampaignPersistenceSaveResult> {
-  const queued = saveChain.then(() =>
-    armedAt < storedCopyAt
-      ? ({ status: 'skipped' } as const)
-      : runSave(set, get, options),
-  );
+  const asked = readLiveCampaign();
+  const isOpen = asked ? whileOpen(asked.id) : () => true;
+  const queued = saveChain.then(async () => {
+    if (armedAt < storedCopyAt) return { status: 'skipped' } as const;
+    // A load in flight is about to replace `baseVersion`; writing before it
+    // lands sends a version the server has already superseded.
+    if (inFlightLoad !== null) {
+      await inFlightLoad;
+    }
+    if (isOpen()) return runSave(set, get, options);
+    const errorMessage = 'another campaign was opened before it was saved';
+    tellRolledBack(asked, errorMessage, options);
+    return { status: 'error', errorMessage } as const;
+  });
   // The chain must survive a rejected write, or one failure would wedge every
   // later save. `runSave` resolves its own errors, so this is belt-and-braces.
   saveChain = queued.catch(() => undefined);
@@ -1074,12 +1135,12 @@ function openStoredCopy(
 }
 
 /**
- * One write of the live campaign at `baseVersion` (after any published load
- * lands). A saved answer is adopted unless a read already adopted a newer
- * row for this campaign. A refusal by an earlier write of ours is followed by
+ * One write of the live campaign at `baseVersion`. A saved answer is adopted
+ * unless a read already adopted a newer row for this campaign. A refusal by an earlier write of ours is followed by
  * one more write at its version; any other refusal records the conflict and rolls a co-op
  * campaign back to the server record with a toast; a failure records the
- * error and rolls a co-op campaign back to its last persisted copy.
+ * error and rolls a co-op campaign back to its last persisted copy. An answer
+ * for a campaign that was left meanwhile only goes to the caller.
  */
 async function runSave(
   set: PersistenceSet,
@@ -1087,11 +1148,6 @@ async function runSave(
   options?: ICampaignSaveOptions,
   mayResend = true,
 ): Promise<CampaignPersistenceSaveResult> {
-  // A load in flight is about to replace `baseVersion`; writing before it
-  // lands sends a version the server has already superseded.
-  if (inFlightLoad !== null) {
-    await inFlightLoad;
-  }
   const opening = openStoredCopy(set, get);
   const unopened = opening && (await opening);
   // Check when the queued write actually runs, after any load has decided
@@ -1143,6 +1199,7 @@ async function runSave(
   const copiedAt = (saveOrder += 1);
   // A load or reset during the request owns what happens next: no retry.
   const generation = loadGeneration;
+  const isOpen = whileOpen(campaign.id);
   // This attempt stands in for a waiting retry.
   if (waitingRetry !== null) clearAutoSaveTimer();
   dispatchSaveEvent(set, { type: 'operation-started' });
@@ -1159,10 +1216,12 @@ async function runSave(
       // Not rolled back and not cleared: the server holds nothing newer, so
       // the local change is still the player's and stays pending (dirty) for
       // a window that can save it. The card shows the reason.
-      dispatchSaveEvent(set, {
-        type: 'save-refused',
-        refusal: attempt.refusal,
-      });
+      if (isOpen())
+        dispatchSaveEvent(set, {
+          type: 'save-refused',
+          refusal: attempt.refusal,
+        });
+      else tellRolledBack(campaign, attempt.refusal.message, options);
       return {
         status: 'error',
         errorMessage: attempt.refusal.message,
@@ -1170,6 +1229,13 @@ async function runSave(
       };
     }
     if (attempt.status === 'saved') {
+      if (!isOpen()) {
+        void settleLeftSave(get, attempt.record, {
+          baseVersion,
+          editSeq: savedEditSeq,
+        });
+        return { status: 'saved', record: attempt.record };
+      }
       restartSaveRetries();
       announcedFailureFor = null;
       // A read that adopted a NEWER row while this write was in flight (a
@@ -1191,6 +1257,11 @@ async function runSave(
       noteStoredCopy(copiedAt);
       if (!attempt.elsewhere) dropUnreadCopies(record, () => heldBody(record));
       return { status: 'saved', record };
+    }
+
+    if (!isOpen()) {
+      tellRolledBack(campaign, 'the campaign changed elsewhere', options);
+      return attempt;
     }
 
     if (
@@ -1228,24 +1299,22 @@ async function runSave(
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'save failed';
-    if (isCoopCampaign(campaign)) {
-      rollbackCoopCampaign(set, get);
-      if (!options?.quiet)
-        notifyFailedSave(
-          `Co-op campaign save failed: ${message}. Your local change was rolled back.`,
-        );
-    }
+    const open = isOpen();
+    if (open && isCoopCampaign(campaign)) rollbackCoopCampaign(set, get);
+    tellRolledBack(campaign, message, options);
     // A co-op change was just rolled back, so it has nothing left to send.
     const retries =
+      open &&
       error instanceof RetryableSaveError &&
       !isCoopCampaign(campaign) &&
       get().dirty &&
       generation === loadGeneration;
-    dispatchSaveEvent(set, {
-      type: 'operation-failed',
-      message,
-      retries,
-    });
+    if (open)
+      dispatchSaveEvent(set, {
+        type: 'operation-failed',
+        message,
+        retries,
+      });
     if (retries) {
       armSaveRetry(set, get, campaignId);
       if (announcedFailureFor !== campaignId) {
@@ -1278,7 +1347,9 @@ function startLoad(
   signal?: AbortSignal,
 ): Promise<boolean> {
   loadGeneration += 1;
-  const load = runLoad(set, get, id, undefined, false, signal);
+  openingId = id;
+  const wanted = () => openingId === id;
+  const load = runLoad(set, get, id, wanted, undefined, false, signal);
   inFlightLoad = load;
   return load.finally(() => {
     if (inFlightLoad === load) {
@@ -1315,11 +1386,13 @@ async function runLoad(
   set: PersistenceSet,
   get: PersistenceGet,
   id: string,
+  wanted: () => boolean,
   guard?: () => boolean,
   refresh = false,
   signal?: AbortSignal,
 ): Promise<boolean> {
-  const current = guard ?? (() => true);
+  let isWanted = wanted;
+  const current = () => isWanted() && (guard?.() ?? true);
   if (!current()) return false;
   if (!guard) dispatchSaveEvent(set, { type: 'operation-started' });
   try {
@@ -1363,6 +1436,13 @@ async function runLoad(
       (await response.json()) as SerializedCampaign,
     );
     if (!current()) return false;
+    if (readLiveCampaign()?.id !== id) {
+      visit += 1;
+      // The marker put aside with the other campaign's copy names its flush.
+      issuedFlush = null;
+    }
+    // From here on this campaign is the open one.
+    isWanted = whileOpen(id);
     // Publish read-only status before a pending edit can trigger a save
     // or a conflict can offer to replace the browser's copy.
     noteCampaignDamage(id, response);
@@ -1555,6 +1635,7 @@ async function runAdoptLegacyCampaign(
   if (!offered) {
     return false;
   }
+  const isOpen = whileOpen(campaign.id);
   dispatchSaveEvent(set, { type: 'operation-started' });
   try {
     const envelope = buildSerializedCampaign(
@@ -1577,7 +1658,7 @@ async function runAdoptLegacyCampaign(
     if (response.status === 426 || response.status === 422) {
       const refusal = readSaveRefusal(await response.json().catch(() => null));
       if (refusal) {
-        dispatchSaveEvent(set, { type: 'load-refused', refusal });
+        if (isOpen()) dispatchSaveEvent(set, { type: 'load-refused', refusal });
         return false;
       }
     }
@@ -1585,16 +1666,18 @@ async function runAdoptLegacyCampaign(
       throw new Error(`MekStation answered with error ${response.status}`);
     }
     const record = (await response.json()) as SerializedCampaign;
+    if (!isOpen()) return true;
     applySavedRecord(set, record);
     // The browser copy is now a cache of a server-held campaign.
     dispatchSaveEvent(set, { type: 'legacy-adopted' });
     return true;
   } catch (error) {
     const message = error instanceof Error ? error.message : 'adoption failed';
-    dispatchSaveEvent(set, {
-      type: 'operation-failed',
-      message,
-    });
+    if (isOpen())
+      dispatchSaveEvent(set, {
+        type: 'operation-failed',
+        message,
+      });
     return false;
   }
 }
@@ -1766,6 +1849,7 @@ function flushPendingMutationsAction(
 async function adoptFlushedRevision(
   set: PersistenceSet,
   flushed: IIssuedCampaignFlush,
+  isOpen: () => boolean,
 ): Promise<boolean> {
   try {
     const response = await fetchCampaignRecord(flushed.campaignId);
@@ -1781,6 +1865,7 @@ async function adoptFlushedRevision(
     if (storedEnvelopeDigest(record) !== flushed.envelopeDigest) {
       return false;
     }
+    if (!isOpen()) return false;
     // A guarded refresh that read before this adoption holds an older row:
     // a new generation stops it before its next write (CF14).
     loadGeneration += 1;
@@ -1841,9 +1926,10 @@ function reconcileAfterDiscardFlushAction(
     // token. Drop it - this reconciliation owns the next write, and it
     // arms one on every path below.
     clearAutoSaveTimer();
-    const reconciliation = adoptFlushedRevision(set, flushed).then(
+    const isOpen = whileOpen(flushed.campaignId);
+    const reconciliation = adoptFlushedRevision(set, flushed, isOpen).then(
       (adopted) => {
-        armAutoSaveTimer(set, get);
+        if (isOpen()) armAutoSaveTimer(set, get);
         return adopted;
       },
     );
@@ -1891,17 +1977,19 @@ function refreshAfterCommittedCommandAction(
     // awaits that when it starts, and this read waits for the write (deadlock).
     // A guarded refresh is current while its binding is, and while no load or
     // reset has replaced the campaign this store held when it started.
-    let current = (): boolean => true;
+    const isOpen = whileOpen(campaignId);
+    let current = isOpen;
     const refresh = saveChain
       .then(() => {
         const generation = loadGeneration;
         if (context) {
           current = () =>
+            isOpen() &&
             context.isCurrent() &&
             generation === loadGeneration &&
             get().campaignId === campaignId;
         }
-        return runLoad(set, get, campaignId, context && current, true);
+        return runLoad(set, get, campaignId, isOpen, context && current, true);
       })
       .then((adopted) => {
         // A failed read leaves the edits dirty with their save cancelled, so
@@ -2023,11 +2111,12 @@ function resyncToServerAction(
       const canSave =
         !get().legacyUnadopted &&
         readLiveCampaign()?.coopSession?.mode !== 'guest';
+      const isOpen = whileOpen(campaignId);
       if (canSave && (await get().saveCampaign()).status !== 'saved') {
         return false;
       }
       // Still dirty: no save was allowed, or an edit landed during it.
-      if (get().dirty) {
+      if (get().dirty || !isOpen()) {
         return false;
       }
     }

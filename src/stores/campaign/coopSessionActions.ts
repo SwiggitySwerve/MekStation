@@ -170,9 +170,12 @@ export async function leaveEndedCoopSession(matchId: string): Promise<void> {
   }
   const persistence = useCampaignPersistenceStore;
   const hadEdits = persistence.getState().dirty;
+  const campaignId = store.getState().campaign?.id;
   await store.getState().updateCampaign({ coopSession: undefined });
   const saved = await persistence.getState().saveCampaign();
   if (saved.status !== 'conflict' || hadEdits) return;
+  // The conflict held now can be the one of a campaign opened meanwhile.
+  if (store.getState().campaign?.id !== campaignId) return;
   // Another window of the host saved first. Nothing here is unsaved but the
   // session's end, so take that version, and end the session in it if need be.
   await persistence.getState().resolveConflictTakeServer();

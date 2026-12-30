@@ -58,6 +58,19 @@ version, journal revision, or replay fence.
   `older-save-acknowledged`. The obsolete record payload is ignored. This is
   a payload no-op, not a whole-transition no-op: the current dirty value still
   settles status to idle/saved and errorMessage is cleared.
+- **An answer for a campaign that was left:** `whileOpen` is the one check. A
+  save, an adoption, a flush read or a command refresh that is answered after
+  another campaign was opened dispatches nothing, writes no campaign and arms
+  no timer; only its caller gets the result. The same holds when the campaign
+  was left and opened again, because it was read again then. A stored save
+  drops the copy put aside unless that holds a later edit; after any other
+  answer the copy stays and is sent, or shown as a conflict, when the campaign
+  is opened. A co-op change is never put aside: its player gets a toast. A save
+  still queued when its campaign was left is not sent.
+- **A load overtaken by the load of another campaign** installs nothing.
+- **A campaign opened from another one as a pending-write conflict** drops the
+  version and metadata of the one before. Kept, they would make the marker look
+  like another campaign's and erase it.
 - **Stale guarded refresh binding:** a false `context.isCurrent()`, a newer
   load generation, or reset prevents further installs, status/error writes,
   maxima writes, and timer rearming. Existing orchestration guards perform
@@ -136,7 +149,7 @@ version, journal revision, or replay fence.
 
 These cases are intentional preservation, not a general policy of ignoring
 unexpected events. In particular a save started before reset can still answer
-under the existing unguarded-save contract; no generation fence covers it.
+while the same campaign is open; no generation fence covers it.
 
 ## Production writers
 

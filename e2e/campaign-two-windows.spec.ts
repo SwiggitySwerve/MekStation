@@ -1,7 +1,8 @@
 /**
  * One campaign open in two windows of the same browser: a save in one shows
  * in the other, unsaved work is never overwritten in silence, and the host of
- * a co-op session is the host in both.
+ * a co-op session is the host in both. Also two campaigns in one window, where
+ * the save of the first is answered after the second was opened.
  *
  * MOCK MODE (for mock-mode-auditor): `hybrid`. The production build, its API
  * routes and the SQLite store are real. One case fails a window's campaign
@@ -139,6 +140,49 @@ test('a save in one window shows in the other, and unsaved work is kept', async 
   expect(await campaignDateText(first)).toBe(own);
   await first.getByTestId('campaign-conflict-take-server-btn').click();
   await expect.poll(() => campaignDateText(first)).toBe(theirs);
+});
+
+/** Opens a campaign from the list, without loading the page again. */
+async function switchCampaign(page: Page, campaignId: string): Promise<void> {
+  await page
+    .getByRole('navigation')
+    .getByText('Gameplay', { exact: true })
+    .first()
+    .click();
+  await page.locator('a[href="/gameplay/campaigns"]:visible').first().click();
+  await page
+    .getByTestId(`campaign-card-${campaignId}`)
+    .getByRole('heading')
+    .click();
+  await page.waitForURL(`**/gameplay/campaigns/${campaignId}`);
+  await expect(page.getByTestId('campaign-save-status-card')).toBeVisible({
+    timeout: 20_000,
+  });
+}
+
+test('a campaign opened while another one is being saved keeps its changes', async ({
+  page,
+}) => {
+  const secondId = await seedSavedCampaign(page, 'Opened Second');
+  const firstId = await seedSavedCampaign(page, 'Opened First');
+  const heldSave = await holdSaves(page, firstId);
+  const firstDay = await advanceDayInUi(page);
+  await heldSave.reached;
+
+  await switchCampaign(page, secondId);
+  const answered = savedInWindow(page, firstId);
+  await heldSave.release();
+  expect((await answered).status()).toBe(200);
+  await advanceDayInUi(page);
+  const secondDay = await advanceDayInUi(page);
+  await expectSaved(page);
+  await page.reload();
+  await expect.poll(() => campaignDateText(page)).toBe(secondDay);
+  await expectSaved(page);
+
+  await switchCampaign(page, firstId);
+  await expect.poll(() => campaignDateText(page)).toBe(firstDay);
+  await expectSaved(page);
 });
 
 test("the host's other windows are the host too", async ({

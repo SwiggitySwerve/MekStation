@@ -1,0 +1,129 @@
+/**
+ * Windows of one browser before one fake server. Each window is its own module
+ * registry (its own stores); all share the jsdom localStorage. A test file that
+ * uses it mocks `@/components/shared/Toast`.
+ */
+import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
+
+import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthority';
+
+/** The windows' BroadcastChannel: heard by every other open channel. */
+export const channels = new Set<FakeChannel>();
+export class FakeChannel {
+  onmessage: ((event: { data: unknown }) => void) | null = null;
+  constructor() {
+    channels.add(this);
+  }
+  postMessage(data: unknown): void {
+    channels.forEach((other) => {
+      if (other !== this) other.onmessage?.({ data });
+    });
+  }
+}
+
+/** What the server holds. */
+export const rows = new Map<string, SerializedCampaign>();
+export const server = { down: false };
+
+export function reply(status: number, body: unknown): Response {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => JSON.parse(JSON.stringify(body)),
+  } as Response;
+}
+
+/** Refuses a PUT whose baseVersion is not the row's version. */
+export async function fakeServer(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
+  if (server.down) throw new TypeError('Failed to fetch');
+  const id = decodeURIComponent(String(input).split('/api/campaigns/')[1]);
+  const row = rows.get(id);
+  if (init?.method !== 'PUT') {
+    return row ? reply(200, row) : reply(404, {});
+  }
+  const { envelope, baseVersion } = JSON.parse(String(init.body)) as {
+    envelope: SerializedCampaign;
+    baseVersion: number;
+  };
+  const version = row?.version ?? 0;
+  if (baseVersion !== version) {
+    return reply(409, {
+      kind: 'conflict',
+      reason: 'base-state-unavailable',
+      recoveryAction: 'resync-to-active-head',
+      conflictingFields: [],
+      currentVersion: version,
+      current: row,
+    });
+  }
+  const stored: SerializedCampaign = {
+    ...envelope,
+    version: baseVersion + 1,
+    instanceId: 'host-a',
+    authority: sourceCampaignAuthority(),
+  };
+  rows.set(id, stored);
+  return reply(200, stored);
+}
+
+type StoreModule = typeof import('../useCampaignStore');
+type PersistenceModule = typeof import('../useCampaignPersistenceStore');
+type RosterModule = typeof import('../useCampaignRosterStore');
+type WiringModule = typeof import('../campaignPersistenceWiring');
+type ForceModule = typeof import('../campaignForceActions');
+type SessionModule = typeof import('../coopSessionActions');
+
+/** A fresh document: new stores, hydrated from whatever storage holds now. */
+export function openWindow() {
+  let toast!: jest.Mock;
+  let modules!: [
+    StoreModule,
+    PersistenceModule,
+    RosterModule,
+    WiringModule,
+    ForceModule,
+    SessionModule,
+  ];
+  jest.isolateModules(() => {
+    ({ toast } = jest.requireMock('@/components/shared/Toast'));
+    modules = [
+      jest.requireActual('../useCampaignStore'),
+      jest.requireActual('../useCampaignPersistenceStore'),
+      jest.requireActual('../useCampaignRosterStore'),
+      jest.requireActual('../campaignPersistenceWiring'),
+      jest.requireActual('../campaignForceActions'),
+      jest.requireActual('../coopSessionActions'),
+    ];
+  });
+  const [store, persistence, roster, wiring, forces, session] = modules;
+  const campaign = store.useCampaignStore();
+  const save = persistence.useCampaignPersistenceStore;
+  wiring.installCampaignPersistenceWiring();
+  return {
+    campaign,
+    persistence: save,
+    roster: roster.useCampaignRosterStore,
+    forces,
+    session,
+    toast,
+    async open(id: string) {
+      await save.getState().loadCampaign(id);
+    },
+    rename(name: string) {
+      void campaign.getState().updateCampaign({ name });
+    },
+    save: () => save.getState().saveCampaign(),
+  };
+}
+
+export async function newCampaign(name: string): Promise<string> {
+  const w = openWindow();
+  const id = w.campaign.getState().createCampaign(name, 'davion') as string;
+  w.roster.getState().initRoster(id);
+  await w.save();
+  expect(rows.get(id)?.version).toBe(1);
+  return id;
+}

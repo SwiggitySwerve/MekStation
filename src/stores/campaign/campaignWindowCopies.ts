@@ -14,6 +14,8 @@
  */
 import type { PersistStorage, StateStorage } from 'zustand/middleware';
 
+import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
+
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
 import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
 import { changedStateStorage } from '@/stores/utils/changedStateStorage';
@@ -55,7 +57,10 @@ interface IUnsavedCopy {
 /** The parts of the persisted campaign state this module reads. */
 interface IPersistedCampaign {
   readonly campaign?: { readonly id: string } | null;
-  readonly pendingWrite?: { readonly campaignId: string } | null;
+  readonly pendingWrite?: Pick<
+    IPendingWrite,
+    'campaignId' | 'baseVersion' | 'editSeq'
+  > | null;
   /** See storedRosterCopy; absent when the stored roster is up to date. */
   readonly rosterLag?: RosterCopyLag;
 }
@@ -284,6 +289,27 @@ export function holdsForeignEdits(campaignId: string): boolean {
 /** Deletes the copy put aside for a campaign. */
 export function forgetUnsavedCopy(campaignId: string): void {
   clientSafeStorage.removeItem(unsavedKey(campaignId));
+}
+
+/**
+ * The server stored a save this window sent before it opened another campaign.
+ * The copy put aside goes, unless it holds an edit newer than that save.
+ */
+export function noteEditsSaved(
+  campaignId: string,
+  sent: Pick<IPendingWrite, 'baseVersion' | 'editSeq'>,
+): void {
+  const copy = read<IUnsavedCopy>(unsavedKey(campaignId));
+  if (copy?.window !== thisWindow) return;
+  const { state } = JSON.parse(copy.campaign) as {
+    state?: IPersistedCampaign;
+  };
+  const marker = state?.pendingWrite;
+  if (
+    marker?.baseVersion === sent.baseVersion &&
+    marker.editSeq === sent.editSeq
+  )
+    forgetUnsavedCopy(campaignId);
 }
 
 /**

@@ -320,7 +320,8 @@ function updateCampaignAction(
     const nextCampaign = get().campaign;
     if (nextCampaign?.coopSession) {
       return Promise.resolve(get().saveCampaign()).then((result) => {
-        if (!result.committed) {
+        // Not over another campaign the player opened meanwhile.
+        if (!result.committed && get().campaign?.id === campaign.id) {
           set({ campaign });
         }
         return result;
