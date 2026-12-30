@@ -5,55 +5,30 @@
 import Link from 'next/link';
 import React from 'react';
 
-import type { GameSide, IGameSession } from '@/types/gameplay';
+import type { BoardResult } from '@/components/gameplay/post-battle/battleResultBanner';
 
-import {
-  battleEndKind,
-  battleResultBanner,
-} from '@/components/gameplay/post-battle/battleResultBanner';
+import { battleActionClass } from '@/components/gameplay/compactBattle/BattleWindow';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { KindSign } from '@/components/ui/LogKind';
 import { isAtHomeDoor } from '@/utils/browserPage';
-import {
-  battleEndLabel,
-  type IPostBattleReport,
-} from '@/utils/gameplay/postBattleReport';
 
 export const GUEST_EXIT = 'You can close this tab.';
 
 export function MatchResult({
-  session,
-  side,
+  sessionId,
+  result,
   homeGuest = isAtHomeDoor(),
 }: {
-  readonly session: IGameSession;
+  readonly sessionId: string;
+  readonly result: BoardResult;
   readonly homeGuest?: boolean;
-  /** Null for somebody who only watched. */
-  readonly side: GameSide | null;
-}): React.ReactElement | null {
-  const { result: end } = session.currentState;
-  if (!end) return null;
-  const { winner } = end;
-  const reason = end.reason as IPostBattleReport['reason'];
-  // A watcher reads it from the winner's side.
-  const banner = battleResultBanner(
-    winner,
-    side ?? (winner === 'draw' ? undefined : winner),
-  );
-  const why = battleEndLabel(
-    { winner, reason, units: session.units, log: session.events },
-    banner.result,
-  );
-  const replay = `/replay-library?replay=${encodeURIComponent(session.id)}`;
-  // The round bar already shows the winner and turn.
+}): React.ReactElement {
+  const replay = `/replay-library?replay=${encodeURIComponent(sessionId)}`;
   return (
     <div data-testid="match-result" data-battle-result data-map-fit-inset>
-      <h2 className="sr-only">
-        {side || winner === 'draw' ? banner.label : 'Battle Over'}
-      </h2>
+      <h2 className="sr-only">{result.heading}</h2>
       <p>
-        <KindSign kind={battleEndKind(why, reason, banner.result)} word="" />{' '}
-        {why}
+        <KindSign kind={result.kind} word="" /> {result.reason}
       </p>
       {homeGuest ? (
         <p>{GUEST_EXIT}</p>
@@ -61,10 +36,12 @@ export function MatchResult({
         <Link
           href={replay}
           prefetch={false}
+          className={battleActionClass}
+          data-battle-action="primary"
           title="Watch Replay"
           aria-label="Watch Replay"
         >
-          <AppIcon name="play" size="control" />
+          <AppIcon name="replay" size="control" />
         </Link>
       )}
     </div>

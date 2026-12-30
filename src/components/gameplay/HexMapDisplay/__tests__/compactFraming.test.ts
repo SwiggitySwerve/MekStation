@@ -1,8 +1,9 @@
 import type { MapIsometricRotationStep } from '@/types/gameplay';
 
-import { HEX_WIDTH, hexToPixel } from '@/constants/hexMap';
+import { HEX_WIDTH, HEX_HEIGHT, hexToPixel } from '@/constants/hexMap';
 
-import { projectMapPoint } from '../projection';
+import { projectMapPoint, TABLETOP_DEPTH } from '../projection';
+import { generateHexesInRadius } from '../renderHelpers';
 import { createTabletopProjection } from '../tabletopProjection';
 import {
   buildMapViewBox,
@@ -470,4 +471,39 @@ it('keeps the whole board when a full overlay leaves no placement at any scale',
       'fixed',
     )?.target,
   ).toEqual({ pan: { x: 0, y: 0 }, zoom: 1 });
+});
+
+it('fits the last playable row above the wide turn controls when the board fits the screen', () => {
+  const board = generateHexesInRadius(5);
+  const viewport = { width: 1440, height: 900 };
+  const viewBox = buildMapViewBox(5);
+  const turn = { x: 674, y: 848, width: 92, height: 44 };
+  const top = { x: 630, y: 8, width: 180, height: 44 };
+  const pieces = [
+    { q: 0, r: 3 },
+    { q: 0, r: -5 },
+  ];
+  const input = {
+    viewBox,
+    viewport,
+    board,
+    hexes: pieces,
+    layers,
+    insets: [top, turn],
+  };
+  const { rotation, target } = fitBoardCamera(input, 'adaptive')!;
+  const projection = createTabletopProjection(board, new Map(), rotation);
+  const k = Math.min(
+    viewport.width / viewBox.width,
+    viewport.height / viewBox.height,
+  );
+  const rows = board.map(
+    (h) =>
+      viewport.height / 2 +
+      (projection.screen(h).y * target.zoom + target.pan.y) * k,
+  );
+  const edge = (HEX_HEIGHT * TABLETOP_DEPTH * target.zoom * k) / 2;
+  expect(Math.max(...rows) + edge).toBeLessThan(turn.y);
+  expect(Math.min(...rows) - edge).toBeGreaterThan(top.y + top.height);
+  expect(target.zoom * k * HEX_WIDTH).toBeGreaterThan(90);
 });

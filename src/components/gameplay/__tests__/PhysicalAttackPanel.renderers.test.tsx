@@ -3,10 +3,30 @@ import React from 'react';
 
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
+import { iNarcPodTargetKey } from '@/utils/gameplay/specialWeaponMechanics';
+
 import {
+  PhysicalAttackINarcPodSelect,
   PhysicalAttackOptionList,
   PhysicalAttackTargetList,
 } from '../PhysicalAttackPanel.renderers';
+
+it('lets the player explicitly target the pod shown by default on its carrier', () => {
+  const pod = { teamId: 'blue', podType: 'homing' } as const;
+  const select = jest.fn();
+  render(
+    <PhysicalAttackINarcPodSelect
+      targetINarcPods={[pod]}
+      selectedINarcPodKey={iNarcPodTargetKey(pod)}
+      onSelectINarcPod={select}
+    />,
+  );
+  const picker = screen.getByLabelText('Brush-Off pod');
+  fireEvent.click(picker);
+  fireEvent.click(screen.getByRole('button', { pressed: true }));
+  expect(select).toHaveBeenCalledWith(iNarcPodTargetKey(pod));
+  expect(picker).toHaveFocus();
+});
 
 const NO_DAMAGE: IPhysicalAttackOption['damage'] = {
   targetDamage: 0,

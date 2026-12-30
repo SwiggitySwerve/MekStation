@@ -10,6 +10,8 @@ import {
   MECH_SPRITE_DIAMETER,
 } from '@/constants/hexMap';
 
+import { TABLETOP_PLINTH_DEPTH } from '../tabletop/TabletopTile.model';
+import { TABLETOP_DEPTH } from './projection';
 import {
   COMPACT_ZOOM_MAX,
   ZOOM_MAX,
@@ -448,8 +450,54 @@ interface IBoardFit {
  */
 const TURN_GAIN = 1.05;
 
+type BoardInput = Parameters<typeof fitCameraToHexes>[0] & {
+  readonly phone?: boolean;
+  readonly board?: readonly IHexCoordinate[];
+};
+
+/** An off-centre deployment can push the bottom row behind the turn buttons.
+ * Fit the vertical board span between rails only if it already fits on screen.
+ * Keep the closer formation framing for larger maps and explicit focus. */
+function clearTurnButtons(input: BoardInput, fit: IBoardFit): IBoardFit {
+  const { board, viewport, insets = [], viewBox } = input;
+  if (
+    !board?.length ||
+    viewport.width <= viewport.height ||
+    !input.layers.tabletop ||
+    input.aiming
+  )
+    return fit;
+  const frame = insetFitViewport(viewport, insets);
+  if (!frame) return fit;
+  const layers = { ...input.layers, isometricRotationStep: fit.rotation };
+  let first = Infinity,
+    last = -Infinity;
+  for (const hex of board) {
+    const { y } = cameraHexCenter(hex, layers);
+    first = Math.min(first, y);
+    last = Math.max(last, y);
+  }
+  const half = (HEX_HEIGHT * TABLETOP_DEPTH) / 2;
+  const top = first - half,
+    bottom = last + half + TABLETOP_PLINTH_DEPTH;
+  const k = fitScale(viewBox, viewport);
+  const { zoom, pan } = fit.target;
+  const span = bottom - top;
+  if (span * k * zoom > viewport.height || frame.height < span * k) return fit;
+  const scale = Math.min(zoom, (frame.height - 4) / (span * k));
+  const y = clamp(
+    pan.y,
+    (frame.y + 2 - viewport.height / 2) / k - top * scale,
+    (frame.y + frame.height - 2 - viewport.height / 2) / k - bottom * scale,
+  );
+  return {
+    rotation: fit.rotation,
+    target: { zoom: scale, pan: { x: (pan.x * scale) / zoom, y } },
+  };
+}
+
 export function fitBoardCamera(
-  input: Parameters<typeof fitCameraToHexes>[0] & { readonly phone?: boolean },
+  input: BoardInput,
   mode: BoardFraming,
 ): IBoardFit | null {
   // Choose the heading from the units. A fast mover can reach the entire
@@ -480,6 +528,7 @@ export function fitBoardCamera(
     const fit = { rotation, target };
     if (!best || worth(fit) > worth(best) + 1e-6) best = fit;
   }
+  if (best && mode !== 'focus') best = clearTurnButtons(input, best);
   if (!best || !destinations.length) return best;
   const layers = { ...input.layers, isometricRotationStep: best.rotation };
   const visible = overscanViewBox(

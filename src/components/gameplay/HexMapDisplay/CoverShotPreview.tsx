@@ -234,7 +234,12 @@ function targetRows(
   if (!roll.length) return [];
   const placeRoll = (chips: readonly IChip[]) => ({
     chips,
-    offset: place(model.target, rowWidth(chips), 'roll'),
+    offset: place(
+      model.target,
+      rowWidth(chips),
+      'roll',
+      rowWidth(chips.slice(0, 1)),
+    ),
   });
   const row = placeRoll(roll);
   // Between the key and another unit the roll may fit alone. Give it

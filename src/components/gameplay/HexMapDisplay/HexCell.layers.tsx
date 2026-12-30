@@ -56,10 +56,11 @@ export function HexCellOverlayLayer({
       {hasOverlay && style && (
         <path
           d={pathD}
-          fill={style.fill}
+          fill={paint === 'hover' ? 'none' : style.fill}
           fillOpacity={overlayOpacity}
           stroke={edged ? style.edge : undefined}
           strokeWidth={edged ? 1.5 : undefined}
+          vectorEffect={paint === 'hover' ? 'non-scaling-stroke' : undefined}
           strokeDasharray={edged ? style.dash : undefined}
           data-map-key={paint}
           pointerEvents="none"

@@ -30,33 +30,36 @@ const paused = {
 
 describe('decisions while a player is away', () => {
   it('returns from the lower options after grace and pins the missing player with both answers', () => {
+    const onAway = jest.fn();
     const view = (reconnecting: string[]) => (
       <MatchPauseOverlay
         info={{ ...paused, pendingSlots: ['Bea'] }}
-        seats={seats}
         rejoin={<button>Network Help</button>}
-      >
-        <AwaitedPlayers
-          seats={seats}
-          playerId="dana"
-          hostPlayerId="dana"
-          pendingSlots={['Bea']}
-          disconnectedSlots={['Bea']}
-          away={{ marked: [], votes: [], reconnecting }}
-          onAway={jest.fn()}
-        />
-      </MatchPauseOverlay>
+        players={{
+          seats,
+          playerId: 'dana',
+          hostPlayerId: 'dana',
+          disconnectedSlots: ['Bea'],
+          away: { marked: [], votes: [], reconnecting },
+          onAway,
+        }}
+      />
     );
     const { rerender } = render(view(['bea']));
+    const toggle = screen.getByRole('button', { name: 'Pause Options' });
+    fireEvent.click(toggle);
+    screen.getByRole('button', { name: 'Network Help' }).focus();
     const list = screen
       .getByRole('alertdialog')
       .querySelector('[data-battle-scroll]')!;
     list.scrollTop = 180;
     rerender(view([]));
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveFocus();
+    expect(onAway).not.toHaveBeenCalled();
     expect(list.scrollTop).toBe(0);
-    const question = screen.getByText(
-      'Bea is away. Take over or let the computer play?',
-    );
+    const question = screen.getByText('Choose a substitute');
+    expect(screen.getByText('Bea is away')).toBeVisible();
     const row = question.closest('[data-battle-row]');
     expect(list).not.toContainElement(question);
     expect(question).toAppearBefore(screen.getByText('Network Help'));
@@ -65,29 +68,61 @@ describe('decisions while a player is away', () => {
       expect(row).toContainElement(answer);
       expect(answer.textContent).toBe('');
     }
+    fireEvent.click(toggle);
     list.scrollTop = 120;
     rerender(view([]));
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(list.scrollTop).toBe(120);
+  });
+
+  it('reveals a new presence check once without answering it', () => {
+    const onAway = jest.fn();
+    const view = (asked: string[]) => (
+      <MatchPauseOverlay
+        info={paused}
+        rejoin={<button>Network Help</button>}
+        players={{
+          seats,
+          playerId: 'dana',
+          hostPlayerId: 'dana',
+          away: { marked: [], votes: [], asked },
+          onAway,
+        }}
+      />
+    );
+    const { rerender } = render(view([]));
+    const toggle = screen.getByRole('button', { name: 'Pause Options' });
+    fireEvent.click(toggle);
+    rerender(view(['bea']));
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    rerender(view(['dana']));
+    expect(screen.getByText(/Still here\?/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'I Am Here' })).toBeVisible();
+    expect(toggle).toHaveFocus();
+    fireEvent.click(toggle);
+    rerender(view(['dana']));
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(onAway).not.toHaveBeenCalled();
   });
 
   it('pairs the return action with its question outside the scrolling list', () => {
     const onAway = jest.fn();
     render(
-      <MatchPauseOverlay info={paused} seats={seats} markedPlayerId="cal">
-        <AwaitedPlayers
-          seats={seats}
-          pendingSlots={paused.pendingSlots}
-          playerId="cal"
-          hostPlayerId="dana"
-          onAway={onAway}
-          away={{ marked: ['cal'], votes: [] }}
-        />
-      </MatchPauseOverlay>,
+      <MatchPauseOverlay
+        info={paused}
+        players={{
+          seats,
+          playerId: 'cal',
+          hostPlayerId: 'dana',
+          onAway,
+          away: { marked: ['cal'], votes: [] },
+        }}
+      />,
     );
     const back = screen.getByRole('button', { name: 'I Am Back' });
     expect(back.closest('[data-battle-scroll]')).toBeNull();
     expect(back.closest('[data-battle-row]')).toHaveTextContent(
-      'Ready to return?',
+      'You’re away. Return?',
     );
     expect(back.textContent).toBe('');
     fireEvent.click(back);
@@ -97,27 +132,27 @@ describe('decisions while a player is away', () => {
   it('pins the approval icon and leads with the proposal before secondary instructions', () => {
     const onAway = jest.fn();
     render(
-      <MatchPauseOverlay info={paused} seats={seats}>
-        <AwaitedPlayers
-          seats={seats}
-          pendingSlots={paused.pendingSlots}
-          disconnectedSlots={paused.pendingSlots}
-          playerId="bea"
-          hostPlayerId="dana"
-          onAway={onAway}
-          away={{
+      <MatchPauseOverlay
+        info={paused}
+        players={{
+          seats,
+          disconnectedSlots: paused.pendingSlots,
+          playerId: 'bea',
+          hostPlayerId: 'dana',
+          onAway,
+          away: {
             marked: [],
             votes: [{ by: 'dana', slotId: 'Cal', standIn: 'computer' }],
-          }}
-        />
-      </MatchPauseOverlay>,
+          },
+        }}
+      />,
     );
     const approve = screen.getByRole('button', {
       name: 'Agree to Computer Control for Cal',
     });
     expect(approve.closest('[data-battle-scroll]')).toBeNull();
     expect(approve.closest('[data-battle-row]')).toHaveTextContent(
-      'Let the computer play for Cal?',
+      'Computer plays?',
     );
     expect(approve).toHaveAttribute(
       'title',
@@ -127,7 +162,7 @@ describe('decisions while a player is away', () => {
     expect(approve).toHaveAttribute('data-battle-action', 'primary');
     expect(approve).toHaveAccessibleDescription('Dana chose the computer.');
     expect(screen.getByText('Dana chose the computer.')).toAppearBefore(
-      screen.getByText(/must agree on who plays for Cal/),
+      screen.getByText(/Dana and you must agree/),
     );
     fireEvent.click(approve);
     expect(onAway.mock.calls).toEqual([
@@ -135,38 +170,39 @@ describe('decisions while a player is away', () => {
     ]);
   });
 
-  it('keeps the decision and the unlimited wait ahead of network help and navigation', () => {
+  it('keeps the decision and reconnect interval ahead of network help and navigation', () => {
     render(
       <MatchPauseOverlay
         info={paused}
-        seats={seats}
         rejoin={<button>Help Friends Rejoin</button>}
         footer={<button>Back</button>}
-      >
-        <AwaitedPlayers
-          seats={seats}
-          pendingSlots={paused.pendingSlots}
-          disconnectedSlots={paused.pendingSlots}
-          playerId="dana"
-          hostPlayerId="dana"
-          onAway={jest.fn()}
-          away={{ marked: [], votes: [], reconnecting: ['cal'] }}
-        />
-      </MatchPauseOverlay>,
+        players={{
+          seats,
+          disconnectedSlots: paused.pendingSlots,
+          playerId: 'dana',
+          hostPlayerId: 'dana',
+          onAway: jest.fn(),
+          away: { marked: [], votes: [], reconnecting: ['cal'] },
+        }}
+      />,
     );
     const pause = screen.getByRole('alertdialog', { name: 'Match Paused' });
     expect(pause).toHaveFocus();
     expect(pause).not.toHaveTextContent('Battle controls are paused.');
     const choice = screen.getByText(
-      /After 20 seconds, you and Bea can pick a substitute or wait/,
+      /You and Bea can choose a substitute after 20 s/,
     );
+    expect(screen.getByText('Cal is away')).toBeVisible();
+    expect(pause).not.toHaveTextContent(
+      /No time limit|resumes next phase|come back/,
+    );
+    expect(pause.textContent?.match(/Cal/g)).toHaveLength(1);
     expect(
-      screen.getByText(/Cal resumes next phase after returning/),
-    ).toBeVisible();
-    const wait = screen.getByText(/No time limit/);
+      screen.queryByRole('button', { name: 'Help Friends Rejoin' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause Options' }));
     const help = screen.getByRole('button', { name: 'Help Friends Rejoin' });
-    expect(choice).toAppearBefore(wait);
-    expect(wait).toAppearBefore(help);
+    expect(choice).toAppearBefore(help);
     const back = screen.getByRole('button', { name: 'Back' });
     expect(help).toAppearBefore(back);
     expect(back.closest('[data-battle-section]')).toHaveClass('snap-end');
@@ -197,11 +233,13 @@ describe('decisions while a player is away', () => {
     );
     const { rerender } = render(view(['bea']));
     expect(screen.getByText('Spectating')).toBeVisible();
-    expect(screen.getByText(/After 20 seconds, Dana/)).toBeVisible();
+    expect(
+      screen.getByText(/Dana can choose a substitute after 20 s/),
+    ).toBeVisible();
     expect(screen.queryByRole('button')).toBeNull();
     rerender(view([]));
     expect(screen.getByText('Spectating')).toBeVisible();
-    expect(screen.getByText(/Dana decides who plays for Bea/)).toBeVisible();
+    expect(screen.getByText(/Dana chooses the substitute/)).toBeVisible();
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByText(/concede|vote|gives-up/i)).toBeNull();
     rerender(view([], 'cal'));
@@ -211,6 +249,29 @@ describe('decisions while a player is away', () => {
     expect(
       screen.getByRole('button', { name: 'Take Over For Bea' }),
     ).toBeEnabled();
+  });
+
+  it('offers just the personal takeover when the computer vote is in', () => {
+    render(
+      <AwaitedPlayers
+        seats={seats.map((seat) => ({ ...seat, side: 'Alpha' as const }))}
+        pendingSlots={paused.pendingSlots}
+        disconnectedSlots={paused.pendingSlots}
+        playerId="dana"
+        hostPlayerId="dana"
+        onAway={jest.fn()}
+        away={{
+          marked: [],
+          votes: [{ by: 'dana', slotId: 'Cal', standIn: 'computer' }],
+        }}
+      />,
+    );
+    const takeOver = screen.getByRole('button', { name: 'Take Over For Cal' });
+    expect(takeOver.closest('[data-battle-row]')).toHaveTextContent(
+      'Take over?',
+    );
+    expect(takeOver).toHaveAttribute('title', 'Take Over For Cal');
+    expect(screen.queryByRole('button', { name: /Computer/ })).toBeNull();
   });
 
   it('distinguishes agreeing from suggesting the computer and explains a presence check', () => {
@@ -232,10 +293,10 @@ describe('decisions while a player is away', () => {
     const { rerender } = render(view('dana'));
     const check = screen.getByRole('button', { name: 'Check on Bea' });
     expect(check.closest('[data-battle-row]')).toHaveTextContent(
-      'Ask if Bea is here?',
+      'Check on Bea?',
     );
     expect(check).toHaveAccessibleDescription(
-      /Ask if Bea is here.*30 seconds.*away/i,
+      'Check on Bea? Away if no reply in 30 s.',
     );
     expect(screen.getByText('Waiting for Bea to agree.')).toAppearBefore(
       screen.getByText('You chose the computer.'),
@@ -244,7 +305,7 @@ describe('decisions while a player is away', () => {
     expect(screen.getByText('Waiting for Bea to agree.')).toAppearBefore(check);
     rerender(view('bea'));
     expect(screen.getByText('Dana chose the computer.')).toBeVisible();
-    expect(screen.getByText('To keep waiting, do nothing.')).toBeVisible();
+    expect(screen.getByText('Computer plays?')).toBeVisible();
     expect(screen.queryByText(/Do you agree to let/)).toBeNull();
     fireEvent.click(
       screen.getByRole('button', { name: 'Agree to Computer Control for Cal' }),
@@ -302,7 +363,7 @@ describe('private concession decisions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Agree to Concede' }));
     expect(screen.getByRole('button', { name: 'Confirm Vote' })).toBeVisible();
     expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
-      /your side loses immediately/,
+      'If all teammates agree, your side loses at once.',
     );
     expect(onConcede).not.toHaveBeenCalled();
   });
@@ -326,7 +387,7 @@ describe('private concession decisions', () => {
   it('states the remaining team’s agreement once when the last unanswered teammate leaves', () => {
     render(vote({ ...proposal, open: [] }));
     expect(screen.getByTestId('concession-notice')).toHaveTextContent(
-      'All teammates still here and fighting have agreed.Your side loses if you confirm.',
+      'Team Only · All required votes in. Your side loses if you confirm.',
     );
     expect(screen.queryByText(/No more votes/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Take Back' })).toBeEnabled();
@@ -352,9 +413,7 @@ describe('private concession decisions', () => {
   it('leads with why voting is complete and still requires an explicit confirmation', () => {
     render(vote({ ...proposal, open: [], by: ['Dana'] }));
     const notice = screen.getByTestId('concession-notice');
-    expect(notice).toHaveTextContent(
-      /Team Only\s*No more votes are needed\. Everyone still here and fighting has agreed\./,
-    );
+    expect(notice).toHaveTextContent(/Team Only\s*All required votes in\./);
     expect(notice).toHaveTextContent('Dana');
     expect(notice).toHaveTextContent(/your side loses/i);
     fireEvent.click(screen.getByRole('button', { name: 'Concede' }));

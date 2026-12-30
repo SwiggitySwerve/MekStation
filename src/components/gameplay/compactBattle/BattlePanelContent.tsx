@@ -200,6 +200,7 @@ export function BattlePanelContent({
       {((surface.melee && hasOrders && !gmTools) ||
         panel === 'unit' ||
         panel === 'team' ||
+        panel === 'details' ||
         (panel === 'map' && surface.mapSection === 'View')) && (
         <BattleScrollRim key={panel} className={scrollStyles.rim} />
       )}
@@ -209,7 +210,7 @@ export function BattlePanelContent({
         className={styles.body}
       >
         {panel === 'details' && (
-          <div className="flex min-w-0 flex-col gap-3 p-2">
+          <div className="flex min-w-0 flex-col gap-3 px-3">
             {view.serverBattle?.details}
           </div>
         )}

@@ -308,7 +308,9 @@ test.describe('Live Demo Play @game', () => {
       name: /Review \d+ shots?/,
     });
     await reviewButton.click();
-    await expect(reviewButton).toHaveAttribute('aria-expanded', 'true');
+    const closeShots = page.getByRole('button', { name: 'Close Shots' });
+    await expect(closeShots).toHaveAttribute('aria-expanded', 'true');
+    await expect(closeShots).toHaveText('');
     await expect(
       page.getByRole('region', { name: 'Shooting Results', exact: true }),
     ).toContainText('1 of ' + shot.resolved.length);
@@ -414,6 +416,11 @@ test.describe('Demo Replay @game', () => {
     await expect(page.getByTestId('replay-current-line')).toBeVisible();
     await desktopDetails.click();
     await expect(desktopDetails).toHaveAttribute('aria-expanded', 'true');
+    const opening = page
+      .getByTestId('replay-current-event')
+      .getByText('Forces deployed');
+    await expect(opening).toBeVisible();
+    expect((await opening.boundingBox())!.width).toBeGreaterThan(1);
     const { controls, read } = replay;
     await expect(controls.control('step-back')).toBeDisabled();
     await expect(controls.control('step-forward')).toBeEnabled();

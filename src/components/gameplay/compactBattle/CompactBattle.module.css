@@ -155,71 +155,8 @@
   transform: translateX(50%);
   margin-right: 0;
 }
-/* The angle is a readout, not a third button. It must not push either
-   orbit control into the unit selector or the current order. */
 [data-phone-battle] .field [data-testid='battle-view-3d-heading-controls'] {
   gap: 2px;
-}
-[data-phone-battle] .field [data-testid='battle-view-3d-heading'] {
-  position: absolute;
-  bottom: calc(100% + 4px);
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-/* The shared board moves the camera controls to the bottom. Keep the
-   route above them and leave room for the readouts on either side. */
-.field [data-testid='battle-view-3d-route-total'] {
-  top: auto;
-  bottom: 100%;
-  right: 50%;
-  transform: translateX(50%);
-  margin: 0 0 4px;
-  text-align: center;
-}
-@container battle (orientation: portrait) {
-  /* Clear the unit name and wrap between the two columns of controls. */
-  .field [data-testid='battle-view-3d-route-total'] {
-    bottom: calc(100% + var(--tool-step));
-    max-width: min(16rem, 100cqw - 2 * (var(--edge) + var(--tool-step) + 1rem));
-  }
-  /* The unit's own orders fill the left half above its name. Moving the
-     route higher would cover the mover, so it takes the right half. */
-  .field
-    [data-testid='battle-view-3d']:has(
-      ~ .controls .systems:not([hidden]) button
-    )
-    [data-testid='battle-view-3d-route-total'] {
-    --route-edge: calc(var(--edge) + var(--tool-step) + 4px);
-    right: calc(50% - 50cqw + var(--route-edge));
-    transform: none;
-    max-width: min(16rem, 50cqw - var(--route-edge));
-  }
-}
-@container battle (orientation: landscape) and (width < 820px) {
-  /* Use the space opposite the readouts, above the commitment buttons.
-     A second row here would cover the mover on short boards. */
-  .field [data-testid='battle-view-3d-route-total'] {
-    --route-edge: max(var(--edge), env(safe-area-inset-right));
-    right: calc(50% - 50cqw + var(--route-edge));
-    transform: none;
-    max-width: min(16rem, 50cqw - var(--route-edge));
-  }
-}
-@container battle (orientation: portrait) {
-  /* The open pad has the right corner of a small board. The route stands left
-   of it, under the mover on an upright phone. */
-  .battle[data-turning] .field [data-testid='battle-view-3d-route-total'] {
-    right: calc(50% - 50cqw + var(--edge) + 144px);
-    max-width: min(16rem, 100cqw - 2 * var(--edge) - 144px);
-    transform: none;
-  }
-}
-@container battle (orientation: landscape) and (width < 820px) {
-  .battle[data-turning] .field [data-testid='battle-view-3d-route-total'] {
-    right: calc(50% - 50cqw + var(--edge) + 144px);
-    max-width: min(16rem, 50cqw - var(--edge) - 144px);
-  }
 }
 .controls {
   position: absolute;
@@ -233,6 +170,16 @@
   font-size: 14px;
   font-weight: 600;
   line-height: 1.16;
+}
+/* The native aircraft order owns these taps. Keep the underlying menu and
+   wheel mounted so closing the order returns to the same target and draft. */
+.battle[data-air-order-open]
+  :is(
+    [data-wheel-side],
+    [data-testid='shot-total'],
+    [data-battle-panel='equipment']
+  ) {
+  visibility: hidden;
 }
 /* A native aircraft order owns the camera taps until it closes. Keep
    their space in the layout so the board stays put on a small phone. */
@@ -259,10 +206,10 @@
   ) {
   visibility: hidden;
 }
-/* Fit the camera and tap areas to their final bounds when a panel closes
-   or a phone turns. The default button transition also animates geometry. */
+/* Keep tap areas still and change ink and fill together. Fading from light
+   on glass to dark on gold briefly makes the Fire count unreadable. */
 :where(.controls) button {
-  transition-property: color, background-color, box-shadow;
+  transition-property: box-shadow;
 }
 .row {
   composes: focus taps from './BattleButton.module.css';

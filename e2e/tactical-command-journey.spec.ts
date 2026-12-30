@@ -1596,7 +1596,7 @@ async function playPassedTurn(page: Page): Promise<void> {
   await completePhase(page, 'Resolve Melee');
   await expect(phaseAdvance(page)).toContainText('Resolve Heat');
   await phaseAdvance(page).click();
-  await expect(phaseAdvance(page)).toContainText('End Turn');
+  await expect(phaseAdvance(page)).toContainText('End Round');
   await phaseAdvance(page).click();
   await expect(phaseAdvance(page)).toContainText('Roll Initiative');
 }
@@ -1735,7 +1735,7 @@ test.describe('battle history drawer @game @command-screen', () => {
     const newest = drawer.locator('[data-row-index="0"]');
     await expect(newest).toBeInViewport();
     await expect(drawer.getByTestId('event-log-turn').first()).toHaveText(
-      'Turn 3',
+      'Round 3',
     );
 
     // Find every initiative roll, then step with Enter and Shift+Enter.

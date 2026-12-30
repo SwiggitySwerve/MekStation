@@ -168,7 +168,7 @@ export function CameraRotationControls({
         data-control-tone="idle"
         {...isometricCameraControlAttributes(step, 'left')}
       >
-        <AppIcon name="rotate-left" />
+        <AppIcon name="turn-map-left" />
       </button>
       <button
         type="button"
@@ -180,7 +180,7 @@ export function CameraRotationControls({
         data-control-tone="idle"
         {...isometricCameraControlAttributes(step, 'right')}
       >
-        <AppIcon name="rotate-right" />
+        <AppIcon name="turn-map-right" />
       </button>
     </div>
   );

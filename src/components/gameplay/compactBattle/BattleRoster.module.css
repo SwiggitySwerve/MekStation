@@ -118,7 +118,7 @@
   bottom: 4px;
 }
 .roster [data-force-heading] button[aria-expanded='true'] {
-  color: var(--tactical-primary);
+  box-shadow: var(--selected-rim);
 }
 .roster [data-force-heading] + [data-force-heading] {
   border-inline-start: 1px solid var(--edge-box);
@@ -137,6 +137,9 @@
   background: transparent;
   font-size: 14px;
 }
+/* Reopening Turn Order by touch can carry the trigger's keyboard focus
+   ring into the list. The next keypress clears data-pointer. */
+.battle[data-pointer] .roster button:focus,
 .roster [data-force-tone]:not(:focus-visible) {
   outline: none;
 }
@@ -224,12 +227,6 @@
 /* The colour of its label on the map. */
 .teamList button[data-side='opponent'] > svg:first-child {
   color: var(--tactical-opposing);
-}
-.teamList button[aria-pressed='true'] {
-  color: var(--tactical-primary);
-}
-.teamList button[aria-pressed='true'] > svg:first-child {
-  color: inherit;
 }
 .activeDot {
   height: 7px;

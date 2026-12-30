@@ -14,6 +14,13 @@ const bankLeft = (
   </>
 );
 
+const turnMapRight = (
+  <>
+    <path d="M2 7.25 12 2l10 5.25-10 5.25Z" />
+    <path d="M2 14q6 10 19 2.5m-5.7-1.1 5.7 1.1-1.8 5.4" />
+  </>
+);
+
 /** Drawings of a battle: attacks, damage, movement, unit parts and the ground. */
 export const battleGlyphs = {
   'opposing-mark': <path d="M12 1 23 12 12 23 1 12Z" fill="currentColor" />,
@@ -70,6 +77,16 @@ export const battleGlyphs = {
       <circle cx="19.5" cy="12" r="2.5" />
     </>
   ),
+  'turn-map-left': (
+    <g transform="translate(24 0) scale(-1 1)">{turnMapRight}</g>
+  ),
+  'turn-map-right': turnMapRight,
+  'hold-position': (
+    <>
+      <path d="M3.5 7 12 2l8.5 5v10L12 22l-8.5-5Z" />
+      <path d="m8 12 2.75 2.75L16 9.5" strokeWidth="2.4" />
+    </>
+  ),
   'hold-fire': <path d="M2 7h15v6H9l-2 6H3l2-6H2V7ZM17 10h5M3 22 21 2" />,
   // A fist struck through, as `hold-fire` strikes a weapon through.
   'no-melee': (
@@ -118,6 +135,9 @@ export const battleGlyphs = {
     </>
   ),
   weapon: <path d="M2 7h15v6H9l-2 6H3l2-6H2V7ZM17 10h5" />,
+  armament: (
+    <path d="M2 11l6-3 4 8H2ZM9 10l11-6 2 4-11 6M11 6l4 8M15 4l4 8M2 20h13" />
+  ),
   cannon: (
     <>
       <path d="m3 13 16-8 2 4-12 6" />

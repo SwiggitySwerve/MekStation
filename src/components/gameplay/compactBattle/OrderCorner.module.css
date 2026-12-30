@@ -43,8 +43,14 @@
 .corner > :is(section, [data-pad]) {
   pointer-events: none;
 }
-.corner[data-away] {
+/* A phone panel replaces the pad, but a drafted move can still be
+   undone or locked in from its usual buttons on the bottom row. */
+.corner[data-away] > :not(.takeBack, .commitSlot) {
   visibility: hidden;
+}
+/* Orbit's camera tools leave the commit slot clear. */
+.corner[data-away] > .commitSlot[data-orbit-view] {
+  visibility: visible;
 }
 .review {
   composes: glass from './BattleButton.module.css';
@@ -169,13 +175,14 @@
 /* The order that ends the phase is the yellow one, like Lock In. */
 .advance {
   grid-area: main;
-  overflow: hidden;
   border-radius: var(--control-radius);
   background: var(--tactical-primary);
   color: var(--tactical-surface);
 }
 .advance button {
   border: 0;
+  /* Round the face without clipping the square touch target. */
+  border-radius: var(--control-radius);
 }
 .advance:has(button:disabled) {
   background: none;
@@ -197,13 +204,6 @@
 @container battle (width >= 760px) {
   .narrowCut {
     display: none;
-  }
-}
-@container battle (orientation: landscape) and (width < 620px) {
-  /* The row has no room for the shots beside a named wait. */
-  .corner:has(> .advance) > .review {
-    grid-area: over;
-    margin-bottom: 2px;
   }
 }
 @container battle (orientation: landscape) and (width < 820px) {
@@ -245,6 +245,17 @@
   /* Nothing is drafted outside a move, so Pass stands beside the order. */
   .corner:not([data-moving]) > .passTurn {
     grid-area: undo;
+  }
+  /* A live record spans the phone above the bottom row. Its identity
+     replaces the unit chip, freeing that corner for the shot count. */
+  .battle[data-phone-battle][data-panel='unit']:not([data-finished])
+    .corner
+    > .review {
+    position: absolute;
+    grid-area: auto;
+    right: calc(100cqw - var(--panel-left) - var(--panel-right) - 44px);
+    bottom: 0;
+    margin: 0;
   }
   .review {
     width: 44px;

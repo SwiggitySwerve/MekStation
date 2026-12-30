@@ -18,6 +18,7 @@ import type { TacticalAnimation } from '@/stores/useAnimationQueue';
 import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
 import { useMovementTween } from '@/components/gameplay/animation/useMovementTween';
+import { ComputerDamageContext } from '@/components/gameplay/DamageFloater';
 import { usePastEvents } from '@/components/gameplay/effects/pastEvents';
 import { useElectedSpotters } from '@/components/gameplay/ElectedSpotters';
 import {
@@ -31,7 +32,7 @@ import {
   useHexPlaces,
   useTabletopProjection,
 } from '@/components/gameplay/HexMapDisplay/TabletopContext';
-import { MovementType } from '@/types/gameplay';
+import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
 
 import type { IsometricVisibilityRule } from './UnitTokenForType.effects';
 
@@ -153,13 +154,29 @@ function KnownUnitToken({
   readonly visibleToViewer: boolean;
   readonly witnessedEvents: readonly IGameEvent[] | undefined;
 }): React.ReactElement | null {
+  // A computer step ends by opening the next initiative, sometimes with
+  // facing changes. Show the round just played, even after a multi-round skip.
+  const damageRound = React.useContext(ComputerDamageContext)
+    ? events?.findLast(
+        (event) =>
+          event.phase !== GamePhase.Initiative ||
+          event.type === GameEventType.DamageApplied ||
+          event.type === GameEventType.GameEnded,
+      )?.turn
+    : undefined;
   // An unseen unit projects nothing but its destruction.
   const eventState = useMemo(
     () =>
-      projectTokenEventState(token.unitId, events, witnessedEvents, {
-        visibleToViewer,
-      }),
-    [token.unitId, events, witnessedEvents, visibleToViewer],
+      projectTokenEventState(
+        token.unitId,
+        events,
+        witnessedEvents,
+        {
+          visibleToViewer,
+        },
+        damageRound,
+      ),
+    [token.unitId, events, witnessedEvents, visibleToViewer, damageRound],
   );
   const isPast = usePastEvents();
   const pastState = useMemo(

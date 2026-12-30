@@ -72,7 +72,11 @@ export function C3NetworkOrder({
         )
       : 'None';
   return (
-    <div className="px-3 pt-3 pb-2" data-testid="c3-network-order">
+    <div
+      className="px-3 pt-3 pb-2"
+      data-unit-order=""
+      data-testid="c3-network-order"
+    >
       <BattleSelect
         label="C3 Network"
         aria-describedby={hintId}

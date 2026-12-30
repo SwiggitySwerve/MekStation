@@ -243,7 +243,7 @@ function ReplayTabButton({
       onClick={onClick}
       className={`touch-target flex-1 px-3 py-2 text-sm font-normal transition-colors ${
         isActive
-          ? 'text-accent border-accent border-b-2'
+          ? 'text-tactical-text-strong border-b-2 border-current'
           : 'text-text-theme-secondary hover:text-text-theme-primary'
       }`}
     >

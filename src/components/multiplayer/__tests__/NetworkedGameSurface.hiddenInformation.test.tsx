@@ -237,7 +237,10 @@ describe('the board of a battle with hidden information', () => {
     rerender(
       board(waiting, side, undefined, [mine, seat('Bravo', 'bot', 'X', 'ai')]),
     );
-    expect(action).toHaveAccessibleName('Waiting for opponent');
+    // The lobby side is public. The AI seat's name and the unseen unit are not.
+    expect(action).toHaveTextContent(/^Bravo’s Turn$/);
+    expect(action).toHaveAccessibleName('Waiting for Bravo');
+    expect(action).toHaveAttribute('title', 'Waiting for Bravo');
   });
 
   it('waits even after the last visible unit acts while another opponent is unseen', () => {
@@ -408,7 +411,12 @@ describe('the page of a co-op mission with hidden information', () => {
       }),
     });
     fireEvent.click(screen.getByRole('button', { name: 'Rewind Battle…' }));
-    const warning = await screen.findByTestId('gm-rewind-learned');
+    // Rendering the hosted board with the preview can take over a second in CI.
+    const warning = await screen.findByTestId(
+      'gm-rewind-learned',
+      {},
+      { timeout: 10_000 },
+    );
     expect(warning).toHaveTextContent('Your Company');
     expect(warning).toHaveTextContent(/Found 1 unit: \w/);
     expect(warning).not.toHaveTextContent(/red-1|Unidentified/);

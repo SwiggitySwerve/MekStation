@@ -121,7 +121,7 @@ it.each<[Partial<IReplayLogRow>, string]>([
     '<wound> 2/6 <unconscious>',
   ],
   [
-    { text: 'Game ended · Player wins', result: 'turn limit' },
+    { text: 'Game ended · Player wins', result: 'round limit' },
     '<game-over> <trophy> <time-up>',
   ],
   [
@@ -157,7 +157,7 @@ it.each<[Partial<IReplayLogRow>, string]>([
     '<info> Trooper 2 <impact> 4 <impact>, 3 <shield>',
   ],
   [
-    { text: 'Searchlight off', result: 'next turn' },
+    { text: 'Searchlight off', result: 'next round' },
     '<info> Searchlight <unavailable> <skip-forward>',
   ],
   [

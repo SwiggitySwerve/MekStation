@@ -44,7 +44,11 @@
   font-size: 0.875rem;
   color: var(--tactical-text-strong);
 }
-.identity > span {
+.designation {
+  display: contents;
+}
+.identity > span,
+.designation > span {
   flex: none;
   max-width: 100%;
 }
@@ -52,23 +56,6 @@
   .row,
   .headings {
     padding: 0.25rem 4px;
-  }
-  .identity {
-    font-size: 14px;
-  }
-  /* A narrow sheet still has room for the spelled-out location and ammo.
-     Keep a six-pixel gutter, even when a long name needs another line. */
-  [data-full-names] :is(.table, .identity) {
-    column-gap: 8px;
-  }
-  [data-full-names] :is(.row, .headings) {
-    padding-inline: 0.25rem;
-  }
-  [data-full-names] .identity {
-    font-size: 0.75rem;
-  }
-  [data-full-names] :is(.headings, [data-ammo-low]) {
-    font-size: 12px;
   }
 }
 @container weapons (width < 16rem) {
@@ -79,7 +66,107 @@
         max-content
       );
   }
+}
+
+/* Each mount keeps the same columns in both name modes. Give spare
+   height to the rows while letting longer readings grow naturally. */
+:is([data-compact-names], [data-full-names]) .table {
+  border-top: 0;
+  column-gap: clamp(8px, 3cqw, 24px);
+  grid-template-columns:
+    minmax(0, 1fr) fit-content(clamp(4rem, 100cqw - 15rem, 10rem))
+    repeat(2, max-content) fit-content(4.5rem);
+
+  .row {
+    position: relative;
+  }
+  .row,
   .headings {
-    font-size: 12px;
+    border-block: 0;
+    padding: 0;
+    min-height: clamp(20px, 4cqh, 36px);
+    font-size: 14px;
+    line-height: 1.3;
+    align-items: center;
+  }
+  .row::after,
+  .headings::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    border-bottom: 1px solid var(--tactical-border);
+    pointer-events: none;
+  }
+  .identity,
+  [data-ammo-low],
+  .status {
+    font-size: inherit;
+    line-height: inherit;
+  }
+  [data-ammo-low='true'] {
+    font-weight: 600;
+  }
+  .status {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+  .row[data-map-sheets] > :last-child {
+    white-space: normal;
+  }
+}
+
+/* Give the full name and any warning their own line on narrow records.
+   The ammo count stays in its accessible row header, beside the location
+   on the second line. Both lines share the table's column tracks. */
+@container weapons (width < 22rem) {
+  [data-full-names] .table {
+    grid-template-columns: minmax(0, 1fr) repeat(3, max-content) fit-content(
+        4.5rem
+      );
+    column-gap: 8px;
+
+    .row,
+    .headings {
+      padding-block: 4px;
+    }
+    .identity {
+      display: grid;
+      grid-area: 1 / 1 / 3 / -1;
+      grid-template-columns: subgrid;
+      grid-template-rows: subgrid;
+      align-self: stretch;
+      align-items: center;
+      column-gap: inherit;
+    }
+    .designation,
+    .headings > :first-child {
+      grid-column: 1 / -1;
+    }
+    .designation {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      column-gap: inherit;
+    }
+    :is(.row, .headings) > :nth-child(2) {
+      grid-area: 2 / 1;
+    }
+    [data-ammo-low] {
+      grid-area: 2 / 2;
+      text-align: right;
+    }
+    :is(.row, .headings) > :nth-child(3) {
+      grid-area: 2 / 3;
+    }
+    :is(.row, .headings) > :nth-child(4) {
+      grid-area: 2 / 4;
+    }
+    :is(.row, .headings) > :nth-child(5) {
+      grid-area: 2 / 5;
+    }
   }
 }

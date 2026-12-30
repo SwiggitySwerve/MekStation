@@ -582,14 +582,15 @@ it('names the one player it waits for, and follows a seat move', () => {
     return copy.textContent;
   };
   rerender(board('Alexandria Featherstonehaugh'));
-  expect(without('.wideName')).toBe('Alexandri…’s Turn');
+  expect(without('.wideName')).toBe('Alexandria’s Turn');
   expect(without('.narrowCut')).toBe('Alexandria Featherstonehaugh’s Turn');
   expect(waiting()).toHaveAccessibleName(
     'Waiting for Alexandria Featherstonehaugh',
   );
   rerender(board(''));
-  expect(waiting()).toHaveTextContent('Opponent’s Turn');
-  expect(waiting()).toHaveAccessibleName('Waiting for opponent');
+  expect(waiting()).toHaveTextContent('Bravo’s Turn');
+  expect(waiting()).toHaveAccessibleName('Waiting for Bravo');
+  expect(waiting()).toHaveAttribute('title', 'Waiting for Bravo');
 });
 
 it('keeps campaign decisions in the details panel and cancels without giving the AI control', () => {
@@ -1449,5 +1450,5 @@ it('says in the log of the shared battle where the game master went back to', ()
   );
   fireEvent.click(screen.getByTestId('compact-menu'));
   fireEvent.click(screen.getByTestId('event-log-toggle'));
-  expect(screen.getByText('Back to Turn 1, Movement (GM)')).toBeVisible();
+  expect(screen.getByText('Back to Round 1, Movement (GM)')).toBeVisible();
 });

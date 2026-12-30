@@ -60,6 +60,7 @@ import { RecordSheetBody } from './GameplayLayout.sections';
 import { isComputerBattle, viewerSideOf } from './GameplayLayout.types';
 import { RecordSheetOrInspector } from './GameplayLayout.unitDetails';
 import { withoutUnitOrders } from './GameplayLayout.unitOrders';
+import { BoardDirectionsProvider } from './HexMapDisplay/BoardDirections';
 import { TacticalTurnRail } from './TacticalTurnRail';
 import { LocalTurnBar } from './turnSequence/LocalTurnBar';
 
@@ -404,19 +405,20 @@ export function GameplayLayoutView(
           className={`flex h-full min-h-0 flex-col overflow-hidden ${className}`}
           data-testid="gameplay-layout"
         >
-          <PlayableBattle
-            key={session.id}
-            fullscreen={fullscreen}
-            view={view}
-            board={board}
-            dock={dock}
-            inspectSheet={inspectSheet}
-            turnBar={turnBar}
-            choosing={choosing}
-            showsFlightOrders={showsFlightOrders}
-            passControl={passControl}
-            history={eventLog}
-          />
+          <BoardDirectionsProvider key={session.id}>
+            <PlayableBattle
+              fullscreen={fullscreen}
+              view={view}
+              board={board}
+              dock={dock}
+              inspectSheet={inspectSheet}
+              turnBar={turnBar}
+              choosing={choosing}
+              showsFlightOrders={showsFlightOrders}
+              passControl={passControl}
+              history={eventLog}
+            />
+          </BoardDirectionsProvider>
         </div>
       </ElectedSpottersProvider>
     </BattleSidesProvider>

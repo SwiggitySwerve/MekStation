@@ -121,7 +121,7 @@ export function SpectatorView({
       <Head>
         <title>Spectator Mode - MekStation</title>
       </Head>
-      <div className="min-h-0 flex-1" data-testid="spectator-map">
+      <div className="min-h-0 min-w-0 flex-1" data-testid="spectator-map">
         <SpectatorControls.Provider value={controls}>
           <ComputerDamageContext.Provider value>
             <GameplayLayout

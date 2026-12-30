@@ -5,6 +5,9 @@ import { GamePhase } from '@/types/gameplay';
 
 import type { IDemoStep, IDemoPlayback } from './types';
 
+import { stepKind } from './demoInspectorModel';
+import { StepIcon } from './DemoStepIcon';
+
 /** A label describes an actual scripted step, so skipped and repeated
  * windows never depend on the position of a phase in an enum. */
 export function demoStage(step: IDemoStep): string {
@@ -36,7 +39,7 @@ interface IPhaseRailProps {
   readonly expanded?: boolean;
 }
 const TAB =
-  'text-tactical-text-muted hover:text-tactical-primary focus-visible:ring-tactical-primary aria-[current=true]:border-tactical-primary aria-[current=true]:text-tactical-primary aria-[current=true]:bg-tactical-primary/10 min-h-8 pointer-coarse:min-h-11 py-0! px-2! border-b-2 border-transparent text-sm! leading-tight! font-normal focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset';
+  'text-tactical-text-secondary hover:text-tactical-text-strong focus-visible:ring-tactical-text-strong aria-[current=true]:border-tactical-text-strong aria-[current=true]:text-tactical-text-strong min-h-[44px] py-0! px-[4px]! border-b-2 border-transparent text-sm leading-tight! font-normal focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset flex items-center gap-[4px]';
 
 /** Lock Movement shares the Movement stage, so its button sits right next
  * to the movement actions. Tag an empty early window in place. */
@@ -66,13 +69,14 @@ export function DemoPhaseRail({
           type="button"
           aria-haspopup="dialog"
           aria-label={`T${active.turn} ${current}, turn ${active.turn}`}
+          title={`Turn ${active.turn} · ${current} · Turn Sequence`}
           onClick={onOpen}
-          className="text-tactical-text hover:text-tactical-primary flex min-h-[44px] w-full items-center gap-1 px-[8px]! py-0! text-left text-[length:var(--step-text)]! leading-tight!"
+          className="text-tactical-text hover:text-tactical-text-strong flex h-[44px] w-full items-center gap-[4px] px-[4px]! py-0! text-left text-sm leading-tight!"
         >
           <span className="text-tactical-primary shrink-0 font-semibold tabular-nums">
             T{active.turn}
           </span>{' '}
-          <span className="min-w-0 [overflow-wrap:anywhere]">{current}</span>
+          <span className="min-w-0">{current}</span>
           <AppIcon
             name="chevron-down"
             size="control"
@@ -87,8 +91,8 @@ export function DemoPhaseRail({
       aria-label="Turn Sequence"
       className={
         expanded
-          ? 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-1 p-1 [&>button]:min-h-11'
-          : 'border-tactical-border flex flex-wrap items-stretch border-b'
+          ? 'grid auto-rows-[44px] grid-cols-2 [&>button]:snap-start [&>button]:text-left'
+          : 'border-tactical-border flex flex-wrap items-stretch border-b [&>button]:grow [&>button]:justify-center'
       }
     >
       {Array.from(first, ([name, index]) => {
@@ -99,18 +103,21 @@ export function DemoPhaseRail({
               type="button"
               onClick={() => playback.playStep(index)}
               aria-label={'Go to ' + name + (empty ? ', no attacks' : '')}
+              title={empty ? name + ' · No attacks' : name}
               aria-current={name === current ? 'true' : undefined}
-              className={TAB + ' grow'}
+              className={TAB}
             >
-              {name === 'Lock Shooting' && (
-                <AppIcon name="lock" size="inline" className="mr-1 inline" />
+              {name === 'Shot Review' ? (
+                <AppIcon name="notebook" size="control" />
+              ) : (
+                <StepIcon kind={stepKind(steps[index])} size="control" />
               )}
               {name}
               {empty && (
                 <span
                   data-empty-window=""
                   aria-hidden="true"
-                  className="ml-1 text-xs tracking-wide uppercase opacity-70"
+                  className="text-xs"
                 >
                   none
                 </span>
@@ -123,11 +130,9 @@ export function DemoPhaseRail({
                 aria-label="Go to Lock Movement"
                 title="Lock Movement"
                 aria-current={locking ? 'true' : undefined}
-                className={
-                  TAB + ' flex shrink-0 items-center justify-center gap-1'
-                }
+                className={TAB}
               >
-                <AppIcon name="lock" size="inline" />
+                <AppIcon name="lock" size="control" />
                 Lock Movement
               </button>
             )}

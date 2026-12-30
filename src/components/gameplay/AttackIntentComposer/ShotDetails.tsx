@@ -15,6 +15,7 @@ import type { ICompactShooting } from '../compactBattle/useBattleShots';
 import type { IAimControl, IWeaponPaletteRow } from './composer.types';
 import type { ShotSymbol } from './shotSymbolCatalog';
 
+import { roundWording } from '../battleLog/roundLabel';
 import { requiredRoll } from '../rollReadout';
 import { AimControl, WeaponAimControl, WeaponCallControl } from './AimControl';
 import { signedModifier, weaponStamp } from './compactShotFlow';
@@ -226,7 +227,7 @@ function ShotMath({
           className={`${styles.figure} ${styles.warning}`}
           data-testid={'weapon-blocked-reason-' + selected.weaponId}
         >
-          {reason}
+          {roundWording(reason)}
         </span>
       )}
       {stats?.damage != null && (

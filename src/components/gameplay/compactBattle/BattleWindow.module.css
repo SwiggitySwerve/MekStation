@@ -80,7 +80,7 @@
   opacity: 0.55;
 }
 .action:focus-visible {
-  outline: 2px solid var(--tactical-primary);
+  outline: 2px solid var(--tactical-text-strong);
   outline-offset: -2px;
 }
 .messages {
@@ -124,7 +124,9 @@
   }
 }
 
-[data-pointer] .window :is(button, [data-battle-scroll]):focus {
+[data-pointer]
+  .window
+  :is(button, [data-battle-scroll]):focus:not(:focus-visible) {
   outline: none;
 }
 
@@ -141,8 +143,10 @@
   color: inherit;
   text-shadow: inherit;
 }
-.number input:focus {
-  outline: 2px solid var(--tactical-primary);
+.window :is(input, select, textarea):focus {
+  box-shadow: none;
+  border-color: var(--tactical-text-strong);
+  outline: 2px solid var(--tactical-text-strong);
   outline-offset: -2px;
 }
 .number input {
@@ -306,6 +310,28 @@
   flex: none;
   padding-inline: 0;
 }
+.dialog [data-strafe-refusals] summary {
+  padding: 0;
+  line-height: 44px;
+  scroll-snap-align: start;
+  cursor: pointer;
+}
+/* A short phone fits one snap row. Keep the weapon and its two-line
+   refusal together, without truncating a longer reason. */
+.dialog [data-strafe-refusals] label {
+  gap: 4px;
+  font-weight: 600;
+}
+.dialog [data-strafe-refusals] :is(label, small) {
+  font-size: 12px;
+  line-height: 14px;
+}
+.dialog [data-strafe-refusals] small {
+  font-weight: 400;
+}
+.dialog [data-strafe-guns] {
+  gap: 0;
+}
 .dialog
   [data-air-order]
   :is(p, label, [data-battle-row], li:not(:has(select))) {
@@ -355,6 +381,139 @@
     font-size: 12px;
   }
 }
+/* Keep the title and totals above the scrolling run. A short phone fits
+   a single row, so the start and the unit standing on it share that row. */
+.dialog [data-strafe-heading] {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.dialog [data-battle-heading] [data-strafe-heading] h3 {
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.dialog [data-strafe-totals] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 16px;
+  font-weight: 600;
+}
+.dialog [data-strafe-totals] svg + svg {
+  margin-left: 4px;
+}
+.dialog [data-strafe-start] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  scroll-snap-align: start;
+}
+.dialog [data-strafe-start] ul {
+  min-width: 0;
+  flex: 1;
+}
+.dialog [data-strafe-start] ul + label {
+  position: relative;
+  flex: 0 0 76px;
+}
+.dialog [data-strafe-start] ul + label span {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  font-size: 12px;
+  line-height: 14px;
+  pointer-events: none;
+}
+.dialog [data-strafe-start] ul + label select {
+  border: 0;
+  border-radius: 0;
+  padding: 16px 16px 0 4px;
+  background-position: right bottom 4px;
+  background-size: 16px;
+  text-align: left;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+}
+.dialog [data-strafe-targets] li,
+.dialog [data-strafe-target] {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 14px;
+}
+.dialog [data-strafe-target] {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  justify-content: space-between;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.dialog [data-strafe-target][aria-expanded='false'] {
+  font-weight: 600;
+}
+.dialog [data-strafe-roll] {
+  display: grid;
+  grid-template-rows: auto auto;
+  grid-auto-flow: column;
+  column-gap: 2px;
+  text-align: right;
+  max-width: 45%;
+}
+.dialog [data-strafe-forecast] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+}
+.dialog [data-strafe-forecast][role='status'] {
+  height: 44px;
+}
+.dialog [data-strafe-forecast] span {
+  display: block;
+}
+.dialog [data-strafe-forecast] strong {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 600;
+}
+.dialog [data-strafe-forecast] strong,
+.dialog [data-strafe-targets] li > svg {
+  color: var(--tactical-danger);
+}
+.dialog [data-strafe-forecast] b {
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dialog [data-strafe-forecast] b[data-wide] {
+  font-size: 12px;
+}
+.dialog [data-strafe-forecast]:has(b[data-wide]) strong {
+  font-size: 12px;
+}
+/* On tall phones show the target, length and two gun rows together.
+   Trade a little width for height to keep the clear area on the board. */
+@media (min-width: 390px) and (max-width: 600px) and (min-height: 820px) {
+  .dialog[open]:has([data-strafe-start]) {
+    width: 17rem;
+    max-height: 266px;
+  }
+  .dialog:has([data-strafe-start]) > [data-air-order] {
+    max-height: 178px;
+  }
+}
 .window [data-order-confirmation] {
   display: flex;
   align-items: center;
@@ -366,10 +525,11 @@
 }
 .window [data-order-confirmation] > div:first-child {
   flex: 1 1 10rem;
+  padding-block: 4px;
   overflow-wrap: anywhere;
 }
 .window
-  [data-order-confirmation]
+  :is([data-order-confirmation], [data-air-order] + [data-battle-row])
   [data-battle-action='danger']:not([data-danger-confirm]) {
   outline: 2px solid var(--tactical-danger);
   outline-offset: -4px;
@@ -381,7 +541,7 @@
 .window [data-order-confirmation] > div:last-child {
   margin-left: auto;
 }
-.window [data-battle-action]:hover:enabled {
+.window [data-battle-action='quiet']:hover:enabled {
   color: var(--tactical-text-strong);
 }
 .window [data-battle-action='primary']:hover:enabled {
@@ -392,8 +552,9 @@
 }
 .action[data-danger-confirm],
 .window .action[data-danger-confirm]:hover:enabled {
-  color: var(--tactical-surface);
-  background: var(--tactical-danger);
+  /* Same fill as Button's danger-confirm. Tactical danger is for text. */
+  color: var(--color-white);
+  background: var(--tactical-danger-confirm);
 }
 
 .line[data-battle-heading] h3 svg {
@@ -409,30 +570,37 @@
   max-height: min(33svmax, 100svh - 7rem, 24rem);
 }
 .window[data-pause-window] {
-  /* Keep the 28px heading and 44px answer fixed. As with rewind, cap the
-     height on short, nearly square boards to leave 70% of the map clear. */
-  max-height: min(33svmax, calc(100% - 16px), max(164px, 28svh));
-  /* Use the portrait line lengths on a short phone, too. */
-  width: min(22rem, calc(100% - 16px), max(288px, 52svh));
+  /* Three 44px controls, a three-line vote and two 4px gaps fit in 188px.
+     At 90% of the short edge by 33.25% of the long edge, 70% stays clear. */
+  max-height: calc(
+    min(33.25svmax, 100% - 16px, max(188px, 28svh)) - var(--row-trim, 0px)
+  );
+  width: min(22rem, 90svmin);
 }
-/* While the player can answer, reopening the network is an optional tool. */
-.window[data-pause-window]:has([data-pause-actions] button)
-  [data-reopen-network] {
-  background: transparent;
-  color: var(--tactical-text-strong);
+.window [data-pause-decision]:not(:empty) {
+  padding-top: 4px;
+}
+/* The folded overview already supplies the second inset. */
+.window:has([data-pause-options][aria-expanded='true'])
+  [data-pause-decision]:not(:empty) {
+  padding-bottom: 4px;
+}
+/* A seat check needs both 44px controls and both access warnings in view. */
+.window[data-pause-window]:has([data-seat-confirmation]) {
+  width: min(22rem, 90svmin);
+  max-height: calc(min(33svmax, 100% - 16px) - var(--row-trim, 0px));
+  [data-pause-overview] {
+    /* Include the final screen-reader line in the scroll area. */
+    padding-block: 0 2px;
+  }
+}
+
+.window[data-pause-window] [data-testid='concession-notice'] {
+  line-height: 16px;
+  padding: 0;
 }
 .window [data-pause-overview] p {
   line-height: 16px;
-}
-/* At the top, size the pane to the missing player and the decision. The
-   next topic remains in the same scroll flow, without a slice of its first
-   button just below the decision. Give it the full height when scrolling. */
-.window[data-pause-window]
-  [data-wheel-rim][data-scrolling]:not([data-scrolled])
-  + [data-battle-scroll]
-  > [data-pause-overview]
-  + [data-pause-options] {
-  contain: size;
 }
 /* A pause intercepts taps across the inert board. Only the question
    paints glass, so the player can still see the map. */
@@ -465,16 +633,21 @@
   box-shadow: none;
   backdrop-filter: none;
 }
+.window .action[aria-checked='true'],
 .window:is(
     [data-phone-menu],
     [data-battle-panel='menu'],
     [data-battle-panel='team'],
     [data-battle-panel='map']
-  )
-  :is(button, a):is([aria-pressed='true'], :focus-visible) {
-  outline: 1px solid var(--tactical-primary);
-  outline-offset: -1px;
+  )[data-battle-window]
+  :is(button, a):is(
+    [aria-expanded='true'],
+    [aria-pressed='true'],
+    [aria-checked='true']
+  ) {
+  box-shadow: var(--selected-rim);
 }
+.window .action[data-battle-action='primary']:focus-visible,
 .window .action[data-danger-confirm]:focus-visible {
   outline: 2px solid var(--tactical-surface);
   outline-offset: -4px;
@@ -484,7 +657,7 @@
    let a long damage location wrap beside it within the same 44px heading. */
 .line[data-battle-heading]:has([data-place-choice]) [data-heading-action],
 [data-gm-preview-status]
-  .line[data-battle-heading]:has(+ [data-battle-scroll] .numberChoice)
+  .line[data-battle-heading]:has(+ [data-gm-fields] .numberChoice)
   [data-heading-action] {
   display: none;
 }
@@ -605,7 +778,7 @@
   border-left: 1px solid var(--edge-box);
 }
 .window .number[data-gm-number] > button[aria-expanded='true'] {
-  color: var(--tactical-primary);
+  box-shadow: var(--selected-rim);
 }
 [data-gm-preview-status] .number[data-gm-number] {
   padding-inline: 0 8px;

@@ -9,6 +9,7 @@ import type {
 } from '@/types/gameplay';
 
 import type { IServerBattleControls } from '../GameplayLayout.types';
+import type { ILabelName } from '../tabletop/labelNames';
 import type { IBattleFullscreen } from './useBattleFullscreen';
 import type { IBattleShots } from './useBattleShots';
 
@@ -32,6 +33,8 @@ export const COMPACT_MAP_GROUPS = ['View', 'Terrain', 'Targeting'] as const;
 export type MapSection = (typeof COMPACT_MAP_GROUPS)[number];
 
 export interface IBattleSurface extends IBattleShots {
+  /** Keep a target's map number even when only one of its kind is in the order. */
+  readonly mapLabels?: ReadonlyMap<string, ILabelName>;
   readonly desktop?: boolean;
   /** A live phone or short landscape board keeps secondary actions off the map. */
   readonly phone?: boolean;
@@ -56,6 +59,7 @@ export interface IBattleSurface extends IBattleShots {
   readonly markCorrectionHex?: (hex: IHexCoordinate | null) => void;
   readonly correctHex?: React.RefObject<((hex: IHexCoordinate) => void) | null>;
   readonly spectating?: boolean;
+  readonly commandedBy?: IServerBattleControls['commandedBy'];
   readonly serverMode?: IServerBattleControls['mode'];
   readonly finished?: {
     readonly sideNames?: IServerBattleControls['sideNames'];
@@ -79,8 +83,12 @@ export interface IBattleSurface extends IBattleShots {
   readonly systems?: HTMLElement | null;
   /** An order's question stands there; the panel it came from makes room. */
   readonly setAsking?: (asking: boolean) => void;
-  /** Native aircraft orders temporarily own the camera taps on small phones. */
+  /** An aircraft order covers the equipment panel without closing it. */
+  readonly airOrderOpen?: boolean;
   readonly setAirOrderOpen?: (open: boolean) => void;
+  /** Undefined when Strafe is closed. An empty plan still owns the sights. */
+  readonly strafeTargets?: ReadonlySet<string>;
+  readonly markStrafeTargets?: (ids: ReadonlySet<string> | undefined) => void;
   /** The panel the player opened. */
   readonly panel: BattlePanel | null;
   /** The speeds and postures stand beside the pad for the whole move. */

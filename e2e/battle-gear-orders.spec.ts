@@ -1096,14 +1096,46 @@ test('a Stuka turns, flies its orders and takes no ground moves @game', async ({
       await checkFlightActions();
       await expect(summary).toBeInViewport({ ratio: 1 });
     }
-    if (size === DESKTOP || size === PHONE || size.width === 320) {
-      // Check the lowest load choices without losing the forecast or actions.
+    if (
+      size === DESKTOP ||
+      size === PHONE ||
+      size.width === 320 ||
+      size.width === 568
+    ) {
+      // Loading replaces steering. Keep capacity and the way back in view.
       const loads = flight.getByRole('button', { name: /^Ordnance/ });
       await loads.click();
+      const done = flight.getByRole('button', { name: 'Finish Loading' });
+      const total = flight.getByRole('heading', { name: 'Ordnance 0 / 20' });
+      await expect(done).toBeFocused();
+      await expect(fly).toBeHidden();
+      await expect(summary).toBeHidden();
       await expect(rim).toBeVisible();
+      // Only the ordnance list scrolls. A second scroll range can drag the
+      // fixed heading offscreen as the pilot reaches a later load.
       await expect
-        .poll(() => options.evaluate((list) => list.clientHeight % 44))
+        .poll(() =>
+          panel
+            .locator(':scope > [data-battle-scroll]')
+            .evaluate((body) => body.scrollHeight - body.clientHeight),
+        )
         .toBe(0);
+      await expect
+        .poll(() =>
+          options.evaluate((list) => ({
+            whole: list.clientHeight >= 44 && list.clientHeight % 44 === 0,
+            fits: list.scrollWidth <= list.clientWidth,
+            costs: new Set(
+              [...list.querySelectorAll('[data-flight-cost]')].map(
+                (cost) => cost.getBoundingClientRect().right,
+              ),
+            ).size,
+            rows: [...list.querySelectorAll('[data-flight-field]')].every(
+              (row) => row.getBoundingClientRect().height === 44,
+            ),
+          })),
+        )
+        .toEqual({ whole: true, fits: true, costs: 1, rows: true });
       for (const name of [
         'Increase Thunder Bombs',
         'Increase Light Air-to-Air Missiles',
@@ -1111,6 +1143,8 @@ test('a Stuka turns, flies its orders and takes no ground moves @game', async ({
         const load = flight.getByRole('button', { name });
         await load.scrollIntoViewIfNeeded();
         await expect(load).toBeInViewport({ ratio: 1 });
+        await expect(total).toBeInViewport({ ratio: 1 });
+        await expect(done).toBeInViewport({ ratio: 1 });
       }
       await expect
         .poll(() =>
@@ -1126,11 +1160,13 @@ test('a Stuka turns, flies its orders and takes no ground moves @game', async ({
           }),
         )
         .toEqual([]);
-      await expect(summary).toContainText('Alt 5');
+      if (size !== DESKTOP) await expectClearBoard(page, 'Loading ordnance');
+      await done.press('Enter');
+      await expect(loads).toBeFocused();
+      if (size !== DESKTOP) await expect(summary).toContainText('Alt 5');
       await expect(summary).toBeInViewport({ ratio: 1 });
       if (size !== DESKTOP) await expectClearBoard(page, 'Flight forecast');
       await checkFlightActions();
-      await loads.click();
       await flight
         .getByRole('button', { name: 'Increase Velocity' })
         .scrollIntoViewIfNeeded();
@@ -1196,6 +1232,13 @@ test('a Stuka turns, flies its orders and takes no ground moves @game', async ({
     await expect(
       flight.getByRole('list', { name: 'Ordered Turns' }),
     ).toBeVisible();
+    await expect
+      .poll(() =>
+        flight
+          .locator('[data-flight-outcome]')
+          .evaluate((box) => box.scrollHeight <= box.clientHeight),
+      )
+      .toBe(true);
     await expect(fly).toBeEnabled();
   });
   const before = await playerUnit(page);
@@ -1235,13 +1278,31 @@ test('a Stuka strafes the enemy under its path @game', async ({
   await flyStuka(page);
   await page.getByRole('button', { name: 'Strafe', exact: true }).click();
   const dialog = page.getByTestId('strafe-dialog');
+  const lasers = dialog.getByRole('spinbutton', { name: 'Large Laser' });
+  const medium = dialog.getByRole('spinbutton', { name: 'Medium Laser' });
+  const less = dialog.getByRole('button', { name: 'Decrease Medium Laser' });
+  const more = dialog.getByRole('button', { name: 'Increase Medium Laser' });
+  const first = dialog.getByRole('combobox', { name: 'First Hex' });
   await onBothScreens(page, info, 'strafe', async () => {
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('checkbox').first()).toBeInViewport({
+    await expect(page.locator('[data-command-id="strafe"]')).toBeHidden();
+    await expect(lasers).toHaveValue('4');
+    await expect(medium).toHaveValue('1');
+    await expect(more).toBeDisabled();
+    await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+    await expect(first).toHaveAccessibleDescription(
+      /Each weapon fires at every unit/,
+    );
+    await expect(
+      dialog.getByRole('heading', { name: 'Strafe' }),
+    ).toHaveAttribute('title', /Each weapon fires at every unit/);
+    await expect(
+      dialog.getByRole('button', { name: 'Decrease Large Laser' }),
+    ).toBeInViewport({
       ratio: 1,
     });
-    await expect(dialog.getByRole('status')).toContainText(
-      /5 weapons · Heat 35/,
+    await expect(dialog.getByTestId('strafe-fire')).toHaveAccessibleDescription(
+      /5 weapons.*Heat 35/,
     );
     await expect(dialog.getByText(/To hit \d+\+/)).toBeInViewport({ ratio: 1 });
     if (page.viewportSize()?.width === PHONE.width)
@@ -1250,6 +1311,48 @@ test('a Stuka strafes the enemy under its path @game', async ({
       ratio: 1,
     });
   });
+  const unavailable = dialog
+    .locator('summary')
+    .filter({ hasText: 'Unavailable' });
+  await lasers.fill('0');
+  await lasers.press('Tab');
+  await expect(
+    dialog.getByRole('button', { name: 'Increase Large Laser' }),
+  ).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(less).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(medium).toHaveValue('0');
+  await expect(less).toBeDisabled();
+  await expect(dialog.getByTestId('strafe-fire')).toBeDisabled();
+  await page.keyboard.press('Tab');
+  await expect(medium).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(more).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(unavailable).toBeFocused();
+  await unavailable.press('Tab');
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  await expect(cancel).toBeFocused();
+  await cancel.press('Shift+Tab');
+  await expect(unavailable).toBeFocused();
+  await unavailable.press('Enter');
+  await expect(dialog.getByRole('checkbox', { name: 'LRM 20' })).toBeDisabled();
+  await unavailable.press('Enter');
+  await unavailable.press('Shift+Tab');
+  await expect(more).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(medium).toHaveValue('1');
+  await expect(dialog.getByTestId('strafe-fire')).toBeEnabled();
+  await lasers.fill('4');
+  await dialog.getByRole('button', { name: 'Decrease Large Laser' }).click();
+  await expect(dialog.getByTestId('strafe-fire')).toHaveAccessibleDescription(
+    /4 weapons.*Heat 27/,
+  );
+  await dialog.getByRole('button', { name: 'Increase Large Laser' }).click();
+  await expect(dialog.getByTestId('strafe-fire')).toHaveAccessibleDescription(
+    /5 weapons.*Heat 35/,
+  );
   await dialog.getByTestId('strafe-fire').click();
   await expect
     .poll(() =>
@@ -1266,12 +1369,78 @@ test('a Stuka strafes the enemy under its path @game', async ({
     .toBe(true);
 });
 
+test('a Stuka can read unavailable weapons and return to its target on short phones @game', async ({
+  page,
+}, info) => {
+  await flyStuka(page);
+  const wheel = page.getByTestId('attack-weapon-palette');
+  const volley = page.getByTestId('shot-total');
+  const target = page.getByTestId('target-list-toggle');
+  const dialog = page.getByTestId('strafe-dialog');
+  const unavailable = dialog
+    .locator('summary')
+    .filter({ hasText: 'Unavailable' });
+  for (const size of [
+    { width: 320, height: 480 },
+    { width: 320, height: 568 },
+    { width: 568, height: 320 },
+    PHONE,
+    DESKTOP,
+  ]) {
+    await page.setViewportSize(size);
+    const capture = async (step: string) => {
+      if (size !== DESKTOP) await expectClearBoard(page, 'Strafe ' + step);
+      await page.screenshot({
+        path: info.outputPath(
+          `strafe-${step}-${size.width}x${size.height}.png`,
+        ),
+        animations: 'disabled',
+      });
+    };
+    await expect(target).toHaveAccessibleName(/Awesome/);
+    await showUnitActions(page);
+    await page.getByRole('button', { name: 'Strafe', exact: true }).tap();
+    await expect(dialog).toBeVisible();
+    await expect(page.locator('[data-battle-panel="equipment"]')).toBeHidden();
+    const minus = dialog.getByRole('button', { name: 'Decrease Medium Laser' });
+    await minus.scrollIntoViewIfNeeded();
+    await expect(minus).toBeInViewport({ ratio: 1 });
+    await capture('count');
+    await unavailable.tap();
+    const weapons = dialog.locator('[data-strafe-refusals] label');
+    await expect(weapons).toHaveCount(4);
+    // The scroll area on the shortest phone fits a single 44px row.
+    // Showing the checkbox alone can leave the entire refusal below the fold.
+    for (const [index, weapon] of (await weapons.all()).entries()) {
+      await weapon.evaluate((el) =>
+        el.scrollIntoView({ block: 'start', behavior: 'instant' }),
+      );
+      await expect(weapon).toBeInViewport({ ratio: 1, timeout: 2500 });
+      await expect(weapon.locator('small')).toBeInViewport({ ratio: 1 });
+      if (index === 0 || index === 3)
+        await capture(index === 0 ? 'refused' : 'aft');
+    }
+    for (const control of [wheel, volley]) {
+      await expect(control).toBeAttached();
+      await expect(control).toBeHidden();
+    }
+    await dialog.getByRole('button', { name: 'Cancel' }).tap();
+    if (await page.locator('[data-battle-panel="equipment"]').isVisible())
+      await closeBattlePanel(page);
+    await expect(wheel).toBeVisible();
+    await expect(volley).toBeVisible();
+    await expect(target).toHaveAccessibleName(/Awesome/);
+  }
+});
+
 test('a Stuka shows the friendly fire warning and odds before firing @game', async ({
   page,
 }, info) => {
   await flyStuka(page);
   // Change just the local preview. Never submit a friendly attack.
-  await page.evaluate(() => {
+  const friend =
+    'Mobile Long Tom Artillery LT-MOB-25F (Ammunition Loader Carriage)';
+  await page.evaluate((name) => {
     const { gameplay } = window.__ZUSTAND_STORES__!;
     const session = gameplay.getState().session!;
     const { units } = session.currentState;
@@ -1281,9 +1450,7 @@ test('a Stuka shows the friendly fire warning and odds before firing @game', asy
       session: {
         ...session,
         units: session.units.map((unit) =>
-          unit.id === id
-            ? { ...unit, name: 'BattleMaster BLR-1G', side: own.side }
-            : unit,
+          unit.id === id ? { ...unit, name, side: own.side } : unit,
         ),
         currentState: {
           ...session.currentState,
@@ -1291,14 +1458,34 @@ test('a Stuka shows the friendly fire warning and odds before firing @game', asy
         },
       },
     });
-  });
+  }, friend);
   await page.getByRole('button', { name: 'Strafe', exact: true }).click();
   const dialog = page.getByTestId('strafe-dialog');
   const forecast = dialog.getByRole('status');
-  await expect(forecast).toContainText('BattleMaster BLR-1G');
-  await expect(forecast).toContainText('(Friend)');
+  const target = dialog.getByRole('button', { name: friend });
+  await expect(target).toHaveText('Long Tom Loader');
+  await expect(forecast).toContainText('Friendly fire');
+  const ring = page.locator('[data-strafe-target-id]');
+  await expect(ring).toHaveCount(1);
+  await expect(ring.locator('circle')).toHaveAttribute(
+    'stroke',
+    'var(--tactical-danger)',
+  );
+  await expect(dialog.getByTestId('strafe-fire')).toHaveAttribute(
+    'data-battle-action',
+    'danger',
+  );
+  await expect(dialog.getByTestId('strafe-fire')).toHaveAttribute(
+    'data-danger-confirm',
+    'true',
+  );
+  const start = dialog.locator('[data-strafe-start]');
+  await expect(start.getByRole('button', { name: friend })).toBeVisible();
+  await expect(start.locator('[data-icon-name="warning"]')).toBeVisible();
   for (const size of [...SMALL_PHONES, PHONE, DESKTOP]) {
     await page.setViewportSize(size);
+    await expect(ring).toBeInViewport({ ratio: 1 });
+    await expect(start.getByLabel('First Hex')).toBeInViewport({ ratio: 1 });
     await expect(dialog.getByTestId('strafe-fire')).toBeEnabled();
     const overflow = await forecast.evaluate((el) =>
       Math.max(
@@ -1313,15 +1500,47 @@ test('a Stuka shows the friendly fire warning and odds before firing @game', asy
     await expect(forecast.getByText(/To hit \d+\+/)).toBeInViewport({
       ratio: 1,
     });
+    await expect(target).toBeInViewport({ ratio: 1 });
+    await expect(forecast.getByText('Friendly fire')).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(forecast.getByText('42%')).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByTestId('strafe-fire')).toHaveAccessibleDescription(
+      /5 weapons.*Heat 35.*Mobile Long Tom Artillery.*Loader Carriage\).*Friendly fire.*To hit 8\+.*42%/,
+    );
+    // The friendly target sits under this dialog on a short board unless
+    // the automatic camera accounts for the open aircraft order.
+    const model = page.getByTestId('tabletop-mech-base');
+    await expect(model).toBeInViewport({ ratio: 1 });
+    await expect(async () =>
+      expectNoOverlap(
+        [
+          { label: 'Strafe', locator: dialog },
+          { label: 'Friendly target', locator: model },
+        ],
+        'Friendly strafe at ' + size.width + '×' + size.height,
+      ),
+    ).toPass({ timeout: 2000 });
     if (size !== DESKTOP) await expectClearBoard(page, 'Friendly strafe');
     await page.screenshot({
       path: info.outputPath(`friendly-strafe-${size.width}x${size.height}.png`),
     });
   }
   await page.setViewportSize({ width: 320, height: 480 });
+  // Expanding the catalog name must leave the warning and odds in view.
+  await target.tap();
+  await expect(target).toHaveText(friend);
+  await expect(target).toHaveAttribute('aria-expanded', 'true');
+  await expect(forecast.getByText('Friendly fire')).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(forecast.getByText('42%')).toBeInViewport({ ratio: 1 });
+  await target.tap();
+  await expect(target).toHaveText('Long Tom Loader');
   const camera = page.getByTestId('isometric-rotation-controls');
   await expect(camera).toBeHidden();
   await dialog.getByRole('button', { name: 'Cancel' }).tap();
+  await expect(ring).toHaveCount(0);
   await expect(camera).toBeVisible();
 });
 
@@ -1339,14 +1558,28 @@ test('a Stuka takes bombs aboard and drops them out of a dive @game', async ({
       .getByRole('button', { name: `Increase ${type} Bombs` })
       .click();
   const fly = flight.getByRole('button', { name: 'Fly', exact: true });
+  const done = flight.getByRole('button', { name: 'Finish Loading' });
   await onBothScreens(page, info, 'bombs-loaded', async () => {
     await openOrders(page);
-    await fly.scrollIntoViewIfNeeded();
-    await expect(fly).toBeInViewport({ ratio: 1 });
-    await expect(flight.getByText(/5 of \d+ bomb points used/)).toBeVisible();
+    if (!(await done.count()))
+      await flight.getByRole('button', { name: /^Ordnance 5 \/ 20/ }).click();
+    await expect(done).toBeInViewport({ ratio: 1 });
+    await expect(
+      flight.getByRole('heading', { name: 'Ordnance 5 / 20' }),
+    ).toBeInViewport({ ratio: 1 });
+    await expect(flight.getByText(/Safe thrust 4/)).toBeInViewport({
+      ratio: 1,
+    });
     if (page.viewportSize()?.width === PHONE.width)
       await expectClearBoard(page, 'Loaded aircraft');
   });
+  await done.click();
+  await expect(fly).toBeInViewport({ ratio: 1 });
+  await flight.getByRole('button', { name: /^Ordnance 5 \/ 20/ }).click();
+  await expect(
+    flight.getByRole('spinbutton', { name: 'HE Bombs' }),
+  ).toHaveValue('1');
+  await done.click();
   await fly.click();
   await expect
     .poll(async () => (await playerUnit(page)).lockState)
@@ -1400,6 +1633,7 @@ test('a Stuka can fire the rocket pod it took aboard @game', async ({
   await flight
     .getByRole('button', { name: 'Increase Rocket Launcher Pods' })
     .click();
+  await flight.getByRole('button', { name: 'Finish Loading' }).click();
   await flight.getByRole('button', { name: 'Fly', exact: true }).click();
   await expect
     .poll(async () => (await playerUnit(page)).lockState)

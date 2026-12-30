@@ -110,7 +110,7 @@ export function ReplayEventText({
   signed = false,
 }: {
   readonly line: IReplayEventLine;
-  /** `ReplayEventIcon` stands ahead, so the opening word is only read out. */
+  /** `ReplayEventIcon` stands ahead, so keep the log's visible captions. */
   readonly signed?: boolean;
 }): React.ReactElement {
   const sign = openingSign(line.text);
@@ -120,7 +120,9 @@ export function ReplayEventText({
       <span>
         {sign &&
           (signed ? (
-            <span className="sr-only">{sign.word}</span>
+            <span className={sign.caption ? undefined : 'sr-only'}>
+              {sign.word}
+            </span>
           ) : (
             <LogSign {...sign} title={sign.word} />
           ))}

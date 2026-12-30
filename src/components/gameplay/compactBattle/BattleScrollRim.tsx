@@ -1,5 +1,22 @@
 import React, { useLayoutEffect, useRef } from 'react';
 
+/** Wrapping text can put the start of a button just above the fold. Size
+ * the opening view once per layout, independent of the current scroll. */
+function partialAction(rows: Element, previous: number): number {
+  const group = rows.querySelector('[data-whole-actions]');
+  if (!group || rows.scrollHeight <= rows.clientHeight) return 0;
+  const view = rows.getBoundingClientRect();
+  // The last trim is already missing from the measured height.
+  const start = view.top - rows.scrollTop;
+  const end = start + view.height + previous;
+  for (const action of group.querySelectorAll('button, select, summary')) {
+    const box = action.getBoundingClientRect();
+    if (box.top >= start + 44 && box.top < end && box.bottom > end)
+      return end - box.top;
+  }
+  return 0;
+}
+
 /** Place immediately before the scrolling list. Clip the highlight in
  * viewport percentages so a non-scaling stroke still tracks a tall list. */
 export function BattleScrollRim({
@@ -30,11 +47,22 @@ export function BattleScrollRim({
       marker.ownerSVGElement!.toggleAttribute('data-scrolling', scrolling);
       marker.ownerSVGElement!.toggleAttribute('data-scrolled', top > 0);
     };
-    track();
+    const frame = rows.closest<HTMLElement>('[data-battle-window]');
+    let trim = 0;
+    const measure = () => {
+      track();
+      if (!frame || count !== undefined) return;
+      const next = partialAction(rows, trim);
+      if (next === trim) return;
+      trim = next;
+      if (trim) frame.style.setProperty('--row-trim', trim + 'px');
+      else frame.style.removeProperty('--row-trim');
+    };
+    measure();
     const observer =
       typeof ResizeObserver === 'undefined'
         ? undefined
-        : new ResizeObserver(track);
+        : new ResizeObserver(measure);
     observer?.observe(rows);
     if (count === undefined) {
       for (const child of rows.children) observer?.observe(child);
@@ -43,6 +71,7 @@ export function BattleScrollRim({
     return () => {
       observer?.disconnect();
       rows.removeEventListener('scroll', track);
+      if (trim) frame?.style.removeProperty('--row-trim');
     };
   }, [count]);
   const curve = 'M9 2Q-7 50 9 98';

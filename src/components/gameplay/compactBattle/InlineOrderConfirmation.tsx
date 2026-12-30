@@ -13,7 +13,7 @@ interface IInlineOrderConfirmationProps {
   readonly confirmLabel: string;
   /** Nothing is lost by the order, so its button does not warn. */
   readonly harmless?: boolean;
-  readonly endsBattle?: boolean;
+  readonly dangerConfirm?: boolean;
   readonly disabled?: boolean;
   readonly testId?: string;
   readonly onConfirm: () => void;
@@ -27,7 +27,7 @@ export function InlineOrderConfirmation({
   children,
   confirmLabel,
   harmless = false,
-  endsBattle,
+  dangerConfirm,
   disabled,
   testId,
   onConfirm,
@@ -90,9 +90,9 @@ export function InlineOrderConfirmation({
           disabled={disabled}
           icon="check"
           label={confirmLabel}
-          data-danger-confirm={endsBattle || undefined}
+          data-danger-confirm={dangerConfirm || undefined}
           data-testid={testId && testId + '-confirm'}
-          tone={harmless ? 'primary' : 'danger'}
+          tone={harmless && !dangerConfirm ? 'primary' : 'danger'}
           onClick={onConfirm}
         />
       </div>

@@ -13,6 +13,7 @@ import {
   createTabletopProjection,
   tabletopFrontNeighbour,
 } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import { HEX_SIZE } from '@/constants/hexMap';
 import { buildMovementBands } from '@/lib/battle-session/planning/movementBands';
 import { INITIAL_MOVEMENT_INTENT_STATE } from '@/lib/battle-session/planning/movementIntent';
 import { buildIntentEnvelopeHexes } from '@/lib/battle-session/planning/movementIntentRoutes';
@@ -143,6 +144,105 @@ function draw(
     </svg>,
   );
 }
+
+it.each([
+  [0.45, 5],
+  [0.71, 3],
+  [0.83, 2],
+])(
+  'keeps a co-op mover beside its figure with all destinations tappable at %p',
+  (scale, maxPrices) => {
+    const actor = mech({
+      unitId: 'locust',
+      name: 'Locust LCT-1V',
+      isSelected: true,
+      weightClass: WeightClass.LIGHT,
+    });
+    const cells = hexesInRange(actor.position, 4).filter(
+      (hex) => hexDistance(hex, actor.position) > 0,
+    );
+    const lookup = lookupOf(
+      cells.map((hex) => walk(hex, hexDistance(actor.position, hex))),
+    );
+    const surface = {
+      serverMode: 'hosted',
+      phone: true,
+      movementActor: actor.unitId,
+      activeId: actor.unitId,
+      canFocus: () => true,
+      focusedId: null,
+    } as unknown as IBattleSurface;
+    const prices = jest.fn((_keys?: ReadonlySet<string>) => null);
+    const { container, getByTestId } = render(
+      <BattleSurface.Provider value={surface}>
+        <svg>
+          <TabletopLabels
+            tokens={[actor]}
+            projection={projection}
+            scale={scale}
+            visibleRect={{
+              x: -160 / scale,
+              y: -193 / scale,
+              width: 320 / scale,
+              height: 568 / scale,
+            }}
+            movementLookup={lookup}
+            renderUnderlay={prices}
+          />
+        </svg>
+      </BattleSurface.Provider>,
+    );
+    expect(container.querySelector('text')).toHaveTextContent('Locust');
+    const tag = tagRect(container, actor, scale);
+    const at = projection.screen(actor.position);
+    expect(
+      Math.hypot(
+        tag.x + tag.width / 2 - at.x * scale,
+        tag.y + tag.height / 2 - at.y * scale,
+      ),
+    ).toBeLessThanOrEqual(2 * HEX_SIZE * scale);
+    const button = getByTestId('unit-focus-label-locust');
+    const clip = button.style.clipPath;
+    const holes = Array.from(
+      clip.matchAll(/M([-\d.]+) ([-\d.]+)h([\d.]+)v([\d.]+)h-/g),
+      ([, x, y, w, h]) => ({
+        x: tag.x + Number(x),
+        y: tag.y + Number(y),
+        width: Number(w),
+        height: Number(h),
+      }),
+    );
+    expect(Number(button.getAttribute('width'))).toEqual(tag.width);
+    const hidden = prices.mock.lastCall?.[0];
+    const replaced = new Set<string>();
+    for (const hex of cells) {
+      const centre = projection.screen(hex);
+      const target = {
+        x: centre.x * scale - 3,
+        y: centre.y * scale - 3,
+        width: 6,
+        height: 6,
+      };
+      if (rectsOverlap(tag, target))
+        expect(holes.filter((h) => rectInside(target, h, 0))).toHaveLength(1);
+      const [price] = movementChipKeepouts(
+        [hex],
+        lookupOf([walk(hex)]),
+        projection.screen,
+        scale,
+      );
+      if (price && rectsOverlap(tag, price)) {
+        expect(hexDistance(actor.position, hex)).toBeLessThanOrEqual(
+          scale < 0.5 ? 2 : 1,
+        );
+        replaced.add(coordToKey(hex));
+      }
+    }
+    expect(replaced.size).toBeGreaterThan(0);
+    expect(replaced.size).toBeLessThanOrEqual(maxPrices);
+    expect(hidden).toEqual(replaced);
+  },
+);
 
 describe('tabletop tags keep off compact movement cost chips', () => {
   const unit = mech({});
@@ -1070,7 +1170,7 @@ it.each([GameSide.Player, GameSide.Opponent])(
     } as unknown as IBattleSurface;
     // At 320 x 568 the result reserves two extra roster rows. The old
     // connector ran from the tank down past the Atlas to y=401.
-    const { container, getByTestId, queryByTestId } = render(
+    const result = (height: number) => (
       <BattleSurface.Provider value={surface}>
         <svg>
           <TabletopLabels
@@ -1084,11 +1184,22 @@ it.each([GameSide.Player, GameSide.Opponent])(
               width: 320 / scale,
               height: 568 / scale,
             }}
-            overlayKeepouts={[{ x: -120, y: -292, width: 240, height: 224 }]}
+            overlayKeepouts={[{ x: -120, y: -292, width: 240, height }]}
           />
         </svg>
-      </BattleSurface.Provider>,
+      </BattleSurface.Provider>
     );
+    // The tank's true height leaves room for its name below two rows.
+    // One further row still forces a folded heading with no detour.
+    const { container, getByTestId, queryByTestId, rerender } = render(
+      result(224),
+    );
+    const plate = container.querySelector('[data-unit-id="tank"]')!;
+    expect(plate).toHaveAttribute('data-detail', 'full');
+    expect(
+      plate.querySelector('[data-testid="tabletop-label-leader"]'),
+    ).toBeNull();
+    rerender(result(256));
     const tag = container.querySelector('[data-unit-id="tank"]')!;
     expect(tag).toHaveAttribute('data-detail', 'arrow');
     expect(

@@ -8,10 +8,17 @@ import {
 } from '@playwright/test';
 
 import {
+  armorList,
+  expectArmorOverview,
+  expectRecordTitleLine,
+  openArmorList,
+} from './helpers/armorLayout';
+import {
   showForce,
   expectBattleRoster,
   expectReadableRoster,
 } from './helpers/battleRail';
+import { expectTouchTargets } from './helpers/compactLayout';
 import {
   completePhase,
   deleteIdentities,
@@ -26,7 +33,9 @@ import {
   battlePhase,
   closeBattlePanel,
   expectBattleRoot,
+  expectCompactShot,
   expectLongWinner,
+  expectQuestionInset,
   openBattleDetails,
   showEventLogToggle,
 } from './helpers/sharedBattle';
@@ -34,10 +43,27 @@ import { expectReadableWeapons } from './helpers/weaponLayout';
 
 const DESKTOP = { width: 1440, height: 900 };
 
-/** The full chassis and model must fit beside the tabs, including Full Names. */
-async function expectSheetIdentity(panel: Locator, unit: string) {
+/** Short readers keep the model available on the named heading. */
+async function expectSheetIdentity(
+  panel: Locator,
+  unit: string,
+  shown?: string | RegExp,
+) {
   const name = panel.getByTestId('record-sheet-unit-name');
   await expect(name).toHaveText(unit);
+  await expect(name).toHaveAccessibleName(unit);
+  await expect(name).toHaveAttribute('title', unit);
+  // A finished phone can place the sheet beside the outcome. In that
+  // narrower heading the model stays in the tooltip and spoken name.
+  const narrow = await panel.evaluate(
+    (el) =>
+      el.hasAttribute('data-beside-round') &&
+      el.clientWidth < 336 &&
+      !!el.querySelector('header [aria-pressed]'),
+  );
+  await expect(name).toHaveText(shown ?? (narrow ? unit.split(' ')[0] : unit), {
+    useInnerText: true,
+  });
   await expect(name).toBeInViewport({ ratio: 1 });
   const clipped = await name.evaluate((label) =>
     Math.max(
@@ -49,11 +75,174 @@ async function expectSheetIdentity(panel: Locator, unit: string) {
   await expect(
     panel.getByTestId('record-sheet-side-badge').locator('> span'),
   ).toBeInViewport({ ratio: 1 });
+  const tabs = panel.getByRole('tablist', { name: 'Unit sections' });
+  await expect(tabs).toBeInViewport({ ratio: 1 });
+  const title = (await name.boundingBox())!;
+  const strip = (await tabs.boundingBox())!;
+  expect(title.x + title.width).toBeLessThanOrEqual(strip.x);
+  expect(title.y).toBeGreaterThanOrEqual(strip.y - 1);
+  expect(title.y + title.height).toBeLessThanOrEqual(
+    strip.y + strip.height + 1,
+  );
 }
 
-/** The round, trophy and winner share one line on a short board. */
-async function expectResultLine(page: Page) {
-  await expectFullResultName(page);
+async function expectShortIdentity(panel: Locator) {
+  await expectSheetIdentity(panel, 'Marauder MAD-3R', /^Marauder(?: MAD-3R)?$/);
+  await expectRecordTitleLine(panel.getByTestId('record-sheet-unit-name'));
+  await expectTouchTargets(panel.locator(':scope > header'));
+}
+
+async function checkShortArmor(panel: Locator) {
+  await expectShortIdentity(panel);
+  await expectArmorOverview(panel);
+  await openArmorList(panel, 'tap');
+  await expectShortIdentity(panel);
+  await expectSheetRows(panel, 'Armor');
+  await armorList(panel).tap();
+  await expectArmorOverview(panel);
+}
+
+/** Measure the full row, including a wrapped status or ammunition count.
+ * The sticky column labels are inside the scroller and can cover a row. */
+async function expectSheetRows(panel: Locator, section: 'Armor' | 'Weapons') {
+  const table = panel
+    .getByRole('tabpanel', { name: section })
+    .getByRole('table');
+  const rows = table.locator('[role="row"]:has([role="rowheader"])');
+  for (let i = 0; i < 3; i++) {
+    await expect(rows.nth(i)).toBeInViewport({ ratio: 1 });
+    await expect(rows.nth(i)).toHaveCSS('clip-path', 'none');
+  }
+  const labels = table.getByRole('row').first();
+  await expect(labels).toBeInViewport({ ratio: 1 });
+  const box = (await labels.boundingBox())!;
+  expect((await rows.first().boundingBox())!.y).toBeGreaterThanOrEqual(
+    box.y + box.height - 0.5,
+  );
+  await expectNoPartialRows(rows);
+  return rows;
+}
+
+async function expectNoPartialRows(rows: Locator) {
+  await expect
+    .poll(
+      () =>
+        rows.evaluateAll((items) => {
+          const header = items[0]
+            .closest('[role="table"]')!
+            .querySelector('[role="row"]')!;
+          const frame = items[0]
+            .closest('[data-battle-scroll]')!
+            .getBoundingClientRect();
+          const top = header.getBoundingClientRect().bottom;
+          const bottom = frame.bottom;
+          return items
+            .filter((row) => {
+              const box = row.getBoundingClientRect();
+              if (box.bottom <= top + 0.5 || box.top >= bottom - 0.5)
+                return false;
+              const clip = getComputedStyle(row).clipPath;
+              if (clip.startsWith('inset(100%')) return false;
+              return (
+                box.top < top - 0.5 ||
+                box.bottom > bottom + 0.5 ||
+                clip !== 'none'
+              );
+            })
+            .map((row) => row.getAttribute('data-testid'));
+        }),
+      { message: 'No partially displayed sheet rows' },
+    )
+    .toEqual([]);
+}
+
+async function expectDamagedArmor(panel: Locator, rows?: Locator) {
+  if (!rows) {
+    await expect(
+      panel
+        .locator('th[scope="col"]')
+        .and(panel.getByRole('columnheader', { name: 'Head', exact: true })),
+    ).toHaveAccessibleDescription('Location destroyed');
+    const lost = panel.locator('[data-armor-overview] [data-lost]');
+    await expect(lost).toHaveCount(4);
+    const outline = panel.locator('[data-armor-part="head"] path');
+    await expect(outline).toHaveCount(1);
+    await expect(outline).toHaveCSS('fill', 'none');
+    await expect(outline).not.toHaveCSS('stroke', 'none');
+    const danger = await outline.evaluate((el) => getComputedStyle(el).stroke);
+    for (const cell of await lost.all()) {
+      await expect(cell).toHaveCSS('text-decoration-line', 'none');
+      await expect(cell).toHaveCSS('color', danger);
+      await expect(cell).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    }
+  }
+  for (const [index, location, points] of [
+    [0, 'head', '0/9'],
+    [1, 'center_torso', '27/35'],
+    [2, 'right_arm', '14/22'],
+  ] as const) {
+    const cell = (rows ? rows.nth(index) : panel).getByTestId(
+      'location-armor-' + location,
+    );
+    if (rows) await expect(cell).toHaveText(points);
+    else {
+      await expect(cell).toHaveText(points.split('/')[0]);
+      if (location !== 'head')
+        await expect(cell).toHaveAttribute('aria-label', points);
+    }
+  }
+  await expect(panel.getByTestId('location-structure-head')).toHaveText(
+    rows ? '0/3' : '0',
+  );
+}
+
+async function expectCompactLoss(panel: Locator, head: Locator) {
+  await expect(
+    panel.getByRole('img', { name: 'Unit destroyed' }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(
+    head.getByRole('img', { name: 'Location destroyed' }),
+  ).toBeInViewport({ ratio: 1 });
+  // The loss symbol must not raise the text baseline and force an
+  // otherwise complete location table to scroll on short phones.
+  const intact = panel.getByTestId('location-row-right_arm');
+  const lostHeight = (await head.boundingBox())!.height;
+  const intactHeight = (await intact.boundingBox())!.height;
+  expect(lostHeight, 'Compact loss row').toBeLessThanOrEqual(intactHeight + 1);
+}
+
+const outcomes = {
+  VICTORY: { label: 'You won', icon: 'trophy' },
+  DEFEAT: { label: 'You lost', icon: 'defeat' },
+  DRAW: { label: 'Draw', icon: 'draw' },
+} as const;
+type Outcome = keyof typeof outcomes;
+
+/** Check the reason and replay while a narrow sheet has not replaced them. */
+async function expectMatchResult(page: Page, outcome: Outcome, reason: string) {
+  const result = page.getByTestId('match-result');
+  await expect(result.getByRole('heading')).toHaveText(outcome);
+  await expectFullResultName(page, outcome);
+  await expect(result.getByText(reason, { exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+  const replay = result.getByRole('link', { name: 'Watch Replay' });
+  await expect(replay).toBeInViewport({ ratio: 1 });
+  await expect(replay.locator('[data-icon-name="replay"]')).toBeVisible();
+  // Wait for the new board size to settle, then measure the rendered
+  // rectangle directly. The browser protocol rounds each corner separately.
+  await replay.click({ trial: true });
+  const minimum = await replay.evaluate((button) => {
+    const { width, height } = button.getBoundingClientRect();
+    return Math.min(width, height);
+  });
+  expect(minimum, 'Watch Replay tap').toBeGreaterThanOrEqual(44);
+  return replay;
+}
+
+/** The round, personal outcome icon and label share one line on a short board. */
+async function expectResultLine(page: Page, outcome: Outcome) {
+  const icon = await expectFullResultName(page, outcome);
   const status = battlePhase(page);
   const round = status.getByTestId('turn-number');
   const inset = await round.evaluate(
@@ -65,9 +254,8 @@ async function expectResultLine(page: Page) {
     expect(inset, 'Inset before the round number').toBeGreaterThanOrEqual(8);
   await expect(round.getByText('Round', { exact: true })).toBeHidden();
   const name = status.getByTestId('phase-name');
-  const trophy = status.locator('[data-icon-name="trophy"]');
   const centers = await Promise.all(
-    [round, trophy, name].map(async (item) => {
+    [round, icon, name].map(async (item) => {
       const rect = (await item.boundingBox())!;
       return rect.y + rect.height / 2;
     }),
@@ -78,8 +266,15 @@ async function expectResultLine(page: Page) {
   ).toBeLessThanOrEqual(1);
 }
 
-async function expectFullResultName(page: Page) {
-  const winner = battlePhase(page).getByTestId('phase-name');
+async function expectFullResultName(page: Page, outcome: Outcome) {
+  const status = battlePhase(page);
+  const winner = status.getByTestId('phase-name');
+  const icon = status.locator(
+    '[data-icon-name="trophy"], [data-icon-name="defeat"], [data-icon-name="draw"]',
+  );
+  await expect(winner).toHaveText(outcomes[outcome].label);
+  await expect(icon).toHaveAttribute('data-icon-name', outcomes[outcome].icon);
+  await expect(icon).toBeInViewport({ ratio: 1 });
   await expect(winner).toBeVisible();
   const overflow = await winner.evaluate((el) => {
     const bar = el.closest('button')!.getBoundingClientRect();
@@ -93,6 +288,31 @@ async function expectFullResultName(page: Page) {
   expect(
     overflow,
     'Winner at ' + page.viewportSize()!.width,
+  ).toBeLessThanOrEqual(1);
+  return icon;
+}
+
+/** Without an inbox the result has two rows, each with a single action. */
+async function expectReviewAlignment(page: Page) {
+  const result = page.getByTestId('match-result');
+  await expect(page.locator('[data-message-toggle]')).toBeHidden();
+  const menu = (await page.getByTestId('compact-menu').boundingBox())!;
+  const replay = (await result
+    .getByRole('link', { name: 'Watch Replay' })
+    .boundingBox())!;
+  const round = (await battlePhase(page)
+    .getByTestId('turn-number')
+    .boundingBox())!;
+  const reason = (await result
+    .getByText('No units left', { exact: true })
+    .boundingBox())!;
+  expect(
+    Math.abs(menu.x + menu.width / 2 - (replay.x + replay.width / 2)),
+    'Menu over replay',
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(round.x - reason.x),
+    'Round and reason share the same inset',
   ).toBeLessThanOrEqual(1);
 }
 
@@ -201,7 +421,7 @@ async function expectClearRoster(
 async function checkRoster(
   page: Page,
   unit: string,
-  outcome: 'DRAW' | 'VICTORY' | 'DEFEAT',
+  outcome: Outcome,
   info: TestInfo,
   phoneViewport?: { width: number; height: number },
 ) {
@@ -209,11 +429,17 @@ async function checkRoster(
   if (phoneViewport) await page.setViewportSize(phoneViewport);
   const root = await expectBattleRoot(page, !phoneViewport);
   const result = page.getByTestId('match-result');
-  await expect(result.getByRole('heading')).toHaveText(outcome);
+  const replay = await expectMatchResult(
+    page,
+    outcome,
+    outcome === 'DRAW'
+      ? 'Round limit reached'
+      : outcome === 'VICTORY'
+        ? 'Opponent conceded'
+        : 'You conceded',
+  );
   if (outcome === 'DRAW')
     await expect(battlePhase(page)).toContainText('Round 5');
-  const replay = result.getByRole('link', { name: 'Watch Replay' });
-  await expect(replay).toBeInViewport({ ratio: 1 });
   const panel = battlePanel(page);
   const ally = panel.getByTestId('rail-force-allied-list').getByRole('button');
   const name = panel.getByTestId('record-sheet-unit-name');
@@ -227,6 +453,7 @@ async function checkRoster(
   await expect(ally).toHaveAccessibleName(new RegExp(unit));
   await expectReadableRoster(page);
   await expectClearRoster(page, panel);
+  await expectLongWinner(page, 'Opponent wins');
   if (phoneViewport) await expectClearMap(page, 'Finished roster');
   await expect(panel).not.toContainText('Steady');
   await expect(panel).not.toContainText('Battle complete.');
@@ -274,6 +501,8 @@ async function checkRoster(
   const armorTab = tabs.getByRole('tab', { name: 'Armor' });
   const detailsTab = tabs.getByRole('tab', { name: 'Details' });
   await expect(armorTab).toHaveAttribute('aria-selected', 'true');
+  await expectArmorOverview(panel);
+  await expectLongWinner(page, 'Opponent wins');
   await detailsTab[activate]();
   await expectSheetIdentity(panel, unit);
   await expect(
@@ -291,6 +520,21 @@ async function checkRoster(
   await tabs.getByRole('tab', { name: 'Weapons' })[activate]();
   await expectSheetIdentity(panel, unit);
   await expectReadableWeapons(panel);
+  await expectLongWinner(page, 'Opponent wins');
+  if (phoneViewport) await expectSheetRows(panel, 'Weapons');
+  if (!phoneViewport) {
+    const viewer = page
+      .getByTestId('compact-unit-controls')
+      .getByText(/^You · /);
+    await expect(viewer).toBeVisible();
+    await expectNoOverlap(
+      [
+        { label: 'Viewer side', locator: viewer },
+        { label: 'Record', locator: panel },
+      ],
+      'Viewing a finished weapon sheet',
+    );
+  }
   if (phoneViewport) await expectClearMap(page, 'Finished weapons');
   if (unit === 'BattleMaster BLR-1G') {
     // Both Machine Guns used to paint over LA on the finished sheet.
@@ -299,8 +543,31 @@ async function checkRoster(
       .filter({ hasText: 'Machine Gun' });
     await expect(guns).toHaveCount(2);
     await expect(guns.locator('[data-location="left_arm"]')).toHaveCount(2);
+    for (const gun of await guns.all()) {
+      const name = gun.getByTestId(/^weapon-name-/);
+      await expect(name).toHaveText('MG');
+      await expect(name).toHaveAttribute('title', 'Machine Gun');
+      await expect(gun.getByRole('img', { name: 'Ammo 200/200' })).toHaveCount(
+        1,
+      );
+      const ammo = gun.getByTestId(/^weapon-ammo-/);
+      await expect(ammo).toContainText('200/200');
+      const label = (await name.boundingBox())!;
+      const counter = (await ammo.boundingBox())!;
+      expect(counter.y).toBeLessThan(label.y + label.height);
+      expect(counter.x).toBeGreaterThanOrEqual(label.x + label.width + 6);
+    }
+    const full = panel.getByRole('button', { name: 'Full Names' });
+    await full[activate]();
+    await expect(full).toHaveAttribute('aria-pressed', 'true');
+    await expectReadableWeapons(panel);
+    await full[activate]();
+    await expect(full).toHaveAttribute('aria-pressed', 'false');
+    await expectReadableWeapons(panel);
     await guns.first().scrollIntoViewIfNeeded();
     await expect(guns.first()).toBeInViewport({ ratio: 1 });
+    if (phoneViewport)
+      await expectNoPartialRows(panel.getByTestId(/^weapon-row-/));
     await expect(panel.getByTestId('compact-panel-close')).toBeInViewport({
       ratio: 1,
     });
@@ -341,26 +608,34 @@ async function checkRoster(
       'color',
       marker,
     );
-    const armor = panel.locator('[data-armor-table]');
-    const locations = armor.getByRole('rowheader');
-    await expect(locations).toHaveCount(8);
-    if (width !== 390) {
-      // The compact sheet reports exactly the fully visible locations.
-      const visible = await locations.evaluateAll((rows) => {
-        const bottom = rows[0]
-          .closest('[data-battle-scroll]')!
-          .getBoundingClientRect().bottom;
-        return rows.filter(
-          (row) => row.getBoundingClientRect().bottom <= bottom,
-        ).length;
-      });
-      expect(visible).toBeGreaterThanOrEqual(2);
-      await expect(heading).toContainText(`1–${visible} of 8 ↓`);
-      await expect(locations.nth(visible - 1)).toBeInViewport({ ratio: 1 });
-    }
+    await expectArmorOverview(panel);
     await page.screenshot({
       path: info.outputPath(`armor-${unit}-${width}.png`),
     });
+    await openArmorList(panel, 'tap');
+    await expectClearMap(page, 'Finished armor list');
+    const armor = panel.locator('[data-armor-table]');
+    const locations = armor.getByRole('rowheader');
+    await expect(locations).toHaveCount(8);
+    const rows = await expectSheetRows(panel, 'Armor');
+    // Only show a range when some locations actually need scrolling.
+    const visible = await rows.evaluateAll((rows) => {
+      const bottom = rows[0]
+        .closest('[data-battle-scroll]')!
+        .getBoundingClientRect().bottom;
+      return rows.filter(
+        (row) => row.getBoundingClientRect().bottom <= bottom + 0.5,
+      ).length;
+    });
+    expect(visible).toBeGreaterThanOrEqual(3);
+    await expect(locations.nth(visible - 1)).toBeInViewport({ ratio: 1 });
+    if (visible < 8) {
+      await expect(heading).toContainText(`1–${visible} of 8 ↓`);
+    } else {
+      await expect(
+        heading.locator('[data-sheet-progress="range"]'),
+      ).toHaveCount(0);
+    }
     const headings = armor.getByRole('columnheader');
     expect(
       await headings.evaluateAll((nodes) =>
@@ -369,7 +644,7 @@ async function checkRoster(
           .map((el) => el.textContent),
       ),
     ).toEqual([]);
-    if (width !== 390) {
+    if (visible < 8) {
       const last = locations.last();
       // Scroll the actual sheet by the distance to the last location.
       await locations.first().hover();
@@ -383,6 +658,7 @@ async function checkRoster(
         Math.ceil(end.y + end.height - frame.y - frame.height + 5),
       );
       await expect(last).toBeInViewport({ ratio: 1 });
+      await expectNoPartialRows(rows);
       await expect(heading).toContainText(/–8 of 8/);
       await expect(headings.first()).toBeInViewport({ ratio: 1 });
       await page.screenshot({
@@ -460,6 +736,21 @@ async function finishWithVolley(page: Page, units: Map<string, string>) {
               damage: 8,
               armorRemaining: 27,
               structureRemaining: 23,
+              locationDestroyed: false,
+            },
+          },
+          // The arm starts below the fold in construction order. The first
+          // three rows can only show all three hits if damage comes first.
+          {
+            type: 'damage_applied',
+            phase: 'movement',
+            actorId: marauder,
+            payload: {
+              unitId: marauder,
+              location: 'right_arm',
+              damage: 8,
+              armorRemaining: 14,
+              structureRemaining: 12,
               locationDestroyed: false,
             },
           },
@@ -544,8 +835,10 @@ async function finishWithVolley(page: Page, units: Map<string, string>) {
 async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
   const width = page.viewportSize()!.width;
   const result = page.getByTestId('match-result');
-  await expect(result.getByRole('heading')).toHaveText(
+  await expectMatchResult(
+    page,
     friendly ? 'DEFEAT' : 'VICTORY',
+    friendly ? 'No units left' : 'Last side standing',
   );
   for (const keyboard of [false, true]) {
     const { panel } = await expectBattleRoster(page);
@@ -585,16 +878,34 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
     if (width !== DESKTOP.width)
       await expectClearMap(page, 'Eliminated unit sheet');
     if (friendly) {
-      await expectSheetIdentity(panel, 'Marauder MAD-3R');
-      if (width >= 460 && width <= 568 && !keyboard)
-        await expectClearUnitNames(page, panel);
-      await expect(panel.getByTestId('record-sheet-destroyed')).toBeInViewport({
-        ratio: 1,
-      });
-      await expect(
-        panel.locator('header').getByText('Head Lost'),
-      ).toBeInViewport({ ratio: 1 });
+      if (width === 320) await expectShortIdentity(panel);
+      else await expectSheetIdentity(panel, 'Marauder MAD-3R');
+      await expectArmorOverview(panel);
+      await expectDamagedArmor(panel);
+      await openArmorList(panel, width === DESKTOP.width ? 'click' : 'tap');
       const head = panel.getByTestId('location-row-head');
+      if (width !== DESKTOP.width) {
+        await expectClearMap(page, 'Eliminated unit armor list');
+        await expectDamagedArmor(panel, await expectSheetRows(panel, 'Armor'));
+      }
+      if (
+        width !== DESKTOP.width &&
+        (await panel.getByRole('img', { name: 'Unit destroyed' }).isVisible())
+      ) {
+        await expectCompactLoss(panel, head);
+      } else {
+        await expect(
+          panel.getByTestId('record-sheet-destroyed'),
+        ).toBeInViewport({
+          ratio: 1,
+        });
+        await expect(
+          panel.locator('header').getByText('Head Lost'),
+        ).toBeInViewport({ ratio: 1 });
+        await expect(
+          head.getByTestId('location-destroyed-head'),
+        ).toBeInViewport({ ratio: 1 });
+      }
       await expect(head.locator(':scope > div')).toHaveCSS('opacity', '1');
       for (const value of ['Head', '0/9', '0/3']) {
         await expect(head.getByText(value, { exact: true })).toHaveCSS(
@@ -613,7 +924,16 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
       await expect(panel.getByTestId('location-structure-head')).toHaveText(
         '0/3',
       );
+      if (!keyboard && [1440, 320, 390, 568].includes(width)) {
+        await page.screenshot({
+          path: info.outputPath(`loss-armor-list-${width}.png`),
+        });
+      }
+      await armorList(panel).click();
+      await expectArmorOverview(panel);
+      await expectDamagedArmor(panel);
     } else {
+      await expect(panel).not.toHaveAttribute('data-unit-record');
       await expect(panel.getByTestId('inspector-unit-name')).toContainText(
         'Marauder',
       );
@@ -627,6 +947,10 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
       ).toHaveText('Destroyed');
       await expect(panel.getByText('Head Lost')).toHaveCount(0);
       await expect(panel.getByTestId('location-armor-head')).toHaveCount(0);
+      await expect(armorList(panel)).toHaveCount(0);
+      await expect(
+        panel.locator('[data-armor-overview], [data-armor-silhouette]'),
+      ).toHaveCount(0);
       await expect(panel.getByTestId('inspector-armor')).toHaveCount(0);
     }
     await expectNoOverlap(
@@ -645,6 +969,8 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
         path: info.outputPath(`loss-${friendly}-${width}.png`),
       });
     await closeBattlePanel(page);
+    if (friendly && width >= 460 && width <= 568 && !keyboard)
+      await expectClearUnitNames(page);
   }
 }
 
@@ -656,9 +982,23 @@ async function expectReadableShot(
   const pager = shots.getByRole('group', { name: 'Shot navigation' });
   const outcome = first
     ? pager.getByTestId('shot-outcome')
-    : pager.getByText('Target destroyed');
+    : pager.getByTitle('Target destroyed');
   await expect(outcome).toBeInViewport({ ratio: 1 });
+  await expectCompactShot(shots);
+  const summary = shots.getByTestId('shot-summary');
+  await summary.tap();
   const description = shots.getByTestId('shot-description');
+  await expect(description).toBeInViewport({ ratio: 1 });
+  const reading = shots.getByTestId('shot-reading');
+  await expect(reading).toBeVisible();
+  await expect(reading).toContainText(/\d+ \/ \d+\+/);
+  await expect(description.getByRole('term').first()).toBeInViewport({
+    ratio: 1,
+  });
+  expect((await description.boundingBox())!.width).toBeGreaterThanOrEqual(
+    (await pager.boundingBox())!.width - 1,
+  );
+  await expectClearMap(shots.page(), 'Expanded shot facts');
   // Allow a short report to fit on one line. When the text scrolls, show
   // at least two full lines, allowing for integer clientHeight rounding.
   const { visible, required } = await description.evaluate((element) => {
@@ -695,6 +1035,8 @@ async function expectReadableShot(
     ],
     'Full shot outcome at ' + width,
   );
+  await summary.tap();
+  await expect(description).toBeHidden();
 }
 
 async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
@@ -716,7 +1058,8 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
         .locator('[data-icon-name="close"]'),
     ).toBeVisible();
     const shots = guest.getByRole('region', { name: 'Shooting Results' });
-    await expectFullResultName(guest);
+    await expectFullResultName(guest, 'DEFEAT');
+    await expectReviewAlignment(guest);
     for (const first of [true, false]) {
       await expect(shots).toContainText(
         first ? /1 of 2.*missed/i : /2 of 2.*destroyed/i,
@@ -724,7 +1067,9 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
       const result = guest.getByTestId('match-result');
       await expectClearUnitNames(guest, shots);
       await expectReadableShot(shots, width, first);
-      const marker = guest.getByTestId('reviewed-shot-marker').locator('rect');
+      const marker = guest
+        .getByTestId('reviewed-shot-marker')
+        .locator('[data-shot-badge]');
       await expect(marker).toBeInViewport({ ratio: 1 });
       await expect(async () => {
         await expectNoOverlap(
@@ -743,25 +1088,30 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
         .getByRole('link', { name: 'Watch Replay' })
         .tap({ trial: true });
       const description = shots.getByTestId('shot-description');
+      const summary = shots.getByTestId('shot-summary');
+      await summary.tap();
+      await expect(description).toBeVisible();
+      const rim = shots.locator('[data-wheel-rim]');
       if (
         await description.evaluate(
-          (el) =>
-            el.scrollHeight > el.clientHeight + 1 &&
-            CSS.supports('container-type: scroll-state'),
+          (el) => el.scrollHeight > el.clientHeight + 1,
         )
       ) {
-        const cue = () =>
-          description.evaluate((el) => getComputedStyle(el, '::after').content);
-        await expect.poll(cue).toContain('↓');
+        await expect(rim).toBeVisible();
+        await expect(rim).toHaveAttribute('data-scrolling');
+        await expect(rim).not.toHaveAttribute('data-scrolled');
         await description.evaluate((el) => {
           el.scrollTop = el.scrollHeight;
         });
-        await expect.poll(cue).toContain('↑');
+        await expect(rim).toHaveAttribute('data-scrolled');
       }
       await shots
         .getByRole('button', { name: first ? 'Next Shot' : 'Previous Shot' })
         .tap({ timeout: 3500 });
       await expect(description).toHaveJSProperty('scrollTop', 0);
+      await expect(rim).not.toHaveAttribute('data-scrolled');
+      await expect(description).toBeVisible();
+      await summary.tap();
     }
     await expect(shots).toContainText(/1 of 2/);
     await guest.getByRole('button', { name: 'Close Shots' }).tap();
@@ -795,8 +1145,17 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
   await panel.getByRole('button', { name: /Marauder.*Eliminated/ }).tap();
   await panel.getByRole('tab', { name: 'Armor' }).tap();
   await expect(result).toBeHidden();
-  await expectSheetIdentity(panel, 'Marauder MAD-3R');
-  await expectResultLine(guest);
+  await expectShortIdentity(panel);
+  await expectArmorOverview(panel);
+  await expectDamagedArmor(panel);
+  await openArmorList(panel, 'tap');
+  await expectShortIdentity(panel);
+  const damaged = await expectSheetRows(panel, 'Armor');
+  await expectDamagedArmor(panel, damaged);
+  await expectCompactLoss(panel, damaged.first());
+  await armorList(panel).tap();
+  await expectArmorOverview(panel);
+  await expectResultLine(guest, 'DEFEAT');
   await expectClearMap(guest, 'Narrow armor');
   await expect(panel.getByTestId('location-armor-head')).toBeInViewport({
     ratio: 1,
@@ -808,14 +1167,16 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
   await review.tap();
   await expect(result).toBeHidden();
   const receipt = guest.getByRole('region', { name: 'Shooting Results' });
-  await expectResultLine(guest);
+  await expectResultLine(guest, 'DEFEAT');
   await expectClearMap(guest, 'Narrow shot');
   await expectReadableShot(receipt, 400, true);
   await guest.getByRole('button', { name: 'Next Shot' }).tap();
   await expectReadableShot(receipt, 400, false);
   await expect(receipt).toContainText('2 of 2');
   await expectClearBoard(guest, receipt, false);
-  const marker = guest.getByTestId('reviewed-shot-marker').locator('rect');
+  const marker = guest
+    .getByTestId('reviewed-shot-marker')
+    .locator('[data-shot-badge]');
   await expect(marker).toBeInViewport({ ratio: 1 });
   await expectNoOverlap(
     [
@@ -899,9 +1260,23 @@ for (const [ending, hostOutcome, guestOutcome] of [
         }
       } else {
         const conceding = ending === 'host concedes' ? host : guest;
+        if (ending === 'guest concedes')
+          await guest.setViewportSize({ width: 320, height: 568 });
         await openBattleDetails(conceding, 'Match Details');
         await conceding.getByTestId('concede-button').click();
+        if (ending === 'guest concedes') {
+          const question = guest.getByRole('group', { name: 'Concede Match?' });
+          await expect(question).toBeInViewport({ ratio: 1 });
+          await expectQuestionInset(question);
+          // Three 16px lines, two 4px insets, one 4px title gap and a
+          // 44px answer row leave room for a rewind notice above the map.
+          expect((await question.boundingBox())!.height).toBeLessThanOrEqual(
+            104,
+          );
+          await expectClearMap(guest, 'Guest concession');
+        }
         await conceding.getByTestId('concede-button-confirm').click();
+        if (ending === 'guest concedes') await guest.setViewportSize(DESKTOP);
       }
       if (ending === 'finished volley')
         return await checkFinishedVolley(host, guest, info);
@@ -1022,13 +1397,22 @@ for (const device of ['phone', 'desktop'])
         }
       }
       await expectClearUnitNames(guest);
-      await expectFullResultName(guest);
+      await expectFullResultName(guest, 'DEFEAT');
       for (const player of [guest, host]) {
+        const won = player === host;
+        const outcome = won ? 'VICTORY' : 'DEFEAT';
+        await expectMatchResult(
+          player,
+          outcome,
+          won ? 'Opponent conceded' : 'You conceded',
+        );
         await openBattleDetails(player, 'Match Details');
         await expectClearDetails(player);
         if (device === 'phone') {
           for (const [width, height] of [
             [320, 568],
+            [320, 480],
+            [390, 480],
             [449, 360],
             [568, 320],
             [375, 667],
@@ -1042,7 +1426,8 @@ for (const device of ['phone', 'desktop'])
             await player.setViewportSize({ width, height });
             await expectClearDetails(player);
             await expectClearMap(player, 'Finished Match Details');
-            await expectFullResultName(player);
+            await expectFullResultName(player, outcome);
+            await expectLongWinner(player, 'Opponent wins');
             await expect(player.getByTestId('compact-round-bar')).toHaveCSS(
               'height',
               '44px',
@@ -1086,24 +1471,38 @@ for (const device of ['phone', 'desktop'])
           await expect(inbox).toBeVisible();
           const { panel } = await expectBattleRoster(player);
           await showForce(panel, 'allied');
-          await expectResultLine(player);
-          await expectClearMap(player, 'Roster with an unread message');
+          await expectResultLine(player, outcome);
+          const portraitSizes = [
+            [320, 480],
+            [375, 667],
+            [390, 844],
+          ];
+          for (const [width, height] of [[390, 320], ...portraitSizes]) {
+            await player.setViewportSize({ width, height });
+            await expectLongWinner(player, 'Opponent wins');
+            await expectClearMap(player, 'Roster with an unread message');
+          }
           await player.setViewportSize({ width: 440, height: 430 });
           await expect(panel).toHaveCSS('max-height', '90px');
           await player.setViewportSize({ width: 400, height: 320 });
           await panel.getByRole('button', { name: /Marauder/ }).tap();
           await player.getByTestId('compact-focus').tap();
           await player.getByTestId('compact-unit').tap();
-          await expectSheetIdentity(panel, 'Marauder MAD-3R');
+          await checkShortArmor(panel);
           await expect(inbox).toBeVisible();
           await player.screenshot({
             path: test.info().outputPath('winner-armor-inbox-400.png'),
           });
-          await expectResultLine(player);
+          await expectResultLine(player, outcome);
           await expectClearMap(player, 'Armor with an unread message');
           await inbox.tap({ trial: true });
+          for (const [width, height] of portraitSizes) {
+            await player.setViewportSize({ width, height });
+            await expectLongWinner(player, 'Opponent wins');
+            await expectClearMap(player, 'Armor with an unread message');
+          }
           await player.setViewportSize({ width: 390, height: 320 });
-          await expectSheetIdentity(panel, 'Marauder MAD-3R');
+          await checkShortArmor(panel);
           await expectLongWinner(player, 'Foxtrot wins');
           await expectLongWinner(player, 'Opponent wins');
           await expectClearMap(player, 'Armor with an unread message');
@@ -1113,8 +1512,9 @@ for (const device of ['phone', 'desktop'])
           await panel.getByRole('tab', { name: 'Weapons' }).tap();
           for (const width of [390, 400]) {
             await player.setViewportSize({ width, height: 320 });
-            await expectResultLine(player);
-            await expectSheetIdentity(panel, 'Marauder MAD-3R');
+            await expectResultLine(player, outcome);
+            await expectShortIdentity(panel);
+            await expectSheetRows(panel, 'Weapons');
             await expectLongWinner(player, 'Foxtrot wins');
             await expectLongWinner(player, 'Opponent wins');
             await expectReadableWeapons(panel);

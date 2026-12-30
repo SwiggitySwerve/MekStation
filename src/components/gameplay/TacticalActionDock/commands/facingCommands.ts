@@ -18,6 +18,7 @@ import {
 } from '@/types/gameplay';
 import { ammoDumpOrderId } from '@/types/gameplay/GameSessionStatusEvents';
 
+import { roundWording } from '../../battleLog/roundLabel';
 import {
   CHARGE_QUESTION,
   CLEAR_TURRET_JAM_ORDER,
@@ -228,7 +229,7 @@ function equipmentCommand({
     ...stealthArmorCommand(on ? 'on' : 'off'),
     id: `${SWITCH_EQUIPMENT_COMMAND}.${weaponId ?? 'blue-shield'}`,
     label,
-    confirmationDetail: detail,
+    confirmationDetail: roundWording(detail),
     confirmationWords: question,
     commit: commitStaticAction('switch-equipment', { weaponId, on }),
   };

@@ -20,6 +20,8 @@ import {
   draftRefusalText,
   movementDecision,
 } from '../MovementIntentComposer/movementDecision';
+import { deriveLabelNames } from '../tabletop/labelNames';
+import { labelledTokens } from '../tabletop/TabletopLabels';
 import { pendingUnitIds } from '../TacticalTurnRail/TacticalTurnRail.status';
 import {
   advanceIcon,
@@ -144,10 +146,19 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   const [stepsFolded, setStepsFolded] = useState(false);
   const [correcting, setCorrecting] = useState(false);
   const [airOrderOpen, setAirOrderOpen] = useState(false);
+  const [strafeTargets, markStrafeTargets] = useState<ReadonlySet<string>>();
   const { surface, show } = panels;
   const { panel, activeId: active, focusedId } = surface;
   const { currentState } = session;
   const finished = currentState.status === GameStatus.Completed;
+  const needsMapNames = airOrderOpen || panel === 'log';
+  const mapLabels = React.useMemo(
+    () =>
+      needsMapNames
+        ? deriveLabelNames(labelledTokens(view.tokens, session.config.fogOfWar))
+        : undefined,
+    [needsMapNames, view.tokens, session.config.fogOfWar],
+  );
   const passReason = attackPassReason(currentState, active, playerSide);
   const items = useGameplaySelector(
     (state) => state.movementIntent.items.length,
@@ -165,11 +176,12 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
           refusal,
         )
       : null;
-  const sheetActor =
-    decision && panel === 'unit' && !surface.phone
-      ? surface.movementActor
+  const movementPanel =
+    decision && (panel === 'unit' || (surface.phone && panel === 'team'))
+      ? panel
       : null;
-  useMovementSheetDock(root, sheetActor, panels.selected, items);
+  const sheetActor = movementPanel ? surface.movementActor : null;
+  useMovementSheetDock(root, movementPanel, sheetActor, panels.selected, items);
   // An affordable choice keeps one forecast and commit on the board while
   // the player edits the order, checks a warning or adjusts map layers.
   const direct =
@@ -211,10 +223,14 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
       <BattleSurface.Provider
         value={{
           ...surface,
+          mapLabels,
           pending,
           dismissPanel: dismiss,
           setCorrecting,
+          airOrderOpen,
           setAirOrderOpen,
+          strafeTargets,
+          markStrafeTargets,
           dismissDetails: panel === 'details' ? dismiss : undefined,
           ...shots,
           hud,
@@ -227,6 +243,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
           spectating:
             view.shellMode === 'spectator' && !view.serverBattle?.detailsAction,
           serverMode: view.serverBattle?.mode,
+          commandedBy: view.commandedBy,
           finished: finished
             ? { sideNames: view.serverBattle?.sideNames }
             : undefined,
@@ -258,7 +275,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
           data-focus-unit={focusedId ?? undefined}
           data-map-focus-inset={
             (!finished &&
-              !sheetActor &&
+              (surface.phone || !sheetActor) &&
               panel === 'unit' &&
               focusedId &&
               focusedId === panels.selected) ||
@@ -271,6 +288,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
           data-correcting={(panel === 'details' && correcting) || undefined}
           data-fullscreen-available={game.fullscreen.supported || undefined}
           data-shooting={shots.shooting ? true : undefined}
+          data-has-shots={!!loggedShot || undefined}
           data-orbit={controls.view3d.active || undefined}
         >
           <MapMenuProvider view={view} show={show}>

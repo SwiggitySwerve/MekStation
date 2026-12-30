@@ -1,5 +1,4 @@
-import type { AddPart, Mesh } from '../mesh';
-
+import { mapVertices, type AddPart, type Mesh } from '../mesh';
 import { bevelled, inset, planesOf } from '../plates';
 import { at, loft, plates, tile, vent } from '../sculpt';
 import { beam, eachSide, mirrorX, turned, ring } from '../shapes';
@@ -7,6 +6,16 @@ import { hull, lathe, place } from '../solids';
 import { form, shell } from './forms';
 import { band } from './jets';
 import { web } from './web';
+
+// Lower the paired arches about their shoulder roots. Keep the inset tiles,
+// central bed and tips on the same rake as the surfaces that support them.
+const fin = (mesh: Mesh): Mesh =>
+  mapVertices(mesh, ([x, y, z]) => [
+    x,
+    -7 + (y + 7) * 0.84,
+    77.6 + (z - 77.6) * 0.68,
+  ]);
+
 export function trunk(part: AddPart, base: AddPart): void {
   base(
     'ct-frame-waist',
@@ -139,12 +148,14 @@ export function trunk(part: AddPart, base: AddPart): void {
       [83.5, 6.85, -9.5, 0],
     ]),
     // Closes the dark bed between the towers, a hair behind both side beds.
-    ...shell(
-      [
-        [78.55, -1.2, 1.2, -7.95, -5.35, 0.3],
-        [88.15, -1.2, 1.2, -10.95, -5.95, 0.3],
-      ],
-      0.2,
+    ...fin(
+      shell(
+        [
+          [78.55, -1.2, 1.2, -7.95, -5.35, 0.3],
+          [88.15, -1.2, 1.2, -10.95, -5.95, 0.3],
+        ],
+        0.2,
+      ),
     ),
   ]);
   part(
@@ -247,7 +258,8 @@ export function trunk(part: AddPart, base: AddPart): void {
       'frame-pack-ribs',
       vent([8.83, -4.25, 65.45], [1, -0.12, -0.23], 4.55, 7, 5),
     );
-    side(
+    const arch: AddPart = (name, mesh) => side(name, fin(mesh));
+    arch(
       'bezel',
       shell(
         [
@@ -260,7 +272,7 @@ export function trunk(part: AddPart, base: AddPart): void {
       ),
     );
     // A dark bed for the raised panel, and the hollow under the fin's arch.
-    side('frame-tower-recess', [
+    arch('frame-tower-recess', [
       ...tile([4.1, -8.86, 90.6], [0, 1, 1.129], 3.94, 1.9, 0.14, 0.23),
       ...shell(
         [
@@ -270,13 +282,13 @@ export function trunk(part: AddPart, base: AddPart): void {
         0.3,
       ),
     ]);
-    side(
+    arch(
       'tower-panel',
       tile([4.1, -8.74, 90.7], [0, 1, 1.129], 3.46, 1.4, 0.19, 0.26),
     );
     // Each fin stands on an arch: a brow above the head and a leg that
     // spreads into the shoulder.
-    side('tower', [
+    arch('tower', [
       ...shell(
         [
           [85, 0.6, 7.6, -13.3, -8.4, 1.2],
@@ -304,7 +316,7 @@ export function trunk(part: AddPart, base: AddPart): void {
       ),
     ]);
     // The tip narrows on every side to a small rounded end.
-    side(
+    arch(
       'tip',
       plates(
         loft([

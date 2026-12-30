@@ -1,16 +1,14 @@
 import React from 'react';
 
+import { SideMark } from '@/components/multiplayer/SideMark';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { GameStatus } from '@/types/gameplay';
-import {
-  victoryReasonLabel,
-  type IPostBattleReport,
-} from '@/utils/gameplay/postBattleReport';
 
 import type { IBattlePanelControls } from './useBattlePanels';
 
 import { ArrivalPickPrompt } from '../ArrivalOrders';
 import { isComputerBattle, viewerSideOf } from '../GameplayLayout.types';
+import { boardResult } from '../post-battle/battleResultBanner';
 import { PhaseAdvanceControl } from '../TacticalTurnRail/TacticalTurnRail.advance';
 import { pendingUnitIds } from '../TacticalTurnRail/TacticalTurnRail.status';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
@@ -31,6 +29,7 @@ import {
   MessageToggle,
 } from './BattleWindow';
 import mapStyles from './MapTools.module.css';
+import { commandsActiveUnit } from './OrderCorner';
 import { battlePanelTrigger } from './useBattlePanels';
 
 const toolIcons = {
@@ -210,18 +209,30 @@ export function BattleTopControls({
   const state = session.currentState;
   const descriptionId = React.useId();
   const finished = state.status === GameStatus.Completed;
-  const instruction = turnInstruction(state, viewerSideOf(view));
-  const stage = turnStage(state, view.serverBattle?.sideNames);
-  const goal = shownBattleGoal(
-    state,
-    session.config.turnLimit,
-    viewerSideOf(view),
-  );
+  const viewer = viewerSideOf(view);
+  const sideNames = view.serverBattle?.sideNames;
+  const instruction = turnInstruction(state, viewer);
+  const result = finished
+    ? (view.serverBattle?.result ??
+      boardResult(session, view.shellMode === 'gm' ? null : viewer, sideNames))
+    : undefined;
+  const stage = result?.stage ?? turnStage(state, sideNames);
+  const goal = shownBattleGoal(state, session.config.turnLimit, viewer);
   const trigger = battlePanelTrigger(panel, show);
   const advance = view.phaseAdvanceControl;
+  const { activeSide } = view.phaseQueueProjection;
   const waiting = !finished && !view.serverBattle?.watching && advance?.waiting;
+  const ownTurn =
+    !finished &&
+    !waiting &&
+    view.serverBattle?.mode === 'hosted' &&
+    view.isPlayerTurn &&
+    commandsActiveUnit(view);
   const expanded =
     panel === 'roster' || panel === 'messages' || panel === 'goal';
+  // The aircraft dialog hides the equipment panel until it returns focus.
+  const toolPanel =
+    panel === 'equipment' && surface?.airOrderOpen ? null : panel;
   return (
     <>
       <BattleWindow
@@ -264,7 +275,7 @@ export function BattleTopControls({
               // The menu also offers this hint to touch and keyboard users.
               title={
                 finished
-                  ? instruction
+                  ? (result?.named ?? instruction)
                   : [
                       `Round ${state.turn}`,
                       instruction,
@@ -291,9 +302,9 @@ export function BattleTopControls({
                   </span>{' '}
                   <b>{state.turn}</b>
                 </small>{' '}
-                {finished && (
+                {result?.icon && (
                   <AppIcon
-                    name={state.result?.winner === 'draw' ? 'draw' : 'trophy'}
+                    name={result.icon}
                     size="inline"
                     className={styles.outcome}
                   />
@@ -317,16 +328,18 @@ export function BattleTopControls({
               )}
           </h1>
           {!finished && <PendingUnits view={view} />}
+          {ownTurn && (
+            <span className={styles.waiting} data-map-fit-inset role="status">
+              Your Turn
+            </span>
+          )}
           {waiting && (
             <div
               className={styles.waiting}
               data-map-fit-inset
-              data-side={
-                view.phaseQueueProjection.activeSide === view.playerSide
-                  ? 'player'
-                  : 'opponent'
-              }
+              data-side={activeSide}
             >
+              <SideMark side={activeSide} />
               <PhaseAdvanceControl
                 control={advance}
                 waitingText={
@@ -345,7 +358,7 @@ export function BattleTopControls({
             onClick={trigger('messages').onClick}
             onEmpty={surface?.dismissPanel}
           />
-          <BattleMenuTrigger view={view} panel={panel} show={show} />
+          <BattleMenuTrigger view={view} panel={toolPanel} show={show} />
         </div>
         <div
           className={
@@ -366,16 +379,9 @@ export function BattleTopControls({
             />
           )}
           {view.serverBattle?.notice}
-          {finished && isComputerBattle(view) && (
+          {finished && !view.serverBattle?.result && (
             <BattleRow data-battle-result="" data-testid="spectator-results">
-              <span>
-                {!state.result
-                  ? 'Battle complete'
-                  : victoryReasonLabel(
-                      state.result.reason as IPostBattleReport['reason'],
-                      state.result.winner === 'draw' ? 'draw' : 'victory',
-                    )}
-              </span>
+              <span>{result?.reason ?? 'Battle complete'}</span>
             </BattleRow>
           )}
           {view.serverBattle?.missingProfile && (
@@ -405,7 +411,7 @@ export function BattleTopControls({
           {children}
         </div>
       </BattleWindow>
-      <MapTools view={view} panel={panel} show={show} />
+      <MapTools view={view} panel={toolPanel} show={show} />
     </>
   );
 }

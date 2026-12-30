@@ -1,6 +1,7 @@
 /** @spec docs/miniature-weapon-mounts.md */
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 
+import { stalker } from '../bodies/stalker';
 import { firstFace } from './bodyDisplay.test-support';
 import { describeBodyLosses } from './bodyLosses.test-support';
 import { obstructingParts } from './bodySurface.test-support';
@@ -21,8 +22,11 @@ describeBodyLosses('stalker', {
     tests: (read) => {
       it('keeps the canopy visible between the hood and the brow', () => {
         const { parts } = read();
-        expect(parts.find((p) => p.name === 'hd-glass')?.mesh).toHaveLength(52);
-        expect(parts.find((p) => p.name === 'hd-mask')?.mesh).toHaveLength(144);
+        const sourceTriangles = new Map(stalker.parts);
+        for (const name of ['hd-glass', 'hd-mask'])
+          expect(parts.find((p) => p.name === name)?.mesh).toHaveLength(
+            sourceTriangles.get(name)!,
+          );
         const hit = firstFace(parts);
         for (const x of [-2, 0, 2])
           for (const z of [85.5, 87])

@@ -11,6 +11,7 @@ import type {
   ViewportRect,
 } from './useMapInteraction.gesturePreview';
 
+import { rectInside } from '../tabletop/labelSlots';
 import {
   battleOverlayScope,
   measureFitFrame,
@@ -125,7 +126,27 @@ export function useMapControlInsets(
       const live = sameFitInsets(previous.live, labels)
         ? previous.live
         : labels;
-      const key = hold ? previous.activation : activation;
+      // On a narrow phone Shot Details can reach above the wheel. Keep
+      // the shooter's fit only if it already reserved the whole sheet.
+      const reserved =
+        sameViewport &&
+        activation !== undefined &&
+        activation === previous.activation
+          ? previous.stable
+          : undefined;
+      const uncoveredShot =
+        refitDetails &&
+        battle.getAttribute('data-panel') === 'volley' &&
+        labels.some(
+          (frame) =>
+            frame.window && !reserved?.some((box) => rectInside(frame, box, 0)),
+        );
+      // Release the fixed framing until Shot Details or Strafe closes.
+      const key = hold
+        ? previous.activation
+        : uncoveredShot || next.some((frame) => frame.window)
+          ? undefined
+          : activation;
       const stable =
         hold ||
         (sameViewport && key !== undefined && key === previous.activation) ||

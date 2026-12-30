@@ -15,6 +15,7 @@ import * as H from './HexMapDisplay.movementAnimation.test-helpers';
 
 const {
   GameEventType,
+  GamePhase,
   GameSide,
   HexMapDisplay,
   act,
@@ -193,6 +194,59 @@ describe('effects when a battle opens', () => {
     unsubscribe();
     act(() => useAnimationQueue.getState().reset());
     jest.useRealTimers();
+  });
+
+  it('limits a computer skip to the final round, including units with no new hit', () => {
+    const round = (first: number, turn: number) =>
+      volley(first).map((event) => ({ ...event, turn }));
+    const view = (events: readonly IGameEvent[]) => (
+      <ComputerDamageContext.Provider value>
+        <HexMapDisplay
+          projectionMode="tabletop"
+          radius={3}
+          selectedHex={null}
+          tokens={[attacker, target]}
+          events={events}
+        />
+      </ComputerDamageContext.Provider>
+    );
+    const { rerender } = render(view([created]));
+    // A normal spectator step includes the opening of the next round.
+    const past = [
+      created,
+      ...round(1, 1),
+      ...round(6, 2),
+      {
+        ...makeEvent(
+          GameEventType.PhaseChanged,
+          { fromPhase: GamePhase.End, toPhase: GamePhase.Initiative },
+          10,
+        ),
+        turn: 3,
+        phase: GamePhase.Initiative,
+      },
+    ];
+    rerender(view(past));
+    advance(100);
+    expect(screen.getByTestId('damage-floater-entry')).toHaveTextContent(
+      '-12 LA',
+    );
+    const skipped = [
+      ...past,
+      ...round(11, 3),
+      ...round(16, 4),
+      ...round(21, 4),
+    ];
+    rerender(view(skipped));
+    advance(100);
+    expect(screen.getByTestId('damage-floater-entry')).toHaveTextContent(
+      '-24 LA',
+    );
+    rerender(
+      view([...skipped, { ...created, id: 'next', sequence: 30, turn: 5 }]),
+    );
+    advance(100);
+    expect(screen.queryByTestId('damage-floater-entry')).toBeNull();
   });
 
   it('keeps computer damage and pilot loss inside the measured tabletop tag', () => {

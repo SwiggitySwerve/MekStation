@@ -25,7 +25,7 @@ export interface IConfirmedOrderProps {
   readonly confirmLabel: string;
   /** Nothing is lost by the order, so its button does not warn. */
   readonly harmless?: boolean;
-  readonly endsBattle?: boolean;
+  readonly dangerConfirm?: boolean;
   /** Asks for a number too, which `onConfirm` gets. */
   readonly amount?: ICommandAmount;
   readonly onConfirm: (amount?: number) => void;
@@ -53,7 +53,7 @@ export function ConfirmedOrder({
   body,
   confirmLabel,
   harmless,
-  endsBattle,
+  dangerConfirm,
   amount,
   onConfirm,
   icon = 'concede',
@@ -113,7 +113,7 @@ export function ConfirmedOrder({
       testId={testId}
       confirmLabel={confirmLabel}
       harmless={harmless}
-      endsBattle={endsBattle}
+      dangerConfirm={dangerConfirm}
       onConfirm={confirm}
       onCancel={close}
       onDismiss={() => setOpen(false)}

@@ -58,6 +58,18 @@ describe('rewind refusal phrasing', () => {
     }
   });
 
+  it('explains an empty history without asking the GM to finish a round', () => {
+    expect(
+      describeRewindRefusal({
+        kind: 'refused',
+        reason: 'no-authoritative-history',
+        detail: 'x',
+      }),
+    ).toBe(
+      'There is no battle history to rewind yet. Try again after the first order.',
+    );
+  });
+
   it('gives every refusal its own sentence', () => {
     const sentences = GM_REWIND_REFUSAL_REASONS.map((reason) =>
       describeRewindRefusal({ kind: 'refused', reason, detail: 'x' }),

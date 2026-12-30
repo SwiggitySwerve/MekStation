@@ -5,7 +5,7 @@
   position: absolute;
   left: 0;
   bottom: calc(44px + 4px);
-  width: clamp(152px, 30cqw, 315px);
+  width: min(304px, 100%);
   color: var(--tactical-text-strong);
   font-size: 12px;
   line-height: 1.25;
@@ -16,13 +16,22 @@
 }
 .edge [data-testid='shooting-review-position'],
 .finished [data-testid='shooting-review-position'] {
-  color: var(--tactical-allied);
+  color: var(--tactical-text-strong);
   font-variant-numeric: tabular-nums;
 }
 .edge [data-outcome-label],
 .finished [data-outcome-label] {
   color: var(--tactical-primary);
   font-weight: 600;
+}
+.pager button {
+  pointer-events: auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.pager [data-battle-action] {
+  border-radius: 50%;
 }
 .pager button:disabled {
   opacity: 0.75;
@@ -42,8 +51,7 @@
   position: absolute;
   top: calc(var(--tool-step) + 4px);
   left: calc(var(--tool-step) + 4px);
-  width: calc(var(--volley-width) - var(--tool-step) - 4px);
-  min-width: 166px;
+  width: min(340px, 100%);
   color: var(--tactical-text-strong);
   font-size: 14px;
   line-height: 1.16;
@@ -54,25 +62,14 @@
   display: flex;
   flex-direction: column;
   border-radius: var(--control-radius);
-  padding: 4px 8px;
-  gap: 4px;
   overflow-wrap: anywhere;
 }
-.edge p,
-.finished p {
-  hyphens: none;
-  text-wrap: pretty;
-}
-/* Keep the two readings together. Align the 16px dice inside the line so
-   they do not push the bottom of the second line below the scrollport. */
-.finished .comparison,
-.finished .comparison > [title] {
+.reading .comparison {
   display: inline-flex;
   align-items: center;
-  vertical-align: top;
-}
-.finished .description {
-  line-height: max(16px, 1.3em);
+  gap: 2px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }
 .damage {
   display: inline-flex;
@@ -84,21 +81,89 @@
   display: block;
 }
 .pager {
+  composes: focus taps from '../compactBattle/BattleButton.module.css';
   display: flex;
   align-items: center;
   justify-content: flex-start;
   flex: none;
-  gap: 4px;
   font-size: 12px;
-}
-/* The count and verdict can stack without taking space from either arrow.
-   Keep each word intact, including at the minimum receipt width. */
-.summary {
-  display: flex;
   flex-wrap: wrap;
+  gap: 0;
+}
+.pager [data-battle-action] svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+/* Two readings share one full-height disclosure beside the two step buttons. */
+.pager .summary {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  padding-inline: 8px 2px;
+  font: inherit;
+  text-align: left;
+}
+.heading,
+.reading {
+  display: flex;
+  height: 22px;
   align-items: center;
-  column-gap: 4px;
-  overflow-wrap: normal;
+  gap: 4px;
+  white-space: nowrap;
+}
+.heading {
+  width: 100%;
+}
+.shooter {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-inline-end: auto;
+  gap: 4px;
+}
+.heading:has(.ordinal) {
+  gap: 2px;
+}
+/* Keep the two shot lines and both arrows together. Facts use the full
+   width below them, even when the weapon or the model name is long. */
+.reportSlot {
+  position: relative;
+  order: 1;
+  flex-basis: 100%;
+  min-width: 0;
+}
+.reportSlot [data-shot-facts] > div {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 4px;
+  scroll-snap-align: start;
+}
+.reportSlot dt {
+  color: var(--tactical-text-secondary);
+}
+.weapon,
+.unitName,
+.location {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.weapon {
+  max-width: 46%;
+}
+/* The map number distinguishes identical chassis even on a short strip. */
+.ordinal {
+  flex: none;
+}
+.reading:has(.ordinal) {
+  gap: 2px;
+}
+.summary:has(.ordinal) {
+  padding-inline: 4px 0;
+}
+.location {
+  flex: none;
+  max-width: 22%;
 }
 .pager button:first-of-type {
   margin-left: auto;
@@ -115,12 +180,7 @@
     bottom: calc(var(--tool-step) + 4px);
     font-size: 12px;
     left: 0;
-  }
-}
-@container battle (orientation: landscape) and (width < 600px) {
-  .edge [aria-live],
-  .finished [aria-live] {
-    padding-inline: 4px;
+    width: min(304px, 100%);
   }
 }
 @container battle (orientation: portrait) {
@@ -128,64 +188,48 @@
     top: auto;
     left: 0;
     bottom: var(--tool-step);
-    width: min(340px, 100%);
     font-size: 12px;
   }
 }
-@container battle (width < 360px) and (orientation: portrait) {
-  .finished {
-    width: min(228px, 100%);
-  }
+/* Only the facts scroll. Keep both navigation buttons in the same place. */
+.description {
+  min-height: 0;
+  overflow-y: auto;
+  scroll-snap-type: y proximity;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  scrollbar-width: none;
+  max-height: 6lh;
+  line-height: 16px;
+  padding-inline: 8px 16px;
 }
-@container battle (width < 600px) {
-  .finished [aria-live] {
-    max-height: max(96px, 20cqmax);
-  }
-}
-/* Only the long attack sentence scrolls. The result and next/previous
-   keys stay in their own row and the cue follows the scroll direction. */
-@container battle (width < 600px) {
+@container battle (height < 720px) {
   .description {
-    container: shot / scroll-state;
-    min-height: 0;
-    overflow-y: auto;
-    padding-right: 12px;
-    overscroll-behavior: contain;
-    pointer-events: auto;
-    scrollbar-width: thin;
-  }
-  .edge .description {
-    max-height: 5lh;
-    line-height: 18px;
+    max-height: 3lh;
   }
 }
-
-/* On small phones the 44px controls and two lines of text must fit
-   above the camera without taking the last clear strip of the map. */
-@container battle (width < 360px) or ((width < 600px) and ((orientation: landscape) or (height < 540px))) {
-  .finished [aria-live] {
-    max-height: 88px;
-    gap: 0;
-  }
-  .finished .description {
-    /* Stop after two complete lines, leaving the scroll cue clear. */
+@container battle (height < 620px) {
+  .description {
     max-height: 2lh;
-    line-height: 16px;
   }
 }
-
-@container shot scroll-state(scrollable: top) or scroll-state(scrollable: bottom) {
-  .description::after {
-    content: '↑';
-    position: absolute;
-    right: 4px;
-    bottom: 4px;
-    pointer-events: none;
-    color: var(--tactical-text-strong);
+/* Two full rows above the bottom tools leave 70% of a 320 × 568 map clear. */
+@container battle (orientation: portrait) and (height < 620px) {
+  .description {
+    line-height: 14px;
   }
 }
-@container shot scroll-state(scrollable: bottom) {
-  .description::after {
-    content: '↓';
+/* On a short landscape board expand down into the tool row. Leave the
+   close button in the corner and keep the map roll above the strip. */
+@container battle (orientation: landscape) and (height < 400px) and (width < 600px) {
+  .finished:has(.summary[aria-expanded='true']) {
+    bottom: 8px;
+    width: min(304px, 100% - 64px);
+  }
+}
+/* The live board has no result banner. One extra line still leaves 70% clear. */
+@container battle (orientation: portrait) and (width < 360px) {
+  .edge .description {
+    max-height: 3lh;
   }
 }

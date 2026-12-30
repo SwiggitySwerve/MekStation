@@ -44,6 +44,57 @@ it('keeps keyboard focus on the battle menu distinct from a gold order', () => {
   expect(focus).toContain('color: var(--tactical-text-strong)');
 });
 
+it('draws the open rim inside the round bar while the tap is still 44px', () => {
+  const css = read('src/components/gameplay/compactBattle/TurnBar.module.css');
+  const rim = css.match(
+    /\.turnRow button:is\([^)]*aria-expanded[^)]*\)::after\s*\{([^}]+)\}/,
+  )?.[1];
+  expect(rim).toContain('height: var(--round-face, 28px)');
+  expect(rim).toContain('box-shadow: var(--selected-rim)');
+  expect(rim).toContain('pointer-events: none');
+  expect(css).toMatch(/\.turnRow\s*\{[^}]*--round-face: 44px;/);
+});
+
+it('uses the shared open rim on both map rails and the standalone strip', () => {
+  const tools = read(
+    'src/components/gameplay/compactBattle/MapTools.module.css',
+  );
+  const desktop = read(
+    'src/components/gameplay/HexMapDisplay/HexMapDisplay.desktopControls.module.css',
+  );
+  // Replay can render the strip without an enclosing battle. The strip
+  // itself must compose the frame that provides the rim.
+  expect(desktop).toMatch(/\.strip\s*\{[^}]*composes: window from/);
+  expect(
+    read('src/components/gameplay/compactBattle/BattleWindow.module.css'),
+  ).toMatch(/\.window\s*\{[^}]*composes: frame\b/);
+  expect(sharedLook('.frame')).toContain('--selected-rim:');
+  for (const [css, selector] of [
+    [tools, '.parents'],
+    [tools, '.lens'],
+    [desktop, '.strip'],
+  ]) {
+    const composed: string[] = [];
+    postcss.parse(css).walkRules((rule) => {
+      if (rule.selector === selector)
+        rule.walkDecls('composes', (decl) => void composed.push(decl.value));
+    });
+    expect(composed.join(' ')).toMatch(
+      /\bmarksOpen\b.*BattleButton\.module\.css/,
+    );
+  }
+  for (const css of [tools, desktop]) {
+    postcss.parse(css).walkRules((rule) => {
+      if (
+        /aria-pressed|aria-expanded|data-control-tone|:active|:focus-visible/.test(
+          rule.selector,
+        )
+      )
+        expect(rule.toString()).not.toContain('--tactical-primary');
+    });
+  }
+});
+
 it('paints the full map targets and allows eight pixels between them on tall phones', () => {
   const tools = read(
     'src/components/gameplay/compactBattle/MapTools.module.css',
@@ -89,20 +140,17 @@ it('gives the tools in the phone menu the glass of the other map tools', () => {
   expect(corners).not.toContain('border-radius: 5px;');
 });
 
-it('hints only at content that can still scroll below an open host invitation', () => {
-  const battle = read(
+it('uses the shared rim beside overflowing details without an arrow in the heading', () => {
+  const css = read(
     'src/components/gameplay/compactBattle/BattlePanels.module.css',
   );
-  expect(battle).toContain("[data-testid='home-door-control'] details[open]");
-  expect(battle).toContain(
-    '@container invitation scroll-state(scrollable: bottom)',
+  expect(css).toContain(
+    "[data-battle-panel='details'] > [data-wheel-rim][data-scrolling] + .body",
   );
-  // Keep the cue in the panel header, clear of the scrolled GM controls.
-  const cue = battle.match(/\.body::after\s*\{([^}]+)\}/)?.[1];
-  expect(cue).toContain('position: absolute;');
-  expect(cue).toContain('top: 0;');
-  expect(cue).toContain('right: 52px;');
-  expect(battle).toMatch(/\.body::after\s*\{[^}]*pointer-events: none;/);
+  expect(css).toMatch(
+    /\[data-scrolling\] \+ \.body\s*\{[^}]*scrollbar-width: none;[^}]*padding-right: 8px;/,
+  );
+  expect(css).not.toContain('.body::after');
 });
 
 it('floats Match Details over the same map for every hosted role', () => {
@@ -115,10 +163,12 @@ it('floats Match Details over the same map for every hosted role', () => {
     expect(rule.selector).not.toContain('data-viewer-role');
     if (rule.selector.includes('[data-phone-battle]'))
       rule.walkDecls('max-height', (decl) => {
-        limits.push(decl.value);
+        limits.push(decl.value.replace(/\s+/g, ''));
       });
   });
-  expect(limits).toContain('min(100%, 20cqmax, 48cqmin)');
+  expect(limits).toContain(
+    'calc(min(100%,clamp(90px,round(down,var(--details-height,22cqmax),45px),225px))-var(--row-trim,0px))',
+  );
 });
 
 it('keeps the same finished board layout when a different seat opens Match Details', () => {
@@ -130,25 +180,34 @@ it('keeps the same finished board layout when a different seat opens Match Detai
   });
 });
 
-it('fits complete action rows below the final access line on both phone layouts', () => {
-  const css = postcss.parse(
-    read('src/components/gameplay/compactBattle/FinishedBattle.module.css'),
+it('uses the same whole action rows before and after the result', () => {
+  const css = read(
+    'src/components/gameplay/compactBattle/FinishedBattle.module.css',
   );
-  const limits: string[] = [];
-  css.walkRules((rule) => {
-    if (!rule.selector.includes("[data-battle-panel='details']")) return;
-    rule.walkDecls('max-height', (decl) => {
-      limits.push(decl.value);
-    });
-  });
+  const panels = read(
+    'src/components/gameplay/compactBattle/BattlePanels.module.css',
+  );
+  expect(css).not.toMatch(
+    /\[data-battle-panel='details'\][^{]*\{[^}]*max-height:/,
+  );
   const heading = 44 + 1;
-  const firstAction = 44 + 1;
-  // Small phones wrap the access line. Tall phones add the room actions.
-  expect(limits).toContain(
-    `min(100%, ${heading + 4 + 2 * 16 + firstAction}px)`,
+  const action = 44 + 1;
+  expect(panels).toContain(
+    `clamp(${heading + action}px, round(down, var(--details-height, 22cqmax), ${action}px), ${heading + 4 * action}px)`,
   );
-  expect(limits).toContain(
-    `min(100%, ${heading + 8 + 16 + firstAction + 44}px)`,
+  // With the shot count and inbox on a short phone, add the second row
+  // later. The heading and controls still use the same 45px step.
+  expect(panels).toMatch(
+    /@container battle \(width < 360px\) or \(height < 360px\)\s*\{\s*\.battle\[data-finished\]\[data-phone-battle\]\s*> \.panel\[data-battle-panel='details'\]\s*\{[^}]*--details-height: 18cqmax;/,
+  );
+});
+
+it('keeps disabled confirmation checks neutral across battle buttons', () => {
+  const buttons = read(
+    'src/components/gameplay/compactBattle/BattleButton.module.css',
+  );
+  expect(buttons).toMatch(
+    /button:disabled:has\(\[data-icon-name='check'\]\)\s*\{[^}]*filter: grayscale\(1\);/,
   );
 });
 

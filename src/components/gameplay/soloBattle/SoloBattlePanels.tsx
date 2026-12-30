@@ -26,9 +26,9 @@ export function BattleMenu({
         icon="quick"
         label="Finish with AI"
         title="Finish with AI?"
-        body="AI plays all remaining turns for both sides. You cannot take control back."
+        body="AI plays all remaining rounds for both sides. You cannot take control back."
         confirmLabel="Confirm Finish with AI"
-        endsBattle
+        dangerConfirm
         enabled={!busy}
         authorityKey={matchId}
         describedBy={undefined}
@@ -41,7 +41,7 @@ export function BattleMenu({
         title="Concede Battle?"
         body={CONCEDE_SIDE_WARNING}
         confirmLabel="Confirm Concede"
-        endsBattle
+        dangerConfirm
         enabled={!busy}
         authorityKey={matchId}
         describedBy={undefined}

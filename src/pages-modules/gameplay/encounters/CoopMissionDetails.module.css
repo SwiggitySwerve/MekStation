@@ -8,7 +8,13 @@
   gap: 0;
 }
 
+.mission [data-testid='battle-rules-summary'] h3 {
+  order: -1;
+}
+
 .name {
+  scroll-margin-block: 4px;
+  line-height: 18px;
   min-width: 0;
   flex: 1;
   overflow: hidden;
@@ -39,6 +45,32 @@
   list-style: none;
 }
 
+/* The campaign link is beside the summary. The warning can use its width below. */
+.warning {
+  margin-inline-end: calc(-1 * var(--mission-icon-size));
+  font-size: 14px;
+  line-height: 18px;
+}
 .mission .briefing {
-  padding-inline-start: var(--mission-icon-size);
+  padding-inline-start: 0;
+}
+/* In the two-row panel a long mission name can use three lines beside
+   Back and Copy without pushing the Preview controls below the fold. */
+@container battle (width < 640px) and (height < 640px) {
+  .name {
+    font-size: 12px;
+    line-height: 14px;
+  }
+}
+@container battle (width < 768px) or (height < 600px) {
+  .mission [data-battle-row] {
+    min-height: 45px;
+  }
+  /* Two entire rows fit below the heading on a short phone. */
+  .warning {
+    scroll-snap-align: start;
+    min-height: 90px;
+    display: grid;
+    align-items: center;
+  }
 }

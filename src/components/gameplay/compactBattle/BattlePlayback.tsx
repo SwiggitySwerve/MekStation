@@ -10,7 +10,7 @@ export const SpectatorControls = React.createContext<React.ReactNode>(null);
 export function BattleStep({
   direction,
   ...props
-}: Omit<React.ComponentProps<typeof BattleAction>, 'icon'> & {
+}: Omit<React.ComponentProps<typeof BattleAction>, 'icon' | 'compass'> & {
   readonly direction: 'previous' | 'next';
 }): React.ReactElement {
   return (

@@ -106,7 +106,7 @@ export function ShotTotal({
               }
               title={
                 `Heat of these shots +${totals.weaponHeat}, all heat made ${totals.totalHeat}, ` +
-                `left at the end of the turn ${projectedHeat}` +
+                `left at the end of the round ${projectedHeat}` +
                 (coolantPod === undefined
                   ? ''
                   : ` after a coolant pod cools ${coolantPod}`)

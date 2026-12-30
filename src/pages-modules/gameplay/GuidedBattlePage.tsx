@@ -11,7 +11,10 @@ import {
   DEMO_TEAM_SIZES,
   type DemoTeamSize,
 } from '@/components/gameplay/battleDemo/types';
-import { battleWindowClass } from '@/components/gameplay/compactBattle/BattleWindow';
+import {
+  BattleNotifications,
+  battleWindowClass,
+} from '@/components/gameplay/compactBattle/BattleWindow';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LoadingState } from '@/components/ui/LoadingState';
 
@@ -36,6 +39,8 @@ export function GuidedBattlePage({
 }): React.ReactElement {
   useBattleViewport();
   const [teamSize, setTeamSize] = useState<DemoTeamSize>(1);
+  // Keep the team picker mounted and focused when a new lesson starts.
+  const [status, setStatus] = useState<HTMLDivElement | null>(null);
   return (
     <div
       className={`${styles.page} text-tactical-text`}
@@ -45,7 +50,7 @@ export function GuidedBattlePage({
         data-map-fit-inset
         className={`${battleWindowClass} border-tactical-border @container flex shrink-0 items-center justify-between gap-[4px] border-b px-1 sm:px-2`}
       >
-        <div className="flex min-w-0 items-center gap-[8px] sm:gap-3">
+        <div className="flex shrink-0 items-center gap-[8px] sm:gap-3">
           <Link
             href="/gameplay"
             aria-label="Back to gameplay"
@@ -54,7 +59,7 @@ export function GuidedBattlePage({
           >
             <AppIcon name="chevron-left" />
           </Link>
-          <div className="sm:flex sm:items-baseline sm:gap-3">
+          <div className="sr-only min-[600px]:not-sr-only sm:flex sm:items-baseline sm:gap-3">
             <p className="text-tactical-primary sr-only text-xs font-semibold lg:not-sr-only">
               Scripted battle
             </p>
@@ -63,11 +68,13 @@ export function GuidedBattlePage({
             </h1>
           </div>
         </div>
+        <div ref={setStatus} className={styles.status} />
+        <BattleNotifications viewer="header" />
         <select
           aria-label="Team size"
           title="Changing team size restarts the demo"
           value={teamSize}
-          className="text-tactical-text-secondary rounded-control h-[44px] w-[calc(3.75em+32px)] shrink-0 border-0! bg-transparent bg-size-[22px] bg-position-[right_4px_center] py-0! pr-8! pl-[4px]! text-sm! leading-tight font-semibold"
+          className="text-tactical-text-secondary rounded-control h-[44px] w-[76px] shrink-0 border-0! bg-transparent bg-size-[20px] bg-position-[right_4px_center] py-0! pr-[24px]! pl-[4px]! text-sm leading-tight font-semibold"
           onChange={(event) => {
             const size = DEMO_TEAM_SIZES.find(
               (value) => String(value) === event.currentTarget.value,
@@ -82,7 +89,12 @@ export function GuidedBattlePage({
           ))}
         </select>
       </header>
-      <BattleViewer key={teamSize} teamSize={teamSize} catalog={catalog} />
+      <BattleViewer
+        key={teamSize}
+        teamSize={teamSize}
+        catalog={catalog}
+        status={status}
+      />
     </div>
   );
 }

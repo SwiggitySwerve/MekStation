@@ -1,5 +1,6 @@
 .page {
-  --header-height: 45px;
+  --header-height: 44px;
+  --map-controls-top: var(--header-height);
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   height: 100%;
@@ -25,56 +26,87 @@
   grid-area: 1 / 1;
 }
 .page > header {
+  position: relative;
   align-self: start;
   height: var(--header-height);
+  padding-inline: 4px;
   z-index: 1;
+}
+/* The controls fit a 44 px row. Keep the same battle type scale for these
+   fixed rows when the surrounding application's text is enlarged. */
+.page > header,
+.page .phases,
+.page [data-battle-window='tools'],
+.page select {
+  --text-xs: 12px;
+  --text-sm: 14px;
+}
+/* The app's default button transition includes visibility. That would leave
+   the old controls floating for a moment when a new tool takes their place. */
+.page :is(header, .caption, .playback, [data-camera-cluster]) button {
+  transition-property: color, background-color, border-color;
 }
 .viewer > .headerSpace {
   height: var(--header-height);
+  visibility: hidden;
   pointer-events: none;
   grid-area: header;
 }
+.status {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 4px;
+}
+.status:empty {
+  display: none;
+}
+/* A connection notice uses the existing header row. It must leave View,
+   the nearest unit name and the team picker clear even at 320 px. */
+.page > header > [data-map-label-inset] {
+  width: fit-content;
+  max-height: var(--header-height);
+  overflow-y: auto;
+  border: 0;
+}
+@container (width < 768px) {
+  .status:has(+ [data-map-label-inset]) {
+    display: none;
+  }
+}
+.progress {
+  position: absolute;
+  inset: auto 0 0;
+}
 .phases {
-  composes: frame glass from '../../components/gameplay/compactBattle/BattleButton.module.css';
+  composes: window from '../../components/gameplay/compactBattle/BattleWindow.module.css';
   grid-area: phases;
 }
 .clear {
   grid-area: field;
 }
-
 .caption {
   grid-area: caption;
-  composes: frame glass from '../../components/gameplay/compactBattle/BattleButton.module.css';
   min-height: 0;
   container-type: inline-size;
-  --step-text: 14px;
 }
-
-/* Options replace the inactive caption and transport without moving the map. */
-.viewer[data-options] :is(.caption, .playback) {
-  opacity: 0;
-}
-
 .playback {
   grid-area: playback;
 }
-
-/* The nonmodal damage panel takes the caption's place in the grid. The map
-   and playback remain usable. Closing the panel reveals its original opener.
-   Name the parts here: this sheet is served on every page, and `:not(dialog)`
-   made the browser check each new hex of a battle against the rule. */
-.caption:has(> dialog[open]) > :is(div, section) {
-  display: none;
-}
-
 .inspector {
-  composes: frame glass from '../../components/gameplay/compactBattle/BattleButton.module.css';
+  composes: window from '../../components/gameplay/compactBattle/BattleWindow.module.css';
   grid-area: inspector;
   min-height: 0;
   min-width: 0;
 }
 
+/* The details replace the action, leaving the same step keys within reach.
+   Keep its opener mounted so the keyboard can return to it on close. */
+.viewer[data-details] .caption > section {
+  display: none;
+}
 .page:has(.viewer[data-wide='true']) {
+  --map-controls-top: 88px;
   --map-controls-right: clamp(18rem, 24vw, 23rem);
 }
 .viewer[data-wide='true'] {
@@ -87,50 +119,77 @@
   grid-template-columns: minmax(0, 1fr) var(--map-controls-right);
   grid-template-rows: auto auto minmax(0, 1fr) 4.25rem auto;
 }
-
 .viewer[data-wide='true'] .caption > section {
   height: 100%;
 }
-
-.viewer[data-wide='true']:has(.caption > dialog[open]) {
+.viewer[data-wide='true'][data-details] {
   grid-template-rows: auto auto minmax(0, 1fr) auto auto;
 }
 
-/* Reserve the full left side for the map on a rotated phone. */
-@media (min-width: 35rem) and (height < 37.5rem) {
-  .page {
-    --map-controls-right: clamp(240px, 31vw, 304px);
+.viewer[data-wide='false'] :is(.caption, .playback) {
+  justify-self: center;
+}
+.viewer[data-wide='false'] .caption {
+  width: min(360px, 100%);
+  align-self: end;
+}
+.viewer[data-wide='false'] .caption > section {
+  padding: 0 4px;
+}
+.viewer[data-wide='false'] .caption h2 {
+  font-size: 14px;
+  line-height: 1.2;
+}
+.viewer[data-wide='false'] .caption :is(strong, :global(.text-sm)) {
+  font-size: 12px;
+  line-height: 1.2;
+}
+.viewer[data-wide='false'] .playback {
+  width: min(240px, 100%);
+}
+.page:has(.viewer[data-wide='false']) [data-camera-view] {
+  max-height: min(46dvh, 336px);
+}
+.viewer[data-wide='false'][data-details] .caption {
+  width: min(240px, 100%);
+}
+.viewer[data-wide='false'][data-details] .playback {
+  width: 132px;
+}
+.viewer[data-wide='false'][data-details] .playback > div > button {
+  display: none;
+}
+@media (width < 360px) and (height < 540px) {
+  .viewer[data-wide='false'][data-details] .caption:has([data-demo-heat]) {
+    width: min(200px, 100%);
   }
+}
+@media (min-width: 360px) and (min-height: 720px) {
+  .viewer[data-wide='false'][data-details]
+    .caption:not(:has([data-demo-heat])) {
+    width: min(320px, 100%);
+  }
+}
+
+/* Preserve the map fit when a menu temporarily takes over. Hidden tools
+   neither shine through the glass nor intercept taps. */
+.page:has(.viewer[data-sheet])
+  :is(header, .caption, .playback, [data-camera-cluster]),
+.page:has(.viewer[data-wide='false'][data-details])
+  :is(header, [data-camera-cluster]),
+.page:has(.viewer[data-wide='false']):has([data-camera-view])
+  :is(header, .caption, .playback) {
+  visibility: hidden;
+}
+
+/* On a rotated phone, keep the left side of the map clear at any text size. */
+@media (min-width: 560px) and (height < 600px) {
   .viewer {
     grid-template-areas:
       'header header'
       'field caption'
       'field playback';
-    grid-template-columns: minmax(0, 1fr) var(--map-controls-right);
+    grid-template-columns: minmax(0, 1fr) 240px;
     grid-template-rows: auto minmax(0, 1fr) auto;
-  }
-  .caption {
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-  }
-  .caption > section {
-    flex: 1;
-  }
-}
-
-@media (max-width: 640px), (max-height: 540px) {
-  .page > header h1,
-  .caption > section h2 {
-    font-size: 16px;
-    line-height: 1.2;
-  }
-  .page > header select,
-  .caption > section :global(.text-sm) {
-    font-size: 14px !important;
-    line-height: 1.2;
-  }
-  .caption [data-attack-pair] strong {
-    font-size: 12px;
   }
 }

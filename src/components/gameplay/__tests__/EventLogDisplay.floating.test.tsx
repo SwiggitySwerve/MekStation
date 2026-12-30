@@ -23,6 +23,7 @@ import {
   ACTORS,
   makeLog,
   renderFloating,
+  scrollLog,
 } from './EventLogDisplay.windowing.test-helpers';
 
 function Controlled({ count }: { count: number }): React.ReactElement {
@@ -78,6 +79,28 @@ function visibleText(row: HTMLElement) {
 }
 
 describe('EventLogDisplay floating drawer', () => {
+  it('uses battle focus for the drawer actions and search controls', () => {
+    renderFloating(2000);
+    fireEvent.click(trigger());
+    scrollLog(28 * 500);
+    const close = screen.getByTestId('event-log-close');
+    const latest = screen.getByTestId('event-log-jump-latest');
+    const controls = [
+      close,
+      latest,
+      search(),
+      screen.getByTestId('event-log-search-prev'),
+      screen.getByTestId('event-log-search-next'),
+    ];
+    expect(
+      controls
+        .filter((control) => control.className.includes('ring-accent'))
+        .map((control) => control.dataset.testid),
+    ).toEqual([]);
+    expect(screen.getByRole('dialog')).toHaveClass('window');
+    expect(close).toHaveAttribute('title', 'Close event log (Esc)');
+  });
+
   it('keeps the phone history readable before search and preserves the active result across visits', () => {
     render(
       <BattleSurface.Provider
@@ -203,7 +226,7 @@ describe('EventLogDisplay floating drawer', () => {
     ]);
   });
 
-  it('shows a held position beside the pause icon and keeps the full movement sentence searchable', () => {
+  it('shows a held position beside the checked hex and keeps the full movement sentence searchable', () => {
     const hold = createMovementDeclaredEvent({
       gameId: 'evwin',
       sequence: 1,
@@ -219,7 +242,9 @@ describe('EventLogDisplay floating drawer', () => {
     renderFloating(0, { events: [hold] });
     fireEvent.click(trigger());
     const row = screen.getByTestId('event-row');
-    expect(row.querySelector('[data-icon-name="pause"]')).toBeInTheDocument();
+    expect(
+      row.querySelector('[data-icon-name="hold-position"]'),
+    ).toBeInTheDocument();
     expect(visibleText(row)).toBe('ATL-7K held position');
     expect(row).toHaveAttribute('title', 'ATL-7K Stood still (0 MP)');
     for (const value of ['stood still', 'held position']) {

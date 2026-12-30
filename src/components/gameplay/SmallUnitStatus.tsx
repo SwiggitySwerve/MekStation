@@ -4,11 +4,11 @@
  */
 import type { IUnitGameState } from '@/types/gameplay';
 
-import { AppIcon } from '@/components/ui/AppIcon';
 import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
 import { infantryKind } from '@/utils/gameplay/infantry/identity';
 import { trooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations';
 
+import { ArmorReadingRow, ArmorTable } from './RecordSheetPanels.locations';
 import { RemainingPoints } from './RemainingPoints';
 
 /** Whether the unit is a platoon or a squad in this battle, or neither. */
@@ -59,81 +59,57 @@ function PlatoonArmor({
   );
 }
 
-/** One row per trooper: the armor left, or a dead mark. */
-function TrooperRows({
-  state,
-  maxArmor,
-  armorPerTrooper,
-}: {
-  readonly state: IUnitGameState;
-  readonly maxArmor?: Readonly<Record<string, number>>;
-  readonly armorPerTrooper?: number;
-}): React.ReactElement | null {
-  if (state.combatState?.kind !== 'squad') return null;
-  return (
-    <ul className="mt-2 space-y-1">
-      {state.combatState.state.troopers.map((trooper, index) => {
-        const max =
-          armorPerTrooper ??
-          maxArmor?.[trooperLocation(index)] ??
-          trooper.armorRemaining;
-        return (
-          <li
-            key={index}
-            data-testid={`trooper-row-${index + 1}`}
-            className={`rounded-tag flex items-center justify-between gap-2 border px-2 py-1 text-xs ${
-              trooper.alive
-                ? 'border-emerald-500/50'
-                : 'text-tactical-danger border-red-500'
-            }`}
-          >
-            <span>Trooper {index + 1}</span>
-            {trooper.alive ? (
-              <RemainingPoints current={trooper.armorRemaining} max={max} />
-            ) : (
-              <span className="font-semibold text-red-400">
-                <AppIcon name="close" size="inline" /> Dead
-              </span>
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 /** Surviving of starting troopers; nothing for any other unit. */
 export function SmallUnitStatus({
   state,
   maxArmor,
   armorPerTrooper,
+  compact = false,
 }: {
   readonly state: IUnitGameState;
   readonly maxArmor?: Readonly<Record<string, number>>;
   readonly armorPerTrooper?: number;
+  readonly compact?: boolean;
 }): React.ReactElement | null {
   const strength = smallUnitStrength(state);
   if (!strength) return null;
+  const count = (
+    <span className="text-card font-semibold" data-testid="small-unit-count">
+      <RemainingPoints current={strength.surviving} max={strength.starting} />
+    </span>
+  );
+  if (state.combatState?.kind !== 'squad') {
+    return (
+      <div data-testid="small-unit-status">
+        <div className="flex items-baseline justify-between text-xs">
+          <span className="font-semibold">Troopers</span>
+          {count}
+        </div>
+        <PlatoonArmor state={state} />
+      </div>
+    );
+  }
+
   return (
     <div data-testid="small-unit-status">
-      <div className="flex items-baseline justify-between text-xs">
-        <span className="font-semibold">Troopers</span>
-        <span
-          className="text-card font-semibold"
-          data-testid="small-unit-count"
-        >
-          <RemainingPoints
-            current={strength.surviving}
-            max={strength.starting}
-          />
-        </span>
-      </div>
-      <PlatoonArmor state={state} />
-      <TrooperRows
-        state={state}
-        maxArmor={maxArmor}
-        armorPerTrooper={armorPerTrooper}
-      />
+      <ArmorTable label="Armor by trooper" heading={<>Troopers {count}</>}>
+        {state.combatState.state.troopers.map((trooper, index) => {
+          const current = trooper.alive ? trooper.armorRemaining : 0;
+          const max =
+            armorPerTrooper ?? maxArmor?.[trooperLocation(index)] ?? current;
+          return (
+            <ArmorReadingRow
+              key={index}
+              label={`Trooper ${index + 1}`}
+              testId={`trooper-row-${index + 1}`}
+              current={current}
+              max={max}
+              lost={!trooper.alive}
+              compact={compact}
+            />
+          );
+        })}
+      </ArmorTable>
     </div>
   );
 }

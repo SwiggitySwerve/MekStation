@@ -1,3 +1,9 @@
+.content {
+  padding: 4px 12px;
+}
+.content > * + * {
+  margin-top: 4px;
+}
 .table {
   width: 100%;
   text-align: left;
@@ -68,10 +74,24 @@
 }
 
 @container (width < 300px) {
+  .content {
+    padding: 2px 8px;
+  }
+  .content > * + * {
+    margin-top: 2px;
+  }
   .table {
     font-size: 12px;
   }
   .table :is(th, td) {
     padding-block: 2px;
+  }
+  /* Five target rows leave two lines for the rule about simultaneous fire. */
+  .table:not(.shot) :is(th, td) {
+    padding-block: 0;
+    line-height: 13px;
+  }
+  .content[data-demo-heat] th + th {
+    padding-left: 4px;
   }
 }

@@ -73,7 +73,11 @@ import {
   killAndRelaunchServer,
   readServerStartMs,
 } from './helpers/serverRestartEvidence';
-import { battleAdvance, declineActivation } from './helpers/sharedBattle';
+import {
+  battleAdvance,
+  battlePhase,
+  declineActivation,
+} from './helpers/sharedBattle';
 import { shownDate } from './helpers/shownDate';
 
 /** The ally's own Locust has one point less here than the stock one. */
@@ -473,6 +477,13 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       head = events;
     };
 
+    // The host stays in Command HQ. Both deployed guests lost their battle.
+    const missionOutcome = (page: Page) =>
+      battlePhase(page).getByText(
+        page === host ? 'Opponent wins' : 'You lost',
+        { exact: true },
+      );
+
     /**
      * The host concedes, both guests see it, and it counts. The server refuses
      * it when the computer moved in the same moment, so the host tries again.
@@ -484,8 +495,13 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
           .poll(() => gameEndings(matchId), { timeout: 3_000 })
           .toBe(1);
       }).toPass({ timeout: 30_000 });
-      for (const page of [guest, ally])
-        await expect(page.getByText('Opponent wins')).toBeVisible();
+      for (const page of [guest, ally]) {
+        await expect(missionOutcome(page)).toBeVisible();
+        await expect(battlePhase(page)).toHaveAttribute(
+          'title',
+          'Opponent wins',
+        );
+      }
       await expectCounted(matchId);
     };
 
@@ -781,9 +797,9 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       // Every battle page is shown the end; the host's page records it too.
       for (const page of [guest, ally, host]) {
         const retry = page.getByRole('button', { name: 'Try again' });
-        const over = page.getByText(
-          /This hosted mission has finished|Opponent wins/,
-        );
+        const over = page
+          .getByText('This hosted mission has finished.', { exact: true })
+          .or(missionOutcome(page));
         await expect(retry.or(over).first()).toBeVisible({ timeout: 60_000 });
         if (await retry.isVisible()) await retry.click();
         await expect(over.first()).toBeVisible();

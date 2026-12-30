@@ -34,7 +34,7 @@ export interface PosturePaletteProps {
 
 /** A square of glass like the board's other tools. */
 const ICON_ORDER =
-  'text-tactical-text-strong focus-visible:ring-tactical-primary disabled:text-tactical-text-muted aria-pressed:text-tactical-primary grid size-11 cursor-pointer place-items-center focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50';
+  'text-tactical-text-strong focus-visible:ring-tactical-text-strong disabled:text-tactical-text-muted grid size-11 cursor-pointer place-items-center focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50';
 /** An order is its picture; its name and price are the tooltip. */
 const POSTURE_ICON: Readonly<Record<PostureActionType, AppIconName>> = {
   TURN_PRONE: 'turn',

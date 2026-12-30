@@ -24,11 +24,10 @@ import {
   BattleCheck,
   BattleCount,
 } from '../compactBattle/BattleFields';
-import scrollStyles from '../compactBattle/BattleScroll.module.css';
-import { BattleScrollRim } from '../compactBattle/BattleScrollRim';
 import { FACING_LABELS } from '../FacingPicker.model';
-import { BombLoads } from './BombLoads';
+import { BombLoads, OrdnanceButton, ordnanceFor } from './BombLoads';
 import { Field } from './Field';
+import { FlightOptions } from './FlightOptions';
 import {
   clampOrders,
   defaultOrders,
@@ -57,17 +56,6 @@ export interface IFlightOrdersProps {
   readonly onCommit?: (orders: IAircraftOrders | null) => void;
 }
 
-function FlightOptions({ children }: React.PropsWithChildren) {
-  return (
-    <div data-flight-list="">
-      <BattleScrollRim className={scrollStyles.rim} />
-      <div data-flight-options="">
-        <div>{children}</div>
-      </div>
-    </div>
-  );
-}
-
 /** Thrust, end altitude, the way off the map and whom the path flies over. */
 function Summary({
   summary,
@@ -92,7 +80,9 @@ function Summary({
           </>
         )}
         {summary.leftMap &&
-          (leavesForGood ? ' · Exit' : ' · Return turn ' + summary.returnTurn)}
+          (leavesForGood
+            ? ' · Exit'
+            : ' · Back in round ' + summary.returnTurn)}
       </p>
       {summary.fuel && (
         <p>
@@ -100,7 +90,7 @@ function Summary({
         </p>
       )}
       {summary.leftMap && leavesForGood && (
-        <p>Leaves the battle at the end of the turn.</p>
+        <p>Leaves the battle at the end of the round.</p>
       )}
       {strikes.length > 0 && <p>Can strike: {strikes.join(', ')}.</p>}
       {passed && (
@@ -115,7 +105,7 @@ function Summary({
             {strainRolls.length > 0 &&
               `Rolls during the flight: ${strainRolls.join('; ')}. `}
             {controlRolls.length > 0 &&
-              `Control roll at the end of the turn: ${controlRolls.join(', ')}.`}
+              `Control roll at the end of the round: ${controlRolls.join(', ')}.`}
           </span>
         </BattleRow>
       )}
@@ -136,6 +126,8 @@ export function FlightOrders({
   const setFlightOrders = useGameplaySelector((state) => state.setFlightOrders);
   const commitFlight = useGameplaySelector((state) => state.commitFlight);
   const [turnAt, setTurnAt] = useState(0);
+  const [loading, setLoading] = useState<string | null>(null);
+  const restore = React.useRef(false);
   const [altitudeVisible, setAltitudeVisible] = useState(false);
   const trackAltitude = React.useCallback((field: HTMLDivElement | null) => {
     if (!field || typeof IntersectionObserver === 'undefined') return;
@@ -173,21 +165,8 @@ export function FlightOrders({
     </div>
   );
 
-  if (draft?.landing || draft?.takeOff)
-    return frame(
-      <RunwayPanel
-        session={session}
-        grid={grid}
-        unit={unit}
-        orders={draft}
-        disabled={disabled}
-        describedBy={describedBy}
-        onChange={setDraft}
-        onCommit={() => commit(draft)}
-      />,
-    );
-
-  const unsteerable = steeringRefusal(unit, grid);
+  const unsteerable =
+    draft?.landing || draft?.takeOff ? null : steeringRefusal(unit, grid);
   if (unsteerable)
     return frame(
       <>
@@ -199,6 +178,46 @@ export function FlightOrders({
   const orders = draft ?? defaultOrders(unit, grid);
   const change = (patch: Partial<IAircraftOrders>) =>
     setDraft(clampOrders({ ...orders, ...patch }));
+  const load = !orders.landing && ordnanceFor(unit, orders);
+  if (load && loading === unitId)
+    return frame(
+      <BombLoads
+        unit={unit}
+        orders={orders}
+        load={load}
+        disabled={disabled}
+        onChange={(patch) =>
+          orders.takeOff ? setDraft({ ...orders, ...patch }) : change(patch)
+        }
+        onFinish={() => {
+          restore.current = true;
+          setLoading(null);
+        }}
+      />,
+    );
+  const opener = load && (
+    <OrdnanceButton
+      label={load.label}
+      restore={restore}
+      onOpen={() => setLoading(unitId)}
+    />
+  );
+  if (orders.landing || orders.takeOff)
+    return frame(
+      <>
+        <RunwayPanel
+          session={session}
+          grid={grid}
+          unit={unit}
+          orders={orders}
+          disabled={disabled}
+          describedBy={describedBy}
+          onChange={setDraft}
+          onCommit={() => commit(orders)}
+        />
+        {opener}
+      </>,
+    );
   const plan = flightPlan(session, grid, unit, orders);
   const spheroid = orders.hexes !== undefined;
   const speeds = spheroid ? null : velocityLimits(unit, grid, orders);
@@ -368,12 +387,7 @@ export function FlightOrders({
             onChange={(on) => change({ leaveForGood: on || undefined })}
           />
         )}
-        <BombLoads
-          unit={unit}
-          orders={orders}
-          disabled={disabled}
-          onChange={change}
-        />
+        {opener}
       </FlightOptions>
 
       <div data-flight-outcome="">

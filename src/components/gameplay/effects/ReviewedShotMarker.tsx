@@ -10,16 +10,26 @@ import {
   isTokenVisibleToViewer,
   viewerKnownTokenPosition,
 } from '../fogVisibility';
-import { useShotPlacement } from '../HexMapDisplay/CoverShotPreview.layout';
 import {
   overlayHexCenter,
   ScreenSizedOverlay,
+  useOverlayTabletopProjection,
 } from '../HexMapDisplay/Overlays.tabletopAnchor';
 import {
   TabletopFootprintsContext,
   useTabletopScale,
 } from '../HexMapDisplay/TabletopContext';
+import { shotRoll } from '../rollReadout';
+import { ShotRoll } from '../ShotRoll';
 import { rectsOverlap } from '../tabletop/labelReserve';
+import {
+  leaderFor,
+  modelBox,
+  offsetRect,
+  rectInside,
+  slotRect,
+} from '../tabletop/labelSlots';
+import { LabelSlot, type ILabelRect } from '../tabletop/labelTypes';
 import { tabletopLabelModelBounds } from '../tabletop/TabletopLabels.modelBounds';
 import { ShotOutcomeKind } from '../turnSequence/shotOutcome';
 
@@ -37,9 +47,9 @@ export function ReviewedShotMarker({
   tokens,
   mapId,
 }: IReviewedShotMarkerProps): React.ReactElement | null {
-  const { projection, place } = useShotPlacement();
-  const scene = React.useContext(TabletopFootprintsContext);
+  const projection = useOverlayTabletopProjection();
   const scale = useTabletopScale();
+  const footprints = React.useContext(TabletopFootprintsContext);
   const playing = useAnimationQueue((s) =>
     s.active.some(
       (a) =>
@@ -60,35 +70,49 @@ export function ReviewedShotMarker({
       ? 'var(--tactical-text-strong)'
       : 'var(--tactical-primary)';
   const roll =
-    outcome.margin === undefined ? null : `${shot.roll} / ${shot.toHitNumber}+`;
+    outcome.margin === undefined ? null : shotRoll(shot.roll, shot.toHitNumber);
+  const width = roll ? 78 : 20;
+  const height = 20;
   // The badge stays screen-sized, but the base and facing arrow grow with
   // the map. Keep the short pointer below the same outline the names avoid.
-  const bottom =
+  const model =
     projection &&
     roll &&
     !outcome.coverDamage &&
     !target.isDestroyed &&
     target.unitType === TokenUnitType.Mech
-      ? tabletopLabelModelBounds(target, projection.rotationStep).bottom * scale
-      : 0;
-  const offset = roll ? Math.max(22, Math.ceil(bottom) + 18) : 16;
-  const width = roll ? 78 : 20;
-  let badge = { x: 0, y: offset };
-  // A neighbouring unit's tag can occupy the usual spot below this target.
-  // Use the same free space as a shot preview, keeping the roll unchanged.
-  if (projection && scene) {
-    const center = projection.screen(hex);
-    const bounds = {
-      x: center.x * scale - width / 2,
-      y: center.y * scale + offset - 10,
-      width,
-      height: 20,
+      ? modelBox(
+          tabletopLabelModelBounds(target, projection.rotationStep),
+          scale,
+        )
+      : null;
+  let dx = 0;
+  let dy = model ? Math.max(22, Math.ceil(model.bottom) + 18) : roll ? 22 : 16;
+  let pointer = model ? 'M0 -10V-16' : roll ? 'M0 -13V-19' : 'M0 -9V-13';
+  // On a short board the summary can fill the gap below a unit. Use a
+  // free side of the same miniature without moving the camera between shots.
+  if (model && projection && footprints) {
+    const p = projection.screen(hex);
+    const anchor = { x: p.x * scale, y: p.y * scale };
+    const clear = (local: ILabelRect) => {
+      const box = offsetRect(local, anchor);
+      return (
+        (!footprints.viewport || rectInside(box, footprints.viewport)) &&
+        !footprints.occupied.some((other) => rectsOverlap(box, other))
+      );
     };
-    if (scene.occupied.some((rect) => rectsOverlap(rect, bounds))) {
-      badge = place(hex, width, 'roll') ?? badge;
+    if (!clear({ x: -width / 2, y: dy - height / 2, width, height })) {
+      for (const slot of [LabelSlot.Right, LabelSlot.Left]) {
+        const side = slotRect(slot, width, height, model, 0);
+        if (!clear(side)) continue;
+        const leader = leaderFor(slot, side, { x: 0, y: 0 }, model)!;
+        dx = side.x + width / 2;
+        dy = side.y + height / 2;
+        pointer = `M${leader.from.x - dx} 0H${leader.to.x - dx}`;
+        break;
+      }
     }
   }
-  const pointer = bottom ? 'M0 -10V-16' : roll ? 'M0 -13V-19' : 'M0 -9V-13';
   return (
     <g
       data-testid="reviewed-shot-marker"
@@ -108,28 +132,14 @@ export function ReviewedShotMarker({
             stroke={ink}
             fill="var(--tactical-surface)"
           >
-            {badge.x !== 0 && (
-              <line
-                x1={Math.sign(badge.x) * 10}
-                y1={0}
-                x2={badge.x}
-                y2={badge.y}
-                strokeWidth={1.5}
-              />
-            )}
-            <g transform={`translate(${badge.x} ${badge.y})`}>
-              {badge.x === 0 && (
-                <path
-                  d={pointer}
-                  transform={badge.y < 0 ? 'scale(1 -1)' : undefined}
-                  strokeWidth={1.5}
-                />
-              )}
+            <g transform={`translate(${dx} ${dy})`}>
+              <path d={pointer} strokeWidth={1.5} />
               <rect
+                data-shot-badge=""
                 x={-width / 2}
-                y={-10}
+                y={-height / 2}
                 width={width}
-                height={20}
+                height={height}
                 rx={10}
                 fillOpacity={0.95}
               />
@@ -146,19 +156,7 @@ export function ReviewedShotMarker({
                 strokeLinecap="round"
                 fill="none"
               />
-              {roll && (
-                <text
-                  x={8}
-                  dominantBaseline="central"
-                  textAnchor="middle"
-                  fontSize={12}
-                  fontWeight={700}
-                  stroke="none"
-                  fill={ink}
-                >
-                  {roll}
-                </text>
-              )}
+              {roll && <ShotRoll value={roll} ink={ink} />}
             </g>
           </g>
         )}

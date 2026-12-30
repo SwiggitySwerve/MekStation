@@ -22,7 +22,6 @@ import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 
 import type { BattleView3DBoardProps } from './BattleView3D.types';
 
-import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { formatIsometricRotationDegrees } from '../HexMapDisplay/HexMapDisplay.projectionControls';
 import {
   waypointRouteDescription,
@@ -152,7 +151,7 @@ export function BattleView3D({
           aria-label="Rotate Orbit Camera Left"
           data-testid="battle-view-3d-rotate-left"
         >
-          <AppIcon name="rotate-left" />
+          <AppIcon name="turn-map-left" />
         </button>
         <button
           type="button"
@@ -162,10 +161,12 @@ export function BattleView3D({
           aria-label="Rotate Orbit Camera Right"
           data-testid="battle-view-3d-rotate-right"
         >
-          <AppIcon name="rotate-right" />
+          <AppIcon name="turn-map-right" />
         </button>
         <div
-          className={`${battleWindowClass} text-tactical-text-strong pointer-events-none absolute right-[calc(100%+4px)] w-max px-2 py-1 text-xs font-semibold tabular-nums`}
+          role="status"
+          aria-label="Camera heading"
+          className="sr-only"
           data-testid="battle-view-3d-heading"
           data-heading-degrees={degrees}
         >
@@ -174,8 +175,9 @@ export function BattleView3D({
         {routeTotal && (
           <div
             role="status"
+            aria-label="Route total"
             data-testid="battle-view-3d-route-total"
-            className={`${battleWindowClass} text-tactical-text-strong pointer-events-none absolute top-full right-0 mt-1 w-max max-w-[min(16rem,calc(100vw-1rem))] px-2 py-1 text-sm font-semibold tabular-nums`}
+            className="sr-only"
           >
             {waypointRouteDescription(routeTotal)}
           </div>

@@ -113,7 +113,7 @@ export function FoggedContactPanel({
           label={told ? 'Shown by the Game Master' : 'Last Seen'}
           testId="fogged-contact-turn"
         >
-          Turn {seenOnTurn}
+          Round {seenOnTurn}
         </ContactRow>
       )}
       {inSight?.flight && (

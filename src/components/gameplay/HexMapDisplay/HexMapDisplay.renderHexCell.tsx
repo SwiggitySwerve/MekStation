@@ -75,6 +75,7 @@ export function tabletopReachPrices(
  * controls.
  */
 export const CompactMovementPrices = React.memo(function CompactMovementPrices({
+  replaced,
   hexes,
   destination,
   traces,
@@ -86,6 +87,7 @@ export const CompactMovementPrices = React.memo(function CompactMovementPrices({
   'tacticalMapProjectionLookup' | 'hoveredHex' | 'hoverMpCost'
 > & {
   readonly hexes: readonly IHexCoordinate[];
+  readonly replaced?: ReadonlySet<string>;
   readonly traces?: readonly IMovementTrace[];
   /** The heading replaces this chip. Keep its label reservation. */
   readonly destination?: IHexCoordinate | null;
@@ -102,6 +104,7 @@ export const CompactMovementPrices = React.memo(function CompactMovementPrices({
         const key = coordToKey(hex);
         const cell = tacticalMapProjectionLookup.get(key);
         if (
+          replaced?.has(key) ||
           !cell?.movement?.reachable ||
           (destination && hexEquals(destination, hex))
         )

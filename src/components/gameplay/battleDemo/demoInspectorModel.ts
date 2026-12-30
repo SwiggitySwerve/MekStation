@@ -222,7 +222,7 @@ export function demoVolleyResult(volley: readonly IDemoShot[]): string {
     volley.filter((shot) => shot.payload.hit).length +
     '/' +
     volley.length +
-    ' hit'
+    ' Hit'
   );
 }
 
@@ -271,9 +271,7 @@ export function demoActionHeading(step: IDemoStep, resolved: boolean): string {
     );
   }
   if (step.lock && resolved)
-    return step.lock === 'shooting'
-      ? 'Volley resolved together'
-      : 'Movement locked';
+    return step.lock === 'shooting' ? 'Simultaneous Volley' : 'Movement Locked';
   return step.title;
 }
 
@@ -322,8 +320,10 @@ export function followInspectorRow(
   container: HTMLElement,
   row: HTMLElement,
 ): (() => void) | undefined {
-  const center = !!container.closest('dialog');
-  const reveal = () => keepRowInView(container, row, undefined, center);
+  const dialog = container.closest('dialog');
+  // The compact turn is in the toolbar and team headings scroll with the list.
+  const inset = dialog?.hasAttribute('data-demo-inspector') ? 0 : undefined;
+  const reveal = () => keepRowInView(container, row, inset, !!dialog);
   reveal();
   if (typeof ResizeObserver === 'undefined') return;
   const observer = new ResizeObserver(reveal);

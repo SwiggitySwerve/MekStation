@@ -11,6 +11,7 @@ import {
   battlePhase,
   declineActivation,
 } from './helpers/sharedBattle';
+import { playBoxSides } from './play-box-checks';
 
 export function openingWalkPending(
   rows: readonly Pick<IMatchEvent, 'type' | 'payload'>[],
@@ -195,7 +196,7 @@ export function verifyRosterViews(
 ): void {
   const expected = recordedRoster(rows);
   const ids = Object.keys(expected);
-  expect(views).toHaveLength(3);
+  expect(views).toHaveLength(playBoxSides.length);
   for (const view of views) expect(Object.keys(view)).toEqual(ids);
   expect(views[1]).toEqual(views[0]);
   for (const id of ids) {
@@ -204,14 +205,12 @@ export function verifyRosterViews(
     for (const view of views)
       expect(view[id][0] === 'destroyed').toBe(destroyed);
     if (destroyed && !pointer) continue;
-    // Host and first guest are Alpha. The phone controls Bravo.
-    const seats = ['player', 'player', 'opponent'];
     const heat =
       history.findLast(
         (e) => e.type === 'heat_generated' || e.type === 'heat_dissipated',
       )?.payload.newTotal ?? 0;
     const flags = destroyed ? ['destroyed'] : [];
-    for (const [index, seat] of seats.entries()) {
+    for (const [index, seat] of playBoxSides.entries()) {
       const value = expected[id];
       const wanted =
         seat === value.side

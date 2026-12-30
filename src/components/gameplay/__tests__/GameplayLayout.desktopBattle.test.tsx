@@ -209,6 +209,9 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(screen.getByTestId('compact-hold')).toContainElement(lock);
     expect(lock).toBeVisible();
     expect(lock).toHaveAccessibleName(/^Hold Position/);
+    expect(
+      lock.querySelector('[data-icon-name="hold-position"]'),
+    ).toBeVisible();
     // A bare icon on the board: hovering it says what it does.
     expect(lock).toHaveAttribute(
       'title',
@@ -333,9 +336,13 @@ describe('Wide battle uses the shared edge controls', () => {
       expect(lens).toContainElement(screen.getByTestId(id));
       expect(turns).not.toContainElement(screen.getByTestId(id));
     }
-    for (const id of ['projection-rotate-left', 'projection-rotate-right']) {
-      expect(turns).toContainElement(screen.getByTestId(id));
-      expect(lens).not.toContainElement(screen.getByTestId(id));
+    for (const direction of ['left', 'right']) {
+      const button = screen.getByTestId(`projection-rotate-${direction}`);
+      expect(turns).toContainElement(button);
+      expect(
+        button.querySelector(`[data-icon-name="turn-map-${direction}"]`),
+      ).toBeVisible();
+      expect(lens).not.toContainElement(button);
     }
     for (const id of [
       'zoom-in-btn',
@@ -606,12 +613,12 @@ describe('Wide battle uses the shared edge controls', () => {
 
 describe('A save from before the sequenced turns', () => {
   afterEach(() => act(() => useGameplayStore.setState({ session: null })));
-  it('opens in the same screen, with its turn order behind the status', () => {
+  function openSave(phase: GamePhase) {
     const base = createDemoSession();
     const { sequencedTurns: _omitted, ...oldState } = base.currentState;
     const session = {
       ...base,
-      currentState: { ...oldState, phase: GamePhase.Movement },
+      currentState: { ...oldState, phase, firstMover: GameSide.Player },
     };
     useGameplayStore.setState({ session });
     render(
@@ -624,6 +631,25 @@ describe('A save from before the sequenced turns', () => {
         interactiveSession={createInteractiveSessionStub(session)}
       />,
     );
+  }
+
+  it.each([
+    [GamePhase.Heat, 'Continue', 'flame'],
+    [GamePhase.Initiative, 'Roll Initiative & Begin', 'roll'],
+  ] as const)(
+    'keeps the original phase action accessible behind an icon in %s',
+    (phase, name, icon) => {
+      openSave(phase);
+      const button = screen.getByTestId('sp-advance-phase-button');
+      expect(button).toBeVisible();
+      expect(button).toHaveAccessibleName(name);
+      expect(button.querySelector(`[data-icon-name="${icon}"]`)).toBeVisible();
+      expect(button.querySelector('.sr-only')).toHaveTextContent(name);
+    },
+  );
+
+  it('opens in the same screen, with its turn order behind the status', () => {
+    openSave(GamePhase.Movement);
     expect(root()).toBeVisible();
     for (const id of [
       'compact-status',

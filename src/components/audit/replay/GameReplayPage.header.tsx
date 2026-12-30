@@ -12,6 +12,16 @@ import { plural } from '@/utils/formatting/plural';
 import type { ReplayProjection } from './GameReplayPage.types';
 import type { IReplayBattleRules } from './replayBattleRules';
 
+import { REPLAY_TOOL_SELECTED } from './replayToolClass';
+
+function headerToolClass(open: boolean) {
+  return `touch-target rounded-control flex items-center justify-center transition-colors ${
+    open
+      ? REPLAY_TOOL_SELECTED
+      : 'text-text-theme-secondary hover:text-text-theme-primary'
+  }`;
+}
+
 interface ReplayHeaderProps {
   readonly gameId: string;
   readonly back?: React.ReactNode;
@@ -39,10 +49,7 @@ export function ReplayBattleRules({
   readonly battleRules: IReplayBattleRules;
 }): React.ReactElement {
   return (
-    <div
-      className="border-edge-box border-t px-2"
-      data-testid="replay-battle-rules"
-    >
+    <div className="border-edge-box border-t" data-testid="replay-battle-rules">
       {battleRules.kind === 'unreadable' ? (
         <BattleRow role="alert">
           The battle rules in this replay could not be read. Nothing was assumed
@@ -132,11 +139,7 @@ export function ReplayHeader({
         <button
           type="button"
           onClick={onToggleKeyboardHelp}
-          className={`touch-target rounded-control flex items-center justify-center transition-colors ${
-            showKeyboardHelp
-              ? 'bg-accent/20 text-accent'
-              : 'text-text-theme-secondary hover:text-text-theme-primary'
-          }`}
+          className={headerToolClass(showKeyboardHelp)}
           title="Keyboard Shortcuts (?)"
           aria-label="Show Keyboard Shortcuts"
           aria-expanded={showKeyboardHelp}
@@ -148,11 +151,7 @@ export function ReplayHeader({
             type="button"
             ref={detailsRef}
             onClick={onOpenDetails}
-            className={`touch-target rounded-control flex items-center justify-center transition-colors ${
-              detailsOpen
-                ? 'bg-accent/20 text-accent'
-                : 'text-text-theme-secondary hover:text-text-theme-primary'
-            }`}
+            className={headerToolClass(detailsOpen)}
             title="Replay Details"
             aria-label="Replay Details"
             aria-haspopup={compact ? 'dialog' : undefined}

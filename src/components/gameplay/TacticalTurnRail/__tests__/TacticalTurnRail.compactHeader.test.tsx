@@ -96,7 +96,7 @@ describe('TacticalTurnRail compact battle header', () => {
   it('leaves the phase and every action to the battle controls', () => {
     render(<TacticalTurnRail {...props()} />);
     const rail = screen.getByTestId('tactical-turn-rail');
-    expect(rail).toHaveAccessibleName(/Turn 3 .*Weapon Attack/);
+    expect(rail).toHaveAccessibleName(/Round 3 .*Weapon Attack/);
     expect(within(rail).queryByTestId('phase-name')).toBeNull();
     expect(
       within(rail)

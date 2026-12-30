@@ -10,6 +10,7 @@ import { isNarrowMap, MapPaintKey } from './HexMapDisplay.paintKey';
 /** The movement legend and the key to the map's colours. */
 export function MapLegends({
   boardOverridden,
+  inView,
   mpLegend,
   onMovementModeSelect,
   svgRef,
@@ -17,6 +18,7 @@ export function MapLegends({
 }: Pick<HexMapDisplayProps, 'mpLegend' | 'onMovementModeSelect'> & {
   /** Another view draws the board, so the map paints no colours. */
   readonly boardOverridden: boolean;
+  readonly inView?: boolean;
   readonly svgRef: React.RefObject<SVGSVGElement | null>;
   readonly viewportWidth?: number;
 }): React.ReactElement {
@@ -43,6 +45,7 @@ export function MapLegends({
       svgRef={svgRef}
       viewportWidth={viewportWidth}
       choice={choice}
+      inView={inView}
       inMovementLegend={Boolean(mpLegend) && !compact}
       movementKey={
         compact && mpLegend ? (
@@ -54,7 +57,7 @@ export function MapLegends({
         ) : undefined
       }
       // In a battle the open key lies on units; one press opens it.
-      startsFolded={!!compact || (!!mpLegend && !mpLegend.keyOnly)}
+      startsFolded={inView || !!compact || (!!mpLegend && !mpLegend.keyOnly)}
     />
   );
   if (!compact)

@@ -121,7 +121,12 @@ it('offers each type aboard and says what it does', () => {
   const live = show(4, { he: 0, cluster: 0, laserGuided: 2 });
   open();
   expect(
-    screen.getByText(/Laser-guided 4\+ \(92%\) when TAG marks an enemy/),
+    screen.getByText(
+      /Laser-guided 4\+ \(92%\) when TAG marks an enemy there this round/,
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(/fires at nothing else this round/),
   ).toBeInTheDocument();
   expect(screen.queryByText('HE Bombs')).not.toBeInTheDocument();
   fireEvent.click(

@@ -61,6 +61,7 @@ export function projectEvents(
   unitId: string,
   events: readonly IGameEvent[] | undefined,
   { visibleToViewer }: IViewerVisibility,
+  damageRound?: number,
 ): IUnitEventState {
   if (!events || events.length === 0) return EMPTY_EVENT_STATE;
   if (!visibleToViewer) {
@@ -83,15 +84,19 @@ export function projectEvents(
       case GameEventType.DamageApplied: {
         const p = event.payload as IDamageAppliedPayload;
         if (p.unitId !== unitId) break;
-        const variant: DamageFloaterEntry['variant'] =
-          p.armorRemaining === 0 ? 'structure' : 'armor';
-        const location = damageLocationShortLabel(p.location);
-        damageEntries.push({
-          id: event.id,
-          amount: p.damage,
-          variant,
-          ...(location ? { location } : {}),
-        });
+        // Critical effects still read every witnessed event. Only the number
+        // in the name tag is limited to this round.
+        if (damageRound === undefined || event.turn === damageRound) {
+          const variant: DamageFloaterEntry['variant'] =
+            p.armorRemaining === 0 ? 'structure' : 'armor';
+          const location = damageLocationShortLabel(p.location);
+          damageEntries.push({
+            id: event.id,
+            amount: p.damage,
+            variant,
+            ...(location ? { location } : {}),
+          });
+        }
         // Aerospace criticals are recorded on the damage, not as their own event.
         critCount +=
           p.aerospaceEvents?.filter(
@@ -171,10 +176,16 @@ export function projectTokenEventState(
   events: readonly IGameEvent[] | undefined,
   witnessedEvents: readonly IGameEvent[] | undefined,
   visibility: IViewerVisibility,
+  damageRound?: number,
 ): IUnitEventState {
-  const current = projectEvents(unitId, events, visibility);
+  const current = projectEvents(unitId, events, visibility, damageRound);
   if (!visibility.visibleToViewer || witnessedEvents === events) return current;
-  const witnessed = projectEvents(unitId, witnessedEvents, visibility);
+  const witnessed = projectEvents(
+    unitId,
+    witnessedEvents,
+    visibility,
+    damageRound,
+  );
   return {
     ...witnessed,
     unconscious: current.unconscious,

@@ -12,6 +12,7 @@ import { useTabKeyboardNavigation } from '@/hooks/useKeyboardNavigation';
 
 import type { WeaponNameMode } from '../weaponDisplayName';
 
+import { battleOverlayScope } from '../HexMapDisplay/useMapInteraction.fitInsets';
 import { BattleAction } from './BattleWindow';
 import styles from './SheetNavigation.module.css';
 
@@ -29,13 +30,14 @@ type Section = 'armor' | 'weapons' | 'details';
 /** The name can fit when an ammo count or a second line of the location
  * does not. Count the whole row and keep it below the transparent heading. */
 function visibleRows(table: HTMLElement, scroller: HTMLElement): string {
-  const heading = table
-    .querySelector('[role="columnheader"]')
+  const grid = table.querySelector<HTMLElement>('[role="table"]');
+  const heading = grid
+    ?.querySelector('[role="columnheader"]')
     ?.closest('[role="row"]')
     ?.getBoundingClientRect();
-  if (!heading) return '';
-  const top = heading.bottom;
+  if (!grid || !heading) return '';
   const frame = scroller.getBoundingClientRect();
+  const top = heading.bottom;
   const bottom = frame.bottom;
   const rows = Array.from(
     table.querySelectorAll<HTMLElement>('[role="row"]:has([role="rowheader"])'),
@@ -67,6 +69,7 @@ function visibleRows(table: HTMLElement, scroller: HTMLElement): string {
 function useSheetProgress(
   hosts: ISheetHosts | null,
   active: Section,
+  expanded: boolean,
   content: React.RefObject<HTMLDivElement | null>,
 ): string {
   const [range, setRange] = useState('');
@@ -75,14 +78,17 @@ function useSheetProgress(
     const scroller = scrollBody?.current;
     const panel = content.current;
     if (!scroller || !panel) return;
+    // Reset after the new readings mount. A snap point on the previous
+    // list can otherwise undo a scroll issued before the tab change.
+    scroller.scrollTop = 0;
     const measure = () => {
-      // Details and small-unit status have no rows to count. Still indicate
+      // Details and platoon status have no rows to count. Still indicate
       // when the pilot, heat or abilities continue beyond the visible area.
       const below =
         scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop > 1;
       const cue = below ? '↓' : scroller.scrollTop > 1 ? '↑' : '';
       const table = panel.querySelector<HTMLElement>(
-        '[data-armor-table]:not([hidden]), [data-testid="weapons-section"]:not([hidden])',
+        '[data-armor-table]:not([data-armor-overview], [hidden]), [data-testid="weapons-section"]:not([hidden])',
       );
       setRange((table && visibleRows(table, scroller)) || cue);
     };
@@ -98,17 +104,77 @@ function useSheetProgress(
       resize?.disconnect();
       scroller.removeEventListener('scroll', measure);
     };
-  }, [scrollBody, hosts?.heading, active, content]);
+  }, [scrollBody, hosts?.heading, active, expanded, content]);
   return range;
+}
+
+/** A contact or a C3 order can occupy the same frame. Only a tabbed
+ * record with no order may cover the map. Avoid invalidating the camera's
+ * measurements on every progress update. */
+function useRecordWindow(
+  content: React.RefObject<HTMLDivElement | null>,
+  scrollBody: ISheetHosts['scrollBody'] | undefined,
+) {
+  useLayoutEffect(() => {
+    const panel = content.current?.closest<HTMLElement>(
+      '[data-battle-panel="unit"]',
+    );
+    if (!panel) return;
+    if (panel.querySelector('[data-unit-order]'))
+      delete panel.dataset.unitRecord;
+    else if (!panel.hasAttribute('data-unit-record'))
+      panel.dataset.unitRecord = 'read-only';
+  });
+  useLayoutEffect(() => {
+    const panel = content.current?.closest<HTMLElement>(
+      '[data-battle-panel="unit"]',
+    );
+    if (!panel) return;
+    const board = battleOverlayScope(panel);
+    const round =
+      board === panel
+        ? null
+        : board.querySelector('[data-battle-window="round"]');
+    // The round bar is right-aligned on short landscape boards. Its width
+    // changes with the phase, acting side and inbox. Use the space to its
+    // left only when the entire heading and five taps fit there.
+    const measure = () => {
+      if (!round) return;
+      const room =
+        Math.floor(
+          round.getBoundingClientRect().left -
+            panel.getBoundingClientRect().left,
+        ) - 4;
+      panel.toggleAttribute('data-beside-round', room >= 292);
+      panel.style.setProperty('--beside-round', room + 'px');
+    };
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(measure);
+    if (round) {
+      measure();
+      observer?.observe(board);
+      observer?.observe(round);
+    }
+    return () => {
+      observer?.disconnect();
+      delete panel.dataset.unitRecord;
+      delete panel.dataset.besideRound;
+      panel.style.removeProperty('--beside-round');
+    };
+  }, [content, scrollBody]);
 }
 
 interface ISheetNavigationProps {
   readonly small: boolean;
   readonly armed: boolean;
+  readonly hasOverview: boolean;
   readonly identity: (range?: string) => React.ReactNode;
   readonly children: (
     active: Section | null,
     names?: WeaponNameMode,
+    showOverview?: boolean,
   ) => React.ReactNode;
 }
 
@@ -117,6 +183,7 @@ interface ISheetNavigationProps {
 export function SheetNavigation({
   small,
   armed,
+  hasOverview,
   identity,
   children,
 }: ISheetNavigationProps): React.ReactElement {
@@ -124,9 +191,12 @@ export function SheetNavigation({
   const idBase = useId();
   const [active, setActive] = useState<Section>('armor');
   const [full, setFull] = useState(false);
+  const [armorList, setArmorList] = useState(false);
+  const onArmor = active === 'armor';
+  const expanded = onArmor ? armorList : full;
   const tabs = [
     { id: 'armor', icon: 'shield', label: small ? 'Status' : 'Armor' },
-    { id: 'weapons', icon: 'weapon', label: 'Weapons' },
+    { id: 'weapons', icon: 'armament', label: 'Weapons' },
     { id: 'details', icon: 'info', label: 'Details' },
   ] as const;
   const onKeyDown = useTabKeyboardNavigation(tabs, active, (id) => {
@@ -136,11 +206,14 @@ export function SheetNavigation({
     document.getElementById(idBase + '-' + id)?.focus({ preventScroll: true });
   });
   function change(section: Section) {
-    if (hosts?.scrollBody.current) hosts.scrollBody.current.scrollTop = 0;
+    if (active === section && hosts?.scrollBody.current) {
+      hosts.scrollBody.current.scrollTop = 0;
+    }
     setActive(section);
   }
   const content = useRef<HTMLDivElement>(null);
-  const range = useSheetProgress(hosts, active, content);
+  useRecordWindow(content, hosts?.scrollBody);
+  const range = useSheetProgress(hosts, active, expanded, content);
   if (!hosts)
     return (
       <>
@@ -155,14 +228,21 @@ export function SheetNavigation({
       {heading &&
         createPortal(
           <>
-            {active === 'weapons' && armed && (
+            {((onArmor && hasOverview) || (active === 'weapons' && armed)) && (
               <BattleAction
                 icon="list"
                 className={styles.names}
-                aria-pressed={full}
-                label="Full Names"
-                title="Show full weapon and location names"
-                onClick={() => setFull(!full)}
+                aria-pressed={expanded}
+                label={onArmor ? 'Armor List' : 'Full Names'}
+                title={
+                  onArmor
+                    ? 'Full location names and values, damaged first'
+                    : 'Full weapon and location names'
+                }
+                onClick={() => {
+                  if (onArmor) setArmorList(!armorList);
+                  else setFull(!full);
+                }}
               />
             )}
             <div
@@ -195,7 +275,7 @@ export function SheetNavigation({
         aria-labelledby={idBase + '-' + active}
         className={styles.content}
       >
-        {children(active, full ? 'full' : 'compact')}
+        {children(active, full ? 'full' : 'compact', hasOverview && !armorList)}
       </div>
     </>
   );

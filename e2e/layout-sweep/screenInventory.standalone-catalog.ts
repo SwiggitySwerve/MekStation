@@ -374,6 +374,14 @@ export const standaloneCatalogEntries: readonly SweptScreenEntry[] = [
     // inventory entry covers both manifest paths.
     manifestPaths: ['/settings', '/settings#vault'],
     goto: '/settings',
+    disclosure: affordance(
+      {
+        label: 'settings section picker',
+        role: 'button',
+        name: /^Section: Appearance/,
+      },
+      ['mobile-375'],
+    ),
     primaryAffordances: [
       affordance({
         label: 'appearance settings panel',

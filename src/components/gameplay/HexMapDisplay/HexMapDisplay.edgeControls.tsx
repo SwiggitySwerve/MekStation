@@ -138,6 +138,7 @@ export function EdgeMapControls({
   showLayers,
   setShowLayers,
   edgeControls,
+  viewKey,
   layerAvailability,
   interaction,
   showDetails,
@@ -217,7 +218,7 @@ export function EdgeMapControls({
     );
   }
 
-  const cameraOnly = edgeControls === 'camera';
+  const cameraOnly = edgeControls === 'guided' || edgeControls === 'camera';
   const layout = cameraOnly ? 'strip' : desktopControlsLayout(mapHeight);
   const views = view3dToggle ? 'Tabletop, 2D, Orbit' : 'Tabletop, 2D';
   const mode = interaction.projectionMode;
@@ -238,6 +239,11 @@ export function EdgeMapControls({
   const activeCount = layers.filter((spec) => spec.visible(interaction)).length;
   const showCount = !layersVisible && activeCount > 0;
   const countId = `${layersPanelId}-count`;
+  const zoom = cameraOnly && (
+    <div className={styles.zoomRow}>
+      <ZoomButtons interaction={interaction} withReset={false} />
+    </div>
+  );
 
   return (
     <>
@@ -259,6 +265,8 @@ export function EdgeMapControls({
       <div
         ref={clusterRef}
         className={styles.cluster}
+        data-camera-cluster={cameraOnly || undefined}
+        data-map-label-inset={cameraOnly ? 'group' : undefined}
         data-map-toolbar
         onFocusCapture={rememberFocus}
         style={
@@ -268,7 +276,7 @@ export function EdgeMapControls({
         }
         onKeyDown={(event) => {
           if (event.key !== 'Escape' || !viewOpen) return;
-          // Escape closes the flyout only; it must not also cancel a map order.
+          // Keep Escape local even in a native full-screen replay dialog.
           event.preventDefault();
           event.stopPropagation();
           setViewOpen(false);
@@ -362,26 +370,23 @@ export function EdgeMapControls({
             id={viewPanelId}
             role="group"
             aria-label="View options"
-            className={`${styles.flyout} ${DESKTOP_SURFACE_CLASS}`}
+            className={`${styles.flyout} ${DESKTOP_SURFACE_CLASS} ${cameraOnly ? styles.guideView : ''}`}
             data-testid="map-view-options"
-            data-camera-only={cameraOnly || undefined}
-            data-map-label-inset={cameraOnly || undefined}
+            data-camera-view={cameraOnly ? edgeControls : undefined}
           >
             <TabletopViewButton interaction={interaction} />
             <LegacyProjectionToggle interaction={interaction} spanRow={false} />
-            {view3dToggle && <View3dToggleButton toggle={view3dToggle} />}
+            {view3dToggle && (
+              <View3dToggleButton toggle={view3dToggle} iconOnly={cameraOnly} />
+            )}
+            {cameraOnly && zoom}
             {showRotation && (
               <>
-                <DesktopDivider />
+                {!cameraOnly && <DesktopDivider />}
                 <CameraRotationControls interaction={interaction} />
               </>
             )}
-            <DesktopDivider />
-            {cameraOnly && (
-              <div className={styles.zoomRow}>
-                <ZoomButtons interaction={interaction} withReset={false} />
-              </div>
-            )}
+            {!cameraOnly && <DesktopDivider />}
             <ResetViewButton
               interaction={interaction}
               extraClass={cameraOnly ? '' : 'gap-2'}
@@ -393,6 +398,7 @@ export function EdgeMapControls({
                 onToggleDetails={onToggleDetails}
               />
             )}
+            {viewKey}
           </div>
         )}
       </div>

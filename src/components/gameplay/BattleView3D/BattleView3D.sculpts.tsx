@@ -2,9 +2,9 @@
  * Fitted battle miniatures in the 3D battle view (lazy scene chunk only).
  * All sculpted units share one buffer per material bucket plus one contact
  * shadow buffer, so the layer costs at most four draw calls however many
- * units it draws. Sculpts never raycast: the pick cylinders in
- * `BattleView3D.units` keep every click and hover target, and the E2E
- * `pickHex` probe still reaches the ground. Nothing here runs per frame.
+ * units it draws. The shared pointer target uses
+ * the same posed geometry for click and hover. The render meshes themselves
+ * stay out of the raycast so the ground probe still works.
  */
 
 import { useThree } from '@react-three/fiber';

@@ -126,9 +126,13 @@ describe('Guided Battle integration on a wide display', () => {
     const units = screen.getByRole('tabpanel', { name: 'Units' });
     seek(0.48);
     expect(units).not.toHaveTextContent('Destroyed');
+    expect(action).not.toHaveTextContent(/Simultaneous Volley|3\/3 Hit/);
     seek(0.52);
     expect(units).toHaveTextContent('Destroyed');
-    expect(action).toHaveTextContent(/together/);
+    expect(
+      within(action).getByRole('heading', { name: 'Simultaneous Volley' }),
+    ).toBeVisible();
+    expect(action).toHaveTextContent('3/3 Hit');
     fireEvent.click(screen.getByRole('button', { name: 'Go to Shot Review' }));
     seek(0.51);
     expect(action).toHaveTextContent('Shot Review');

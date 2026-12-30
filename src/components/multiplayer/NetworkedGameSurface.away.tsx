@@ -36,7 +36,11 @@ import {
   BattleRow,
   BattleSection,
 } from '../gameplay/compactBattle/BattleWindow';
-import { MenuOutlet, PauseDecisionHost } from './NetworkedMenuOutlet';
+import {
+  MenuOutlet,
+  PauseDecisionHost,
+  RevealPauseQuestion,
+} from './NetworkedMenuOutlet';
 import { SideMark } from './SideMark';
 
 export interface IAwayProps {
@@ -54,8 +58,10 @@ export interface IAwayProps {
 
 const list = new Intl.ListFormat('en', { type: 'conjunction' });
 
-const isMarked = ({ away, playerId }: IAwayProps, id = playerId): boolean =>
-  away?.marked.includes(id) === true;
+export const isMarked = (
+  { away, playerId }: IAwayProps,
+  id = playerId,
+): boolean => away?.marked.includes(id) === true;
 
 /** Whether the player is being asked if they are there. */
 const isAsked = ({ away, playerId }: IAwayProps, id = playerId): boolean =>
@@ -136,13 +142,13 @@ function mayAskAbout(props: IAwayProps, seat: IMatchSeat): boolean {
   );
 }
 
-/** A new answer after grace should open on the player, even if the host
- * was reading the network or concession options. Keep later scrolling. */
-function showPauseQuestion(row: HTMLDivElement | null) {
-  const body = row
-    ?.closest('[data-pause-window]')
-    ?.querySelector('[data-battle-scroll]');
-  if (body) body.scrollTop = 0;
+/** Only a new question interrupts the options. Leave later navigation alone. */
+export function usePauseQuestion(active: boolean) {
+  const reveal = React.useContext(RevealPauseQuestion);
+  const onQuestion = React.useEffectEvent(() => reveal?.());
+  useEffect(() => {
+    if (active) onQuestion();
+  }, [active]);
 }
 
 /** Ask a connected player to respond before marking them away. */
@@ -159,7 +165,9 @@ function MarkAwayButton({
   const surface = useBattleSurface();
   const decision = React.useContext(PauseDecisionHost);
   const checkId = useId();
-  if (!mayAskAbout(props, seat)) return null;
+  const canAsk = mayAskAbout(props, seat);
+  usePauseQuestion(!!pin && canAsk);
+  if (!canAsk) return null;
   const name = playerLabel(seat.occupant);
   const action = (
     <BattleAction
@@ -176,16 +184,13 @@ function MarkAwayButton({
   );
   return (
     <MenuOutlet host={pin ? decision : undefined}>
-      <BattleRow ref={pin ? showPauseQuestion : undefined}>
+      <BattleRow>
         {describedBy ? (
           <span>{name}</span>
         ) : (
           <span id={checkId} className="leading-4">
-            <strong className="block font-semibold">
-              Ask if {name} is here?
-            </strong>{' '}
-            After {AWAY_QUESTION_MS / 1000} seconds without a reply, they’re
-            marked away.
+            <strong className="block font-semibold">Check on {name}?</strong>{' '}
+            Away if no reply in {AWAY_QUESTION_MS / 1000} s.
           </span>
         )}
         {action}
@@ -260,60 +265,66 @@ function AwaitedPlayer({
       />
     );
   };
+  const missing = (
+    <strong className="block leading-4 font-semibold">{name} is away</strong>
+  );
+  const asking = canChoose && immediate.length > 0;
+  usePauseQuestion(!!canChoose && choices.length > 0);
+  usePauseQuestion(!!proposal);
+  const waiting = own && others.length > 0;
+  const voters = sentenceStart(whoDecides);
   return (
     <BattleSection
       role="region"
       aria-label={name}
       className="flex w-full max-w-sm flex-col text-sm"
     >
-      {proposal && (
-        <p id={proposalId} className="font-semibold">
-          {sentenceStart(nameOf(props, proposal.by))} chose the computer.
-        </p>
-      )}
-      {own && others.length > 0 && (
-        <p className="text-tactical-text-strong text-sm font-normal">
-          Waiting for {list.format(others.map((id) => nameOf(props, id)))} to
-          agree.
-        </p>
-      )}
-      <p className="text-tactical-text-strong text-sm font-normal text-balance">
-        {reconnecting && `${name} lost the connection. `}
-        {deciders.length === 0 ? (
-          `Nobody here can decide who plays for ${name}.`
-        ) : reconnecting ? (
-          `After ${RECONNECTING_MS / 1000} seconds, ${whoDecides} can pick a substitute or wait.`
-        ) : deciders.length === 1 ? (
-          decides ? (
-            `You can wait or choose who plays for ${name}.`
-          ) : (
-            <strong className="text-tactical-text-strong">
-              {sentenceStart(whoDecides)} decides who plays for {name}.
-            </strong>
-          )
-        ) : (
-          `${sentenceStart(whoDecides)} must agree on who plays for ${name}.`
-        )}
-      </p>
-      {canChoose && immediate.length > 0 && (
+      {asking ? (
         <MenuOutlet host={single ? decision : undefined}>
-          <BattleRow ref={single ? showPauseQuestion : undefined}>
+          <BattleRow>
             {side && (
               <div className="flex">
                 <SideMark side={side} />
               </div>
             )}
-            <span className="min-w-0 leading-4 font-semibold">
+            <span className="min-w-0 leading-4">
+              {missing}
               {immediate.length > 1
-                ? `${name} is away. Take over or let the computer play?`
+                ? 'Choose a substitute'
                 : immediate[0] === playerId
-                  ? `Take over for ${name}?`
-                  : `Let the computer play for ${name}?`}
+                  ? 'Take over?'
+                  : 'Computer plays?'}
             </span>
             {immediate.map(action)}
           </BattleRow>
         </MenuOutlet>
+      ) : (
+        missing
       )}
+      {proposal && (
+        <p id={proposalId} className="font-semibold">
+          {sentenceStart(nameOf(props, proposal.by))} chose the computer.
+        </p>
+      )}
+      {waiting ? (
+        <p>
+          Waiting for {list.format(others.map((id) => nameOf(props, id)))} to
+          agree.
+        </p>
+      ) : deciders.length === 0 ? (
+        <p>Nobody here can choose a substitute</p>
+      ) : reconnecting ? (
+        <p>
+          {decides && deciders.length === 1
+            ? 'Choose a substitute'
+            : voters + ' can choose a substitute'}{' '}
+          after {RECONNECTING_MS / 1000} s
+        </p>
+      ) : deciders.length > 1 ? (
+        <p>{voters} must agree</p>
+      ) : !decides ? (
+        <p>{voters} chooses the substitute</p>
+      ) : null}
       {canChoose &&
         named.map((id) => (
           <BattleRow key={id}>
@@ -331,11 +342,6 @@ function AwaitedPlayer({
               : `chose ${standIn === COMPUTER_CONTROLLER ? 'the computer' : standIn === by ? 'to take over' : nameOf(props, standIn)}.`}
           </p>
         ))}
-      {proposal && (
-        <p className="text-tactical-text-strong text-sm font-normal">
-          To keep waiting, do nothing.
-        </p>
-      )}
       {own &&
         seatsAskedAbout(seats)
           .filter(({ occupant }) => others.includes(occupant!.playerId))
@@ -359,15 +365,18 @@ export function AwaitedPlayers({
   readonly pendingSlots: readonly string[];
 }): React.ReactElement {
   const decision = React.useContext(PauseDecisionHost);
-  if (isMarked(props))
+  const marked = isMarked(props);
+  usePauseQuestion(isAsked(props));
+  usePauseQuestion(marked);
+  if (marked)
     return (
       <MenuOutlet host={decision}>
-        {props.onAway && (
-          <BattleRow ref={showPauseQuestion}>
-            <span className="font-semibold">Ready to return?</span>
-            <BackButton onAway={props.onAway} label="I Am Back" />
-          </BattleRow>
-        )}
+        <BattleRow>
+          <span className="font-semibold">
+            {props.onAway ? 'You’re away. Return?' : 'You’re away'}
+          </span>
+          <BackButton onAway={props.onAway} label="I Am Back" />
+        </BattleRow>
       </MenuOutlet>
     );
   const asked = seatsAskedAbout(props.seats).filter((seat) =>
@@ -395,14 +404,6 @@ export function AwaitedPlayers({
           single={asked.length === 1}
         />
       ))}
-      {asked.length > 0 && (
-        <p className="text-tactical-text-strong max-w-sm text-sm [overflow-wrap:anywhere]">
-          {asked.length === 1
-            ? seatPlayerLabel(asked[0], props.seats)
-            : 'Each player'}{' '}
-          resumes next phase after returning.
-        </p>
-      )}
     </>
   );
 }
@@ -423,19 +424,32 @@ function BackButton({
   ) : null;
 }
 
-/** Anything a player does on the page says that they are there. */
+/** Any activity answers a presence check. Once away, players can browse
+ * pause options without returning to the game. */
 export function useBackByAnyAction(props: IAwayProps): boolean {
   const { onAway } = props;
-  const inDoubt = isMarked(props) || isAsked(props);
+  const marked = isMarked(props);
+  const inDoubt = marked || isAsked(props);
   useEffect(() => {
     if (!inDoubt || !onAway) return;
     const signs = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+    const navigationKeys = ['Tab', 'Shift', 'Control', 'Alt', 'Meta'];
     const listen = { capture: true, passive: true };
     const stop = () => {
       for (const sign of signs) window.removeEventListener(sign, back, listen);
       window.removeEventListener('pointermove', moved, listen);
     };
-    const back = () => {
+    const back = (event: Event) => {
+      // A player may want to leave the paused game without resuming it.
+      const target = event.target;
+      if (marked && target instanceof Element) {
+        if (target.closest('[data-pause-options]')) return;
+        const navigating =
+          event.type === 'pointermove' ||
+          (event instanceof KeyboardEvent &&
+            navigationKeys.includes(event.key));
+        if (navigating && target.closest('[data-pause-window]')) return;
+      }
       stop();
       onAway({ kind: 'EndAway' });
     };
@@ -445,12 +459,12 @@ export function useBackByAnyAction(props: IAwayProps): boolean {
     const moved = (event: PointerEvent) => {
       rest ??= event;
       if (event.screenX !== rest.screenX || event.screenY !== rest.screenY)
-        back();
+        back(event);
     };
     for (const sign of signs) window.addEventListener(sign, back, listen);
     window.addEventListener('pointermove', moved, listen);
     return stop;
-  }, [inDoubt, onAway]);
+  }, [inDoubt, marked, onAway]);
   return inDoubt && !!onAway;
 }
 
@@ -477,7 +491,7 @@ export function AwayNotices(props: IAwayProps): React.ReactElement | null {
   if (isMarked(props))
     return (
       <BoardNotice action={<BackButton onAway={onAway} label="I Am Back" />}>
-        You are marked as away.
+        You’re away
       </BoardNotice>
     );
   return (
@@ -509,8 +523,8 @@ export function AwayNotices(props: IAwayProps): React.ReactElement | null {
           >
             {asked
               ? self
-                ? `Are you there? Respond within ${AWAY_QUESTION_MS / 1000}\u00a0seconds or you’ll be marked as away.`
-                : `Waiting for ${name} to respond. They’ll be marked away after ${AWAY_QUESTION_MS / 1000}\u00a0seconds of silence.`
+                ? `Still here? Marked away after ${AWAY_QUESTION_MS / 1000}\u00a0s without a reply.`
+                : `${name} will be marked away after ${AWAY_QUESTION_MS / 1000}\u00a0s without a reply.`
               : `${sentenceStart(list.format(by))} asked to mark ${self ? 'you' : name} as away.`}
           </BoardNotice>,
         ];

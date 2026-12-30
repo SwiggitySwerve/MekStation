@@ -136,6 +136,35 @@ it('leaves the last row and wide speed line in place before a draft', () => {
   ).toBe('calc(44px + var(--tool-step))');
 });
 
+it('keeps Undo and Lock In available when a phone panel replaces the pad', () => {
+  const style = document.createElement('style');
+  corner.walkRules((rule) => {
+    if (rule.selector.includes('[data-away]')) style.append(rule.toString());
+  });
+  const frame = document.createElement('div');
+  frame.className = 'corner';
+  frame.innerHTML = `
+    <button class="takeBack"></button>
+    <div class="commitSlot"><button></button></div>
+    <div class="facing"><button></button></div>
+    <button class="opener"></button>`;
+  document.body.append(style, frame);
+  try {
+    const visibility = () =>
+      Array.from(
+        frame.querySelectorAll('button'),
+        (button) => getComputedStyle(button).visibility,
+      );
+    frame.dataset.away = 'true';
+    expect(visibility()).toEqual(['visible', 'visible', 'hidden', 'hidden']);
+    delete frame.dataset.away;
+    expect(visibility()).toEqual(Array(4).fill('visible'));
+  } finally {
+    frame.remove();
+    style.remove();
+  }
+});
+
 it('gives each order a whole 44px square to touch', () => {
   for (const button of [
     '.corner > :is(.opener, .takeBack)',
@@ -156,6 +185,15 @@ it('gives the words of a wait their own width, on a wide board as well', () => {
   expect(value(wait, 'max-width', '', bar)).toBe('100%');
   expect(value(wait, 'white-space', '', bar)).toBe('nowrap');
   expect(value(wait, 'opacity', '', bar)).toBe('1');
+});
+
+it('centers the shared turn marker without drawing a second one on the button', () => {
+  const bar = read('TurnBar.module.css');
+  expect(value('.waiting button::after', 'content', '', bar)).toBeUndefined();
+  expect(value('.waiting[data-side]', 'align-items', '', bar)).toBe('center');
+  expect(value('.waiting[data-side]', 'grid-template-columns', '', bar)).toBe(
+    'auto minmax(0, 1fr)',
+  );
 });
 
 it('stands each posture order on the map as its own square of glass', () => {

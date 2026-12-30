@@ -42,7 +42,7 @@ export function RewindPointPicker({
   );
   const inFull = turn && point && `${turn.label}, ${point.label}`;
   return (
-    <label className="focus-within:outline-tactical-primary relative flex min-h-11 items-center gap-1 text-sm focus-within:outline-2 focus-within:-outline-offset-2">
+    <label className="focus-within:outline-tactical-text-strong relative flex min-h-11 items-center gap-1 text-sm focus-within:outline-2 focus-within:-outline-offset-2">
       <span id={id} className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         {inFull}
       </span>

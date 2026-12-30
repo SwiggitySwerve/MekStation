@@ -6,7 +6,6 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import type { IBattlePanelControls } from './useBattlePanels';
 
 import { useBattleSides } from '../battleSidesContext';
-import { withholdUnmarkedFogTokens } from '../fogVisibility';
 import { viewerSideOf } from '../GameplayLayout.types';
 import { spokenSide } from '../sideLook';
 import { deriveLabelNames } from '../tabletop/labelNames';
@@ -58,12 +57,7 @@ export function BattleUnitChip({
   // The map numbers duplicate designs per side, among visible tokens only.
   const visible =
     viewing && surface?.phone
-      ? labelledTokens(
-          withholdUnmarkedFogTokens(
-            view.tokens,
-            session.config.fogOfWar === true,
-          ),
-        )
+      ? labelledTokens(view.tokens, session.config.fogOfWar)
       : [];
   const token = visible.find((item) => item.unitId === known);
   const tag = token && deriveLabelNames(visible).get(token.unitId);

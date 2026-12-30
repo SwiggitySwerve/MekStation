@@ -28,6 +28,7 @@
 
 .strip {
   composes: window from '../compactBattle/BattleWindow.module.css';
+  composes: marksOpen from '../compactBattle/BattleButton.module.css';
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -59,16 +60,9 @@
   background: transparent;
 }
 
-/*
- * Resting buttons stay clear. The transparent rest is unlayered, so it also
- * beats the shared tone utilities; hover and an open toggle restate theirs.
- */
 .strip button:hover {
   background: color-mix(in srgb, var(--tactical-text) 12%, transparent);
   color: var(--tactical-text-strong);
-}
-.strip button[data-control-tone='layer-active'] {
-  background: color-mix(in srgb, var(--tactical-primary) 15%, transparent);
 }
 
 /* Short maps: one top-right row of the same four buttons. */
@@ -109,7 +103,8 @@
 }
 
 /* Below the row, right-aligned, so it never covers the row itself. */
-.row ~ .flyout {
+.row ~ .flyout,
+.flyout[data-camera-view] {
   top: calc(100% + 6px);
   right: 0;
   max-height: calc(
@@ -155,11 +150,11 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.flyout
+.flyout:not([data-camera-view])
   [data-testid='projection-toggle'][data-map-projection-target-mode='isometric2d']::after {
   content: '2.5D';
 }
-.flyout
+.flyout:not([data-camera-view])
   [data-testid='projection-toggle'][data-map-projection-target-mode='topDown']::after {
   content: '2D';
 }
@@ -193,32 +188,81 @@
   display: none;
 }
 
-/* Replay and Guided Battle share eight camera targets. Keep the heading
-   on the trigger and both rows above the transport, even in landscape. */
-.flyout[data-camera-only] {
+/* The guide shares one small View window with the key. */
+.guideView {
+  composes: taps marksOpen from '../compactBattle/BattleButton.module.css';
+}
+.flyout[data-camera-view] {
   display: grid;
   grid-template-columns: repeat(4, 44px);
-  grid-auto-rows: 44px;
-  min-width: 0;
-  width: max-content;
+  min-width: max-content;
+  scrollbar-width: thin;
+}
+.flyout[data-camera-view] button {
+  grid-column: auto;
+  justify-content: center;
+  height: 44px;
+  color: var(--tactical-text-strong);
+}
+.flyout[data-camera-view] [data-testid='projection-tabletop'] > span {
+  display: none;
+}
+.flyout[data-camera-view] .zoomRow {
+  grid-column: span 2;
+  gap: 2px;
+}
+.flyout[data-camera-view] [data-testid='isometric-rotation-controls'] {
+  grid-column: span 3;
+}
+.flyout[data-camera-view] [data-testid='tabletop-compass'] {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+}
+.flyout[data-camera-view] [data-paint-key] {
+  display: contents;
+}
+/* Replace the camera rows with the arc swatches. Keeping the toggle on
+   its own row lets a second tap return to the same camera controls. */
+.flyout[data-camera-view]:has([data-key-body]:not([hidden]))
+  > :is(
+    button:not([data-testid='tabletop-details-toggle']),
+    .zoomRow,
+    [data-camera-rotation-view]
+  ) {
+  display: none;
+}
+.flyout[data-camera-view] [data-key-body] {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  justify-content: center;
+  min-height: 90px;
+  padding-inline: 4px;
+  color: var(--tactical-text-strong);
+  pointer-events: auto;
+}
+.flyout[data-camera-view] [data-key-body] ul {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.flyout[data-camera-view] [data-key-body][hidden] {
+  display: none;
+}
+
+/* Replay already shows the heading on View. Its eight controls fit in
+   two full rows, even above the scrubber on a short phone. */
+.flyout[data-camera-view='camera'] {
   gap: 0;
   padding: 0;
 }
-.flyout[data-camera-only]
-  :is(.zoomRow, [data-testid='isometric-rotation-controls']) {
+.flyout[data-camera-view='camera'] :is(.zoomRow, [data-camera-rotation-view]) {
   grid-column: span 2;
   gap: 0;
 }
-.flyout[data-camera-only] button {
-  grid-column: auto;
-  justify-content: center;
-  padding: 0;
-  min-width: 44px;
-}
-.flyout[data-camera-only] .divider,
-.flyout[data-camera-only] [data-testid='isometric-rotation-heading'],
-.flyout[data-camera-only] [data-testid='projection-tabletop'] > span,
-.flyout[data-camera-only] [data-testid='projection-toggle']::after {
+.flyout[data-camera-view='camera'] [data-testid='isometric-rotation-heading'] {
   display: none;
 }
 
@@ -319,12 +363,9 @@
   border-radius: inherit;
   border: 1px solid transparent;
 }
-.layers button[aria-pressed='true'] {
-  color: var(--tactical-primary);
-}
 .layers button[aria-pressed='true']::before {
-  border-color: var(--tactical-primary);
-  background: color-mix(in srgb, var(--tactical-primary) 13%, transparent);
+  border-color: currentColor;
+  background: color-mix(in srgb, var(--tactical-text) 13%, transparent);
 }
 .layers button[aria-pressed='true']::after {
   content: '';
@@ -351,7 +392,7 @@
 .layers[data-layer-layout='rail'] button[aria-pressed='true']::before {
   border-left: 3px solid currentColor;
   border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--tactical-primary) 19%, transparent);
+  background: color-mix(in srgb, var(--tactical-text) 19%, transparent);
 }
 .layers[data-layer-layout='rail'] button[aria-pressed='true']::after {
   display: none;
@@ -361,11 +402,11 @@
   border-color: currentColor;
 }
 .layers button[aria-pressed='true']:is(:hover, :focus-visible)::before {
-  background: color-mix(in srgb, var(--tactical-primary) 24%, transparent);
+  background: color-mix(in srgb, var(--tactical-text) 24%, transparent);
   border-color: currentColor;
 }
 .layers button:focus-visible {
-  outline: 2px solid var(--tactical-primary);
+  outline: 2px solid currentColor;
   outline-offset: -1px;
 }
 /* Keep the sides clear for unit names and destinations on a phone. At

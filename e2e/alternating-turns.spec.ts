@@ -257,7 +257,7 @@ test('the winner defers, both teams alternate, and a second turn needs fresh ini
   await completePhase(page, 'Resolve Melee');
   await expect(advance(page)).toContainText('Resolve Heat');
   await advance(page).click();
-  await expect(advance(page)).toContainText('End Turn');
+  await expect(advance(page)).toContainText('End Round');
   await advance(page).click();
   await expect(advance(page)).toContainText('Roll Initiative');
   expect(await readTurn(page)).toMatchObject({ turn: 2, rolls: 0, choices: 0 });
@@ -328,7 +328,7 @@ test('a run into contact declares an early charge that resolves before shooting 
   const panel = battlePanel(page);
   await expect(panel).toHaveAttribute('data-battle-panel', 'orders');
   await expect(
-    panel.getByText(/An early attack uses this turn.s melee/),
+    panel.getByText(/An early attack uses this round.s melee/),
   ).toBeVisible();
   const planning = panel.getByTestId('combat-planning-panel-physical');
   await expect(planning).toBeVisible();

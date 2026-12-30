@@ -9,7 +9,8 @@ export const commandoCuts = shellCuts(
   (cut, { at, z, half, whole, out, above }) => {
     const left = cut.section.startsWith('left-');
     const side = left ? -1 : 1;
-    const shoulder = 17.55;
+    // Both meshes put socket centres inside 17.2 and yoke centres beyond 17.4.
+    const shoulder = 17.3;
     const hip = 4.35;
     switch (cut.section) {
       case S.HEAD:

@@ -6,6 +6,7 @@ import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 
 import type { IDemoPlayback, IDemoScenario } from './types';
 
+import styles from './DemoActionLine.module.css';
 import { DemoEffectPicker, DemoTimelinePanel } from './DemoInspector.timeline';
 import { DemoUnitsPanel } from './DemoInspector.units';
 
@@ -50,6 +51,7 @@ export function DemoInspector({
   }
 
   const baseId = React.useId();
+  const turn = scenario.steps[playback.index]?.turn;
   const tabRefs = useRef<Partial<Record<DemoInspectorTab, HTMLButtonElement>>>(
     {},
   );
@@ -78,13 +80,13 @@ export function DemoInspector({
   return (
     <section
       aria-label="Battle Inspector"
-      className="border-tactical-border text-tactical-text @container flex h-full min-h-0 w-full flex-col overflow-hidden border-t lg:border-l"
+      className="border-tactical-border text-tactical-text @container flex h-full min-h-0 w-full flex-col overflow-hidden lg:border-l"
     >
-      <div className="border-tactical-border flex shrink-0 flex-wrap items-center gap-1 border-b p-0.5">
+      <div className={styles.toolbar}>
         <div
           role="tablist"
           aria-label="Inspector View"
-          className="flex min-w-0 flex-wrap gap-0.5"
+          className="flex shrink-0"
         >
           {TABS.map(({ id, label, icon }) => {
             const selected = id === tab;
@@ -104,10 +106,10 @@ export function DemoInspector({
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setTab(id)}
                 onKeyDown={onTabKeyDown}
-                className={`focus-visible:ring-tactical-primary rounded-control inline-flex min-h-8 min-w-[44px] items-center justify-center gap-1 px-[8px]! py-0! text-sm! leading-tight! font-normal transition-colors focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-[44px] ${
+                className={`focus-visible:ring-tactical-text-strong inline-flex size-[44px] items-center justify-center p-0! transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ${
                   selected
-                    ? 'text-tactical-primary'
-                    : 'text-tactical-text-muted hover:text-tactical-primary'
+                    ? 'text-tactical-text-strong border-b-2 border-current'
+                    : 'text-tactical-text-muted hover:text-tactical-text-strong'
                 }`}
               >
                 <AppIcon name={icon} size="control" />
@@ -115,6 +117,7 @@ export function DemoInspector({
             );
           })}
         </div>
+        {turn != null && <span className={styles.turn}>Turn {turn}</span>}
         <DemoEffectPicker scenario={scenario} playback={playback} />
       </div>
       {TABS.map(({ id }) => (

@@ -217,17 +217,21 @@ export function useHomeDoorPanel({
   const invitation = isOpen && (
     <>
       <span className="min-w-0 [overflow-wrap:anywhere]">
-        Address{' '}
+        {inBattle ? <span className="sr-only">Address</span> : 'Address'}{' '}
         <span
-          className={`text-text-theme-primary font-mono select-all ${inBattle ? 'inline-block max-w-full text-xs leading-5' : ''}`}
+          className={`text-text-theme-primary font-mono select-all ${inBattle ? 'block max-w-full text-xs leading-5' : ''}`}
         >
           {status.url}
         </span>
       </span>
       <span>
-        Invitation Code{' '}
+        {inBattle ? (
+          <span className="sr-only">Invitation Code</span>
+        ) : (
+          'Invitation Code'
+        )}{' '}
         <span
-          className={`text-text-theme-primary font-mono text-sm select-all ${inBattle ? 'font-semibold' : ''}`}
+          className={`text-text-theme-primary font-mono text-sm select-all ${inBattle ? 'block leading-5 font-semibold' : ''}`}
         >
           {`${status.code.slice(0, 4)} ${status.code.slice(4)}`}
         </span>

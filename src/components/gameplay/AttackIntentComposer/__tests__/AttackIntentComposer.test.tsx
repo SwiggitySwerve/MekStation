@@ -282,6 +282,9 @@ describe('choosing the enemy', () => {
       /Enemy One, 2 hexes, 2 weapons can reach \d+\+ \d+%/,
     );
     expect(first).toHaveTextContent(/Enemy One2\d+\+ \d+%2/);
+    const chevron = first.querySelector('[data-icon-name="chevron-right"]');
+    expect(chevron).not.toBeNull();
+    expect(chevron).not.toHaveClass('text-tactical-primary');
     expect(screen.queryByTestId('weapon-types')).toBeNull();
     expect(orders()).toEqual([]);
   });

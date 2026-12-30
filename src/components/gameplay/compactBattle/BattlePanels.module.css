@@ -58,56 +58,90 @@
 .battle > .panel[data-battle-panel='details'] {
   grid-column: between-start / between-end;
   margin-inline-start: 4px;
-  max-height: min(100%, 28rem);
+  max-height: calc(min(100%, 28rem) - var(--row-trim, 0px));
 }
-/* The roster owns the player's side. On a wide board its caption takes the
-   line above the unit name. Keep Match Details clear of both. */
-.battle:not([data-phone-battle]) > .panel[data-battle-panel='details'] {
+/* The viewer's side sits above the unit name. Keep it visible when the
+   player inspects a finished unit, which may belong to the other side. */
+.battle:not([data-phone-battle]) > .panel[data-battle-panel='details'],
+.battle[data-finished]:not([data-phone-battle])
+  > .panel[data-battle-panel='unit']:not([data-unit-record]) {
   grid-row-end: above-names;
 }
 .battle[data-phone-battle] > .panel[data-battle-panel='details'] {
   grid-column: rail-start / rail-end;
   margin-inline-start: 0;
-  width: min(17rem, 100%);
-  max-height: min(100%, 20cqmax, 48cqmin);
-}
-/* Co-op ends with the rules toggle and a connection line. Keep both whole
-   at the end of the scroll, with another row for Preview when it fits. */
-.battle[data-phone-battle]:not([data-finished])
-  > .panel[data-battle-panel='details']:has(
-    [data-testid='coop-mission-details']
-  ):not(:has([data-correction-form], [data-order-confirmation])) {
-  max-height: min(100%, clamp(126px, 21cqmax, 171px), 48cqmin);
-}
-/* In the live action list, keep the inset, authority line and first row
-   together. Below the 45px heading, show only whole 44px rows and dividers.
-   The correction form and order confirmation replace this list. */
-.battle[data-phone-battle]
-  > .panel[data-battle-panel='details']
-  > .body:has([data-testid='concede-button']):has(
-    [data-testid='networked-gm-correction']
-  ):not(
-    :has(
-      [data-correction-form],
-      [data-order-confirmation],
-      [data-testid='coop-mission-details']
-    )
-  ) {
-  --first-actions: calc(8px + 16px + 44px);
-  --action-room: calc(min(20cqmax, 48cqmin) - 45px - var(--first-actions));
+  width: min(100%, 22rem);
+  /* 45px heading, then whole rows with their dividers. */
   max-height: calc(
-    var(--first-actions) + round(down, max(0px, var(--action-room)), 45px)
+    min(
+        100%,
+        clamp(90px, round(down, var(--details-height, 22cqmax), 45px), 225px)
+      ) -
+      var(--row-trim, 0px)
   );
 }
-@container battle (width < 360px) or (height < 360px) {
-  .battle[data-phone-battle] > .panel[data-battle-panel='details'] {
-    width: min(14rem, 100%);
+@container battle (orientation: portrait) {
+  /* Review stands above Advance. Leave its column clear without moving
+     either target. Numeric corrections already reserve a wider gap. */
+  .battle[data-phone-battle][data-has-shots]:not([data-finished])
+    > .panel[data-battle-panel='details']:not(:has([data-gm-number])) {
+    grid-column-end: between-end;
+    max-width: calc(100% - var(--edge));
   }
+}
+/* A finished volley keeps the result, replay, inbox and shot count. Give
+   Details at most half the long edge, with room for two 44px actions. */
+.battle[data-finished][data-phone-battle]
+  > .panel[data-battle-panel='details'] {
+  width: min(100%, clamp(15rem, 50cqmax, 22rem));
+}
+@container battle (width < 360px) or (height < 360px) {
+  .battle[data-finished][data-phone-battle]
+    > .panel[data-battle-panel='details'] {
+    --details-height: 18cqmax;
+  }
+}
+/* The campaign needs two rows for the rules and connection at the end.
+   Keep the same map allowance on short boards by trading width for height. */
+@container battle (width < 640px) and (height < 640px) {
+  .battle[data-phone-battle]
+    > .panel[data-battle-panel='details']:has(
+      [data-testid='coop-mission-details']
+    ):not(:has([data-correction-form], [data-order-confirmation])) {
+    max-height: min(100%, 135px);
+    width: min(100%, 78cqmin);
+    /* Returning from Preview to Copy should show both rows. A longer
+       mission name can still scroll freely between them. */
+    .body:has([data-testid='coop-mission-details'] details[open]) {
+      scroll-snap-type: y proximity;
+    }
+  }
+}
+.panel[data-battle-panel='details'] > [data-wheel-rim] {
+  top: 45px;
+  height: calc(100% - 45px);
+}
+.panel[data-battle-panel='details'] > [data-wheel-rim][data-scrolling] + .body {
+  scrollbar-width: none;
+  padding-right: 8px;
+  scroll-padding: 0;
+}
+.panel[data-battle-panel='details']
+  > .body:not(:focus-within):not(:has(details[open])) {
+  scroll-snap-type: y proximity;
+}
+.panel[data-battle-panel='details']
+  :is([data-battle-row], [role='group'], summary) {
+  scroll-snap-align: start;
 }
 .panel[data-battle-panel='unit'] {
   width: min(var(--sheet-width), var(--record-width, 100%));
-  /* Only the body scrolls, even when focus jumps to a row below the fold. */
-  overflow: clip;
+  /* The square Close target includes the glass frame's rounded corners. */
+  overflow: visible;
+}
+.panel[data-battle-panel='unit'] > .body {
+  /* Keep absolutely positioned readings in the one scrolling body. */
+  position: relative;
 }
 /* The sheet is as tall as the board, so it stands between the rails. A phone
    has none. */
@@ -116,7 +150,8 @@
   margin-inline-start: 4px;
 }
 @container battle (width >= 480px) or (orientation: landscape) {
-  .battle:not([data-finished]) .panel[data-battle-panel='unit'] {
+  .battle:not([data-finished])
+    .panel[data-battle-panel='unit']:not([data-unit-record]) {
     max-width: min(55cqw, 100%);
   }
 }
@@ -143,6 +178,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 12px;
+}
+.panel[data-battle-panel='unit'] .header button {
+  border-radius: 0;
 }
 .header button {
   display: grid;
@@ -175,9 +213,21 @@
   }
   /* The correction has its own unit and action. Keep the player's draft
      and camera in place while freeing the board for selecting a hex. */
-  .battle[data-phone-battle][data-correcting] .controls :is(.crew, .corner) {
+  .battle[data-phone-battle][data-correcting] .controls .crew,
+  .battle[data-phone-battle][data-correcting]
+    .controls
+    .corner
+    > :not(.review) {
     visibility: hidden;
   }
+}
+/* Two complete value rows between the heading and verdict. Limit the form
+   by the long edge in either orientation and reserve two 44px steps plus
+   the 8px pointer beside the pencil, so the bubble never covers Back. */
+.battle[data-phone-battle]
+  > .panel[data-battle-panel='details']:has([data-gm-number]) {
+  max-width: min(32cqmax, 100% - 96px);
+  --correction-height: clamp(177px, 27cqmax, 221px);
 }
 .panel[data-battle-panel='details'] > .body:has([data-correction-form]) > div {
   padding: 0;
@@ -191,32 +241,6 @@
 }
 .panel[data-battle-panel='details'] [data-order-confirmation] {
   scroll-margin-block: 4px;
-}
-.panel[data-battle-panel='details'] > .body {
-  container: invitation / scroll-state;
-}
-@container battle (width < 480px) {
-  .panel[data-battle-panel='details']
-    > .body:has([data-testid='home-door-control'] details[open]) {
-    container: invitation / scroll-state;
-    padding-bottom: 4px;
-  }
-}
-@container invitation scroll-state(scrollable: top) or scroll-state(scrollable: bottom) {
-  .body::after {
-    content: '↑';
-    position: absolute;
-    top: 0;
-    right: 52px;
-    line-height: 44px;
-    color: var(--tactical-text-secondary);
-    pointer-events: none;
-  }
-}
-@container invitation scroll-state(scrollable: bottom) {
-  .body::after {
-    content: '↓';
-  }
 }
 .orderBody [data-testid='tactical-action-dock'] {
   max-height: none;
@@ -264,11 +288,11 @@
     min-width: revert-layer;
   }
 }
-/* Steering and optional ordnance scroll independently of the forecast
-   and actions, which stay visible while the pilot edits the draft. */
+/* Each step scrolls its own rows. Loading pins capacity and the way back
+   to steering. Steering pins the forecast and flight actions. */
 .battle
   .panel[data-battle-panel='orders']:has(
-    :where(.orderBody:not([hidden])) [data-flight-actions]
+    :where(.orderBody:not([hidden])) [data-flight-list]
   ) {
   .body,
   .orderBody,
@@ -307,6 +331,9 @@
     scrollbar-width: thin;
   }
   [data-flight-options] {
+    /* Keep absolutely positioned cost descriptions inside the scrolling list
+       so they cannot give the outer drawer a second scroll range. */
+    position: relative;
     scrollbar-width: none;
     scroll-snap-type: y mandatory;
   }
@@ -328,9 +355,32 @@
     ) {
     scroll-snap-align: start;
   }
+  [data-flight-loading] {
+    flex: none;
+    justify-content: space-between;
+    line-height: 16px;
+    font-size: 12px;
+    border-bottom: 1px solid var(--tactical-border);
+  }
+  [data-flight-loading] h3 {
+    font-size: 14px;
+    font-weight: 600;
+  }
   [data-flight-load] [data-flight-field] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 28px 132px;
     min-height: 44px;
     line-height: 1.1;
+    padding-right: 0;
+    overflow-wrap: anywhere;
+  }
+  [data-flight-load] [data-battle-row] {
+    padding: 0;
+  }
+  [data-flight-field] > [data-flight-cost] {
+    text-align: right;
+    font-size: 12px;
+    white-space: nowrap;
   }
   /* A wrapped note at the end must not push the first visible stepper
      partway past the upper edge at the last scroll stop. */
@@ -342,9 +392,9 @@
   }
   [data-flight-outcome] {
     flex: none;
-    max-height: var(--flight-forecast, 52px);
+    max-height: var(--flight-forecast, 51px);
     font-size: 12px;
-    line-height: 16px;
+    line-height: 14px;
     padding: 4px;
     border-top: 1px solid var(--tactical-border);
   }
@@ -444,7 +494,7 @@
   }
 }
 /* Keep the unit name readable beside the pinned close control. */
-.panel[data-battle-panel='unit'] .header h2 {
+[data-battle-panel='unit'] .header h2 {
   min-width: 0;
   font-size: 14px;
   line-height: 1.2;
@@ -453,15 +503,36 @@
   padding-left: 8px;
   gap: 0;
 }
-/* The identity, record tabs and close control share one fixed row. Leave
-   the corners and round bar their share of the phone map. */
-.battle[data-phone-battle] > .panel[data-battle-panel='unit'] {
+/* Anchor the reading window at its heading so Close never moves between
+   tabs. Only the space between the round bar and bottom row limits it. */
+.battle > .panel[data-unit-record='read-only'] {
+  align-self: start;
+  width: min(var(--sheet-width), 100%);
+  max-height: 100%;
+}
+/* Reclaim the top row on short phones when the round bar fits beside
+   the record. Keep both the bar and Close clear on every tab. */
+@container battle (orientation: landscape) and (height < 400px) {
+  .battle[data-phone-battle]
+    > .panel[data-unit-record='read-only'][data-beside-round] {
+    grid-row-start: rail-start;
+    max-width: min(100%, var(--beside-round));
+  }
+}
+/* A contact inspector or an order sharing the unit panel still has to
+   leave the board available for play. */
+.battle[data-phone-battle]
+  > .panel[data-battle-panel='unit']:not([data-unit-record]) {
   max-height: min(100%, max(90px, 27cqmax - 40px));
   width: min(var(--sheet-width), 100cqmin - 8px);
-  max-width: 100%;
 }
 @container battle (orientation: landscape) and (height < 400px) {
-  .battle[data-finished][data-phone-battle] > .panel[data-battle-panel='unit'] {
+  .battle[data-phone-battle]:not([data-finished])
+    > .panel[data-battle-panel='unit']:not([data-unit-record]) {
+    max-width: min(100%, 90cqh);
+  }
+  .battle[data-finished][data-phone-battle]
+    > .panel[data-battle-panel='unit']:not([data-unit-record]) {
     max-height: min(100%, 112px);
   }
 }
@@ -475,33 +546,6 @@
     order: 1;
   }
 }
-.menu {
-  padding: 8px;
-}
-.menu > div {
-  width: 100%;
-  max-width: 100%;
-  overflow: visible;
-}
-.menu > div > div {
-  flex-wrap: wrap;
-}
-/* Keep the withdrawal confirmation inside the open edge group. */
-.menu [data-testid='withdraw-disclosure'] {
-  position: static;
-  margin-top: 4px;
-  width: 100%;
-  max-width: 100%;
-  padding: 8px;
-}
-.menu div:has(> [data-testid='withdraw-disclosure']:not([hidden])) {
-  width: 100%;
-  min-width: 0;
-}
-.menu [data-testid='withdraw-edge-picker'] {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
 
 /* Melee and flight use the same scrollable order drawer. Leave room for
    two complete rows, including the target and the first available attack. */
@@ -514,7 +558,7 @@
   .panel[data-battle-panel='orders']:not([data-gm-tools]) {
   max-height: min(100%, 24cqmax, 55cqmin);
   --flight-height: 88px;
-  --flight-forecast: 36px;
+  --flight-forecast: 29px;
   [data-flight-load] [data-flight-field] > span {
     font-size: 12px;
     line-height: 14px;
@@ -635,19 +679,22 @@
     [data-flight-settings] [data-flight-field] input {
       padding-top: 12px;
     }
-    [data-flight-load] > button {
+    [data-flight-load][data-battle-row] {
       font-size: 12px;
       line-height: 1.2;
     }
-    [data-flight-load] [data-flight-field] {
-      flex-direction: column;
-      min-height: 88px;
-      justify-content: center;
-      text-align: center;
-      gap: 0;
-      padding: 0;
-    }
   }
+}
+/* In the loading step the heading and divider take the place of the
+   forecast and actions. Reserve the rest for one to four whole rows. */
+.battle[data-phone-battle]
+  .panel[data-battle-panel='orders']:has([data-flight-loading]) {
+  --flight-height: clamp(
+    44px,
+    round(down, min(27cqmax, 57cqmin) - 45px, 44px),
+    176px
+  );
+  max-height: min(100%, calc(45px + var(--flight-height)));
 }
 
 .panel[data-gm-tools] {
@@ -694,7 +741,7 @@
   color: var(--tactical-text-strong);
 }
 .panel[data-gm-tools] [data-command-category='gm'] button:hover:enabled {
-  color: var(--tactical-primary);
+  box-shadow: var(--selected-rim);
 }
 .panel[data-gm-tools]
   [data-command-category='gm']
@@ -742,11 +789,6 @@
   flex-direction: column;
   max-height: var(--gm-editor-height, 21rem);
 }
-.panel[data-gm-tools] [data-gm-preview-status] > [data-battle-scroll] {
-  overflow: auto;
-  min-height: 0;
-  overscroll-behavior: contain;
-}
 @container battle (width < 600px) or (height < 540px) {
   .panel[data-gm-tools] {
     --gm-editor-height: var(--gm-allowance);
@@ -774,7 +816,7 @@
   opacity: 0.8;
 }
 .orderBody [data-selected] > [data-eligible] {
-  border-inline-start: 4px solid var(--tactical-primary);
+  border-inline-start: 4px solid var(--tactical-text-strong);
 }
 .orderBody [data-testid='physical-attack-preview'] {
   scroll-snap-align: start;
@@ -782,7 +824,7 @@
 }
 /* Round the scrolling choices down to complete touch rows below the heading. */
 .panel[data-gm-tools]:has([data-place-choice] [aria-expanded='true'])
-  [data-gm-preview-status]
+  [data-gm-fields]
   > [data-battle-scroll] {
   max-height: round(down, var(--gm-editor-height, 21rem) - 45px, 44px);
   scroll-snap-type: y mandatory;
@@ -801,7 +843,7 @@
     min-height: 44px;
   }
   .panel[data-gm-tools]
-    [data-gm-preview-status]
+    [data-gm-fields]
     > [data-battle-scroll]:has([data-testid='gm-value-first-mover']) {
     max-height: 88px;
     scroll-snap-type: y mandatory;
@@ -865,7 +907,7 @@
   .battle[data-phone-battle]
     .panel[data-battle-panel='orders']:has([data-flight-actions]) {
     --flight-height: 132px;
-    --flight-forecast: 44px;
+    --flight-forecast: 43px;
   }
 }
 .orderBody [data-eligible] > button > span:first-child {
@@ -947,9 +989,7 @@
 }
 
 /* Only the body unfolds. Keep the row's glass and touch targets in place. */
-.battle[data-panel='menu'] .roundWindow,
-.battle[data-phone-battle]:is([data-panel='map'], [data-panel='equipment'])
-  .roundWindow {
+.roundWindow:has(.menuTrigger button[aria-expanded='true']) {
   padding-bottom: 8px;
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
@@ -980,6 +1020,9 @@
   padding: 0;
 }
 .panel[data-battle-panel='details'] [data-order-confirmation] {
+  /* The question's own bottom inset already separates a wrapped answer row. */
+  row-gap: 0;
   padding-inline: 8px 0;
   font-size: 12px;
+  line-height: 16px;
 }

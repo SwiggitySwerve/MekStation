@@ -54,7 +54,7 @@ export function MovementHeatPreview({
       data-heat={heat}
       data-movement-type={movementType}
     >
-      <span className="text-text-theme-muted">Heat this turn:</span>
+      <span className="text-text-theme-muted">Heat this round:</span>
       <span
         className={
           heat >= 8
