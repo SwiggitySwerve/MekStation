@@ -31,7 +31,7 @@ import type { IGameEvent } from '@/types/gameplay';
 import {
   rejectUnexpectedMethod,
   type ApiErrorResponse,
-} from '@/api-routes/routeHelpers';
+} from '@/api-routes/routeHelpers.http';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import {
   API_MUTATION_RATE_LIMIT,

@@ -21,7 +21,7 @@ import type { IReplayManifestEntry } from '@/lib/replay-library/types';
 import {
   rejectUnexpectedMethod,
   type ApiErrorResponse,
-} from '@/api-routes/routeHelpers';
+} from '@/api-routes/routeHelpers.http';
 import { readReplayIndex } from '@/lib/replay-library/index-reader';
 import { logger } from '@/utils/logger';
 
