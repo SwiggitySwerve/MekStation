@@ -130,6 +130,17 @@ export function UnitSelector({
     [assignedUnitIds],
   );
 
+  // Looked up once per unit: the sort asks for it on every comparison.
+  const assignedUnits = useMemo(
+    () =>
+      new Set(
+        units.filter((unit) =>
+          isUnitReferenceAssigned(assignedSet, unit.id, unit.family),
+        ),
+      ),
+    [units, assignedSet],
+  );
+
   // Filter and sort units
   const filteredUnits = useMemo(() => {
     return units
@@ -153,12 +164,7 @@ export function UnitSelector({
           unit.techBase.toLowerCase() === techBaseFilter.toLowerCase();
 
         // Assigned filter
-        const isAssigned = isUnitReferenceAssigned(
-          assignedSet,
-          unit.id,
-          unit.family,
-        );
-        const matchesAssignedFilter = showAssigned || !isAssigned;
+        const matchesAssignedFilter = showAssigned || !assignedUnits.has(unit);
 
         return (
           matchesSearch &&
@@ -170,8 +176,8 @@ export function UnitSelector({
       .sort((a, b) => {
         // Sort by: unassigned first, BattleMechs before the rest (a WarShip has the
         // highest value of all), then known BV descending (absent/invalid BV last)
-        const aAssigned = isUnitReferenceAssigned(assignedSet, a.id, a.family);
-        const bAssigned = isUnitReferenceAssigned(assignedSet, b.id, b.family);
+        const aAssigned = assignedUnits.has(a);
+        const bAssigned = assignedUnits.has(b);
 
         if (aAssigned !== bAssigned) {
           return aAssigned ? 1 : -1;
@@ -192,7 +198,7 @@ export function UnitSelector({
     weightClassFilter,
     techBaseFilter,
     showAssigned,
-    assignedSet,
+    assignedUnits,
   ]);
 
   // A failure disables the control in use and Try Again goes with its message, so
@@ -296,11 +302,7 @@ export function UnitSelector({
           ) : (
             <ul className="space-y-2 pr-2">
               {filteredUnits.slice(0, DRAWN_UNITS).map((unit) => {
-                const isAssigned = isUnitReferenceAssigned(
-                  assignedSet,
-                  unit.id,
-                  unit.family,
-                );
+                const isAssigned = assignedUnits.has(unit);
                 const knownBV = toKnownNonNegativeStat(unit.bv);
                 const knownTonnage = toKnownNonNegativeStat(unit.tonnage);
                 const small = infantryKind({ unitType: unit.family });
