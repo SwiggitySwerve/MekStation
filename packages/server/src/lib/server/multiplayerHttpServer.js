@@ -147,6 +147,10 @@ const CLOSE_SERVICE_RESTART = 1012;
 // what holds up every answer, and when it does so even if requests never pause.
 const QUIET_MS = 500;
 const QUIET_LATEST_MS = 10_000;
+// The least time between two battles recovered at the start. A page needs
+// several turns of the event loop, so a single one would leave it waiting for
+// all of them. Short where somebody waits for the battles.
+const BETWEEN_BATTLES_MS = 25;
 
 /**
  * The path and query of a request target, as sent and not normalized. A proxy
@@ -358,17 +362,18 @@ async function startMultiplayerHttpServer({
    * Recover running battles the start put off. Whoever needs one asks here, and
    * all who need the same one share its recovery (`recoverPutOff`). When the
    * runtime does not load they go on without, as after a start that could not
-   * load it, and the next one tries again. Requests get their turn in between.
+   * load it, and the next one tries again. Other requests are answered in between.
    */
   async function recoverBattles(matchIds) {
-    for (const matchId of matchIds) {
+    for (const [index, matchId] of matchIds.entries()) {
+      if (index > 0)
+        await new Promise((resolve) => setTimeout(resolve, BETWEEN_BATTLES_MS));
       try {
         await loadRecoveredRuntime();
       } catch {
         return;
       }
       await readyRuntime.recoverPutOffBattle(matchId);
-      await new Promise((resolve) => setImmediate(resolve));
     }
   }
 
@@ -830,7 +835,8 @@ async function startMultiplayerHttpServer({
     // By itself, because loading holds up other answers as long as a battle.
     await loadRecoveredRuntime();
     for (;;) {
-      await quiet(latest);
+      // Requests that never pause still get this long between two battles.
+      await quiet(Math.max(latest, performance.now() + QUIET_MS));
       const [next] = soloStart.battlesPutOff();
       if (!server.listening) return;
       if (next === undefined) break;

@@ -57,11 +57,12 @@ const finishHostedWork = jest.fn(async () => undefined);
 
 /** What recovering each battle waits for; one that is not named waits for nothing. */
 const holds = new Map<string, Promise<void>>();
-const recoverPutOffBattle = jest.fn(async (matchId: string) => {
+const recoverHeld = async (matchId: string) => {
   const battle = matchHostRegistrySlot().putOff.get(matchId);
   await (battle && holds.get(matchId));
   if (battle) battle.settled = true;
-});
+};
+const recoverPutOffBattle = jest.fn(recoverHeld);
 const finishPutOffBattles = jest.fn(async () => undefined);
 
 function putOff(...matchIds: string[]): void {
@@ -148,7 +149,7 @@ beforeEach(() => {
   stay = false;
   answer.mockClear();
   finishHostedWork.mockClear();
-  recoverPutOffBattle.mockClear();
+  recoverPutOffBattle.mockReset().mockImplementation(recoverHeld);
   finishPutOffBattles.mockClear();
   holds.clear();
   load.mockReset().mockImplementation(matchServer);
@@ -319,6 +320,26 @@ describe('running battles the start put off', () => {
     expect(waiting).toEqual(['open', 'join', 'create']);
     finish();
     expect(await Promise.all(slow)).toEqual(['app', 'bound', 'app']);
+  });
+
+  it('answers a page between two battles that somebody waits for', async () => {
+    const order: string[] = [];
+    recoverPutOffBattle.mockImplementation(async (matchId: string) => {
+      // As a real one, it holds up everything else.
+      const end = performance.now() + 20;
+      while (performance.now() < end);
+      order.push(matchId);
+      matchHostRegistrySlot().putOff.get(matchId)!.settled = true;
+    });
+    putOff('a', 'b', 'c', 'd', 'e', 'f');
+    const port = await start();
+    const create = get(port, '/api/multiplayer/matches', 'POST');
+    await called(recoverPutOffBattle);
+    await get(port, '/');
+    order.push('page');
+    await create;
+    expect(order.indexOf('page')).toBeLessThan(3);
+    expect(order).toHaveLength(7);
   });
 
   it('answers without them when the load fails, and the next one tries again', async () => {
