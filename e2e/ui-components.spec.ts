@@ -12,6 +12,7 @@ import { test, expect, type Page } from '@playwright/test';
 import {
   expectSharedDesktopBattle,
   openBattleRoster,
+  showForce,
 } from './helpers/battleRail';
 import {
   beginPlayerMovement,
@@ -126,21 +127,22 @@ test.describe('Hex Grid Components @ui @components @hex-grid', () => {
       await expect(label).toBeInViewport();
     }
 
-    // The turn order names the same two units, one per side.
+    // The turn order names the same two units, one per side. It unfolds one
+    // side at a time.
     const { rail } = await openBattleRoster(page);
-    await expect(
-      rail
-        .getByTestId('rail-force-allied-list')
-        .getByTestId(`rail-unit-${DEMO_PLAYER.id}`),
-    ).toHaveAccessibleName(new RegExp(DEMO_PLAYER.name));
-    await expect(
-      rail
-        .getByTestId('rail-force-opposing-list')
-        .getByTestId(`rail-unit-${DEMO_OPPONENT.id}`),
-    ).toHaveAccessibleName(new RegExp(DEMO_OPPONENT.name));
-    await expect(rail.locator('button[data-testid^="rail-unit-"]')).toHaveCount(
-      2,
-    );
+    for (const [side, unit] of [
+      ['allied', DEMO_PLAYER],
+      ['opposing', DEMO_OPPONENT],
+    ] as const) {
+      const list = await showForce(rail, side);
+      const units = list.locator('button[data-testid^="rail-unit-"]');
+      await expect(units).toHaveCount(1);
+      await expect(units).toHaveAttribute(
+        'data-testid',
+        `rail-unit-${unit.id}`,
+      );
+      await expect(units).toHaveAccessibleName(new RegExp(unit.name));
+    }
   });
 
   test('zoom controls exist', async ({ page }) => {

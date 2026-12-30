@@ -253,6 +253,12 @@ async function checkAtEveryViewport(
         ? entry.disclosure.resolve(page)
         : undefined;
     await toggle?.click();
+    // The click scrolls down to a toggle below a long list, such as the games
+    // that earlier tests left. The checks are about the page as it opens.
+    await toggle?.evaluate((element) => {
+      for (let at = element.parentElement; at; at = at.parentElement)
+        at.scrollTop = 0;
+    });
     await runViewportChecks(page, entry, viewport);
     await toggle?.click();
   }

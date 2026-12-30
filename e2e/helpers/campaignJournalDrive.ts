@@ -65,6 +65,8 @@ export function campaignEnvelope(campaignId: string, version: number) {
     instanceId: 'co3-placeholder',
     authority: { role: 'source' },
     body: {
+      id: campaignId,
+      options: {},
       campaignId,
       name: 'CO3 two-process convergence',
       factionId: 'mercenary',

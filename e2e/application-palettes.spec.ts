@@ -358,8 +358,9 @@ for (const palette of [palettes[1], palettes[4]]) {
     await expect(harness).toHaveCSS('background-color', deep);
     const controls = page.getByTestId('zoom-controls');
     await expect(controls).toBeVisible();
-    // Tactical map controls sit inside one steel panel tinted 45% toward the
-    // active palette's --surface-deep (globals.css); idle buttons stay clear
+    // Tactical map controls stand on the battle's see-through glass
+    // (--tool-glass in BattleButton.module.css): steel tinted 45% toward the
+    // active palette's --surface-deep (globals.css). Idle buttons stay clear
     // until hovered or active.
     const expectedPanelBackground = await page.evaluate((paletteDeep) => {
       const resolve = (value: string): string => {
@@ -372,9 +373,9 @@ for (const palette of [palettes[1], palettes[4]]) {
       };
       return {
         tinted: resolve(
-          `color-mix(in oklab, color-mix(in oklab, ${paletteDeep} 45%, #10191f) 92%, transparent)`,
+          `color-mix(in srgb, color-mix(in oklab, ${paletteDeep} 45%, #10191f) 58%, transparent)`,
         ),
-        defaultSteel: resolve('color-mix(in oklab, #10191f 92%, transparent)'),
+        defaultSteel: resolve('color-mix(in srgb, #10191f 58%, transparent)'),
       };
     }, palette.deep);
     expect(expectedPanelBackground.tinted).not.toBe(
