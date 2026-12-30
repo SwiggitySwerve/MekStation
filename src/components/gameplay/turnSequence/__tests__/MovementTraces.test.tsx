@@ -14,7 +14,8 @@ import {
 } from '@/utils/gameplay/gameEvents';
 
 import { buildBoard3D } from '../../BattleView3D/battleView3d.model';
-import { visibleMovementTraces } from '../movementTraceModel';
+import { routeSignature } from '../../BattleView3D/routeGeometry';
+import { traceColour, visibleMovementTraces } from '../movementTraceModel';
 import { MovementTraces } from '../MovementTraces';
 import { traceVertices } from './traceVertices.test-helpers';
 
@@ -53,6 +54,20 @@ const events = [
   move(5, 'fog'),
   move(6, 'absent'),
 ];
+
+it('keeps enemy routes distinct and repaints Orbit when a different enemy inherits Alpha', () => {
+  const routes = (viewer: GameSide) =>
+    visibleMovementTraces(state, events, tokens, viewer);
+  const charlie = routes(GameSide.Third);
+  const hotel = routes(GameSide.Eighth);
+  expect(charlie.map(traceColour)).toEqual(['#a855f7', '#fecaca']);
+  expect(hotel.map(traceColour)).toEqual(['#e2e8f0', '#fecaca']);
+  expect(routeSignature(charlie)).not.toBe(routeSignature(hotel));
+  expect(routes(GameSide.Opponent).map(traceColour)).toEqual([
+    '#fecaca',
+    '#67e8f9',
+  ]);
+});
 
 it('retains visible origins and routes after individual locks, and clears them on leaving movement', () => {
   const traces = visibleMovementTraces(state, events, tokens, GameSide.Player);

@@ -20,7 +20,7 @@ import {
   AttackIntentComposer,
   type IAttackComposerContext,
 } from './AttackIntentComposer';
-import { BattleOutlet, useBattleSurface } from './compactBattle/BattleSurface';
+import { useBattleSurface } from './compactBattle/BattleSurface';
 import { FlightOrders } from './FlightOrders/FlightOrders';
 import { unitToFly, unitToMove } from './FlightOrders/flightOrders.model';
 import { TakeOffButtons } from './FlightOrders/RunwayOrders';
@@ -172,6 +172,7 @@ export function GameplayActionDockSlot({
         intentComposer={composerDockContext}
         attackComposer={attackComposerContext}
         flightOrders={flightOrders}
+        sessionOrders={trailing}
         suppressCommandIds={
           interactiveSession
             ? INTERACTIVE_SESSION_SUPPRESSED_COMMANDS
@@ -189,7 +190,6 @@ export function GameplayActionDockSlot({
           phaseAdvanceLabel,
         })}
       />
-      <BattleOutlet into="menu">{trailing}</BattleOutlet>
     </>
   );
 }

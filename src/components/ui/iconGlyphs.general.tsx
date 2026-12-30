@@ -2,6 +2,12 @@ import React from 'react';
 
 /** Drawings any screen can use: actions, navigation, state, views and playback. */
 export const generalGlyphs = {
+  computer: (
+    <>
+      <rect x="2" y="3" width="20" height="14" rx="2" />
+      <path d="M12 17v4M7 21h10" />
+    </>
+  ),
   folder: <path d="M2 6V3h7l3 3h10v15H2V6Z" />,
   document: (
     <>
@@ -88,6 +94,7 @@ export const generalGlyphs = {
       <circle cx="15" cy="12" r="2" fill="var(--surface-base)" />
     </>
   ),
+  'media-eject': <path d="M3 15h18L12 4 3 15ZM3 20h18" />,
   download: (
     <>
       <path d="M12 2v13m-5-5 5 5 5-5M3 16v5h18v-5" />
@@ -133,6 +140,12 @@ export const generalGlyphs = {
     <>
       <circle cx="12" cy="12" r="10" />
       <path d="M12 6v6l4 3" />
+    </>
+  ),
+  silhouette: (
+    <>
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M12 2.5a9.5 9.5 0 0 1 0 19Z" fill="currentColor" stroke="none" />
     </>
   ),
   eye: (
@@ -189,6 +202,12 @@ export const generalGlyphs = {
     <>
       <rect x="4" y="10" width="16" height="12" rx="2" />
       <path d="M8 10V6a4 4 0 0 1 8 0v4" />
+    </>
+  ),
+  unlock: (
+    <>
+      <rect x="4" y="10" width="16" height="12" rx="2" />
+      <path d="M8 10V6a4 4 0 0 1 8 0" />
     </>
   ),
   home: <path d="M2 12 12 2l10 10M5 9v12h5v-6h4v6h5V9" />,
@@ -298,6 +317,14 @@ export const generalGlyphs = {
   'step-forward': <path d="m14 5 7 7-7 7V5ZM14 12H3" />,
   'skip-back': <path d="M3 3v18M20 3 6 12l14 9V3Z" />,
   restart: <path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" />,
+  rewind: (
+    <path
+      fill="currentColor"
+      stroke="none"
+      fillRule="evenodd"
+      d="M2 12L11 4V20ZM12 12L22 4V20Z"
+    />
+  ),
   replay: <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5M10 9v6l5-3-5-3Z" />,
   loop: (
     <path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" />

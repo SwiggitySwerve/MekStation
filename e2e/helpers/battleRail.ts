@@ -184,6 +184,34 @@ export async function closeBattleRoster(page: Page): Promise<void> {
   await expect(status).toBeFocused();
 }
 
+// Turn Order has one list. Opening a side replaces the pending rows.
+export async function showForce(rail: Locator, side: string): Promise<Locator> {
+  const toggle = rail.getByTestId('rail-force-' + side).getByRole('button');
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true')
+    await toggle.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(
+    rail.locator('[data-force-heading] button[aria-expanded=true]'),
+  ).toHaveCount(1);
+  const list = rail.getByTestId('rail-force-' + side + '-list');
+  await expect(list).toBeVisible();
+  await expect(list).toHaveAccessibleName(/ Force$/);
+  return list;
+}
+
+export async function findRosterUnit(
+  rail: Locator,
+  id: string,
+): Promise<Locator> {
+  const unit = rail.getByTestId('rail-unit-' + id);
+  for (const side of FORCES) {
+    if (await unit.count()) break;
+    await showForce(rail, side);
+  }
+  await expect(unit).toBeVisible();
+  return unit;
+}
+
 const FORCES = ['allied', 'opposing'] as const;
 
 /**
@@ -197,20 +225,39 @@ export async function expectBattleRoster(
 ): Promise<{ panel: Locator; rail: Locator }> {
   const { panel, rail } = await openBattleRoster(page);
   await expect(panel).toBeInViewport({ ratio: 1 });
-  const forces: string[] = [...FORCES];
-  if (await rail.getByTestId('rail-force-unassigned-list').count())
-    forces.push('unassigned');
-  for (const force of forces) {
-    const list = rail.getByTestId(`rail-force-${force}-list`);
-    await expect(list).toBeVisible();
-    await expect(list).toHaveAccessibleName(/ Force$/);
-  }
   const active = rail.locator('button[aria-current="true"]');
   if (await active.count()) await expect(active).toBeInViewport({ ratio: 1 });
+  const initial = await rail.getByRole('list').getAttribute('data-testid');
+  const forces: string[] = [...FORCES];
+  if (await rail.getByTestId('rail-force-unassigned').count())
+    forces.push('unassigned');
+  for (const force of forces) {
+    await showForce(rail, force);
+    await checkForce(page, panel, rail, force);
+  }
+  if (initial === 'rail-force-pending-list') {
+    await rail
+      .locator('[data-force-heading] button[aria-expanded=true]')
+      .press('Enter');
+  } else {
+    await showForce(
+      rail,
+      initial!.slice('rail-force-'.length, -'-list'.length),
+    );
+  }
+  await panel.evaluate((el) => el.scrollTo(0, 0));
+  return { panel, rail };
+}
 
+async function checkForce(
+  page: Page,
+  panel: Locator,
+  rail: Locator,
+  force: string,
+) {
   const controls = await visibleEdgeControls(page);
   const report = await panel.evaluate(
-    (panelEl, { forces, controls }) => {
+    (panelEl, { force, controls }) => {
       const errors: string[] = [];
       const fmt = (r: DOMRect) =>
         `[${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}]`;
@@ -235,58 +282,58 @@ export async function expectBattleRoster(
       };
       const reach: Record<string, { reachable: number; covered: string[] }> =
         {};
-      const scrollers = new Map<Element, number>();
-      for (const force of forces) {
-        const list = panelEl.querySelector<HTMLElement>(
-          `[data-testid="rail-force-${force}-list"]`,
-        )!;
-        const tally = { reachable: 0, covered: [] as string[] };
-        for (const button of list.querySelectorAll<HTMLElement>(
-          'button[data-testid^="rail-unit-"]',
-        )) {
-          let scroller = button.parentElement;
-          while (scroller && scroller !== panelEl) {
-            if (scroller.scrollHeight > scroller.clientHeight + 1) {
-              if (!scrollers.has(scroller))
-                scrollers.set(scroller, scroller.scrollTop);
-            }
-            scroller = scroller.parentElement;
+      const scrollers = new Map<Element, number>([
+        [panelEl, panelEl.scrollTop],
+      ]);
+      const list = panelEl.querySelector<HTMLElement>(
+        `[data-testid="rail-force-${force}-list"]`,
+      )!;
+      const tally = { reachable: 0, covered: [] as string[] };
+      for (const button of list.querySelectorAll<HTMLElement>(
+        'button[data-testid^="rail-unit-"]',
+      )) {
+        let scroller = button.parentElement;
+        while (scroller && scroller !== panelEl) {
+          if (scroller.scrollHeight > scroller.clientHeight + 1) {
+            if (!scrollers.has(scroller))
+              scrollers.set(scroller, scroller.scrollTop);
           }
-          button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-          const r = button.getBoundingClientRect();
-          const clip = panelEl.getBoundingClientRect();
-          const x = r.left + r.width / 2;
-          const y = r.top + r.height / 2;
-          const name = button.getAttribute('data-testid')!;
-          const hit =
-            r.width &&
-            r.height &&
-            [clip, view].every(
-              (c) => x >= c.left && x <= c.right && y >= c.top && y <= c.bottom,
-            )
-              ? document.elementFromPoint(x, y)
-              : null;
-          if (hit && button.contains(hit)) tally.reachable += 1;
-          else
-            tally.covered.push(
-              name +
-                ' ' +
-                fmt(r) +
-                ' under ' +
-                (hit?.closest('[data-testid]')?.getAttribute('data-testid') ??
-                  hit?.tagName ??
-                  'nothing'),
-            );
+          scroller = scroller.parentElement;
         }
-        reach[force] = tally;
-        if (!tally.reachable)
-          errors.push(force + ' has no unit button that takes the pointer');
-        errors.push(...tally.covered.map((c) => 'Unreachable ' + c));
+        button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        const r = button.getBoundingClientRect();
+        const clip = panelEl.getBoundingClientRect();
+        const x = r.left + r.width / 2;
+        const y = r.top + r.height / 2;
+        const name = button.getAttribute('data-testid')!;
+        const hit =
+          r.width &&
+          r.height &&
+          [clip, view].every(
+            (c) => x >= c.left && x <= c.right && y >= c.top && y <= c.bottom,
+          )
+            ? document.elementFromPoint(x, y)
+            : null;
+        if (hit && button.contains(hit)) tally.reachable += 1;
+        else
+          tally.covered.push(
+            name +
+              ' ' +
+              fmt(r) +
+              ' under ' +
+              (hit?.closest('[data-testid]')?.getAttribute('data-testid') ??
+                hit?.tagName ??
+                'nothing'),
+          );
       }
+      reach[force] = tally;
+      if (!tally.reachable)
+        errors.push(force + ' has no unit button that takes the pointer');
+      errors.push(...tally.covered.map((c) => 'Unreachable ' + c));
       for (const [scroller, top] of scrollers) scroller.scrollTop = top;
       return { errors, reach };
     },
-    { forces, controls },
+    { force, controls },
   );
   expect(
     report.errors,
@@ -296,8 +343,10 @@ export async function expectBattleRoster(
       JSON.stringify(report.reach),
   ).toEqual([]);
 
-  // Every unit button is a Tab stop, in order, scrolled on screen on focus.
-  const buttons = rail.locator('button[data-testid^="rail-unit-"]');
+  // Every unit and side disclosure is a Tab stop, in order and in view.
+  const buttons = rail.locator(
+    '[data-force-heading] button, button[data-testid^="rail-unit-"]',
+  );
   const count = await buttons.count();
   expect(count).toBeGreaterThan(0);
   await buttons.first().focus();
@@ -308,7 +357,6 @@ export async function expectBattleRoster(
     await expect(buttons.nth(i)).toBeInViewport({ ratio: 1 });
   }
   await expect(panel).toHaveAttribute('data-battle-panel', 'roster');
-  return { panel, rail };
 }
 
 /** The distinct unit ids behind a test id prefix; one id twice counts once. */
@@ -337,22 +385,21 @@ export async function expectEveryUnitPlaced(
   page: Page,
   units: number,
 ): Promise<readonly string[]> {
-  await openBattleRoster(page);
-  await expect
-    .poll(async () => (await distinctUnitIds(page, 'rail-unit-')).length, {
-      timeout: 20_000,
-      message: 'waiting for every unit in the turn order',
-    })
-    .toBe(units);
+  const { rail } = await openBattleRoster(page);
+  const ids = new Set<string>();
+  for (const force of await rail.locator('[data-force-heading] button').all()) {
+    if ((await force.getAttribute('aria-expanded')) !== 'true')
+      await force.press('Enter');
+    for (const id of await distinctUnitIds(page, 'rail-unit-')) ids.add(id);
+  }
+  expect(ids.size, 'every unit appears on one side').toBe(units);
   const aboard = await page.evaluate(() =>
     Object.keys(
       window.__ZUSTAND_STORES__!.gameplay.getState().session!.currentState
         .passengers ?? {},
     ),
   );
-  const standing = (await distinctUnitIds(page, 'rail-unit-')).filter(
-    (id) => !aboard.includes(id),
-  );
+  const standing = [...ids].sort().filter((id) => !aboard.includes(id));
   expect(standing, 'only units of the battle ride').toHaveLength(
     units - aboard.length,
   );

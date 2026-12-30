@@ -21,6 +21,9 @@ import { workshopRoster } from '../../catalog';
 import { detailBody } from '../bodyDetail';
 import { studyRuns } from '../surfaces/studyDetail';
 
+// Looked up once: Jest's test environments make each global read dear.
+const { abs, max, min } = Math;
+
 const FINE = 'fine-';
 const isFine = (part: IMechPart) => part.id.startsWith(FINE);
 const recipe = (id: string) =>
@@ -86,7 +89,7 @@ function inside(frame: IFrame, point: readonly number[], pad: number): boolean {
   for (let k = 0; k < 3; k++) {
     const axis = frame.axes[k]!;
     const v = axis[0]! * x + axis[1]! * y + axis[2]! * z;
-    if (!(Math.abs(v) < frame.half[k]! + pad)) return false;
+    if (!(abs(v) < frame.half[k]! + pad)) return false;
   }
   return true;
 }
@@ -133,8 +136,8 @@ function extent(parts: readonly IMechPart[]) {
   for (const verts of vertices(parts))
     for (const v of verts)
       for (let k = 0; k < 3; k++) {
-        low[k] = Math.min(low[k]!, v[k]!);
-        high[k] = Math.max(high[k]!, v[k]!);
+        low[k] = min(low[k]!, v[k]!);
+        high[k] = max(high[k]!, v[k]!);
       }
   return { low, high };
 }
@@ -185,6 +188,21 @@ const atlas = buildWorkshopModel(recipe('atlas-as7-d'));
 const marauder = buildWorkshopModel(recipe('marauder-mad-3r'));
 
 describe('detailBody', () => {
+  it('audits a box as open at every face and narrowed by a negative pad', () => {
+    const center: Vec3 = [5, -3, 20];
+    const box = { ...atlas[0]!, center, size: [2, 4, 6] as Vec3 };
+    const [frame] = frames([{ ...box, pitch: 0, roll: 0, yaw: 0 }]);
+    for (let k = 0; k < 3; k++)
+      for (const sign of [-1, 1]) {
+        const at = (reach: number) =>
+          center.map((c, j) => (j === k ? c + sign * reach : c));
+        const half = box.size[k]! / 2;
+        expect(inside(frame!, at(half), 0)).toBe(false);
+        expect(inside(frame!, at(half - 0.25), 0)).toBe(true);
+        expect(inside(frame!, at(half - 0.25), -0.5)).toBe(false);
+      }
+  });
+
   it('returns the original list at detail 1', () => {
     expect(detailBody(atlas, 'atlas-as7-d', 1)).toBe(atlas);
     const ordinary = buildWorkshopModel(workshopRoster[0]!);

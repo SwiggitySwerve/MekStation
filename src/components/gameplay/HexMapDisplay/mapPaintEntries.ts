@@ -172,7 +172,7 @@ export function mapKeyEntries(
     },
     {
       id: 'artillery',
-      label: 'Your Artillery, Turn It Lands',
+      label: 'Your Artillery, Round It Lands',
       fill: MAP_ARTILLERY_PAINT.fill,
       icon: 'indirect-fire',
     },
@@ -184,7 +184,7 @@ export function mapKeyEntries(
     },
     {
       id: 'arrival',
-      label: 'Your Reinforcement, Turn It Arrives',
+      label: 'Your Reinforcement, Round It Arrives',
       fill: MAP_ARRIVAL_PAINT.fill,
       icon: 'location',
     },

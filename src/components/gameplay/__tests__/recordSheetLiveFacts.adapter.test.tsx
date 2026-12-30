@@ -145,7 +145,7 @@ describe.each(BATTLE_KINDS)(
 
       renderSheet(session, { [OWN]: 20 });
       expect(screen.getByTestId('heat-dissipation')).toHaveTextContent(
-        'Dissipation: 34 heat/turn',
+        'Dissipation: 34 heat/round',
       );
     });
 
@@ -157,7 +157,7 @@ describe.each(BATTLE_KINDS)(
 
       renderSheet(session, {});
       expect(screen.getByTestId('heat-dissipation')).toHaveTextContent(
-        'Dissipation: 10 heat/turn',
+        'Dissipation: 10 heat/round',
       );
     });
   },
@@ -343,13 +343,13 @@ describe('record sheet lists a vehicle armor and structure', () => {
       GroundMotionType.TRACKED,
       { driverHits: 1, commanderHits: 1, crewStunnedPhases: 2 },
       undefined,
-      ['Driver Hit', 'Commander Hit', 'Stunned, 2 Turns'],
+      ['Driver Hit', 'Commander Hit', 'Stunned, 2 Rounds'],
     ],
     [
       GroundMotionType.VTOL,
       { driverHits: 1, commanderHits: 1, crewStunnedPhases: 1 },
       undefined,
-      ['Pilot Hit', 'Copilot Hit', 'Stunned, 1 Turn'],
+      ['Pilot Hit', 'Copilot Hit', 'Stunned, 1 Round'],
     ],
     [GroundMotionType.TRACKED, { driverHits: 2 }, 'crew_killed', ['Killed']],
   ] as const)(

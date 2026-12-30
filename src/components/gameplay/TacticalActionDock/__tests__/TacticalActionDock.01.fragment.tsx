@@ -45,6 +45,9 @@ describe('TacticalActionDock', () => {
     fireEvent.click(screen.getByTestId('command-btn-heat-end.end-phase'));
 
     expect(screen.getByRole('dialog', { name: 'End Phase?' })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Confirm End Phase' }),
+    ).not.toHaveAttribute('data-danger-confirm');
     expect(onAction).not.toHaveBeenCalled();
     expect(nativeConfirm).not.toHaveBeenCalled();
     nativeConfirm.mockRestore();
@@ -267,17 +270,16 @@ describe('TacticalActionDock', () => {
       const trigger = screen.getByTestId('command-btn-utility.concede');
       fireEvent.click(trigger);
       const dialog = screen.getByRole('dialog', { name: 'Concede?' });
+      expect(
+        within(dialog).getByRole('button', { name: 'Confirm Concede' }),
+      ).toHaveAttribute('data-danger-confirm');
 
       if (method === 'Escape')
         fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
       else if (method === 'backdrop') {
-        const backdrop = dialog.parentElement;
-        if (!backdrop) throw new Error('Dialog backdrop is missing');
-        fireEvent.click(backdrop);
+        fireEvent.click(dialog, { clientX: 1, clientY: 1 });
       } else
-        fireEvent.click(
-          within(dialog).getByRole('button', { name: 'Close dialog' }),
-        );
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
       expect(onAction).not.toHaveBeenCalled();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

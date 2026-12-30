@@ -113,6 +113,13 @@ function renderTabletop({ projection, tokens = [], camera }: IRenderArgs) {
 
 function dotCentre(unitId: string): { x: number; y: number } {
   const dot = screen.getByTestId(`minimap-dot-${unitId}`);
+  if (dot.tagName === 'polygon') {
+    const [top, right, bottom, left] = dot
+      .getAttribute('points')!
+      .split(' ')
+      .map((point) => point.split(',').map(Number));
+    return { x: (right[0] + left[0]) / 2, y: (top[1] + bottom[1]) / 2 };
+  }
   return {
     x: Number(dot.getAttribute('cx')),
     y: Number(dot.getAttribute('cy')),

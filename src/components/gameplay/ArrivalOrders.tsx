@@ -13,10 +13,11 @@ import type {
   TacticalActionHandler,
 } from '@/types/gameplay';
 
-import { Button } from '@/components/ui/Button';
 import { GameSide } from '@/types/gameplay';
 import { arrivalHexes } from '@/utils/gameplay/arrivalHex';
 import { hexEquals } from '@/utils/gameplay/hexMath';
+
+import { BattleAction, BattleMessage } from './compactBattle/BattleWindow';
 
 /** A unit still on its way that the player at this screen commands. */
 interface IArrivalOrder {
@@ -144,31 +145,28 @@ export function ArrivalOrders({
             <span>
               {name}
               <span className="text-tactical-text-secondary block text-xs">
-                {`Turn ${turn}, `}
+                {`Round ${turn}, `}
                 {hex ? `hex ${hex.q}, ${hex.r}` : 'middle of your edge'}
               </span>
             </span>
             <span className="flex gap-2">
               {hex && (
-                <Button
-                  variant="ghost"
+                <BattleAction
+                  icon="close"
                   disabled={!open}
-                  aria-label={`Clear Hex for ${name}`}
+                  label={`Clear Hex for ${name}`}
                   onClick={() => clear(unitId)}
-                >
-                  Clear
-                </Button>
+                />
               )}
-              <Button
+              <BattleAction
+                icon="aim"
                 disabled={!open}
-                aria-label={`${hex ? 'Change' : 'Choose'} Hex for ${name}`}
+                label={`${hex ? 'Change' : 'Choose'} Hex for ${name}`}
                 onClick={() => {
                   onPick();
                   pick(unitId);
                 }}
-              >
-                {hex ? 'Change' : 'Choose Hex'}
-              </Button>
+              />
             </span>
           </li>
         ))}
@@ -199,10 +197,11 @@ export function ArrivalPickPrompt({
   }, [active, pick]);
   if (!picking) return null;
   return (
-    <div
-      role="status"
+    <BattleMessage
+      priority="waiting"
       data-testid="arrival-pick-prompt"
-      className="bg-tactical-surface text-tactical-text flex items-center justify-between gap-2 rounded-md p-2 text-sm"
+      dismissLabel="Cancel"
+      onDismiss={() => pick(null)}
     >
       <span>
         {picking.hexes.length === 0
@@ -211,9 +210,6 @@ export function ArrivalPickPrompt({
             ? `Choose a marked hex for ${picking.name}.`
             : `Choose a hex at your edge for ${picking.name}. The flat map marks them.`}
       </span>
-      <Button variant="ghost" onClick={() => pick(null)}>
-        Cancel
-      </Button>
-    </div>
+    </BattleMessage>
   );
 }

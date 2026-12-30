@@ -1,6 +1,6 @@
 /**
  * Finished gallery bodies become pack files, and the game's own loader draws
- * every stock and custom build from them.
+ * custom designs and damaged armed prints from them.
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -684,7 +684,7 @@ describe('the Orion', () => {
   });
 
   itWithModels(
-    'shows every stock version and a custom one from the packed files',
+    'arms a custom design and every damaged print choice from one packed file',
     async () => {
       const staged = join(tmp, 'orion');
       expect(await packGallery(staged, [print])).toEqual({
@@ -693,29 +693,7 @@ describe('the Orion', () => {
       });
       const { show, urls, rejected } = game(staged);
       expect(rejected).toEqual([]);
-
-      expect(await show(stock('orion-on1-m'))).toEqual({
-        asset: print + '-bare',
-        guns: expect.arrayContaining([
-          'la-side missile.lrm.s3.r20',
-          'la-front laser.s2',
-          'ra-front laser.s2',
-          'rt-front autocannon.lb-x.s2.r10',
-        ]),
-        leftOff: [],
-      });
-      const { modelBody } = jest.requireActual<
-        typeof import('@/components/gameplay/miniatureAssets/catalog')
-      >('@/components/gameplay/miniatureAssets/catalog');
-      const versions = modelBody(print)!.variantIds;
-      expect(versions.length).toBeGreaterThan(20);
-      for (const id of versions) {
-        const { asset, leftOff } = await show(stock(id));
-        // The artist made the ON1-K itself, so its print stays.
-        expect([id, asset, leftOff]).toEqual(
-          id === print ? [id, print, undefined] : [id, print + '-bare', []],
-        );
-      }
+      const models = () => urls.filter((name) => name.endsWith('.glb'));
 
       const custom = await show({
         reference: 'mine',
@@ -735,9 +713,50 @@ describe('the Orion', () => {
       expect(custom.asset).toBe(print + '-bare');
       expect(custom.leftOff).toEqual([]);
       expect(custom.guns).toHaveLength(5);
-      // The variants share one bare file; the own print loads apart from it.
-      expect(urls.filter((name) => name.endsWith('.glb'))).toEqual([
+      expect(models()).toEqual([print + '-bare.board.glb']);
+
+      // After a section loss the game takes the packed body of the chosen
+      // print, with the unit's own guns, before it would cut the print itself.
+      const damaged = (id: string) =>
+        show({ ...stock(id), appearance: print, sectionLoss: true });
+      expect(await damaged('orion-on1-m')).toEqual({
+        asset: print + '-bare',
+        guns: expect.arrayContaining([
+          'la-side missile.lrm.s3.r20',
+          'la-front laser.s2',
+          'ra-front laser.s2',
+          'rt-front autocannon.lb-x.s2.r10',
+        ]),
+        leftOff: [],
+      });
+
+      const { modelBody } = jest.requireActual<
+        typeof import('@/components/gameplay/miniatureAssets/catalog')
+      >('@/components/gameplay/miniatureAssets/catalog');
+      const versions = modelBody(print)!.variantIds;
+      expect(versions.length).toBeGreaterThan(20);
+      const plain = (asset: string) => ({
+        asset,
+        guns: undefined,
+        leftOff: undefined,
+      });
+      for (const id of versions) {
+        // Without a choice a stock version is unarmed, whatever is packed.
+        expect([id, await show(stock(id))]).toEqual([
+          id,
+          plain('orion-original'),
+        ]);
+        expect([id, await show({ ...stock(id), appearance: print })]).toEqual([
+          id,
+          plain(print),
+        ]);
+        const { asset, leftOff } = await damaged(id);
+        expect([id, asset, leftOff]).toEqual([id, print + '-bare', []]);
+      }
+      // All of them share one bare file, and each print loads once.
+      expect(models()).toEqual([
         print + '-bare.board.glb',
+        'orion-original.board.glb',
         print + '.board.glb',
       ]);
     },

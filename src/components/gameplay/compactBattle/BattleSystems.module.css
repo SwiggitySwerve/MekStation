@@ -8,7 +8,7 @@
 @container battle (orientation: portrait) and (height < 840px) {
   .battle[data-panel='details'] .crew > .effectsRow,
   .battle[data-panel='details'] .crew > .systems {
-    margin-left: 52px;
+    margin-left: var(--tool-step);
   }
 }
 /* No active order should peek out from behind the record. Its owner and
@@ -20,7 +20,7 @@
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
-  gap: 1px;
+  gap: 0;
 }
 .effectsRow:empty {
   display: none;
@@ -77,7 +77,7 @@
   margin: 0;
   padding: 0 12px;
   color: var(--tactical-text-strong);
-  font-size: 13px;
+  font-size: 14px;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -146,11 +146,12 @@
 .phoneEquipment .systems details[open] > div {
   max-width: 100%;
   max-height: none;
+  overflow: visible;
 }
 @container battle (orientation: portrait) and (height >= 560px) {
   /* Three bins and a part of the fourth, which says that more follow. */
   .battle
-    > section.panel[data-battle-panel='equipment'][data-phone-menu]:has(
+    > [data-battle-window].panel[data-battle-panel='equipment'][data-phone-menu]:has(
       details[open]
     ) {
     max-height: 176px;
@@ -159,7 +160,7 @@
 @container battle (orientation: portrait) and (width < 360px) and (height >= 560px) {
   /* The same three bins, no wider than they are: the board stays clear. */
   .battle
-    > section.panel[data-battle-panel='equipment'][data-phone-menu]:has(
+    > [data-battle-window].panel[data-battle-panel='equipment'][data-phone-menu]:has(
       details[open]
     ) {
     width: 210px;
@@ -172,18 +173,89 @@
 .phoneEquipment .effectsRow {
   flex-wrap: wrap;
 }
-.phoneEquipment .marks {
-  max-width: 100%;
-}
 /* A panel with no unit actions must not offer an empty gear button. */
 .body:not(
     :has(
       .phoneEquipment button,
       .phoneEquipment summary,
-      .phoneEquipment [data-effect],
-      .phoneEquipment .marks > *
+      .phoneEquipment [data-effect]
     )
   )
   [data-testid='battle-equipment'] {
   display: none;
+}
+
+.phoneEquipment .systems details[open] [data-command-id] {
+  padding-inline: 4px;
+  width: 100%;
+  font-size: 12px;
+  white-space: normal !important;
+  scroll-margin-block: 4px;
+}
+
+.systems summary[data-ordered] {
+  color: var(--tactical-warning);
+  outline: 1px solid currentColor;
+  outline-offset: -4px;
+}
+
+/* Keep short system orders beside the notebook on wide boards.
+   Expanded inventories and confirmations keep their own scroll space. */
+@container battle (width >= 900px) and (orientation: landscape) {
+  .battle
+    .controls
+    .crew:has(.systems:not(:empty, [hidden])):not(
+      :has(
+        .systems details[open],
+        [data-order-confirmation],
+        .systems > :nth-child(5),
+        .systems > :not([data-icon-order])
+      )
+    ) {
+    display: grid;
+    /* Leave 4px before the 92px camera pair. Only the name can shrink. */
+    max-width: calc(50cqw - var(--panel-left) - 50px);
+    grid-template-columns: minmax(0, max-content) max-content;
+    align-items: end;
+    gap: 0;
+    .captions,
+    .effectsRow {
+      grid-column: 1 / -1;
+      width: 100%;
+      contain: inline-size;
+    }
+    .unit {
+      grid-column: 1;
+      grid-row: 3;
+      width: auto;
+      gap: 0;
+    }
+    .systems [data-command-id] {
+      padding-inline: 4px;
+    }
+    :is(.unit button, .systems summary, .systems [data-command-id]) {
+      border-radius: 0;
+      --button-rim: inset 1px 0 var(--edge-box);
+    }
+    .unit button:first-child {
+      border-radius: var(--control-radius) 0 0 var(--control-radius);
+    }
+    .systems > :last-child [data-command-id],
+    .systems > details:last-child summary {
+      border-radius: 0 var(--control-radius) var(--control-radius) 0;
+    }
+    .unit .unitFocus {
+      border-radius: 0;
+      width: auto;
+      min-width: 136px;
+      padding-right: 24px;
+    }
+    .systems {
+      grid-column: 2;
+      grid-row: 3;
+      flex-direction: row;
+      gap: 0;
+      margin: 0;
+    }
+  }
 }

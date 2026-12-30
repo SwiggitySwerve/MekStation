@@ -142,6 +142,14 @@ it('uses the actual projection detail for terrain and weather without guessing w
   ).toBe('precipitation');
 });
 
+it('uses the round in the spoken label and the fallback tooltip, preserving steering', () => {
+  render(
+    <ShotReading symbol="other" value="+1" label="Can turn left this turn" />,
+  );
+  const chip = screen.getByRole('img', { name: 'Can turn left this round +1' });
+  expect(chip).toHaveAttribute('title', 'Can turn left this round');
+});
+
 it('keeps a readable fallback for extension modifiers and never treats a property name as a symbol', () => {
   for (const name of [
     // Saved replays may hold this line of a removed rule.

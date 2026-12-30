@@ -20,6 +20,7 @@ import { hex6ToRotationDeg } from '@/lib/battle-session/facingRules';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
+import { useSideLook } from '../battleSidesContext';
 import { FrontMarker, TorsoMarker, tokenFrontPoints } from './FrontMarker';
 import {
   DestroyedCrossOverlay,
@@ -59,6 +60,7 @@ export const ProtoMechToken = React.memo(function ProtoMechToken({
   token,
   eventState,
 }: ProtoMechTokenProps): React.ReactElement {
+  const { paint } = useSideLook(token.side);
   const isDestroyed = token.isDestroyed || eventState.destroyed;
   // protoCount / isGlider / hasMainGun are wired from
   // IProtoMechCombatState via the unitStateToToken adapter.
@@ -66,7 +68,7 @@ export const ProtoMechToken = React.memo(function ProtoMechToken({
   const isGlider = token.isGlider;
   const hasMainGun = token.hasMainGun;
 
-  const bodyColor = tokenSideBodyColor(token.side, isDestroyed);
+  const bodyColor = tokenSideBodyColor(paint, isDestroyed);
 
   const ringColor = selectionTargetRingColor(token);
 

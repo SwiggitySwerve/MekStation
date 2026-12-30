@@ -76,17 +76,17 @@ export interface IBodyRequest {
   readonly sectionLoss?: true;
 }
 
-export interface IDisplayModel {
-  readonly token: IMechToken;
+interface IResolvedRequest {
   readonly request: IBodyRequest;
-  readonly key: string;
+  /** Local ownership is a display fact, never part of the asset request. */
+  readonly own: boolean;
   /** Resolved omitted sections, canonical order; [] when intact. Not in `key`. */
   readonly omitted: readonly SectionId[];
 }
 
-interface IResolvedRequest {
-  readonly request: IBodyRequest;
-  readonly omitted: readonly SectionId[];
+export interface IDisplayModel extends IResolvedRequest {
+  readonly token: IMechToken;
+  readonly key: string;
 }
 
 function requestFor(
@@ -158,6 +158,7 @@ function requestFor(
           equipment,
         },
       },
+      own,
       omitted: disclosedLoss,
     };
   }
@@ -177,6 +178,7 @@ function requestFor(
         mountingArc,
       })),
     },
+    own,
     omitted: disclosedLoss,
   };
 }
@@ -196,12 +198,12 @@ export function displayModels(
       continue;
     const resolved = requestFor(token, roster);
     if (!resolved) continue;
-    const { request: facts, omitted } = resolved;
+    const { request: facts, own, omitted } = resolved;
     const id =
       !facts.custom && facts.weapons ? mechId(facts.reference) : undefined;
     const appearance = id ? choices?.get(id) : undefined;
     const request = appearance ? { ...facts, appearance } : facts;
-    out.push({ token, request, key: JSON.stringify(request), omitted });
+    out.push({ token, request, key: JSON.stringify(request), own, omitted });
   }
   return out;
 }

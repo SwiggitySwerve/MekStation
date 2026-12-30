@@ -186,8 +186,6 @@ const SIZE_SWITCHES = {
     'Stays: a phone cuts the unit lists short to keep the board clear, and they scroll.',
   [`${BATTLE}OrderCorner.module.css`]:
     'Stays: the choice of who moves first stands low on a phone, clear of the units.',
-  [`${BATTLE}BattleNotices.module.css`]:
-    'Stays: a message stands below the turn bar of a phone, where no rail is beside it.',
   [`${BATTLE}BattlePanels.module.css`]:
     'Stays: without rails a panel of a phone starts at the turn bar, and melee keeps a low drawer to leave the units in view.',
   [`${BATTLE}CompactBattle.module.css`]:
@@ -200,8 +198,6 @@ const SIZE_SWITCHES = {
     'Stays: hands the measured size to `useBattlePanels`, which gives the one answer.',
   [`${GAMEPLAY}GameplayLayout.mapPanel.tsx`]:
     'Stays: finds the battle around the map, not its size.',
-  [`${GAMEPLAY}HexMapDisplay/HexMapDisplay.markKey.tsx`]:
-    'Stays: finds the battle around the map key, not its size.',
   [`${GAMEPLAY}HexMapDisplay/HexMapDisplay.controls.tsx`]:
     'Stays: the camera tools fold into the menu where a rail has no room.',
   [`${GAMEPLAY}HexMapDisplay/HexMapDisplay.state.tsx`]:
@@ -212,14 +208,10 @@ const SIZE_SWITCHES = {
     'Stays: the moves must be in view between the corner controls.',
   [`${GAMEPLAY}HexMapDisplay/useMapInteraction.fitInsets.ts`]:
     'Stays: the moves must be in view between the corner controls.',
-  [`${GAMEPLAY}PhysicalAttackPanel.preview.tsx`]:
-    'Stays: on a phone the preview opens out of view and takes the focus.',
   [`${GAMEPLAY}help/HotkeyHelpOverlay.tsx`]:
     'Stays: the help says where the speeds are, and that place differs.',
   [`${SHOOTING}ShootingControls.tsx`]:
-    "Stays: a phone shows the shot's details in the panel.",
-  'src/components/shared/Toast.tsx':
-    'Stays: a message moves clear of the turn bar of a battle.',
+    'Stays: Edit Facing moves into the tools menu when the rail folds.',
 };
 
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -251,8 +243,8 @@ function sheetsIn(root, dir) {
 }
 
 /**
- * Collects what each file does. `visit` takes a component or module with its
- * comments blanked; `finish` reads the style sheets and the lists.
+ * Collects what each file does. `visit` takes a component or module and
+ * reads it with its comments blanked; `finish` reads the style sheets and the lists.
  */
 export function openBattleControlOwner(root, report) {
   const add = (file, line, message) =>
@@ -299,8 +291,9 @@ export function openBattleControlOwner(root, report) {
   }
 
   return {
-    visit(file, code) {
+    visit(file, readCode) {
       if (!file.startsWith('src/')) return;
+      const code = readCode();
       checkGlass(file, code);
       checkSize(file, code);
       if (file.endsWith('.tsx')) checkBuilds(file, code);

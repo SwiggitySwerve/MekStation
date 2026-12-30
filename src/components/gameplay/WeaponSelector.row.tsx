@@ -55,7 +55,7 @@ function WeaponRow({
 
   return (
     <li
-      className={`bg-surface-base border-border-theme-subtle flex flex-col gap-1 rounded border p-2 ${
+      className={`bg-surface-base border-edge-press rounded-tag flex flex-col gap-1 border p-2 ${
         disabled && !automatic ? 'opacity-60' : ''
       }`}
       data-testid={`weapon-row-${weapon.id}`}
@@ -70,14 +70,14 @@ function WeaponRow({
           className="h-4 w-4"
           data-testid={`weapon-checkbox-${weapon.id}`}
         />
-        <span className="text-text-theme-primary flex-1 text-sm font-medium">
+        <span className="text-text-theme-primary flex-1 text-sm font-normal">
           {weapon.name}
         </span>
         <span className="text-text-theme-muted text-xs">
           <HeatSign /> {weapon.heat}
         </span>
       </label>
-      <div className="ml-6 flex flex-wrap items-center gap-1.5">
+      <div className="ml-6 flex flex-wrap items-center gap-1">
         {sheets ? (
           <span className="text-text-theme-muted text-xs">Range: {sheets}</span>
         ) : (
@@ -108,7 +108,7 @@ function WeaponRow({
         )}
         {ammoRemaining >= 0 && (
           <span
-            className="text-text-theme-muted bg-surface-base rounded px-1.5 py-0.5 text-xs"
+            className="text-text-theme-muted bg-surface-base rounded-tag px-2 py-0.5 text-xs"
             data-testid={`ammo-remaining-${weapon.id}`}
           >
             Ammo: {ammoRemaining}

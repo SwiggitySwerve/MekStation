@@ -194,13 +194,13 @@ export function GameplayLobbyPanel({
                   )
                 }
                 options={[
-                  { value: 'player', label: 'Player (blue)' },
-                  { value: 'opponent', label: 'Opponent (red)' },
+                  { value: 'player', label: 'Player' },
+                  { value: 'opponent', label: 'Opponent' },
                 ]}
               />
               <p className="text-text-theme-muted mt-1 text-xs">
                 Guest will play as{' '}
-                {hostSide === 'player' ? 'Opponent (red)' : 'Player (blue)'}.
+                {hostSide === 'player' ? 'Opponent' : 'Player'}.
               </p>
             </div>
           </div>

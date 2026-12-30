@@ -9,7 +9,7 @@ import {
   structureLocationOf,
 } from '@/utils/gameplay/gmDamageRules';
 
-import { ChoiceField, NumberField, whole } from './TacticalActionDock.gmFields';
+import { ChoiceField, NumberField, whole } from '../compactBattle/BattleFields';
 
 /**
  * Armor and structure at one location; nothing for a unit without them. A
@@ -53,6 +53,7 @@ export function DamageEntry({
         label="Troopers"
         min={1}
         value={fields.structure}
+        before={at(fields.location).structure}
         onEdit={editStructure}
       />
     );
@@ -73,6 +74,7 @@ export function DamageEntry({
         label="Armor"
         min={0}
         value={fields.armor}
+        before={at(fields.location).armor}
         onEdit={(armor) => edit({ ...fields, armor })}
       />
       {kind === 'squad' ? (
@@ -99,6 +101,7 @@ export function DamageEntry({
           label={kind === 'aero' ? 'Structural Integrity' : 'Structure'}
           min={0}
           value={fields.structure}
+          before={at(fields.location).structure}
           onEdit={editStructure}
         />
       )}

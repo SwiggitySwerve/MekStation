@@ -5,98 +5,56 @@
 import Link from 'next/link';
 import React from 'react';
 
-import type { GameSide, IGameSession } from '@/types/gameplay';
+import type { BoardResult } from '@/components/gameplay/post-battle/battleResultBanner';
+import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
-import {
-  battleEndKind,
-  battleResultBanner,
-} from '@/components/gameplay/post-battle/battleResultBanner';
-import {
-  lobbySideName,
-  type LobbySideNames,
-} from '@/components/gameplay/sideLook';
+import { battleActionClass } from '@/components/gameplay/compactBattle/BattleWindow';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { buttonClasses } from '@/components/ui/Button';
 import { KindSign } from '@/components/ui/LogKind';
 import { isAtHomeDoor } from '@/utils/browserPage';
-import { battleSides } from '@/utils/gameplay/battleSides';
-import {
-  battleEndLabel,
-  type IPostBattleReport,
-} from '@/utils/gameplay/postBattleReport';
 
 export const GUEST_EXIT = 'You can close this tab.';
 
 export function MatchResult({
-  session,
+  sessionId,
   side,
-  sideNames,
+  result,
   homeGuest = isAtHomeDoor(),
-  overBoard = false,
 }: {
-  readonly session: IGameSession;
-  readonly homeGuest?: boolean;
-  /** Null for somebody who only watched. */
+  readonly sessionId: string;
   readonly side: GameSide | null;
-  readonly sideNames: LobbySideNames;
-  /** A small card on the finished board, which stays open for a look back. */
-  readonly overBoard?: boolean;
-}): React.ReactElement | null {
-  const { result: end, turn } = session.currentState;
-  if (!end) return null;
-  const { winner } = end;
-  const reason = end.reason as IPostBattleReport['reason'];
-  // A watcher reads it from the winner's side.
-  const banner = battleResultBanner(
-    winner,
-    side ?? (winner === 'draw' ? undefined : winner),
-  );
-  const why = battleEndLabel(
-    { winner, reason, units: session.units, log: session.events },
-    banner.result,
-  );
+  readonly result: BoardResult;
+  readonly homeGuest?: boolean;
+}): React.ReactElement {
+  const replay = `/replay-library?replay=${encodeURIComponent(sessionId)}`;
   return (
-    <div
-      data-testid="match-result"
-      data-battle-result={overBoard || undefined}
-      className={`flex flex-col items-center text-center ${
-        overBoard
-          ? 'bg-tactical-surface mx-auto w-fit rounded-md px-4 py-2'
-          : ''
-      }`}
-    >
-      <h2
-        className={`${overBoard ? 'text-lg' : 'text-3xl'} font-black tracking-tight ${side || winner === 'draw' ? banner.color : 'text-text-theme-primary'}`}
-      >
-        {side || winner === 'draw' ? banner.label : 'Battle Over'}
-      </h2>
-      {/* On the board the phase already names the winning side and round. */}
-      {!overBoard && winner !== 'draw' && (
-        <p className="text-text-theme-primary mt-1 text-base font-semibold">
-          <KindSign kind="victory" word="" />{' '}
-          {lobbySideName(winner, battleSides(session.units), sideNames)} Wins
-        </p>
-      )}
-      <p className="text-text-theme-secondary mt-1 text-sm">
-        <KindSign kind={battleEndKind(why, reason, banner.result)} word="" />{' '}
-        {why}
-        {!overBoard && (
-          <>
-            {' '}
-            &middot; <KindSign kind="turns" word="" /> Turn {turn}
-          </>
-        )}
+    <div data-testid="match-result" data-battle-result data-map-fit-inset>
+      <h2 className="sr-only">{result.heading}</h2>
+      <p>
+        <KindSign kind={result.kind} word="" /> {result.reason}
       </p>
       {homeGuest ? (
-        <p className="text-text-theme-primary mt-1 text-sm">{GUEST_EXIT}</p>
+        <p>{GUEST_EXIT}</p>
       ) : (
         <Link
-          href={`/replay-library?replay=${encodeURIComponent(session.id)}`}
+          // Pass the known seat only on this client transition. A copied
+          // address has no viewer and opens with the spectator palette.
+          href={
+            side
+              ? {
+                  pathname: '/replay-library',
+                  query: { replay: sessionId, viewpoint: side },
+                }
+              : replay
+          }
+          as={replay}
           prefetch={false}
-          className={`${overBoard ? 'mt-2' : 'mt-5'} ${buttonClasses(overBoard ? 'primary' : 'secondary')}`}
+          className={battleActionClass}
+          data-battle-action="primary"
+          title="Watch Replay"
+          aria-label="Watch Replay"
         >
-          <AppIcon name="play" size="inline" aria-hidden="true" />
-          Watch Replay
+          <AppIcon name="replay" size="control" />
         </Link>
       )}
     </div>

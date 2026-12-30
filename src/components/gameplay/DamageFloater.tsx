@@ -11,9 +11,8 @@
  *   over 1200ms (so the player can read the number).
  * - Multi-hit attacks (cluster weapons) stack with a 50ms stagger so
  *   the numbers fan upward instead of overlapping.
- * - Structure damage uses a darker red/orange variant; armor damage
- *   uses a brighter red — both render with bold weight + a white outline
- *   for legibility on any map tile color (task 9.4).
+ * - A dark stroke keeps red armor and orange structure damage readable
+ *   against both terrain and bright movement bands.
  * - `pointer-events="none"` so the floater never blocks token clicks.
  *
  * The component owns a small ref-based queue: each new entry pushed
@@ -31,6 +30,15 @@ import React, {
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 
 import { usePastEvents } from './effects/pastEvents';
+import {
+  ScreenSizedOverlay,
+  useOverlayTabletopProjection,
+} from './HexMapDisplay/Overlays.tabletopAnchor';
+import {
+  damageColor,
+  PublishTagFeedback,
+  useTagFeedback,
+} from './tabletop/TagFeedback';
 
 export interface DamageFloaterEntry {
   /** Unique id for React key reconciliation */
@@ -38,8 +46,7 @@ export interface DamageFloaterEntry {
   /** Damage amount (rendered as `-${amount}`) */
   readonly amount: number;
   /**
-   * Variant: 'armor' (brighter red) vs 'structure' (darker
-   * red/orange) so the player can distinguish at a glance which kind
+   * Variant: 'armor' (red) vs 'structure' (orange) so the player can distinguish at a glance which kind
    * of damage just landed.
    */
   readonly variant?: 'armor' | 'structure';
@@ -48,6 +55,10 @@ export interface DamageFloaterEntry {
 }
 
 export interface DamageFloaterProps {
+  readonly unitId?: string;
+  readonly killed?: boolean;
+  readonly shutdown?: boolean;
+  readonly unconscious?: boolean;
   /**
    * Ordered list of damage entries to animate. New entries are
    * detected by id (set difference) and animated; entries that
@@ -93,6 +104,37 @@ const LINE_PX = 15;
 const LINES_PER_COLUMN = 4;
 const COLUMN_PX = 52;
 
+// Computer turns resolve a whole volley in one render. Keep simultaneous
+// totals on their own unit, with the individual hits in the battle record.
+export const ComputerDamageContext = createContext(false);
+
+export function useDamageMode(): {
+  readonly playhead: string | null;
+  readonly watching: boolean;
+} {
+  const computer = useContext(ComputerDamageContext);
+  const playhead = useContext(DamagePlayheadContext);
+  return { playhead, watching: computer || playhead !== null };
+}
+
+function damageLabel(hit: DamageFloaterEntry): string {
+  return hit.location ? `-${hit.amount} ${hit.location}` : `-${hit.amount}`;
+}
+
+function totalDamage(active: readonly ActiveFloater[]): DamageFloaterEntry {
+  const first = active[0].entry;
+  return {
+    id: first.id,
+    amount: active.reduce((sum, { entry }) => sum + entry.amount, 0),
+    variant: active.some(({ entry }) => entry.variant === 'structure')
+      ? 'structure'
+      : 'armor',
+    location: active.every(({ entry }) => entry.location === first.location)
+      ? first.location
+      : undefined,
+  };
+}
+
 interface ActiveFloater {
   readonly entry: DamageFloaterEntry;
   /** Place in the stack; a number keeps it until it fades. */
@@ -102,11 +144,17 @@ interface ActiveFloater {
 export function DamageFloater({
   entries,
   nameTagAbove = false,
+  unitId,
+  killed = false,
+  shutdown = false,
+  unconscious = false,
 }: DamageFloaterProps): React.ReactElement | null {
   // SMIL ignores prefers-reduced-motion, so the rise/fade is gated here; the
   // number still shows, static, for the same dwell.
   const reducedMotion = usePrefersReducedMotion();
-  const playhead = useContext(DamagePlayheadContext);
+  const { playhead, watching } = useDamageMode();
+  const tagged = useContext(PublishTagFeedback) !== null;
+  const combine = watching || tagged;
   const [floaters, setFloaters] = useState<readonly ActiveFloater[]>([]);
   const isPast = usePastEvents();
   // Null until the first run, which takes over the hits already drawn. So does
@@ -136,6 +184,26 @@ export function DamageFloater({
     // Forget hits the playhead moved off, so reaching them again shows them.
     seen.current = { ids: new Set(eligible.map(({ id }) => id)), isPast };
 
+    if (combine) {
+      // Retain individual ids until expiry, so a rewind can subtract exactly
+      // the undone hits. A replay only ever displays the event at its cursor.
+      const ids = seen.current.ids;
+      const batch = fresh.map((entry) => ({ entry, slot: 0 }));
+      setFloaters((current) => {
+        const kept = current.filter(({ entry }) => ids.has(entry.id));
+        if (!fresh.length && kept.length === current.length) return current;
+        return [...kept, ...batch];
+      });
+      if (fresh.length)
+        later(
+          () =>
+            setFloaters((current) =>
+              current.filter((floater) => !batch.includes(floater)),
+            ),
+          FLOAT_MS,
+        );
+      return;
+    }
     fresh.forEach((entry, index) =>
       later(() => {
         setFloaters((current) => {
@@ -153,7 +221,7 @@ export function DamageFloater({
         );
       }, index * STAGGER_MS),
     );
-  }, [entries, isPast, playhead]);
+  }, [entries, isPast, playhead, combine]);
 
   useEffect(
     () => () => {
@@ -165,74 +233,100 @@ export function DamageFloater({
   );
 
   // A rewind can undo a hit whose number is still up.
-  const active = floaters.filter((floater) =>
-    entries.some((entry) => entry.id === floater.entry.id),
+  const remaining = floaters.filter(
+    ({ entry }) =>
+      (playhead === null || entry.id === playhead) &&
+      entries.some((hit) => hit.id === entry.id),
   );
-  if (active.length === 0) {
+  const total =
+    combine && remaining.length ? totalDamage(remaining) : undefined;
+  const onPlate = useTagFeedback(unitId, {
+    damage: total ? damageLabel(total) : '',
+    structure: total?.variant === 'structure',
+    killed,
+    shutdown,
+    unconscious,
+  });
+  const active = total ? [{ entry: total, slot: 0 }] : remaining;
+  if (onPlate || active.length === 0) {
     return null;
   }
 
   return (
-    <g
-      data-testid="damage-floater"
-      data-floater-count={active.length}
-      pointerEvents="none"
-      aria-hidden="true"
-    >
-      {active.map(({ entry: floater, slot }) => {
-        // Brighter red for armor, darker orange/red for structure.
-        const fill = floater.variant === 'structure' ? '#ea580c' : '#dc2626';
-        const { x, y } = stackOffset(slot);
-        const startY = nameTagAbove ? START_Y_BELOW + y : START_Y - y;
-        return (
-          <g
-            key={floater.id}
-            data-testid="damage-floater-entry"
-            data-variant={floater.variant ?? 'armor'}
-            data-location={floater.location}
-            data-reduced-motion={reducedMotion ? 'true' : undefined}
-            pointerEvents="none"
-          >
-            <text
-              x={x}
-              y={startY}
-              textAnchor="middle"
-              fontSize={14}
-              fontWeight="bold"
-              fill={fill}
-              // Outline for legibility on any tile color (task 9.4): SVG
-              // `filter` is not universally supported for tests.
-              stroke="#ffffff"
-              strokeWidth={0.6}
-              paintOrder="stroke"
-              pointerEvents="none"
-            >
-              {floater.location
-                ? `-${floater.amount} ${floater.location}`
-                : `-${floater.amount}`}
-              {!reducedMotion && (
-                <>
-                  <animate
-                    attributeName="y"
-                    from={startY}
-                    to={startY - RISE_PX}
-                    dur={`${FLOAT_MS}ms`}
-                    fill="freeze"
-                  />
-                  <animate
-                    attributeName="opacity"
-                    from={1}
-                    to={0}
-                    dur={`${FLOAT_MS}ms`}
-                    fill="freeze"
-                  />
-                </>
-              )}
-            </text>
-          </g>
-        );
-      })}
-    </g>
+    <DamageReadout>
+      {
+        <g
+          data-testid="damage-floater"
+          data-floater-count={active.length}
+          pointerEvents="none"
+          aria-hidden="true"
+        >
+          {active.map(({ entry: floater, slot }) => {
+            const fill = damageColor(floater.variant === 'structure');
+            const { x, y } = stackOffset(slot);
+            const startY = nameTagAbove ? START_Y_BELOW + y : START_Y - y;
+            return (
+              <g
+                key={floater.id}
+                data-testid="damage-floater-entry"
+                data-variant={floater.variant ?? 'armor'}
+                data-location={floater.location}
+                data-reduced-motion={reducedMotion ? 'true' : undefined}
+                pointerEvents="none"
+              >
+                <text
+                  x={x}
+                  y={startY}
+                  textAnchor="middle"
+                  fontSize={14}
+                  fontWeight="bold"
+                  fill={fill}
+                  // Outline for legibility on any tile color (task 9.4): SVG
+                  // `filter` is not universally supported for tests.
+                  stroke="#181a1d"
+                  strokeLinejoin="round"
+                  strokeWidth={4}
+                  paintOrder="stroke"
+                  pointerEvents="none"
+                >
+                  {damageLabel(floater)}
+                  {!reducedMotion && (
+                    <>
+                      <animate
+                        attributeName="y"
+                        from={startY}
+                        to={startY - RISE_PX}
+                        dur={`${FLOAT_MS}ms`}
+                        fill="freeze"
+                      />
+                      <animate
+                        attributeName="opacity"
+                        from={1}
+                        to={0}
+                        dur={`${FLOAT_MS}ms`}
+                        fill="freeze"
+                      />
+                    </>
+                  )}
+                </text>
+              </g>
+            );
+          })}
+        </g>
+      }
+    </DamageReadout>
+  );
+}
+
+/** Subscribe to the camera only while numbers are on screen. */
+function DamageReadout({
+  children,
+}: React.PropsWithChildren): React.ReactElement {
+  const projection = useOverlayTabletopProjection();
+  return (
+    <ScreenSizedOverlay projection={projection} anchor={{ x: 0, y: 0 }}>
+      {() => children}
+    </ScreenSizedOverlay>
   );
 }
 

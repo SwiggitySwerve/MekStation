@@ -371,7 +371,20 @@ describe('Orbit sculpt batch', () => {
   });
 
   it("paints each material run in the unit's palette colour", () => {
-    const batch = mergeSculpts([placement('a', { x: 0, y: 0, z: 0 })]);
+    const placed = placement('a', { x: 0, y: 0, z: 0 });
+    const batch = mergeSculpts([placed]);
+    const retrimmed = mergeSculpts([
+      {
+        ...placed,
+        colour: (m) =>
+          m === MechPartMaterial.Trim ? [1, 0, 0] : placed.colour(m),
+      },
+    ]);
+    const before = batch.buckets[SculptBucket.Painted];
+    const after = retrimmed.buckets[SculptBucket.Painted];
+    expect(after.colours).not.toEqual(before.colours);
+    expect(after.positions).toEqual(before.positions);
+    expect(after.indices).toEqual(before.indices);
     const glow = batch.buckets[SculptBucket.Glow];
     expect(Array.from(glow.colours.slice(0, 3))).toEqual(
       MATERIAL_RGB[MechPartMaterial.Eye].map((v) => Math.fround(v)),
@@ -485,6 +498,11 @@ describe('Orbit sculpt selection', () => {
       ...base,
       palette: { ...MATERIAL_HEX, [MechPartMaterial.Armor]: '#333333' },
     });
+    const retrimmed = select(token('mech', 'mech'), {
+      ...base,
+      palette: { ...MATERIAL_HEX, [MechPartMaterial.Trim]: '#ff0000' },
+    });
+    expect(sameSculptedTokens(before, retrimmed)).toBe(false);
     const refitted = select(token('mech', 'mech'), {
       ...base,
       parts: [...FIGURE],

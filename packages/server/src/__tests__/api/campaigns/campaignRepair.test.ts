@@ -5,6 +5,7 @@
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { expect as jestExpect } from '@jest/globals';
 import { createMocks, type Body } from 'node-mocks-http';
 import fs from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -93,6 +94,13 @@ jest.mock('@/lib/multiplayer/server/CampaignHostRegistry', () => ({
 jest.mock('@/lib/multiplayer/server/getDefaultMatchStore', () => ({
   getDefaultMatchStore: () => ({ listMatches: mockMatches }),
 }));
+
+// Jest compares two Buffers key by key, one recursive call per byte, and most
+// tests here compare every stored save. Buffer.equals compares the same bytes.
+jestExpect.addEqualityTesters([
+  (a: unknown, b: unknown) =>
+    Buffer.isBuffer(a) && Buffer.isBuffer(b) ? a.equals(b) : undefined,
+]);
 
 const ID = 'damaged';
 let folder: string;

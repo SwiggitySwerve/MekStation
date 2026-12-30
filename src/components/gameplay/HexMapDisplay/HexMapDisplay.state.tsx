@@ -109,10 +109,34 @@ export function useHexMapDisplayState({
   // The round battle controls can stay the same size across activations.
   // Refit once when the mover's choices arrive.
   const overviewId = movementRange.length ? overviewMoverId(compact) : null;
+  const openingCommand =
+    compact?.phone &&
+    compact.serverMode &&
+    !spectator &&
+    !compact.gmTools &&
+    !compact.finished &&
+    (overviewId ||
+      combatState?.phase === GamePhase.Initiative ||
+      combatState?.phase === GamePhase.Movement);
+  const commandedBy = compact?.commandedBy;
   const cameraFitHexes = useMemo(
     () =>
-      overviewHexes(suppliedTokens, movementRange, !!edgeControls, overviewId),
-    [suppliedTokens, edgeControls, overviewId, movementRange],
+      overviewHexes(
+        suppliedTokens,
+        movementRange,
+        !!edgeControls,
+        overviewId,
+        openingCommand ? { side: friendlySide, commandedBy } : undefined,
+      ),
+    [
+      suppliedTokens,
+      edgeControls,
+      overviewId,
+      movementRange,
+      openingCommand,
+      friendlySide,
+      commandedBy,
+    ],
   );
   const focusId = compact?.focusedId ?? null;
   const focusSide = spectator ? null : friendlySide;
@@ -148,13 +172,16 @@ export function useHexMapDisplayState({
           ? boardFrame
           : 'standard',
       phone: compact?.phone,
-      around: compact?.phone && compact.turning,
+      around: compact?.phone && compact.padInPlace,
       focusId: focusHexes.length ? focusId : null,
       defaultFrameKey: defaultFrameKey ?? overviewId,
       trackControls: Boolean(edgeControls || compact),
       holdFitInsets: holdFrame,
       fitActivation: compact?.shooting?.fitKey,
       initialFiringArcs,
+      automaticArcs:
+        combatState?.phase !== GamePhase.Heat &&
+        combatState?.phase !== GamePhase.End,
     },
   );
   const projectionTransform = getMapProjectionTransform(

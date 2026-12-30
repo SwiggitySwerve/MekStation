@@ -11,6 +11,7 @@ import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProj
 import type { IMovementUsed } from '../overlays/waypointBadge';
 import type { IsometricTerrainOccluderInfo } from './projection';
 
+import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { CombatDetailRows } from './HexMapDisplay.combatDetailRows';
 import { CombatTargetingContextRows } from './HexMapDisplay.combatTargetingContext';
 import { CombinedTacticalHoverTooltip } from './HexMapDisplay.combinedTooltip';
@@ -177,7 +178,7 @@ function UnreachableHoverTooltip({
 }): React.ReactElement {
   return (
     <div
-      className="bg-surface-deep/90 text-text-theme-primary rounded-tag pointer-events-none absolute top-2 left-1/2 max-w-[260px] -translate-x-1/2 px-2 py-1 text-xs font-medium shadow"
+      className={`${battleWindowClass} text-tactical-text-strong pointer-events-none absolute top-2 left-1/2 max-w-[260px] -translate-x-1/2 px-2 py-1 text-xs font-normal`}
       data-testid="hex-unreachable-tooltip"
       role="tooltip"
     >
@@ -208,7 +209,7 @@ function MovementHoverTooltip({
 
   return (
     <div
-      className="bg-surface-deep/90 text-text-theme-primary rounded-tag pointer-events-none absolute top-2 left-1/2 max-w-[300px] -translate-x-1/2 px-3 py-2 text-xs shadow"
+      className={`${battleWindowClass} text-tactical-text-strong pointer-events-none absolute top-2 left-1/2 max-w-[300px] -translate-x-1/2 px-3 py-2 text-xs`}
       data-testid="hex-movement-tooltip"
       role="tooltip"
     >
@@ -264,7 +265,7 @@ function CombatHoverTooltip({
 
   return (
     <div
-      className="bg-surface-deep/90 text-text-theme-primary rounded-tag pointer-events-none absolute top-2 left-1/2 max-w-[300px] -translate-x-1/2 px-3 py-2 text-xs shadow"
+      className={`${battleWindowClass} text-tactical-text-strong pointer-events-none absolute top-2 left-1/2 max-w-[300px] -translate-x-1/2 px-3 py-2 text-xs`}
       data-testid="hex-combat-tooltip"
       role="tooltip"
     >

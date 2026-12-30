@@ -65,6 +65,26 @@ it('puts every order button in the one grid', () => {
   }
 });
 
+it('keeps the Heat action on glass while a correction owns the primary action', () => {
+  const heat =
+    ".battle[data-correcting] .advance:has([data-icon-name='flame'])";
+  expect(value('.advance', 'background', '', corner)).toBe(
+    'var(--tactical-primary)',
+  );
+  expect(value(heat, 'background', '', corner)).toBe('none');
+  expect(
+    value(
+      ".frame[data-correcting] [data-testid='sp-advance-phase-button']:has([data-icon-name='flame'])",
+      'background',
+      '',
+      shared,
+    ),
+  ).toBe('var(--tool-glass)');
+  expect(value(heat + ' button', 'color', '', corner)).toBe(
+    'var(--tactical-text-strong)',
+  );
+});
+
 it('keeps Undo in the bottom row beside the main order, away from the pad', () => {
   for (const grid of [areas(), areas(portrait)]) {
     const last = grid.at(-1)!;
@@ -91,12 +111,58 @@ it('sets Pass apart from Hold in the row and in the column', () => {
   expect(value('.passTurn', 'margin-inline-end', '', corner)).toBe('8px');
   expect(
     value(
-      '.corner[data-moving] > :is(.passTurn, .commitSlot:not([data-round-commit]))',
+      '.corner[data-moving] > .passTurn',
       'margin-block-start',
       portrait,
       corner,
     ),
   ).toBe('8px');
+});
+
+it('leaves the last row and wide speed line in place before a draft', () => {
+  const reserved = '.corner[data-settled]:not([data-wide])';
+  expect(value(reserved, '--commit-row', '', corner)).toBe(
+    'minmax(var(--tool-step), auto)',
+  );
+  expect(value('.corner', 'grid-template', portrait, corner)).toContain(
+    "'undo main' var(--commit-row, auto)",
+  );
+  expect(
+    value(
+      '[data-wide] > .strip',
+      'min-height',
+      'battle (orientation: landscape)',
+    ),
+  ).toBe('calc(44px + var(--tool-step))');
+});
+
+it('keeps Undo and Lock In available when a phone panel replaces the pad', () => {
+  const style = document.createElement('style');
+  corner.walkRules((rule) => {
+    if (rule.selector.includes('[data-away]')) style.append(rule.toString());
+  });
+  const frame = document.createElement('div');
+  frame.className = 'corner';
+  frame.innerHTML = `
+    <button class="takeBack"></button>
+    <div class="commitSlot"><button></button></div>
+    <div class="facing"><button></button></div>
+    <button class="opener"></button>`;
+  document.body.append(style, frame);
+  try {
+    const visibility = () =>
+      Array.from(
+        frame.querySelectorAll('button'),
+        (button) => getComputedStyle(button).visibility,
+      );
+    frame.dataset.away = 'true';
+    expect(visibility()).toEqual(['visible', 'visible', 'hidden', 'hidden']);
+    delete frame.dataset.away;
+    expect(visibility()).toEqual(Array(4).fill('visible'));
+  } finally {
+    frame.remove();
+    style.remove();
+  }
 });
 
 it('gives each order a whole 44px square to touch', () => {
@@ -114,12 +180,19 @@ it('gives each order a whole 44px square to touch', () => {
 });
 
 it('gives the words of a wait their own width, on a wide board as well', () => {
-  const wait = ".corner .advance [role='status'] button";
-  expect(value(wait, 'width', '', corner)).toBe('auto');
-  // As specific as the rule that makes the yellow button wide, and later.
-  const sheet = corner.toString();
-  expect(sheet.indexOf(wait)).toBeGreaterThan(
-    sheet.indexOf('.corner[data-wide] :is(.commitSlot, .advance) button'),
+  const bar = read('TurnBar.module.css');
+  const wait = '.controls .turnRow .waiting button';
+  expect(value(wait, 'max-width', '', bar)).toBe('100%');
+  expect(value(wait, 'white-space', '', bar)).toBe('nowrap');
+  expect(value(wait, 'opacity', '', bar)).toBe('1');
+});
+
+it('centers the shared turn marker without drawing a second one on the button', () => {
+  const bar = read('TurnBar.module.css');
+  expect(value('.waiting button::after', 'content', '', bar)).toBeUndefined();
+  expect(value('.waiting[data-side]', 'align-items', '', bar)).toBe('center');
+  expect(value('.waiting[data-side]', 'grid-template-columns', '', bar)).toBe(
+    'auto minmax(0, 1fr)',
   );
 });
 

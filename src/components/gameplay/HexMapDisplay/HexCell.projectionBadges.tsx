@@ -113,6 +113,7 @@ export type ProjectionBadgeFacts = Partial<
   Pick<
     ITacticalMapHexProjection,
     | 'status'
+    | 'movementStatus'
     | 'combatStatus'
     | 'movementCostStatus'
     | 'movementHazardStatus'
@@ -124,6 +125,7 @@ export type ProjectionBadgeFacts = Partial<
 export function projectionBadgeLayout(
   {
     status,
+    movementStatus,
     combatStatus,
     movementCostStatus,
     movementHazardStatus,
@@ -141,12 +143,14 @@ export function projectionBadgeLayout(
     sourceReferences,
   );
   if (!label || (compact && (label === 'CST' || label === 'RNG'))) return null;
+  const blockedMove = movementStatus === 'blocked';
+  const width = Math.max(28, label.length * 6 + 10);
   return {
     label,
     rect: {
-      x: x - 40,
-      y: y - 21,
-      width: Math.max(28, label.length * 6 + 10),
+      x: x - (blockedMove ? width / 2 : 40),
+      y: y - (blockedMove ? 13 : 21),
+      width,
       height: 12,
     },
   };

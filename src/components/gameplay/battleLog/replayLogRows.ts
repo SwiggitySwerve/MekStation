@@ -78,6 +78,7 @@ import { recordedUnits, shotReasons } from './replayLogReasons';
 import { equipmentOrderSign, systemRowParts } from './replayLogSystemRows';
 import { aftermathRow, moveRowParts } from './replayMoveRows';
 import { replayShotSentence } from './replayShotSentence';
+import { logEndReason, turnLabel } from './roundLabel';
 
 export interface IReplayLogUnit {
   readonly id?: string;
@@ -127,8 +128,7 @@ const MELEE_SIGNS: Readonly<Partial<Record<string, AppIconName>>> = {
   'break-grapple': 'grapple',
 };
 
-export const turnLabel = (turn: number): string =>
-  turn === 0 ? 'Deployment' : `Turn ${turn}`;
+export { turnLabel };
 
 export interface IReplayLogTurn {
   readonly turn: number;
@@ -256,8 +256,6 @@ function rowParts(
   const unit = (id: unknown) => unitAt(units, id);
 
   switch (event.type) {
-    case GameEventType.GameCreated:
-      return { icon: 'status', text: 'Forces deployed' };
     case GameEventType.InitiativeRolled: {
       const roll = event.payload as IInitiativeRolledPayload;
       if (roll.sideRolls)
@@ -471,7 +469,7 @@ function rowParts(
       return {
         icon: 'status',
         text: `Game ended · ${battleOutcomeLabel(winner, recordedSides(events))}`,
-        result: reason.replace(/_/g, ' '),
+        result: logEndReason(reason),
       };
     }
     case GameEventType.CriticalHitResolved: {

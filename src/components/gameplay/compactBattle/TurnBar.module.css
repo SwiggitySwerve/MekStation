@@ -13,21 +13,208 @@
   border: 0;
   box-shadow: none;
   border-radius: 4px;
-  background: var(--tactical-surface);
+  background: none;
   padding: 2px 8px;
   pointer-events: none;
 }
-/* The result of a finished battle stands on glass of its own. */
-.pill {
-  composes: glass from './BattleButton.module.css';
+.roundWindow {
+  align-self: center;
+  flex: none;
+  width: max-content;
+  max-width: calc(100% - var(--round-clearance, 104px));
+  pointer-events: auto;
+  z-index: 2;
+  margin-block: 8px;
 }
-/* During play the bar is one flat 28px line at every size: the round and
-   phase, the count of units left and, on a phone, the menu. The controls keep
-   their 44px targets centred on it. The line is a part of its own, because
-   glass on the row would hold the tool rail, which stands on the board. */
+.battle[data-finished] .roundWindow[data-expanded] {
+  width: min(var(--round-width, 17rem), 100%);
+}
+/* A notice can wrap, but must not squeeze the waiting player's controls. */
+.roundBody > [data-map-label-inset] {
+  max-width: var(--round-width, 17rem);
+}
+.roundBody [data-battle-message='blocked'] {
+  font-size: 12px;
+  gap: 4px;
+}
+/* Keep a decision and its two taps in one message row on a short phone. */
+.roundBody [data-battle-message='blocked'] [data-order-confirmation] {
+  font: inherit;
+  padding-inline: 0;
+}
+.roundBody
+  [data-battle-message='blocked']
+  [data-order-confirmation]
+  > div:first-child {
+  flex-basis: 7rem;
+}
+.roundBody [data-testid='phase-change-announcer'] {
+  font-size: 12px;
+  justify-content: center;
+  padding: 0;
+  line-height: 14px;
+  font-weight: 400;
+  pointer-events: none;
+}
+/* The first mover borrows the phase line, without shifting the map or the
+   menu. Other messages retain their own space and priority. */
+.roundWindow:has(li:not([hidden]) [data-testid='phase-change-announcer']) {
+  position: relative;
+  /* The current actor takes precedence over the transient first-mover text. */
+  .turnRow:has(.waiting) + .roundBody > [data-map-label-inset],
+  .turnRow:not(:has(.waiting)) :is(.status, .pending) > :is(span, strong, svg),
+  .turnRow:not(:has(.waiting)) > .pendingSlot::before {
+    opacity: 0;
+  }
+  .roundBody > [data-map-label-inset] {
+    position: absolute;
+    inset: 0 45px 0 0;
+    width: auto;
+    border: 0;
+    pointer-events: none;
+  }
+}
+.roundBody {
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: min(40cqh, 22rem);
+}
+.roundFlyout {
+  composes: roundBody;
+  composes: glass from './BattleButton.module.css';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  translate: -50% 0;
+  width: min(
+    var(--round-width, 17rem),
+    100cqw - var(--panel-left) - var(--panel-right)
+  );
+}
+.roundWindow[data-split-glass] {
+  position: relative;
+  padding-bottom: 8px;
+}
+@container battle (height < 400px) and (orientation: landscape) {
+  .roundFlyout {
+    left: auto;
+    right: 0;
+    translate: none;
+    border-top-right-radius: 0;
+  }
+}
+.roundWindow[data-expanded] .roundBody {
+  max-height: min(38cqh, 22rem);
+}
+/* A longer side list can use the additional space on tablets. */
+@container battle (width >= 768px) and (height >= 720px) {
+  .roundWindow[data-expanded]
+    .roundBody:has([data-force-heading] button[aria-expanded='true']) {
+    max-height: min(50cqh, 23rem);
+  }
+}
+@container battle (width < 600px) or (height < 540px) {
+  .roundWindow[data-expanded] .roundBody {
+    max-height: min(29cqh, 13rem);
+  }
+}
+@container battle (width < 360px) {
+  .roundWindow[data-expanded] {
+    --round-width: 13.5rem;
+  }
+  .roundWindow[data-expanded] .roundBody {
+    max-height: min(28cqh, 10rem);
+  }
+}
+@container battle (height < 400px) and (orientation: landscape) {
+  .roundWindow {
+    align-self: end;
+    --round-width: min(42cqw, 15rem);
+  }
+  .roundWindow[data-expanded] .roundBody {
+    max-height: min(40cqh, 100cqh - 152px);
+  }
+}
+@container battle (width < 360px) or (height < 400px) {
+  .battle[data-panel='roster'] .roundWindow[data-expanded] {
+    --round-width: 192px;
+  }
+}
+@container battle (width <= 480px) and (height <= 480px) {
+  .battle[data-panel='roster'] .roundWindow[data-expanded] .roundBody {
+    max-height: 134px;
+  }
+}
+/* The two sides and two complete unit rows fit above a narrow movement
+   board. The camera reads the same height before the list opens. */
+@container battle (width < 360px) and (540px <= height < 640px) {
+  .roundWindow[data-movement-list] {
+    --move-roster-height: 135px;
+  }
+  .battle[data-panel='roster']
+    .roundWindow[data-movement-list][data-expanded]
+    .roundBody {
+    max-height: var(--move-roster-height);
+  }
+}
+.roundWindow[data-expanded] .roundBody:has([data-floating-roster]) {
+  max-height: min(100cqh - 116px, 22rem);
+}
+.roundWindow:not([data-expanded]):has(.roundBody > [data-battle-result]) {
+  width: min(15rem, 100%);
+}
+/* Let the winner and turn widen the bar up to the board's existing limit.
+   The reason and roster below still wrap and short landscape keeps its room. */
+@container battle (height >= 540px) {
+  .battle[data-finished] .roundWindow:has(.roundBody > [data-battle-result]) {
+    width: max-content;
+    min-width: min(15rem, 100%);
+    &[data-expanded] {
+      min-width: min(var(--round-width, 17rem), 100%);
+    }
+    .roundBody {
+      contain: inline-size;
+    }
+  }
+}
+@container battle (orientation: landscape) and (width < 575px) {
+  .battle:is([data-panel='log'], [data-panel='unit'])
+    .roundWindow:not([data-expanded]):has(.roundBody > [data-battle-result]) {
+    width: 196px;
+  }
+}
+@container battle (width < 360px) or (height < 400px) {
+  .battle[data-finished] .roundWindow[data-expanded] {
+    --round-width: 15rem;
+  }
+  .battle[data-finished] .roundWindow[data-expanded] .roundBody {
+    max-height: 136px;
+  }
+}
+.roundBody [data-battle-result] {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--edge-box);
+  font-size: 12px;
+  gap: 4px;
+  padding-left: 8px;
+  /* Read-only results use the normal line. The replay link below still
+     reserves a complete tap when present. */
+  min-height: 28px;
+}
+.roundBody [data-battle-result] p {
+  flex: 1;
+  min-width: 0;
+}
+.roundBody [data-battle-result] p svg,
+.outcome {
+  color: var(--tactical-text-strong);
+}
 .controls .row.turnRow {
   display: grid;
-  grid-template-columns: minmax(0, max-content) max-content max-content;
+  grid-template-columns:
+    minmax(0, max-content) max-content minmax(0, max-content)
+    max-content max-content;
   grid-template-rows: 28px;
   justify-content: center;
   align-items: center;
@@ -36,16 +223,13 @@
   width: max-content;
   max-width: 100%;
   gap: 0;
-  margin-block: 2px 8px;
+  margin: 0 auto;
 }
-.plate {
-  composes: glass from './BattleButton.module.css';
-}
-.turnRow > .plate {
-  grid-area: 1 / 1 / 2 / -1;
-  height: 28px;
-  z-index: -1;
-  border-radius: var(--control-radius);
+@container battle (height < 400px) and (orientation: landscape) {
+  .controls .roundWindow .row.turnRow {
+    margin-inline: auto 0;
+    justify-content: end;
+  }
 }
 .turnRow > .heading {
   grid-area: 1 / 1;
@@ -54,14 +238,99 @@
 .turnRow > .pendingSlot {
   grid-area: 1 / 2;
 }
-.turnRow > .phoneMenu {
-  grid-area: 1 / 3;
+.turnRow > [data-message-toggle] {
+  grid-area: 1 / 4;
+  gap: 4px;
+  font-size: 12px;
 }
-/* The menu stands in the bar only where there is no tool rail to clear, and
-   there the bar is lower, so that its targets stay inside the board. */
-.controls .row.turnRow:has(> .phoneMenu) {
-  padding-inline: 0;
-  margin-block: 8px 0;
+.turnRow > .menuTrigger {
+  grid-area: 1 / 5;
+}
+/* Line up the round and reason at the left edge and the menu and replay at
+   the right edge. An inspection or shot review can share one row instead. */
+.battle[data-finished]
+  .controls
+  .roundWindow:not(
+    [data-inspecting],
+    [data-reviewing]:has([data-message-toggle])
+  ):has(.roundBody > [data-battle-result])
+  .row.turnRow {
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) 0 0 max-content max-content;
+  .status {
+    width: 100%;
+    padding-inline: 8px 0;
+    justify-content: start;
+  }
+}
+
+/* The resting bar stays 28px high with 44px hit areas. An open row
+   starts after the full button, so adjacent taps never overlap. */
+.roundWindow:not([data-split-glass]):has(
+    .roundBody > :not([hidden], :empty, :global(.sr-only))
+  ):not(:has(li:not([hidden]) [data-testid='phase-change-announcer']))
+  .turnRow {
+  margin-bottom: 8px;
+}
+.opponentTurn {
+  white-space: nowrap;
+}
+.waiting {
+  grid-area: 1 / 3;
+  max-width: min(36cqw, 15rem);
+  font-size: 12px;
+  font-weight: 600;
+  padding-inline: 4px;
+  white-space: nowrap;
+  min-width: 0;
+}
+.waiting[data-side] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+}
+.waiting > span[aria-hidden] {
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--tactical-surface);
+}
+@container battle (width < 760px) {
+  .turnSuffix {
+    display: none;
+  }
+  .controls .turnRow .waiting button {
+    gap: 4px;
+    padding-inline: 0 !important;
+  }
+}
+.waiting > div {
+  min-width: 0;
+  max-width: 100%;
+}
+.controls .turnRow .waiting button {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 4px;
+  color: var(--tactical-text-strong);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+  opacity: 1;
+  border: 0;
+  white-space: nowrap;
+}
+.waiting button > span {
+  /* A teammate and their unit share the 28px bar, including on phones. */
+  font-size: 12px;
+  line-height: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.waiting button > svg {
+  display: none;
 }
 .controls .row .status,
 .controls .row .pending {
@@ -81,10 +350,14 @@
   width: 14px;
   height: 14px;
 }
+.controls .status svg {
+  max-width: var(--winner-size, 16px);
+  max-height: var(--winner-size, 16px);
+}
 .controls .status small {
-  color: var(--tactical-text-secondary);
+  color: var(--tactical-text-strong);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: 0;
   line-height: 1.2;
 }
@@ -92,12 +365,10 @@
   font-size: 12px;
   line-height: 14px;
 }
-/* The result of a finished battle is a heading, not a line of the bar. */
-.controls .status.pill strong {
-  font-size: 14px;
+.battle[data-finished] .controls .status strong {
+  font-size: var(--winner-size, 14px);
   line-height: 1.15;
 }
-/* Keep the result of a finished battle together on one line. */
 .controls .status :is(.roundNumber, strong) {
   display: inline;
 }
@@ -105,7 +376,24 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 4px;
+  gap: var(--winner-gap, 4px);
+}
+/* A short board has a fixed-width result, even with an inbox button. */
+@container battle (height < 540px) {
+  .battle[data-finished] .controls .row.turnRow .status {
+    padding-inline: 0;
+    --winner-size: 12px;
+    --winner-gap: 2px;
+    .roundNumber > span > span {
+      display: none;
+    }
+    .roundNumber > span::before {
+      content: 'R';
+    }
+    .roundNumber {
+      gap: 0;
+    }
+  }
 }
 .phaseInfo {
   min-width: 0;
@@ -121,8 +409,8 @@
   padding-right: 8px;
   font-size: 12px;
   line-height: 14px;
-  font-weight: 650;
-  color: var(--tactical-primary);
+  font-weight: 600;
+  color: var(--tactical-text-strong);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -150,20 +438,20 @@
   color: var(--tactical-warning);
 }
 .pendingSlot::before,
-.turnRow > .phoneMenu::before {
+.turnRow > .menuTrigger::before {
   content: '';
   align-self: center;
   width: 1px;
   height: 14px;
-  background: var(--tactical-border-strong);
+  background: var(--edge-box);
 }
-.phoneMenu {
+.menuTrigger {
   pointer-events: auto;
   display: flex;
   align-items: center;
   color: var(--tactical-text-strong);
 }
-.controls .row.turnRow :is(.status, .pending, .phoneMenu button) {
+.controls .row.turnRow :is(.status, .pending, .menuTrigger button) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -180,7 +468,26 @@
   pointer-events: auto;
 }
 .controls .row.turnRow button:is([aria-expanded='true'], :active) {
-  color: var(--tactical-primary);
+  color: var(--tactical-text-strong);
+  position: relative;
+  box-shadow: none;
+}
+/* The hit area reaches above and below the bar. The rim stays on the glass. */
+.controls .row.turnRow button:is([aria-expanded='true'], :active)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin-block: auto;
+  height: var(--round-face, 28px);
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: var(--selected-rim);
+}
+/* Returning focus to the menu must not mark it as the next order. */
+.controls .row.turnRow .menuTrigger button:focus-visible {
+  color: var(--tactical-text-strong);
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
 }
 .controls .row.turnRow .heading .watching {
   position: absolute;
@@ -192,11 +499,8 @@
 /* Every pixel of the line is 44px of covered board, and a small board keeps
    at least 70% clear: there its parts close up. */
 @container battle (width < 580px) or (height < 580px) {
-  .controls .row.turnRow :is(.status, .pending) {
+  .controls .row.turnRow :is(.status, .pending, .menuTrigger button) {
     padding-inline: 4px;
-  }
-  .controls .row.turnRow .livePhase {
-    gap: 4px;
   }
   .controls .row.turnRow .livePhase .roundNumber {
     padding-right: 4px;
@@ -208,12 +512,250 @@
     visibility: visible;
   }
 }
-@container battle (orientation: landscape) and (height < 570px) and (width < 768px) {
-  /* Short landscapes put four camera tools on each side of the heading.
-   The phase and count share the remaining space as they do in portrait. */
-  .battle[data-shooting]:not([data-panel])
+
+.roundBody [data-testid='battle-goal-full'] span > span {
+  display: block;
+  font-size: 12px;
+}
+@container battle (height < 400px) {
+  .roundBody [data-testid='battle-goal-full'] [data-battle-row] {
+    font-size: 12px;
+  }
+}
+.roundBody [data-testid='battle-goal-full'] [data-battle-row] {
+  padding-block: 4px;
+  align-items: flex-start;
+}
+
+.roundWindow[data-expanded]:has([data-message-toggle][aria-expanded='true']) {
+  --round-width: 16rem;
+}
+@container battle (width < 360px) {
+  .roundWindow[data-expanded]:has([data-message-toggle][aria-expanded='true'])
+    .roundBody {
+    max-height: 112px;
+  }
+}
+
+.battle[data-panel='menu'] .roundWindow [data-battle-result] {
+  visibility: hidden;
+}
+
+/* A narrow landscape panel replaces the result until it closes.
+   Keep its measured footprint for the camera and remove it from tab order. */
+@container battle (width < 450px) and (orientation: landscape) {
+  .battle[data-finished]:is(
+      [data-panel='roster'],
+      [data-panel='unit'],
+      [data-panel='log'],
+      [data-panel='goal']
+    )
+    .roundWindow {
+    position: relative;
+  }
+  .battle[data-finished]:is(
+      [data-panel='roster'],
+      [data-panel='unit'],
+      [data-panel='log'],
+      [data-panel='goal']
+    )
+    [data-battle-result] {
+    position: absolute;
+    visibility: hidden;
+    top: 36px;
+    right: 0;
+    width: 100%;
+  }
+}
+
+@container battle (width < 600px) {
+  .controls .turnRow .roundNumber > span > span {
+    display: none;
+  }
+  .controls .turnRow .roundNumber > span::before {
+    content: 'R';
+  }
+  .controls .turnRow .livePhase .roundNumber {
+    gap: 0;
+  }
+}
+
+/* Put the winner and reason in one 44px row while inspecting a finished
+   battle or reviewing shots beside an unread message. The yellow replay action gets its own square
+   before the menu. Only the roster scrolls under this heading. */
+.battle[data-finished]
+  .controls
+  .roundWindow:is(
+    [data-inspecting],
+    [data-reviewing]:has([data-message-toggle])
+  ):has(.roundBody > [data-battle-result] > a) {
+  --menu-slot: calc(44px + 1px);
+
+  [data-message-toggle] {
+    pointer-events: auto;
+  }
+  position: relative;
+  width: min(var(--inspection-bar, calc(240px + var(--inbox-slot, 0px))), 100%);
+  min-width: 0;
+  .turnRow {
+    --round-face: 44px;
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+    grid-template-columns:
+      minmax(0, 1fr) 0 var(--replay-slot, 44px) var(--inbox-slot, 0px)
+      var(--menu-slot);
+    grid-template-rows: 44px;
+    width: 100%;
+    margin: 0;
+  }
+  .status {
+    width: 100%;
+    padding: 0 0 var(--reason-space, 28px) var(--round-inset, 0px);
+  }
+  &[data-inspecting] {
+    --winner-size: 12px;
+    --winner-gap: 2px;
+  }
+  .roundNumber > span > span {
+    display: none;
+  }
+  .roundNumber > span::before {
+    content: 'R';
+  }
+  .roundNumber {
+    gap: 0;
+    padding-right: var(--winner-gap, 4px);
+    letter-spacing: 0;
+  }
+  .roundBody {
+    max-height: var(--roster-limit, clamp(90px, 23cqh, 224px));
+    contain: none;
+  }
+  .roundBody > [data-battle-result] {
+    position: absolute;
+    inset: 0 0 auto;
+    border-top: 0;
+    padding: 0 calc(var(--menu-slot) + var(--inbox-slot, 0px)) 0 0;
+    gap: 0;
+  }
+  .roundBody > [data-battle-result] p {
+    padding-top: 16px;
+    text-align: center;
+    text-wrap: balance;
+    line-height: 12px;
+  }
+  .roundBody > [data-battle-result] p svg {
+    max-width: 12px;
+    max-height: 12px;
+  }
+}
+/* The open rim encloses the round and up to two lines of result. Keep
+   the 14px title centred in the top half and the icon on the baseline
+   so it cannot push the last line through the bottom of the rim. */
+.roundWindow[data-inspecting][data-expanded] {
+  --reason-space: 22px;
+  .roundBody > [data-battle-result] p {
+    padding-bottom: 2px;
+    svg {
+      /* AppIcon centres its 16px inline size with an inline style. */
+      vertical-align: -1px !important;
+    }
+  }
+}
+/* Keep the side selectors and a whole unit row above a clear map. */
+@container battle (width < 360px) and (height <= 480px) and (orientation: portrait) {
+  .battle[data-finished]
+    .roundWindow[data-inspecting][data-expanded]:has([data-message-toggle]) {
+    --inspection-bar: 280px;
+  }
+}
+.roundWindow:has([data-message-toggle]) {
+  --inbox-slot: 44px;
+}
+/* Room for “R12 Opponent wins” beside replay, inbox and menu. */
+@container battle (height >= 540px) {
+  .battle[data-finished] .roundWindow[data-reviewing] {
+    --inspection-bar: 304px;
+    --reason-space: 24px;
+  }
+}
+@container battle (height < 540px) and (orientation: portrait) {
+  .battle[data-finished]
+    .roundWindow[data-reviewing]:has([data-message-toggle]) {
+    --inspection-bar: 288px;
+  }
+}
+/* Below 450px the result already gives way to the list. Keep the two
+   side selectors on one line and the winner whole beside the menu. */
+@container battle (orientation: landscape) and (width < 450px) {
+  /* The camera measures the status tap. Cover the whole painted row so
+     shortening Round cannot leave a gap for a shot marker underneath it. */
+  .battle[data-finished][data-panel='log'] .controls .row.turnRow {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) 0 0 max-content max-content;
+    .status {
+      width: 100%;
+    }
+  }
+  .battle[data-finished][data-panel='log'] .roundWindow[data-reviewing] {
+    --inspection-bar: 232px;
+    --replay-slot: 0px;
+    --reason-space: 0px;
+  }
+  .battle[data-finished]:is([data-panel='unit'], [data-panel='roster'])
     .controls
-    .row:first-child:not(:has(> .phoneMenu)) {
-    padding-inline: calc(4 * var(--tool-step) + 4px);
+    .roundWindow[data-inspecting] {
+    --replay-slot: 0px;
+    --reason-space: 0px;
+  }
+  .battle[data-finished][data-panel='roster']
+    .controls
+    .roundWindow[data-inspecting][data-expanded] {
+    --inspection-bar: 200px;
+    --roster-limit: 90px;
+  }
+  /* With the list already visible, give the chevron's space to the name. */
+  .battle[data-finished][data-panel='roster']
+    .roundWindow[data-inspecting]:has([data-message-toggle])
+    .status
+    > svg {
+    display: none;
+  }
+  .battle[data-finished][data-panel='unit']
+    .controls
+    .roundWindow[data-inspecting]:not([data-expanded]) {
+    --inspection-bar: calc(156px + var(--inbox-slot, 0px));
+    --round-inset: 8px;
+    .status > svg {
+      display: none;
+    }
+  }
+  /* When the panel replaces the reason, a longer winner can use that line. */
+  .battle[data-finished]:is(
+      [data-panel='unit'],
+      [data-panel='roster'],
+      [data-panel='log']
+    )
+    .controls
+    .roundWindow {
+    .status .livePhase {
+      flex-wrap: wrap;
+      justify-content: center;
+      row-gap: 2px;
+    }
+    .status .phaseInfo {
+      flex: none;
+      max-width: 100%;
+    }
+  }
+}
+@container battle (orientation: landscape) and (width < 400px) and (height < 360px) {
+  .battle[data-finished][data-panel='details']
+    .roundWindow[data-inspecting]:has([data-message-toggle]) {
+    --inspection-bar: calc(228px + var(--inbox-slot, 0px));
+    .status {
+      gap: 0;
+    }
   }
 }

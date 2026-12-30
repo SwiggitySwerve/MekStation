@@ -4,7 +4,13 @@
  */
 
 import { useRouter } from 'next/router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+} from 'react';
 
 import type { IBatchResult } from '@/simulation/batchOutcome';
 import type { IGeneratedScenario } from '@/types/scenario';
@@ -167,18 +173,26 @@ export default function EncounterDetailPage(): React.ReactElement {
 
   // Copies the encounter's settings into a new one and opens it. This route
   // stays mounted, so the source battle's forecast result is dropped first.
-  const handleCopy = useCallback(async () => {
-    if (!encounter) return;
-    clearError();
-    const copyId = await cloneEncounter(encounter.id, `${encounter.name} Copy`);
-    if (!copyId) {
-      showToast({ message: 'Failed to copy encounter', variant: 'error' });
-      return;
-    }
-    setQuickResolveResult(null);
-    showToast({ message: 'Encounter copied', variant: 'success' });
-    await router.push(`/gameplay/encounters/${copyId}`);
-  }, [clearError, cloneEncounter, encounter, router, showToast]);
+  const handleCopy = useCallback(
+    async (inBattle = false) => {
+      if (!encounter) return false;
+      clearError();
+      const copyId = await cloneEncounter(
+        encounter.id,
+        `${encounter.name} Copy`,
+      );
+      if (!copyId) {
+        if (!inBattle)
+          showToast({ message: 'Failed to copy encounter', variant: 'error' });
+        return false;
+      }
+      setQuickResolveResult(null);
+      if (!inBattle)
+        showToast({ message: 'Encounter copied', variant: 'success' });
+      return router.push(`/gameplay/encounters/${copyId}`);
+    },
+    [clearError, cloneEncounter, encounter, router, showToast],
+  );
 
   const handleGenerateScenario = async (
     scenario: IGeneratedScenario,
@@ -257,7 +271,7 @@ export default function EncounterDetailPage(): React.ReactElement {
     encounter.status === EncounterStatus.Completed;
   const rawForceIds = getEncounterRawForceIds(encounterId);
 
-  return (
+  const renderPage = (mission: ReactElement | null) => (
     <PageLayout
       title={encounter.name}
       subtitle={encounterDescription(encounter)}
@@ -278,12 +292,7 @@ export default function EncounterDetailPage(): React.ReactElement {
         />
       }
     >
-      <CoopMissionTacticalPanel
-        gameSessionId={encounter.gameSessionId}
-        encounterCampaignId={encounter.campaignMeta?.campaignId}
-        routeCampaignId={campaignId}
-        routeMissionId={missionId}
-      />
+      {mission}
       {!isBattleLocked && pilotsMissing && (
         <PilotsNotLoadedNotice className="mb-6" />
       )}
@@ -335,5 +344,20 @@ export default function EncounterDetailPage(): React.ReactElement {
         />
       )}
     </PageLayout>
+  );
+  if (!isHostedMission) return renderPage(null);
+  return (
+    <CoopMissionTacticalPanel
+      gameSessionId={encounter.gameSessionId}
+      encounterCampaignId={encounter.campaignMeta?.campaignId}
+      routeCampaignId={campaignId}
+      routeMissionId={missionId}
+      renderPage={renderPage}
+      details={{
+        encounterName: encounter.name,
+        description: encounterDescription(encounter),
+        onCopy: () => handleCopy(true),
+      }}
+    />
   );
 }

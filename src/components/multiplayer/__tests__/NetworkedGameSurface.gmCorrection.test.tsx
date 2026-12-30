@@ -42,8 +42,8 @@ const unit = (id: string, name: string, side: GameSide) => ({
   piloting: 5,
 });
 
-function battle(held: object = {}) {
-  const started = startGame(
+function startBattle(held: object, sequencedTurns = false) {
+  return startGame(
     createGameSession(
       {
         mapRadius: 6,
@@ -55,11 +55,18 @@ function battle(held: object = {}) {
         { ...unit('player-1', 'Atlas', GameSide.Player), ...held },
         { ...unit('opponent-1', 'Marauder', GameSide.Opponent), ...held },
       ],
-      { id: 'match-correction', createdAt: '2026-09-02T00:00:00.000Z' },
+      {
+        id: 'match-correction',
+        createdAt: '2026-09-02T00:00:00.000Z',
+        sequencedTurns,
+      },
     ),
     GameSide.Player,
   );
-  return advancePhase(rollInitiative(started, GameSide.Player));
+}
+
+function battle(held: object = {}) {
+  return advancePhase(rollInitiative(startBattle(held), GameSide.Player));
 }
 
 /** The recorded value; the server marks an order's first one with its id. */
@@ -131,20 +138,113 @@ function show(board: React.ReactElement) {
 
 beforeEach(() => onSendGameIntent.mockClear());
 
+async function choose(user: UserEvent, field: HTMLElement, value: string) {
+  await user.click(field);
+  const buttons = document.getElementById(
+    field.getAttribute('aria-controls')!,
+  )!;
+  expect(buttons).toHaveRole('group');
+  const option = within(buttons)
+    .getAllByRole('button')
+    .find(
+      (node) =>
+        node.textContent === value || node.getAttribute('value') === value,
+    );
+  if (!option) throw new Error('Missing option ' + value);
+  await user.click(option);
+}
+
+async function choices(user: UserEvent, field: HTMLElement) {
+  await user.click(field);
+  const labels = within(within(field.parentElement!).getByRole('group'))
+    .getAllByRole('button')
+    .map((button) => button.textContent);
+  await user.click(field);
+  return labels;
+}
+
 it('brings the form into view and focuses it when the host opens it', async () => {
   const scroll = jest.fn();
   HTMLElement.prototype.scrollIntoView = scroll;
   const user = userEvent.setup();
   show(surface(battle().events));
-  await user.click(screen.getByText('Correct a Value'));
+  await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
   expect(screen.getByRole('group', { name: 'Correct a Value' })).toHaveFocus();
   expect(scroll).toHaveBeenCalledWith({ block: 'start' });
   // Choosing what to correct leaves the focus on that choice.
   scroll.mockClear();
   const what = screen.getByLabelText('Correction');
-  await user.selectOptions(what, 'Initiative');
+  await choose(user, what, 'Initiative');
   expect(what).toHaveFocus();
   expect(scroll).not.toHaveBeenCalled();
+});
+
+it('lets the host confirm the displayed initiative winner as first mover', async () => {
+  const user = userEvent.setup();
+  const dice = [1, 1, 6, 6];
+  const session = rollInitiative(
+    startBattle({}, true),
+    undefined,
+    () => dice.shift()!,
+  );
+  expect(session.currentState.initiativeWinner).toBe(GameSide.Opponent);
+  expect(session.currentState.firstMover).toBeUndefined();
+  show(surface(session.events));
+  await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
+  await choose(user, screen.getByLabelText('Correction'), 'Initiative');
+  const first = screen.getByLabelText('Moves First');
+  const apply = screen.getByRole('button', { name: 'Correct' });
+  expect(first).toHaveAttribute('value', GameSide.Opponent);
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Choose who moves first',
+  );
+  expect(apply).toBeDisabled();
+  await choose(
+    user,
+    screen.getByLabelText('Initiative Winner'),
+    GameSide.Opponent,
+  );
+  expect(apply).toBeDisabled();
+  await choose(user, first, GameSide.Opponent);
+  expect(first).toHaveFocus();
+  expect(apply).toBeEnabled();
+  await user.click(apply);
+  expect(toServerIntent(onSendGameIntent.mock.calls.flat()[0])).toEqual({
+    kind: 'GmCorrection',
+    correction: {
+      family: 'initiative',
+      winner: GameSide.Opponent,
+      firstMover: GameSide.Opponent,
+    },
+  });
+});
+
+it('keeps the missing roll warning before either side wins initiative', async () => {
+  const user = userEvent.setup();
+  show(surface(startBattle({}, true).events));
+  await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
+  await choose(user, screen.getByLabelText('Correction'), 'Initiative');
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Initiative has not been rolled',
+  );
+  expect(screen.getByRole('button', { name: 'Correct' })).toBeDisabled();
+});
+
+it('sets the ordinary orders aside only while the host is editing', async () => {
+  const user = userEvent.setup();
+  show(surface(battle().events));
+  const board = document.querySelector('[data-battle-root]')!;
+  const open = screen.getByRole('button', { name: 'Correct a Value' });
+  const corner = screen.getByTestId('order-corner');
+  expect(board).not.toHaveAttribute('data-correcting');
+  await user.click(open);
+  expect(board).toHaveAttribute('data-correcting');
+  expect(screen.getByTestId('order-corner')).toBe(corner);
+  await user.click(
+    screen.getByRole('button', { name: 'Back to Match Details' }),
+  );
+  expect(board).not.toHaveAttribute('data-correcting');
+  expect(screen.getByTestId('order-corner')).toBe(corner);
 });
 
 it('shows only why a battle with hidden information takes no corrections', async () => {
@@ -156,7 +256,7 @@ it('shows only why a battle with hidden information takes no corrections', async
   } as IGameEvent;
   const user = userEvent.setup();
   show(surface([hidden, ...rest]));
-  await user.click(screen.getByText('Correct a Value'));
+  await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
   const form = screen.getByRole('group', { name: 'Correct a Value' });
   expect(form).toHaveTextContent(
     /^A battle with hidden information takes no corrections\.$/,
@@ -169,9 +269,9 @@ it('sends the value the host entered for a unit of the other side', async () => 
   const user = userEvent.setup();
   const session = battle();
   const { rerender } = show(surface(session.events));
-  await user.click(screen.getByText('Correct a Value'));
-  await user.selectOptions(screen.getByLabelText('Correction'), 'Heat or Ammo');
-  await user.selectOptions(screen.getByLabelText('Unit'), 'opponent-1');
+  await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
+  await choose(user, screen.getByLabelText('Correction'), 'Heat or Ammo');
+  await choose(user, screen.getByLabelText('Unit'), 'opponent-1');
   const apply = screen.getByRole('button', { name: 'Correct' });
   const status = screen.getByTestId('gm-correction-status');
   expect(apply).toBeDisabled();
@@ -196,6 +296,46 @@ it('sends the value the host entered for a unit of the other side', async () => 
   expect(apply).toBeDisabled();
 });
 
+it.each(['Correction', 'Unit', 'Location'])(
+  'keeps the pending damage order when the host picks the same %s',
+  async (label) => {
+    const user = userEvent.setup();
+    const points = { left_arm: 10, right_arm: 8 };
+    const session = battle({
+      armorByLocation: points,
+      structureByLocation: points,
+    });
+    show(surface(session.events));
+    await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
+    await choose(user, screen.getByLabelText('Unit'), 'opponent-1');
+    await choose(user, screen.getByLabelText('Location'), 'Right Arm');
+    const armor = screen.getByLabelText('Armor');
+    expect(armor).toHaveValue(8);
+    await user.clear(armor);
+    await user.type(armor, '4');
+
+    const trigger = screen.getByLabelText(label);
+    await choose(user, trigger, trigger.getAttribute('value')!);
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByLabelText('Armor')).toHaveValue(4);
+    const apply = screen.getByRole('button', { name: 'Correct' });
+    expect(apply).toBeEnabled();
+    expect(onSendGameIntent).not.toHaveBeenCalled();
+    await user.click(apply);
+    expect(toServerIntent(onSendGameIntent.mock.calls.flat()[0])).toEqual({
+      kind: 'GmCorrection',
+      correction: {
+        family: 'damage',
+        unitId: 'opponent-1',
+        location: 'right_arm',
+        armor: 4,
+        structure: 8,
+      },
+    });
+  },
+);
+
 it('sends the heat and the rounds of a bin in one order', async () => {
   const user = userEvent.setup();
   const bin = {
@@ -208,8 +348,16 @@ it('sends the heat and the rounds of a bin in one order', async () => {
   };
   const session = battle({ ammoConstruction: [bin] });
   const { rerender } = show(surface(session.events));
-  await user.click(screen.getByText('Correct a Value'));
-  await user.selectOptions(screen.getByLabelText('Correction'), 'Heat or Ammo');
+  await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
+  await choose(user, screen.getByLabelText('Correction'), 'Heat or Ammo');
+  const picker = screen.getByRole('button', { name: 'Ammo Bin' });
+  expect(
+    screen.getByLabelText('Rounds').closest('[data-gm-number]'),
+  ).toContainElement(picker);
+  expect(
+    screen.getByLabelText('Heat').closest('[data-gm-number]'),
+  ).not.toContainElement(picker);
+  expect(picker.closest('[data-battle-heading]')).toBeNull();
   for (const [field, value] of [
     ['Heat', '9'],
     ['Rounds', '2'],
@@ -237,10 +385,27 @@ it('sends the heat and the rounds of a bin in one order', async () => {
       appendEvent(log, recorded(log, value, log === session ? 'order-1' : '')),
     session,
   );
+  const rounds = screen.getByLabelText('Rounds');
+  const editor = rounds.closest('[data-battle-scroll]')!;
+  editor.scrollTop = 44;
   rerender(surface(corrected.events));
-  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+  const status = screen.getByTestId('gm-correction-status');
+  expect(status).toHaveTextContent(
     'Corrected. Every player sees the new value.',
   );
+  expect(status).toHaveAttribute('title', status.textContent);
+  expect(
+    status.querySelector('[data-icon-name="check-circle"]'),
+  ).toBeInTheDocument();
+  expect(screen.getByTestId('gm-correction-apply')).not.toBeVisible();
+  expect(screen.getByLabelText('Rounds')).toBe(rounds);
+  expect(rounds).toHaveValue(2);
+  expect(editor.scrollTop).toBe(44);
+  await user.click(screen.getByLabelText('Adjust Rounds'));
+  fireEvent.click(screen.getByLabelText('Increase Rounds'));
+  expect(rounds).toHaveValue(3);
+  expect(status).toBeEmptyDOMElement();
+  expect(screen.getByTestId('gm-correction-apply')).toBeEnabled();
 });
 
 it.each([
@@ -250,8 +415,8 @@ it.each([
   const user = userEvent.setup();
   const session = battle();
   const { rerender } = show(surface(session.events));
-  await user.click(screen.getByText('Correct a Value'));
-  await user.selectOptions(screen.getByLabelText('Correction'), 'Heat or Ammo');
+  await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
+  await choose(user, screen.getByLabelText('Correction'), 'Heat or Ammo');
   const heat = screen.getByLabelText('Heat');
   await user.clear(heat);
   await user.type(heat, '9');
@@ -314,34 +479,32 @@ it('offers the critical hits, says why one stays, and sends the one chosen', asy
   );
   const session = hits.reduce((log, hit) => appendEvent(log, hit), ready);
   const { rerender } = show(surface(session.events));
-  await user.click(screen.getByText('Correct a Value'));
-  await user.selectOptions(screen.getByLabelText('Correction'), 'Critical Hit');
+  await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
+  await choose(user, screen.getByLabelText('Correction'), 'Critical Hit');
   const unit = screen.getByLabelText('Unit');
-  expect(Array.from(unit.children, ({ textContent }) => textContent)).toEqual([
-    'Marauder',
-    'Atlas',
-  ]);
+  expect(await choices(user, unit)).toEqual(['Marauder', 'Atlas']);
   const list = screen.getByLabelText('Critical Hit');
-  expect(Array.from(list.children, ({ textContent }) => textContent)).toEqual([
+  expect(list).toHaveTextContent(/^Choose Critical Hit$/);
+  expect(await choices(user, list)).toEqual([
     'Choose Critical Hit',
-    'Medium Laser, Left Arm (2), turn 1',
-    'Medium Laser, Left Arm, turn 1',
-    'Cockpit, Left Arm, turn 1',
+    'Medium Laser, Left Arm (2), round 1',
+    'Medium Laser, Left Arm, round 1',
+    'Cockpit, Left Arm, round 1',
   ]);
   // Another unit's hit is not carried over.
-  await user.selectOptions(list, 'Cockpit, Left Arm, turn 1');
-  await user.selectOptions(unit, 'Atlas');
-  expect(Array.from(list.children, ({ textContent }) => textContent)).toEqual([
+  await choose(user, list, 'Cockpit, Left Arm, round 1');
+  await choose(user, unit, 'Atlas');
+  expect(await choices(user, list)).toEqual([
     'Choose Critical Hit',
-    'Medium Laser, Left Arm, turn 1',
+    'Medium Laser, Left Arm, round 1',
   ]);
   expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
     'Choose the critical hit to take back.',
   );
-  await user.selectOptions(unit, 'Marauder');
+  await choose(user, unit, 'Marauder');
   const apply = screen.getByRole('button', { name: 'Correct' });
   expect(screen.getByText('What it destroyed works again.')).toBeVisible();
-  await user.selectOptions(list, 'Cockpit, Left Arm, turn 1');
+  await choose(user, list, 'Cockpit, Left Arm, round 1');
   const status = screen.getByTestId('gm-correction-status');
   const stays =
     'A cockpit hit kills whoever sits there. A correction does not undo that.';
@@ -359,7 +522,9 @@ it('offers the critical hits, says why one stays, and sends the one chosen', asy
   rerender(surface(session.events));
   expect(screen.queryByText('What it destroyed works again.')).toBeNull();
   expect(apply).toBeDisabled();
-  await user.selectOptions(list, 'Medium Laser, Left Arm, turn 1');
+  await choose(user, list, 'Medium Laser, Left Arm, round 1');
+  expect(list).toHaveTextContent(/^Medium Laser, Left Arm, round 1$/);
+  expect(list).toHaveAccessibleName('Critical Hit');
   await user.click(apply);
   const correction = {
     family: 'equipment',
@@ -379,15 +544,10 @@ it('offers the critical hits, says why one stays, and sends the one chosen', asy
   expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
     'Corrected. Every player sees the new value.',
   );
-  expect(
-    Array.from(
-      screen.getByLabelText('Critical Hit').children,
-      ({ textContent }) => textContent,
-    ),
-  ).toEqual([
+  expect(await choices(user, screen.getByLabelText('Critical Hit'))).toEqual([
     'Choose Critical Hit',
-    'Medium Laser, Left Arm, turn 1',
-    'Cockpit, Left Arm, turn 1',
+    'Medium Laser, Left Arm, round 1',
+    'Cockpit, Left Arm, round 1',
   ]);
 });
 
@@ -401,8 +561,8 @@ it.each([
       structureByLocation: { trooper_1: 1, trooper_2: 1 },
     },
     async (user: UserEvent) => {
-      await user.selectOptions(screen.getByLabelText('Trooper'), 'Trooper 2');
-      await user.selectOptions(screen.getByLabelText('Condition'), 'Dead');
+      await choose(user, screen.getByLabelText('Trooper'), 'Trooper 2');
+      await choose(user, screen.getByLabelText('Condition'), 'Dead');
       expect(screen.getByLabelText('Armor')).toHaveValue(0);
     },
     { location: 'trooper_2', armor: 0, structure: 0 },
@@ -423,7 +583,10 @@ it.each([
       structureByLocation: { si: 6 },
     },
     async (user: UserEvent) => {
-      await user.selectOptions(screen.getByLabelText('Location'), 'Aft');
+      expect(
+        screen.getByLabelText('Location').closest('[data-battle-heading]'),
+      ).not.toBeNull();
+      await choose(user, screen.getByLabelText('Location'), 'Aft');
       const integrity = screen.getByLabelText('Structural Integrity');
       await user.clear(integrity);
       await user.type(integrity, '3');
@@ -433,8 +596,8 @@ it.each([
 ])('sets %s', async (_, held, fill, values) => {
   const user = userEvent.setup();
   show(surface(battle(held).events));
-  await user.click(screen.getByText('Correct a Value'));
-  await user.selectOptions(screen.getByLabelText('Correction'), 'Damage');
+  await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
+  await choose(user, screen.getByLabelText('Correction'), 'Damage');
   await fill(user);
   await user.click(screen.getByRole('button', { name: 'Correct' }));
   expect(toServerIntent(onSendGameIntent.mock.calls.flat().at(-1)!)).toEqual({
@@ -511,16 +674,43 @@ it('corrects an attack of this turn, and says beforehand what changes', async ()
     },
   } as IGameEvent);
   const { rerender } = show(surface(session.events));
-  await user.click(screen.getByText('Correct a Value'));
-  await user.selectOptions(screen.getByLabelText('Correction'), 'Attack');
+  await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
+  await choose(user, screen.getByLabelText('Correction'), 'Attack');
   expect(screen.queryByLabelText('Unit')).not.toBeInTheDocument();
-  expect(screen.getByLabelText('Attack')).toHaveDisplayValue(
-    'Atlas, Shot at Marauder: hit Left Arm for 5',
+  // One thing is called Attack: the chooser, not the heading over it.
+  const attack = screen.getByRole('button', { name: 'Attack' });
+  expect(screen.getByLabelText('Attack')).toBe(attack);
+  const facts = screen.getByRole('button', { name: 'What Stays?' });
+  expect(facts.closest('[data-battle-heading]')).not.toBeNull();
+  const rows = attack.closest('[data-battle-scroll]')!;
+  expect(rows.previousElementSibling).toHaveAttribute('data-wheel-rim');
+  await user.click(facts);
+  expect(rows).toContainElement(
+    document.getElementById(facts.getAttribute('aria-controls')!),
   );
-  await user.selectOptions(screen.getByLabelText('Location'), 'Right Arm');
+  await user.click(facts);
+  // Who at whom, then what it did; no sentence and no label to squeeze.
+  expect(attack).toHaveTextContent(
+    /^Atlas → Marauder Shot · Hit Left Arm for 5$/,
+  );
+  // The status keeps clear of the border of the window.
+  const status = screen.getByTestId('gm-correction-status');
+  expect(status).toHaveClass('px-2');
+  const full = 'Change what the attack did. This is how it stands.';
+  expect(within(status).getByText('No change yet')).toHaveAttribute(
+    'title',
+    full,
+  );
+  expect(within(status).getByText(full)).toHaveClass('sr-only');
+  expect(screen.getByRole('button', { name: 'Correct' })).toBeDisabled();
+  expect(
+    screen.getAllByRole('button', { name: 'Adjust Points Lost' }),
+  ).toHaveLength(1);
+  await choose(user, screen.getByLabelText('Location'), 'Right Arm');
   const changes = screen.getByTestId('gm-attack-changes');
-  expect(changes).toHaveTextContent('Left Arm: armor 5 → 10');
-  expect(changes).toHaveTextContent('Right Arm: armor 10 → 5');
+  expect(changes).toHaveTextContent('Left Arm: armor 10');
+  expect(changes).toHaveTextContent('Right Arm: armor 5');
+  expect(changes).not.toHaveTextContent('→');
   const apply = screen.getByRole('button', { name: 'Correct' });
   await user.clear(screen.getByLabelText('Points Lost'));
   expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
@@ -528,7 +718,11 @@ it('corrects an attack of this turn, and says beforehand what changes', async ()
   );
   expect(apply).toBeDisabled();
 
-  await user.selectOptions(screen.getByLabelText('Result'), 'Miss');
+  await choose(user, screen.getByLabelText('Result'), 'Miss');
+  await choose(user, attack, String(sequence));
+  expect(attack).toHaveFocus();
+  expect(screen.getByLabelText('Result')).toHaveTextContent('Miss');
+  expect(apply).toBeEnabled();
   await user.click(apply);
   const correction = {
     family: 'attack',
@@ -549,7 +743,7 @@ it('corrects an attack of this turn, and says beforehand what changes', async ()
   while (ended.currentState.turn === turn) ended = advancePhase(ended);
   rerender(surface(ended.events));
   expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
-    'Not corrected. Choose an attack of this turn on a unit still in the battle.',
+    'Not corrected. Choose an attack of this round on a unit still in the battle.',
   );
 
   const corrected = appendEvent(session, recorded(session, correction));
@@ -557,38 +751,75 @@ it('corrects an attack of this turn, and says beforehand what changes', async ()
   expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
     'Corrected. Every player sees the new value.',
   );
-  expect(screen.getByLabelText('Attack')).toHaveDisplayValue(
-    'Atlas, Shot at Marauder: miss',
+  expect(screen.getByRole('button', { name: 'Attack' })).toHaveTextContent(
+    'Atlas → Marauder Shot · Miss',
   );
 });
 
 it.each([
-  ['Attack', /^No attack of this turn can be corrected\./],
-  ['Critical Hit', /^No critical hit of this battle can be taken back\./],
+  ['Attack', /^No attack to correct$/],
+  ['Critical Hit', /^No critical hit to undo$/],
   ['Damage', /^Select a unit that has armor or troopers\./],
-  ['Heat or Ammo', /^Change a value to correct it\.$/],
 ])('says once why there is nothing to correct: %s', async (kind, reason) => {
   const user = userEvent.setup();
   show(surface(battle().events));
-  await user.click(screen.getByText('Correct a Value'));
-  await user.selectOptions(screen.getByLabelText('Correction'), kind);
+  await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
+  await choose(user, screen.getByLabelText('Correction'), kind);
   expect(screen.getByText(reason)).toBe(
     screen.getByTestId('gm-correction-status'),
   );
   expect(screen.getByRole('button', { name: 'Correct' })).toBeDisabled();
 });
 
+it('leaves the check dim without a repeated message until a value changes', async () => {
+  const user = userEvent.setup();
+  show(surface(battle().events));
+  await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
+  await choose(user, screen.getByLabelText('Correction'), 'Heat or Ammo');
+  expect(screen.getByTestId('gm-correction-status')).toBeEmptyDOMElement();
+  expect(screen.getByRole('button', { name: 'Correct' })).toBeDisabled();
+});
+
+it('uses the heading icon to switch corrections without repeating Position or the unit', async () => {
+  const user = userEvent.setup();
+  show(surface(battle().events));
+  await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
+  const picker = screen.getByLabelText('Correction');
+  await choose(user, picker, 'Position and Facing');
+  const form = screen.getByRole('group', { name: 'Correct a Value' });
+  const heading = form.querySelector('[data-battle-heading]')!;
+  expect(heading).toContainElement(picker);
+  expect(picker).toHaveAttribute('title', 'Position and Facing');
+  expect(picker).toHaveTextContent(/^$/);
+  expect(
+    picker.querySelector('[data-icon-name="location"]'),
+  ).toBeInTheDocument();
+  expect(heading).toHaveTextContent(/^Position$/);
+  expect(within(form).getByText('Atlas')).toBeVisible();
+  const body = form.querySelector('[data-battle-scroll]')!;
+  expect(body.previousElementSibling).toHaveAttribute('data-wheel-rim');
+  expect(body).toContainElement(screen.getByLabelText('Hex'));
+  expect(body).toContainElement(screen.getByLabelText('Facing'));
+  await user.click(picker);
+  expect(body).toContainElement(
+    screen.getByRole('group', { name: 'Correction choices' }),
+  );
+});
+
 it('says why the battle does not take a value', async () => {
   const user = userEvent.setup();
   show(surface(battle().events));
-  await user.click(screen.getByText('Correct a Value'));
-  await user.selectOptions(
+  await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
+  await choose(
+    user,
     screen.getByLabelText('Correction'),
     'Position and Facing',
   );
-  const column = screen.getByLabelText('Hex q');
-  await user.clear(column);
-  await user.type(column, '40');
+  const column = screen.getByLabelText('Hex');
+  expect(column).toHaveValue('');
+  expect(column).toHaveAccessibleDescription(/^Current hex -?\d+,-?\d+$/);
+  expect(column).toHaveAttribute('aria-describedby');
+  await user.type(column, '40,0');
   expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
     'is not on the map',
   );
@@ -598,13 +829,19 @@ it('says why the battle does not take a value', async () => {
 it('offers no correction to another player, and sends none while paused', async () => {
   const { events } = battle();
   const guest = show(surface(events, { playerId: 'pid_guest' }));
-  expect(screen.queryByText('Correct a Value')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Correct a Value' }),
+  ).not.toBeInTheDocument();
   guest.unmount();
   const host = show(surface(events));
-  expect(screen.getByText('Correct a Value')).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Correct a Value' }),
+  ).toBeInTheDocument();
   // A pause closes Match Details, and the form with it.
   host.rerender(surface(events, { status: 'paused' }));
-  expect(screen.queryByText('Correct a Value')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Correct a Value' }),
+  ).not.toBeInTheDocument();
 });
 
 it('lets a host who only watches correct an open battle', async () => {
@@ -612,12 +849,12 @@ it('lets a host who only watches correct an open battle', async () => {
   const { events } = battle();
   const { rerender } = show(surface(events, { spectator: true }));
   const details = within(screen.getByTestId('networked-surface-side'));
-  await user.click(details.getByText('Correct a Value'));
+  await user.click(details.getByRole('button', { name: 'Correct a Value' }));
   expect(
     screen.queryByTestId('networked-gm-rewind-preview-btn'),
   ).not.toBeInTheDocument();
-  await user.selectOptions(screen.getByLabelText('Correction'), 'Heat or Ammo');
-  await user.selectOptions(screen.getByLabelText('Unit'), 'opponent-1');
+  await choose(user, screen.getByLabelText('Correction'), 'Heat or Ammo');
+  await choose(user, screen.getByLabelText('Unit'), 'opponent-1');
   await user.clear(screen.getByLabelText('Heat'));
   await user.type(screen.getByLabelText('Heat'), '9');
   await user.click(screen.getByRole('button', { name: 'Correct' }));
@@ -627,7 +864,9 @@ it('lets a host who only watches correct an open battle', async () => {
   });
   // Anybody else who watches has no form.
   rerender(surface(events, { spectator: true, playerId: 'pid_watcher' }));
-  expect(screen.queryByText('Correct a Value')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Correct a Value' }),
+  ).not.toBeInTheDocument();
 });
 
 it('lets a host who only watches take an open battle back, and nobody else who watches', async () => {
@@ -643,5 +882,7 @@ it('lets a host who only watches take an open battle back, and nobody else who w
     await screen.findByRole('dialog', { name: 'Rewind This Battle?' }),
   ).toBeVisible();
   rerender(surface(events, { ...watching, playerId: 'pid_watcher' }));
-  expect(screen.queryByText('Rewind Battle…')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Rewind Battle…' }),
+  ).not.toBeInTheDocument();
 });

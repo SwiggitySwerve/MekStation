@@ -8,7 +8,6 @@ import React, { createContext, useContext, useMemo } from 'react';
 import type { IUnitToken } from '@/types/gameplay';
 
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
-import { tabletopSpacing } from '@/components/gameplay/tabletop/tabletopSpacing';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { IWaypointBadge } from '../overlays/waypointBadge';
@@ -16,6 +15,7 @@ import type { ILabelRect } from '../tabletop/labelTypes';
 import type { ITabletopProjection } from './tabletopProjection';
 import type { MapInteractionState } from './useMapInteraction';
 
+import { TagFeedbackProvider } from '../tabletop/TagFeedback';
 import {
   layoutThresholdMarks,
   type IMovementBandSource,
@@ -136,6 +136,7 @@ export function useTabletopOccupied(): ReadonlySet<string> {
 export function BoardProjectionProvider({
   interaction,
   compactTabletop = false,
+  watching = false,
   tokens,
   moving,
   movementBands,
@@ -144,6 +145,7 @@ export function BoardProjectionProvider({
 }: {
   readonly interaction: MapInteractionState;
   readonly compactTabletop?: boolean;
+  readonly watching?: boolean;
   readonly tokens: readonly IUnitToken[];
   readonly moving?: ReadonlyMap<string, unknown>;
   readonly movementBands?: IMovementBandSource['cells'];
@@ -161,15 +163,15 @@ export function BoardProjectionProvider({
   const stackKey = hexStackKey(tokens, moving);
   const stack = useMemo(() => {
     const stacks = hexStacks(stackKey);
-    return { stacks, places: hexPlaces(stacks) };
+    const places = hexPlaces(stacks);
+    // A unit alone in its hex always stands on the centre. Only units
+    // sharing a hex have offsets for their labels, effects and hit areas.
+    const spacing = new Map(
+      Array.from(places, ([unitId, { x }]) => [unitId, x] as const),
+    );
+    return { stacks, places, spacing };
   }, [stackKey]);
-  const spacing = useMemo(
-    () =>
-      tabletop
-        ? tabletopSpacing(tokens, tabletop, stack.places, moving)
-        : EMPTY_SPACING,
-    [tokens, tabletop, stack, moving],
-  );
+  const spacing = tabletop ? stack.spacing : EMPTY_SPACING;
   // Avoid invalidating every hex on selection and targeting changes.
   const positions = tabletop
     ? viewerKnownTokenHexes(tokens).map(coordToKey).sort().join('|')
@@ -223,7 +225,9 @@ export function BoardProjectionProvider({
                       <MovementMarkBounds.Provider
                         value={marks?.bounds ?? NO_BOUNDS}
                       >
-                        {children}
+                        <TagFeedbackProvider enabled={!!tabletop && watching}>
+                          {children}
+                        </TagFeedbackProvider>
                       </MovementMarkBounds.Provider>
                     </PlacedMovementMarks.Provider>
                   </HexStackContext.Provider>

@@ -25,7 +25,6 @@ import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterf
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
-import { Notice } from '@/components/ui';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { heatToCome } from '@/utils/gameplay/heatToCome';
 import { stayOrders } from '@/utils/gameplay/movement';
@@ -49,6 +48,7 @@ import type { PhaseAdvanceControlProps } from './TacticalTurnRail';
 import { useFindRows } from './battleLog/useFindRows';
 import { BattleSidesProvider } from './battleSidesContext';
 import { C3NetworkOrder } from './C3NetworkOrder';
+import { BattleAction, BattleRow } from './compactBattle/BattleWindow';
 import { PlayableBattle } from './compactBattle/PlayableBattle';
 import { useBattleFullscreen } from './compactBattle/useBattleFullscreen';
 import { ElectedSpottersProvider } from './ElectedSpotters';
@@ -57,8 +57,10 @@ import { GameplayActionDockSlot } from './GameplayLayout.actionDockSlot';
 import { GameplayEventLogSlot } from './GameplayLayout.eventLogSlot';
 import { GameplayMainContentArea } from './GameplayLayout.mainContent';
 import { RecordSheetBody } from './GameplayLayout.sections';
-import { viewerSideOf } from './GameplayLayout.types';
+import { isComputerBattle, viewerSideOf } from './GameplayLayout.types';
 import { RecordSheetOrInspector } from './GameplayLayout.unitDetails';
+import { withoutUnitOrders } from './GameplayLayout.unitOrders';
+import { BoardDirectionsProvider } from './HexMapDisplay/BoardDirections';
 import { TacticalTurnRail } from './TacticalTurnRail';
 import { LocalTurnBar } from './turnSequence/LocalTurnBar';
 
@@ -131,30 +133,13 @@ export interface IGameplayLayoutViewProps {
   readonly onEventLogCollapsedChange: (collapsed: boolean) => void;
 }
 
-/**
- * In the battle layout the game master's tools take the place of the unit's own
- * orders: a tap picks the unit to correct and plots nothing.
- */
-function withoutUnitOrders(
-  view: IGameplayLayoutViewProps,
-): IGameplayLayoutViewProps {
-  return {
-    ...view,
-    planningPanel: undefined,
-    intentComposer: undefined,
-    composerDockContext: undefined,
-    attackComposerContext: undefined,
-    mpLegend: undefined,
-    onMovementModeSelect: undefined,
-  };
-}
-
 export function GameplayLayoutView(
   props: IGameplayLayoutViewProps,
 ): React.ReactElement {
-  const gmTools = props.shellMode === 'gm';
-  const view = gmTools ? withoutUnitOrders(props) : props;
+  const noOrders = props.shellMode === 'gm' || props.shellMode === 'spectator';
+  const view = noOrders ? withoutUnitOrders(props) : props;
   const {
+    compact,
     className,
     session,
     interactiveSession,
@@ -203,10 +188,13 @@ export function GameplayLayoutView(
     phaseAdvanceControl,
     onEventLogCollapsedChange,
   } = view;
-  const { compact } = view;
+
   const fullscreen = useBattleFullscreen(session.id);
   // Set Initiative is one of the tools, so the choice does not cover them.
-  const choosing = !gmTools && !!pendingInitiativeWinner(session);
+  const choosing =
+    (shellMode === 'combat' ||
+      (shellMode === 'spectator' && !!view.serverBattle)) &&
+    !!pendingInitiativeWinner(session);
   const activeId = phaseQueueProjection.activeUnitId;
   const busy = commandGate?.available === false || !isPlayerTurn;
   const flightDraft = useGameplaySelector((state) => state.flightOrders);
@@ -220,7 +208,7 @@ export function GameplayLayoutView(
     stayOrders(mover, view.composerDockContext?.capability?.movementMode);
   // The flight orders carry their own pass, "Fly Straight On".
   const passControl =
-    !gmTools &&
+    !noOrders &&
     !showsFlightOrders &&
     viewerSideOf(view) &&
     activeId &&
@@ -295,7 +283,7 @@ export function GameplayLayoutView(
     );
     return (
       <>
-        {id && !contact && !view.commandedBy(id) && (
+        {!noOrders && id && !contact && !view.commandedBy(id) && (
           <C3NetworkOrder
             session={session}
             unitId={id}
@@ -309,14 +297,13 @@ export function GameplayLayoutView(
     );
   };
   const inspectSheet = (id: string | null) => {
+    // A local AI match has no player side. Hosted spectators and any
+    // fogged match still go through the normal contact and intel checks.
+    if (isComputerBattle(view) && !session.config.fogOfWar) return sheetFor(id);
     const commander = id && view.commandedBy(id);
     return (
       <>
-        {commander && (
-          <Notice tone="info" className="mb-2">
-            {commander} commands this unit.
-          </Notice>
-        )}
+        {commander && <BattleRow>{commander} commands this unit.</BattleRow>}
         <RecordSheetOrInspector
           selectedUnitId={id}
           session={session}
@@ -344,14 +331,12 @@ export function GameplayLayoutView(
       {view.serverBattle?.onOpponent &&
         pendingInitiativeWinner(session) &&
         pendingInitiativeWinner(session) !== playerSide && (
-          <button
-            type="button"
-            className="bg-tactical-primary text-tactical-surface min-h-11 rounded-full px-4 font-semibold"
+          <BattleAction
+            icon="first"
+            label="Resolve enemy choice"
             disabled={commandGate?.available === false}
             onClick={view.serverBattle.onOpponent}
-          >
-            Resolve enemy choice
-          </button>
+          />
         )}
     </>
   );
@@ -383,7 +368,7 @@ export function GameplayLayoutView(
       physicalAttackIntent={physicalAttackIntent}
     />
   );
-  const dock = (
+  const dock = isComputerBattle(view) ? null : (
     <GameplayActionDockSlot
       serverBattle={view.serverBattle}
       hasPhaseAdvanceControl={phaseAdvanceControl !== undefined}
@@ -414,24 +399,26 @@ export function GameplayLayoutView(
     />
   );
   return (
-    <BattleSidesProvider units={session.units}>
+    <BattleSidesProvider units={session.units} viewer={viewerSideOf(view)}>
       <ElectedSpottersProvider>
         <div
-          className={`bg-surface-base flex h-full min-h-0 flex-col overflow-hidden ${className}`}
+          className={`flex h-full min-h-0 flex-col overflow-hidden ${className}`}
           data-testid="gameplay-layout"
         >
-          <PlayableBattle
-            key={session.id}
-            fullscreen={fullscreen}
-            view={view}
-            board={board}
-            dock={dock}
-            inspectSheet={inspectSheet}
-            turnBar={turnBar}
-            choosing={choosing}
-            passControl={passControl}
-            history={eventLog}
-          />
+          <BoardDirectionsProvider key={session.id}>
+            <PlayableBattle
+              fullscreen={fullscreen}
+              view={view}
+              board={board}
+              dock={dock}
+              inspectSheet={inspectSheet}
+              turnBar={turnBar}
+              choosing={choosing}
+              showsFlightOrders={showsFlightOrders}
+              passControl={passControl}
+              history={eventLog}
+            />
+          </BoardDirectionsProvider>
         </div>
       </ElectedSpottersProvider>
     </BattleSidesProvider>

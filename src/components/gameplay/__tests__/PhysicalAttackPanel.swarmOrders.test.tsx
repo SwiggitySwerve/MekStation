@@ -41,7 +41,6 @@ const view = (options: IPhysicalAttackOption[]) => (
     options={options}
     onRowHover={jest.fn()}
     onRowLeave={jest.fn()}
-    onDeclare={jest.fn()}
     onPreview={jest.fn()}
     previewedOption={null}
     preview={null}

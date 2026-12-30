@@ -18,7 +18,10 @@ import type {
   PlayerId,
 } from '@/types/gameplay/TacticalShellInterfaces';
 
+import { BattleWindow } from '@/components/gameplay/compactBattle/BattleWindow';
+import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { TacticalUnitInspector } from '@/components/gameplay/TacticalUnitInspector';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 
 // =============================================================================
@@ -141,7 +144,7 @@ function buildUnitState(id: string, side: GameSide): IUnitGameState {
 }
 
 /** Build a synthetic IGameSession with one friendly + one opponent unit. */
-function buildSyntheticSession(): IGameSession {
+function buildSyntheticSession(showStatus: boolean): IGameSession {
   const friendlyUnit = buildGameUnit(
     FRIENDLY_UNIT_ID,
     GameSide.Player,
@@ -161,7 +164,14 @@ function buildSyntheticSession(): IGameSession {
   const currentState = {
     units: {
       [FRIENDLY_UNIT_ID]: friendlyState,
-      [OPPONENT_UNIT_ID]: opponentState,
+      [OPPONENT_UNIT_ID]: showStatus
+        ? {
+            ...opponentState,
+            prone: true,
+            shutdown: true,
+            position: { q: 1, r: -2 },
+          }
+        : opponentState,
     },
     phase: 'movement',
     turn: 1,
@@ -199,8 +209,12 @@ export default function IntelTierProjectionHarnessPage(): React.JSX.Element {
   const router = useRouter();
   const tier = resolveTier(router.query.tier);
 
-  // Synthetic session is constant per page load — build once.
-  const session = useMemo(buildSyntheticSession, []);
+  const showStatus =
+    tier === 'exact' && router.query.status === 'prone-shutdown';
+  const session = useMemo(
+    () => buildSyntheticSession(showStatus),
+    [showStatus],
+  );
 
   // Per-opponent intel scope drives the projection. We always key by the
   // opponent's player id; the friendly inspector ignores this map because the
@@ -237,6 +251,46 @@ export default function IntelTierProjectionHarnessPage(): React.JSX.Element {
       <div style={{ padding: 40, textAlign: 'center' }}>
         <h1>Not Available</h1>
         <p>This page is only available in development/test environments.</p>
+      </div>
+    );
+  }
+
+  const opponentInspector = (
+    <TacticalUnitInspector
+      inspectedUnitId={OPPONENT_UNIT_ID}
+      session={session}
+      viewerSide={GameSide.Player}
+      fogContact={null}
+      opponentVisibilityScopes={opponentVisibilityScopes}
+      supplemental={friendlySupplemental}
+    />
+  );
+
+  // The normal board always uses rough intel. Keep these exact signs in an
+  // opt-in, synthetic scene with the actual map and inspector components.
+  if (showStatus) {
+    const tokens = session.units.map((unit) =>
+      unitStateToToken(unit.id, session.currentState.units[unit.id], unit),
+    );
+    return (
+      <div
+        className="fixed inset-0 z-50"
+        data-testid="intel-simulated-opponent"
+      >
+        <h1 className="sr-only">Opponent status on the battle map</h1>
+        <HexMapDisplay
+          className="h-full w-full"
+          radius={session.config.mapRadius}
+          tokens={tokens}
+          selectedHex={null}
+          edgeControls={false}
+        />
+        <BattleWindow
+          at="unit"
+          className="absolute bottom-2 left-2 w-[26rem] max-w-[calc(100%-1rem)]"
+        >
+          {opponentInspector}
+        </BattleWindow>
       </div>
     );
   }
@@ -322,14 +376,7 @@ export default function IntelTierProjectionHarnessPage(): React.JSX.Element {
           >
             Opponent (tier: {tier})
           </div>
-          <TacticalUnitInspector
-            inspectedUnitId={OPPONENT_UNIT_ID}
-            session={session}
-            viewerSide={GameSide.Player}
-            fogContact={null}
-            opponentVisibilityScopes={opponentVisibilityScopes}
-            supplemental={friendlySupplemental}
-          />
+          {opponentInspector}
         </div>
       </section>
     </div>

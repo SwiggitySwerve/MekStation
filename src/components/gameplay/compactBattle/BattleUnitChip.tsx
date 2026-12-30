@@ -1,21 +1,23 @@
 import React from 'react';
 
-import { ViewerSideLabel } from '@/components/multiplayer/SidePanel';
+import { ViewerSideLabel } from '@/components/multiplayer/SideMark';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { IBattlePanelControls } from './useBattlePanels';
 
 import { useBattleSides } from '../battleSidesContext';
-import { withholdUnmarkedFogTokens } from '../fogVisibility';
 import { viewerSideOf } from '../GameplayLayout.types';
-import { spokenSide } from '../sideLook';
+import { sideLook, spokenSide } from '../sideLook';
 import { deriveLabelNames } from '../tabletop/labelNames';
 import { labelledTokens } from '../tabletop/TabletopLabels';
-import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
+import {
+  shortUnitLabels,
+  splitShortLabel,
+} from '../TacticalTurnRail/TacticalTurnRail.labels';
 import { pilotInName } from '../unitDesignNames';
 import { battleStyles as styles } from './battleStyles';
 import { useBattleSurface } from './BattleSurface';
-import { BesideUnit } from './BesideUnit';
+import { BattleWindow } from './BattleWindow';
 import { RecordButton } from './RecordButton';
 import { battlePanelTrigger } from './useBattlePanels';
 import { useUnitCycle } from './useUnitCycle';
@@ -55,12 +57,7 @@ export function BattleUnitChip({
   // The map numbers duplicate designs per side, among visible tokens only.
   const visible =
     viewing && surface?.phone
-      ? labelledTokens(
-          withholdUnmarkedFogTokens(
-            view.tokens,
-            session.config.fogOfWar === true,
-          ),
-        )
+      ? labelledTokens(view.tokens, session.config.fogOfWar)
       : [];
   const token = visible.find((item) => item.unitId === known);
   const tag = token && deriveLabelNames(visible).get(token.unitId);
@@ -70,7 +67,6 @@ export function BattleUnitChip({
       : tag.short
     : (label ?? 'Forces');
   const side = token ? ', ' + spokenSide(token.side, viewer, sides) : '';
-  const neighbour = viewer ? 'ally' : 'unit';
   // A focused unit may belong to somebody else. Identify the viewer by
   // their own lobby side, even before there is a unit to inspect.
   const ownSide =
@@ -79,10 +75,24 @@ export function BattleUnitChip({
       : undefined;
   // Follow the visible camera subject, even when the other side is acting.
   const enemy = ownSide && unit && unit.side !== viewer;
+  const twoLines = surface?.phone && ownSide;
+  const compactViewing = twoLines && (viewing || enemy);
+  const markedSide = token?.side ?? (compactViewing ? unit?.side : undefined);
+  // The map puts the computer mark last, after any distinguishing number.
+  const stem = twoLines
+    ? splitShortLabel(
+        token?.playedBy
+          ? visibleName.slice(0, visibleName.lastIndexOf(' '))
+          : visibleName,
+      ).stem
+    : visibleName;
+  const suffix = visibleName.slice(stem.length);
   const rosterName =
     name && !name.includes(visibleName)
       ? `${visibleName}, ${name}`
       : (name ?? visibleName);
+  const subject = markedSide ?? unit?.side;
+  const look = subject && sideLook(subject, viewer);
   const sideId = React.useId();
   // Camera focus only. Cycling never selects another actor in the command store.
   const cycle = useUnitCycle(allies, known, surface?.focusUnit);
@@ -92,24 +102,14 @@ export function BattleUnitChip({
         {viewer && ownSide && (
           <div
             data-map-fit-inset
-            // On a narrow battle these two sheets cover it.
-            data-shown={
-              wide || (panel !== 'details' && panel !== 'unit') || undefined
-            }
+            hidden={wide && panel === 'team'}
             className={styles.viewerSide}
           >
-            <div data-map-label-inset>
+            <BattleWindow at="unit" data-map-label-inset>
               <ViewerSideLabel id={sideId} side={viewer} name={ownSide} />
-            </div>
+            </BattleWindow>
           </div>
         )}
-        <BesideUnit>
-          <div
-            ref={surface?.setMarks}
-            className={styles.marks}
-            data-map-label-inset={ownSide ? 'group' : undefined}
-          />
-        </BesideUnit>
       </div>
       <div
         data-map-fit-inset="group"
@@ -123,6 +123,7 @@ export function BattleUnitChip({
           type="button"
           data-testid="compact-focus"
           className={styles.unitFocus}
+          data-force-icon={(!label && !tag) || undefined}
           {...cycle?.swipe}
           {...trigger('team')}
           data-camera-focused={!!known && surface?.focusedId === known}
@@ -131,36 +132,31 @@ export function BattleUnitChip({
           aria-label={`${viewing ? 'Viewing ' : ''}${enemy && !side ? 'Enemy ' : ''}${rosterName}${side}, team roster`}
         >
           <span>
-            {(viewing || enemy) && (
-              <small className={styles.viewing}>
-                {viewing && 'Viewing'}
-                {viewing && enemy && ' '}
-                {enemy && 'Enemy'}
-              </small>
+            {compactViewing ? (
+              <AppIcon name="eye" size="inline" style={{ color: look?.ink }} />
+            ) : (
+              (viewing || enemy) && (
+                <small className={styles.viewing} style={{ color: look?.ink }}>
+                  {viewing && 'Viewing'}
+                  {viewing && enemy && ' '}
+                  {enemy && 'Enemy'}
+                </small>
+              )
             )}
-            <strong data-side={token?.side}>{visibleName}</strong>
+            {!label && !tag ? (
+              <AppIcon name="force" size="control" />
+            ) : (
+              <strong
+                data-side={markedSide}
+                className={look?.varClass}
+                data-side-tone={markedSide && look?.tone}
+              >
+                {suffix ? <span>{stem}</span> : stem}
+                {suffix}
+              </strong>
+            )}
           </span>
         </button>
-        {cycle &&
-          !surface?.phone &&
-          (
-            [
-              ['previous', 'Previous', 'chevron-left'],
-              ['next', 'Next', 'chevron-right'],
-            ] as const
-          ).map(([side, word, icon]) => (
-            <button
-              key={side}
-              type="button"
-              className={styles.cycle}
-              data-ally-cycle={side}
-              aria-label={`${word} ${neighbour}`}
-              title={`${word} ${neighbour}`}
-              onClick={cycle[side]}
-            >
-              <AppIcon name={icon} size="inline" />
-            </button>
-          ))}
       </div>
     </>
   );

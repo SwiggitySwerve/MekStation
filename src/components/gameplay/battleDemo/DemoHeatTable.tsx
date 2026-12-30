@@ -8,9 +8,9 @@ export function DemoHeatTable({
   return (
     <table
       aria-label="Heat by Unit"
-      className="w-full text-right text-[length:min(.875rem,max(13px,4.4cqi))] leading-[1.15] whitespace-nowrap tabular-nums"
+      className="w-full text-right text-sm leading-[1.15] whitespace-nowrap tabular-nums"
     >
-      <thead className="text-tactical-text-secondary text-[.9em]">
+      <thead className="text-tactical-text-secondary text-xs">
         <tr>
           <th scope="col" className="text-left">
             Unit
@@ -24,7 +24,7 @@ export function DemoHeatTable({
       <tbody className="divide-tactical-border divide-y">
         {rows.map((row) => (
           <tr key={row.id}>
-            <th scope="row" className="py-[1px] text-left font-medium">
+            <th scope="row" className="py-0 text-left font-normal">
               {row.name}
             </th>
             <td>{row.start}</td>

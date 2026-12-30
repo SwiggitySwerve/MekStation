@@ -1,3 +1,4 @@
+import React from 'react';
 /**
  * CommandTooltip — shared tooltip / detail-pane content for tactical
  * commands. Renders label + hotkey hint + (when disabled) the
@@ -9,13 +10,13 @@
  * shows it on hover/focus.
  */
 
-import React from 'react';
-
 import {
   buildCommandTooltip,
   type CommandAvailability,
   type ITacticalCommand,
 } from '@/types/gameplay';
+
+import { battleWindowClass } from '../compactBattle/BattleWindow';
 
 export interface CommandTooltipProps {
   readonly command: ITacticalCommand;
@@ -41,9 +42,9 @@ export function CommandTooltip({
     <div
       role="tooltip"
       data-testid={`command-tooltip-${command.id}`}
-      className="border-tactical-border bg-tactical-surface text-tactical-text pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 -translate-x-1/2 rounded-md border px-2 py-1 text-xs whitespace-nowrap shadow-lg shadow-black/40"
+      className={`${battleWindowClass} text-tactical-text-strong pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 -translate-x-1/2 px-2 py-1 text-xs whitespace-nowrap`}
     >
-      <div className="font-medium">{tooltip.label}</div>
+      <div className="font-normal">{tooltip.label}</div>
       {hasHotkey && (
         <div className="text-tactical-text-muted text-xs">
           Hotkey: <kbd className="font-mono">{tooltip.hotkey}</kbd>

@@ -9,7 +9,10 @@ import React from 'react';
 
 import type { IMechToken } from '@/types/gameplay';
 
-import { TabletopProjectionContext } from '@/components/gameplay/HexMapDisplay/TabletopContext';
+import {
+  TabletopProjectionContext,
+  TabletopScaleContext,
+} from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { createTabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 
@@ -44,7 +47,9 @@ function draw(
         <TabletopProjectionContext.Provider
           value={createTabletopProjection([{ q: 0, r: 0 }], new Map(), 0)}
         >
-          {ui}
+          <TabletopScaleContext.Provider value={0.5}>
+            {ui}
+          </TabletopScaleContext.Provider>
         </TabletopProjectionContext.Provider>
       ) : (
         ui
@@ -78,8 +83,11 @@ describe('MechToken tabletop mode', () => {
       const number = c.querySelector('[data-testid="damage-floater"] text')!;
       expect(number.textContent).toBe('-20 CTR');
       const start = Number(number.getAttribute('y'));
-      if (tabletop) expect(start).toBeGreaterThan(30);
-      else expect(start).toBe(-30);
+      if (tabletop) {
+        expect(start).toBeGreaterThan(30);
+        expect(number.closest('[data-tabletop-upright]')).not.toBeNull();
+        expect(number.closest('[transform*="scale(2)"]')).not.toBeNull();
+      } else expect(start).toBe(-30);
     } finally {
       jest.useRealTimers();
     }

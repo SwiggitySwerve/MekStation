@@ -10,9 +10,11 @@ import {
 
 import type { IBattleRoster } from '../requests';
 
+import { BattleViewer } from '../../battleSidesContext';
 import { armMountTrial } from '../../miniatureAssets/catalog';
 import {
   setMiniatureChoice,
+  setMiniaturePaint,
   setMountSwitch,
 } from '../../miniatureAssets/preferences';
 import {
@@ -20,7 +22,12 @@ import {
   MechPartMaterial,
   type IMechPart,
 } from '../../tabletop/mechKitParts';
-import { BattleMiniatures, useBattleMiniatures } from '../BattleMiniatures';
+import { sculptPalette } from '../../tabletop/mechPalette';
+import {
+  BattleMiniatures,
+  useBattleMiniatures,
+  withBattleMiniatures,
+} from '../BattleMiniatures';
 import { loadBattleParts } from '../loadBattleParts';
 import { displayModels } from '../requests';
 
@@ -79,6 +86,39 @@ function board(tokens: readonly IMechToken[], roster = open) {
 }
 const result = () => screen.getByTestId('readout').textContent;
 beforeEach(() => load.mockReset().mockResolvedValue([part]));
+it.each([GameSide.Player, GameSide.Opponent])(
+  'repaints an authorised %s model when the viewer changes without loading it again',
+  async (side) => {
+    const tokens = [{ ...token, side }];
+    const roster = { ...open, units: [{ ...unit, side }] };
+    function Paint() {
+      return (
+        <output>
+          {JSON.stringify(useBattleMiniatures().get('first')?.palette)}
+        </output>
+      );
+    }
+    const painted = (viewer: GameSide | null) => (
+      <BattleViewer.Provider value={viewer}>
+        <BattleMiniatures tokens={tokens} roster={roster}>
+          <Paint />
+        </BattleMiniatures>
+      </BattleViewer.Provider>
+    );
+    const { rerender } = render(painted(null));
+    const expectPaint = (paint: GameSide) =>
+      expect(screen.getByRole('status').textContent).toBe(
+        JSON.stringify(sculptPalette(paint, false)),
+      );
+    await waitFor(() => expectPaint(side));
+    rerender(painted(GameSide.Opponent));
+    expectPaint(side === GameSide.Player ? GameSide.Opponent : GameSide.Player);
+    rerender(painted(GameSide.Player));
+    expectPaint(side);
+    expect(load).toHaveBeenCalledTimes(1);
+  },
+);
+
 it('loads nothing outside authorized boards', () => {
   render(<Readout />);
   expect(result()).toBe('');
@@ -312,6 +352,145 @@ it('does not hold another design hostage to a failed lookup', async () => {
     }),
   );
   await waitFor(() => expect(result()).toBe('second/shell/0/0/standing'));
+});
+
+// @spec docs/miniature-weapon-mounts.md
+describe('local force paint after model disclosure', () => {
+  const paint = { kind: 'custom', armor: '#be0412', trim: '#6ace82' } as const;
+  const other = { ...token, unitId: 'second', side: GameSide.Third };
+  const design = 'wasp-wsp-3s';
+  const roster: IBattleRoster = {
+    ...open,
+    units: [token, other].map(({ unitId: id, side }) => ({
+      id,
+      side,
+      unitRef: design,
+    })),
+    weapons: { first: [weapon], second: [weapon] },
+  };
+  let models: ReturnType<typeof useBattleMiniatures>;
+  function Probe() {
+    models = useBattleMiniatures();
+    return null;
+  }
+  const draw = (
+    tokens: readonly IMechToken[],
+    source: IBattleRoster | null,
+    watching = false,
+  ) => withBattleMiniatures(<Probe />, 'battle', tokens, source, watching);
+  const palette = (id: string) => models.get(id)?.palette;
+
+  afterEach(() => {
+    cleanup();
+    setMiniaturePaint({ kind: 'team' });
+    setMountSwitch(false);
+    localStorage.clear();
+  });
+
+  it('recolors only the local copy of a shared mount without another request', async () => {
+    const tokens = [token, other];
+    const session = JSON.stringify({ tokens, roster });
+    setMountSwitch(true);
+    const { rerender } = render(draw(tokens, roster));
+    await waitFor(() => expect(models.size).toBe(2));
+    const parts = models.get('first')!.parts;
+    const request = load.mock.calls[0][0];
+    expect(request.appearance).toBe(armMountTrial(design)!.id);
+    const bytes = JSON.stringify(request);
+    expect(bytes).toBe(
+      JSON.stringify({
+        reference: design,
+        weapons: [weapon],
+        appearance: armMountTrial(design)!.id,
+      }),
+    );
+    const team = sculptPalette(token.side, false);
+    const third = sculptPalette(other.side, false);
+    expect(palette('first')).toBe(team);
+    expect(palette('second')).toBe(third);
+
+    act(() => setMiniaturePaint(paint));
+    expect(palette('first')).toEqual({
+      ...team,
+      [MechPartMaterial.Armor]: paint.armor,
+      [MechPartMaterial.Trim]: paint.trim,
+    });
+    expect(palette('second')).toBe(third);
+    expect(models.get('second')!.parts).toBe(parts);
+    const swapped = { ...roster, playerSide: other.side };
+    const selected = [{ ...token, isSelected: true }, other];
+    rerender(draw(selected, swapped));
+    expect(palette('first')).toBe(team);
+    expect(palette('second')?.[MechPartMaterial.Armor]).toBe(paint.armor);
+    rerender(draw(selected, swapped, true));
+    expect(palette('first')).toBe(team);
+    expect(palette('second')).toBe(third);
+    rerender(draw([token, { ...other, isDestroyed: true }], swapped));
+    expect(palette('second')).toBe(sculptPalette(other.side, true));
+    rerender(draw(tokens, roster));
+    act(() => setMiniaturePaint({ kind: 'team' }));
+    expect(palette('first')).toBe(team);
+    expect(models.get('first')!.parts).toBe(parts);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(request)).toBe(bytes);
+    expect(JSON.stringify({ tokens, roster })).toBe(session);
+  });
+
+  it('ignores a late model after the viewer loses contact and changes paint', async () => {
+    const deliveries = deferModelLoads();
+    const { rerender } = render(draw([token], open));
+    await waitFor(() => expect(deliveries).toHaveLength(1));
+    rerender(draw([{ ...token, fogStatus: 'hidden' }], open));
+    act(() => setMiniaturePaint(paint));
+    await act(async () => deliveries[0]([part]));
+    expect(models.size).toBe(0);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses solo membership even for two units on the same side', async () => {
+    setMiniaturePaint(paint);
+    render(
+      draw([token, { ...other, side: token.side }], {
+        ...open,
+        units: [unit, { ...unit, id: 'second' }],
+        weapons: {},
+        solo: { playerIds: new Set(['first']), tonnageByUnit: new Map() },
+      }),
+    );
+    await waitFor(() => expect(models.size).toBe(2));
+    expect(palette('first')?.[MechPartMaterial.Armor]).toBe(paint.armor);
+    expect(palette('second')).toBe(sculptPalette(token.side, false));
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('cannot reveal a revoked model even when its parts remain loaded for a sibling', async () => {
+    setMiniaturePaint(paint);
+    const own = { ...token, fogStatus: 'visible' as const };
+    const { rerender } = render(draw([own, other], roster));
+    await waitFor(() => expect(models.size).toBe(2));
+    const fog = { ...roster, fogOfWar: true };
+    for (const withheld of [
+      { ...other, fogStatus: 'visible' as const },
+      { ...other, fogStatus: 'hidden' as const },
+      {
+        ...other,
+        fogStatus: 'lastKnown' as const,
+        lastKnownPosition: token.position,
+      },
+    ]) {
+      rerender(draw([own, withheld], fog));
+      expect([...models.keys()]).toEqual(['first']);
+    }
+    act(() => setMiniaturePaint({ ...paint, trim: '#ffffff' }));
+    expect([...models.keys()]).toEqual(['first']);
+    // A projection missing its position must also lose cached geometry.
+    const unplaced = { ...other, position: undefined } as unknown as IMechToken;
+    rerender(draw([own, unplaced], roster));
+    expect([...models.keys()]).toEqual(['first']);
+    rerender(draw([own, other], null));
+    expect(models.size).toBe(0);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('the device mount switch', () => {

@@ -39,7 +39,10 @@ import {
   availableLayerToggles,
   LayerToggle,
 } from './HexMapDisplay.layerToggles';
-import { canTurnCamera } from './HexMapDisplay.projectionControls';
+import {
+  canTurnCamera,
+  hasMapDetails,
+} from './HexMapDisplay.projectionControls';
 import {
   OverriddenBoardControls,
   View3dToggleButton,
@@ -139,7 +142,16 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
       {surface.fullscreen && (
         <BattleFullscreenButton fullscreen={surface.fullscreen} />
       )}
-      {!boardOverridden && <ZoomButtons interaction={interaction} />}
+      {boardOverridden ? (
+        props.view3dToggle?.zoomBy && (
+          <ZoomButtons
+            interaction={{ zoomBy: props.view3dToggle.zoomBy }}
+            withReset={false}
+          />
+        )
+      ) : (
+        <ZoomButtons interaction={interaction} />
+      )}
     </div>
   );
   const tools =
@@ -238,7 +250,7 @@ function MapToolbar({
   }
 
   const mode = interaction.projectionMode;
-  const details = mode === 'tabletop' && (
+  const details = hasMapDetails(mode, compact) && (
     <DetailsToggle
       iconOnly={!!section}
       showDetails={showDetails}
