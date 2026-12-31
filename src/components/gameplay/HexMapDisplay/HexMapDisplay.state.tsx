@@ -5,7 +5,10 @@ import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapPr
 
 import { viewerKnownTokenPosition } from '@/components/gameplay/fogVisibility';
 import { useScreenShake } from '@/hooks/useScreenShake';
-import { useMovementAnimations } from '@/stores/useAnimationQueue';
+import {
+  useEndAnimationsWithMap,
+  useMovementAnimations,
+} from '@/stores/useAnimationQueue';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { buildTacticalMapHexProjectionLookup } from '@/utils/gameplay/tacticalMapProjection';
@@ -93,6 +96,7 @@ export function useHexMapDisplayState({
   projectionMode = 'topDown',
   showCoordinates = false,
 }: HexMapDisplayProps): HexMapDisplayState {
+  useEndAnimationsWithMap(mapId);
   const activeAnimations = useMovementAnimations('active');
   const hexes = useMemo(() => generateHexesInRadius(radius), [radius]);
   const effectiveHexTerrain = useMemo(
