@@ -8,6 +8,10 @@ import { z } from 'zod';
 
 import type { IPilot } from '@/types/pilot';
 
+import {
+  getOrCreateHostInstanceId,
+  readHostInstanceId,
+} from '@/lib/campaign/authority/campaignHostInstance';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
 import { buyOnce, purchaseIdSchema } from '@/services/pilots/pilotPurchase';
@@ -36,6 +40,7 @@ export const priceTermsSchema = xpTermsSchema
 const purchaseSchema = z.object({
   purchaseId: purchaseIdSchema,
   campaignId: z.string().min(1).optional(),
+  rootForceId: z.string().min(1).optional(),
 });
 
 /**
@@ -93,7 +98,7 @@ export function spendPilotXp<T extends object>(
   const body = sale.schema.safeParse(request);
   const purchase = purchaseSchema.safeParse(request);
   if (!body.success || !purchase.success) return refuse(400, sale.invalid);
-  const { purchaseId, campaignId } = purchase.data;
+  const { purchaseId, campaignId, rootForceId } = purchase.data;
   if (checking && (!purchaseId || !campaignId))
     return refuse(400, sale.invalid);
 
@@ -103,7 +108,19 @@ export function spendPilotXp<T extends object>(
   const bought = buyOnce(
     id,
     purchaseId,
-    { what: sale.what, ...body.data, ...(campaignId && { campaignId }) },
+    {
+      what: sale.what,
+      ...body.data,
+      ...(campaignId && { campaignId }),
+      // A purchase can predate the first campaign save. Bind it to the
+      // server that took the XP even when the browser does not know it yet.
+      ...(rootForceId && {
+        rootForceId,
+        instanceId: checking
+          ? readHostInstanceId(getSQLiteService().getDatabase())
+          : getOrCreateHostInstanceId(),
+      }),
+    },
     () => {
       if (checking) return refused('There is no receipt for this training.');
       const pilot = repository.getById(id);

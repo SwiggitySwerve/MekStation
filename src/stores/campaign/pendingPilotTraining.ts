@@ -64,6 +64,8 @@ export type Training = {
 type Pending = Training & {
   readonly pilotId: string;
   readonly campaignId: string;
+  /** A new campaign can reuse the id of a failed creation, but not its root force. */
+  readonly rootForceId: string;
   readonly purchaseId: string;
   readonly instanceId: string | null;
 };
@@ -74,7 +76,11 @@ const state = () => getCampaignStoreForRoster()?.getState();
 const instance = () => state()?.cachedCampaignKey?.instanceId ?? null;
 
 /** A browser copy can name a purchase to check. It cannot supply a roster patch. */
-function pending(id: string): Pending[] {
+function pending(
+  id: string,
+  rootForceId: string,
+  instanceId: string | null,
+): Pending[] {
   if (typeof window === 'undefined') return [];
   const records: Pending[] = [];
   const storage = window.localStorage;
@@ -88,7 +94,8 @@ function pending(id: string): Pending[] {
       ) as Pending | null;
       if (
         record?.campaignId === id &&
-        record.instanceId === instance() &&
+        record.rootForceId === rootForceId &&
+        (record.instanceId === instanceId || record.instanceId === null) &&
         typeof record.pilotId === 'string' &&
         isValidUUID(record.purchaseId) &&
         key(record) === name &&
@@ -113,10 +120,12 @@ export function keepTraining(
   pilotId: string,
   { route, request }: Training,
 ): Pending | null {
-  const campaignId = state()?.campaign?.id;
-  if (!campaignId || typeof window === 'undefined') return null;
+  const campaign = state()?.campaign;
+  if (!campaign || typeof window === 'undefined') return null;
+  const { id: campaignId, rootForceId } = campaign;
+  const instanceId = instance();
   try {
-    const previous = pending(campaignId).find(
+    const previous = pending(campaignId, rootForceId, instanceId).find(
       (record) =>
         record.pilotId === pilotId &&
         record.route === route &&
@@ -127,9 +136,10 @@ export function keepTraining(
       route,
       request,
       campaignId,
+      rootForceId,
       pilotId,
       purchaseId: generateUUID(),
-      instanceId: instance(),
+      instanceId,
     } as Pending;
     clientSafeStorage.setItem(key(record), JSON.stringify(record));
     return record;
@@ -141,16 +151,25 @@ export function keepTraining(
 export const paymentRequest = ({
   request,
   campaignId,
+  rootForceId,
   purchaseId,
-}: Pending): object => ({ ...request, campaignId, purchaseId });
+}: Pending): object => ({ ...request, campaignId, rootForceId, purchaseId });
 
 /** Another window may have stored the roster and cleared this purchase. */
 const stillPending = (record: Pending) =>
   clientSafeStorage.getItem(key(record)) === JSON.stringify(record);
 
+/** The first save may have assigned this purchase a host while its answer was out. */
+function onCurrentHost(record: Pending): Pending {
+  return record.instanceId === null
+    ? { ...record, instanceId: instance() }
+    : record;
+}
+
 export function forgetTraining(record: Pending): void {
   try {
-    if (stillPending(record)) clientSafeStorage.removeItem(key(record));
+    if (stillPending(onCurrentHost(record)))
+      clientSafeStorage.removeItem(key(record));
   } catch {
     // The grant is idempotent even when its receipt cannot be removed.
   }
@@ -207,11 +226,17 @@ function gain(
   }
 }
 
-function canGrant({ campaignId, pilotId, instanceId }: Pending): boolean {
+function canGrant({
+  campaignId,
+  rootForceId,
+  pilotId,
+  instanceId,
+}: Pending): boolean {
   const open = state();
   const roster = useCampaignRosterStore.getState();
   return (
     open?.campaign?.id === campaignId &&
+    open.campaign.rootForceId === rootForceId &&
     instance() === instanceId &&
     open.campaign.coopSession?.mode !== 'guest' &&
     !open.dayAdvanceInFlight &&
@@ -229,6 +254,7 @@ function showsTraining(
   const roster = saved.body.rosterProjection;
   if (
     saved.campaignId !== record.campaignId ||
+    saved.body.rootForceId !== record.rootForceId ||
     (record.instanceId !== null && saved.instanceId !== record.instanceId) ||
     roster?.campaignId !== record.campaignId
   )
@@ -237,52 +263,51 @@ function showsTraining(
   return !!entry && gain(entry, training) === undefined;
 }
 
-export async function grantTraining(
-  record: Pending,
-  persistence: Persistence,
-  training: Training = record,
-  loaded?: SerializedCampaign,
-): Promise<'saved' | 'waiting' | undefined> {
-  if (!canGrant(record) || !stillPending(record)) return;
-  const { pilotId } = record;
-  const roster = useCampaignRosterStore.getState();
-  const entry = roster.pilots.find((one) => one.pilotId === pilotId);
-  if (!entry) return;
-  const patch = gain(entry, training);
-  if (patch === 'waiting') return patch;
-  if (patch)
-    writeIfRoom(() => roster.applyPilotPatches(new Map([[pilotId, patch]])));
-
-  // The browser can have written the roster just before it closed, before it
-  // wrote its dirty marker. Only a row from the server proves the grant landed.
-  if (!loaded || !showsTraining(loaded, record, training)) {
-    const current = whileOpen();
-    if (patch || !persistence().dirty) persistence().markDirty();
-    const answer = await persistence().saveCampaign();
-    if (
-      !current() ||
-      answer.status !== 'saved' ||
-      !showsTraining(answer.record, record, training)
-    )
-      return;
-  }
-  forgetTraining(record);
-  return 'saved';
-}
-
 interface IVerifiedTraining {
   readonly record: Pending;
   readonly training: Training;
 }
 
-async function recover(
+/** A host's explicit save will confirm these verified grants. */
+const deferred = new Map<string, IVerifiedTraining>();
+
+function assignHost(record: Pending, instanceId: string): Pending {
+  const assigned = { ...record, instanceId };
+  if (stillPending(record))
+    clientSafeStorage.setItem(key(record), JSON.stringify(assigned));
+  return assigned;
+}
+
+/** Acknowledged creation or adoption assigns pending purchases their host. */
+export function noteTrainingSaved(
+  saved: SerializedCampaign,
+  first: boolean,
+): void {
+  try {
+    if (first) {
+      for (const record of pending(
+        saved.campaignId,
+        saved.body.rootForceId,
+        null,
+      )) {
+        assignHost(record, saved.instanceId);
+      }
+    }
+    for (const [id, { record, training }] of deferred) {
+      if (showsTraining(saved, record, training)) {
+        forgetTraining(record);
+        deferred.delete(id);
+      }
+    }
+  } catch {
+    // Unavailable browser storage cannot undo a confirmed server save.
+  }
+}
+
+async function checkReceipt(
   record: Pending,
-  persistence: Persistence,
-  loaded: SerializedCampaign,
-  waiting: IVerifiedTraining[],
-): Promise<void> {
-  if (!canGrant(record)) return;
-  const current = whileOpen();
+  current: () => boolean,
+): Promise<Training | undefined> {
   const response = await fetch(
     `/api/pilots/${encodeURIComponent(record.pilotId)}/${record.route}`,
     jsonRequest('POST', { receipt: paymentRequest(record) }),
@@ -297,8 +322,78 @@ async function recover(
   )
     return;
   // Use only the fields the route validated and matched against its journal.
-  const training = { route: record.route, request: answer.request } as Training;
-  const ready: IVerifiedTraining[] = [{ record, training }];
+  return { route: record.route, request: answer.request } as Training;
+}
+
+export async function grantTraining(
+  purchase: Pending,
+  persistence: Persistence,
+  training: Training = purchase,
+  loaded?: SerializedCampaign,
+): Promise<'applied' | 'waiting' | undefined> {
+  const record = onCurrentHost(purchase);
+  if (!canGrant(record)) return;
+  if (purchase.instanceId === null && record.instanceId !== null) {
+    if (!stillPending(record) && !stillPending(purchase)) return;
+    // A late original answer alone cannot prove the campaign's first server
+    // is the one that charged us.
+    const current = whileOpen();
+    const confirmed = await checkReceipt(record, current);
+    if (!confirmed || !current() || !canGrant(record)) return;
+    assignHost(purchase, record.instanceId);
+    training = confirmed;
+  }
+  if (!stillPending(record)) return;
+  const { pilotId } = record;
+  const roster = useCampaignRosterStore.getState();
+  const entry = roster.pilots.find((one) => one.pilotId === pilotId);
+  if (!entry) return;
+  const patch = gain(entry, training);
+  if (patch === 'waiting') return patch;
+  if (patch)
+    writeIfRoom(() => roster.applyPilotPatches(new Map([[pilotId, patch]])));
+
+  // The browser can have written the roster just before it closed, before it
+  // wrote its dirty marker. Only a row from the server proves the grant landed.
+  if (!loaded || !showsTraining(loaded, record, training)) {
+    const current = whileOpen();
+    const waitForHost =
+      loaded &&
+      persistence().dirty &&
+      state()?.campaign?.coopSession?.mode === 'host';
+    if (patch || !persistence().dirty) persistence().markDirty();
+    if (waitForHost) {
+      // A campaign PUT would also commit the host's interrupted edits.
+      deferred.set(record.purchaseId, { record, training });
+      return 'applied';
+    }
+    const answer = await persistence().saveCampaign();
+    if (
+      !current() ||
+      answer.status !== 'saved' ||
+      !showsTraining(answer.record, record, training)
+    )
+      return;
+  }
+  forgetTraining(record);
+  return 'applied';
+}
+
+async function recover(
+  record: Pending,
+  persistence: Persistence,
+  loaded: SerializedCampaign,
+  waiting: IVerifiedTraining[],
+): Promise<void> {
+  if (!canGrant(onCurrentHost(record))) return;
+  const current = whileOpen();
+  const training = await checkReceipt(record, current);
+  if (!training || !current()) return;
+  // The first save and the payment may both have lost their answers. Only
+  // the server whose journal confirms the sale can take an unassigned marker.
+  const confirmed =
+    record.instanceId === null ? assignHost(record, loaded.instanceId) : record;
+  const ready: IVerifiedTraining[] = [{ record: confirmed, training }];
   // A higher level can be confirmed first. Retry only verified receipts,
   // without holding up other grants for an unanswered request.
   while (current() && ready.length) {
@@ -310,7 +405,7 @@ async function recover(
       loaded,
     );
     if (result === 'waiting') waiting.push(next);
-    if (result === 'saved') ready.push(...waiting.splice(0));
+    if (result === 'applied') ready.push(...waiting.splice(0));
   }
 }
 
@@ -322,7 +417,11 @@ export function recoverPilotTraining(
 ): void {
   try {
     const waiting: IVerifiedTraining[] = [];
-    for (const record of pending(id))
+    for (const record of pending(
+      id,
+      loaded.body.rootForceId,
+      loaded.instanceId,
+    ))
       void recover(record, persistence, loaded, waiting).catch(() => undefined);
   } catch {
     // Opening a stored campaign still works where browser storage is blocked.

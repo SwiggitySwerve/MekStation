@@ -112,7 +112,10 @@ import {
   restoreUnsavedCopy,
   startedWithForeignRoster,
 } from './campaignWindowCopies';
-import { recoverPilotTraining } from './pendingPilotTraining';
+import {
+  noteTrainingSaved,
+  recoverPilotTraining,
+} from './pendingPilotTraining';
 import {
   noteCampaignOnServer,
   noteServerRoster,
@@ -1026,6 +1029,7 @@ function applySavedRecord(
   issuedFlush = null;
   cleanSave = null;
   const persistedCampaign = deserializeCampaignRecord(record);
+  noteTrainingSaved(record, readCachedCampaignKey()?.instanceId == null);
   writeCachedCampaignKey(record);
   dispatchSaveEvent(set, {
     type: 'save-acknowledged',
@@ -1173,6 +1177,7 @@ async function settleLeftSave(
   sent: Pick<IPendingWrite, 'baseVersion' | 'editSeq'>,
 ): Promise<void> {
   const { campaignId, version } = record;
+  noteTrainingSaved(record, sent.baseVersion === 0);
   announceCampaignSave({ campaignId, version });
   // A load on its way may have read the row before this save. It then needs the
   // copy put aside, and takes it.

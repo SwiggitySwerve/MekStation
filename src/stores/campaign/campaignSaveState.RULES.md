@@ -310,6 +310,17 @@ the receipt until the saved roster includes the gain. Leaving the campaign
 invalidates an outstanding answer. Without a matching purchase record
 the browser cannot reconstruct a charge from an older app.
 
+Before the first save or adoption, the root force identifies this
+campaign even if a replacement reuses its ID. The pilot journal records
+which server took the XP. An acknowledged first save assigns this
+campaign's pending purchases to its server. If both answers went missing,
+the server must verify the purchase before a reload can assign it. A
+different server or root cannot claim the purchase.
+
+Recovering training must not submit other interrupted host edits. Keep
+the receipt until **Save Now** confirms the trained roster, including
+across refusal and reload.
+
 ## Confirming a trade
 
 A hire, order, refund, refit or change to the unit roster makes one campaign
