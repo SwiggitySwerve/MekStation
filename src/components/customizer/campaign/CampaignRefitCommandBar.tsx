@@ -196,7 +196,8 @@ export function CampaignRefitCommandBar({
         );
         return;
       }
-      store.getState().markModified(false);
+      // `saveUnitToLibrary` recorded what the order's design holds. An edit made
+      // since then is not in it, so nothing here may mark the editor clean.
       navigateToCampaignCustomizerReturn(
         router,
         buildCampaignCustomizerReturnHref(session.route, {
