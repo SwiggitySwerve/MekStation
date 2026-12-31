@@ -37,6 +37,8 @@ interface ISocketState {
    * tiebreak so the most stable connection inherits host privilege.
    */
   connectedAt: number;
+  /** Its first join was served: see `claimArrival`. */
+  arrived?: true;
   heartbeatTimer: NodeJS.Timeout;
 }
 
@@ -168,6 +170,17 @@ export class ServerMatchSocketLifecycle {
     if (previousPlayerId !== null && !this.hasPlayer(previousPlayerId)) {
       this.deps.onLastSocketDropped(previousPlayerId);
     }
+  };
+
+  /**
+   * Whether this connection has just come: true for its first join. A page
+   * that lacks something joins again on the same connection.
+   */
+  claimArrival = (socket: IMatchSocket): boolean => {
+    const state = this.sockets.get(socket);
+    if (!state || state.arrived) return false;
+    state.arrived = true;
+    return true;
   };
 
   /**

@@ -1880,11 +1880,12 @@ export class ServerMatchHost {
         this.holdBackLackingTabs(playerId);
         if (socket.readyState !== 1) return;
         // A player's first socket ends their absence; a second one changes
-        // nothing for the others.
+        // nothing for the others. Nor does a replay for one that was here:
+        // they would learn that this player was sent something they were not.
         const own = this.lifecycle
           .attachedSockets()
           .filter((entry) => entry.playerId === playerId);
-        if (own.length === 1)
+        if (this.lifecycle.claimArrival(socket) && own.length === 1)
           this.announceLobbyPresence(
             await this.store.getMatchMeta(this.matchId),
             playerId,

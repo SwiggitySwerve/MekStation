@@ -479,7 +479,56 @@ describe.each([
     expect(only.ids).toEqual(watcher.ids);
   });
 
-  it('tells nobody that a tab is behind, or that something hidden happened', async () => {
+  it.each<Fault | 'none'>([
+    'none',
+    'lost on the way',
+    'failed send',
+    'held back',
+    'failed apply',
+  ])(
+    'tells the enemy nothing when an ally misses a hidden event: %s',
+    async (fault) => {
+      await openBattle(authority, true);
+      await battle.untilPhase(GamePhase.Movement);
+      while (
+        battle.activeUnitId === null ||
+        battle.commander(battle.activeUnitId) !== VIEWER
+      )
+        await order();
+      const unitId = battle.activeUnitId;
+      const { position, facing } = battle.state.units[unitId];
+      // The one page of the player, who has no other to stay present with.
+      const ally = tabOf('rival');
+      const enemies = ['host', 'ally'].map(tabOf);
+      const marks = enemies.map((tab) => tab.toPage.length);
+      const before = ally.shown.length;
+      /** Too far: the refusal is told to the unit's own side only. */
+      const refused = async (): Promise<void> => {
+        await battle.order(VIEWER, {
+          kind: 'Move',
+          unitId,
+          to: { q: position.q - 7, r: position.r },
+          facing,
+          movementType: MovementType.Walk,
+        });
+        await settle();
+      };
+      if (fault === 'none') await refused();
+      else await during(ally, fault, refused);
+      await heartbeats();
+      expect(ally.connections).toBe(1);
+      const recorded = await battle.store.getEvents(CREW_MATCH);
+      expect(recorded.at(-1)?.type).toBe(GameEventType.MovementInvalid);
+      expect(ally.shown).toHaveLength(before + 1);
+      enemies.forEach((tab, index) =>
+        expect(tab.toPage.slice(marks[index]).map(({ kind }) => kind)).toEqual(
+          Array(HEARTBEATS).fill('Heartbeat'),
+        ),
+      );
+    },
+  );
+
+  it('counts nothing hidden in a heartbeat, and repairs with what was told', async () => {
     await openBattle(authority, true);
     await battle.untilPhase(GamePhase.Movement);
     const first = tabOf(VIEWER);
