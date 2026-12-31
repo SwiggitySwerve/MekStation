@@ -25,7 +25,10 @@ import {
   foldCampaignFrame,
   replacesCampaignHistory,
 } from '@/lib/campaign/coop/campaignAuthoritativeFold';
-import { claimCampaignHostFold } from '@/lib/campaign/coop/campaignHostFoldStore';
+import {
+  claimCampaignHostFold,
+  foldRevision,
+} from '@/lib/campaign/coop/campaignHostFoldStore';
 import {
   campaignEventFromMessage,
   getActiveCampaignSyncTransport,
@@ -139,7 +142,10 @@ function startHostCampaignMirror(
     // built on before it tells the host's money from money they left alone,
     // unless the server went back to a history without it.
     const taken =
-      cell.installed ?? (isHistoryReplaced() ? undefined : cell.builtOn);
+      cell.installed ??
+      (cell.builtOn === cell.lostBase || isHistoryReplaced()
+        ? undefined
+        : cell.builtOn);
     return (
       (isUnreadChange || (saves.dirty && saves.campaignId === campaignId)) &&
       campaign !== null &&
@@ -212,7 +218,7 @@ function startHostCampaignMirror(
     if (replaced && cell.rowFollowsLog === false)
       cell.waiting = {
         serverState: false,
-        revision: cell.waiting?.revision ?? cell.revision,
+        revision: cell.waiting?.revision ?? foldRevision(cell),
       };
     else cell.unsaved = false;
   };
@@ -232,7 +238,7 @@ function startHostCampaignMirror(
     )
       cell.waiting ??= {
         serverState: under.serverState,
-        revision: cell.revision,
+        revision: foldRevision(cell),
       };
   };
 
@@ -299,13 +305,16 @@ function startHostCampaignMirror(
       ? isOldNews || (!campaign && cell.rowFollowsLog === true)
       : !savedRowBehindBaseline(event);
     const asServerState = (cell.waiting?.serverState ?? true) && isInRow;
-    if (isOldNews && !cell.waiting) cell.revision = revision;
+    // A campaign that names no revision can lack an order before this one.
+    if (isOldNews && !cell.waiting)
+      cell.revision = cell.revision === undefined ? undefined : revision;
     else if (mustWait()) {
       // The revision the campaign includes can now stand for another order, or
-      // for none, and its money for orders that are gone.
+      // for none, and its money for orders that are gone. What it was built on
+      // stays known: after a reload only that tells what the host paid.
       if (isHistoryReplaced()) {
         cell.revision = undefined;
-        cell.builtOn = undefined;
+        cell.lostBase = cell.builtOn;
       }
       cell.waiting = { serverState: asServerState, revision };
     } else install(asServerState, revision);
@@ -416,7 +425,7 @@ function startHostCampaignMirror(
       mayAsk = cell.behind;
       if (continued) {
         if (!useCampaignPersistenceStore.getState().dirty) settleUnsaved();
-        cell.waiting ??= { serverState: true, revision: cell.revision };
+        cell.waiting ??= { serverState: true, revision: foldRevision(cell) };
         installWaiting();
       }
       return {

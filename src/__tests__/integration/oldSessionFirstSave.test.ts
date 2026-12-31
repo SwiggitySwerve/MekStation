@@ -20,6 +20,7 @@ import { useTempCampaignDatabase } from '@/__tests__/api/campaigns/campaignJourn
 import { mintHolder } from '@/__tests__/api/campaigns/campaignRouteFixture';
 import { bindHostCampaignMirror } from '@/components/campaign/coop/hostCampaignMirror';
 import { readCampaignJournalState } from '@/lib/campaign/authority/campaignRecordJournalState';
+import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { buildCampaignAuthoritativeState } from '@/lib/campaign/coop/campaignAuthoritativeState';
 import { heldCampaignHostFoldRevision } from '@/lib/campaign/coop/campaignHostFoldStore';
 import {
@@ -36,6 +37,7 @@ import {
   CAMPAIGN_LOG_HEAD_HEADER,
   CAMPAIGN_WRITE_ID_HEADER,
 } from '@/lib/campaign/persistence/campaignDelivery';
+import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
 import {
   MockWireSocket,
@@ -566,26 +568,34 @@ describe('the first save of an old co-op session', () => {
     await expectSeparate(START - SPENT, START - 3 * SPENT);
   });
 
-  it('keeps holding back a restored room after its next order', async () => {
-    const spend = await open();
-    const backup = `${getSQLiteService().getConfig().path}.backup`;
-    getSQLiteService().getDatabase().prepare('VACUUM INTO ?').run(backup);
-    answer = busy;
-    await spend();
-    leavePage();
-    _resetCampaignHostRegistry();
-    resetSQLiteService();
-    getSQLiteService({ path: backup }).initialize();
-    await spendAway(3 * SPENT);
-    const again = guestSpends(
-      await connectPage(),
-      await connect(guest, 'guest'),
-    );
-    await again('later');
-    expect(live().finances.balance.amount).toBe(START - SPENT);
-    answer = (_method, send) => send();
-    await expectSeparate(START - SPENT, START - 4 * SPENT);
-  });
+  it.each(['its next order', 'another connection'])(
+    'keeps holding back a restored room after %s',
+    async (then) => {
+      const spend = await open();
+      const backup = `${getSQLiteService().getConfig().path}.backup`;
+      getSQLiteService().getDatabase().prepare('VACUUM INTO ?').run(backup);
+      answer = busy;
+      await spend();
+      leavePage();
+      _resetCampaignHostRegistry();
+      resetSQLiteService();
+      getSQLiteService({ path: backup }).initialize();
+      await spendAway(3 * SPENT);
+      const again = guestSpends(
+        await connectPage(),
+        await connect(guest, 'guest'),
+      );
+      if (then === 'its next order') await again('later');
+      else {
+        leavePage();
+        await connectPage();
+      }
+      expect(live().finances.balance.amount).toBe(START - SPENT);
+      answer = (_method, send) => send();
+      const orders = then === 'its next order' ? 4 : 3;
+      await expectSeparate(START - SPENT, START - orders * SPENT);
+    },
+  );
 
   it('still keeps the save when the log no longer reads back', async () => {
     await open();
@@ -864,6 +874,137 @@ describe('the first save of an old co-op session', () => {
       expect((await next.saves().saveCampaign()).status).toBe('saved');
       expect(sent[0]).toEqual([undefined, START - PRICE]);
       expect(readCampaignMigrationMarker(id).kind).toBe('not_found');
+    });
+
+    it.each([true, false])(
+      'keeps a bought unit paid over a reload after a restored room reconnected (edit between: %s)',
+      async (isEdited) => {
+        const { page: first, spend } = await openFirst(false);
+        const backup = `${getSQLiteService().getConfig().path}.backup`;
+        getSQLiteService().getDatabase().prepare('VACUUM INTO ?').run(backup);
+        const failDay = await buyThenFailDay(first);
+        await spend();
+        await failDay();
+        first.disconnect();
+        _resetCampaignHostRegistry();
+        resetSQLiteService();
+        getSQLiteService({ path: backup }).initialize();
+        await spendAway(3 * SPENT);
+        await first.connect();
+        expect(first.balance()).toBe(START - PRICE);
+        if (isEdited)
+          first.store.setState({
+            campaign: { ...first.campaign(), name: 'Again' },
+          });
+        const last = first.reload();
+        await last.saves().loadCampaign(id);
+        await last.connect();
+        expect([last.balance(), last.units()]).toEqual([START - PRICE, 1]);
+        answer = (_method, send) => send();
+        sent.length = 0;
+        expect((await last.saves().saveCampaign()).status).toBe('saved');
+        await settled();
+        expect(sent[0]).toEqual([undefined, START - PRICE]);
+        const { finances, rosterProjection, unitDeliveries } = row().body;
+        expect(finances.balance).toBe(START - PRICE);
+        expect(
+          (rosterProjection?.units.length ?? 0) + (unitDeliveries?.length ?? 0),
+        ).toBe(1);
+      },
+    );
+
+    describe('of a campaign whose row stands beside the log', () => {
+      /** A row from before the log counted, and a room opened from it. */
+      async function openBeside() {
+        const page = openDocument();
+        const created = saveCampaign(
+          buildSerializedCampaign(page.campaign(), 'device-gm', 1),
+          0,
+        );
+        if (created.kind !== 'ok') throw new Error(created.kind);
+        await getCampaignHostRegistry().register(MATCH, {
+          campaignId: id,
+          hostPlayerId: gm.playerId,
+          roomCode: CODE,
+          state: authoritativeStateFromSerializedCampaign(created.record),
+        });
+        expect(await page.saves().loadCampaign(id)).toBe(true);
+        const order = guestSpends(
+          await page.connect(),
+          await connect(guest, 'guest'),
+        );
+        return { page, order };
+      }
+      const rename = ({ store, campaign }: Page, name: string) =>
+        store.setState({ campaign: { ...campaign(), name } });
+      /** The last order of the log that the server takes the row to include. */
+      const savedThrough = () => session().savedThroughAt(1);
+
+      it.each(['fails', 'is refused for a newer row', 'gives way to a read'])(
+        'charges an order once when the save that carried it %s after the page left the room',
+        async (how) => {
+          const { page, order } = await openBeside();
+          // The read that follows the order fails as well as the save.
+          if (how === 'fails') answer = busy;
+          await order();
+          expect(page.balance()).toBe(START - SPENT);
+          expect([row().body.finances.balance, savedThrough()]).toEqual([
+            START,
+            0,
+          ]);
+          page.disconnect();
+
+          if (how !== 'fails') {
+            const { version, ...other } = row();
+            const body = { ...other.body, name: 'Other Window' };
+            const next = { ...other, body, version: version + 1 };
+            expect(saveCampaign(next, version).kind).toBe('ok');
+          }
+          if (how === 'gives way to a read')
+            await page.saves().refreshAfterCommittedCommand({
+              kind: 'committed',
+              state: { campaignId: id },
+            });
+          else
+            expect((await page.saves().saveCampaign()).status).not.toBe(
+              'saved',
+            );
+          answer = (_method, send) => send();
+          expect(page.balance()).toBe(START);
+
+          rename(page, 'Next');
+          sent.length = 0;
+          expect((await page.saves().saveCampaign()).status).toBe('saved');
+          expect(sent).toEqual([[undefined, START]]);
+          // The server still knows that its row lacks the order.
+          expect(savedThrough()).toBe(0);
+
+          const last = page.reload();
+          expect(await last.saves().loadCampaign(id)).toBe(true);
+          await last.connect();
+          expect([last.balance(), last.saves().dirty]).toEqual([
+            START - SPENT,
+            true,
+          ]);
+          // The host pays as much as the order cost, which is one more charge.
+          last.store.setState({
+            campaign: {
+              ...last.campaign(),
+              finances: {
+                ...last.campaign().finances,
+                balance: new Money(START - 2 * SPENT),
+              },
+            },
+          });
+          expect((await last.saves().saveCampaign()).status).toBe('saved');
+          expect(sent.at(-1)).toEqual([1, START - 2 * SPENT]);
+          expect([
+            row().body.name,
+            row().body.finances.balance,
+            savedThrough(),
+          ]).toEqual(['Next', START - 2 * SPENT, 1]);
+        },
+      );
     });
 
     it('names no order for another copy that took the place of the one it knew', async () => {
@@ -1761,32 +1902,32 @@ describe('the first save of an old co-op session', () => {
       });
     });
 
+    /** A row saved before campaigns had a log, on a page that read it. */
+    async function openOldRow() {
+      answer = busy;
+      const first = openDocument();
+      await first.saves().loadCampaign(id);
+      await first.saves().saveCampaign();
+      const [, init] = jest
+        .mocked(fetch)
+        .mock.calls.find(([, options]) => options?.method === 'PUT')!;
+      const { envelope } = JSON.parse(String(init!.body));
+      expect(saveCampaign(envelope, 0).kind).toBe('ok');
+      answer = (_method, send) => send();
+      const page = first.reload();
+      expect(await page.saves().loadCampaign(id)).toBe(true);
+      await settled();
+      return page;
+    }
+
+    /** The page has the row that the order rewrote, and nothing on its way. */
+    const caughtUpPage = (page: Page) =>
+      waitFor(() => {
+        expect(page.saves().baseVersion).toBe(row().version);
+        expect(page.saves().saveState).not.toBe('saving');
+      });
+
     describe('whose saved row gets its log when the room reopens', () => {
-      /** A row saved before campaigns had a log, on a page that read it. */
-      async function openOldRow() {
-        answer = busy;
-        const first = openDocument();
-        await first.saves().loadCampaign(id);
-        await first.saves().saveCampaign();
-        const [, init] = jest
-          .mocked(fetch)
-          .mock.calls.find(([, options]) => options?.method === 'PUT')!;
-        const { envelope } = JSON.parse(String(init!.body));
-        expect(saveCampaign(envelope, 0).kind).toBe('ok');
-        answer = (_method, send) => send();
-        const page = first.reload();
-        expect(await page.saves().loadCampaign(id)).toBe(true);
-        await settled();
-        return page;
-      }
-
-      /** The page has the row that the order rewrote, and nothing on its way. */
-      const caughtUpPage = (page: Page) =>
-        waitFor(() => {
-          expect(page.saves().baseVersion).toBe(row().version);
-          expect(page.saves().saveState).not.toBe('saving');
-        });
-
       it.each([
         ['read', 'before'],
         ['read', 'after'],
@@ -1846,6 +1987,48 @@ describe('the first save of an old co-op session', () => {
         },
       );
     });
+
+    // Only a room without a log can still hold the money from before a save
+    // of the host. Both ways to open an old session give the campaign one.
+    it.each(['was never saved', 'has a row from before campaigns had a log'])(
+      'keeps what the host paid after an order when the campaign %s',
+      async (how) => {
+        const page =
+          how === 'was never saved'
+            ? (await openFirst(true)).page
+            : await openOldRow();
+        const spends = async (on: Page) => {
+          on.disconnect();
+          const wire = await on.connect();
+          const player = await connect(guest, 'guest');
+          await guestSpends(wire, player)(`s${sent.length}`);
+          await caughtUpPage(on);
+        };
+        const pays = async (on: Page) => {
+          const { finances } = on.campaign();
+          const balance = new Money(finances.balance.amount - SPENT);
+          on.store.setState({
+            campaign: { ...on.campaign(), finances: { ...finances, balance } },
+          });
+          expect((await on.saves().saveCampaign()).status).toBe('saved');
+          await settled();
+        };
+        await spends(page);
+        await pays(page);
+        expect([row().body.finances.balance, page.balance()]).toEqual([
+          START - 2 * SPENT,
+          START - 2 * SPENT,
+        ]);
+
+        const next = page.reload();
+        await next.saves().loadCampaign(id);
+        // The server forgets the room too, and opens it from what is stored.
+        _resetCampaignHostRegistry();
+        await spends(next);
+        await pays(next);
+        await expectPaid(next, 4 * SPENT, 0);
+      },
+    );
 
     describe('whose first save cannot join the log', () => {
       const PAUSED = {

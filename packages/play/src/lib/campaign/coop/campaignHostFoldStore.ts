@@ -63,6 +63,12 @@ export interface ICampaignHostFoldCell {
    */
   builtOn?: SharedCampaignFunds;
   /**
+   * The `builtOn` that the server's history no longer has. While that is still
+   * the same object, it lets no room state on this page. It goes on telling a
+   * change of the host after a reload.
+   */
+  lostBase?: SharedCampaignFunds;
+  /**
    * How far the log was when the server last answered a read or a save. Before
    * `current` is there, it can be older than the saved row.
    */
@@ -236,6 +242,66 @@ export function noteCampaignHostRow(
 }
 
 /**
+ * Where a copy of the campaign stands in the log. It belongs to that copy: one
+ * that takes its place on the page can lack orders this one has.
+ */
+export type ICampaignHostPlace = Pick<
+  ICampaignHostFoldCell,
+  'revision' | 'builtOn' | 'installed'
+> & { readonly cell: ICampaignHostFoldCell };
+
+/** Where the open campaign stands now, for whoever may put it back later. */
+export function campaignHostPlace(
+  campaignId: string,
+): ICampaignHostPlace | undefined {
+  const cell = held.get(campaignId)?.cell;
+  if (!cell) return undefined;
+  const { revision, builtOn, installed } = cell;
+  return { cell, revision, builtOn, installed };
+}
+
+/** The log revision that `current` stands for, once it holds a state. */
+export const foldRevision = ({
+  current,
+}: ICampaignHostFoldCell): number | undefined =>
+  current.lastSequence >= 0 ? current.lastSequence : undefined;
+
+/**
+ * `campaign` takes the place of the open one of its host. Call it before the
+ * write, which also stores the base. No connection has to be there: what the
+ * cell says of the campaign has to change with it, or the next save would claim
+ * orders whose cost is gone. A copy with a place goes back to that, and what
+ * the room installed since waits to be put on it again. Any other copy is a row
+ * of the server: it names no revision, so the server goes by what it recorded
+ * for the row, and the row's own money is what later changes are told by.
+ */
+export function replaceCampaignHostCopy(
+  campaign: ICampaign,
+  place?: ICampaignHostPlace,
+): void {
+  const { id, coopSession, finances, factionStandings } = campaign;
+  const lineage = held.get(id);
+  if (
+    coopSession?.mode !== 'host' ||
+    !lineage ||
+    lineage.matchId !== getCoopMatchId(coopSession)
+  )
+    return;
+  const { cell } = lineage;
+  if (place && cell.installed && cell.installed !== place.installed)
+    cell.waiting = {
+      serverState: (cell.waiting?.serverState ?? true) && !cell.unsaved,
+      revision: foldRevision(cell),
+    };
+  // Another connection can have numbered its orders anew.
+  const here = place?.cell === cell ? place : undefined;
+  cell.revision = here?.revision;
+  cell.installed = here?.installed;
+  cell.builtOn =
+    place?.builtOn ?? fundsOf(finances.balance.amount, factionStandings);
+}
+
+/**
  * The server stored the campaign beside the log of its room, which it closed.
  * What this page heard of that log, or still hears, stays off the campaign.
  */
@@ -312,6 +378,7 @@ export function claimCampaignHostFold(binding: ICampaignHostFoldBinding): {
     copy: before?.copy,
     heard: (before && markCampaignFold(before.current)) ?? before?.heard,
     builtOn: before?.builtOn,
+    lostBase: before?.lostBase,
     isStoredCopy: before?.isStoredCopy,
   };
   transport.resumeFrom?.(() => (cell.behind ? -1 : cell.current.lastSequence));

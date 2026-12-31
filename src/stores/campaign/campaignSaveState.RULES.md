@@ -531,7 +531,20 @@ same money. On a new connection, which has put nothing on the page yet, the
 base answers whether the host changed the money. An unsaved change of anything
 else, such as the name, holds back no state of the room. If its save fails for good,
 the page goes back to its row and takes the state of the room again. A base
-from a history the server no longer has answers nothing. An answer to a read or
+from a history the server no longer has lets nothing in on this page. It stays
+in the browser's copy all the same: after a reload only it tells what the host
+paid.
+
+The revision and the base belong to one copy of the campaign, and change in the
+same step as the copy on the page, with or without a connection. A row of the
+server put on the page (a refused or failed save, a read, a conflict) names no
+revision, so the server goes by what it recorded for that row. A copy of the
+page itself, which a day goes back to, brings back the revision and base it had.
+An order the room put on the page since is not in it: the connection puts it on
+again, and until then no save claims it. A campaign that
+was never saved has nothing to go back to and keeps both.
+
+An answer to a read or
 a save also says how far the log was, as
 [campaignDelivery](../../../packages/server/src/api-routes/campaignDelivery.RULES.md)
 describes. Room state from before that can be older than the row, and waits for

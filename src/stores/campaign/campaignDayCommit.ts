@@ -14,6 +14,7 @@ import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { toast } from '@/components/shared/Toast';
+import { replaceCampaignHostCopy } from '@/lib/campaign/coop/campaignHostFoldStore';
 import { dueUnitDeliveries } from '@/lib/campaign/markets/unitDelivery';
 import { withoutSurplusCrew } from '@/lib/campaign/personnel/vehicleCrew';
 import { persistDayAwardGrants } from '@/lib/campaign/processors';
@@ -180,8 +181,10 @@ export function commitDay(
   let undone: string | null | undefined;
   const undoDay = (): void => {
     // Edits made since are on top of the day: put back the copy before both.
-    if (get().campaign !== snapshot.appliedCampaign)
+    if (get().campaign !== snapshot.appliedCampaign) {
+      replaceCampaignHostCopy(snapshot.campaign, snapshot.hostPlace);
       writeIfRoom(() => get().switchCampaign(snapshot.campaign));
+    }
     undone = rollbackDayAdvance(set, get, snapshot);
   };
   let areEditsLost = false;

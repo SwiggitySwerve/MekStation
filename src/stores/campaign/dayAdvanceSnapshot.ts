@@ -6,6 +6,7 @@
  * stays pending and keeps the day. Awards are sent once the day stands. State
  * another writer or a newer server record left is kept.
  */
+import type { ICampaignHostPlace } from '@/lib/campaign/coop/campaignHostFoldStore';
 import type { IDayPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICampaign, IMission } from '@/types/campaign/Campaign';
@@ -15,6 +16,10 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IPilot } from '@/types/pilot';
 
+import {
+  campaignHostPlace,
+  replaceCampaignHostCopy,
+} from '@/lib/campaign/coop/campaignHostFoldStore';
 import { serializeCampaign } from '@/lib/campaign/persistence/serializeCampaign';
 import { usePilotStore } from '@/stores/usePilotStore';
 import {
@@ -53,6 +58,8 @@ export function matchesSavedDay(live: ICampaign, sent: ICampaign): boolean {
 export interface IDayAdvanceSnapshot {
   /** What the day started from, with the orders an earlier save added. */
   campaign: ICampaign;
+  /** The orders of the room that campaign had, for a host. */
+  readonly hostPlace: ICampaignHostPlace | undefined;
   readonly pendingBattleOutcomes: ICombatOutcome[];
   readonly processedBattleIds: string[];
   readonly reviewedBattleIds: Record<string, number>;
@@ -97,6 +104,7 @@ export function captureDayAdvanceSnapshot(
   const saves = useCampaignPersistenceStore.getState();
   return {
     campaign,
+    hostPlace: campaignHostPlace(campaign.id),
     pendingBattleOutcomes: state.pendingBattleOutcomes,
     processedBattleIds: state.processedBattleIds,
     reviewedBattleIds: state.reviewedBattleIds,
@@ -192,7 +200,7 @@ export function takeBackRefusedDay(
 function removeDayUnderEdits(
   set: CampaignSet,
   get: CampaignGet,
-  { campaign: before, appliedCampaign: day }: IDayAdvanceSnapshot,
+  { campaign: before, appliedCampaign: day, hostPlace }: IDayAdvanceSnapshot,
 ): boolean {
   const live = get().campaign;
   if (live?.id !== before.id || live === day) return false;
@@ -213,6 +221,8 @@ function removeDayUnderEdits(
   const kept = Object.fromEntries(
     areLost ? [] : edited.map((part) => [part, live[part as keyof ICampaign]]),
   );
+  // An order of the room is among the edits, and stays or goes with them.
+  if (areLost) replaceCampaignHostCopy(before, hostPlace);
   writeIfRoom(() => set({ campaign: { ...before, ...kept } }));
   return areLost;
 }

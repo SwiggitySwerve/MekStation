@@ -33,6 +33,7 @@ import {
   heldCampaignHostState,
   noteCampaignHostRow,
   noteCampaignLogHead,
+  replaceCampaignHostCopy,
   showsOrdersBeforeHostRow,
 } from '@/lib/campaign/coop/campaignHostFoldStore';
 import { campaignDateFrom } from '@/lib/campaign/coop/campaignMirrorProjection';
@@ -716,6 +717,7 @@ function writeLiveCampaign(
     forgetHostTrade(campaign.id);
     installedCopy += 1;
   }
+  replaceCampaignHostCopy(campaign);
   if (pendingSource === 'server' || pendingSource === 'server-only') {
     installServerCampaign(campaign, pendingSource);
     return;
