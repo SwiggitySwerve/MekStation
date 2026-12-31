@@ -29,6 +29,13 @@ describe('the pairs that can be made', () => {
       expect(canMake(landform as Landform, water, 'town')).toBe(false);
     }
   });
+  // A pair offered without a line in `ground.ts` would have its codes refused.
+  it('holds every trial site', () => {
+    for (const [landform, waters] of Object.entries(TRIAL_SITES))
+      for (const water of Object.keys(waters!))
+        expect(canMake(landform as Landform, water as SiteWater)).toBe(true);
+  });
+
   it('makes no other', () => {
     expect(canMake('valley', 'lake')).toBe(false);
     expect(canMake('plain', 'sea')).toBe(false);
