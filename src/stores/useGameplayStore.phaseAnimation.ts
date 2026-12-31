@@ -64,16 +64,19 @@ export function afterPhaseAnimations(
 
   const queue = useAnimationQueue.getState();
   const endPause = beginTiming('pause');
-  const stop = () => {
+  // The queue calls a copy of its listeners, so an ended wait can hear once more.
+  const stop = (): boolean => {
+    if (endWait !== stop) return false;
     endWait = null;
     endPause?.();
     unsubscribeComplete();
     unsubscribeReset();
+    return true;
   };
   const unsubscribeReset = queue.onReset(stop);
   const unsubscribeComplete = queue.onComplete(() => {
     if (hasPhaseHoldingAnimation(useAnimationQueue.getState())) return;
-    stop();
+    if (!stop()) return;
     if (battleOnBoard() === battle && samePress(press, pressOn(battle)))
       advance();
   });

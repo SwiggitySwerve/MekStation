@@ -351,6 +351,38 @@ describe('useGameplayStore animation gate', () => {
       expect(calls.advancePhase).toBe(1);
     });
 
+    it('ignores a completion callback replaced by an earlier listener', () => {
+      const { calls } = openBattle(GamePhase.Heat, GamePhase.Heat);
+      playEffect();
+      const unsubscribe = useAnimationQueue.getState().onComplete(() => {
+        unsubscribe();
+        store().advanceInteractivePhase();
+      });
+      store().advanceInteractivePhase();
+      endEffect();
+      expect(calls.advancePhase).toBe(1);
+    });
+
+    it('keeps the new wait when an earlier reset callback arrives late', () => {
+      const { calls } = openBattle(GamePhase.Heat, GamePhase.Heat);
+      playEffect();
+      store().advanceInteractivePhase();
+      const unsubscribe = useAnimationQueue.subscribe(({ isActive }) => {
+        if (isActive) return;
+        unsubscribe();
+        playEffect();
+        store().advanceInteractivePhase();
+      });
+      useAnimationQueue.getState().reset();
+      expect(calls.advancePhase).toBe(0);
+      setReducedMotion(true);
+      store().advanceInteractivePhase();
+      expect(calls.advancePhase).toBe(1);
+      setReducedMotion(false);
+      endEffect();
+      expect(calls.advancePhase).toBe(1);
+    });
+
     it('does nothing once the battle is over or the queue was reset', () => {
       const over = openBattle();
       playEffect();
