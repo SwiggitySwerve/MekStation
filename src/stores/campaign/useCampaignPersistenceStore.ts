@@ -228,6 +228,8 @@ export interface ICampaignCommittedCommandAck {
 export interface ICampaignRefreshContext {
   readonly isCurrent: () => boolean;
   readonly signal?: AbortSignal;
+  /** A late save can replace only the copy the server already has. */
+  readonly savedCopy?: SerializedCampaign;
   /** A change notice authorizes a read, never an earlier or unrelated row. */
   readonly expected?: {
     readonly instanceId: string;
@@ -1705,13 +1707,18 @@ async function settleLeftSave(
   }
   // A host's copy that was opened again before this answer has no marker by
   // which its next save knows this one. It owes nothing if the row has it all.
-  const owes = () =>
-    get().dirty &&
-    !(isCoopCampaign(readLiveCampaign()) && isLiveCopyOf(record));
-  if (owes() || baseVersion >= version) return;
+  if (baseVersion >= version || !mayReadBack(get, record)) return;
+  const generation = loadGeneration;
   void refreshAfterCommittedCommand(
     { kind: 'committed', state: { campaignId } },
-    { isCurrent: () => !owes() },
+    { isCurrent: () => generation === loadGeneration, savedCopy: record },
+  );
+}
+
+/** Check before installing the row. The installation itself changes the copy. */
+function mayReadBack(get: PersistenceGet, saved: SerializedCampaign): boolean {
+  return (
+    !get().dirty || (isCoopCampaign(readLiveCampaign()) && isLiveCopyOf(saved))
   );
 }
 
@@ -2370,6 +2377,7 @@ async function runLoad(
   refresh = false,
   signal?: AbortSignal,
   expected?: ICampaignRefreshContext['expected'],
+  savedCopy?: SerializedCampaign,
 ): Promise<boolean> {
   const current = () => wanted() && (guard?.() ?? true);
   if (!current()) return false;
@@ -2377,6 +2385,7 @@ async function runLoad(
   const rosterBeforeRead = useCampaignRosterStore.getState();
   const canInstall = () =>
     current() &&
+    (!savedCopy || mayReadBack(get, savedCopy)) &&
     (!expected || rosterBeforeRead === useCampaignRosterStore.getState());
   if (!guard) dispatchSaveEvent(set, { type: 'operation-started' });
   try {
@@ -2385,6 +2394,7 @@ async function runLoad(
     // leaving its request open or replacing the last playable copy.
     if (
       !canInstall() ||
+      (savedCopy && !response.ok) ||
       (expected &&
         (!response.ok ||
           !offersCampaignChanges(response) ||
@@ -2428,6 +2438,17 @@ async function runLoad(
     }
     const raw = (await response.json()) as SerializedCampaign;
     if (!canInstall()) return false;
+    if (
+      savedCopy &&
+      (!matchesCampaignWriteSource(raw, {
+        campaignId: savedCopy.campaignId,
+        rootForceId: savedCopy.body.rootForceId,
+        instanceId: savedCopy.instanceId,
+      }) ||
+        raw.version < savedCopy.version ||
+        !canLoadCampaignRecord(raw, id))
+    )
+      return false;
     if (expected) {
       const live = readLiveCampaign();
       // Check the wire identity before migration can backfill missing fields.
@@ -2550,6 +2571,7 @@ async function runLoad(
         useCampaignRosterStore.getState().campaignId === id) &&
       liveCampaign.coopSession?.mode !== 'guest';
     const hostOwes =
+      !savedCopy &&
       !!liveCampaign &&
       getCampaignStoreForRoster()?.getState().hostEdits === id &&
       !isLiveCopyOf(migrated);
@@ -3111,6 +3133,7 @@ function refreshAfterCommittedCommandAction(
           true,
           context?.signal,
           context?.expected,
+          context?.savedCopy,
         );
         return releaseOnAbort(read, context?.signal, false);
       })

@@ -450,6 +450,11 @@ An unchanged host can advance the day without an extra save. Ignore the
 window's own timestamp. Before the host first saves a roster, compare
 against an empty roster and restore it on refusal.
 
+When a late save succeeds after the host has returned, check for new edits
+again just before installing the answer. Accept only that revision or a later
+one from the same source. Install its campaign, roster and revision together.
+A change already saved needs no warning.
+
 When the host reopens a campaign with a newer server row, the browser carries
 over only the battle results. During live play, `hostRosterOver` can also keep
 an independent roster edit across a command. A refresh that only catches up

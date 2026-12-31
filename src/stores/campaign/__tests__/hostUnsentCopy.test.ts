@@ -380,6 +380,73 @@ describe('an unsent result when the host opens another campaign in the same page
     host.close();
   });
 
+  /** A save of edition 2 came back after the host reopened edition 1. */
+  async function awaitingSavedCopy() {
+    const { id, host, save, saving } = await leftDuringSave();
+    await host.open(id);
+    const read = hold(id, 'GET');
+    await save.release();
+    expect((await saving).status).toBe('saved');
+    await read.reached;
+    expect(row(id).version).toBe(2);
+    return { id, host, read };
+  }
+
+  it('installs the whole newer row when another writer was faster than the read after a late save', async () => {
+    const { id, host, read } = await awaitingSavedCopy();
+    moveRow(id, {
+      rosterProjection: { ...row(id).body.rosterProjection, missionCount: 7 },
+    });
+    await read.release();
+    expect(openName(host)).toBe('By the room');
+    expect(host.roster.getState().missionCount).toBe(7);
+    expect(host.campaign.getState().cachedCampaignKey).toMatchObject({
+      revision: 3,
+    });
+    expect(page(host)).toMatchObject({
+      dirty: false,
+      baseVersion: 3,
+      saveState: 'saved',
+    });
+    expect(results(host)).toEqual(['battle']);
+    expect(toasts(host)).toEqual([]);
+    expect((await host.save()).status).toBe('saved');
+    expect(row(id).body.rosterProjection?.missionCount).toBe(7);
+    expect(sentResults(id)).toHaveLength(1);
+    host.close();
+  });
+
+  it('keeps an edit made while reading back a late save', async () => {
+    const { id, host, read } = await awaitingSavedCopy();
+    host.campaign.setState((state) => ({
+      campaign: { ...state.campaign!, description: 'After the answer' },
+    }));
+    moveRow(id);
+    await read.release();
+    expect(host.campaign.getState().campaign?.description).toBe(
+      'After the answer',
+    );
+    expect(openName(host)).toBe('Host');
+    expect(page(host).dirty).toBe(true);
+    expect(toasts(host)).toEqual([]);
+    host.close();
+  });
+
+  it('ignores an older copy read back after a late save', async () => {
+    const { id, host, read } = await awaitingSavedCopy();
+    rows.set(id, {
+      ...row(id),
+      version: 1,
+      body: { ...row(id).body, name: 'Earlier' },
+    });
+    await read.release();
+    expect(openName(host)).toBe('Host');
+    expect(results(host)).toEqual(['battle']);
+    expect(page(host).dirty).toBe(true);
+    expect(toasts(host)).toEqual([]);
+    host.close();
+  });
+
   it('does not take back an edit made after it was opened again', async () => {
     const { id, host, save, saving } = await leftDuringSave();
     await host.open(id);
