@@ -1,3 +1,5 @@
+import { climateFactsOf } from '../climateFacts';
+import file from '../seed/star-map.json';
 import { isStarMapLoaded, loadStarMap, starMap } from '../starMap';
 
 const RANGE = 30;
@@ -181,14 +183,117 @@ describe('the star map', () => {
   });
 
   it('knows the gravity and the ratings of a planet', () => {
-    expect(starMap().planetOn('tharkad', in3025)).toEqual({
-      gravity: expect.any(Number),
-      ratings: { tech: 'B', industry: 'B', output: 'B' },
-    });
+    const facts = starMap().planetOn('tharkad', in3025);
+    expect(facts.gravity).toEqual(expect.any(Number));
+    expect(facts.ratings).toEqual({ tech: 'B', industry: 'B', output: 'B' });
+    // B-B-C-B-C in the source: materials third, farming last.
+    expect([facts.materials, facts.farming]).toEqual(['C', 'C']);
     expect(starMap().planetOn('alpha-coronis', in3025)).toEqual({});
   });
 
+  it('has temperature, water and life of nearly every world', () => {
+    const worlds = file.worlds
+      .map((row) => starMap().planetOn(row[0] as string, in3025))
+      // The retired worlds and the one without a main planet have no kind.
+      .filter(({ kind }) => kind !== undefined);
+    const count = (has: (facts: (typeof worlds)[number]) => boolean) =>
+      worlds.filter(has).length;
+    expect(worlds).toHaveLength(3185);
+    expect(count((f) => f.celsius !== undefined && f.water !== undefined)).toBe(
+      3175,
+    );
+    expect(count((f) => f.celsius === undefined)).toBe(7);
+    expect(count((f) => f.life === undefined)).toBe(12);
+  });
+
+  it('says which facts a book publishes', () => {
+    const galatea = starMap().planetOn('galatea', in3025);
+    expect(galatea).toMatchObject({
+      celsius: 55,
+      water: 35,
+      life: 'mammals',
+      kind: 'terrestrial',
+    });
+    expect(galatea.unpublished).toBeUndefined();
+    expect(starMap().planetOn('aalzorg', in3025)).toMatchObject({
+      celsius: 31,
+      water: 37,
+      pressure: 'thin',
+      unpublished: ['gravity', 'pressure', 'taint', 'celsius', 'water', 'life'],
+    });
+  });
+
+  it('says so of ordinary air no book publishes, which has no value', () => {
+    const facts = file.worlds.map((row) =>
+      starMap().planetOn(row[0] as string, in3025),
+    );
+    const marked = (fact: 'pressure' | 'taint') =>
+      facts.filter(
+        (f) => f[fact] === undefined && f.unpublished?.includes(fact),
+      ).length;
+    // 1,354 and 2,556 record standard pressure and untainted air (one has none
+    // at all); 3 and 4 more record nothing.
+    expect([marked('pressure'), marked('taint')]).toEqual([1357, 2560]);
+  });
+
+  it('tells the raw materials from the farming rating', () => {
+    expect(starMap().planetOn('galatea', in3025)).toMatchObject({
+      materials: 'C',
+      farming: 'D',
+    });
+  });
+
+  it('records no temperature as nothing, and as -100 for battles', () => {
+    const trelleborg = starMap().planetOn('trelleborg', in3025);
+    expect(trelleborg).toMatchObject({ temperature: -100 });
+    expect(trelleborg).not.toHaveProperty('celsius');
+    // A fact without a value is not called unpublished, pressure and taint aside.
+    expect(trelleborg.unpublished).toEqual(['gravity', 'pressure', 'taint']);
+    expect(trelleborg).not.toHaveProperty('water');
+    expect(trelleborg).not.toHaveProperty('life');
+  });
+
+  it('gives the climate step the facts of a world on a day', () => {
+    // Thin, toxic and hot; industry and output differ.
+    expect(climateFactsOf('ankaa', in3025)).toEqual({
+      id: 'ankaa',
+      gravity: 0.7,
+      pressure: 'thin',
+      taint: 'toxic_poison',
+      celsius: 65,
+      water: 5,
+      life: 'microbes',
+      kind: 'terrestrial',
+      population: 3_800_000_000,
+      industry: 'B',
+      farming: 'C',
+    });
+    // 0 °C and no water are facts, not gaps.
+    expect(climateFactsOf('dark-nebula', in3025)).toEqual({
+      id: 'dark-nebula',
+      gravity: 0.01,
+      pressure: 'vacuum',
+      celsius: 0,
+      water: 0,
+      life: 'none',
+      kind: 'belt',
+      population: 0,
+      industry: 'F',
+      farming: 'F',
+      unpublished: ['taint'],
+    });
+    expect(climateFactsOf('aalzorg', in3025).unpublished).toContain('celsius');
+    expect(climateFactsOf('trelleborg', in3025)).not.toHaveProperty('celsius');
+    expect(climateFactsOf('no-such-system', in3025)).toEqual({
+      id: 'no-such-system',
+    });
+  });
+
   it('knows the air of a planet, and names none that is standard', () => {
+    // Terra has a body and ordinary air, which the file writes as 0.
+    expect(starMap().planetOn('terra', in3025).celsius).toEqual(
+      expect.any(Number),
+    );
     const airOn = (id: string) => {
       const { pressure, taint, temperature } = starMap().planetOn(id, in3025);
       return [pressure, taint, temperature];

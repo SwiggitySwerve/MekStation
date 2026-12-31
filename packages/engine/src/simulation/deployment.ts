@@ -6,10 +6,7 @@ import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import { Facing, GameSide, type IGameUnit } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
-import {
-  OPPONENT_DEPLOY_ROW,
-  PLAYER_DEPLOY_ROW,
-} from '@/utils/gameplay/deployRows';
+import { startRowOf } from '@/utils/gameplay/deployRows';
 import {
   deriveObjectivePlacementConfig,
   placeObjectives,
@@ -45,10 +42,10 @@ export function simulationDeployment(
     radius: config.mapRadius,
     playerRow: playerRows.length
       ? Math.max(...playerRows)
-      : Math.min(PLAYER_DEPLOY_ROW, config.mapRadius),
+      : startRowOf('player', config.mapRadius),
     opponentRow: opponentRows.length
       ? Math.min(...opponentRows)
-      : Math.max(OPPONENT_DEPLOY_ROW, -config.mapRadius),
+      : startRowOf('opponent', config.mapRadius),
     deploymentRows: new Set(rows),
   };
   return { placements, objectives: simulationObjectives(config, zone) };

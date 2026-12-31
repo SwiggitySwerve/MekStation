@@ -15,10 +15,15 @@ import type {
 } from '@/types/starmap/StarSystem';
 
 import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
-import { HiringHallLevel } from '@/types/starmap/StarSystem';
+import {
+  HiringHallLevel,
+  PLANET_KINDS,
+  PLANET_LIFE,
+  PLANET_PUBLISHABLE,
+} from '@/types/starmap/StarSystem';
 import { itemAt } from '@/utils/indexed';
 
-import type { IStarMapFile, StarMapWorldRow } from './starMapFile';
+import type { IStarMapFile, StarMapBody, StarMapWorldRow } from './starMapFile';
 
 import { createFactionData, type IFactionData } from './factionData';
 import { createJumpGraph, type IJumpGraph } from './jumpGraph';
@@ -36,7 +41,7 @@ export interface IStarMap extends IJumpGraph, IFactionData {
   isClanOnly(id: string, date: Date): boolean;
   /** The id of a system named by id or by name; contracts save the name. */
   resolveId(idOrName: string): string | undefined;
-  /** Gravity and ratings of the main planet of the system with this id. */
+  /** The facts of the main planet of the system with this id. */
   planetOn(id: string, date: Date): IPlanetFacts;
   /** The best hiring hall of any planet of the system with this id. */
   hiringHallOn(id: string, date: Date): HiringHallLevel;
@@ -101,6 +106,33 @@ function readable(color: string): string {
 function techRating(letter: string): TechRating {
   if (letter === 'R') return 'Regressed';
   return letter === 'V' ? 'Advanced' : (letter as PlanetaryRating);
+}
+
+/**
+ * The facts of `body` that are recorded, and in `unpublished` the facts no book
+ * publishes: those with a value here or in `known`, and pressure and taint with
+ * or without one. A missing pressure is standard or, for a few worlds, not
+ * recorded; a missing taint is breathable air, no air at all or not recorded.
+ */
+function bodyFacts(
+  body: StarMapBody | undefined,
+  known: IPlanetFacts,
+): IPlanetFacts {
+  if (!body) return {};
+  const [celsius, water, life, kind, published] = body;
+  const facts: IPlanetFacts = {
+    ...(celsius !== null && { celsius }),
+    ...(water !== null && { water }),
+    ...(life !== null && { life: itemAt(PLANET_LIFE, life) }),
+    kind: itemAt(PLANET_KINDS, kind),
+  };
+  const all = { ...known, ...facts };
+  const unpublished = PLANET_PUBLISHABLE.filter(
+    (fact, bit) =>
+      (fact === 'pressure' || fact === 'taint' || all[fact] !== undefined) &&
+      !(published & (1 << bit)),
+  );
+  return { ...facts, ...(unpublished.length > 0 && { unpublished }) };
 }
 
 function createStarMap(file: IStarMapFile): IStarMap {
@@ -239,8 +271,9 @@ function createStarMap(file: IStarMapFile): IStarMap {
       if (!row) return {};
       const rating = valueOn(row[7], dayOf(date));
       const letters = rating === undefined ? undefined : file.ratings[rating];
-      const [pressure = 'standard', taint, temperature] = row[11] ?? [];
-      return {
+      // 0 is ordinary air.
+      const [pressure = 'standard', taint, temperature] = row[11] || [];
+      const facts: IPlanetFacts = {
         ...(row[5] ? { gravity: row[5] } : {}),
         ...(pressure === 'standard' ? {} : { pressure }),
         ...(taint && { taint }),
@@ -252,9 +285,12 @@ function createStarMap(file: IStarMapFile): IStarMap {
                 industry: letters[1] as PlanetaryRating,
                 output: letters[2] as PlanetaryRating,
               },
+              materials: letters[3] as PlanetaryRating,
+              farming: letters[4] as PlanetaryRating,
             }
           : {}),
       };
+      return { ...facts, ...bodyFacts(row[12], facts) };
     },
   };
 }

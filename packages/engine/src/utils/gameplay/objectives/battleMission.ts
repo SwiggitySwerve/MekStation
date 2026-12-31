@@ -38,7 +38,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { CONVOY_TRUCK } from '../convoy/convoy';
 import { isUnitCrippled } from '../crippledUnit';
-import { OPPONENT_DEPLOY_ROW, PLAYER_DEPLOY_ROW } from '../deployRows';
+import { startRowOf } from '../deployRows';
 import { hasReinforcementsComing } from '../gameState/reinforcementState';
 import { coordToKey, hexDistance, hexesInRange, keyToCoord } from '../hexMath';
 import { hasReachedEdge } from '../mapEdge';
@@ -65,11 +65,7 @@ export function farEdge(side: MissionSide): 'north' | 'south' {
 
 /** Points sit three fifths of the way from the middle to a side's own row. */
 function pointRow(side: MissionSide, radius: number): number {
-  const row =
-    side === 'player'
-      ? Math.min(PLAYER_DEPLOY_ROW, radius)
-      : Math.max(OPPONENT_DEPLOY_ROW, -radius);
-  return Math.round(row * 0.6);
+  return Math.round(startRowOf(side, radius) * 0.6);
 }
 
 function pointMarker(
