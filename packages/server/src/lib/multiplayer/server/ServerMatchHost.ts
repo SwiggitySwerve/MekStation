@@ -1779,6 +1779,9 @@ export class ServerMatchHost {
             socket,
             new Set([playerId]),
           );
+        // After a restart the stream may be the same one: a tab still away
+        // then holds a number from before.
+        else this.deliveryCursors.loseNumbers(playerId);
       }
       const view = this.viewerHead(playerId);
       const streamGeneration = view?.streamGeneration;

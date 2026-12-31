@@ -335,11 +335,14 @@ describe('a second tab after a rewind and a restart', () => {
     await withDuel((duel) => play(duel, given));
   });
 
-  it('holds every event once when it reads all of a battle with hidden information', async () => {
-    await withHiddenDuel(true, (duel) =>
-      play(duel, { ...REPORTED, rewind: false }),
-    );
-  });
+  it.each<ICase['returnsFirst']>(['other tab', 'new tab'])(
+    'holds every event once when it reads all of a battle with hidden information and the %s comes first',
+    async (returnsFirst) => {
+      await withHiddenDuel(true, (duel) =>
+        play(duel, { ...REPORTED, rewind: false, returnsFirst }),
+      );
+    },
+  );
 
   it('gets only what it missed of a side with hidden information', async () => {
     await withHiddenDuel(false, async ({ files, host, openGuest }) => {
