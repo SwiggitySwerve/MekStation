@@ -37,6 +37,7 @@
     "verify:qc": "npm run qc:ci-workflow && npm run qc:agent-invariants && npm run qc:boundaries && npm run qc:domain-ownership && npm run qc:campaign-event-scope:validate && node scripts/qc/audit-combat-determinism.mjs",
     "test": "node scripts/jest/run-jest-lane.mjs all",
     "test:changed": "node scripts/jest/test-changed.mjs",
+    "test:mechanics": "node scripts/jest/test-mechanics.mjs",
     "test:engine": "node scripts/jest/run-jest-lane.mjs engine",
     "test:play": "node scripts/jest/run-jest-lane.mjs play",
     "test:server": "node scripts/jest/run-jest-lane.mjs server",
