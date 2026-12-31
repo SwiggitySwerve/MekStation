@@ -264,6 +264,107 @@ describe('a co-op day advance is one save', () => {
     expect(entry.host.getState().day).toBe((await replayed(id)).day);
   });
 
+  describe('that waited for the host', () => {
+    type Entry = Awaited<ReturnType<typeof hosted>>['entry'];
+
+    /** The answer to `send`, whose save waits for the lock while `first` runs. */
+    async function behind<T>(
+      { host }: Entry,
+      send: () => Promise<T>,
+      first: () => unknown,
+    ): Promise<T> {
+      let release = (): void => undefined;
+      const held = host.runBatchExclusive(async () => {
+        await new Promise<void>((resolve) => (release = resolve));
+        await first();
+      });
+      const adopt = jest.spyOn(host, 'adoptSavedCheckpoint');
+      const answer = send();
+      for (let turn = 0; !adopt.mock.calls.length; turn++) {
+        if (turn === 1000) throw new Error('The save never asked the host');
+        await pause(1);
+      }
+      release();
+      await held;
+      return answer;
+    }
+
+    it('is refused when a player fell behind meanwhile', async () => {
+      const id = 'day-late-behind';
+      const { record, entry, seen, start } = await hosted(id);
+      const before = eventTypes(id);
+      const row = storedRow(id);
+
+      const refused = await behind(
+        entry,
+        () => put(record, dayOf(record)),
+        () => entry.syncSession.retainHydratedParticipant(GUEST, -1),
+      );
+
+      expect(refused).toMatchObject({
+        status: 403,
+        json: {
+          kind: 'refused',
+          code: 'CAMPAIGN_NOT_CONVERGED',
+          reason: expect.stringContaining(GUEST),
+        },
+      });
+      expect(eventTypes(id)).toEqual(before);
+      expect(storedRow(id)).toEqual(row);
+      expect(entry.host.getState()).toEqual(start);
+      expect(seen).toEqual([]);
+
+      const head = (await entry.host.getEventLog().nextSequence()) - 1;
+      entry.syncSession.retainHydratedParticipant(GUEST, head);
+      expect((await put(record, dayOf(record))).status).toBe(200);
+      expect(entry.host.getState().day).toBe(start.day + 1);
+    });
+
+    it('is a stale save when another save landed meanwhile', async () => {
+      const id = 'day-late-stale';
+      const { record, entry, start } = await hosted(id);
+      const { body } = dayOf(record);
+      const edit = {
+        ...dayOf(record),
+        body: {
+          ...body,
+          currentDate: record.body.currentDate,
+          finances: record.body.finances,
+        },
+      };
+      let first: ReturnType<typeof put> | undefined;
+
+      const late = await behind(
+        entry,
+        async () => {
+          first = put(record, edit);
+          await pause(50);
+          return put(record, dayOf(record));
+        },
+        () => pause(100),
+      );
+
+      expect((await first)?.status).toBe(200);
+      expect(late.status).toBe(409);
+      expect(entry.host.getState().day).toBe(start.day);
+    });
+
+    it('holds back no save without a later date', async () => {
+      const id = 'day-late-edit';
+      const { record, entry } = await hosted(id);
+      const { currentDate } = record.body;
+      const day = dayOf(record);
+
+      const saved = await behind(
+        entry,
+        () => put(record, { ...day, body: { ...day.body, currentDate } }),
+        () => entry.syncSession.retainHydratedParticipant(GUEST, -1),
+      );
+
+      expect(saved.status).toBe(200);
+    });
+  });
+
   describe('with the awards and battles of its pilots', () => {
     const award = (awardId: string) => ({
       awardId,

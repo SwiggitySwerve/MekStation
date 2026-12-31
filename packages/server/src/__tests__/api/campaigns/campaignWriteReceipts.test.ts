@@ -334,6 +334,16 @@ function holdGate(gate: Awaited<ReturnType<typeof slowGuest>>['gate']) {
   return refuse;
 }
 
+/**
+ * One save judged its day: with the wait, and at once under the host's lock.
+ * A retry that judged for itself would add a wait of its own.
+ */
+function expectOneDayJudged(
+  gate: Awaited<ReturnType<typeof slowGuest>>['gate'],
+) {
+  expect(gate.mock.calls.map(([, , atOnce]) => atOnce)).toEqual([false, true]);
+}
+
 /** Let every request that can go on reach its next wait. */
 const settle = () => pause(25);
 
@@ -368,7 +378,7 @@ describe('an identical campaign save that is still being decided', () => {
       expectProof(res, 3);
     }
     expect(savedRecord(await retry)).toEqual(savedRecord(await first));
-    expect(gate).toHaveBeenCalledTimes(1);
+    expectOneDayJudged(gate);
     expect(eventTypes(id)).toHaveLength(before + 1);
     expectPaidOnce(record);
   });
@@ -615,7 +625,7 @@ describe('ordinary campaign receipt after the database reopens', () => {
         expect(res.statusCode).toBe(200);
         expectProof(res, 3);
       }
-      expect(gate).toHaveBeenCalledTimes(1);
+      expectOneDayJudged(gate);
       expectPaidOnce(record);
     } finally {
       copy.sqlite.resetSQLiteService();

@@ -46,6 +46,7 @@ import { isDoorGuest, recordFor } from '@/api-routes/doorGuest';
 import { SOLO_WORKSPACE_REFUSAL } from '@/api-routes/legacySoloWorkspaceGuard';
 import { judgeLiveWrite } from '@/api-routes/liveCampaignWriter';
 import {
+  type ILiveDayRefusal,
   announceDayWithoutLog,
   liveDayAdvanceRefusal,
 } from '@/api-routes/liveDayAdvance';
@@ -717,15 +718,19 @@ async function answer(
         return;
       }
 
-      const dayRefusal =
-        live &&
-        base &&
-        (await liveDayAdvanceRefusal(live, base, body.envelope.body));
-      if (dayRefusal) {
-        refuse('The host cannot move the date yet.', dayRefusal);
+      const dayRefusal = async (atOnce: boolean) =>
+        live && base
+          ? liveDayAdvanceRefusal(live, base, body.envelope.body, atOnce)
+          : undefined;
+      const refuseDay = (cause: ILiveDayRefusal): void =>
+        refuse('The host cannot move the date yet.', cause);
+      const earlyDayRefusal = await dayRefusal(false);
+      if (earlyDayRefusal) {
+        refuseDay(earlyDayRefusal);
         return;
       }
 
+      let lateDayRefusal: ILiveDayRefusal | undefined;
       const sessionChanged = new Error('live-session-changed');
       const campaignDeleted = new Error('campaign-deleted');
       try {
@@ -758,6 +763,9 @@ async function answer(
           return saved;
         }).immediate;
         const save = async () => {
+          // The players the day waited for can have fallen behind in the queue.
+          lateDayRefusal = await dayRefusal(true);
+          if (lateDayRefusal) throw new Error('live-day-refused');
           // Verification and the writer queue can yield. Recheck at the write
           // boundary; both persistence paths start their SQLite work synchronously.
           if (!stillCampaignWriter(id, live)) {
@@ -808,11 +816,14 @@ async function answer(
             body.envelope,
           );
         // The live host's own save runs under its lock and is adopted.
+        // Either way in the campaign's turn: a host that opens reads the log
+        // before `stillCampaignWriter` can see it.
+        const saveInTurn = () => getCampaignHostRegistry().inTurn(id, save);
         const result =
           live === null
-            ? await save()
+            ? await saveInTurn()
             : await live.host.adoptSavedCheckpoint(
-                save,
+                saveInTurn,
                 body.foldSequence,
                 (saved) => saved.kind === 'ok',
               );
@@ -857,6 +868,11 @@ async function answer(
           offerCampaignDelivery(req, res, result.record, write);
         res.status(200).json(result.record);
       } catch (error) {
+        if (lateDayRefusal) {
+          // A row that moved in the queue is answered as a stale save instead.
+          refuseDay(lateDayRefusal);
+          return;
+        }
         if (error === sessionChanged) {
           refuseChangedSession();
           return;

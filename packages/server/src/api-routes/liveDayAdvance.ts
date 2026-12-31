@@ -32,18 +32,20 @@ export interface ILiveDayRefusal {
 
 /**
  * Why `live` may not move from `stored` to `incoming` now; undefined when it
- * may, and for a save that moves no date.
+ * may, and for a save that moves no date. `atOnce` as in `liveDayRefusal`.
  */
 export async function liveDayAdvanceRefusal(
   live: ICampaignHostRegistryEntry,
   stored: SerializedCampaignBody,
   incoming: SerializedCampaignBody,
+  atOnce = false,
 ): Promise<ILiveDayRefusal | undefined> {
   if (!(daysMoved(stored, incoming) > 0)) return undefined;
   const { currentSystemId } = incoming;
   return liveDayRefusal(
     live,
     currentSystemId === stored.currentSystemId ? undefined : currentSystemId,
+    atOnce,
   );
 }
 
