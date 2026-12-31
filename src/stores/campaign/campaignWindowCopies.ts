@@ -989,6 +989,19 @@ export function clearStoredClaim(
   });
 }
 
+/**
+ * Whether the copy that opening a campaign brings back is of another window.
+ * With the campaign open and `owesNothing` unsaved, each copy put aside is.
+ */
+export function bringsBackOtherWindow(
+  campaignId: string,
+  owesNothing: boolean | null,
+): boolean {
+  if (isBehindOtherWindow(campaignId)) return true;
+  const [newest] = copiesOf(campaignId);
+  return !!newest && (owesNothing ?? !isOwnCopy(newest));
+}
+
 /** Whether another window's edits of a campaign are the latest ones stored. */
 export const isBehindOtherWindow = (campaignId: string): boolean =>
   foreignEdits(read<IWriter>(WRITER_KEY), campaignId);

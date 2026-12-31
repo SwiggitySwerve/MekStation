@@ -158,6 +158,7 @@ import {
 import {
   copyAtSave,
   dropCopyUnderStoredTrade,
+  bringsBackOtherWindow,
   forgetHostTrade,
   type ICopyAtSave,
   hasLeftCopy,
@@ -1960,6 +1961,13 @@ async function runSave(
         }
       : { status: 'skipped' };
   }
+  // The read that shows the server's version failed, so the choice is still open.
+  if (isReviewOpen(readLiveCampaign()?.id)) {
+    const errorMessage =
+      'These changes are from another window. Reload the page to compare them with the server version.';
+    dispatchSaveEvent(set, { type: 'operation-failed', message: errorMessage });
+    return { status: 'error', errorMessage };
+  }
   const campaign = readLiveCampaign();
   const campaignId = get().campaignId ?? campaign?.id ?? null;
   // Explicit writers (creation, co-op host actions, Save now and renewal)
@@ -2366,14 +2374,58 @@ function keepCopyBeforeLoad(id: string): void {
   if (readLiveCampaign()?.id !== id) keepUnsavedCopiesBefore(id);
 }
 
+/** Whether the open copy is one a host still has to choose about. */
+function isReviewOpen(id: string | null | undefined): boolean {
+  const marker = readPendingWrite();
+  return !!id && marker?.review === true && marker.campaignId === id;
+}
+
+/**
+ * A host has no marker that says what an unsaved copy was built on, so a newer
+ * row would replace the copy another window left before the host has seen it.
+ * Marks such a copy, which `decidePendingWrite` then holds for the host. It
+ * takes the session of the row: an old copy must not lead back to an old room.
+ */
+function holdForReview(record: SerializedCampaign): void {
+  const store = getCampaignStoreForRoster();
+  const live = readLiveCampaign();
+  const key = readCachedCampaignKey();
+  if (
+    !store ||
+    live?.id !== record.campaignId ||
+    live.coopSession?.mode !== 'host' ||
+    evaluateCampaignCache(key, campaignCacheKeyOf(record)).kind === 'usable' ||
+    isLiveCopyOf(record)
+  )
+    return;
+  store.getState().setPendingWrite?.({
+    campaignId: live.id,
+    baseVersion: key?.revision ?? 0,
+    editSeq: 0,
+    review: true,
+  });
+  const { coopSession } = deserializeCampaignRecord(record);
+  if (!sameHostedRoom(live.coopSession, coopSession))
+    installProjectedServerCampaign(store, { ...live, coopSession });
+}
+
 /** Puts the copy kept aside for `id`, if there is one, back on the page. */
 function openUnsavedCopy(id: string, record?: SerializedCampaign): void {
   if (record)
     dropCopyUnderStoredTrade(record, () => storedEnvelopeDigest(record));
-  restoreUnsavedCopy(id, () => {
+  const before = readLiveCampaign();
+  const owesNothing =
+    before?.id === id
+      ? getCampaignStoreForRoster()?.getState().hostEdits !== id
+      : null;
+  const isOfOtherWindow =
+    !(before?.id === id && before.coopSession?.mode === 'guest') &&
+    bringsBackOtherWindow(id, owesNothing);
+  const restored = restoreUnsavedCopy(id, () => {
     void useCampaignRosterStore.persist.rehydrate();
     rehydrateStoredCampaign();
   });
+  if (record && restored && isOfOtherWindow) holdForReview(record);
   // Another window can adopt its own copy before or after this browser-only
   // one was put aside or reloaded. A different body has no proven server
   // version. Keep both for the player to decide, even on the next reload.
@@ -2440,7 +2492,13 @@ async function runLoad(
     current() &&
     (!savedCopy || mayReadBack(get, savedCopy)) &&
     (!expected || rosterBeforeRead === useCampaignRosterStore.getState());
-  if (!guard) dispatchSaveEvent(set, { type: 'operation-started' });
+  // An open review stays on show until this read has something newer to show.
+  const asksHost = () =>
+    isReviewOpen(id) &&
+    get().campaignId === id &&
+    isPendingWriteConflict(get());
+  if (!guard && !asksHost())
+    dispatchSaveEvent(set, { type: 'operation-started' });
   try {
     const response = await fetchCampaignRecord(id, signal);
     // Discard a superseded read or an unusable background reply without
@@ -2548,6 +2606,16 @@ async function runLoad(
       get().dirty && get().baseVersion === 0,
     );
     if (pending.kind === 'conflict') {
+      // The room reads the row again and again. The same one changes nothing in
+      // the question on show.
+      if (
+        asksHost() &&
+        evaluateCampaignCache(
+          campaignCacheKeyOf(get().conflictServerRecord ?? migrated),
+          campaignCacheKeyOf(migrated),
+        ).kind === 'usable'
+      )
+        return false;
       // No push and no replace: the local copy stays visible and dirty, and
       // the cache key keeps naming the record the copy was built on.
       dispatchSaveEvent(set, {
@@ -2739,7 +2807,7 @@ async function runLoad(
     return true;
   } catch (error) {
     const message = error instanceof Error ? error.message : 'load failed';
-    if (!expected && current()) {
+    if (!expected && current() && !asksHost()) {
       dispatchSaveEvent(set, {
         type: 'operation-failed',
         message,

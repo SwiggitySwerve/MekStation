@@ -49,6 +49,11 @@ export interface IPendingWrite {
    * Each was sent, and any of them may be what the server row holds.
    */
   readonly earlier?: readonly ISentWrite[];
+  /**
+   * Only on a co-op host's copy, which has no other marker: another window left
+   * it, the server has moved on, and the host has yet to choose between them.
+   */
+  readonly review?: true;
 }
 
 /**
@@ -111,6 +116,7 @@ export function parsePendingWrite(value: unknown): IPendingWrite | null {
     ...(flush ? { flush } : {}),
     ...(save ? { save } : {}),
     ...(earlier.length > 0 ? { earlier } : {}),
+    ...(marker.review === true ? { review: true as const } : {}),
   };
 }
 
@@ -131,6 +137,7 @@ export function pendingWritesEqual(
     a.campaignId === b.campaignId &&
     a.baseVersion === b.baseVersion &&
     a.editSeq === b.editSeq &&
+    a.review === b.review &&
     sentWritesEqual(a.flush, b.flush) &&
     sentWritesEqual(a.save, b.save) &&
     a.earlier?.length === b.earlier?.length &&
@@ -157,7 +164,9 @@ export interface IPendingWriteSource {
  *
  * - `null`: nothing is owed (clean), or this copy has no ordinary save to be
  *   behind on (co-op, unadopted legacy, another campaign's state).
- * - `undefined`: LEAVE the stored marker alone before the first read. Preserve
+ * - `undefined`: LEAVE the stored marker alone, always while a host's review is
+ *   open: only a clean state of that campaign ends it. Also before the first
+ *   read. Preserve
  *   an existing claim; a first edit without a claim may use the persisted cache
  *   base, but never manufacture a base when neither source exists.
  * - a marker otherwise. `flush`, `save` and `earlier` are kept only while they
@@ -168,6 +177,12 @@ export function derivePendingWrite(
   previous: IPendingWrite | null,
   sent: Pick<IPendingWrite, 'flush' | 'save'> = {},
 ): IPendingWrite | null | undefined {
+  if (
+    previous?.review &&
+    previous.campaignId === source.liveCampaignId &&
+    (source.dirty || source.campaignId !== previous.campaignId)
+  )
+    return undefined;
   if (!source.dirty) {
     // A wizard can reset the new page before it has read the stored campaign.
     // Its clean state says nothing about edits owed by that earlier copy.
@@ -338,9 +353,16 @@ export function decidePendingWrite(
     marker === null ||
     marker.campaignId !== record.campaignId ||
     input.liveCampaignId !== marker.campaignId ||
-    input.liveIsCoop
+    (input.liveIsCoop && !marker.review)
   ) {
     return { kind: 'none' };
+  }
+  if (marker.review) {
+    return {
+      kind: 'conflict',
+      cause: 'version-moved',
+      localBaseVersion: marker.baseVersion,
+    };
   }
   // A creation has no server key yet. Only the first row with the exact
   // request digest below can establish that key. All other writes must

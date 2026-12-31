@@ -26,6 +26,7 @@ import {
   resetCampaignStore,
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { createHostCoopSession } from '@/types/campaign/CoopSession';
 
 import { CampaignSaveStatusCard } from '../CampaignSaveStatusCard';
 
@@ -55,17 +56,28 @@ afterEach(() => {
 });
 
 /** This page and another window have A open; the other one edits it. */
-async function editedElsewhere(description = '') {
+async function editedElsewhere(description = '', isHost = false) {
   const id = await newCampaign('A');
+  if (isHost) {
+    const row = rows.get(id)!;
+    const coopSession = createHostCoopSession('AAA234', 'match-a');
+    rows.set(id, { ...row, body: { ...row.body, coopSession } });
+  }
   localStorage.clear();
   installCampaignPersistenceWiring();
   await save().loadCampaign(id);
   const other = openWindow();
   await other.open(id);
   server.down = true;
-  void other.campaign
-    .getState()
-    .updateCampaign({ name: 'Other window', description });
+  // A refused change of a host is taken back, so this one is not sent.
+  if (isHost)
+    other.campaign.setState((state) => ({
+      campaign: { ...state.campaign!, name: 'Other window', description },
+    }));
+  else
+    void other.campaign
+      .getState()
+      .updateCampaign({ name: 'Other window', description });
   other.close();
   server.down = false;
   return id;
@@ -125,4 +137,56 @@ it('does not say that changes are kept locally when they are only on the page', 
     'Keep this page open: this browser has no room for your changes.',
   );
   expect(card).not.toHaveTextContent('kept locally');
+});
+
+it('discards what another window left a host only after a clear question', async () => {
+  const id = await editedElsewhere('Their notes', true);
+  rename('This page');
+  render(<CampaignSaveStatusCard />);
+  await act(async () => void (await save().saveCampaign()));
+  expect(waiting()).toHaveTextContent(
+    'Reviewing them does not change the save',
+  );
+  const saved = rows.get(id);
+  const name = () => useCampaignStore().getState().campaign?.name;
+  const press = (label: string) =>
+    act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: label }));
+    });
+
+  await press('Review Changes');
+  expect(name()).toBe('Other window');
+  expect(rows.get(id)).toBe(saved);
+  const review = screen.getByTestId('campaign-pending-write-conflict');
+  expect(review).toHaveTextContent('Your edits are only in this browser.');
+  expect(review).toHaveTextContent('Their notes');
+  expect(review).toHaveTextContent('This page');
+  expect(screen.queryByRole('button', { name: 'Save Now' })).toBeNull();
+
+  await press('Use Server Version');
+  const question = screen.getByRole('dialog');
+  expect(question).toHaveTextContent('will replace your unsaved changes');
+  expect(question).toHaveTextContent('This cannot be undone.');
+  await press('Cancel');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(name()).toBe('Other window');
+
+  // The server moves while the question is open: it asks again.
+  await press('Use Server Version');
+  rows.set(id, {
+    ...saved!,
+    version: saved!.version + 1,
+    body: { ...saved!.body, name: 'Newer save' },
+  });
+  await act(async () => void (await save().loadCampaign(id)));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(name()).toBe('Other window');
+  expect(review).toHaveTextContent('Newer save');
+
+  await press('Use Server Version');
+  await press('Discard My Edits');
+  expect(name()).toBe('Newer save');
+  expect(save()).toMatchObject({ saveState: 'saved', dirty: false });
+  expect(waiting()).toBeNull();
+  expect(JSON.stringify({ ...localStorage })).not.toContain('Other window');
 });

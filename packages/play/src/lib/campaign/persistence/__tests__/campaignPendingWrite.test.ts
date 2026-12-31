@@ -100,6 +100,17 @@ describe('decidePendingWrite', () => {
     it('ignores a marker on a co-op copy, whose writer is the session', () => {
       expect(decide({ liveIsCoop: true }).decision).toEqual({ kind: 'none' });
     });
+
+    it.each([7, 8])(
+      'holds a copy the host still reviews at version %s, whatever the session',
+      (version) => {
+        const review = parsePendingWrite({ ...marker, review: true });
+        for (const liveIsCoop of [true, false])
+          expect(
+            decide({ marker: review, liveIsCoop, version }).decision,
+          ).toMatchObject({ kind: 'conflict', localBaseVersion: 7 });
+      },
+    );
   });
 
   describe('the server is still where the edits were built (local is newer)', () => {
@@ -319,6 +330,21 @@ describe('derivePendingWrite', () => {
     ['no campaign at all', { campaignId: null, liveCampaignId: null }],
   ])('writes none for a %s', (_name, patch) => {
     expect(derivePendingWrite({ ...source, ...patch }, marker)).toBeNull();
+  });
+
+  it('leaves an open review of a host alone until its campaign is clean', () => {
+    const review = { ...marker, review: true as const };
+    const host = { ...source, liveIsCoop: true };
+    expect(derivePendingWrite(host, review)).toBeUndefined();
+    // A page that has not read the campaign, or starts another one.
+    for (const campaignId of [null, 'second'])
+      expect(
+        derivePendingWrite({ ...host, campaignId, dirty: false }, review),
+      ).toBeUndefined();
+    expect(derivePendingWrite({ ...host, dirty: false }, review)).toBeNull();
+    expect(
+      derivePendingWrite({ ...host, liveCampaignId: 'elsewhere' }, review),
+    ).toBeNull();
   });
 
   it('leaves the stored marker alone until the document has read a row', () => {

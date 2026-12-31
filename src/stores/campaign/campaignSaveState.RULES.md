@@ -264,7 +264,8 @@ version, journal revision, or replay fence.
   goes under the newer ones. Opening the campaign brings back the newest one
   and leaves the others for the next time, when the player is asked about them
   as after any other save. Once this page's own edits are saved, the save card
-  says that others are left and opens them. A switch is refused only when the
+  says that others are left and opens them. A [host reviews](#a-host-reviews-another-windows-copy)
+  them in the same comparison. A switch is refused only when the
   copies do not all fit. An ordinary edit has already happened then: it stays on
   its page, the storage keeps what it had, and the write throws that the storage
   is full, as for any other lack of room. The player is told once to keep the
@@ -462,7 +463,7 @@ even if the read fails or the room has changed again.
 A different copy in another window cannot borrow the new revision.
 
 When the host reopens a campaign with a newer server row, the browser carries
-over only the battle results. During live play, `hostRosterOver` can also keep
+over only the battle results of the page's own copy. During live play, `hostRosterOver` can also keep
 an independent roster edit across a command. A refresh that only catches up
 with a shared update has no local change to warn about. Opening a newer save
 that replaces an unsaved seat assignment still warns the host.
@@ -535,6 +536,21 @@ different server or root cannot claim the purchase.
 Recovering training must not submit other interrupted host edits. Keep
 the receipt until **Save Now** confirms the trained roster, including
 across refusal and reload.
+
+## A host reviews another window's copy
+
+A copy another window left is the only place with its edits. When the server
+has a newer row, opening the copy (Review Changes, a reload, a return to the
+campaign) marks it with `pendingWrite.review` and shows the comparison of a
+pending-write conflict. A row that has all of the copy, or that the copy was
+built on, asks nothing. While the mark stands:
+
+- nothing is saved or replaced, also after a reload, a failed read, a visit to
+  another campaign or a newer row. A newer row takes the place of the server's
+  side and withdraws a confirmation on show; the same row changes nothing.
+- the copy has the co-op session of the row, never an earlier room of its own.
+- only **Use Server Version** and its confirmation discard the copy. The battle
+  results it alone has stay for review. Cancel keeps everything.
 
 ## Confirming a trade
 

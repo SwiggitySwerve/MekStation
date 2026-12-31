@@ -254,6 +254,82 @@ test('a campaign only this browser has is kept when another one is opened', asyn
   await expectSaved(page);
 });
 
+/** An edit of the host that waits for Save Now, as a changed note does. */
+async function editNotes(page: Page, description: string): Promise<void> {
+  await page.evaluate((notes) => {
+    type Campaign = { description?: string } | null;
+    interface IStore {
+      setState: (
+        change: (state: { campaign: Campaign }) => { campaign: Campaign },
+      ) => void;
+    }
+    const { __ZUSTAND_STORES__: stores } = window as unknown as {
+      __ZUSTAND_STORES__: { campaign: IStore | (() => IStore) };
+    };
+    const { campaign: raw } = stores;
+    const store = 'setState' in raw ? raw : raw();
+    store.setState(({ campaign }) => ({
+      campaign: { ...campaign, description: notes },
+    }));
+  }, description);
+}
+
+test('a host reviews what another window left and discards it only on purpose', async ({
+  context,
+  page: first,
+  request,
+}) => {
+  const { campaignId, identityId } = await hostCampaign(first, request);
+  const serverNotes = async (): Promise<string | undefined> => {
+    const row = await request.get(`/api/campaigns/${campaignId}`);
+    return ((await row.json()) as { body: { description?: string } }).body
+      .description;
+  };
+  try {
+    const second = await context.newPage();
+    await openDashboard(second, campaignId);
+    await expectSaved(second);
+    await editNotes(second, 'Notes of the other window');
+    await second.close();
+
+    await editNotes(first, 'Notes of this window');
+    const saved = savedInWindow(first, campaignId);
+    await first.getByTestId('campaign-save-now-btn').click();
+    expect((await saved).status()).toBe(200);
+    await expect(first.getByTestId('campaign-other-edits')).toBeVisible();
+
+    // Shown beside the server's version, also after a reload.
+    await first.getByRole('button', { name: 'Review Changes' }).click();
+    const review = first.getByTestId('campaign-pending-write-conflict');
+    await expect(review).toContainText('Notes of the other window');
+    await expect(review).toContainText('Notes of this window');
+    await first.reload();
+    await expect(review).toContainText('Notes of the other window', {
+      timeout: 20_000,
+    });
+    expect(await serverNotes()).toBe('Notes of this window');
+
+    const discard = review.getByTestId('campaign-conflict-take-server-btn');
+    const question = first.getByRole('dialog', { name: 'Use Server Version?' });
+    await discard.click();
+    await expect(question).toContainText('This cannot be undone.');
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(question).toHaveCount(0);
+    await expect(review).toContainText('Notes of the other window');
+
+    await discard.click();
+    await question.getByTestId('campaign-conflict-confirm-server-btn').click();
+    await expect(review).toHaveCount(0);
+    await expect(first.getByTestId('campaign-other-edits')).toHaveCount(0);
+    expect(await serverNotes()).toBe('Notes of this window');
+  } finally {
+    await request.delete('/api/e2e/vault-identity', {
+      headers: runHeaders(),
+      data: { ids: [identityId] },
+    });
+  }
+});
+
 test("the host's other windows are the host too", async ({
   context,
   page: first,
