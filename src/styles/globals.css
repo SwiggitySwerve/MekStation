@@ -304,7 +304,10 @@ body {
 
 /* Parts of one box: a thin line between them, never a box round each. */
 @utility divided {
-  & > :not([hidden]) ~ :not([hidden]) {
+  /* `:where` asks for the parent first. Without it the browser looks for the
+     siblings of every element on the page and restyles a whole battle map
+     when one layer joins it. */
+  & > :not([hidden]) ~ :not([hidden]):where(& > *) {
     margin-top: 0.75rem;
     border-top: 1px solid var(--edge-box);
     padding-top: 0.75rem;
