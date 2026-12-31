@@ -557,6 +557,22 @@ export class CampaignMatchHost {
     null;
 
   /**
+   * The answer of the commit of `intent`, or null when the log holds none. For
+   * a caller that holds the lock and whose own commit of it threw. The host
+   * catches up with its log first, so what was saved is applied and published
+   * before anybody is told. Throws while the log cannot be read.
+   */
+  committedAnswer = async (
+    intent: CampaignHostCommand,
+  ): Promise<CampaignIntentResult | null> => {
+    if (this.lockDepth === 0) {
+      throw new Error('committedAnswer reached without the lock held');
+    }
+    if (this.stateIsStale && !this.closed) await this.rereadState();
+    return replayCommittedIntent(this.campaignId, this.eventStore, intent);
+  };
+
+  /**
    * Commit one intent: closed-check, replay by intent id, validation against
    * the authoritative state, commit, and a broadcast to every subscriber
    * before returning. Takes a typed intent, so what arrives off the wire is
@@ -731,12 +747,24 @@ export class CampaignMatchHost {
         'CampaignMatchHost.commitEvents reached without the single-writer lock held',
       );
     }
-    return commitCampaignEventBatch(
+    const outcome = await commitCampaignEventBatch(
       this.batchHost(),
       events,
       this.eventStore.appendCommandBatch,
       identity,
     );
+    // The log may hold it after all, so the next door reads it again. Not for
+    // the first event, which is this very state.
+    if (outcome.kind === 'commit-uncertain' && outcome.from > 0) {
+      this.stateIsStale = true;
+      this.unheard = {
+        from: outcome.from,
+        verified: false,
+        retries: 0,
+        mismatches: 0,
+      };
+    }
+    return outcome;
   }
 
   /** The highest committed sequence (0 for an empty log). */

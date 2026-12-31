@@ -6,16 +6,17 @@
 /**
  * - `checking`: the id is reserved, the mechanical check runs
  * - `queued`: waits for the GM, the only phase with a payload and a timer
- * - `committing`: off the queue, the commit has not answered yet
+ * - `committing`: off the queue, the log has not answered yet
  * - `settled`: the arbiter has a result for it
- * - `unanswered`: the commit threw, so whether it was saved is unknown
+ * - `unconfirmed`: the commit threw and the log could not be read, so whether
+ *   it was saved is unknown; waits for the GM like `queued`
  */
 export type ProposalPhase =
   | 'checking'
   | 'queued'
   | 'committing'
   | 'settled'
-  | 'unanswered';
+  | 'unconfirmed';
 
 export type ProposalEvent =
   | 'refuse'
@@ -26,7 +27,7 @@ export type ProposalEvent =
   | 'timeout'
   | 'close'
   | 'answered'
-  | 'threw';
+  | 'unread';
 
 /** Every move there is. An event a phase does not list changes nothing. */
 export const PROPOSAL_TRANSITIONS: Readonly<
@@ -39,16 +40,22 @@ export const PROPOSAL_TRANSITIONS: Readonly<
     timeout: 'settled',
     close: 'settled',
   },
-  committing: { answered: 'settled', threw: 'unanswered' },
+  committing: { answered: 'settled', unread: 'unconfirmed' },
   settled: {},
-  unanswered: {},
+  // The log is asked first, whatever the GM or the timer says.
+  unconfirmed: {
+    approve: 'committing',
+    veto: 'committing',
+    timeout: 'committing',
+    close: 'settled',
+  },
 };
 
 type ProposalTimer = ReturnType<typeof setTimeout>;
 
 interface IProposalRecord<Waiting> {
   readonly phase: ProposalPhase;
-  /** Set in `queued` only. */
+  /** Set in `queued` and `unconfirmed` only. */
   readonly waiting?: Waiting;
   readonly timer?: ProposalTimer;
 }

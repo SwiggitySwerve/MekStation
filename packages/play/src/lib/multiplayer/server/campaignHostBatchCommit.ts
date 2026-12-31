@@ -49,9 +49,14 @@ export type CampaignCommitOutcome =
   | { readonly kind: 'lost-race'; readonly head: ICampaignHeadRef }
   /**
    * The append threw: durability unknown until the owner reads the command
-   * back. Nothing was applied or published.
+   * back. Nothing was applied or published. `from` is the sequence its first
+   * event has if it was saved after all.
    */
-  | { readonly kind: 'commit-uncertain'; readonly error: unknown }
+  | {
+      readonly kind: 'commit-uncertain';
+      readonly error: unknown;
+      readonly from: number;
+    }
   /** Durable, then a later step failed: never compensated or retried; errors kept in order. */
   | {
       readonly kind: 'committed-unsettled';
@@ -183,7 +188,7 @@ export async function commitCampaignEventBatch(
   try {
     result = await append;
   } catch (error) {
-    return { kind: 'commit-uncertain', error };
+    return { kind: 'commit-uncertain', error, from: base };
   }
   if (result.kind === 'duplicate-command') {
     return { kind: 'committed', events: result.receipt.events };

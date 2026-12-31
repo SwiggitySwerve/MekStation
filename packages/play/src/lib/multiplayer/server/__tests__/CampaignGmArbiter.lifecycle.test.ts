@@ -197,12 +197,15 @@ describe('the life of a guest proposal', () => {
     ]);
   });
 
-  it('never runs a proposal again after its commit threw', async () => {
-    const { arbiter } = await openArbiter('host-review');
+  it('never runs a proposal again whose commit threw and is not in the log', async () => {
+    const { arbiter, host } = await openArbiter('host-review');
     const lost = new Error('append threw');
     const commit = jest.fn().mockRejectedValue(lost);
     await arbiter.submitProposal(spend(10, 'p'));
-    await expect(arbiter.decide('p', 'approve', commit)).rejects.toBe(lost);
+    // As the socket does it: under the host's lock, with a door of its own.
+    await expect(
+      host.runBatchExclusive(() => arbiter.decide('p', 'approve', commit)),
+    ).resolves.toMatchObject({ reason: 'not-saved' });
     expect(await arbiter.decide('p', 'approve', commit)).toBeNull();
     expect(arbiter.autoVetoForTimeout('p')).toBeNull();
     await expect(arbiter.submitProposal(spend(10, 'p'))).resolves.toMatchObject(
@@ -210,5 +213,100 @@ describe('the life of a guest proposal', () => {
     );
     expect(commit).toHaveBeenCalledTimes(1);
     arbiter.close();
+  });
+
+  /** A proposal whose approval was saved or not, with a log nobody can read. */
+  async function openUnconfirmed(saved: boolean) {
+    const open = await openArbiter('host-review');
+    const { arbiter, host } = open;
+    const read = jest
+      .spyOn(host, 'committedAnswer')
+      .mockRejectedValue(new Error('log unreadable'));
+    await arbiter.submitProposal(spend(50_000, 'p'));
+    const first = await arbiter.decide('p', 'approve', async (intent) => {
+      if (saved) await host.applyHostIntent(intent);
+      throw new Error('answer lost');
+    });
+    expect(first).toEqual({ status: 'pending', proposalId: 'p' });
+    expect(arbiter.getPendingProposals()).toHaveLength(1);
+    open.told.length = 0;
+    return { ...open, readable: () => read.mockRestore() };
+  }
+  const settle = async () => {
+    for (let i = 0; i < 50; i += 1) await Promise.resolve();
+  };
+
+  it.each([
+    ['approve', true, 'committed', 550_000],
+    ['approve', false, 'committed', 550_000],
+    ['veto', true, 'committed', 550_000],
+    ['veto', false, 'vetoed', 600_000],
+  ] as const)(
+    'answers a later %s of an unconfirmed save (saved: %s) with %s',
+    async (decision, saved, status, balance) => {
+      const { arbiter, host, readable } = await openUnconfirmed(saved);
+      // Still unreadable: neither charged nor called vetoed.
+      await expect(arbiter.decide('p', decision)).resolves.toEqual({
+        status: 'pending',
+        proposalId: 'p',
+      });
+      readable();
+      await expect(arbiter.decide('p', decision)).resolves.toMatchObject({
+        status,
+      });
+      expect(host.getState().balance).toBe(balance);
+      expect(await arbiter.decide('p', 'approve')).toBeNull();
+      expect(jest.getTimerCount()).toBe(0);
+      expect(await host.getEventLog().nextSequence()).toBe(
+        balance === 550_000 ? 2 : 1,
+      );
+    },
+  );
+
+  it('answers a saved order as saved when its player has lost the seat', async () => {
+    const { arbiter, host, readable } = await openUnconfirmed(true);
+    readable();
+    const refuse = jest.fn();
+    await expect(
+      host.runBatchExclusive(() => arbiter.decide('p', 'approve', refuse)),
+    ).resolves.toMatchObject({ status: 'committed' });
+    expect(refuse).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [true, 'p committed'],
+    [false, 'p mechanically-rejected not-saved'],
+  ] as const)(
+    'lets the timeout of an unconfirmed save (saved: %s) ask the log',
+    async (saved, answer) => {
+      const { arbiter, told, readable } = await openUnconfirmed(saved);
+      jest.advanceTimersByTime(TIMEOUT_MS);
+      await settle();
+      // No answer yet: it waits another round, under a new timer.
+      expect(told).toEqual(['queue []', 'queue [p]']);
+      expect(jest.getTimerCount()).toBe(1);
+      readable();
+      jest.advanceTimersByTime(TIMEOUT_MS);
+      await settle();
+      expect(told.slice(2)).toEqual(['queue []', answer]);
+      expect(jest.getTimerCount()).toBe(0);
+      expect(arbiter.getPendingProposals()).toEqual([]);
+    },
+  );
+
+  it('queues nothing and arms no timer when the session closed meanwhile', async () => {
+    const { arbiter, host } = await openArbiter('host-review');
+    jest
+      .spyOn(host, 'committedAnswer')
+      .mockRejectedValue(new Error('log unreadable'));
+    await arbiter.submitProposal(spend(50_000, 'p'));
+    await expect(
+      arbiter.decide('p', 'approve', async () => {
+        arbiter.close();
+        throw new Error('answer lost');
+      }),
+    ).rejects.toThrow('log unreadable');
+    expect(arbiter.getPendingProposals()).toEqual([]);
+    expect(jest.getTimerCount()).toBe(0);
   });
 });

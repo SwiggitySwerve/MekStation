@@ -14,7 +14,7 @@ const EVENTS: readonly ProposalEvent[] = [
   'timeout',
   'close',
   'answered',
-  'threw',
+  'unread',
 ];
 
 /** How to reach each phase, and the only events it answers. */
@@ -38,9 +38,18 @@ const PHASES: readonly [
       close: 'settled',
     },
   ],
-  ['committing', ['commit'], { answered: 'settled', threw: 'unanswered' }],
+  ['committing', ['commit'], { answered: 'settled', unread: 'unconfirmed' }],
   ['settled', ['refuse'], {}],
-  ['unanswered', ['commit', 'threw'], {}],
+  [
+    'unconfirmed',
+    ['commit', 'unread'],
+    {
+      approve: 'committing',
+      veto: 'committing',
+      timeout: 'committing',
+      close: 'settled',
+    },
+  ],
 ];
 
 describe('the moves of a proposal', () => {

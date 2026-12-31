@@ -54,6 +54,7 @@ import {
 } from '@/types/campaign/CampaignSync';
 import { toProposalVetoError } from '@/types/campaign/CoopCampaign';
 import { parseGuestProposal } from '@/types/campaign/coopCampaignSchemas';
+import { logger } from '@/utils/logger';
 
 import type { ICampaignHostBatchDoors } from './campaignHostDoors';
 import type { CampaignMatchHost } from './CampaignMatchHost';
@@ -317,13 +318,12 @@ export class CampaignGmArbiter {
     // Step 3 — mode branch.
     if (this.mode === 'auto-approve') {
       this.proposals.move(proposal.proposalId, 'commit');
-      return this.commitProposal(proposal, commit);
+      return this.commitProposal(this.reviewEntry(proposal, state), commit);
     }
 
     // `host-review` — queue the proposal with the campaign context the
     // host needs to decide; do NOT commit.
-    this.enqueue(proposal, state);
-    return { status: 'pending', proposalId: proposal.proposalId };
+    return this.enqueue(this.reviewEntry(proposal, state), 'queue');
   };
 
   // Host-facing path — decide a queued proposal
@@ -339,8 +339,12 @@ export class CampaignGmArbiter {
    *   - `veto` — resolves the proposal with a typed `PROPOSAL_VETOED`
    *     and commits nothing.
    *
+   * A proposal whose earlier commit is `unconfirmed` is looked up in the log
+   * first: one that was saved answers `committed`, whatever the decision.
+   *
    * Returns `null` when no proposal with that id is queued (a stale or
-   * duplicate decision).
+   * duplicate decision), and `pending` when it still waits because the log
+   * cannot say whether it was saved.
    */
   decide = async (
     proposalId: string,
@@ -348,13 +352,20 @@ export class CampaignGmArbiter {
     commit: CommitDoor = this.host.applyHostIntent,
   ): Promise<GuestProposalResult | null> => {
     // The proposal leaves the queue regardless of the decision.
-    const entry = this.proposals.move(proposalId, decision)?.waiting;
+    const before = this.proposals.move(proposalId, decision);
+    const entry = before?.waiting;
     if (entry === undefined) {
       return null;
     }
     this.notifyPending();
+    const known =
+      before?.phase === 'unconfirmed'
+        ? await this.readBack(entry, commit)
+        : null;
+    if (known !== null) return known;
 
     if (decision === 'veto') {
+      this.proposals.move(proposalId, 'answered');
       return {
         status: 'vetoed',
         proposalId,
@@ -366,7 +377,7 @@ export class CampaignGmArbiter {
     // validation against its CURRENT state, so an approval that would
     // break the ledger invariant (the balance moved while the proposal
     // sat in the queue) still resolves as a mechanical rejection.
-    return this.commitProposal(entry.proposal, commit);
+    return this.commitProposal(entry, commit);
   };
 
   /**
@@ -375,16 +386,22 @@ export class CampaignGmArbiter {
    * the rejection envelope carries `reason: 'host-review-timeout'` so the
    * guest UI can label the badge "host didn't respond" rather than
    * "host said no". The proposal is removed from the queue, timer cleared,
-   * and listeners notified.
+   * and listeners notified. An `unconfirmed` one is answered from the log
+   * later, through the listeners only.
    *
    * Returns `null` when no proposal with that id is queued (already
    * resolved by the host, or the timer fired twice).
    */
   autoVetoForTimeout = (proposalId: string): GuestProposalResult | null => {
-    if (this.proposals.move(proposalId, 'timeout') === null) {
+    const before = this.proposals.move(proposalId, 'timeout');
+    if (before === null) {
       return null;
     }
     this.notifyPending();
+    if (before.phase === 'unconfirmed' && before.waiting) {
+      void this.settleUnconfirmed(before.waiting);
+      return null;
+    }
     const result: GuestProposalResult = {
       status: 'vetoed',
       proposalId,
@@ -432,20 +449,78 @@ export class CampaignGmArbiter {
    * `commit` is the host's `applyHostIntent` — the GM is the single
    * campaign-write authority, so an approved guest intent is
    * committed under the host's authority.
+   *
+   * A commit that throws is answered from the log, never from the error.
    */
   private async commitProposal(
-    proposal: IGuestProposal,
+    entry: IPendingProposal,
     commit: CommitDoor,
   ): Promise<GuestProposalResult> {
-    const { proposalId } = proposal;
+    const { proposal } = entry;
     let result: CampaignIntentResult;
     try {
       result = await commit(proposal.intent);
     } catch (error) {
-      this.proposals.move(proposalId, 'threw');
+      logger.error(
+        `[campaign-arbiter] a commit threw proposalId=${proposal.proposalId}`,
+        error,
+      );
+      return (await this.readBack(entry, commit)) ?? this.notSaved(proposal);
+    }
+    return this.answer(proposal, result);
+  }
+
+  /**
+   * What the log says about a commit that threw: its result when it was saved,
+   * null when it was not. While the log cannot be read the proposal waits for
+   * the GM again; the same intent id keeps a second approval from paying twice.
+   *
+   * Asked under the host's lock. A `commit` other than the host's own door
+   * means the caller holds that lock already.
+   */
+  private async readBack(
+    entry: IPendingProposal,
+    commit: CommitDoor = this.host.applyHostIntent,
+  ): Promise<GuestProposalResult | null> {
+    const { proposal } = entry;
+    const read = () => this.host.committedAnswer(proposal.intent);
+    try {
+      const saved = await (commit === this.host.applyHostIntent
+        ? this.host.runBatchExclusive(read)
+        : read());
+      return saved && this.answer(proposal, saved);
+    } catch (error) {
+      if (!this.closed) return this.enqueue(entry, 'unread');
+      // Nobody is left to decide it again.
+      this.proposals.move(proposal.proposalId, 'answered');
       throw error;
     }
-    this.proposals.move(proposalId, 'answered');
+  }
+
+  /** The timeout of an unconfirmed proposal. */
+  private async settleUnconfirmed(entry: IPendingProposal): Promise<void> {
+    try {
+      const result =
+        (await this.readBack(entry)) ?? this.notSaved(entry.proposal);
+      if (result.status !== 'pending') this.notifyResolved(result);
+    } catch (error) {
+      logger.warn('[campaign-arbiter] closed with an unconfirmed save', error);
+    }
+  }
+
+  private notSaved(proposal: IGuestProposal): GuestProposalResult {
+    return this.answer(proposal, {
+      ok: false,
+      code: INVALID_CAMPAIGN_INTENT,
+      reason: 'not-saved',
+    });
+  }
+
+  private answer(
+    proposal: IGuestProposal,
+    result: CampaignIntentResult,
+  ): GuestProposalResult {
+    this.proposals.move(proposal.proposalId, 'answered');
     return this.proposalResult(proposal, result);
   }
 
@@ -479,24 +554,33 @@ export class CampaignGmArbiter {
   }
 
   /**
-   * Add a proposal to the host review queue with the campaign context
-   * the host needs to decide (spec "Host GM Review Surface").
+   * A proposal with the campaign context the host needs to decide
+   * (spec "Host GM Review Surface").
    */
-  private enqueue(
+  private reviewEntry(
     proposal: IGuestProposal,
     state: ICampaignAuthoritativeState,
-  ): void {
-    const waiting: IPendingProposal = {
+  ): IPendingProposal {
+    return {
       proposal,
       balanceAtSubmit: state.balance,
       relevantStanding: relevantStandingFor(proposal, state),
       effectSummary: describeProposalEffect(proposal),
     };
-    this.proposals.move(proposal.proposalId, 'queue', {
+  }
+
+  /** Put a proposal in the host review queue, with a timer of its own. */
+  private enqueue(
+    waiting: IPendingProposal,
+    event: 'queue' | 'unread',
+  ): GuestProposalResult {
+    const { proposalId } = waiting.proposal;
+    this.proposals.move(proposalId, event, {
       waiting,
-      timer: this.armTimeout(proposal.proposalId),
+      timer: this.armTimeout(proposalId),
     });
     this.notifyPending();
+    return { status: 'pending', proposalId };
   }
 
   /**

@@ -1553,11 +1553,23 @@ async function handleCampaignProposal({
   if (await dayRefused(isKnown())) return;
   // Refused before the arbiter keeps its id, so the guest can send it again.
   const result = await (isApproved
-    ? entry.host.runBatchExclusive(async ({ applyHostIntent }) =>
-        refusedNow(correlationId) || (!isKnown() && (await dayRefused(true)))
-          ? null
-          : submit(applyHostIntent),
-      )
+    ? entry.host
+        .runBatchExclusive(async ({ applyHostIntent }) =>
+          refusedNow(correlationId) || (!isKnown() && (await dayRefused(true)))
+            ? null
+            : submit(applyHostIntent),
+        )
+        .catch((error: unknown): GuestProposalResult => {
+          // The host could not read its log, so the arbiter never got it.
+          if (proposalId === null || isKnown()) throw error;
+          serverLogger.error('[campaign-sync] proposal not taken', error);
+          return {
+            status: 'mechanically-rejected',
+            proposalId,
+            code: INVALID_CAMPAIGN_INTENT,
+            reason: 'not-saved',
+          };
+        })
     : submit());
   if (result === null) return;
   send(socket, {
@@ -1618,24 +1630,48 @@ async function handleCampaignDecision({
   // Refused before the arbiter takes it off the queue, so it stays pending.
   // The order of a player who was removed since is settled as not valid.
   const result = await (decision === 'approve'
-    ? entry.host.runBatchExclusive(async ({ applyHostIntent }) => {
-        if (refusedNow(proposalId) || (await dayRefused(true)))
-          return undefined;
-        const proposer = pendingProposal(entry, proposalId)?.proposingPlayerId;
-        const isSeated =
-          !membership ||
-          proposer === undefined ||
-          membership.isActive(entry.campaignId, matchId, proposer);
-        return entry.arbiter.decide(
-          proposalId,
-          decision,
-          isSeated ? applyHostIntent : rejectUnseated,
-        );
-      })
+    ? entry.host
+        .runBatchExclusive(async ({ applyHostIntent }) => {
+          if (refusedNow(proposalId) || (await dayRefused(true)))
+            return undefined;
+          const proposer = pendingProposal(
+            entry,
+            proposalId,
+          )?.proposingPlayerId;
+          const isSeated =
+            !membership ||
+            proposer === undefined ||
+            membership.isActive(entry.campaignId, matchId, proposer);
+          return entry.arbiter.decide(
+            proposalId,
+            decision,
+            isSeated ? applyHostIntent : rejectUnseated,
+          );
+        })
+        .catch((error: unknown): GuestProposalResult => {
+          // The host could not read its log, so nothing was decided.
+          if (!pendingProposal(entry, proposalId)) throw error;
+          serverLogger.error('[campaign-sync] decision not taken', error);
+          return { status: 'pending', proposalId };
+        })
     : entry.arbiter.decide(proposalId, decision));
   if (result === undefined) return;
   if (!result) {
     send(socket, errorFrame(matchId, 'BAD_ENVELOPE', 'unknown-proposal'));
+    return;
+  }
+  if (result.status === 'pending') {
+    // Still in the queue. Only the game master hears why: nobody else has
+    // anything to do, and a decision frame would take it off their screen.
+    send(
+      socket,
+      errorFrame(
+        matchId,
+        'STORE_FAILURE',
+        'proposal-save-unconfirmed',
+        proposalId,
+      ),
+    );
     return;
   }
   broadcast(matchId, {
