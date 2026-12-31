@@ -30,6 +30,8 @@ interface ModeSelectionProps {
   isSaving?: boolean;
   /** The page is already starting a battle another way. */
   isLocked?: boolean;
+  /** Why the encounter's own forces cannot fight now, if they cannot. */
+  forcesUnavailable?: string | null;
 }
 
 /** What a mode is: its sign and name in one line, or its progress. */
@@ -68,6 +70,7 @@ export function ModeSelection({
   startingMode = null,
   isSaving = false,
   isLocked = false,
+  forcesUnavailable = null,
 }: ModeSelectionProps): React.ReactElement {
   const headingId = React.useId();
   const holdId = React.useId();
@@ -76,13 +79,14 @@ export function ModeSelection({
   const hold =
     isResolving || isLocked
       ? BATTLE_STARTING
-      : isSaving
-        ? CHANGE_BEING_SAVED
-        : null;
+      : (forcesUnavailable ?? (isSaving ? CHANGE_BEING_SAVED : null));
   const start = {
     disabled: !!hold,
     'aria-describedby': hold ? holdId : undefined,
-    className: 'disabled:cursor-wait disabled:opacity-60',
+    // Only what ends by itself is worth waiting for.
+    className: forcesUnavailable
+      ? 'disabled:cursor-not-allowed disabled:opacity-60'
+      : 'disabled:cursor-wait disabled:opacity-60',
   };
   const networkedDisabled =
     modeDisabled || !!hold || !!networked1v1DisabledReason;

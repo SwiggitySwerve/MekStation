@@ -1,5 +1,7 @@
 import type { IGameSession } from '@/types/gameplay';
 
+import { brokenRequest } from '@/utils/loadJson';
+
 import { encounterPath } from './encounterApiPath';
 import {
   EncounterSessionRefused,
@@ -12,6 +14,19 @@ export const ENCOUNTER_SESSION_BODY_LIMIT = `${ENCOUNTER_SESSION_MIB}mb`;
 export const ENCOUNTER_SESSION_MAX_BYTES = ENCOUNTER_SESSION_MIB * 1024 * 1024;
 
 type FetchImpl = typeof fetch;
+
+/** What failed, for an answer that does not say so itself. */
+const FAILED = {
+  POST: 'The battle could not be saved',
+  PATCH: 'The result of the battle could not be saved',
+};
+
+/** The words for an answer without a reason, as a proxy's page has none. */
+function unexplained(method: 'POST' | 'PATCH', status: number): string {
+  return status === 413
+    ? `${FAILED[method]}, because its record is too large.`
+    : brokenRequest(FAILED[method]);
+}
 
 /** Transport only (browser fetch, or an injected in-process router). The server owns transition/evidence validation. */
 async function writeEncounterSession(
@@ -31,7 +46,7 @@ async function writeEncounterSession(
       ...(options.restart ? { restart: true } : {}),
     }),
   });
-  const result: unknown = await response.json();
+  const result: unknown = await response.json().catch(() => null);
   if (
     !response.ok ||
     !result ||
@@ -45,8 +60,11 @@ async function writeEncounterSession(
       'error' in result &&
       typeof result.error === 'string'
         ? result.error
-        : 'Encounter session update failed';
+        : unexplained(method, response.status);
+    // Only an answer that can be read is a refusal. After any other the battle
+    // may have been stored, so the caller may not give it up.
     if (
+      result !== null &&
       method === 'POST' &&
       response.status >= 400 &&
       response.status < 500 &&

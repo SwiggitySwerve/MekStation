@@ -161,7 +161,16 @@ beforeEach(() => {
       json: async () =>
         String(url) === '/api/encounters'
           ? { encounters: stored }
-          : { success: true, forces: [], pilots: [], units: [] },
+          : {
+              success: true,
+              forces: ['A', 'B'].map((id) => ({
+                id,
+                name: id,
+                assignments: [],
+              })),
+              pilots: [],
+              units: [],
+            },
     };
   }) as never;
 });

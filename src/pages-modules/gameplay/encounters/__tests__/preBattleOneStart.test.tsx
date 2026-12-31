@@ -111,7 +111,11 @@ beforeEach(() => {
     json: async () =>
       String(url) === '/api/encounters'
         ? { encounters: [encounter] }
-        : { forces: [], pilots: [], units: [] },
+        : {
+            forces: ['A', 'B'].map((id) => ({ id, name: id, assignments: [] })),
+            pilots: [],
+            units: [],
+          },
   })) as never;
 });
 afterEach(() => {

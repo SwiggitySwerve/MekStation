@@ -38,6 +38,7 @@ import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 import { useSyncRoomSelector } from '@/lib/p2p/useSyncRoomStore';
 import {
   BATTLE_STARTING,
+  forcesUnavailable,
   RETRY_FIRST,
 } from '@/pages-modules/gameplay/encounters/battleStartHold';
 import {
@@ -68,6 +69,11 @@ import { ScenarioRulesEditor } from '@/pages-modules/gameplay/encounters/Scenari
 import { ScenarioTemplateCard } from '@/pages-modules/gameplay/encounters/ScenarioTemplateCard';
 import { SkirmishLauncher } from '@/pages-modules/gameplay/encounters/SkirmishLauncher';
 import { useEncounterEdits } from '@/pages-modules/gameplay/encounters/useEncounterEdits';
+import {
+  useBegunInVisit,
+  useEncounterVisit,
+  type IEncounterVisit,
+} from '@/pages-modules/gameplay/encounters/useEncounterVisit';
 import { useIsContractBattle } from '@/pages-modules/gameplay/encounters/useIsContractBattle';
 import {
   usePreBattleLaunch,
@@ -243,6 +249,10 @@ export function useNetworked1v1Launch({
 }
 
 type LaunchToast = Parameters<IPreBattleLaunchOptions['showToast']>[0];
+interface LaunchFailure extends LaunchToast {
+  /** Where the battle was started; the error is shown nowhere else. */
+  readonly visit: IEncounterVisit;
+}
 
 export default function PreBattlePage(): React.ReactElement {
   const router = useRouter();
@@ -250,14 +260,18 @@ export default function PreBattlePage(): React.ReactElement {
   const { encounterId, campaignId, missionId } =
     encounterRouteIdentityFromRouter(router);
   const { showToast } = useToast();
-  const [launchError, setLaunchError] = useState<LaunchToast | null>(null);
+  const visit = useEncounterVisit(encounterId);
+  const [failure, setFailure] = useState<LaunchFailure | null>(null);
+  const launchError = failure?.visit === visit ? failure : null;
   const showLaunchToast = useCallback(
     ({ action, ...toast }: LaunchToast) => {
       // An error stays on the page, with its way out; a toast would cover it.
-      setLaunchError(toast.variant === 'error' ? { ...toast, action } : null);
+      setFailure(
+        toast.variant === 'error' ? { ...toast, action, visit } : null,
+      );
       if (toast.variant !== 'error') showToast(toast);
     },
-    [showToast],
+    [showToast, visit],
   );
   const launchErrorRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -277,6 +291,7 @@ export default function PreBattlePage(): React.ReactElement {
   const encountersLoading = useEncounterSelector((state) => state.isLoading);
   const forces = useForceSelector((state) => state.forces);
   const loadForces = useForceSelector((state) => state.loadForces);
+  const forcesFailed = useForceSelector((state) => state.error !== null);
   const pilots = usePilotSelector((state) => state.pilots);
   const loadPilots = usePilotSelector((state) => state.loadPilots);
   const setSession = useGameplaySelector((s) => s.setSession);
@@ -306,7 +321,8 @@ export default function PreBattlePage(): React.ReactElement {
   );
   const isContractBattle = useIsContractBattle(encounterId);
   const [isResolving, setIsResolving] = useState(false);
-  const [started, setStarted] = useState<ILaunchRetry | null>(null);
+  const isResolvingHere = useBegunInVisit(isResolving, visit);
+  const [startedMode, setStartedMode] = useState<BattleMode | null>(null);
   const [unfinished, setUnfinished] = useState<ILaunchRetry | null>(null);
   const retry = unfinished?.encounterId === encounterId ? unfinished : null;
 
@@ -356,6 +372,7 @@ export default function PreBattlePage(): React.ReactElement {
     showToast: showLaunchToast,
     seedOverride,
   });
+  const isSkirmishLaunchingHere = useBegunInVisit(isSkirmishLaunching, visit);
 
   const { playerSummary, opponentSummary, briefedAllies } = useForceSummaries({
     playerForce,
@@ -394,8 +411,8 @@ export default function PreBattlePage(): React.ReactElement {
   });
 
   const startBattle = (mode: BattleMode) => {
-    setLaunchError(null);
-    if (encounterId) setStarted({ encounterId, mode });
+    setFailure(null);
+    setStartedMode(mode);
     void launchBattle(mode);
   };
 
@@ -609,10 +626,10 @@ export default function PreBattlePage(): React.ReactElement {
               onRemoveOpponentUnit={removeOpponentUnit}
               onAssignOpponentPilot={assignOpponentPilot}
               onLaunch={(config) => {
-                setLaunchError(null);
+                setFailure(null);
                 void launchSkirmish(config);
               }}
-              isLaunching={isSkirmishLaunching}
+              isLaunching={isSkirmishLaunchingHere}
               isSaving={isSaving}
               lockReason={lockReason}
             />
@@ -682,13 +699,14 @@ export default function PreBattlePage(): React.ReactElement {
               onNetworked1v1={startNetworked1v1}
               networked1v1DisabledReason={networked1v1Error}
               isResolving={isResolving}
-              startingMode={
-                isResolving && started?.encounterId === encounterId
-                  ? started?.mode
-                  : null
-              }
+              startingMode={isResolvingHere ? startedMode : null}
               isSaving={isSaving}
               isLocked={isSkirmishLaunching}
+              forcesUnavailable={forcesUnavailable(
+                playerForce,
+                opponentForce,
+                forcesFailed,
+              )}
             />
           </div>
         )}
