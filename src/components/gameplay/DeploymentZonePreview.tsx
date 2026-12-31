@@ -301,7 +301,7 @@ export function DeploymentZonePreview({
       {/* Alone, the map stands in a section that already names it. */}
       {startsOn && <CardSection title="Deployment Preview" className="mb-1" />}
       {/* The key stands beside the map only where the map stays large. */}
-      <div className="grid grid-cols-1 gap-2 @md:gap-4 @2xl:grid-cols-[1fr_auto]">
+      <div className="grid grid-cols-1 gap-1 @md:gap-4 @2xl:grid-cols-[1fr_auto]">
         <div className="min-w-0" data-testid="map-column">
           {/* The buttons go under the size line where both do not fit. The
               text keeps one width, so a hovered hex never moves them. */}
@@ -375,7 +375,7 @@ export function DeploymentZonePreview({
           className="text-text-theme-secondary text-xs"
           data-testid="deployment-zone-legend"
         >
-          <p className="text-text-theme-primary text-sm font-semibold @md:mb-2">
+          <p className="text-text-theme-primary mb-1 text-sm font-semibold @md:mb-2">
             Key
           </p>
           {/* Starts first at every width. */}
