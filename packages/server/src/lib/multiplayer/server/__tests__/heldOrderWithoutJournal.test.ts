@@ -4,7 +4,6 @@
  * can be saved and then held back by an outage. Such a battle must send it
  * later and go on, like any other.
  */
-import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { GameEventType } from '@/types/gameplay';
 
 import {
@@ -15,16 +14,6 @@ import {
 } from './coopUnitControl.test-helpers';
 
 let battle: CrewBattle;
-
-/** Opened without a journal, then served by a process that keeps one. */
-async function openWithoutJournal(teams: boolean): Promise<void> {
-  battle = await CrewBattle.open({ teams, authority: false });
-  _setCombatJournalAuthorityModeForTests('enabled');
-  await battle.restart();
-  expect(battle.host.isJournalAuthorityEnabled()).toBe(false);
-  for (const player of ['host', 'guest', 'ally', ...(teams ? ['rival'] : [])])
-    await battle.join(player);
-}
 
 afterEach(async () => {
   jest.useRealTimers();
@@ -60,7 +49,7 @@ async function expectToGoOn(): Promise<void> {
 }
 
 it('sends a held device change before the next order and carries that out', async () => {
-  await openWithoutJournal(true);
+  battle = await CrewBattle.openWithoutJournal(true);
   const saved = await saveDuringOutage(deviceChange);
   expect(
     refusals(await battle.order('host', { kind: 'AdvancePhase' })),
@@ -72,7 +61,7 @@ it('sends a held device change before the next order and carries that out', asyn
 });
 
 it('refuses an order while the saved one is held and does not end the battle', async () => {
-  await openWithoutJournal(true);
+  battle = await CrewBattle.openWithoutJournal(true);
   const saved = await saveDuringOutage(deviceChange);
   const offline = outage();
   const answers = refusals(
@@ -85,7 +74,7 @@ it('refuses an order while the saved one is held and does not end the battle', a
 });
 
 it('goes on after a held handover whose player came back', async () => {
-  await openWithoutJournal(false);
+  battle = await CrewBattle.openWithoutJournal(false);
   fakeTimeouts();
   const saved = await saveDuringOutage(() => battle.lose('ally'));
   expect(saved.at(-1)?.type).toBe(GameEventType.UnitControlChanged);
@@ -97,7 +86,7 @@ it('goes on after a held handover whose player came back', async () => {
 });
 
 it('refuses to give a mission up while the saved handover is held', async () => {
-  await openWithoutJournal(false);
+  battle = await CrewBattle.openWithoutJournal(false);
   fakeTimeouts();
   const saved = await saveDuringOutage(() => battle.lose('ally'));
   const live = battle.host.getSessionForTests();
@@ -112,7 +101,7 @@ it('refuses to give a mission up while the saved handover is held', async () => 
 });
 
 it('shows a returning player nothing of the saved order before the battle has it', async () => {
-  await openWithoutJournal(true);
+  battle = await CrewBattle.openWithoutJournal(true);
   const saved = await saveDuringOutage(deviceChange);
   const offline = outage();
   const { frames } = await battle.join('ally');

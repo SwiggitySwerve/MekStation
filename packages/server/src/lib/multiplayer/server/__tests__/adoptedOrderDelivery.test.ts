@@ -16,12 +16,18 @@ const COMPUTER = 'server:coop-opponent';
 const HANDOVER = 'server:coop-control';
 let battle: CrewBattle;
 
-beforeEach(async () => {
+beforeEach(() => {
   for (const level of ['warn', 'error'] as const)
     jest.spyOn(logger, level).mockImplementation(() => undefined);
-  battle = await CrewBattle.open();
-  fakeTimeouts();
 });
+
+async function open(mode: 'mission' | 'teams' | 'legacy' = 'mission') {
+  battle =
+    mode === 'legacy'
+      ? await CrewBattle.openWithoutJournal(false)
+      : await CrewBattle.open({ teams: mode === 'teams' });
+  fakeTimeouts();
+}
 
 afterEach(async () => {
   jest.useRealTimers();
@@ -103,6 +109,7 @@ function expectSent(
 
 describe.each(['send', 'mark'] as const)('when the first %s fails', (step) => {
   it('delivers the computer order once per player and plays on without a reconnect', async () => {
+    await open();
     const { events, saving } = await computerOrder(step);
     expect((await pending()).map(({ event }) => event.id)).toEqual(ids(events));
     expectSent(events, ['host', 'guest', 'ally'], step === 'mark');
@@ -126,6 +133,7 @@ describe.each(['send', 'mark'] as const)('when the first %s fails', (step) => {
   });
 
   it('delivers a handover even though the change of command already took effect', async () => {
+    await open();
     const { events, saving } = interrupt(HANDOVER, step);
     await battle.lose('ally');
     expect(events.length).toBeGreaterThan(0);
@@ -145,6 +153,7 @@ describe.each(['send', 'mark'] as const)('when the first %s fails', (step) => {
 });
 
 it('keeps the computer halted through repeated failures and backs off before the next try', async () => {
+  await open();
   const { events, saving } = await computerOrder('mark', 3);
   const writes = saving.mock.calls.length;
   for (const delay of [250, 500, 1000]) {
@@ -161,6 +170,7 @@ it('keeps the computer halted through repeated failures and backs off before the
 });
 
 it('sends the handover before any later order, even before the retry timer', async () => {
+  await open();
   const { events } = interrupt(HANDOVER, 'send');
   await battle.lose('ally');
   expect(events.length).toBeGreaterThan(0);
@@ -176,6 +186,7 @@ it('sends the handover before any later order, even before the retry timer', asy
 });
 
 it('stops the pending retry when the host closes', async () => {
+  await open();
   const { events } = await computerOrder('send');
   expect(jest.getTimerCount()).toBe(1);
   await battle.host.closeMatch();

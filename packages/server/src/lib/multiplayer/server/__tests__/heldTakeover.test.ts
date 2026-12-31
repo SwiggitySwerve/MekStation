@@ -8,7 +8,6 @@ import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import {
   _setApplyCommittedForTests,
-  _setCombatJournalAuthorityModeForTests,
   foldCommittedEvents,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { logger } from '@/utils/logger';
@@ -37,14 +36,9 @@ afterEach(async () => {
 });
 
 async function open(authority = true, away = ['ally']): Promise<void> {
-  battle = await CrewBattle.open({ teams: true, authority });
-  if (!authority) {
-    // Begun without a journal, then served by a process that keeps one.
-    _setCombatJournalAuthorityModeForTests('enabled');
-    await battle.restart();
-    for (const player of ['host', 'guest', 'ally', 'rival'])
-      await battle.join(player);
-  }
+  battle = authority
+    ? await CrewBattle.open({ teams: true })
+    : await CrewBattle.openWithoutJournal(true);
   fakeTimeouts();
   for (const player of away) await battle.away(player);
 }
