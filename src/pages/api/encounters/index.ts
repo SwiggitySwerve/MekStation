@@ -16,6 +16,7 @@ import type {
 } from '@/types/encounter';
 
 import { readableEncounters } from '@/api-routes/doorGuest';
+import { provisionalAttempt } from '@/api-routes/provisionalAttempt';
 import {
   initializeApiDatabase,
   refuseFailure,
@@ -123,10 +124,7 @@ function handlePost(
   res: NextApiResponse<CreateResponse | ApiErrorResponse>,
 ) {
   try {
-    const body = req.body as ICreateEncounterInput & {
-      readonly settings?: IUpdateEncounterInput;
-      readonly provisional?: unknown;
-    };
+    const body = req.body as CreateEncounterRequest;
 
     if (!body.name) {
       return res.status(400).json({ error: 'Missing required field: name' });
@@ -164,6 +162,12 @@ function handlePost(
   }
 }
 
+type CreateEncounterRequest = ICreateEncounterInput & {
+  readonly settings?: IUpdateEncounterInput;
+  readonly provisional?: unknown;
+  readonly attemptId?: unknown;
+};
+
 /**
  * Creates an encounter with its settings under the page's own id, or throws and
  * stores nothing. A browser that sends the request again gets the stored one,
@@ -171,14 +175,7 @@ function handlePost(
  */
 function createWhole(
   encounterService: ReturnType<typeof getEncounterService>,
-  {
-    settings = {},
-    provisional,
-    ...input
-  }: ICreateEncounterInput & {
-    readonly settings?: IUpdateEncounterInput;
-    readonly provisional?: unknown;
-  },
+  { settings = {}, provisional, attemptId, ...input }: CreateEncounterRequest,
   id: string,
 ): IEncounter | undefined {
   const stored = () => encounterService.getEncounter(id) ?? undefined;
@@ -194,7 +191,8 @@ function createWhole(
       const failed = 'Failed to create encounter';
       refuseFailure(encounterService.createEncounter(input), failed);
       refuseFailure(encounterService.updateEncounter(id, settings), failed);
-      if (provisional === true) noteProvisional('encounter', [id]);
+      if (provisional === true)
+        noteProvisional('encounter', [id], provisionalAttempt(attemptId));
       return stored();
     })
     .immediate();

@@ -9,6 +9,7 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { provisionalAttempt } from '@/api-routes/provisionalAttempt';
 import {
   initializeApiDatabase,
   refuseFailure,
@@ -143,9 +144,10 @@ function handlePost(
   res: NextApiResponse<CreateResponse | CreateListResponse | ApiErrorResponse>,
 ) {
   try {
-    const { pilots, provisional } = req.body as {
+    const { pilots, provisional, attemptId } = req.body as {
       readonly pilots?: unknown;
       readonly provisional?: unknown;
+      readonly attemptId?: unknown;
     };
     const bodies = pilots === undefined ? [req.body] : pilots;
     if (!Array.isArray(bodies) || bodies.includes(null))
@@ -170,6 +172,7 @@ function handlePost(
           noteProvisional(
             'pilot',
             stored.flatMap(({ id }) => id ?? []),
+            provisionalAttempt(attemptId),
           );
         return stored;
       })

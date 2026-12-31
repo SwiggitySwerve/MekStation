@@ -2,6 +2,7 @@
 import type { ForceService } from '@/services/forces/ForceService';
 import type { ICreateForceRequest, IForce } from '@/types/force';
 
+import { getEncounterRepository } from '@/services/encounter/EncounterRepository';
 import { noteProvisional } from '@/services/encounter/provisionalRecords';
 import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
@@ -14,6 +15,7 @@ import {
   linksSoloWorkspace,
   SOLO_WORKSPACE_REFUSAL,
 } from './legacySoloWorkspaceGuard';
+import { provisionalAttempt } from './provisionalAttempt';
 import { refuseFailure, RequestRefusal } from './routeHelpers';
 
 export interface AssignmentRequest {
@@ -112,12 +114,15 @@ export function saveAssignment(
  */
 export function createForceWithUnits(
   forceService: ForceService,
-  request: ICreateForceRequest,
+  request: ICreateForceRequest & { readonly attemptId?: unknown },
   units: readonly AssignmentRequest[],
 ): IForce {
   // Outside the transaction: a rollback must not take back the tables the
   // repository notes as made.
   getForceRepository().initialize();
+  // The provisional force's mark follows it into any encounter that fights.
+  if (request.provisional === true && request.attemptId !== undefined)
+    getEncounterRepository().initialize();
   const stored = (id: string | undefined): IForce => {
     const force = id && forceService.getForce(id);
     if (!force) throw new Error('Failed to create force');
@@ -139,7 +144,12 @@ export function createForceWithUnits(
         saveAssignment(forceService, itemAt(assignments, index).id, unit),
       );
       const force = stored(created.id);
-      if (request.provisional) noteProvisional('force', [force.id]);
+      if (request.provisional === true)
+        noteProvisional(
+          'force',
+          [force.id],
+          provisionalAttempt(request.attemptId),
+        );
       return force;
     })
     .immediate();
