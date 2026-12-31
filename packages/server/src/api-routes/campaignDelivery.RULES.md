@@ -71,6 +71,8 @@ The first save of a campaign names its rule receipt after its own ID, which a de
 
 A window asks for changes after its last applied row version. Each wait subscribes before reading SQLite, checks again on a committed save or after 20 seconds, and returns only campaign ID, instance ID and row version when newer. Asking again with the same old cursor repeats the notice. Disconnecting clears the wait. A notification carries no campaign data and cannot prove a write.
 
+A hire or contract acceptance checks the command ID inside the transaction that consumes the offer. If another copy has already committed, the [command pipeline](../lib/campaign/authority/campaignCommandPipeline.ts) checks the campaign, author and recorded work before answering. A matching retry gets the original acknowledgement even though the offer is gone. Reusing the ID for a different request fails.
+
 The source row writer wakes waiting windows after the outer SQLite transaction commits. This includes co-op checkpoints, commands that update the saved row and deletion. Rolled-back work and replaying an unchanged record stay quiet. On shutdown the server ends idle waits with 503 so they can resume from the same cursor. It still waits for active commands to finish.
 
 [Receipt tests](../__tests__/api/campaigns/campaignWriteReceipts.test.ts) cover lost answers, races, waiting copies, deletion, rollback and reopen. [Change tests](../__tests__/api/campaigns/campaignChanges.test.ts) cover wakeups, quiet reads, access and disconnects. [Writer tests](../__tests__/api/campaigns/campaignRecordNotices.test.ts) and [server tests](../__tests__/api/campaigns/campaignChangesServer.test.ts) cover other writers and shutdown.

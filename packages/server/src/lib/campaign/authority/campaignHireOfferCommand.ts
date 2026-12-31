@@ -43,6 +43,7 @@ import {
 import {
   lostRaceConflict,
   preparedJournalOf,
+  recordedOfferCommand,
   refusePrepared,
   type PreparedSourceOutcome,
 } from './campaignAcceptContractCommand';
@@ -170,18 +171,14 @@ export async function appendDurableHireOffer(
   const offerId = intent.payload.offerId;
   const prepared = preparedJournalOf(journal);
   if (prepared === null) return rejectHire('offer-source-unavailable');
-  // A retry of a hire that committed must read as the duplicate it is. The
-  // committed hire consumed the offer, so the source read below would
-  // otherwise answer `offer-not-found` and tell the caller its hire failed.
-  if ((await journal.getCommandReceipt(request.commandId)) !== null) {
-    return refusePrepared({ kind: 'duplicate', commandId: request.commandId });
-  }
 
   return prepared.appendPreparedWithExtension<
     IPreparedHireContext,
     PreparedHireOutcome
   >(
     (db) => {
+      const recorded = recordedOfferCommand(prepared, request.commandId);
+      if (recorded) return recorded;
       const source = readCampaignSourcePersonnelMarket(db, request.campaignId);
       if (source === null || !canWriteCampaignMarket(db, request.campaignId)) {
         return {
