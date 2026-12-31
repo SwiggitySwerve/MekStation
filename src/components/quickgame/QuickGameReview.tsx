@@ -349,14 +349,14 @@ export function QuickGameReview(): React.ReactElement {
       >
         {waiting}
       </p>
-      {/* On a phone: two ways to play, then Back and the main one. */}
-      <div className="grid grid-cols-2 gap-2 sm:flex">
+      {/* Move Back to the second row only if focus can follow the grid. */}
+      <div className="grid grid-cols-2 gap-2 max-sm:[reading-flow:grid-rows] sm:flex">
         <Button
           variant="ghost"
           onClick={previousStep}
           disabled={isStoringBattle}
           aria-describedby={isStoringBattle ? reason : undefined}
-          className="order-1 sm:order-none sm:mr-auto"
+          className="supports-[reading-flow:grid-rows]:max-sm:order-1 sm:mr-auto"
         >
           Back to Configuration
         </Button>
@@ -389,7 +389,7 @@ export function QuickGameReview(): React.ReactElement {
           onClick={handleAutoResolve}
           disabled={isLoading}
           aria-describedby={reason}
-          className="order-1 sm:order-none"
+          className="supports-[reading-flow:grid-rows]:max-sm:order-1"
           data-testid="start-game-btn"
         >
           Auto-Resolve
