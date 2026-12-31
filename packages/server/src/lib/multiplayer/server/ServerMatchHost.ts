@@ -217,6 +217,7 @@ import {
   commitJournalAuthorityCommand,
   resumeCommittedCommand,
 } from './ServerMatchHostJournalAuthority';
+import { commitLegacyCommand } from './ServerMatchHostLegacyCommand';
 import {
   concedeSides,
   handleLobbyIntent as handleLobbyIntentWithContext,
@@ -318,7 +319,7 @@ export class ServerMatchHost {
    */
   private isPaused = false;
   private opponentEpoch = 0;
-  /** An adopted order whose delivery still needs a successful outbox drain. */
+  /** An order in effect whose delivery still needs a successful outbox drain. */
   private unsentOrder?: string;
   /** A computer fault, recoverable automatically only for a saved order. */
   private opponentFault?: { readonly order: string | undefined };
@@ -1217,20 +1218,21 @@ export class ServerMatchHost {
 
   /** Commit a server-made end of the game like any other order. */
   private async commitConcession(
-    envelope: Pick<IIntent, 'playerId' | 'intentId'>,
+    envelope: IIntent,
     sides: readonly GameSide[],
     connectionKey?: string,
-  ): Promise<readonly IServerMessage[] | null> {
-    if (!this.ordersUseJournal()) return null;
-    const result = await commitJournalAuthorityCommand(
-      buildIntentContext(this.internals(false, connectionKey)),
-      envelope,
-      (deps) =>
-        decideCommandBatch(
-          this.session,
-          (scratch) => concedeSides(scratch, sides),
-          deps,
-        ),
+  ): Promise<readonly IServerMessage[]> {
+    const ctx = buildIntentContext(this.internals(false, connectionKey));
+    if (!ctx.journalAuthority)
+      return commitLegacyCommand(ctx, envelope, () =>
+        concedeSides(ctx.session, sides),
+      );
+    const result = await commitJournalAuthorityCommand(ctx, envelope, (deps) =>
+      decideCommandBatch(
+        this.session,
+        (scratch) => concedeSides(scratch, sides),
+        deps,
+      ),
     );
     return result.messages;
   }
@@ -2241,6 +2243,28 @@ export class ServerMatchHost {
     await this.driveOpponent();
   };
 
+  /**
+   * In a battle without a journal, sends what is owed before the next order is
+   * looked at, so that the order takes the older path as always. If that fails,
+   * the order takes the journal path, which first tries to send again and
+   * refuses the order if it cannot.
+   */
+  private async sendOwedWithoutJournal(): Promise<boolean> {
+    if (
+      this.journalAuthorityEnabled ||
+      this.unsentOrder === undefined ||
+      this.pendingRewindRebuild ||
+      this.closed
+    )
+      return false;
+    try {
+      await this.finishDelivery();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** An arriving order and the timer both send the older events first. */
   private finishDelivery = async (): Promise<void> => {
     await this.resumePendingEventPublications();
@@ -2356,7 +2380,10 @@ export class ServerMatchHost {
         await this.retryPendingRewindRebuild();
         // A recovered order may start an automated activation even when the
         // arriving command will be refused for naming the previous view.
-        if (await this.retryPendingPublication(envelope.intentId))
+        if (
+          (await this.retryPendingPublication(envelope.intentId)) ||
+          (await this.sendOwedWithoutJournal())
+        )
           await this.driveOpponent();
         // An order from the player's own connection says that they are back.
         if (
@@ -2586,14 +2613,15 @@ export class ServerMatchHost {
   };
 
   /**
-   * Publish the terminal campaign handoff only from its durable row. This is
-   * intentionally separate from the legacy engine-primary bus path: legacy
-   * event-at-a-time commits have no terminal transaction to join.
+   * A saved result belongs to its durable row. The event-at-a-time
+   * fallback has no transaction and keeps the engine's close safeguard.
    */
   private publishDurableCombatOutcome = async (): Promise<void> => {
-    if (await publishDurableCombatOutcome(this.store, this.matchId)) {
-      this.outcomePublisher.markPublishedFromDurableOutbox();
-    }
+    await publishDurableCombatOutcome(
+      this.store,
+      this.matchId,
+      this.outcomePublisher,
+    );
   };
 
   /** Test/observability: number of currently-connected sockets. */
@@ -2684,6 +2712,7 @@ export class ServerMatchHost {
       broadcastEvent: (message) => this.broadcastEvent(message),
       broadcastUndeliveredEvent: (message) =>
         this.broadcastUndeliveredEvent(message),
+      deferPublication: this.deferPublication,
       safeSend: this.safeSend,
       closeMatch: () => this.closeMatch(),
       maybeResume: () => this.maybeResume(),
@@ -2706,6 +2735,10 @@ export class ServerMatchHost {
       stampRollsOnNewEvents: (events) =>
         this.capture.stampRollsOnNewEvents(events),
       tryPublishOutcome: () => this.tryPublishOutcome(),
+      durableOutcome: {
+        claim: () => this.outcomePublisher.useDurableOutcome(),
+        publish: this.publishDurableCombatOutcome,
+      },
       handleLobbyIntent: (envelope) =>
         this.handleLobbyIntent(envelope, connectionKey),
       rateLimiter: this.rateLimiter,
@@ -2726,9 +2759,7 @@ export class ServerMatchHost {
                 this.unsentOrder === undefined
                   ? undefined
                   : this.finishDelivery,
-              deferPublication: (commandId) => {
-                this.unsentOrder ??= commandId;
-              },
+              deferPublication: this.deferPublication,
               decideDeps: {
                 randomSeed: this.journalRandomSeed,
                 diceSeed: this.journalDiceSeed,
@@ -2761,6 +2792,10 @@ export class ServerMatchHost {
           : undefined,
     };
   }
+
+  private deferPublication = (commandId: string): void => {
+    this.unsentOrder ??= commandId;
+  };
 
   /** New events since the broadcast cursor; moves the cursor, not the events. */
   private drainNewEvents(): readonly IGameEvent[] {
@@ -3039,7 +3074,6 @@ export class ServerMatchHost {
         this.opponentFaulted = false;
         if (wasPaused) this.broadcastPauseState();
       }
-      this.tryPublishOutcome();
     }
     return messages;
   }

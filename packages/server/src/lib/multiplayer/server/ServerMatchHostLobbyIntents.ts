@@ -4,7 +4,6 @@ import type {
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
-import type { IServerMatchHostCaptureContext } from '@/lib/multiplayer/server/ServerMatchHostCaptureContext';
 import type { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
@@ -59,7 +58,6 @@ import {
 } from './lobby/sealedPicks';
 import { updateMatchSeats, type SeatUpdateResult } from './lobby/seatUpdate';
 import { lobbyUpdate } from './lobbyUpdate';
-import { markMatchCompleted } from './matchCompletion';
 import { metaRevision } from './matchRoomCodes';
 import {
   handleAwayIntent,
@@ -67,7 +65,7 @@ import {
   type AwayIntent,
 } from './ServerMatchHostAway';
 
-export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureContext {
+export interface IServerMatchHostLobbyContext {
   readonly matchId: string;
   readonly store: IMatchStore;
   readonly session: InteractiveSession;
@@ -75,9 +73,6 @@ export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureCon
   readonly pendingPeers: PendingPeerTracker;
   readonly broadcast: (message: IServerMessage) => void;
   readonly sendRefusal: (message: IServerMessage) => void;
-  readonly broadcastEvent: (
-    message: IServerMessage & { kind: 'Event' },
-  ) => Promise<void>;
   readonly maybeResume: () => void;
   /** Hand the units of a player a co-op mission awaits to its host now. */
   readonly takeOverMissionUnits: (
@@ -99,14 +94,11 @@ export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureCon
   readonly tellSide: (meta: IMatchMeta, side: string) => void;
   /** Asks a connected player; without an answer in time they are away. */
   readonly askWhetherHere: (playerId: string) => void;
-  /**
-   * Take `sides` out through the journal; none aborts the game. Resolves to
-   * null when this match does not use the journal.
-   */
+  /** Give up the mission through the host's command transaction. */
   readonly commitConcession: (
-    envelope: Pick<IIntent, 'playerId' | 'intentId'>,
+    envelope: IIntent,
     sides: readonly GameSide[],
-  ) => Promise<readonly IServerMessage[] | null>;
+  ) => Promise<readonly IServerMessage[]>;
 }
 
 /** The battle of a lobby whose players chose their own units, built and not yet open. */
@@ -470,10 +462,9 @@ export async function handleLobbyIntent(
 async function handleMissionForfeit(
   ctx: IServerMatchHostLobbyContext,
   meta: IMatchMeta,
-  envelope: Pick<IIntent, 'playerId' | 'intentId'>,
+  envelope: IIntent,
 ): Promise<readonly IServerMessage[]> {
   const { intentId } = envelope;
-  const out: IServerMessage[] = [];
   const sides = meta.coopMission
     ? (sidesOfPlayer(
         meta.sideAssignments,
@@ -492,52 +483,9 @@ async function handleMissionForfeit(
   }
 
   const committed = await ctx.commitConcession(envelope, sides);
-  if (committed !== null) {
-    if (!committed.some((message) => message.kind === 'Error'))
-      ctx.pendingPeers.clearAll();
-    return committed;
-  }
-
-  ctx.installFreshCapture();
-  try {
-    concedeSides(ctx.session, sides);
-  } catch (e) {
-    const err = intentRefusalMessage(
-      ctx,
-      'INVALID_INTENT',
-      e instanceof Error ? e.message : 'Forfeit rejected by engine',
-      intentId,
-    );
-    ctx.sendRefusal(err);
-    return [err];
-  }
-
-  const newEvents = ctx.stampRollsOnNewEvents(ctx.drainNewEvents());
-  for (const event of newEvents) {
-    try {
-      await ctx.store.appendEvent(ctx.matchId, event);
-    } catch (e) {
-      const err = intentRefusalMessage(
-        ctx,
-        'STORE_FAILURE',
-        e instanceof Error ? e.message : 'Store append failed',
-        intentId,
-      );
-      ctx.sendRefusal(err);
-      return [err];
-    }
-    const envelopeOut: IServerMessage = {
-      kind: 'Event',
-      matchId: ctx.matchId,
-      ts: nowIso(),
-      event,
-    };
-    await ctx.broadcastEvent(envelopeOut);
-    out.push(envelopeOut);
-  }
-  await markMatchCompleted(ctx.store, ctx.matchId, newEvents);
-  ctx.pendingPeers.clearAll();
-  return out;
+  if (!committed.some((message) => message.kind === 'Error'))
+    ctx.pendingPeers.clearAll();
+  return committed;
 }
 
 /** Make each side lose. */

@@ -194,35 +194,49 @@ describe.each(['send', 'mark'] as const)('when the first %s fails', (step) => {
     await battle.nextPhase('host');
   });
 
-  it('publishes a saved concession once after a handover in a pre-journal battle', async () => {
-    await open('legacy');
-    const outcomes: string[] = [];
-    const stop = subscribeToCombatOutcome(({ matchId }) => {
-      outcomes.push(matchId);
-    });
-    try {
-      const transfer = interrupt(HANDOVER, step);
-      await battle.lose('ally');
-      expect(transfer.events.length).toBeGreaterThan(0);
-      transfer.saving.mockRestore();
-      const concession = interrupt('host', step);
-      await expect(
-        battle.order('host', { kind: 'Concede', side: 'player' }),
-      ).rejects.toThrow(step === 'mark' ? 'disk busy' : 'busy');
-      expect(concession.events.length).toBeGreaterThan(0);
-      expect(outcomes).toEqual([]);
-      await pass(250);
-      await pass(10_000);
-      expect(await battle.ended()).toBe(true);
-      expect(await pending()).toEqual([]);
-      expect(outcomes).toEqual([CREW_MATCH]);
-      expect(
-        (await battle.store.getCombatOutcomeOutbox(CREW_MATCH))?.publishedAt,
-      ).toEqual(expect.any(String));
-    } finally {
-      stop();
-    }
-  });
+  it.each([1, 2])(
+    'publishes a saved concession once after %i failed handover deliveries in a pre-journal battle',
+    async (attempts) => {
+      await open('legacy');
+      const outcomes: string[] = [];
+      const stop = subscribeToCombatOutcome(({ matchId }) => {
+        outcomes.push(matchId);
+      });
+      try {
+        const transfer = interrupt(HANDOVER, step, attempts);
+        await battle.lose('ally');
+        expect(transfer.events.length).toBeGreaterThan(0);
+        transfer.saving.mockRestore();
+        const concession = interrupt('host', step);
+        await expect(
+          battle.order('host', { kind: 'Concede', side: 'player' }),
+        ).rejects.toThrow(step === 'mark' ? 'disk busy' : 'busy');
+        expect(concession.events.length).toBeGreaterThan(0);
+        expect(outcomes).toEqual([]);
+        await pass(250);
+        await pass(10_000);
+        expect(await battle.ended()).toBe(true);
+        expect(await pending()).toEqual([]);
+        expect(outcomes).toEqual([CREW_MATCH]);
+        const row = await battle.store.getCombatOutcomeOutbox(CREW_MATCH);
+        // A saved ending owns one receipt on either path. The second failed
+        // mark keeps the handover pending through the first attempt to drain.
+        const batch = concession.saving.mock.calls.find(
+          ([, saved]) => saved.actorId === 'host',
+        )?.[1];
+        expect(batch).toBeDefined();
+        if (step === 'mark' && attempts === 2)
+          expect(batch?.journalAuthorityCommand).toBe(true);
+        if (attempts === 1)
+          expect(batch?.journalAuthorityCommand).toBeUndefined();
+        expect(row?.publishedAt).toEqual(expect.any(String));
+        await battle.host.closeMatch();
+        expect(outcomes).toEqual([CREW_MATCH]);
+      } finally {
+        stop();
+      }
+    },
+  );
 
   it('delivers a handover even though the change of command already took effect', async () => {
     await open();

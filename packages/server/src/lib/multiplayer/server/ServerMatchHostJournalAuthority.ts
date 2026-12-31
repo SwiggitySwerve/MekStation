@@ -36,6 +36,7 @@ import { exitForE2EFault } from './DurableMatchStore';
 import {
   CommittedMatchMirrorError,
   matchesReceiptEvents,
+  terminalOutcomeFields,
 } from './matchCommandBatch';
 import { markMatchCompleted } from './matchCompletion';
 import { orderReceiptMessage } from './orderStatus';
@@ -49,24 +50,10 @@ import {
   finishJournalCommand,
   journalPersistenceFailure,
 } from './ServerMatchHostJournalApply';
-import { resumePendingPublications } from './ServerMatchHostPublication';
-
-/**
- * A failed send cannot undo adoption. Record the debt here, even when the
- * caller handles the exception and the host queue sees a normal return.
- */
-async function publishAdopted<T>(
-  journal: IJournalAuthorityHostHandle,
-  commandId: string,
-  publish: () => Promise<T>,
-): Promise<T> {
-  try {
-    return await publish();
-  } catch (error) {
-    journal.deferPublication(commandId);
-    throw error;
-  }
-}
+import {
+  publishAdopted,
+  resumePendingPublications,
+} from './ServerMatchHostPublication';
 
 /** Only after request identity has been checked, or for a server command. */
 export async function resumeCommittedCommand(
@@ -352,15 +339,7 @@ export async function commitJournalAuthorityCommand(
       events,
       expectedPostStateDigest: decided.postStateDigest,
       journalAuthorityCommand: true,
-      ...(decided.terminalOutcome
-        ? {
-            combatOutcome: {
-              outcomeId: ctx.matchId,
-              outcomeVersion: decided.terminalOutcome.version,
-              outcome: decided.terminalOutcome,
-            },
-          }
-        : {}),
+      ...terminalOutcomeFields(ctx.matchId, decided.terminalOutcome),
     };
     result = beforeCommit
       ? await appendCommandBatch(ctx.matchId, batch, beforeCommit)

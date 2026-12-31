@@ -60,6 +60,8 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly broadcastEvent: (message: IEventMessage) => Promise<void>;
   /** Undelivered-only broadcast for the outbox drains. */
   readonly broadcastUndeliveredEvent: (message: IEventMessage) => Promise<void>;
+  /** The order was saved, but the server still owes its publication. */
+  readonly deferPublication: (commandId: string) => void;
   readonly safeSend: (
     socket: IMatchSocket,
     message: IServerMessage,
@@ -78,6 +80,9 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly tellSide: IServerMatchHostLobbyContext['tellSide'];
   readonly askWhetherHere: IServerMatchHostLobbyContext['askWhetherHere'];
   readonly tryPublishOutcome: () => void;
+  readonly durableOutcome: NonNullable<
+    IServerMatchHostIntentContext['durableOutcome']
+  >;
   /** M-H3: current pause snapshot across every cause (live, not captured). */
   readonly pauseSnapshot: () => IMatchPaused | null;
   /** M-H3: `MATCH_PAUSED` refusal text for the cause active at build time. */
@@ -174,6 +179,7 @@ export function buildIntentContext(
     sendRefusal: host.sendRefusal,
     broadcastEvent: host.broadcastEvent,
     broadcastUndeliveredEvent: host.broadcastUndeliveredEvent,
+    deferPublication: host.deferPublication,
     closeMatch: host.closeMatch,
     handleLobbyIntent: host.handleLobbyIntent,
     installFreshCapture: host.installFreshCapture,
@@ -181,6 +187,7 @@ export function buildIntentContext(
     drainNewEvents: host.drainNewEvents,
     stampRollsOnNewEvents: host.stampRollsOnNewEvents,
     tryPublishOutcome: host.tryPublishOutcome,
+    durableOutcome: host.durableOutcome,
     rateLimiter: host.rateLimiter,
     acceptedIntents: host.acceptedIntents,
     viewerResolver: host.viewerResolver,
@@ -191,12 +198,7 @@ export function buildIntentContext(
   };
 }
 
-/**
- * Build the lobby-intent context: lobby intents need the player-ref
- * cache + pending-peer tracker on top of the engine-dispatch bits, but
- * NOT `closeMatch`/`tryPublishOutcome` (the host handles the
- * `ForfeitMatch` outcome publish after the lobby handler returns).
- */
+/** The host commits a forfeit through the same path as any other order. */
 export function buildLobbyContext(
   host: IServerMatchHostInternals,
 ): IServerMatchHostLobbyContext {
@@ -208,7 +210,6 @@ export function buildLobbyContext(
     pendingPeers: host.pendingPeers,
     broadcast: host.broadcast,
     sendRefusal: host.sendRefusal,
-    broadcastEvent: host.broadcastEvent,
     maybeResume: host.maybeResume,
     takeOverMissionUnits: host.takeOverMissionUnits,
     handOver: host.handOver,
@@ -219,8 +220,5 @@ export function buildLobbyContext(
     presence: host.presence,
     tellSide: host.tellSide,
     askWhetherHere: host.askWhetherHere,
-    installFreshCapture: host.installFreshCapture,
-    drainNewEvents: host.drainNewEvents,
-    stampRollsOnNewEvents: host.stampRollsOnNewEvents,
   };
 }

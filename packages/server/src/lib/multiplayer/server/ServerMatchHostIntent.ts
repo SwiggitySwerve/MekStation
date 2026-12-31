@@ -36,13 +36,11 @@ import {
 } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
 import { MembershipSourceUnavailableError } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import {
-  engineRefusal,
   intentRefusalMessage as errorMessage,
   rejectAuditedIntent as rejectCommand,
 } from '@/lib/multiplayer/server/intentRefusal';
 import { isSpectatorPlayer } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { isLobbyIntentKind } from '@/lib/multiplayer/server/matchIntentKinds';
-import { preflightMatchPublications } from '@/lib/multiplayer/server/MatchPublicationReadability';
 import {
   refuseDuringHistoryRebuild,
   refuseLiveBranchFromIntent,
@@ -63,10 +61,6 @@ import {
   nowIso,
   RETRY_PENDING_ADMISSION,
 } from '@/types/multiplayer/Protocol';
-import {
-  prepareEventForSerialization,
-  UnreadableStoredEventError,
-} from '@/utils/gameplay/gameEvents/serialization';
 import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 import { closedToGmCorrections } from '@/utils/gameplay/gmCorrectionRules';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
@@ -87,20 +81,16 @@ import {
   voteReceipt,
 } from './givingUp';
 import { awaitsLaunch } from './lobby/lobbyPresence';
-import { markMatchCompleted } from './matchCompletion';
+import { requireIntentProgress } from './matchCommandBatch';
 import { admitMatchIntent } from './matchIntentIdentity';
 import { countsAsHere, isAtTheTable } from './playerPresence';
 import { isAwayIntent } from './ServerMatchHostAway';
 import { decideCommandBatch } from './ServerMatchHostDecision';
-import { stampIntentIdOnNewEvents } from './ServerMatchHostEvents';
 import {
   commitJournalAuthorityCommand,
   resumeCommittedCommand,
 } from './ServerMatchHostJournalAuthority';
-import {
-  commitThenPublish,
-  outboxCommitDeps,
-} from './ServerMatchHostPublication';
+import { commitLegacyCommand } from './ServerMatchHostLegacyCommand';
 import { UNIT_CONTROL_INTENT_PREFIX } from './ServerMatchHostUnitControl';
 
 /** Per-host journal-authority handle. Absent = live dispatch. */
@@ -168,11 +158,18 @@ export interface IServerMatchHostIntentContext extends IServerMatchHostCaptureCo
   readonly broadcastUndeliveredEvent?: (
     message: IEventMessage,
   ) => Promise<void>;
+  /** The order was saved, but the server still owes its publication. */
+  readonly deferPublication?: (commandId: string) => void;
   readonly closeMatch: () => Promise<void>;
   readonly handleLobbyIntent: (
     envelope: IIntent,
   ) => Promise<readonly IServerMessage[]>;
   readonly tryPublishOutcome: () => void;
+  /** The saved row owns notification as soon as the command is committed. */
+  readonly durableOutcome?: {
+    readonly claim: () => void;
+    readonly publish: () => Promise<void>;
+  };
   /**
    * Membership resolver used by the human-action gate. Required so
    * engine-mutating intents recheck viewer membership on every command.
@@ -206,12 +203,6 @@ export interface IServerMatchHostIntentContext extends IServerMatchHostCaptureCo
   /** Required for admitted sockets on a generation-aware match. */
   readonly viewerHead?: MatchViewerHead;
   readonly privateHead?: boolean;
-}
-
-/** Only a committed event can carry the sender's correlation id. Throw
- * inside the decision so both paths restore dice and refuse a no-op. */
-function requireIntentProgress(events: readonly IGameEvent[]): void {
-  if (events.length === 0) throw new Error('command-produced-no-events');
 }
 
 /**
@@ -478,73 +469,13 @@ export async function handleIntent(
     return result.messages;
   }
 
-  const rollbackDice = ctx.installFreshCapture();
-  let newEvents: readonly IGameEvent[] = [];
-  try {
-    await ctx.session.withValidatedCommand(
-      () => dispatchToEngine(ctx.session, envelope.intent),
-      async (produced) => {
-        requireIntentProgress(produced);
-        // Include facts appended before this dispatch, such as domain lock
-        // events. Validation must cover the same batch the cursor drains.
-        newEvents = stampIntentIdOnNewEvents(
-          envelope.intentId,
-          ctx.stampRollsOnNewEvents(ctx.peekNewEvents()),
-        ).map((event) =>
-          prepareEventForSerialization(event, 'match-broadcast'),
-        );
-        await preflightMatchPublications(
-          ctx.matchId,
-          ctx.store,
-          ctx.session.getSession().events,
-          newEvents,
-        );
-      },
-    );
-  } catch (e) {
-    if (typeof rollbackDice === 'function') rollbackDice();
-    return rejectCommand(
-      ctx,
-      envelope,
-      viewer,
-      e instanceof UnreadableStoredEventError
-        ? 'INTERNAL_ERROR'
-        : 'INVALID_INTENT',
-      engineRefusal(e),
-    );
-  }
-
-  // Only a readable batch can advance the publication cursor. Its stamps
-  // were included in validation, before retaining the live command state.
-  ctx.drainNewEvents();
-  const published = await commitThenPublish({
-    session: ctx.session,
-    matchId: ctx.matchId,
-    events: newEvents,
-    intentId: envelope.intentId,
-    intent: envelope.intent,
-    appendEvent: (event) => ctx.store.appendEvent(ctx.matchId, event),
-    sendRefusal: ctx.sendRefusal,
-    broadcastEvent: ctx.broadcastEvent,
-    closeMatch: ctx.closeMatch,
-    ...(ctx.broadcastUndeliveredEvent != null
-      ? { broadcastUndeliveredEvent: ctx.broadcastUndeliveredEvent }
-      : {}),
-    ...outboxCommitDeps(
-      ctx.store,
-      ctx.matchId,
-      envelope,
-      newEvents,
-      intentFingerprint,
-    ),
-  });
-  if (!published.committed) return published.messages;
-  if (envelope.intentId != null && newEvents.length > 0)
-    ctx.acceptedIntents.record(envelope.intentId);
-
-  await markMatchCompleted(ctx.store, ctx.matchId, newEvents);
-  ctx.tryPublishOutcome();
-  return published.messages;
+  return commitLegacyCommand(
+    ctx,
+    envelope,
+    () => dispatchToEngine(ctx.session, envelope.intent),
+    viewer,
+    intentFingerprint,
+  );
 }
 
 /**
