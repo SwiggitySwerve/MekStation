@@ -177,8 +177,8 @@ interface ICase {
   /** The server restarts once more before the tab that was away returns. */
   readonly restartsAgain?: boolean;
   /**
-   * An app from before the live order numbered the end of the phase, for a
-   * tab that was behind. The restart then brings this app.
+   * An app from before the live order started the battle, and numbered the end
+   * of the phase for a tab that was behind. The restart then brings this app.
    */
   readonly upgrades?: boolean;
   /**
@@ -253,7 +253,16 @@ async function play(
       );
     else if (given.restart === 'after the phase') expect(isLate).toBe(true);
     mockOlderApp = false;
-    await reopen(files.reopen());
+    const store = files.reopen();
+    if (given.upgrades)
+      store
+        .getDatabase()
+        .prepare(
+          `UPDATE mp_matches
+           SET meta_json = json_remove(meta_json, '$.numbersInLiveOrder')`,
+        )
+        .run();
+    await reopen(store);
     kept = given.numbers ? sent : await storedNumbers();
   };
   const loseNumbers = async (store: ReturnType<typeof files.reopen>) => {
@@ -487,6 +496,28 @@ describe('a second tab after a rewind and a restart', () => {
           returnsFirst: 'new tab',
         },
       ],
+      [
+        `an older app gave the numbers, it failed after ${failsAfter} of the missed events, all were lost and a new tab comes first`,
+        {
+          ...REPORTED,
+          rewind: false,
+          upgrades: true,
+          failsAfter,
+          numbers: 'all lost',
+          returnsFirst: 'new tab',
+        },
+      ],
+      [
+        `an older app gave the numbers, it failed after ${failsAfter} of the missed events, one was lost and the server restarts twice`,
+        {
+          ...REPORTED,
+          rewind: false,
+          upgrades: true,
+          failsAfter,
+          numbers: 'one lost',
+          restartsAgain: true,
+        },
+      ],
     ]),
   ])('holds every event once when %s', async (_name, given) => {
     await withDuel((duel) => play(duel, given));
@@ -508,6 +539,20 @@ describe('a second tab after a rewind and a restart', () => {
       );
     },
   );
+
+  it('starts every tab again if nobody can tell how the battle was numbered', async () => {
+    await withDuel(async ({ files, host }) => {
+      const store = files.store();
+      expect((await store.getMatchMeta(MATCH_ID)).numbersInLiveOrder).toBe(
+        true,
+      );
+      expect(await host.startOldBattleAgain()).toBe(false);
+      jest
+        .spyOn(store, 'getMatchMeta')
+        .mockRejectedValueOnce(new Error('disk failure'));
+      expect(await host.startOldBattleAgain()).toBe(true);
+    });
+  });
 
   it('gets only what it missed of a side with hidden information', async () => {
     await withHiddenDuel(false, async ({ files, host, openGuest }) => {

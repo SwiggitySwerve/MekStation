@@ -636,7 +636,7 @@ export class ServerMatchHost {
    * the restored slots shows that the last ones were lost.
    */
   restorePersistedViewerDeliveries = async (): Promise<void> => {
-    if (this.startOldBattleAgain()) return;
+    if (await this.startOldBattleAgain()) return;
     if (!hasViewerDeliveryStore(this.store)) return;
     try {
       // With hidden information the launch ends the storing of numbers, and
@@ -686,18 +686,30 @@ export class ServerMatchHost {
   };
 
   /**
-   * After a restart, number every viewer of a battle from before units took
-   * turns from zero, so each of their tabs is sent the whole battle. False
-   * for a later battle, which this leaves alone.
+   * After the battle was loaded, number every viewer of an old battle from
+   * zero, so each of their tabs is sent the whole battle. False for a later
+   * battle, which this leaves alone. Old is a battle from before units took
+   * turns, and one that is not known to be numbered in the live order only: a
+   * tab may come back with a number that names another event now.
    *
    * Release v2.1.3 also numbered refused moves for the enemy. They are no
    * longer sent, so a client would wait for such a number. Doing this only
    * for those who were numbered one would tell them of a hidden action.
    */
-  startOldBattleAgain = (): boolean => {
-    if (this.session.getSession().currentState.sequencedTurns) return false;
+  startOldBattleAgain = async (): Promise<boolean> => {
+    const { sequencedTurns } = this.session.getSession().currentState;
+    if (sequencedTurns && (await this.numbersInLiveOrder())) return false;
     this.deliveryCursors.startAgain();
     return true;
+  };
+
+  private numbersInLiveOrder = async (): Promise<boolean> => {
+    try {
+      const meta = await this.store.getMatchMeta(this.matchId);
+      return meta.numbersInLiveOrder === true;
+    } catch {
+      return false;
+    }
   };
 
   /**

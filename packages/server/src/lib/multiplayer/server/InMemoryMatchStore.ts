@@ -50,7 +50,7 @@ import {
   matchesCommandRequest,
   reusesSupersededCommand,
 } from './matchCommandBatch';
-import { lobbyMatchMeta, metaRevision, patchMatchMeta } from './matchRoomCodes';
+import { metaRevision, newMatchMeta, patchMatchMeta } from './matchRoomCodes';
 
 export class InMemoryMatchStore
   extends InMemoryStoreCapabilityPorts
@@ -91,7 +91,7 @@ export class InMemoryMatchStore
       );
     }
     assertMatchCreateStatus(meta.status);
-    meta = deepFreeze(eventStorageCopy(lobbyMatchMeta(meta)));
+    meta = deepFreeze(eventStorageCopy(newMatchMeta(meta)));
     this.assertRoomCodeAvailable(meta);
     const sequences = new Set<number>();
     for (const event of initialEvents) {

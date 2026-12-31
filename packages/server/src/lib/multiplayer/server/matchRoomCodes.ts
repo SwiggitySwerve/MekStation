@@ -74,6 +74,11 @@ export function lobbyMatchMeta(meta: IMatchMeta): IMatchMeta {
   return { ...meta, roomCode: roomCodeForMatch(meta.status, meta.roomCode) };
 }
 
+/** What a store keeps of a match it creates. */
+export function newMatchMeta(meta: IMatchMeta): IMatchMeta {
+  return { ...lobbyMatchMeta(meta), numbersInLiveOrder: true };
+}
+
 /** Retry allocation, never unrelated persistence failures or guarded mission creates. */
 export async function createMatchWithRoomCodeRetry(
   store: Pick<IMatchStore, 'createMatch'>,

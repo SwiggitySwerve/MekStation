@@ -423,7 +423,7 @@ export async function recoverActiveMatches(
         // differently than it was sent. So the numbers of this branch are
         // restored; an old battle starts every tab again instead. After a cut
         // there are none yet, and every tab holds the earlier stream.
-        if (rewound.cutTail) host.startOldBattleAgain();
+        if (rewound.cutTail) await host.startOldBattleAgain();
         else await host.restorePersistedViewerDeliveries();
         await host.resumePendingEventPublications();
         hosts.set(meta.matchId, host);

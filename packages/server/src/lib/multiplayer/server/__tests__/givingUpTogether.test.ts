@@ -119,8 +119,10 @@ describe('lost acknowledgements in a journaled battle', () => {
     expect(refusals(await no())).toEqual([]);
     expect(votes('guest')).toEqual([{ ...PROPOSED[0], proposalNumber: 2 }]);
     const meta = await battle.store.getMatchMeta(CREW_MATCH);
-    for (const id of PLAYERS)
+    for (const id of PLAYERS) {
       expect(JSON.stringify(matchMetaFor(meta, id))).not.toContain('private-');
+      expect(matchMetaFor(meta, id)).not.toHaveProperty('numbersInLiveOrder');
+    }
     expect(JSON.stringify(frames('host'))).not.toContain('private-');
   });
 
