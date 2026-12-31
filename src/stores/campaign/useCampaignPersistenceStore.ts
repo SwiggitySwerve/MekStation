@@ -182,6 +182,7 @@ import {
 import {
   changedOnlyRoster,
   isSameRoster,
+  splitRecruits,
   withReadinessOf,
 } from './hostRosterEdits';
 import {
@@ -976,10 +977,10 @@ export function hostChangedOnlyRoster(campaignId: string): boolean {
     {
       campaign:
         rowsOfLoaded.get(lastPersistedCampaign) ?? lastPersistedCampaign,
-      roster: rosterOf(
-        campaignId,
-        savedRosterOrEmpty(campaignId, lastPersistedRoster),
-      ),
+      // A row without a roster does not say which units there were.
+      roster: lastPersistedRoster
+        ? rosterOf(campaignId, lastPersistedRoster)
+        : roster,
     },
     heldCampaignHostState(campaignId),
   );
@@ -1000,7 +1001,8 @@ function hostRosterOver(
   const live = readLiveCampaign();
   const mine = useCampaignRosterStore.getState();
   if (
-    !dirty ||
+    // Without a roster in the last row, that of the page was never saved.
+    (!dirty && lastPersistedRoster) ||
     live?.id !== id ||
     live.coopSession?.mode !== 'host' ||
     mine.campaignId !== id ||
@@ -1013,11 +1015,16 @@ function hostRosterOver(
   const read = rosterOf(id, savedRosterOrEmpty(id, row.body.rosterProjection));
   if (isSameRoster(mine, before) || isSameRoster(mine, read))
     return hostChangedOnlyRoster(id) ? 'unchanged' : null;
-  return isSameRoster(before, read) &&
+  // A hire of this host put its recruit in the row.
+  const { rest, recruits } = splitRecruits(before, read);
+  return isSameRoster(before, rest) &&
     metadata.instanceId === row.instanceId &&
     getCoopMatchId(live.coopSession) === getCoopMatchId(coopSession) &&
     hostChangedOnlyRoster(id)
-    ? withReadinessOf(read, mine)
+    ? withReadinessOf(read, {
+        ...mine,
+        pilots: [...mine.pilots, ...recruits],
+      })
     : 'replaced';
 }
 

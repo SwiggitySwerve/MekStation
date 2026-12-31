@@ -2,7 +2,7 @@
  * Comparisons that tell whether a co-op host changed only the roster since the
  * last saved row: a seat, a doctor, a leave or a rank, which wait for a save
  * of the host. A co-op command rewrites the row, but in its roster only the
- * readiness of units.
+ * readiness of units and, after a hire, the recruit at the end.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
@@ -30,6 +30,24 @@ export function isSameRoster(
       units: roster.units.map(({ readiness: _, ...unit }) => unit),
     });
   return content(one) === content(other);
+}
+
+/** `saved` without the people `before` lacks, and those people. */
+export function splitRecruits(
+  before: CampaignRosterState,
+  saved: CampaignRosterState,
+): {
+  readonly rest: CampaignRosterState;
+  readonly recruits: CampaignRosterState['pilots'];
+} {
+  const known = new Set(before.pilots.map(({ pilotId }) => pilotId));
+  return {
+    rest: {
+      ...saved,
+      pilots: saved.pilots.filter(({ pilotId }) => known.has(pilotId)),
+    },
+    recruits: saved.pilots.filter(({ pilotId }) => !known.has(pilotId)),
+  };
 }
 
 /** `mine` with the readiness `saved` has for each unit it also holds. */

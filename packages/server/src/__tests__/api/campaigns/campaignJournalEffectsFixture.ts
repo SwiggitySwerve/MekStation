@@ -291,6 +291,7 @@ export async function createJournalNative(
       | 'contractMarket'
       | 'currentSystemId'
       | 'factionStandings'
+      | 'options'
     >
   > = {},
 ): Promise<{

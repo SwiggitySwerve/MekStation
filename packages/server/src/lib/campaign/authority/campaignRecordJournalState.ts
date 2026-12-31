@@ -49,6 +49,7 @@ import {
   authoritativeStateFromSerializedCampaign,
   dayBetween,
 } from './campaignSourceGenesis';
+import { bodyWithHires } from './hiredRecruitBody';
 import { bodyWithSignedContract } from './signedContractBody';
 
 /** Per campaign: the hash of its stored payloads up to a replayed snapshot. */
@@ -114,7 +115,9 @@ export function readCampaignJournalState(
  * date and roster readiness of the journal's post-append state and, when
  * `batch` carries a GM intervention id, that intervention's history entries
  * (`withGmInterventionEntries`). A batch that commits a journey also records
- * the journey the moved days belong to (`withOwedJourney`). Writes nothing when the campaign has no
+ * the journey the moved days belong to (`withOwedJourney`); one that hires puts
+ * the recruit and the payment of the saved offer in the record, once, because
+ * only its own events are read (`bodyWithHires`). Writes nothing when the campaign has no
  * saved record, or when its cutover marker is not in journal state (then the
  * record, not the journal, is the campaign's authority and a save does not
  * checkpoint over the journal).
@@ -139,7 +142,7 @@ export function rewriteCampaignRecordAfterCommand(
   const stored = JSON.parse(row.payload) as SerializedCampaign;
   const record = withOwedJourney(
     recordAtJournalState(
-      stored,
+      { ...stored, body: bodyWithHires(stored.body, batch?.events ?? []) },
       row.version + 1,
       readCampaignJournalState(db, campaignId),
     ),

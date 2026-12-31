@@ -65,6 +65,8 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { TransactionType } from '@/types/campaign/enums/TransactionType';
+import { Money } from '@/types/campaign/Money';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
 // The page's own runtime session is not the server these cases talk to.
@@ -548,6 +550,55 @@ describe('a roster change the host has not saved', () => {
     expect(persistence().dirty).toBe(true);
   });
 
+  it('stays beside the recruit a hire put in the row', async () => {
+    await openPage();
+    assign();
+    rowRoster(({ pilots }) => ({
+      pilots: [
+        ...pilots,
+        { ...pilots[0], pilotId: 'hired-offer', pilotName: 'Recruit' },
+      ],
+    }));
+    await spend();
+    await spend();
+    expect(roster().pilots.map(({ pilotId }) => pilotId)).toEqual([
+      'ann',
+      'doc',
+      'hired-offer',
+    ]);
+    await expectKept(4_998_000);
+    expect(
+      row.body.rosterProjection?.pilots.map(({ pilotId }) => pilotId),
+    ).toEqual(['ann', 'doc', 'hired-offer']);
+  });
+
+  it('is the whole roster when the row had none before a hire', async () => {
+    const { rosterProjection: people, ...body } = row.body;
+    row = { ...row, version: row.version + 1, body };
+    await act(async () => {
+      expect(await persistence().loadCampaign(CAMPAIGN_ID)).toBe(true);
+    });
+    await openPage();
+    expect(persistence().dirty).toBe(false);
+    const recruit = { ...people!.pilots[0], pilotId: 'hired-offer' };
+    row = {
+      ...row,
+      body: {
+        ...row.body,
+        rosterProjection: { ...people!, units: [], pilots: [recruit] },
+      },
+    };
+    await spend();
+    expect(roster().units).toHaveLength(1);
+    expect(roster().pilots.map(({ pilotId }) => pilotId)).toEqual([
+      'ann',
+      'doc',
+      'hired-offer',
+    ]);
+    assign();
+    await expectKept(4_999_000);
+  });
+
   it('takes the readiness a command gave its unit', async () => {
     await openPage();
     assign();
@@ -579,6 +630,70 @@ describe('the saved roster stands', () => {
     expect(person('ann').rankIndex).toBe(3);
     expect(persistence().dirty).toBe(false);
     expect(told()).toBe(1);
+  });
+
+  it('when a hire is not all that changed in it, and the host is told', async () => {
+    await openPage();
+    assign();
+    rowRoster(({ pilots }) => ({
+      pilots: [
+        ...pilots.map((pilot) => ({ ...pilot, rankIndex: 3 })),
+        { ...pilots[0], pilotId: 'hired-offer', pilotName: 'Recruit' },
+      ],
+    }));
+    await spend();
+    expect(seat()).toBeUndefined();
+    expect(person('ann').rankIndex).toBe(3);
+    expect(person('hired-offer').pilotName).toBe('Recruit');
+    expect(told()).toBe(1);
+  });
+
+  it('over a unit whose payment the row lacks, when it had no roster before', async () => {
+    const { rosterProjection: people, ...body } = row.body;
+    row = { ...row, version: row.version + 1, body };
+    await act(async () => {
+      expect(await persistence().loadCampaign(CAMPAIGN_ID)).toBe(true);
+    });
+    await openPage();
+    const { finances } = campaign();
+    const payment = {
+      id: 'tx-purchase-atlas',
+      type: TransactionType.UnitPurchase,
+      amount: new Money(5_000),
+      date: campaign().currentDate,
+      description: 'Bought Atlas',
+    };
+    act(() =>
+      useCampaignStore().setState({
+        campaign: {
+          ...campaign(),
+          finances: {
+            ...finances,
+            balance: finances.balance.subtract(payment.amount),
+            transactions: [...finances.transactions, payment],
+          },
+        },
+      }),
+    );
+    act(() => persistence().markDirty());
+    row = {
+      ...row,
+      body: {
+        ...row.body,
+        rosterProjection: {
+          campaignId: CAMPAIGN_ID,
+          units: [],
+          pilots: [{ ...people!.pilots[0], pilotId: 'hired-offer' }],
+          missions: [],
+          activeMissionId: null,
+          missionCount: 0,
+        },
+      },
+    };
+    await spend();
+    expect(balance()).toBe(4_999_000);
+    expect(roster().units).toEqual([]);
+    expect(told()).toBeGreaterThan(0);
   });
 
   it.each([1, 2])(
