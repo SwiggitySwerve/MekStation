@@ -14,6 +14,7 @@ import { plural } from '@/utils/formatting/plural';
 import { CampaignFactList } from '../CampaignFactList';
 import { CampaignPanel } from '../CampaignPanel';
 import { CampaignFact } from '../CampaignRow';
+import { CampaignDashboardFigure } from './CampaignDashboardFigure';
 import { CampaignDashboardLink } from './CampaignDashboardLink';
 
 export interface IForceCountsProps {
@@ -160,7 +161,7 @@ export function FinancesCard({
 }: IFinancesCardProps): React.ReactElement {
   const { perDay, total, runwayDays, unknownRunningCosts } = summary.dailyCost;
   const figures = [
-    ...[...perDay, { id: 'total', label: 'Total', amount: total }].map(
+    ...[...perDay, { id: 'total', label: 'Total Cost', amount: total }].map(
       ({ id, label, amount }) => ({
         id: `daily-${id}`,
         label,
@@ -186,22 +187,23 @@ export function FinancesCard({
         </CampaignDashboardLink>
       }
     >
-      <p
+      <CampaignDashboardFigure
+        label="Current Balance"
         data-testid="finances-balance"
-        className="text-text-theme-primary text-card"
       >
         {summary.balanceFormatted}
-      </p>
+      </CampaignDashboardFigure>
       {runwayDays === Number.POSITIVE_INFINITY ? (
         <p
           data-testid="finances-runway-days"
-          className="text-text-theme-secondary mt-3 text-xs"
+          className="text-text-theme-secondary mt-3 text-sm"
         >
           {unknownRunningCosts ? 'No known daily costs.' : 'No daily costs.'}
         </p>
       ) : (
         <CampaignFactList
-          className="mt-3"
+          // The shared list is written smaller than the lines around it here.
+          className="mt-3 *:text-sm"
           facts={figures.map(({ id, label, text }) => ({
             label,
             value: (
@@ -213,7 +215,7 @@ export function FinancesCard({
         />
       )}
       {unknownRunningCosts > 0 && (
-        <p className="text-text-theme-secondary mt-1 text-xs">
+        <p className="text-text-theme-secondary mt-1 text-sm">
           Excludes unknown running costs for{' '}
           {plural(unknownRunningCosts, 'unit')}.
         </p>

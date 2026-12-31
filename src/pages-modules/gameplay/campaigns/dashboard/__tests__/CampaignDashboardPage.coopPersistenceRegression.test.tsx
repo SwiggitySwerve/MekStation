@@ -227,8 +227,11 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     );
     expect(screen.queryByText(/^Only the host can/)).toBeNull();
     expect(
-      screen.getByTestId('operations-queue-priority-choose-contract'),
-    ).toHaveTextContent('Your Choice');
+      screen.getByTestId('operations-queue-link-choose-contract'),
+    ).toHaveTextContent('Browse Contracts');
+    expect(
+      screen.queryByTestId('operations-queue-priority-choose-contract'),
+    ).toBeNull();
     expect(remove.closest('footer')?.querySelector('time')).toHaveAttribute(
       'datetime',
       campaign.createdAt,

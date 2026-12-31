@@ -115,21 +115,28 @@ describe('OperationsQueueCard', () => {
     );
   });
 
-  it('says in green whose step the contract is, not that something is ready', () => {
+  it('leaves the free choice to its title and button, and keeps every tag that adds something', () => {
+    const items = [...ATTENTION_SUMMARY.items.slice(1, 3), CHOOSE_CONTRACT];
+    const routine = ATTENTION_SUMMARY.items[4];
     render(
       <OperationsQueueCard
         summary={{
-          unresolvedCount: 0,
-          statusLabel: 'No blockers',
-          items: [CHOOSE_CONTRACT],
+          unresolvedCount: 2,
+          statusLabel: '2 attention items',
+          items: [...items, routine],
         }}
       />,
     );
-    const state = screen.getByTestId(
-      'operations-queue-priority-choose-contract',
+    const row = screen.getByTestId('operations-queue-item-choose-contract');
+    expect(row.textContent).toBe(
+      'Choose a ContractNo active contract. Find battles and earn pay.Browse Contracts',
     );
-    expect(state).toHaveTextContent(/^Your Choice$/);
-    expect(state).toHaveClass('text-emerald-400');
+    expect(
+      screen.getByTestId('operations-queue-priority-repair-queue'),
+    ).toHaveTextContent('Needs Attention');
+    expect(
+      screen.getByTestId('operations-queue-priority-gm-audit-review'),
+    ).toHaveTextContent('Review');
   });
 
   // A quiet button without a frame looked like a label beside "View Ledger".
@@ -210,7 +217,6 @@ describe('OperationsQueueCard', () => {
         }}
       />,
     );
-    expect(screen.queryByText('Your Choice')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Contracts' })).toBeVisible();
     const state = screen.getByTestId(
       'operations-queue-priority-choose-contract',

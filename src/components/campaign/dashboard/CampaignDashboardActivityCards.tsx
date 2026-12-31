@@ -15,17 +15,16 @@ import { CampaignDashboardLink } from './CampaignDashboardLink';
 
 export { ActivityLogCard } from './CampaignDashboardActivityLogCard';
 
+/** A free choice has no tag: its title and its button say all of it. */
 const OPERATION_PRIORITY: Record<
-  CampaignOperationPriority,
+  Exclude<CampaignOperationPriority, 'ready'>,
   {
     readonly label: string;
-    readonly variant: 'red' | 'warning' | 'success' | 'muted';
+    readonly variant: 'red' | 'warning' | 'muted';
   }
 > = {
   critical: { label: 'Critical', variant: 'red' },
   warning: { label: 'Needs Attention', variant: 'warning' },
-  // Nothing waits or is overdue: the reader decides when to take this step.
-  ready: { label: 'Your Choice', variant: 'success' },
   routine: { label: 'Review', variant: 'muted' },
 };
 
@@ -104,7 +103,9 @@ export function OperationsQueueCard({
           {visibleItems.map((item) => {
             const viewOnly = readOnly && item === choice;
             const waiting = viewOnly && waitsForHost;
-            const priority = OPERATION_PRIORITY[item.priority];
+            const tag = viewOnly
+              ? ({ label: 'View Only', variant: 'slate' } as const)
+              : item.priority !== 'ready' && OPERATION_PRIORITY[item.priority];
             const facts =
               item === choice ? (
                 <span>
@@ -128,13 +129,13 @@ export function OperationsQueueCard({
                 facts={!waiting && (viewOnly ? emptyContract : facts)}
                 actions={
                   <>
-                    {!waiting && (
+                    {!waiting && tag && (
                       <Badge
                         size="sm"
-                        variant={viewOnly ? 'slate' : priority.variant}
+                        variant={tag.variant}
                         data-testid={`operations-queue-priority-${item.id}`}
                       >
-                        {viewOnly ? 'View Only' : priority.label}
+                        {tag.label}
                       </Badge>
                     )}
                     {item.href && viewOnly && (

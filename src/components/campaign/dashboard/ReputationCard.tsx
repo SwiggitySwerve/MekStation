@@ -9,6 +9,7 @@ import { plural } from '@/utils/formatting/plural';
 import { CampaignFactList } from '../CampaignFactList';
 import { CampaignPanel } from '../CampaignPanel';
 import { gainTone } from '../gainTone';
+import { CampaignDashboardFigure } from './CampaignDashboardFigure';
 
 const PARTS: readonly {
   readonly part: ReputationPart;
@@ -41,36 +42,39 @@ export function ReputationCard(): React.ReactElement | null {
     defaults: reputation.defaults,
     executions: reputation.executions,
   };
+  const made = PARTS.filter(
+    ({ part }) => parts[part] !== 0 || (happened[part] ?? 0) > 0,
+  );
   return (
     <CampaignPanel
       level={3}
       title="Reputation"
       data-testid="dashboard-card-reputation"
     >
-      <p
+      <CampaignDashboardFigure
+        label="Current Score"
         data-testid="reputation-score"
-        className="text-text-theme-primary text-card"
       >
         {score}
-      </p>
-      <CampaignFactList
-        className="mt-3"
-        facts={PARTS.filter(
-          ({ part }) => parts[part] !== 0 || (happened[part] ?? 0) > 0,
-        ).map(({ part, icon, label }) => ({
-          icon,
-          label: happened[part] ? `${label} (${happened[part]})` : label,
-          value: (
-            <span
-              className={`font-mono ${gainTone(parts[part])}`}
-              data-testid={`reputation-${part}`}
-            >
-              {signed(parts[part])}
-            </span>
-          ),
-        }))}
-      />
-      <div className="text-text-theme-secondary mt-2 space-y-1 text-xs">
+      </CampaignDashboardFigure>
+      {made.length > 0 && (
+        <CampaignFactList
+          className="mt-3 *:text-sm"
+          facts={made.map(({ part, icon, label }) => ({
+            icon,
+            label: happened[part] ? `${label} (${happened[part]})` : label,
+            value: (
+              <span
+                className={`tabular-nums ${gainTone(parts[part])}`}
+                data-testid={`reputation-${part}`}
+              >
+                {signed(parts[part])}
+              </span>
+            ),
+          }))}
+        />
+      )}
+      <div className="text-text-theme-secondary mt-3 space-y-1 text-sm">
         {counts && (
           <p>
             {freeRaises > 0
