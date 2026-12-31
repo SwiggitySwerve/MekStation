@@ -13,9 +13,10 @@
  * the last one are unsaved, or while the server does not have it at all. It
  * remembers what it had, because another window can have written since.
  *
- * A trade made on a copy that already keeps an undecided one puts that copy
- * aside too: the trade's own copy is hidden from the next page. The copy goes
- * once the open campaign is stored again, as saved or as kept.
+ * A trade made on a copy that already keeps an undecided one, or any unsaved
+ * solo edit, puts that copy aside too: the trade's own copy is hidden from the
+ * next page. The copy goes once the open campaign is stored again, as saved or
+ * as kept.
  */
 import type {
   PersistStorage,
@@ -24,8 +25,13 @@ import type {
 } from 'zustand/middleware';
 
 import type { ICampaignCacheKey } from '@/lib/campaign/persistence/campaignCacheKey';
-import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
+import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import {
+  type IPendingWrite,
+  landedWrite,
+  parsePendingWrite,
+} from '@/lib/campaign/persistence/campaignPendingWrite';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
 import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
 import { changedStateStorage } from '@/stores/utils/changedStateStorage';
@@ -73,6 +79,8 @@ interface IUnsavedCopy {
   readonly window: string;
   readonly campaign: string;
   readonly roster: string | null;
+  /** A solo copy with a trade on top. Its marker also names that one's saves. */
+  readonly underTrade?: true;
 }
 
 const newId = (): string => Math.random().toString(36).slice(2);
@@ -216,16 +224,20 @@ function storedRoster(
 }
 
 /**
- * Puts the copy with a kept trade aside before the first write of another
- * trade on it, with the roster it was written with. Throws when it does not
- * fit, which refuses the new trade: the older one has no other copy.
+ * Puts the copy with a kept trade, or with unsaved solo edits, aside before the
+ * first write of another trade on it, with the roster it was written with.
+ * Throws when it does not fit, which refuses the new trade: what was kept
+ * before it has no other copy.
  */
 function keepEarlierTrade(campaignId: string | null, own: boolean): void {
   if (!held || !campaignId || !stagingTrade(campaignId)) return;
   const { state } = held.value;
+  const solo =
+    !state.campaign?.coopSession &&
+    state.pendingWrite?.campaignId === campaignId;
   if (
     state.campaign?.id !== campaignId ||
-    !state.keptHostTrade ||
+    (!state.keptHostTrade && !solo) ||
     state.pendingTradeBase !== undefined
   )
     return;
@@ -235,6 +247,7 @@ function keepEarlierTrade(campaignId: string | null, own: boolean): void {
       window: thisWindow,
       campaign: JSON.stringify(held.value),
       roster: heldRoster,
+      ...(solo && { underTrade: true as const }),
     } satisfies IUnsavedCopy);
   // The trade writes the roster more than once. Only the first is the old one.
   const pendingTradeBase = state.cachedCampaignKey ?? null;
@@ -244,11 +257,66 @@ function keepEarlierTrade(campaignId: string | null, own: boolean): void {
   };
 }
 
+/** The copy this page put aside for the solo trade it is making. */
+function ownCopyUnderTrade(campaignId: string): IUnsavedCopy | null {
+  const copy = read<IUnsavedCopy>(unsavedKey(campaignId));
+  return copy?.underTrade && copy.window === thisWindow ? copy : null;
+}
+
+/**
+ * Notes a save of a solo trade in the copy under it, before the save leaves. It
+ * can land after this page closed, and is not another writer's then. The copy
+ * keeps its own edit counter: a save with a later one holds all of it.
+ */
+function noteSaveOverCopy({
+  campaign,
+  pendingWrite,
+}: IPersistedCampaign): void {
+  const copy = campaign && pendingWrite && ownCopyUnderTrade(campaign.id);
+  if (!copy) return;
+  const under = parseCopy<StorageValue<IPersistedCampaign>>(copy.campaign);
+  if (!under?.state) return;
+  const own = parsePendingWrite(under.state.pendingWrite);
+  if (own?.campaignId !== campaign.id) return;
+  const state = {
+    ...under.state,
+    pendingWrite: { ...pendingWrite, editSeq: own.editSeq },
+  };
+  putAside(campaign.id, {
+    ...copy,
+    campaign: JSON.stringify({ ...under, state }),
+  });
+}
+
+/**
+ * Deletes the copy under a solo trade when the server's record is a save of
+ * that trade: then the record holds all of the copy, and the trade.
+ */
+export function dropCopyUnderStoredTrade(
+  { campaignId, instanceId, version }: SerializedCampaign,
+  digestOf: () => string,
+): void {
+  const copy = read<IUnsavedCopy>(unsavedKey(campaignId));
+  if (!copy?.underTrade) return;
+  const { cachedCampaignKey: key, pendingWrite } =
+    parseCopy<StorageValue<IPersistedCampaign>>(copy.campaign)?.state ?? {};
+  const marker = parsePendingWrite(pendingWrite);
+  if (
+    !instanceId ||
+    key?.instanceId !== instanceId ||
+    marker?.campaignId !== campaignId ||
+    marker.baseVersion !== key.revision
+  )
+    return;
+  const landed = landedWrite(marker, version, digestOf);
+  if (landed && landed.editSeq > marker.editSeq) forgetUnsavedCopy(campaignId);
+}
+
 /**
  * Puts aside, before a write for `nextCampaignId`, what that write would lose:
  * - what this window has of the campaign it leaves, from its own memory. Edits
  *   the server refused count too: the player has not decided about them yet;
- * - a trade kept before the one that is being made now;
+ * - a trade or solo edit kept before the trade that is being made now;
  * - the stored copy, if another window wrote unsaved edits there. That is the
  *   newer one when both are of the same campaign.
  */
@@ -308,7 +376,8 @@ function noteCampaignWrite(state: IPersistedCampaign): void {
   // A copy stored as kept has the trades of the one put aside before it.
   if (
     campaignId !== null &&
-    (unsaved === false || (unsaved && state.keptHostTrade))
+    (unsaved === false ||
+      (unsaved && (state.keptHostTrade || ownCopyUnderTrade(campaignId))))
   )
     dropOwnUnsavedCopy(campaignId);
 }
@@ -370,6 +439,7 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
           value.state,
           foreign ? sharedLog : undefined,
         );
+        const marker = held?.value.state.pendingWrite;
         const copy = { ...value, state: storedCopy(state, held?.value.state) };
         held = {
           value: copy,
@@ -377,6 +447,11 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
           reopenedTrade:
             held?.reopenedTrade && copy.state.keptHostTrade === true,
         };
+        if (
+          copy.state.pendingTradeBase !== undefined &&
+          copy.state.pendingWrite !== marker
+        )
+          noteSaveOverCopy(copy.state);
         void storage.setItem(name, copy);
         activity.written(value.state, state);
         noteCampaignWrite(copy.state);

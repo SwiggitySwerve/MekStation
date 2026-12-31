@@ -54,7 +54,10 @@ import { carriedTrades } from '@/stores/campaign/campaignTradeConfirmation';
 import { saveTrade } from '@/stores/campaign/saveTrade';
 import { deliverDueUnits } from '@/stores/campaign/unitDeliveryActions';
 import { buyUnit } from '@/stores/campaign/unitMarketActions';
-import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import {
+  AUTO_SAVE_DEBOUNCE_MS,
+  useCampaignPersistenceStore,
+} from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
@@ -1634,6 +1637,368 @@ describe('a failed host edit after a trade the server has not decided', () => {
         expect(onPage(next)).toEqual(page);
         next.close();
         await expectOrderKept(link);
+      });
+    });
+  });
+
+  describe('and a delivery on a solo page that keeps the order for a later edit', () => {
+    const aside = (id: string) =>
+      localStorage.getItem(`unsaved-campaign-${id}`);
+    const status = (page: ReturnType<typeof openWindow>) => {
+      const { dirty, saveState, baseVersion } = page.persistence.getState();
+      return { dirty, saveState, baseVersion };
+    };
+
+    /** Autosaves and their retries wait two seconds. Here only the test saves. */
+    beforeEach(() => {
+      const wait = jest.mocked(window.setTimeout).getMockImplementation()!;
+      jest
+        .spyOn(window, 'setTimeout')
+        .mockImplementation(((run: () => void, ms?: number) =>
+          ms === AUTO_SAVE_DEBOUNCE_MS
+            ? 0
+            : wait(run, ms)) as typeof window.setTimeout);
+    });
+
+    /** The order without an answer, and an edit that keeps it as unsaved. */
+    async function keptOrder() {
+      const link = await undecidedOrder(false, () =>
+        campaignWithDueUnit(false),
+      );
+      await rename('Edit');
+      expect(persistence().dirty).toBe(true);
+      return { ...link, id: live().id };
+    }
+
+    /** Starts the delivery and stops at the question whether it was stored. */
+    async function startDelivery(line: Partial<ILine>, get = campaignStore) {
+      const asked = Promise.withResolvers<void>();
+      const answer = Promise.withResolvers<void>();
+      line.patch = async () => {
+        asked.resolve();
+        await answer.promise;
+        return busy();
+      };
+      const delivery = deliverDueUnits(get().getState);
+      await asked.promise;
+      return async () => {
+        answer.resolve();
+        await delivery;
+      };
+    }
+
+    const crash = () => uninstallCampaignPersistenceWiring();
+    const close = () => {
+      window.dispatchEvent(new Event('pagehide'));
+      crash();
+    };
+
+    /** Runs `check` in a page opened on what the browser and server have. */
+    async function reopened(
+      id: string,
+      check: (page: ReturnType<typeof openWindow>) => Promise<void>,
+    ) {
+      const page = openWindow();
+      try {
+        await page.open(id);
+        await check(page);
+      } finally {
+        page.close();
+      }
+    }
+
+    /** The order is saved once, and the unit that is still due then joins. */
+    async function expectSavedOnce(
+      page: ReturnType<typeof openWindow>,
+      line: Partial<ILine>,
+      order: ReturnType<typeof onPage>,
+    ) {
+      line.put = line.patch = (send) => send();
+      expect((await page.save()).status).toBe('saved');
+      expect(onServer()).toEqual(order);
+      await deliverDueUnits(page.campaign.getState);
+      expect(onServer()).toEqual({ ...order, units: ['due-1'] });
+      expect(onPage(page)).toEqual(onServer());
+      expect(status(page)).toMatchObject({ dirty: false, saveState: 'saved' });
+      expect(row().body.name).toBe('Edit');
+      expect(aside(row().campaignId)).toBeNull();
+    }
+
+    it.each([
+      ['crashes during the check', false, crash],
+      ['closes during the check', false, close],
+      ['crashes after the check', true, crash],
+    ])(
+      'keeps the order when the page %s and nothing was stored',
+      async (_name, checked, end) => {
+        const { line, id, page: order } = await keptOrder();
+        const finish = await startDelivery(line);
+        expect(onPage().units).toEqual(['due-1']);
+        if (checked) await finish();
+        end();
+        await reopened(id, async (page) => {
+          expect(onPage(page)).toEqual(order);
+          expect(status(page).dirty).toBe(true);
+          expect(aside(id)).toBeNull();
+          await expectSavedOnce(page, line, order);
+        });
+        await finish();
+      },
+    );
+
+    it('keeps the order when an unreadable list of older saves proves nothing', async () => {
+      const { line, id, page: order } = await keptOrder();
+      const finish = await startDelivery(line);
+      crash();
+      const copy = JSON.parse(aside(id)!);
+      const stored = JSON.parse(copy.campaign);
+      stored.state.pendingWrite.earlier = {};
+      localStorage.setItem(
+        `unsaved-campaign-${id}`,
+        JSON.stringify({ ...copy, campaign: JSON.stringify(stored) }),
+      );
+      await reopened(id, async (page) => {
+        expect(onPage(page)).toEqual(order);
+        expect(status(page).dirty).toBe(true);
+        await expectSavedOnce(page, line, order);
+      });
+      await finish();
+    });
+
+    it('keeps the order through a failed retry and two more page closes', async () => {
+      const { line, id, page: order } = await keptOrder();
+      crash();
+      const ends: (() => Promise<void>)[] = [];
+      for (const _ of [1, 2])
+        await reopened(id, async (page) => {
+          expect(onPage(page)).toEqual(order);
+          line.put = busy;
+          expect((await page.save()).status).toBe('error');
+          expect(onPage(page)).toEqual(order);
+          ends.push(await startDelivery(line, () => page.campaign));
+        });
+      await reopened(id, (page) => expectSavedOnce(page, line, order));
+      for (const end of ends) await end();
+    });
+
+    it.each([
+      ['the order', 0],
+      ['the delivery', 1],
+    ])(
+      'takes no save of its own for another writer when %s lands before the page opens',
+      async (_name, which) => {
+        const { line, id, saves, page: order } = await keptOrder();
+        const finish = await startDelivery(line);
+        crash();
+        expect((await saves[which]!.send()).status).toBe(200);
+        const stored = onServer();
+        const { version } = row();
+        await reopened(id, async (page) => {
+          expect(aside(id)).toBeNull();
+          if (which === 1) {
+            // This save holds the order and the edit too: nothing is owed.
+            expect(stored).toEqual({ ...order, units: ['due-1'] });
+            expect(onPage(page)).toEqual(stored);
+            expect(page.campaign.getState().campaign?.name).toBe('Edit');
+            expect(status(page)).toEqual({
+              dirty: false,
+              saveState: 'saved',
+              baseVersion: version,
+            });
+            return;
+          }
+          expect(onPage(page)).toEqual(order);
+          expect(status(page)).toMatchObject({
+            dirty: true,
+            baseVersion: version,
+          });
+          await expectSavedOnce(page, line, order);
+        });
+        await finish();
+      },
+    );
+
+    it.each(['saves', 'delivers', 'crashes'])(
+      'has no conflict when the delivery lands after the next page opened, which then %s',
+      async (next) => {
+        const { line, id, saves, page: order } = await keptOrder();
+        const finish = await startDelivery(line);
+        crash();
+        await reopened(id, async (page) => {
+          expect((await saves[1]!.send()).status).toBe(200);
+          line.put = line.patch = (send) => send();
+          if (next === 'delivers') {
+            await deliverDueUnits(page.campaign.getState);
+            expect(onPage(page)).toEqual({ ...order, units: ['due-1'] });
+            expect(onServer()).toEqual(onPage(page));
+            expect(status(page).dirty).toBe(false);
+          }
+          if (next === 'saves') await expectSavedOnce(page, line, order);
+        });
+        if (next === 'crashes')
+          await reopened(id, async (page) => {
+            expect(status(page)).toMatchObject({ dirty: true });
+            await expectSavedOnce(page, line, order);
+          });
+        await finish();
+      },
+    );
+
+    it('shows a conflict with a newer save of another writer, not only that save', async () => {
+      const { line, id, saves, page: order } = await keptOrder();
+      const finish = await startDelivery(line);
+      crash();
+      storeNewerRow();
+      const newer = row();
+      await reopened(id, async (page) => {
+        expect(onPage(page)).toEqual(order);
+        expect(status(page)).toMatchObject({
+          dirty: true,
+          saveState: 'conflict',
+        });
+        for (const { send } of saves) expect((await send()).status).toBe(409);
+        expect((await page.save()).status).toBe('conflict');
+        expect(row()).toEqual(newer);
+        await page.persistence.getState().resolveConflictTakeServer();
+        expect(onPage(page)).toEqual(onServer());
+        expect(onServer().orders).toEqual([]);
+      });
+      await finish();
+    });
+
+    it('does not take the delivery for stored on the word of another server', async () => {
+      const { line, id, saves, page: order } = await keptOrder();
+      const finish = await startDelivery(line);
+      crash();
+      expect((await saves[1]!.send()).status).toBe(200);
+      const answer = jest.mocked(global.fetch).getMockImplementation()!;
+      jest
+        .mocked(global.fetch)
+        .mockImplementation(async (url, init) =>
+          init?.method || !String(url).endsWith(id)
+            ? answer(url, init)
+            : reply(200, { ...row(), instanceId: 'other' }),
+        );
+      await reopened(id, async (page) => {
+        expect(onPage(page)).toEqual(order);
+        expect(status(page)).toMatchObject({
+          dirty: true,
+          saveState: 'conflict',
+        });
+      });
+      await finish();
+    });
+
+    it('keeps an order whose own save was refused', async () => {
+      await campaignWithDueUnit(false);
+      const { id } = live();
+      const link = connect({
+        put: () => {
+          void rename('Edit');
+          return badRequest();
+        },
+      });
+      expect((await trades.order()).reason).toMatch(/was kept/);
+      const order = onPage();
+      expect(order.orders).toHaveLength(1);
+      link.line.put = busy;
+      const finish = await startDelivery(link.line);
+      crash();
+      await reopened(id, async (page) => {
+        expect(onPage(page)).toEqual(order);
+        await expectSavedOnce(page, link.line, order);
+      });
+      await finish();
+    });
+
+    it('takes back only a refused delivery and leaves no second copy', async () => {
+      const { line, id, page: order } = await keptOrder();
+      line.put = badRequest;
+      await deliverDueUnits(campaignStore().getState);
+      expect(onPage()).toEqual(order);
+      expect(persistence().dirty).toBe(true);
+      expect(aside(id)).toBeNull();
+      crash();
+      await reopened(id, (page) => expectSavedOnce(page, line, order));
+    });
+
+    it('leaves no second copy once the delivery is saved or kept', async () => {
+      const { line, id, page: order } = await keptOrder();
+      await (
+        await startDelivery(line)
+      )();
+      expect(aside(id)).not.toBeNull();
+      await rename('Edit');
+      expect(aside(id)).toBeNull();
+      line.put = line.patch = (send) => send();
+      expect((await persistence().saveCampaign()).status).toBe('saved');
+      expect(onServer()).toEqual({ ...order, units: ['due-1'] });
+      expect(aside(id)).toBeNull();
+    });
+
+    it.each([false, true])(
+      'keeps the order while another campaign is open; delivery stored: %s',
+      async (stored) => {
+        const { line, id, saves, page: order } = await keptOrder();
+        const finish = await startDelivery(line);
+        persistence().reset();
+        campaignStore().getState().createCampaign('Other', 'mercenary');
+        await finish();
+        if (stored) expect((await saves[1]!.send()).status).toBe(200);
+        expect(await persistence().loadCampaign(id)).toBe(true);
+        expect(onPage()).toEqual({ ...order, units: stored ? ['due-1'] : [] });
+        expect(persistence()).toMatchObject({ dirty: !stored });
+        expect(aside(id)).toBeNull();
+      },
+    );
+
+    it('refuses the delivery when the order has no room beside it', async () => {
+      const { line, id, saves, page: order } = await keptOrder();
+      const set = Storage.prototype.setItem;
+      const full = jest
+        .spyOn(Storage.prototype, 'setItem')
+        .mockImplementation(function (this: Storage, key, value) {
+          if (key === `unsaved-campaign-${id}`)
+            throw new DOMException('full', 'QuotaExceededError');
+          set.call(this, key, value);
+        });
+      const sent = saves.length;
+      try {
+        await deliverDueUnits(campaignStore().getState);
+      } finally {
+        full.mockRestore();
+      }
+      expect(saves).toHaveLength(sent);
+      expect(onPage()).toEqual(order);
+      crash();
+      await reopened(id, (page) => expectSavedOnce(page, line, order));
+    });
+
+    it('leaves an order that no edit kept to the server, unless its campaign was read again', async () => {
+      const prepare = () => campaignWithDueUnit(false);
+      const { line, page: order } = await undecidedOrder(false, prepare);
+      const { id } = live();
+      // The page that delivers has always just read its campaign.
+      expect(await persistence().loadCampaign(id)).toBe(true);
+      const finish = await startDelivery(line);
+      crash();
+      await reopened(id, async (page) => {
+        expect(onPage(page)).toEqual(order);
+      });
+      await finish();
+
+      installCampaignPersistenceWiring();
+      line.put = line.patch = (send) => send();
+      resetCampaignStore();
+      persistence().reset();
+      localStorage.clear();
+      const alone = await undecidedOrder(false, prepare);
+      crash();
+      expect(alone.page.orders).toHaveLength(1);
+      await reopened(live().id, async (page) => {
+        expect(onPage(page)).toEqual(onServer());
+        expect(onServer().orders).toEqual([]);
+        expect(status(page).dirty).toBe(false);
       });
     });
   });

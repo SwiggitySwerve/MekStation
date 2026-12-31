@@ -131,6 +131,7 @@ import {
 } from './campaignVisit';
 import {
   copyAtSave,
+  dropCopyUnderStoredTrade,
   forgetHostTrade,
   type ICopyAtSave,
   noteEditsRefused,
@@ -2036,6 +2037,8 @@ class FailedLoad extends Error {
 
 /** Puts the copy kept aside for `id`, if there is one, back on the page. */
 function openUnsavedCopy(id: string, record?: SerializedCampaign): void {
+  if (record)
+    dropCopyUnderStoredTrade(record, () => storedEnvelopeDigest(record));
   restoreUnsavedCopy(id, () => {
     void useCampaignRosterStore.persist.rehydrate();
     rehydrateStoredCampaign();

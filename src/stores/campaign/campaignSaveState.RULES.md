@@ -417,6 +417,12 @@ together. A refused delivery must take back only the delivery. A window
 that closes while the delivery is undecided can reopen the earlier order.
 If there is no space to keep it, leave the delivery due for a later attempt.
 
+The same holds for any unsaved solo copy. It also notes every save sent with
+the trade on top. If the server's record is one of those, it holds the kept
+copy too, so the next page takes the record. Otherwise it opens the kept copy
+as after any reload. An undecided trade that no later edit, reload or closing
+save kept has no such copy: only the server's record answers for it.
+
 A trade kept because of a later edit is held the same way, although its own
 save was refused: the save of that edit sends the trade too, and can land after
 it got no answer.

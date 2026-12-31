@@ -29,10 +29,7 @@ export interface IPersistedCampaign extends IPersistedActivity {
   } | null;
   /** The server's record this copy started from; none when it has none. */
   readonly cachedCampaignKey?: ICampaignCacheKey | null;
-  readonly pendingWrite?: Pick<
-    IPendingWrite,
-    'campaignId' | 'baseVersion' | 'editSeq'
-  > | null;
+  readonly pendingWrite?: IPendingWrite | null;
   /** The base of an unconfirmed trade. It cannot serve as a cache hit. */
   readonly pendingTradeBase?: ICampaignCacheKey | null;
   /**
