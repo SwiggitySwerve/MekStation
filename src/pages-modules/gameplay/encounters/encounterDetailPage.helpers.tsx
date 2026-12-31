@@ -35,6 +35,8 @@ import { logger } from '@/utils/logger';
 
 import type { QuickResolvePrepResult } from './useQuickResolveEncounterPrep';
 
+import { useScenarioPreview } from './useScenarioPreview';
+
 type RawForceIds = {
   readonly playerForceId: string | null;
   readonly opponentForceId: string | null;
@@ -161,13 +163,9 @@ export function EncounterDetailBody({
   quickResolve,
   quickResolveResult,
   showDeleteConfirm,
-  showGenerateModal,
-  stalePreview,
   onCancelDelete,
   onConfirmDelete,
-  onOpenGenerateModal,
-  onCloseGenerateModal,
-  onGenerateScenario,
+  refresh,
   onDeleteRequest,
   onQuickResolveComplete,
   onSaveRules,
@@ -188,17 +186,9 @@ export function EncounterDetailBody({
   readonly quickResolve: QuickResolvePrepResult;
   readonly quickResolveResult: IBatchResult | null;
   readonly showDeleteConfirm: boolean;
-  readonly showGenerateModal: boolean;
-  readonly stalePreview?: React.ComponentProps<
-    typeof EncounterScenarioGeneratorSection
-  >['stalePreview'];
   readonly onCancelDelete: () => void;
   readonly onConfirmDelete: () => Promise<void>;
-  readonly onOpenGenerateModal: () => void;
-  readonly onCloseGenerateModal: () => void;
-  readonly onGenerateScenario: Parameters<
-    typeof GenerateScenarioModal
-  >[0]['onGenerate'];
+  readonly refresh: () => Promise<unknown>;
   readonly onDeleteRequest: () => void;
   readonly onQuickResolveComplete: (result: IBatchResult) => void;
   readonly onSaveRules: React.ComponentProps<
@@ -210,6 +200,8 @@ export function EncounterDetailBody({
     rawForceIds ?? { playerForceId: null, opponentForceId: null },
   );
   const canChange = !isBattleLocked && !isContractBattle;
+  const canGenerate = canChange && !!encounter.playerForce;
+  const preview = useScenarioPreview(encounter, canGenerate, refresh);
 
   return (
     <>
@@ -229,7 +221,7 @@ export function EncounterDetailBody({
         }
       />
 
-      {stalePreview && (!canChange || !encounter.playerForce) && (
+      {preview.stalePreview && !canGenerate && (
         <Notice tone="warning" className="mb-6" title="Encounter changed">
           Your scenario preview is out of date.
         </Notice>
@@ -260,10 +252,11 @@ export function EncounterDetailBody({
         <EncounterRulesSection encounter={encounter} onSave={onSaveRules} />
       )}
 
-      {canChange && encounter.playerForce && (
+      {canGenerate && (
         <EncounterScenarioGeneratorSection
-          stalePreview={stalePreview}
-          onOpenGenerateModal={onOpenGenerateModal}
+          isSaving={preview.isSaving}
+          stalePreview={preview.stalePreview}
+          onOpenGenerateModal={preview.open}
         />
       )}
 
@@ -281,11 +274,11 @@ export function EncounterDetailBody({
       </ConfirmDialog>
 
       <GenerateScenarioModal
-        isOpen={showGenerateModal}
-        onClose={onCloseGenerateModal}
+        isOpen={preview.isOpen}
+        onClose={preview.close}
         playerBV={encounter.playerForce?.totalBV || 0}
         playerUnitCount={encounter.playerForce?.unitCount || 0}
-        onGenerate={onGenerateScenario}
+        onGenerate={preview.accept}
       />
 
       {quickResolve.showQuickResolveModal && quickResolve.battle && (

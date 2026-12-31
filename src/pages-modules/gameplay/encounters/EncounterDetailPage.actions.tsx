@@ -14,11 +14,13 @@ const changedTitles = {
 
 interface EncounterScenarioGeneratorSectionProps {
   onOpenGenerateModal: () => void;
+  isSaving: boolean;
   stalePreview?: ReturnType<typeof changedScenarioInputs>;
 }
 
 export function EncounterScenarioGeneratorSection({
   onOpenGenerateModal,
+  isSaving,
   stalePreview,
 }: EncounterScenarioGeneratorSectionProps): React.ReactElement {
   const reasonId = useId();
@@ -33,12 +35,13 @@ export function EncounterScenarioGeneratorSection({
     <Button
       variant="secondary"
       ref={retry}
+      disabled={isSaving}
       aria-describedby={stalePreview ? reasonId : undefined}
       className={stalePreview ? 'scroll-my-32 max-sm:w-full' : undefined}
       onClick={onOpenGenerateModal}
       data-testid="open-generate-modal-btn"
     >
-      Generate Scenario
+      {isSaving ? 'Saving scenario…' : 'Generate Scenario'}
     </Button>
   );
   if (stalePreview) {

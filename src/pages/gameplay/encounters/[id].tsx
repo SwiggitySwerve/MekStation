@@ -13,11 +13,9 @@ import {
 } from 'react';
 
 import type { IBatchResult } from '@/simulation/batchOutcome';
-import type { IGeneratedScenario } from '@/types/scenario';
 
 import { useToast } from '@/components/shared/Toast';
 import { PageLayout } from '@/components/ui';
-import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { resolveLaunchCampaign } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
 import {
@@ -28,7 +26,6 @@ import {
   encounterHome,
   encounterRouteIdentityFromRouter,
 } from '@/lib/encounters/encounterRouteIdentity';
-import { applyGeneratedScenario } from '@/pages-modules/gameplay/encounters/applyGeneratedScenario';
 import { CoopMissionTacticalPanel } from '@/pages-modules/gameplay/encounters/CoopMissionTacticalPanel';
 import {
   EncounterDetailBody,
@@ -50,26 +47,22 @@ import { encounterEditsStored } from '@/pages-modules/gameplay/encounters/useEnc
 import { useIsContractBattle } from '@/pages-modules/gameplay/encounters/useIsContractBattle';
 import { useQuickResolveEncounterPrep } from '@/pages-modules/gameplay/encounters/useQuickResolveEncounterPrep';
 import { useRunningBattles } from '@/pages-modules/gameplay/games/useUnfinishedBattles';
-import {
-  changedScenarioInputs,
-  OPPONENT_CHANGED,
-} from '@/services/encounter/generatedOpponentTarget';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import { EncounterStatus } from '@/types/encounter';
 import { encounterDescription } from '@/utils/encounterDescription';
-import { logger } from '@/utils/logger';
 
 export default function EncounterDetailPage(): React.ReactElement {
   const router = useRouter();
   const routeIdentity = encounterRouteIdentityFromRouter(router);
   const encounterId = routeIdentity.encounterId ?? '';
   const { campaignId, missionId } = routeIdentity;
-  const { showToast, dismissToast } = useToast();
-  const untilLeft = useLeaveSignal(encounterId);
+  const { showToast } = useToast();
 
-  const getEncounter = useEncounterSelector((state) => state.getEncounter);
+  const encounter = useEncounterSelector((state) =>
+    encounterId ? state.getEncounter(encounterId) : null,
+  );
   const getEncounterRawForceIds = useEncounterSelector(
     (state) => state.getEncounterRawForceIds,
   );
@@ -96,15 +89,9 @@ export default function EncounterDetailPage(): React.ReactElement {
 
   const [isInitialized, setIsInitialized] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [showGenerateModal, setShowGenerateModal] = useState(false);
-  const [stalePreview, setStalePreview] = useState<{
-    id: string;
-    change: ReturnType<typeof changedScenarioInputs>;
-  } | null>(null);
   const [quickResolveResult, setQuickResolveResult] =
     useState<IBatchResult | null>(null);
 
-  const encounter = encounterId ? getEncounter(encounterId) : null;
   const battles = useRunningBattles(encounter ? [encounter] : []);
   const validation = encounterId
     ? (validations.get(encounterId) ?? null)
@@ -206,49 +193,6 @@ export default function EncounterDetailPage(): React.ReactElement {
     [clearError, cloneEncounter, encounter, router, showToast],
   );
 
-  const handleGenerateScenario = async (
-    scenario: IGeneratedScenario,
-  ): Promise<void> => {
-    if (!encounter) return;
-    clearError();
-    const left = untilLeft();
-    let waiting: string | null = null;
-    // Stays until the server answers or the player leaves.
-    const onSilent = (message: string | null) => {
-      if (waiting) dismissToast(waiting);
-      waiting =
-        message && showToast({ message, variant: 'warning', duration: 0 });
-    };
-    try {
-      await applyGeneratedScenario(encounter, scenario, { onSilent, left });
-      await refresh();
-      if (left.aborted) return;
-      showToast({
-        message: 'The generated opponent and map are on this encounter.',
-        variant: 'success',
-      });
-    } catch (cause) {
-      logger.error('Could not apply the generated scenario:', cause);
-      if (left.aborted) return;
-      const changed =
-        cause instanceof Error && cause.message === OPPONENT_CHANGED;
-      if (changed) {
-        await refresh();
-        if (left.aborted) return;
-        setStalePreview({
-          id: encounterId,
-          change: changedScenarioInputs(encounter, getEncounter(encounterId)),
-        });
-      } else {
-        showToast({
-          message: 'Could not apply the scenario. The encounter is unchanged.',
-          variant: 'error',
-        });
-      }
-    }
-    void validateEncounter(encounterId);
-  };
-
   const pilotsMissing = usePilotsMissing(playerForce, opponentForce);
   const clearQuickResolveResult = useCallback(
     () => setQuickResolveResult(null),
@@ -321,6 +265,7 @@ export default function EncounterDetailPage(): React.ReactElement {
       )}
       {!isHostedMission && (
         <EncounterDetailBody
+          key={encounterId}
           encounter={encounter}
           encounterId={encounterId}
           playerSelectionHref={buildEncounterForceSelectionHref(
@@ -344,18 +289,9 @@ export default function EncounterDetailPage(): React.ReactElement {
           quickResolve={quickResolve}
           quickResolveResult={quickResolveResult}
           showDeleteConfirm={showDeleteConfirm}
-          showGenerateModal={showGenerateModal}
           onCancelDelete={() => setShowDeleteConfirm(false)}
           onConfirmDelete={handleDelete}
-          stalePreview={
-            stalePreview?.id === encounterId ? stalePreview.change : undefined
-          }
-          onOpenGenerateModal={() => {
-            setStalePreview(null);
-            setShowGenerateModal(true);
-          }}
-          onCloseGenerateModal={() => setShowGenerateModal(false)}
-          onGenerateScenario={handleGenerateScenario}
+          refresh={refresh}
           onDeleteRequest={() => setShowDeleteConfirm(true)}
           onSaveRules={async (patch) => {
             clearError();
