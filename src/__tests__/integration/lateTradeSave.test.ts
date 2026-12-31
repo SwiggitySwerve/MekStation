@@ -16,6 +16,7 @@ import {
   mintIdentity,
   useTempCampaignDatabase,
 } from '@/__tests__/api/campaigns/campaignJournalEffectsFixture';
+import { whileHostOpens } from '@/__tests__/api/campaigns/campaignOpeningFixture';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import {
   rememberHostedCoopMatch,
@@ -481,16 +482,8 @@ describe('the request that settles a save', () => {
 
   it('rechecks the writer when a host was opening before the request', async () => {
     await savedCampaign(false);
-    const registry = getCampaignHostRegistry();
-    const opening = registry.register(matchId, {
-      campaignId: live().id,
-      hostPlayerId: 'host',
-      roomCode,
-      state: authoritativeStateFromSerializedCampaign(row()),
-    });
-    const settling = ask([ID]);
-    await opening;
-    expect((await settling).status).toBe(403);
+    const { answer } = await whileHostOpens(live().id, () => ask([ID]));
+    expect(answer.status).toBe(403);
     expect(findReceipt(ID)).toBeUndefined();
   });
 
