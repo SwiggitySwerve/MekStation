@@ -35,20 +35,29 @@ function readMarks(): IMapMark[] {
   }
 }
 
-/** Writes all marks but the one of `recipe`, with `mark` as the newest. */
-function write(recipe: string, mark?: IMapMark): void {
+/**
+ * Writes all marks but the one of `recipe`, with `mark` as the newest. False
+ * when the browser did not take them.
+ */
+function write(recipe: string, mark?: IMapMark): boolean {
   const marks = readMarks().filter((other) => other.recipe !== recipe);
   if (mark) marks.push(mark);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(marks.slice(-KEPT)));
+    return true;
   } catch {
     // A full or blocked storage keeps no mark.
+    return false;
   }
 }
 
 export const readMapMark = (recipe: string): IMapMark | undefined =>
   readMarks().find((mark) => mark.recipe === recipe);
 
-export const saveMapMark = (mark: IMapMark): void => write(mark.recipe, mark);
+/** How many maps have a mark. */
+export const countMapMarks = (): number => readMarks().length;
 
-export const removeMapMark = (recipe: string): void => write(recipe);
+export const saveMapMark = (mark: IMapMark): boolean =>
+  write(mark.recipe, mark);
+
+export const removeMapMark = (recipe: string): boolean => write(recipe);

@@ -1,4 +1,9 @@
-import { readMapMark, removeMapMark, saveMapMark } from '../mapMarks';
+import {
+  countMapMarks,
+  readMapMark,
+  removeMapMark,
+  saveMapMark,
+} from '../mapMarks';
 
 const KEY = 'mekstation.sandbox.marks';
 
@@ -67,4 +72,26 @@ it('does without storage that cannot be read or written', () => {
   expect(readMapMark('x')).toBeUndefined();
   read.mockRestore();
   write.mockRestore();
+});
+
+it('counts the rated maps', () => {
+  expect(countMapMarks()).toBe(0);
+  saveMapMark({ recipe: 'a', mark: 'good' });
+  saveMapMark({ recipe: 'b', mark: 'bad' });
+  saveMapMark({ recipe: 'a', mark: 'bad' });
+  expect(countMapMarks()).toBe(2);
+});
+
+it('says whether a mark was saved or taken away', () => {
+  expect(saveMapMark({ recipe: 'a', mark: 'good' })).toBe(true);
+  const write = jest
+    .spyOn(Storage.prototype, 'setItem')
+    .mockImplementation(() => {
+      throw new Error('full');
+    });
+  expect(saveMapMark({ recipe: 'b', mark: 'good' })).toBe(false);
+  expect(removeMapMark('a')).toBe(false);
+  write.mockRestore();
+  expect(removeMapMark('a')).toBe(true);
+  expect(countMapMarks()).toBe(0);
 });

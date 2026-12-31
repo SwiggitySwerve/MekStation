@@ -1,9 +1,9 @@
 /**
  * The choices of a generated map: landform, water, size, woods, hills and map
- * number, with the map (`children`) under them, on a phone under the landform
- * and water. The recipe is the state; every choice hands on a new one.
+ * number, and what `children` adds. On a narrow screen they fold to one line.
+ * The recipe is the state; every choice hands on a new one.
  */
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 
 import type {
   BattlefieldRadius,
@@ -19,11 +19,12 @@ import {
   ActionMenu,
   Button,
   Dialog,
+  IconButton,
   Input,
   Select,
   Textarea,
 } from '@/components/ui';
-import { newMapNumber } from '@/types/gameplay/BattleLimits';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { titleWords } from '@/utils/formatting/titleWords';
 import { readRecipe, recipeText } from '@/utils/gameplay/battlefield/recipe';
 import {
@@ -34,10 +35,10 @@ import {
 } from '@/utils/gameplay/battlefield/trialSites';
 
 const SIZES: readonly { radius: BattlefieldRadius; label: string }[] = [
-  { radius: 8, label: 'Small, Radius 8' },
-  { radius: 12, label: 'Medium, Radius 12' },
-  { radius: 17, label: 'Large, Radius 17' },
-  { radius: 5, label: 'Tiny, Radius 5' },
+  { radius: 8, label: 'Small' },
+  { radius: 12, label: 'Medium' },
+  { radius: 17, label: 'Large' },
+  { radius: 5, label: 'Tiny' },
 ];
 const LARGEST_SEED = 0xffffffff;
 
@@ -100,6 +101,22 @@ function LevelSelect({
       ]}
     />
   );
+}
+
+/** The settings in one line, e.g. "Valley, River, Small, Usual". */
+function summaryOf(
+  { site, radius }: IBattlefieldRecipe,
+  { woods, hills }: ILevels,
+): string {
+  const word = (level?: SiteLevel) => (level ? titleWords(level) : 'From Code');
+  return [
+    titleWords(site.landform),
+    titleWords(site.water),
+    SIZES.find((size) => size.radius === radius)?.label,
+    ...(woods === hills
+      ? [word(woods)]
+      : [`Woods ${word(woods)}`, `Hills ${word(hills)}`]),
+  ].join(', ');
 }
 
 /** Takes a pasted map code, or says why it cannot be used. */
@@ -167,14 +184,17 @@ export function GeneratedMapForm({
 }): React.ReactElement {
   const { site } = recipe;
   const { woods, hills } = levelsOf(site);
-  // What is in the number field while it is being typed; else the seed.
-  const [typed, setTyped] = useState<string>();
+  // What is in the number field while it is being typed, for the seed it made;
+  // a seed set any other way shows itself.
+  const [typed, setTyped] = useState<{ text: string; of: number }>();
+  const hintId = useId();
   const [using, setUsing] = useState(false);
-  const [said, setSaid] = useState('');
+  /** The code last copied; "Copied" shows while it is the map's code. */
+  const [copied, setCopied] = useState('');
+  const [open, setOpen] = useState(false);
   const [byHand, setByHand] = useState<string>();
 
   const change = (next: Partial<IBattlefieldRecipe>, typing?: boolean) => {
-    setSaid('');
     onChange({ ...recipe, ...next }, typing);
   };
   const place = (
@@ -195,39 +215,47 @@ export function GeneratedMapForm({
     const code = recipeText(recipe);
     try {
       await navigator.clipboard.writeText(code);
-      setSaid('Map code copied.');
+      setCopied(code);
     } catch {
       setByHand(code);
     }
   };
 
   return (
-    // The groups wrap in one row; on a phone the map moves between them.
-    <div className="flex flex-wrap items-start gap-4">
-      <div className="flex min-w-0 flex-wrap items-start gap-4 max-md:order-1 max-md:w-full max-md:[&>*]:flex-1">
-        <div className="w-40 max-md:w-auto">
-          <Select
-            label="Landform"
-            value={site.landform}
-            onChange={(event) => {
-              const landform = event.target.value as Landform;
-              const offered = Object.keys(
-                TRIAL_SITES[landform] ?? {},
-              ) as SiteWater[];
-              const water = offered.includes(site.water)
-                ? site.water
-                : offered[0];
-              if (water) place(landform, water);
-            }}
-            options={(Object.keys(TRIAL_SITES) as Landform[]).map(
-              (landform) => ({
-                value: landform,
-                label: titleWords(landform),
-              }),
-            )}
-          />
-        </div>
-        <div className="w-32 max-md:w-auto" data-testid="generated-water">
+    <div className="flex flex-col gap-2">
+      <Button
+        type="button"
+        variant="secondary"
+        className="flex items-center justify-between gap-2 text-left @2xl:hidden"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {summaryOf(recipe, { woods, hills })}
+        <AppIcon name={open ? 'chevron-up' : 'chevron-down'} size="inline" />
+      </Button>
+      <div
+        data-testid="map-settings"
+        className={`${open ? 'grid' : 'hidden @2xl:grid'} grid-cols-2 items-start gap-2`}
+      >
+        <Select
+          label="Landform"
+          value={site.landform}
+          onChange={(event) => {
+            const landform = event.target.value as Landform;
+            const offered = Object.keys(
+              TRIAL_SITES[landform] ?? {},
+            ) as SiteWater[];
+            const water = offered.includes(site.water)
+              ? site.water
+              : offered[0];
+            if (water) place(landform, water);
+          }}
+          options={(Object.keys(TRIAL_SITES) as Landform[]).map((landform) => ({
+            value: landform,
+            label: titleWords(landform),
+          }))}
+        />
+        <div data-testid="generated-water">
           {waters.length > 1 ? (
             <Select
               label="Water"
@@ -243,16 +271,13 @@ export function GeneratedMapForm({
           ) : (
             <dl>
               <dt className="text-text-theme-secondary mb-1 text-sm">Water</dt>
-              <dd className="text-text-theme-primary flex min-h-8 items-center pointer-coarse:min-h-11">
+              <dd className="text-text-theme-primary flex min-h-8 items-center text-sm pointer-coarse:min-h-11">
                 {titleWords(site.water)}
               </dd>
             </dl>
           )}
         </div>
-      </div>
-
-      <div className="flex min-w-0 flex-wrap items-start gap-4 max-md:order-3 max-md:grid max-md:w-full max-md:grid-cols-2">
-        <div className="w-48 max-md:col-span-2 max-md:w-auto">
+        <div className="col-span-2">
           <Select
             label="Size"
             value={String(recipe.radius)}
@@ -264,89 +289,75 @@ export function GeneratedMapForm({
             }}
             options={SIZES.map(({ radius, label }) => ({
               value: String(radius),
-              label,
+              label: `${label}, Radius ${radius}`,
             }))}
           />
         </div>
-        <div className="w-32 max-md:w-auto">
-          <LevelSelect
-            label="Woods"
-            value={woods}
-            disabled={!grows}
-            description={grows ? undefined : 'Nothing grows here.'}
-            onChange={(level) =>
-              place(site.landform, site.water, { woods: level, hills })
-            }
-          />
-        </div>
-        <div className="w-32 max-md:w-auto">
-          <LevelSelect
-            label="Hills"
-            value={hills}
-            onChange={(level) =>
-              place(site.landform, site.water, { woods, hills: level })
-            }
-          />
-        </div>
-        <div className="flex items-end gap-2 max-md:col-span-2">
+        <LevelSelect
+          label="Woods"
+          value={woods}
+          disabled={!grows}
+          description={grows ? undefined : 'Nothing grows here.'}
+          onChange={(level) =>
+            place(site.landform, site.water, { woods: level, hills })
+          }
+        />
+        <LevelSelect
+          label="Hills"
+          value={hills}
+          onChange={(level) =>
+            place(site.landform, site.water, { woods, hills: level })
+          }
+        />
+        <div className="col-span-2 flex items-start gap-2">
           {/* 12 characters and the field's own padding. */}
-          <div className="w-[calc(12ch+1.75rem)]">
+          <div className="w-[calc(12ch+1.75rem)] shrink-0">
             <Input
               label="Map Number"
+              variant="compact"
+              aria-describedby={hintId}
               inputMode="numeric"
               autoComplete="off"
               className="tabular-nums"
-              value={typed ?? String(recipe.seed)}
+              value={
+                typed?.of === recipe.seed ? typed.text : String(recipe.seed)
+              }
               onChange={(event) => {
                 const digits = event.target.value.replace(/\D/g, '');
                 if (Number(digits) > LARGEST_SEED) return;
-                setTyped(digits);
-                if (digits) change({ seed: Number(digits) }, true);
+                const seed = digits ? Number(digits) : recipe.seed;
+                setTyped({ text: digits, of: seed });
+                if (digits) change({ seed }, true);
               }}
               onBlur={() => setTyped(undefined)}
             />
           </div>
-          <Button
-            type="button"
-            variant="secondary"
-            className="whitespace-nowrap"
-            onClick={() => {
-              setTyped(undefined);
-              change({ seed: newMapNumber() });
-            }}
-          >
-            New Map
-          </Button>
-          <ActionMenu
-            label="More Map Actions"
-            items={[
-              { label: 'Copy Map Code', onSelect: () => void copy() },
-              { label: 'Use Map Code', onSelect: () => setUsing(true) },
-            ]}
-          />
+          {/* Level with the field, under its label. */}
+          <div className="mt-6 flex items-center gap-2">
+            <IconButton
+              icon="copy"
+              label="Copy Map Code"
+              onClick={() => void copy()}
+            />
+            <ActionMenu
+              label="More Map Actions"
+              items={[
+                { label: 'Use Map Code', onSelect: () => setUsing(true) },
+              ]}
+            />
+            <span role="status" className="text-text-theme-secondary text-sm">
+              {copied === recipeText(recipe) ? 'Copied' : ''}
+            </span>
+          </div>
         </div>
-      </div>
-
-      {/* Empty until there is something to say, and then it is read out. */}
-      <p
-        role="status"
-        className="text-text-theme-secondary text-sm empty:hidden max-md:order-3 max-md:w-full"
-      >
-        {said}
-      </p>
-      <div className="w-full min-w-0 max-md:order-2 md:order-last">
-        {children}
+        <p id={hintId} className="text-text-theme-secondary col-span-2 text-xs">
+          The same number and settings give the same map.
+        </p>
+        <div className="col-span-2">{children}</div>
       </div>
 
       {using && (
-        <UseCodeDialog
-          onClose={() => setUsing(false)}
-          onUse={(next) => {
-            setTyped(undefined);
-            setSaid('');
-            onChange(next);
-          }}
-        />
+        <UseCodeDialog onClose={() => setUsing(false)} onUse={onChange} />
       )}
       {byHand && (
         <Dialog

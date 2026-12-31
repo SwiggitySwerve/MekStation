@@ -30,16 +30,17 @@ import {
   Tabs,
 } from '@/components/ui';
 import {
+  FIRST_PRESET,
+  FIRST_RECIPE,
   readSandboxDraft,
   SANDBOX_BATTLE_ROUTE,
+  savedMapWasReplaced,
   saveSandboxSetup,
 } from '@/lib/sandbox/sandboxSetup';
 import { fetchBattleValues } from '@/pages-modules/gameplay/forces/detail/ForceDetailPage.helpers';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { TerrainPreset } from '@/types/encounter';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
-import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
 
 import {
@@ -51,22 +52,6 @@ import {
 type PresetMap = Extract<SandboxMap, { kind: 'preset' }>;
 
 const UNITS_PER_SIDE = 4;
-const FIRST_MAP: PresetMap = {
-  kind: 'preset',
-  terrain: TerrainPreset.LightWoods,
-  radius: 8,
-};
-
-/** The same first map for everybody who opens the sandbox. */
-const FIRST_RECIPE: IRecipeChoice = {
-  recipe: {
-    site: trialSite('valley', 'river', { woods: 'usual', hills: 'usual' }),
-    seed: 1,
-    radius: 8,
-    generatorVersion: GENERATOR_VERSION,
-  },
-};
-
 const MAP_KINDS = [
   { id: 'preset', label: 'Preset Maps' },
   { id: 'generated', label: 'Generated Maps' },
@@ -112,11 +97,16 @@ export default function SandboxPage(): React.ReactElement {
     useState<Readonly<Record<string, number>>>();
   // Each kind keeps its own map while the other is shown.
   const [kind, setKind] = useState<MapKind>('preset');
-  const [preset, setPreset] = useState<PresetMap>(FIRST_MAP);
-  const [generated, setGenerated] = useState<IRecipeChoice>(FIRST_RECIPE);
-  const { result, drawing } = useBattlefield(
+  const [preset, setPreset] = useState<PresetMap>(FIRST_PRESET);
+  const [generated, setGenerated] = useState<IRecipeChoice>({
+    recipe: FIRST_RECIPE,
+  });
+  /** The stored map could not be drawn and the first one stands in. */
+  const [mapLost, setMapLost] = useState(false);
+  const battlefield = useBattlefield(
     kind === 'generated' ? generated : undefined,
   );
+  const { result, drawing } = battlefield;
   const map: SandboxMap = useMemo(
     () =>
       kind === 'preset'
@@ -150,6 +140,7 @@ export default function SandboxPage(): React.ReactElement {
         left = true;
       };
     }
+    setMapLost(savedMapWasReplaced());
     setPlayer(last.player);
     setOpponent(last.opponent);
     if (last.map.kind === 'preset') setPreset(last.map);
@@ -182,6 +173,7 @@ export default function SandboxPage(): React.ReactElement {
 
   const changeMap = (change: Partial<PresetMap>) => {
     choose();
+    setMapLost(false);
     setPreset((now) => ({ ...now, ...change }));
   };
 
@@ -244,6 +236,12 @@ export default function SandboxPage(): React.ReactElement {
       <Card className="mb-6">
         <div className="p-4">
           <h2 className="text-text-theme-primary mb-3 font-semibold">Map</h2>
+          {mapLost && (
+            <p role="status" className="text-text-theme-secondary mb-3 text-sm">
+              Your saved map cannot be drawn by this version, so the first map
+              is shown. Your units are kept.
+            </p>
+          )}
           <Tabs
             idBase="sandbox-map"
             label="Kind of map"
@@ -252,6 +250,7 @@ export default function SandboxPage(): React.ReactElement {
             active={kind}
             onChange={(next) => {
               choose();
+              setMapLost(false);
               setKind(next);
             }}
           />
@@ -259,9 +258,10 @@ export default function SandboxPage(): React.ReactElement {
             {kind === 'generated' ? (
               <GeneratedMapPanel
                 recipe={generated.recipe}
-                result={result}
+                battlefield={battlefield}
                 onChange={(next) => {
                   choose();
+                  setMapLost(false);
                   setGenerated(next);
                 }}
               />
