@@ -8,13 +8,7 @@ import { useStore } from 'zustand';
 
 import type { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
-import {
-  DataTable,
-  Disclosure,
-  Notice,
-  StatList,
-  StatRow,
-} from '@/components/ui';
+import { DataTable, Disclosure, Notice } from '@/components/ui';
 import { battlesOnlyHere } from '@/lib/campaign/battle/battlesOnlyHere';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { mergeBattleOutcomeState } from '@/stores/campaign/campaignBattleOutcomeState';
@@ -68,7 +62,7 @@ function BalanceComparison({
   return (
     <DataTable
       label="C-bill records by save"
-      className="table-fixed [overflow-wrap:anywhere] [&_tbody_th]:font-normal [&_td]:text-base [&_td]:font-semibold [&_th]:text-sm [&_thead]:bg-transparent [&_tr_>:first-child]:pl-0 [&_tr_>:last-child]:pr-0"
+      className="[&_td]:text-card table-fixed [overflow-wrap:anywhere] [&_tbody_th]:font-normal [&_td]:font-semibold [&_th]:text-sm [&_thead]:bg-transparent [&_tr_>:first-child]:pl-0 [&_tr_>:last-child]:pr-0"
       rows={rows}
       rowKey={(row) => row.version}
       columns={[
@@ -104,6 +98,40 @@ function BalanceComparison({
         },
       ]}
     />
+  );
+}
+
+/** One copy of the campaign: its label and version, then the facts passed in. */
+function SaveCopy({
+  testId,
+  label,
+  version,
+  name,
+  notes,
+  date,
+  changed,
+}: {
+  testId: string;
+  label: string;
+  version: React.ReactNode;
+  name?: string;
+  notes?: string;
+  date?: string;
+  changed?: string;
+}) {
+  return (
+    <div data-testid={testId}>
+      <div className="mb-0.5 flex items-baseline justify-between gap-4">
+        <h3 className="font-semibold">{label}</h3>
+        <span className="text-right">{version}</span>
+      </div>
+      <dl>
+        {name !== undefined && <SaveFact label="Name">{name}</SaveFact>}
+        {notes && <SaveFact label="Notes">{notes}</SaveFact>}
+        {date && <SaveFact label="Campaign Date">{date}</SaveFact>}
+        {changed && <SaveFact label="Last Changed">{changed}</SaveFact>}
+      </dl>
+    </div>
   );
 }
 
@@ -190,7 +218,7 @@ export function PendingWriteConflictDetail({
     !differentNames;
   const details = (
     <div className="space-y-2 text-sm [overflow-wrap:anywhere] tabular-nums">
-      {notesDiffer && (
+      {notesDiffer && sameMetadata && (
         <div className="border-edge-box border-b pb-2">
           <h3 className="mb-0.5 font-semibold">Notes</h3>
           <dl>
@@ -202,58 +230,40 @@ export function PendingWriteConflictDetail({
         </div>
       )}
       {!sameMetadata && (
-        <StatList>
-          <div data-testid="campaign-pending-write-local">
-            <StatRow
-              label="This Browser"
-              mono={false}
-              value={
-                <>
-                  Based on{' '}
-                  <strong className="whitespace-nowrap">
-                    version {base ?? 'unknown'}
-                  </strong>
-                </>
-              }
-            />
-            {!readOnly && differentNames && (
-              <p>
-                Name in this browser · <strong>{local.name}</strong>
-              </p>
-            )}
-            {!sameDates && (
-              <p className="text-text-theme-secondary">
-                Campaign date {here}
-                {localTime && `, last changed ${localTime}`}
-              </p>
-            )}
-          </div>
-          <div data-testid="campaign-pending-write-server">
-            <StatRow
-              label="Server Save"
-              mono={false}
-              value={
-                <>
-                  <strong className="whitespace-nowrap">
-                    version {conflict.currentVersion}
-                  </strong>
-                  {higher && ' · newer'}
-                </>
-              }
-            />
-            {differentNames && (
-              <p>
-                Name on server · <strong>{server.name}</strong>
-              </p>
-            )}
-            {!sameDates && (
-              <p className="text-text-theme-secondary">
-                Campaign date {there}
-                {serverTime && `, last changed ${serverTime}`}
-              </p>
-            )}
-          </div>
-        </StatList>
+        <>
+          <SaveCopy
+            testId="campaign-pending-write-local"
+            label="This Browser"
+            version={
+              <>
+                Based on{' '}
+                <strong className="whitespace-nowrap">
+                  version {base ?? 'unknown'}
+                </strong>
+              </>
+            }
+            name={!readOnly && differentNames ? local.name : undefined}
+            notes={notesDiffer ? local.description || 'None' : undefined}
+            date={sameDates ? undefined : here}
+            changed={sameDates ? undefined : localTime}
+          />
+          <SaveCopy
+            testId="campaign-pending-write-server"
+            label="Server Save"
+            version={
+              <>
+                <strong className="whitespace-nowrap">
+                  version {conflict.currentVersion}
+                </strong>
+                {higher && ' · newer'}
+              </>
+            }
+            name={differentNames ? server.name : undefined}
+            notes={notesDiffer ? server.description || 'None' : undefined}
+            date={sameDates ? undefined : there}
+            changed={sameDates ? undefined : serverTime}
+          />
+        </>
       )}
       {sameDates && (
         <div>

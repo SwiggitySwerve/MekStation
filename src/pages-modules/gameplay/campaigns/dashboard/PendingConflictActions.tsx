@@ -92,7 +92,7 @@ export function PendingConflictActions({
               : 'Download Copy'}
           </Button>
           <p
-            className="text-text-theme-secondary mt-1.5 text-pretty"
+            className="text-text-theme-secondary mt-2 text-pretty"
             id={downloadNote}
           >
             For reference only. Can’t be imported.
@@ -110,7 +110,7 @@ export function PendingConflictActions({
             Use Server Version
           </Button>
           <p
-            className="text-text-theme-secondary mt-1.5 text-pretty"
+            className="text-text-theme-secondary mt-2 text-pretty"
             id={replaceNote}
           >
             Discards {kept > 0 && 'other '}local edits. Resumes saving.

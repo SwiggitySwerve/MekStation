@@ -902,7 +902,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     const local = screen.getByTestId('campaign-pending-write-local');
     const remote = screen.getByTestId('campaign-pending-write-server');
     expect(remote).toHaveTextContent('the newer one');
-    expect(local).toHaveTextContent('last changed');
+    expect(local).toHaveTextContent('Last Changed');
     expect(screen.queryByText('Same in Both Saves')).toBeNull();
     expect(local).not.toHaveTextContent('the newer one');
 
@@ -1272,6 +1272,106 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     expect(useCampaignStore().getState().campaign?.currentDate).toEqual(
       localCampaign.currentDate,
     );
+  });
+
+  /** Each fact of one copy, as the label and value a screen reader pairs. */
+  const factsOf = (copy: HTMLElement) =>
+    within(copy)
+      .getAllByRole('term')
+      .map((term) => [term.textContent, term.nextElementSibling?.textContent]);
+
+  it.each([
+    {
+      kind: 'long local',
+      here: `Rotate the lance. ${'W'.repeat(200)}`,
+      there: 'Hold the line.',
+    },
+    { kind: 'absent local', here: undefined, there: 'Hold the line.' },
+    { kind: 'empty server', here: 'Rotate the lance.', there: '' },
+  ])(
+    'names each copy once, above its own name, notes and times ($kind notes)',
+    ({ here, there }) => {
+      const { saveConflict } = useCampaignPersistenceStore.getState();
+      const changedHere = '2026-12-25T13:00:00.000Z';
+      const changedThere = '2026-12-25T12:00:00.000Z';
+      useCampaignStore().setState({
+        campaign: {
+          ...localCampaign,
+          name: 'Renamed Here',
+          description: here,
+          updatedAt: changedHere,
+        },
+      });
+      useCampaignPersistenceStore.setState({
+        saveConflict: {
+          ...saveConflict!,
+          conflictingFields: ['finances.transactions'],
+        },
+        conflictServerRecord: buildSerializedCampaign(
+          { ...server, description: there, updatedAt: changedThere },
+          'device',
+          9,
+        ),
+      });
+      render(<CampaignSaveStatusCard />);
+      expect(screen.getByText('Notes Differ')).toBeVisible();
+      fireEvent.click(screen.getByText('Compare Save Details'));
+
+      const local = screen.getByTestId('campaign-pending-write-local');
+      const remote = screen.getByTestId('campaign-pending-write-server');
+      // The C-bill table is the only other place that names the copies.
+      expect(
+        screen
+          .getAllByText(/^(This Browser|Server|Server Save)$/)
+          .filter((label) => !label.closest('table')),
+      ).toEqual([
+        within(local).getByRole('heading', { name: 'This Browser' }),
+        within(remote).getByRole('heading', { name: 'Server Save' }),
+      ]);
+      expect(local).toHaveTextContent('Based on version 7');
+      expect(remote).toHaveTextContent('version 9 · newer');
+      expect(factsOf(local)).toEqual([
+        ['Name', 'Renamed Here'],
+        ['Notes', here || 'None'],
+        ['Campaign Date', dateText(localCampaign.currentDate)],
+        [
+          'Last Changed',
+          `${new Date(changedHere).toLocaleString()} (the newer one)`,
+        ],
+      ]);
+      expect(factsOf(remote)).toEqual([
+        ['Name', server.name],
+        ['Notes', there || 'None'],
+        ['Campaign Date', dateText(server.currentDate)],
+        ['Last Changed', new Date(changedThere).toLocaleString()],
+      ]);
+    },
+  );
+
+  it('keeps the notes with their copy when only the versions differ besides', () => {
+    useCampaignStore().setState({
+      campaign: { ...server, description: 'Unsaved deployment notes' },
+    });
+    render(<CampaignSaveStatusCard />);
+    fireEvent.click(screen.getByText('Compare Save Details'));
+    expect(screen.getAllByText('This Browser')).toHaveLength(1);
+    expect(factsOf(screen.getByTestId('campaign-pending-write-local'))).toEqual(
+      [['Notes', 'Unsaved deployment notes']],
+    );
+    expect(
+      factsOf(screen.getByTestId('campaign-pending-write-server')),
+    ).toEqual([['Notes', server.description]]);
+    expect(screen.getByText('Same in Both Saves')).toBeVisible();
+  });
+
+  it('leaves the notes out of a read-only comparison', () => {
+    useCampaignStore().setState({
+      campaign: { ...localCampaign, description: 'Unsaved deployment notes' },
+    });
+    render(<CampaignSaveStatusCard readOnly />);
+    expect(
+      screen.getByTestId('campaign-pending-write-conflict'),
+    ).not.toHaveTextContent(/notes/i);
   });
 
   it('reads the local date live, so it stays true if the player keeps playing', () => {

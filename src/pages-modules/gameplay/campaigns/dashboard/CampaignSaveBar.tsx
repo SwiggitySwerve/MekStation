@@ -44,7 +44,7 @@ export function CampaignSaveBar({
         : 'grid-cols-1';
   return (
     <div
-      className={`grid min-w-0 items-start gap-3 border-t-2 pt-3.5 pb-4 text-sm min-[640px]:gap-x-8 min-[1200px]:gap-y-2 ${border} ${columns}`}
+      className={`grid min-w-0 items-start gap-3 border-t-2 pt-3 pb-4 text-sm min-[640px]:gap-x-8 min-[1200px]:gap-y-2 ${border} ${columns}`}
       data-testid={testId}
     >
       <div
@@ -57,7 +57,7 @@ export function CampaignSaveBar({
         <h2
           id={CAMPAIGN_SAVE_CARD_ID}
           tabIndex={-1}
-          className="text-text-theme-primary flex items-center gap-2 text-base font-semibold"
+          className="text-text-theme-primary text-card flex items-center gap-2 font-semibold"
         >
           <AppIcon name={icon} size="inline" className={color} />
           <span>
