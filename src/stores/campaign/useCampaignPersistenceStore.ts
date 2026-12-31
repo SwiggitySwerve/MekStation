@@ -2760,6 +2760,7 @@ function flushPendingMutationsAction(
  */
 async function adoptFlushedRevision(
   set: PersistenceSet,
+  get: PersistenceGet,
   flushed: IClosingSave,
 ): Promise<boolean> {
   try {
@@ -2777,6 +2778,12 @@ async function adoptFlushedRevision(
       return false;
     }
     if (!flushed.isOpen()) return false;
+    // A load or a save answered during this read: its version or conflict is
+    // newer than what this one can tell.
+    const { baseVersion, saveState } = get();
+    if (baseVersion !== flushed.baseVersion || saveState === 'conflict') {
+      return false;
+    }
     // A guarded refresh that read before this adoption holds an older row:
     // a new generation stops it before its next write (CF14).
     loadGeneration += 1;
@@ -2847,10 +2854,9 @@ function reconcileAfterDiscardFlushAction(
     // arms one on every path below.
     clearAutoSaveTimer();
     const running = inFlightLoad;
-    const reconciliation = adoptFlushedRevision(set, flushed).then(
+    const reconciliation = adoptFlushedRevision(set, get, flushed).then(
       async (adopted) => {
-        if (flushed.isOpen() && !isPendingWriteConflict(get()))
-          armAutoSaveTimer(set, get);
+        if (flushed.isOpen() && get().dirty) armAutoSaveTimer(set, get);
         // This read takes the place of a load that is still on its way.
         await running;
         return adopted;

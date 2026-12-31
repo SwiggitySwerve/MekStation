@@ -20,9 +20,7 @@ export type ClosingSaveState =
   /** It holds every edit, and its row was not looked for yet. */
   | { readonly status: 'sent'; readonly save: IClosingSave }
   /** Edited since. Its row still has to be known again. */
-  | { readonly status: 'outdated'; readonly save: IClosingSave }
-  /** Its evidence was used or is no longer needed; not edited since. */
-  | { readonly status: 'spent'; readonly save: IClosingSave };
+  | { readonly status: 'outdated'; readonly save: IClosingSave };
 
 export type ClosingSaveEvent =
   | { readonly type: 'sent'; readonly save: IClosingSave }
@@ -42,18 +40,16 @@ export function nextClosingSave(
 ): ClosingSaveState {
   switch (event.type) {
     case 'sent':
-      if (state.status === 'sent' || state.status === 'spent')
+      if (state.status === 'sent')
         throw new ClosingSaveTransitionError(
           `Closing save cannot go from ${state.status} on ${event.type}.`,
         );
       return { status: 'sent', save: event.save };
     case 'edited':
-      if (state.status === 'sent')
-        return { status: 'outdated', save: state.save };
-      return state.status === 'spent' ? NONE : state;
+      return state.status === 'sent'
+        ? { status: 'outdated', save: state.save }
+        : state;
     case 'settled':
-      if (state.status === 'sent') return { status: 'spent', save: state.save };
-      return state.status === 'outdated' ? NONE : state;
     case 'reset':
       return NONE;
     default: {
@@ -76,15 +72,10 @@ export function noteClosingSave(event: ClosingSaveEvent): void {
 }
 
 /** Whether a closing save was sent and nothing was edited since. */
-export const isClosingSaveSent = (): boolean => {
-  const { status } = current();
-  return status === 'sent' || status === 'spent';
-};
+export const isClosingSaveSent = (): boolean => current().status === 'sent';
 
 /** The closing save whose row was not looked for yet, or `null`. */
 export function unsettledClosingSave(): IClosingSave | null {
   const state = current();
-  return state.status === 'sent' || state.status === 'outdated'
-    ? state.save
-    : null;
+  return state.status === 'none' ? null : state.save;
 }

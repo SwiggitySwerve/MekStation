@@ -327,24 +327,29 @@ known of that save. It decides nothing about `dirty` or the version: only a row
 read from the server does. A state belongs to the visit it was sent in, and
 counts as `none` once the campaign is left.
 
-| State      | Meaning                                     | May send | Row still to look for |
-| ---------- | ------------------------------------------- | -------- | --------------------- |
-| `none`     | nothing sent for the edits owed             | yes      | no                    |
-| `sent`     | it holds every edit                         | no       | yes                   |
-| `outdated` | edited since                                | yes      | yes                   |
-| `spent`    | its evidence was used, and not edited since | no       | no                    |
+| State      | Meaning                      | May send | Row still to look for |
+| ---------- | ---------------------------- | -------- | --------------------- |
+| `none`     | none sent, or it was settled | yes      | no                    |
+| `sent`     | it holds every edit          | no       | yes                   |
+| `outdated` | edited since                 | yes      | yes                   |
 
-| Event     | From `none` | From `sent` | From `outdated` | From `spent` |
-| --------- | ----------- | ----------- | --------------- | ------------ |
-| `sent`    | `sent`      | refused     | `sent`          | refused      |
-| `edited`  | `none`      | `outdated`  | `outdated`      | `none`       |
-| `settled` | `none`      | `spent`     | `none`          | `spent`      |
-| `reset`   | `none`      | `none`      | `none`          | `none`       |
+| Event     | From `none` | From `sent` | From `outdated` |
+| --------- | ----------- | ----------- | --------------- |
+| `sent`    | `sent`      | refused     | `sent`          |
+| `edited`  | `none`      | `outdated`  | `outdated`      |
+| `settled` | `none`      | `none`      | `none`          |
+| `reset`   | `none`      | `none`      | `none`          |
 
 `settled` is an ordinary save or an adopted row that decided it, or the page
 that is shown again and takes the evidence to look for the row, once. The
 stored marker keeps its own evidence for a reload. A refused event throws one
 domain error; the store asks `isClosingSaveSent` first.
+
+Edits still owed after `settled` are sent again when the page closes again,
+because the first closing save can be lost. The server stores only the one
+that arrives first. The read for the row adopts nothing when the page got
+another version or a conflict meanwhile, and arms a save only while an edit is
+owed.
 
 ## Retry of a failed save
 

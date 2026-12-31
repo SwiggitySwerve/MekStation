@@ -23,7 +23,6 @@ const STATES: Record<ClosingSaveState['status'], ClosingSaveState> = {
   none: { status: 'none' },
   sent: { status: 'sent', save },
   outdated: { status: 'outdated', save },
-  spent: { status: 'spent', save },
 };
 const EVENTS: Record<ClosingSaveEvent['type'], ClosingSaveEvent> = {
   sent: { type: 'sent', save: later },
@@ -36,12 +35,12 @@ type Row = [
   Record<ClosingSaveState['status'], ClosingSaveState | null>,
 ];
 const newer: ClosingSaveState = { status: 'sent', save: later };
-const { none, outdated, spent } = STATES;
+const { none, outdated } = STATES;
 const TABLE: Row[] = [
-  ['sent', { none: newer, sent: null, outdated: newer, spent: null }],
-  ['edited', { none, sent: outdated, outdated, spent: none }],
-  ['settled', { none, sent: spent, outdated: none, spent }],
-  ['reset', { none, sent: none, outdated: none, spent: none }],
+  ['sent', { none: newer, sent: null, outdated: newer }],
+  ['edited', { none, sent: outdated, outdated }],
+  ['settled', { none, sent: none, outdated: none }],
+  ['reset', { none, sent: none, outdated: none }],
 ];
 
 describe.each(TABLE)('%s', (type, expected) => {
