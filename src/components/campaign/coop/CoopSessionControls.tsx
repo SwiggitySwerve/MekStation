@@ -70,7 +70,7 @@ export function CoopSessionControls({
   compact = false,
 }: {
   readonly coopSession?: ICoopSession;
-  /** The dashboard's solo row already says where friends can join. */
+  /** The dashboard row supplies the spacing and the solo invitation. */
   readonly compact?: boolean;
   /** Opens the campaign again with the new sign-in; injectable for tests. */
   readonly onSignedIn?: () => void;
@@ -81,7 +81,8 @@ export function CoopSessionControls({
   const asksPassword = useAsksPassword() === true;
   if (coopSession && !hostsSession) return null;
   const hosting = coopSession !== undefined;
-  const inRow = compact && !hosting;
+  const inviteOnly = compact && !hosting;
+  const layout = compact ? 'sm:justify-end' : hosting ? 'my-6' : 'mt-3';
   const matchId = getCoopMatchId(coopSession);
   const signedOut = hosting && needsHostSignIn(matchId);
 
@@ -91,7 +92,7 @@ export function CoopSessionControls({
       tabIndex={-1}
       aria-label="Co-op session"
       data-testid="coop-session-controls"
-      className={`flex flex-wrap items-center gap-3 focus:outline-none ${hosting ? 'my-6' : inRow ? '' : 'mt-3'}`}
+      className={`flex flex-wrap items-center gap-3 focus:outline-none ${layout}`}
     >
       {signedOut && (
         <Button
@@ -102,15 +103,17 @@ export function CoopSessionControls({
         </Button>
       )}
       <Button
-        fullWidth={inRow}
+        fullWidth={inviteOnly}
         variant={hosting ? 'danger' : 'secondary'}
         onClick={() => setAction(hosting ? 'end' : 'host')}
         data-testid={hosting ? 'end-coop-session-btn' : 'host-coop-session-btn'}
       >
         {hosting ? 'End Session' : 'Host Co-op Session'}
       </Button>
-      {!inRow && (
-        <p className="text-text-theme-secondary text-sm">
+      {!inviteOnly && (
+        <p
+          className={`text-text-theme-secondary text-sm ${compact ? 'sm:order-first' : ''}`}
+        >
           {signedOut
             ? 'You are not signed in as the host here, so changes cannot be saved.'
             : hosting

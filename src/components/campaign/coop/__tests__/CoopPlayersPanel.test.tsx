@@ -179,6 +179,10 @@ describe('the host players list', () => {
     });
     expect(screen.getByRole('heading', { name: 'Players' })).toBeVisible();
     expect(rowOf('You')).toHaveTextContent('Host');
+    // Yellow is for a warning or the next step; being the host is neither.
+    expect(within(rowOf('You')).getByText('Host')).not.toHaveClass(
+      'text-accent',
+    );
     expect(within(rowOf('You')).queryByRole('button')).toBeNull();
     expect(rowOf('Sam')).toHaveTextContent('Connected');
     expect(rowOf('Sam')).not.toHaveTextContent('Not Connected');

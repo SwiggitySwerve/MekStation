@@ -236,6 +236,17 @@ describe('SharedBattleRulesPanelConnected', () => {
     expect(button('Refresh Rules').textContent).toBe('');
   });
 
+  it.each([
+    ['leaves space below it on the dashboard', false],
+    ['adds no space of its own before a mission', true],
+  ])('%s', async (_, launch) => {
+    installServer(ok(view()));
+    mount(0, launch);
+    await settle();
+    const { classList } = screen.getByTestId('shared-battle-rules');
+    expect(classList.contains('mb-6')).toBe(!launch);
+  });
+
   it('acknowledges only when the member confirms, with the offer and the digest of the shown rules', async () => {
     const calls = installServer(
       ok(view()),

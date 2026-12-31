@@ -387,7 +387,7 @@ export function CampaignCoopRouteSurface(
                 <span className="font-semibold">
                   Only the host changes and saves this campaign.
                 </span>{' '}
-                Save status isn’t shared. Check before leaving.
+                Save status isn’t shared. Ask the host to save before you leave.
               </span>
             </p>
           )}

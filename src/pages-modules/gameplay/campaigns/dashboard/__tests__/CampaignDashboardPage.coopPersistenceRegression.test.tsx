@@ -315,6 +315,19 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     expect(within(access).getByText('Co-op Preview Limits')).toBeVisible();
+    // Ending the session acts on all of Shared Access, so it stands beside
+    // that title and not between two of its blocks.
+    const row = within(access).getByRole('heading', {
+      name: 'Shared Access',
+    }).parentElement!;
+    expect(row).toContainElement(end);
+    // This window holds no sign-in, so the way back in stands there too.
+    expect(row).toHaveTextContent('You are not signed in as the host here');
+    expect(within(access).getAllByTestId('coop-session-controls')).toHaveLength(
+      1,
+    );
+    // Home Network has no margin, so the warning brings its own.
+    expect(screen.getByTestId('coop-preview-limits')).toHaveClass('my-6');
     expect(within(access).queryByText(/session active/i)).toBeNull();
     expect(save.compareDocumentPosition(access)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
@@ -569,6 +582,8 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
       screen.getByRole('link', { name: 'Back to Campaigns' }),
     ).toHaveAttribute('href', '/gameplay/campaigns');
     expect(screen.getByText('Co-op Preview Limits')).toBeVisible();
+    expect(screen.getByTestId('coop-preview-limits')).toHaveClass('my-6');
+    expect(screen.queryByTestId('coop-session-controls')).toBeNull();
     expect(screen.queryByTestId('campaign-save-status-card')).toBeNull();
     expect(
       screen.queryByRole('status', { name: 'Campaign save status' }),

@@ -157,7 +157,7 @@ function HostPlayers({
               facts={
                 <>
                   {member.isGameMaster && (
-                    <Badge variant="amber" size="sm">
+                    <Badge variant="slate" size="sm">
                       Host
                     </Badge>
                   )}

@@ -188,7 +188,7 @@ describe('the guest’s shared status', () => {
       /Only the host changes and saves this campaign\./,
     );
     expect(panel).toHaveTextContent(
-      /Save status isn’t shared\. Check before leaving\./,
+      /Save status isn’t shared\. Ask the host to save before you leave\./,
     );
     // Nothing here knows whether or when the host saved.
     expect(panel).not.toHaveTextContent(/\bsaved\b/i);

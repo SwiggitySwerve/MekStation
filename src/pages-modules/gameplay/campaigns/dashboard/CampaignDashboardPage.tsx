@@ -10,10 +10,7 @@ import {
   DamagedCampaignPage,
   forgetDeletedCampaign,
 } from '@/components/campaign/CampaignRepair';
-import {
-  CampaignCoopRouteSurfaceConnected,
-  CoopSessionControls,
-} from '@/components/campaign/coop';
+import { CampaignCoopRouteSurfaceConnected } from '@/components/campaign/coop';
 import { CampaignHomeDoor } from '@/components/campaign/coop/CampaignHomeDoor';
 import { CoopBattleNotice } from '@/components/campaign/coop/CoopBattleNotice';
 import { CoopPlayersPanel } from '@/components/campaign/coop/CoopPlayersPanel';
@@ -539,9 +536,6 @@ export default function CampaignDashboardPage(): React.ReactElement {
         />
         <CoopPlayersPanel coopSession={campaign.coopSession} />
         <CampaignHomeDoor coopSession={campaign.coopSession} />
-        {campaign.coopSession && (
-          <CoopSessionControls coopSession={campaign.coopSession} />
-        )}
       </CampaignAccessRow>
 
       {!readOnly && dayWarningDialog}

@@ -197,6 +197,11 @@ export function CampaignAccessRow({
           </div>
         </>
       )}
+      {coopSession && hostsSession && (
+        <div className="col-span-full min-w-0 sm:col-span-2 sm:col-start-2 sm:row-start-1">
+          <CoopSessionControls compact coopSession={coopSession} />
+        </div>
+      )}
     </div>
   );
   return (
@@ -214,7 +219,10 @@ export function CampaignAccessRow({
       )}
       {children}
       {notice && (
-        <div className="border-edge-box mb-6 flex items-start gap-2 border-l-2 pl-3 text-sm">
+        <div
+          data-testid="coop-preview-limits"
+          className="border-edge-box my-6 flex items-start gap-2 border-l-2 pl-3 text-sm"
+        >
           <AppIcon
             name="warning"
             size="inline"

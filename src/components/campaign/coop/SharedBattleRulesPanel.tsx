@@ -135,8 +135,15 @@ export function SharedBattleRulesPanel({
     <CampaignPanel
       title="Campaign Battle Rules"
       data-testid="shared-battle-rules"
+      className="mb-6"
       actions={
-        <IconButton icon="refresh" label="Refresh Rules" onClick={onRefresh} />
+        // The icon ends on the text edge, and its touch area adds no height.
+        <IconButton
+          icon="refresh"
+          label="Refresh Rules"
+          className="-my-2 -mr-3 md:pointer-fine:-mr-2"
+          onClick={onRefresh}
+        />
       }
     >
       {content}
