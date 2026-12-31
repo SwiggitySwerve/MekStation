@@ -96,6 +96,8 @@ export interface DeploymentZonePreviewProps {
    * the map, so its line says the levels alone.
    */
   sandbox?: boolean;
+  /** The map drawn is not yet the one chosen: it is dimmed. */
+  stale?: boolean;
 }
 
 // =============================================================================
@@ -225,6 +227,7 @@ export function DeploymentZonePreview({
   beside,
   foldKey = false,
   sandbox = false,
+  stale = false,
 }: DeploymentZonePreviewProps): React.ReactElement {
   const [keyOpen, setKeyOpen] = useState(false);
   const folded = foldKey && !keyOpen;
@@ -477,7 +480,7 @@ export function DeploymentZonePreview({
               </p>
             )}
           </div>
-          <div className="relative" ref={mapRef}>
+          <div className={`relative ${stale ? 'opacity-40' : ''}`} ref={mapRef}>
             <BattlefieldPicture
               picture={picture}
               zones={zones}

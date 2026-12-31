@@ -10,6 +10,7 @@ import {
 
 import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 
+import { countMapMarks } from '@/lib/sandbox/mapMarks';
 import { forgetHeldSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import {
   readSandboxDraft,
@@ -109,6 +110,12 @@ jest.mock('@/components/gameplay/UnitPicker', () => ({
       </button>
     </section>
   ),
+}));
+
+// The start check builds a real battle and has its own tests
+// (`SandboxPage.starts.test.tsx`); the units here are stand-ins.
+jest.mock('../useStartCheck', () => ({
+  useStartCheck: () => ({ checking: false }),
 }));
 
 const fight = () => screen.getByRole('button', { name: 'Fight' });
@@ -539,6 +546,25 @@ describe('generated maps', () => {
 
   /** How many hexes the picture has; the line over it says the levels alone. */
   const drawnHexes = () => screen.queryAllByTestId(/^hex--?\d+--?\d+$/).length;
+
+  it('lets nothing mark the old map while the next one is drawn', async () => {
+    await openGenerated();
+    fireEvent.change(numberField(), { target: { value: '27' } });
+    expect(screen.getByText('Drawing Map 27...')).toBeVisible();
+    const picture = () =>
+      screen.getByTestId('deployment-zone-svg-container').parentElement;
+    expect(picture()).toHaveClass('opacity-40');
+    expect(screen.getByRole('button', { name: 'Good' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Bad' })).toBeDisabled();
+    expect(screen.getByLabelText('Note')).toBeDisabled();
+    expect(fight()).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Good' }));
+    fireEvent.keyDown(document.body, { key: 'g' });
+    await drawn();
+    expect(countMapMarks()).toBe(0);
+    expect(screen.queryByText('Drawing Map 27...')).toBeNull();
+    expect(picture()).not.toHaveClass('opacity-40');
+  });
 
   it('draws only the newest choice when one overtakes another', async () => {
     await openGenerated();

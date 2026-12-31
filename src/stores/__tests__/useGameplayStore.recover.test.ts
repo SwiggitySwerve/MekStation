@@ -572,6 +572,25 @@ describe('useGameplayStore interactive session recovery', () => {
     expect(recover).not.toHaveBeenCalled();
   });
 
+  it('writes nothing of a load that a newer one has overtaken', async () => {
+    const get = jest.fn(() => ({ session: null }));
+    const set = jest.fn();
+    const slow = Promise.withResolvers<never>();
+    const load = (made: Promise<never>) =>
+      loadSessionLogic('sandbox', get as never, set as never, () => made);
+
+    const older = load(slow.promise);
+    await load(Promise.reject(new Error('The newer one failed.')));
+    expect(set).toHaveBeenCalledWith(
+      expect.objectContaining({ isLoading: false }),
+    );
+    set.mockClear();
+
+    slow.resolve({ getSession: jest.fn() } as never);
+    await older;
+    expect(set).not.toHaveBeenCalled();
+  });
+
   it('keeps already-loaded sessions idempotent without rebuilding from storage', async () => {
     const get = jest.fn(() => ({
       session: { id: 'sess_loaded' } as IGameSession,

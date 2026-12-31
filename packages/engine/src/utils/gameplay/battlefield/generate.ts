@@ -157,3 +157,15 @@ export function generateBattlefield(
     },
   };
 }
+
+const made = new WeakMap<IBattlefieldRecipe, BattlefieldResult>();
+
+/**
+ * The map of a recipe object, made the first time it is asked for: a picture, a
+ * check and a battle of one recipe share it. Nobody may change it.
+ */
+export function battlefieldOf(recipe: IBattlefieldRecipe): BattlefieldResult {
+  const known = made.get(recipe) ?? generateBattlefield(recipe);
+  made.set(recipe, known);
+  return known;
+}

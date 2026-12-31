@@ -16,6 +16,8 @@ import {
 import { damageAsBuilt } from '@/utils/gameplay/gmDamageRules';
 import {
   gmEquipmentCorrection,
+  type IOfferedHit,
+  NOT_UNDONE,
   offeredHits,
 } from '@/utils/gameplay/gmEquipmentCorrection';
 import {
@@ -38,17 +40,23 @@ function apply(
   return true;
 }
 
-/** Takes back the unit's critical hits until the rules offer no more. */
-function takeHitsBack(battle: InteractiveSession, unitId: string): void {
-  // One hit taken back can free another, so the list is read again after each.
+/**
+ * Takes back the unit's critical hits, of those listed, until the rules allow
+ * no more of them. Always the earliest allowed one next.
+ */
+function takeHitsBack(
+  battle: InteractiveSession,
+  listed: readonly IOfferedHit[],
+): void {
+  const left = [...listed];
+  // One hit taken back can free another, so the list is gone through again.
   const one = (): boolean =>
-    offeredHits(battle.getSession()).some((hit) => {
-      if (hit.unitId !== unitId) return false;
-      const worked = gmEquipmentCorrection(
-        battle.getSession(),
-        hit.hitSequence,
-      );
-      return 'correction' in worked && apply(battle, worked.correction);
+    left.some(({ hitSequence }, at) => {
+      const worked = gmEquipmentCorrection(battle.getSession(), hitSequence);
+      if (!('correction' in worked && apply(battle, worked.correction)))
+        return false;
+      left.splice(at, 1);
+      return true;
     });
   while (one());
 }
@@ -61,13 +69,23 @@ export function putBack(
   battle: InteractiveSession,
   what: ISandboxResets['eachTurn'],
 ): void {
+  // Read once: it replays the whole log. A hit that something has followed
+  // from stays for good.
+  const hits = what.damage
+    ? offeredHits(battle.getSession()).filter(
+        ({ refusal }) => !refusal?.endsWith(NOT_UNDONE),
+      )
+    : [];
   for (const unitId of Object.keys(battle.getSession().currentState.units)) {
     const unit = () => battle.getSession().currentState.units[unitId]!;
     if (!getUnitOperability(unit()).onField) continue;
     if (what.damage) {
       for (const correction of damageAsBuilt(battle.getSession(), unitId))
         apply(battle, correction);
-      takeHitsBack(battle, unitId);
+      takeHitsBack(
+        battle,
+        hits.filter((hit) => hit.unitId === unitId),
+      );
     }
     if (what.heat && tracksHeat(unit()))
       apply(battle, { family: 'heat', unitId, heat: 0 });

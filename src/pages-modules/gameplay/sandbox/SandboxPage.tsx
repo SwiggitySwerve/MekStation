@@ -48,6 +48,7 @@ import {
   type IRecipeChoice,
   useBattlefield,
 } from './GeneratedMapPanel';
+import { useStartCheck } from './useStartCheck';
 
 type PresetMap = Extract<SandboxMap, { kind: 'preset' }>;
 
@@ -183,13 +184,25 @@ export default function SandboxPage(): React.ReactElement {
     player: player.units,
     opponent: opponent.units,
   });
+  const mapReason = drawing
+    ? 'Waiting for the map'
+    : kind === 'generated' && !result?.ok
+      ? 'This map cannot be fought on.'
+      : undefined;
+  const ready = manned && !mapReason;
+  const starts = useStartCheck(
+    useMemo(
+      () =>
+        ready
+          ? { player: player.units, opponent: opponent.units, map }
+          : undefined,
+      [ready, player.units, opponent.units, map],
+    ),
+  );
   const reason = !manned
     ? 'Choose at least one unit for each side.'
-    : drawing
-      ? 'Waiting for the map'
-      : kind === 'generated' && !result?.ok
-        ? 'This map cannot be fought on.'
-        : undefined;
+    : (mapReason ??
+      (starts.checking ? 'Checking start places' : starts.reason));
   const fight = () => {
     saveSandboxSetup({
       version: 1,
