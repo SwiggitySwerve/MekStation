@@ -52,6 +52,7 @@ import {
 } from '@/stores/campaign/campaignPersistenceWiring';
 import { carriedTrades } from '@/stores/campaign/campaignTradeConfirmation';
 import { saveTrade } from '@/stores/campaign/saveTrade';
+import { deliverDueUnits } from '@/stores/campaign/unitDeliveryActions';
 import { buyUnit } from '@/stores/campaign/unitMarketActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -989,6 +990,25 @@ describe('a failed host edit after a trade the server has not decided', () => {
 
   const busy = () => reply(503, {});
 
+  /** Another writer renames the campaign on the server. */
+  function storeNewerRow() {
+    const other = row();
+    getSQLiteService()
+      .getDatabase()
+      .transaction(() => {
+        expect(
+          saveCampaign(
+            {
+              ...other,
+              version: other.version + 1,
+              body: { ...other.body, name: 'Elsewhere' },
+            },
+            other.version,
+          ).kind,
+        ).toBe('ok');
+      })();
+  }
+
   /** Leaves an order on the page whose save and settlement both got a 503. */
   async function undecidedOrder(stored: boolean, prepare = savedCampaign) {
     await prepare(true);
@@ -1202,8 +1222,8 @@ describe('a failed host edit after a trade the server has not decided', () => {
     await expectSettled(onServer());
   });
 
-  async function reopenWithOrder() {
-    const link = await undecidedOrder(false);
+  async function reopenWithOrder(prepare = savedCampaign) {
+    const link = await undecidedOrder(false, prepare);
     const id = live().id;
     // A later edit leaves the order and its payment in the browser copy.
     expect(await rename('Edit')).toMatchObject({ committed: false });
@@ -1330,6 +1350,258 @@ describe('a failed host edit after a trade the server has not decided', () => {
     }
   });
 
+  /** A bought unit is due, so opening the campaign tries to enrol it. */
+  async function campaignWithDueUnit(host: boolean) {
+    await savedCampaign(host);
+    const locust = UNIT_MARKET_DESIGNS.find((it) => it.id === 'locust-lct-1v')!;
+    campaignStore().setState({
+      campaign: {
+        ...live(),
+        unitDeliveries: [
+          {
+            unitId: 'due-1',
+            unitRef: locust.id,
+            unitName: locust.name,
+            chassisVariant: locust.variant,
+            arrivesOn: '3025-01-01',
+          },
+        ],
+      } as never,
+    });
+    expect((await persistence().saveCampaign()).status).toBe('saved');
+  }
+
+  describe('and a second change on the reopened page', () => {
+    type Page = ReturnType<typeof openWindow>;
+    const deliver = (page: Page) => deliverDueUnits(page.campaign.getState);
+    const storedCopy = () => localStorage.getItem('campaign-store')!;
+    const aside = (id: string) =>
+      localStorage.getItem(`unsaved-campaign-${id}`);
+
+    /** Runs `check` in the next page, which has the order and a due unit. */
+    async function onReopened(
+      check: (
+        link: Awaited<ReturnType<typeof reopenWithOrder>>,
+      ) => Promise<void>,
+    ) {
+      const link = await reopenWithOrder(campaignWithDueUnit);
+      try {
+        await check(link);
+      } finally {
+        link.next.close();
+      }
+    }
+
+    /** What the page opened next shows. The order's first save then lands. */
+    async function expectOrderKept({
+      id,
+      page,
+      saves,
+    }: Pick<
+      Awaited<ReturnType<typeof reopenWithOrder>>,
+      'id' | 'page' | 'saves'
+    >) {
+      const again = openWindow();
+      try {
+        await again.open(id);
+        const { dirty } = again.persistence.getState();
+        expect({ shown: onPage(again), dirty }).toEqual({
+          shown: page,
+          dirty: true,
+        });
+        // The restored copy still does not know the ids of the first save.
+        await again.campaign.getState().updateCampaign({ name: 'Later' });
+        expect(onPage(again)).toEqual(page);
+        expect((await saves[0]!.send()).status).toBe(200);
+        expect(onServer()).toEqual(page);
+      } finally {
+        again.close();
+      }
+    }
+
+    it.each([
+      ['refused', typedRefusal, busy],
+      [
+        'ruled out after a 503',
+        busy,
+        (send: () => Promise<Response>) => send(),
+      ],
+    ])('keeps the order when the delivery is %s', async (_name, put, patch) => {
+      await onReopened(async (link) => {
+        const { line, page, next, id, saves } = link;
+        Object.assign(line, { put, patch });
+        const sent = saves.length;
+        await deliver(next);
+        expect(saves.length).toBeGreaterThan(sent);
+        // Only the delivery is taken back, and no second copy stays behind.
+        expect(onPage(next)).toEqual(page);
+        expect(storedCopy()).toContain('"keptHostTrade":true');
+        expect(aside(id)).toBeNull();
+        line.put = busy;
+        await next.campaign.getState().updateCampaign({ name: 'Later' });
+        expect(onPage(next)).toEqual(page);
+        expect(next.persistence.getState().dirty).toBe(true);
+        next.close();
+        await expectOrderKept(link);
+      });
+    });
+
+    it.each(['before', 'after'])(
+      'keeps the order, not the delivery, when the page closes %s its check ends',
+      async (moment) => {
+        await onReopened(async (link) => {
+          const { line, next, page } = link;
+          const asked = Promise.withResolvers<void>();
+          const answer = Promise.withResolvers<void>();
+          line.patch = async () => {
+            asked.resolve();
+            await answer.promise;
+            return busy();
+          };
+          const delivery = deliver(next);
+          await asked.promise;
+          expect(onPage(next).units).toEqual(['due-1']);
+          if (moment === 'after') {
+            answer.resolve();
+            await delivery;
+            expect(onPage(next).units).toEqual(['due-1']);
+          }
+          next.close();
+          expect(page.units).toEqual([]);
+          await expectOrderKept(link);
+          answer.resolve();
+          await delivery;
+        });
+      },
+    );
+
+    it('keeps the order when the first page itself makes the second change', async () => {
+      const link = await undecidedOrder(false, campaignWithDueUnit);
+      const { id } = live();
+      expect(await rename('Edit')).toMatchObject({ committed: false });
+      await deliverDueUnits(campaignStore().getState);
+      expect(onPage().units).toEqual(['due-1']);
+      uninstallCampaignPersistenceWiring();
+      await expectOrderKept({ ...link, id });
+    });
+
+    it('takes the row of a delivery that was stored before the page closed', async () => {
+      await onReopened(async ({ line, next, id, page }) => {
+        line.put = async (send) => {
+          expect((await send()).status).toBe(200);
+          line.put = busy;
+          return busy();
+        };
+        await deliver(next);
+        next.close();
+        const again = openWindow();
+        try {
+          await again.open(id);
+          expect(onServer()).toEqual({ ...page, units: ['due-1'] });
+          expect(onPage(again)).toEqual(onServer());
+          expect(again.persistence.getState().dirty).toBe(false);
+          expect(aside(id)).toBeNull();
+        } finally {
+          again.close();
+        }
+      });
+    });
+
+    it('drops the older copy once a save has stored both', async () => {
+      await onReopened(async ({ line, next, id, page }) => {
+        line.put = (send) => send();
+        await deliver(next);
+        expect(onServer()).toEqual({ ...page, units: ['due-1'] });
+        expect(onPage(next)).toEqual(onServer());
+        expect(aside(id)).toBeNull();
+        expect(storedCopy()).not.toContain('keptHostTrade');
+      });
+    });
+
+    it('gives way to a newer row that refuses the delivery', async () => {
+      await onReopened(async ({ line, next, id }) => {
+        line.put = (send) => {
+          storeNewerRow();
+          return send();
+        };
+        await deliver(next);
+        expect(next.campaign.getState().campaign?.name).toBe('Elsewhere');
+        expect(onPage(next)).toEqual(onServer());
+        expect(onServer()).toMatchObject({ orders: [], units: [] });
+        expect(aside(id)).toBeNull();
+        next.close();
+        const again = openWindow();
+        try {
+          await again.open(id);
+          expect(onPage(again)).toEqual(onServer());
+          expect(again.persistence.getState().dirty).toBe(false);
+        } finally {
+          again.close();
+        }
+      });
+    });
+
+    it('still shows an undecided delivery after its campaign is read again', async () => {
+      await onReopened(async ({ next, id, page }) => {
+        await deliver(next);
+        await next.open(id);
+        expect(onPage(next)).toEqual({ ...page, units: ['due-1'] });
+        expect(next.persistence.getState().dirty).toBe(true);
+      });
+    });
+
+    it('leaves a later copy of another window aside', async () => {
+      await onReopened(async ({ next, id, page }) => {
+        const other = openWindow();
+        try {
+          await other.open(id);
+          other.campaign.setState(({ campaign }) => ({
+            campaign: { ...campaign!, name: 'Other' },
+          }));
+          expect(other.persistence.getState().dirty).toBe(true);
+          other.persistence.getState().reset();
+          other.campaign.getState().createCampaign('Third', 'mercenary');
+          await deliver(next);
+          next.close();
+        } finally {
+          other.close();
+        }
+        const again = openWindow();
+        try {
+          await again.open(id);
+          expect(onPage(again)).toEqual(page);
+          expect(again.campaign.getState().campaign?.name).toBe('Other');
+        } finally {
+          again.close();
+        }
+      });
+    });
+
+    it('refuses the delivery when the older copy has no room', async () => {
+      await onReopened(async (link) => {
+        const { next, id, page, saves } = link;
+        const set = Storage.prototype.setItem;
+        const full = jest
+          .spyOn(Storage.prototype, 'setItem')
+          .mockImplementation(function (this: Storage, key, value) {
+            if (key === `unsaved-campaign-${id}`)
+              throw new DOMException('full', 'QuotaExceededError');
+            set.call(this, key, value);
+          });
+        const sent = saves.length;
+        try {
+          await deliver(next);
+        } finally {
+          full.mockRestore();
+        }
+        expect(saves).toHaveLength(sent);
+        expect(onPage(next)).toEqual(page);
+        next.close();
+        await expectOrderKept(link);
+      });
+    });
+  });
+
   it('still shows an undecided trade as unsaved after its campaign is read again', async () => {
     const { line, arrive, page } = await undecidedOrder(false);
     expect(await persistence().loadCampaign(live().id)).toBe(true);
@@ -1344,23 +1616,8 @@ describe('a failed host edit after a trade the server has not decided', () => {
 
   it('gives way to a newer row, which no save of the trade can replace', async () => {
     const { line, saves, spent, arrive } = await undecidedOrder(false);
-    const other = row();
     const settled = spent.length;
-    const { body } = other;
-    getSQLiteService()
-      .getDatabase()
-      .transaction(() => {
-        expect(
-          saveCampaign(
-            {
-              ...other,
-              version: other.version + 1,
-              body: { ...body, name: 'Elsewhere' },
-            },
-            other.version,
-          ).kind,
-        ).toBe('ok');
-      })();
+    storeNewerRow();
     line.patch = () => {
       throw new Error('nothing to settle');
     };

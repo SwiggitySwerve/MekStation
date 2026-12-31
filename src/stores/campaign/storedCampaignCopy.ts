@@ -35,7 +35,10 @@ export interface IPersistedCampaign extends IPersistedActivity {
   > | null;
   /** The base of an unconfirmed trade. It cannot serve as a cache hit. */
   readonly pendingTradeBase?: ICampaignCacheKey | null;
-  /** An unsaved host edit carries a trade whose old writes can still land. */
+  /**
+   * An unsaved host edit carries a trade whose old writes can still land. With
+   * `pendingTradeBase`, that is an earlier trade under the unconfirmed one.
+   */
   readonly keptHostTrade?: true;
   /** See storedRosterCopy; absent when the stored roster is up to date. */
   readonly rosterLag?: RosterCopyLag;
@@ -68,6 +71,10 @@ let staging: { readonly campaignId: string } | null = null;
 
 /** The edit counter in the last copy the trade itself wrote. */
 let tradeEditSeq: number | undefined;
+
+/** Whether a trade is changing the stores of this campaign right now. */
+export const stagingTrade = (campaignId: string): boolean =>
+  staging?.campaignId === campaignId;
 
 /** Mark every cache write made by the trade, including one before an async wait. */
 export function stageTradeCopy<T>(campaignId: string, change: () => T): T;
@@ -122,6 +129,10 @@ export function storedCopy<S extends IPersistedCampaign>(
       ...cached,
       cachedCampaignKey: undefined,
       pendingTradeBase: state.cachedCampaignKey ?? null,
+      ...(previous?.keptHostTrade === true &&
+        previous.campaign?.id === state.campaign?.id && {
+          keptHostTrade: true as const,
+        }),
     };
   const host = state.campaign;
   const base = previous?.pendingTradeBase ?? previous?.cachedCampaignKey;

@@ -412,6 +412,11 @@ After reopening, a failed save cannot undo it on the strength of an unchanged
 record. Wait for a confirmed save or a newer record from that source. The
 version prevents a second charge. The marker grants no authority to write.
 
+Before another trade overwrites that kept copy, put it and its roster aside
+together. A refused delivery must take back only the delivery. A window
+that closes while the delivery is undecided can reopen the earlier order.
+If there is no space to keep it, leave the delivery due for a later attempt.
+
 A trade kept because of a later edit is held the same way, although its own
 save was refused: the save of that edit sends the trade too, and can land after
 it got no answer.

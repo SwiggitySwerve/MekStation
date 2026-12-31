@@ -12,6 +12,10 @@
  * The same holds inside one window that opens another campaign while edits of
  * the last one are unsaved, or while the server does not have it at all. It
  * remembers what it had, because another window can have written since.
+ *
+ * A trade made on a copy that already keeps an undecided one puts that copy
+ * aside too: the trade's own copy is hidden from the next page. The copy goes
+ * once the open campaign is stored again, as saved or as kept.
  */
 import type {
   PersistStorage,
@@ -45,6 +49,7 @@ import {
   readableCopy,
   retainedTradeCopy,
   rosterOwner,
+  stagingTrade,
   storedCopy,
 } from './storedCampaignCopy';
 import { noteReadRosterLag, noteRosterWrite } from './storedRosterCopy';
@@ -137,6 +142,7 @@ export function forgetHostTrade(campaignId: string): void {
  * page that closes before the answer leaves such an edit for the next one.
  * End the provisional copy before either write. Another window may have
  * replaced both keys while waiting, even if only the roster changed here.
+ * A trade kept before this one is not part of the refusal and stays kept.
  */
 export function finishTradeCopy(
   campaignId: string,
@@ -150,7 +156,12 @@ export function finishTradeCopy(
     return;
   }
   if (rollback) {
-    held = null;
+    held = held.value.state.keptHostTrade
+      ? {
+          ...held,
+          value: { ...held.value, state: retainedTradeCopy(held.value.state) },
+        }
+      : null;
     return rollback();
   }
   held = {
@@ -208,9 +219,39 @@ function storedRoster(
 }
 
 /**
+ * Puts the copy with a kept trade aside before the first write of another
+ * trade on it, with the roster it was written with. Throws when it does not
+ * fit, which refuses the new trade: the older one has no other copy.
+ */
+function keepEarlierTrade(campaignId: string | null, own: boolean): void {
+  if (!held || !campaignId || !stagingTrade(campaignId)) return;
+  const { state } = held.value;
+  if (
+    state.campaign?.id !== campaignId ||
+    !state.keptHostTrade ||
+    state.pendingTradeBase !== undefined
+  )
+    return;
+  // As when a campaign is left: a later writer's copy wins over this memory.
+  if (own || clientSafeStorage.getItem(unsavedKey(campaignId)) === null)
+    write(unsavedKey(campaignId), {
+      window: thisWindow,
+      campaign: JSON.stringify(held.value),
+      roster: heldRoster,
+    } satisfies IUnsavedCopy);
+  // The trade writes the roster more than once. Only the first is the old one.
+  const pendingTradeBase = state.cachedCampaignKey ?? null;
+  held = {
+    ...held,
+    value: { ...held.value, state: { ...state, pendingTradeBase } },
+  };
+}
+
+/**
  * Puts aside, before a write for `nextCampaignId`, what that write would lose:
  * - what this window has of the campaign it leaves, from its own memory. Edits
  *   the server refused count too: the player has not decided about them yet;
+ * - a trade kept before the one that is being made now;
  * - the stored copy, if another window wrote unsaved edits there. That is the
  *   newer one when both are of the same campaign.
  */
@@ -218,6 +259,10 @@ function keepUnsavedCopies(
   nextCampaignId: string | null,
   writer = read<IWriter>(WRITER_KEY),
 ): void {
+  keepEarlierTrade(
+    nextCampaignId,
+    writer?.campaignId === nextCampaignId && isOwn(writer),
+  );
   const left = held?.value.state.campaign?.id;
   if (held && left && left !== nextCampaignId) {
     const { window } = held;
@@ -263,7 +308,12 @@ function noteCampaignWrite(state: IPersistedCampaign): void {
         ? thisWindow
         : last.rosterWindow,
   } satisfies IWriter);
-  if (campaignId !== null && unsaved === false) dropOwnUnsavedCopy(campaignId);
+  // A copy stored as kept has the trades of the one put aside before it.
+  if (
+    campaignId !== null &&
+    (unsaved === false || (unsaved && state.keptHostTrade))
+  )
+    dropOwnUnsavedCopy(campaignId);
 }
 
 /** Whether this window's edits are in a copy put aside, also after a reload. */
@@ -382,13 +432,21 @@ const sharedLog = () =>
 
 /**
  * Makes the copy put aside for `campaignId` the stored one again and runs
- * `rehydrate`, which reads both stores back. False when there is none.
+ * `rehydrate`, which reads both stores back. False when there is none, or when
+ * this page still shows a later trade made on that copy.
  */
 export function restoreUnsavedCopy(
   campaignId: string,
   rehydrate: () => void,
 ): boolean {
   if (clientSafeStorage.getItem(unsavedKey(campaignId)) === null) return false;
+  const open = held?.value.state;
+  if (
+    open?.campaign?.id === campaignId &&
+    open.keptHostTrade &&
+    open.pendingTradeBase !== undefined
+  )
+    return false;
   // Unsaved edits may be stored now; they go aside in turn. Those of this very
   // campaign are newer than the copy put aside before, and take its place.
   keepUnsavedCopies(null);
