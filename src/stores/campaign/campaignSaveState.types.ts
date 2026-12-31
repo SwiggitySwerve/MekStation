@@ -136,6 +136,7 @@ export type CampaignSaveEvent =
   | { type: 'operation-started' }
   | ({ type: 'save-acknowledged'; savedEditSeq?: number } & IRecordAdoption)
   | { type: 'older-save-acknowledged' }
+  | { type: 'opening-stopped'; before: CampaignSaveSnapshot }
   | {
       type: 'save-conflicted';
       record: SerializedCampaign;

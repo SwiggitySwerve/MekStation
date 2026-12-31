@@ -300,6 +300,12 @@ export function reduceCampaignSaveState(
       return state.dirty
         ? { ...contextOf(state), ...idlePosture() }
         : { ...contextOf(state), ...savedPosture() };
+    // The open campaign stays: what was last known of its saving is true again.
+    case 'opening-stopped':
+      return withContextPatch(event.before, {
+        ...contextOf(state),
+        changesUndone: event.before.changesUndone,
+      });
     case 'save-conflicted':
       return {
         ...contextOf(state),

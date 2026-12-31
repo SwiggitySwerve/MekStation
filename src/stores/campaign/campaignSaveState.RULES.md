@@ -131,7 +131,12 @@ version, journal revision, or replay fence.
   (`isOpeningAnother`). A battle result that no storage holds still does, and
   so does entering a battle, which has to open the campaign it belongs to. A
   battle that first waits for the save of the open campaign opens nothing once
-  the player asked for something else (`whileLastAsked`).
+  the player asked for something else (`whileWanted`). The last campaign asked
+  for counts even when it could not be read. Going back to the open campaign, by
+  its page or its battle, stops the read of another one (`stopOpeningAnother`)
+  and shows the save status from before it. A co-op launch or join answered
+  after its visit changes and opens nothing (`whileStaying`), also when the same
+  campaign is open again, or none is. Launching again goes on with that battle.
   A timer armed during a visit cannot start a save on a later visit.
 - **Restoring a campaign** keeps the browser's current activity log, which
   covers several campaigns. A copy put aside earlier must not replace it or

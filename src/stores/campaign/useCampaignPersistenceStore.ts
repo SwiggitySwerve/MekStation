@@ -140,7 +140,9 @@ import {
 import {
   CAMPAIGN_LEFT,
   isOpeningAnother,
+  isReading,
   noteAskedFor,
+  noteWanted,
   whileOpen,
 } from './campaignVisit';
 import {
@@ -415,6 +417,9 @@ let loadGeneration = 0;
 
 /** The last campaign asked for wins; an answer for the one still open does not count. */
 let openRequest = 0;
+
+/** The save status from before the reads that are under way. */
+let beforeOpening: CampaignSaveSnapshot = INITIAL_STATE;
 
 /**
  * Tail of the serialized write chain. Two overlapping writes would both read
@@ -2104,8 +2109,9 @@ function startLoad(
   // Even two requests for the same campaign can read different revisions.
   loadGeneration += 1;
   const asked = ++openRequest;
+  if (!isReading()) beforeOpening = get();
   const wanted = () => openRequest === asked && !signal?.aborted;
-  noteAskedFor(id);
+  noteAskedFor(id, readLiveCampaign()?.id);
   // A guest refresh is cancellable. Stage it like other guarded reads so a
   // cancelled visit never publishes a partial copy or leaves a saving status.
   const visit = signal && whileOpen(id);
@@ -2119,6 +2125,24 @@ function startLoad(
       inFlightLoad = null;
     }
   });
+}
+
+/**
+ * The player stays on `id`, the open campaign, or came back to it: a read of
+ * another one still under way installs nothing. Nothing is read or changed
+ * here, so unsaved edits, their save and a conflict stand as they did.
+ */
+export function stopOpeningAnother(id: string): void {
+  noteWanted(id);
+  if (!isOpeningAnother(id)) return;
+  openRequest += 1;
+  noteAskedFor(null);
+  const { getState: get, setState: set } = useCampaignPersistenceStore;
+  // A save answered meanwhile has put its own status there.
+  if (get().saveState !== 'saving') return;
+  dispatchSaveEvent(set, { type: 'opening-stopped', before: beforeOpening });
+  // The read had dropped the next try of a failed save.
+  if (get().retriesFailedSave) armSaveRetry(set, get, id);
 }
 
 /** A load somebody asks for starts the retry waits over; a save's own does not. */

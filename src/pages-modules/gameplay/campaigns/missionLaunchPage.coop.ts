@@ -6,6 +6,7 @@ import type {
 import { readRecordedCoopEncounter } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
+import { whileStaying } from '@/stores/campaign/campaignVisit';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
@@ -47,6 +48,7 @@ export async function joinRecordedCoopMission(
     setLaunchError,
   } = input;
   if (!campaign || !missionKey) return;
+  const isHere = whileStaying(campaign.id);
   setIsLaunching(true);
   setLaunchError(null);
   try {
@@ -78,6 +80,7 @@ export async function joinRecordedCoopMission(
             ],
           )
         : null;
+    if (!isHere() || input.left.aborted) return;
     const navigated = await router.push(
       coopDestination(campaign.id, missionKey, localChoice === 'deploy', {
         encounterId: encounterId ?? undefined,

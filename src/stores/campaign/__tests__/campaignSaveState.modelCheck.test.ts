@@ -77,6 +77,28 @@ const ACTIONS: readonly IActionDescriptor[] = [
     event: { type: 'older-save-acknowledged' },
   },
   {
+    label: 'opening-stopped(conflict before)',
+    event: {
+      type: 'opening-stopped',
+      before: reduceCampaignSaveState(INITIAL_CAMPAIGN_SAVE_STATE, {
+        type: 'save-conflicted',
+        record: RECORD,
+        conflict: CONFLICT,
+      }),
+    },
+  },
+  {
+    label: 'opening-stopped(saved before)',
+    event: {
+      type: 'opening-stopped',
+      before: reduceCampaignSaveState(INITIAL_CAMPAIGN_SAVE_STATE, {
+        type: 'save-acknowledged',
+        record: RECORD,
+        campaign: CAMPAIGN,
+      }),
+    },
+  },
+  {
     label: 'save-conflicted(typed)',
     event: { type: 'save-conflicted', record: RECORD, conflict: CONFLICT },
   },

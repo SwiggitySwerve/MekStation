@@ -1,7 +1,8 @@
 import { installCampaignPersistenceWiring } from './campaignPersistenceWiring';
-import { whileLastAsked } from './campaignVisit';
+import { whileWanted } from './campaignVisit';
 import {
   hasUnsettledCampaignPersistence,
+  stopOpeningAnother,
   useCampaignPersistenceStore,
 } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
@@ -16,6 +17,8 @@ const isOpen = (campaignId: string): boolean =>
 
 interface IOpening {
   readonly campaignId: string;
+  /** Until the player asks for another campaign. */
+  readonly isWanted: () => boolean;
   readonly done: Promise<boolean>;
 }
 
@@ -23,7 +26,7 @@ let opening: IOpening | null = null;
 
 async function open(
   campaignId: string,
-  isLastBattle: () => boolean,
+  isWanted: () => boolean,
 ): Promise<boolean> {
   if (hasUnsettledCampaignPersistence()) {
     // Saved without its roster, the campaign would lose it.
@@ -32,12 +35,11 @@ async function open(
     // load puts the unsaved copy aside, as on the campaign's own pages. A
     // conflict puts nothing aside: that campaign stays open for the player to
     // decide on its page.
-    const isLastAsked = whileLastAsked();
     const saved = await useCampaignPersistenceStore.getState().saveCampaign();
     if (saved.status === 'conflict') return false;
     if (isOpen(campaignId)) return true;
     // The player went on to another campaign or battle during that save.
-    if (!isLastBattle() || !isLastAsked()) return false;
+    if (!isWanted()) return false;
   }
   installCampaignPersistenceWiring();
   return (
@@ -55,13 +57,16 @@ async function open(
  */
 export function openCampaignForBattle(campaignId: string): Promise<boolean> {
   if (isOpen(campaignId)) {
-    opening = null;
+    stopOpeningAnother(campaignId);
     return Promise.resolve(true);
   }
-  if (opening?.campaignId === campaignId) return opening.done;
+  if (opening?.campaignId === campaignId && opening.isWanted())
+    return opening.done;
+  const isWanted = whileWanted(campaignId);
   const mine: IOpening = {
     campaignId,
-    done: open(campaignId, () => opening === mine).finally(() => {
+    isWanted,
+    done: open(campaignId, isWanted).finally(() => {
       if (opening === mine) opening = null;
     }),
   };

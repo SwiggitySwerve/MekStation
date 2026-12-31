@@ -7,6 +7,10 @@ import { act, renderHook } from '@testing-library/react';
 
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import {
+  isOpeningAnother,
+  noteAskedFor,
+} from '@/stores/campaign/campaignVisit';
+import {
   deferGuestRecord,
   useGuestRecordDue,
 } from '@/stores/campaign/guestRecordDue';
@@ -159,5 +163,13 @@ describe('campaign page shell, co-op guest record', () => {
     await hostStateChanges();
 
     expect(loadCampaign.mock.calls.length).toBe(before);
+  });
+
+  it('stops the read of another campaign when the player is back on the open one', async () => {
+    noteAskedFor('elsewhere', CAMPAIGN_ID);
+    const loadCampaign = openPage('host');
+    await act(async () => undefined);
+    expect(isOpeningAnother(CAMPAIGN_ID)).toBe(false);
+    expect(loadCampaign).not.toHaveBeenCalled();
   });
 });

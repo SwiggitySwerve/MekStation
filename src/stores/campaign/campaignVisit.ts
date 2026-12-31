@@ -36,12 +36,31 @@ export function whileOpen(opening?: string): () => boolean {
     (opening !== undefined && visit === started + 1 && openedId === opening);
 }
 
+/** The campaign the player last asked for, whether or not it could be opened. */
+let wanted: string | null = null;
+/** Grows each time the player asks for another campaign than the last one. */
+let turn = 0;
+
+/** The player asks for `id`, to open it or to stay on it. */
+export function noteWanted(id: string): void {
+  if (id === wanted) return;
+  wanted = id;
+  turn += 1;
+}
+
 let askedFor: string | null = null;
 
-/** A load of `id` was asked for, or, with null, the last one is over. */
-export function noteAskedFor(id: string | null): void {
+/**
+ * A load of `id` was asked for while `open` was open, or, with null, the last
+ * one is over. Reading the open campaign again is no wish of the player.
+ */
+export function noteAskedFor(id: string | null, open?: string): void {
   askedFor = id;
+  if (id !== null && id !== open) noteWanted(id);
 }
+
+/** Whether the last load asked for, of any campaign, is still under way. */
+export const isReading = (): boolean => askedFor !== null;
 
 /**
  * Whether the player has already asked for another campaign than `id`, which is
@@ -52,15 +71,25 @@ export const isOpeningAnother = (id: string): boolean =>
   askedFor !== null && askedFor !== id;
 
 /**
- * Whether nothing else was asked for since this call. The read under way then
- * may still arrive, and the open campaign may be read again.
+ * The player asks for `id`, which opens after a wait: true until they ask for
+ * another campaign. Only the read already under way may still arrive first.
  */
-export function whileLastAsked(): () => boolean {
-  const reading = askedFor;
-  const isHere = whileOpen(reading ?? undefined);
-  return () =>
-    isHere() &&
-    (askedFor === null || askedFor === reading || askedFor === openedId);
+export function whileWanted(id: string): () => boolean {
+  noteWanted(id);
+  const asked = turn;
+  const isHere = whileOpen(askedFor ?? undefined);
+  return () => asked === turn && isHere();
+}
+
+/**
+ * The player starts something in the open campaign `id`: true for this visit,
+ * until they ask for another campaign, also if that one does not open.
+ */
+export function whileStaying(id: string): () => boolean {
+  noteWanted(id);
+  const asked = turn;
+  const isHere = whileOpen();
+  return () => asked === turn && isHere() && !isOpeningAnother(id);
 }
 
 /** Why something asked for in a campaign was not done after it was left. */

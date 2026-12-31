@@ -31,7 +31,10 @@ import {
   installedGuestRecord,
 } from '@/stores/campaign/guestRecordDue';
 import { deliverDueUnits } from '@/stores/campaign/unitDeliveryActions';
-import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import {
+  stopOpeningAnother,
+  useCampaignPersistenceStore,
+} from '@/stores/campaign/useCampaignPersistenceStore';
 import {
   useCampaignStore,
   useCampaignStore as getCampaignStore,
@@ -256,6 +259,7 @@ export function useCampaignRouteLoader({
       baseVersion === 0 &&
       rehydratedCampaignId === campaign.id;
     if (routeMatches && !guestNeedsServerRefresh && !cacheNeedsValidation) {
+      stopOpeningAnother(routeCampaignId);
       // Navigating to a campaign that needs no load still ends the last
       // request. Returning to a guest on this mounted page must read again.
       if (requestedCampaignId && requestedCampaignId !== routeCampaignId)
