@@ -78,3 +78,27 @@ describe('the encounter map board', () => {
     expect(saved).toEqual(START);
   });
 });
+
+describe('the encounter map', () => {
+  it('is drawn for the mission and Hidden Information of the battle', () => {
+    render(
+      <MapConfigEditor
+        mapConfig={{
+          ...START,
+          radius: 6,
+          terrain: TerrainPreset.Rough,
+          hiddenInformation: 'exact',
+        }}
+        mission={{ kind: 'convoy', attacker: 'player' }}
+        showMap
+        onChange={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId('legend-terrain-road')).toBeTruthy();
+    const rows = screen
+      .getAllByTestId('start-mark-player')
+      .map((mark) => mark.dataset.row);
+    // Radius 6: the convoy alone would start on row 5.
+    expect(new Set(rows)).toEqual(new Set(['6']));
+  });
+});

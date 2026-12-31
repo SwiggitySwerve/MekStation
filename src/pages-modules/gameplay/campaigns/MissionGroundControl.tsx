@@ -7,6 +7,7 @@ import { Notice, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { isCrowded } from '@/lib/campaign/encounter/buildEncounterFromScenario';
 import { TerrainPreset } from '@/types/encounter';
+import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { plural } from '@/utils/formatting/plural';
 import { titleWords } from '@/utils/formatting/titleWords';
 import { boardWords } from '@/utils/gameplay/terrainSummary';
@@ -26,7 +27,8 @@ export function MissionGroundControl({
   own,
   map,
   mission,
-  playerUnits,
+  hidden,
+  units,
   disabled,
   onChange,
 }: {
@@ -37,8 +39,10 @@ export function MissionGroundControl({
   readonly map: IMapConfiguration;
   /** What the battle is about; a convoy has a road on the map. */
   readonly mission?: EncounterMission;
-  /** Units the players send, 0 until all have picked. */
-  readonly playerUnits: number;
+  /** The Hidden Information chosen for the mission; empty for off. */
+  readonly hidden?: string;
+  /** `unitsOnMap`; only the employer's until all players have picked. */
+  readonly units: number;
   readonly disabled: boolean;
   /** `null` returns to the mission's own ground. */
   readonly onChange: (ground: MissionGround | null) => void;
@@ -86,6 +90,8 @@ export function MissionGroundControl({
             mapNumber={map.mapNumber}
             board={map.board}
             mission={mission}
+            hiddenInformation={FOG_DETAILS.find((detail) => detail === hidden)}
+            serverStarts="sides"
             onNewMap={(mapNumber) =>
               onChange({ terrain: map.terrain, mapNumber })
             }
@@ -93,9 +99,9 @@ export function MissionGroundControl({
           />
         </div>
       </Disclosure>
-      {board && isCrowded(board.radius, playerUnits) && (
+      {board && isCrowded(board.radius, units) && (
         <Notice tone="warning" className="max-w-xl">
-          This board is small for the {plural(playerUnits, 'unit')} you send.
+          This board is small for the {plural(units, 'unit')} on your side.
         </Notice>
       )}
     </>
