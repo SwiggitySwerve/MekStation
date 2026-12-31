@@ -16,7 +16,6 @@ import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
-import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
   campaignRecordRow,
   saveCampaign,
@@ -27,8 +26,10 @@ import {
   readRuleReceipt,
   storedRuleCommandIds,
 } from '@/services/campaignPersistence/CampaignRuleReceipts';
-import { hasSoloBinding } from '@/services/campaignPersistence/SoloCampaignStore';
-import { tableExists } from '@/services/persistence/sqliteSchema';
+import {
+  hasCampaignRecord,
+  hasStoredCampaignTrace,
+} from '@/services/campaignPersistence/campaignTraces';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { setHouseRulesSchema } from '@/types/campaign/SoloCampaign';
 import {
@@ -107,21 +108,6 @@ export function wasCreatedByWrite(
   );
 }
 
-/** Whether `table` exists and has a row whose `column` names this campaign. */
-function names(
-  db: Database.Database,
-  table: string,
-  column: string,
-  campaignId: string,
-): boolean {
-  return (
-    tableExists(db, table) &&
-    !!db
-      .prepare(`SELECT 1 FROM ${table} WHERE ${column} = ? LIMIT 1`)
-      .get(campaignId)
-  );
-}
-
 /**
  * No record, authority marker, journal event (on any branch), solo binding,
  * rule receipt or rule migration decision has ever named this id. Deleting
@@ -132,12 +118,9 @@ export function isUnestablishedCampaign(
   campaignId: string,
 ): boolean {
   return (
-    !names(db, 'campaigns', 'id', campaignId) &&
-    readCampaignMigrationMarker(campaignId, db).kind === 'not_found' &&
-    !hasJournalStream(db, campaignStreamRef(campaignId)) &&
-    !hasSoloBinding(db, campaignId) &&
-    !names(db, 'solo_rule_receipts', 'campaign_id', campaignId) &&
-    !names(db, 'campaign_battle_rule_migrations', 'campaignId', campaignId)
+    !hasCampaignRecord(db, campaignId) &&
+    !hasStoredCampaignTrace(db, campaignId) &&
+    !hasJournalStream(db, campaignStreamRef(campaignId))
   );
 }
 

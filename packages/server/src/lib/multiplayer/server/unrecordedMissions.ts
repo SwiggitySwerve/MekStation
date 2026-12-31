@@ -9,6 +9,7 @@ import type Database from 'better-sqlite3';
 import { campaignStreamRef } from '@/lib/campaign/sync/campaignBranchRule';
 import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
+import { hasCampaignRecord } from '@/services/campaignPersistence/campaignTraces';
 
 import { hasGameEndedSql } from './DurableMatchStore.replays';
 
@@ -27,8 +28,6 @@ const CLOSED_MISSIONS_SQL = `
 const HAS_ENDING_SQL = `
   SELECT 1 FROM mp_matches AS m WHERE m.match_id = ? AND ${hasGameEndedSql('m')}
 `;
-
-const CAMPAIGN_EXISTS_SQL = 'SELECT 1 FROM campaigns WHERE id = ?';
 
 const COUNTED_BATTLES_SQL = `
   SELECT value FROM campaigns, json_each(campaigns.payload, '$.body.processedBattleIds')
@@ -66,7 +65,7 @@ export function listUnrecordedMissions(
       read.kind === 'ok' &&
       read.marker.state === 'journal' &&
       // A deleted campaign leaves its marker behind.
-      main.prepare(CAMPAIGN_EXISTS_SQL).get(campaignId) !== undefined
+      hasCampaignRecord(main, campaignId)
         ? new Set(main.prepare(COUNTED_BATTLES_SQL).pluck().all(campaignId))
         : null;
     countedBattles.set(campaignId, counted);

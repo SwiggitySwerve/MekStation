@@ -19,6 +19,7 @@ import {
   writeCampaignSessionActiveBranch,
   writeCampaignSessionReadinessRevision,
 } from '@/services/campaignPersistence/CampaignSessionStateStore';
+import { isDeletedCampaign } from '@/services/campaignPersistence/campaignTraces';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { parseCampaignCoopSnapshot } from '@/types/campaign/campaignCoopSnapshot';
 
@@ -47,6 +48,13 @@ import {
 } from './getDefaultMatchStore';
 
 const MAX_RECONCILED_BATTLE_IDS = 2048;
+
+/** The campaign was stored here and has been deleted, so it has no host. */
+class CampaignDeletedError extends Error {
+  constructor() {
+    super('This campaign was deleted, so it cannot be hosted.');
+  }
+}
 
 /** How long a session with nobody connected stays in memory. */
 export const IDLE_SESSION_MS = 30 * 60 * 1000;
@@ -391,6 +399,13 @@ export class CampaignHostRegistry {
       }
       return existing;
     }
+    // Asked in the turn: a delete can have had the one before. A campaign that
+    // was never stored here is hosted all the same, from `snapshot.state`.
+    if (
+      sqliteReady() &&
+      isDeletedCampaign(getSQLiteService().getDatabase(), snapshot.campaignId)
+    )
+      throw new CampaignDeletedError();
 
     // The environment decides which log this campaign writes to, and it
     // says which one it picked. A process that promised durability and
@@ -542,7 +557,12 @@ export class CampaignHostRegistry {
       // Rebuilt, not created: this path runs when the entry was already
       // gone - a restart, or an eviction - and nobody is connected to it.
       { rebuilt: true },
-    );
+    ).catch((error: unknown) => {
+      // Like a match nobody knows. A retry asks again.
+      if (error instanceof CampaignDeletedError) return null;
+      throw error;
+    });
+    if (!entry) return null;
     // A server that stopped right after a battle ended has not put it on the
     // campaign yet. Loaded on demand: settlement asks this registry back.
     const { settleSessionMissions } = await import('./coopBattleSettlement');
