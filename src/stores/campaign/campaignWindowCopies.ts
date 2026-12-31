@@ -489,11 +489,12 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
         const copy = { ...value, state: storedCopy(state, held?.value.state) };
         const id = state.campaign?.id ?? null;
         const publish = keepUnsavedCopies(id, writer, copy.state);
-        // A roster from a different window's unconfirmed trade does not
-        // belong to this edit, even when it names the same campaign.
+        // A different writer's roster can be wrong even for the same campaign.
+        // Retry until this window publishes both keys. Putting the other copy
+        // aside clears its unsaved flag even if our roster write then fails.
         if (
+          publish &&
           foreign &&
-          writer.unsaved === null &&
           writer.campaignId === id &&
           id &&
           heldRoster &&

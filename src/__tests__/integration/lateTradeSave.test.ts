@@ -40,6 +40,7 @@ import {
   readCampaign,
   saveCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import {
   openWindow,
@@ -189,6 +190,27 @@ const trades = {
     ),
   purchase: () => buyUnit('umo-1'),
 };
+
+/** Refuse just this storage key, leaving all other reads and writes real. */
+function rejectStorageWrites(target: string, once = false) {
+  const write = Storage.prototype.setItem;
+  let failed = false;
+  const spy = jest
+    .spyOn(Storage.prototype, 'setItem')
+    .mockImplementation(function (this: Storage, key, value) {
+      if (key === target && (!once || !failed)) {
+        failed = true;
+        throw new DOMException('full', 'QuotaExceededError');
+      }
+      write.call(this, key, value);
+    });
+  return {
+    mockRestore() {
+      spy.mockRestore();
+      expect(failed).toBe(true);
+    },
+  };
+}
 
 const onPage = (window?: ReturnType<typeof openWindow>) => {
   const campaign = window ? window.campaign.getState().campaign! : live();
@@ -1617,14 +1639,7 @@ describe('a failed host edit after a trade the server has not decided', () => {
     it('refuses the delivery when the older copy has no room', async () => {
       await onReopened(async (link) => {
         const { next, id, page, saves } = link;
-        const set = Storage.prototype.setItem;
-        const full = jest
-          .spyOn(Storage.prototype, 'setItem')
-          .mockImplementation(function (this: Storage, key, value) {
-            if (key === `unsaved-campaign-${id}`)
-              throw new DOMException('full', 'QuotaExceededError');
-            set.call(this, key, value);
-          });
+        const full = rejectStorageWrites(`unsaved-campaign-${id}`);
         const sent = saves.length;
         try {
           await deliver(next);
@@ -1669,16 +1684,23 @@ describe('a failed host edit after a trade the server has not decided', () => {
     }
 
     /** Starts the delivery and stops at the question whether it was stored. */
-    async function startDelivery(line: Partial<ILine>, get = campaignStore) {
+    async function startDelivery(
+      line: Partial<ILine>,
+      get = campaignStore,
+      outcome: 'saved' | 'refused' | 'pending' = 'pending',
+    ) {
       const asked = Promise.withResolvers<void>();
       const answer = Promise.withResolvers<void>();
-      line.patch = async () => {
+      const method = outcome === 'saved' ? 'put' : 'patch';
+      const before = line[method];
+      line[method] = async (send) => {
         asked.resolve();
         await answer.promise;
-        return busy();
+        return outcome === 'pending' ? busy() : send();
       };
       const delivery = deliverDueUnits(get().getState);
       await asked.promise;
+      line[method] = before;
       return async () => {
         answer.resolve();
         await delivery;
@@ -1795,6 +1817,74 @@ describe('a failed host edit after a trade the server has not decided', () => {
           other.close();
           await finish();
         }
+      },
+    );
+
+    it.each([
+      ['saved', true, false],
+      ['pending', true, false],
+      ['refused', true, false],
+      ['saved', false, false],
+      ['pending', false, false],
+      ['refused', false, false],
+      ['saved', true, true],
+      ['saved', false, true],
+    ] as const)(
+      'keeps the matching roster after a %s delivery, a later edit and a crash (earlier order: %s, first roster write fails: %s)',
+      async (outcome, ordered, full) => {
+        await campaignWithDueUnit(false);
+        const { id } = live();
+        const other = openWindow();
+        await other.open(id);
+        const { line } = connect({ put: busy, patch: busy });
+        if (ordered) {
+          await trades.order();
+          await rename('Edit');
+        }
+        const before = onPage();
+        expect(before.orders).toHaveLength(ordered ? 1 : 0);
+        const finish = await startDelivery(line, campaignStore, outcome);
+        try {
+          await other.campaign
+            .getState()
+            .updateCampaign({ name: 'Window two' });
+        } finally {
+          const rejected = full
+            ? rejectStorageWrites(CAMPAIGN_ROSTER_STORE_NAME, true)
+            : null;
+          try {
+            await finish();
+          } finally {
+            other.close();
+            rejected?.mockRestore();
+          }
+        }
+        const expected = {
+          ...before,
+          units: outcome === 'refused' ? [] : ['due-1'],
+        };
+        expect(onPage()).toEqual(expected);
+        if (outcome === 'saved') expect(onServer()).toEqual(expected);
+        await rename('Later');
+        crash();
+        line.put = line.patch = (send) => send();
+        await reopened(id, async (page) => {
+          expect(page.campaign.getState().campaign?.name).toBe('Later');
+          expect(onPage(page)).toEqual(expected);
+          expect((await page.save()).status).toBe('saved');
+          expect(onServer()).toEqual(expected);
+          const due =
+            row().body.unitDeliveries?.map(({ unitId }) => unitId) ?? [];
+          expect([...onServer().units, ...due]).toEqual(['due-1']);
+        });
+        await reopened(id, async (page) => {
+          expect(page.campaign.getState().campaign).toMatchObject({
+            name: 'Window two',
+            unitDeliveries: [{ unitId: 'due-1' }],
+          });
+          expect(onPage(page).units).toEqual([]);
+          expect(status(page).saveState).toBe('conflict');
+        });
       },
     );
 
@@ -2088,14 +2178,7 @@ describe('a failed host edit after a trade the server has not decided', () => {
 
     it('refuses the delivery when the order has no room beside it', async () => {
       const { line, id, saves, page: order } = await keptOrder();
-      const set = Storage.prototype.setItem;
-      const full = jest
-        .spyOn(Storage.prototype, 'setItem')
-        .mockImplementation(function (this: Storage, key, value) {
-          if (key === `unsaved-campaign-${id}`)
-            throw new DOMException('full', 'QuotaExceededError');
-          set.call(this, key, value);
-        });
+      const full = rejectStorageWrites(`unsaved-campaign-${id}`);
       const sent = saves.length;
       try {
         await deliverDueUnits(campaignStore().getState);
