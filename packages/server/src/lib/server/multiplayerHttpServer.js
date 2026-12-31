@@ -143,6 +143,8 @@ const HOME_DOOR_PORT = 3816;
 // Shorter than the ten seconds a container has before it is killed.
 const STOP_LIMIT_MS = 5000;
 const CLOSE_SERVICE_RESTART = 1012;
+/** How long a stop waits for one client to take what was sent to it. */
+const CLOSE_LIMIT_MS = 30_000;
 // How long nobody must have asked for anything before the server loads the unit
 // list by itself, and when it does so even if the requests never pause.
 const QUIET_MS = 500;
@@ -225,6 +227,7 @@ function sendTerminalSocketFrame(ws, matchId, code, reason, closeCode = 1011) {
         code,
         reason,
       }),
+      { compress: false },
     );
     ws.send(
       JSON.stringify({
@@ -234,6 +237,7 @@ function sendTerminalSocketFrame(ws, matchId, code, reason, closeCode = 1011) {
         code,
         reason,
       }),
+      { compress: false },
     );
   } catch {
     // Socket may already be half-closed.
@@ -447,7 +451,15 @@ async function startMultiplayerHttpServer({
   const { WebSocketServer } = require('ws');
   const wss = new WebSocketServer({
     noServer: true,
-    perMessageDeflate: false,
+    // For the replay of a long battle over a slow network. Without context
+    // takeover no message tells anything of another by its length. Senders keep
+    // the rest plain: see `IMatchSocket.send`.
+    perMessageDeflate: {
+      serverNoContextTakeover: true,
+      clientNoContextTakeover: true,
+      concurrencyLimit: 2,
+      zlibDeflateOptions: { level: 3 },
+    },
     maxPayload: WS_MAX_PAYLOAD_BYTES,
     // Echo ONLY the version marker. Selecting the credential
     // subprotocol would put the token straight back into a response
@@ -593,8 +605,19 @@ async function startMultiplayerHttpServer({
         // the player the close code.
         ws.removeAllListeners('message');
         ws.resume();
-        ws.close(CLOSE_SERVICE_RESTART, 'server-restart');
-        return new Promise((done) => ws._socket.end(() => done()));
+        // The ping and the close code are sent after what still waits to be
+        // compressed. Ending the connection before that would drop it all. A
+        // connection that is closing or broken refuses the ping. It can be
+        // ended at once if its close code is sent. `ws` has no time limit for a
+        // client that ended its half and stopped reading.
+        return new Promise((done) => {
+          ws.once('close', () => done());
+          setTimeout(() => ws.terminate(), CLOSE_LIMIT_MS).unref();
+          ws.ping('', (error) => {
+            if (!error || ws._closeFrameSent) ws._socket.end(() => done());
+          });
+          ws.close(CLOSE_SERVICE_RESTART, 'server-restart');
+        });
       }),
     );
     clearTimeout(limit);

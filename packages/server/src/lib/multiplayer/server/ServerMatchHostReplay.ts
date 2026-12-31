@@ -62,6 +62,7 @@ import {
   type FogFrames,
 } from './fogFrames';
 import {
+  hidesInformation,
   peerChannelRefusal,
   refuseFogSocket,
   FOG_REFUSAL,
@@ -82,7 +83,11 @@ export interface IServerMatchHostReplayContext {
   readonly matchId: string;
   readonly store: IMatchStore;
   readonly session: InteractiveSession;
-  readonly safeSend: (socket: IMatchSocket, message: IServerMessage) => void;
+  readonly safeSend: (
+    socket: IMatchSocket,
+    message: IServerMessage,
+    compress?: boolean,
+  ) => void;
   /** Lifts a peer pause; true when it broadcast a pause transition. */
   readonly maybeResume: () => boolean;
   /** M-H3: the current pause snapshot, or null when the match runs. */
@@ -196,8 +201,12 @@ export async function sendReplay(
           }
         : start,
     );
+    const open = await openEvents(ctx, viewer, frames, audienceContext);
     for (const chunk of outbound.chunks) {
-      ctx.safeSend(socket, chunk);
+      const compress =
+        chunk.kind === 'ReplayChunk' &&
+        chunk.events.every((event) => open.has(JSON.stringify(event)));
+      ctx.safeSend(socket, chunk, compress);
     }
     ctx.safeSend(socket, outbound.end);
     return true;
@@ -208,6 +217,35 @@ export async function sendReplay(
   }
   ctx.safeSend(socket, frames.end);
   return true;
+}
+
+/**
+ * The events a player who owns nothing would be sent too, word for word. Only
+ * what consists of these may be compressed: the compressed length of a part
+ * with an order still secret to the others can betray it. None in a match with
+ * hidden information, and none for a game master, who is shown more.
+ */
+async function openEvents(
+  ctx: IServerMatchHostReplayContext,
+  viewer: IAuthorizedViewer,
+  frames: IReplayStreamFrames,
+  audience: Awaited<ReturnType<typeof sealedChoiceAudienceContext>>,
+): Promise<ReadonlySet<string>> {
+  const { config } = await ctx.store.getMatchMeta(ctx.matchId);
+  if (viewer.role === 'gm' || hidesInformation(config)) return new Set();
+  const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardReplayFrames(
+    viewer,
+    frames,
+    { ...audience, isActorOwnedByViewer: () => false, mineReader: undefined },
+  );
+  if (guarded.kind === 'failure') return new Set();
+  return new Set(
+    guarded.frames.chunks.flatMap((chunk) =>
+      chunk.kind === 'ReplayChunk'
+        ? chunk.events.map((event) => JSON.stringify(event))
+        : [],
+    ),
+  );
 }
 
 /**
