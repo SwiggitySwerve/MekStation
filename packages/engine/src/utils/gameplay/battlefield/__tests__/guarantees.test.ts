@@ -146,7 +146,7 @@ describe('guaranteeFaults', () => {
     );
     expect(guaranteeFaults(blocked, 8)).toContainEqual({
       guarantee: 'start_room',
-      text: 'The south side has 2 of 12 start hexes for walkers.',
+      text: 'Your side has 2 of 12 start hexes for walkers.',
     });
   });
 
@@ -169,7 +169,7 @@ describe('guaranteeFaults', () => {
       // Hovercraft start on water.
       ['walkers', 'tracks', 'wheels'].map((who) => ({
         guarantee: 'start_room',
-        text: `The south side has 9 of 12 start hexes for ${who}.`,
+        text: `Your side has 9 of 12 start hexes for ${who}.`,
       })),
     );
   });
@@ -178,7 +178,7 @@ describe('guaranteeFaults', () => {
     const edge = mapOf(5, (q, r) => (r === -5 && q > 2 ? water(2) : undefined));
     expect(guaranteeFaults(edge, 5)).toContainEqual({
       guarantee: 'start_room',
-      text: 'The north side has 3 of 4 start hexes for wheels.',
+      text: "The enemy's side has 3 of 4 start hexes for wheels.",
     });
   });
 
@@ -199,7 +199,7 @@ describe('guaranteeFaults', () => {
     const short = (of: string, ...who: string[]) =>
       who.map((name) => ({
         guarantee: 'start_room',
-        text: `The south side has ${of} start hexes for ${name}.`,
+        text: `Your side has ${of} start hexes for ${name}.`,
       }));
 
     it('is content with flat ground on the edge of radius 8', () => {
@@ -225,7 +225,7 @@ describe('guaranteeFaults', () => {
       // Row 4 has 7 hexes; with row 5 flooded only they can be dry.
       expect(namesOf(dry(7), 5, rows)).toContain('start_room');
       expect(guaranteeFaults(dry(7), 5, rows)[0]!.text).toBe(
-        'The south side has 7 of 8 start hexes for walkers.',
+        'Your side has 7 of 8 start hexes for walkers.',
       );
       const eight = dry(7).map((hex) =>
         hex.coordinate.r === 5 && hex.coordinate.q === -5

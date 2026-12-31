@@ -3,7 +3,7 @@
  * number, and what `children` adds. On a narrow screen they fold to one line.
  * The recipe is the state; every choice hands on a new one.
  */
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 
 import type {
   BattlefieldRadius,
@@ -41,6 +41,8 @@ const SIZES: readonly { radius: BattlefieldRadius; label: string }[] = [
   { radius: 5, label: 'Tiny' },
 ];
 const LARGEST_SEED = 0xffffffff;
+/** How long the copy icon stays a tick. */
+const COPIED_MS = 2000;
 
 interface ILevels {
   readonly woods?: SiteLevel;
@@ -103,19 +105,29 @@ function LevelSelect({
   );
 }
 
-/** The settings in one line, e.g. "Valley, River, Small, Usual". */
+/**
+ * The settings in one line, e.g. "Valley, River, Small, More Woods". A usual
+ * level is left out.
+ */
 function summaryOf(
   { site, radius }: IBattlefieldRecipe,
   { woods, hills }: ILevels,
 ): string {
-  const word = (level?: SiteLevel) => (level ? titleWords(level) : 'From Code');
+  const levels =
+    woods || hills
+      ? [
+          { name: 'Woods', level: woods },
+          { name: 'Hills', level: hills },
+        ].flatMap(({ name, level }) => {
+          if (!level) return [`${name} From Code`];
+          return level === 'usual' ? [] : [`${titleWords(level)} ${name}`];
+        })
+      : ['From Code'];
   return [
     titleWords(site.landform),
     titleWords(site.water),
     SIZES.find((size) => size.radius === radius)?.label,
-    ...(woods === hills
-      ? [word(woods)]
-      : [`Woods ${word(woods)}`, `Hills ${word(hills)}`]),
+    ...levels,
   ].join(', ');
 }
 
@@ -189,10 +201,15 @@ export function GeneratedMapForm({
   const [typed, setTyped] = useState<{ text: string; of: number }>();
   const hintId = useId();
   const [using, setUsing] = useState(false);
-  /** The code last copied; "Copied" shows while it is the map's code. */
+  /** The code just copied; the tick shows while it is the map's code. */
   const [copied, setCopied] = useState('');
   const [open, setOpen] = useState(false);
   const [byHand, setByHand] = useState<string>();
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(''), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copied]);
 
   const change = (next: Partial<IBattlefieldRecipe>, typing?: boolean) => {
     onChange({ ...recipe, ...next }, typing);
@@ -335,7 +352,7 @@ export function GeneratedMapForm({
           {/* Level with the field, under its label. */}
           <div className="mt-6 flex items-center gap-2">
             <IconButton
-              icon="copy"
+              icon={copied === recipeText(recipe) ? 'check' : 'copy'}
               label="Copy Map Code"
               onClick={() => void copy()}
             />
@@ -345,7 +362,7 @@ export function GeneratedMapForm({
                 { label: 'Use Map Code', onSelect: () => setUsing(true) },
               ]}
             />
-            <span role="status" className="text-text-theme-secondary text-sm">
+            <span role="status" className="sr-only">
               {copied === recipeText(recipe) ? 'Copied' : ''}
             </span>
           </div>

@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React, { useState } from 'react';
 
 import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
@@ -105,7 +105,7 @@ it('says what the map number gives', () => {
 it('folds the settings on a narrow screen to one line', () => {
   render(<Form />);
   const line = screen.getByRole('button', {
-    name: 'Valley, River, Small, Usual',
+    name: 'Valley, River, Small',
   });
   const fields = () => screen.getByTestId('map-settings');
   expect(line).toHaveClass('@2xl:hidden');
@@ -115,9 +115,14 @@ it('folds the settings on a narrow screen to one line', () => {
   expect(line).toHaveAttribute('aria-expanded', 'true');
   expect(fields()).not.toHaveClass('hidden');
   choose('Woods', 'more');
+  expect(line).toHaveTextContent(/^Valley, River, Small, More Woods$/);
+  choose('Hills', 'more');
   expect(line).toHaveTextContent(
-    'Valley, River, Small, Woods More, Hills Usual',
+    /^Valley, River, Small, More Woods, More Hills$/,
   );
+  choose('Woods', 'less');
+  choose('Hills', 'usual');
+  expect(line).toHaveTextContent(/^Valley, River, Small, Less Woods$/);
 });
 
 it('shows a water that is the only one as text', () => {
@@ -227,6 +232,27 @@ it('copies the code of the map with the button beside its number', async () => {
   expect(await screen.findByText('Copied')).toBeInTheDocument();
   choose('Size', '12');
   expect(screen.queryByText('Copied')).toBeNull();
+});
+
+it('shows a tick in place of the copy icon for a moment', async () => {
+  jest.useFakeTimers();
+  Object.assign(navigator, { clipboard: { writeText: async () => {} } });
+  render(<Form />);
+  const icon = () =>
+    screen
+      .getByRole('button', { name: 'Copy Map Code' })
+      .querySelector('[data-icon-name]')!
+      .getAttribute('data-icon-name');
+  expect(icon()).toBe('copy');
+  await act(async () => copyCode());
+  expect(icon()).toBe('check');
+  // The word is for screen readers only, so nothing sticks out of the row.
+  expect(screen.getByRole('status')).toHaveClass('sr-only');
+  expect(screen.getByRole('status')).toHaveTextContent('Copied');
+  await act(() => jest.advanceTimersByTimeAsync(2000));
+  expect(icon()).toBe('copy');
+  expect(screen.getByRole('status')).toHaveTextContent('');
+  jest.useRealTimers();
 });
 
 it('keeps only Use Map Code in the menu', () => {
