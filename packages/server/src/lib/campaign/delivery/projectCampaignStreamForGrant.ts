@@ -54,7 +54,7 @@ import {
   campaignCommittedHouseRules,
   withCommittedHouseRules,
 } from '@/lib/campaign/sync/campaignPublicHouseRules';
-import { campaignBaselineReachesViewer } from '@/lib/campaign/sync/campaignViewerProjection';
+import { campaignEventReachesViewer } from '@/lib/campaign/sync/campaignViewerProjection';
 import {
   EVENT_JOURNAL_MAX_PAGE_SIZE,
   ROOT_EVENT_BRANCH_ID,
@@ -371,11 +371,6 @@ export async function projectCampaignStreamForGrant(
     // `campaignEvent` (the full contract, the remaining market) must be
     // unreachable from this path by construction, not by reviewer vigilance.
     const event = envelopeOf(stored);
-    if (!admits(event.scope)) {
-      unruled.push(event);
-      withheld = true;
-      continue;
-    }
     // A stored CampaignSnapshotPublished carries the FULL authoritative
     // state and `applyCampaignEvent` REPLACES state wholesale with it,
     // and genesis, checkpoint and migration baselines are all stamped
@@ -384,10 +379,7 @@ export async function projectCampaignStreamForGrant(
     // `gm` and `campaign` receives every baseline; a restricted grant
     // never receives a migration import and receives any other baseline
     // only while nothing withheld precedes it.
-    if (
-      event.type === 'CampaignSnapshotPublished' &&
-      !campaignBaselineReachesViewer(event, admits, withheld)
-    ) {
+    if (!campaignEventReachesViewer(event, admits, withheld)) {
       unruled.push(event);
       withheld = true;
       continue;

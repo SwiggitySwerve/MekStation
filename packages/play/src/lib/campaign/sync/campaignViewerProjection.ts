@@ -71,9 +71,8 @@ export const CAMPAIGN_MIGRATION_AUTHOR_ID = 'migration';
 /**
  * The baseline law: may a stored
  * full-state `CampaignSnapshotPublished` the viewer's scope already admits
- * be folded for them? Both projection arms ask this and only this - the
- * legacy session through `campaignViewerVisibleEvents`, the grant channel
- * in `projectCampaignStreamForGrant`.
+ * be folded for them? Both projection arms ask this and only this, through
+ * `campaignEventReachesViewer`.
  *
  * - A viewer admitted to both `gm` and `campaign` is entitled to the
  *   full authoritative state and receives every baseline.
@@ -102,6 +101,23 @@ export function campaignBaselineReachesViewer(
 }
 
 /**
+ * Whether one stored event reaches a viewer: its scope must be admitted, and
+ * a full-state baseline must pass `campaignBaselineReachesViewer`. A caller
+ * that gets `false` passes `withheldBefore` true for every later event.
+ */
+export function campaignEventReachesViewer(
+  event: ICampaignEvent,
+  admits: CampaignScopeAdmits,
+  withheldBefore: boolean,
+): boolean {
+  return (
+    admits(event.scope) &&
+    (event.type !== 'CampaignSnapshotPublished' ||
+      campaignBaselineReachesViewer(event, admits, withheldBefore))
+  );
+}
+
+/**
  * The visibility SET for one viewer, in stream order.
  *
  * 1. A fact whose scope the viewer is not admitted to is absent.
@@ -123,18 +139,11 @@ export function campaignViewerVisibleEvents(
   // full-state snapshot is no longer safe to fold for them.
   let withheld = false;
   for (const event of events) {
-    if (!admits(event.scope)) {
+    if (campaignEventReachesViewer(event, admits, withheld)) {
+      visible.push(event);
+    } else {
       withheld = true;
-      continue;
     }
-    if (
-      event.type === 'CampaignSnapshotPublished' &&
-      !campaignBaselineReachesViewer(event, admits, withheld)
-    ) {
-      withheld = true;
-      continue;
-    }
-    visible.push(event);
   }
   return Object.freeze(visible);
 }
