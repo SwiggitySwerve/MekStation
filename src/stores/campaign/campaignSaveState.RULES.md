@@ -432,7 +432,10 @@ that closes while the delivery is undecided can reopen the earlier order.
 If there is no space to keep it, leave the delivery due for a later attempt.
 
 The same holds for any unsaved solo copy. If another window needs the spare
-copy for its edits, leave the delivery due before changing the roster. If that
+copy for its edits, leave the delivery due before changing the roster, also
+when this window has no edits of its own. A hire or an order starts on a saved
+copy, so it needs no spare copy: it puts the other window's edits there and
+goes on. Its own unsaved marker is not an earlier edit. If the other
 window edits while the server is deciding, keep both windows' earlier edits.
 Each window writes its own roster when replacing the other's delivery or
 edit, including after the server answers or storage refused the first write.

@@ -1938,6 +1938,126 @@ describe('a failed host edit after a trade the server has not decided', () => {
       },
     );
 
+    /** A page without edits, and one whose campaign and roster edits wait. */
+    async function besideUnsavedWindow(
+      id: string,
+      where: string,
+      check: (
+        clean: ReturnType<typeof openWindow>,
+        edited: ReturnType<typeof onPage>,
+      ) => Promise<void>,
+    ) {
+      crash();
+      const setup = openWindow();
+      const elsewhere = setup.campaign
+        .getState()
+        .createCampaign('Elsewhere', 'mercenary');
+      setup.roster.getState().initRoster(elsewhere);
+      expect((await setup.save()).status).toBe('saved');
+      setup.close();
+      await reopened(id, async (clean) => {
+        const dirty = openWindow();
+        await dirty.open(id);
+        const { campaign, roster: units } = dirty;
+        await campaign.getState().updateCampaign({ name: 'Window one' });
+        units.getState().replaceUnitsForCampaign(id, [
+          {
+            unitId: 'edit-1',
+            unitRef: 'locust-lct-1v',
+            unitSource: 'canonical',
+            unitName: 'Locust',
+            chassisVariant: 'LCT-1V',
+            readiness: 'Ready',
+          },
+        ]);
+        const edited = onPage(dirty);
+        expect(edited.units).toEqual(['edit-1']);
+        dirty.close();
+        // A third page that opens another campaign leaves the edits aside.
+        if (where === 'aside') {
+          await reopened(elsewhere, async () =>
+            expect(aside(id)).toContain('edit-1'),
+          );
+        }
+        await check(clean, edited);
+      });
+    }
+
+    it.each(['shared', 'aside'])(
+      'leaves a unit due on a page without edits while another window needs the %s copy',
+      async (where) => {
+        await campaignWithDueUnit(false);
+        const { id } = live();
+        const { saves } = connect({});
+        await besideUnsavedWindow(id, where, async (clean, edited) => {
+          const before = onPage(clean);
+          const sent = saves.length;
+          await deliverDueUnits(clean.campaign.getState);
+          expect(saves).toHaveLength(sent);
+          expect(onPage(clean)).toEqual(before);
+          expect(status(clean).dirty).toBe(false);
+          expect(row().body.unitDeliveries).toMatchObject([
+            { unitId: 'due-1' },
+          ]);
+          await reopened(id, async (page) => {
+            expect(page.campaign.getState().campaign?.name).toBe('Window one');
+            expect(onPage(page)).toEqual(edited);
+            expect(status(page).dirty).toBe(true);
+          });
+        });
+      },
+    );
+
+    it.each([
+      ['saved', 'shared'],
+      ['saved', 'aside'],
+      ['refused', 'shared'],
+      ['undecided', 'shared'],
+    ])(
+      'charges one order, %s, on a page without edits and keeps the other window’s %s copy',
+      async (outcome, where) => {
+        await campaignWithDueUnit(false);
+        const { id } = live();
+        const { line, saves } = connect({});
+        await besideUnsavedWindow(id, where, async (clean, edited) => {
+          const before = onServer();
+          const sent = saves.length;
+          if (outcome === 'refused') line.put = badRequest;
+          if (outcome === 'undecided') line.put = line.patch = busy;
+          const placed = await clean.trade.saveTrade(() =>
+            clean.command.addAcquisitionRequest({
+              partName: 'Medium Laser',
+              quantity: 1,
+              availability: AvailabilityRating.C,
+              isConsumable: false,
+            }),
+          );
+          expect(saves.length).toBeGreaterThan(sent);
+          expect(placed.applied).toBe(outcome === 'saved');
+          if (outcome === 'saved') {
+            expect(onServer().ledger).toHaveLength(1);
+            expect(onServer().orders).toHaveLength(1);
+            expect(onPage(clean)).toEqual(onServer());
+          } else expect(onServer()).toEqual(before);
+          clean.close();
+          line.put = line.patch = (send) => send();
+          const server = onServer();
+          const seen: (ReturnType<typeof onPage> & { name?: string })[] = [];
+          for (const _ of [1, 2])
+            await reopened(id, async (page) => {
+              seen.push({
+                name: page.campaign.getState().campaign?.name,
+                ...onPage(page),
+              });
+              if (status(page).dirty && seen.at(-1)?.name !== 'Window one')
+                await page.save();
+            });
+          expect(seen).toContainEqual({ name: 'Window one', ...edited });
+          expect(onServer()).toEqual(server);
+        });
+      },
+    );
+
     it.each([1, 2])(
       'keeps a new edit if an older page saves after %i interrupted deliveries',
       async (attempts) => {
