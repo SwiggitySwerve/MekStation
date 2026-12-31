@@ -14,7 +14,7 @@ import { TerrainPreset } from '@/types/encounter';
 import { TerrainType, type IHexTerrain } from '@/types/gameplay/TerrainTypes';
 import { itemAt } from '@/utils/indexed';
 
-import { PLAYER_DEPLOY_ROW } from './deployRows';
+import { startRowOf } from './deployRows';
 import { coordToKey, hexNeighbors } from './hexMath';
 import { terrainStringFromFeatures } from './terrainEncoding';
 import {
@@ -82,7 +82,7 @@ const ROW_HEIGHT = 0.866;
 
 /** The two rows the sides deploy on, or the edges of a smaller board. */
 const isStartRow = ({ r }: IHexCoordinate, radius: number) =>
-  Math.abs(r) === Math.min(PLAYER_DEPLOY_ROW, radius);
+  Math.abs(r) === startRowOf('player', radius);
 
 /** The three straight roads through the middle of a town. */
 const isTownRoad = ({ q, r }: IHexCoordinate) =>

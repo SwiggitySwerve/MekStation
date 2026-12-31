@@ -10,7 +10,7 @@ import {
   type ITerrainFeature,
   TerrainType,
 } from '@/types/gameplay/TerrainTypes';
-import { PLAYER_DEPLOY_ROW } from '@/utils/gameplay/deployRows';
+import { startRowOf } from '@/utils/gameplay/deployRows';
 
 import { type IBattlefieldBoard, boardOf } from './board';
 
@@ -133,19 +133,15 @@ export function parts(
   return out;
 }
 
-/** The row the sides start on, or the edge of a smaller board. */
-const startRow = (board: IBattlefieldBoard) =>
-  Math.min(PLAYER_DEPLOY_ROW, board.radius);
-
 /** A hex of a start row: of both with `side` 0, else of the row at `side` 1 or -1. */
 export const isStart = (
   board: IBattlefieldBoard,
   i: number,
   side = 0,
-): boolean =>
-  side === 0
-    ? Math.abs(board.r[i]!) === startRow(board)
-    : board.r[i] === side * startRow(board);
+): boolean => {
+  const row = startRowOf('player', board.radius);
+  return side === 0 ? Math.abs(board.r[i]!) === row : board.r[i] === side * row;
+};
 
 /**
  * What lies on a hex. Water, with its ice, hides ground and trees. Built
