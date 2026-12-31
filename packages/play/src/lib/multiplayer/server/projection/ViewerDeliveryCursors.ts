@@ -86,6 +86,13 @@ export class ViewerDeliveryCursors {
    */
   private readonly unsaved = new Set<string>();
 
+  /**
+   * Viewers whose earlier numbers a restart did not find again or cannot use;
+   * `null` stands for all. They are numbered anew under the same stream name,
+   * so a number one of their tabs comes back with may name another event now.
+   */
+  private readonly lostNumbers = new Set<string | null>();
+
   /** Names the numbering `startAgain` began for everyone. */
   private restartMark: string | undefined;
 
@@ -133,7 +140,8 @@ export class ViewerDeliveryCursors {
   /**
    * Replace in-memory records from durable rows. A player whose
    * delivery sequences are not 0..n-1 is skipped: a hole would shift
-   * later cursors, so no record (full replay) is the safe answer.
+   * later cursors, so no record (full replay) is the safe answer, and
+   * their numbers count as lost.
    */
   loadFromRecords(records: readonly ViewerDeliveryRecordSlot[]): void {
     const byPlayer = new Map<string, ViewerDeliveryRecordSlot[]>();
@@ -144,12 +152,25 @@ export class ViewerDeliveryCursors {
     }
     for (const [playerId, entries] of Array.from(byPlayer.entries())) {
       entries.sort((a, b) => a.deliverySequence - b.deliverySequence);
-      if (!isContiguousFromZero(entries)) continue;
+      if (!isContiguousFromZero(entries)) {
+        this.loseNumbers(playerId);
+        continue;
+      }
       this.delivered.set(
         playerId,
         entries.map((entry) => entry.authoritySequence),
       );
     }
+  }
+
+  /** The earlier numbers of this viewer, or of everyone, are not known. */
+  loseNumbers(playerId: string | null): void {
+    this.lostNumbers.add(playerId);
+  }
+
+  /** Whether a number from before the restart cannot be trusted. */
+  hasLostNumbers(playerId: string): boolean {
+    return this.lostNumbers.has(playerId) || this.lostNumbers.has(null);
   }
 
   /**
@@ -334,6 +355,7 @@ export class ViewerDeliveryCursors {
    */
   discardAll(): void {
     this.restartMark = undefined;
+    this.lostNumbers.clear();
     this.unsaved.clear();
     this.delivered.clear();
     this.lastAcked.clear();

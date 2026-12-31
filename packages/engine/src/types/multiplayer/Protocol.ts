@@ -719,6 +719,18 @@ const HeartbeatSchema = z.object({
   matchId: matchIdSchema,
   ts: tsSchema,
 });
+/**
+ * A battle server also says what this ONE connection should hold: the highest
+ * delivery number handed to it, and which stream its player is entitled to.
+ * A frame lost on a live connection is otherwise noticed only with the next
+ * one, and after the last one there is none. Both facts are the viewer's own:
+ * they count no hidden event and no other connection, and they come at the
+ * fixed interval whatever happened. Absent on the campaign socket.
+ */
+const ServerHeartbeatSchema = HeartbeatSchema.extend({
+  deliverySequence: z.number().int().nonnegative().optional(),
+  streamGeneration: streamGenerationSchema.optional(),
+});
 
 const CampaignSyncRoleSchema = z.enum(['host', 'guest']);
 const CampaignParticipationChoiceSchema = z.enum(['deploy', 'command-hq']);
@@ -1515,7 +1527,7 @@ export const ServerMessageSchema = z.discriminatedUnion('kind', [
     result: OrderResultSchema,
     reason: z.string().optional(),
   }),
-  HeartbeatSchema,
+  ServerHeartbeatSchema,
   ErrorMessageSchema,
   CloseSchema,
   LobbyUpdatedSchema,

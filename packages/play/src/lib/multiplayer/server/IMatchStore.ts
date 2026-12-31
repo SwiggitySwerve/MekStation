@@ -278,6 +278,12 @@ export interface IMatchMeta {
   /** Private per-side number retained when the last vote is withdrawn. */
   readonly concessionNumbers?: Readonly<Record<string, number>>;
   /**
+   * Every delivery number of this match was given in the live order. Set when
+   * the match is created. Absent on matches from an app that also numbered in
+   * the order of the record: nobody can tell there which event a number names.
+   */
+  readonly numbersInLiveOrder?: true;
+  /**
    * Compare-and-swap token for metadata writes. Every `updateMatchMeta`,
    * `updateMatchMetaIf` and `closeMatch` bumps it; an event append does not.
    * Absent on rows written before it existed, which read as 0 (see
@@ -844,6 +850,12 @@ export interface IMatchStore
    * rewrites or synthesizes the receipt.
    */
   getLastCommandReceipt?(matchId: string): Promise<IMatchCommandReceipt | null>;
+
+  /** Receipts of the commands that end at `fromRevision` or later, in order. */
+  getCommandReceiptsFrom?(
+    matchId: string,
+    fromRevision: number,
+  ): Promise<readonly IMatchCommandReceipt[]>;
 
   /** Everybody with a command in the match as it stands, the server included; not its creator. */
   getCommandActors?(matchId: string): Promise<readonly string[]>;

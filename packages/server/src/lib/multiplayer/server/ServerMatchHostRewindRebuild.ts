@@ -83,6 +83,8 @@ const REBUILD_LEASE_OWNER = (): string => `rewind-rebuild:${process.pid}`;
 export interface IFoldedActivatedRewind {
   readonly session: IGameSession;
   readonly branchId: string;
+  /** This fold cut the store: the process died before a host was rebuilt. */
+  readonly cutTail: boolean;
 }
 
 /**
@@ -149,10 +151,18 @@ export async function tryFoldActivatedRewindBranch(
   // Move the store tail here, not in commit. 15.2 checkpoint law is
   // unchanged: an old-head checkpoint is already unattested by digest
   // against this activated prefix.
-  await supersedeActivatedTail(store, matchId, activated.throughRevision);
+  // A rewind always takes something back, and the cut drops the viewers'
+  // delivery rows in the same transaction. So a tail here means that the rows
+  // still number the superseded stream. Without one they number this branch
+  // and have to stay: players may come back with those numbers.
+  const cutTail =
+    (await store.getEvents(matchId, activated.throughRevision)).length > 0;
+  if (cutTail)
+    await supersedeActivatedTail(store, matchId, activated.throughRevision);
   return {
     session,
     branchId: activated.branchId,
+    cutTail,
   };
 }
 

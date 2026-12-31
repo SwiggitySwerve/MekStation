@@ -141,6 +141,23 @@ describe('ServerMatchBroadcaster backpressure', () => {
     expect(broadcaster.deliveredCursor(socket)).toBeUndefined();
   });
 
+  it.each([true, false])(
+    'holds back after a failed send only what is attached (%s)',
+    (attached) => {
+      const broadcaster = new ServerMatchBroadcaster();
+      const socket = {
+        ...bufferedSocket(0),
+        send() {
+          throw new Error('refused');
+        },
+      };
+      if (attached) broadcaster.register(socket);
+      broadcaster.safeSend(socket, eventFrame(3));
+      expect(broadcaster.isBehind(socket)).toBe(attached);
+      expect(broadcaster.deliveredCursor(socket)).toBeUndefined();
+    },
+  );
+
   it('does not advance the cursor on unsequenced frames', () => {
     const broadcaster = new ServerMatchBroadcaster();
     const socket = bufferedSocket(0);

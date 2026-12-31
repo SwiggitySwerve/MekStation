@@ -716,3 +716,88 @@ describe('from-zero replay of a late sealed declaration', () => {
     expect(acks[acks.length - 1]).toBe(7);
   });
 });
+
+describe('what a heartbeat says the page should hold', () => {
+  const GENERATION = 'a'.repeat(32);
+  const heartbeat = (says: object) => ({
+    kind: 'Heartbeat',
+    matchId: 'm1',
+    ts: nowIso(),
+    ...says,
+  });
+  const start = {
+    kind: 'ReplayStart',
+    matchId: 'm1',
+    ts: nowIso(),
+    fromSeq: 0,
+    totalEvents: 0,
+    streamGeneration: GENERATION,
+  };
+
+  /** Deliveries 0 and 1 of this generation arrived. */
+  function holdingTwo() {
+    const page = openJoiningClient();
+    const { inject } = page.sockets.last();
+    inject(start);
+    inject(replayEnd(0));
+    inject(eventFrame(0, 100));
+    inject(eventFrame(1, 101));
+    page.sentByClient.length = 0;
+    return { ...page, inject };
+  }
+
+  it.each([
+    ['more was sent', { deliverySequence: 2, streamGeneration: GENERATION }],
+    // A server that lost the numbers counts again under the same name.
+    ['less was sent', { deliverySequence: 0, streamGeneration: GENERATION }],
+    [
+      'it is another stream',
+      { deliverySequence: 1, streamGeneration: 'b'.repeat(32) },
+    ],
+    [
+      'nothing of another stream was sent',
+      { streamGeneration: 'b'.repeat(32) },
+    ],
+  ])('asks from its own position when %s', (_, says) => {
+    const { inject, sentByClient } = holdingTwo();
+    const asked = [1, 2, 3].map(() => {
+      inject(heartbeat(says));
+      return sessionJoins(sentByClient).length;
+    });
+    // The answer has until the next heartbeat; then the request was lost.
+    expect(asked).toEqual([1, 1, 2]);
+    expect(lastJoin(sentByClient)).toMatchObject({
+      deliveryCursor: 1,
+      streamGeneration: GENERATION,
+    });
+    // What it does not hold in full it does not confirm.
+    expect(sentByClient.map(({ kind }) => kind)).not.toContain('DeliveryAck');
+  });
+
+  it('confirms again before it answers when nothing is missing', () => {
+    const { inject, sentByClient } = holdingTwo();
+    inject(heartbeat({ deliverySequence: 1, streamGeneration: GENERATION }));
+    expect(sentByClient).toMatchObject([
+      { kind: 'DeliveryAck', deliverySequence: 1 },
+      { kind: 'Heartbeat' },
+    ]);
+  });
+
+  it('only answers a server that says nothing about it', () => {
+    const { inject, sentByClient } = holdingTwo();
+    inject(heartbeat({}));
+    expect(sentByClient.map(({ kind }) => kind)).toEqual(['Heartbeat']);
+  });
+
+  it('lets a replay that is under way finish', () => {
+    const { sockets, sentByClient } = openJoiningClient();
+    const { inject } = sockets.last();
+    const says = { deliverySequence: 0, streamGeneration: GENERATION };
+    inject(start);
+    inject(heartbeat(says));
+    inject(eventFrame(0, 100));
+    inject(replayEnd(100));
+    inject(heartbeat(says));
+    expect(sessionJoins(sentByClient)).toHaveLength(1);
+  });
+});

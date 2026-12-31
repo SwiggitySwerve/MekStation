@@ -50,7 +50,7 @@ import {
   matchesCommandRequest,
   reusesSupersededCommand,
 } from './matchCommandBatch';
-import { lobbyMatchMeta, metaRevision, patchMatchMeta } from './matchRoomCodes';
+import { metaRevision, newMatchMeta, patchMatchMeta } from './matchRoomCodes';
 
 export class InMemoryMatchStore
   extends InMemoryStoreCapabilityPorts
@@ -91,7 +91,7 @@ export class InMemoryMatchStore
       );
     }
     assertMatchCreateStatus(meta.status);
-    meta = deepFreeze(eventStorageCopy(lobbyMatchMeta(meta)));
+    meta = deepFreeze(eventStorageCopy(newMatchMeta(meta)));
     this.assertRoomCodeAvailable(meta);
     const sequences = new Set<number>();
     for (const event of initialEvents) {
@@ -261,6 +261,17 @@ export class InMemoryMatchStore
       }
     }
     return latest;
+  };
+
+  getCommandReceiptsFrom = async (
+    matchId: string,
+    fromRevision: number,
+  ): Promise<readonly IMatchCommandReceipt[]> => {
+    const rec = this.records.get(matchId);
+    if (!rec) throw new MatchNotFoundError(matchId);
+    return Array.from(rec.receipts.values())
+      .filter(({ lastRevision }) => lastRevision >= fromRevision)
+      .sort((left, right) => left.firstRevision - right.firstRevision);
   };
 
   getCommandActors = async (matchId: string): Promise<readonly string[]> => {

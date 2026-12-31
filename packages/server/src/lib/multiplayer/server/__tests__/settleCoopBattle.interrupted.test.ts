@@ -9,12 +9,10 @@ import assert from 'node:assert/strict';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
-import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 import { logger } from '@/utils/logger';
 
 import { getCampaignHostRegistry } from '../CampaignHostRegistry';
 import { getMatchHostRegistry, IDLE_BATTLE_MS } from '../MatchHostRegistry';
-import { decideCommandBatch } from '../ServerMatchHostDecision';
 import { MockWireSocket } from './campaignGrantChannel.test-helpers';
 import { openRouteFixture } from './coopMissionCreate.harness';
 import {
@@ -57,8 +55,11 @@ async function rehearse(matchId: string): Promise<readonly IGameEvent[]> {
   return events;
 }
 
-/** Saves this many pieces, then fails as a stopped server would. */
-function stopAfter(pieces: number): void {
+/**
+ * Saves this many pieces, then fails as a stopped server would. The last one
+ * is saved as an order of `lastActor`, if given.
+ */
+function stopAfter(pieces: number, lastActor?: string): void {
   const { store } = fixture;
   const append = store.appendCommandBatch;
   let saved = 0;
@@ -67,7 +68,12 @@ function stopAfter(pieces: number): void {
     .mockImplementation(async (id, batch) => {
       if (saved === pieces) throw new Error('the server stopped');
       saved += 1;
-      return append(id, batch);
+      return append(
+        id,
+        lastActor && saved === pieces
+          ? { ...batch, actorId: lastActor }
+          : batch,
+      );
     });
 }
 
@@ -171,37 +177,12 @@ it('can still be settled after the computer moved in the opened battle', async (
 it('is refused once somebody has played on', async () => {
   const { store, host } = fixture;
   const matchId = await launch(fixture);
-  const stopAndReopen = async (pieces: number) => {
-    stopAfter(pieces);
-    await settle(fixture, matchId);
-    jest.mocked(store.appendCommandBatch).mockRestore();
-    await restart(fixture);
-    const battle = await getMatchHostRegistry().getOrCreate(matchId);
-    assert.ok(battle);
-    return battle;
-  };
-  let running = await stopAndReopen(4);
-  // Whether somebody still has to act after a piece depends on the dice.
-  for (
-    let more = 0;
-    more < 20 && !canAdvancePhase(running.getSessionForTests());
-    more += 1
-  )
-    running = await stopAndReopen(1);
-  const session = running.getSessionForTests();
-  const { events, postStateDigest } = decideCommandBatch(
-    { getSession: () => session },
-    (battle) => battle.advancePhase(),
-    { randomSeed: 1, diceSeed: 1, playerUnits: [], opponentUnits: [] },
-  );
-  const played = await store.appendCommandBatch(matchId, {
-    commandId: 'played',
-    actorId: host.playerId,
-    expectedRevision: events[0].sequence,
-    events,
-    expectedPostStateDigest: postStateDigest,
-  });
-  assert.equal(played.kind, 'committed');
+  stopAfter(2, host.playerId);
+  await settle(fixture, matchId);
+  jest.mocked(store.appendCommandBatch).mockRestore();
+  await restart(fixture);
+  const running = await getMatchHostRegistry().getOrCreate(matchId);
+  assert.ok(running);
 
   expect((await listedBattle(fixture))?.settlement).toBeUndefined();
   const before = await store.getEvents(matchId);

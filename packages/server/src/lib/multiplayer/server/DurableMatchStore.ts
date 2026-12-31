@@ -195,7 +195,7 @@ import {
   STALE_LOBBY_AGE_MS,
   STALE_LOBBY_SQL,
 } from './matchDatabaseFile';
-import { lobbyMatchMeta, metaRevision, patchMatchMeta } from './matchRoomCodes';
+import { metaRevision, newMatchMeta, patchMatchMeta } from './matchRoomCodes';
 import {
   mirrorMatchBatchToJournal,
   withoutUndefinedProperties,
@@ -696,7 +696,7 @@ export class DurableMatchStore
       );
     }
     assertMatchCreateStatus(meta.status);
-    meta = lobbyMatchMeta(meta);
+    meta = newMatchMeta(meta);
     // A match's invite code only resolves while it is in `lobby`
     // status — mirror `InMemoryMatchStore`'s indexing rule.
     const indexedRoomCode = meta.roomCode ?? null;
@@ -1385,6 +1385,12 @@ export class DurableMatchStore
   ): Promise<IMatchCommandReceipt | null> => {
     return readLastCommandReceipt(this.db, matchId);
   };
+
+  getCommandReceiptsFrom = async (
+    matchId: string,
+    fromRevision: number,
+  ): Promise<readonly IMatchCommandReceipt[]> =>
+    readCommandReceipts(this.db, matchId, fromRevision);
 
   getCommandActors = async (matchId: string): Promise<readonly string[]> =>
     readCommandActors(this.db, matchId);
