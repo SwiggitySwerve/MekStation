@@ -7,6 +7,24 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthority';
 
+// All documents in a suite read the same equipment tables. Each still loads
+// its campaign stores and other state in its own module registry.
+const mockShared: Record<string, unknown> = {};
+jest.mock(
+  '@/utils/construction/equipmentBVCatalogData',
+  () =>
+    (mockShared.catalog ??= jest.requireActual<object>(
+      '@/utils/construction/equipmentBVCatalogData',
+    )),
+);
+jest.mock(
+  '@/utils/construction/equipmentBV/nativeWeaponFlags',
+  () =>
+    (mockShared.flags ??= jest.requireActual<object>(
+      '@/utils/construction/equipmentBV/nativeWeaponFlags',
+    )),
+);
+
 /** The windows' BroadcastChannel: heard by every other open channel. */
 export const channels = new Set<FakeChannel>();
 export class FakeChannel {
