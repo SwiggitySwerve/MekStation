@@ -1,7 +1,8 @@
 /**
  * Pins a player sets on the battle map for themselves. They live only in this
- * browser's storage, under the battle and the player: no order, event or
- * message carries them, so the match record and other players never have them.
+ * browser, under the battle and the player: no order, event or message carries
+ * them, so the match record and other players never have them. Those of a
+ * battle that is never saved are held in memory alone.
  */
 import React, {
   createContext,
@@ -15,7 +16,9 @@ import type { IHexCoordinate } from '@/types/gameplay';
 
 import { HEX_SIZE } from '@/constants/hexMap';
 import { MAP_PIN_PAINT } from '@/constants/mapOverlays';
+import { heldPinTexts, mapPinKey } from '@/stores/heldMapPins';
 import { coordToKey, hexEquals, keyToCoord } from '@/utils/gameplay/hexMath';
+import { isUnsavedBattle } from '@/utils/gameplay/unsavedBattles';
 
 import {
   OverlayUpright,
@@ -39,12 +42,11 @@ export interface IMapPins {
 /** Longer names would run over the neighbouring hexes. */
 export const MAP_PIN_NAME_LENGTH = 24;
 const CHANGED = 'mekstation-map-pins-changed';
-/** What this page wrote while storage was unavailable. */
-const unsaved = new Map<string, string>();
 
-function readText(key: string): string {
-  const kept = unsaved.get(key);
-  if (kept !== undefined) return kept;
+/** `stored` is false for pins that are never written to the browser. */
+function readText(key: string, stored: boolean): string {
+  const held = heldPinTexts.get(key);
+  if (held !== undefined || !stored) return held ?? '';
   try {
     return localStorage.getItem(key) ?? '';
   } catch {
@@ -52,13 +54,16 @@ function readText(key: string): string {
   }
 }
 
-function writeText(key: string, text: string): void {
+function writeText(key: string, text: string, stored: boolean): void {
   try {
-    if (text) localStorage.setItem(key, text);
-    else localStorage.removeItem(key);
-    unsaved.delete(key);
+    if (!stored) heldPinTexts.set(key, text);
+    else {
+      if (text) localStorage.setItem(key, text);
+      else localStorage.removeItem(key);
+      heldPinTexts.delete(key);
+    }
   } catch {
-    unsaved.set(key, text);
+    heldPinTexts.set(key, text);
   }
   window.dispatchEvent(new Event(CHANGED));
 }
@@ -88,7 +93,11 @@ function parsePins(text: string): readonly IMapPin[] {
   }
 }
 
-function savePins(key: string, pins: readonly IMapPin[]): void {
+function savePins(
+  key: string,
+  pins: readonly IMapPin[],
+  stored: boolean,
+): void {
   writeText(
     key,
     pins.length
@@ -98,30 +107,38 @@ function savePins(key: string, pins: readonly IMapPin[]): void {
           ),
         )
       : '',
+    stored,
   );
 }
 
 /** One player's pins in one battle. */
 export function useMapPins(battleId: string, viewer: string): IMapPins {
-  const key = `mekstation.map-pins.v1:${JSON.stringify([battleId, viewer])}`;
+  const key = mapPinKey(battleId, viewer);
+  const stored = !isUnsavedBattle(battleId);
   const text = useSyncExternalStore(
     subscribe,
-    useCallback(() => readText(key), [key]),
+    useCallback(() => readText(key, stored), [key, stored]),
     () => '',
   );
   return useMemo(() => {
     const others = (hex: IHexCoordinate): readonly IMapPin[] =>
-      parsePins(readText(key)).filter((pin) => !hexEquals(pin.hex, hex));
+      parsePins(readText(key, stored)).filter(
+        (pin) => !hexEquals(pin.hex, hex),
+      );
     return {
       pins: parsePins(text),
       place: (hex, name) =>
-        savePins(key, [
-          ...others(hex),
-          { hex, name: name.trim().slice(0, MAP_PIN_NAME_LENGTH) },
-        ]),
-      remove: (hex) => savePins(key, others(hex)),
+        savePins(
+          key,
+          [
+            ...others(hex),
+            { hex, name: name.trim().slice(0, MAP_PIN_NAME_LENGTH) },
+          ],
+          stored,
+        ),
+      remove: (hex) => savePins(key, others(hex), stored),
     };
-  }, [key, text]);
+  }, [key, stored, text]);
 }
 
 /** Null on boards that offer no pins: replays, previews and spectators. */

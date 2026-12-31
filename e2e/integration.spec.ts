@@ -210,7 +210,7 @@ test.describe('Navigation Integration @integration @navigation', () => {
     await expect(menu).toHaveAttribute('data-battle-panel', 'menu');
     const back = menu.getByRole('button', { name: 'Back to Games' });
     await back.click();
-    const stay = menu.getByRole('button', { name: 'Stay in battle' });
+    const stay = menu.getByRole('button', { name: 'Cancel' });
     await expect(stay).toBeFocused();
     await stay.click();
     // Declining keeps the same battle on screen.
@@ -220,7 +220,7 @@ test.describe('Navigation Integration @integration @navigation', () => {
 
     await back.click();
     await menu
-      .getByRole('button', { name: 'Leave battle', exact: true })
+      .getByRole('button', { name: 'Leave Battle', exact: true })
       .click();
     await expect(page).toHaveURL(/\/gameplay\/games$/, { timeout: 60_000 });
     await expect(page.getByTestId('app-top-bar')).toBeVisible();

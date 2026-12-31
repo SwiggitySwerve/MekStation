@@ -1,0 +1,131 @@
+/**
+ * Makes many maps and checks them. Ends with exit code 1 when a returned map
+ * has a fault or when a seed gives two different maps.
+ *
+ *   node_modules/.bin/tsx scripts/battlefield/check-maps.ts --landform valley \
+ *     --radius 8,12 --seeds 1000 --from 1
+ */
+import type {
+  BattlefieldRadius,
+  Guarantee,
+} from '@/types/battlefield/Battlefield';
+import type { Landform } from '@/types/battlefield/SiteProfile';
+
+import { generateBattlefield } from '@/utils/gameplay/battlefield/generate';
+import { guaranteeFaults } from '@/utils/gameplay/battlefield/guarantees';
+import { TRIAL_SITES } from '@/utils/gameplay/battlefield/trialSites';
+import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
+
+interface ICheckArgs {
+  readonly landform: Landform;
+  readonly radii: readonly BattlefieldRadius[];
+  readonly seeds: number;
+  readonly from: number;
+}
+
+/** The options of the command line, with their defaults. Throws on any other. */
+export function parseArgs(argv: readonly string[]): ICheckArgs {
+  let landform: Landform = 'valley';
+  let radii: readonly BattlefieldRadius[] = SUPPORTED_MAP_RADII;
+  let seeds = 1000;
+  let from = 1;
+  for (let at = 0; at < argv.length; at += 2) {
+    const [name, value = ''] = [argv[at], argv[at + 1]];
+    const bad = () => new Error(`Cannot use ${name} ${value}`);
+    const whole = (text: string) => {
+      const n = Number(text);
+      if (!Number.isInteger(n) || n < 0) throw bad();
+      return n;
+    };
+    if (name === '--landform') {
+      if (!(value in TRIAL_SITES)) throw bad();
+      landform = value as Landform;
+    } else if (name === '--radius')
+      radii = value.split(',').map((text) => {
+        const radius = SUPPORTED_MAP_RADII.find((r) => r === whole(text));
+        if (radius === undefined) throw bad();
+        return radius;
+      });
+    else if (name === '--seeds') {
+      seeds = whole(value);
+      if (seeds === 0) throw bad();
+    } else if (name === '--from') from = whole(value);
+    else throw bad();
+  }
+  return { landform, radii, seeds, from };
+}
+
+const byName = (counts: ReadonlyMap<Guarantee, number>): string =>
+  Array.from(counts, ([name, n]) => `${name} ${n}`).join(' ') || 'none';
+
+/** Checks one landform at one radius, prints its line and says if it passed. */
+function checkRadius(
+  { landform, seeds, from }: ICheckArgs,
+  radius: BattlefieldRadius,
+): boolean {
+  const site = Object.values(TRIAL_SITES[landform]!)[0]!;
+  const times: number[] = [];
+  const failedTries = new Map<Guarantee, number>();
+  const returned = new Map<Guarantee, number>();
+  const problems: string[] = [];
+  let maps = 0;
+  let noMap = 0;
+  let unevenMaps = 0;
+  let tries = 0;
+  let wrong = false;
+  const count = (
+    into: Map<Guarantee, number>,
+    faults: readonly { readonly guarantee: Guarantee }[],
+  ) => {
+    for (const name of new Set(faults.map((fault) => fault.guarantee)))
+      into.set(name, (into.get(name) ?? 0) + 1);
+  };
+  for (let seed = from; seed < from + seeds; seed++) {
+    const request = { site, seed, radius };
+    const started = performance.now();
+    const result = generateBattlefield(request, (faults) =>
+      count(failedTries, faults),
+    );
+    times.push(performance.now() - started);
+    if (
+      JSON.stringify(generateBattlefield(request)) !== JSON.stringify(result)
+    ) {
+      wrong = true;
+      problems.push(`${seed} (two different maps)`);
+    }
+    if (!result.ok) {
+      noMap++;
+      problems.push(`${seed} (no map)`);
+      continue;
+    }
+    const { hexes, uneven } = result.battlefield;
+    maps++;
+    tries += result.battlefield.tries;
+    if (uneven) unevenMaps++;
+    const faults = guaranteeFaults(hexes, radius);
+    if (faults.length > 0) {
+      wrong = true;
+      count(returned, faults);
+      problems.push(`${seed} (fault)`);
+    }
+  }
+  times.sort((a, b) => a - b);
+  const at = (share: number) =>
+    Math.round(times[Math.floor((times.length - 1) * share)]!);
+  console.log(
+    `${landform} r${radius} seeds ${from}-${from + seeds - 1}: maps ${maps}, ` +
+      `no map ${noMap}, uneven ${unevenMaps}, ` +
+      `average tries ${(tries / Math.max(1, maps)).toFixed(2)}, ` +
+      `faults in returned maps: ${byName(returned)}, ` +
+      `failed tries: ${byName(failedTries)}, ` +
+      `middle ${at(0.5)} ms, 95% ${at(0.95)} ms` +
+      (problems.length ? `, problems: ${problems.slice(0, 5).join(', ')}` : ''),
+  );
+  return !wrong;
+}
+
+if (process.argv[1]?.endsWith('check-maps.ts')) {
+  const args = parseArgs(process.argv.slice(2));
+  const passed = args.radii.map((radius) => checkRadius(args, radius));
+  if (passed.includes(false)) process.exitCode = 1;
+}

@@ -1,16 +1,21 @@
 /**
- * Compact battle menu: help and a confirmed exit
- * back to Games. Concede, withdraw and closing the menu belong to the shell
- * that hosts it, which also owns the interactive session.
+ * Compact battle menu: help and a confirmed exit to Games, or to Gameplay
+ * from a sandbox battle; the panel adds the sandbox's own actions. Concede,
+ * withdraw and closing the menu belong to the shell that hosts it, which also
+ * owns the interactive session.
  */
 import { useRouter } from 'next/router';
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { GameStatus } from '@/types/gameplay';
+import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
 
 import type { IBattleControlsProps } from './PlayableBattle';
 import type { IBattleFullscreen } from './useBattleFullscreen';
 
+import { SandboxMenu } from '../sandbox/SandboxMenu';
 import { BattleLayoutToggle } from './BattleLayoutToggle';
 import { BattleAction, BattleRow, useHasFoldedMessages } from './BattleWindow';
 import {
@@ -18,6 +23,7 @@ import {
   GAMES_ROUTE,
   GmToolsLink,
 } from './GmToolsLink';
+import { InlineOrderConfirmation } from './InlineOrderConfirmation';
 import mapStyles from './MapTools.module.css';
 
 export interface IBattleMenuProps {
@@ -114,14 +120,23 @@ function LeaveLocalBattle({
   open,
 }: Pick<IBattleMenuProps, 'fullscreen' | 'open'>) {
   const router = useRouter();
-  const confirmTitleId = useId();
+  const finished = useGameplaySelector(
+    (state) => state.session?.currentState.status === GameStatus.Completed,
+  );
+  const sandbox =
+    useGameplaySelector((state) => state.session?.id) === SANDBOX_BATTLE_ID;
+  // A finished sandbox battle has nothing left to lose.
+  const atOnce = sandbox && finished;
+  // The sandbox's setup is Change Setup's; Leave goes past it.
+  const destination = sandbox ? 'Gameplay' : 'Games';
+  const route = sandbox ? '/gameplay' : GAMES_ROUTE;
+  const back = `Back to ${destination}`;
 
   const [confirmingExit, setConfirmingExit] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [routingFailed, setRoutingFailed] = useState(false);
 
   const backButtonRef = useRef<HTMLButtonElement>(null);
-  const stayButtonRef = useRef<HTMLButtonElement>(null);
   const restoreBackFocus = useRef(false);
 
   useEffect(() => {
@@ -132,12 +147,9 @@ function LeaveLocalBattle({
   }, [open, leaving]);
 
   useEffect(() => {
-    if (confirmingExit) {
-      stayButtonRef.current?.focus();
-    } else if (restoreBackFocus.current) {
-      restoreBackFocus.current = false;
-      backButtonRef.current?.focus();
-    }
+    if (confirmingExit || !restoreBackFocus.current) return;
+    restoreBackFocus.current = false;
+    backButtonRef.current?.focus();
   }, [confirmingExit]);
 
   const stay = useCallback(() => {
@@ -151,60 +163,58 @@ function LeaveLocalBattle({
     setRoutingFailed(false);
     await fullscreen.exit();
     try {
-      if (await router.push(GAMES_ROUTE)) return;
+      if (await router.push(route)) return;
     } catch {
       // Next may either reject the transition or resolve it as cancelled.
     }
+    setConfirmingExit(true);
     setRoutingFailed(true);
     setLeaving(false);
-    stayButtonRef.current?.focus();
-  }, [router, fullscreen]);
+  }, [router, fullscreen, route]);
 
   return confirmingExit ? (
-    <div
-      role="group"
-      aria-labelledby={confirmTitleId}
-      data-order-confirmation
-      className="flex flex-wrap items-center gap-1 px-2"
+    <InlineOrderConfirmation
+      takesOver
+      title="Leave this battle?"
+      confirmLabel="Leave Battle"
+      dangerConfirm
+      busy={leaving}
+      onConfirm={() => void leave()}
+      onCancel={stay}
+      onDismiss={() => {
+        if (!leaving) setConfirmingExit(false);
+      }}
     >
-      <p
-        id={confirmTitleId}
-        className="text-tactical-text-strong text-sm font-semibold"
-      >
-        Leave this battle?
-      </p>
       <p className="text-tactical-text-secondary text-xs">
-        You will return to Games.
+        You will return to {destination}.
       </p>
       {routingFailed && (
-        <p role="alert">Could not return to Games. Stay here or try again.</p>
+        <p role="alert">
+          Could not return to {destination}. Stay here or try again.
+        </p>
       )}
-      <BattleAction
-        ref={stayButtonRef}
-        label="Stay in battle"
-        icon="close"
-        disabled={leaving}
-        onClick={stay}
-      />
-      <BattleAction
-        label="Leave battle"
-        icon="sign-out"
-        tone="danger"
-        disabled={leaving}
-        onClick={() => void leave()}
-      />
-    </div>
+    </InlineOrderConfirmation>
   ) : (
-    <button
-      ref={backButtonRef}
-      title="Back to Games"
-      aria-label="Back to Games"
-      type="button"
-      className={ITEM}
-      onClick={() => setConfirmingExit(true)}
-    >
-      <AppIcon name="arrow-left" className="inline-block size-4" />
-    </button>
+    <>
+      {/* Wide menus hold six in a line: the ways out of a sandbox battle
+          start their own, so none is left alone on the next. */}
+      {sandbox && (
+        <span
+          aria-hidden="true"
+          className="hidden w-full basis-full md:block"
+        />
+      )}
+      <button
+        ref={backButtonRef}
+        title={back}
+        aria-label={back}
+        type="button"
+        className={ITEM}
+        onClick={atOnce ? () => void leave() : () => setConfirmingExit(true)}
+      >
+        <AppIcon name="arrow-left" className="inline-block size-4" />
+      </button>
+    </>
   );
 }
 
@@ -259,6 +269,9 @@ export function BattleMenuPanel({
               Its search, focus and scroll position belong to the battle. */}
       <div className={mapStyles.history}>{game.history}</div>
       <div className={mapStyles.danger} ref={panels.setMenu} />
+      {/* Last, so that its row stands under the rest: a phone's menu has
+          room for three rows. */}
+      <SandboxMenu open={panel === 'menu'} fullscreen={fullscreen} />
     </div>
   );
 }

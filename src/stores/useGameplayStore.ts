@@ -57,6 +57,7 @@ import {
   projectSelectedUnit,
   type ISelectedUnitProjection,
 } from '@/lib/battle-session/planning/selectedUnit';
+import { dropHeldMapPins } from '@/stores/heldMapPins';
 import {
   DEFAULT_UI_STATE,
   GamePhase,
@@ -74,7 +75,11 @@ import {
   type StandUpMode,
 } from '@/types/gameplay';
 import { RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
-import { DEMO_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
+import {
+  DEMO_BATTLE_ID,
+  isUnsavedBattle,
+  SANDBOX_BATTLE_ID,
+} from '@/utils/gameplay/unsavedBattles';
 import { logger } from '@/utils/logger';
 
 import {
@@ -402,18 +407,33 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
   // -------------------------------------------------------------------------
   // Session lifecycle (delegated to useGameplayStore.session)
   // -------------------------------------------------------------------------
-  loadSession: (sessionId) =>
-    loadSessionLogic(
+  loadSession: (sessionId) => {
+    // A battle that starts again keeps no pins; the sandbox, which can be
+    // reset in place, keeps no selection or order of the last one either.
+    if (isUnsavedBattle(sessionId)) dropHeldMapPins(sessionId);
+    if (sessionId === SANDBOX_BATTLE_ID) set(initialState);
+    return loadSessionLogic(
       sessionId,
       get,
       set,
       async (id) => {
-        if (id !== DEMO_BATTLE_ID)
-          throw new Error('There is no sandbox battle yet.');
-        return (await import('@/engine/demoBattle')).createDemoBattle();
+        if (id === DEMO_BATTLE_ID)
+          return (await import('@/engine/demoBattle')).createDemoBattle();
+        const [{ readSandboxSetup }, { createSandboxBattle }] =
+          await Promise.all([
+            import('@/lib/sandbox/sandboxSetup'),
+            import('@/engine/sandboxBattle'),
+          ]);
+        const setup = readSandboxSetup();
+        if (!setup)
+          throw new Error(
+            'There is no sandbox battle yet. Choose units in Gameplay, Sandbox.',
+          );
+        return createSandboxBattle(setup);
       },
       recoverInteractiveSession,
-    ),
+    );
+  },
   setSession: (session) => {
     set({ session, isLoading: false, error: null });
   },

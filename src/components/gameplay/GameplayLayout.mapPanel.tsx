@@ -32,6 +32,7 @@ import {
   cutShortMoveLabel,
   mpSpentBeforeFall,
 } from '@/utils/gameplay/movement/movingOnAfterFall';
+import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
 
 import type { IBattleMapEquipment } from './battleMiniatures/mapEquipment';
 import type { GameplayLayoutControls } from './GameplayLayout.controls';
@@ -545,6 +546,7 @@ export function GameplayMapPanel({
         <RevealNotice
           key={reader}
           reader={reader}
+          remember={session.id !== SANDBOX_BATTLE_ID}
           events={session.events}
           contacts={session.currentState.fogView.contacts}
           tokens={mapTokens}

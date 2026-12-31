@@ -7,6 +7,7 @@ import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 import type { TacticalTurnRailProps } from '../TacticalTurnRail';
 import type { IBattlePanels } from './useBattlePanels';
 
+import { SandboxFinishedActions } from '../sandbox/SandboxFinishedActions';
 import { PassActivation } from '../TacticalTurnRail/PassActivation';
 import { PhaseAdvanceControl } from '../TacticalTurnRail/TacticalTurnRail.advance';
 import { turnStage } from '../turnSequence/turnPresentation';
@@ -177,6 +178,9 @@ export function OrderCorner({
       }
     >
       {review}
+      {state.status === GameStatus.Completed && surface?.fullscreen && (
+        <SandboxFinishedActions fullscreenExit={surface.fullscreen.exit} />
+      )}
       {decision && <MoveOrders view={view} dock={dock} panels={panels} />}
       {risk}
       <div

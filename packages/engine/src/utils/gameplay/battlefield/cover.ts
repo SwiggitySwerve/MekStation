@@ -140,7 +140,3 @@ export function clearGround(draft: IBattlefieldDraft, i: number): void {
   if (STOPS_WHEELS.has(draft.ground[i])) draft.ground[i] = undefined;
   draft.groundLevel[i] = 1;
 }
-
-/** Ice over water breaks on a 6 and takes a vehicle with it (`iceBreak.ts`). */
-export const isThinIce = (draft: IBattlefieldDraft, i: number): boolean =>
-  draft.ice[i] === 1 && draft.depth[i]! > 0;
