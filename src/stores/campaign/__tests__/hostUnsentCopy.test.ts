@@ -392,6 +392,24 @@ describe('an unsent result when the host opens another campaign in the same page
     return { id, host, read };
   }
 
+  async function expectNoAutomaticWrite(
+    read: ReturnType<typeof hold>,
+    failure?: Error,
+  ) {
+    const sent = puts.length;
+    await read.release(failure);
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(puts).toHaveLength(sent);
+  }
+
+  it('keeps a confirmed host copy for review if reading it back failed', async () => {
+    const { id, host, read } = await awaitingSavedCopy();
+    await expectNoAutomaticWrite(read, new TypeError('Failed to fetch'));
+    expect(row(id).version).toBe(2);
+    expect(results(host)).toEqual(['battle']);
+    host.close();
+  });
+
   it('installs the whole newer row when another writer was faster than the read after a late save', async () => {
     const { id, host, read } = await awaitingSavedCopy();
     moveRow(id, {
@@ -422,7 +440,7 @@ describe('an unsent result when the host opens another campaign in the same page
       campaign: { ...state.campaign!, description: 'After the answer' },
     }));
     moveRow(id);
-    await read.release();
+    await expectNoAutomaticWrite(read);
     expect(host.campaign.getState().campaign?.description).toBe(
       'After the answer',
     );
@@ -465,7 +483,7 @@ describe('an unsent result when the host opens another campaign in the same page
           name: 'Unrelated',
         },
       });
-      await read.release();
+      await expectNoAutomaticWrite(read);
       expect(openName(host)).toBe('Host');
       expect(results(host)).toEqual(['battle']);
       expect(page(host).baseVersion).toBeLessThan(3);
@@ -496,7 +514,8 @@ describe('an unsent result when the host opens another campaign in the same page
   it('saves the roster edited while a late answer was being read back', async () => {
     const { id, host, read } = await awaitingSavedCopy();
     host.roster.setState({ missionCount: 4 });
-    await read.release();
+    await expectNoAutomaticWrite(read);
+    expect(row(id).version).toBe(2);
     expect(host.roster.getState().missionCount).toBe(4);
     expect(page(host).dirty).toBe(true);
     expect((await host.save()).status).toBe('saved');

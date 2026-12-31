@@ -3197,9 +3197,10 @@ function refreshAfterCommittedCommandAction(
         return releaseOnAbort(read, context?.signal, false);
       })
       .then((adopted) => {
-        // A failed read leaves the edits dirty with their save cancelled, so
-        // arm it again. Adopting clears `dirty`.
-        if (!adopted && get().dirty && current()) {
+        // Only a normal refresh cancels a pending save. Reading a late
+        // receipt must leave later edits on their own schedule. The host
+        // decides when to save them.
+        if (!adopted && !context?.savedCopy && get().dirty && current()) {
           armAutoSaveTimer(set, get);
         }
         return adopted;

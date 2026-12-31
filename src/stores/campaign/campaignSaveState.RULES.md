@@ -456,7 +456,9 @@ one from the same source. Install its campaign, roster and revision together.
 A change already saved needs no warning. When the host reopens a copy before
 its save is confirmed, compare the campaign and roster as reopened with the
 accepted row. Only an exact match on the same source, host session and next
-revision advances the base of later edits. Those edits still need a save.
+revision advances the base of later edits. Those edits wait for **Save Now**.
+A read to confirm that save never starts a timer to write the host's edits,
+even if the read fails or the room has changed again.
 A different copy in another window cannot borrow the new revision.
 
 When the host reopens a campaign with a newer server row, the browser carries
