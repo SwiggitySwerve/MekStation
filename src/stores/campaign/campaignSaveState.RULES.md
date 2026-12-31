@@ -142,6 +142,10 @@ version, journal revision, or replay fence.
   only during the visit that asked. A successful reply covers only edits
   sent with the request. Later edits still need a save, even if their
   timer has already run. Only the latest card chosen can open its page.
+  The server refuses a copy that names an ended room. This refusal proves the
+  record was absent at the decision. Only the host still in that same room
+  detaches it locally and may choose Adopt again. Do not load a replacement
+  over that copy when another browser could just have adopted its own.
 - **Stale guarded refresh binding:** a false `context.isCurrent()`, a newer
   load generation, or reset prevents further installs, status/error writes,
   maxima writes, and timer rearming. Existing orchestration guards perform

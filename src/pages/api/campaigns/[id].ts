@@ -81,6 +81,7 @@ import {
 } from '@/lib/campaign/authority/newCampaignRules';
 import { lacksSharedLog } from '@/lib/campaign/authority/sharedLogForOldCampaign';
 import { shareCountedBattles } from '@/lib/campaign/battle/countedBattles';
+import { endedRoomRefusal } from '@/lib/campaign/coop/coopParticipants';
 import { claimCampaignSave } from '@/lib/campaign/delivery/campaignSavesInFlight';
 import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
@@ -221,14 +222,11 @@ const REFIT_ALREADY_OPEN = 'REFIT_ALREADY_OPEN';
 /** Why a save whose money does not follow from the stored record is refused. */
 const MONEY_MISMATCH = 'MONEY_MISMATCH';
 
-/** Why a save that puts an ended co-op room on the campaign is refused. */
-const COOP_SESSION_ENDED = 'COOP_SESSION_ENDED';
-
 type TradeRefusalCause =
   | { code: typeof PART_NOT_ALLOWED; reason: 'part-not-allowed' }
   | { code: typeof REFIT_ALREADY_OPEN; reason: 'refit-already-open' }
   | { code: typeof MONEY_MISMATCH; reason: 'money-mismatch' }
-  | { code: typeof COOP_SESSION_ENDED; reason: 'coop-session-ended' }
+  | Pick<typeof endedRoomRefusal, 'code' | 'reason'>
   | { code: 'CAMPAIGN_NOT_CONVERGED' | 'SYSTEM_CLOSED'; reason: string };
 
 type TradeRefusal = { error: string; kind: 'refused' } & TradeRefusalCause;
@@ -923,10 +921,7 @@ async function answer(
           return;
         }
         if (error === roomEnded) {
-          refuse('This co-op session has ended.', {
-            code: COOP_SESSION_ENDED,
-            reason: 'coop-session-ended',
-          });
+          refuseSave(endedRoomRefusal);
           return;
         }
         if (error === campaignDeleted) {

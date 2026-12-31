@@ -8,8 +8,10 @@
  * It decides and writes in the campaign's turn, the record and its log
  * together, so an interrupted adoption leaves nothing and is simply sent
  * again. An already-present server record is `409`, never an overwrite, and so
- * is a campaign a live co-op host holds. When the server still has orders of
- * this campaign that the copy may lack, it is `422` and nothing is written.
+ * is a campaign a live co-op host holds. A copy that names an ended co-op
+ * session is `422` and nothing is written: the page leaves the session first.
+ * When the server still has orders of this campaign that the copy may lack, it
+ * is `422` too.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -30,6 +32,7 @@ import {
   maybeAdoptLegacyCampaign,
 } from '@/lib/campaign/authority/campaignLegacyAdoption';
 import { UNSETTLED_LOG_MESSAGE } from '@/lib/campaign/authority/campaignLogWithoutMarker';
+import { endedRoomRefusal } from '@/lib/campaign/coop/coopParticipants';
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
 import { canLoadCampaignRecord } from '@/lib/campaign/persistence/serializeCampaign';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
@@ -41,6 +44,7 @@ import {
 } from '@/services/campaignPersistence/captureAssignedConstructions';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { getCoopMatchId } from '@/types/campaign/CoopSession';
 
 type AdoptErrorResponse =
   | { error: string }
@@ -55,7 +59,8 @@ type AdoptErrorResponse =
       kind: 'refused';
       code: 'CAMPAIGN_LOG_UNSETTLED';
       reason: 'unsettled-log';
-    };
+    }
+  | typeof endedRoomRefusal;
 
 interface AdoptBody {
   readonly envelope: SerializedCampaign;
@@ -183,10 +188,23 @@ async function adopt(
       return;
     }
     validateAssignmentClaims(envelope);
-    const saved = await maybeAdoptLegacyCampaign(envelope);
+    const room = getCoopMatchId(envelope.body.coopSession);
+    const saved = room
+      ? await getCampaignHostRegistry().withRoomAttachment(
+          room,
+          async (ended) =>
+            ended()
+              ? ({ kind: 'session-ended' } as const)
+              : maybeAdoptLegacyCampaign(envelope),
+        )
+      : await maybeAdoptLegacyCampaign(envelope);
     // An enrollment can win the race while the import is awaited.
     if (findSoloWorkspace(db, id)) {
       res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
+      return;
+    }
+    if (saved.kind === 'session-ended') {
+      res.status(422).json(endedRoomRefusal);
       return;
     }
     if (saved.kind === 'invalid-campaign-projection') {

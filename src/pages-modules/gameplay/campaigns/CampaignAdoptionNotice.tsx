@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
 
 import { Button, Notice } from '@/components/ui';
+import {
+  endedRoomRefusal,
+  sameHostedRoom,
+} from '@/lib/campaign/coop/coopParticipants';
 import { isLifecycleRefusalCode } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { whileOpen } from '@/stores/campaign/campaignVisit';
+import { leaveEndedCoopSession } from '@/stores/campaign/coopSessionActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
@@ -74,9 +79,25 @@ export function CampaignAdoptionNotice({
         return;
       }
       const isOpen = whileOpen();
+      const session = store.getState().campaign?.coopSession;
       if ((await saves.adoptLegacyCampaign()) || !isOpen()) return;
       const { saveRefusal, errorMessage } =
         useCampaignPersistenceStore.getState();
+      const matchId = sameHostedRoom(
+        session,
+        store.getState().campaign?.coopSession,
+      );
+      if (saveRefusal?.code === endedRoomRefusal.code && matchId) {
+        // The refusal marked the copy as unadopted, so leaving does not save it.
+        await leaveEndedCoopSession(matchId);
+        if (!isOpen()) return;
+        setProblem({
+          tone: 'warning',
+          message:
+            'This co-op session has ended, so the campaign is single-player again. Try Adopt again.',
+        });
+        return;
+      }
       if (saveRefusal) {
         setProblem({
           tone: 'error',

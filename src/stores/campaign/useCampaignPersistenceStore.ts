@@ -28,6 +28,10 @@ import {
   heldCampaignHostState,
 } from '@/lib/campaign/coop/campaignHostFoldStore';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  endedRoomRefusal,
+  sameHostedRoom,
+} from '@/lib/campaign/coop/coopParticipants';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { preservesSavedLedger } from '@/lib/campaign/finances/savedLedger';
 import {
@@ -2068,6 +2072,17 @@ function openUnsavedCopy(id: string, record?: SerializedCampaign): void {
   }
 }
 
+/** Only an explicit Adopt may turn a browser-only copy into a server record. */
+function noteMissingRecord(
+  set: PersistenceSet,
+  campaignId: string,
+  adoptable: boolean,
+): void {
+  if (adoptable)
+    getCampaignStoreForRoster()?.getState().setCachedCampaignKey?.(null);
+  dispatchSaveEvent(set, { type: 'record-missing', campaignId, adoptable });
+}
+
 /**
  * Everything a load knows about its campaign is put on the page in one go,
  * without a wait: the campaign, its version, the key of its copy and its save
@@ -2124,15 +2139,7 @@ async function runLoad(
         rehydratedCampaignId: readRehydratedCampaignId(),
         serverLookup: 'absent',
       });
-      const adoptable = offer.kind === 'adoptable';
-      // The copy is of no record the server has.
-      if (adoptable)
-        getCampaignStoreForRoster()?.getState().setCachedCampaignKey?.(null);
-      dispatchSaveEvent(set, {
-        type: 'record-missing',
-        campaignId: id,
-        adoptable,
-      });
+      noteMissingRecord(set, id, offer.kind === 'adoptable');
       return false;
     }
     if (response.status === 426) {
@@ -2435,7 +2442,15 @@ async function runAdoptLegacyCampaign(
     if (response.status === 426 || response.status === 422) {
       const refusal = readSaveRefusal(await response.json().catch(() => null));
       if (refusal) {
-        if (isOpen()) dispatchSaveEvent(set, { type: 'load-refused', refusal });
+        if (!isOpen()) return false;
+        // The server refuses an ended room only when it lacks the campaign.
+        // While the copy still names that room, only Adopt may store it.
+        if (
+          refusal.code === endedRoomRefusal.code &&
+          sameHostedRoom(campaign.coopSession, readLiveCampaign()?.coopSession)
+        )
+          noteMissingRecord(set, campaignId, true);
+        dispatchSaveEvent(set, { type: 'load-refused', refusal });
         return false;
       }
     }

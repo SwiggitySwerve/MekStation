@@ -6,7 +6,13 @@
  */
 import type { NextApiHandler } from 'next';
 
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { createMocks, type Body, type RequestMethod } from 'node-mocks-http';
 import { useStore } from 'zustand';
 
@@ -36,7 +42,9 @@ import {
   _resetDefaultMatchStore,
   getDefaultMatchStore,
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import { CampaignAdoptionNotice } from '@/pages-modules/gameplay/campaigns/CampaignAdoptionNotice';
 import campaignHandler from '@/pages/api/campaigns/[id]';
+import adoptHandler from '@/pages/api/campaigns/[id]/adopt';
 import createHandler from '@/pages/api/multiplayer/matches';
 import matchHandler from '@/pages/api/multiplayer/matches/[id]';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
@@ -55,8 +63,13 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
-import { createHostCoopSession } from '@/types/campaign/CoopSession';
+import {
+  createGuestCoopSession,
+  createHostCoopSession,
+} from '@/types/campaign/CoopSession';
 import { decodeTokenFromWire } from '@/types/multiplayer/Player';
+
+import { makeOutcome } from './roundTrip.test-helpers';
 
 jest.mock('next/router', () => {
   const router = { push: jest.fn(async () => true) };
@@ -88,15 +101,26 @@ let attach: (save: Send) => Promise<Response>;
 let opened: () => Promise<unknown>;
 
 async function serve(url: string, init?: RequestInit): Promise<Response> {
-  const handler = url.startsWith('/api/campaigns/')
-    ? campaignHandler
-    : url === MATCHES
-      ? createHandler
-      : matchHandler;
+  const handler = url.endsWith('/adopt')
+    ? adoptHandler
+    : url.startsWith('/api/campaigns/')
+      ? campaignHandler
+      : url === MATCHES
+        ? createHandler
+        : matchHandler;
   const { req, res } = createMocks({
     method: (init?.method ?? 'GET') as RequestMethod,
     query:
-      url === MATCHES ? {} : { id: decodeURIComponent(url.split('/').pop()!) },
+      url === MATCHES
+        ? {}
+        : {
+            id: decodeURIComponent(
+              url
+                .replace(/\/adopt$/, '')
+                .split('/')
+                .pop()!,
+            ),
+          },
     headers: {
       host: 'test.local',
       ...Object.fromEntries(new Headers(init?.headers)),
@@ -514,5 +538,264 @@ describe('a save that names a room which has ended', () => {
     const coopSession = createHostCoopSession('ABC234', matchId);
     expect((await save({ coopSession })).status).toBe(200);
     expect(stored().body.coopSession).toMatchObject({ matchId });
+  });
+
+  describe('an old browser copy that names a co-op room', () => {
+    const adopt = (record: SerializedCampaign) =>
+      serve(`/api/campaigns/${campaignId}/adopt`, {
+        method: 'POST',
+        body: JSON.stringify({ envelope: record }),
+      });
+
+    /** Deletes the stored campaign. Returns a copy of it with `coopSession`. */
+    function copyWith(
+      coopSession: SerializedCampaign['body']['coopSession'],
+    ): SerializedCampaign {
+      const record = stored();
+      expect(deleteCampaign(campaignId).kind).toBe('ok');
+      return { ...record, body: { ...record.body, coopSession } };
+    }
+
+    it('is adopted only after its page has left the ended room', async () => {
+      expect(await host()).toBe('hosted');
+      const matchId = session()!.matchId!;
+      const waiting = makeOutcome({
+        matchId: 'waiting',
+        contractId: 'contract',
+        unitDeltas: [],
+      });
+      campaignStore().setState({ pendingBattleOutcomes: [waiting] });
+      const copy = Object.entries({ ...localStorage });
+      // Another browser ends the room and deletes the campaign.
+      await getCampaignHostRegistry().endSession(matchId);
+      const removed = await serve(`/api/campaigns/${campaignId}`, {
+        method: 'DELETE',
+      });
+      expect(removed.status).toBe(204);
+      _resetCampaignSyncTransportsForTest();
+      page().reset();
+      __resetCampaignPersistenceCoordinationForTests();
+      resetCampaignStore();
+      sessionStorage.clear();
+      localStorage.clear();
+      copy.forEach(([key, text]) => localStorage.setItem(key, String(text)));
+      const before = campaignStore().getState();
+      expect(before.rehydratedCampaignId).toBe(campaignId);
+      expect(session()?.matchId).toBe(matchId);
+
+      render(
+        <CampaignAdoptionNotice
+          id={campaignId}
+          offered
+          listed={false}
+          checking={false}
+          onSettled={() => undefined}
+        />,
+      );
+      const button = () => screen.getByTestId(`campaign-adopt-${campaignId}`);
+      fireEvent.click(button());
+      await screen.findByText(/This co-op session has ended/);
+      await waitFor(() => expect(button()).toBeEnabled());
+      // The page keeps its copy, without the room, until the player asks again.
+      expect(readCampaign(campaignId).kind).toBe('not_found');
+      expect(campaignStore().getState().campaign).toEqual({
+        ...before.campaign,
+        coopSession: undefined,
+        updatedAt: expect.any(String),
+      });
+      expect(campaignStore().getState().pendingBattleOutcomes).toEqual(
+        before.pendingBattleOutcomes,
+      );
+
+      fireEvent.click(button());
+      await waitFor(() => expect(readCampaign(campaignId).kind).toBe('ok'));
+      await waitFor(() => expect(page().legacyUnadopted).toBe(false));
+      expect(stored().body.coopSession).toBeUndefined();
+      expect(stored().body.pendingBattleOutcomes).toHaveLength(1);
+    });
+
+    describe('when something changes before the refusal arrives', () => {
+      /** A reloaded browser copy named `mine`, whose room has ended. */
+      async function endedCopy(visited: boolean) {
+        expect(await host()).toBe('hosted');
+        const matchId = session()!.matchId!;
+        const record = stored();
+        const copy = Object.entries({ ...localStorage });
+        await getCampaignHostRegistry().endSession(matchId);
+        expect(deleteCampaign(campaignId).kind).toBe('ok');
+        _resetCampaignSyncTransportsForTest();
+        page().reset();
+        __resetCampaignPersistenceCoordinationForTests();
+        resetCampaignStore();
+        sessionStorage.clear();
+        localStorage.clear();
+        copy.forEach(([key, text]) => localStorage.setItem(key, String(text)));
+        expect(campaignStore().getState().rehydratedCampaignId).toBe(
+          campaignId,
+        );
+        if (visited) {
+          expect(await page().loadCampaign(campaignId)).toBe(false);
+          expect(page().legacyUnadopted).toBe(true);
+        }
+        campaignStore().setState({
+          campaign: { ...campaignStore().getState().campaign!, name: 'Mine' },
+        });
+        return { matchId, record };
+      }
+
+      /** Runs `between` after the adoption's answer; returns after the press. */
+      async function pressAdopt(
+        between: (answer: Response) => Promise<unknown>,
+      ) {
+        const real = global.fetch;
+        global.fetch = (async (url: string, init?: RequestInit) => {
+          const answer = await real(url, init);
+          if (String(url).endsWith('/adopt')) await between(answer);
+          return answer;
+        }) as typeof fetch;
+        const settled = jest.fn();
+        render(
+          <CampaignAdoptionNotice
+            id={campaignId}
+            offered
+            listed={false}
+            checking={false}
+            onSettled={settled}
+          />,
+        );
+        fireEvent.click(screen.getByTestId(`campaign-adopt-${campaignId}`));
+        await waitFor(() => expect(settled).toHaveBeenCalled());
+      }
+
+      it.each([false, true])(
+        'keeps this copy when another browser adopts its own first (visited: %s)',
+        async (visited) => {
+          const { record } = await endedCopy(visited);
+          await pressAdopt(async (answer) => {
+            expect(answer.status).toBe(422);
+            const body = {
+              ...record.body,
+              name: 'Other',
+              coopSession: undefined,
+            };
+            expect((await adopt({ ...record, body })).status).toBe(201);
+          });
+          expect(stored().body.name).toBe('Other');
+          expect(campaignStore().getState().campaign?.name).toBe('Mine');
+        },
+      );
+
+      it.each([false, true])(
+        'does not take another session off (visited: %s)',
+        async (visited) => {
+          await endedCopy(visited);
+          await pressAdopt(async () => {
+            campaignStore().setState({
+              campaign: {
+                ...campaignStore().getState().campaign!,
+                coopSession: createHostCoopSession('NEW234', 'another'),
+              },
+            });
+          });
+          expect(session()?.matchId).toBe('another');
+          expect(page().legacyUnadopted).toBe(visited);
+          expect(screen.queryByText(/single-player again/)).toBeNull();
+        },
+      );
+
+      it('does not close a guest view opened in the same room during adoption', async () => {
+        const { matchId } = await endedCopy(false);
+        const guest = createGuestCoopSession(matchId, 'ABC234');
+        await pressAdopt(async () => {
+          campaignStore().setState({
+            campaign: {
+              ...campaignStore().getState().campaign!,
+              coopSession: guest,
+            },
+          });
+        });
+        expect(session()).toEqual(guest);
+        expect(page().legacyUnadopted).toBe(false);
+        expect(screen.queryByText(/single-player again/)).toBeNull();
+        expect(readCampaign(campaignId).kind).toBe('not_found');
+      });
+
+      it.each([false, true])(
+        'keeps an edit made meanwhile (visited: %s)',
+        async (visited) => {
+          await endedCopy(visited);
+          await pressAdopt(async () => {
+            void campaignStore().getState().updateCampaign({ name: 'Edited' });
+          });
+          expect(campaignStore().getState().campaign?.name).toBe('Edited');
+          expect(session()).toBeUndefined();
+          expect(readCampaign(campaignId).kind).toBe('not_found');
+        },
+      );
+    });
+
+    it('stores nothing when the room cannot be read, and is adopted once it can', async () => {
+      const matchId = await leaveRoomIdle();
+      const copy = copyWith(createHostCoopSession('ABC234', matchId));
+      const read = jest
+        .spyOn(getDefaultMatchStore(), 'getMatchMeta')
+        .mockRejectedValueOnce(new Error('disk I/O error'));
+      expect((await adopt(copy)).status).toBe(500);
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(readCampaign(campaignId).kind).toBe('not_found');
+
+      // Neither the campaign's turn nor the room is left held.
+      expect((await adopt(copy)).status).toBe(201);
+    });
+
+    it.each(['host', 'guest'])(
+      'is refused before anything of it is stored (%s)',
+      async (mode) => {
+        const matchId = await leaveRoomIdle();
+        expect(await endUnused(matchId)).toBe('ended');
+        const answer = await adopt(
+          copyWith(
+            mode === 'host'
+              ? createHostCoopSession('ABC234', matchId)
+              : createGuestCoopSession(matchId, 'ABC234'),
+          ),
+        );
+        expect(answer.status).toBe(422);
+        expect(await answer.json()).toMatchObject({
+          kind: 'refused',
+          code: 'COOP_SESSION_ENDED',
+        });
+        expect(readCampaign(campaignId).kind).toBe('not_found');
+      },
+    );
+
+    it('is refused when the room ends after the adoption has asked about it', async () => {
+      const matchId = await leaveRoomIdle();
+      const copy = copyWith(createHostCoopSession('ABC234', matchId));
+      const question = holdAnswer(getCampaignHostRegistry(), 'hasEnded');
+      const adopting = adopt(copy);
+      await question.wasRead;
+      await getCampaignHostRegistry().endSession(matchId);
+      question.release();
+
+      expect((await adopting).status).toBe(422);
+      expect(readCampaign(campaignId).kind).toBe('not_found');
+    });
+
+    it.each(['is still open', 'this server never had', 'has no id'])(
+      'is adopted with a room that %s',
+      async (room) => {
+        const open = await leaveRoomIdle();
+        const matchId = {
+          'is still open': open,
+          'this server never had': 'elsewhere',
+        }[room];
+        const coopSession = createHostCoopSession('ABC234', matchId);
+        expect((await adopt(copyWith(coopSession))).status).toBe(201);
+        expect(stored().body.coopSession).toEqual(
+          JSON.parse(JSON.stringify(coopSession)),
+        );
+      },
+    );
   });
 });
