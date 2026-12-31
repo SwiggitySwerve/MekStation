@@ -246,7 +246,7 @@ const CHOICES = [
     choice: 'accepting a salvaged unit',
     choose: () => setSalvageItemStatus('salvage-atlas', 'accepted'),
     changes: {
-      salvage: ['awarded', 'pending'],
+      salvage: ['accepted', 'pending'],
       rosterUnits: 1,
       forceUnits: 1,
     },

@@ -45,8 +45,8 @@ export enum DamageLevel {
  * - `auctioned` — candidate is on the auction draft pile.
  * - `awarded` — candidate has been allocated to a side and is ready to be
  *   converted into inventory by the processor.
- * - `accepted` — the player took this part and it went into stores. Whole
- *   units stay `awarded`; force or roster membership shows they were taken.
+ * - `accepted` — the player took this item: a part went into stores, a whole
+ *   unit joined the company. Older saves kept a taken unit `awarded`.
  * - `declined` — candidate has been deliberately skipped.
  */
 export type SalvageStatus =
