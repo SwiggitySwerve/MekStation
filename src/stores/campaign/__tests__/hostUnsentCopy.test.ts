@@ -447,7 +447,34 @@ describe('an unsent result when the host opens another campaign in the same page
     host.close();
   });
 
-  it('does not take back an edit made after it was opened again', async () => {
+  it.each([
+    ['another server', { instanceId: 'host-b' }],
+    ['another force', { body: { rootForceId: 'not-ours' } }],
+  ] as const)(
+    'ignores a later copy read back from %s',
+    async (_source, change) => {
+      const { id, host, read } = await awaitingSavedCopy();
+      const saved = row(id);
+      rows.set(id, {
+        ...saved,
+        ...change,
+        version: saved.version + 1,
+        body: {
+          ...saved.body,
+          ...('body' in change ? change.body : {}),
+          name: 'Unrelated',
+        },
+      });
+      await read.release();
+      expect(openName(host)).toBe('Host');
+      expect(results(host)).toEqual(['battle']);
+      expect(page(host).baseVersion).toBeLessThan(3);
+      expect(toasts(host)).toEqual([]);
+      host.close();
+    },
+  );
+
+  it('saves an edit made after opening the sent copy again', async () => {
     const { id, host, save, saving } = await leftDuringSave();
     await host.open(id);
     host.campaign.setState((state) => ({
@@ -458,6 +485,61 @@ describe('an unsent result when the host opens another campaign in the same page
     expect(host.campaign.getState().campaign?.description).toBe('Later');
     expect(results(host)).toEqual(['battle']);
     expect(page(host).dirty).toBe(true);
+    expect((await host.save()).status).toBe('saved');
+    expect(row(id).body.description).toBe('Later');
+    expect(row(id).version).toBe(3);
+    expect(sentResults(id)).toHaveLength(1);
+    expect(toasts(host)).toEqual([]);
+    host.close();
+  });
+
+  it('saves the roster edited while a late answer was being read back', async () => {
+    const { id, host, read } = await awaitingSavedCopy();
+    host.roster.setState({ missionCount: 4 });
+    await read.release();
+    expect(host.roster.getState().missionCount).toBe(4);
+    expect(page(host).dirty).toBe(true);
+    expect((await host.save()).status).toBe('saved');
+    expect(row(id).body.rosterProjection?.missionCount).toBe(4);
+    expect(row(id).version).toBe(3);
+    expect(sentResults(id)).toHaveLength(1);
+    expect(toasts(host)).toEqual([]);
+    host.close();
+  });
+
+  it('keeps a later edit when Save is already queued behind the first answer', async () => {
+    const { id, host, save, saving } = await leftDuringSave();
+    await host.open(id);
+    host.campaign.setState((state) => ({
+      campaign: { ...state.campaign!, name: 'Next order' },
+    }));
+    const queued = host.save();
+    await save.release();
+    expect((await saving).status).toBe('saved');
+    expect((await queued).status).toBe('saved');
+    expect(row(id).body.name).toBe('Next order');
+    expect(row(id).version).toBe(3);
+    expect(sentResults(id)).toHaveLength(1);
+    expect(toasts(host)).toEqual([]);
+    host.close();
+  });
+
+  it('cannot claim the new revision from a different copy in another window', async () => {
+    const { id, host, save, saving } = await leftDuringSave();
+    const other = openWindow();
+    await other.open(id);
+    other.campaign.setState((state) => ({
+      campaign: { ...state.campaign!, name: 'Different copy' },
+    }));
+    await host.open(id);
+    expect(openName(host)).toBe('Different copy');
+    await save.release();
+    expect((await saving).status).toBe('saved');
+    expect(page(host)).toMatchObject({ dirty: true, baseVersion: 1 });
+    expect(host.campaign.getState().cachedCampaignKey?.revision).toBe(1);
+    expect(row(id).body.name).toBe('Host');
+    expect(sentResults(id)).toHaveLength(1);
+    other.close();
     host.close();
   });
 

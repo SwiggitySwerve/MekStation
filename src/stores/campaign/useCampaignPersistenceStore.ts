@@ -924,6 +924,18 @@ function rosterOf(
  */
 const rowsOfLoaded = new WeakMap<ICampaign, ICampaign>();
 
+/**
+ * The copy the host reopened on this row, before any later edits. A late
+ * answer can advance the base of those edits only if it saved that copy.
+ */
+const reopenedHosts = new WeakMap<
+  ICampaign,
+  {
+    readonly campaign: ICampaign;
+    readonly roster: SerializedCampaignRosterState;
+  }
+>();
+
 /** The open co-op campaign of this host differs from its row only in the roster. */
 export function hostChangedOnlyRoster(campaignId: string): boolean {
   const { lastPersistedCampaign, lastPersistedRoster } =
@@ -1718,9 +1730,37 @@ async function settleLeftSave(
     armAutoSaveTimer(set, get);
     return;
   }
-  // A host's copy that was opened again before this answer has no marker by
-  // which its next save knows this one. It owes nothing if the row has it all.
-  if (baseVersion >= version || !mayReadBack(get, record)) return;
+  if (baseVersion >= version) return;
+  // A host has no solo pending-write marker. Confirm just the base of the
+  // copy it reopened. A later edit, including a roster change during the
+  // read, must still be saved by the player.
+  const state = get();
+  const opened =
+    state.lastPersistedCampaign &&
+    reopenedHosts.get(state.lastPersistedCampaign);
+  if (
+    opened &&
+    state.dirty &&
+    !superseded &&
+    baseVersion === sent.baseVersion &&
+    version === baseVersion + 1 &&
+    state.campaignId === campaignId &&
+    state.metadata.instanceId === record.instanceId &&
+    live?.id === campaignId &&
+    live.coopSession?.mode === 'host' &&
+    live.coopSession.matchId === opened.campaign.coopSession?.matchId &&
+    isCopyOf(record, opened.campaign, opened.roster)
+  ) {
+    writeCachedCampaignKey(record, true);
+    dispatchSaveEvent(set, {
+      type: 'record-loaded',
+      campaignId,
+      record,
+      campaign: deserializeCampaignRecord(record),
+      keepsUnsaved: true,
+    });
+  }
+  if (!mayReadBack(get, record)) return;
   const generation = loadGeneration;
   void refreshAfterCommittedCommand(
     { kind: 'committed', state: { campaignId } },
@@ -2575,6 +2615,7 @@ async function runLoad(
       reloadedHere && liveCampaign.coopSession?.mode === 'host';
     // A guest's copy never stands though its key matches: the host changes it.
     const cacheStands =
+      !savedCopy &&
       verdict.kind === 'usable' &&
       liveCampaign?.id === migrated.campaignId &&
       // The host can have unsaved edits but no solo marker. If only the
@@ -2650,6 +2691,11 @@ async function runLoad(
     // adopted nothing, so a fold the row lacks is still unsaved (2.3.61).
     noteCampaignChangesSupport(migrated, response);
     rowsOfLoaded.set(loadedCampaign, serverCampaign);
+    if (hostHasEdits) {
+      const roster = readLiveRosterSnapshot(id);
+      if (roster)
+        reopenedHosts.set(serverCampaign, { campaign: loadedCampaign, roster });
+    }
     dispatchSaveEvent(set, {
       type: 'record-loaded',
       campaignId: id,

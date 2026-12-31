@@ -453,7 +453,11 @@ against an empty roster and restore it on refusal.
 When a late save succeeds after the host has returned, check for new edits
 again just before installing the answer. Accept only that revision or a later
 one from the same source. Install its campaign, roster and revision together.
-A change already saved needs no warning.
+A change already saved needs no warning. When the host reopens a copy before
+its save is confirmed, compare the campaign and roster as reopened with the
+accepted row. Only an exact match on the same source, host session and next
+revision advances the base of later edits. Those edits still need a save.
+A different copy in another window cannot borrow the new revision.
 
 When the host reopens a campaign with a newer server row, the browser carries
 over only the battle results. During live play, `hostRosterOver` can also keep
