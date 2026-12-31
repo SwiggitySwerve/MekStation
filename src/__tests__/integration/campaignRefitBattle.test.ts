@@ -49,6 +49,7 @@ import {
   getVersionRepository,
   resetVersionRepository,
 } from '@/services/units/VersionRepository';
+import { acknowledgeTradeSave } from '@/stores/campaign/__tests__/acknowledgeTradeSave.test-helpers';
 import {
   addAcquisitionRequest,
   removeAcquisitionRequest,
@@ -255,7 +256,9 @@ beforeEach(() => {
   roster().addUnit(atlasUnit);
   useCampaignPersistenceStore.setState({
     dirty: false,
-    saveCampaign: saveOrder.mockReset().mockResolvedValue({ status: 'saved' }),
+    saveCampaign: saveOrder
+      .mockReset()
+      .mockImplementation(acknowledgeTradeSave),
   });
 });
 

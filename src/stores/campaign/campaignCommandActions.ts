@@ -44,6 +44,7 @@ import {
 } from '@/lib/campaign/repair/orderPayment';
 import { forUnitOf, unitPartOrder } from '@/lib/campaign/repair/supplyPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
@@ -54,6 +55,7 @@ import { logAction } from './campaignActionLog';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import { hostChoiceRefusal } from './hostChoiceRefusal';
 import { addMissionsToStore } from './missionsStoreSync';
+import { restoreTradeCampaign } from './restoreTradeCampaign';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 // This public API returns the singleton StoreApi; it is not a React hook.
@@ -303,6 +305,7 @@ export function hireCandidate(
         }),
       };
   const recruit = recruitRosterEntry(hired, campaign.currentDate);
+  const saveBefore = useCampaignPersistenceStore.getState();
   try {
     // Commit both first: a reentrant hire sees the consumed offer and payment.
     store.getState().updateCampaign({
@@ -311,8 +314,15 @@ export function hireCandidate(
     } as Partial<ICampaign>);
     roster.addPilot(recruit);
   } catch (error) {
-    store.setState({ campaign });
-    useCampaignRosterStore.setState({ pilots: roster.pilots });
+    // A full cache throws after the store changes. Restore the roster first
+    // so the campaign can say whether its cached roster is up to date.
+    if (useCampaignRosterStore.getState().pilots !== roster.pilots)
+      writeIfRoom(() =>
+        useCampaignRosterStore.setState({ pilots: roster.pilots }),
+      );
+    restoreTradeCampaign(campaign.id, saveBefore, () =>
+      store.setState({ campaign }),
+    );
     return {
       applied: false,
       reason:

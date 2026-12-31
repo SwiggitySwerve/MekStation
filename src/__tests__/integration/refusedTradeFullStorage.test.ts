@@ -76,22 +76,28 @@ function leaveRoom(room: number): void {
 
 function holds({ campaign, roster }: ReturnType<typeof firstPage>) {
   const { units, pilots } = roster.getState();
+  const live: ICampaignWithCommand = campaign.getState().campaign!;
   return {
     units: units.map(({ unitId }) => unitId),
     pilots: pilots.map(({ pilotId }) => pilotId),
-    balance: campaign.getState().campaign!.finances.balance.amount,
+    balance: live.finances.balance.amount,
+    ledger: live.finances.transactions.map(({ id }) => id),
+    offers: live.personnelMarket?.map(({ id }) => id),
   };
 }
 
 function serverHolds(id: string) {
   const read = readCampaign(id);
   if (read.kind !== 'ok') throw new Error(read.kind);
-  const { name, finances, rosterProjection } = read.record.body;
+  const { name, finances, rosterProjection, personnelMarket } =
+    read.record.body;
   return {
     name,
     units: rosterProjection?.units.map(({ unitId }) => unitId) ?? [],
     pilots: rosterProjection?.pilots.map(({ pilotId }) => pilotId) ?? [],
     balance: finances.balance,
+    ledger: finances.transactions.map(({ id }) => id),
+    offers: personnelMarket?.map(({ id }) => id),
   };
 }
 
@@ -129,8 +135,12 @@ async function savedCampaign(owned: boolean): Promise<string> {
 }
 
 /** No close event or outstanding timer of the first page gets a chance to save. */
-async function checkAfterCrash(id: string, before: ReturnType<typeof holds>) {
-  expect(holds(firstPage())).toEqual(before);
+async function checkAfterCrash(
+  id: string,
+  before: ReturnType<typeof holds>,
+  expectedName = 'Trade',
+) {
+  const live = holds(firstPage());
   uninstallCampaignPersistenceWiring();
   jest.clearAllTimers();
   localStorage.removeItem(OTHER);
@@ -138,10 +148,13 @@ async function checkAfterCrash(id: string, before: ReturnType<typeof holds>) {
   try {
     expect(await page.persistence.getState().loadCampaign(id)).toBe(true);
     const shown = holds(page);
+    const name = page.campaign.getState().campaign?.name;
     page.rename('Later Edit');
     await jest.advanceTimersByTimeAsync(AUTO_SAVE_DEBOUNCE_MS);
-    expect({ shown, server: serverHolds(id) }).toEqual({
+    expect({ live, shown, name, server: serverHolds(id) }).toEqual({
+      live: before,
       shown: before,
+      name: expectedName,
       server: { name: 'Later Edit', ...before },
     });
   } finally {
@@ -261,4 +274,75 @@ it('does not enroll a recruit after a refused hire when the restored roster cann
     jest.restoreAllMocks();
   }
   await checkAfterCrash(id, before);
+});
+
+it.each([0, 500])(
+  'keeps a rename made during the save before a sale with %i characters free',
+  async (room) => {
+    const id = await savedCampaign(true);
+    expect(await persistence().loadCampaign(id)).toBe(true);
+    const before = holds(firstPage());
+    const quote = await quoteUnitSale(UNIT);
+    if (quote.kind !== 'price') throw new Error(quote.reason);
+    const { campaign } = firstPage();
+    void campaign.getState().updateCampaign({ name: 'First change' });
+    const fetch = global.fetch;
+    let writes = 0;
+    global.fetch = async (url, init) => {
+      const result = await fetch(url, init);
+      if (init?.method === 'PUT' && ++writes === 1) {
+        // The server stored the first change. The player keeps typing before
+        // its answer reaches the page. A premature sale would be refused.
+        void campaign.getState().updateCampaign({ name: 'Newer change' });
+        leaveRoom(room);
+        refuse = () => leaveRoom(room);
+      }
+      return result;
+    };
+    const result = await sellUnit(UNIT, quote.price);
+    global.fetch = fetch;
+    refuse = undefined;
+    expect(campaign.getState().campaign?.name).toBe('Newer change');
+    await checkAfterCrash(id, before, 'Newer change');
+    expect(result).toEqual({
+      applied: false,
+      reason: expect.stringMatching(/changed.*try again/i),
+    });
+    expect(writes).toBe(1);
+  },
+);
+
+it('undoes a hire when the charge fits but the new pilot and the restored campaign do not', async () => {
+  const id = await savedCampaign(false);
+  const before = holds(firstPage());
+  const candidate = SAMPLE_CANDIDATES[0];
+  expect(before.offers).toContain(candidate.id);
+  leaveRoom(60);
+  let charged = false;
+  let rosterFailed = false;
+  let restoreFailed = false;
+  const stop = subscribeToStorageWriteReceipts(({ key, status }) => {
+    if (key === CAMPAIGN && status === 'saved' && !rosterFailed) {
+      const stored = JSON.parse(localStorage.getItem(CAMPAIGN)!).state.campaign;
+      charged = stored.finances.balance < before.balance;
+    }
+    if (key === ROSTER && status === 'failed') rosterFailed = true;
+    if (rosterFailed && key === CAMPAIGN && status === 'failed')
+      restoreFailed = true;
+  });
+  const submitted = jest.fn();
+  refuse = submitted;
+  try {
+    expect(await hireFromMarket(candidate.id)).toEqual(full);
+  } finally {
+    stop();
+    refuse = undefined;
+  }
+  expect(submitted).not.toHaveBeenCalled();
+  await checkAfterCrash(id, before);
+  expect({ charged, rosterFailed, restoreFailed }).toEqual({
+    charged: true,
+    rosterFailed: true,
+    restoreFailed: true,
+  });
 });

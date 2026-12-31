@@ -24,5 +24,11 @@ export async function saveFirst(): Promise<string | undefined> {
 export async function saveBeforeTrade(): Promise<string | undefined> {
   const isOpen = whileOpen();
   const unsaved = await saveFirst();
-  return isOpen() ? unsaved : tellCampaignLeft();
+  if (!isOpen()) return tellCampaignLeft();
+  if (unsaved) return unsaved;
+  // A successful response covers only the edits in that request. A later
+  // edit still needs its own save before a trade can be safely undone.
+  if (useCampaignPersistenceStore.getState().dirty)
+    return 'The campaign changed while it was saving. Save it and try again.';
+  return undefined;
 }

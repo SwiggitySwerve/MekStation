@@ -16,6 +16,7 @@ import { purchaseUnit } from '@/lib/campaign/markets/unitMarket';
 import { BattleLossOffers } from '@/pages-modules/gameplay/campaigns/dashboard/BattleLossOffers';
 import UnitMarketPage from '@/pages/gameplay/campaigns/[id]/unit-market';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
+import { acknowledgeTradeSave } from '@/stores/campaign/__tests__/acknowledgeTradeSave.test-helpers';
 import { chooseBattleLoss } from '@/stores/campaign/battleLossActions';
 import { campaignDayFor } from '@/stores/campaign/campaignDayActivity';
 import { CAMPAIGN_LEFT } from '@/stores/campaign/campaignVisit';
@@ -158,7 +159,7 @@ beforeEach(() => {
   useCampaignPersistenceStore.getState().reset();
   save = jest
     .spyOn(useCampaignPersistenceStore.getState(), 'saveCampaign')
-    .mockResolvedValue({ status: 'saved' } as never);
+    .mockImplementation(acknowledgeTradeSave);
   jest.mocked(fetchAssignedDesign).mockResolvedValue({
     kind: 'bound',
     unitSource: 'canonical',
