@@ -1,6 +1,6 @@
 /**
- * Each tabletop cover mark stays on the visible part of its own tile, for
- * every camera heading and every step between neighbouring tiles.
+ * Each cover mark stays inside its own tile, for every view and camera
+ * heading. On the tabletop it also keeps to the part of the face in view.
  * @spec docs/features/playing-a-battle.md
  */
 import { render, within } from '@testing-library/react';
@@ -13,7 +13,8 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 
 import { CoverOverlay } from '../Overlays';
-import { generateHexesInRadius } from '../renderHelpers';
+import { projectMapPoint } from '../projection';
+import { generateHexesInRadius, hexToPixel } from '../renderHelpers';
 import { TabletopProjectionContext } from '../TabletopContext';
 import {
   createTabletopProjection,
@@ -163,6 +164,84 @@ describe('tabletop cover marks', () => {
           expect(lengths).toHaveLength(type === TerrainType.HeavyWoods ? 6 : 3);
           expect(Math.min(...lengths)).toBeGreaterThan(HEX_SIZE / 3);
         }
+      }
+    },
+  );
+});
+
+describe('flat cover marks', () => {
+  const drawFlat = (step: (typeof HEADINGS)[number], type: TerrainType) => {
+    const { container } = render(
+      <svg>
+        {HEXES.map((hex) => (
+          <CoverOverlay
+            key={coordToKey(hex)}
+            hex={hex}
+            rotationStep={step}
+            terrain={{
+              coordinate: hex,
+              elevation: 0,
+              features: [{ type, level: 1 }],
+            }}
+          />
+        ))}
+      </svg>,
+    );
+    return (hex: IHexCoordinate) =>
+      Array.from(
+        within(container)
+          .getByTestId(`cover-overlay-hex-${hex.q}-${hex.r}`)
+          .querySelectorAll('path'),
+      );
+  };
+
+  it.each(
+    HEADINGS.flatMap((step) =>
+      [TerrainType.LightWoods, TerrainType.HeavyWoods].map(
+        (type) => [step, type] as const,
+      ),
+    ),
+  )('match level tabletop marks at heading %i with %s', (step, type) => {
+    const flat = drawFlat(step, type);
+    const { projection, paths } = drawBoard(() => 0, step, type);
+    for (const hex of HEXES) {
+      const drawn = flat(hex);
+      const raised = paths(hex);
+      expect(drawn).toHaveLength(2);
+      const center = hexToPixel(hex);
+      const lifted = projection.center(hex);
+      drawn.forEach((path, layer) => {
+        const width = Number(path.getAttribute('stroke-width'));
+        expect(width).toBe(Number(raised[layer].getAttribute('stroke-width')));
+        const points = samples(path);
+        const expected = samples(raised[layer]);
+        expect(points).toHaveLength(expected.length);
+        for (const point of points) {
+          // Ground stays bare between the marks of neighbouring tiles.
+          expect(insideHex(point, center)).toBeGreaterThan(width);
+          const x = point.x - center.x + lifted.x;
+          const y = point.y - center.y + lifted.y;
+          const gaps = expected.map((to) => Math.hypot(to.x - x, to.y - y));
+          expect(Math.min(...gaps)).toBeLessThan(0.01);
+        }
+      });
+    }
+  });
+
+  it.each(HEADINGS)(
+    'keep partial cover on the three lower edges at isometric heading %i',
+    (step) => {
+      const flat = drawFlat(step, TerrainType.LightWoods);
+      for (const hex of HEXES) {
+        const center = hexToPixel(hex);
+        const [, rim] = flat(hex);
+        const points = samples(rim);
+        expect(points).toHaveLength(3 * 13);
+        const middle = projectMapPoint(center, 'isometric2d', step);
+        for (const point of points)
+          expect(
+            projectMapPoint(point, 'isometric2d', step).y,
+          ).toBeGreaterThanOrEqual(middle.y - 0.01);
       }
     },
   );

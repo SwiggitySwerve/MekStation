@@ -1,10 +1,13 @@
 /**
- * Where a cover mark goes on a raised tile: inside the part of the face the
- * viewer can see. Neighbouring marks never share a line, and none crosses a
- * step onto another tile.
+ * Where a cover mark goes: inside its own tile, so neighbouring marks never
+ * share a line. On a raised tile it keeps to the part of the face the viewer
+ * can see, and never crosses a step onto another tile.
  * @spec docs/features/playing-a-battle.md
  */
-import type { IHexCoordinate } from '@/types/gameplay';
+import type {
+  IHexCoordinate,
+  MapIsometricRotationStep,
+} from '@/types/gameplay';
 
 import { HEX_HEIGHT, HEX_SIZE } from '@/constants/hexMap';
 import { hexNeighbors } from '@/utils/gameplay/hexMath';
@@ -12,14 +15,25 @@ import { hexNeighbors } from '@/utils/gameplay/hexMath';
 import type { ITabletopProjection } from './tabletopProjection';
 
 import { rotateMapPoint, TABLETOP_DEPTH } from './projection';
-import { formatSvgCoordinate } from './renderHelpers';
+import { formatSvgCoordinate, hexPath, hexToPixel } from './renderHelpers';
 
 /** Clear of the tile joint and of the rim around an occupied tile. */
 const INSET = 6;
+const FLAT_SIZE = HEX_SIZE * (1 - INSET / (HEX_HEIGHT / 2));
 /** Beside a cliff each edge keeps this length, so the shape stays readable. */
 const MIN_EDGE = HEX_SIZE * 0.35;
 const ROOT3 = Math.sqrt(3);
 const MIN_REACH = (MIN_EDGE * ROOT3) / 2;
+
+/** The same mark as on level tabletop ground, for the boards without lift. */
+export function flatCoverPath(
+  hex: IHexCoordinate,
+  partial: boolean,
+  rotationStep: MapIsometricRotationStep,
+): string {
+  const { x, y } = hexToPixel(hex);
+  return hexPath(x, y, FLAT_SIZE, partial ? rotationStep : undefined);
+}
 
 /** The full outline, or its three viewer-facing edges for partial cover. */
 export function tabletopCoverPath(

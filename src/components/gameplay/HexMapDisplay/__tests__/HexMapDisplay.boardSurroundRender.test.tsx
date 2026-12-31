@@ -91,6 +91,28 @@ describe.each(['topDown', 'isometric2d'] as const)(
       );
     });
 
+    it('varies upright woods on both sides of the repeating scenery seam', () => {
+      renderMap();
+      const surround = screen.getByTestId('board-surround');
+      for (const layer of [
+        screen.getByTestId('board-surround-near'),
+        surround.querySelector('pattern')!,
+      ]) {
+        const woods = Array.from(
+          layer.querySelectorAll('use[href^="#terrain-light-woods"]'),
+        );
+        expect(
+          new Set(woods.map((use) => use.getAttribute('href'))).size,
+        ).toBeGreaterThan(2);
+        for (const use of woods) {
+          // Mirroring an already upright tree also reverses its camera turn.
+          expect(use.parentElement!.getAttribute('transform')).toBeNull();
+          const id = use.getAttribute('href')!.slice(1);
+          expect(document.getElementById(id)).toBeTruthy();
+        }
+      }
+    });
+
     it('serializes surround paths at fixed precision so SSR hydration matches', () => {
       renderMap();
       const paths = Array.from(

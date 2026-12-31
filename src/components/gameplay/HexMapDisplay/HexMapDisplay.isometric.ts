@@ -91,6 +91,7 @@ export function buildIsometricSceneItems({
             ...center,
             face,
             height: effectiveHeight * ISOMETRIC_ELEVATION_UNIT,
+            rotationStep,
           }),
           fill: isometricSideFill({
             hex,

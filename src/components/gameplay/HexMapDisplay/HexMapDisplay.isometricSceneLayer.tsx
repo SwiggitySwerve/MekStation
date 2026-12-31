@@ -68,7 +68,8 @@ export function IsometricSceneLayer({
               points={item.points}
               fill={item.fill}
               fillOpacity={0.92}
-              stroke="#0f172a"
+              // An outline on an unpainted side would draw a step on level ground.
+              stroke={item.fill === 'none' ? 'none' : '#0f172a'}
               strokeOpacity={0.38}
               strokeWidth={0.8}
               pointerEvents="none"

@@ -124,6 +124,43 @@ describe('natural ground plates', () => {
     expect(crossings).toBeGreaterThan(8);
   });
 
+  it('stands clumps in the meadow, thick in places and open in others', () => {
+    const pattern = plate('grass');
+    const path = pattern.querySelector('[data-ground-mark="clumps"]')!;
+    expect(Number(path.getAttribute('opacity'))).toBeGreaterThanOrEqual(0.4);
+    const width = Number(pattern.getAttribute('width'));
+    const height = Number(pattern.getAttribute('height'));
+    // A clump on the repeat boundary is drawn again on the other side.
+    const clumps = marksOf(path).filter(
+      ({ x, y }) => x >= 0 && x < width && y >= 0 && y < height,
+    );
+    for (const clump of clumps) {
+      const { top, bottom } = boundsOf(clump);
+      // Tall enough to see on a phone, far below the height of a tree.
+      expect(bottom - top).toBeGreaterThan(6);
+      expect(bottom - top).toBeLessThan(16);
+    }
+    // Count in hex-sized windows: ground varies, and nothing fills a hex.
+    const countsIn = (wide: number, high: number) => {
+      const counts: number[] = [];
+      for (let x = 0; x < width; x += wide)
+        for (let y = 0; y < height; y += high)
+          counts.push(
+            clumps.filter(
+              (c) => c.x >= x && c.x < x + wide && c.y >= y && c.y < y + high,
+            ).length,
+          );
+      return counts;
+    };
+    const windows = countsIn(72, 56);
+    expect(new Set(windows).size).toBeGreaterThanOrEqual(4);
+    expect(Math.max(...windows)).toBeLessThanOrEqual(7);
+    expect(windows.filter((n) => n > 0).length).toBeGreaterThanOrEqual(11);
+    // Some patches stay plain grass, so the clumps never become a grid.
+    const open = countsIn(48, 56).filter((n) => n === 0).length;
+    expect(open).toBeGreaterThanOrEqual(3);
+  });
+
   it.each(NATURAL)('keeps %s in its pigments and a fixed few paths', (kind) => {
     const paths = Array.from(plate(kind).querySelectorAll('path'));
     const { light, dark } = terrainInk[kind];

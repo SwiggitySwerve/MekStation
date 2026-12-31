@@ -206,7 +206,8 @@ describe('ground transitions', () => {
     for (const water of [LAKE, FROZEN]) {
       const rows = lookup(cell(HERE, GRASS), cell(THERE, water));
       const [bank, ...rest] = edgesOf(HERE, rows);
-      expect(rest).toHaveLength(0);
+      for (const path of rest)
+        expect(path).toHaveAttribute('data-ground-edge', 'reeds');
       expect(bank).toHaveAttribute('data-ground-edge', 'bank');
       expect(bank).toHaveAttribute('fill', terrainInk.grass.dark);
       const far = attributes(edgesOf(THERE, rows), 'fill');
@@ -214,6 +215,70 @@ describe('ground transitions', () => {
         water === LAKE ? [terrainInk.shallowWater.light] : [],
       );
     }
+  });
+
+  const DEEP: Features = [{ type: TerrainType.Water, level: 2 }];
+  const MUD: Features = [{ type: TerrainType.Mud, level: 1 }];
+  const reedsOf = (own: Features, water: Features, drop = 0, q = 0) => {
+    const hex = { q, r: 3 };
+    const ring = hexNeighbors(hex).map((next) => cell(next, water, drop));
+    const edges = edgesOf(hex, lookup(cell(hex, own), ...ring));
+    return {
+      hex,
+      reeds: edges.filter(
+        (path) => path.getAttribute('data-ground-edge') === 'reeds',
+      ),
+    };
+  };
+
+  it('grows reeds on soft banks, inside their own hex, in one path', () => {
+    for (const own of [GRASS, WOODS, MUD]) {
+      const stands: number[] = [];
+      for (let q = 0; q < 8; q++) {
+        const { hex, reeds } = reedsOf(own, LAKE, 0, q);
+        expect(reeds.length).toBeLessThanOrEqual(1);
+        const [path] = reeds;
+        stands.push((path?.getAttribute('d') ?? '').split('M').length - 1);
+        if (!path) continue;
+        expect(path).toHaveAttribute(
+          'fill',
+          terrainInk[surfaceKindFor(own).kind].dark,
+        );
+        // Outlines are absolute, so every number pair is a board point.
+        const { x, y } = hexToPixel(hex);
+        const corner = tabletopHexVertex(0).x;
+        const apothem = tabletopHexVertex(1).y;
+        for (const point of pointsOf(path)) {
+          const dx = Math.abs(point.x);
+          const dy = Math.abs(point.y);
+          expect(path.getAttribute('transform')).toBe(`translate(${x} ${y})`);
+          expect(
+            Math.max(dy / apothem, dx / corner + dy / (2 * apothem)),
+          ).toBeLessThanOrEqual(1);
+        }
+      }
+      // Bare gaps and thick stands, not the same fringe on every hex.
+      expect(Math.max(...stands)).toBeGreaterThan(8);
+      expect(new Set(stands).size).toBeGreaterThan(3);
+    }
+  });
+
+  it.each([
+    ['deep water', GRASS, DEEP, 0],
+    ['frozen water', GRASS, FROZEN, 0],
+    ['a pool below a cliff', GRASS, LAKE, -1],
+    ['a dry neighbour', GRASS, WOODS, 0],
+    ['a sand beach', SAND, LAKE, 0],
+    ['a paved quay', [{ type: TerrainType.Pavement, level: 1 }], LAKE, 0],
+    [
+      'a building',
+      [...GRASS, { type: TerrainType.Building, level: 2 }],
+      LAKE,
+      0,
+    ],
+  ] as const)('grows no reeds at %s', (_, own, water, drop) => {
+    for (let q = 0; q < 8; q++)
+      expect(reedsOf(own, water, drop, q).reeds).toHaveLength(0);
   });
 
   it('shows nothing along an unknown or matching neighbour', () => {

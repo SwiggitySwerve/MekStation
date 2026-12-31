@@ -12,12 +12,16 @@ import {
   type ISceneryRandom,
 } from '../tabletop/sceneryRandom';
 import { terrainInk } from '../tabletop/terrainInk';
-import { GROUND_PLATE, wrapGroundBrush } from './NaturalGroundPlate';
+import {
+  GROUND_PLATE,
+  type IRibbon,
+  type Point,
+  ribbon,
+  TURN,
+} from './GroundBrushPaint';
 
 const { width: WIDTH, height: HEIGHT } = GROUND_PLATE;
-const TURN = Math.PI * 2;
 
-type Point = readonly [x: number, y: number];
 type Range = readonly [min: number, max: number];
 type ClimateGround =
   | 'snow'
@@ -26,9 +30,6 @@ type ClimateGround =
   | 'mud'
   | 'shallowWater'
   | 'deepWater';
-
-const tenth = (n: number): number => Math.round(n * 10) / 10;
-const repeat = (n: number, size: number): number => ((n % size) + size) % size;
 
 /** Slow swell of the land, about -1 to 1, which closes on the plate edges. */
 function swell(x: number, y: number, phase: number): number {
@@ -42,90 +43,15 @@ function swell(x: number, y: number, phase: number): number {
   );
 }
 
-interface IRibbon {
-  /** Reach to either side of the line at its fullest. */
-  readonly above: number;
-  readonly below: number;
-  /** Lower values hold the width for longer before the ends taper. */
-  readonly taper?: number;
-  /** How far the width strays along the way, for hollows and pools. */
-  readonly stray?: number;
-  /** Straight facets for fractures; soft bends otherwise. */
-  readonly sharp?: boolean;
-}
-
-/** A closed mark which swells along a line and thins to nothing at its ends. */
-function ribbon(
-  rng: ISceneryRandom,
-  line: readonly Point[],
-  { above, below, taper = 0.8, stray = 0.22, sharp = false }: IRibbon,
-): string {
-  const last = line.length - 1;
-  const [ax, ay] = line[0];
-  const [bx, by] = line[last];
-  const long = Math.hypot(bx - ax, by - ay) || 1;
-  // The normal facing down the board, away from the light.
-  const side = bx < ax ? -1 : 1;
-  const [nx, ny] = [(-(by - ay) / long) * side, ((bx - ax) / long) * side];
-  const inner = line.slice(1, last);
-  const edge = (reach: number): Point[] =>
-    inner.map(([x, y], i) => {
-      const full = Math.sin(((i + 1) / last) * Math.PI) ** taper;
-      const w = reach * full * rng.range(1 - stray, 1 + stray);
-      return [x + nx * w, y + ny * w];
-    });
-  const upper = [line[0], ...edge(-above), line[last]];
-  const lower = [line[last], ...edge(below).reverse(), line[0]];
-
-  const all = [...upper, ...lower];
-  const middle = (axis: 0 | 1): number => {
-    const values = all.map((point) => point[axis]);
-    return Math.round((Math.min(...values) + Math.max(...values)) / 2);
-  };
-  const [cx, cy] = [middle(0), middle(1)];
-  const margin =
-    2 +
-    Math.max(...all.flatMap(([x, y]) => [Math.abs(x - cx), Math.abs(y - cy)]));
-
-  let [px, py] = [cx, cy];
-  const step = (x: number, y: number): string => {
-    const dy = tenth(y - py);
-    return `${tenth(x - px)}${dy < 0 ? '' : ' '}${dy}`;
-  };
-  const move = (command: string, x: number, y: number): string => {
-    const d = `${command}${step(x, y)}`;
-    [px, py] = [tenth(x), tenth(y)];
-    return d;
-  };
-  const trace = (points: readonly Point[]): string => {
-    if (sharp)
-      return points
-        .slice(1)
-        .map(([x, y]) => move('l', x, y))
-        .join('');
-    let d = '';
-    for (let i = 1; i < points.length - 1; i++) {
-      const [x, y] = points[i];
-      const [ex, ey] = points[i + 1];
-      const end = i === points.length - 2;
-      d += move(
-        `q${step(x, y)} `,
-        end ? ex : (x + ex) / 2,
-        end ? ey : (y + ey) / 2,
-      );
-    }
-    return d;
-  };
-  const d = `${move('m', ...upper[0])}${trace(upper)}${trace(lower)}z`;
-  return wrapGroundBrush(repeat(cx, WIDTH), repeat(cy, HEIGHT), d, margin);
-}
-
 class Plate {
   readonly rng: ISceneryRandom;
   /** Broad tone, then the marks in shade and in light. */
   stain = '';
   shade = '';
   light = '';
+  /** Dried, paler soil and the deep breaks in it. */
+  silt = '';
+  broken = '';
 
   constructor(seed: number) {
     this.rng = createSceneryRandom(83, 29, seed);
@@ -133,6 +59,15 @@ class Plate {
 
   place(): Point {
     return [this.rng.range(0, WIDTH), this.rng.range(0, HEIGHT)];
+  }
+
+  /** One place in each cell of a loose grid, so no whole hex is left bare. */
+  spread(columns: number, rows: number, draw: (place: Point) => void): void {
+    for (let i = 0; i < columns * rows; i++)
+      draw([
+        (((i % columns) + this.rng.next()) / columns) * WIDTH,
+        ((Math.floor(i / columns) + this.rng.next()) / rows) * HEIGHT,
+      ]);
   }
 
   /** A gently bowed line through a place, mostly along the board. */
@@ -245,40 +180,62 @@ function snowfield(plate: Plate): void {
   }
 }
 
+interface IFracture {
+  readonly from: Point;
+  readonly heading: number;
+  readonly steps: number;
+  readonly width: number;
+}
+
+/** A fracture wanders, sheds thinner branches and dies out in sound ground. */
+function fracture(
+  rng: ISceneryRandom,
+  { from, heading, steps, width }: IFracture,
+  draw: (line: readonly Point[], cut: IRibbon) => void,
+): void {
+  const line: Point[] = [from];
+  for (let i = 0; i < steps; i++) {
+    const angle = heading + rng.range(-0.55, 0.55);
+    const [px, py] = line[i];
+    const reach = rng.range(6, 13);
+    line.push([
+      px + Math.cos(angle) * reach,
+      py + Math.sin(angle) * reach * 0.8,
+    ]);
+  }
+  draw(line, { above: width / 2, below: width / 2, taper: 0.5, sharp: true });
+  if (steps < 5) return;
+  for (let i = rng.int(1, 2); i > 0; i--) {
+    const turn = rng.range(0.6, 1.1) * (rng.next() < 0.5 ? -1 : 1);
+    const at = line[rng.int(2, steps - 2)];
+    const branch = {
+      from: at,
+      heading: heading + turn,
+      steps: rng.int(2, 4),
+      width: width * 0.65,
+    };
+    fracture(rng, branch, draw);
+  }
+}
+
+const shifted = (line: readonly Point[], dx: number, dy: number): Point[] =>
+  line.map(([x, y]) => [x + dx, y + dy]);
+
 function iceSheet(plate: Plate): void {
   const { rng } = plate;
   plate.patches(18, [36, 84], [5, 12]);
-  /** A fracture wanders, sheds thinner branches and dies out in sound ice. */
-  const fracture = (
-    [x, y]: Point,
-    heading: number,
-    steps: number,
-    width: number,
-  ): void => {
-    let angle = heading;
-    const line: Point[] = [[x, y]];
-    for (let i = 0; i < steps; i++) {
-      angle = heading + rng.range(-0.55, 0.55);
-      const [px, py] = line[i];
-      const reach = rng.range(6, 13);
-      line.push([
-        px + Math.cos(angle) * reach,
-        py + Math.sin(angle) * reach * 0.8,
-      ]);
-    }
-    const lower = line.map(([px, py]): Point => [px + 0.5, py + 0.9]);
-    const cut = { above: width / 2, below: width / 2, taper: 0.5, sharp: true };
-    plate.shade += ribbon(rng, lower, cut);
-    plate.light += ribbon(rng, line, cut);
-    if (steps < 5) return;
-    for (let i = rng.int(1, 2); i > 0; i--) {
-      const turn = rng.range(0.6, 1.1) * (rng.next() < 0.5 ? -1 : 1);
-      const at = line[rng.int(2, steps - 2)];
-      fracture(at, heading + turn, rng.int(2, 4), width * 0.65);
-    }
-  };
-  for (let i = 0; i < 12; i++)
-    fracture(plate.place(), rng.range(-0.5, 0.9), rng.int(5, 9), 1.25);
+  for (let i = 0; i < 12; i++) {
+    const crack = {
+      from: plate.place(),
+      heading: rng.range(-0.5, 0.9),
+      steps: rng.int(5, 9),
+      width: 1.25,
+    };
+    fracture(rng, crack, (line, cut) => {
+      plate.shade += ribbon(rng, shifted(line, 0.5, 0.9), cut);
+      plate.light += ribbon(rng, line, cut);
+    });
+  }
   // Polished streaks catch the sky.
   for (let i = 0; i < 20; i++)
     plate.light += ribbon(
@@ -320,6 +277,51 @@ function mudflat(plate: Plate): void {
     plate.shade += ribbon(rng, line, { above: 0.9, below: 0.2 });
     if (i % 2) plate.light += ribbon(rng, line, { above: 0, below: 0.8 });
   }
+  driedSoil(plate);
+}
+
+/** Where mud has dried it turns pale, splits and lets its stones show. */
+function driedSoil(plate: Plate): void {
+  const { rng } = plate;
+  plate.spread(5, 6, (place) => {
+    const deep = rng.range(4, 9);
+    plate.silt += ribbon(
+      rng,
+      plate.bow(place, rng.range(26, 58), deep * 0.6, 0.3),
+      { above: deep, below: deep, taper: 0.4, stray: 0.5 },
+    );
+  });
+  plate.spread(5, 5, (from) => {
+    const crack = {
+      from,
+      heading: rng.range(-0.6, 0.8),
+      steps: 5,
+      width: rng.range(1.5, 2.3),
+    };
+    fracture(rng, crack, (line, cut) => {
+      plate.broken += ribbon(rng, line, cut);
+      plate.light += ribbon(rng, shifted(line, 0.4, 1.1), cut);
+    });
+  });
+  // Old ruts survive as short, broken pairs which lead nowhere.
+  for (let i = 0; i < 9; i++) {
+    const rut = plate.bow(plate.place(), rng.range(20, 36), 3, 0.5);
+    for (const line of [rut, shifted(rut.slice(1), 1.5, 6)]) {
+      plate.broken += ribbon(rng, line, { above: 1.1, below: 0.3, stray: 0.6 });
+      plate.light += ribbon(rng, shifted(line, 0, 0.6), { above: 0, below: 1 });
+    }
+  }
+  // Pebbles gather in small, uneven spills.
+  plate.spread(6, 5, ([x, y]) => {
+    for (let n = rng.int(2, 5); n > 0; n--) {
+      const size = rng.range(0.9, 1.9);
+      const at: Point = [x + rng.range(-9, 9), y + rng.range(-5, 5)];
+      const line = plate.bow(at, size * 2.4, 0.3);
+      const body = { above: size, below: size * 0.7, taper: 0.4 };
+      plate.broken += ribbon(rng, line, body);
+      plate.light += ribbon(rng, line, { above: size * 0.8, below: 0 });
+    }
+  });
 }
 
 /** The surface current is one drawing, whatever the depth below it. */
@@ -401,7 +403,23 @@ export function ClimateGroundMarks({
     <>
       <path d={SUNLIGHT} fill={light} opacity={0.12} />
       <path d={plate.stain} fill={dark} opacity={stain} />
+      {plate.silt && (
+        <path
+          data-ground-mark="silt"
+          d={plate.silt}
+          fill={light}
+          opacity={0.34}
+        />
+      )}
       <path d={plate.shade} fill={dark} opacity={shade} />
+      {plate.broken && (
+        <path
+          data-ground-mark="broken"
+          d={plate.broken}
+          fill={dark}
+          opacity={0.54}
+        />
+      )}
       <path d={plate.light} fill={light} opacity={glint} />
     </>
   );

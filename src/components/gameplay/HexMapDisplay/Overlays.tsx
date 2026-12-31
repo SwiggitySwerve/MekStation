@@ -15,7 +15,7 @@ import {
   getTerrainMovementCost,
 } from '@/utils/gameplay/terrainMovementCost';
 
-import { tabletopCoverPath } from './CoverOverlay.geometry';
+import { flatCoverPath, tabletopCoverPath } from './CoverOverlay.geometry';
 import {
   coverProjectionOverlayAttributes,
   coverProjectionOverlayLevel,
@@ -36,7 +36,7 @@ import {
   overlayHexCenter,
   useOverlayTabletopProjection,
 } from './Overlays.tabletopAnchor';
-import { getTerrainCoverLevel, hexPath, hexToPixel } from './renderHelpers';
+import { getTerrainCoverLevel } from './renderHelpers';
 import { useTabletopProjection } from './TabletopContext';
 
 // Terrain surcharges sit off centre, leaving the route price and facing clear.
@@ -182,10 +182,9 @@ export const CoverOverlay = React.memo(function CoverOverlay({
   });
 
   const partial = coverLevel === CoverLevel.Partial;
-  const flat = hexToPixel(hex);
   const rim = projection
     ? tabletopCoverPath(hex, projection, partial)
-    : hexPath(flat.x, flat.y, undefined, partial ? rotationStep : undefined);
+    : flatCoverPath(hex, partial, rotationStep);
 
   return (
     <g
@@ -209,13 +208,13 @@ export const CoverOverlay = React.memo(function CoverOverlay({
           fill="none"
           stroke={MAP_COVER_RIM.under}
           strokeOpacity={0.8}
-          strokeWidth={projection ? 3.8 : 4.5}
+          strokeWidth={3.8}
         />
         <path
           d={rim}
           fill="none"
           stroke={MAP_COVER_RIM.over}
-          strokeWidth={projection ? 1.9 : 2.25}
+          strokeWidth={1.9}
         />
       </g>
     </g>

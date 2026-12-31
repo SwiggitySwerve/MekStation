@@ -9,6 +9,8 @@ import type { IHexTerrain, ITerrainFeature } from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay';
 
+import type { IsometricSceneLayerProps } from '../HexMapDisplay.isometricSceneLayer';
+
 import { tabletopChannels } from '../../tabletop/tabletopColor';
 import { surfaceKindFor } from '../../tabletop/TabletopTile.surface';
 import {
@@ -16,6 +18,7 @@ import {
   IsometricElevationStack,
 } from '../HexCell.isometricStack';
 import { buildIsometricSceneItems } from '../HexMapDisplay.isometric';
+import { IsometricSceneLayer } from '../HexMapDisplay.isometricSceneLayer';
 
 const CENTER = { q: 0, r: 0 };
 /** The hex across each face, listed as the scene names its faces. */
@@ -118,6 +121,40 @@ describe('isometric cliff material', () => {
       }
     },
   );
+});
+
+describe('isometric side outlines', () => {
+  it('outlines a real drop and leaves level ground unmarked', () => {
+    // Heading 0 shows the edges towards (0,1) and (-1,1); only the first drops.
+    const items = facesOf([
+      tile(CENTER, 2),
+      tile(ACROSS.southeast, 1),
+      tile(ACROSS.southwest, 2),
+    ]);
+    const props = {
+      items,
+      events: [],
+      tokens: [],
+      isometricOcclusionUnitIds: new Set(),
+      movementAnimationsByUnit: new Map(),
+      occlusionInfosByUnit: new Map(),
+      tacticalMapProjectionLookup: new Map(),
+      onTokenClick: () => undefined,
+      onTokenDoubleClick: () => undefined,
+      renderHexCell: () => null,
+    } as unknown as IsometricSceneLayerProps;
+    render(
+      <svg>
+        <IsometricSceneLayer {...props} />
+      </svg>,
+    );
+    const stroke = (id: string) =>
+      screen
+        .getByTestId(`isometric-extrusion-face-0-0-${id}`)
+        .getAttribute('stroke');
+    expect(stroke('southeast')).toBe('#0f172a');
+    expect(stroke('southwest')).toBe('none');
+  });
 });
 
 describe('isometric level lines', () => {
