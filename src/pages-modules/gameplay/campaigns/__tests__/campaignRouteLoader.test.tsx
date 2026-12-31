@@ -24,7 +24,9 @@ const mockPersistenceState: {
   saveRefusal: null,
 };
 
+const mockStopOpeningAnother = jest.fn();
 jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => ({
+  stopOpeningAnother: (id: string) => mockStopOpeningAnother(id),
   hasUnsettledCampaignPersistence: () => false,
   useCampaignPersistenceStore: (
     selector: (state: {
@@ -62,6 +64,7 @@ function renderCachedRoute() {
 
 describe('useCampaignRouteLoader route identity boundary', () => {
   beforeEach(() => {
+    mockStopOpeningAnother.mockClear();
     mockLoadCampaign.mockReset().mockResolvedValue();
     mockPersistenceState.saveState = 'idle';
     mockPersistenceState.baseVersion = 0;
@@ -105,6 +108,7 @@ describe('useCampaignRouteLoader route identity boundary', () => {
     );
 
     expect(result.current.campaign?.id).toBe('active-campaign');
+    expect(mockStopOpeningAnother).toHaveBeenCalledWith('active-campaign');
     expect(mockLoadCampaign).not.toHaveBeenCalled();
   });
 

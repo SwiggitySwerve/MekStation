@@ -164,6 +164,7 @@ jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => {
     clearLaunchConflict: () => undefined,
   };
   return {
+    stopOpeningAnother: jest.fn(),
     hasUnsettledCampaignPersistence: () => false,
     useCampaignPersistenceStore: Object.assign(
       (selector: (state: typeof persistenceState) => unknown) =>
