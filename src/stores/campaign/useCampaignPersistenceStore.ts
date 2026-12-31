@@ -321,6 +321,9 @@ const lastEdits = new Map<string, number>();
 /** Bumped by every load and reset; a guarded refresh started under an older one is stale. */
 let loadGeneration = 0;
 
+/** The last campaign asked for wins; an answer for the one still open does not count. */
+let openRequest = 0;
+
 /**
  * Tail of the serialized write chain. Two overlapping writes would both read
  * the same `baseVersion`, so the later one is guaranteed to lose the
@@ -1402,8 +1405,9 @@ function startLoad(
   signal?: AbortSignal,
 ): Promise<boolean> {
   // Even two requests for the same campaign can read different revisions.
-  const asked = ++loadGeneration;
-  const wanted = () => loadGeneration === asked;
+  loadGeneration += 1;
+  const asked = ++openRequest;
+  const wanted = () => openRequest === asked;
   const load = runLoad(set, get, id, wanted, undefined, false, signal);
   inFlightLoad = load;
   return load.finally(() => {
@@ -1433,14 +1437,19 @@ class FailedLoad extends Error {
 
 /** Puts the copy kept aside for `id`, if there is one, back on the page. */
 function openUnsavedCopy(id: string, record?: SerializedCampaign): void {
-  const restored = restoreUnsavedCopy(id, () => {
+  restoreUnsavedCopy(id, () => {
     void useCampaignRosterStore.persist.rehydrate();
     rehydrateStoredCampaign();
   });
-  // A browser-only copy can be put aside before or after another window
-  // adopts its own copy. A different body has no proven server version.
-  // Keep both for the player to decide, even on the next reload.
-  if (!restored || !record || readPendingWrite() || readCachedCampaignKey())
+  // Another window can adopt its own copy before or after this browser-only
+  // one was put aside or reloaded. A different body has no proven server
+  // version. Keep both for the player to decide, even on the next reload.
+  if (
+    !record ||
+    readRehydratedCampaignId() !== id ||
+    readPendingWrite() ||
+    readCachedCampaignKey()
+  )
     return;
   const live = readLiveCampaign();
   if (
@@ -2259,6 +2268,7 @@ function createPersistenceActions(
     reset: () => {
       clearAutoSaveTimer();
       loadGeneration += 1;
+      openRequest += 1;
       inFlightLoad = null;
       saveChain = Promise.resolve();
       pendingFlushIssued = () => false;

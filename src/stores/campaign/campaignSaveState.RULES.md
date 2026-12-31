@@ -105,6 +105,8 @@ version, journal revision, or replay fence.
   the same moment; only the edit counter runs on. A load that fails,
   reads a record it cannot unpack, or is answered after another read was
   requested installs nothing, even when both reads name the same campaign.
+  The read after a hidden page belongs to the open campaign and never stops
+  the opening of the next one.
   A timer armed during a visit cannot start a save on a later visit.
 - **A campaign the server does not have** (never saved, or not adopted) has no
   cache key, and its copy is put aside like unsaved edits when another campaign
@@ -112,9 +114,9 @@ version, journal revision, or replay fence.
   guest's copy is only a view of the host's and is not put aside. If the
   first page after a reload is the list, an adoption offer also clears
   the obsolete cache key of the open copy unless it has a pending write.
-  When one window adopts and another puts aside a different browser-only
-  copy, reopening keeps both for the player to decide. A copy with no
-  proven base cannot write over the newly adopted record.
+  When one window adopts and another puts aside or reloads a different
+  browser-only copy, opening it keeps both for the player to decide. A copy
+  with no proven base cannot write over the newly adopted record.
 - **Adopt** sends one request at a time for that card. A read that finds the
   campaign on the server needs no adoption. After an attempt, the list reads
   again even if the reply was lost. Adopt stays busy through that read.

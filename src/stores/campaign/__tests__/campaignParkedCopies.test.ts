@@ -488,6 +488,49 @@ describe('a campaign that was left while the server took it over', () => {
     },
   );
 
+  it.each([true, false])(
+    'keeps a rename in the other window that reloads after the adoption (sender left: %s)',
+    async (left) => {
+      const { a, b } = await twoCampaigns();
+      const old = row(a);
+      rows.delete(a);
+      const original = openWindow();
+      await original.open(a);
+      const sender = openWindow();
+      await sender.open(a);
+      const adopt = hold(`${a}/adopt`, 'POST');
+      const result = page(sender).adoptLegacyCampaign();
+      await adopt.reached;
+      if (left) await sender.open(b);
+      original.rename('Later in the other window');
+      rows.set(a, old);
+      await adopt.release(reply(201, old));
+      expect(await result).toBe(true);
+      const reload = openWindow();
+      await reload.open(a);
+      expect(openName(reload)).toBe('Later in the other window');
+      expect(page(reload).dirty).toBe(true);
+    },
+  );
+
+  it.each(['adoption', 'first save'] as const)(
+    'asks about a change made before a reload when the answer to the %s never came',
+    async (how) => {
+      const { a, w } = await takenOver(how);
+      const { envelope } = JSON.parse(
+        String(jest.mocked(fetch).mock.calls.at(-1)![1]!.body),
+      );
+      w.rename('Later');
+      rows.set(a, { ...envelope, version: 1, instanceId: 'host-a' });
+      jest.clearAllTimers();
+      const reload = openWindow();
+      await reload.open(a);
+      expect(openName(reload)).toBe('Later');
+      expect(page(reload).saveState).toBe('conflict');
+      expect(row(a).body.name).toBe('A');
+    },
+  );
+
   it('an unreadable copy put aside cannot turn an adoption into a failure', async () => {
     const { a, b, w, answer } = await takenOver('adoption');
     await w.open(b);

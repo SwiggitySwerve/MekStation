@@ -372,6 +372,32 @@ describe('other answers that arrive after another campaign was opened', () => {
     expect(row(b).body.name).toBe('B changed');
   });
 
+  it.each([true, false])(
+    'opens the next one though the read after a hidden page answers first (it opens: %s)',
+    async (opens) => {
+      const { a, b, w } = await twoCampaigns();
+      w.rename('A changed');
+      page(w).flushPendingMutations();
+      await settle();
+      const read = hold(a, 'GET', true);
+      page(w).reconcileAfterDiscardFlush();
+      await read.reached;
+      const next = hold(b, 'GET', true);
+      const opening = page(w).loadCampaign(b);
+      await next.reached;
+      await read.release();
+      await next.release(opens ? undefined : reply(503, {}));
+      expect(await opening).toBe(opens);
+      const now = opens ? b : a;
+      expect(w.campaign.getState().campaign?.id).toBe(now);
+      w.rename('Changed after that');
+      await pass(3000);
+      expect(row(now).body.name).toBe('Changed after that');
+      expect(page(w)).toMatchObject({ dirty: false, saveState: 'saved' });
+      if (opens) expect(row(a).body.name).toBe('A changed');
+    },
+  );
+
   it('ignores the read after a page that was hidden came back', async () => {
     const { a, b, w } = await twoCampaigns();
     w.rename('A changed');
