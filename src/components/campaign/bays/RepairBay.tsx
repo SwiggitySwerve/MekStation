@@ -13,7 +13,7 @@
  */
 
 import Link from 'next/link';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 import type { IUnitPartsOrder } from '@/lib/campaign/acquisition/unitPartsOrder';
 import type { IRepairBayItem } from '@/types/campaign/CampaignInventory';
@@ -34,6 +34,7 @@ import {
   Disclosure,
   EmptyState,
   IconButton,
+  Notice,
 } from '@/components/ui';
 import { groupRepairBayByUnit } from '@/lib/campaign/bays/campaignBaySelectors';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
@@ -104,6 +105,37 @@ function OrderArrows({
         data-testid={testId('down')}
       />
     </HostOnly>
+  );
+}
+
+/** A move in the repair order that changed nothing. */
+export interface IRefusedMove {
+  /** Where it was pressed: a ticket's id, or `placeKey` for a whole location. */
+  readonly at: string;
+  readonly reason: string;
+}
+
+/** Two units can both have a location of this name. */
+const placeKey = (unitId: string, place: string): string =>
+  `${unitId}/${place}`;
+
+/**
+ * Why a move changed nothing, under the arrows that were pressed. Each refused
+ * press scrolls it into view, as the last row can stand at the screen's edge.
+ */
+function MoveRefusal({
+  move,
+}: {
+  readonly move: IRefusedMove;
+}): React.ReactElement {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [move]);
+  return (
+    <div ref={box} className="scroll-my-2">
+      <Notice>{move.reason}</Notice>
+    </div>
   );
 }
 
@@ -252,9 +284,10 @@ interface RepairUnitGroupProps {
   readonly open: boolean;
   /**
    * Reorder callback — receives the full post-move ticket-id order for
-   * this unit group.
+   * this unit group, and where the move was pressed.
    */
-  readonly onReorder: (orderedTicketIds: readonly string[]) => void;
+  readonly onReorder: RepairBayProps['onReorder'];
+  readonly refusedMove?: IRefusedMove | null;
 }
 
 /**
@@ -276,6 +309,7 @@ function RepairUnitGroup({
   isOrdering,
   open,
   onReorder,
+  refusedMove,
 }: RepairUnitGroupProps): React.ReactElement {
   const hours = tickets.reduce(
     (sum, t) => sum + (hoursLeft?.get(t.ticketId) ?? t.expectedHours),
@@ -291,8 +325,11 @@ function RepairUnitGroup({
     .toSorted();
 
   const places = byLocation(tickets);
-  const save = (next: typeof places): void =>
-    onReorder(next.flatMap(([, list]) => list.map((t) => t.ticketId)));
+  const save = (next: typeof places, pressedAt: string): void =>
+    onReorder(
+      next.flatMap(([, list]) => list.map((t) => t.ticketId)),
+      pressedAt,
+    );
   const priceId = `repair-order-price-${unitId}`;
 
   return (
@@ -365,30 +402,44 @@ function RepairUnitGroup({
                   what={unitLocationDisplayLabel(place)}
                   isFirst={at === 0}
                   isLast={at === places.length - 1}
-                  onMove={(step) => save(swapped(places, at, step))}
+                  onMove={(step) =>
+                    save(swapped(places, at, step), placeKey(unitId, place))
+                  }
                   testId={(way) => `repair-location-${way}-${place}`}
                 />
               </div>
             )}
+            {refusedMove?.at === placeKey(unitId, place) && (
+              <div className="mb-2">
+                <MoveRefusal move={refusedMove} />
+              </div>
+            )}
             <ul className="space-y-2">
               {list.map((ticket, index) => (
-                <RepairTicketRow
-                  key={ticket.ticketId}
-                  ticket={ticket}
-                  onOrder={onOrder}
-                  inStores={inStores?.has(ticket.ticketId) ?? false}
-                  isFirst={index === 0}
-                  isLast={index === list.length - 1}
-                  onMove={(step) =>
-                    save(
-                      places.map((one) =>
-                        one[0] === place
-                          ? [place, swapped(list, index, step)]
-                          : one,
-                      ),
-                    )
-                  }
-                />
+                <React.Fragment key={ticket.ticketId}>
+                  <RepairTicketRow
+                    ticket={ticket}
+                    onOrder={onOrder}
+                    inStores={inStores?.has(ticket.ticketId) ?? false}
+                    isFirst={index === 0}
+                    isLast={index === list.length - 1}
+                    onMove={(step) =>
+                      save(
+                        places.map((one) =>
+                          one[0] === place
+                            ? [place, swapped(list, index, step)]
+                            : one,
+                        ),
+                        ticket.ticketId,
+                      )
+                    }
+                  />
+                  {refusedMove?.at === ticket.ticketId && (
+                    <li>
+                      <MoveRefusal move={refusedMove} />
+                    </li>
+                  )}
+                </React.Fragment>
               ))}
             </ul>
           </section>
@@ -417,9 +468,15 @@ export interface RepairBayProps {
   readonly funds?: number;
   /**
    * Persist a reorder — receives the new ticket-id order for one unit
-   * group. The page wires this to `reorderRepairTicketPriority`.
+   * group, and where the move was pressed. The page wires this to
+   * `reorderRepairTicketPriority`.
    */
-  readonly onReorder: (orderedTicketIds: readonly string[]) => void;
+  readonly onReorder: (
+    orderedTicketIds: readonly string[],
+    pressedAt: string,
+  ) => void;
+  /** The last move, if it was refused: its reason stands where it was pressed. */
+  readonly refusedMove?: IRefusedMove | null;
   /**
    * Optional unit id to highlight first — set when the player drilled
    * in from the Mech Bay (`?unit=` query param).
@@ -445,6 +502,7 @@ export function RepairBay({
   isOrdering = false,
   funds = 0,
   onReorder,
+  refusedMove,
   focusUnitId,
   campaignId,
 }: RepairBayProps): React.ReactElement {
@@ -509,6 +567,7 @@ export function RepairBay({
           isOrdering={isOrdering}
           open={unitIds.length === 1 || unitId === focusUnitId}
           onReorder={onReorder}
+          refusedMove={refusedMove}
         />
       ))}
     </div>

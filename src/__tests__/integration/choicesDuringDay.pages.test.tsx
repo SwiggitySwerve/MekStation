@@ -2,7 +2,7 @@
  * A choice made while the campaign day is being saved is refused, as is one the
  * server does not save, and the page the player made it on says why.
  */
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -12,11 +12,13 @@ import type { ISalvageCandidate } from '@/types/campaign/Salvage';
 import FinancesPage from '@/pages/gameplay/campaigns/[id]/finances';
 import RepairBayPage from '@/pages/gameplay/campaigns/[id]/repair-bay';
 import SalvagePage from '@/pages/gameplay/campaigns/[id]/salvage';
+import { orderUnitParts } from '@/stores/campaign/unitPartsOrderActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { Money } from '@/types/campaign/Money';
 import { DamageLevel } from '@/types/campaign/Salvage';
 
 jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => {
@@ -30,14 +32,18 @@ jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => {
   };
 });
 
+jest.mock('@/stores/campaign/unitPartsOrderActions', () => ({
+  orderUnitParts: jest.fn(),
+}));
+
 const WAIT = 'Wait for the campaign clock to finish advancing.';
 const live = (): ICampaign => campaignStore().getState().campaign!;
 
-const ticket = (ticketId: string): IRepairTicket => ({
+const ticket = (ticketId: string, location = 'CT'): IRepairTicket => ({
   ticketId,
   unitId: 'unit-1',
   kind: 'armor',
-  location: 'CT',
+  location,
   expectedHours: 6,
   partsRequired: [],
   source: 'combat',
@@ -162,3 +168,134 @@ describe.each(PAGES)(
     });
   },
 );
+
+describe('a repair priority refused by a running day', () => {
+  const scrolledTo = jest.fn();
+  const scrollIntoView = Element.prototype.scrollIntoView;
+  const settle = (dayAdvanceInFlight: boolean) =>
+    act(() => campaignStore().setState({ dayAdvanceInFlight }));
+  const pressOn = (testId: string) =>
+    userEvent.click(screen.getByTestId(testId));
+
+  beforeEach(() => {
+    scrolledTo.mockClear();
+    Element.prototype.scrollIntoView = function (this: Element, how) {
+      scrolledTo(this.textContent, how);
+    };
+    campaignStore().setState({
+      campaign: {
+        ...live(),
+        finances: { ...live().finances, balance: new Money(1_000_000) },
+        repairQueue: [
+          ticket('a'),
+          ticket('b'),
+          ticket('c', 'LL'),
+          {
+            ...ticket('d', 'RL'),
+            kind: 'component',
+            componentName: 'Medium Laser',
+            partsRequired: [
+              { partId: 'Medium Laser', quantity: 1, matched: false },
+            ],
+            status: 'parts-needed',
+          },
+        ],
+      },
+    });
+  });
+  afterEach(() => {
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+
+  it('is explained once, at the row pressed last, and kept in view', async () => {
+    render(<RepairBayPage />);
+    const before = live();
+
+    await pressOn('repair-location-up-RL');
+    const place = screen.getByTestId('repair-location-RL');
+    expect(within(place).getByRole('alert')).toHaveTextContent(WAIT);
+    // The arrows stay where they were pressed: the reason comes after them.
+    expect(
+      screen
+        .getByTestId('repair-location-down-RL')
+        .compareDocumentPosition(screen.getByRole('alert')),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(scrolledTo.mock.calls).toEqual([[WAIT, { block: 'nearest' }]]);
+
+    // A second press shows it again to a player who has scrolled on.
+    await pressOn('repair-location-up-RL');
+    expect(scrolledTo).toHaveBeenCalledTimes(2);
+
+    await pressOn('repair-ticket-up-b');
+    expect(screen.getByRole('alert').closest('li')).toBe(
+      screen.getByTestId('repair-ticket-b').nextElementSibling,
+    );
+    expect(scrolledTo).toHaveBeenCalledTimes(3);
+    expect(live()).toBe(before);
+  });
+
+  it('is no longer explained once that day is over, also on a later day', async () => {
+    render(<RepairBayPage />);
+    const before = live();
+    await pressOn('repair-location-up-RL');
+    expect(screen.getByRole('alert')).toHaveTextContent(WAIT);
+
+    settle(false);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    settle(true);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(live()).toBe(before);
+  });
+
+  it('takes the same reason off a parts order once that day is over', async () => {
+    jest
+      .mocked(orderUnitParts)
+      .mockResolvedValue({ applied: false, reason: WAIT });
+    render(<RepairBayPage />);
+    await pressOn('repair-order-parts-unit-1');
+    expect(await screen.findByRole('alert')).toHaveTextContent(WAIT);
+
+    settle(false);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('leaves the answer to a parts order alone', async () => {
+    jest
+      .mocked(orderUnitParts)
+      .mockResolvedValue({ applied: false, reason: 'The order was refused.' });
+    render(<RepairBayPage />);
+    settle(false);
+    await pressOn('repair-order-parts-unit-1');
+    expect(await screen.findByText('The order was refused.')).toBeVisible();
+
+    settle(true);
+    await pressOn('repair-location-up-RL');
+    expect(screen.getAllByRole('alert').map((one) => one.textContent)).toEqual([
+      'The order was refused.',
+      WAIT,
+    ]);
+
+    settle(false);
+    await pressOn('repair-location-up-RL');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The order was refused.',
+    );
+  });
+
+  it('keeps a failed save at its row when a later day begins', async () => {
+    settle(false);
+    campaignStore().setState({
+      updateCampaign: async () => ({
+        committed: false,
+        reason: 'MekStation answered with error 500',
+      }),
+    });
+    render(<RepairBayPage />);
+    await pressOn('repair-location-up-RL');
+    settle(true);
+    settle(false);
+    expect(
+      within(screen.getByTestId('repair-location-RL')).getByRole('alert'),
+    ).toHaveTextContent('MekStation answered with error 500');
+  });
+});

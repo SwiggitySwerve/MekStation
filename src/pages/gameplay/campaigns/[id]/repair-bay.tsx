@@ -7,13 +7,18 @@
  * ordinal onto the campaign's `repairQueue` via the persistence store.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
-import { RepairBay } from '@/components/campaign/bays/RepairBay';
+import {
+  RepairBay,
+  type IRefusedMove,
+} from '@/components/campaign/bays/RepairBay';
 import { Notice } from '@/components/ui';
 import { ordersAsShown } from '@/lib/campaign/acquisition/heldDeliveries';
 import { unitPartsOrder } from '@/lib/campaign/acquisition/unitPartsOrder';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
+import { dayAdvanceRefusal } from '@/lib/campaign/dayAdvanceRefusal';
+import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import {
   ticketsFilledFromStores,
   ticketsOnOrder,
@@ -38,6 +43,15 @@ export default function RepairBayPage(): React.ReactElement {
   const units = useCampaignRosterStore((state) => state.units);
   const [isOrdering, setIsOrdering] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
+  const [refusedMove, setRefusedMove] = useState<IRefusedMove | null>(null);
+  const dayAdvanceInFlight = useDayAdvanceInFlight();
+  // What a running day refused can be done once it is over, so its reason goes.
+  // Any other answer stays.
+  useEffect(() => {
+    const wait = dayAdvanceRefusal(true);
+    setRefusedMove((move) => (move?.reason === wait ? null : move));
+    setOrderError((reason) => (reason === wait ? null : reason));
+  }, [dayAdvanceInFlight]);
 
   const pendingPage = CampaignShell.renderPendingCampaignPage(
     shell,
@@ -70,13 +84,18 @@ export default function RepairBayPage(): React.ReactElement {
       setOrderError(result.reason ?? 'The parts were not ordered.');
   };
 
-  const handleReorder = async (ticketIds: readonly string[]): Promise<void> => {
+  const handleReorder = async (
+    ticketIds: readonly string[],
+    at: string,
+  ): Promise<void> => {
     const isHere = whileOpen();
     const { applied, reason } = await reorderRepairTicketPriority(ticketIds);
     // This page may show another campaign by now.
     if (!isHere()) return;
-    setOrderError(
-      applied ? null : (reason ?? 'The repair order was not changed.'),
+    setRefusedMove(
+      applied
+        ? null
+        : { at, reason: reason ?? 'The repair order was not changed.' },
     );
   };
 
@@ -110,7 +129,8 @@ export default function RepairBayPage(): React.ReactElement {
           onOrderParts={(unitId) => void handleOrder(unitId)}
           isOrdering={isOrdering}
           funds={campaign.finances.balance.amount}
-          onReorder={(ticketIds) => void handleReorder(ticketIds)}
+          onReorder={(ticketIds, at) => void handleReorder(ticketIds, at)}
+          refusedMove={refusedMove}
           campaignId={campaign.id}
           focusUnitId={focusUnitId}
         />
