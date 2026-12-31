@@ -144,6 +144,8 @@ function startHostCampaignMirror(
   const install = (serverState: boolean, revision?: number): void => {
     cell.waiting = undefined;
     cell.revision = revision;
+    cell.copy = openCampaign()?.coopSession;
+    cell.heard = undefined;
     cell.installed = cell.current.state ?? undefined;
     cell.unsaved = !serverState;
     projectStateOntoCampaignStore(
@@ -239,9 +241,13 @@ function startHostCampaignMirror(
       : !savedRowBehindBaseline(event);
     const asServerState = (cell.waiting?.serverState ?? true) && isInRow;
     if (isOldNews && !cell.waiting) cell.revision = revision;
-    else if (mustWait())
+    else if (mustWait()) {
+      // The history went back since the earlier connection. The revision the
+      // campaign includes can now stand for another order, or for none.
+      if (cell.heard && replacesCampaignHistory(cell.heard, folded))
+        cell.revision = undefined;
       cell.waiting = { serverState: asServerState, revision };
-    else install(asServerState, revision);
+    } else install(asServerState, revision);
   };
 
   // A committed event, never the CampaignSnapshot-kind baseline a (re)connect

@@ -1054,7 +1054,7 @@ async function putLiveCampaign(
   // which the live host records as what the saved row now includes.
   const foldSequence =
     campaign.coopSession?.mode === 'host'
-      ? heldCampaignHostFoldRevision(campaign.id)
+      ? heldCampaignHostFoldRevision(campaign.id, campaign.coopSession)
       : undefined;
   const { id, savedAt, json } = campaignWriteFor(
     command,

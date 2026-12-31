@@ -49,7 +49,10 @@ import {
 import campaignHandler from '@/pages/api/campaigns/[id]';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { reply } from '@/stores/campaign/__tests__/campaignWindows.test-helpers';
 import {
   installCampaignPersistenceWiring,
@@ -67,6 +70,7 @@ import {
   UnitMarketRarity,
   UnitMarketType,
 } from '@/types/campaign/markets/marketTypes';
+import { Money } from '@/types/campaign/Money';
 
 import { skipPauses } from './storeApi.test-helpers';
 
@@ -168,7 +172,8 @@ async function connect(
   return socket;
 }
 
-async function connectPage() {
+/** A page whose connection the server has not answered yet. */
+function openPage() {
   const listeners = new Set<CampaignSyncFrameHandler>();
   const mirror = bindHostCampaignMirror({
     campaignId: id,
@@ -186,6 +191,11 @@ async function connectPage() {
     reused: false,
   });
   stops.push(mirror.release);
+  return listeners;
+}
+
+async function connectPage() {
+  const listeners = openPage();
   return connect(gm, 'host', (message) => {
     for (const listener of listeners) listener(message);
   });
@@ -435,6 +445,107 @@ describe('the first save of an old co-op session', () => {
     expect(again?.host.getState().balance).toBe(START - PRICE - SPENT);
     expect(await persistence().loadCampaign(id)).toBe(true);
     expectAll(1, SPENT);
+  });
+
+  const leavePage = () => {
+    stops.splice(0).forEach((stop) => stop());
+    _resetCampaignSyncTransportsForTest();
+  };
+
+  /**
+   * The server restarts. A page opened meanwhile gets no answer, and the next
+   * one connects before the server takes a save again.
+   */
+  async function connectAnew(meanwhile?: () => void | Promise<void>) {
+    leavePage();
+    _resetCampaignHostRegistry();
+    openPage();
+    leavePage();
+    await meanwhile?.();
+    await connectPage();
+    answer = (_method, send) => send();
+  }
+
+  /** A unit bought, but not saved, and then an order of the guest. */
+  async function buyThenSpend() {
+    const spend = await open();
+    answer = busy;
+    expect((await buyUnit('umo-1')).applied).toBe(false);
+    await spend();
+    expect(live().finances.balance.amount).toBe(START - PRICE);
+  }
+
+  it('does not give back the price of a unit when the page connects anew before the first save', async () => {
+    await buyThenSpend();
+    await connectAnew();
+    await save();
+    await caughtUp();
+    expectAll(1, SPENT);
+    expect(readCampaignMigrationMarker(id)).toMatchObject({
+      marker: { state: 'journal' },
+    });
+  });
+
+  /** An order the server takes while the page has no connection. */
+  async function spendAway(amount: number) {
+    const again = await getCampaignHostRegistry().getOrCreate(MATCH);
+    expect(
+      await again!.host.applyHostIntent({
+        kind: 'SpendFunds',
+        campaignId: id,
+        intentId: 'away',
+        payload: { amount, reason: 'Ammo' },
+      }),
+    ).toMatchObject({ ok: true });
+  }
+
+  it('adds an order that was given while the page was away', async () => {
+    await buyThenSpend();
+    await connectAnew(() => spendAway(SPENT));
+    await save();
+    await caughtUp();
+    expectAll(1, 2 * SPENT);
+  });
+
+  /** The first save names no order, and the log keeps every one it has. */
+  async function expectSeparate(saved: number, log: number) {
+    sent.length = 0;
+    expect((await persistence().saveCampaign()).status).toBe('saved');
+    expect(sent[0]).toEqual([undefined, saved]);
+    expect(readCampaignMigrationMarker(id).kind).toBe('not_found');
+    const db = getSQLiteService().getDatabase();
+    expect(readCampaignJournalState(db, id).balance).toBe(log);
+  }
+
+  it('names no order for another copy that took the place of the one it knew', async () => {
+    await buyThenSpend();
+    await connectAnew(() => {
+      // A copy read from the browser's storage brings objects of its own.
+      const { coopSession, finances, ...older } = live();
+      campaignStore().setState({
+        campaign: {
+          ...older,
+          coopSession: { ...coopSession! },
+          finances: { ...finances, balance: new Money(START - 7) },
+        },
+      });
+    });
+    await expectSeparate(START - 7, START - SPENT);
+  });
+
+  it('names no order once the server was restored and gave its number to another', async () => {
+    const spend = await open();
+    const backup = `${getSQLiteService().getConfig().path}.backup`;
+    getSQLiteService().getDatabase().prepare('VACUUM INTO ?').run(backup);
+    answer = busy;
+    await spend();
+    expect(live().finances.balance.amount).toBe(START - SPENT);
+    await connectAnew(async () => {
+      resetSQLiteService();
+      getSQLiteService({ path: backup }).initialize();
+      await spendAway(3 * SPENT);
+    });
+    await expectSeparate(START - SPENT, START - 3 * SPENT);
   });
 
   it('still keeps the save when the log no longer reads back', async () => {
