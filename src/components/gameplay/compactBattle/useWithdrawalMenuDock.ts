@@ -64,8 +64,8 @@ export function withdrawalMenuOffset(
   return overFigure ?? whole ?? nearest;
 }
 
-/** Reserve the question's footprint before the first tap. The opener and
- * the pad stay together, even when the menu has to dodge a friendly unit. */
+/** Dock the visible panel at its own size. A gap beside a column of
+ * costs can fit the compass even when the full menu must go elsewhere. */
 export function useWithdrawalMenuDock(
   wrapper: RefObject<HTMLDivElement | null>,
   unitId: string | null,
@@ -95,13 +95,8 @@ export function useWithdrawalMenuDock(
       const box = menu.getBoundingClientRect();
       const style = getComputedStyle(menu);
       const px = (key: string) => parseFloat(style.getPropertyValue(key));
-      const width = px('--withdraw-space');
-      const height = Math.max(box.height, px('--withdraw-height'));
       // Start from the CSS anchor, not the offset from the last camera frame.
-      const x =
-        box.left -
-        (parseFloat(menu.style.left) || 0) -
-        (width - box.width) * (style.justifySelf === 'end' ? 1 : 0.5);
+      const x = box.left - (parseFloat(menu.style.left) || 0);
       const y = box.top - (parseFloat(menu.style.top) || 0);
       const frame = board.getBoundingClientRect();
       const edge = px('--edge');
@@ -117,11 +112,15 @@ export function useWithdrawalMenuDock(
       const prices = visibleMapRects(
         board.querySelectorAll('[data-movement-badge-mp-cost] > rect'),
       );
+      // The shorter question can clear a token while still cutting its
+      // name. Prefer a sideways gap that also leaves the name visible.
       const pieces = visibleMapRects(
-        board.querySelectorAll('[data-token-map-position]'),
+        board.querySelectorAll(
+          '[data-token-map-position], [data-testid="tabletop-label"]',
+        ),
       );
       const offset = withdrawalMenuOffset(
-        new DOMRect(x, y, width, height),
+        new DOMRect(x, y, box.width, box.height),
         bounds,
         keep,
         prices,

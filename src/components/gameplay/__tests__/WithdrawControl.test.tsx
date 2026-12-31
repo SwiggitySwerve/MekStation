@@ -122,14 +122,20 @@ describe('WithdrawControl', () => {
       </BattleSurface.Provider>,
     );
     fireEvent.click(screen.getByTestId('withdraw-disclosure-toggle'));
-    expect(screen.getByText('Atlas 2')).toBeVisible();
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(
+      'Declare withdrawal for Atlas 2',
+    );
+    expect(screen.queryByText('Atlas 2')).not.toBeInTheDocument();
     const east = screen.getByRole('radio', { name: 'East' });
     fireEvent.click(east, { detail: 1, clientX: 200, clientY: 120 });
     expect(east).toBeChecked();
     fireEvent.click(screen.getByRole('radio', { name: 'South' }));
     expect(east).not.toBeChecked();
     expect(screen.getByText('Withdraw south?')).toBeVisible();
-    expect(screen.getByText('Atlas 2')).toBeVisible();
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(
+      'Declare withdrawal for Atlas 2',
+    );
+    expect(screen.queryByText('Atlas 2')).not.toBeInTheDocument();
     rerender(
       <BattleSurface.Provider
         value={{ panel: 'menu', mapLabels } as IBattleSurface}
@@ -289,9 +295,8 @@ describe('WithdrawControl', () => {
       screen.getByText('Pick an exit edge'),
     );
     const declare = screen.getByTestId('withdraw-declare-button');
-    expect(declare).toHaveAccessibleDescription(
-      'Leaves at the edge. Cannot be undone.',
-    );
+    expect(declare).toHaveAccessibleDescription('Cannot be undone.');
+    expect(screen.queryByText('Leaves at the edge.')).not.toBeInTheDocument();
     expect(
       note.compareDocumentPosition(declare) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
