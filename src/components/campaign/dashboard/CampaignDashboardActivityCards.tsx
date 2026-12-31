@@ -103,7 +103,14 @@ export function OperationsQueueCard({
             const viewOnly = readOnly && item === choice;
             const waiting = viewOnly && waitsForHost;
             const priority = OPERATION_PRIORITY[item.priority];
-            const title = item === choice ? emptyContract : item.title;
+            const facts =
+              item === choice ? (
+                <span>
+                  {emptyContract} {item.detail}
+                </span>
+              ) : (
+                item.detail
+              );
             return (
               <CampaignRow
                 key={item.id}
@@ -114,9 +121,9 @@ export function OperationsQueueCard({
                     ? 'Waiting for the host to choose a contract.'
                     : viewOnly
                       ? 'Contracts'
-                      : title
+                      : item.title
                 }
-                facts={!waiting && (viewOnly ? emptyContract : item.detail)}
+                facts={!waiting && (viewOnly ? emptyContract : facts)}
                 actions={
                   <>
                     {!waiting && (
@@ -133,9 +140,11 @@ export function OperationsQueueCard({
                         prefetch={false}
                         href={item.href}
                         data-testid={`operations-queue-link-${item.id}`}
-                        className={buttonClasses()}
+                        className={buttonClasses(
+                          viewOnly ? 'ghost' : 'secondary',
+                        )}
                       >
-                        {item.ctaLabel}
+                        {viewOnly ? 'View Contracts' : item.ctaLabel}
                       </Link>
                     )}
                   </>

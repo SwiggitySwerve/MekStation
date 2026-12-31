@@ -325,7 +325,7 @@ function buildCampaignOperationsSummary(
     items.push({
       id: 'choose-contract',
       title: 'Choose a Contract',
-      detail: 'A contract brings battles and pay.',
+      detail: 'Find battles and earn pay.',
       href: `${campaignHref}/contract-market`,
       ctaLabel: 'Browse Contracts',
       priority: 'ready',

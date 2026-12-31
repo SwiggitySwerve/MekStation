@@ -62,7 +62,7 @@ describe('OperationsQueueCard', () => {
     id: 'choose-contract',
     title: 'Choose a Contract',
     priority: 'ready',
-    detail: 'A contract brings battles and pay.',
+    detail: 'Find battles and earn pay.',
     href: '/gameplay/campaigns/campaign-1/contract-market',
     ctaLabel: 'Browse Contracts',
   } as const;
@@ -79,6 +79,10 @@ describe('OperationsQueueCard', () => {
     );
     const row = screen.getByTestId('operations-queue-item-choose-contract');
     expect(row).toContainElement(screen.getByTestId('active-contract-empty'));
+    expect(row).toContainElement(
+      screen.getByRole('heading', { name: CHOOSE_CONTRACT.title }),
+    );
+    expect(row).toHaveTextContent(CHOOSE_CONTRACT.detail);
     expect(row).toHaveTextContent('No active contract');
     expect(row).toContainElement(
       screen.getByRole('link', { name: 'Browse Contracts' }),
@@ -120,10 +124,10 @@ describe('OperationsQueueCard', () => {
     );
     const row = screen.getByTestId('operations-queue-item-choose-contract');
     expect(row.textContent).toBe(
-      'Waiting for the host to choose a contract.Browse Contracts',
+      'Waiting for the host to choose a contract.View Contracts',
     );
     expect(
-      screen.getByRole('link', { name: 'Browse Contracts' }),
+      screen.getByRole('link', { name: 'View Contracts' }),
     ).toHaveAttribute('href', CHOOSE_CONTRACT.href);
     // Yellow is the next step, and a guest has none here.
     expect(row.innerHTML).not.toMatch(/amber|accent\/|warning/);
