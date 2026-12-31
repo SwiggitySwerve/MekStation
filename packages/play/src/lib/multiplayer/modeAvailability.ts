@@ -20,7 +20,7 @@ export const modeAvailability: Readonly<
     status: 'preview',
     label: 'Preview',
     sentence:
-      'Co-op missions may fail to launch or record results. Co-op changes can be lost, even after a save or reload, so check results before advancing the day.',
+      'Co-op missions may fail to launch. Co-op changes, including battle results, can be lost after saving or reloading.',
   },
   p2p: {
     status: 'disabled',

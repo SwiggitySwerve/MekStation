@@ -153,7 +153,7 @@ export function LastSaved({
       </SaveFact>
       {funds && (
         <>
-          <SaveFact label="Server Balance">
+          <SaveFact label="Loaded Balance">
             {formatCBills(funds.balance.amount)}
           </SaveFact>
           <SaveFact label="Ledger Entries">

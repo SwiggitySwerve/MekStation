@@ -234,7 +234,9 @@ export function CampaignAccessRow({
       {hostControls && controlsLast && (
         <div className="mt-6">{hostControls}</div>
       )}
-      {coopSession && <CoopPreviewLimits campaignId={campaignId} />}
+      {coopSession && (
+        <CoopPreviewLimits campaignId={campaignId} role={coopSession.mode} />
+      )}
     </section>
   );
 }

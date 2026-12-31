@@ -24,8 +24,11 @@ describe('multiplayer availability owner and documentation contract', () => {
     const risks = modeAvailability.coop.sentence.split(/(?<=\.) /);
     expect(risks).toHaveLength(2);
     for (const risk of risks) expect(risk).toMatch(/^Co-op /);
-    expect(risks[1]).toMatch(/lost, even after a save or reload/);
-    expect(risks[1]).toMatch(/check results before advancing the day/);
+    expect(risks[0]).toMatch(/may fail to launch/);
+    expect(risks[1]).toMatch(/battle results/);
+    expect(risks[1]).toMatch(/lost after saving or reloading/);
+    // The shared notice also appears before joining and to guests.
+    expect(risks[1]).not.toMatch(/advance|advancing/);
   });
 
   it.each(documents)(

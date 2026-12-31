@@ -464,7 +464,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
       title={campaign.name}
       backLink="/gameplay/campaigns"
       backLabel="Back to Campaigns"
-      subtitle={`Faction: ${factionName(campaign.factionId)}`}
+      subtitle={`Faction: ${factionName(campaign.factionId)}${campaign.coopSession ? '' : ' · Single-player'}`}
       headerContent={
         <>
           {repair && !readOnly && (

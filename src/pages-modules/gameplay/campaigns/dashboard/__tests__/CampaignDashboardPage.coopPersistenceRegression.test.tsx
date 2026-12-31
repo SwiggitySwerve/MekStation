@@ -209,6 +209,9 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
       screen.getByRole('link', { name: 'Back to Campaigns' }),
     ).toHaveAttribute('href', '/gameplay/campaigns');
     expect(screen.queryByText(modeAvailability.coop.sentence)).toBeNull();
+    expect(
+      screen.getByText(/Faction: Mercenary · Single-player/),
+    ).toBeVisible();
     expect(access).toHaveTextContent('Local network or this computer');
     expect(
       within(access).getByRole('button', { name: 'Host Co-op Session' }),
@@ -419,9 +422,16 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
       </ToastProvider>,
     );
     const save = await screen.findByTestId('campaign-save-status-card');
+    expect(screen.queryByText(/· Single-player/)).toBeNull();
     const sentence = screen.getByText(modeAvailability.coop.sentence);
     const access = screen.getByRole('region', { name: 'Shared Access' });
     expect(access).toContainElement(sentence);
+    expect(access).toHaveTextContent(
+      'If a result is missing, don’t advance the day.',
+    );
+    expect(access).not.toHaveTextContent(
+      'Tell the host if a result is missing.',
+    );
     expect(sentence).toHaveAttribute(
       'id',
       `campaign-${campaign.id}-availability`,
@@ -720,6 +730,9 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     expect(
       screen.getByRole('region', { name: 'Shared Access' }),
     ).toContainElement(screen.getByText(modeAvailability.coop.sentence));
+    const warning = screen.getByTestId('coop-preview-limits');
+    expect(warning).toHaveTextContent('Tell the host if a result is missing.');
+    expect(warning).not.toHaveTextContent('advance the day');
     expect(screen.queryByTestId('campaign-share-panel')).toBeNull();
     expect(
       screen.getByRole('link', { name: 'Back to Campaigns' }),
@@ -727,6 +740,7 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     expect(screen.getByText('Co-op Preview Limits')).toBeVisible();
     expect(screen.getByTestId('coop-preview-limits')).toHaveClass('my-6');
     expect(screen.queryByTestId('coop-session-controls')).toBeNull();
+    expect(screen.queryByText(/· Single-player/)).toBeNull();
     expect(screen.queryByTestId('campaign-save-status-card')).toBeNull();
     expect(
       screen.queryByRole('status', { name: 'Campaign save status' }),

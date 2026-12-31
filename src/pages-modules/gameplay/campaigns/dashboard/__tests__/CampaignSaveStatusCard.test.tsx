@@ -1343,7 +1343,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
       useCampaignPersistenceStore.getState().metadata.lastSavedAt,
     );
     expect(screen.getByTestId('campaign-save-status-card')).toHaveTextContent(
-      /Server Balance.*380,000 C-bills.*Ledger Entries.*2/,
+      /Loaded Balance.*380,000 C-bills.*Ledger Entries.*2/,
     );
     expect(screen.getByRole('button', { name: 'Save Now' })).not.toHaveClass(
       'bg-accent',

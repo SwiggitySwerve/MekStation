@@ -1,3 +1,5 @@
+import type { CoopSessionMode } from '@/types/campaign/CoopSession';
+
 import { campaignAvailabilitySentenceId } from '@/components/campaign/CampaignAvailabilityFooter';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
@@ -7,9 +9,11 @@ import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
 export function CoopPreviewLimits({
   title = 'Co-op Preview Limits',
   campaignId,
+  role,
 }: {
   readonly title?: string;
   readonly campaignId?: string;
+  readonly role?: CoopSessionMode;
 }): React.ReactElement | null {
   const notice = getModeNotice('coop');
   if (!notice) return null;
@@ -37,6 +41,13 @@ export function CoopPreviewLimits({
         >
           {notice.sentence}
         </p>
+        {role && (
+          <p className="text-text-theme-primary max-w-prose text-pretty">
+            {role === 'guest'
+              ? 'Tell the host if a result is missing.'
+              : 'If a result is missing, don’t advance the day.'}
+          </p>
+        )}
       </div>
     </div>
   );
