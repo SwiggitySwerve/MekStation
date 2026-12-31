@@ -1,0 +1,91 @@
+import { MessageChannel } from 'node:worker_threads';
+
+import { listenToTiming, timed } from '@/utils/timing';
+
+import type { IActionRecord } from '../actionRecorder';
+
+import { TIMING_SWITCH, startTimingsIfOn } from '../timingSwitch';
+
+// The shared setup replaces the router by one without its page events.
+jest.mock('next/router', () => jest.requireActual('next/router'));
+
+/** A browser that reports nothing about its own work. */
+class SilentObserver {
+  static readonly supportedEntryTypes: readonly string[] = [];
+}
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+async function until(holds: () => boolean): Promise<void> {
+  const latest = Date.now() + 4000;
+  while (!holds() && Date.now() < latest)
+    await new Promise((resolve) => setTimeout(resolve, 20));
+}
+
+describe('the switch', () => {
+  it('leaves the page as it is while the records are off', async () => {
+    const { fetch } = window;
+
+    startTimingsIfOn();
+    await flush();
+
+    expect(window.mekstationTimings).toBeUndefined();
+    expect(window.fetch).toBe(fetch);
+  });
+});
+
+describe('the records of a page', () => {
+  const answer = Promise.resolve({ status: 404 } as Response);
+  const request = jest.fn((_input: RequestInfo | URL) => answer);
+  let returned: Promise<Response>;
+  let records: readonly IActionRecord[];
+
+  beforeAll(async () => {
+    Object.assign(globalThis, {
+      PerformanceObserver: SilentObserver,
+      MessageChannel,
+    });
+    performance.measure ??= jest.fn();
+    window.fetch = request as unknown as typeof fetch;
+    localStorage.setItem(TIMING_SWITCH, 'on');
+    startTimingsIfOn();
+    await until(() => window.mekstationTimings !== undefined);
+
+    returned = window.fetch('/api/units/hidden-atlas/record?name=Natasha');
+    timed('rules', () => {
+      const latest = performance.now() + 5;
+      while (performance.now() < latest);
+      document.body.append('Hidden Atlas moves');
+    });
+    window.dispatchEvent(
+      new ErrorEvent('error', { error: new TypeError('no Hidden Atlas') }),
+    );
+    await until(() => window.mekstationTimings!.records().length > 0);
+    records = window.mekstationTimings!.records();
+  });
+  afterAll(() => {
+    listenToTiming(null);
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('give the caller of a request the very promise it had before', () => {
+    expect(returned).toBe(answer);
+  });
+
+  it('hold the time of each part and the errors on the way', () => {
+    expect(records).toHaveLength(1);
+    expect(records[0].action).toBe('Open Page');
+    expect(records[0].parts.rules).toBeGreaterThanOrEqual(4);
+    expect(records[0].errors).toEqual([
+      { kind: 'uncaught', what: 'TypeError' },
+      { kind: 'request', what: '404 /api/units' },
+    ]);
+  });
+
+  it('name no unit, player or address with an id', () => {
+    const kept = JSON.stringify(records) + JSON.stringify(sessionStorage);
+
+    expect(kept).not.toMatch(/atlas|natasha/i);
+  });
+});

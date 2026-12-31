@@ -3,11 +3,13 @@
  * player has a choice, is hurt, or sees an enemy for the first time. Remembers
  * the events of the last run so all of them can still be read.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
 
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
+import { GameStatus } from '@/types/gameplay';
+import { beginTiming } from '@/utils/timing';
 
 import type { INextStepInput, NextStep } from './nextStep';
 
@@ -147,7 +149,8 @@ export function useBattleAutomaticSteps(
         .map((unit) => unit.id),
     [state.units, side, isHidden],
   );
-  return useAutomaticSteps({
+  const next = enabled ? nextStep(input) : 'choice';
+  const automatic = useAutomaticSteps({
     sessionId: session.id,
     position: [
       session.id,
@@ -159,11 +162,18 @@ export function useBattleAutomaticSteps(
       session.events.length,
     ].join('|'),
     enabled,
-    next: enabled ? nextStep(input) : 'choice',
+    next,
     events,
     hiddenEnemyIds,
     isMine: (unitId) =>
       state.units[unitId]?.side === side && !input.commandedBy(unitId),
     nameOf: (unitId) => names[unitId] ?? unitId,
   });
+  // Until the player can choose again, an order's result is not all there.
+  const goesOn =
+    next !== 'choice' &&
+    automatic.stoppedBy.length === 0 &&
+    state.status === GameStatus.Active;
+  useLayoutEffect(() => (goesOn ? beginTiming('battle') : undefined), [goesOn]);
+  return automatic;
 }

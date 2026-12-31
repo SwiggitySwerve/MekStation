@@ -50,6 +50,7 @@ import {
 } from '@/types/multiplayer/Protocol';
 import { attackRefusal } from '@/utils/gameplay/attackRefusal';
 import { readClientBattleOpening } from '@/utils/gameplay/battleOpening';
+import { beginTiming, timed } from '@/utils/timing';
 import { generateUUID } from '@/utils/uuid';
 
 import { credentialExpired } from './credentialExpiry';
@@ -203,6 +204,7 @@ interface IClientState {
     {
       readonly envelope: IClientMessage;
       awaitingPublication: boolean;
+      readonly endTiming?: () => void;
     }
   >;
   readonly orders: OrderHistory;
@@ -1020,7 +1022,7 @@ function openSocket(runtime: IClientRuntime): void {
   };
   socket.onmessage = (ev: { data: unknown }) => {
     if (runtime.state.socket !== socket) return;
-    handleSocketMessage(runtime, ev);
+    timed('update', () => handleSocketMessage(runtime, ev));
   };
   socket.onclose = (ev) => {
     if (runtime.state.socket !== socket) return;
@@ -1742,6 +1744,7 @@ function sendClientIntent(
   runtime.state.pendingIntents.set(envelope.intentId, {
     envelope: parsed.data,
     awaitingPublication: false,
+    endTiming: beginTiming('server'),
   });
   emitLifecycle(runtime);
   try {
@@ -1833,7 +1836,9 @@ function finishOrderInquiry(
  * point of keying on the id rather than clearing on any traffic.
  */
 function settlePendingIntent(state: IClientState, intentId: unknown): void {
-  if (typeof intentId === 'string') state.pendingIntents.delete(intentId);
+  if (typeof intentId !== 'string') return;
+  state.pendingIntents.get(intentId)?.endTiming?.();
+  state.pendingIntents.delete(intentId);
 }
 
 function addClientListener(
