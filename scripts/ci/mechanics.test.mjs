@@ -24,6 +24,23 @@ test('one focused run covers both areas, or exactly the requested area', () => {
     assert.throws(() => mechanicsFiles(args), /battle.*campaign/);
 });
 
+test('delivery exercises real combat recovery, campaign views and trade settlement on demand', () => {
+  const delivery = mechanicsFiles(['delivery']);
+  const names = delivery.map((file) => file.split('/').at(-1));
+  for (const suite of [
+    'combatReconnectSocket.test.ts',
+    'ServerMatchHost.generationRecovery.test.ts',
+    'campaignGuestViews.socket.test.ts',
+    'handleRoomCodeGuestJoin.guestMirror.test.ts',
+    'campaignCommandsRoute.liveHost.test.ts',
+    'lateTradeSave.test.ts',
+  ])
+    assert.ok(names.includes(suite), suite);
+  assert.equal(new Set(delivery).size, delivery.length);
+  for (const file of delivery) assert.ok(existsSync(file), file);
+  assert.throws(() => mechanicsFiles(['delivery', 'battle']), /Usage/);
+});
+
 test('each requested file must report passing assertions, even when Jest exits zero', () => {
   const files = ['first.test.ts', 'second.test.ts'];
   const passed = (file) => ({
