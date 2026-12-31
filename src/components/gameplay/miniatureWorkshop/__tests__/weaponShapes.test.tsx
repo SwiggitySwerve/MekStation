@@ -166,6 +166,20 @@ it('tells two equal weapons in one place apart', () => {
   expect(screen.queryByText(/Not Shown/)).toBeNull();
 });
 
+it('explains a fixed weapon shape without changing its name or position', () => {
+  const [weapon] = fitted(MAD_3R);
+  const fit = {
+    weapons: [{ ...weapon, options: [weapon.shape] }],
+    leftOff: [],
+  };
+  render(<WeaponShapes designId={design} fit={fit} />);
+  const field = screen.getByRole('combobox', { name: 'PPC · Left Arm' });
+  expect(field).toBeDisabled();
+  expect(field).toHaveAccessibleDescription(
+    'Only one shape fits each dimmed mount.',
+  );
+});
+
 it('never shows the weapons of the last design while the next one loads', async () => {
   const stock = jest.fn(async (id: string) =>
     id === design ? GUNS : new Promise<never>(() => {}),
@@ -181,6 +195,9 @@ it('never shows the weapons of the last design while the next one loads', async 
   await act(async () => {});
   expect(stock).toHaveBeenCalledWith('marauder-mad-3d');
   expect(model()).toBeNull();
+  expect(screen.queryByText('No 3D Model')).toBeNull();
+  expect(screen.getAllByText('Loading 3D model…')).toHaveLength(1);
+  expect(screen.queryByRole('radiogroup', { name: 'Voxel detail' })).toBeNull();
   expect(screen.queryByRole('group', { name: 'Weapon Shapes' })).toBeNull();
 });
 

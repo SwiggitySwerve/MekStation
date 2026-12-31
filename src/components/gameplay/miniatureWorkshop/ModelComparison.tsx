@@ -175,19 +175,20 @@ export function ModelComparison({
     fit === null || fit?.weapons.length
       ? [studio, ...(onMap ? [board] : [])].filter((m) => !m.armed)
       : [];
-  const broken = [studio, board, original].filter((m) => m.failed);
+  const models = [studio, board, original];
+  const broken = models.filter((m) => m.failed);
   const fixed = studio.parts;
   const rotate = (value: number) => setAngle(normalizeMiniatureAngle(value));
   const dims = { item, angle, posture, tabletop, side, silhouette, paint };
   const candidate = {
     id: 'candidate',
-    label: fixed
-      ? compareOriginal && active
+    label: !active
+      ? 'No 3D Model'
+      : compareOriginal
         ? active.name
-        : compare
+        : compare || !fixed
           ? 'Studio'
-          : 'Studio · Drag To Rotate'
-      : 'No 3D Model',
+          : 'Studio · Drag To Rotate',
     model: fixed ? (
       <Sculpt {...dims} loadout={loadout} fixed={fixed} />
     ) : (
@@ -195,7 +196,11 @@ export function ModelComparison({
         role="status"
         className="text-tactical-text-secondary flex size-full items-center justify-center p-4 text-center text-xs"
       >
-        {active ? 'Loading 3D model…' : 'No 3D artist model for this chassis'}
+        {!active
+          ? 'No 3D artist model for this chassis'
+          : studio.loading
+            ? 'Loading 3D model…'
+            : 'Preview unavailable'}
       </div>
     ),
   };
@@ -323,7 +328,27 @@ export function ModelComparison({
         />
       </div>
       <div className="space-y-2 p-3 sm:p-4">
-        <ForcePaint />
+        <StockControls
+          fixed={!!fixed || (!!active && studio.loading)}
+          chassis={item.chassis}
+          variants={variants}
+          variantId={variant.id}
+          onVariant={(id) => {
+            setOwnVariant(id);
+            onVariant?.(id);
+          }}
+          state={stock}
+          retry={retry}
+          detail={detail}
+          onDetail={setDetail}
+          showInternals={showInternals}
+          onInternals={setShowInternals}
+          selectedInstanceId={selectedInstanceId}
+          onSelect={select}
+        />
+        {fit && studio.armed && (
+          <WeaponShapes designId={variant.id} fit={fit} />
+        )}
         <AppearanceSelect
           designId={variant.id}
           onChange={() => {
@@ -332,9 +357,7 @@ export function ModelComparison({
             setShowInternals(false);
           }}
         />
-        {fit && studio.armed && (
-          <WeaponShapes designId={variant.id} fit={fit} />
-        )}
+        <ForcePaint />
         <WorkshopView
           posture={posture}
           setPosture={setPosture}
@@ -356,7 +379,7 @@ export function ModelComparison({
             setPicked(undefined);
           }}
         />
-        {(studio.loading || board.loading || original.loading) && (
+        {fixed && models.some((m) => m.loading) && (
           <p role="status" className="text-tactical-text-secondary text-xs">
             Loading 3D model…
           </p>
@@ -384,24 +407,6 @@ export function ModelComparison({
             </Button>
           </div>
         )}
-        <StockControls
-          fixed={!!fixed}
-          chassis={item.chassis}
-          variants={variants}
-          variantId={variant.id}
-          onVariant={(id) => {
-            setOwnVariant(id);
-            onVariant?.(id);
-          }}
-          state={stock}
-          retry={retry}
-          detail={detail}
-          onDetail={setDetail}
-          showInternals={showInternals}
-          onInternals={setShowInternals}
-          selectedInstanceId={selectedInstanceId}
-          onSelect={select}
-        />
         {asset && <ModelSource asset={asset} designId={variant.id} />}
       </div>
     </section>

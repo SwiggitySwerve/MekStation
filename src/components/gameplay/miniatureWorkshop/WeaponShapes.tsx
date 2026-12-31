@@ -36,6 +36,7 @@ export function WeaponShapes({
   readonly fit: IWeaponFit;
 }): React.ReactElement | null {
   const title = useId();
+  const fixedHint = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const { weapons, leftOff } = fit;
   if (!weapons.length) return null;
@@ -71,6 +72,11 @@ export function WeaponShapes({
           </Button>
         )}
       </div>
+      {rows.some(({ shapes }) => shapes.length < 2) && (
+        <p id={fixedHint} className="text-text-theme-secondary text-sm">
+          Only one shape fits each dimmed mount.
+        </p>
+      )}
       <div className="grid gap-2 sm:grid-cols-2">
         {rows.map(({ seat, shape, usual, label, shapes }) => (
           <Select
@@ -79,6 +85,7 @@ export function WeaponShapes({
             label={label}
             value={shape.id}
             disabled={shapes.length < 2}
+            aria-describedby={shapes.length < 2 ? fixedHint : undefined}
             options={shapes.map(({ id, name }) => ({
               value: id,
               label: titleCase(name, ' '),

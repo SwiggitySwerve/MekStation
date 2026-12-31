@@ -59,6 +59,7 @@ it('jumps to the catalog and distinguishes default thumbnails from force paint',
   render(<MiniatureWorkshopPage {...props} />);
   await waitForEquipment();
   const catalog = screen.getByRole('region', { name: 'Miniature Catalog' });
+  expect(screen.getByText(/stock design.*weapons.*paint/i)).toBeVisible();
   expect(screen.getByRole('link', { name: 'Choose Model' })).toHaveAttribute(
     'href',
     '#' + catalog.id,
@@ -126,6 +127,7 @@ it('uses shared mouse and touch sizes for the studio and catalog controls', asyn
   fireEvent.click(screen.getByText('More Filters'));
   for (const name of [
     'Compare Current Map',
+    'Internals',
     'Map Angle',
     'Opposing Colors',
     'Silhouette',
@@ -142,6 +144,8 @@ it('uses shared mouse and touch sizes for the studio and catalog controls', asyn
   for (const name of [
     'Rotate Left',
     'Rotate Right',
+    'Previous Design',
+    'Next Design',
     'Previous Page',
     'Next Page',
   ]) {
@@ -204,6 +208,7 @@ it('finds exact homonyms across layouts, paginates, and clears empty results', a
   expect(entries()[0]).toHaveTextContent('Biped');
   fireEvent.change(query, { target: { value: 'unknown-and-invented' } });
   expect(entries()).toHaveLength(0);
+  expect(screen.queryByRole('link', { name: 'Choose Model' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Clear Filters' }));
   expect(entries()[0].textContent).toEqual(initial);
   await waitForEquipment();
