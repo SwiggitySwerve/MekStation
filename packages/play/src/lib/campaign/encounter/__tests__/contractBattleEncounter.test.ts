@@ -232,7 +232,7 @@ async function launched(
         payload = { battleValues: groups.map(({ length }) => 1300 * length) };
       }
       if (url === '/api/encounters')
-        payload = { success: true, id: 'enc-battle' };
+        payload = { success: true, encounter: { id: 'enc-battle' } };
       return { ok: true, status: 200, json: async () => payload } as Response;
     },
   );
@@ -252,6 +252,13 @@ async function launched(
   return { result, calls };
 }
 
+/** The settings the encounter is created with. */
+const settingsOf = (calls: Awaited<ReturnType<typeof launched>>['calls']) =>
+  calls.find(({ url }) => url === '/api/encounters')!.body.settings as Record<
+    string,
+    unknown
+  >;
+
 /** The units sent with each force, the player's first. */
 const unitsOf = (calls: Awaited<ReturnType<typeof launched>>['calls']) =>
   calls
@@ -270,9 +277,7 @@ it('opens a new encounter with the battle’s map, goal and enemy', async () => 
   const enemies = enemiesOf(calls);
   expect(enemies.length).toBeGreaterThan(0);
   enemies.forEach((unitId) => expect(kurita).toContain(unitId));
-  expect(
-    calls.find(({ url }) => url === '/api/encounters/enc-battle')?.body,
-  ).toMatchObject({
+  expect(settingsOf(calls)).toMatchObject({
     mapConfig: {
       radius: 8,
       terrain: 'light_woods',
@@ -305,9 +310,9 @@ it('puts the troops of an enemy vehicle inside it', async () => {
     const design = Object.fromEntries(
       enemiesOf(calls).map((unitId, slot) => [`slot-2-${slot}`, unitId]),
     );
-    const { mapConfig } = calls.find(
-      ({ url }) => url === '/api/encounters/enc-battle',
-    )!.body as { mapConfig: { aboard?: Record<string, string> } };
+    const { mapConfig } = settingsOf(calls) as {
+      mapConfig: { aboard?: Record<string, string> };
+    };
     found = mapConfig.aboard;
     for (const [troops, vehicle] of Object.entries(mapConfig.aboard ?? {})) {
       expect(design[troops]).toMatch(/^(infantry|battlearmor):/);
@@ -327,9 +332,7 @@ it('sends a whole company, against more than twelve, on a larger map', async () 
       .filter(({ url }) => url === '/api/forces')
       .map(({ body }) => body.forceType),
   ).toEqual(['company', 'battalion']);
-  expect(
-    calls.find(({ url }) => url === '/api/encounters/enc-battle')?.body,
-  ).toMatchObject({ mapConfig: { radius: 10 } });
+  expect(settingsOf(calls)).toMatchObject({ mapConfig: { radius: 10 } });
 });
 
 it('sends a very large force no more enemies than one formation holds', async () => {
@@ -347,9 +350,9 @@ it.each([0, 1])(
     }));
     const { calls } = await launched(8, undefined, { ...BATTLE, allies });
     const alone = await launched(8);
-    expect(
-      calls.find(({ url }) => url === '/api/encounters/enc-battle')?.body,
-    ).toMatchObject({ mapConfig: { radius: 8 + count } });
+    expect(settingsOf(calls)).toMatchObject({
+      mapConfig: { radius: 8 + count },
+    });
     expect(unitsOf(calls)).toEqual(unitsOf(alone.calls));
   },
 );
@@ -365,9 +368,7 @@ it('adds four trucks to the enemy of an interdiction, over a longer road', async
     ...enemiesOf((await launched(4)).calls),
     ...Array.from({ length: 4 }, () => 'vehicles:flatbed-truck'),
   ]);
-  const encounter = calls.find(
-    ({ url }) => url === '/api/encounters/enc-battle',
-  )!.body;
+  const encounter = settingsOf(calls);
   expect(encounter).toMatchObject({ mapConfig: { radius: 12 } });
   expect(encounter.victoryConditions).toEqual([
     { type: 'mission', mission: { kind: 'convoy', attacker: 'opponent' } },
@@ -389,9 +390,9 @@ it('stores when the late units arrive, against an enemy that is all there', asyn
     ['u8', { turn: 16, delayed: true }] as const,
   ]);
   const { calls } = await launched(8, arrivals);
-  const { mapConfig } = calls.find(
-    ({ url }) => url === '/api/encounters/enc-battle',
-  )!.body as { mapConfig: { arrivals: Record<string, number> } };
+  const { mapConfig } = settingsOf(calls) as {
+    mapConfig: { arrivals: Record<string, number> };
+  };
   expect(arrivalTurnsSchema.parse(mapConfig.arrivals)).toEqual({
     'slot-1-4': 7,
     'slot-1-5': 7,
@@ -427,10 +428,7 @@ it('is not made stronger by a second lance that comes late, only by one that sta
 
 it('stores no arrivals when everybody starts on the map', async () => {
   const { calls } = await launched(4);
-  expect(
-    calls.find(({ url }) => url === '/api/encounters/enc-battle')!.body
-      .mapConfig,
-  ).not.toHaveProperty('arrivals');
+  expect(settingsOf(calls).mapConfig).not.toHaveProperty('arrivals');
 });
 
 it.each([
@@ -520,7 +518,7 @@ it.each([
             },
           };
         if (url === '/api/encounters')
-          payload = { success: true, id: 'enc-new' };
+          payload = { success: true, encounter: { id: 'enc-new' } };
         return { ok: true, status: 200, json: async () => payload } as Response;
       },
     );

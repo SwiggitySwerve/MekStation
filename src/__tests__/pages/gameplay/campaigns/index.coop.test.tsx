@@ -146,7 +146,19 @@ jest.mock('@/stores/campaign/useCampaignRosterStore', () => ({
   useCampaignRosterStore: Object.assign(
     (selector: (s: unknown) => unknown) => selector({ pilots: [] }),
     {
-      getState: () => ({ pilots: [] }),
+      getState: () => ({
+        campaignId: 'the-previous-campaign',
+        pilots: [],
+        units: [
+          {
+            unitId: 'belongs-to-the-previous-campaign',
+            unitName: 'Scout',
+            unitRef: 'locust-lct-1v',
+            unitSource: 'canonical',
+            readiness: 'Ready',
+          },
+        ],
+      }),
     },
   ),
 }));
@@ -361,6 +373,12 @@ describe('CampaignsListPage — co-op entry points', () => {
       '/api/multiplayer/matches',
       expect.objectContaining({ method: 'POST' }),
     );
+    const room = fetchSpy.mock.calls.find(
+      ([url]) => url === '/api/multiplayer/matches',
+    );
+    expect(
+      JSON.parse(String(room?.[1]?.body)).coopCampaign.state.rosterUnits,
+    ).toEqual({});
     expect(mockCreateCampaign).toHaveBeenCalledWith(
       'Co-op Campaign',
       'mercenary',
@@ -398,6 +416,12 @@ describe('CampaignsListPage — co-op entry points', () => {
           retriedConflict: false,
         });
       }
+      // Going back puts the new campaign aside during the restore. A copy
+      // already there before the restore can hold somebody else's edits.
+      const copyAside = 'unsaved-campaign-campaign-host-1';
+      mockCampaignSetState.mockImplementationOnce(() => {
+        window.localStorage.setItem(copyAside, '{}');
+      });
       const fetchSpy = jest.fn(async (url: string, init?: RequestInit) => {
         if (url === '/api/multiplayer/auth/token') {
           return {
@@ -448,6 +472,7 @@ describe('CampaignsListPage — co-op entry points', () => {
       expect(deletions.map(([url]) => url)).toEqual(
         failure === 'room-refused' ? ['/api/campaigns/campaign-host-1'] : [],
       );
+      expect(window.localStorage.getItem(copyAside)).toBeNull();
       expect(mockPersistenceReset).toHaveBeenCalledTimes(1);
       expect(mockCampaignSetState).toHaveBeenCalledTimes(1);
       expect(mockPersistenceSetState).toHaveBeenCalledTimes(1);

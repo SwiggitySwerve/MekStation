@@ -35,6 +35,7 @@ import { readCurrentCoopMission } from './coopMissionOutcome';
 import { readCoopArrivalSpeeds } from './coopReinforcements';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import { getMatchHostRegistry } from './MatchHostRegistry';
+import { newMatchMeta } from './matchRoomCodes';
 import {
   buildMatchHostBootstrapFromMeta,
   MatchUnitReferenceError,
@@ -123,7 +124,7 @@ export async function createCoopMissionMatch(
         ([unitId, { crewIds }]) => (crewIds ? [[unitId, crewIds]] : []),
       );
       const now = new Date().toISOString();
-      const proposed: IMatchMeta = {
+      const proposed = newMatchMeta({
         matchId,
         hostPlayerId: entry.hostPlayerId,
         playerIds: Array.from(
@@ -161,7 +162,7 @@ export async function createCoopMissionMatch(
             : { assignedCatalogUnits: admitted.assignedCatalogUnits }),
           ...(crews.length > 0 && { crewIds: Object.fromEntries(crews) }),
         },
-      };
+      });
       let bootstrap: IMatchHostBootstrap;
       try {
         bootstrap = await buildMatchHostBootstrapFromMeta(proposed, {

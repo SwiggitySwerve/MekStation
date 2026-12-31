@@ -33,7 +33,11 @@ import { itemAt } from '@/utils/indexed';
 import type { IMovementCostContext } from './movement/costContext';
 
 import { isFreeForAll, battleSides } from './battleSides';
-import { type IDeployPlacement, readBattleDeployment } from './deployPlacement';
+import {
+  type IDeployPlacement,
+  readBattleDeployment,
+  takesPlace,
+} from './deployPlacement';
 import { PLAYER_DEPLOY_ROW, rowWithin } from './deployRows';
 import { isFoliage } from './foliage';
 import { nearestHex } from './freeForAllPlacement';
@@ -276,8 +280,9 @@ export function withStartHexes(
   payload: IGameCreatedPayload,
   preferOpenStarts = false,
 ): readonly IGameUnit[] {
-  // A unit inside another stands nowhere: it takes no hex from anybody.
-  const standing = payload.units.filter(({ aboard }) => !aboard);
+  // A unit inside another stands nowhere, and a spare has not come: neither
+  // takes a hex from anybody.
+  const standing = payload.units.filter(takesPlace);
   if (standing.length < payload.units.length) {
     const placed = new Map(
       withStartHexes({ ...payload, units: standing }, preferOpenStarts).map(
@@ -423,5 +428,26 @@ export function withStartHexes(
   return units.map((unit, index) => {
     const startHex = startHexes.get(index);
     return startHex ? { ...unit, startHex } : unit;
+  });
+}
+
+/**
+ * The units of an opening that stand, after placement, where `startNeeds`
+ * refuses them: placement found no hex for them and left them there. Units
+ * aboard another and units that arrive later are not asked about.
+ */
+export function unitsWithoutStart(
+  payload: IGameCreatedPayload,
+): readonly IGameUnit[] {
+  const grid = createGridFromHexTerrain(
+    payload.config.mapRadius,
+    payload.hexTerrain ?? [],
+  );
+  const { placements } = readBattleDeployment(payload);
+  return payload.units.filter((unit, index) => {
+    if (unit.aboard || unit.arrivesOnTurn) return false;
+    const { position, facing } = itemAt(placements, index);
+    const state = createInitialUnitState(unit, position, facing);
+    return !startNeeds(grid, unit, state).allows(position);
   });
 }

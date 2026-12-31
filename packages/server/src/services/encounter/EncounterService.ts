@@ -108,6 +108,7 @@ export class EncounterService {
     return hydrateEncounters(this.repository.getAllEncounters());
   };
 
+  /** Applies `input`, or refuses when a force it names does not exist. */
   updateEncounter = (
     id: string,
     input: IUpdateEncounterInput,
@@ -117,6 +118,9 @@ export class EncounterService {
       battlePatchError(input) ??
       (board ? importedBoardError(board) : undefined);
     if (error) return { success: false, error };
+    for (const forceId of [input.playerForceId, input.opponentForceId])
+      if (forceId != null && !getForceRepository().exists(forceId))
+        return { success: false, error: 'Force not found' };
     return this.repository.updateEncounter(id, input);
   };
 
@@ -133,29 +137,32 @@ export class EncounterService {
     });
   };
 
+  /** Sets the force together with `settings`, or neither. */
   setOpponentForce = (
     encounterId: string,
     forceId: string,
+    settings: Pick<IUpdateEncounterInput, 'mapConfig'> = {},
   ): IEncounterOperationResult => {
     return this.updateWithForce(encounterId, forceId, {
+      ...settings,
       opponentForceId: forceId,
       opForConfig: null, // Clear OpFor config when setting explicit force
     });
   };
 
-  /** Applies `patch` to the encounter, or refuses when the force does not exist. */
+  /**
+   * Applies `patch`, or refuses when the force does not exist. Loading the
+   * force throws when one of its designs cannot be read: stored on an
+   * encounter, it would keep the encounter list from opening.
+   */
   private updateWithForce(
     encounterId: string,
     forceId: string,
     patch: IUpdateEncounterInput,
   ): IEncounterOperationResult {
-    if (!getForceRepository().getForceById(forceId)) {
-      return {
-        success: false,
-        error: 'Force not found',
-      };
-    }
-    return this.repository.updateEncounter(encounterId, patch);
+    if (!getForceRepository().getForceById(forceId))
+      return { success: false, error: 'Force not found' };
+    return this.updateEncounter(encounterId, patch);
   }
 
   clearOpponentForce = (encounterId: string): IEncounterOperationResult => {

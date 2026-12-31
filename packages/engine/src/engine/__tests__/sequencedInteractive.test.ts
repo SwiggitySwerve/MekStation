@@ -10,6 +10,7 @@ import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+import { listenToTiming } from '@/utils/timing';
 
 import { GameEngine } from '../GameEngine';
 import { InteractiveSession } from '../InteractiveSession';
@@ -71,6 +72,28 @@ it('stops after the roll, recovers the pending decision and requires every pass'
   expect(resumed.getState().turn).toBe(2);
   expect(resumed.getState().firstMover).toBeUndefined();
 });
+it('times the rules from the start of a pass until the next unit takes over', () => {
+  const host = setup();
+  host.advancePhase();
+  host.advancePhase(Side.Player);
+  for (const phase of [Phase.Movement, Phase.WeaponAttack]) {
+    expect(host.getState().phase).toBe(phase);
+    const steps: string[] = [];
+    listenToTiming((part) => {
+      steps.push(`${part} begins with ${host.getActiveUnitId()}`);
+      return () => steps.push(`${part} ends with ${host.getActiveUnitId()}`);
+    });
+    try {
+      host.passActivation('p1');
+    } finally {
+      listenToTiming(null);
+    }
+    expect(steps).toEqual(['rules begins with p1', 'rules ends with o1']);
+    for (const id of ['o1', 'p2', 'o2']) host.passActivation(id);
+    host.advancePhase();
+  }
+});
+
 it('restricts AI to the next actor even when asked to run an entire team', () => {
   const host = setup();
   host.advancePhase();

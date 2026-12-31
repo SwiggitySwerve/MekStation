@@ -30,6 +30,7 @@ describe('battlefieldFigures', () => {
       heightDifference: 0,
       sightBlocked: 0,
       halfBlockedRange: 15,
+      behind: expect.any(Object),
     });
   });
 
@@ -79,6 +80,21 @@ describe('battlefieldFigures', () => {
   it('measures the height of each side', () => {
     const raised = mapOf(8, (_, r) => (r > 0 ? { elevation: 1 } : undefined));
     expect(battlefieldFigures(raised, 8).heightDifference).toBe(1);
+  });
+
+  it('names the side each difference leaves worse off', () => {
+    const rows = (sign: 1 | -1, ground: Ground) =>
+      mapOf(8, (_, r) => (r * sign > 1 && r * sign < 5 ? ground : undefined));
+    const behind = (hexes: IHexTerrain[]) =>
+      battlefieldFigures(hexes, 8).behind;
+    // Rows above 0 are the south's, rows below 0 the north's.
+    expect(behind(rows(1, ROUGH)).walkDifference).toBe('south');
+    expect(behind(rows(-1, ROUGH)).walkDifference).toBe('north');
+    // The lower side is worse off, and the side with less cover.
+    expect(behind(rows(1, { elevation: 1 })).heightDifference).toBe('north');
+    expect(behind(rows(-1, { elevation: 1 })).heightDifference).toBe('south');
+    expect(behind(rows(1, WOODS)).coverDifference).toBe('north');
+    expect(behind(rows(-1, WOODS)).coverDifference).toBe('south');
   });
 
   it('counts a ledge as cover for the side it shields only', () => {

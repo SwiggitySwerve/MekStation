@@ -5,6 +5,7 @@ import {
   type GroundMove,
   GROUND_MOVES,
   type IBattlefieldFigures,
+  type MapSide,
   type PerMove,
 } from '@/types/battlefield/Battlefield';
 import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
@@ -55,10 +56,12 @@ const perMove = (value: (move: GroundMove) => number): PerMove =>
 
 /**
  * The cheapest way across of each way of moving, taken from the worse side, and
- * the largest share by which one side's walk to the middle rows is longer.
+ * the largest share by which one side's walk to the middle rows is longer,
+ * with the side that walks longer.
  */
 function crossings({ board, moves }: ICrossingGround) {
   let walkDifference = 0;
+  let walkBehind: MapSide = 'north';
   const crossing = perMove((move) => {
     const { steps, starts } = moves[move];
     const north = spread(board, steps, starts.north);
@@ -75,11 +78,11 @@ function crossings({ board, moves }: ICrossingGround) {
         fromSouth += south[i]!;
       }
     const longer = Math.max(fromNorth, fromSouth);
-    if (longer > 0)
-      walkDifference = Math.max(
-        walkDifference,
-        Math.abs(fromNorth - fromSouth) / longer,
-      );
+    const share = longer > 0 ? Math.abs(fromNorth - fromSouth) / longer : 0;
+    if (share > walkDifference) {
+      walkDifference = share;
+      walkBehind = fromNorth > fromSouth ? 'north' : 'south';
+    }
     const cheapest = (paid: Float64Array, to: readonly number[]) =>
       to.reduce((least, i) => Math.min(least, paid[i]!), Infinity);
     return Math.max(
@@ -87,7 +90,7 @@ function crossings({ board, moves }: ICrossingGround) {
       cheapest(south, starts.north),
     );
   });
-  return { crossing, walkDifference };
+  return { crossing, walkDifference, walkBehind };
 }
 
 /**
@@ -121,9 +124,17 @@ function sideDifferences(ground: ICrossingGround) {
   }
   const { north, south } = sides;
   const both = north.hexes > 0 && south.hexes > 0;
+  /** How much more the south has than the north, on average. */
   const gap = (of: 'covered' | 'height') =>
-    both ? Math.abs(south[of] / south.hexes - north[of] / north.hexes) : 0;
-  return { coverDifference: gap('covered'), heightDifference: gap('height') };
+    both ? south[of] / south.hexes - north[of] / north.hexes : 0;
+  const less = (of: 'covered' | 'height'): MapSide =>
+    gap(of) < 0 ? 'south' : 'north';
+  return {
+    coverDifference: Math.abs(gap('covered')),
+    heightDifference: Math.abs(gap('height')),
+    coverBehind: less('covered'),
+    heightBehind: less('height'),
+  };
 }
 
 /** A step along a bearing, turned by sixths of a circle. */
@@ -185,14 +196,21 @@ export function battlefieldFigures(
 ): IBattlefieldFigures {
   const ground = crossingGround(hexes, radius);
   const { board, moves } = ground;
+  const { walkBehind, ...walks } = crossings(ground);
+  const { coverBehind, heightBehind, ...sides } = sideDifferences(ground);
   return {
+    behind: {
+      walkDifference: walkBehind,
+      coverDifference: coverBehind,
+      heightDifference: heightBehind,
+    },
     startHexes: {
       north: perMove((move) => moves[move].room.north),
       south: perMove((move) => moves[move].room.south),
     },
     routes: perMove((move) => routesAcross(board, moves[move], ROUTES_COUNTED)),
-    ...crossings(ground),
-    ...sideDifferences(ground),
+    ...walks,
+    ...sides,
     ...sight(ground),
   };
 }

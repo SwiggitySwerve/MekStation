@@ -1,14 +1,73 @@
 import { useRouter } from 'next/router';
+import { useEffect, useId, useRef } from 'react';
 
-import { Button, Card } from '@/components/ui';
+import type { changedScenarioInputs } from '@/services/encounter/generatedOpponentTarget';
+
+import { Button, Card, Notice } from '@/components/ui';
+
+const changedTitles = {
+  map: 'Map changed',
+  opponent: 'Opponent changed',
+  both: 'Map and opponent changed',
+  encounter: 'Encounter changed',
+};
 
 interface EncounterScenarioGeneratorSectionProps {
   onOpenGenerateModal: () => void;
+  isSaving: boolean;
+  stalePreview?: ReturnType<typeof changedScenarioInputs>;
 }
 
 export function EncounterScenarioGeneratorSection({
   onOpenGenerateModal,
+  isSaving,
+  stalePreview,
 }: EncounterScenarioGeneratorSectionProps): React.ReactElement {
+  const reasonId = useId();
+  const retry = useRef<HTMLButtonElement>(null);
+  const wasSaving = useRef(isSaving);
+  useEffect(() => {
+    // The dialog cannot return focus while the opener is disabled. Respect
+    // any other control the player chose while the request was pending.
+    const finished = wasSaving.current && !isSaving;
+    wasSaving.current = isSaving;
+    if (
+      (finished || stalePreview) &&
+      document.activeElement === document.body
+    ) {
+      retry.current?.focus();
+    }
+  }, [isSaving, stalePreview]);
+  const generate = (
+    <Button
+      variant="secondary"
+      ref={retry}
+      disabled={isSaving}
+      aria-describedby={stalePreview ? reasonId : undefined}
+      className={stalePreview ? 'scroll-my-32 max-sm:w-full' : undefined}
+      onClick={onOpenGenerateModal}
+      data-testid="open-generate-modal-btn"
+    >
+      {isSaving ? 'Saving scenario…' : 'Generate Scenario'}
+    </Button>
+  );
+  if (stalePreview) {
+    return (
+      <Notice
+        tone="warning"
+        className="mt-6"
+        data-testid="scenario-generator-section"
+        action={generate}
+      >
+        <span id={reasonId}>
+          <strong className="block text-amber-400">
+            {changedTitles[stalePreview]}
+          </strong>
+          Your scenario preview is out of date.
+        </span>
+      </Notice>
+    );
+  }
   return (
     <Card className="mt-6" data-testid="scenario-generator-section">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -20,13 +79,7 @@ export function EncounterScenarioGeneratorSection({
             Builds an opposing force to match yours and picks a map for it.
           </p>
         </div>
-        <Button
-          variant="secondary"
-          onClick={onOpenGenerateModal}
-          data-testid="open-generate-modal-btn"
-        >
-          Generate Scenario
-        </Button>
+        {generate}
       </div>
     </Card>
   );

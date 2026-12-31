@@ -1,6 +1,8 @@
 /**
  * What a world would mean for the company, said before it travels there: only
  * the parts whose campaign option is on, and nothing where neither applies.
+ * Where population limits applicants it always says which way, as a plain line
+ * where they are not rare and in the warning where they are.
  */
 import React from 'react';
 
@@ -42,22 +44,37 @@ export function PlanetTravelWarning({
   const { options, currentDate } = campaign;
   const map = starMap();
   const system = map.findSystem(systemId, currentDate);
+  // Applicants come from the whole system.
+  const population = map.systemPopulationOn(systemId, currentDate);
   const isHiringLimited =
     !!options.populationLimitsRecruits && isPersonnelMarketEnabled(campaign);
+  const isRare = recruitsAreRare(population ?? 0, currentDate);
   const lines = [
     options.planetAffectsRepairs
       ? repairWarning(map.planetOn(systemId, currentDate))
       : undefined,
-    isHiringLimited &&
-    system &&
-    recruitsAreRare(system.population ?? 0, currentDate)
-      ? (uncountedRecruitsLine(system) ??
+    isHiringLimited && system && isRare
+      ? (uncountedRecruitsLine({ ...system, population }) ??
         'Few people live here, so applicants are rare.')
       : undefined,
   ].filter((line) => line !== undefined);
   return (
-    <Notice tone="warning" className="mb-3" data-testid="planet-travel-warning">
-      {lines.length > 0 && lines.map((line) => <p key={line}>{line}</p>)}
-    </Notice>
+    <>
+      {isHiringLimited && system && !isRare && (
+        <p
+          className="text-text-theme-secondary mb-3 text-sm"
+          data-testid="planet-recruits"
+        >
+          Enough people live here, so applicants are not rare.
+        </p>
+      )}
+      <Notice
+        tone="warning"
+        className="mb-3"
+        data-testid="planet-travel-warning"
+      >
+        {lines.length > 0 && lines.map((line) => <p key={line}>{line}</p>)}
+      </Notice>
+    </>
   );
 }

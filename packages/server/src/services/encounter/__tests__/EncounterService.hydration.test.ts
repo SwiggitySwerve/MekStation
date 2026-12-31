@@ -12,6 +12,7 @@ const mockForces = new Map<string, IForce>();
 
 jest.mock('@/services/forces/ForceRepository', () => ({
   getForceRepository: () => ({
+    exists: (id: string) => mockForces.has(id),
     getForceById: (id: string) => mockForces.get(id) ?? null,
     getForcesByIds: () => mockForces,
     getAllForces: () => Array.from(mockForces.values()),

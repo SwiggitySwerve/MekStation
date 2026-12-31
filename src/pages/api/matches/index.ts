@@ -26,6 +26,7 @@ import {
   POST_BATTLE_REPORT_VERSION,
   type IPostBattleReport,
 } from '@/utils/gameplay/postBattleReport';
+import { isUnsavedBattle } from '@/utils/gameplay/unsavedBattles';
 
 // =============================================================================
 // Response Types
@@ -93,6 +94,10 @@ export default async function handler(
   }
   if (typeof body.matchId !== 'string' || body.matchId.length === 0) {
     res.status(400).json({ error: 'missing matchId' });
+    return;
+  }
+  if (isUnsavedBattle(body.matchId)) {
+    res.status(400).json({ error: 'this battle is never saved' });
     return;
   }
 

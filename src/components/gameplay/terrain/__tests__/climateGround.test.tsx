@@ -31,13 +31,15 @@ function plate(kind: string): Element {
   return container.querySelector(`pattern#ground-${kind}`)!;
 }
 
-function marksOf(kind: string): IMark[] {
-  return Array.from(plate(kind).querySelectorAll('path')).flatMap((path) =>
-    Array.from(
-      (path.getAttribute('d') ?? '').matchAll(/M(-?[\d.]+),(-?[\d.]+)([^M]*)/g),
-      ([, x, y, shape]) => ({ x: Number(x), y: Number(y), shape }),
-    ),
+function marksIn(path: Element): IMark[] {
+  return Array.from(
+    (path.getAttribute('d') ?? '').matchAll(/M(-?[\d.]+),(-?[\d.]+)([^M]*)/g),
+    ([, x, y, shape]) => ({ x: Number(x), y: Number(y), shape }),
   );
+}
+
+function marksOf(kind: string): IMark[] {
+  return Array.from(plate(kind).querySelectorAll('path')).flatMap(marksIn);
 }
 
 /** Bounds of the points a relative mark is drawn through. */
@@ -116,6 +118,32 @@ describe('climate ground plates', () => {
     const width = Number(plate('ice').getAttribute('width'));
     for (const mark of marksOf('ice'))
       expect(spanOf(mark)).toBeLessThan(width / 2);
+  });
+
+  it('breaks mud up with long cracks, silt and pebbles', () => {
+    const layer = (name: string) => {
+      const path = plate('mud').querySelector(`[data-ground-mark="${name}"]`)!;
+      const shapes = new Set<string>();
+      const marks = marksIn(path).filter(({ shape }) => {
+        const first = !shapes.has(shape);
+        shapes.add(shape);
+        return first;
+      });
+      return { marks, opacity: Number(path.getAttribute('opacity')) };
+    };
+    const broken = layer('broken');
+    expect(broken.opacity).toBeGreaterThanOrEqual(0.4);
+    // Enough long cracks for every mud hex to show one, none a full road.
+    const spans = broken.marks.map(spanOf);
+    expect(spans.filter((span) => span > 18).length).toBeGreaterThan(20);
+    expect(Math.max(...spans)).toBeLessThan(72);
+    expect(spans.filter((span) => span < 5).length).toBeGreaterThan(50);
+    // Pale silt is broad enough to divide the brown at board scale.
+    const silt = layer('silt');
+    expect(silt.opacity).toBeGreaterThanOrEqual(0.2);
+    expect(
+      silt.marks.filter((mark) => spanOf(mark) > 24).length,
+    ).toBeGreaterThan(12);
   });
 
   it('carries one current from the shallows into the depths', () => {

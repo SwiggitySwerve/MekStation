@@ -2,20 +2,21 @@ import React from 'react';
 
 import type { TerrainVisualKey } from '@/utils/terrain/terrainVisualMap';
 
-import {
-  ART_INK,
-  ART_SHADOW,
-  Fir,
-  Shrub,
-  Stone,
-  SymbolBody,
-  Tuft,
-} from './TerrainArtPrimitives';
+import type { IBoardDirections } from '../HexMapDisplay/projection';
+
+import { ART_INK, ART_SHADOW, Stone, SymbolBody } from './TerrainArtPrimitives';
 import { renderBuildingBody } from './TerrainBuildingArt';
+import { RoughBody } from './TerrainSymbolStones';
+import {
+  FLAT_VIEW,
+  HeavyWoodsBody,
+  LightWoodsBody,
+} from './TerrainSymbolWoods';
 
 /**
- * Illustrated bodies for the natural and paved terrain symbols. Building
- * rooftops live in `TerrainBuildingArt`; textures for terrain without a
+ * Illustrated bodies for the natural and paved terrain symbols. Trees live
+ * in `TerrainSymbolWoods`, rough stones in `TerrainSymbolStones` and building
+ * rooftops in `TerrainBuildingArt`; textures for terrain without a
  * visual key live in `TerrainFeatureTextures`.
  *
  * Detail is sized for hexes drawn 45-80px wide: strokes stay at or above
@@ -24,73 +25,10 @@ import { renderBuildingBody } from './TerrainBuildingArt';
 
 // TerrainArtLayer paints the ground colour and GroundTexture the brush marks.
 // A fill here would hide both, and any road, under the scenery.
-const GRASS_TUFT = '#6c7748';
-
 function ClearBody(): React.ReactElement {
   return (
     <SymbolBody clipKey="clear" shape="grass-wash" label="Clear terrain">
       {null}
-    </SymbolBody>
-  );
-}
-
-// Cooler and darker than the woods ground, so printed trees stay distinct
-// from it at the 75% opacity of the woods layer.
-const LIGHT_FIR = { lit: '#46664f', dark: '#2e493d' };
-const DARK_FIR = { lit: '#385646', dark: '#223a33' };
-const SHRUB = { lit: '#58785c', dark: '#3a5745' };
-
-function LightWoodsBody(): React.ReactElement {
-  return (
-    <SymbolBody
-      clipKey="light-woods"
-      shape="triangular-canopy"
-      label="Light woods terrain"
-    >
-      <ellipse cx="100" cy="104" rx="62" ry="40" fill="#879061" opacity={0.6} />
-      <Shrub x={150} y={124} r={9} {...SHRUB} />
-      <Shrub x={52} y={70} r={8} {...SHRUB} />
-      <Fir x={72} y={118} s={30} {...LIGHT_FIR} />
-      <Fir x={120} y={80} s={32} {...LIGHT_FIR} />
-      <Fir x={108} y={150} s={28} {...LIGHT_FIR} />
-      <Fir x={150} y={102} s={22} {...LIGHT_FIR} />
-      <Tuft x={40} y={140} color={GRASS_TUFT} />
-      <Tuft x={160} y={160} color={GRASS_TUFT} />
-    </SymbolBody>
-  );
-}
-
-const HEAVY_WOODS_TREES: readonly (readonly [number, number, number])[] = [
-  [52, 66, 26],
-  [96, 50, 28],
-  [144, 62, 27],
-  [34, 110, 24],
-  [76, 98, 30],
-  [124, 98, 29],
-  [168, 108, 24],
-  [56, 146, 28],
-  [102, 140, 30],
-  [146, 146, 27],
-  [86, 182, 24],
-  [126, 186, 22],
-];
-
-function HeavyWoodsBody(): React.ReactElement {
-  return (
-    <SymbolBody
-      clipKey="heavy-woods"
-      shape="triangular-canopy-dense"
-      label="Heavy woods terrain"
-    >
-      {HEAVY_WOODS_TREES.map(([x, y, s], index) => (
-        <Fir
-          key={`${x}-${y}`}
-          x={x}
-          y={y}
-          s={s}
-          {...(index % 3 === 1 ? LIGHT_FIR : DARK_FIR)}
-        />
-      ))}
     </SymbolBody>
   );
 }
@@ -115,56 +53,6 @@ function DeepWaterBody(): React.ReactElement {
       label="Deep water terrain"
     >
       {null}
-    </SymbolBody>
-  );
-}
-
-const ROUGH_STONE = { lit: '#c2b597', dark: '#7d7056' };
-
-function RoughBody(): React.ReactElement {
-  return (
-    <SymbolBody clipKey="rough" shape="dotted-pattern" label="Rough terrain">
-      <ellipse cx="80" cy="120" rx="50" ry="30" fill="#958a69" opacity={0.5} />
-      <Stone
-        points="46,64 62,56 74,66 68,80 50,80"
-        litPoints="46,64 62,56 66,68 52,74"
-        {...ROUGH_STONE}
-      />
-      <Stone
-        points="118,88 140,80 154,94 146,110 124,108"
-        litPoints="118,88 140,80 142,94 126,98"
-        {...ROUGH_STONE}
-      />
-      <Stone
-        points="70,134 86,128 96,140 86,152 70,148"
-        litPoints="70,134 86,128 88,140 76,142"
-        {...ROUGH_STONE}
-      />
-      <Stone
-        points="140,146 152,142 160,152 150,160"
-        litPoints="140,146 152,142 152,150"
-        {...ROUGH_STONE}
-      />
-      <g fill="#6f6249">
-        {[
-          [30, 104],
-          [96, 46],
-          [104, 76],
-          [44, 122],
-          [168, 74],
-          [118, 132],
-          [56, 170],
-          [102, 172],
-          [178, 122],
-          [132, 58],
-          [26, 84],
-          [160, 176],
-        ].map(([x, y], index) => (
-          <circle key={`${x}-${y}`} cx={x} cy={y} r={1.8 + (index % 3) * 0.7} />
-        ))}
-      </g>
-      <Tuft x={108} y={118} color="#6f6a3f" />
-      <Tuft x={34} y={150} color="#6f6a3f" />
     </SymbolBody>
   );
 }
@@ -246,24 +134,33 @@ function PavementBody(): React.ReactElement {
 }
 
 /**
- * Per-key symbol body. Each function returns the body of one symbol.
+ * Per-key symbol body. Each function returns one layout of one symbol, with
+ * its trees standing upright for the given camera.
  * Kept inline (not imported from disk) because symbols must live in the
  * same SVG tree as the hexes that reference them.
  */
 export const renderSymbolBody: Record<
   TerrainVisualKey,
-  () => React.ReactElement
+  (variant?: number, view?: IBoardDirections) => React.ReactElement
 > = {
   clear: ClearBody,
-  'light-woods': LightWoodsBody,
-  'heavy-woods': HeavyWoodsBody,
-  'light-building': () => renderBuildingBody('light-building', 0),
-  'medium-building': () => renderBuildingBody('medium-building', 0),
-  'heavy-building': () => renderBuildingBody('heavy-building', 0),
-  'hardened-building': () => renderBuildingBody('hardened-building', 0),
+  'light-woods': (variant = 0, view = FLAT_VIEW) => (
+    <LightWoodsBody variant={variant} view={view} />
+  ),
+  'heavy-woods': (variant = 0, view = FLAT_VIEW) => (
+    <HeavyWoodsBody variant={variant} view={view} />
+  ),
+  'light-building': (variant = 0) =>
+    renderBuildingBody('light-building', variant),
+  'medium-building': (variant = 0) =>
+    renderBuildingBody('medium-building', variant),
+  'heavy-building': (variant = 0) =>
+    renderBuildingBody('heavy-building', variant),
+  'hardened-building': (variant = 0) =>
+    renderBuildingBody('hardened-building', variant),
   'shallow-water': ShallowWaterBody,
   'deep-water': DeepWaterBody,
-  rough: RoughBody,
+  rough: (variant = 0) => <RoughBody variant={variant} />,
   rubble: RubbleBody,
   pavement: PavementBody,
 };

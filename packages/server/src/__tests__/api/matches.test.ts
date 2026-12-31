@@ -86,6 +86,24 @@ describe('POST /api/matches', () => {
     });
   });
 
+  it.each(['demo', 'sandbox'])(
+    'refuses the %s battle, which is never saved',
+    async (id) => {
+      const { req, res, result } = mockReqRes({
+        method: 'POST',
+        body: makeReport(id),
+      });
+      await matchesHandler(req, res);
+      expect(result.statusCode).toBe(400);
+      expect(
+        getSQLiteService()
+          .getDatabase()
+          .prepare('SELECT id FROM match_logs WHERE id = ?')
+          .get(id),
+      ).toBeUndefined();
+    },
+  );
+
   it('rejects methods other than GET and POST with 405', async () => {
     const { req, res, result } = mockReqRes({ method: 'PUT' });
     await matchesHandler(req, res);

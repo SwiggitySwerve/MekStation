@@ -5,7 +5,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract, IMission } from '@/types/campaign/Mission';
 
-import { isStarMapLoaded, starMap } from '@/lib/starmap/starMap';
+import { isStarMapLoaded, starMap, systemNameOn } from '@/lib/starmap/starMap';
 import { travelDaysTo } from '@/lib/starmap/travelDays';
 import {
   hasContractLifecycleRule,
@@ -72,7 +72,7 @@ export const unstartedContractRefusal = (
   date: Date,
 ): string | undefined =>
   mission && isContract(mission) && !hasContractStarted(mission, date)
-    ? `This contract has not started. Its battles come once the company is at ${mission.systemId}.`
+    ? `This contract has not started. Its battles come once the company is at ${systemNameOn(mission.systemId, date)}.`
     : undefined;
 
 /** The dates of a contract that lasts `termDays` and starts on `start`. */
@@ -154,11 +154,12 @@ export function moveUnreachedStarts(campaign: ICampaign): {
       ),
     };
     missions.set(moved.id, moved);
+    const world = systemNameOn(contract.systemId, today);
     const why = unreachable
-      ? `no JumpShip can reach ${contract.systemId}`
+      ? `no JumpShip can reach ${world}`
       : hasContractStarted(contract, today)
-        ? `the company has left ${contract.systemId}`
-        : `the company is not at ${contract.systemId} yet`;
+        ? `the company has left ${world}`
+        : `the company is not at ${world} yet`;
     events.push({
       type: 'contract_dates_moved',
       description: `Contract "${contract.name}" now starts on ${campaignDay(new Date(moved.startDate!))}, because ${why}. It lasts as long as before.`,

@@ -12,6 +12,7 @@ import {
 } from '@/lib/campaign/campaignCalendar';
 import { wayToContract } from '@/lib/campaign/contracts/contractArrival';
 import { isInTransit } from '@/lib/campaign/isInTransit';
+import { systemNameOn } from '@/lib/starmap/starMap';
 import { plural } from '@/utils/formatting/plural';
 
 interface ContractStartProps {
@@ -30,10 +31,11 @@ export function OfferStart({
   if (typeof map === 'string') return null;
   const { days, unreachable } = wayToContract(campaign, contract);
   const start = formatCampaignDate(addCampaignDays(campaign.currentDate, days));
+  const world = systemNameOn(contract.systemId, campaign.currentDate);
   return (
     <p className={TEXT} data-testid={`offer-start-${contract.id}`}>
       {unreachable
-        ? `No JumpShip can reach ${contract.systemId} now. The contract starts only when the company gets there.`
+        ? `No JumpShip can reach ${world} now. The contract starts only when the company gets there.`
         : days === 0
           ? 'No travel, starts the day you sign'
           : `${plural(days, 'day')} of travel, starts ${start}`}
@@ -52,6 +54,7 @@ export function WaitingContractStart({
   const way =
     typeof map === 'string' ? undefined : wayToContract(campaign, contract);
   const isTravelling = isInTransit(arrivesOn, currentDate);
+  const world = systemNameOn(contract.systemId, currentDate);
   return (
     <div className="mb-2" data-testid={`contract-start-${contract.id}`}>
       <p className="text-text-theme-primary text-xs">
@@ -60,10 +63,10 @@ export function WaitingContractStart({
       {way && (
         <p className={TEXT}>
           {way.unreachable
-            ? `No JumpShip can reach ${contract.systemId} now, so the start will move.`
+            ? `No JumpShip can reach ${world} now, so the start will move.`
             : way.days === 0
-              ? `Your company is at ${contract.systemId}.`
-              : `${contract.systemId} is ${plural(way.days, 'day')} of travel away. Leave today and you arrive on ${formatCampaignDate(addCampaignDays(currentDate, way.days))}. If you leave too late, the start moves to the day you can be there.`}
+              ? `Your company is at ${world}.`
+              : `${world} is ${plural(way.days, 'day')} of travel away. Leave today and you arrive on ${formatCampaignDate(addCampaignDays(currentDate, way.days))}. If you leave too late, the start moves to the day you can be there.`}
         </p>
       )}
       {way && way.days > 0 && !way.unreachable && !isTravelling && (

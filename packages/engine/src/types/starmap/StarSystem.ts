@@ -23,6 +23,9 @@ export interface IStarSystem {
   readonly isAbandoned: boolean;
   /** Whether an owner rules its realm from here. */
   readonly isCapital: boolean;
+  /** The names it has had or will have besides `name`; left out for none. */
+  readonly otherNames?: readonly string[];
+  /** The people of its main planet. */
   readonly population?: number;
 }
 
@@ -94,8 +97,10 @@ export type PlanetPublishable = (typeof PLANET_PUBLISHABLE)[number];
 export interface IPlanetFacts {
   /** In G. Absent when the source does not say. */
   readonly gravity?: number;
-  /** Absent at standard pressure and when the source does not say (3 worlds). */
+  /** Absent at standard pressure and when the source does not say. */
   readonly pressure?: PlanetPressure;
+  /** The source has neither pressure nor atmosphere for this planet. */
+  readonly airUnrecorded?: true;
   /**
    * Absent in breathable air, with no air at all and when the source does not
    * say (4 worlds).

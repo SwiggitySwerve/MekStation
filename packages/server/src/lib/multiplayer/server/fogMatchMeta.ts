@@ -32,6 +32,7 @@ export function matchMetaFor(
     sealedPicks: _sealed,
     voteReceipts: _receipts,
     concessionNumbers: _numbers,
+    numbersInLiveOrder: _order,
     away: told,
     revision,
     ...rest

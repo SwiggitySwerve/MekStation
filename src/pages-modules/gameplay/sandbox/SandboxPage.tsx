@@ -24,22 +24,24 @@ import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
 import {
   Button,
   Card,
+  Checkbox,
   PageLayout,
   Select,
   TabPanel,
   Tabs,
 } from '@/components/ui';
 import {
+  FIRST_PRESET,
+  FIRST_RECIPE,
   readSandboxDraft,
   SANDBOX_BATTLE_ROUTE,
+  savedMapWasReplaced,
   saveSandboxSetup,
 } from '@/lib/sandbox/sandboxSetup';
 import { fetchBattleValues } from '@/pages-modules/gameplay/forces/detail/ForceDetailPage.helpers';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { TerrainPreset } from '@/types/encounter';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
-import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
 
 import {
@@ -47,26 +49,13 @@ import {
   type IRecipeChoice,
   useBattlefield,
 } from './GeneratedMapPanel';
+import { useStartCheck } from './useStartCheck';
 
 type PresetMap = Extract<SandboxMap, { kind: 'preset' }>;
 
 const UNITS_PER_SIDE = 4;
-const FIRST_MAP: PresetMap = {
-  kind: 'preset',
-  terrain: TerrainPreset.LightWoods,
-  radius: 8,
-};
-
-/** The same first map for everybody who opens the sandbox. */
-const FIRST_RECIPE: IRecipeChoice = {
-  recipe: {
-    site: trialSite('valley', 'river', { woods: 'usual', hills: 'usual' }),
-    seed: 1,
-    radius: 8,
-    generatorVersion: GENERATOR_VERSION,
-  },
-};
-
+/** How many designs fought with are kept to be offered first. */
+const RECENT_KEPT = 8;
 const MAP_KINDS = [
   { id: 'preset', label: 'Preset Maps' },
   { id: 'generated', label: 'Generated Maps' },
@@ -86,15 +75,20 @@ function useSide(onChoose: () => void) {
       onChoose();
       setUnits((all) => [...all, unit].slice(0, UNITS_PER_SIDE));
     },
+    // A side may hold a design more than once: the last of them is meant.
     remove: (unitId: string) => {
       onChoose();
-      setUnits((all) => all.filter((unit) => unit.unitId !== unitId));
+      setUnits((all) => {
+        const last = all.findLastIndex((unit) => unit.unitId === unitId);
+        return all.filter((_, index) => index !== last);
+      });
     },
     replace: (unitId: string, next: ISkirmishUnitSelection) => {
       onChoose();
-      setUnits((all) =>
-        all.map((unit) => (unit.unitId === unitId ? next : unit)),
-      );
+      setUnits((all) => {
+        const last = all.findLastIndex((unit) => unit.unitId === unitId);
+        return all.map((unit, index) => (index === last ? next : unit));
+      });
     },
   };
 }
@@ -112,11 +106,18 @@ export default function SandboxPage(): React.ReactElement {
     useState<Readonly<Record<string, number>>>();
   // Each kind keeps its own map while the other is shown.
   const [kind, setKind] = useState<MapKind>('preset');
-  const [preset, setPreset] = useState<PresetMap>(FIRST_MAP);
-  const [generated, setGenerated] = useState<IRecipeChoice>(FIRST_RECIPE);
-  const { result, drawing } = useBattlefield(
+  const [preset, setPreset] = useState<PresetMap>(FIRST_PRESET);
+  const [generated, setGenerated] = useState<IRecipeChoice>({
+    recipe: FIRST_RECIPE,
+  });
+  const [finishCrippled, setFinishCrippled] = useState(true);
+  const [recent, setRecent] = useState<readonly string[]>();
+  /** The stored map could not be drawn and the first one stands in. */
+  const [mapLost, setMapLost] = useState(false);
+  const battlefield = useBattlefield(
     kind === 'generated' ? generated : undefined,
   );
+  const { result, drawing } = battlefield;
   const map: SandboxMap = useMemo(
     () =>
       kind === 'preset'
@@ -150,8 +151,11 @@ export default function SandboxPage(): React.ReactElement {
         left = true;
       };
     }
+    setMapLost(savedMapWasReplaced());
     setPlayer(last.player);
     setOpponent(last.opponent);
+    setFinishCrippled(last.finishCrippled !== false);
+    setRecent(last.recent);
     if (last.map.kind === 'preset') setPreset(last.map);
     if (last.map.kind === 'generated') {
       setKind('generated');
@@ -162,16 +166,19 @@ export default function SandboxPage(): React.ReactElement {
   // As chosen, so that a reload keeps it.
   useEffect(() => {
     if (!chosen.current) return;
+    const kept = readSandboxDraft();
     saveSandboxSetup({
       version: 1,
       player: player.units,
       opponent: opponent.units,
       map,
       seed: newMapNumber(),
-      // The battle menu's choice, which this page does not show.
-      resets: readSandboxDraft()?.resets,
+      finishCrippled,
+      // Kept by others: the battle's panel and Fight.
+      resets: kept?.resets,
+      recent: kept?.recent,
     });
-  }, [player.units, opponent.units, map]);
+  }, [player.units, opponent.units, map, finishCrippled]);
 
   // Without an answer no value is shown.
   useEffect(() => {
@@ -182,6 +189,7 @@ export default function SandboxPage(): React.ReactElement {
 
   const changeMap = (change: Partial<PresetMap>) => {
     choose();
+    setMapLost(false);
     setPreset((now) => ({ ...now, ...change }));
   };
 
@@ -191,22 +199,44 @@ export default function SandboxPage(): React.ReactElement {
     player: player.units,
     opponent: opponent.units,
   });
+  const mapReason = drawing
+    ? 'Waiting for the map'
+    : kind === 'generated' && !result?.ok
+      ? 'This map cannot be fought on.'
+      : undefined;
+  const ready = manned && !mapReason;
+  const starts = useStartCheck(
+    useMemo(
+      () =>
+        ready
+          ? { player: player.units, opponent: opponent.units, map }
+          : undefined,
+      [ready, player.units, opponent.units, map],
+    ),
+  );
   const reason = !manned
     ? 'Choose at least one unit for each side.'
-    : drawing
-      ? 'Waiting for the map'
-      : kind === 'generated' && !result?.ok
-        ? 'This map cannot be fought on.'
-        : undefined;
+    : (mapReason ??
+      (starts.checking ? 'Checking start places' : starts.reason));
   const fight = () => {
+    const kept = readSandboxDraft();
+    const used = [
+      ...new Set([
+        ...[...player.units, ...opponent.units].map((unit) => unit.unitId),
+        ...(kept?.recent ?? []),
+      ]),
+    ].slice(0, RECENT_KEPT);
     saveSandboxSetup({
       version: 1,
       player: player.units,
       opponent: opponent.units,
       map,
       seed: newMapNumber(),
-      resets: readSandboxDraft()?.resets,
+      finishCrippled,
+      resets: kept?.resets,
+      recent: used,
     });
+    setRecent(used);
     void router.push(SANDBOX_BATTLE_ROUTE);
   };
 
@@ -223,6 +253,8 @@ export default function SandboxPage(): React.ReactElement {
           maxUnits={UNITS_PER_SIDE}
           sandbox
           battleValues={battleValues}
+          copies
+          recent={recent}
           selectedUnits={player.units}
           onAdd={player.add}
           onRemove={player.remove}
@@ -234,6 +266,8 @@ export default function SandboxPage(): React.ReactElement {
           maxUnits={UNITS_PER_SIDE}
           sandbox
           battleValues={battleValues}
+          copies
+          recent={recent}
           selectedUnits={opponent.units}
           onAdd={opponent.add}
           onRemove={opponent.remove}
@@ -244,6 +278,12 @@ export default function SandboxPage(): React.ReactElement {
       <Card className="mb-6">
         <div className="p-4">
           <h2 className="text-text-theme-primary mb-3 font-semibold">Map</h2>
+          {mapLost && (
+            <p role="status" className="text-text-theme-secondary mb-3 text-sm">
+              Your saved map cannot be drawn by this version, so the first map
+              is shown. Your units are kept.
+            </p>
+          )}
           <Tabs
             idBase="sandbox-map"
             label="Kind of map"
@@ -252,6 +292,7 @@ export default function SandboxPage(): React.ReactElement {
             active={kind}
             onChange={(next) => {
               choose();
+              setMapLost(false);
               setKind(next);
             }}
           />
@@ -259,9 +300,10 @@ export default function SandboxPage(): React.ReactElement {
             {kind === 'generated' ? (
               <GeneratedMapPanel
                 recipe={generated.recipe}
-                result={result}
+                battlefield={battlefield}
                 onChange={(next) => {
                   choose();
+                  setMapLost(false);
                   setGenerated(next);
                 }}
               />
@@ -313,6 +355,15 @@ export default function SandboxPage(): React.ReactElement {
               </>
             )}
           </TabPanel>
+          <Checkbox
+            className="mt-4"
+            label="Computer Finishes Crippled Units"
+            checked={finishCrippled}
+            onChange={(on) => {
+              choose();
+              setFinishCrippled(on);
+            }}
+          />
         </div>
       </Card>
 

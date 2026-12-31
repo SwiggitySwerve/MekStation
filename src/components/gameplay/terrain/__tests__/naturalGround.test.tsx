@@ -70,6 +70,23 @@ function boundsOf({ x, y, shape }: IMark) {
   };
 }
 
+/** Blade tips from the root of a mark: where each blade's first curve ends. */
+function tipsOf({ shape }: IMark): [number, number][] {
+  const tips: [number, number][] = [];
+  let [x, y] = [0, 0];
+  for (const [, move, curve] of Array.from(
+    shape.matchAll(/(?:m([^a-z]*))?q([^a-z]*)q[^a-z]*z/g),
+  )) {
+    const numbers = (text = '') =>
+      (text.match(/-?(?:\d+\.?\d*|\.\d+)/g) ?? []).map(Number);
+    const [dx = 0, dy = 0] = numbers(move);
+    [x, y] = [x + dx, y + dy];
+    const [, , tx, ty] = numbers(curve);
+    tips.push([x + tx, y + ty]);
+  }
+  return tips;
+}
+
 function plate(kind: string): Element {
   const { container } = render(
     <svg>
@@ -122,6 +139,83 @@ describe('natural ground plates', () => {
       }
     }
     expect(crossings).toBeGreaterThan(8);
+  });
+
+  it('stands clumps in the meadow, thick in places and open in others', () => {
+    const pattern = plate('grass');
+    const path = pattern.querySelector('[data-ground-mark="clumps"]')!;
+    expect(Number(path.getAttribute('opacity'))).toBeGreaterThanOrEqual(0.4);
+    const width = Number(pattern.getAttribute('width'));
+    const height = Number(pattern.getAttribute('height'));
+    // A clump on the repeat boundary is drawn again on the other side.
+    const clumps = marksOf(path).filter(
+      ({ x, y }) => x >= 0 && x < width && y >= 0 && y < height,
+    );
+    for (const clump of clumps) {
+      const { top, bottom } = boundsOf(clump);
+      // Tall enough to see on a phone, far below the height of a tree.
+      expect(bottom - top).toBeGreaterThan(6);
+      expect(bottom - top).toBeLessThan(16);
+    }
+    // Count in hex-sized windows: ground varies, and nothing fills a hex.
+    const countsIn = (wide: number, high: number) => {
+      const counts: number[] = [];
+      for (let x = 0; x < width; x += wide)
+        for (let y = 0; y < height; y += high)
+          counts.push(
+            clumps.filter(
+              (c) => c.x >= x && c.x < x + wide && c.y >= y && c.y < y + high,
+            ).length,
+          );
+      return counts;
+    };
+    const windows = countsIn(72, 56);
+    expect(new Set(windows).size).toBeGreaterThanOrEqual(4);
+    expect(Math.max(...windows)).toBeLessThanOrEqual(7);
+    expect(windows.filter((n) => n > 0).length).toBeGreaterThanOrEqual(11);
+    // Some patches stay plain grass, so the clumps never become a grid.
+    const open = countsIn(48, 56).filter((n) => n === 0).length;
+    expect(open).toBeGreaterThanOrEqual(3);
+  });
+
+  it('spreads each clump outward, so the board can turn to any angle', () => {
+    const pattern = plate('grass');
+    const { light, dark } = terrainInk.grass;
+    const clumps = marksOf(
+      pattern.querySelector('[data-ground-mark="clumps"]')!,
+    );
+    const pathsIn = (ink: string) =>
+      Array.from(pattern.querySelectorAll(`path[fill="${ink}"]`));
+    // Clumps are painted last, so their marks close each shared layer.
+    const lastOf = (path: Element) => marksOf(path).slice(-clumps.length);
+    const highlights = lastOf(pathsIn(light).at(-1)!);
+    const feet = lastOf(pathsIn(dark)[0]);
+    const places = (marks: IMark[]) => marks.map(({ x, y }) => [x, y]);
+    expect(places(highlights)).toEqual(places(clumps));
+    expect(places(feet)).toEqual(places(clumps));
+
+    // Blades leave no side bare: a fan pointing one way has a wide gap.
+    for (const [marks, widest] of [
+      [clumps, 120],
+      [highlights, 175],
+    ] as const) {
+      for (const mark of marks) {
+        const headings = tipsOf(mark)
+          .map(([x, y]) => (Math.atan2(y, x) * 180) / Math.PI)
+          .sort((a, b) => a - b);
+        const gaps = headings.map(
+          (heading, i) => (headings[i + 1] ?? headings[0] + 360) - heading,
+        );
+        expect(Math.max(...gaps)).toBeLessThan(widest);
+      }
+    }
+    // The shade under a clump is round, not flattened toward one viewer.
+    for (const foot of feet) {
+      const { left, right, top, bottom } = boundsOf(foot);
+      const ratio = (right - left) / (bottom - top);
+      expect(ratio).toBeGreaterThan(0.6);
+      expect(ratio).toBeLessThan(1.6);
+    }
   });
 
   it.each(NATURAL)('keeps %s in its pigments and a fixed few paths', (kind) => {

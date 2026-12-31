@@ -1268,13 +1268,13 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       eastDepthBefore ?? '',
     );
     await expect(
-      page.getByTestId('isometric-extrusion-face-1-0-southwest'),
-    ).toHaveAttribute('data-isometric-extrusion-rotation-step', '1');
-    await expect(
-      page.getByTestId('isometric-extrusion-face-1-0-west'),
-    ).toHaveAttribute('data-isometric-extrusion-rotation-step', '1');
-    await expect(
       page.getByTestId('isometric-extrusion-face-1-0-southeast'),
+    ).toHaveAttribute('data-isometric-extrusion-rotation-step', '1');
+    await expect(
+      page.getByTestId('isometric-extrusion-face-1-0-east'),
+    ).toHaveAttribute('data-isometric-extrusion-rotation-step', '1');
+    await expect(
+      page.getByTestId('isometric-extrusion-face-1-0-southwest'),
     ).toHaveCount(0);
 
     await page.getByTestId('projection-rotate-right').click();

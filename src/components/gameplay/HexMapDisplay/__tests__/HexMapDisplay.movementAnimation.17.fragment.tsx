@@ -131,13 +131,13 @@ describe('HexMapDisplay tactical visual layers', () => {
     );
     expect(projectionLayer.getAttribute('transform')).toContain('rotate(60)');
     expect(
-      screen.queryByTestId('isometric-extrusion-face-1-0-southeast'),
+      screen.queryByTestId('isometric-extrusion-face-1-0-southwest'),
     ).toBeNull();
     expect(
-      screen.getByTestId('isometric-extrusion-face-1-0-southwest'),
+      screen.getByTestId('isometric-extrusion-face-1-0-southeast'),
     ).toHaveAttribute('data-isometric-extrusion-rotation-step', '1');
     expect(
-      screen.getByTestId('isometric-extrusion-face-1-0-west'),
+      screen.getByTestId('isometric-extrusion-face-1-0-east'),
     ).toHaveAttribute('data-isometric-extrusion-rotation-step', '1');
 
     fireEvent.click(screen.getByTestId('projection-rotate-left'));

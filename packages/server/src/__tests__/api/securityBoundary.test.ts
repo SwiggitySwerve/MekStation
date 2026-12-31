@@ -471,8 +471,8 @@ describe('API security boundaries', () => {
 
     beforeEach(async () => {
       store = new InMemoryMatchStore({ quiet: true });
-      seeded = meta();
-      await store.createMatch(seeded);
+      await store.createMatch(meta());
+      seeded = await store.getMatchMeta(MATCH_ID);
       await store.createMatch(
         meta({
           matchId: 'match-plain',

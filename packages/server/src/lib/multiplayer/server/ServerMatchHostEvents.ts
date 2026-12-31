@@ -32,6 +32,7 @@ import {
   leadsMatch,
   type FogFrames,
 } from './fogFrames';
+import { comesAfterItsOrders } from './liveOrder';
 import {
   closeUnprojectableSocket,
   withVisibilityAssignments,
@@ -163,15 +164,10 @@ async function broadcastEventInMode(
     [revealEvent],
   );
   prepareEventForSerialization(revealEvent, 'match-broadcast');
-  // Only alternating movement releases a declaration at its own unit lock.
-  // The lock is already committed. Check its audience at that boundary, but
-  // number the move before its lock, just as reconnect reads the two rows.
-  // The end of the battle likewise comes after the orders it opens.
-  // Phase-wide reveals keep their existing publication order.
+  // The lock is already committed. Check the audience of a declaration at that
+  // boundary, even if it is sent first.
   const declarationsFirst =
-    (revealEvent.type === GameEventType.MovementLocked ||
-      revealEvent.type === GameEventType.GameEnded) &&
-    declarations.length > 0;
+    comesAfterItsOrders(revealEvent) && declarations.length > 0;
   if (!declarationsFirst) await publishEvent(ctx, ctx.message, onlyUndelivered);
   for (const declaration of declarations) {
     await publishEvent(

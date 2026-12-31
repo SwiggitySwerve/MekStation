@@ -33,6 +33,7 @@ import {
   resetCampaignStore,
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import {
   CombatEndReason,
   COMBAT_OUTCOME_VERSION,
@@ -355,6 +356,8 @@ describe('CampaignSaveStatusCard conflict block', () => {
 
 describe('CampaignSaveStatusCard refusal block (CAMPAIGN-LIVE-WRITE-1)', () => {
   afterEach(() => {
+    resetCampaignStore();
+    localStorage.clear();
     cleanup();
     useCampaignPersistenceStore.getState().reset();
   });
@@ -404,6 +407,27 @@ describe('CampaignSaveStatusCard refusal block (CAMPAIGN-LIVE-WRITE-1)', () => {
     );
   });
 
+  it('does not say that a co-op change which was taken back is kept', () => {
+    useCampaignStore()
+      .getState()
+      .createCampaign('Shared', 'davion', undefined, {
+        coopSession: createHostCoopSession('ROOM01', 'match-1'),
+      });
+    useCampaignPersistenceStore.setState({
+      saveState: 'error',
+      errorMessage: 'network down',
+      saveRefusal: null,
+    });
+
+    render(<CampaignSaveStatusCard />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'network down. Unsaved co-op changes are undone here. Reconnect and check the shared campaign before repeating them.',
+    );
+    expect(screen.getByRole('button', { name: 'Save As Is' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Retry Save' })).toBeNull();
+  });
+
   it('still says "playing offline" for a plain failure (pinned)', () => {
     useCampaignPersistenceStore.setState({
       saveState: 'error',
@@ -414,7 +438,11 @@ describe('CampaignSaveStatusCard refusal block (CAMPAIGN-LIVE-WRITE-1)', () => {
     render(<CampaignSaveStatusCard />);
 
     expect(screen.getByText(/network down/)).toHaveTextContent(
-      'playing offline; changes are kept locally',
+      'playing offline. Changes are kept locally. Reconnect and retry.',
+    );
+    expect(screen.getByRole('button', { name: 'Retry Save' })).toBeEnabled();
+    expect(screen.getByTestId('campaign-last-saved')).toHaveTextContent(
+      /Last successful save|Never saved/,
     );
     expect(
       screen.queryByTestId('campaign-save-refused'),

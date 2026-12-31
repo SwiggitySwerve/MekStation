@@ -11,6 +11,7 @@ import {
   type IGameEvent,
 } from '@/types/gameplay';
 import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
+import { AI_FINISHES_CRIPPLED as ID } from '@/utils/gameplay/aiFinishesCrippledId';
 import {
   GENERATOR_VERSION,
   generateBattlefield,
@@ -90,6 +91,9 @@ const expectArmed = (battle: InteractiveSession) => {
     expect(battle.getMovementCapability(id)?.walkMP).toBeGreaterThan(0);
   }
 };
+/** The units the setup named, without their spares. */
+const chosen = (battle: InteractiveSession) =>
+  battle.getSession().units.filter((unit) => !unit.arrivesOnTurn);
 const initiative = (battle: InteractiveSession) => {
   battle.advancePhase();
   return battle
@@ -108,7 +112,7 @@ it('fights the chosen units on the chosen ground', async () => {
   expectArmed(battle);
   expect(session.id).toBe('sandbox');
   expect(
-    session.units.map((u) => [u.id, u.side, u.gunnery, u.piloting]),
+    chosen(battle).map((u) => [u.id, u.side, u.gunnery, u.piloting]),
   ).toEqual([
     ['player-0-atlas-as7-d', GameSide.Player, 4, 5],
     ['player-1-locust-lct-1v', GameSide.Player, 4, 5],
@@ -150,6 +154,29 @@ it('fights on the map of the recipe', async () => {
   expect(groundOf(battle)).toEqual(
     createGridFromHexTerrain(8, made.battlefield.hexes).hexes,
   );
+});
+
+it('follows the size, woods and hills of the recipe', async () => {
+  const other = {
+    ...recipe,
+    site: trialSite('valley', 'river', { woods: 'more', hills: 'less' }),
+    radius: 12 as const,
+  };
+  const made = generateBattlefield(other);
+  if (!made.ok) throw new Error('seed 1234 must make a map');
+
+  const battle = await createSandboxBattle({
+    ...setup,
+    map: { kind: 'generated', recipe: other },
+  });
+
+  expect(battle.getSession().config.mapRadius).toBe(12);
+  expect(
+    createGridFromHexTerrain(
+      12,
+      opening(battle.getSession().events).hexTerrain ?? [],
+    ).hexes,
+  ).toEqual(createGridFromHexTerrain(12, made.battlefield.hexes).hexes);
 });
 
 it('gives the same ground again after a reset', async () => {
@@ -235,6 +262,33 @@ it('throws other dice for another seed', async () => {
   );
 });
 
+it.each([
+  [undefined, true],
+  [true, true],
+  [false, false],
+])(
+  'finishes crippled units unless the setup says not to (%s)',
+  async (finishCrippled, on) => {
+    const battle = await createSandboxBattle({ ...setup, finishCrippled });
+
+    expect(battle.getSession().config.optionalRules.includes(ID)).toBe(on);
+    expect(
+      sandboxSetupSchema.safeParse({ ...setup, finishCrippled }).success,
+    ).toBe(true);
+  },
+);
+
+it('keeps up to eight recently used units with the setup', () => {
+  const recent = (length: number) =>
+    sandboxSetupSchema.safeParse({
+      ...setup,
+      recent: Array.from({ length }, (_, i) => `unit-${i}`),
+    }).success;
+
+  expect(recent(8)).toBe(true);
+  expect(recent(9)).toBe(false);
+});
+
 it('saves nothing', async () => {
   const battle = await createSandboxBattle(setup);
   const before = battle.getSession().events.length;
@@ -261,7 +315,11 @@ it('gives two copies of one design their own ids', async () => {
   expectArmed(battle);
 
   const ids = [0, 1].map((index) => `player-${index}-atlas-as7-d`);
-  expect(session.units.slice(0, 2).map((u) => u.id)).toEqual(ids);
+  expect(
+    chosen(battle)
+      .slice(0, 2)
+      .map((u) => u.id),
+  ).toEqual(ids);
   expect(Object.keys(session.currentState.units)).toEqual(
     expect.arrayContaining(ids),
   );

@@ -1,6 +1,16 @@
 import '@testing-library/jest-dom';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 
+import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
+
+import { countMapMarks } from '@/lib/sandbox/mapMarks';
 import { forgetHeldSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import {
   readSandboxDraft,
@@ -8,6 +18,9 @@ import {
   saveSandboxSetup,
 } from '@/lib/sandbox/sandboxSetup';
 import { TerrainPreset } from '@/types/encounter';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
+import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 
 import SandboxPage from '../SandboxPage';
 
@@ -46,6 +59,8 @@ jest.mock('@/components/gameplay/UnitPicker', () => ({
     onRemove,
     onReplace,
     battleValues,
+    copies,
+    recent,
   }: {
     side: string;
     title: string;
@@ -56,11 +71,15 @@ jest.mock('@/components/gameplay/UnitPicker', () => ({
     onRemove: (unitId: string) => void;
     onReplace: (unitId: string, unit: unknown) => void;
     battleValues?: Record<string, number>;
+    copies?: boolean;
+    recent?: readonly string[];
   }) => (
     <section
       aria-label={title}
       data-max={maxUnits}
       data-sandbox={String(sandbox)}
+      data-copies={String(copies)}
+      data-recent={recent?.join(' ')}
     >
       {selectedUnits.map((unit) => unit.designation).join(', ')}
       <output>{JSON.stringify(battleValues)}</output>
@@ -97,6 +116,12 @@ jest.mock('@/components/gameplay/UnitPicker', () => ({
       </button>
     </section>
   ),
+}));
+
+// The start check builds a real battle and has its own tests
+// (`SandboxPage.starts.test.tsx`); the units here are stand-ins.
+jest.mock('../useStartCheck', () => ({
+  useStartCheck: () => ({ checking: false }),
 }));
 
 const fight = () => screen.getByRole('button', { name: 'Fight' });
@@ -397,6 +422,228 @@ describe('generated maps', () => {
     await drawn();
     expect(fight()).toBeEnabled();
   });
+
+  const press = (name: string) =>
+    fireEvent.click(screen.getByRole('button', { name }));
+  const numberField = () => screen.getByLabelText('Map Number');
+  const pressed = (name: string) =>
+    screen.getByRole('button', { name }).getAttribute('aria-pressed');
+  const nextSwitch = () =>
+    screen.getByRole('switch', { name: 'Next Map After Rating' });
+  const openGenerated = async () => {
+    render(<SandboxPage />);
+    await drawn();
+    generated();
+    await drawn();
+  };
+  const randomNumbers = () => {
+    let at = 0;
+    return jest
+      .spyOn(Math, 'random')
+      .mockImplementation(() => [0.1, 0.2, 0.3, 0.4][at++ % 4]!);
+  };
+
+  it('goes back through the maps of this visit', async () => {
+    const random = randomNumbers();
+    await openGenerated();
+    expect(screen.queryByRole('button', { name: 'Previous Map' })).toBeNull();
+    press('New Map');
+    await drawn();
+    const second = (numberField() as HTMLInputElement).value;
+    press('New Map');
+    await drawn();
+    press('Previous Map');
+    await drawn();
+    expect(numberField()).toHaveValue(second);
+    press('Previous Map');
+    await drawn();
+    expect(numberField()).toHaveValue('1');
+    expect(screen.queryByRole('button', { name: 'Previous Map' })).toBeNull();
+    random.mockRestore();
+  });
+
+  it('stays on a rated map while the switch is off', async () => {
+    await openGenerated();
+    expect(nextSwitch()).not.toBeChecked();
+    press('Bad');
+    await drawn();
+    expect(numberField()).toHaveValue('1');
+  });
+
+  it('shows the next map after a rating, with a way back', async () => {
+    const random = randomNumbers();
+    await openGenerated();
+    fireEvent.click(nextSwitch());
+    fireEvent.change(screen.getByLabelText('Note'), {
+      target: { value: 'too open' },
+    });
+    press('Bad');
+    await drawn();
+    expect(numberField()).not.toHaveValue('1');
+    expect(screen.getByText('Map 1 saved as Bad.')).toBeVisible();
+    expect(pressed('Bad')).toBe('false');
+    expect(screen.getByLabelText('Note')).toHaveValue('');
+    press('Undo');
+    await drawn();
+    expect(numberField()).toHaveValue('1');
+    expect(pressed('Bad')).toBe('false');
+    expect(screen.queryByText(/maps? rated/)).toBeNull();
+    expect(screen.queryByText('Map 1 saved as Bad.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Previous Map' })).toBeNull();
+    random.mockRestore();
+  });
+
+  it('remembers the switch', async () => {
+    await openGenerated();
+    fireEvent.click(nextSwitch());
+    cleanup();
+    await openGenerated();
+    expect(nextSwitch()).toBeChecked();
+  });
+
+  /** A map no try of which can be played: swamp everywhere. */
+  const FAILING = {
+    site: {
+      ...trialSite('valley', 'river', { woods: 'usual', hills: 'usual' }),
+      relief: 1,
+      moisture: 1,
+      vegetation: 1,
+      groundCover: [{ terrain: TerrainType.Swamp, share: 1 }],
+    },
+    seed: 1,
+    radius: 8 as const,
+    generatorVersion: GENERATOR_VERSION,
+  };
+  const unit = (unitId: string) => ({
+    unitId,
+    designation: unitId,
+    tonnage: 50,
+    bv: 1,
+    pilot: null,
+  });
+  const stored = (recipe: IBattlefieldRecipe) => ({
+    version: 1 as const,
+    player: [unit('atlas')],
+    opponent: [unit('locust')],
+    map: { kind: 'generated' as const, recipe },
+    seed: 3,
+  });
+  const reload = async (first: ReturnType<typeof render>) => {
+    first.unmount();
+    forgetHeldSandboxSetup();
+    render(<SandboxPage />);
+    await drawn();
+  };
+  const REPLACED =
+    'Your saved map cannot be drawn by this version, so the first map is shown. Your units are kept.';
+
+  it('holds Fight on a map that fails its checks', async () => {
+    saveSandboxSetup(stored(FAILING));
+    render(<SandboxPage />);
+    await drawn();
+    expect(screen.getByTestId('map-checks')).toHaveTextContent(
+      'start hexes for wheels',
+    );
+    expect(fight()).toBeDisabled();
+    expect(fight()).toHaveAccessibleDescription(
+      'This map cannot be fought on.',
+    );
+  });
+
+  /** How many hexes the picture has; the line over it says the levels alone. */
+  const drawnHexes = () => screen.queryAllByTestId(/^hex--?\d+--?\d+$/).length;
+
+  it('lets nothing mark the old map while the next one is drawn', async () => {
+    await openGenerated();
+    fireEvent.change(numberField(), { target: { value: '27' } });
+    expect(screen.getByText('Drawing Map 27...')).toBeVisible();
+    const picture = () =>
+      screen.getByTestId('deployment-zone-svg-container').parentElement;
+    expect(picture()).toHaveClass('opacity-40');
+    expect(screen.getByRole('button', { name: 'Good' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Bad' })).toBeDisabled();
+    expect(screen.getByLabelText('Note')).toBeDisabled();
+    expect(fight()).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Good' }));
+    fireEvent.keyDown(document.body, { key: 'g' });
+    await drawn();
+    expect(countMapMarks()).toBe(0);
+    expect(screen.queryByText('Drawing Map 27...')).toBeNull();
+    expect(picture()).not.toHaveClass('opacity-40');
+  });
+
+  it('draws only the newest choice when one overtakes another', async () => {
+    await openGenerated();
+    fireEvent.change(numberField(), { target: { value: '77' } });
+    await act(() => jest.advanceTimersByTimeAsync(100));
+    fireEvent.change(screen.getByLabelText('Size'), {
+      target: { value: '12' },
+    });
+    await drawn();
+    expect(fight()).toBeEnabled();
+    expect(drawnHexes()).toBe(469);
+  });
+
+  it('keeps the drawn size until the new map is drawn', async () => {
+    await openGenerated();
+    fireEvent.change(screen.getByLabelText('Size'), {
+      target: { value: '12' },
+    });
+    expect(drawnHexes()).toBe(217);
+    await drawn();
+    expect(drawnHexes()).toBe(469);
+  });
+
+  it('saves a chosen tab and a changed generated map by themselves', async () => {
+    mockIndex = [];
+    const first = render(<SandboxPage />);
+    await drawn();
+    generated();
+    await reload(first);
+    expect(screen.getByLabelText('Map Number')).toHaveValue('1');
+    cleanup();
+    forgetHeldSandboxSetup();
+    const second = render(<SandboxPage />);
+    await drawn();
+    fireEvent.change(numberField(), { target: { value: '8' } });
+    await reload(second);
+    expect(numberField()).toHaveValue('8');
+  });
+
+  it('keeps the units when only the saved map cannot be drawn', async () => {
+    const old = stored({ ...FAILING, generatorVersion: 0 });
+    localStorage.setItem('mekstation.sandbox.setup', JSON.stringify(old));
+    render(<SandboxPage />);
+    await drawn();
+    expect(sideOf('Your Units')).toHaveTextContent('atlas');
+    expect(sideOf('Enemy Units')).toHaveTextContent('locust');
+    expect(screen.getByText(REPLACED)).toBeVisible();
+    expect(numberField()).toHaveValue('1');
+    expect(fight()).toBeEnabled();
+    press('New Map');
+    expect(screen.queryByText(REPLACED)).toBeNull();
+  });
+
+  it('says nothing of a saved map that can be drawn', async () => {
+    saveSandboxSetup(stored({ ...FAILING, seed: 2 }));
+    forgetHeldSandboxSetup();
+    render(<SandboxPage />);
+    await drawn();
+    expect(screen.queryByText(REPLACED)).toBeNull();
+  });
+});
+
+it('keeps the settings of a map open when the first map appears', async () => {
+  jest.useFakeTimers();
+  render(<SandboxPage />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Generated Maps' }));
+  const line = () => screen.getByRole('button', { name: /^Valley, River/ });
+  expect(screen.queryByRole('img', { name: 'Map preview' })).toBeNull();
+  fireEvent.click(line());
+  await drawn();
+  expect(screen.getByRole('img', { name: 'Map preview' })).toBeVisible();
+  expect(line()).toHaveAttribute('aria-expanded', 'true');
+  jest.useRealTimers();
 });
 
 it('keeps the automatic resets of the last setup, on a change and on Fight', () => {
@@ -530,4 +777,66 @@ it('keeps a replacement made alone on a later visit', () => {
     ),
   );
   expect(sideOf('Your Units')).toHaveTextContent('Newcomer');
+});
+
+it('takes several of one design a side, and removes the last of them', () => {
+  render(<SandboxPage />);
+  add('Your Units');
+  add('Your Units');
+  add('Enemy Units');
+  expect(screen.getByRole('region', { name: 'Your Units' })).toHaveAttribute(
+    'data-copies',
+    'true',
+  );
+  remove('Your Units');
+  fireEvent.click(fight());
+  expect(readSandboxSetup()?.player.map((unit) => unit.unitId)).toEqual([
+    'player-unit',
+  ]);
+});
+
+it('keeps the last eight designs fought with and offers them to both sides', () => {
+  const pick = (unitId: string) => ({
+    unitId,
+    designation: unitId,
+    tonnage: 1,
+    bv: 1,
+    pilot: null,
+  });
+  saveSandboxSetup({
+    version: 1,
+    player: [pick('a'), pick('a')],
+    opponent: [pick('b')],
+    map: { kind: 'preset', terrain: TerrainPreset.LightWoods, radius: 8 },
+    seed: 5,
+    recent: ['c', 'd', 'e', 'f', 'g', 'h', 'i', 'b'],
+  });
+  render(<SandboxPage />);
+  fireEvent.click(fight());
+  const recent = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+  expect(readSandboxSetup()?.recent).toEqual(recent);
+  for (const name of ['Your Units', 'Enemy Units'])
+    expect(screen.getByRole('region', { name })).toHaveAttribute(
+      'data-recent',
+      recent.join(' '),
+    );
+});
+
+it('lets the computer finish crippled units unless it is switched off', () => {
+  render(<SandboxPage />);
+  add('Your Units');
+  add('Enemy Units');
+  const box = screen.getByRole('checkbox', {
+    name: 'Computer Finishes Crippled Units',
+  });
+  expect(box).toBeChecked();
+  fireEvent.click(box);
+  expect(readSandboxSetup()?.finishCrippled).toBe(false);
+  fireEvent.click(fight());
+  expect(readSandboxSetup()?.finishCrippled).toBe(false);
+  cleanup();
+  render(<SandboxPage />);
+  expect(
+    screen.getByRole('checkbox', { name: 'Computer Finishes Crippled Units' }),
+  ).not.toBeChecked();
 });

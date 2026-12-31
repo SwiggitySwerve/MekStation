@@ -3,6 +3,7 @@
  * A queue reset cancels it, and reduced motion never waits.
  */
 import { getPrefersReducedMotion } from '@/hooks/useReducedMotion';
+import { beginTiming } from '@/utils/timing';
 
 import {
   hasPhaseHoldingAnimation,
@@ -23,10 +24,12 @@ export function shouldWaitForAnimations(): boolean {
 export function waitForAnimationQueueDrain(callback: () => void): void {
   if (pendingPhaseAdvance) return;
   pendingPhaseAdvance = true;
+  const endPause = beginTiming('pause');
 
   let unsubscribeComplete: (() => void) | null = null;
   let unsubscribeReset: (() => void) | null = null;
   const releaseWait = () => {
+    endPause?.();
     pendingPhaseAdvance = false;
     unsubscribeComplete?.();
     unsubscribeReset?.();

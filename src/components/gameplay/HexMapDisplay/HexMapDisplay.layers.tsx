@@ -32,6 +32,7 @@ import {
   overlayHexCenter,
   useOverlayTabletopProjection,
 } from './Overlays.tabletopAnchor';
+import { isIsometricProjection } from './projection';
 
 type AnimationState = ReturnType<typeof useAnimationQueue.getState>['active'];
 type MovementAnimation = AnimationState[number];
@@ -273,47 +274,79 @@ interface TerrainOverlayLayersProps {
   >;
 }
 
-export function TerrainOverlayLayers({
-  interaction,
-  hexes,
-  terrainLookup,
-  tacticalMapProjectionLookup,
-}: TerrainOverlayLayersProps): React.ReactElement {
-  const rotationStep =
-    interaction.projectionMode === 'topDown'
-      ? 0
-      : interaction.isometricRotationStep;
-  const layer = (kind: 'cover' | 'movement') =>
-    hexes.map((hex) => {
-      const key = coordToKey(hex);
-      const projection = tacticalMapProjectionLookup?.get(key);
-      const props = {
-        hex,
-        terrain: terrainLookup.get(key),
-        projectionExplanation: projection?.explanation,
-      };
-      return kind === 'cover' ? (
-        <CoverOverlay
-          key={key}
-          {...props}
-          rotationStep={rotationStep}
-          combatInfo={projection?.combat}
-        />
-      ) : (
-        <MovementCostOverlay
-          key={key}
-          {...props}
-          movementInfo={projection?.movement}
-        />
-      );
-    });
+function renderCoverMark(
+  hex: IHexCoordinate,
+  {
+    interaction,
+    terrainLookup,
+    tacticalMapProjectionLookup,
+  }: Omit<TerrainOverlayLayersProps, 'hexes'>,
+): React.ReactElement {
+  const key = coordToKey(hex);
+  const projection = tacticalMapProjectionLookup?.get(key);
+  return (
+    <CoverOverlay
+      key={key}
+      hex={hex}
+      terrain={terrainLookup.get(key)}
+      projectionExplanation={projection?.explanation}
+      rotationStep={
+        interaction.projectionMode === 'topDown'
+          ? 0
+          : interaction.isometricRotationStep
+      }
+      combatInfo={projection?.combat}
+    />
+  );
+}
+
+/**
+ * The isometric scene sorts hexes and units together by depth, so a cover
+ * mark is painted with its own hex. A layer over the whole scene would cross
+ * the unit codes and facing markers.
+ */
+export function withSceneCover(
+  renderHexCell: (hex: IHexCoordinate) => React.ReactElement,
+  options: Omit<TerrainOverlayLayersProps, 'hexes'>,
+): (hex: IHexCoordinate) => React.ReactElement {
+  if (!options.interaction.showCoverOverlay) return renderHexCell;
+  return (hex) => (
+    <>
+      {renderHexCell(hex)}
+      {renderCoverMark(hex, options)}
+    </>
+  );
+}
+
+export function TerrainOverlayLayers(
+  props: TerrainOverlayLayersProps,
+): React.ReactElement {
+  const { interaction, hexes, terrainLookup, tacticalMapProjectionLookup } =
+    props;
   return (
     <>
-      {interaction.showCoverOverlay && (
-        <g data-testid="cover-overlay">{layer('cover')}</g>
-      )}
+      {interaction.showCoverOverlay &&
+        !isIsometricProjection(interaction.projectionMode) && (
+          <g data-testid="cover-overlay">
+            {hexes.map((hex) => renderCoverMark(hex, props))}
+          </g>
+        )}
       {interaction.showMovementOverlay && (
-        <g data-testid="movement-overlay">{layer('movement')}</g>
+        <g data-testid="movement-overlay">
+          {hexes.map((hex) => {
+            const key = coordToKey(hex);
+            const projection = tacticalMapProjectionLookup?.get(key);
+            return (
+              <MovementCostOverlay
+                key={key}
+                hex={hex}
+                terrain={terrainLookup.get(key)}
+                projectionExplanation={projection?.explanation}
+                movementInfo={projection?.movement}
+              />
+            );
+          })}
+        </g>
       )}
     </>
   );

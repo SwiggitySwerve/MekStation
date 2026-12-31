@@ -1044,6 +1044,46 @@ describe('the words round the map', () => {
   });
 });
 
+describe('the slot beside the map and the folded key', () => {
+  const extra = (props: { beside?: React.ReactNode; foldKey?: boolean }) =>
+    render(
+      <DeploymentZonePreview
+        radius={2}
+        preset={TerrainPreset.Clear}
+        board={board}
+        {...props}
+      />,
+    );
+  const key = () => screen.queryByRole('button', { name: 'Key' });
+
+  it('puts what it is given between the map and the key', () => {
+    extra({ beside: <p>marking</p> });
+    const at = screen.getByText('marking');
+    const follows = (a: Node, b: Node) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(screen.getByTestId('map-column'), at)).toBe(true);
+    expect(follows(at, screen.getByTestId('deployment-zone-legend'))).toBe(
+      true,
+    );
+  });
+
+  it('has no button for the key unless asked to fold it', () => {
+    extra({});
+    expect(key()).toBeNull();
+  });
+
+  it('folds the key on a narrow screen until it is opened', () => {
+    extra({ foldKey: true });
+    const entries = () => screen.getByTestId('key-group-ground').parentElement!;
+    expect(key()).toHaveAttribute('aria-expanded', 'false');
+    expect(key()).toHaveClass('@2xl:hidden');
+    expect(entries()).toHaveClass('hidden', '@2xl:flex');
+    fireEvent.click(key()!);
+    expect(key()).toHaveAttribute('aria-expanded', 'true');
+    expect(entries()).not.toHaveClass('hidden');
+  });
+});
+
 describe('preview beside a sandbox setup', () => {
   const shown = (sandbox: boolean) =>
     render(

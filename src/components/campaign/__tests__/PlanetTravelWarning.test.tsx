@@ -23,6 +23,7 @@ beforeAll(loadStarMap);
 function show(
   systemId: string,
   options: Partial<ICampaign['options']> = {},
+  date = '3050-06-15',
 ): void {
   const base = createCampaign('Gray Dawn', 'mercenary', {
     planetAffectsRepairs: true,
@@ -33,7 +34,7 @@ function show(
     <PlanetTravelWarning
       campaign={{
         ...base,
-        currentDate: new Date('3050-06-15T00:00:00.000Z'),
+        currentDate: new Date(`${date}T00:00:00.000Z`),
         options: { ...base.options, ...options },
       }}
       systemId={systemId}
@@ -104,4 +105,35 @@ it.each([
 ])('leaves applicants out with %o', (options) => {
   show('aalzorg', options);
   expect(warning()).toBeNull();
+});
+
+/** 670,000 live on Simpson Desert itself, 232 million on Keats's Harvest. */
+it('calls no applicants rare where the rest of the system is full', () => {
+  show('simpson-desert', {}, '3025-06-15');
+  expect(warning()).toBeNull();
+});
+
+const FULL = 'Enough people live here, so applicants are not rare.';
+const recruits = () =>
+  screen.queryByTestId('planet-recruits')?.textContent ?? null;
+
+it.each(['galatea', 'andurien'])(
+  'says that %s has people enough to hire from',
+  (systemId) => {
+    show(systemId);
+    expect(recruits()).toBe(FULL);
+  },
+);
+
+it.each(['aalzorg', 'appian', 'alamagordo'])(
+  'does not say it of %s, where applicants are rare',
+  (systemId) => {
+    show(systemId);
+    expect(recruits()).toBeNull();
+  },
+);
+
+it('says nothing of applicants where population does not limit them', () => {
+  show('galatea', { populationLimitsRecruits: false });
+  expect(recruits()).toBeNull();
 });

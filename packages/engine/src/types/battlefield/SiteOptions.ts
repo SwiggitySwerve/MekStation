@@ -21,6 +21,8 @@ export interface IClimateFacts {
    * air at all or not recorded.
    */
   readonly taint?: string;
+  /** Nobody recorded the air, so an absent pressure does not mean standard. */
+  readonly airUnrecorded?: true;
   /** At the equator. Absent: nobody recorded it. */
   readonly celsius?: number;
   /** Percent of the surface under water. */
@@ -33,7 +35,7 @@ export interface IClimateFacts {
   readonly farming?: string;
   /**
    * The facts no published book gives. `pressure` and `taint` are listed even
-   * without a value; any other only with one.
+   * without a value, unless `airUnrecorded`; any other only with one.
    */
   readonly unpublished?: readonly PlanetPublishable[];
 }

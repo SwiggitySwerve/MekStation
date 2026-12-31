@@ -14,7 +14,8 @@
  *          live host nothing.
  * DELETE — removes the server record; `204`. Idempotent. Refused to everyone
  *          while a live co-op host holds the campaign; with no live host it
- *          is unprotected.
+ *          is unprotected. Failed creation cleanup sends a single If-Match
+ *          tag for its original record. A changed record stays put (412).
  */
 
 import type { NextApiRequest, NextApiResponse, PageConfig } from 'next';
@@ -720,7 +721,18 @@ async function handler(
         return;
       }
       try {
-        const result = deleteCampaign(id);
+        const expected = req.headers['if-match'];
+        if (Array.isArray(expected)) {
+          res.status(400).json({ error: 'Expected one campaign record tag.' });
+          return;
+        }
+        const result = deleteCampaign(id, expected);
+        if (result.kind === 'changed') {
+          res
+            .status(412)
+            .json({ error: 'The campaign has changed since creation.' });
+          return;
+        }
         if (result.kind === 'blocked') {
           res.status(409).json({
             ...result,

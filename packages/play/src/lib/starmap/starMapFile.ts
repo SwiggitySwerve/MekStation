@@ -7,15 +7,21 @@ import type { PlanetPressure, PlanetTaint } from '@/types/starmap/StarSystem';
 import { itemAt } from '@/utils/indexed';
 
 export type StarMapTimeline = readonly number[];
+/** A timeline of names: day, name, day, name. */
+export type StarMapNameTimeline = readonly (number | string)[];
 
 /** What `timeline` holds on `day`; undefined before its first entry. */
-export function valueOn(
-  timeline: StarMapTimeline,
+export function valueOn<T extends number | string = number>(
+  timeline: readonly (number | T)[],
   day: number,
-): number | undefined {
-  let value: number | undefined;
-  for (let i = 0; i < timeline.length && itemAt(timeline, i) <= day; i += 2) {
-    value = timeline[i + 1];
+): T | undefined {
+  let value: T | undefined;
+  for (
+    let i = 0;
+    i < timeline.length && (itemAt(timeline, i) as number) <= day;
+    i += 2
+  ) {
+    value = timeline[i + 1] as T | undefined;
   }
   return value;
 }
@@ -62,12 +68,13 @@ export type StarMapWorldRow = readonly [
   /**
    * The temperature, in °C, is there only when it is extreme
    * (extremeTemperature). Where the air is standard and breathable and no
-   * temperature is extreme: 0 before a `body`, else left out.
+   * temperature is extreme: 0 before a `body`, else left out. A pressure of
+   * null: the source has neither pressure nor atmosphere.
    */
   air?:
     | 0
     | readonly [
-        pressure: PlanetPressure | 'standard',
+        pressure: PlanetPressure | 'standard' | null,
         taint?: PlanetTaint | 0,
         temperature?: number,
       ],
@@ -136,6 +143,16 @@ export interface IStarMapFile {
     x: number,
     y: number,
     star: StarMapStar,
+  ])[];
+  /**
+   * The people of all planets of a system together, by day, where that differs
+   * from the main planet's count in its row (PlanetarySystem.java:537-540).
+   */
+  readonly totals: readonly (readonly [id: string, people: StarMapTimeline])[];
+  /** Systems whose name changes, their names from a day on. */
+  readonly names: readonly (readonly [
+    id: string,
+    names: StarMapNameTimeline,
   ])[];
   /** Systems that ever have a hiring hall, its level (`HiringHallLevel`) by day. */
   readonly halls: readonly (readonly [id: string, levels: StarMapTimeline])[];

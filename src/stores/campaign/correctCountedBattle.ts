@@ -18,7 +18,8 @@ import { usePilotStore } from '@/stores/usePilotStore';
 import { pilotAwardsSaved } from '@/stores/usePilotStore.api';
 
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
-import { saveBeforeTrade } from './saveBeforeTrade';
+import { isOpeningAnother, whileOpen } from './campaignVisit';
+import { saveFirst } from './saveBeforeTrade';
 import { settleQueuedBattles } from './settleQueuedBattles';
 import {
   coopRecordAuthHeaders,
@@ -68,7 +69,7 @@ async function request<T>(
 export async function loadCorrectableBattles(
   campaignId: string,
 ): Promise<ICorrectableBattlesResponse> {
-  const unsaved = await saveBeforeTrade();
+  const unsaved = await saveFirst();
   if (unsaved) throw new Error(unsaved);
   return request(campaignId, 'battle-corrections');
 }
@@ -113,18 +114,26 @@ async function goBack(
   if (!(await syncCampaignPilotRecords()) || !(await pilotAwardsSaved()))
     throw new Error("The pilots' records could not be saved. Try again.");
   await request(campaignId, route, body);
-  if (!(await useCampaignPersistenceStore.getState().loadCampaign(campaignId)))
+  // Not over another campaign opened meanwhile: this one is read when it is
+  // opened. If it was left and opened again, that read can have come too early.
+  const isOpen = whileOpen();
+  if (
+    getCampaignStore().getState().campaign?.id !== campaignId ||
+    isOpeningAnother(campaignId) ||
+    !(await useCampaignPersistenceStore.getState().loadCampaign(campaignId)) ||
+    !isOpen()
+  )
     return false;
   forgetLostDays();
   await usePilotStore.getState().loadPilots();
-  return true;
+  return isOpen();
 }
 
 /** The backup from before the campaign got its shared log, null without one. */
 export async function loadCampaignBackup(
   campaignId: string,
 ): Promise<ICampaignBackupInfo | null> {
-  const unsaved = await saveBeforeTrade();
+  const unsaved = await saveFirst();
   if (unsaved) throw new Error(unsaved);
   return (await request<ICampaignBackupResponse>(campaignId, 'shared-log'))
     .backup;

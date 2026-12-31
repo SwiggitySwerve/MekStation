@@ -11,6 +11,7 @@ import {
   mixTabletopColor,
   tabletopChannels,
 } from '../../tabletop/tabletopColor';
+import { variantCountFor } from '../TerrainCartography.model';
 import { renderSymbolBody } from '../TerrainSymbolBodies';
 
 /** Opacity TerrainSecondaryLayer gives printed woods. */
@@ -28,9 +29,17 @@ describe.each(['light-woods', 'heavy-woods'] as const)('%s trees', (key) => {
   const ground = TERRAIN_ART_BASE_FILLS[key];
 
   function canopyFills(): string[] {
-    const { container, unmount } = render(<svg>{renderSymbolBody[key]()}</svg>);
+    const { container, unmount } = render(
+      <svg>
+        {Array.from({ length: variantCountFor(key) }, (_, variant) => (
+          <g key={variant}>{renderSymbolBody[key](variant)}</g>
+        ))}
+      </svg>,
+    );
     const fills = Array.from(
-      container.querySelectorAll('g > polygon, g > circle'),
+      container.querySelectorAll(
+        '[data-shape] g > polygon, [data-shape] g > circle, [data-tree] > path[fill]',
+      ),
     ).flatMap((node) => node.getAttribute('fill') ?? []);
     unmount();
     return Array.from(new Set(fills));

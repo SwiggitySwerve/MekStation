@@ -2,6 +2,7 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { UnitPicker } from '../UnitPicker';
+import { filterCatalog } from '../UnitPicker.catalog';
 
 jest.mock('@/services/units/CanonicalUnitService', () => ({
   getCanonicalUnitService: () => ({
@@ -364,4 +365,53 @@ it('keeps a variant whole and its facts on their own line on a phone', async () 
   expect(within(row).getByText('20T').closest('[data-unit-facts]')).toHaveClass(
     'max-md:block',
   );
+});
+
+it('lists a chosen design again when a side may hold copies', async () => {
+  const locust = { ...atlas, unitId: 'locust-lct-1v', designation: 'Locust' };
+  const add = () => screen.queryByRole('button', { name: 'Add Locust LCT-1V' });
+  const onRemove = jest.fn();
+  const view = render(
+    <UnitPicker
+      side="player"
+      title="Your Units"
+      maxUnits={4}
+      selectedUnits={[locust, locust]}
+      sandbox
+      copies
+      onAdd={jest.fn()}
+      onRemove={onRemove}
+    />,
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Add Locust LCT-1V' }),
+  ).toBeInTheDocument();
+  expect(
+    within(screen.getByTestId('player-selected-units')).getAllByRole(
+      'listitem',
+    ),
+  ).toHaveLength(2);
+  view.unmount();
+
+  picker(true, [locust]);
+  await screen.findByTestId('player-no-results');
+  expect(add()).toBeNull();
+});
+
+it('lists the designs used last first, the latest before the others', () => {
+  const entry = (id: string) => ({
+    id,
+    chassis: id,
+    variant: '',
+    tonnage: 50,
+    path: id,
+  });
+  const { entries } = filterCatalog({
+    catalog: ['a', 'b', 'c', 'd'].map(entry) as never,
+    selectedUnits: [],
+    searchQuery: '',
+    tonnageFilter: 'all',
+    recent: ['c', 'b', 'gone'],
+  });
+  expect(entries.map(({ id }) => id)).toEqual(['c', 'b', 'a', 'd']);
 });

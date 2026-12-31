@@ -54,6 +54,8 @@ const start = startGame(
       unit('p3', 'Wasp', GameSide.Player, 3),
       unit('o1', 'Stinger', GameSide.Opponent),
       unit('o2', 'Marauder', GameSide.Opponent, 3),
+      // A spare waits for the sandbox to call it; it is no reinforcement.
+      unit('p2-spare-1', 'Locust', GameSide.Player, 100000),
     ],
   ),
   GameSide.Player,
@@ -66,9 +68,11 @@ const onMapClick = jest.fn();
 function Battle({
   open = true,
   side = GameSide.Player,
+  outside,
 }: {
   readonly open?: boolean;
   readonly side?: GameSide | null;
+  readonly outside?: Parameters<typeof useArrivalPick>[0]['outside'];
 }) {
   const [session, setSession] = useState<IGameSession>(start);
   const { arrival, onHexClick } = useArrivalPick({
@@ -87,6 +91,7 @@ function Battle({
       setSession((now) => chooseArrivalHex(now, GRID, unitId, hex));
     },
     onHexClick: onMapClick,
+    outside,
   });
   return (
     <>
@@ -152,6 +157,36 @@ it('leaves the choice by Escape or Cancel, and the map has its click back', () =
   }
   click('middle');
   expect(onMapClick).toHaveBeenCalledWith(FAR);
+});
+
+it('takes a pick from outside, on its own hexes and with its own order', () => {
+  const place = jest.fn();
+  const cancel = jest.fn();
+  render(
+    <Battle
+      open={false}
+      outside={{
+        unitId: 'o1-spare-1',
+        name: 'Stinger',
+        hexes: [OWN],
+        place,
+        cancel,
+      }}
+    />,
+  );
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Choose a marked hex for Stinger.',
+  );
+  expect(marked()).toBe(1);
+  click('middle');
+  expect(place).not.toHaveBeenCalled();
+  expect(onMapClick).not.toHaveBeenCalled();
+  click('own edge');
+  expect(place).toHaveBeenCalledWith(OWN);
+  expect(cancel).not.toHaveBeenCalled();
+  fireEvent.keyDown(document.body, { key: 'Escape' });
+  click('Cancel');
+  expect(cancel).toHaveBeenCalledTimes(2);
 });
 
 it('waits while orders are closed, and shows a watcher nothing', () => {

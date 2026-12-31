@@ -34,10 +34,13 @@ export interface ITry {
   faults(): readonly IGuaranteeFault[];
 }
 
+/** How many tries a map gets with its site. */
+export const TRIES = 8;
+
 /** The first even try without a fault, else the first uneven one without. */
 export function pickTry(
   makeTry: (k: number) => ITry,
-  most = 8,
+  most = TRIES,
 ): { found?: ITry; tries: number; last: readonly IGuaranteeFault[] } {
   // Uneven is a preference and no condition: as a condition 105 of 25,065
   // measured seeds had no map, as a preference 6 had none, all of them coast at
@@ -153,4 +156,16 @@ export function generateBattlefield(
       settlementDropped,
     },
   };
+}
+
+const made = new WeakMap<IBattlefieldRecipe, BattlefieldResult>();
+
+/**
+ * The map of a recipe object, made the first time it is asked for: a picture, a
+ * check and a battle of one recipe share it. Nobody may change it.
+ */
+export function battlefieldOf(recipe: IBattlefieldRecipe): BattlefieldResult {
+  const known = made.get(recipe) ?? generateBattlefield(recipe);
+  made.set(recipe, known);
+  return known;
 }

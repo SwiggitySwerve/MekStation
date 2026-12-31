@@ -136,7 +136,11 @@ describe('campaign save reducer', () => {
   });
 
   it('retains legacy eligibility on take-server but clears it on ordinary load or explicit adoption', () => {
-    const legacy = reduce({ type: 'record-missing', adoptable: true });
+    const legacy = reduce({
+      type: 'record-missing',
+      campaignId: campaign.id,
+      adoptable: true,
+    });
     expect(legacy).toMatchObject({
       saveState: 'idle',
       errorMessage: null,
@@ -161,7 +165,13 @@ describe('campaign save reducer', () => {
       reduceCampaignSaveState(legacy, { type: 'legacy-adopted' })
         .legacyUnadopted,
     ).toBe(false);
-    expect(reduce({ type: 'record-missing', adoptable: false })).toMatchObject({
+    expect(
+      reduce({
+        type: 'record-missing',
+        campaignId: campaign.id,
+        adoptable: false,
+      }),
+    ).toMatchObject({
       saveState: 'error',
       errorMessage: 'campaign not found',
       legacyUnadopted: false,

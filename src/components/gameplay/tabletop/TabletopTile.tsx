@@ -269,7 +269,7 @@ export const TabletopTile = React.memo(function TabletopTile({
         hex={hex}
         terrainLookup={terrainLookup}
         kind={surface.kind}
-        local
+        tabletopHeading={rotationStep}
       />
       <g clipPath={CLIP} fill="none" strokeLinecap="round">
         {cast && (

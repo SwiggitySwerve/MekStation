@@ -18,61 +18,58 @@
 
 import React from 'react';
 
-import {
-  TERRAIN_VISUAL_KEYS,
-  symbolIdFor,
-} from '@/utils/terrain/terrainVisualMap';
+import { TERRAIN_VISUAL_KEYS } from '@/utils/terrain/terrainVisualMap';
 
+import { mapDirections } from '../HexMapDisplay/projection';
+import { IsometricHeading } from '../HexMapDisplay/TabletopContext';
 import { GroundPatterns } from './GroundPatterns';
-import { renderBuildingBody } from './TerrainBuildingArt';
 import {
-  BUILDING_VARIANT_COUNT,
-  isBuildingVisualKey,
+  variantCountFor,
   variantSymbolIdFor,
 } from './TerrainCartography.model';
 import { TerrainFeatureTextureDefs } from './TerrainFeatureTextures';
 import { renderSymbolBody } from './TerrainSymbolBodies';
+import { FLAT_VIEW } from './TerrainSymbolWoods';
 
-const EXTRA_BUILDING_VARIANTS = Array.from(
-  { length: BUILDING_VARIANT_COUNT - 1 },
-  (_, index) => index + 1,
+const SYMBOLS = TERRAIN_VISUAL_KEYS.flatMap((key) =>
+  Array.from({ length: variantCountFor(key) }, (_, variant) => ({
+    key,
+    variant,
+  })),
 );
 
 /**
  * Emits one `<symbol>` per known visual key into a parent SVG tree,
- * plus the extra building rooftop variants and feature textures.
+ * plus the extra building, woods and rough layouts and feature textures.
  *
  * Consumers render this once inside the hex map `<svg>`; downstream
  * hexes reference symbols via `<use href="#terrain-<key>">`. The
  * published `terrain-<key>` ids are stable for every visual key.
  */
-export function TerrainSymbolDefs(): React.ReactElement {
-  return (
-    <>
-      <GroundPatterns />
-      {TERRAIN_VISUAL_KEYS.map((key) => (
-        <symbol
-          key={key}
-          id={symbolIdFor(key)}
-          viewBox="0 0 200 200"
-          data-testid={`terrain-symbol-${key}`}
-        >
-          {renderSymbolBody[key]()}
-        </symbol>
-      ))}
-      {TERRAIN_VISUAL_KEYS.filter(isBuildingVisualKey).flatMap((key) =>
-        EXTRA_BUILDING_VARIANTS.map((variant) => (
+export const TerrainSymbolDefs = React.memo(
+  function TerrainSymbolDefs(): React.ReactElement {
+    const heading = React.useContext(IsometricHeading);
+    const view =
+      heading === null ? FLAT_VIEW : mapDirections('isometric2d', heading);
+    return (
+      <>
+        <GroundPatterns />
+        {SYMBOLS.map(({ key, variant }) => (
           <symbol
             key={`${key}-v${variant}`}
             id={variantSymbolIdFor(key, variant)}
             viewBox="0 0 200 200"
-            data-testid={`terrain-symbol-${key}-v${variant}`}
+            data-testid={
+              variant === 0
+                ? `terrain-symbol-${key}`
+                : `terrain-symbol-${key}-v${variant}`
+            }
           >
-            {renderBuildingBody(key, variant)}
+            {renderSymbolBody[key](variant, view)}
           </symbol>
-        )),
-      )}
-      <TerrainFeatureTextureDefs />
-    </>
-  );
-}
+        ))}
+        <TerrainFeatureTextureDefs />
+      </>
+    );
+  },
+);

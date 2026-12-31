@@ -5,7 +5,11 @@ import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 
 import { contractPlanet } from '../campaign/contracts/contractPlanet';
 import { homeFactionCodes } from '../campaign/homeFaction';
-import { type IPlanetFactLine, planetFactLines } from './planetFactLines';
+import {
+  type IPlanetFactLine,
+  peopleLine,
+  planetFactLines,
+} from './planetFactLines';
 import { starMap } from './starMap';
 import { DEFAULT_STARMAP_TRAVEL_RULES } from './starmapTravelRules';
 
@@ -16,6 +20,8 @@ export interface IStarmapSystemLens {
   readonly systemId: string;
   readonly systemName: string;
   readonly faction: string;
+  /** The people of the whole system in words, `None` or `Not Recorded`. */
+  readonly people: string;
   /** Undefined when no JumpShip can get there. */
   readonly jumpsRequired?: number;
   readonly withinTravelOrderRange: boolean;
@@ -52,6 +58,7 @@ export function buildStarmapSystemLens(
     systemId,
     systemName: system.name,
     faction: system.faction,
+    people: peopleLine(map.systemPopulationOn(systemId, campaign.currentDate)),
     jumpsRequired,
     withinTravelOrderRange:
       jumpsRequired !== undefined &&

@@ -4,7 +4,12 @@
  */
 import { itemAt } from '@/utils/indexed';
 
-import type { IStarMapFile, StarMapStar, StarMapTimeline } from './starMapFile';
+import type {
+  IStarMapFile,
+  StarMapStar,
+  StarMapTimeline,
+  StarMapWorldRow,
+} from './starMapFile';
 
 import { dayOf, valueOn } from './starMapFile';
 
@@ -112,10 +117,10 @@ interface IField {
   readonly previous: Int32Array;
 }
 
-export function createJumpGraph({
-  worlds,
-  jumpPoints,
-}: Pick<IStarMapFile, 'worlds' | 'jumpPoints'>): IJumpGraph {
+export function createJumpGraph(
+  { worlds, jumpPoints }: Pick<IStarMapFile, 'worlds' | 'jumpPoints'>,
+  nameOn: (row: StarMapWorldRow, day: number) => string = ([, name]) => name,
+): IJumpGraph {
   const stops: readonly IRouteStop[] = [
     ...worlds.map(([systemId, name, , x, y]) => ({
       systemId,
@@ -279,8 +284,11 @@ export function createJumpGraph({
       if (to === undefined || !ways || ways.jumps[to] === -1) return undefined;
       const route: IRechargeStop[] = [];
       for (let at = to; at !== -1; at = itemAt(ways.previous, at)) {
+        const stop = itemAt(stops, at);
+        const row = worlds[at];
         route.unshift({
-          ...itemAt(stops, at),
+          ...stop,
+          name: row ? nameOn(row, day) : stop.name,
           rechargeHours: hoursAt(at, day, onCircuit),
           hasRechargeStation: hasStation(at, day),
         });

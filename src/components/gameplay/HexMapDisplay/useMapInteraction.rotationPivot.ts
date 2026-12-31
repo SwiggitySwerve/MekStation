@@ -10,28 +10,13 @@ import type { ITabletopProjection } from './tabletopProjection';
 import type { CameraTarget } from './useMapInteraction.actions';
 import type { MapInteractionLatestRefs } from './useMapInteraction.refs';
 
-import { projectMapPoint } from './projection';
+import { groundFromScreen, mapDirections, projectMapPoint } from './projection';
 import {
   cameraHexCenter,
   clampPanToViewBox,
   type CameraPoint,
   type ViewBox,
 } from './useMapInteraction.camera';
-
-/** Invert the linear ground projection at a heading, from the projection owner. */
-function unprojectMapPoint(
-  point: CameraPoint,
-  mode: MapProjectionMode,
-  step: MapIsometricRotationStep,
-): CameraPoint {
-  const a = projectMapPoint({ x: 1, y: 0 }, mode, step);
-  const b = projectMapPoint({ x: 0, y: 1 }, mode, step);
-  const det = a.x * b.y - b.x * a.y;
-  return {
-    x: (point.x * b.y - b.x * point.y) / det,
-    y: (a.x * point.y - point.x * a.y) / det,
-  };
-}
 
 /** The hex whose drawn top is nearest the screen centre, for its lift. */
 function subjectLift(
@@ -87,11 +72,8 @@ function rotationPivotCamera({
   const midY = viewBox.y + viewBox.height / 2;
   const centre = { x: midX - pan.x / zoom, y: midY - pan.y / zoom };
   const lift = subjectLift(centre, projectionMode, from, tabletop, hexes);
-  const ground = unprojectMapPoint(
-    { x: centre.x, y: centre.y + lift },
-    projectionMode,
-    from,
-  );
+  const unproject = groundFromScreen(mapDirections(projectionMode, from));
+  const ground = unproject({ x: centre.x, y: centre.y + lift });
   const turned = projectMapPoint(ground, projectionMode, to);
   return {
     zoom,

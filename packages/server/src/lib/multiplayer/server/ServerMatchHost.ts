@@ -428,6 +428,11 @@ export class ServerMatchHost {
     this.lifecycle = new ServerMatchSocketLifecycle({
       matchId: this.matchId,
       broadcaster: this.broadcaster,
+      // Read as the heartbeat is sent: all that was handed over arrives first.
+      owed: (socket, playerId) => ({
+        deliverySequence: this.broadcaster.deliveredCursor(socket),
+        streamGeneration: this.viewerHead(playerId)?.streamGeneration,
+      }),
       onLastSocketDropped: (playerId) => {
         if (this.closed) return;
         this.lostConnections.start(playerId);
@@ -632,12 +637,17 @@ export class ServerMatchHost {
    * Reload persisted delivery slots and their applied receipts. A store
    * without the delivery port, or a slot load error, leaves the mapping
    * empty so SessionJoin falls back to a full replay. Missing/unreadable
-   * receipts leave only that viewer's restored slots unacked.
+   * receipts leave only that viewer's restored slots unacked. A receipt past
+   * the restored slots shows that the last ones were lost.
    */
   restorePersistedViewerDeliveries = async (): Promise<void> => {
-    if (this.startOldBattleAgain()) return;
+    if (await this.startOldBattleAgain()) return;
     if (!hasViewerDeliveryStore(this.store)) return;
     try {
+      // With hidden information the launch ends the storing of numbers, and
+      // the first join after a restart starts them again in any case.
+      const { config } = await this.store.getMatchMeta(this.matchId);
+      if (config?.fogOfWar === true) this.deliveryCursors.loseNumbers(null);
       const rows = await this.store.listViewerDeliveryRecords(this.matchId);
       this.deliveryCursors.loadFromRecords(rows);
       if (!hasViewerDeliveryAcknowledgementStore(this.store)) return;
@@ -658,10 +668,11 @@ export class ServerMatchHost {
             ack.matchId === this.matchId &&
             ack.playerId === playerId &&
             Number.isSafeInteger(ack.deliverySequence) &&
-            ack.deliverySequence >= 0 &&
-            ack.deliverySequence < issued
+            ack.deliverySequence >= 0
           ) {
-            this.deliveryCursors.acknowledge(playerId, ack.deliverySequence);
+            if (ack.deliverySequence < issued)
+              this.deliveryCursors.acknowledge(playerId, ack.deliverySequence);
+            else this.deliveryCursors.loseNumbers(playerId);
           }
         } catch (error) {
           logger.warn(
@@ -675,22 +686,35 @@ export class ServerMatchHost {
         '[ServerMatchHost] viewer delivery restore failed; resume will fall back to a full replay',
         error,
       );
+      this.deliveryCursors.loseNumbers(null);
     }
   };
 
   /**
-   * After a restart, number every viewer of a battle from before units took
-   * turns from zero, so each of their tabs is sent the whole battle. False
-   * for a later battle, which this leaves alone.
+   * After the battle was loaded, number every viewer of an old battle from
+   * zero, so each of their tabs is sent the whole battle. False for a later
+   * battle, which this leaves alone. Old is a battle from before units took
+   * turns, and one that is not known to be numbered in the live order only: a
+   * tab may come back with a number that names another event now.
    *
    * Release v2.1.3 also numbered refused moves for the enemy. They are no
    * longer sent, so a client would wait for such a number. Doing this only
    * for those who were numbered one would tell them of a hidden action.
    */
-  startOldBattleAgain = (): boolean => {
-    if (this.session.getSession().currentState.sequencedTurns) return false;
+  startOldBattleAgain = async (): Promise<boolean> => {
+    const { sequencedTurns } = this.session.getSession().currentState;
+    if (sequencedTurns && (await this.numbersInLiveOrder())) return false;
     this.deliveryCursors.startAgain();
     return true;
+  };
+
+  private numbersInLiveOrder = async (): Promise<boolean> => {
+    try {
+      const meta = await this.store.getMatchMeta(this.matchId);
+      return meta.numbersInLiveOrder === true;
+    } catch {
+      return false;
+    }
   };
 
   /**
@@ -1787,11 +1811,25 @@ export class ServerMatchHost {
       const heldStream = catchUp ? streamGeneration : heldGeneration;
       // A restart may have lost the best-effort delivery map. The client
       // must then admit a new numbering from zero, even on the same branch.
-      const missingDeliveries =
+      // A number never given out proves it for every tab of this player: the
+      // next one may hold a lower number, which names another event now. Which
+      // tabs have the new numbers already is not known, so all start again.
+      const sameStream =
         view !== undefined &&
         heldStream === view.streamGeneration &&
-        heldCursor !== undefined &&
-        heldCursor > view.deliveryCursor;
+        heldCursor !== undefined;
+      const neverGivenOut = sameStream && heldCursor > view.deliveryCursor;
+      if (neverGivenOut) this.deliveryCursors.loseNumbers(playerId);
+      // The stream of a side or a watcher under hidden information is in the
+      // order of the record: numbered again, it has the same numbers.
+      const stream = this.fogStreamChanges.last(playerId);
+      const renumbersAlike = stream !== undefined && stream !== 'all';
+      const missingDeliveries =
+        neverGivenOut ||
+        (sameStream &&
+          !catchUp &&
+          !renumbersAlike &&
+          this.deliveryCursors.hasLostNumbers(playerId));
       // A cursor from an older host has no generation. Its delivery
       // numbers cannot be interpreted as positions on this branch.
       const unmarkedResume =
@@ -1874,22 +1912,30 @@ export class ServerMatchHost {
           this.deliveryCursors.resume(playerId);
         this.holdBackLackingTabs(playerId);
         if (socket.readyState !== 1) return;
+        // A replay for a connection that was here changes nothing for the
+        // others: they would learn that this player was sent something they
+        // were not. What a player's return brings about is for one that came.
+        const arrived = this.lifecycle.claimArrival(socket);
         // A player's first socket ends their absence; a second one changes
         // nothing for the others.
         const own = this.lifecycle
           .attachedSockets()
           .filter((entry) => entry.playerId === playerId);
-        if (own.length === 1)
+        if (arrived && own.length === 1)
           this.announceLobbyPresence(
             await this.store.getMatchMeta(this.matchId),
             playerId,
           );
-        if (!catchUp) await this.settleReturnedHost(socket, playerId);
-        await this.noteHere(playerId, false);
-        // Fault exit: a seated participant's join retries a faulted
+        if (arrived) {
+          await this.settleReturnedHost(socket, playerId);
+          await this.noteHere(playerId, false);
+        }
+        // Fault exit: a seated participant who comes retries a faulted
         // opponent once. A spectator's join leaves the fault latched.
         const retry =
-          this.opponentFaulted && (await this.isSeatedParticipant(playerId));
+          arrived &&
+          this.opponentFaulted &&
+          (await this.isSeatedParticipant(playerId));
         if (retry) this.opponentFaulted = false;
         await this.settleUnitControl();
         await this.startMissingReconnectTimes();

@@ -8,6 +8,8 @@
  */
 import type { GameSide } from '@/types/gameplay';
 
+import { slotOfUnit } from '@/utils/gameplay/spareUnits';
+
 /** One visible unit's identity for its tag. */
 export interface ILabelNameInput {
   readonly unitId: string;
@@ -88,7 +90,8 @@ function abbreviate(base: string): string {
 /**
  * Names for every input, keyed by unit id. Same-design units on one side
  * are numbered by unit id order, which is independent of token array order
- * and of the camera, so a tag keeps its number as units move.
+ * and of the camera, so a tag keeps its number as units move. A sandbox unit
+ * and its spares are one place and share its number.
  */
 export function deriveLabelNames(
   inputs: readonly ILabelNameInput[],
@@ -109,12 +112,13 @@ export function deriveLabelNames(
 
   const names = new Map<string, ILabelName>();
   for (const group of Array.from(groups.values())) {
-    const ordered = [...group].sort((a, b) =>
-      a.unitId < b.unitId ? -1 : a.unitId > b.unitId ? 1 : 0,
-    );
-    ordered.forEach((input, index) => {
+    const places = [
+      ...new Set(group.map(({ unitId }) => slotOfUnit(unitId))),
+    ].sort();
+    group.forEach((input) => {
       const base = bases.get(input.unitId) ?? input.name;
-      const ordinal = ordered.length > 1 ? index + 1 : null;
+      const ordinal =
+        places.length > 1 ? places.indexOf(slotOfUnit(input.unitId)) + 1 : null;
       const suffix =
         (ordinal === null ? '' : ` ${ordinal}`) +
         (input.playedBy ? ' (AI)' : '');

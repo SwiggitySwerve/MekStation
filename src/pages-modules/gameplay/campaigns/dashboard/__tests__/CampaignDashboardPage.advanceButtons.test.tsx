@@ -144,6 +144,7 @@ import {
   noteCampaignBlocked,
   useCampaignDamageStore,
 } from '@/stores/campaign/campaignRepair';
+import { keptCampaigns } from '@/stores/campaign/campaignWindowCopies';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import CampaignDashboardPage from '../CampaignDashboardPage';
@@ -222,7 +223,14 @@ describe('CampaignDashboardPage advance buttons', () => {
     expect(screen.queryByTestId('delete-campaign-btn')).toBeNull();
   });
 
-  it('does not navigate or clear the next campaign when the previous deletion completes', async () => {
+  it('does not navigate or clear the next campaign when the previous deletion completes, and keeps no copy of the deleted one', async () => {
+    const { id } = mockCampaignStore.getState().campaign!;
+    act(() =>
+      mockCampaignStore.setState({
+        cachedCampaignKey: { instanceId: 'host-a', revision: 1 },
+        pendingWrite: { campaignId: id, baseVersion: 1, editSeq: 1 },
+      }),
+    );
     const ui = render(<CampaignDashboardPage />);
     await userEvent.click(screen.getByTestId('delete-campaign-btn'));
     let finish!: (reply: Partial<Response>) => void;
@@ -240,7 +248,10 @@ describe('CampaignDashboardPage advance buttons', () => {
       mockRouteCampaignId = mockCampaignStore.getState().campaign!.id;
       ui.rerender(<CampaignDashboardPage />);
     });
+    const kept = () => keptCampaigns().map((one) => one.id);
+    expect(kept()).toContain(id);
     await act(async () => finish({ ok: true }));
+    expect(kept()).not.toContain(id);
     expect(mockCampaignStore.getState().campaign?.name).toBe('Bravo Lance');
     expect(mockPush).not.toHaveBeenCalled();
     expect(screen.queryByTestId('delete-confirm-dialog')).toBeNull();

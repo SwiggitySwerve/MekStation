@@ -53,12 +53,30 @@ export interface IStarMap extends IJumpGraph, IFactionData {
    * Nothing after `date` is read.
    */
   ownerChangesOn(date: Date): readonly IOwnerChange[];
+  /**
+   * The system `id` as of `from` and as of `to`, where the two have other
+   * owners (same codes, or realms of the same names, are one owner). What
+   * happened between the two days is not read.
+   */
+  ownerChangeBetween(
+    id: string,
+    from: Date,
+    to: Date,
+  ): IOwnerChange | undefined;
   /** The system with this id, retired and undiscovered ones included. */
   findSystem(id: string, date: Date): IStarSystem | undefined;
   /** Whether every faction that holds the system on `date` is a Clan. */
   isClanOnly(id: string, date: Date): boolean;
-  /** The id of a system named by id or by name; contracts save the name. */
+  /**
+   * The id of a system named by id or by any name it has had or will have;
+   * contracts save the name.
+   */
   resolveId(idOrName: string): string | undefined;
+  /**
+   * The people of all planets of the system with this id; undefined where
+   * nobody recorded any. `findSystem` counts the main planet only.
+   */
+  systemPopulationOn(id: string, date: Date): number | undefined;
   /** The facts of the main planet of the system with this id. */
   planetOn(id: string, date: Date): IPlanetFacts;
   /**
@@ -141,6 +159,16 @@ export function starMap(): IStarMap {
   return loaded;
 }
 
+/**
+ * What the system a campaign saved as `saved` (a name or an id) is called on
+ * `date`. `saved` itself for one the map does not know, and while the map is
+ * not loaded.
+ */
+export function systemNameOn(saved: string, date: Date): string {
+  const id = loaded?.resolveId(saved);
+  return (id && loaded?.findSystem(id, date)?.name) || saved;
+}
+
 /** `color` mixed with white until it shows on a dark map. */
 function readable(color: string): string {
   let rgb = [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16));
@@ -182,8 +210,9 @@ function bodyFacts(
   const all = { ...known, ...facts };
   const unpublished = PLANET_PUBLISHABLE.filter(
     (fact, bit) =>
-      (fact === 'pressure' || fact === 'taint' || all[fact] !== undefined) &&
-      !(published & (1 << bit)),
+      (fact === 'pressure' || fact === 'taint'
+        ? !all.airUnrecorded
+        : all[fact] !== undefined) && !(published & (1 << bit)),
   );
   return { ...facts, ...(unpublished.length > 0 && { unpublished }) };
 }
@@ -196,6 +225,17 @@ function createStarMap(file: IStarMapFile): IStarMap {
     if (typeof sourceName === 'string') idByName.set(sourceName, id);
     idByName.set(name, id);
   }
+  const totalsById = new Map(file.totals);
+  const namesById = new Map(file.names);
+  // A later or earlier name never takes another system's own name.
+  for (const [id, names] of file.names) {
+    for (const name of names) {
+      if (typeof name === 'string' && !idByName.has(name))
+        idByName.set(name, id);
+    }
+  }
+  const nameOn = ([id, name]: StarMapWorldRow, day: number): string =>
+    valueOn<string>(namesById.get(id) ?? [], day) ?? name;
   const colors = file.factions.map(([, , color, kind]) =>
     kind === 'nobody' ? ABANDONED_COLOR : readable(color),
   );
@@ -254,11 +294,18 @@ function createStarMap(file: IStarMapFile): IStarMap {
   };
   const yearOf = (day: number): number => Math.floor(day / 10_000);
   const systemOf = (row: StarMapWorldRow, day: number): IStarSystem => {
-    const [id, name, , x, y, , owners, , population] = row;
+    const [id, ownName, , x, y, , owners, , population] = row;
     const { capitals, ...owner } = ownerIn(yearOf(day), valueOn(owners, day));
+    const name = nameOn(row, day);
+    const otherNames = [
+      ...new Set([ownName, ...(namesById.get(id) ?? [])]),
+    ].filter(
+      (other): other is string => typeof other === 'string' && other !== name,
+    );
     return {
       id,
       name,
+      ...(otherNames.length > 0 && { otherNames }),
       position: { x, y: -y },
       ...owner,
       isCapital: !owner.isAbandoned && capitals.includes(id),
@@ -268,7 +315,8 @@ function createStarMap(file: IStarMapFile): IStarMap {
 
   /**
    * Whether `systemsOn` answers the same for both days: every system has the
-   * same owner and population, and no new year changes a name or a capital.
+   * same owner, population and name, and no new year changes a realm's name or
+   * a capital.
    */
   const isSameMap = (from: number, to: number): boolean =>
     yearOf(from) === yearOf(to) &&
@@ -276,11 +324,15 @@ function createStarMap(file: IStarMapFile): IStarMap {
       ([, , , , , , owners, , population]) =>
         valueOn(owners, from) === valueOn(owners, to) &&
         valueOn(population, from) === valueOn(population, to),
+    ) &&
+    file.names.every(
+      ([, names]) =>
+        valueOn<string>(names, from) === valueOn<string>(names, to),
     );
 
   let shown: { day: number; systems: readonly IStarSystem[] } | undefined;
   return {
-    ...createJumpGraph(file),
+    ...createJumpGraph(file, nameOn),
     ...createFactionData(file),
     systemsOn(date) {
       const day = dayOf(date);
@@ -322,6 +374,13 @@ function createStarMap(file: IStarMapFile): IStarMap {
         return isSameOwner(before, after) ? [] : [{ before, after }];
       });
     },
+    ownerChangeBetween(id, from, to) {
+      const row = rowById.get(id);
+      if (!row) return undefined;
+      const before = systemOf(row, dayOf(from));
+      const after = systemOf(row, dayOf(to));
+      return isSameOwner(before, after) ? undefined : { before, after };
+    },
     findSystem(id, date) {
       const row = rowById.get(id);
       return row && systemOf(row, dayOf(date));
@@ -340,16 +399,21 @@ function createStarMap(file: IStarMapFile): IStarMap {
       valueOn(hallsById.get(id) ?? [], dayOf(date)) ?? HiringHallLevel.NONE,
     resolveId: (idOrName) =>
       rowById.has(idOrName) ? idOrName : idByName.get(idOrName),
+    systemPopulationOn(id, date) {
+      const people = totalsById.get(id) ?? rowById.get(id)?.[8];
+      return people && valueOn(people, dayOf(date));
+    },
     planetOn(id, date) {
       const row = rowById.get(id);
       if (!row) return {};
       const rating = valueOn(row[7], dayOf(date));
       const letters = rating === undefined ? undefined : file.ratings[rating];
-      // 0 is ordinary air.
+      // 0 is ordinary air, a pressure of null air nobody recorded.
       const [pressure = 'standard', taint, temperature] = row[11] || [];
       const facts: IPlanetFacts = {
         ...(row[5] ? { gravity: row[5] } : {}),
-        ...(pressure === 'standard' ? {} : { pressure }),
+        ...(pressure === null && { airUnrecorded: true }),
+        ...(pressure === null || pressure === 'standard' ? {} : { pressure }),
         ...(taint && { taint }),
         ...(temperature !== undefined && { temperature }),
         ...(letters

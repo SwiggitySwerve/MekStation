@@ -207,13 +207,82 @@ describe('HexMapDisplay isometric projection helpers', () => {
       ),
     ).toEqual([
       'southeast|southwest',
-      'southwest|west',
-      'west|northwest',
-      'northwest|northeast',
-      'northeast|east',
       'east|southeast',
+      'northeast|east',
+      'northwest|northeast',
+      'west|northwest',
+      'southwest|west',
     ]);
   });
+
+  // The board turns clockwise under a fixed camera, so the sides facing the
+  // viewer move the other way round the hex and still hang straight down.
+  it.each([0, 1, 2, 3, 4, 5] as const)(
+    'hangs side faces towards the viewer through the real transform at heading %i',
+    (step) => {
+      const board = [
+        { q: 0, r: 0 },
+        { q: 1, r: 0 },
+        { q: 0, r: 1 },
+        { q: -1, r: 1 },
+        { q: -1, r: 0 },
+        { q: 0, r: -1 },
+        { q: 1, r: -1 },
+      ];
+      const items = buildIsometricSceneItems({
+        isIsometricView: true,
+        renderedHexes: board,
+        tokens: [],
+        terrainLookup: makeTerrainLookup([makeTerrain(0, 0, 2)]),
+        rotationStep: step,
+        foregroundUnitIds: new Set(),
+      });
+      const camera = parseSvgTransform(
+        getMapProjectionTransform('isometric2d', step) ?? '',
+      );
+      const unturned = parseSvgTransform(
+        getMapProjectionTransform('isometric2d', 0) ?? '',
+      );
+      const drop = applyMatrix(unturned, {
+        x: 0,
+        y: 2 * ISOMETRIC_ELEVATION_UNIT,
+      });
+      const centerDepth = items.find(
+        (item) => isHexItem(item) && item.hex.q === 0 && item.hex.r === 0,
+      )?.depthKey;
+      const faces = items.filter(isExtrusionFaceItem);
+      expect(faces).toHaveLength(2);
+
+      for (const { points } of faces) {
+        const ground = points.split(' ').map((pair) => {
+          const [x, y] = pair.split(',').map(Number);
+          return { x, y };
+        });
+        const [topStart, topEnd, footEnd, footStart] = ground.map((point) =>
+          applyMatrix(camera, point),
+        );
+        for (const [top, foot] of [
+          [topStart, footStart],
+          [topEnd, footEnd],
+        ]) {
+          expect(foot.x - top.x).toBeCloseTo(drop.x, 2);
+          expect(foot.y - top.y).toBeCloseTo(drop.y, 2);
+        }
+
+        // The hex across the edge is nearer the viewer, so it paints later.
+        const across = {
+          x: ground[0].x + ground[1].x,
+          y: ground[0].y + ground[1].y,
+        };
+        const neighbor = items.find((item) => {
+          if (!isHexItem(item)) return false;
+          const center = hexToPixel(item.hex);
+          return Math.hypot(center.x - across.x, center.y - across.y) < 0.01;
+        });
+        expect(neighbor?.depthKey).toBeGreaterThan(centerDepth ?? Infinity);
+      }
+    },
+  );
 
   it('emits elevated hex extrusion faces immediately below the owner top face', () => {
     const terrainLookup = makeTerrainLookup([

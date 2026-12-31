@@ -72,8 +72,11 @@ export function recruitChance(campaign: ICampaign): number {
   if (!options.populationLimitsRecruits) return 1;
   if (isInTransit(arrivesOn, currentDate)) return 0;
   if (!currentSystemId) return 1;
-  const system = starMap().findSystem(currentSystemId, currentDate);
-  if (!system) return 1;
-  // A system with no population recorded counts as empty.
-  return recruitShare(system.population ?? 0, daysInMonthOf(currentDate));
+  const map = starMap();
+  if (!map.findSystem(currentSystemId, currentDate)) return 1;
+  // The people of the whole system (:376); none recorded counts as empty.
+  return recruitShare(
+    map.systemPopulationOn(currentSystemId, currentDate) ?? 0,
+    daysInMonthOf(currentDate),
+  );
 }

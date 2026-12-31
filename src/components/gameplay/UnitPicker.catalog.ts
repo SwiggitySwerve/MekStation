@@ -78,6 +78,8 @@ export function filterCatalog({
   tonnageFilter,
   modelsOnly,
   page = 0,
+  copies,
+  recent = [],
 }: {
   readonly catalog: readonly IUnitIndexEntry[];
   readonly selectedUnits: readonly ISkirmishUnitSelection[];
@@ -85,8 +87,18 @@ export function filterCatalog({
   readonly tonnageFilter: TonnageFilter;
   readonly modelsOnly?: boolean;
   readonly page?: number;
+  /** A side may hold several of one design, so chosen ones stay listed. */
+  readonly copies?: boolean;
+  /** Unit references listed first, in this order. */
+  readonly recent?: readonly string[];
 }): ICatalogFilterResult {
-  const selectedIds = new Set(selectedUnits.map((unit) => unit.unitId));
+  const selectedIds = new Set(
+    copies ? [] : selectedUnits.map((unit) => unit.unitId),
+  );
+  const rank = (entry: IUnitIndexEntry): number => {
+    const at = recent.indexOf(formatUnitReference(entry.id, entry.family));
+    return at < 0 ? recent.length : at;
+  };
 
   const matches = catalog
     .filter((entry) => isSkirmishFamily(entry.family))
@@ -95,7 +107,9 @@ export function filterCatalog({
       (entry) => !selectedIds.has(formatUnitReference(entry.id, entry.family)),
     )
     .filter((entry) => unitNameIncludes(entry, searchQuery))
-    .filter((entry) => matchesTonnageFilter(entry, tonnageFilter));
+    .filter((entry) => matchesTonnageFilter(entry, tonnageFilter))
+    // A stable sort: the others keep the order of the catalog.
+    .sort((a, b) => rank(a) - rank(b));
   const lastPage = Math.max(
     0,
     Math.ceil(matches.length / CATALOG_RESULT_LIMIT) - 1,
