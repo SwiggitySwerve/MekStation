@@ -213,6 +213,11 @@ export interface ICampaignOptions
   /** A running contract makes parts harder or easier to find. */
   readonly restrictPartsByMission?: boolean;
   readonly personnelMarketApplicantMultiplier?: number;
+  /**
+   * A world of few people has fewer applicants, and a journey none
+   * (`recruitShare.ts`). Absent in older saves, where it changes nothing.
+   */
+  readonly populationLimitsRecruits?: boolean;
   /** Absent means on, as every offer's length has always been rolled. */
   readonly variableContractLength?: boolean;
   /** Light years around the company that contract sides are drawn from. */

@@ -289,6 +289,16 @@ const ECONOMY: readonly ICampaignOptionMeta[] = [
     'Multiplies how many people apply to the personnel market. 1 is normal.',
     { min: 0.1, max: 10, step: 0.1 },
   ),
+  // MekHQ's share of a system's population (recruitShare.ts).
+  {
+    ...toggle(
+      'populationLimitsRecruits',
+      'Population Limits Recruits',
+      'Fewer people apply on a world of fewer than 7.5 million, and nobody while the company travels.',
+    ),
+    // Absent in the defaults, which a save without it reads.
+    defaultValue: defaults.populationLimitsRecruits ?? false,
+  },
   toggle(
     'variableContractLength',
     'Varied Contract Lengths',

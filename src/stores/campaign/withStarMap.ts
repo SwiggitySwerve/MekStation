@@ -32,6 +32,8 @@ export function daysNeedStarMap(
   return (
     !!campaign.options.planetAffectsParts ||
     (!!campaign.options.planetAffectsRepairs && !!campaign.currentSystemId) ||
+    (!!campaign.options.populationLimitsRecruits &&
+      !!campaign.currentSystemId) ||
     !!campaign.options.usePlanetaryCostReductions ||
     standingChangesHousingCost(campaign) ||
     mayOfferContractBattle(campaign) ||
