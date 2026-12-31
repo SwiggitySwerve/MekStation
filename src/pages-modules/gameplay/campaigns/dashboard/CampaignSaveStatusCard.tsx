@@ -19,17 +19,10 @@
  * `saved`, a failed or refused save reads "Save failed", and a copy recovered
  * from an earlier document reads "Recovered unsaved changes".
  *
- * A reload that finds unsaved edits the server has moved past
- * (`local-edits-predate-server`) shows what each side holds - the browser's
- * campaign date and base version, the server's date and version, which of the
- * two changed last and which one has a battle's result - and offers
- * only "Use Server Version". Nothing is pushed and nothing is replaced until
- * the player chooses, so the local state is kept as long as they take.
- * DESIGN NOTE / OPEN: there is no way today to keep a copy of the local state
- * before choosing (no campaign export or download exists), so the choice is
- * one-way and the card says so rather than promising otherwise. Read-only
- * campaigns cannot take that action. Show how the unsent edits differ from
- * the server save and what opening a repair leaves behind.
+ * A held conflict can be a newer record or mismatched payment histories at
+ * the same revision. Keep the edits visible until the player chooses. They
+ * can download the local data before confirming replacement. A launch resync
+ * must never bypass that choice. Read-only campaigns cannot take the record.
  *
  * It also surfaces a LAUNCH conflict (umbrella 10.3): a launch the
  * authority refused because the campaign moved under this client. It
@@ -69,7 +62,7 @@ import {
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import {
-  ConflictBattles,
+  ConflictResolution,
   PendingWriteConflictDetail,
 } from './SaveConflictDetail';
 
@@ -132,14 +125,16 @@ export function CampaignSaveStatusCard({
     (s) => s.clearLaunchConflict,
   );
 
-  const handleSaveNow = useCallback(() => {
-    void saveCampaign();
-  }, [saveCampaign]);
-
   const handleTakeServer = useCallback(() => {
     void resolveConflictTakeServer();
   }, [resolveConflictTakeServer]);
 
+  // A new load or save has different metadata, even at the same version.
+  const [serverSaveLoaded, setServerSaveLoaded] = useState<
+    typeof metadata | null
+  >(null);
+  const acknowledgeServerSave = () =>
+    setServerSaveLoaded(useCampaignPersistenceStore.getState().metadata);
   const [resyncing, setResyncing] = useState(false);
   // The refusal the last resync failed for; a later refusal starts clean.
   const [failedFor, setFailedFor] = useState<typeof launchConflict>(null);
@@ -171,6 +166,18 @@ export function CampaignSaveStatusCard({
     readOnly,
   );
   const heldEdits = readOnly ? status.unsentDetail : undefined;
+  const needsSave = dirty && !readOnly && saveState === 'idle';
+  const hostNeedsSave = coop && needsSave;
+  const saveButton = (
+    <Button
+      variant={hostNeedsSave ? 'primary' : 'secondary'}
+      onClick={() => void saveCampaign()}
+      disabled={saveState === 'saving'}
+      data-testid="campaign-save-now-btn"
+    >
+      {saveState === 'saving' ? 'Saving…' : 'Save Now'}
+    </Button>
+  );
   const pendingWriteConflict = isPendingWriteConflict({
     saveState,
     saveConflict,
@@ -217,7 +224,7 @@ export function CampaignSaveStatusCard({
             <Badge variant={status.variant} size="sm">
               {status.label}
             </Badge>
-            {!readOnly && (
+            {!readOnly && !pendingWriteConflict && (
               <div className="flex shrink-0 flex-wrap items-center gap-2">
                 {launchConflict && (
                   <Button
@@ -248,13 +255,7 @@ export function CampaignSaveStatusCard({
                     </Button>
                   )
                 ) : (
-                  <Button
-                    onClick={handleSaveNow}
-                    disabled={saveState === 'saving'}
-                    data-testid="campaign-save-now-btn"
-                  >
-                    {saveState === 'saving' ? 'Saving…' : 'Save Now'}
-                  </Button>
+                  !hostNeedsSave && saveButton
                 )}
               </div>
             )}
@@ -262,7 +263,15 @@ export function CampaignSaveStatusCard({
         )
       }
     >
-      <div className={heldEdits ? 'max-w-2xl space-y-2' : 'space-y-2'}>
+      <div
+        className={
+          heldEdits
+            ? 'max-w-2xl space-y-2'
+            : pendingWriteConflict
+              ? 'max-w-md space-y-2'
+              : 'space-y-2'
+        }
+      >
         {heldEdits && (
           <>
             <div role="status" className="space-y-1 text-sm">
@@ -293,7 +302,7 @@ export function CampaignSaveStatusCard({
             )}
           </>
         )}
-        {!heldEdits && (!pendingWriteConflict || metadata.lastSavedAt) && (
+        {!heldEdits && !pendingWriteConflict && (
           <p
             className="text-text-theme-secondary text-sm"
             data-testid="campaign-last-saved"
@@ -301,15 +310,37 @@ export function CampaignSaveStatusCard({
             Last saved: {formatLastSaved(metadata.lastSavedAt)}
           </p>
         )}
-        {dirty && !readOnly && saveState === 'idle' && (
-          <p
-            className="text-text-theme-secondary text-sm"
+        {!readOnly &&
+          saveState === 'saved' &&
+          serverSaveLoaded === metadata && (
+            <p className="text-text-theme-primary text-sm" role="status">
+              Server save loaded.
+            </p>
+          )}
+        {hostNeedsSave ? (
+          <div
+            className="flex flex-wrap items-center gap-2"
             data-testid="campaign-save-pending-detail"
           >
-            {recoveredPendingWrite
-              ? 'Found changes from your last session that the server does not have. Saving now.'
-              : 'Saving automatically in a moment.'}
-          </p>
+            <div className="text-sm">
+              <p>Save these campaign changes before leaving.</p>
+              <p className="text-text-theme-secondary">
+                Co-op mission results can still be lost.
+              </p>
+            </div>
+            {saveButton}
+          </div>
+        ) : (
+          needsSave && (
+            <p
+              className="text-text-theme-secondary text-sm"
+              data-testid="campaign-save-pending-detail"
+            >
+              {recoveredPendingWrite
+                ? 'Found changes from your last session that the server does not have. Saving now.'
+                : 'Saving automatically in a moment.'}
+            </p>
+          )
         )}
         {dirty &&
           saveState !== 'saving' &&
@@ -367,11 +398,6 @@ export function CampaignSaveStatusCard({
             Your unsaved changes are kept in this window.
           </Notice>
         )}
-        {!readOnly && status.unsentDetail && (
-          <p role="status" className="text-text-theme-secondary text-sm">
-            {status.unsentDetail}
-          </p>
-        )}
         {pendingWriteConflict && saveConflict && (
           <PendingWriteConflictDetail
             readOnly={readOnly}
@@ -388,9 +414,14 @@ export function CampaignSaveStatusCard({
           </Notice>
         )}
         {saveState === 'conflict' && conflictServerRecord && (
-          <ConflictBattles
+          <ConflictResolution
             readOnly={readOnly}
             serverRecord={conflictServerRecord}
+            onServerLoaded={
+              pendingWriteConflict && !readOnly
+                ? acknowledgeServerSave
+                : undefined
+            }
           />
         )}
         {heldEdits && (
@@ -404,7 +435,9 @@ export function CampaignSaveStatusCard({
           <Notice data-testid="campaign-launch-conflict">
             Launch refused ({launchConflict.code}): the campaign has moved on to
             revision {launchConflict.activeHead.revision}.
-            {!readOnly && ' Resync to launch from the current state.'}
+            {!readOnly &&
+              !pendingWriteConflict &&
+              ' Resync to launch from the current state.'}
           </Notice>
         )}
         {/* A save conflict or refusal has its own block that says why. */}

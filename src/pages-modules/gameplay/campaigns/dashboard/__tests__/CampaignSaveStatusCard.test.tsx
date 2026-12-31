@@ -34,14 +34,18 @@ import {
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
+import { Money } from '@/types/campaign/Money';
 import {
   CombatEndReason,
   COMBAT_OUTCOME_VERSION,
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { downloadTextFile } from '@/utils/downloadTextFile';
 
 import { CampaignSaveStatusCard } from '../CampaignSaveStatusCard';
 import { jsonResponse as answer } from './jsonResponse.test-support';
+
+jest.mock('@/utils/downloadTextFile', () => ({ downloadTextFile: jest.fn() }));
 
 describe('CampaignSaveStatusCard launch resync', () => {
   const base = buildPopulatedCampaign();
@@ -446,6 +450,8 @@ describe('CampaignSaveStatusCard refusal block (CAMPAIGN-LIVE-WRITE-1)', () => {
 
 describe('CampaignSaveStatusCard single derived badge', () => {
   afterEach(() => {
+    resetCampaignStore();
+    localStorage.clear();
     cleanup();
     useCampaignPersistenceStore.getState().reset();
   });
@@ -517,6 +523,27 @@ describe('CampaignSaveStatusCard single derived badge', () => {
     );
   });
 
+  it('asks a co-op host to save instead of promising an automatic write', () => {
+    useCampaignStore()
+      .getState()
+      .createCampaign('Shared', 'davion', undefined, {
+        coopSession: createHostCoopSession('ROOM01', 'match-1'),
+      });
+    useCampaignPersistenceStore.setState({ saveState: 'idle', dirty: true });
+    render(<CampaignSaveStatusCard />);
+    expect(badges()).toEqual(['Unsaved changes']);
+    expect(
+      screen.getByTestId('campaign-save-pending-detail'),
+    ).toHaveTextContent('Save Now');
+    const save = screen.getByRole('button', { name: 'Save Now' });
+    expect(save).toBeEnabled();
+    expect(save).toHaveClass('bg-accent');
+    const guidance = screen.getByTestId('campaign-save-pending-detail');
+    expect(guidance).toContainElement(save);
+    expect(guidance).toHaveTextContent(/co-op mission results/i);
+    expect(screen.queryByText(/automatically/)).not.toBeInTheDocument();
+  });
+
   it('says an ordinary pending edit will be saved automatically', () => {
     useCampaignPersistenceStore.setState({ saveState: 'idle', dirty: true });
     render(<CampaignSaveStatusCard />);
@@ -552,6 +579,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
   const dateText = formatCampaignDate;
 
   beforeEach(() => {
+    jest.mocked(downloadTextFile).mockReset();
     // The battles of the row before would join the same campaign again.
     useCampaignStore().setState({
       campaign: null,
@@ -561,6 +589,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     useCampaignStore().getState().switchCampaign(localCampaign);
     useCampaignPersistenceStore.setState({
       saveState: 'conflict',
+      campaignId: server.id,
       dirty: true,
       conflictServerRecord: buildSerializedCampaign(server, 'device', 9),
       saveConflict: {
@@ -711,6 +740,9 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     render(<CampaignSaveStatusCard />);
 
     const local = screen.getByTestId('campaign-pending-write-local');
+    expect(local).not.toBeVisible();
+    fireEvent.click(screen.getByText('Compare Save Details'));
+    expect(local).toBeVisible();
     expect(local).toHaveTextContent(dateText(localCampaign.currentDate));
     expect(local).toHaveTextContent('version 7');
     const remote = screen.getByTestId('campaign-pending-write-server');
@@ -719,15 +751,14 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     expect(local.textContent).not.toBe(remote.textContent);
   });
 
-  it('says nothing was sent or replaced, the changes stay until chosen, and choosing discards them', () => {
+  it('warns once about losing edits and distinguishes the download from a recovery file', () => {
     render(<CampaignSaveStatusCard />);
-
-    const card = screen.getByTestId('campaign-pending-write-conflict');
-    expect(card).toHaveTextContent('Nothing was sent and nothing was replaced');
-    expect(card).toHaveTextContent('stay in this window until you choose');
+    const card = screen.getByTestId('campaign-save-status-card');
     expect(card).toHaveTextContent(
-      "server's version discards them for good, except battle results it can still take",
+      /use server version discards your unsaved changes/i,
     );
+    expect(card.textContent?.match(/discards/gi)).toHaveLength(1);
+    expect(card).toHaveTextContent(/for reference.*can’t reopen/i);
     expect(screen.getByText('Conflict')).toBeInTheDocument();
   });
 
@@ -756,12 +787,17 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     expect(
       screen.getByTestId('campaign-conflict-kept-battles'),
     ).toHaveTextContent(
-      'Only this browser has the result of 1 battle. Use Server Version keeps it, to be reviewed and applied again on that version. It discards your other local changes.',
+      'Only this browser has the result of 1 battle. Use Server Version keeps it for review.',
     );
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getAllByRole('button')).toHaveLength(2);
     expect(
       screen.getByRole('button', { name: 'Use Server Version' }),
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Use Server Version' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      /1 battle result.*review/i,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     act(() => store.getState().markBattleReviewed('conflicted-battle'));
     expect(
       screen.queryByTestId('campaign-conflict-kept-battles'),
@@ -774,6 +810,11 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     ).toHaveTextContent(
       'Use Server Version discards the result of 1 battle that only this browser counts',
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Use Server Version' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      /lose 1 battle result/i,
+    );
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(/keep|review/i);
   });
 
   it('says which copy is newer', () => {
@@ -833,13 +874,16 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('offers only the server version: no keep-mine, no save', () => {
+  it('offers a local download and the server version, never an overwrite', () => {
     render(<CampaignSaveStatusCard />);
 
     expect(
       screen.getByRole('button', { name: 'Use Server Version' }),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    expect(
+      screen.getByRole('button', { name: 'Download Local Copy' }),
+    ).toBeEnabled();
     expect(
       screen.queryByTestId('campaign-save-now-btn'),
     ).not.toBeInTheDocument();
@@ -864,10 +908,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     render(<CampaignSaveStatusCard />);
     act(() => useCampaignPersistenceStore.getState().markDirty());
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Changes stay local and unsent',
-    );
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Saving is paused until you choose Use Server Version',
+      /saving is paused.*only in this browser/i,
     );
     expect(
       screen.getByRole('heading', { name: 'Campaign Save' }),
@@ -881,26 +922,201 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();
   });
 
-  it('changes nothing until the player clicks, and then takes the server version', async () => {
-    const take = jest
+  it('names conflicting payments even at the same version and does not claim the server moved on', () => {
+    const conflict = useCampaignPersistenceStore.getState().saveConflict!;
+    useCampaignPersistenceStore.setState({
+      saveConflict: {
+        ...conflict,
+        localBaseVersion: conflict.currentVersion,
+        conflictingFields: ['finances.transactions'],
+      },
+    });
+    useCampaignStore().setState({
+      campaign: {
+        ...server,
+        description: 'Unsaved deployment notes',
+        finances: {
+          ...server.finances,
+          transactions: server.finances.transactions.slice(0, 1),
+          balance: new Money(500000),
+        },
+      },
+    });
+    render(<CampaignSaveStatusCard />);
+    const detail = screen.getByTestId('campaign-pending-write-conflict');
+    expect(detail).toHaveTextContent(/saving is paused.*payment history/i);
+    expect(detail).not.toHaveTextContent(/moved on|nothing was sent/i);
+    expect(screen.getByText('500,000 C-bills')).toBeVisible();
+    expect(screen.getByText('380,000 C-bills')).toBeVisible();
+    expect(detail).toHaveTextContent(/this browser.*500,000 C-bills.*1 entry/i);
+    expect(detail).toHaveTextContent(
+      /server save.*380,000 C-bills.*2 entries/i,
+    );
+    expect(screen.getByText(/Unsaved deployment notes/)).not.toBeVisible();
+    fireEvent.click(screen.getByText('Compare Save Details'));
+    expect(screen.getByText(/Unsaved deployment notes/)).toBeVisible();
+    expect(detail).toHaveTextContent(server.description!);
+    expect(detail.textContent?.match(/version 9/g)).toHaveLength(1);
+    expect(
+      detail.textContent?.split(dateText(server.currentDate)),
+    ).toHaveLength(2);
+    expect(
+      detail.textContent?.split(new Date(server.updatedAt).toLocaleString()),
+    ).toHaveLength(2);
+  });
+
+  it('keeps the payment warning even when balances and entry counts are identical', () => {
+    const { saveConflict } = useCampaignPersistenceStore.getState();
+    if (!saveConflict) throw new Error('Expected a pending conflict');
+    useCampaignPersistenceStore.setState({
+      saveConflict: {
+        ...saveConflict,
+        conflictingFields: ['finances.transactions'],
+      },
+    });
+    render(<CampaignSaveStatusCard />);
+    expect(screen.getByRole('status')).toHaveTextContent(/payment history/i);
+    const detail = screen.getByTestId('campaign-pending-write-conflict');
+    expect(detail).toHaveTextContent(/both.*380,000 C-bills.*2 entries/i);
+    expect(detail.textContent?.match(/380,000 C-bills/g)).toHaveLength(1);
+  });
+
+  it('downloads the current local campaign without sending it, replacing it or exporting the server envelope', () => {
+    render(<CampaignSaveStatusCard />);
+    const next = { ...localCampaign, name: 'My unsaved campaign' };
+    act(() => useCampaignStore().setState({ campaign: next }));
+    const fetchMock = jest.spyOn(globalThis, 'fetch');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Download Local Copy' }),
+    );
+    expect(downloadTextFile).toHaveBeenCalledTimes(1);
+    const [file] = jest.mocked(downloadTextFile).mock.calls[0];
+    expect(file.filename).toMatch(/\.json$/);
+    expect(file.mimeType).toBe('application/json');
+    const body = JSON.parse(file.content);
+    expect(body).toMatchObject({
+      name: next.name,
+      id: next.id,
+      currentDate: next.currentDate.toISOString(),
+    });
+    expect(body).not.toHaveProperty('originDeviceId');
+    expect(body).not.toHaveProperty('signIn');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(useCampaignStore().getState().campaign).toBe(next);
+    expect(useCampaignPersistenceStore.getState().saveState).toBe('conflict');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps the local copy on a failed download, with an option to try again', () => {
+    jest.mocked(downloadTextFile).mockImplementationOnce(() => {
+      throw new Error('Unavailable');
+    });
+    render(<CampaignSaveStatusCard />);
+    const download = screen.getByRole('button', {
+      name: 'Download Local Copy',
+    });
+    fireEvent.click(download);
+    expect(screen.getByText(/could not download/i)).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent(/allow downloads/i);
+    expect(useCampaignPersistenceStore.getState().saveState).toBe('conflict');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry Download' }));
+    expect(downloadTextFile).toHaveBeenCalledTimes(2);
+    expect(
+      screen.queryByText(/could not download|downloaded|download complete/i),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Download Local Copy' }),
+    ).toBeEnabled();
+  });
+
+  it('keeps launch resync from bypassing the choice, even when the player cancels', async () => {
+    useCampaignPersistenceStore.getState().reportLaunchConflict({
+      code: 'STALE_REVISION',
+      reason: 'The campaign moved on',
+      activeHead: { branchId: 'main', revision: 7, effectiveGeneration: 1 },
+      resyncAction: 'resync-to-active-head',
+    });
+    render(<CampaignSaveStatusCard />);
+    expect(screen.queryByTestId('campaign-launch-resync-btn')).toBeNull();
+    expect(
+      screen.getByTestId('campaign-launch-conflict'),
+    ).not.toHaveTextContent(/resync to launch/i);
+    const choose = () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Use Server Version' }),
+      );
+    choose();
+    expect(
+      screen.getByRole('dialog', { name: 'Replace Local Changes?' }),
+    ).toHaveTextContent(/cannot be undone/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(useCampaignPersistenceStore.getState().saveState).toBe('conflict');
+    expect(useCampaignStore().getState().campaign?.currentDate).toEqual(
+      localCampaign.currentDate,
+    );
+    choose();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Replace Local Changes' }),
+      );
+    });
+    expect(useCampaignStore().getState().campaign?.currentDate).toEqual(
+      server.currentDate,
+    );
+    expect(useCampaignPersistenceStore.getState().saveState).toBe('saved');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('Server save loaded.');
+    expect(screen.getByRole('button', { name: 'Save Now' })).not.toHaveClass(
+      'bg-accent',
+    );
+    act(() => useCampaignPersistenceStore.getState().markDirty());
+    expect(screen.queryByText(/server save loaded/i)).toBeNull();
+  });
+
+  it('reports an error if opening the server copy fails and lets the player try again', async () => {
+    jest
       .spyOn(
         useCampaignPersistenceStore.getState(),
         'resolveConflictTakeServer',
       )
-      .mockResolvedValue(true);
+      .mockRejectedValueOnce(new Error('Could not load record'));
     render(<CampaignSaveStatusCard />);
-    expect(take).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Use Server Version' }));
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Replace Local Changes' }),
+      );
+    });
+    expect(screen.getByText(/could not open the server save/i)).toBeVisible();
+    expect(useCampaignPersistenceStore.getState().saveState).toBe('conflict');
+    expect(
+      screen.getByRole('button', { name: 'Use Server Version' }),
+    ).toBeEnabled();
+  });
+
+  it('closes the question if the copy the player was considering changes', () => {
+    render(<CampaignSaveStatusCard />);
+    fireEvent.click(screen.getByRole('button', { name: 'Use Server Version' }));
+    expect(screen.getByRole('dialog')).toBeVisible();
+    act(() => useCampaignPersistenceStore.getState().markDirty());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(useCampaignPersistenceStore.getState().saveState).toBe('conflict');
+  });
+
+  it('closes the question if a different server record arrives', () => {
+    render(<CampaignSaveStatusCard />);
+    fireEvent.click(screen.getByRole('button', { name: 'Use Server Version' }));
+    expect(screen.getByRole('dialog')).toBeVisible();
+    act(() =>
+      useCampaignPersistenceStore.setState({
+        conflictServerRecord: buildSerializedCampaign(server, 'device', 10),
+      }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(useCampaignStore().getState().campaign?.currentDate).toEqual(
       localCampaign.currentDate,
     );
-
-    await act(async () => {
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Use Server Version' }),
-      );
-    });
-
-    expect(take).toHaveBeenCalledTimes(1);
   });
 
   it('reads the local date live, so it stays true if the player keeps playing', () => {

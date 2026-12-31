@@ -8,12 +8,16 @@ import { useStore } from 'zustand';
 
 import type { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
-import { Notice, StatList, StatRow } from '@/components/ui';
+import { Disclosure, Notice, StatList, StatRow } from '@/components/ui';
 import { battlesOnlyHere } from '@/lib/campaign/battle/battlesOnlyHere';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { mergeBattleOutcomeState } from '@/stores/campaign/campaignBattleOutcomeState';
 import { deserializeCampaignRecord } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { formatCBills } from '@/types/campaign/Money';
+import { plural } from '@/utils/formatting/plural';
+
+import { PendingConflictActions } from './PendingConflictActions';
 
 type PersistenceState = ReturnType<typeof useCampaignPersistenceStore.getState>;
 type ServerRecord = PersistenceState['conflictServerRecord'];
@@ -33,10 +37,21 @@ function lastChangedText(own?: string, other?: string): string {
   return `, last changed ${new Date(time).toLocaleString()}${newer}`;
 }
 
+function paymentTotals(balance: number, entries: number): React.ReactElement {
+  return (
+    <>
+      <strong>{formatCBills(balance)}</strong>
+      <span className="text-text-theme-secondary">
+        {' '}
+        · {plural(entries, 'entry', 'entries')}
+      </span>
+    </>
+  );
+}
+
 /**
- * What the browser holds against what the server holds, for a reload that
- * found unsaved edits it must not push and must not throw away. The local copy
- * is read live, so it stays true if the player keeps playing before choosing.
+ * Only the save decision knows whether payments conflict. Display each copy’s
+ * stored balance and entry count, even when the two histories total the same.
  */
 export function PendingWriteConflictDetail({
   conflict,
@@ -49,20 +64,34 @@ export function PendingWriteConflictDetail({
 }): React.ReactElement {
   const local = useStore(useCampaignStore(), (s) => s.campaign);
   const server = serverRecord?.body;
-  if (readOnly) {
-    const here = campaignDateText(local?.currentDate);
-    const there = campaignDateText(server?.currentDate);
-    const localTime = lastChangedText(local?.updatedAt);
-    const serverTime = lastChangedText(server?.updatedAt);
-    const sameDates = here === there && localTime === serverTime;
-    const base = conflict.localBaseVersion;
-    const higher = base !== undefined && conflict.currentVersion > base;
-    return (
-      <div
-        data-testid="campaign-pending-write-conflict"
-        className="border-edge-box max-w-md border-y py-3"
-      >
-        <StatList className="text-sm tabular-nums">
+  const paymentConflict = conflict.conflictingFields.includes(
+    'finances.transactions',
+  );
+  const paymentWarning = 'Your payment history differs from the server save.';
+  const here = campaignDateText(local?.currentDate);
+  const there = campaignDateText(server?.currentDate);
+  const localTime = lastChangedText(
+    local?.updatedAt,
+    readOnly ? undefined : server?.updatedAt,
+  );
+  const serverTime = lastChangedText(
+    server?.updatedAt,
+    readOnly ? undefined : local?.updatedAt,
+  );
+  const sameDates = here === there && localTime === serverTime;
+  const base = conflict.localBaseVersion;
+  const higher = base !== undefined && conflict.currentVersion > base;
+  const differentNames =
+    !!server && !!local && server.id === local.id && server.name !== local.name;
+  const sameMetadata =
+    !readOnly &&
+    sameDates &&
+    base === conflict.currentVersion &&
+    !differentNames;
+  const details = (
+    <div className="space-y-2 text-sm [overflow-wrap:anywhere] tabular-nums">
+      {!sameMetadata && (
+        <StatList>
           <div data-testid="campaign-pending-write-local">
             <StatRow
               label="This Browser"
@@ -76,8 +105,13 @@ export function PendingWriteConflictDetail({
                 </>
               }
             />
+            {!readOnly && differentNames && (
+              <p>
+                Name in this browser · <strong>{local.name}</strong>
+              </p>
+            )}
             {!sameDates && (
-              <p className="text-text-theme-secondary text-sm">
+              <p className="text-text-theme-secondary">
                 Campaign date {here}
                 {localTime}
               </p>
@@ -96,53 +130,104 @@ export function PendingWriteConflictDetail({
                 </>
               }
             />
-            {server?.name &&
-              local &&
-              server.id === local.id &&
-              server.name !== local.name && (
-                <p className="mt-1 text-sm [overflow-wrap:anywhere]">
-                  Name on server · <strong>{server.name}</strong>
-                </p>
-              )}
+            {differentNames && (
+              <p>
+                Name on server · <strong>{server.name}</strong>
+              </p>
+            )}
             {!sameDates && (
-              <p className="text-text-theme-secondary text-sm">
+              <p className="text-text-theme-secondary">
                 Campaign date {there}
                 {serverTime}
               </p>
             )}
           </div>
         </StatList>
-        {sameDates && (
-          <p className="text-text-theme-secondary mt-2 text-sm">
-            Both show campaign date {here}
-            {localTime}.
-          </p>
+      )}
+      {sameDates && (
+        <p className="text-text-theme-secondary">
+          Both {sameMetadata && `use version ${base} and `}show campaign date{' '}
+          {here}
+          {localTime}.
+        </p>
+      )}
+      {!readOnly &&
+        local &&
+        server &&
+        local.description !== server.description && (
+          <>
+            <p>
+              <strong>Browser notes</strong> · {local.description || 'None'}
+            </p>
+            <p>
+              <strong>Server notes</strong> · {server.description || 'None'}
+            </p>
+          </>
         )}
+    </div>
+  );
+  if (readOnly) {
+    return (
+      <div
+        data-testid="campaign-pending-write-conflict"
+        className="border-edge-box max-w-md border-y py-3"
+      >
+        {paymentConflict && <p className="mb-2 text-sm">{paymentWarning}</p>}
+        {details}
       </div>
     );
   }
+
+  const browserFunds = local?.finances;
+  const serverFunds = server?.finances;
   return (
-    <Notice data-testid="campaign-pending-write-conflict">
-      <p>
-        Unsaved changes from your last session were not saved, and the server
-        has moved on since. Nothing was sent and nothing was replaced.
+    <div
+      data-testid="campaign-pending-write-conflict"
+      className="space-y-2 text-sm"
+    >
+      <p role="status">
+        <strong>Saving is paused.</strong>{' '}
+        {paymentConflict
+          ? paymentWarning
+          : 'Your edits are only in this browser.'}
       </p>
-      <p data-testid="campaign-pending-write-local">
-        This browser: campaign date {campaignDateText(local?.currentDate)},
-        built on version {conflict.localBaseVersion ?? 'unknown'}
-        {lastChangedText(local?.updatedAt, server?.updatedAt)}.
-      </p>
-      <p data-testid="campaign-pending-write-server">
-        The server: campaign date {campaignDateText(server?.currentDate)}, at
-        version {conflict.currentVersion}
-        {lastChangedText(server?.updatedAt, local?.updatedAt)}.
-      </p>
-      <p>
-        Your changes stay in this window until you choose. Using the
-        server&apos;s version discards them for good, except battle results it
-        can still take.
-      </p>
-    </Notice>
+      {paymentConflict && browserFunds && serverFunds && (
+        <StatList className="tabular-nums">
+          {browserFunds.balance.amount === serverFunds.balance &&
+          browserFunds.transactions.length ===
+            serverFunds.transactions.length ? (
+            <StatRow
+              label="Both Copies"
+              mono={false}
+              value={paymentTotals(
+                serverFunds.balance,
+                serverFunds.transactions.length,
+              )}
+            />
+          ) : (
+            <>
+              <StatRow
+                label="This Browser"
+                mono={false}
+                value={paymentTotals(
+                  browserFunds.balance.amount,
+                  browserFunds.transactions.length,
+                )}
+              />
+              <StatRow
+                label="Server Save"
+                mono={false}
+                value={paymentTotals(
+                  serverFunds.balance,
+                  serverFunds.transactions.length,
+                )}
+              />
+            </>
+          )}
+        </StatList>
+      )}
+      <Disclosure title="Compare Save Details">{details}</Disclosure>
+    </div>
   );
 }
 
@@ -153,12 +238,15 @@ const resultsOf = (count: number): string =>
  * Which copy has battle results the other lacks, and what Use Server Version
  * does with the ones only this browser has.
  */
-export function ConflictBattles({
+export function ConflictResolution({
   serverRecord,
   readOnly,
+  onServerLoaded,
 }: {
   readOnly: boolean;
   serverRecord: NonNullable<ServerRecord>;
+  /** Only a writable held conflict offers a download and confirmation. */
+  onServerLoaded?: () => void;
 }): React.ReactElement | null {
   const store = useCampaignStore();
   const campaign = useStore(store, (s) => s.campaign);
@@ -185,7 +273,7 @@ export function ConflictBattles({
         <Notice tone="info" data-testid="campaign-conflict-kept-battles">
           Only this browser has {resultsOf(kept.length)}.
           {!readOnly &&
-            ` Use Server Version keeps ${kept.length === 1 ? 'it' : 'them'}, to be reviewed and applied again on that version. It discards your other local changes.`}
+            ` Use Server Version keeps ${kept.length === 1 ? 'it' : 'them'} for review.`}
         </Notice>
       )}
       {lost.length > 0 && (
@@ -202,6 +290,13 @@ export function ConflictBattles({
           Only the server&apos;s version has {resultsOf(onlyThere)}.
           {!readOnly && ' Use Server Version brings them here.'}
         </Notice>
+      )}
+      {onServerLoaded && (
+        <PendingConflictActions
+          kept={kept.length}
+          lost={lost.length}
+          onServerLoaded={onServerLoaded}
+        />
       )}
     </>
   );

@@ -245,6 +245,8 @@ export function withWriteEvidence(
 export type PendingWriteConflictCause =
   /** The copy cannot prove which server instance it was built on. */
   | 'instance-unproven'
+  /** The local copy would omit or rewrite a payment the server already holds. */
+  | 'ledger-diverged'
   /** Another writer, a rollback or a restore moved the row. */
   | 'version-moved';
 
@@ -284,6 +286,8 @@ export interface IPendingWriteDecisionInput {
   /** An earlier document may have edited before adopting a token, leaving
    * the old marker intact. Check the copy only after proving our own write. */
   readonly localCopyMatchesFlush: () => boolean;
+  /** Lazy: only check the stored payment history before keeping unsaved edits. */
+  readonly localLedgerMatches: () => boolean;
 }
 
 /** The section 3 decision table, in order. */
@@ -329,15 +333,24 @@ export function decidePendingWrite(
   );
   const digest = possible.length > 0 ? input.digestOf() : undefined;
   const landed = possible.find((sent) => sent.digest === digest);
-  if (landed !== undefined) {
-    return marker.editSeq === landed.editSeq &&
-      !input.editedBeforeLoad &&
-      input.localCopyMatchesFlush()
-      ? { kind: 'adopt-flushed' }
-      : { kind: 'keep-local', viaFlush: true };
+  if (
+    landed &&
+    marker.editSeq === landed.editSeq &&
+    !input.editedBeforeLoad &&
+    input.localCopyMatchesFlush()
+  ) {
+    return { kind: 'adopt-flushed' };
   }
-  if (record.version === marker.baseVersion) {
-    return { kind: 'keep-local', viaFlush: false };
+  if (landed || record.version === marker.baseVersion) {
+    // A previous browser may have undone a trade after losing its answer,
+    // even if it then adopted the version of the server's accepted trade.
+    return input.localLedgerMatches()
+      ? { kind: 'keep-local', viaFlush: landed !== undefined }
+      : {
+          kind: 'conflict',
+          cause: 'ledger-diverged',
+          localBaseVersion: marker.baseVersion,
+        };
   }
   return {
     kind: 'conflict',

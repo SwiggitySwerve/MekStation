@@ -352,7 +352,9 @@ export function reduceCampaignSaveState(
         ...conflictPosture(event.record, {
           reason: PENDING_WRITE_CONFLICT_REASON,
           recoveryAction: 'resync-to-active-head',
-          conflictingFields: [],
+          conflictingFields: event.ledgerDiverged
+            ? ['finances.transactions']
+            : [],
           currentVersion: event.record.version,
           localBaseVersion: event.localBaseVersion,
         }),

@@ -92,9 +92,10 @@ version, journal revision, or replay fence.
   reducer field no-op, this preserves state identity and notifies no subscribers.
 - **Take-server without conflictServerRecord:** returns false without fetching
   or dispatching, including launch-only conflicts. A launch resync goes through
-  `resyncToServer`: it takes a held record the same way, otherwise saves unsaved
-  edits and then runs `loadCampaign`. It returns false, loading nothing, while
-  edits stay unsaved. It does not clear the launch conflict or read the launch
+  `resyncToServer`. It refuses to replace a pending local copy, even when the
+  server has the same version. For other conflicts it takes the held record.
+  Without a conflict it saves unsaved edits first, then runs `loadCampaign`.
+  It returns false without loading while edits stay unsaved. It does not clear the launch conflict or read the launch
   head; the card clears the banner when it returns true.
 - **Pending-write marker:** `useCampaignStore.pendingWrite` is not reducer
   state. A subscriber on the persistence store derives it in the same task as
@@ -117,9 +118,22 @@ version, journal revision, or replay fence.
   save, the last discard-time flush, and in `earlier` the writes against the
   same base that those replaced (the first 16 and last 16). A server row one
   version past the base with the digest of any of them is this browser's own
-  write and never a conflict: `runLoad` keeps the local copy at that row, and
-  a save refused by it adopts the row the same way (`pending-write-adopted`)
-  and writes once more. The evidence is dropped when the base moves.
+  write. Before adopting that row as the base of further edits, both a load
+  and a refused save check the payment history below. When it agrees, the
+  local copy stays and the save can run again at the new version. The
+  evidence is dropped when the base moves.
+- **A local copy missing a payment.** In a solo campaign, every saved entry
+  must still have its original position, ID, type and exact amount. The
+  [same check](../../../packages/play/src/lib/campaign/finances/savedLedger.ts)
+  applies to a server save, a reload and the return from a hidden tab.
+  Even the same version can hold different payments if an earlier app
+  undid a trade after losing the answer. Check a reloaded copy with a
+  matching key even if that app cleared the pending marker. Keep it in conflict
+  until the player chooses the server save. No automatic retry or launch
+  resync may replace it. The player can download their current campaign,
+  roster and local battle results as reference JSON. The file has no
+  server credentials or version envelope and cannot be imported. A new
+  edit or a different server record cancels the replacement confirmation.
 - **Save Now on a clean copy.** Keep the request in this visit until an
   acknowledgement or the first edit. That edit records the request with the
   pending copy. A clean request alone creates no stored claim or extra save.

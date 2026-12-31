@@ -139,6 +139,13 @@ test('a save in one window shows in the other, and unsaved work is kept', async 
   });
   expect(await campaignDateText(first)).toBe(own);
   await first.getByTestId('campaign-conflict-take-server-btn').click();
+  await first
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Cancel' })
+    .click();
+  expect(await campaignDateText(first)).toBe(own);
+  await first.getByTestId('campaign-conflict-take-server-btn').click();
+  await first.getByTestId('campaign-conflict-confirm-server-btn').click();
   await expect.poll(() => campaignDateText(first)).toBe(theirs);
 });
 

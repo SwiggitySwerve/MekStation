@@ -607,6 +607,7 @@ test.describe('organic campaign contract acceptance', () => {
         expect(await server()).toEqual(moved);
 
         await page.getByRole('button', { name: 'Use Server Version' }).click();
+        await page.getByTestId('campaign-conflict-confirm-server-btn').click();
         await expect.poll(() => campaignDateText(page)).toBe(serverDate);
         await expect(kept).toBeHidden();
         await expect

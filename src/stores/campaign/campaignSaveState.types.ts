@@ -175,6 +175,7 @@ export type CampaignSaveEvent =
       type: 'pending-write-conflicted';
       record: SerializedCampaign;
       localBaseVersion: number;
+      ledgerDiverged?: boolean;
     }
   | { type: 'edited'; liveCampaignId: string | null }
   | { type: 'launch-conflict-reported'; conflict: ICampaignLaunchConflict }

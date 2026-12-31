@@ -24,6 +24,7 @@ import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthor
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { LIFECYCLE_UNSUPPORTED_CODE } from '@/lib/campaign/persistence/lifecycleReaderGate';
+import { makeRosterPilot } from '@/lib/campaign/processors/__tests__/rosterPilot.test-helpers';
 import { CAMPAIGN_DAMAGED_HEADER } from '@/types/campaign/CampaignRepair';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
@@ -32,11 +33,13 @@ import { useCampaignDamageStore } from '../campaignRepair';
 import {
   AUTO_SAVE_DEBOUNCE_MS,
   CAMPAIGN_BLOCKED,
+  getLocalConflictBackup,
   useCampaignPersistenceStore,
   __resetCampaignPersistenceCoordinationForTests,
 } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import {
+  jsonResponse,
   type MarkedStubCampaignStore,
   registerMarkedStubCampaignStore,
 } from './stubCampaignStore.test-helpers';
@@ -142,6 +145,16 @@ describe('a reloaded document that owes the server edits', () => {
 
   function pagehide(): void {
     persistence().flushPendingMutations();
+  }
+
+  /** The next save finds this earlier write already at the server. */
+  function answerConflict(accepted: SerializedCampaign): void {
+    jest
+      .mocked(globalThis.fetch)
+      .mockImplementationOnce(async (_url, init = {}) => {
+        requests.push({ method: init.method ?? 'GET', init });
+        return jsonResponse(409, accepted);
+      });
   }
 
   async function tickDebounce(): Promise<void> {
@@ -444,6 +457,48 @@ describe('a reloaded document that owes the server edits', () => {
   });
 
   describe('our flush landed', () => {
+    it.each(['reload', 'tab return', '409'])(
+      'saves a later local payment and name at the acknowledged version (%s)',
+      async (via) => {
+        editInOldDocument();
+        pagehide();
+        server.record = landed(puts()[0]);
+        const { transactions, balance } = local.finances;
+        const expense = { ...transactions[1], id: 'next-expense' };
+        store.getState().updateCampaign({
+          name: 'Later local edit',
+          finances: {
+            transactions: [...transactions, expense],
+            balance: balance.subtract(expense.amount),
+          },
+        });
+        persistence().markDirty();
+        if (via === 'reload') {
+          reloadDocument();
+          await expect(persistence().loadCampaign(local.id)).resolves.toBe(
+            true,
+          );
+          await tickDebounce();
+        } else if (via === 'tab return') {
+          persistence().reconcileAfterDiscardFlush();
+          await jest.advanceTimersByTimeAsync(0);
+          await tickDebounce();
+        } else {
+          answerConflict(server.record);
+          await expect(persistence().saveCampaign()).resolves.toMatchObject({
+            status: 'saved',
+          });
+        }
+        expect(puts()).toHaveLength(via === '409' ? 3 : 2);
+        const { baseVersion, envelope } = putBody(puts().length - 1);
+        expect(baseVersion).toBe(BASE + 1);
+        expect(envelope.body.name).toBe('Later local edit');
+        expect(envelope.body.finances.transactions.map(({ id }) => id)).toEqual(
+          [...transactions.map(({ id }) => id), expense.id],
+        );
+      },
+    );
+
     it('keeps later roster edits when the campaign and the edit counter still match', async () => {
       editInOldDocument();
       useCampaignRosterStore.getState().initRoster(local.id);
@@ -604,6 +659,7 @@ describe('a reloaded document that owes the server edits', () => {
       serverVersion: number,
       /** PUTs the OLD document already sent; the new one must add none. */
       sentBeforeReload = 0,
+      conflictingFields: readonly string[] = [],
     ): Promise<void> {
       expect(store.getState().campaign).toBe(held);
       expect(switched).toHaveLength(0);
@@ -612,6 +668,7 @@ describe('a reloaded document that owes the server edits', () => {
         dirty: true,
         saveConflict: {
           reason: 'local-edits-predate-server',
+          conflictingFields,
           localBaseVersion: BASE,
           currentVersion: serverVersion,
         },
@@ -631,6 +688,177 @@ describe('a reloaded document that owes the server edits', () => {
         baseVersion: BASE,
       });
     }
+
+    /** Older clients undid a payment after the server had already stored it. */
+    function undoLastPayment(): ICampaign {
+      const { transactions, balance } = local.finances;
+      store.getState().updateCampaign({
+        name: 'Edited after the lost answer',
+        finances: {
+          transactions: transactions.slice(0, -1),
+          balance: balance.add(transactions[1].amount),
+        },
+      });
+      persistence().markDirty();
+      return store.getState().campaign!;
+    }
+
+    it('offers recovery for a cached payment rollback even when the old client left no marker', async () => {
+      editInOldDocument();
+      const held = undoLastPayment();
+      reloadDocument();
+      store.getState().setPendingWrite(null);
+      expect(marker()).toBeNull();
+
+      await expect(persistence().loadCampaign(local.id)).resolves.toBe(false);
+      expect(store.getState().campaign).toBe(held);
+      expect(persistence()).toMatchObject({
+        dirty: true,
+        saveState: 'conflict',
+        saveConflict: {
+          conflictingFields: ['finances.transactions'],
+          currentVersion: BASE,
+          localBaseVersion: BASE,
+        },
+      });
+      expect(getLocalConflictBackup()?.name).toBe(held.name);
+      await tickDebounce();
+      expect(puts()).toHaveLength(0);
+      await expect(persistence().resolveConflictTakeServer()).resolves.toBe(
+        true,
+      );
+      expect(store.getState().campaign?.finances).toEqual(remote.finances);
+    });
+
+    it.each(['same version', 'own write landed'])(
+      'holds a copy missing a saved payment until the player chooses (%s)',
+      async (state) => {
+        editInOldDocument();
+        if (state === 'own write landed') {
+          pagehide();
+          server.record = landed(puts()[0]);
+        }
+        const held = undoLastPayment();
+        const sent = puts().length;
+        reloadDocument();
+
+        await expect(persistence().loadCampaign(local.id)).resolves.toBe(false);
+        await expectHeldConflict(held, server.record!.version, sent, [
+          'finances.transactions',
+        ]);
+        await expect(persistence().saveCampaign()).resolves.toMatchObject({
+          status: 'conflict',
+        });
+        pagehide();
+        expect(puts()).toHaveLength(sent);
+
+        // A launch resync does not mean the player chose the server copy.
+        await expect(persistence().resyncToServer()).resolves.toBe(false);
+        expect(store.getState().campaign).toBe(held);
+        expect(getLocalConflictBackup()?.name).toBe(held.name);
+        expect(puts()).toHaveLength(sent);
+
+        await expect(persistence().resolveConflictTakeServer()).resolves.toBe(
+          true,
+        );
+        expect(store.getState().campaign?.finances).toEqual(remote.finances);
+        expect(marker()).toBeNull();
+        store.getState().updateCampaign({ name: 'After recovery' });
+        persistence().markDirty();
+        await expect(persistence().saveCampaign()).resolves.toMatchObject({
+          status: 'saved',
+        });
+        expect(putBody(sent).envelope.body.finances).toEqual(
+          server.record!.body.finances,
+        );
+      },
+    );
+
+    it('backs up the held campaign with local battles and roster, without device or authority data', async () => {
+      editInOldDocument();
+      const held = undoLastPayment();
+      reloadDocument();
+      await expect(persistence().loadCampaign(local.id)).resolves.toBe(false);
+
+      store.getState().updateCampaign({ name: 'Renamed while held' });
+      const roster = useCampaignRosterStore.getState();
+      const pilot = makeRosterPilot('local-pilot', { xp: 42 });
+      roster.initRoster(local.id);
+      roster.addPilot(pilot);
+      roster.addUnit({
+        unitId: 'local-unit',
+        unitName: 'Atlas',
+        chassisVariant: 'AS7-D',
+        pilotId: pilot.pilotId,
+        readiness: 'Ready',
+      });
+      store.setState((state) => ({
+        ...state,
+        processedBattleIds: ['local-battle'],
+      }));
+      const backup = getLocalConflictBackup();
+      expect(backup).toMatchObject({
+        id: held.id,
+        name: 'Renamed while held',
+        finances: row(held, BASE).body.finances,
+        processedBattleIds: ['local-battle'],
+        rosterProjection: {
+          campaignId: held.id,
+          pilots: [
+            {
+              pilotId: pilot.pilotId,
+              xp: 42,
+              hireDate: pilot.hireDate.toISOString(),
+            },
+          ],
+          units: [{ unitId: 'local-unit', pilotId: pilot.pilotId }],
+        },
+      });
+      for (const field of [
+        'originDeviceId',
+        'deviceId',
+        'instanceId',
+        'authority',
+        'sourceReplayFence',
+        'token',
+        'authToken',
+      ]) {
+        expect(backup).not.toHaveProperty(field);
+      }
+      expect(puts()).toHaveLength(0);
+      await expect(persistence().resolveConflictTakeServer()).resolves.toBe(
+        true,
+      );
+      expect(getLocalConflictBackup()).toBeNull();
+    });
+
+    it('holds a missing payment when a hidden tab returns to its own landed flush', async () => {
+      editInOldDocument();
+      pagehide();
+      server.record = landed(puts()[0]);
+      const held = undoLastPayment();
+
+      persistence().reconcileAfterDiscardFlush();
+      await jest.advanceTimersByTimeAsync(0);
+      await expectHeldConflict(held, BASE + 1, 1, ['finances.transactions']);
+    });
+
+    it('holds an earlier payment found in our own 409 row without resending the rollback', async () => {
+      editInOldDocument();
+      pagehide();
+      const accepted = landed(puts()[0]);
+      const held = undoLastPayment();
+      answerConflict(accepted);
+
+      await expect(persistence().saveCampaign()).resolves.toMatchObject({
+        status: 'conflict',
+      });
+      await expectHeldConflict(held, BASE + 1, 2, ['finances.transactions']);
+      await expect(persistence().saveCampaign()).resolves.toMatchObject({
+        status: 'conflict',
+      });
+      expect(puts()).toHaveLength(2);
+    });
 
     it.each([
       { savedAt: '1984-01-01T00:00:00.000Z' },

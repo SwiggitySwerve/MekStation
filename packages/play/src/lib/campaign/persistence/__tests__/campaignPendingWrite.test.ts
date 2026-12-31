@@ -46,6 +46,7 @@ function decide(
     cachedInstanceId: INSTANCE,
     editedBeforeLoad: false,
     localCopyMatchesFlush: () => true,
+    localLedgerMatches: () => true,
     ...overrides,
     digestOf,
     record: {
@@ -144,6 +145,22 @@ describe('decidePendingWrite', () => {
   });
 
   describe('anything else is a conflict: no push and no replace', () => {
+    it.each([
+      { version: 7, marker },
+      { version: 8, marker: { ...flushed, editSeq: 4 } },
+    ])(
+      'holds a local copy missing a saved payment at version $version',
+      (source) => {
+        expect(
+          decide({ ...source, localLedgerMatches: () => false }).decision,
+        ).toEqual({
+          kind: 'conflict',
+          cause: 'ledger-diverged',
+          localBaseVersion: 7,
+        });
+      },
+    );
+
     it('refuses a version that merely LOOKS like our flush (digest mismatch)', () => {
       const { decision } = decide({
         marker: flushed,
@@ -212,6 +229,32 @@ describe('decidePendingWrite', () => {
     const { digestOf } = decide({ marker: flushed, version: 7 });
     expect(digestOf).not.toHaveBeenCalled();
     expect(decide({ version: 8 }).digestOf).not.toHaveBeenCalled();
+  });
+
+  it('holds an earlier payment even when this browser sent the very first save', () => {
+    expect(
+      decide({
+        marker: {
+          ...marker,
+          baseVersion: 0,
+          save: { baseVersion: 0, editSeq: 2, digest: FLUSH_DIGEST },
+        },
+        cachedInstanceId: null,
+        version: 1,
+        localLedgerMatches: () => false,
+      }).decision,
+    ).toMatchObject({ kind: 'conflict', cause: 'ledger-diverged' });
+  });
+
+  it('compares ledgers only when the local copy could be sent', () => {
+    const localLedgerMatches = jest.fn(() => true);
+    decide({ marker: null, localLedgerMatches });
+    decide({ liveIsCoop: true, localLedgerMatches });
+    decide({ version: 8, localLedgerMatches });
+    decide({ marker: flushed, version: 8, localLedgerMatches });
+    expect(localLedgerMatches).not.toHaveBeenCalled();
+    decide({ localLedgerMatches });
+    expect(localLedgerMatches).toHaveBeenCalledTimes(1);
   });
 });
 

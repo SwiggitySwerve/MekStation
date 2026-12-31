@@ -2,7 +2,7 @@
 
 A campaign is one record that the page saves whole. Days, repairs and trades are worked out in the page. Before the [item route](../../../../../../src/pages/api/campaigns/%5Bid%5D.ts) stores a save, [`savedMoneyRefusal`](savedMoneyRefusal.ts) compares it with the stored record. A refusal answers 403 with code `MONEY_MISMATCH`, names the reason and stores nothing. A save built on an older version gets the ordinary conflict answer instead.
 
-- **Ledger.** The stored entries stay as they are and new ones follow. The balance is the stored one with the new entries applied.
+- **Ledger.** [Each stored entry](savedLedger.ts) keeps its position, ID, type and exact amount. New entries follow, and the balance is the stored one with those entries applied. Before sending unsaved edits, [the browser checks the same history](../persistence/campaignPendingWrite.ts). An older browser could undo a payment after losing its receipt, even when it knew the right version. In that case the player chooses whether to take the server copy. The local edits stay available until then.
 - **Purchase.** The unit was offered in the stored market and its price was paid, by the same `purchaseUnit` as in the page. A unit from the market without a payment is refused, unless the campaign gets units for free.
 - **Unit sale.** The unit was on the stored roster, has left it and brings no more than the design kept on the server is worth (`storedSalePrice`).
 - **Part sale.** It brings no more than the lots that left the stores.

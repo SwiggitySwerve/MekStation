@@ -26,6 +26,7 @@ import { withBattlesOnlyHere } from '@/lib/campaign/battle/battlesOnlyHere';
 import { heldCampaignHostFoldRevision } from '@/lib/campaign/coop/campaignHostFoldStore';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
+import { preservesSavedLedger } from '@/lib/campaign/finances/savedLedger';
 import {
   buildSerializedCampaign,
   deserializeCampaignBody,
@@ -238,8 +239,8 @@ interface CampaignPersistenceActions {
   resolveConflictTakeServer: () => Promise<boolean>;
   /**
    * Bring this campaign to the server's copy, with or without a save
-   * conflict. A held `conflictServerRecord` is taken exactly as
-   * `resolveConflictTakeServer` takes it. Otherwise unsaved edits are saved
+   * conflict. A pending local copy needs an explicit take-server decision.
+   * Other conflicts take the server record. Otherwise unsaved edits are saved
    * first and the record is then read through `loadCampaign`. Resolves
    * `false`, loading nothing, when there is no campaign id or the edits
    * are still unsaved.
@@ -1025,32 +1026,68 @@ function rollbackCoopCampaign(
   dispatchSaveEvent(set, { type: 'coop-rollback-settled' });
 }
 
-/**
- * A refused write's row can be an earlier write of ours whose answer never
- * arrived. When the marker proves it, adopt the row's version, leave the copy
- * dirty and return true; the caller writes again.
- */
-function adoptOwnRefusingRow(
-  set: PersistenceSet,
-  campaignId: string,
-  refusedBy: SerializedCampaign,
+/** A solo campaign can append to the saved ledger but cannot rewrite it. */
+function localLedgerMatches(
+  record: SerializedCampaign,
+  live: ICampaign | null,
 ): boolean {
-  const marker = readPendingWrite();
-  if (!marker || refusedBy.campaignId !== marker.campaignId) return false;
-  const record = migrateClientRecord(refusedBy);
+  return (
+    !!record.body.coopSession ||
+    (live?.id === record.campaignId &&
+      preservesSavedLedger(
+        record.body.finances.transactions,
+        live.finances.transactions,
+      ))
+  );
+}
+
+/** A load and a refused save must agree on which local changes may be kept. */
+function decideLocalCopy(
+  record: SerializedCampaign,
+  marker: IPendingWrite | null,
+  editedBeforeLoad: boolean,
+) {
   const live = readLiveCampaign();
-  const decision = decidePendingWrite({
+  return decidePendingWrite({
     marker,
     liveCampaignId: live?.id ?? null,
     liveIsCoop: isCoopCampaign(live),
     cachedInstanceId: readCachedCampaignKey()?.instanceId ?? null,
     record,
     digestOf: () => storedEnvelopeDigest(record),
-    // Never adopt as clean: the refused write is still owed.
-    editedBeforeLoad: true,
-    localCopyMatchesFlush: () => false,
+    editedBeforeLoad,
+    localLedgerMatches: () => localLedgerMatches(record, live),
+    localCopyMatchesFlush: () =>
+      live !== null &&
+      matchesFlushedCopy(
+        live,
+        readLiveRosterSnapshot(record.campaignId),
+        record.body,
+      ),
   });
-  if (decision.kind !== 'keep-local' || !decision.viaFlush) return false;
+}
+
+/** An earlier write may have landed even though its answer never arrived. */
+function adoptOwnRefusingRow(
+  set: PersistenceSet,
+  campaignId: string,
+  refusedBy: SerializedCampaign,
+): 'resend' | 'held' | 'unrelated' {
+  const marker = readPendingWrite();
+  if (!marker || refusedBy.campaignId !== marker.campaignId) return 'unrelated';
+  const record = migrateClientRecord(refusedBy);
+  // Never adopt as clean: the refused write is still owed.
+  const decision = decideLocalCopy(record, marker, true);
+  if (decision.kind === 'conflict' && decision.cause === 'ledger-diverged') {
+    dispatchSaveEvent(set, {
+      type: 'pending-write-conflicted',
+      record,
+      localBaseVersion: decision.localBaseVersion,
+      ledgerDiverged: true,
+    });
+    return 'held';
+  }
+  if (decision.kind !== 'keep-local' || !decision.viaFlush) return 'unrelated';
   // A flush against this base is decided too: it was this row or it lost.
   issuedFlush = null;
   writeCachedCampaignKey(record);
@@ -1061,7 +1098,7 @@ function adoptOwnRefusingRow(
     record,
     campaign: deserializeCampaignRecord(record),
   });
-  return true;
+  return 'resend';
 }
 
 /**
@@ -1322,12 +1359,15 @@ async function runSave(
       return attempt;
     }
 
-    if (
-      mayResend &&
-      generation === loadGeneration &&
-      adoptOwnRefusingRow(set, campaignId, attempt.conflictServerRecord)
-    ) {
-      return runSave(set, get, options, null, false);
+    if (mayResend && generation === loadGeneration) {
+      const decision = adoptOwnRefusingRow(
+        set,
+        campaignId,
+        attempt.conflictServerRecord,
+      );
+      if (decision === 'resend') return runSave(set, get, options, null, false);
+      if (decision === 'held')
+        return { ...attempt, conflict: get().saveConflict };
     }
 
     noteEditsRefused(campaignId);
@@ -1536,25 +1576,13 @@ async function runLoad(
     // such an edit: a matching key stamps the copy saved, a diverged key
     // replaces it whole.
     const marker = readPendingWrite();
-    const liveForPending = readLiveCampaign();
-    const pending = decidePendingWrite({
+    // An edit before the first read is not in the marker. Even a matching
+    // flush cannot prove that the campaign is now clean.
+    const pending = decideLocalCopy(
+      migrated,
       marker,
-      liveCampaignId: liveForPending?.id ?? null,
-      liveIsCoop: isCoopCampaign(liveForPending),
-      cachedInstanceId: readCachedCampaignKey()?.instanceId ?? null,
-      record: migrated,
-      digestOf: () => storedEnvelopeDigest(migrated),
-      // An edit this document made before its first read landed is not in
-      // the marker, so a flush that matches the marker alone must not clean.
-      editedBeforeLoad: get().dirty && get().baseVersion === 0,
-      localCopyMatchesFlush: () =>
-        liveForPending !== null &&
-        matchesFlushedCopy(
-          liveForPending,
-          readLiveRosterSnapshot(id),
-          migrated.body,
-        ),
-    });
+      get().dirty && get().baseVersion === 0,
+    );
     if (pending.kind === 'conflict') {
       // No push and no replace: the local copy stays visible and dirty, and
       // the cache key keeps naming the record the copy was built on.
@@ -1562,6 +1590,7 @@ async function runLoad(
         type: 'pending-write-conflicted',
         record: migrated,
         localBaseVersion: pending.localBaseVersion,
+        ledgerDiverged: pending.cause === 'ledger-diverged',
       });
       return false;
     }
@@ -1595,6 +1624,28 @@ async function runLoad(
       campaignCacheKeyOf(migrated),
     );
     const liveCampaign = readLiveCampaign();
+    // Older clients could undo a paid trade and clear the pending marker.
+    // Only a browser copy of this very row can be checked without a marker.
+    const reloadedHere =
+      !guard &&
+      !refresh &&
+      verdict.kind === 'usable' &&
+      liveCampaign?.id === id &&
+      readRehydratedCampaignId() === id;
+    if (
+      reloadedHere &&
+      !marker &&
+      !isCoopCampaign(liveCampaign) &&
+      !localLedgerMatches(migrated, liveCampaign)
+    ) {
+      dispatchSaveEvent(set, {
+        type: 'pending-write-conflicted',
+        record: migrated,
+        localBaseVersion: migrated.version,
+        ledgerDiverged: true,
+      });
+      return false;
+    }
     // A guest's copy never stands though its key matches: the host changes it.
     const cacheStands =
       verdict.kind === 'usable' &&
@@ -1942,6 +1993,15 @@ async function adoptFlushedRevision(
     // A guarded refresh that read before this adoption holds an older row:
     // a new generation stops it before its next write (CF14).
     loadGeneration += 1;
+    if (!localLedgerMatches(record, readLiveCampaign())) {
+      dispatchSaveEvent(set, {
+        type: 'pending-write-conflicted',
+        record,
+        localBaseVersion: flushed.baseVersion,
+        ledgerDiverged: true,
+      });
+      return false;
+    }
     applySavedRecord(set, record);
     // The flush still is not an acknowledgement. What is adopted is the
     // compare-and-swap token, NOT the claim that this client has nothing
@@ -2001,7 +2061,8 @@ function reconcileAfterDiscardFlushAction(
     clearAutoSaveTimer();
     const reconciliation = adoptFlushedRevision(set, flushed).then(
       (adopted) => {
-        if (flushed.isOpen()) armAutoSaveTimer(set, get);
+        if (flushed.isOpen() && !isPendingWriteConflict(get()))
+          armAutoSaveTimer(set, get);
         return adopted;
       },
     );
@@ -2123,12 +2184,33 @@ function heldBody(record: SerializedCampaign): SerializedCampaignBody | null {
     baseVersion !== record.version
   )
     return null;
+  return localCampaignBody(campaign, baseVersion);
+}
+
+function localCampaignBody(
+  campaign: ICampaign,
+  baseVersion: number,
+): SerializedCampaignBody {
   return buildSerializedCampaign(
     campaign,
     getDeviceId(),
     baseVersion,
     readLiveRosterSnapshot(campaign.id),
   ).body;
+}
+
+/** Only the held local copy. A backup never includes device or server authority. */
+export function getLocalConflictBackup(): SerializedCampaignBody | null {
+  const state = useCampaignPersistenceStore.getState();
+  if (!isPendingWriteConflict(state)) return null;
+  const here = openCampaignWithBattles();
+  if (
+    !here ||
+    here.id !== state.conflictServerRecord?.campaignId ||
+    here.coopSession?.mode === 'guest'
+  )
+    return null;
+  return localCampaignBody(here, state.baseVersion);
 }
 
 function resolveConflictTakeServerAction(
@@ -2170,6 +2252,8 @@ function resyncToServerAction(
   get: PersistenceGet,
 ): CampaignPersistenceStore['resyncToServer'] {
   return async () => {
+    // A launch resync is not the player's explicit choice to discard local edits.
+    if (isPendingWriteConflict(get())) return false;
     if (get().conflictServerRecord) {
       return get().resolveConflictTakeServer();
     }

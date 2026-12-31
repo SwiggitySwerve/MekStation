@@ -49,6 +49,7 @@ import {
   type Page,
   type Request,
 } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 import { isJsonRecord, putBaseVersion } from './helpers/browserWriteComparison';
 import {
@@ -439,6 +440,9 @@ test('S3: a stale tab reloads over a server that moved on, keeps its day, and as
   ).toBeHidden();
   // The local day stays visible, and the card names both sides.
   expect(await campaignDateText(page)).toBe(localDate);
+  await expect(page.getByTestId('campaign-pending-write-local')).toBeHidden();
+  await conflict.getByText('Compare Save Details').click();
+  await expect(page.getByTestId('campaign-pending-write-local')).toBeVisible();
   await expect(page.getByTestId('campaign-pending-write-local')).toContainText(
     `version ${before.version}`,
   );
@@ -462,10 +466,27 @@ test('S3: a stale tab reloads over a server that moved on, keeps its day, and as
   await expect(conflict).toBeVisible({ timeout: 20_000 });
   expect(await campaignDateText(page)).toBe(localDate);
 
+  // The download contains the held day, without writing either copy.
+  const downloading = page.waitForEvent('download');
+  await page.getByTestId('campaign-conflict-download-btn').click();
+  const file = await downloading;
+  const copy: unknown = JSON.parse(await readFile(await file.path(), 'utf8'));
+  expect(copy).toMatchObject({
+    id: campaignId,
+    currentDate: (await liveCampaign(page)).currentDate,
+  });
+  expect(copy).not.toHaveProperty('signIn');
+  expect(copy).not.toHaveProperty('originDeviceId');
+  expect(await serverRecord(request, campaignId)).toEqual(moved);
+  expect(puts).toHaveLength(0);
+
   // The explicit choice, and only then, discards the local day.
   await page.getByRole('button', { name: 'Use Server Version' }).click();
+  expect(await campaignDateText(page)).toBe(localDate);
+  await page.getByTestId('campaign-conflict-confirm-server-btn').click();
   await expect.poll(() => campaignDateText(page)).toBe(writerDate);
   await expect(conflict).toBeHidden();
+  await expect(page.getByText('Server save loaded.')).toBeVisible();
   await expect(
     page
       .getByTestId('campaign-save-status-card')
