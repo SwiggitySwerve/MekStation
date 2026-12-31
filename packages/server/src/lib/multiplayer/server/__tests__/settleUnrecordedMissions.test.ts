@@ -8,8 +8,13 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { createMocks } from 'node-mocks-http';
 import assert from 'node:assert/strict';
 
+import {
+  backUpThenDamage,
+  removeCampaignHistory,
+} from '@/__tests__/api/campaigns/campaignOpeningFixture';
 import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
 import campaignRoute from '@/pages/api/campaigns/[id]';
+import repairRoute from '@/pages/api/campaigns/[id]/repair';
 import matchRoute from '@/pages/api/multiplayer/matches/[id]';
 import {
   deleteCampaign,
@@ -328,6 +333,62 @@ describe('a new session after the server started again', () => {
     await matchRoute(req, res);
     return { status: res.statusCode, body: res._getJSONData() as unknown };
   };
+
+  it.each(['unreadable', 'incomplete', 'missing history'] as const)(
+    'lets the host end a room for repair when its save is %s and a result is waiting',
+    async (damage) => {
+      await finishCutShort('campaigns');
+      const { campaignId, matchId } = fixture.entry;
+      const backup =
+        damage === 'missing history'
+          ? removeCampaignHistory(campaignId)
+          : await backUpThenDamage(campaignId, nowIso());
+      if (damage === 'incomplete') {
+        main()
+          .prepare("UPDATE campaigns SET payload='{}' WHERE id=?")
+          .run(campaignId);
+      }
+      const original = () =>
+        main()
+          .prepare('SELECT payload FROM campaigns WHERE id=?')
+          .pluck()
+          .get(campaignId);
+      const damaged = original();
+      const repair = async () => {
+        const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+          method: 'POST',
+          query: { id: campaignId },
+          body: backup,
+        });
+        await repairRoute(req, res);
+        return {
+          status: res.statusCode,
+          id: (res._getJSONData() as { campaignId?: string }).campaignId,
+        };
+      };
+
+      expect((await repair()).status).toBe(409);
+      expect((await end()).status).toBe(200);
+      expect(await getCampaignHostRegistry().getOrCreate(matchId)).toBeNull();
+      const repaired = await repair();
+      expect(repaired.status).toBe(200);
+      expect(repaired.id).not.toBe(campaignId);
+      expect(readCampaign(repaired.id!).kind).toBe('ok');
+      expect(original()).toBe(damaged);
+      expect((await fixture.store.getMatchMeta(missionMatch)).status).toBe(
+        'completed',
+      );
+    },
+  );
+
+  it('does not retire a waiting result when the damaged save needs a newer version', async () => {
+    await finishCutShort('campaigns');
+    main()
+      .prepare("UPDATE campaigns SET schema_version=99, payload='{' WHERE id=?")
+      .run(fixture.entry.campaignId);
+    expect((await end()).status).toBe(409);
+    expect((await session()).coopSessionEndedAt).toBeUndefined();
+  });
 
   it('counts the battle that waits, then ends the old session', async () => {
     await finishCutShort('campaigns');

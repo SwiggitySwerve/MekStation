@@ -30,8 +30,13 @@ const HAS_ENDING_SQL = `
   SELECT 1 FROM mp_matches AS m WHERE m.match_id = ? AND ${hasGameEndedSql('m')}
 `;
 
+// Leave unreadable rows for the authority check. A damaged save can be
+// repaired after End, while one written by a newer version must still wait.
 const COUNTED_BATTLES_SQL = `
-  SELECT value FROM campaigns, json_each(campaigns.payload, '$.body.processedBattleIds')
+  SELECT value FROM campaigns, json_each(
+    CASE WHEN json_valid(campaigns.payload) THEN campaigns.payload END,
+    '$.body.processedBattleIds'
+  )
   WHERE campaigns.id = ?
 `;
 

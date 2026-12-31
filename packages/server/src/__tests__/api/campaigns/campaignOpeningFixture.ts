@@ -155,3 +155,16 @@ export async function backUpThenDamage(campaignId: string, madeAt: string) {
   db.prepare("update campaigns set payload='{' where id=?").run(campaignId);
   return { source: 'backup', version: stored.record.version };
 }
+
+/** The campaign record survives, but the log its marker names is incomplete. */
+export function removeCampaignHistory(campaignId: string) {
+  const db = getSQLiteService().getDatabase();
+  db.pragma('foreign_keys = OFF');
+  db.exec('DROP TRIGGER event_journal_events_no_delete');
+  db.prepare('DELETE FROM event_journal_events WHERE stream_id = ?').run(
+    campaignId,
+  );
+  const stored = readCampaign(campaignId);
+  if (stored.kind !== 'ok') throw new Error(stored.kind);
+  return { source: 'record', version: stored.record.version };
+}

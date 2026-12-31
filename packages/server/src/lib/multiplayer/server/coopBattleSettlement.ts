@@ -15,6 +15,8 @@ import type {
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { CAMPAIGN_AUTHORITY_BLOCKED_REASONS } from '@/lib/campaign/authority/campaignAuthorityMode';
+import { checkCampaign } from '@/lib/campaign/authority/campaignHealth';
 import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
 import {
   creditBattlePilots,
@@ -167,16 +169,22 @@ function waitingMissions(
 }
 
 /**
- * Whether no result can be taken from a mission: its signed record is damaged
- * (`readEffectiveCommittedEvents` refuses it) and no corrected one waits. Only
- * that verdict says so. A record or campaign that cannot be read now, or a
- * journal that disagrees with the match, leaves the mission waiting.
+ * A host must be able to end the session before repairing a damaged campaign.
+ * A damaged signed battle record also leaves nothing to count unless a
+ * corrected result waits. Keep the session for a newer save, a temporary
+ * read failure or a journal that disagrees with the match.
  */
 function hasNoUsableResult(
   store: IMatchStore,
   { matchId, campaignId }: IUnrecordedMission,
 ): boolean {
   try {
+    const { damage } = checkCampaign(campaignId);
+    if (damage)
+      return (
+        damage.damage === 'record' ||
+        damage.reason === CAMPAIGN_AUTHORITY_BLOCKED_REASONS.journalDamaged
+      );
     const { recheckMatchRecord } = store as Partial<
       Pick<DurableMatchStore, 'recheckMatchRecord'>
     >;

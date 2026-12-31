@@ -3,10 +3,20 @@
 Only one session may host a campaign. Repair waits for any start or active
 session to finish. Replacing a stored session gives a reconnect already
 rebuilding it priority. The host serializes closing with mission launch.
-Keep the session while a battle is running or its result still needs recording,
-even if its invitation expired. A retry counts the result and pilot experience
-once before allowing a replacement. Repair uses the last readable save and
-never tries to write battle results to a damaged campaign.
+Keep the session while a battle is running or a usable result still needs
+recording, even if its invitation expired. A retry counts the result and
+pilot experience once before allowing a replacement. A failed read, a
+newer save or a journal disagreement keeps the result waiting.
+
+The host may end a room when the campaign record or history is confirmed
+damaged. Repair uses the last readable save to make a new campaign. It
+leaves the damaged one and its battles intact. A damaged signed battle
+record without a corrected outcome also permits End. If restored before
+End, the result counts as usual. An ended room never settles it later.
+
+After a failed attachment, ask the server to close the room only if it is
+unused. The server checks connections, pending joins, guests, battles and
+the saved campaign before closing. An explicit End is a separate request.
 
 For a new room with durable storage, save `coopOpensWithSeat` on the match.
 Check the roster and the opening record before granting any rights. Bind the

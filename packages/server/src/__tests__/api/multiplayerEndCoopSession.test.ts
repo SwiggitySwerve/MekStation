@@ -53,7 +53,11 @@ import {
   replayed,
   storedRow,
 } from './campaigns/campaignJournalEffectsFixture';
-import { backUpThenDamage, gate } from './campaigns/campaignOpeningFixture';
+import {
+  backUpThenDamage,
+  gate,
+  removeCampaignHistory,
+} from './campaigns/campaignOpeningFixture';
 import { coopCreateBody } from './multiplayerCoopHosting.test-helpers';
 
 jest.mock('@/lib/multiplayer/server/auth', () => ({
@@ -240,19 +244,11 @@ describe('DELETE /api/multiplayer/matches/:id on a co-op campaign session', () =
   it('nobody goes on in a damaged campaign once it is repaired', async () => {
     const campaignId = await savedCampaign();
     const old = await hostSession(campaignId);
-    const db = getSQLiteService().getDatabase();
-    // The marker still names a log, and its only step is gone.
-    db.pragma('foreign_keys = OFF');
-    db.exec('DROP TRIGGER event_journal_events_no_delete');
-    db.prepare('DELETE FROM event_journal_events WHERE stream_id = ?').run(
-      campaignId,
-    );
-    const stored = readCampaign(campaignId);
-    if (stored.kind !== 'ok') throw new Error(stored.kind);
+    const record = removeCampaignHistory(campaignId);
     const repair = () =>
       call(repairHandler, 'POST', {
         id: campaignId,
-        body: { source: 'record', version: stored.record.version },
+        body: record,
       });
     expect((await repair()).status).toBe(409);
 
