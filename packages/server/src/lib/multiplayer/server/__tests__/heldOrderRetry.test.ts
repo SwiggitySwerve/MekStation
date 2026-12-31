@@ -11,6 +11,7 @@ import {
   foldCommittedEvents,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { GameEventType } from '@/types/gameplay';
+import { HEARTBEAT_TIMEOUT_MS } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
 import {
@@ -345,8 +346,8 @@ it('sends the order of a player who left before it could go out', async () => {
   const saved = await stored();
   expect(saved.length).toBeGreaterThan(before.length);
   expect(held()).toBe(true);
-  // While the sender is here, their client repeats the order.
-  expect(jest.getTimerCount()).toBe(0);
+  // While the sender is here, there is time for their client to repeat it.
+  expect(jest.getTimerCount()).toBe(1);
   battle.host.detachSocket(battle.sockets.get('host')!);
   await battle.host.whenIdle();
   await pass(20_000);
@@ -357,6 +358,115 @@ it('sends the order of a player who left before it could go out', async () => {
   expect(ids(live())).toEqual(ids(saved));
   for (const { id } of saved.slice(before.length))
     expect(deliveries(id)).toEqual({ host: 0, guest: 1, ally: 1, rival: 1 });
+});
+
+describe('the order of a player who stays connected', () => {
+  const ORDER = { intentId: 'mine' } as const;
+  const advance = () => battle.order('host', { kind: 'AdvancePhase' }, ORDER);
+
+  async function holdOrder() {
+    await open(true, true);
+    const before = await stored();
+    const offline = outage();
+    expect(refusals(await advance())).toHaveLength(1);
+    expect(held()).toBe(true);
+    const saved = await stored();
+    return { saved, added: saved.slice(before.length), offline };
+  }
+  const once = { host: 1, guest: 1, ally: 1, rival: 1 };
+
+  it('goes out without them once they were silent for a minute', async () => {
+    const { saved, added, offline } = await holdOrder();
+    offline.mockRestore();
+    await pass(HEARTBEAT_TIMEOUT_MS - 1);
+    expect(held()).toBe(true);
+    const from = battle.sockets.get('host')!.frames.length;
+    await pass(1);
+    expect(held()).toBe(false);
+    expect(jest.getTimerCount()).toBe(0);
+    expect(ids(live())).toEqual(ids(saved));
+    for (const { id } of added) expect(deliveries(id)).toEqual(once);
+    // Nobody asked, so nobody is answered. Later the sender is, once more.
+    expect(battle.sockets.get('host')!.kinds(from)).not.toContain('IntentAck');
+    expect(refusals(await advance())).toEqual([]);
+    expect(await stored()).toEqual(saved);
+    for (const { id } of added) expect(deliveries(id)).toEqual(once);
+  });
+
+  it('is tried again at the usual pauses after that', async () => {
+    const { added, offline } = await holdOrder();
+    await pass(HEARTBEAT_TIMEOUT_MS);
+    expect(held()).toBe(true);
+    expect(jest.getTimerCount()).toBe(1);
+    offline.mockRestore();
+    await pass(250);
+    expect(held()).toBe(false);
+    for (const { id } of added) expect(deliveries(id)).toEqual(once);
+  });
+
+  it('is not sent twice when their client repeats it in time', async () => {
+    const { saved, added, offline } = await holdOrder();
+    offline.mockRestore();
+    await pass(20_000);
+    expect(refusals(await advance())).toEqual([]);
+    expect(held()).toBe(false);
+    await pass(HEARTBEAT_TIMEOUT_MS);
+    expect(await stored()).toEqual(saved);
+    for (const { id } of added) expect(deliveries(id)).toEqual(once);
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('does not wait for a client that was not told to repeat it', async () => {
+    await open(true, true);
+    const before = await stored();
+    _setApplyCommittedForTests((session, events, deps) => {
+      const state = foldCommittedEvents(session, events, deps).getSession();
+      const wrong = {
+        ...state,
+        currentState: { ...state.currentState, turn: 99 },
+      };
+      return { getSession: () => wrong } as unknown as InteractiveSession;
+    });
+    const [answer] = await advance();
+    _setApplyCommittedForTests(null);
+    expect(answer).toMatchObject({ kind: 'Error', intentId: 'mine' });
+    expect(answer).not.toHaveProperty('recoveryAction');
+    expect(held()).toBe(true);
+    await retried(battle);
+    const events = await stored();
+    expect(ids(live())).toEqual(ids(events));
+    for (const { id } of events.slice(before.length))
+      expect(deliveries(id)).toEqual(once);
+  });
+
+  it('does not make a later step wait for them', async () => {
+    const { added, offline } = await holdOrder();
+    offline.mockRestore();
+    await battle.idle();
+    expect(jest.getTimerCount()).toBe(1);
+    await pass(250);
+    expect(held()).toBe(false);
+    for (const { id } of added) expect(deliveries(id)).toEqual(once);
+  });
+
+  it.each(['closeMatch', 'stopServing'] as const)(
+    'is not sent after %s',
+    async (stop) => {
+      const { saved, added, offline } = await holdOrder();
+      offline.mockRestore();
+      await battle.host[stop]();
+      expect(jest.getTimerCount()).toBe(0);
+      await pass(2 * HEARTBEAT_TIMEOUT_MS);
+      for (const { id } of added)
+        expect(deliveries(id)).toEqual({
+          host: 0,
+          guest: 0,
+          ally: 0,
+          rival: 0,
+        });
+      expect(await stored()).toEqual(saved);
+    },
+  );
 });
 
 it("sends a handover that was held within another player's order", async () => {

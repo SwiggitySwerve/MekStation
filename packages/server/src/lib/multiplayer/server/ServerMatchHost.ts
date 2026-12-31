@@ -128,6 +128,7 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 import {
+  HEARTBEAT_TIMEOUT_MS,
   type IErrorCode,
   type IIntent,
   type IEventMessage,
@@ -140,6 +141,8 @@ import {
   GIVES_UP,
   nowIso,
   RECONNECTING_MS,
+  RETRY_COMMITTED_ORDER,
+  RETRY_PENDING_ADMISSION,
 } from '@/types/multiplayer/Protocol';
 import { itemAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
@@ -243,6 +246,22 @@ import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorizatio
 
 /** In `lostConnections`: whoever has not joined yet; no player id is empty. */
 const NOBODY_YET = '';
+
+/**
+ * Whether the answer has the client repeat this very order by itself. It also
+ * holds the errors of the server's own orders, which no client repeats.
+ */
+const toldToRepeat = (
+  answer: readonly IServerMessage[],
+  orderId: string,
+): boolean =>
+  answer.some(
+    (message) =>
+      message.kind === 'Error' &&
+      message.intentId === orderId &&
+      (message.recoveryAction === RETRY_COMMITTED_ORDER ||
+        message.recoveryAction === RETRY_PENDING_ADMISSION),
+  );
 
 export class ServerMatchHost {
   private readonly viewerResolver: AuthorizedViewerResolver;
@@ -2023,19 +2042,25 @@ export class ServerMatchHost {
    * A step that failed may have left events unsent, and one that answered
    * normally may have left a held order. Either way the server tries again by
    * itself (`sendUnsentLater`), so no battle waits for somebody's next order.
-   * Only the step of the held order itself leaves that to its sender, whose
-   * client repeats it with each heartbeat; any step after it does not.
+   * A sender whose client was told to repeat the held order has time for that,
+   * as long as a silent connection is kept (`isRepeated`). No other step waits.
    */
   private intentChain: Promise<unknown> = Promise.resolve();
 
-  private queueCommand<T>(run: () => Promise<T>, orderId?: string): Promise<T> {
+  private queueCommand<T>(
+    run: () => Promise<T>,
+    isRepeated?: (answer: T, heldId: string) => boolean,
+  ): Promise<T> {
     const queued = this.intentChain.then(run, run);
     this.intentChain = queued.then(
-      () => {
+      (answer) => {
         // Its sender's repeat or a rewind has ended it, not a retry.
         if (this.claimEndOfHalt()) this.broadcastPauseState();
         const held = this.pendingJournalCommandId;
-        if (held !== undefined && held !== orderId) this.sendUnsentLater();
+        if (held !== undefined)
+          this.sendUnsentLater(
+            isRepeated?.(answer, held) ? HEARTBEAT_TIMEOUT_MS : 0,
+          );
       },
       () => this.sendUnsentLater(),
     );
@@ -2109,16 +2134,24 @@ export class ServerMatchHost {
 
   private unsentRetry?: ReturnType<typeof setTimeout>;
   private unsentAttempts = 0;
+  /** The timer that runs still leaves the order to its sender. */
+  private leftToSender = false;
 
   /**
    * A command that failed may have saved events it could not send, for want of
    * a read. The next order would send them; this does not wait for one. The
-   * pause doubles with each failure, up to ten seconds.
+   * pause doubles with each failure, up to ten seconds. A time left to the
+   * sender counts as no failure, and ends as soon as anything else asks.
    */
-  private sendUnsentLater(): void {
-    if (this.closed || this.unsentRetry !== undefined) return;
-    const pause = Math.min(250 * 2 ** this.unsentAttempts, 10_000);
-    this.unsentAttempts += 1;
+  private sendUnsentLater(forSender = 0): void {
+    if (this.closed) return;
+    if (this.unsentRetry !== undefined) {
+      if (forSender > 0 || !this.leftToSender) return;
+      clearTimeout(this.unsentRetry);
+    }
+    this.leftToSender = forSender > 0;
+    const pause = forSender || Math.min(250 * 2 ** this.unsentAttempts, 10_000);
+    if (!this.leftToSender) this.unsentAttempts += 1;
     this.unsentRetry = setTimeout(() => {
       this.unsentRetry = undefined;
       void this.queueCommand(this.sendUnsent).catch((error) => {
@@ -2239,69 +2272,73 @@ export class ServerMatchHost {
       source === 'socket' ||
       (connectionKey !== undefined &&
         this.intentConnections.has(connectionKey));
-    return this.queueCommand(async () => {
-      // An order can wait behind another command while its seat moves.
-      // A lost socket alone leaves that device's session valid.
-      if (sessionCurrent && !sessionCurrent()) return [];
-      await this.retryPendingRewindRebuild();
-      // A recovered order may start an automated activation even when the
-      // arriving command will be refused for naming the previous view.
-      if (await this.retryPendingPublication(envelope.intentId))
-        await this.driveOpponent();
-      // An order from the player's own connection says that they are back.
-      if (
-        verifiedPrincipalId === undefined ||
-        verifiedPrincipalId === envelope.playerId
-      )
-        await this.noteHere(envelope.playerId, true);
-      const waitsWithoutTime = this.unitControl.waitsWithoutTime();
-      // A takeover the store refused is tried again before the next order.
-      // So is a decision, unless this order is one: it is counted by itself.
-      if (this.unitControl.unattendedSlots().length > 0)
-        await (isAwayIntent(envelope.intent) || !this.isPaused
-          ? this.settleUnitControl()
-          : this.presenceChanged());
-      const messages = await handleIntentWithContext(
-        {
-          ...buildIntentContext(this.internals(false, connectionKey)),
-          privateHead: fromSocket,
-          viewerHead:
-            fromSocket || envelope.expectedHead !== undefined
-              ? this.viewerHead(envelope.playerId)
-              : undefined,
-        },
-        envelope,
-        connectionKey,
-        verifiedPrincipalId,
-      );
-      if (
-        messages.some((message) => message.kind === 'Error') ||
-        // A seat handed to the computer mid-battle may already be due to act.
-        !messages.some(
-          (message) =>
-            message.kind === 'Event' || message.kind === 'LobbyUpdated',
+    return this.queueCommand(
+      async () => {
+        // An order can wait behind another command while its seat moves.
+        // A lost socket alone leaves that device's session valid.
+        if (sessionCurrent && !sessionCurrent()) return [];
+        await this.retryPendingRewindRebuild();
+        // A recovered order may start an automated activation even when the
+        // arriving command will be refused for naming the previous view.
+        if (await this.retryPendingPublication(envelope.intentId))
+          await this.driveOpponent();
+        // An order from the player's own connection says that they are back.
+        if (
+          verifiedPrincipalId === undefined ||
+          verifiedPrincipalId === envelope.playerId
         )
-      )
-        return messages;
-      await this.restartChangedStreams();
-      this.acknowledgeOrder(envelope, messages, connectionKey);
-      // The order may have opened the phase in which units change hands, and
-      // so may the opponent's reply.
-      const answered = [...messages, ...(await this.settleUnitControl())];
-      // A launch can leave a player away for whom nobody waits yet.
-      if (messages.some((message) => message.kind === 'LobbyUpdated'))
-        await this.startMissingReconnectTimes();
-      answered.push(
-        ...(await this.driveOpponent()),
-        ...(await this.settleUnitControl()),
-      );
-      // The order may have ended the battle while it waited for somebody.
-      const { status } = this.session.getSession().currentState;
-      if (this.isPaused && (waitsWithoutTime || status !== GameStatus.Active))
-        await this.refreshWait();
-      this.compareWithRecord();
-      return answered;
-    }, envelope.intentId);
+          await this.noteHere(envelope.playerId, true);
+        const waitsWithoutTime = this.unitControl.waitsWithoutTime();
+        // A takeover the store refused is tried again before the next order.
+        // So is a decision, unless this order is one: it is counted by itself.
+        if (this.unitControl.unattendedSlots().length > 0)
+          await (isAwayIntent(envelope.intent) || !this.isPaused
+            ? this.settleUnitControl()
+            : this.presenceChanged());
+        const messages = await handleIntentWithContext(
+          {
+            ...buildIntentContext(this.internals(false, connectionKey)),
+            privateHead: fromSocket,
+            viewerHead:
+              fromSocket || envelope.expectedHead !== undefined
+                ? this.viewerHead(envelope.playerId)
+                : undefined,
+          },
+          envelope,
+          connectionKey,
+          verifiedPrincipalId,
+        );
+        if (
+          messages.some((message) => message.kind === 'Error') ||
+          // A seat handed to the computer mid-battle may already be due to act.
+          !messages.some(
+            (message) =>
+              message.kind === 'Event' || message.kind === 'LobbyUpdated',
+          )
+        )
+          return messages;
+        await this.restartChangedStreams();
+        this.acknowledgeOrder(envelope, messages, connectionKey);
+        // The order may have opened the phase in which units change hands, and
+        // so may the opponent's reply.
+        const answered = [...messages, ...(await this.settleUnitControl())];
+        // A launch can leave a player away for whom nobody waits yet.
+        if (messages.some((message) => message.kind === 'LobbyUpdated'))
+          await this.startMissingReconnectTimes();
+        answered.push(
+          ...(await this.driveOpponent()),
+          ...(await this.settleUnitControl()),
+        );
+        // The order may have ended the battle while it waited for somebody.
+        const { status } = this.session.getSession().currentState;
+        if (this.isPaused && (waitsWithoutTime || status !== GameStatus.Active))
+          await this.refreshWait();
+        this.compareWithRecord();
+        return answered;
+      },
+      (answer, heldId) =>
+        heldId === envelope.intentId && toldToRepeat(answer, heldId),
+    );
   };
 
   /**
