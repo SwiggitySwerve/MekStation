@@ -301,6 +301,7 @@ export default function SandboxPage(): React.ReactElement {
               <GeneratedMapPanel
                 recipe={generated.recipe}
                 battlefield={battlefield}
+                opening={starts.opening}
                 onChange={(next) => {
                   choose();
                   setMapLost(false);
