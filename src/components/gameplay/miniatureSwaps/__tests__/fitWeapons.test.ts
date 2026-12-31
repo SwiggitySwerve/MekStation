@@ -183,7 +183,36 @@ describe('fitWeapons', () => {
     );
   });
 
+  it('keeps the Thug PPC on its own point when a different housing fits', async () => {
+    const points = await loadBodySeats('thug-original');
+    const arm = MechLocation.LEFT_ARM;
+    const ppc = gun('ppc', arm);
+    const pair = [ppc, gun('medium-pulse-laser', arm)];
+    const usual = fitWeapons(points, [ppc], 80).weapons[0];
+    const fit = fitWeapons(points, pair, 80);
+    expect(fit.leftOff).toEqual([]);
+    expect(fit.weapons[0].seat).toBe(usual.seat);
+    expect(fit.weapons[0].shape).not.toBe(usual.shape);
+  });
+
   it.each([
+    [
+      'locust-original',
+      20,
+      [
+        gun('medium-laser', MechLocation.CENTER_TORSO),
+        gun('srm-6', MechLocation.CENTER_TORSO),
+      ],
+    ],
+    [
+      'javelin-original',
+      30,
+      [
+        gun('medium-pulse-laser', MechLocation.RIGHT_TORSO),
+        gun('er-medium-laser', MechLocation.RIGHT_TORSO),
+        gun('ac-10', MechLocation.RIGHT_TORSO),
+      ],
+    ],
     [
       'tarantula-original',
       25,
@@ -434,22 +463,92 @@ describe('fitWeapons', () => {
     expect(fit.weapons.map((w) => w.seat.id)).toEqual(['pulse-sidecar-eye']);
   });
 
+  it('uses a reserve point only for a missing weapon', () => {
+    const laser = WEAPON_FITTINGS.shapes.findIndex(
+      (s) => s.style === 'laser.s2',
+    );
+    const usual = headSeat('usual', 0, [laser]);
+    const spare: IWeaponSeat = {
+      ...headSeat('spare', 15, [laser]),
+      reserve: true,
+    };
+    const points = [spare, usual];
+    const guns = many('medium-laser', MechLocation.HEAD, 2);
+    expect(fitWeapons(points, [guns[0]], 50).weapons[0].seat).toBe(usual);
+    const fit = fitWeapons(points, guns, 50);
+    expect(fit.leftOff).toEqual([]);
+    expect(fit.weapons.map((w) => w.seat.id)).toEqual(['usual', 'spare']);
+  });
+
+  it('moves a stock gun onto a reserve when only its point fits another gun', () => {
+    const index = (style: string) =>
+      WEAPON_FITTINGS.shapes.findIndex((s) => s.style === style);
+    const medium = index('laser.s2');
+    const points: IWeaponSeat[] = [
+      {
+        ...headSeat('regular', 0, [medium, index('laser.s3')]),
+        style: 'laser.s2',
+      },
+      { ...headSeat('reserve', 20, [medium]), reserve: true },
+    ];
+    const guns = [
+      gun('medium-laser', MechLocation.HEAD),
+      gun('large-laser', MechLocation.HEAD),
+    ];
+    const fit = fitWeapons(points, guns, 50);
+    expect(fit.leftOff).toEqual([]);
+    expect(fit.weapons.map((w) => w.seat.id)).toEqual(['reserve', 'regular']);
+  });
+
+  it('checks a matching reserve point against an occupied point', () => {
+    const laser = WEAPON_FITTINGS.shapes.findIndex(
+      (s) => s.style === 'laser.s2',
+    );
+    const points: IWeaponSeat[] = [
+      { ...headSeat('usual', 0, [laser]), style: 'laser.s2' },
+      { ...headSeat('blocked', 0, [laser]), style: 'laser.s2', reserve: true },
+    ];
+    const guns = many('medium-laser', MechLocation.HEAD, 2);
+    const fit = fitWeapons(points, guns, 50);
+    expect(fit.leftOff).toEqual([guns[1]]);
+    expect(fit.weapons.map((w) => w.seat.id)).toEqual(['usual']);
+  });
+
+  const shape = (id: string, half: number): IWeaponShape => ({
+    ...WEAPON_FITTINGS.shapes[0],
+    id,
+    style: 'laser.s2',
+    contacts: [{ face: 'back', point: [0, 0, 0] }],
+    box: [
+      [-half, 0, -half],
+      [half, 3, half],
+    ],
+  });
+
+  it('keeps a visible weapon when two hidden guns would displace it', () => {
+    const large = gun('large-laser', MechLocation.HEAD);
+    const small = many('medium-laser', MechLocation.HEAD, 2);
+    const fit = fitWeapons(
+      [
+        headSeat('fixed', 0, [0]),
+        { ...headSeat('left', -0.9, [1]), reserve: true },
+        { ...headSeat('right', 0.9, [1]), reserve: true },
+      ],
+      [large, ...small],
+      50,
+      {},
+      [{ ...shape('large', 2.5), style: 'laser.s3' }, shape('small', 0.4)],
+    );
+    expect(fit.weapons.map((w) => w.mount)).toEqual([large]);
+    expect(fit.leftOff).toEqual(small);
+  });
+
   /** Two lasers so far apart, each wide or slim, the first listed as usual. */
   const pair = (
     gap: number,
     fits: number[],
     choices: Record<string, string> = {},
   ) => {
-    const shape = (id: string, half: number): IWeaponShape => ({
-      ...WEAPON_FITTINGS.shapes[0],
-      id,
-      style: 'laser.s2',
-      contacts: [{ face: 'back', point: [0, 0, 0] }],
-      box: [
-        [-half, 0, -half],
-        [half, 3, half],
-      ],
-    });
     return fitWeapons(
       [headSeat('one', 0, fits), headSeat('two', gap, fits)],
       ['a', 'b'].map((instanceId) =>
@@ -466,7 +565,8 @@ describe('fitWeapons', () => {
   it.each([
     [4, ['wide', 'wide']],
     [1.1, ['wide', 'slim']],
-    [0.5, ['wide']],
+    [0.5, ['slim', 'slim']],
+    [0, ['wide']],
   ])('draws no weapon inside its neighbor %s away', (gap, expected) => {
     const fit = pair(gap, [0, 1]);
     expect(shown(fit)).toEqual(expected);

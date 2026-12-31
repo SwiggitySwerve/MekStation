@@ -33,6 +33,8 @@ export interface IWeaponSeat {
   /** The stock weapon this point was made for. A point without one was added
    * for the designs which carry more weapons, or carry them elsewhere. */
   readonly style?: ModuleStyle;
+  /** Available only when the usual points cannot show the whole loadout. */
+  readonly reserve?: true;
   readonly rear?: true;
   readonly face: SeatFace;
   readonly origin: FrameVec3;
