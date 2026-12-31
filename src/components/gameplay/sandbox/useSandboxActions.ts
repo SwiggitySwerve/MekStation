@@ -70,7 +70,7 @@ export function useSandboxActions(
     run: restart,
   };
   const newMap: ISandboxAction = {
-    icon: 'shuffle',
+    icon: 'map-renew',
     label: 'New Map',
     question: 'Fight on a new map?',
     detail: LOST,

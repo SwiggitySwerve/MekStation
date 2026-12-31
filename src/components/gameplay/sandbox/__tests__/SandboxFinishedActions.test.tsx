@@ -58,19 +58,19 @@ it('shows nothing in another battle', () => {
   expect(view.container).toBeEmptyDOMElement();
 });
 
-it('offers Reset Battle in yellow, the other two plain, all with words', () => {
+it('offers all three with words, Reset Battle last and in yellow', () => {
   open('sandbox');
   show();
   const buttons = screen.getAllByRole('button');
   expect(buttons.map((each) => each.textContent)).toEqual([
-    'Reset Battle',
-    'New Map',
     'Change Setup',
+    'New Map',
+    'Reset Battle',
   ]);
   expect(buttons.map((each) => each.dataset.battleAction)).toEqual([
+    'quiet',
+    'quiet',
     'primary',
-    'quiet',
-    'quiet',
   ]);
 });
 

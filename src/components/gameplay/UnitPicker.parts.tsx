@@ -128,7 +128,7 @@ export function CatalogPicker({
   readonly isLoading: boolean;
   readonly loadError: string | null;
   readonly filteredCatalog: ICatalogFilterResult;
-  readonly remainingSlots: number;
+  readonly remainingSlots?: number;
   readonly isFull: boolean;
   readonly maxUnits: number;
   readonly onAdd: (selection: ISkirmishUnitSelection) => void;
@@ -176,7 +176,14 @@ export function CatalogControls({
   sandbox,
 }: ICatalogControls): React.ReactElement {
   return (
-    <div className="mb-3 grid grid-cols-1 gap-2 md:grid-cols-2">
+    <div
+      className={
+        sandbox
+          ? // One row on a wide screen, whatever the family offers.
+            'mb-3 flex flex-col gap-2 xl:flex-row xl:flex-wrap xl:[&>*]:min-w-0 xl:[&>*]:flex-1 xl:[&>:has(input)]:grow-[2]'
+          : 'mb-3 grid grid-cols-1 gap-2 md:grid-cols-2'
+      }
+    >
       {setFamily && (
         <>
           <Select
@@ -194,7 +201,9 @@ export function CatalogControls({
             }))}
           />
           {(!sandbox || family === 'aerospace') && (
-            <p className="text-text-theme-muted text-xs">
+            <p
+              className={`text-text-theme-muted text-xs ${sandbox ? 'xl:order-last xl:basis-full!' : ''}`}
+            >
               Capital ships are read-only.
             </p>
           )}
@@ -288,7 +297,9 @@ export function CatalogResults({
         className="text-text-theme-muted text-sm"
         data-testid={`${side}-no-results`}
       >
-        No units match the current filter.
+        {plain
+          ? 'No units match. Clear the search or choose another weight.'
+          : 'No units match the current filter.'}
       </p>
     );
   }

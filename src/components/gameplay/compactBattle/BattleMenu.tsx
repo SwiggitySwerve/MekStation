@@ -186,7 +186,7 @@ function LeaveLocalBattle({
       }}
     >
       <p className="text-tactical-text-secondary text-xs">
-        You will return to {destination}.
+        {sandbox && 'This battle is lost. '}You will return to {destination}.
       </p>
       {routingFailed && (
         <p role="alert">
@@ -197,11 +197,12 @@ function LeaveLocalBattle({
   ) : (
     <>
       {/* Wide menus hold six in a line: the ways out of a sandbox battle
-          start their own, so none is left alone on the next. */}
+          start their own, so none is left alone on the next. A short window,
+          a phone on its side, has no room for that further line. */}
       {sandbox && (
         <span
           aria-hidden="true"
-          className="hidden w-full basis-full md:block"
+          className="hidden w-full basis-full md:[@media(min-height:520px)]:block"
         />
       )}
       <button

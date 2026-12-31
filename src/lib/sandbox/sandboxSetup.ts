@@ -4,7 +4,10 @@
  */
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 
-import { sandboxDraftSchema } from '@/utils/gameplay/sandboxSetup';
+import {
+  hasBothSides,
+  sandboxDraftSchema,
+} from '@/utils/gameplay/sandboxSetup';
 import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
 
 export const SANDBOX_ROUTE = '/gameplay/sandbox';
@@ -37,7 +40,7 @@ export function readSandboxDraft(): ISandboxSetup | null {
 /** The setup a battle is made of; null when none is kept or a side is empty. */
 export function readSandboxSetup(): ISandboxSetup | null {
   const draft = readSandboxDraft();
-  return draft?.player.length && draft.opponent.length ? draft : null;
+  return draft && hasBothSides(draft) ? draft : null;
 }
 
 /** Keeps the setup in the tab, and in the browser if it takes it. */

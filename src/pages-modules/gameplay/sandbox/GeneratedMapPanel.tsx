@@ -90,6 +90,7 @@ export function GeneratedMapPanel({
               radius={board.radius}
               preset={TerrainPreset.Clear}
               board={board}
+              sandbox
             />
           </div>
         )}
