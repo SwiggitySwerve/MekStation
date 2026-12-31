@@ -4,7 +4,6 @@ import { useStore } from 'zustand';
 import type { IMissionReadinessUnitProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { ICoopSession } from '@/types/campaign/CoopSession';
 
-import { campaignAvailabilitySentenceId } from '@/components/campaign/CampaignAvailabilityFooter';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
 import { CoopSessionControls } from '@/components/campaign/coop';
 import { HostOnly } from '@/components/campaign/coop/HostOnly';
@@ -19,7 +18,6 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { KindSign } from '@/components/ui/LogKind';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
-import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
 import { needsHostSignIn } from '@/stores/campaign/coopSessionActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -30,6 +28,7 @@ import type {
   CampaignRosterUnit,
 } from './CampaignDashboardPage.types';
 
+import { CoopPreviewLimits } from '../CoopPreviewLimits';
 import {
   getMissionResultBadge,
   isAdvanceDayNext,
@@ -194,7 +193,6 @@ export function CampaignAccessRow({
   );
   if (children && !coopSession) return <>{children}</>;
   if (!coopSession && readOnly) return null;
-  const notice = coopSession && getModeNotice('coop');
   const hostControls = coopSession && hostsSession && (
     <CoopSessionControls compact coopSession={coopSession} />
   );
@@ -235,29 +233,7 @@ export function CampaignAccessRow({
       {hostControls && controlsLast && (
         <div className="mt-6">{hostControls}</div>
       )}
-      {notice && (
-        <div
-          data-testid="coop-preview-limits"
-          className="border-edge-box my-6 flex items-start gap-2 border-l-2 pl-3 text-sm"
-        >
-          <AppIcon
-            name="warning"
-            size="inline"
-            className="text-accent mt-0.5 shrink-0"
-          />
-          <div>
-            <h3 className="text-text-theme-primary font-semibold">
-              Co-op Preview Limits
-            </h3>
-            <p
-              id={campaignAvailabilitySentenceId(campaignId)}
-              className="text-text-theme-secondary max-w-prose text-pretty"
-            >
-              {notice.sentence}
-            </p>
-          </div>
-        </div>
-      )}
+      {coopSession && <CoopPreviewLimits campaignId={campaignId} />}
     </section>
   );
 }
