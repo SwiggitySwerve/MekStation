@@ -112,11 +112,13 @@ export function CampaignHeaderContent({
   const dayIsNext = useCampaignPersistenceStore((s) =>
     isAdvanceDayNext(mode, s),
   );
+  // On a row of its own the date stays left and the actions right. On a phone
+  // the two labels share a line, and the date is level with the buttons.
   return (
-    <div className="flex flex-wrap items-center gap-4 max-sm:w-full max-sm:justify-between max-sm:gap-2">
-      <div>
+    <div className="flex grow flex-wrap items-center justify-between gap-4 max-sm:w-full max-sm:items-stretch max-sm:gap-2">
+      <div className="max-sm:flex max-sm:flex-col max-sm:gap-1">
         <p className="text-text-theme-secondary text-sm">Current Date</p>
-        <p className="text-text-theme-primary text-card">
+        <p className="text-text-theme-primary text-card max-sm:flex max-sm:grow max-sm:items-center">
           <time
             dateTime={currentDate.toISOString().slice(0, 10)}
             data-testid="day-advance-current-date"

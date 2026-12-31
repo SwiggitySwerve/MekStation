@@ -258,6 +258,44 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     ).toBe(false);
   });
 
+  it('opens a long campaign name in full on a phone, beside the date and the day buttons', async () => {
+    const name =
+      'Galatea Lancers — Seventh Independent Expeditionary Reconnaissance Company, Northern District';
+    jest.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: query === '(width < 40rem)',
+          media: query,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        }) as unknown as MediaQueryList,
+    );
+    jest
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockReturnValue(144);
+    jest
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockReturnValue(72);
+    const store = useCampaignStore();
+    store.getState().createCampaign(name, 'mercenary');
+    const campaign = store.getState().campaign!;
+    routeCampaignId = campaign.id;
+    installCampaignServer(campaign, 1);
+    render(
+      <ToastProvider>
+        <CampaignDashboardPage />
+      </ToastProvider>,
+    );
+    await screen.findByTestId('campaign-save-status-card');
+    expect(screen.getByTestId('page-title')).toHaveTextContent(name);
+    const opener = screen.getByRole('button', { name });
+    expect(opener).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(opener);
+    expect(opener).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('day-advance-current-date')).toBeVisible();
+    expect(screen.getByTestId('advance-day-btn')).toBeEnabled();
+  });
+
   it('advises hiring until somebody on the roster can take the unit, then assigning', async () => {
     const store = useCampaignStore();
     store.getState().createCampaign('Patrol', 'mercenary');

@@ -384,6 +384,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         title={isClient && campaign ? campaign.name : 'Opening Campaign'}
         backLink="/gameplay/campaigns"
         backLabel="Back to Campaigns"
+        compact
       >
         <div
           role="status"
@@ -488,7 +489,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
             <div
               role="group"
               aria-label="Advance and Review"
-              className="flex min-w-0 flex-col gap-3 max-sm:w-full"
+              className="flex min-w-0 grow flex-col gap-3 max-sm:w-full"
             >
               {dayControls}
               {results}
@@ -498,6 +499,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
           )}
         </>
       }
+      compact
     >
       {!reviewWithDay && results}
       <CampaignNavigation

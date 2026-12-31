@@ -3,7 +3,8 @@
  * Tests for PageLayout Components
  */
 
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import { PageLayout, PageError } from '@/components/ui/PageLayout';
@@ -102,6 +103,124 @@ describe('PageLayout Components', () => {
         </PageLayout>,
       );
       expect(screen.getByTestId('header-btn')).toBeInTheDocument();
+    });
+  });
+
+  describe('compact header', () => {
+    const NAME =
+      'Galatea Lancers — Seventh Independent Expeditionary Reconnaissance Company, Northern District';
+    let phone = true;
+    let words = 144;
+    let resized: () => void = () => undefined;
+    let widthChanged: () => void = () => undefined;
+
+    beforeEach(() => {
+      phone = true;
+      words = 144;
+      jest.spyOn(window, 'matchMedia').mockImplementation(
+        (query) =>
+          ({
+            matches: phone,
+            media: query,
+            addEventListener: (_: string, listener: () => void) => {
+              widthChanged = () =>
+                (listener as (event: { matches: boolean }) => void)({
+                  matches: phone,
+                });
+            },
+            removeEventListener: () => undefined,
+          }) as unknown as MediaQueryList,
+      );
+      // Two lines fit in the cut title. In full it is as tall as its words.
+      jest
+        .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+        .mockImplementation(() => words);
+      jest
+        .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.className.includes('line-clamp')
+            ? Math.min(words, 72)
+            : words;
+        });
+      jest.spyOn(global, 'ResizeObserver').mockImplementation((callback) => {
+        const observer: ResizeObserver = {
+          observe: () => undefined,
+          unobserve: () => undefined,
+          disconnect: () => undefined,
+        };
+        resized = () => callback([], observer);
+        return observer;
+      });
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    const show = (title = NAME) =>
+      render(
+        <PageLayout title={title} compact>
+          Content
+        </PageLayout>,
+      );
+    const opener = () => screen.queryByRole('button', { name: NAME });
+
+    it('opens a long title in full from the keyboard, and closes it again', async () => {
+      show();
+      const heading = screen.getByRole('heading', { level: 1, name: NAME });
+      expect(heading).toHaveTextContent(NAME);
+      expect(heading).toContainElement(opener());
+      expect(opener()).toHaveAttribute('aria-expanded', 'false');
+      await userEvent.tab();
+      expect(opener()).toHaveFocus();
+      await userEvent.keyboard('{Enter}');
+      expect(opener()).toHaveAttribute('aria-expanded', 'true');
+      expect(opener()).toHaveFocus();
+      expect(screen.getByText(NAME)).not.toHaveClass('max-sm:line-clamp-2');
+      // A late measurement finds nothing cut now, and the way back must stay.
+      act(() => resized());
+      await userEvent.keyboard(' ');
+      expect(opener()).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByText(NAME)).toHaveClass('max-sm:line-clamp-2');
+    });
+
+    it('is a plain heading while the whole title shows', () => {
+      words = 72;
+      show();
+      expect(opener()).toBeNull();
+      // A turned phone or a late font can change what fits.
+      words = 108;
+      act(() => resized());
+      expect(opener()).toBeInTheDocument();
+    });
+
+    it('never cuts a title above phone width', () => {
+      show();
+      phone = false;
+      act(() => widthChanged());
+      expect(opener()).toBeNull();
+      expect(screen.getByRole('heading', { name: NAME })).toBeInTheDocument();
+    });
+
+    it('starts the next title closed', async () => {
+      const ui = show();
+      await userEvent.click(opener()!);
+      ui.rerender(
+        <PageLayout title={`${NAME} Two`} compact>
+          Content
+        </PageLayout>,
+      );
+      expect(
+        screen.getByRole('button', { name: `${NAME} Two` }),
+      ).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('leaves the title of every other page alone', () => {
+      render(<PageLayout title={NAME}>Content</PageLayout>);
+      const heading = screen.getByRole('heading', { name: NAME });
+      expect(heading.childElementCount).toBe(0);
+      expect(heading.parentElement).toHaveAttribute('class', 'min-w-0');
+      expect(heading.parentElement?.parentElement).toHaveAttribute(
+        'class',
+        'flex flex-wrap items-start justify-between gap-4',
+      );
     });
   });
 
