@@ -38,7 +38,6 @@ import {
   MAD_3R,
   otherPpc,
   shapeIds,
-  UNMODELLED,
   weaponSurfaces,
 } from '../../miniatureSwaps/__tests__/weaponFiles.test-support';
 import { workshopItems } from '../catalog';
@@ -67,7 +66,8 @@ const item = workshopItems(workshopEntries()).find((i) =>
 const GUNS = [
   gun('PPC', 'ppc', MechLocation.LEFT_ARM),
   gun('PPC', 'ppc', MechLocation.RIGHT_ARM),
-  UNMODELLED,
+  // No location was disclosed, so no point can carry this weapon.
+  { instanceId: 'unplaced', equipmentId: 'long-tom', name: 'Long Tom' },
 ];
 const compare = (guns: readonly IMiniatureMount[] = GUNS) =>
   render(
