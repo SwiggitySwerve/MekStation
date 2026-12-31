@@ -102,6 +102,12 @@ import {
   rehydrateStoredCampaign,
 } from './campaignStoreAccessor';
 import {
+  beginTradeConfirmation,
+  confirmingTrade,
+  tradeBeforeSave,
+  type ITradeConfirmation,
+} from './campaignTradeConfirmation';
+import {
   ensureCampaignUnitMaxStates,
   prepareCampaignUnitMaxStates,
 } from './campaignUnitMaxStates';
@@ -355,67 +361,16 @@ let saveChain: Promise<unknown> = Promise.resolve();
 /** Editing the campaign keeps its trades. Installing another copy may discard them. */
 let installedCopy = 0;
 
-interface ITradeConfirmation {
-  readonly isOpen: () => boolean;
-  readonly unchangedSince: () => boolean;
-  readonly settled: Promise<void>;
-  finish(): void;
-  unanswered: boolean;
-  recovered?: SerializedCampaign;
-  noteSent(body: SerializedCampaignBody): void;
-  current(): boolean;
-}
-
-let activeTrade: ITradeConfirmation | undefined;
-
-/** Another trade must not have its pre-save send this one's provisional edits. */
-export function tradeWaiting(): string | undefined {
-  if (activeTrade?.current())
-    return 'Wait for the current trade to finish and try again.';
-}
-
-/**
- * Wait outside the queue so the trade can still retry. A later host edit
- * carries the trade itself. Save Now on its own must wait before even
- * stamping a new update time, which would look like another edit.
- */
-export function tradeBeforeSave(
-  options?: ICampaignSaveOptions,
-): Pick<ITradeConfirmation, 'settled' | 'current'> | undefined {
-  if (options?.confirmTrade || options?.pilotRecords) return;
-  const trade = activeTrade;
-  if (
-    trade?.current() &&
-    (!isCoopCampaign(readLiveCampaign()) || trade.unchangedSince())
-  )
-    return trade;
-}
-
-/** Keep one check across all attempts to confirm the same trade. */
 export function tradeConfirmation(
   isOpen: () => boolean,
   unchangedSince: () => boolean,
 ): ITradeConfirmation {
   const copy = installedCopy;
-  let sent: SerializedCampaignBody | undefined;
-  let release!: () => void;
-  const settled = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const trade: ITradeConfirmation = {
+  return beginTradeConfirmation(
     isOpen,
     unchangedSince,
-    settled,
-    finish() {
-      if (activeTrade === trade) activeTrade = undefined;
-      release();
-    },
-    unanswered: false,
-    noteSent(body: SerializedCampaignBody): void {
-      sent = body;
-    },
-    current(): boolean {
-      if (!isOpen()) return false;
+    () => isCoopCampaign(readLiveCampaign()),
+    (sent) => {
       if (copy === installedCopy) return true;
       // A read after a lost reply can put the same trade back on the page.
       const live = readLiveCampaign();
@@ -425,9 +380,7 @@ export function tradeConfirmation(
         matchesFlushedCopy(live, readLiveRosterSnapshot(live.id), sent)
       );
     },
-  };
-  activeTrade = trade;
-  return trade;
+  );
 }
 
 /** Read-only creation guard; dirty includes edits newer than the last save ACK. */
@@ -450,7 +403,7 @@ export function hasUnsettledCampaignPersistence(): boolean {
  * Production code never calls this - the guards live for the page's lifetime.
  */
 export function __resetCampaignPersistenceCoordinationForTests(): void {
-  activeTrade?.finish();
+  confirmingTrade()?.finish();
   inFlightLoad = null;
   saveChain = Promise.resolve();
   pendingFlushIssued = () => false;
@@ -1580,12 +1533,12 @@ async function runSave(
         // The trade before this host edit may already be in the row.
         // Its old baseline is no longer safe to restore on a failure.
         let fallback: SerializedCampaign | undefined;
-        const trade = activeTrade;
+        const trade = confirmingTrade();
         if (!options?.pilotRecords && trade?.unanswered && trade.current()) {
           const record = await readServerCopy(campaign.id);
           if (
             !isOpen() ||
-            activeTrade !== trade ||
+            confirmingTrade() !== trade ||
             readLiveCampaign() !== campaign ||
             !record ||
             record.version < get().baseVersion

@@ -10,15 +10,13 @@ import type { ICommandActionResult } from './campaignCommandActions';
 import { logAction } from './campaignActionLog';
 import { hireCandidate } from './campaignCommandActions';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
+import { tradeWaiting } from './campaignTradeConfirmation';
 import { whileOpen } from './campaignVisit';
 import { isPromiseLike } from './maybePromise';
 import { restoreTradeCampaign } from './restoreTradeCampaign';
 import { saveBeforeTrade } from './saveBeforeTrade';
 import { settleTrade } from './tradeSettlement';
-import {
-  tradeWaiting,
-  useCampaignPersistenceStore,
-} from './useCampaignPersistenceStore';
+import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 

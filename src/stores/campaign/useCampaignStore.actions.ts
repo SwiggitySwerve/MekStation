@@ -28,11 +28,11 @@ import {
   hydrateCampaignBattleState,
   mergeBattleOutcomeState,
 } from './campaignBattleOutcomeState';
+import { tradeBeforeSave } from './campaignTradeConfirmation';
 import { CAMPAIGN_LEFT, whileOpen } from './campaignVisit';
 import {
   CAMPAIGN_BLOCKED,
   hasUnsettledCampaignPersistence,
-  tradeBeforeSave,
   useCampaignPersistenceStore,
   type CampaignPersistenceSaveResult,
 } from './useCampaignPersistenceStore';

@@ -1,8 +1,6 @@
+import { tradeWaiting } from './campaignTradeConfirmation';
 import { tellCampaignLeft, whileOpen } from './campaignVisit';
-import {
-  tradeWaiting,
-  useCampaignPersistenceStore,
-} from './useCampaignPersistenceStore';
+import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 
 /**
  * Save what is not saved yet. Returns why the campaign is still unsaved, if the

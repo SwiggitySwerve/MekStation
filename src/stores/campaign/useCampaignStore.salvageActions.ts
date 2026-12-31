@@ -11,13 +11,11 @@ import type {
   CampaignStore,
 } from './useCampaignStore.types';
 
+import { tradeWaiting } from './campaignTradeConfirmation';
 import { whileOpen } from './campaignVisit';
 import { restoreTradeCampaign } from './restoreTradeCampaign';
 import { settleTrade } from './tradeSettlement';
-import {
-  tradeWaiting,
-  useCampaignPersistenceStore,
-} from './useCampaignPersistenceStore';
+import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 function commitRosterChangeAction(
