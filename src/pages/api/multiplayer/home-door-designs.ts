@@ -20,7 +20,11 @@ import {
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import { applySecurityHeaders } from '@/lib/api/security';
 import { designFileOf } from '@/lib/server/designFile';
-import { getHomeDoor } from '@/lib/server/homeDoorRegistry';
+import {
+  getHomeDoor,
+  TURNED_OFF_MEANWHILE,
+  watchTurnedOff,
+} from '@/lib/server/homeDoorRegistry';
 
 export default async function handler(
   req: NextApiRequest,
@@ -50,6 +54,7 @@ export default async function handler(
     return;
   }
   if (!initializeApiDatabase(res)) return;
+  const turnedOff = watchTurnedOff();
   const file = await designFileOf(unitId);
   if ('error' in file) {
     res.status(409).json({ error: file.error });
@@ -60,10 +65,12 @@ export default async function handler(
     res.status(200).json({ ...state(), caveats });
     return;
   }
-  const shared = await door.share(
-    { unitId, ...design },
-    typeof address === 'string' ? address : '',
-  );
+  const shared = turnedOff()
+    ? TURNED_OFF_MEANWHILE
+    : await door.share(
+        { unitId, ...design },
+        typeof address === 'string' ? address : '',
+      );
   if (!shared.ok) {
     res.status(409).json({ error: shared.error });
     return;

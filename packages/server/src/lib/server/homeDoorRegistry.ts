@@ -31,7 +31,27 @@ export interface IHomeDoor {
 }
 
 const KEY = Symbol.for('mekstation.homeDoor');
-type Holder = { [KEY]?: IHomeDoor };
+const TURNED_OFF = Symbol.for('mekstation.homeDoor.turnedOff');
+type Holder = { [KEY]?: IHomeDoor; [TURNED_OFF]?: number };
+
+/** The answer to an opening that the host turned off before it was done. */
+export const TURNED_OFF_MEANWHILE = {
+  ok: false,
+  error: 'The home connection was turned off while it was opening.',
+} as const;
+
+const timesTurnedOff = (): number => (globalThis as Holder)[TURNED_OFF] ?? 0;
+
+/** Every opening under way sees this, wherever it waits. */
+export function noteTurnedOff(): void {
+  (globalThis as Holder)[TURNED_OFF] = timesTurnedOff() + 1;
+}
+
+/** Call it when an opening begins; the result says if it was turned off since. */
+export function watchTurnedOff(): () => boolean {
+  const before = timesTurnedOff();
+  return () => timesTurnedOff() !== before;
+}
 
 export function setHomeDoor(door: IHomeDoor | undefined): void {
   (globalThis as Holder)[KEY] = door;
