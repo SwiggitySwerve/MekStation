@@ -8,6 +8,7 @@ import { create } from 'zustand';
 import type { IHexCoordinate } from '@/types/gameplay';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';
+import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
 
 /** A unit waiting for the next tap on the map. */
 export interface ISandboxPlacing {
@@ -37,6 +38,14 @@ export const useSandboxPlacing = create<{
       return { removed: next };
     }),
 }));
+
+/** The hex being chosen, for the map of the battle with this id. */
+export const useSandboxPlacingIn = (
+  battleId: string | undefined,
+): ISandboxPlacing | undefined =>
+  useSandboxPlacing(({ placing }) =>
+    battleId === SANDBOX_BATTLE_ID ? placing : null,
+  ) ?? undefined;
 
 // A new battle starts with nothing done to it. Any change of the battle ends
 // a choice of a hex, which was worked out for the battle as it was.

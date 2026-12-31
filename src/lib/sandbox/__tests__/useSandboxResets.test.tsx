@@ -10,7 +10,7 @@ import type { ISandboxResets } from '@/types/battlefield/SandboxSetup';
 
 import { changeUnit } from '@/engine/__tests__/catalogBattle';
 import { putBack } from '@/engine/sandboxResets';
-import { takeAway, sandboxSlots } from '@/engine/sandboxSlots';
+import { respawn, takeAway, sandboxSlots } from '@/engine/sandboxSlots';
 import { useSandboxPlacing } from '@/lib/sandbox/sandboxPlacing';
 import {
   forgetHeldSandboxSetup,
@@ -47,6 +47,12 @@ jest.mock('@/services/units/CanonicalUnitService', () => ({
     },
   }),
 }));
+jest.mock('@/engine/sandboxSlots', () => {
+  const real = jest.requireActual<typeof import('@/engine/sandboxSlots')>(
+    '@/engine/sandboxSlots',
+  );
+  return { ...real, respawn: jest.fn(real.respawn) };
+});
 jest.mock('@/engine/sandboxResets', () => {
   const real = jest.requireActual('@/engine/sandboxResets');
   return { ...real, putBack: jest.fn(real.putBack) };
@@ -567,6 +573,17 @@ describe('with Respawn on', () => {
 
     expect(battle()).toBe(first);
     expect(onMap()).not.toContain(`${THEIRS}-spare-1`);
+  });
+
+  it('tries again at the next round while no hex is free', async () => {
+    await start(RESPAWN);
+    lose(THEIRS);
+    jest.mocked(respawn).mockReturnValueOnce('No free hex is left.');
+    await playTo(2);
+    expect(onMap()).not.toContain(`${THEIRS}-spare-1`);
+
+    await playTo(3);
+    expect(onMap()).toContain(`${THEIRS}-spare-1`);
   });
 
   it('leaves a unit that retreated away', async () => {

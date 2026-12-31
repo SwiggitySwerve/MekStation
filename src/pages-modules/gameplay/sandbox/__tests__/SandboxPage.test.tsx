@@ -633,6 +633,19 @@ describe('generated maps', () => {
   });
 });
 
+it('keeps the settings of a map open when the first map appears', async () => {
+  jest.useFakeTimers();
+  render(<SandboxPage />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Generated Maps' }));
+  const line = () => screen.getByRole('button', { name: /^Valley, River/ });
+  expect(screen.queryByRole('img', { name: 'Map preview' })).toBeNull();
+  fireEvent.click(line());
+  await drawn();
+  expect(screen.getByRole('img', { name: 'Map preview' })).toBeVisible();
+  expect(line()).toHaveAttribute('aria-expanded', 'true');
+  jest.useRealTimers();
+});
+
 it('keeps the automatic resets of the last setup, on a change and on Fight', () => {
   const resets = {
     unitLost: 'restart',

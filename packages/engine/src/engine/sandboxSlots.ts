@@ -88,7 +88,7 @@ export function spareHexes(
 const nameOf = (session: IGameSession, unitId: string): string =>
   session.units.find(({ id }) => id === unitId)!.name;
 
-/** The unit of a place as it stands now, on the map or gone from it. */
+/** The unit of a place as it is now: on the map, aboard another, or gone. */
 function currentUnit(
   session: IGameSession,
   slot: ISandboxSlot,
@@ -96,7 +96,7 @@ function currentUnit(
   const now = sandboxSlots(session, new Set()).find(
     (each) => each.slot === slot.slot,
   )!;
-  return { now, unit: session.currentState.units[now.unitId]! };
+  return { now, unit: battleUnit(session.currentState, now.unitId)! };
 }
 
 /**
@@ -172,6 +172,9 @@ export function takeAway(
 ): string | undefined {
   const { now, unit } = currentUnit(battle.getSession(), slot);
   if (!getUnitOperability(unit).onField) return undefined;
+  const session = battle.getSession();
+  if (session.currentState.passengers?.[now.unitId])
+    return `${nameOf(session, now.unitId)} is aboard another unit.`;
   const correction = { family: 'rescue', unitId: now.unitId } as const;
   const refusal = battle.getGmCorrectionRefusal(correction);
   if (!refusal) battle.applyGmCorrection(correction);

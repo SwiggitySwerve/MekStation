@@ -3,7 +3,8 @@
  * what the player can do to one by hand. Views may not call the engine, so they
  * ask here.
  */
-import type { IHexCoordinate } from '@/types/gameplay';
+import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 
 import { putBack } from '@/engine/sandboxResets';
 import {
@@ -16,6 +17,7 @@ import {
 import { useSandboxPlacing } from '@/lib/sandbox/sandboxPlacing';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameStatus } from '@/types/gameplay';
+import { battleUnit } from '@/utils/gameplay/gameState/reinforcementState';
 import { slotOfUnit } from '@/utils/gameplay/spareUnits';
 import { getUnitLifecycle } from '@/utils/gameplay/unitOperability';
 import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
@@ -45,6 +47,20 @@ export interface ISandboxUnits {
   readonly restoreEveryone: () => void;
 }
 
+/**
+ * Whether a spare has a free hex, once for each state of the battle: the whole
+ * map is searched, and the menu asks at every render.
+ */
+const roomIn = new WeakMap<IGameSession, Map<string, boolean>>();
+function hasRoom(battle: InteractiveSession, spare: string): boolean {
+  const session = battle.getSession();
+  const known = roomIn.get(session) ?? new Map<string, boolean>();
+  roomIn.set(session, known);
+  const room = known.get(spare) ?? spareHexes(battle, spare).length > 0;
+  known.set(spare, room);
+  return room;
+}
+
 /** Null outside a sandbox battle that is being fought. */
 export function useSandboxUnits(): ISandboxUnits | null {
   const session = useGameplayStore((state) => state.session);
@@ -72,8 +88,9 @@ export function useSandboxUnits(): ISandboxUnits | null {
 
   const places = slots.map((slot): ISandboxPlace => {
     const { standing } = getUnitLifecycle(
-      session.currentState.units[slot.unitId]!,
+      battleUnit(session.currentState, slot.unitId)!,
     );
+    const aboard = !!session.currentState.passengers?.[slot.unitId];
     const gone = standing.kind !== 'onField';
     const taken = removed.has(slot.slot);
     const state = !gone
@@ -88,16 +105,16 @@ export function useSandboxUnits(): ISandboxUnits | null {
       session.units.filter(({ id }) => slotOfUnit(id) === slot.slot).length ===
       1;
     const noHex =
-      gone &&
-      slot.spares.length > 0 &&
-      spareHexes(battle, slot.spares[0]!).length === 0;
-    const reason = alone
-      ? 'Linked by C3: start again instead.'
-      : slot.spares.length === 0
-        ? 'No spares left.'
-        : noHex
-          ? 'No free hex.'
-          : undefined;
+      gone && slot.spares.length > 0 && !hasRoom(battle, slot.spares[0]!);
+    const reason = aboard
+      ? 'Aboard another unit.'
+      : alone
+        ? 'Linked by C3: start again instead.'
+        : slot.spares.length === 0
+          ? 'No spares left.'
+          : noHex
+            ? 'No free hex.'
+            : undefined;
     return {
       slot: slot.slot,
       side: slot.side,
@@ -107,7 +124,7 @@ export function useSandboxUnits(): ISandboxUnits | null {
       ...(reason && { reason }),
       canComeBack: gone && !reason,
       // A destroyed unit taken away is one that does not come back by itself.
-      canTakeAway: slot.wanted && (!gone || state === 'Destroyed'),
+      canTakeAway: slot.wanted && !aboard && (!gone || state === 'Destroyed'),
     };
   });
 

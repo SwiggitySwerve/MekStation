@@ -3,12 +3,22 @@
  * and what its buttons do to that place and no other.
  */
 import '@testing-library/jest-dom';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from '@testing-library/react';
 import React from 'react';
 
-import { changeUnit } from '@/engine/__tests__/catalogBattle';
+import { changeUnit, putAboard } from '@/engine/__tests__/catalogBattle';
 import { countMapMarks, readMapMark } from '@/lib/sandbox/mapMarks';
-import { useSandboxPlacing } from '@/lib/sandbox/sandboxPlacing';
+import {
+  useSandboxPlacing,
+  useSandboxPlacingIn,
+} from '@/lib/sandbox/sandboxPlacing';
 import {
   forgetHeldSandboxSetup,
   saveSandboxSetup,
@@ -228,4 +238,29 @@ it('says that a side has nobody left, while the panel is closed', async () => {
   view.rerender(<SandboxMenu panel={null} show={jest.fn()} />);
   expect(screen.getByText(says)).toBeVisible();
   expect(screen.queryByText(/^You have no units/)).toBeNull();
+});
+
+it('lists a unit that rides in another, without a button', async () => {
+  await start([ATLAS], [LOCUST, LOCUST]);
+  act(() => {
+    putAboard(battle(), 'opponent-1-locust-lct-1v', 'opponent-0-locust-lct-1v');
+    state().setSession(battle().getSession());
+  });
+  expect(rows('Enemy')[1]).toBe(
+    'Locust LCT-1V 23 Spares LeftAboard another unit.',
+  );
+  const row = within(
+    screen.getByRole('region', { name: 'Enemy' }),
+  ).getAllByRole('listitem')[1]!;
+  expect(within(row).queryAllByRole('button')).toEqual([]);
+});
+
+it('asks for a hex only on the map of the sandbox battle', async () => {
+  await start();
+  press('Take Away Atlas AS7-D');
+  press('Choose Hex for Atlas AS7-D');
+  const shown = (id: string) =>
+    renderHook(() => useSandboxPlacingIn(id)).result.current?.name;
+  expect(shown('sandbox')).toBe('Atlas AS7-D');
+  expect(shown('campaign-battle')).toBeUndefined();
 });

@@ -187,11 +187,19 @@ function UseCodeDialog({
 export function GeneratedMapForm({
   recipe,
   onChange,
+  open,
+  onOpen,
   children,
 }: {
   readonly recipe: IBattlefieldRecipe;
   /** `typed`: the number is still being typed. */
   readonly onChange: (recipe: IBattlefieldRecipe, typed?: boolean) => void;
+  /**
+   * Whether a narrow screen shows the settings. The page keeps it, for the form
+   * is made anew when a map appears where none was.
+   */
+  readonly open: boolean;
+  readonly onOpen: (open: boolean) => void;
   readonly children?: React.ReactNode;
 }): React.ReactElement {
   const { site } = recipe;
@@ -203,7 +211,6 @@ export function GeneratedMapForm({
   const [using, setUsing] = useState(false);
   /** The code just copied; the tick shows while it is the map's code. */
   const [copied, setCopied] = useState('');
-  const [open, setOpen] = useState(false);
   const [byHand, setByHand] = useState<string>();
   useEffect(() => {
     if (!copied) return;
@@ -245,7 +252,7 @@ export function GeneratedMapForm({
         variant="secondary"
         className="flex items-center justify-between gap-2 text-left @2xl:hidden"
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        onClick={() => onOpen(!open)}
       >
         {summaryOf(recipe, { woods, hills })}
         <AppIcon name={open ? 'chevron-up' : 'chevron-down'} size="inline" />

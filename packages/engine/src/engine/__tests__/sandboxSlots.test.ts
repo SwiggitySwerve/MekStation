@@ -33,7 +33,7 @@ import { createSandboxBattle } from '../sandboxBattle';
 import { lostUnit } from '../sandboxResets';
 import { respawn, sandboxSlots, spareHexes, takeAway } from '../sandboxSlots';
 import { runSpectatorTurn } from '../spectatorTurn';
-import { changeUnit, readCatalogUnit } from './catalogBattle';
+import { changeUnit, putAboard, readCatalogUnit } from './catalogBattle';
 
 // A unit id of these battles is the file of the design under public/data/units.
 jest.mock('@/services/units/CanonicalUnitService', () => ({
@@ -461,4 +461,17 @@ it('opens four against four with its spares (time reported, not gated)', async (
   );
 
   expect(waiting(battle)).toHaveLength(24);
+});
+
+it('leaves a unit alone while it rides in another', async () => {
+  const battle = await open([ATLAS, PLATOON]);
+  const { slot } = slotOf(battle, pick(PLATOON).designation);
+  putAboard(battle, slot, slotOf(battle, pick(ATLAS).designation).slot);
+  const before = eventCount(battle);
+
+  const place = slots(battle).find((each) => each.slot === slot)!;
+  expect(place).toMatchObject({ unitId: slot, wanted: true });
+  expect(takeAway(battle, place)).toMatch(/ is aboard another unit\.$/);
+  expect(respawn(battle, place)).toMatch(/ is still in the battle\.$/);
+  expect(eventCount(battle)).toBe(before);
 });

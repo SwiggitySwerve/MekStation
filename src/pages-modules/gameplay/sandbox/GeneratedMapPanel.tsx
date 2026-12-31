@@ -125,6 +125,7 @@ export function GeneratedMapPanel({
   readonly onChange: (choice: IRecipeChoice) => void;
 }): React.ReactElement {
   const [next, setNext] = useNextAfterRating();
+  const [open, setOpen] = useState(false);
   /** The rating that brought up the next map, so it can be taken back. */
   const [rated, setRated] = useState<{
     recipe: IBattlefieldRecipe;
@@ -173,6 +174,8 @@ export function GeneratedMapPanel({
       <GeneratedMapForm
         recipe={recipe}
         onChange={(chosen, typed) => onChange({ recipe: chosen, typed })}
+        open={open}
+        onOpen={setOpen}
       >
         <Switch
           label="Next Map After Rating"

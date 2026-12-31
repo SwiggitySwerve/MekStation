@@ -182,7 +182,9 @@ function follow(battle: InteractiveSession): string | undefined {
     const before = session.events.length;
     // Before anything is put back, so that nothing is done to the fresh unit
     // that a correction of the lost one would have done.
-    for (const slot of respawns ?? []) respawn(battle, slot);
+    for (const slot of respawns ?? [])
+      // Without a free hex it is lost anew at the next round, and tried again.
+      if (respawn(battle, slot)) seen.lost.delete(slot.unitId);
     putBack(battle, resets.eachTurn);
     if (battle.getSession().events.length > before)
       useGameplayStore.getState().setSession(battle.getSession());
