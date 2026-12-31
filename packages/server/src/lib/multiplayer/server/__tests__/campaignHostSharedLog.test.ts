@@ -111,6 +111,23 @@ function raceOnce(
     });
 }
 
+/** Lets `other` commit once the append has looked for a receipt in vain. */
+function raceAfterLookup(
+  store: JournalCampaignEventStore,
+  other: () => Promise<unknown>,
+): void {
+  raceOnce(store, async () => {
+    const lookup = store.getCommandReceipt;
+    jest
+      .spyOn(store, 'getCommandReceipt')
+      .mockImplementationOnce(async (...asked) => {
+        const found = await lookup(...asked);
+        await other();
+        return found;
+      });
+  });
+}
+
 describe('a log that grew while the host was idle', () => {
   it('judges the next spend by the balance the other writer left', async () => {
     const first = await writer();
@@ -265,21 +282,46 @@ describe('a host that loses a race', () => {
     await expectInStep(first);
   });
 
-  it('distinguishes two identical credits without IDs in the same millisecond', async () => {
+  it.each([
+    ['before', raceOnce],
+    ['after', raceAfterLookup],
+  ])(
+    'distinguishes two identical credits without IDs in the same millisecond, raced %s the last receipt lookup',
+    async (_when, race) => {
+      const first = await writer();
+      const second = await writer();
+      jest
+        .spyOn(Date.prototype, 'toISOString')
+        .mockReturnValue('2026-12-31T12:00:01.000Z');
+      race(first.store, () => second.host.creditSalvagePool(70));
+
+      expect(await first.host.creditSalvagePool(70)).toMatchObject({
+        ok: false,
+        reason: 'lost-race',
+      });
+      expect(first.host.getState().salvagePool).toBe(70);
+      expect((await first.host.creditSalvagePool(70)).ok).toBe(true);
+      expect(first.host.getState().salvagePool).toBe(140);
+      await expectInStep(first);
+    },
+  );
+
+  it('adopts a retried order the other writer committed at another time after the last receipt lookup', async () => {
     const first = await writer();
     const second = await writer();
-    jest
-      .spyOn(Date.prototype, 'toISOString')
-      .mockReturnValue('2026-12-31T12:00:01.000Z');
-    raceOnce(first.store, () => second.host.creditSalvagePool(70));
-
-    expect(await first.host.creditSalvagePool(70)).toMatchObject({
-      ok: false,
-      reason: 'lost-race',
+    const order = spend(900_000, 'shared-order');
+    raceAfterLookup(first.store, async () => {
+      const clock = jest
+        .spyOn(Date.prototype, 'toISOString')
+        .mockReturnValue('2026-12-31T12:00:01.000Z');
+      await second.host.applyHostIntent(order);
+      clock.mockRestore();
     });
-    expect(first.host.getState().salvagePool).toBe(70);
-    expect((await first.host.creditSalvagePool(70)).ok).toBe(true);
-    expect(first.host.getState().salvagePool).toBe(140);
+
+    const answer = await first.host.applyHostIntent(order);
+    expect(answer).toEqual({ ok: true, events: await orders() });
+    expect(first.host.getState().balance).toBe(100_000);
+    expect(await orders()).toHaveLength(1);
     await expectInStep(first);
   });
 

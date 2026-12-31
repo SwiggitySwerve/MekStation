@@ -116,6 +116,8 @@ export type CampaignBatchAppendResult =
       readonly kind: 'committed';
       readonly receipt: ICommandReceipt & ICampaignCommandReceipt;
       readonly expectedPostStateDigest: string | null;
+      /** The SQLite journal held this very batch: nothing was written, no hook ran. */
+      readonly recordedBefore?: true;
       /** The P2CG1B commit notification threw; the batch is durable regardless. */
       readonly notificationError?: { readonly error: unknown };
     }
@@ -291,14 +293,15 @@ export async function appendCampaignCommandBatch(
  * Append one campaign command's WHOLE event batch atomically at the
  * expected head. The first event's `sequence` must equal the current
  * next-sequence; the journal's revision guard turns a lost race into a
- * typed `sequence-conflict` with nothing applied (all-or-nothing). With
- * `afterCommit` and a SQLite writer, the append runs in the writer's
- * extension and `afterCommit` runs on its handle in the same transaction,
+ * typed `sequence-conflict` with nothing applied (all-or-nothing). With a
+ * SQLite writer the append runs in the writer's extension, and
+ * `afterCommit` runs on its handle in the same transaction,
  * handed the batch's events and `gmInterventionId` (which the journal batch
  * never carries), when the batch committed and its command id had no
  * recorded batch before
  * (the writer answers a recorded id with that batch, which must not run the
- * hook twice); any other journal appends as before.
+ * hook twice, and is marked `recordedBefore`); any other journal appends as
+ * before.
  * P2CG1B controls ride that transaction: `guard` runs before an unrecorded
  * id is written; `onCommitted` fires from the writer after its COMMIT, a
  * throw reported, not raised. A non-SQLite journal refuses controls.
@@ -356,14 +359,17 @@ export async function appendControlledCampaignBatch(
     return { kind: 'refused', reason: CAMPAIGN_APPEND_CONTROLS_UNSUPPORTED };
   }
   let committed: ICampaignCommittedBatch | null = null;
+  let recordedBefore = false;
   let notificationError: { readonly error: unknown } | undefined;
   const result =
-    (afterCommit !== undefined || canWrite !== undefined || controlled) &&
     journal instanceof SQLiteEventJournalWriter
       ? await journal.appendWithExtension(
           batch,
           (db, append) => {
-            if (journal.hasCommandId(batch.commandId)) return append();
+            if (journal.hasCommandId(batch.commandId)) {
+              recordedBefore = true;
+              return append();
+            }
             // A live host may predate the damage. Do not rewrite its row
             // or append events even if its in-memory state is still sound.
             if (canWrite && !canWrite(db, input.campaignId))
@@ -418,6 +424,7 @@ export async function appendControlledCampaignBatch(
         events: result.events.map(envelopeOf),
       },
       expectedPostStateDigest: input.expectedPostStateDigest,
+      ...(recordedBefore ? { recordedBefore } : {}),
       ...(notificationError === undefined ? {} : { notificationError }),
     };
   }
@@ -512,7 +519,12 @@ export class JournalCampaignEventStore implements ICampaignEventStore {
     return result;
   };
 
-  /** P2CG1B: same order, so a duplicate is never guarded, notified or refused. */
+  /**
+   * P2CG1B: same order, so a duplicate is never guarded, notified or refused.
+   * Another writer can record the id between the lookup and the append's
+   * transaction. SQLite returns the original receipt for an exact batch.
+   * If the timestamps differ, check whether the same work won the race.
+   */
   appendControlledCommandBatch = async (
     campaignId: string,
     input: ICampaignCommandBatchInput,
@@ -521,16 +533,9 @@ export class JournalCampaignEventStore implements ICampaignEventStore {
     // Before the duplicate check: a command naming the wrong branch is
     // refused whether or not it was seen before.
     const branchId = this.resolveBranchId(campaignId, input.branchId);
-    const prior = await this.getCommandReceipt(campaignId, input.commandId);
-    if (prior) {
-      return prior.intentFingerprint === (input.intentFingerprint ?? null)
-        ? { kind: 'duplicate-command', receipt: prior }
-        : {
-            kind: 'command-identity-conflict',
-            commandId: input.commandId,
-          };
-    }
-    return appendControlledCampaignBatch(
+    const prior = await this.answerRecordedCommand(campaignId, input);
+    if (prior) return prior;
+    const appended = await appendControlledCampaignBatch(
       this.journal,
       {
         campaignId,
@@ -547,7 +552,30 @@ export class JournalCampaignEventStore implements ICampaignEventStore {
       controls,
       this.canAppendCampaignCommand,
     );
+    if (appended.kind === 'committed' && appended.recordedBefore) {
+      // The writer checked the entire batch, including campaign and intent.
+      const { commandId, intentFingerprint, events } = appended.receipt;
+      return {
+        kind: 'duplicate-command',
+        receipt: { commandId, intentFingerprint, events },
+      };
+    }
+    if (appended.kind !== 'command-identity-conflict') return appended;
+    // Another campaign's receipt cannot answer for this one.
+    return (await this.answerRecordedCommand(campaignId, input)) ?? appended;
   };
+
+  /** Only the same work on the same campaign can reuse a receipt. */
+  private async answerRecordedCommand(
+    campaignId: string,
+    input: ICampaignCommandBatchInput,
+  ): Promise<CampaignBatchAppendResult | null> {
+    const prior = await this.getCommandReceipt(campaignId, input.commandId);
+    if (!prior) return null;
+    return prior.intentFingerprint === (input.intentFingerprint ?? null)
+      ? { kind: 'duplicate-command', receipt: prior }
+      : { kind: 'command-identity-conflict', commandId: input.commandId };
+  }
 
   getCommandReceipt = async (
     campaignId: string,

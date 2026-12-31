@@ -659,8 +659,11 @@ async function runCampaignCommand(
       appended.actualNextSequence,
     );
   }
-  if (appended.kind === 'command-identity-conflict') {
-    return { kind: 'duplicate', commandId: appended.commandId };
+  if (
+    appended.kind === 'command-identity-conflict' ||
+    (appended.kind === 'committed' && appended.recordedBefore)
+  ) {
+    return { kind: 'duplicate', commandId: request.commandId };
   }
   if (appended.kind !== 'committed') {
     return { kind: 'rejected', reason: 'journal-rejected-batch' };
