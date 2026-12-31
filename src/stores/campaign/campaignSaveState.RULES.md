@@ -456,8 +456,12 @@ The same holds for any unsaved solo copy. If another window needs the spare
 copy for its edits, leave the delivery due before changing the roster, also
 when this window has no edits of its own. A hire or an order starts on a saved
 copy, so it needs no spare copy: it puts the other window's edits there and
-goes on. Its own unsaved marker is not an earlier edit. If the other
-window edits while the server is deciding, keep both windows' earlier edits.
+goes on. If they cannot go there, for want of room or because a third window's
+edits are there, refuse the trade before it changes or sends anything. If they
+are made while the trade waits, leave them in the shared copy and keep the
+trade in memory, until the player edits this page too. Its own unsaved marker
+is not an earlier edit. If the other window edits while the server is
+deciding, keep both windows' earlier edits.
 Each window writes its own roster when replacing the other's delivery or
 edit, including after the server answers or storage refused the first write.
 The pending delivery

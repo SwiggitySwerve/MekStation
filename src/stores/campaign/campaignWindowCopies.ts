@@ -47,7 +47,6 @@ import {
   restoreActivity,
   type IPersistedActivity,
 } from './campaignActivityEntries';
-import { confirmingTrade } from './campaignTradeConfirmation';
 import {
   type IPersistedCampaign,
   isUnsaved,
@@ -165,8 +164,16 @@ export function finishTradeCopy(
     return;
   }
   if (rollback && !held.value.state.keptHostTrade) {
+    const alone = isTradeAlone(campaignId);
     held = null;
-    return rollback();
+    if (!alone) return rollback();
+    // The roster and the campaign are put back in several writes.
+    tradeAlone = { campaignId };
+    try {
+      return rollback();
+    } finally {
+      noteTradeAlone(campaignId);
+    }
   }
   // A later edit cannot recover the write IDs lost when this page reopened.
   held = {
@@ -175,6 +182,31 @@ export function finishTradeCopy(
   };
   if (rollback) return rollback();
   keepLaterTradeEdit(campaignId, heldRoster, rosterWindowStorage);
+}
+
+/**
+ * A solo trade on a saved copy was refused or stays undecided. Until the edit
+ * counter moves on, this page then has nothing unsaved of the player's own.
+ * Without a counter the refused trade is being taken back right now.
+ */
+let tradeAlone: {
+  readonly campaignId: string;
+  readonly editSeq?: number;
+} | null = null;
+
+/** Whether the solo trade this page holds was made on a saved copy. */
+const isTradeAlone = (campaignId: string): boolean =>
+  held?.value.state.campaign?.id === campaignId &&
+  !held.value.state.campaign.coopSession &&
+  !ownCopyUnderTrade(campaignId);
+
+/** Notes the edit counter a trade ended with, if it was made on a saved copy. */
+export function noteTradeAlone(campaignId: string): void {
+  const editSeq = held?.value.state.pendingWrite?.editSeq;
+  tradeAlone =
+    editSeq !== undefined && isTradeAlone(campaignId)
+      ? { campaignId, editSeq }
+      : null;
 }
 
 /** The roster text this document read or wrote last. */
@@ -356,9 +388,96 @@ function foreignEdits(writer: IWriter | null, campaignId: string): boolean {
   );
 }
 
+/** Another window's unsaved edits, of any campaign, are in the shared copy. */
+const hasOtherEdits = (
+  writer: IWriter | null,
+): writer is IWriter & { readonly campaignId: string } =>
+  writer?.unsaved === true && writer.campaignId !== null && !isOwn(writer);
+
+/**
+ * Puts the other window's edits from the shared copy aside. False when there is
+ * no room, or when the spare copy has edits that they may not replace: never a
+ * third window's for a trade, and this page's own only when it can spare them.
+ */
+function keepOtherEdits(
+  writer: IWriter & { readonly campaignId: string },
+  replaces: 'any' | 'own' | 'none',
+): boolean {
+  const kept = read<IUnsavedCopy>(unsavedKey(writer.campaignId));
+  if (
+    kept &&
+    kept.window !== writer.window &&
+    replaces !== 'any' &&
+    !(replaces === 'own' && kept.window === thisWindow)
+  )
+    return false;
+  const campaign = lifecycleAwareStorage.getItem(CAMPAIGN_STORE_PERSIST_NAME) as
+    | string
+    | null;
+  if (campaign === null) return true;
+  const roster = storedRoster(writer);
+  if (!putAside(writer.campaignId, { window: writer.window, campaign, roster }))
+    return false;
+  write(WRITER_KEY, { ...writer, unsaved: false });
+  return true;
+}
+
+/**
+ * Makes room for a trade before it changes or sends anything: its writes take
+ * the shared copy. Returns why the trade must wait when another window's edits
+ * there cannot be put aside. They are then still where they were.
+ */
+export function otherEditsAtRisk(): string | undefined {
+  const writer = read<IWriter>(WRITER_KEY);
+  if (!hasOtherEdits(writer)) return;
+  const { campaignId } = writer;
+  // The other window put this page's own edits aside. They are still open here
+  // and can change places with the other ones.
+  const own =
+    held?.value.state.campaign?.id === campaignId &&
+    !held.value.state.keptHostTrade &&
+    read<IUnsavedCopy>(unsavedKey(campaignId))?.window === thisWindow;
+  try {
+    if (keepOtherEdits(writer, own ? 'own' : 'none')) {
+      if (own) keepLaterTradeEdit(campaignId, heldRoster, rosterWindowStorage);
+      return;
+    }
+  } catch {
+    // The copy fits, but not the note that it was put aside.
+  }
+  return 'Another window has unsaved changes that cannot be kept during this trade. Save them there first. If that window is closed, open its campaign again to get them back.';
+}
+
+/**
+ * What a write of this campaign has that the server does not: unsaved edits, no
+ * more than an undecided or refused trade, or nothing.
+ */
+function unsavedPart(
+  campaignId: string,
+  state = held?.value.state,
+): 'edits' | 'trade' | 'nothing' {
+  if (
+    tradeAlone?.campaignId === campaignId &&
+    (tradeAlone.editSeq === undefined ||
+      tradeAlone.editSeq === state?.pendingWrite?.editSeq)
+  )
+    return 'trade';
+  if (state?.campaign?.id !== campaignId) return 'edits';
+  const unsaved = isUnsaved(state);
+  if (unsaved === null) return 'trade';
+  // The server's answer moves the key first. The marker follows at once, and
+  // says then whether an edit was made since.
+  const { cachedCampaignKey: key, pendingWrite } = state;
+  const answered =
+    key && pendingWrite && pendingWrite.baseVersion < key.revision;
+  return unsaved && !answered ? 'edits' : 'nothing';
+}
+
 /**
  * Puts aside, before a write for `nextCampaignId`, what that write would lose.
- * Returns false if both slots already hold edits and this write is provisional.
+ * Returns false if another window's edits of this campaign cannot be put aside
+ * and this write has none of its own: a trade that waits, or what the server
+ * has. This page keeps those in memory, and the edits stay in the storage.
  * - what this window has of the campaign it leaves, from its own memory. Edits
  *   the server refused count too: the player has not decided about them yet;
  * - a trade or solo edit kept before the trade that is being made now;
@@ -371,16 +490,6 @@ function keepUnsavedCopies(
   next?: IPersistedCampaign,
 ): boolean {
   keepEarlierTrade(nextCampaignId, writer);
-  // The other window edited while the trade awaited an answer. Never swap
-  // either recoverable copy for a provisional one that a reload would hide.
-  if (
-    nextCampaignId &&
-    foreignEdits(writer, nextCampaignId) &&
-    held?.value.state.pendingTradeBase !== undefined &&
-    ownCopyUnderTrade(nextCampaignId) &&
-    (next ? next.pendingTradeBase !== undefined : confirmingTrade()?.isOpen())
-  )
-    return false;
   const left = held?.value.state.campaign?.id;
   if (held && left && left !== nextCampaignId) {
     const { window } = held;
@@ -399,16 +508,14 @@ function keepUnsavedCopies(
         roster: heldRoster,
       });
   }
-  if (!writer?.unsaved || writer.campaignId === null || isOwn(writer))
-    return true;
-  const campaign = lifecycleAwareStorage.getItem(CAMPAIGN_STORE_PERSIST_NAME) as
-    | string
-    | null;
-  if (campaign === null) return true;
-  const roster = storedRoster(writer);
-  if (putAside(writer.campaignId, { window: writer.window, campaign, roster }))
-    write(WRITER_KEY, { ...writer, unsaved: false });
-  return true;
+  if (!hasOtherEdits(writer)) return true;
+  const part =
+    writer.campaignId === nextCampaignId
+      ? unsavedPart(nextCampaignId, next)
+      : 'edits';
+  // This page's own copy under a trade is obsolete once the server has both.
+  const replaces = { edits: 'any', trade: 'none', nothing: 'own' } as const;
+  return keepOtherEdits(writer, replaces[part]) || part === 'edits';
 }
 
 /** Notes this window as the writer of the campaign it just stored. */
@@ -509,6 +616,8 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
           rosterOwner(heldRoster) === id
         )
           writeRoster(CAMPAIGN_ROSTER_STORE_NAME, heldRoster);
+        if (tradeAlone?.editSeq !== undefined && !isUnsaved(copy.state))
+          tradeAlone = null;
         held = {
           value: copy,
           window: thisWindow,

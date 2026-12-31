@@ -13,7 +13,7 @@ import type {
 
 import { tradeWaiting } from './campaignTradeConfirmation';
 import { whileOpen } from './campaignVisit';
-import { blockedTradeCopy } from './campaignWindowCopies';
+import { blockedTradeCopy, otherEditsAtRisk } from './campaignWindowCopies';
 import { restoreTradeCampaign } from './restoreTradeCampaign';
 import { stageTradeCopy } from './storedCampaignCopy';
 import { settleTrade } from './tradeSettlement';
@@ -63,6 +63,8 @@ function commitRosterChangeAction(
     const changedForces = Array.from(nextForces.values()).filter(
       (force) => force !== expected.forces.get(force.id),
     );
+    const atRisk = otherEditsAtRisk();
+    if (atRisk) return { committed: false, reason: atRisk };
     const { units: beforeUnits, pilots: beforePilots } = roster;
     const nextUnits = [...next.units];
     const nextPilots = [...next.pilots];

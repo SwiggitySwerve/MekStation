@@ -5,7 +5,7 @@ import { toast } from '@/components/shared/Toast';
 import { NoAnswerError, untilAnswered } from '@/utils/loadJson';
 
 import { keepUnsavedTrade } from './campaignTradeConfirmation';
-import { finishTradeCopy } from './campaignWindowCopies';
+import { finishTradeCopy, noteTradeAlone } from './campaignWindowCopies';
 import { settleCampaignWrites } from './campaignWriteReceipt';
 import {
   type CampaignPersistenceSaveResult,
@@ -47,7 +47,8 @@ export async function settleTrade(
     const outcome = await confirm(campaign, confirmTrade);
     if (outcome.status === 'refused') finishTradeCopy(campaign.id, rollback);
     if (outcome.status === 'pending' && confirmTrade.current()) {
-      if (!unchangedSince()) finishTradeCopy(campaign.id);
+      if (unchangedSince()) noteTradeAlone(campaign.id);
+      else finishTradeCopy(campaign.id);
       // Its saves, and that of the edit it was kept for, outlive this check: a
       // later failure must settle them before it may put an older copy back.
       keepUnsavedTrade(

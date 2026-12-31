@@ -1,5 +1,6 @@
 import { tradeWaiting } from './campaignTradeConfirmation';
 import { tellCampaignLeft, whileOpen } from './campaignVisit';
+import { otherEditsAtRisk } from './campaignWindowCopies';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 
 /**
@@ -20,10 +21,11 @@ export async function saveFirst(): Promise<string | undefined> {
  * Save before a trade: the server prices it from the record it stores, so that
  * record must be the one the player saw the price of. Returns why the trade
  * cannot go on, if the save did not go through or the player has opened another
- * campaign meanwhile, which the trade is not for.
+ * campaign meanwhile, which the trade is not for. Neither can it when another
+ * window's edits cannot be kept beside it.
  */
 export async function saveBeforeTrade(): Promise<string | undefined> {
-  const waiting = tradeWaiting();
+  const waiting = tradeWaiting() ?? otherEditsAtRisk();
   if (waiting) return waiting;
   const isOpen = whileOpen();
   const { editSeq } = useCampaignPersistenceStore.getState();
@@ -35,5 +37,6 @@ export async function saveBeforeTrade(): Promise<string | undefined> {
   const saved = useCampaignPersistenceStore.getState();
   if (saved.dirty || saved.editSeq !== editSeq)
     return 'The campaign changed while it was saving. Check it and try again.';
-  return undefined;
+  // Another window can have made an edit during that save.
+  return otherEditsAtRisk();
 }

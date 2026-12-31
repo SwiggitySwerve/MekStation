@@ -2095,6 +2095,382 @@ describe('a failed host edit after a trade the server has not decided', () => {
       },
     );
 
+    describe('beside edits that cannot be put aside', () => {
+      type Page = ReturnType<typeof openWindow>;
+      const kinds = {
+        order: trades.order,
+        ...goods,
+        // As a battle-loss choice or salvage: no save goes before it.
+        'roster change': async () => {
+          const { campaign, commitRosterChange } = campaignStore().getState();
+          const { committed, reason } = await commitRosterChange(
+            campaign!,
+            (it) => it,
+            {
+              forces: campaign!.forces,
+              ...sellPartsFromCampaign(campaign!, 'ppc', 1),
+            },
+          );
+          return { applied: committed, reason };
+        },
+      };
+      const names = Object.keys(kinds) as (keyof typeof kinds)[];
+      const why = ['full storage', 'a third window'] as const;
+      const noRoom = (id: string) =>
+        rejectStorageWrites(`unsaved-campaign-${id}`);
+      const browser = () => JSON.stringify({ ...localStorage });
+
+      /** Two other windows on the saved campaign, closed after `check`. */
+      async function withOthers(
+        id: string,
+        check: (one: Page, two: Page) => Promise<void>,
+      ) {
+        const [one, two] = [openWindow(), openWindow()];
+        try {
+          await one.open(id);
+          await two.open(id);
+          await check(one, two);
+        } finally {
+          one.close();
+          two.close();
+        }
+      }
+
+      /** Leaves a campaign and a roster edit without a save. */
+      async function edit(page: Page, name: string) {
+        await page.campaign.getState().updateCampaign({ name });
+        page.roster.getState().replaceUnitsForCampaign(live().id, [
+          {
+            unitId: name,
+            unitRef: 'locust-lct-1v',
+            unitSource: 'canonical',
+            unitName: 'Locust',
+            chassisVariant: 'LCT-1V',
+            readiness: 'Ready',
+          },
+        ]);
+        const edited = onPage(page);
+        expect(edited.units).toEqual([name]);
+        return { name, ...edited };
+      }
+
+      /** Every copy the browser still opens, with the player's way out of it. */
+      async function recovered(id: string) {
+        const seen: unknown[] = [];
+        for (const _ of [1, 2, 3])
+          await reopened(id, async (page) => {
+            seen.push({
+              name: page.campaign.getState().campaign?.name,
+              ...onPage(page),
+            });
+            if (status(page).saveState === 'conflict')
+              await page.persistence.getState().resolveConflictTakeServer();
+            else if (status(page).dirty)
+              expect((await page.save()).status).toBe('saved');
+          });
+        return seen;
+      }
+
+      it.each(
+        names.flatMap((kind) => why.map((cause) => [kind, cause] as const)),
+      )(
+        'refuses a %s before anything changes with %s, until those edits are saved',
+        async (kind, cause) => {
+          const id = await campaignWithGoods();
+          const { line, saves } = connect({ put: busy, patch: busy });
+          const edits: unknown[] = [];
+          let full: ReturnType<typeof noRoom> | undefined;
+          await withOthers(id, async (one, two) => {
+            edits.push(await edit(one, 'Window one'));
+            if (cause === 'a third window')
+              edits.push(await edit(two, 'Window two'));
+            else full = noRoom(id);
+            const before = {
+              browser: browser(),
+              campaign: live(),
+              units: roster().units,
+              pilots: roster().pilots,
+              sent: saves.length,
+            };
+            const refused = await kinds[kind]();
+            expect(refused).toMatchObject({
+              applied: false,
+              reason: expect.stringMatching(/Save them there first/),
+            });
+            expect(saves).toHaveLength(before.sent);
+            expect(browser()).toBe(before.browser);
+            expect(live()).toBe(before.campaign);
+            expect(roster().units).toBe(before.units);
+            expect(roster().pilots).toBe(before.pilots);
+            expect(persistence().dirty).toBe(false);
+          });
+          line.put = line.patch = (send) => send();
+          // The way out that the refusal names, also while there is no room.
+          expect(await recovered(id)).toEqual(expect.arrayContaining(edits));
+          expect(await persistence().loadCampaign(id)).toBe(true);
+          expect((await kinds[kind]()).applied).toBe(true);
+          full?.mockRestore();
+          expect(onServer().ledger).toHaveLength(1);
+          expect(onPage()).toEqual(onServer());
+        },
+      );
+
+      it.each(
+        (['order', 'purchase', 'part sale'] as const).flatMap((kind) =>
+          (['saved', 'refused', 'undecided'] as const).flatMap((outcome) =>
+            why.map((cause) => [kind, outcome, cause] as const),
+          ),
+        ),
+      )(
+        'keeps edits made while a %s waits, which is then %s, with %s',
+        async (kind, outcome, cause) => {
+          const id = await campaignWithGoods();
+          const { line } = connect({ put: busy, patch: busy });
+          const edits: unknown[] = [];
+          await withOthers(id, async (one, two) => {
+            if (cause === 'a third window')
+              edits.push(await edit(two, 'Window two'));
+            const full = cause === 'full storage' ? noRoom(id) : null;
+            const asked = Promise.withResolvers<void>();
+            const answer = Promise.withResolvers<void>();
+            line.put = async (send) => {
+              asked.resolve();
+              await answer.promise;
+              if (outcome === 'saved') return send();
+              return outcome === 'refused' ? badRequest() : busy();
+            };
+            const trade = kinds[kind]();
+            await asked.promise;
+            const { put } = line;
+            line.put = busy;
+            edits.push(await edit(one, 'Window one'));
+            line.put = put;
+            answer.resolve();
+            expect((await trade).applied).toBe(outcome === 'saved');
+            expect(onServer().ledger).toHaveLength(outcome === 'saved' ? 1 : 0);
+            if (outcome === 'saved') expect(onPage()).toEqual(onServer());
+            // The page's own retry sends the same copy, without a new edit.
+            else
+              expect((await persistence().saveCampaign()).status).toBe('error');
+            crash();
+            full?.mockRestore();
+          });
+          line.put = line.patch = (send) => send();
+          expect(await recovered(id)).toEqual(expect.arrayContaining(edits));
+        },
+      );
+
+      it('refuses before it saves this page’s own edit, and keeps both', async () => {
+        const id = await campaignWithGoods();
+        const { saves } = connect({ put: busy, patch: busy });
+        await withOthers(id, async (one) => {
+          await rename('Mine');
+          const edited = await edit(one, 'Window one');
+          const full = noRoom(id);
+          const sent = saves.length;
+          const before = browser();
+          expect((await goods.purchase()).applied).toBe(false);
+          full.mockRestore();
+          expect(saves).toHaveLength(sent);
+          expect(browser()).toBe(before);
+          expect(live().name).toBe('Mine');
+          expect(persistence().dirty).toBe(true);
+          expect(before).toContain(edited.name);
+        });
+      });
+
+      it.each(['goes on', 'closes at once'])(
+        'swaps this page’s own edit with the other one when there is room, and %s',
+        async (next) => {
+          const id = await campaignWithGoods();
+          const { line } = connect({ put: busy, patch: busy });
+          await withOthers(id, async (one) => {
+            await rename('Mine');
+            const edited = await edit(one, 'Window one');
+            line.put = line.patch = (send) => send();
+            if (next === 'closes at once') line.put = busy;
+            const trade = goods.purchase();
+            // No moment without both copies in the browser.
+            expect(localStorage.getItem('campaign-store')).toContain('Mine');
+            expect(aside(id)).toContain('Window one');
+            if (next === 'closes at once') crash();
+            const { applied } = await trade;
+            if (next === 'goes on') {
+              expect(applied).toBe(true);
+              expect(row().body.name).toBe('Mine');
+              expect(onServer().ledger).toHaveLength(1);
+              expect(onPage()).toEqual(onServer());
+              crash();
+            }
+            one.close();
+            line.put = line.patch = (send) => send();
+            const seen = await recovered(id);
+            expect(seen).toContainEqual(edited);
+            expect(seen).toContainEqual(
+              expect.objectContaining({ name: 'Mine' }),
+            );
+          });
+        },
+      );
+
+      it('refuses an order beside an edit made during the save before it', async () => {
+        const id = await campaignWithGoods();
+        const { line, saves } = connect({ put: busy, patch: busy });
+        await withOthers(id, async (one) => {
+          await rename('Mine');
+          const asked = Promise.withResolvers<void>();
+          const answer = Promise.withResolvers<void>();
+          line.put = async (send) => {
+            asked.resolve();
+            await answer.promise;
+            return send();
+          };
+          const sent = saves.length;
+          const full = noRoom(id);
+          const trade = trades.order();
+          await asked.promise;
+          const { put } = line;
+          line.put = busy;
+          // The page's own edit is in the shared copy and may give way to this.
+          await edit(one, 'Window one');
+          line.put = put;
+          answer.resolve();
+          expect((await trade).applied).toBe(false);
+          full.mockRestore();
+          expect(saves.length - sent).toBe(1);
+          expect(row().body.name).toBe('Mine');
+          expect(onServer().orders).toEqual([]);
+          expect(onPage()).toEqual(onServer());
+          expect(localStorage.getItem('campaign-store')).toContain(
+            'Window one',
+          );
+        });
+      });
+
+      it('still stores a later edit of this page after a refused trade', async () => {
+        const id = await campaignWithGoods();
+        const { line } = connect({ put: badRequest, patch: busy });
+        await withOthers(id, async (one) => {
+          expect((await goods.purchase()).applied).toBe(false);
+          line.put = busy;
+          await edit(one, 'Window one');
+          const full = noRoom(id);
+          await rename('Mine');
+          full.mockRestore();
+          expect(localStorage.getItem('campaign-store')).toContain('Mine');
+        });
+      });
+
+      it('is no reason to refuse when the same window only edits again', async () => {
+        const id = await campaignWithGoods();
+        const { line } = connect({ put: busy, patch: busy });
+        await withOthers(id, async (one) => {
+          for (const [i, name] of [
+            'Window one',
+            'Window one again',
+          ].entries()) {
+            line.put = line.patch = busy;
+            await edit(one, name);
+            line.put = line.patch = (send) => send();
+            expect((await trades.order()).applied).toBe(true);
+            expect(onServer().orders).toHaveLength(i + 1);
+            expect(aside(id)).toContain(name);
+          }
+        });
+      });
+
+      it('refuses beside edits of another campaign', async () => {
+        await savedCampaign(false);
+        const elsewhere = live().id;
+        crash();
+        campaignStore().getState().createCampaign('Trades', 'mercenary', {
+          startingFunds: 5_000_000,
+        });
+        roster().initRoster(live().id);
+        installCampaignPersistenceWiring();
+        expect((await persistence().saveCampaign()).status).toBe('saved');
+        const { saves } = connect({ put: busy, patch: busy });
+        await reopened(elsewhere, async (other) => {
+          await other.campaign
+            .getState()
+            .updateCampaign({ name: 'Window one' });
+          const full = noRoom(elsewhere);
+          const before = browser();
+          const sent = saves.length;
+          expect((await trades.order()).applied).toBe(false);
+          full.mockRestore();
+          expect(saves).toHaveLength(sent);
+          expect(browser()).toBe(before);
+          expect(before).toContain('Window one');
+        });
+      });
+
+      it('refuses beside a paid order that another window of the host keeps', async () => {
+        await savedCampaign(true);
+        const { id } = live();
+        const { line, saves } = connect({ put: busy, patch: busy });
+        await reopened(id, async (next) => {
+          expect((await trades.order()).applied).toBe(false);
+          await rename('Edit');
+          const kept = onPage().orders;
+          expect(kept).toHaveLength(1);
+          line.put = line.patch = (send) => send();
+          const full = noRoom(id);
+          const before = browser();
+          const sent = saves.length;
+          const refused = await next.trade.saveTrade(() =>
+            next.command.addAcquisitionRequest({
+              partName: 'Medium Laser',
+              quantity: 1,
+              availability: AvailabilityRating.C,
+              isConsumable: false,
+            }),
+          );
+          full.mockRestore();
+          expect(refused.applied).toBe(false);
+          expect(saves).toHaveLength(sent);
+          expect(browser()).toBe(before);
+          crash();
+          next.close();
+          await reopened(id, async (page) => {
+            expect(onPage(page)).toMatchObject({ orders: kept });
+          });
+        });
+      });
+
+      it('refuses a purchase when the whole storage has too few bytes left', async () => {
+        const id = await campaignWithGoods();
+        const { saves } = connect({ put: busy, patch: busy });
+        await withOthers(id, async (one) => {
+          await edit(one, 'Window one');
+          const used = () =>
+            Object.entries({ ...localStorage }).reduce(
+              (sum, [key, value]) => sum + key.length + String(value).length,
+              0,
+            );
+          const limit = used() + 1000;
+          const write = Storage.prototype.setItem;
+          const spy = jest
+            .spyOn(Storage.prototype, 'setItem')
+            .mockImplementation(function (this: Storage, key, value) {
+              const old = this.getItem(key);
+              const now = old === null ? 0 : key.length + old.length;
+              if (used() - now + key.length + value.length > limit)
+                throw new DOMException('full', 'QuotaExceededError');
+              write.call(this, key, value);
+            });
+          const before = browser();
+          const sent = saves.length;
+          const refused = await goods.purchase();
+          spy.mockRestore();
+          expect(refused.applied).toBe(false);
+          expect(saves).toHaveLength(sent);
+          expect(browser()).toBe(before);
+          expect(onPage().ledger).toEqual([]);
+        });
+      });
+    });
+
     it.each(['purchase', 'part sale'] as const)(
       'pays once for a %s that was refused in one window and retried in another',
       async (kind) => {
