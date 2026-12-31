@@ -5,7 +5,11 @@
  * this file into the standalone image (packages/server/src/lib/server/serverRuntimeBundles.js);
  * `npm run dev` loads it through tsx.
  */
-export { bootstrapMultiplayerServer } from '@/lib/multiplayer/server/MatchHostRegistry';
+export {
+  bootstrapMultiplayerServer,
+  finishPutOffBattles,
+  recoverPutOffBattle,
+} from '@/lib/multiplayer/server/MatchHostRegistry';
 export { bindMultiplayerSocketConnection } from '@/lib/multiplayer/server/bindMultiplayerSocketConnection';
 export { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 export { createCampaignSessionMembershipPort } from '@/lib/multiplayer/server/campaignSessionMembershipPort';

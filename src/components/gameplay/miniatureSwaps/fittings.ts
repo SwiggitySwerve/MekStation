@@ -12,6 +12,7 @@ import type { FrameVec3 } from '../miniatureHierarchy/frames';
 import type { AttachmentContact, SeatFace } from './seatFrame';
 
 import manifest from '../../../../public/miniature-weapons/manifest.json';
+import { BODY_POINTS } from './points';
 
 export interface IWeaponShape {
   readonly id: string;
@@ -44,20 +45,28 @@ export interface IWeaponSeat {
   readonly fits: readonly number[];
 }
 
-export interface IWeaponFittings {
-  readonly shapes: readonly IWeaponShape[];
-  /** The points of each body, by the id of its unarmed model. */
-  readonly bodies: readonly {
-    readonly id: string;
-    readonly seats: readonly IWeaponSeat[];
-  }[];
+/** One file in `points/`. */
+export interface IBodyPoints {
+  /** The id of its unarmed model. */
+  readonly id: string;
+  readonly seats: readonly IWeaponSeat[];
 }
 
-/** JSON types every string and triple loosely. A test checks the file. */
+export interface IWeaponFittings {
+  readonly shapes: readonly IWeaponShape[];
+  /** The bodies with points. The points themselves are in `points/`. */
+  readonly bodies: readonly Pick<IBodyPoints, 'id'>[];
+}
+
+/** JSON types every string and triple loosely. A test checks the files. */
 export const WEAPON_FITTINGS = manifest as unknown as IWeaponFittings;
 
-const byBody = new Map(WEAPON_FITTINGS.bodies.map((b) => [b.id, b.seats]));
-
-export function bodySeats(modelId: string): readonly IWeaponSeat[] | undefined {
-  return byBody.get(modelId);
+/** Loads the points of this body and of no other. */
+export async function loadBodySeats(
+  modelId: string,
+): Promise<readonly IWeaponSeat[]> {
+  if (!Object.hasOwn(BODY_POINTS, modelId))
+    throw Error('No connection points for ' + modelId);
+  const file = await BODY_POINTS[modelId]();
+  return (file.default as IBodyPoints).seats;
 }

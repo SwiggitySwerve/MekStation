@@ -152,31 +152,31 @@ function UnitTable({
       role="table"
       aria-label="Available units"
       aria-rowcount={filteredUnits.length + 1}
-      className={`${cs.dialog.table} block sm:table`}
+      className={`${cs.dialog.table} unit-columns:table block`}
     >
       <thead
-        className={`${cs.dialog.tableHeader} z-10 hidden sm:table-header-group`}
+        className={`${cs.dialog.tableHeader} unit-columns:table-header-group z-10 hidden`}
       >
         <tr>
           <th className="px-3 py-2">Chassis</th>
           <th className="px-3 py-2">Model</th>
-          <th className="hidden px-3 py-2 sm:table-cell">Family</th>
+          <th className="unit-columns:table-cell hidden px-3 py-2">Family</th>
           <th className="px-3 py-2 text-right">Weight</th>
           {/* 32px before Year so it reads apart from the right-aligned
               Weight column beside it. */}
-          <th className="hidden py-2 pr-3 pl-8 text-right sm:table-cell">
+          <th className="unit-columns:table-cell hidden py-2 pr-3 pl-8 text-right">
             Year
           </th>
-          <th className="hidden px-3 py-2 sm:table-cell">Tech</th>
-          <th className="hidden px-3 py-2 md:table-cell">Role</th>
-          <th className="hidden px-3 py-2 sm:table-cell">Era</th>
+          <th className="unit-columns:table-cell hidden px-3 py-2">Tech</th>
+          <th className="unit-columns:table-cell hidden px-3 py-2">Role</th>
+          <th className="unit-columns:table-cell hidden px-3 py-2">Era</th>
           <th className="w-8"></th>
         </tr>
       </thead>
       <tbody
         ref={bodyRef}
         role="rowgroup"
-        className={`${cs.dialog.tableBody} block sm:table-row-group`}
+        className={`${cs.dialog.tableBody} unit-columns:table-row-group block`}
       >
         {groups.map((group) =>
           group.isBuilt ? (
@@ -188,18 +188,18 @@ function UnitTable({
               key={group.index}
               aria-hidden="true"
               data-row-group={group.index}
-              className="block sm:table-row"
+              className="unit-columns:table-row block"
               style={{ height: rowHeight * group.rows.length }}
             />
           ),
         )}
       </tbody>
       {/* Rows of roughly the widest texts stand here with no height, so columns
-          move little while the list builds. Phones have no columns. */}
+          move little while the list builds. Two-line rows have no columns. */}
       {hasStandIns && (
         <tbody
           aria-hidden="true"
-          className="collapse hidden sm:table-row-group"
+          className="unit-columns:table-row-group collapse hidden"
         >
           {widestUnits.map((unit) => row(unit))}
         </tbody>
@@ -210,11 +210,11 @@ function UnitTable({
 
 /**
  * Accent bar down the left edge of the selected row (on top of the tinted
- * background and the check mark), so the selection reads at a glance. Phones
- * draw it on the row; the table layout draws it on the first cell.
+ * background and the check mark), so the selection reads at a glance. Two-line
+ * rows draw it on the row; the table layout draws it on the first cell.
  */
 const SELECTED_ROW_BAR =
-  'max-sm:shadow-[inset_3px_0_0_var(--accent-primary)] sm:[&>td:first-child]:shadow-[inset_3px_0_0_var(--accent-primary)]';
+  'unit-lines:shadow-[inset_3px_0_0_var(--accent-primary)] unit-columns:[&>td:first-child]:shadow-[inset_3px_0_0_var(--accent-primary)]';
 
 function UnitTableRow({
   onDoubleClick,
@@ -248,53 +248,53 @@ function UnitTableRow({
       }}
       // A raised-surface hover on unselected rows; the selected row keeps its
       // amber tint, bar and check. Important beats the unlayered row rule.
-      className={`${cs.dialog.tableRow} focus-visible:outline-text-theme-primary aria-[selected=false]:hover:!bg-surface-raised relative block px-4 py-3 pr-10 focus-visible:outline-2 focus-visible:-outline-offset-2 max-sm:snap-start sm:table-row sm:p-0 ${
+      className={`${cs.dialog.tableRow} focus-visible:outline-text-theme-primary aria-[selected=false]:hover:!bg-surface-raised unit-columns:table-row unit-columns:p-0 relative block px-4 py-3 pr-10 focus-visible:outline-2 focus-visible:-outline-offset-2 max-sm:snap-start ${
         isSelected ? `${cs.dialog.tableRowSelected} ${SELECTED_ROW_BAR}` : ''
       }`}
     >
       <td
         role="cell"
-        className="text-text-theme-primary inline font-semibold sm:table-cell sm:px-3 sm:py-1 sm:font-normal"
+        className="text-text-theme-primary unit-columns:table-cell unit-columns:px-3 unit-columns:py-1 unit-columns:font-normal inline font-semibold"
       >
         <span>{unit.chassis}</span>
         {unit.clanName && ` (${unit.clanName})`}{' '}
       </td>
       <td
         role="cell"
-        className="text-text-theme-primary sm:text-text-theme-secondary inline font-semibold sm:table-cell sm:px-3 sm:py-1 sm:font-normal"
+        className="text-text-theme-primary unit-columns:text-text-theme-secondary unit-columns:table-cell unit-columns:px-3 unit-columns:py-1 unit-columns:font-normal inline font-semibold"
       >
         <UnitVariantLabel unit={unit} />
       </td>
-      <td className="text-text-theme-secondary hidden px-3 py-1 sm:table-cell">
+      <td className="text-text-theme-secondary unit-columns:table-cell hidden px-3 py-1">
         {getFamilyLabel(unit)}
       </td>
       <td
         role="cell"
-        className="text-text-theme-secondary mt-1 block text-xs tabular-nums sm:table-cell sm:px-3 sm:py-1 sm:text-right sm:text-sm"
+        className="text-text-theme-secondary unit-columns:table-cell unit-columns:px-3 unit-columns:py-1 unit-columns:text-right unit-columns:text-sm mt-1 block text-xs tabular-nums"
       >
-        <span className={unit.tonnage ? undefined : 'max-sm:hidden'}>
+        <span className={unit.tonnage ? undefined : 'unit-lines:hidden'}>
           {getMassLabel(unit)}
-          <span className="sm:hidden"> · </span>
+          <span className="unit-columns:hidden"> · </span>
         </span>
-        <span className="sm:hidden">
+        <span className="unit-columns:hidden">
           {getFamilyLabel(unit)}
           {unit.year ? ` · ${unit.year}` : ''} · {getTechLabel(unit)}
           {unit.role ? ` · ${unit.role}` : ''} · <UnitSourceLabel unit={unit} />
         </span>
       </td>
-      <td className="text-text-theme-secondary hidden py-1 pr-3 pl-8 text-right tabular-nums sm:table-cell">
+      <td className="text-text-theme-secondary unit-columns:table-cell hidden py-1 pr-3 pl-8 text-right tabular-nums">
         {unit.year ?? '-'}
       </td>
-      <td className="text-text-theme-secondary hidden px-3 py-1 sm:table-cell">
+      <td className="text-text-theme-secondary unit-columns:table-cell hidden px-3 py-1">
         {getTechLabel(unit)}
       </td>
-      <td className="text-text-theme-secondary hidden px-3 py-1 md:table-cell">
+      <td className="text-text-theme-secondary unit-columns:table-cell hidden px-3 py-1">
         {unit.role || '\u2014'}
       </td>
-      <td className="hidden px-3 py-1 sm:table-cell">
+      <td className="unit-columns:table-cell hidden px-3 py-1">
         <UnitSourceLabel unit={unit} />
       </td>
-      <td className="absolute top-3 right-3 text-right sm:static sm:px-2 sm:py-1">
+      <td className="unit-columns:static unit-columns:px-2 unit-columns:py-1 absolute top-3 right-3 text-right">
         {isSelected && (
           <AppIcon name="check" size="inline" className="text-accent" />
         )}
@@ -307,7 +307,7 @@ function UnitVariantLabel({ unit }: { unit: UnitWithSource }) {
   return (
     <div className="inline-flex items-center gap-2">
       {unit.variant || (
-        <span className="text-text-theme-secondary max-sm:hidden">—</span>
+        <span className="text-text-theme-secondary unit-lines:hidden">—</span>
       )}
       {unit.source === 'custom' &&
         unit.currentVersion &&

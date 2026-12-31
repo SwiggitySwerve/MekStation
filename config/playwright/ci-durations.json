@@ -25,7 +25,7 @@
     "campaign-unit-market.spec.ts": 11000,
     "combat-turn-rail-regression.spec.ts": 3657,
     "coop-mission-launch.spec.ts": 105000,
-    "customizer-add-unit.spec.ts": 11853,
+    "customizer-add-unit.spec.ts": 14353,
     "customizer-armor-workbench.spec.ts": 2848,
     "customizer-category-colors.spec.ts": 4576,
     "customizer-critical-slot-readability.spec.ts": 3152,
