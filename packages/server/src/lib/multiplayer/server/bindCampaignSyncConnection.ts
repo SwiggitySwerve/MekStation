@@ -16,6 +16,7 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
+import { CampaignNotOpenedError } from '@/lib/campaign/authority/campaignHealth';
 import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
 import { reconcileCoopBattle } from '@/lib/campaign/coop/reconcileCoopBattle';
 import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
@@ -242,10 +243,23 @@ export async function bindCampaignSyncConnection({
     registry.getOrCreate
       ? registry.getOrCreate(matchId)
       : registry.get(matchId);
-  let entry = await find();
-  // A settlement may release an unattended host between lookup and attach.
-  // Retry once. A second closed host cannot notify this socket of its end.
-  if (entry?.host.isClosed()) entry = await find();
+  let entry: ICampaignHostRegistryEntry | null;
+  try {
+    entry = await find();
+    // A settlement may release an unattended host between lookup and attach.
+    // Retry once. A second closed host cannot notify this socket of its end.
+    if (entry?.host.isClosed()) entry = await find();
+  } catch (error) {
+    if (!(error instanceof CampaignNotOpenedError)) throw error;
+    closeWithTypedError({
+      socket,
+      matchId,
+      code: 'MATCH_QUARANTINED',
+      reason: error.message,
+      cleanup: () => undefined,
+    });
+    return null;
+  }
   if (!entry || entry.host.isClosed()) {
     const ended = (await registry.hasEnded?.(matchId)) ?? false;
     closeWithTypedError({

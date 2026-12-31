@@ -224,17 +224,19 @@ describe('the first shared log', () => {
     await expectNextDay(entry, 1);
   });
 
-  it('starts after the last day of a host that was let go of', async () => {
+  it('is not added over the last day of a host that was let go of', async () => {
+    const before = record();
     const { answer, ...order } = await whileHostFinishes(ID, addLog);
 
     expect(order).toEqual(WAITED);
-    expect(answer.json.backup).not.toBeNull();
-    expect(readCampaignMigrationMarker(ID).kind).toBe('ok');
+    expect(answer).toEqual({ status: 200, json: { backup: null } });
+    expect(backups()).toEqual([]);
+    expect(readCampaignMigrationMarker(ID).kind).toBe('not_found');
+    // The save never got that day, so a log from the save would drop it.
+    expect(record()).toEqual(before);
     expect(eventTypes(ID)).toEqual([
       'CampaignSnapshotPublished',
       'CampaignDayAdvanced',
-      'CampaignSnapshotPublished',
     ]);
-    await expectNextDay(await openHost(ID), 1);
   });
 });

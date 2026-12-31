@@ -433,6 +433,19 @@ export class CampaignHostRegistry {
     )
       throw new CampaignDeletedError();
 
+    if (sqliteReady()) {
+      // Loaded on demand: the log's module asks this registry back.
+      const { requireIntactCampaign, requireSharedLog } =
+        await import('@/lib/campaign/authority/sharedLogForOldCampaign');
+      requireIntactCampaign(snapshot.campaignId);
+      // A new session has its log already: hosting is refused without one.
+      if (options.rebuilt)
+        await requireSharedLog(
+          snapshot.campaignId,
+          () => this.liveEntryFor(snapshot.campaignId) !== null,
+        );
+    }
+
     // The environment decides which log this campaign writes to, and it
     // says which one it picked. A process that promised durability and
     // cannot deliver it throws here rather than hosting the campaign on

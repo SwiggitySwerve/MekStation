@@ -139,6 +139,15 @@ export function isGuestOpeningSnapshot(message: IServerMessage): boolean {
   return guestOpenings.has(message);
 }
 
+/** The source has declined to open this campaign. Reconnecting cannot fix it. */
+export function campaignOpeningRefusal(message: IServerMessage): string | null {
+  return (message.kind === 'Error' || message.kind === 'Close') &&
+    message.code === 'MATCH_QUARANTINED'
+    ? message.reason ||
+        'Co-op paused. Check the saved campaign before joining again.'
+    : null;
+}
+
 const activeTransports = new Map<string, ICampaignSyncTransport>();
 const activeObservers = new Map<string, Set<() => void>>();
 /** Final refusals that say the host took this player's access away. */
@@ -480,7 +489,8 @@ export function connectCampaignSyncTransport(
           markCoopSessionEnded(options.matchId);
           refusedForGood = true;
         }
-        if (FINAL_REFUSALS.has(refusal)) refusedForGood = true;
+        if (campaignOpeningRefusal(message) || FINAL_REFUSALS.has(refusal))
+          refusedForGood = true;
         if (ACCESS_ENDED_REFUSALS.has(refusal))
           setCoopAccessEnded(options.matchId, true);
         retryJoin = rejoining && RETRY_JOIN_REFUSALS.has(refusal);

@@ -24,6 +24,14 @@ export const NEWER_CAMPAIGN: IFoundDamage = {
   reason: 'newer-version',
 };
 
+/**
+ * Why a campaign is not opened for co-op, in words for the player. Trying
+ * again does not help; nothing in the campaign was changed.
+ */
+export class CampaignNotOpenedError extends Error {
+  override readonly name = 'CampaignNotOpenedError';
+}
+
 /** One synchronous decision for the routes and the writers inside SQLite transactions. */
 export function checkCampaign(
   campaignId: string,

@@ -28,10 +28,12 @@ import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
 import { deriveCombatOutcomeConsequences } from '@/lib/multiplayer/server/CampaignMatchHostOutcomeInbox';
+import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
 
 import type { CampaignHostRegistry } from '../../multiplayer/server/CampaignHostRegistry';
 
+import { CampaignNotOpenedError } from '../authority/campaignHealth';
 import {
   readCombatOutcomeReceipt,
   writeCombatOutcomeReceipt,
@@ -151,6 +153,9 @@ export async function shareCountedBattles(
     const session = await registry.getOrCreate(sessionId);
     // The host ended the session, so there is nobody to share with.
     if (!session) return;
+    // Opening it gave an old campaign its log, with which the save itself
+    // carries the battle.
+    if (readCampaignMigrationMarker(campaignId).kind === 'ok') return;
     for (const outcome of outcomes) {
       const shared = await reconcileCoopBattle(
         session.host,
@@ -160,6 +165,10 @@ export async function shareCountedBattles(
       if (!shared.ok && shared.error !== 'empty-outcome-consequences')
         throw new Error(shared.error ?? 'The battle was not shared');
     }
+  } catch (error) {
+    // A session that stays closed has nobody to share with either, and its
+    // game master can still save the campaign.
+    if (!(error instanceof CampaignNotOpenedError)) throw error;
   } finally {
     if (!wasOpen) registry.releaseUnattended(sessionId);
   }

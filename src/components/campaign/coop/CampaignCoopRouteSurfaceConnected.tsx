@@ -128,7 +128,7 @@ export function CampaignCoopRouteSurfaceConnected({
     rejoins,
     recoveryError,
     bind: watchTransport,
-  } = useCampaignQuietWatch();
+  } = useCampaignQuietWatch(campaignId, matchId);
   const applyRefusal = useCallback((message: IServerMessage): void => {
     const refusal = refusalFromFrame(message);
     if (refusal === undefined) return;
@@ -436,8 +436,8 @@ export function CampaignCoopRouteSurfaceConnected({
       guestMirrorSummary={guestMirrorSummary}
     />
   );
-  // CF-H7: one persistent live region, empty until quiet-window recovery is
-  // exhausted; reload retries. The surface never remounts around it. A
+  // CF-H7: one persistent live region for recovery or a reason the server
+  // could not open the campaign. The surface never remounts around it. A
   // guest's own banner says when the connection is being restored.
   return (
     <>

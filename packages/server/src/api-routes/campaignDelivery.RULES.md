@@ -1,5 +1,9 @@
 # Ordinary campaign saves and change notices
 
+Ordinary creation and adoption take the campaign's turn after earlier host writes finish. With journal authority enabled, the source records the row, the opening snapshot and its marker together. An interrupted import with only its original opening entry can continue from a new checkpoint. Keep the original entry.
+
+When an older room reopens, use the verified journal if it exists. Before starting one from a local save, make a backup. If there are unmarked orders the save might lack, keep both histories and stop co-op. Report the reason to the affected room and stop both socket and page retries. Another room must never inherit that message.
+
 A local source window may follow the campaign it can save. During a live match only the verified host may do so. Check the same live entry and any recorded GM seat again before answering a wait. A door guest, a replica and an enrolled solo workspace receive no ordinary write proof or change notice.
 
 Give each distinct PUT a fresh UUID. The server hashes the full plain JSON submission, including the base version, host fold and pilot awards. The accepted row version, digest, campaign, source instance and root force commit together with the row and pilots. Deleting a campaign deletes its receipts. Receipt data stays outside campaign bodies and replay history.
