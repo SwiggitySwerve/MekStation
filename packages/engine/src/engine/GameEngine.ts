@@ -100,7 +100,12 @@ export class GameEngine {
   private readonly optionalRules: readonly string[];
   private readonly opening: Pick<
     IGameEngineConfig,
-    'hidden' | 'houseRules' | 'minefields' | 'mission' | 'sequencedTurns'
+    | 'hidden'
+    | 'houseRules'
+    | 'minefields'
+    | 'mission'
+    | 'preferOpenStarts'
+    | 'sequencedTurns'
   >;
   private readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 
@@ -116,6 +121,7 @@ export class GameEngine {
       houseRules: config.houseRules,
       mission: config.mission,
       hidden: config.hidden,
+      preferOpenStarts: config.preferOpenStarts,
       minefields:
         config.minefields ??
         layMinefields(

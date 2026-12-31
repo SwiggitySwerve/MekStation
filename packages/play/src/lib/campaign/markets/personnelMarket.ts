@@ -265,7 +265,8 @@ export function addDays(dateStr: string, days: number): string {
   return itemAt(date.toISOString().split('T'), 0);
 }
 
-function isPersonnelMarketEnabled(campaign: ICampaign): boolean {
+/** Whether the campaign has a hiring market at all. */
+export function isPersonnelMarketEnabled(campaign: ICampaign): boolean {
   return (
     (campaign.options.personnelMarketStyle ?? PersonnelMarketStyle.DISABLED) !==
     PersonnelMarketStyle.DISABLED

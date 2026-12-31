@@ -357,3 +357,38 @@ describe('with the star map', () => {
     );
   });
 });
+
+it('names each condition plainly, and keeps the rule names on the rolls', () => {
+  const work = planetModifiers(
+    {
+      gravity: 1.32,
+      pressure: 'very_high',
+      taint: 'toxic_poison',
+      temperature: -100,
+    },
+    true,
+  );
+  expect(work.causes).toEqual([
+    'high gravity',
+    'toxic air',
+    'very high pressure',
+    'extreme cold',
+  ]);
+  expect(work.modifiers).toEqual([
+    { name: 'High Gravity', modifier: 2 },
+    { name: 'Tainted or Toxic Atmosphere', modifier: 2 },
+    { name: 'Trace or Very High Pressure Atmosphere', modifier: 1 },
+    { name: 'Extreme Temperature', modifier: 1 },
+  ]);
+});
+
+it.each([
+  [{ gravity: 0.5 }, 'low gravity'],
+  [{ gravity: 2 }, 'very high gravity'],
+  [{ taint: 'tainted_caustic' }, 'tainted air'],
+  [{ pressure: 'vacuum' }, 'vacuum'],
+  [{ pressure: 'trace' }, 'trace atmosphere'],
+  [{ temperature: 60 }, 'extreme heat'],
+] as const)('calls %o %s', (facts, cause) => {
+  expect(planetModifiers(facts, true).causes).toEqual([cause]);
+});

@@ -2884,5 +2884,6 @@
   "packages/server/src/lib/simulation-files/__tests__/snapshotManager.simulationDevelopmentOpening.test.ts": 3980,
   "packages/server/src/lib/simulation-files/__tests__/integration.reportAndSnapshot.test.ts": 5630,
   "packages/server/src/services/forces/__tests__/ForceRepository.helpers.server.bvAdapter.catalog.test.ts": 20030,
+  "packages/engine/src/utils/gameplay/__tests__/startHexes.forces.test.ts": 10000,
   "src/__tests__/integration/forceSlotReload.test.tsx": 2800
 }

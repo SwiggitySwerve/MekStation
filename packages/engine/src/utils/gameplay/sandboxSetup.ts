@@ -8,10 +8,19 @@ import {
   battleSeedSchema,
   mapNumberSchema,
 } from '@/types/gameplay/BattleLimits';
+import { battlefieldRecipeSchema } from '@/utils/gameplay/battlefield/recipe';
 import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
-/** One to four units, none with a pilot. */
+/** Whether a battle can be made of a setup: both sides have a unit. */
+export function hasBothSides(setup: {
+  readonly player: readonly unknown[];
+  readonly opponent: readonly unknown[];
+}): boolean {
+  return setup.player.length > 0 && setup.opponent.length > 0;
+}
+
+/** Up to four units, none with a pilot. */
 const sideSchema = z
   .array(
     z.strictObject({
@@ -22,10 +31,10 @@ const sideSchema = z
       pilot: z.null(),
     }),
   )
-  .min(1)
   .max(4);
 
-export const sandboxSetupSchema: z.ZodType<ISandboxSetup> = z.strictObject({
+/** A setup still being chosen, where a side may be empty. */
+export const sandboxDraftSchema: z.ZodType<ISandboxSetup> = z.strictObject({
   version: z.literal(1),
   player: sideSchema,
   opponent: sideSchema,
@@ -37,6 +46,22 @@ export const sandboxSetupSchema: z.ZodType<ISandboxSetup> = z.strictObject({
       mapNumber: mapNumberSchema.optional(),
     }),
     z.strictObject({ kind: z.literal('board'), board: importedBoardSchema }),
+    z.strictObject({
+      kind: z.literal('generated'),
+      recipe: battlefieldRecipeSchema,
+    }),
   ]),
   seed: battleSeedSchema,
+  resets: z
+    .strictObject({
+      unitLost: z.enum(['nothing', 'restart']),
+      eachTurn: z.strictObject({
+        damage: z.boolean(),
+        heat: z.boolean(),
+        ammo: z.boolean(),
+      }),
+    })
+    .optional(),
 });
+/** A setup a battle can be made of. */
+export const sandboxSetupSchema = sandboxDraftSchema.refine(hasBothSides);

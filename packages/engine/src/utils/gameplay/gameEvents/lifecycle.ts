@@ -41,6 +41,8 @@ interface ICreateGameCreatedEventInput {
   readonly c3Network?: IC3NetworkState;
   readonly groundObjects?: Record<string, IRepresentedGroundObjectState>;
   readonly minefields?: Readonly<Record<string, IRepresentedMinefieldState>>;
+  /** Start units on dry, open ground (`startHexes.ts`). Not recorded. */
+  readonly preferOpenStarts?: boolean;
 }
 
 /**
@@ -91,7 +93,10 @@ export function createGameCreatedEvent(
       : {}),
   };
   const seated = { ...opening, units: withPassengersAboard(opening) };
-  const payload = { ...seated, units: withStartHexes(seated) };
+  const payload = {
+    ...seated,
+    units: withStartHexes(seated, input.preferOpenStarts),
+  };
   return {
     ...createEventBase(
       input.gameId,

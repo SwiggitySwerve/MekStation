@@ -16,7 +16,7 @@ import {
   tabletopWallDetailPath,
   type TabletopProjectPoint,
 } from '../TabletopTile.model';
-import { tabletopSurfaceFor } from '../TabletopTile.surface';
+import { surfaceKindFor, tabletopSurfaceFor } from '../TabletopTile.surface';
 
 const DEPTH = 0.76;
 const steps = [0, 1, 2, 3, 4, 5] as const;
@@ -234,6 +234,15 @@ describe('tabletop tile surface', () => {
     const low = tabletopSurfaceFor(origin, terrain(0, 0, -2)).fill;
     expect(lum(high)).toBeGreaterThan(lum(flat));
     expect(lum(low)).toBeLessThan(lum(flat));
+  });
+
+  it('draws frozen water as ice', () => {
+    expect(
+      surfaceKindFor([
+        { type: TerrainType.Water, level: 2 },
+        { type: TerrainType.Ice, level: 1 },
+      ]).kind,
+    ).toBe('ice');
   });
 
   it('classifies water, woods floors, urban pavement, roads and bridges', () => {

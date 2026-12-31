@@ -451,6 +451,10 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
               preset={match.terrain ?? TerrainPreset.Clear}
               mapNumber={match.mapNumber}
               mission={match.mission}
+              // The lobby says only that something is hidden; every level of
+              // it starts the sides on the same row.
+              hiddenInformation={match.hiddenInformation ? 'exact' : null}
+              serverStarts={grouped.size > 2 ? 'none' : 'compass'}
             />
           </Disclosure>
         )}

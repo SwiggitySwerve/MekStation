@@ -71,6 +71,13 @@
   border-bottom-right-radius: 0;
 }
 
+/* A question that loses the battle stands alone: the rest of its menu leaves,
+   so the answers are in view in the smallest window. */
+.menuButtons:has([data-takes-over])
+  :is(button, a, hr):not([data-takes-over] *) {
+  display: none !important;
+}
+
 /* The corner is round to the eye only. The browser takes no tap in a rounded
    corner of an element, and there it would reach the map, so each button carries
    its whole square, never smaller than a thumb. `taps` gives that to every
@@ -104,6 +111,7 @@
   min-height: 44px;
 }
 .moveOrders [data-posture-action][aria-pressed='true'],
+.frame .menuButtons > button[data-shows-on][aria-pressed='true'],
 .frame
   .button:is(
     [aria-expanded='true'],

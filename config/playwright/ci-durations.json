@@ -65,6 +65,7 @@
     "playable-command-feature-screens.spec.ts": 22337,
     "playtest-mp-smoke.spec.ts": 1314,
     "playtest-subsystem-contracts.spec.ts": 8700,
+    "sandbox.spec.ts": 4500,
     "saved-custom-combat-launch.spec.ts": 3684,
     "saved-custom-combat.spec.ts": 1627,
     "saved-family-quick-game.spec.ts": 7671,

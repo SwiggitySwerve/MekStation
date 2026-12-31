@@ -17,12 +17,17 @@ import {
   DailyCostBreakdown,
   TurnoverDepartureEvent,
 } from '@/lib/campaign/dayReportTypes';
-import { warNews } from '@/lib/campaign/warNews';
+import {
+  type IWarNewsLine,
+  warNews,
+  worldsChanged,
+} from '@/lib/campaign/warNews';
 import {
   displayTransactionType,
   TransactionType,
 } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
+import { plural } from '@/utils/formatting/plural';
 
 import { campaignLogLine } from './campaignLogLine';
 import { CampaignLogWords, useReadableMessage } from './CampaignLogRow';
@@ -30,7 +35,65 @@ import { TRANSACTION_KINDS } from './transactionKinds';
 import { TurnoverReportPanel } from './TurnoverReportPanel';
 import { useStarMap } from './useStarMap';
 
-const WAR_NEWS_BELOW = 'War news is listed under each day.';
+/** How many lines of several days' war news stand in the total. */
+const SUMMARY_LINES = 5;
+const NOTHING_NEAR = 'No world near you changed hands.';
+
+/** One sentence of news; war news also says whom it concerns. */
+interface INewsLine {
+  readonly text: string;
+  readonly concerns?: IWarNewsLine['concerns'];
+  /** Said where the line stands outside its day. */
+  readonly date?: string;
+}
+
+/**
+ * What the total of several days says of their war news: the lines about the
+ * company and its neighbourhood with their dates, oldest first, five at most,
+ * then how many more there are. News from far away alone is one line.
+ */
+function summaryNews(
+  days: readonly { date: Date; war: readonly IWarNewsLine[] }[],
+): readonly INewsLine[] {
+  const mine = days.flatMap(({ date, war }) =>
+    war
+      .filter(({ concerns }) => concerns !== 'far')
+      .map((line) => ({ ...line, date: formatCampaignDate(date) })),
+  );
+  if (!mine.length)
+    return days.some(({ war }) => war.length) ? [{ text: NOTHING_NEAR }] : [];
+  const more = mine.length - SUMMARY_LINES;
+  return more > 0
+    ? [
+        ...mine.slice(0, SUMMARY_LINES),
+        { text: `And ${more} more under the days below.` },
+      ]
+    : mine;
+}
+
+/**
+ * What a closed day says beside its date of the worlds that changed hands: its
+ * own first, then the nearby and the distant ones, parts of none left out.
+ */
+function changedWords({
+  own,
+  near,
+  distant,
+}: ReturnType<typeof worldsChanged>): string {
+  const parts = [
+    ...(own ? [`Your ${own}`] : []),
+    ...(near ? [`${near.toLocaleString('en-US')} nearby`] : []),
+    ...(distant ? [`${distant.toLocaleString('en-US')} distant`] : []),
+  ];
+  const last = parts.pop();
+  if (!last) return '';
+  const said = parts.length ? `${parts.join(', ')} and ${last}` : last;
+  if (!near && !distant) return `${said} changed hands`;
+  const count = near + distant + (own ? 1 : 0);
+  // One other world beside its own is still "1 distant world".
+  const one = count === 1 || near + distant === 1;
+  return `${said} ${one ? 'world' : 'worlds'} changed hands`;
+}
 
 interface DayReportPanelProps {
   reports: DayReport[];
@@ -94,6 +157,25 @@ function firstBy<T>(items: readonly T[], key: (item: T) => string): T[] {
   });
 }
 
+/** A sentence as a log shows it, standard words replaced by their icons. */
+function Words({
+  kind,
+  sentence,
+}: {
+  readonly kind: LogKind;
+  readonly sentence: string;
+}): React.ReactElement {
+  const readable = useReadableMessage();
+  return (
+    <span>
+      <CampaignLogWords
+        parts={campaignLogLine('personnel', readable(sentence)).parts}
+        rowKind={kind}
+      />
+    </span>
+  );
+}
+
 function Sentences({
   kind,
   sentences,
@@ -101,23 +183,56 @@ function Sentences({
   readonly kind: LogKind;
   readonly sentences: readonly string[];
 }): React.ReactElement {
-  const readable = useReadableMessage();
   return (
     <>
       {sentences.map((sentence, index) => (
         <KindLogRow
           key={index}
           kind={kind}
-          text={
-            <span>
-              <CampaignLogWords
-                parts={campaignLogLine('personnel', readable(sentence)).parts}
-                rowKind={kind}
-              />
-            </span>
-          }
+          text={<Words kind={kind} sentence={sentence} />}
         />
       ))}
+    </>
+  );
+}
+
+/**
+ * The news, the icon of each at the first line of its text. A world of the
+ * company's own has its own sign and stands in bold. A date stands in a column
+ * of one width, on a phone under its sentence.
+ */
+function NewsRows({
+  news,
+}: {
+  readonly news: readonly INewsLine[];
+}): React.ReactElement {
+  return (
+    <>
+      {news.map(({ text, concerns, date }, index) => {
+        const kind = concerns === 'you' ? 'yourWorld' : 'news';
+        return (
+          <KindLogRow
+            key={index}
+            kind={kind}
+            // One row's line is centred; in it everything starts at the top.
+            className={`flex-wrap content-center *:self-start ${kind === 'yourWorld' ? 'font-semibold' : ''}`}
+            text={
+              date ? (
+                <span className="flex flex-col sm:flex-row sm:gap-3">
+                  <span className="sm:flex-1">
+                    <Words kind={kind} sentence={text} />
+                  </span>
+                  <span className="text-text-theme-secondary shrink-0 font-normal tabular-nums sm:w-20 sm:text-right">
+                    {date}
+                  </span>
+                </span>
+              ) : (
+                <Words kind={kind} sentence={text} />
+              )
+            }
+          />
+        );
+      })}
     </>
   );
 }
@@ -129,7 +244,7 @@ interface DayReportDayBodyProps {
   turnoverDepartures: readonly TurnoverDepartureEvent[];
   battlesNotFought?: readonly string[];
   personnelNews?: readonly string[];
-  news?: readonly string[];
+  news?: readonly INewsLine[];
   balanceNegative: boolean;
   balance: Money;
 }
@@ -170,11 +285,12 @@ function DayReportDayBody({
     turnoverDepartures,
     battlesNotFought,
     personnelNews,
-    news,
+    news: news.map(({ text }) => text),
   });
 
   return (
-    <>
+    // The rows give up their indent, so their icons stand under the title.
+    <div className="[&>[title]]:border-l-0 [&>[title]]:pl-0">
       {!hasEvents && (
         <p className="text-text-theme-secondary text-sm">
           Nothing notable happened.
@@ -246,7 +362,7 @@ function DayReportDayBody({
       ))}
       <TurnoverReportPanel departures={turnoverDepartures} />
       <Sentences kind="person" sentences={personnelNews} />
-      <Sentences kind="news" sentences={news} />
+      <NewsRows news={news} />
       <Sentences kind="notFought" sentences={battlesNotFought} />
       {expiredContracts.map((evt) => (
         <KindLogRow
@@ -264,7 +380,7 @@ function DayReportDayBody({
           }
         />
       ))}
-    </>
+    </div>
   );
 }
 
@@ -296,22 +412,25 @@ function hasReportEvents(report: ReportEvents): boolean {
  * cannot be fetched, a report shows without it.
  */
 export function DayReportPanel({
-  reports: saved,
+  reports,
   onDismiss,
 }: DayReportPanelProps): React.ReactElement {
-  const { map } = useStarMap(saved.length > 0);
-  const reports = useMemo(
+  const { map } = useStarMap(reports.length > 0);
+  const days = useMemo(
     () =>
-      typeof map === 'string'
-        ? saved
-        : saved.map((report) => ({
-            ...report,
-            news: [
-              ...(report.news ?? []),
-              ...warNews(map, report.date, report.campaign),
-            ],
-          })),
-    [map, saved],
+      reports.map((report) => {
+        const { date, campaign } = report;
+        const war = typeof map === 'string' ? [] : warNews(map, date, campaign);
+        const changed =
+          typeof map === 'string'
+            ? ''
+            : changedWords(worldsChanged(map, date, campaign));
+        const saved: readonly INewsLine[] = (report.news ?? []).map((text) => ({
+          text,
+        }));
+        return { report, date, war, changed, news: [...saved, ...war] };
+      }),
+    [map, reports],
   );
   if (reports.length === 0) {
     return <></>;
@@ -332,16 +451,20 @@ export function DayReportPanel({
     (report) => report.battlesNotFought ?? [],
   );
   const personnelNews = reports.flatMap((report) => report.personnelNews ?? []);
-  const allNews = reports.flatMap((report) => report.news ?? []);
-  const savedNews = saved.flatMap((report) => report.news ?? []);
-  // War news of several days stands under its days only; one day has no rows.
+  // One day has no rows below, so its total says all of its news.
   const news = !isMultiDay
-    ? allNews
-    : allNews.length > savedNews.length
-      ? [...savedNews, WAR_NEWS_BELOW]
-      : savedNews;
+    ? days.flatMap((day) => day.news)
+    : [
+        ...reports.flatMap((report) =>
+          (report.news ?? []).map((text) => ({ text })),
+        ),
+        ...summaryNews(days),
+      ];
   const lastReport = reports[reports.length - 1];
   const balanceNegative = lastReport.campaign.finances.balance.isNegative();
+  const eventDays = days.filter(({ report, news }) =>
+    hasReportEvents({ ...report, news: news.map(({ text }) => text) }),
+  );
 
   return (
     <Card className="border-l-accent mb-6 border-l-4">
@@ -349,7 +472,7 @@ export function DayReportPanel({
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-text-theme-primary text-card">
             {isMultiDay
-              ? `Day Report — ${reports.length} days processed`
+              ? `Day Report — ${reports.length} Days Processed`
               : `Day Report — ${formatCampaignDate(reports[0].date)}`}
           </h3>
           <button
@@ -374,15 +497,25 @@ export function DayReportPanel({
         />
 
         {isMultiDay && (
-          <div className="mt-4">
-            <h4 className="text-text-theme-secondary mb-2 text-sm font-semibold">
-              Per-day breakdown
-            </h4>
+          <details className="mt-4">
+            <summary className="text-text-theme-primary min-h-11 cursor-pointer py-3 text-sm leading-5">
+              <h4 className="inline font-semibold">Per-Day Breakdown</h4>
+              <span className="text-text-theme-secondary ml-3">
+                {plural(eventDays.length, 'day')} with news
+              </span>
+            </summary>
             <div className="divide-edge-box divide-y">
-              {reports.filter(hasReportEvents).map((report) => (
+              {eventDays.map(({ report, changed, news }) => (
                 <details key={report.date.toISOString()}>
-                  <summary className="text-text-theme-primary cursor-pointer py-2 text-xs font-semibold pointer-coarse:py-3">
-                    {formatCampaignDate(report.date)}
+                  <summary className="text-text-theme-primary min-h-11 cursor-pointer py-3 text-xs leading-5 font-semibold">
+                    <span className="inline-block w-20">
+                      {formatCampaignDate(report.date)}
+                    </span>
+                    {changed && (
+                      <span className="text-text-theme-secondary inline-block max-w-[calc(100%-6rem)] align-top font-normal">
+                        {changed}
+                      </span>
+                    )}
                   </summary>
                   <div className="pb-2">
                     <DayReportDayBody
@@ -392,7 +525,7 @@ export function DayReportPanel({
                       turnoverDepartures={report.turnoverDepartures}
                       battlesNotFought={report.battlesNotFought}
                       personnelNews={report.personnelNews}
-                      news={report.news}
+                      news={news}
                       balanceNegative={report.campaign.finances.balance.isNegative()}
                       balance={report.campaign.finances.balance}
                     />
@@ -400,7 +533,7 @@ export function DayReportPanel({
                 </details>
               ))}
             </div>
-          </div>
+          </details>
         )}
       </div>
     </Card>

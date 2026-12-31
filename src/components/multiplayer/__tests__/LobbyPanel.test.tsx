@@ -673,6 +673,30 @@ describe('the match everybody is about to play', () => {
     expect(screen.queryByRole('button', { name: 'New Map' })).toBeNull();
   });
 
+  it('marks the start rows of its map by compass', () => {
+    renderLobby('guest', seats, {
+      ...match,
+      terrain: TerrainPreset.HeavyWoods,
+      hiddenInformation: true,
+    });
+    const rows = screen
+      .getAllByTestId('start-mark-player')
+      .map((mark) => mark.dataset.row);
+    // Hidden information starts the sides one hex in from the edge.
+    expect(new Set(rows)).toEqual(new Set(['7']));
+    expect(screen.getByText('South Start Row')).toBeInTheDocument();
+    expect(screen.getByText('North Start Row')).toBeInTheDocument();
+  });
+
+  it('marks no start rows where more than two sides start', () => {
+    renderLobby('host', defaultSeats('ffa-4'), {
+      ...match,
+      terrain: TerrainPreset.HeavyWoods,
+    });
+    expect(screen.getAllByTestId(/^hex-/).length).toBeGreaterThan(0);
+    expect(screen.queryAllByTestId(/^start-mark-/)).toHaveLength(0);
+  });
+
   it('shows open ground only where a convoy has a road on it', () => {
     renderLobby('guest', seats, match);
     expect(screen.queryAllByTestId(/^hex-/)).toHaveLength(0);

@@ -8,7 +8,10 @@ import type { IBriefedAlly } from '@/utils/gameplay/forceSummaryBuilder';
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { pickerLook } from '@/components/gameplay/forcePickerLook';
-import { MAP_RADIUS_OPTIONS } from '@/components/gameplay/generatedEncounterMap';
+import {
+  MAP_RADIUS_SELECT_OPTIONS,
+  TERRAIN_PRESET_OPTIONS,
+} from '@/components/gameplay/generatedEncounterMap';
 import { HiddenInformationSelect } from '@/components/gameplay/HiddenInformationSelect';
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
 import { Badge, Card, Select } from '@/components/ui';
@@ -367,8 +370,6 @@ export function MapConfigEditor({
   soloOperation = false,
   mission,
 }: MapConfigEditorProps): React.ReactElement {
-  const hexCount = (radius: number) => 1 + 3 * radius * (radius + 1);
-
   return (
     <Card className="mb-6" data-testid="map-config-editor">
       <div className="p-4">
@@ -385,10 +386,7 @@ export function MapConfigEditor({
               value={mapConfig.radius}
               disabled={disabled}
               onChange={(e) => onChange({ radius: Number(e.target.value) })}
-              options={MAP_RADIUS_OPTIONS.map((r) => ({
-                value: String(r),
-                label: `${r} (${hexCount(r)} hexes)`,
-              }))}
+              options={MAP_RADIUS_SELECT_OPTIONS}
             />
             <Select
               label="Terrain Preset"
@@ -399,10 +397,7 @@ export function MapConfigEditor({
               onChange={(e) =>
                 onChange({ terrain: e.target.value as TerrainPreset })
               }
-              options={Object.values(TerrainPreset).map((preset) => ({
-                value: preset,
-                label: titleWords(preset),
-              }))}
+              options={TERRAIN_PRESET_OPTIONS}
             />
           </div>
         )}

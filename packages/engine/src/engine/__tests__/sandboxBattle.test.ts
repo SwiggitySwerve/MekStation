@@ -11,7 +11,15 @@ import {
   type IGameEvent,
 } from '@/types/gameplay';
 import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
-import { sandboxSetupSchema } from '@/utils/gameplay/sandboxSetup';
+import {
+  GENERATOR_VERSION,
+  generateBattlefield,
+} from '@/utils/gameplay/battlefield/generate';
+import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
+import {
+  hasBothSides,
+  sandboxSetupSchema,
+} from '@/utils/gameplay/sandboxSetup';
 import {
   createEncounterGrid,
   createGridFromHexTerrain,
@@ -22,6 +30,7 @@ import type { InteractiveSession } from '../GameEngine';
 import { adaptUnit } from '../adapters/CompendiumAdapter';
 import { persistNewInteractiveSessionEvents } from '../InteractiveSession.sessionEvents';
 import { createSandboxBattle } from '../sandboxBattle';
+import { putBack } from '../sandboxResets';
 import { runSpectatorTurn } from '../spectatorTurn';
 
 const mockCatalogFault = new Error('The unit catalog could not be read');
@@ -37,6 +46,8 @@ jest.mock('@/services/units/CanonicalUnitService', () => ({
       const data = [
         require('../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json'),
         require('../../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json'),
+        require('../../../../../public/data/units/battlemechs/2-star-league/standard/Hunchback HBK-4G.json'),
+        require('../../../../../public/data/units/battlemechs/3-succession-wars/standard/Centurion CN9-A.json'),
       ].find((unit) => unit.id === id);
       return data ? { ...data, variant: data.model } : null;
     },
@@ -113,6 +124,67 @@ it('fights the chosen units on the chosen ground', async () => {
   ).toEqual(expected.hexes);
 });
 
+const recipe = {
+  site: trialSite('valley', 'river', { woods: 'usual', hills: 'usual' }),
+  seed: 1234,
+  radius: 8 as const,
+  generatorVersion: GENERATOR_VERSION,
+};
+const generated: ISandboxSetup = {
+  ...setup,
+  map: { kind: 'generated', recipe },
+};
+const groundOf = (battle: InteractiveSession) =>
+  createGridFromHexTerrain(
+    8,
+    opening(battle.getSession().events).hexTerrain ?? [],
+  ).hexes;
+
+it('fights on the map of the recipe', async () => {
+  const made = generateBattlefield(recipe);
+  if (!made.ok) throw new Error('seed 1234 must make a map');
+
+  const battle = await createSandboxBattle(generated);
+
+  expect(battle.getSession().config.mapRadius).toBe(8);
+  expect(groundOf(battle)).toEqual(
+    createGridFromHexTerrain(8, made.battlefield.hexes).hexes,
+  );
+});
+
+it('gives the same ground again after a reset', async () => {
+  const first = await createSandboxBattle(generated);
+  const second = await createSandboxBattle(generated);
+
+  expect(groundOf(second)).toEqual(groundOf(first));
+});
+
+it('keeps a generated map only with a whole recipe', () => {
+  const parses = (map: unknown) =>
+    sandboxSetupSchema.safeParse({ ...setup, map }).success;
+
+  expect(parses(generated.map)).toBe(true);
+  expect(parses({ kind: 'generated' })).toBe(false);
+  expect(
+    parses({ kind: 'generated', recipe: { ...recipe, generatorVersion: 0 } }),
+  ).toBe(false);
+});
+
+it('says which map could not be made', async () => {
+  // A canyon cannot be made yet, so no map of it comes.
+  const canyon = {
+    ...recipe,
+    site: { ...recipe.site, landform: 'canyon' as const },
+  };
+
+  await expect(
+    createSandboxBattle({
+      ...setup,
+      map: { kind: 'generated', recipe: canyon },
+    }),
+  ).rejects.toThrow('Map 1234 could not be made. Try another map number.');
+});
+
 it('fights on a loaded board', async () => {
   const hexes = [
     {
@@ -168,6 +240,15 @@ it('saves nothing', async () => {
   const before = battle.getSession().events.length;
   battle.advancePhase();
   expect(battle.getSession().events.length).toBeGreaterThan(before);
+  // Nor does a reset's correction leave the battle's own log.
+  const moved = battle.getSession().events.length;
+  battle.applyGmCorrection({
+    family: 'heat',
+    unitId: 'player-0-atlas-as7-d',
+    heat: 9,
+  });
+  putBack(battle, { damage: true, heat: true, ammo: true });
+  expect(battle.getSession().events.length).toBe(moved + 2);
   expect(persistNewInteractiveSessionEvents).not.toHaveBeenCalled();
 });
 
@@ -257,4 +338,62 @@ it('accepts only a whole, known setup', () => {
   expect(parses({ ...setup, player: [{ ...atlas, extra: 1 }] })).toBe(false);
   expect(parses({ ...setup, extra: 1 })).toBe(false);
   expect(parses({ ...setup, map: { ...preset, extra: 1 } })).toBe(false);
+});
+
+it('says whether both sides of a setup have a unit', () => {
+  expect(hasBothSides(setup)).toBe(true);
+  expect(hasBothSides({ ...setup, player: [] })).toBe(false);
+  expect(hasBothSides({ ...setup, opponent: [] })).toBe(false);
+  expect(sandboxSetupSchema.safeParse({ ...setup, player: [] }).success).toBe(
+    false,
+  );
+});
+
+it('makes no battle of a setup with an empty side', async () => {
+  await expect(createSandboxBattle({ ...setup, opponent: [] })).rejects.toThrow(
+    'Choose at least one unit for each side.',
+  );
+});
+
+/** The hexes of the battle's units that hold water or woods. */
+const wetOrWooded = (battle: InteractiveSession) => {
+  const { events, currentState } = battle.getSession();
+  const ground = opening(events).hexTerrain ?? [];
+  return Object.values(currentState.units).filter(({ position }) =>
+    ground
+      .find(
+        ({ coordinate }) =>
+          coordinate.q === position.q && coordinate.r === position.r,
+      )
+      ?.features.some(({ type }) => /water|woods/.test(type)),
+  );
+};
+
+it('starts the first pair on dry, open ground of the first generated map', async () => {
+  const battle = await createSandboxBattle({
+    ...setup,
+    player: [pick('hunchback-hbk-4g', 'Hunchback HBK-4G')],
+    opponent: [pick('centurion-cn9-a', 'Centurion CN9-A')],
+    map: {
+      kind: 'generated',
+      recipe: {
+        site: trialSite('valley', 'river', { woods: 'usual', hills: 'usual' }),
+        seed: 1,
+        radius: 8,
+        generatorVersion: GENERATOR_VERSION,
+      },
+    },
+  });
+  expect(wetOrWooded(battle)).toEqual([]);
+});
+
+it('leaves units in the woods of a preset map', async () => {
+  const battle = await createSandboxBattle({
+    ...setup,
+    player: [atlas, locust, atlas, locust],
+    opponent: [atlas, locust, atlas, locust],
+  });
+  expect(wetOrWooded(battle).length).toBeGreaterThan(0);
+  for (const unit of opening(battle.getSession().events).units)
+    expect(unit).not.toHaveProperty('startHex');
 });

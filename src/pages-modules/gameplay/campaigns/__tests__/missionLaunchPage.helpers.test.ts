@@ -86,19 +86,20 @@ describe('missionLaunchPage.helpers', () => {
   });
 
   it('gives the employer’s units room on the map', () => {
+    const withAllies = (allies: number) => ({
+      id: 'b',
+      forceId: 'f',
+      role: CombatRole.PATROL,
+      enemy: 'Liao',
+      scenarioType: 'probe' as const,
+      conditions: {},
+      strengthPercent: 100,
+      offeredOn: '3025-01-03',
+      dueOn: '3025-01-10',
+      allies: Array(allies).fill({ unitRef: 'griffin-grf-1n', name: 'G' }),
+    });
     const radius = (sent: number, allies: number) => {
-      const battle = {
-        id: 'b',
-        forceId: 'f',
-        role: CombatRole.PATROL,
-        enemy: 'Liao',
-        scenarioType: 'probe',
-        conditions: {},
-        strengthPercent: 100,
-        offeredOn: '3025-01-03',
-        dueOn: '3025-01-10',
-        allies: Array(allies).fill({ unitRef: 'griffin-grf-1n', name: 'G' }),
-      };
+      const battle = withAllies(allies);
       const contract = {
         ...createContract({
           id: 'c',
@@ -119,5 +120,12 @@ describe('missionLaunchPage.helpers', () => {
     expect(radius(8, 0)).toBe(8);
     expect(radius(8, 2)).toBe(radius(10, 0));
     expect(radius(8, 2)).toBeGreaterThan(8);
+    // The preview counts them too, so it draws the map the battle is fought on.
+    const previewed = (sent: number, allies: number) =>
+      missionMap(withAllies(allies), null, sent).radius;
+    expect(previewed(7, 2)).toBe(radius(7, 2));
+    expect(previewed(7, 2)).toBe(9);
+    expect(radius(7, 2)).toBe(9);
+    expect(radius(8, 0)).toBe(8);
   });
 });

@@ -9,6 +9,8 @@ import {
 import type { DayReport } from '@/lib/campaign/dayReportTypes';
 
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import { warNews } from '@/lib/campaign/warNews';
+import { loadStarMap, starMap } from '@/lib/starmap/starMap';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
@@ -33,7 +35,9 @@ jest.mock('@/lib/starmap/starMap', () => {
 
 const NEARBY =
   'Nearby, Syrma, Summer, Mizar, Zebebelgenubi and Skye pass from the Lyran Commonwealth to the Federated Commonwealth Alliance.';
-const BELOW = 'War news is listed under each day.';
+const HOME =
+  'Your location, Galatea, passes from the Lyran Commonwealth to the Federated Commonwealth Alliance.';
+const NOT_NEAR = 'No world near you changed hands.';
 
 function createReport(
   date: string,
@@ -114,7 +118,7 @@ describe('DayReportPanel', () => {
         onDismiss={jest.fn()}
       />,
     );
-    const bills = container.textContent?.split('Per-day breakdown')[0];
+    const bills = container.textContent?.split('Per-Day Breakdown')[0];
     expect(bills).toContain('Loan Payment: 60');
     expect(bills).toContain('Food & Housing: 700');
     expect(bills).toContain('Total: 760');
@@ -174,25 +178,25 @@ describe('DayReportPanel', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: 'Day Report — 3 days processed',
+        name: 'Day Report — 3 Days Processed',
       }),
     ).toBeInTheDocument();
     expect(
       screen.getByText(formatCampaignDate(firstReport.date), {
-        selector: 'summary',
+        selector: 'summary span',
       }),
     ).toBeInTheDocument();
     expect(
       screen.getByText(formatCampaignDate(finalReport.date), {
-        selector: 'summary',
+        selector: 'summary span',
       }),
     ).toBeInTheDocument();
     expect(
       screen.queryByText(formatCampaignDate(eventlessReport.date), {
-        selector: 'summary',
+        selector: 'summary span',
       }),
     ).not.toBeInTheDocument();
-    const eventDayRows = screen.getAllByRole('group');
+    const eventDayRows = screen.getAllByRole('group').slice(1);
     expect(eventDayRows).toHaveLength(2);
     expect(eventDayRows[0]).not.toHaveAttribute('open');
     expect(eventDayRows[1]).not.toHaveAttribute('open');
@@ -242,7 +246,7 @@ describe('war news', () => {
   it('adds the news of the day once the map is there', async () => {
     render(<DayReportPanel reports={[war()]} onDismiss={jest.fn()} />);
     expect(await screen.findByText(NEARBY)).toBeInTheDocument();
-    expect(screen.queryByText(BELOW)).toBeNull();
+    expect(screen.queryByText(NOT_NEAR)).toBeNull();
   });
 
   it('leaves a quiet day with nothing to tell', async () => {
@@ -252,26 +256,195 @@ describe('war news', () => {
     expect(screen.getByText('Nothing notable happened.')).toBeInTheDocument();
   });
 
+  /** The report above the rows of the days. */
+  const summaryOf = (container: HTMLElement): string =>
+    container.textContent?.split('Per-Day Breakdown')[0] ?? '';
+
   it('gives each day of several its own news', async () => {
     const later = createReport('3059-09-30T00:00:00.000Z');
     render(<DayReportPanel reports={[war(), later]} onDismiss={jest.fn()} />);
-    await screen.findByText(NEARBY);
-    const [first, second] = screen.getAllByRole('group');
+    await screen.findAllByText(NEARBY);
+    const [, first, second] = screen.getAllByRole('group');
     expect(within(first).getByText(NEARBY)).toBeInTheDocument();
     expect(within(second).queryByText(NEARBY)).toBeNull();
     expect(second).toHaveTextContent('to Clan Smoke Jaguar');
   });
 
-  it('never puts the war news of several days in their total', async () => {
+  it('puts what concerns the company in the total, with its date', async () => {
     const { container } = render(
       <DayReportPanel reports={[war(), quiet()]} onDismiss={jest.fn()} />,
     );
-    // Once, under its own day.
-    expect(await screen.findByText(NEARBY)).toBeInTheDocument();
-    const [total] = container.textContent?.split('Per-day breakdown') ?? [];
-    expect(total).not.toContain('pass');
-    expect(total).toContain(BELOW);
+    // Once in the total and once under its own day.
+    expect(await screen.findAllByText(NEARBY)).toHaveLength(2);
+    const total = summaryOf(container);
+    expect(total).toContain(HOME);
+    expect(total).toContain(NEARBY);
+    expect(total).toContain('1/19/3040');
+    expect(total).not.toContain('Elsewhere');
+    expect(total).not.toContain('War news is listed');
+    expect(total).not.toContain(NOT_NEAR);
     expect(total).not.toContain('Nothing notable happened.');
+  });
+
+  it('lists five lines of several days, oldest first, and counts the rest', async () => {
+    const days = [
+      '3040-01-19',
+      '3049-08-17',
+      '3059-09-30',
+      '3075-09-15',
+      '3081-11-30',
+      '3103-03-13',
+    ];
+    const homes = [
+      'galatea',
+      'trelleborg',
+      'luthien',
+      'aea',
+      'aconcagua',
+      'galatea',
+    ];
+    const reports = days.map((day, index) => {
+      const report = createReport(`${day}T00:00:00.000Z`);
+      return {
+        ...report,
+        campaign: { ...report.campaign, currentSystemId: homes[index] },
+      };
+    });
+    await loadStarMap();
+    const mine = reports.flatMap((report) =>
+      warNews(starMap(), report.date, report.campaign).filter(
+        ({ concerns }) => concerns !== 'far',
+      ),
+    );
+    expect(mine.length).toBeGreaterThan(5);
+    const { container } = render(
+      <DayReportPanel reports={reports} onDismiss={jest.fn()} />,
+    );
+    await screen.findByText(
+      `And ${mine.length - 5} more under the days below.`,
+    );
+    const total = summaryOf(container);
+    const at = mine.slice(0, 5).map(({ text }) => total.indexOf(text));
+    expect(at.every((position) => position >= 0)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    for (const { text } of mine.slice(5)) expect(total).not.toContain(text);
+  });
+
+  it('says that no near world changed when all the news is far away', async () => {
+    const far = createReport('3030-01-14T00:00:00.000Z');
+    const { container } = render(
+      <DayReportPanel reports={[far, quiet()]} onDismiss={jest.fn()} />,
+    );
+    await screen.findByText(NOT_NEAR);
+    expect(summaryOf(container)).not.toContain('Tsinghai');
+  });
+
+  /** The rows of the days, inside the closed breakdown. */
+  const dayRows = (): HTMLElement[] => screen.getAllByRole('group').slice(1);
+
+  it('keeps the days in one closed row that counts them', async () => {
+    render(<DayReportPanel reports={[war(), quiet()]} onDismiss={jest.fn()} />);
+    await screen.findAllByText(NEARBY);
+    const [breakdown] = screen.getAllByRole('group');
+    expect(breakdown).not.toHaveAttribute('open');
+    expect(breakdown!.querySelector('summary')).toHaveTextContent(
+      'Per-Day Breakdown1 day with news',
+    );
+    expect(breakdown!.querySelector('summary')).toHaveClass('min-h-11');
+    expect(breakdown).toContainElement(dayRows()[0]!);
+  });
+
+  it('says on a closed day what is in it', async () => {
+    const far = createReport('3030-01-14T00:00:00.000Z');
+    const paid = createReport('3030-01-17T00:00:00.000Z');
+    render(
+      <DayReportPanel
+        reports={[
+          far,
+          { ...paid, costs: { ...paid.costs, total: new Money(5) } },
+          war(),
+        ]}
+        onDismiss={jest.fn()}
+      />,
+    );
+    await screen.findAllByText(NEARBY);
+    const rows = dayRows().map((group) => group.querySelector('summary')!);
+    expect(rows.map((row) => row.textContent)).toEqual([
+      '1/14/30301 distant world changed hands',
+      '1/17/3030',
+      '1/19/3040Your location, 122 nearby and 920 distant worlds changed hands',
+    ]);
+    for (const row of rows) {
+      expect(row).toHaveClass('min-h-11');
+      expect(row.firstElementChild).toHaveClass('w-20');
+    }
+    expect(
+      screen.getByText('3 days with news', { exact: false }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['3075-09-15', 'aea', 'Your location changed hands'],
+    ['3059-09-30', 'luthien', '3 nearby and 4 distant worlds changed hands'],
+    [
+      '3049-08-17',
+      'trelleborg',
+      'Your location and 1 distant world changed hands',
+    ],
+  ])('words the closed day %s at %s', async (date, home, words) => {
+    const day = createReport(`${date}T00:00:00.000Z`);
+    render(
+      <DayReportPanel
+        reports={[
+          { ...day, campaign: { ...day.campaign, currentSystemId: home } },
+          quiet(),
+        ]}
+        onDismiss={jest.fn()}
+      />,
+    );
+    expect(await screen.findByText(words)).toBeInTheDocument();
+  });
+
+  it('stands the date of a line under it on a phone, in one width', async () => {
+    render(<DayReportPanel reports={[war(), quiet()]} onDismiss={jest.fn()} />);
+    const date = await screen.findAllByText('1/19/3040', {
+      selector: 'span.sm\\:w-20',
+    });
+    expect(date[0]!.parentElement).toHaveClass('flex-col', 'sm:flex-row');
+  });
+
+  it('takes the indent off the rows, so icons stand under the title', async () => {
+    render(<DayReportPanel reports={[war()]} onDismiss={jest.fn()} />);
+    const row = (await screen.findByText(NEARBY)).closest('[title]')!;
+    expect(row.parentElement).toHaveClass(
+      '[&>[title]]:pl-0',
+      '[&>[title]]:border-l-0',
+    );
+  });
+
+  it('marks the news of your own world as yours', async () => {
+    render(<DayReportPanel reports={[war()]} onDismiss={jest.fn()} />);
+    const row = async (text: string) =>
+      (await screen.findByText(text)).closest('[title]')!;
+    expect(await row(HOME)).toHaveAttribute('title', 'Your world');
+    expect(await row(HOME)).toHaveClass('font-semibold');
+    expect(await row(NEARBY)).toHaveAttribute('title', 'News');
+    expect(await row(NEARBY)).not.toHaveClass('font-semibold');
+  });
+
+  it('stands the news icon at the first line of its text', async () => {
+    render(<DayReportPanel reports={[war()]} onDismiss={jest.fn()} />);
+    expect((await screen.findByText(NEARBY)).closest('[title]')).toHaveClass(
+      '*:self-start',
+      'content-center',
+    );
+  });
+
+  it('never saves the news', async () => {
+    const day = war();
+    render(<DayReportPanel reports={[day, quiet()]} onDismiss={jest.fn()} />);
+    await screen.findAllByText(NEARBY);
+    expect(day.news).toBeUndefined();
   });
 
   it('uses the campaign of its own day for each day', async () => {
@@ -283,8 +456,8 @@ describe('war news', () => {
     render(
       <DayReportPanel reports={[war(), atLuthien]} onDismiss={jest.fn()} />,
     );
-    await screen.findByText(NEARBY);
-    const [, second] = screen.getAllByRole('group');
+    await screen.findAllByText(NEARBY);
+    const [, , second] = screen.getAllByRole('group');
     expect(second).toHaveTextContent('Nearby, Jeronimo');
   });
 
@@ -292,8 +465,8 @@ describe('war news', () => {
     const rent = 'The rental has ended.';
     const day = { ...war(), news: [rent] };
     render(<DayReportPanel reports={[day, quiet()]} onDismiss={jest.fn()} />);
-    await screen.findByText(NEARBY);
-    const [first] = screen.getAllByRole('group');
+    await screen.findAllByText(NEARBY);
+    const [, first] = screen.getAllByRole('group');
     expect(within(first).getByText(rent)).toBeInTheDocument();
     expect(screen.getAllByText(rent)).toHaveLength(2);
   });
@@ -302,7 +475,7 @@ describe('war news', () => {
     const next = createReport('3028-08-21T00:00:00.000Z');
     render(<DayReportPanel reports={[quiet(), next]} onDismiss={jest.fn()} />);
     await renderedWithMap();
-    expect(screen.queryByText(BELOW)).toBeNull();
+    expect(screen.queryByText(NOT_NEAR)).toBeNull();
     expect(screen.getByText('Nothing notable happened.')).toBeInTheDocument();
   });
 

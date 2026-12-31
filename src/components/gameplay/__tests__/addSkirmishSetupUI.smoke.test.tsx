@@ -18,6 +18,7 @@ import { PilotPicker } from '@/components/gameplay/PilotPicker';
 import { TERRAIN_COLORS } from '@/constants/terrain';
 import { TerrainPreset } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import {
   createEncounterGrid,
   createGridFromTerrainPreset,
@@ -70,12 +71,16 @@ describe('task 10.2 — radius change recalculates hex count', () => {
     const { rerender } = render(
       <DeploymentZonePreview radius={8} preset={TerrainPreset.Clear} />,
     );
-    expect(screen.getByText(/^Radius 8 /)).toHaveTextContent('217 hexes');
+    expect(screen.getByTestId('map-size')).toHaveTextContent(
+      'Radius 8 · 217 Hexes',
+    );
 
     rerender(
       <DeploymentZonePreview radius={12} preset={TerrainPreset.Clear} />,
     );
-    expect(screen.getByText(/^Radius 12 /)).toHaveTextContent('469 hexes');
+    expect(screen.getByTestId('map-size')).toHaveTextContent(
+      'Radius 12 · 469 Hexes',
+    );
   });
 });
 
@@ -96,15 +101,25 @@ describe('preview terrain matches the battle grid', () => {
 
         const hexes = Array.from(grid.hexes.values(), (hex) => ({
           coord: hex.coord,
+          level: hex.elevation,
           terrain: terrainFeaturesFromString(hex.terrain)[0]!.type,
         }));
-        for (const { coord, terrain } of hexes) {
+        for (const { coord, level, terrain } of hexes) {
           const hex = screen.getByTestId(`hex-${coord.q}-${coord.r}`);
           expect(hex).toHaveAttribute('data-terrain', terrain);
-          expect(hex.querySelector('polygon')).toHaveAttribute(
-            'fill',
-            TERRAIN_COLORS[terrain],
-          );
+          // Raised ground is shaded. Flat ground has its terrain's colour;
+          // rough ground and buildings are marks on clear ground.
+          if (level === 0) {
+            const marked =
+              terrain === TerrainType.Rough ||
+              terrain === TerrainType.Building ||
+              terrain === TerrainType.Road ||
+              terrain === TerrainType.Pavement;
+            expect(hex.querySelector('polygon')).toHaveAttribute(
+              'fill',
+              TERRAIN_COLORS[marked ? TerrainType.Clear : terrain],
+            );
+          }
         }
         const listed = screen
           .getAllByTestId(/^legend-terrain-/)
@@ -142,8 +157,10 @@ describe('preview of the map alone', () => {
       screen.getByRole('img', { name: 'Map preview' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('heading')).toBeNull();
-    expect(screen.getByText(/^Radius 5 /)).toHaveTextContent('91 hexes');
-    expect(screen.queryByText(/deployment/i)).toBeNull();
+    expect(screen.getByTestId('map-size')).toHaveTextContent(
+      'Radius 5 · 91 Hexes',
+    );
+    expect(screen.queryByText(/Deployment Preview/)).toBeNull();
   });
 });
 
@@ -177,11 +194,8 @@ describe('preview start hexes', () => {
         .getAllByText(text)
         .map((title) => title.closest('g')!.dataset.testid)
         .sort();
-    expect(marked(/Player deployment \(2 hexes\)/)).toEqual([
-      'hex--2-5',
-      'hex-1-3',
-    ]);
-    expect(marked(/Opponent deployment \(1 hex\)/)).toEqual(['hex-0--4']);
+    expect(marked(/· Player Start$/)).toEqual(['hex--2-5', 'hex-1-3']);
+    expect(marked(/· Opponent Start$/)).toEqual(['hex-0--4']);
   });
 });
 

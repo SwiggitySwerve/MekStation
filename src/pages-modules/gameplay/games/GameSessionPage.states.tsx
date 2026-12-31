@@ -5,6 +5,7 @@ import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 
 import { CompletedVolley } from '@/components/gameplay/turnSequence/LocalTurnBar';
 import { Button, buttonClasses, LoadingState, Notice } from '@/components/ui';
+import { readSandboxSetup, SANDBOX_ROUTE } from '@/lib/sandbox/sandboxSetup';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { GameSide } from '@/types/gameplay';
 import {
@@ -15,6 +16,7 @@ import {
   type IPostBattleReport,
   victoryReasonLabel,
 } from '@/utils/gameplay/postBattleReport';
+import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
 
 export function GameLoading(): React.ReactElement {
   return (
@@ -23,6 +25,33 @@ export function GameLoading(): React.ReactElement {
       message="Loading game session..."
       data-testid="game-loading"
     />
+  );
+}
+
+function NoSandboxBattle(): React.ReactElement {
+  return (
+    <div
+      className="bg-surface-deep flex h-screen items-center justify-center p-8"
+      data-testid="game-error"
+    >
+      <Notice
+        tone="info"
+        title="No Sandbox Battle Yet"
+        asPageHeading
+        className="max-w-md"
+        action={
+          <Link
+            prefetch={false}
+            href={SANDBOX_ROUTE}
+            className={buttonClasses('primary')}
+          >
+            Back to Sandbox
+          </Link>
+        }
+      >
+        Choose units for both sides and a map to start one.
+      </Notice>
+    </div>
   );
 }
 
@@ -137,6 +166,9 @@ export function GameError({
   message,
   onRetry,
 }: GameErrorProps): React.ReactElement {
+  const sandbox = useRouter().query.id === SANDBOX_BATTLE_ID;
+  // Nothing failed where no sandbox battle has been set up.
+  if (sandbox && !readSandboxSetup()) return <NoSandboxBattle />;
   return (
     <div
       className="bg-surface-deep flex h-screen items-center justify-center p-8"
@@ -157,11 +189,11 @@ export function GameError({
             </Button>
             <Link
               prefetch={false}
-              href="/gameplay/games"
+              href={sandbox ? SANDBOX_ROUTE : '/gameplay/games'}
               className={buttonClasses()}
               data-testid="back-to-games-btn"
             >
-              Back to Games
+              {sandbox ? 'Back to Sandbox' : 'Back to Games'}
             </Link>
           </>
         }

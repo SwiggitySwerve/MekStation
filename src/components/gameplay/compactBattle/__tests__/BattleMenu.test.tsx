@@ -220,16 +220,14 @@ describe('BattleMenu', () => {
         render(<BattleMenu onHelp={jest.fn()} />);
         fireEvent.click(screen.getByRole('button', { name: 'Back to Games' }));
         await act(async () => {
-          fireEvent.click(screen.getByRole('button', { name: 'Leave battle' }));
+          fireEvent.click(screen.getByRole('button', { name: 'Leave Battle' }));
         });
         expect(await screen.findByRole('alert')).toHaveTextContent(
           /could not return to games/i,
         );
-        expect(
-          screen.getByRole('button', { name: 'Stay in battle' }),
-        ).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
         await act(async () => {
-          fireEvent.click(screen.getByRole('button', { name: 'Leave battle' }));
+          fireEvent.click(screen.getByRole('button', { name: 'Leave Battle' }));
         });
         expect(mockPush).toHaveBeenCalledTimes(2);
       },
@@ -355,16 +353,14 @@ describe('BattleMenu', () => {
       expect(mockPush).not.toHaveBeenCalled();
       const confirm = screen.getByRole('group', { name: 'Leave this battle?' });
       expect(confirm).not.toHaveTextContent(/sav/i);
-      expect(
-        screen.getByRole('button', { name: 'Stay in battle' }),
-      ).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
     });
 
     it('stays in the battle when the player declines', () => {
       render(<BattleMenu onHelp={jest.fn()} />);
       fireEvent.click(screen.getByRole('button', { name: 'Back to Games' }));
 
-      fireEvent.click(screen.getByRole('button', { name: 'Stay in battle' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
       expect(mockPush).not.toHaveBeenCalled();
       expect(
@@ -382,7 +378,7 @@ describe('BattleMenu', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Back to Games' }));
       await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Leave battle' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Leave Battle' }));
       });
 
       expect(harness.exit).toHaveBeenCalledTimes(1);
@@ -398,7 +394,7 @@ describe('BattleMenu', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Back to Games' }));
       await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Leave battle' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Leave Battle' }));
       });
 
       expect(mockPush).toHaveBeenCalledWith('/gameplay/games');

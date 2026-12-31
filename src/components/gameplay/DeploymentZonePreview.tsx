@@ -1,23 +1,30 @@
 /**
  * DeploymentZonePreview
  *
- * Non-interactive hex grid preview for the pre-battle setup screen. Colors
- * each hex with the terrain `createEncounterGrid` gives it (the function the
- * battle builds its grid with), and marks, when told where units start, the
- * hexes of each side using the same perspective as the map.
- *
- * The preview is intentionally simple: it does not load tokens, its map does
- * not respond to clicks, and it uses a self-contained SVG so it can sit
- * beside the main `HexMapDisplay` without sharing interactive state.
+ * The map of the battle being set up, as `createEncounterGrid` builds it (the
+ * function the battle builds its grid with), with its key. It marks where each
+ * side starts: the hexes of the units when told, else their start rows.
+ * `BattlefieldPicture` draws the hexes.
  */
 
-import { useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
-import { Button, Card } from '@/components/ui';
-import { hexToPixel as layoutHexToPixel } from '@/constants/hexMap';
-import { TERRAIN_COLORS } from '@/constants/terrain';
+import {
+  Button,
+  Card,
+  CardSection,
+  IconButton,
+  pressedTint,
+} from '@/components/ui';
 import {
   TerrainPreset,
   type IImportedBoard,
@@ -25,15 +32,23 @@ import {
 } from '@/types/encounter';
 import { GameSide, type IHexCoordinate, type IHexGrid } from '@/types/gameplay';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { plural } from '@/utils/formatting/plural';
+import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
+import { startRowOf } from '@/utils/gameplay/deployRows';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
-import { getPrimaryTerrainFeatureFromTerrainTag } from '@/utils/gameplay/terrainMovementCost';
 
-import { useSideLook } from './battleSidesContext';
-import { type ISideLook } from './sideLook';
+import {
+  BattlefieldPicture,
+  InspectedHex,
+  KeySample,
+  useZoneColors,
+  type IInspectedHex,
+  type SampleSwatch,
+} from './BattlefieldPicture';
+import { frameOf } from './battlefieldPicture.geometry';
+import { pictureOf, type IKeyEntry } from './battlefieldPicture.model';
 
 // =============================================================================
 // Public Props
@@ -63,35 +78,22 @@ export interface DeploymentZonePreviewProps {
   mission?: EncounterMission;
   /** With it the sides may start on another row, and a convoy's road with them. */
   hiddenInformation?: IMapConfiguration['hiddenInformation'];
+  /**
+   * The server opens this battle: its road keeps the usual row. `sides` names
+   * the start rows by side, `compass` by their place while no side is taken,
+   * and `none` marks none, as more than two sides start on a ring.
+   */
+  serverStarts?: 'sides' | 'compass' | 'none';
+  /**
+   * The sandbox's: the reader is the player, and the size is chosen beside
+   * the map, so its line says the levels alone.
+   */
+  sandbox?: boolean;
 }
-
-// =============================================================================
-// Constants
-// =============================================================================
-
-/** Pixel size for the preview hexes (smaller than the main map). */
-const HEX_SIZE = 14;
-
-const ZONE_COLORS = {
-  allied: { overlay: 'rgba(59, 130, 246, 0.35)', outline: 'rgb(59, 130, 246)' },
-  opposing: { overlay: 'rgba(239, 68, 68, 0.35)', outline: 'rgb(239, 68, 68)' },
-};
 
 // =============================================================================
 // Helpers
 // =============================================================================
-
-/** Generate the SVG `points` attribute for a flat-top hexagon. */
-function hexPolygonPoints(cx: number, cy: number): string {
-  const points: string[] = [];
-  for (let i = 0; i < 6; i++) {
-    const angleRad = (Math.PI / 180) * (60 * i);
-    const x = cx + HEX_SIZE * Math.cos(angleRad);
-    const y = cy + HEX_SIZE * Math.sin(angleRad);
-    points.push(`${x.toFixed(2)},${y.toFixed(2)}`);
-  }
-  return points.join(' ');
-}
 
 /** The hexes of one side, keyed like the hexes below. */
 const hexesOf = (side: GameSide, starts: ReturnType<StartsOnMap>) =>
@@ -100,6 +102,103 @@ const hexesOf = (side: GameSide, starts: ReturnType<StartsOnMap>) =>
       .filter((unit) => unit.side === side)
       .map(({ position }) => coordToKey(position)),
   );
+
+/** What the two starts are called. */
+function startNames(
+  exact: boolean,
+  compass: boolean,
+  sandbox: boolean,
+): Record<'player' | 'opponent', string> {
+  const word = exact ? 'Start' : 'Start Row';
+  if (sandbox) return { player: `Your ${word}`, opponent: `Enemy ${word}` };
+  return compass
+    ? { player: `South ${word}`, opponent: `North ${word}` }
+    : { player: `Player ${word}`, opponent: `Opponent ${word}` };
+}
+
+/** A level number in digits smaller than this, in pixels, is not readable. */
+const SMALLEST_DIGITS = 8;
+/** The size of a level number in the units of the picture. */
+const NUMBER_SIZE = 12;
+
+/** The size `ref` is laid out at; undefined until it has been measured. */
+function useLaidOutSize(ref: React.RefObject<HTMLElement | null>) {
+  const [size, setSize] = useState<{ width: number; height: number }>();
+  useEffect(() => {
+    if (!ref.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry!.contentRect;
+      setSize({ width, height });
+    });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [ref]);
+  return size;
+}
+
+/** What the levels of the map are, after its size. */
+function levelRange(levels: readonly { readonly level: number }[]): string {
+  const lowest = levels[0]?.level ?? 0;
+  const highest = levels.at(-1)?.level ?? 0;
+  if (lowest !== highest) return `Levels ${lowest} to ${highest}`;
+  return lowest === 0 ? 'All Level 0' : `Level ${lowest}`;
+}
+
+/** The entries of one kind of ground: the woods, or the water by depth. */
+function familiesOf(entries: readonly IKeyEntry[]): IKeyEntry[][] {
+  const families = new Map<string, IKeyEntry[]>();
+  for (const entry of entries) {
+    const family =
+      entry.id === 'ford' || entry.id.startsWith('terrain-water')
+        ? 'water'
+        : entry.id.endsWith('_woods')
+          ? 'woods'
+          : entry.id;
+    families.set(family, [...(families.get(family) ?? []), entry]);
+  }
+  return Array.from(families.values());
+}
+
+/** One titled part of the key. */
+function KeyGroup({
+  id,
+  title,
+  className = '',
+  children,
+}: {
+  id: 'ground' | 'steps' | 'starts';
+  title: string;
+  className?: string;
+  children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <div
+      className={`mb-2 @md:mb-3 ${className}`}
+      data-testid={`key-group-${id}`}
+    >
+      <p className="text-text-theme-primary mb-1 font-semibold">{title}</p>
+      {children}
+    </div>
+  );
+}
+
+/** One line of the key: the sample and its words. */
+function KeyLine({
+  id,
+  label,
+  swatch,
+}: {
+  id: string;
+  label: string;
+  swatch: SampleSwatch;
+}): React.ReactElement {
+  return (
+    <li className="flex items-center gap-2" data-testid={`legend-${id}`}>
+      <KeySample swatch={swatch} />
+      <span className="whitespace-nowrap">{label}</span>
+    </li>
+  );
+}
 
 // =============================================================================
 // Component
@@ -115,6 +214,8 @@ export function DeploymentZonePreview({
   startsOn,
   mission: given,
   hiddenInformation,
+  serverStarts,
+  sandbox = false,
 }: DeploymentZonePreviewProps): React.ReactElement {
   // A page may hand over a new object for the same mission at every render.
   const kind = given?.kind;
@@ -123,6 +224,9 @@ export function DeploymentZonePreview({
     () => (kind && attacker ? { kind, attacker } : undefined),
     [kind, attacker],
   );
+  const hiddenRow = soloHiddenOpening(hiddenInformation, radius)?.deployRow;
+  // The server builds its grid without the hidden row (matchUnitBootstrap).
+  const roadRow = serverStarts ? undefined : hiddenRow;
   // Recompute everything when radius, preset or board changes — this guarantees
   // the spec's "preview updates within the same frame" requirement holds.
   const grid = useMemo(
@@ -133,245 +237,248 @@ export function DeploymentZonePreview({
         mapNumber,
         board,
         mission,
-        deployRow: soloHiddenOpening(hiddenInformation, radius)?.deployRow,
+        deployRow: roadRow,
       }),
-    [radius, preset, mapNumber, board, mission, hiddenInformation],
+    [radius, preset, mapNumber, board, mission, roadRow],
   );
-  const hexes = useMemo(
-    () =>
-      // A hex of a board can stack terrain; draw the topmost.
-      Array.from(grid.hexes.values(), (hex) => ({
-        ...hex.coord,
-        terrain:
-          getPrimaryTerrainFeatureFromTerrainTag(hex.terrain)?.type ??
-          TerrainType.Clear,
-      })),
-    [grid],
-  );
+  const picture = useMemo(() => pictureOf(grid), [grid]);
   const zones = useMemo(() => {
+    const names = startNames(!!startsOn, serverStarts === 'compass', sandbox);
     const starts = startsOn?.(grid, mission);
-    return (
-      starts && {
-        player: hexesOf(GameSide.Player, starts),
-        opponent: hexesOf(GameSide.Opponent, starts),
-      }
-    );
-  }, [startsOn, grid, mission]);
-  // Terrain types on this map, in `TerrainType` declaration order.
-  const terrains = useMemo(() => {
-    const present = new Set(hexes.map((hex) => hex.terrain));
-    return Object.values(TerrainType).filter((type) => present.has(type));
-  }, [hexes]);
-
-  const [hoveredZone, setHoveredZone] = useState<'player' | 'opponent' | null>(
-    null,
-  );
-
-  // Compute viewport bounds to frame the entire grid with padding.
-  const { viewBox, width, height } = useMemo(() => {
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const hex of hexes) {
-      const { x, y } = layoutHexToPixel(hex.q, hex.r, HEX_SIZE);
-      minX = Math.min(minX, x - HEX_SIZE);
-      minY = Math.min(minY, y - HEX_SIZE);
-      maxX = Math.max(maxX, x + HEX_SIZE);
-      maxY = Math.max(maxY, y + HEX_SIZE);
-    }
-    const padding = HEX_SIZE;
-    const w = maxX - minX + padding * 2;
-    const h = maxY - minY + padding * 2;
-    return {
-      viewBox: `${minX - padding} ${minY - padding} ${w} ${h}`,
-      width: w,
-      height: h,
+    if (!starts && serverStarts === 'none') return undefined;
+    const hexesFor = (side: GameSide) => {
+      if (starts) return hexesOf(side, starts);
+      const row = hiddenRow ?? convoyDeployRow(mission, grid.config.radius);
+      const r =
+        side === GameSide.Player
+          ? (row ?? startRowOf('player', grid.config.radius))
+          : row === undefined
+            ? startRowOf('opponent', grid.config.radius)
+            : -row;
+      return new Set(
+        Array.from(grid.hexes.values())
+          .filter((hex) => hex.coord.r === r)
+          .map((hex) => coordToKey(hex.coord)),
+      );
     };
-  }, [hexes]);
+    return {
+      player: { hexes: hexesFor(GameSide.Player), name: names.player },
+      opponent: { hexes: hexesFor(GameSide.Opponent), name: names.opponent },
+    };
+  }, [startsOn, grid, mission, serverStarts, hiddenRow, sandbox]);
+  const zoneColors = useZoneColors();
+  const [showLevels, setShowLevels] = useState(false);
+  const [pointed, setPointed] = useState<{
+    on: typeof picture;
+    hex: IInspectedHex;
+  } | null>(null);
+  // The same function for as long as the map is, so that a hover does not
+  // draw the memoised picture again.
+  const inspect = useCallback(
+    (_: unknown, hex: IInspectedHex | null) =>
+      setPointed(hex && { on: picture, hex }),
+    [picture],
+  );
+  // A hex of another map, an earlier one too, is not under the pointer.
+  const inspected = pointed?.on === picture ? pointed.hex : undefined;
+  const mapRef = useRef<HTMLDivElement>(null);
+  const size = useLaidOutSize(mapRef);
+  const frame = useMemo(() => frameOf(picture.hexes), [picture]);
 
-  const zoneFor = (tone: ISideLook['tone']) =>
-    tone === 'allied' ? ZONE_COLORS.allied : ZONE_COLORS.opposing;
-  const playerZone = zoneFor(useSideLook(GameSide.Player).tone);
-  const opponentZone = zoneFor(useSideLook(GameSide.Opponent).tone);
-  const playerHexCount = zones?.player.size ?? 0;
-  const opponentHexCount = zones?.opponent.size ?? 0;
-
-  // Build the legend list: each terrain type present on the map, then the
-  // deployment zones.
-  const legendEntries = useMemo(() => {
-    const entries = terrains.map((terrain) => ({
-      label: prettyTerrainLabel(terrain),
-      color: TERRAIN_COLORS[terrain],
-      key: `terrain-${terrain}`,
-    }));
-    if (!zones) return entries;
-    entries.push(
-      {
-        label: 'Player Deployment',
-        color: playerZone.overlay,
-        key: 'zone-player',
-      },
-      {
-        label: 'Opponent Deployment',
-        color: opponentZone.overlay,
-        key: 'zone-opponent',
-      },
-    );
-    return entries;
-  }, [terrains, zones, playerZone, opponentZone]);
+  const grounds = picture.key.filter((entry) => entry.swatch.kind !== 'edge');
+  const steps = picture.key.filter((entry) => entry.swatch.kind === 'edge');
+  const flat = picture.levels.every(({ level }) => level === 0);
+  /** Pixels for each unit of the picture; undefined until measured. */
+  const scale = size?.width
+    ? Math.min(size.width / frame.width, size.height / frame.height)
+    : undefined;
+  const tooSmall = scale !== undefined && NUMBER_SIZE * scale < SMALLEST_DIGITS;
+  /** Why the Levels button cannot be used. */
+  const noNumbers = flat
+    ? 'All Level 0'
+    : tooSmall
+      ? 'Hexes Too Small for Numbers'
+      : undefined;
+  const numbered = showLevels && !noNumbers;
+  const flatId = useId();
+  const smallId = useId();
+  const reasonId = flat ? flatId : tooSmall ? smallId : undefined;
 
   const preview = (
     <>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        {/* Alone, the map stands in a section that already names it. */}
-        {zones && (
-          <h3 className="text-text-theme-secondary text-sm font-normal">
-            Deployment Preview
-          </h3>
-        )}
-        <span className="text-text-theme-muted text-xs">
-          Radius {radius} · {plural(hexes.length, 'hex', 'hexes')}
-        </span>
-        {onNewMap && !board && preset !== TerrainPreset.Clear && (
-          <Button
-            type="button"
-            variant="secondary"
-            className="shrink-0 whitespace-nowrap"
-            disabled={disabled}
-            onClick={() => onNewMap(newMapNumber())}
-          >
-            New Map
-          </Button>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_auto]">
-        <div
-          className="bg-surface-raised rounded-tag border-edge-box relative w-full overflow-hidden border"
-          data-testid="deployment-zone-svg-container"
-          style={{ aspectRatio: `${width} / ${height}` }}
-        >
-          <svg
-            viewBox={viewBox}
-            role="img"
-            aria-label={zones ? 'Deployment zone preview' : 'Map preview'}
-            className="h-full w-full"
-            data-testid="deployment-zone-svg"
-          >
-            {hexes.map((hex) => {
-              const { x, y } = layoutHexToPixel(hex.q, hex.r, HEX_SIZE);
-              const key = `${hex.q},${hex.r}`;
-              const inPlayerZone = !!zones?.player.has(key);
-              const inOpponentZone = !!zones?.opponent.has(key);
-              const overlayColor = inPlayerZone
-                ? playerZone.overlay
-                : inOpponentZone
-                  ? opponentZone.overlay
-                  : null;
-              const zoneText = inPlayerZone
-                ? `Player deployment (${plural(playerHexCount, 'hex', 'hexes')})`
-                : inOpponentZone
-                  ? `Opponent deployment (${plural(opponentHexCount, 'hex', 'hexes')})`
-                  : `Hex (${hex.q}, ${hex.r})`;
-              const tooltip = `${prettyTerrainLabel(hex.terrain)} · ${zoneText}`;
-
-              return (
-                <g
-                  key={key}
-                  onMouseEnter={() =>
-                    setHoveredZone(
-                      inPlayerZone
-                        ? 'player'
-                        : inOpponentZone
-                          ? 'opponent'
-                          : null,
-                    )
-                  }
-                  onMouseLeave={() => setHoveredZone(null)}
-                  data-testid={`hex-${hex.q}-${hex.r}`}
-                  data-terrain={hex.terrain}
+      {/* Alone, the map stands in a section that already names it. */}
+      {startsOn && <CardSection title="Deployment Preview" className="mb-1" />}
+      {/* The key stands beside the map only where the map stays large. */}
+      <div className="grid grid-cols-1 gap-1 @md:gap-4 @2xl:grid-cols-[1fr_auto]">
+        <div className="min-w-0" data-testid="map-column">
+          {/* The buttons go under the size line where both do not fit. The
+              text keeps one width, so a hovered hex never moves them. */}
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            {/* The hex under the pointer takes the place of the map's size. */}
+            <div className="flex min-h-8 min-w-[9.5rem] flex-1 items-center text-xs @md:min-w-[14.5rem]">
+              {inspected ? (
+                <p
+                  className="text-text-theme-primary line-clamp-2"
+                  data-testid="deployment-zone-tooltip"
                 >
-                  <polygon
-                    points={hexPolygonPoints(x, y)}
-                    fill={TERRAIN_COLORS[hex.terrain]}
-                    stroke="#374151"
-                    strokeWidth={0.5}
-                  >
-                    <title>{tooltip}</title>
-                  </polygon>
-                  {overlayColor && (
-                    <polygon
-                      points={hexPolygonPoints(x, y)}
-                      fill={overlayColor}
-                      stroke={
-                        inPlayerZone ? playerZone.outline : opponentZone.outline
-                      }
-                      strokeWidth={1}
-                      pointerEvents="none"
-                    />
+                  {inspected.words}
+                </p>
+              ) : (
+                <span className="text-text-theme-muted" data-testid="map-size">
+                  {sandbox ? (
+                    levelRange(picture.levels)
+                  ) : (
+                    <>
+                      {/* A phone has one row for this line and the buttons. */}
+                      <span className="hidden @md:inline">{`Radius ${radius} ·`}</span>{' '}
+                      {`${plural(picture.hexes.length, 'Hex', 'Hexes')} · ${levelRange(picture.levels)}`}
+                    </>
                   )}
-                </g>
-              );
-            })}
-          </svg>
+                </span>
+              )}
+            </div>
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <IconButton
+                icon="contours"
+                label={noNumbers ? `Levels: ${noNumbers}` : 'Levels'}
+                aria-pressed={numbered}
+                aria-describedby={reasonId}
+                disabled={!!noNumbers}
+                className={`border-edge-press border disabled:opacity-50 ${pressedTint}`}
+                onClick={() => setShowLevels((shown) => !shown)}
+              />
+              {onNewMap && !board && preset !== TerrainPreset.Clear && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="whitespace-nowrap"
+                  disabled={disabled}
+                  onClick={() => onNewMap(newMapNumber())}
+                >
+                  New Map
+                </Button>
+              )}
+            </div>
+            {/* A flat map says so in the size line; a small one needs words. */}
+            {tooSmall && !flat && (
+              <p
+                id={smallId}
+                className="text-text-theme-muted w-full text-right text-xs"
+                data-testid="levels-off"
+              >
+                Hexes Too Small for Numbers
+              </p>
+            )}
+          </div>
+          <div className="relative" ref={mapRef}>
+            <BattlefieldPicture
+              picture={picture}
+              zones={zones}
+              showLevels={numbered}
+              smallHexes={scale !== undefined && scale < 1}
+              label={startsOn ? 'Deployment zone preview' : 'Map preview'}
+              onHoverZone={inspect}
+            />
+            {inspected && (
+              <InspectedHex picture={picture} q={inspected.q} r={inspected.r} />
+            )}
+          </div>
         </div>
 
         <aside
           className="text-text-theme-secondary text-xs"
           data-testid="deployment-zone-legend"
         >
-          <p className="text-text-theme-muted mb-2 font-normal uppercase">
-            Legend
+          <p className="text-text-theme-primary mb-1 text-sm font-semibold @md:mb-2">
+            Key
           </p>
-          <ul className="space-y-1">
-            {legendEntries.map((entry) => (
-              <li
-                key={entry.key}
-                className="flex items-center gap-2"
-                data-testid={`legend-${entry.key}`}
+          {/* Starts first at every width. */}
+          <div className="grid grid-cols-1 gap-x-4 @md:grid-cols-2 @2xl:flex @2xl:w-64 @2xl:flex-col">
+            {zones && (
+              <KeyGroup id="starts" title="Starts">
+                {/* Side by side on a phone, so the steps stay on screen. */}
+                <ul className="grid grid-cols-2 gap-x-2 gap-y-1 @md:grid-cols-1">
+                  {(['player', 'opponent'] as const).map((side) => (
+                    <KeyLine
+                      key={side}
+                      id={`zone-${side}`}
+                      label={zones[side].name}
+                      swatch={{ kind: 'start', ...zoneColors[side] }}
+                    />
+                  ))}
+                </ul>
+                {!startsOn && (
+                  <p className="mt-1">
+                    {hiddenRow === undefined
+                      ? 'Units start side by side on or near this row.'
+                      : 'Hidden Information starts both sides near the edge.'}
+                  </p>
+                )}
+              </KeyGroup>
+            )}
+            <KeyGroup id="steps" title="Height Steps">
+              <ul className="space-y-1">
+                {steps.map((entry) => (
+                  <KeyLine key={entry.id} {...entry} />
+                ))}
+              </ul>
+              {flat ? (
+                <p id={flatId}>All Level 0</p>
+              ) : (
+                <div
+                  className="mt-1 flex items-center gap-1"
+                  data-testid="legend-levels"
+                >
+                  <span>Low</span>
+                  <span className="flex min-w-0 gap-0.5">
+                    {picture.levels.map(({ level, fill }) => (
+                      <span
+                        key={level}
+                        className={`w-[22px] text-center font-semibold ${level <= -3 ? 'text-white' : 'text-gray-950'}`}
+                        style={{ backgroundColor: fill }}
+                      >
+                        {level}
+                      </span>
+                    ))}
+                  </span>
+                  <span>High</span>
+                </div>
+              )}
+            </KeyGroup>
+            <KeyGroup id="ground" title="Ground" className="@md:col-span-2">
+              {/* Down the columns, with the woods and the waters unbroken. */}
+              <ul
+                className={`columns-2 gap-x-3 @md:columns-3 ${grounds.length > 6 ? '@2xl:columns-2' : '@2xl:columns-1'}`}
               >
-                <span
-                  className="rounded-tag border-edge-box inline-block h-3 w-3 border"
-                  style={{ backgroundColor: entry.color }}
-                />
-                <span>{entry.label}</span>
-              </li>
-            ))}
-          </ul>
-          {hoveredZone && (
-            <p
-              className="rounded-tag border-edge-box mt-3 border bg-gray-800 p-2"
-              data-testid="deployment-zone-tooltip"
-            >
-              {hoveredZone === 'player'
-                ? `Player deployment · ${plural(playerHexCount, 'hex', 'hexes')}`
-                : `Opponent deployment · ${plural(opponentHexCount, 'hex', 'hexes')}`}
-            </p>
-          )}
+                {familiesOf(grounds).map((family) => (
+                  <li key={family[0]!.id} className="mb-1 break-inside-avoid">
+                    <ul className="space-y-1">
+                      {family.map((entry) => (
+                        <KeyLine key={entry.id} {...entry} />
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            </KeyGroup>
+          </div>
         </aside>
       </div>
     </>
   );
-  return zones ? (
-    <Card className="mb-6" data-testid="deployment-zone-preview">
-      <div className="p-4">{preview}</div>
-    </Card>
+  return startsOn ? (
+    // No wider than the map at the window's height and the key beside it.
+    <div
+      className="mx-auto mb-6"
+      style={{
+        maxWidth: `max(44rem, calc((100dvh - 14rem) * ${(frame.width / frame.height).toFixed(3)} + 22rem))`,
+      }}
+    >
+      <Card data-testid="deployment-zone-preview">
+        <div className="@container p-4">{preview}</div>
+      </Card>
+    </div>
   ) : (
-    <div>{preview}</div>
+    <div className="@container">{preview}</div>
   );
-}
-
-/**
- * Convert a `TerrainType` to a human-readable legend label.
- */
-function prettyTerrainLabel(terrain: TerrainType): string {
-  switch (terrain) {
-    case TerrainType.Building:
-      return 'Urban / Buildings';
-    default:
-      return terrain
-        .replace(/_/g, ' ')
-        .replace(/\b\w/g, (c) => c.toUpperCase());
-  }
 }

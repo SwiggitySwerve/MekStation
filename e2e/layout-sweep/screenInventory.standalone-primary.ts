@@ -132,6 +132,29 @@ export const standalonePrimaryEntries: readonly SweptScreenEntry[] = [
     quarantine: [],
   },
   {
+    id: 'gameplay-sandbox',
+    class: 'standalone',
+    label: 'sandbox setup',
+    manifestPaths: ['/gameplay/sandbox'],
+    goto: '/gameplay/sandbox',
+    // A first visit opens with a pair, so Fight works at once.
+    primaryAffordances: [
+      affordance({
+        label: 'fight',
+        role: 'button',
+        name: 'Fight',
+      }),
+    ],
+    overlapTargets: [
+      affordance({
+        label: 'fight',
+        role: 'button',
+        name: 'Fight',
+      }),
+    ],
+    quarantine: [],
+  },
+  {
     // The lesson loads its own battle and uses the live game's hex map.
     id: 'gameplay-demo',
     class: 'standalone',

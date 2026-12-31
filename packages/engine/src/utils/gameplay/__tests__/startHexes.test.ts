@@ -404,3 +404,93 @@ function battleFrom(session: ReturnType<typeof battle>) {
   ) as typeof session.events;
   return { ...session, currentState: deriveState(session.id, events) };
 }
+
+/** A battle on generated ground, which asks for open starts. */
+const openBattle = (
+  terrain: readonly IHexTerrain[],
+  player: Partial<IGameUnit>,
+) =>
+  createGameSession(
+    elimination(7),
+    [
+      { ...unit(0, GameSide.Player), ...player },
+      { ...unit(1, GameSide.Opponent), ...mek },
+    ],
+    { hexTerrain: terrain, preferOpenStarts: true },
+  );
+/** Every hex within `radius` of the first start hex holds this. */
+const around = (radius: number, type: TerrainType, level = 1) =>
+  hexesInRange(FIRST, radius).map((hex) => ground(hex, type, level));
+const umuSquad: Partial<IGameUnit> = {
+  ...squad,
+  unitType: UnitType.BATTLE_ARMOR,
+  movementMode: 'umu',
+};
+
+describe('a start on dry, open ground', () => {
+  it.each<[string, Partial<IGameUnit>, TerrainType, number?]>([
+    ["a 'Mech in shallow water", mek, TerrainType.Water],
+    ["a 'Mech in a ford", mek, TerrainType.Water, 0],
+    ["a 'Mech in light woods", mek, TerrainType.LightWoods],
+    ["a 'Mech in heavy woods", mek, TerrainType.HeavyWoods],
+    ["a 'Mech in jungle", mek, TerrainType.Jungle],
+    [
+      'a hovercraft over water',
+      vehicle(GroundMotionType.HOVER),
+      TerrainType.Water,
+    ],
+    [
+      'a tank in light woods',
+      vehicle(GroundMotionType.TRACKED),
+      TerrainType.LightWoods,
+    ],
+    ['a squad in water', squad, TerrainType.Water],
+  ])('moves %s to open ground', (_name, player, type, level = 1) => {
+    const session = openBattle([ground(FIRST, type, level)], player);
+    expect(hexDistance(startOf(session), FIRST)).toBe(1);
+    expect((session.events[0].payload as IGameCreatedPayload).units[0]).toEqual(
+      expect.objectContaining({ startHex: startOf(session) }),
+    );
+  });
+
+  it('looks as far as 3 hexes', () => {
+    const session = openBattle(around(2, TerrainType.LightWoods), mek);
+    expect(hexDistance(startOf(session), FIRST)).toBe(3);
+  });
+
+  it.each<[string, TerrainType]>([
+    ['in woods', TerrainType.LightWoods],
+    ['in water', TerrainType.Water],
+  ])('leaves a unit %s with no open hex within 3', (_name, type) => {
+    const session = openBattle(around(3, type), mek);
+    expect(startOf(session)).toEqual(FIRST);
+    expect(
+      (session.events[0].payload as IGameCreatedPayload).units[0],
+    ).not.toHaveProperty('startHex');
+  });
+
+  it('prefers open ground to a nearer wet hex for a unit that must move', () => {
+    const lake = [
+      ...around(1, TerrainType.Water),
+      ground(FIRST, TerrainType.Water, 3),
+    ];
+    expect(hexDistance(startOf(openBattle(lake, mek)), FIRST)).toBe(2);
+  });
+
+  it('moves a unit that must move as before with no open hex within 3', () => {
+    const lake = [
+      ...around(3, TerrainType.Water),
+      ground(FIRST, TerrainType.Water, 3),
+    ];
+    expect(hexDistance(startOf(openBattle(lake, mek)), FIRST)).toBe(1);
+  });
+
+  it.each<[string, Partial<IGameUnit>]>([
+    ['a boat', vehicle(GroundMotionType.NAVAL)],
+    ['a submarine', vehicle(GroundMotionType.SUBMARINE)],
+    ['a squad with underwater motors', umuSquad],
+  ])('leaves %s in the water', (_name, player) => {
+    const pool = around(1, TerrainType.Water, 2);
+    expect(startOf(openBattle(pool, player))).toEqual(FIRST);
+  });
+});
