@@ -37,7 +37,7 @@ import {
   trainingOfTransaction,
   type ISkillTraining,
 } from '../progression/skillTrainingEntry';
-import { orderRefund } from '../repair/orderPayment';
+import { orderRefund, REFUND } from '../repair/orderPayment';
 import { preservesSavedLedger } from './savedLedger';
 
 /** The sale price of a stored unit, worked out from the design on the server. */
@@ -47,7 +47,6 @@ export type StoredUnitSalePrice = (
 ) => IUnitSaleValue['price'] | undefined;
 
 const ORDER = 'tx-order-';
-const REFUND = 'tx-refund-';
 const UNIT_SALE = 'tx-sale-';
 const PART_SALE = /^tx-part-sale-(.+)-\d+$/;
 
