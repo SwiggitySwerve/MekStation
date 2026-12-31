@@ -12,7 +12,8 @@
  *
  * A battle that asks for open starts (`preferOpenStarts`, MekStation's own
  * wish, for generated ground) also moves a unit out of water and woods, when
- * an open hex lies within `OPEN_REACH`.
+ * an open hex lies within `OPEN_REACH`. A bridge is open ground, so a convoy
+ * stays on its road.
  *
  * The hex is worked out once, when the battle is created, and recorded on the
  * unit. A battle recorded before this has none and keeps its start hexes.
@@ -91,10 +92,14 @@ function starterOf(unit: IGameUnit): IStarter {
   };
 }
 
-/** Neither water, of any depth, nor woods or jungle. */
+/** A bridge, or else neither water, of any depth, nor woods or jungle. */
 function isOpenGround(grid: IHexGrid, hex: IHexCoordinate): boolean {
-  return !terrainFeaturesFromTag(getHex(grid, hex)?.terrain ?? '').some(
-    (feature) => feature.type === TerrainType.Water || isFoliage(feature),
+  const features = terrainFeaturesFromTag(getHex(grid, hex)?.terrain ?? '');
+  return (
+    features.some((feature) => feature.type === TerrainType.Bridge) ||
+    !features.some(
+      (feature) => feature.type === TerrainType.Water || isFoliage(feature),
+    )
   );
 }
 

@@ -42,7 +42,7 @@ function ComparedMap({
   readonly onFightOn: (recipe: IBattlefieldRecipe) => void;
 }): React.ReactElement {
   const { of: recipe } = marked;
-  const result = useMemo(() => battlefieldOf(recipe), [recipe]);
+  const result = useMemo(() => battlefieldOf(recipe, undefined), [recipe]);
   const picture = useMemo(
     () => (result.ok ? mapPictureOf(result.battlefield) : undefined),
     [result],

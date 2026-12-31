@@ -1,6 +1,4 @@
 /** How differently the ground treats the two sides, before any lane is opened. */
-import { startRowOf } from '@/utils/gameplay/deployRows';
-
 import type { IBattlefieldDraft } from './draft';
 
 /**
@@ -11,13 +9,13 @@ import type { IBattlefieldDraft } from './draft';
  */
 export function uneven(draft: IBattlefieldDraft): number {
   const { board } = draft;
-  const last = startRowOf('player', board.radius) + 3;
+  const { north, south } = board.rows;
   const apart = (value: (i: number) => number) => {
     let sum = 0;
     let count = 0;
     for (let i = 0; i < board.count; i++) {
       const r = board.r[i]!;
-      if (r === 0 || Math.abs(r) > last) continue;
+      if (r === 0 || r < north - 3 || r > south + 3) continue;
       sum += Math.sign(r) * value(i);
       count += 0.5;
     }

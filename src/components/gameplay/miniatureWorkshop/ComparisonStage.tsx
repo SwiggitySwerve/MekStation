@@ -68,7 +68,7 @@ export function ComparisonStage({
             {panel.model}
           </div>
           <figcaption
-            className={`mt-1 text-sm font-semibold ${panel === reference ? 'text-tactical-text-secondary' : 'text-tactical-primary'} ${reference ? '' : 'order-first sm:order-last'}`}
+            className={`text-tactical-text-secondary mt-1 text-sm ${reference ? '' : 'order-first sm:order-last'}`}
           >
             {panel.label}
           </figcaption>

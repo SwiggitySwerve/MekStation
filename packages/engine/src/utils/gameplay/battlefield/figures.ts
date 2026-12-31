@@ -9,7 +9,6 @@ import {
   type PerMove,
 } from '@/types/battlefield/Battlefield';
 import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
-import { startRowOf } from '@/utils/gameplay/deployRows';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { maximumBuildingHeight } from '@/utils/gameplay/lineOfSight.terrain';
 
@@ -20,6 +19,7 @@ import {
   isClosed,
   routesAcross,
   spread,
+  type StartRows,
 } from './crossing';
 
 /** Ways across are counted up to this many. */
@@ -98,8 +98,7 @@ function crossings({ board, moves }: ICrossingGround) {
  * mean height, from two rows off the middle to two behind the start row.
  */
 function sideDifferences(ground: ICrossingGround) {
-  const { board, features, elevation } = ground;
-  const back = startRowOf('player', board.radius) + 2;
+  const { board, features, elevation, rows } = ground;
   const top = (i: number) =>
     elevation[i]! + maximumBuildingHeight(features[i]!);
   const sides = {
@@ -108,8 +107,9 @@ function sideDifferences(ground: ICrossingGround) {
   };
   for (let i = 0; i < board.count; i++) {
     const out = Math.abs(board.r[i]!);
-    if (out < 2 || out > back || unused(ground, i)) continue;
     const name = board.r[i]! > 0 ? 'south' : 'north';
+    if (out < 2 || out > Math.abs(rows[name]) + 2 || unused(ground, i))
+      continue;
     const side = sides[name];
     side.hexes++;
     side.height += elevation[i]!;
@@ -189,12 +189,13 @@ function sight(ground: ICrossingGround) {
   return { sightBlocked: lines ? blocked / lines : 0, halfBlockedRange };
 }
 
-/** The figures of a map with the sides on their usual rows. */
+/** The figures of a map with the sides on their usual rows, or on `rows`. */
 export function battlefieldFigures(
   hexes: readonly IHexTerrain[],
   radius: number,
+  rows?: StartRows,
 ): IBattlefieldFigures {
-  const ground = crossingGround(hexes, radius);
+  const ground = crossingGround(hexes, radius, rows);
   const { board, moves } = ground;
   const { walkBehind, ...walks } = crossings(ground);
   const { coverBehind, heightBehind, ...sides } = sideDifferences(ground);
