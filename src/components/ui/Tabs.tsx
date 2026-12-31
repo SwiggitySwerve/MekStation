@@ -38,12 +38,18 @@ export function Tabs<Id extends string>({
     onChange(id as Id),
   );
   useEffect(() => {
-    const selected = row.current?.querySelector<HTMLElement>(
-      '[aria-selected="true"]',
-    );
+    const list = row.current;
+    const selected = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!list || !selected) return;
     // The keys move the selection, so the focus follows it.
-    if (row.current?.contains(document.activeElement)) selected?.focus();
-    selected?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    if (list.contains(document.activeElement)) selected.focus();
+    // Only the row moves: scrollIntoView would scroll a page that opens above
+    // its tabs down to them.
+    const shown = list.getBoundingClientRect();
+    const tab = selected.getBoundingClientRect();
+    if (tab.left < shown.left) list.scrollLeft -= shown.left - tab.left;
+    else if (tab.right > shown.right)
+      list.scrollLeft += tab.right - shown.right;
   }, [active]);
 
   return (
