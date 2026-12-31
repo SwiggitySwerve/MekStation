@@ -3,10 +3,12 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
+import { ToastProvider, useToast } from '@/components/shared/Toast';
 import { GamePhase, GameStatus } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type { IGameplayLayoutViewProps } from '../../GameplayLayout.render';
 
+import { BattleMessageProvider, BattleMessages } from '../BattleWindow';
 import { TeamList } from '../TeamList';
 import { useBattlePanels } from '../useBattlePanels';
 
@@ -94,6 +96,73 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 const panel = () => screen.getByTestId('panel');
+
+/** @spec docs/features/playing-a-battle.md#turn-order */
+describe('opening Turn Order during a launch notification', () => {
+  function RoundBar({ current }: { current: boolean | null }) {
+    const panels = useBattlePanels(view('a1'), false);
+    const { showToast } = useToast();
+    return (
+      <>
+        <button
+          onClick={() =>
+            showToast({
+              message: 'Launching',
+              variant: 'success',
+              duration: 50,
+            })
+          }
+        >
+          Launch
+        </button>
+        <button onClick={(event) => panels.show('roster', event.currentTarget)}>
+          Turn Order
+        </button>
+        <div ref={panels.scrollBody} tabIndex={-1} data-testid="turn-list">
+          <BattleMessages expanded={false} />
+          <div data-floating-roster hidden={panels.surface.panel !== 'roster'}>
+            <button disabled={current === null}>Allied</button>
+            <button disabled={current === null} aria-current={current ?? false}>
+              Atlas
+            </button>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  it.each([false, true, null])(
+    'keeps focus in Turn Order when the notice expires (current unit %s)',
+    (current) => {
+      jest.useFakeTimers();
+      try {
+        render(
+          <ToastProvider>
+            <BattleMessageProvider>
+              <RoundBar current={current} />
+            </BattleMessageProvider>
+          </ToastProvider>,
+        );
+        fireEvent.click(screen.getByText('Launch'));
+        const dismiss = screen.getByRole('button', {
+          name: 'Dismiss notification',
+        });
+        expect(dismiss).toBeVisible();
+        fireEvent.click(screen.getByText('Turn Order'));
+        const target =
+          current === null
+            ? screen.getByTestId('turn-list')
+            : screen.getByText(current ? 'Atlas' : 'Allied');
+        expect(target).toHaveFocus();
+        act(() => jest.advanceTimersByTime(50));
+        expect(dismiss).not.toBeInTheDocument();
+        expect(target).toHaveFocus();
+      } finally {
+        jest.useRealTimers();
+      }
+    },
+  );
+});
 
 function openUnitSheet() {
   const utils = render(<Harness v={view('a1')} />);
@@ -185,7 +254,7 @@ describe('useBattlePanels focus after closing', () => {
     render(<Harness v={view('a1')} />);
     fireEvent.click(screen.getByText('Team'));
     const ally = screen.getByRole('button', { name: /^Focus on Marauder/ });
-    ally.focus();
+    act(() => ally.focus());
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(ally).not.toBeInTheDocument();
     expect(document.body).toHaveFocus();
