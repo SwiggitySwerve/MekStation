@@ -179,8 +179,7 @@ export function CampaignSharePanel(
   // explanation beside the dashboard's access row.
   const details = legacyUnadopted ? (
     <Notice tone="warning" data-testid="campaign-share-legacy-notice">
-      This campaign is a legacy copy stored only in this browser. Adopt it onto
-      this server to share it with other players.
+      To share this browser copy, choose Save to Server on the Campaigns page.
     </Notice>
   ) : authority?.role === 'replica' ? (
     <Notice tone="info" data-testid="campaign-share-replica-notice">
