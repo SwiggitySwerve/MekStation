@@ -9,3 +9,4 @@
 - The replica accepts only its match, campaign and grant. Apply pages in order, acknowledge successful or duplicate ingests, and echo the server heartbeat after earlier frames finish.
 - The replica repeats an unanswered join after 2, 4, 8 and 16 seconds and gives up 30 seconds after the last one. The first wait is longer than the first page retry, so a lost page is not fetched twice. It echoes no heartbeat until a delivery answers the join.
 - On a new baseline a replica that holds items ends with `delivery-foreign-epoch`, because its stored stream keeps one epoch. An empty replica joins again from the start.
+- Opening a socket leaves the replica connecting until the source answers its join. A matching delivery or heartbeat renews an established subscription. After one heartbeat timeout without either, the device closes with `source-silent`. A new connection resumes from the last stored position even if no close frame crossed the network.

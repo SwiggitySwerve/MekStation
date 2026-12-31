@@ -530,7 +530,7 @@ describe('scoped grant retries', () => {
       (kind) => kind === 'CampaignGrantJoin',
     );
     await tick(30_000);
-    expect(client.status()).toBe('connected');
+    expect(client.status()).toBe('connecting');
     await tick(150_000);
     expect(client.status()).toBe('disconnected');
     expect(closed).toEqual(['grant-join-unanswered']);

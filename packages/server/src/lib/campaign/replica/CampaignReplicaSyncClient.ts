@@ -27,6 +27,7 @@ import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaig
 import type { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
 
 import {
+  HEARTBEAT_TIMEOUT_MS,
   ServerMessageSchema,
   type IServerMessage,
 } from '@/types/multiplayer/Protocol';
@@ -114,12 +115,24 @@ export class CampaignReplicaSyncClient {
   private generationCounter = 0;
   /** Set while the source has not answered this connection's join. */
   private unansweredJoin: ReturnType<typeof setTimeout> | null = null;
+  private sourceTimeout: ReturnType<typeof setTimeout> | null = null;
 
   public constructor(private readonly options: ICampaignReplicaSyncOptions) {}
 
   /** Current posture, so a UI can say offline rather than guess. */
   public status(): ReplicaSyncStatus {
+    if (this.connection.status === 'connected' && this.unansweredJoin !== null)
+      return 'connecting';
     return this.connection.status;
+  }
+
+  /** An interrupted network may never deliver a close frame to this device. */
+  private heardFromSource(): void {
+    if (this.sourceTimeout !== null) clearTimeout(this.sourceTimeout);
+    this.sourceTimeout = setTimeout(() => {
+      this.closeActiveConnection({ notify: true, reason: 'source-silent' });
+    }, HEARTBEAT_TIMEOUT_MS);
+    this.sourceTimeout.unref?.();
   }
 
   private isCurrentSocket(
@@ -142,6 +155,8 @@ export class CampaignReplicaSyncClient {
     if (previous.status === 'disconnected') return;
     this.connection = { status: 'disconnected' };
     this.joinAnswered();
+    if (this.sourceTimeout !== null) clearTimeout(this.sourceTimeout);
+    this.sourceTimeout = null;
     try {
       previous.socket.close();
     } catch {
@@ -306,6 +321,7 @@ export class CampaignReplicaSyncClient {
     if (delivery === null) return;
     if (delivery.kind === 'Heartbeat') {
       if (this.unansweredJoin !== null) return;
+      this.heardFromSource();
       // Echo the server's timestamp only after all earlier work has settled.
       try {
         socket.send(JSON.stringify(delivery));
@@ -332,6 +348,7 @@ export class CampaignReplicaSyncClient {
       return;
     }
     this.joinAnswered();
+    this.heardFromSource();
     if (delivery.items.length === 0) return;
 
     const result = await this.options.store.ingest(
