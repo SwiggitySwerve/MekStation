@@ -90,7 +90,7 @@ export function SandboxResets({
             icon="close"
             label="Close Automatic Resets"
             // The picture, not the target around it, meets the right edge.
-            className="-mr-2.5"
+            className="-mr-3"
             onClick={dismiss}
           />
         </div>
