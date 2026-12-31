@@ -23,15 +23,45 @@ interface IAdoptionProblem {
 
 /** Under the facts, as wide as the card: its arrow is on the title's line. */
 const PLACE = 'mt-3 -mr-4';
-/** On a phone the icon stands on the first line: the text may need a second. */
-const NOTICE_PLACE = `${PLACE} max-md:[&>svg]:mt-0.5 max-md:[&>svg]:self-start`;
-/** With a title the icon stands on its line. */
+/** The icon stands on the title's line. */
 const TITLED_PLACE = `${PLACE} [&>svg]:mt-0.5 [&>svg]:self-start`;
 /** Only the icon of a warning is amber, so the button is the one yellow area. */
 const QUIET_FRAME = '!border-edge-box !bg-surface-raised/50';
 /** Open takes the place of Save: a line of its own on a phone, else beside the text. */
 const BUTTON_PLACE = 'min-w-32 max-md:w-full';
 const RISK = "Clearing this browser's data would delete this copy.";
+
+/** What this copy is, for the open campaign. A copy put aside does not say. */
+type CopyKind = 'single-player' | 'hosted' | 'joined' | undefined;
+
+/**
+ * Before the save. The server stores a copy with its session unless that has
+ * ended (`api/campaigns/[id]/adopt`), and saving never ends one.
+ */
+const OFFERED: Readonly<Record<NonNullable<CopyKind>, string>> = {
+  'single-player': `Single-player. ${RISK}`,
+  hosted: `${RISK} Saving does not end its co-op session. If that is already over, the campaign becomes single-player.`,
+  joined: `A co-op campaign you joined. ${RISK}`,
+};
+
+/** After it. A session the server does not know is stored too, so not "open". */
+const SAVED: Partial<Record<NonNullable<CopyKind>, string>> = {
+  'single-player': 'It is single-player.',
+  hosted: 'It keeps its co-op session.',
+};
+
+/** Keeps "co-op" on one line. */
+function Words({ children }: { readonly children: string }) {
+  return children.split(/(co-op)/i).map((part, index) =>
+    index % 2 ? (
+      <span key={index} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
 
 /** Keep the result beside the campaign, even if the refreshed list reorders it. */
 export function CampaignAdoptionNotice({
@@ -54,16 +84,12 @@ export function CampaignAdoptionNotice({
   const store = useCampaignStore();
   const [adopting, setAdopting] = useState(false);
   const [attempted, setAttempted] = useState(false);
-  // Known of the open campaign only. A copy put aside does not say.
-  const session = useStore(store, ({ campaign }) =>
-    campaign?.id !== id
-      ? undefined
-      : campaign.coopSession
-        ? campaign.coopSession.mode === 'host' && campaign.coopSession.matchId
-          ? 'hosted'
-          : undefined
-        : 'none',
-  );
+  const kind = useStore(store, ({ campaign }): CopyKind => {
+    if (campaign?.id !== id) return undefined;
+    if (!campaign.coopSession) return 'single-player';
+    if (campaign.coopSession.mode === 'guest') return 'joined';
+    return campaign.coopSession.matchId ? 'hosted' : undefined;
+  });
   // The server took this copy, not just some copy of the same campaign.
   const [saved, setSaved] = useState(false);
   // This card left an ended room, so the campaign is single-player since.
@@ -89,12 +115,16 @@ export function CampaignAdoptionNotice({
 
   if (!offered) {
     if (!attempted || !listed) return null;
-    const alone = saved && ended;
+    const text = !saved
+      ? 'This campaign is on the server.'
+      : ended
+        ? 'Its co-op session has ended, so it is now single-player.'
+        : kind && SAVED[kind];
     return (
       <Notice
         tone="success"
-        title={alone ? 'Saved to the Server' : undefined}
-        className={alone ? TITLED_PLACE : NOTICE_PLACE}
+        title={saved ? 'Saved to the Server' : undefined}
+        className={TITLED_PLACE}
         action={
           // The press goes on to the card, which opens the campaign.
           <Button variant={variant} className={`relative z-10 ${BUTTON_PLACE}`}>
@@ -102,11 +132,7 @@ export function CampaignAdoptionNotice({
           </Button>
         }
       >
-        {alone
-          ? 'Its co-op session has ended. Open it to play alone.'
-          : saved
-            ? 'Saved to the server.'
-            : 'This campaign is on the server.'}
+        {text && <Words>{text}</Words>}
       </Notice>
     );
   }
@@ -152,7 +178,7 @@ export function CampaignAdoptionNotice({
         setProblem({
           tone: 'warning',
           title: 'Co-op Session Ended',
-          message: `Now single-player, still only in this browser. ${RISK}`,
+          message: `It ended for everyone. This campaign is now single-player, but not on the server yet. ${RISK}`,
         });
         return;
       }
@@ -161,7 +187,11 @@ export function CampaignAdoptionNotice({
         setProblem({
           tone: 'error',
           title: 'Not Saved',
-          message: saveRefusal.message,
+          message:
+            saveRefusal.code === endedRoomRefusal.code &&
+            sessionBefore?.mode === 'guest'
+              ? 'The co-op session you joined has ended.'
+              : saveRefusal.message,
           blocked: refused,
         });
       } else {
@@ -197,13 +227,7 @@ export function CampaignAdoptionNotice({
           // The only copy is at risk until the server has it.
           tone: 'warning',
           title: 'Only in This Browser',
-          message: [
-            session === 'none' && 'Single-player.',
-            RISK,
-            session === 'hosted' && 'Saving also checks its co-op session.',
-          ]
-            .filter(Boolean)
-            .join(' '),
+          message: kind ? OFFERED[kind] : RISK,
         });
   return (
     <Notice
@@ -232,7 +256,9 @@ export function CampaignAdoptionNotice({
     >
       {/* In the normal text colour, unlike the title that Notice draws. */}
       <p className="font-semibold">{title}</p>
-      <p>{message}</p>
+      <p>
+        <Words>{message}</Words>
+      </p>
     </Notice>
   );
 }

@@ -5,15 +5,18 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
 
 /** The same limits before joining and in play. On the dashboard the navigation
- * badge also points to this sentence, so it is read with the badge. */
+ * badge also points to this sentence, so it is read with the badge. `quiet`:
+ * beside the campaigns, where the triangle is for one that is at risk. */
 export function CoopPreviewLimits({
   title = 'Co-op Preview Limits',
   campaignId,
   role,
+  quiet = false,
 }: {
   readonly title?: string;
   readonly campaignId?: string;
   readonly role?: CoopSessionMode;
+  readonly quiet?: boolean;
 }): React.ReactElement | null {
   const notice = getModeNotice('coop');
   if (!notice) return null;
@@ -25,9 +28,9 @@ export function CoopPreviewLimits({
       className={`border-edge-box flex items-start gap-2 border-l-2 pl-3 text-sm${inCampaign ? ' my-6' : ''}`}
     >
       <AppIcon
-        name="warning"
+        name={quiet ? 'info' : 'warning'}
         size="inline"
-        className="text-accent mt-0.5 shrink-0"
+        className={`mt-0.5 shrink-0 ${quiet ? 'text-text-theme-secondary' : 'text-accent'}`}
       />
       <div>
         <Heading className="text-text-theme-primary font-semibold">

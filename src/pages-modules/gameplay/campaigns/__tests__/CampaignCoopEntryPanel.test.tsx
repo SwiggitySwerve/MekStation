@@ -607,10 +607,10 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
       ).toBeTruthy();
       // The preview is named once, and the warning says what it is about.
       expect(screen.getAllByText('Preview')).toHaveLength(1);
-      expect(screen.getByText('In Co-op Campaigns')).toBeVisible();
+      expect(screen.getByText('While Playing Co-op')).toBeVisible();
       // The seats are a group of their own under the two choices.
       const seats = screen.getByRole('region', {
-        name: 'Other Players on This Computer',
+        name: 'Local Players',
       });
       expect(
         within(seats).getByRole('button', { name: 'Manage Local Seats' }),
@@ -626,6 +626,15 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
       fireEvent.click(choices()[0]);
       const dialog = within(screen.getByTestId('create-coop-dialog'));
       expect(dialog.getByText(warning)).toBeInTheDocument();
+      // A warning here; beside the list the triangle is for a campaign at risk.
+      const icons = screen
+        .getAllByText(warning)
+        .map(
+          (text) => text.parentElement!.parentElement!.querySelector('svg')!,
+        );
+      expect(
+        icons.map((icon) => icon.classList.contains('text-accent')),
+      ).toEqual([false, true]);
       expect(dialog.getByText('Co-op Preview Limits')).toBeInTheDocument();
       const password = dialog.getByLabelText('Vault Password');
       expect(password).toHaveAccessibleDescription(

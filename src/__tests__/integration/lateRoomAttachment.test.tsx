@@ -596,11 +596,9 @@ describe('a save that names a room which has ended', () => {
       const button = () => screen.getByTestId(`campaign-adopt-${campaignId}`);
       fireEvent.click(button());
       expect(await screen.findByText('Co-op Session Ended')).toBeVisible();
-      expect(
-        screen.getByText(
-          "Now single-player, still only in this browser. Clearing this browser's data would delete this copy.",
-        ),
-      ).toBeVisible();
+      expect(screen.getByRole('status')).toHaveTextContent(
+        "It ended for everyone. This campaign is now single-player, but not on the server yet. Clearing this browser's data would delete this copy.",
+      );
       await waitFor(() => expect(button()).toBeEnabled());
       // The page keeps its copy, without the room, until the player asks again.
       expect(readCampaign(campaignId).kind).toBe('not_found');
@@ -621,8 +619,106 @@ describe('a save that names a room which has ended', () => {
       await waitFor(() => expect(button()).toBeEnabled());
       rerender(notice(true));
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Saved to the ServerIts co-op session has ended. Open it to play alone.',
+        'Saved to the ServerIts co-op session has ended, so it is now single-player.',
       );
+    });
+
+    describe('is saved from the list', () => {
+      /** This browser alone has the campaign, reloaded, with its session. */
+      async function onlyHere(coopSession = session()) {
+        expect(deleteCampaign(campaignId).kind).toBe('ok');
+        campaignStore().setState({
+          campaign: { ...campaignStore().getState().campaign!, coopSession },
+          rehydratedCampaignId: campaignId,
+        });
+        const settled = jest.fn();
+        const notice = (onServer: boolean) => (
+          <CampaignAdoptionNotice
+            id={campaignId}
+            offered={!onServer}
+            listed={onServer}
+            checking={false}
+            onSettled={settled}
+          />
+        );
+        const { rerender } = render(notice(false));
+        fireEvent.click(screen.getByTestId(`campaign-adopt-${campaignId}`));
+        await waitFor(() => expect(settled).toHaveBeenCalled());
+        return () => rerender(notice(true));
+      }
+
+      it('with an open session, which goes on', async () => {
+        const matchId = await leaveRoomIdle();
+        const room = createHostCoopSession('ABC234', matchId);
+        const list = await onlyHere(room);
+        expect(stored().body.coopSession).toMatchObject({
+          mode: 'host',
+          matchId,
+        });
+        expect(await ended(matchId)).toBe(false);
+        list();
+        expect(screen.getByRole('status')).toHaveTextContent(
+          /^Saved to the ServerIt keeps its co-op session\.Open$/,
+        );
+      });
+
+      it('not while the session is running, which goes on too', async () => {
+        expect(await host()).toBe('hosted');
+        const { matchId } = session()!;
+        const { liveEntryFor } = getCampaignHostRegistry();
+        // The app cannot get here by deleting the campaign.
+        const removed = await serve(`/api/campaigns/${campaignId}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${gm.wire}` },
+        });
+        expect(removed.status).toBe(403);
+        expect(readCampaign(campaignId).kind).toBe('ok');
+        await onlyHere();
+        expect(readCampaign(campaignId).kind).toBe('not_found');
+        expect(liveEntryFor(campaignId)?.matchId).toBe(matchId);
+        expect(await ended(matchId!)).toBe(false);
+        // The copy still names it, and the save can be asked for again.
+        expect(session()?.matchId).toBe(matchId);
+        expect(screen.getByRole('status')).toHaveTextContent(
+          /^Save Not Confirmed.*Use Save to Server again\./,
+        );
+      });
+
+      it.each(['server', 'session'])(
+        'not while the %s cannot be reached, and keeps the copy',
+        async (what) => {
+          const matchId = await leaveRoomIdle();
+          const room = createHostCoopSession('ABC234', matchId);
+          if (what === 'server')
+            global.fetch = async () => {
+              throw new TypeError('Failed to fetch');
+            };
+          else
+            jest
+              .spyOn(getDefaultMatchStore(), 'getMatchMeta')
+              .mockRejectedValueOnce(new Error('disk I/O error'));
+          await onlyHere(room);
+          expect(readCampaign(campaignId).kind).toBe('not_found');
+          expect(session()).toEqual(room);
+          expect(screen.getByRole('status')).toHaveTextContent(
+            what === 'server'
+              ? /^Save Not ConfirmedMekStation did not answer\. Use Save to Server again\./
+              : /^Save Not Confirmed.*Use Save to Server again\./,
+          );
+        },
+      );
+
+      it('not for a guest once the session has ended', async () => {
+        const matchId = await leaveRoomIdle();
+        expect(await endUnused(matchId)).toBe('ended');
+        const joined = createGuestCoopSession(matchId, 'ABC234');
+        await onlyHere(joined);
+        expect(readCampaign(campaignId).kind).toBe('not_found');
+        expect(session()).toEqual(joined);
+        expect(screen.getByRole('alert')).toHaveTextContent(
+          /^Not SavedThe co-op session you joined has ended\./,
+        );
+      });
     });
 
     describe('when something changes before the refusal arrives', () => {

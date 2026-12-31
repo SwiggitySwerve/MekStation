@@ -145,11 +145,7 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
     }
   }
   return (
-    <CampaignPanel
-      title="Other Players on This Computer"
-      level={3}
-      className="mt-4 text-sm"
-    >
+    <CampaignPanel title="Local Players" level={3} className="mt-4 text-sm">
       <Button
         className="w-full sm:max-w-80"
         disabled={busy}

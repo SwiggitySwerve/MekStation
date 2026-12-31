@@ -385,8 +385,8 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         title="Play Together"
         actions={<ModeAvailabilityNotice mode="coop" compact />}
       >
-        {/* Named for what it is about: the list beside it has other campaigns. */}
-        <CoopPreviewLimits title="In Co-op Campaigns" />
+        {/* Not named like a campaign: the list beside it has some called that. */}
+        <CoopPreviewLimits title="While Playing Co-op" quiet />
         {/* Two choices of one size. What each needs is in its dialog. */}
         <div className="mt-4 grid grid-cols-2 gap-2 sm:max-w-80">
           <Button

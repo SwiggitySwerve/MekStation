@@ -213,24 +213,34 @@ describe('campaigns index legacy adoption offer', () => {
   });
 
   it.each([
-    ['host', { mode: 'host', matchId: 'match-1' }, true],
-    ['host without a room', { mode: 'host' }, false],
-    ['guest', { mode: 'guest', matchId: 'match-1' }, false],
+    [
+      'host',
+      { mode: 'host', matchId: 'match-1' },
+      /copy\. Saving does not end its co-op session\. If that is already over, the campaign becomes single-player\.Save/,
+    ],
+    ['host without a room', { mode: 'host' }, /^Only in This BrowserClearing/],
+    [
+      'guest',
+      { mode: 'guest', matchId: 'match-1' },
+      /^Only in This BrowserA co-op campaign you joined\. Clearing/,
+    ],
   ] as const)(
-    'does not call a co-op copy single-player: %s',
-    async (_who, coopSession, checksRoom) => {
+    'says what a co-op copy is, and never calls it single-player: %s',
+    async (_who, coopSession, text) => {
       mockCampaignStoreState.campaign = { ...browserCampaign(), coopSession };
       mockCampaignStoreState.rehydratedCampaignId = LEGACY_ID;
       await act(async () => {
         render(<CampaignsListPage />);
       });
       const notice = await screen.findByTestId(`campaign-legacy-${LEGACY_ID}`);
-      expect(notice).toHaveTextContent('Only in This Browser');
-      expect(notice).not.toHaveTextContent(/single-player/i);
-      expect(
-        within(notice).queryByText(/Saving also checks its co-op session\./) !==
-          null,
-      ).toBe(checksRoom);
+      expect(notice).toHaveTextContent(text);
+      expect(notice).not.toHaveTextContent(/^Only in This BrowserSingle/);
+      // The word is never broken at its hyphen, and no room is named by its ID.
+      expect(notice).not.toHaveTextContent('match-1');
+      const kept = [...notice.querySelectorAll('.whitespace-nowrap')];
+      expect(kept.map((part) => part.textContent)).toEqual(
+        notice.textContent!.match(/co-op/g) ?? [],
+      );
     },
   );
 
@@ -281,7 +291,8 @@ describe('campaigns index legacy adoption offer', () => {
         headers: new Headers(),
       });
       fireEvent.click(button);
-      await screen.findByText('Saved to the server.');
+      await screen.findByText('Saved to the Server');
+      expect(screen.getByText('It is single-player.')).toBeVisible();
     }
 
     it('stay the same, in the same order, once the campaign is saved', async () => {
