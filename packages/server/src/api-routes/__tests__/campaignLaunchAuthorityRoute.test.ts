@@ -46,7 +46,12 @@ import {
   envelopeOf,
   type ICampaignJournalEnvelope,
 } from '@/lib/campaign/sync/JournalCampaignEventStore';
+import { activateCandidateBranch } from '@/lib/events/journal/EventHistoryActivation';
+import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
+import { createCorrectionCandidateBranch } from '@/lib/events/journal/EventHistoryCandidateBuild';
+import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
   branchRecord,
@@ -714,7 +719,8 @@ describe('who has caught up over a campaign grant', () => {
   async function append(event: ICampaignEvent): Promise<void> {
     const result = await appendCampaignCommandBatch(journal(), {
       campaignId: world.campaign.id,
-      commandId: `command-${event.sequence}`,
+      commandId: `command-${world.branchId}-${event.sequence}`,
+      branchId: world.branchId,
       events: [event],
       expectedPostStateDigest: null,
     });
@@ -845,6 +851,39 @@ describe('who has caught up over a campaign grant', () => {
     await opens();
   });
 
+  it('does not let a narrow grant answer for a wider one', async () => {
+    const narrow = issueDeviceGrant(world.campaign.id, SEAT);
+    const wide = issueDeviceGrant(world.campaign.id, SEAT, ['gm', 'campaign']);
+    await applyGrantItems(narrow);
+    await refuses();
+    await applyGrantItems(wide);
+    await opens();
+    await commit('gm');
+    await refuses();
+    await applyGrantItems(wide);
+    await opens();
+  });
+
+  it('asks for both of two grants that show different events', async () => {
+    const shared = issueDeviceGrant(world.campaign.id, SEAT);
+    const own = issueDeviceGrant(world.campaign.id, SEAT, ['player:one']);
+    await applyGrantItems(shared);
+    await commit('player:one');
+    await refuses();
+    await applyGrantItems(own);
+    await opens();
+  });
+
+  it('accepts one of two equal grants, whichever the player uses', async () => {
+    issueDeviceGrant(world.campaign.id, SEAT);
+    const used = issueDeviceGrant(world.campaign.id, SEAT);
+    await commit('gm', 'campaign');
+    await applyGrantItems(used, 1);
+    await refuses();
+    await applyGrantItems(used);
+    await opens();
+  });
+
   it('does not count an expired grant', async () => {
     const grant = issueDeviceGrant(
       world.campaign.id,
@@ -885,6 +924,70 @@ describe('who has caught up over a campaign grant', () => {
     await refuses();
     await applyGrantItems(grant);
     await opens();
+  });
+
+  /** Replaces the history after `baseRevision` with an empty new branch. */
+  function replaceBranch(baseRevision: number): void {
+    const db = getSQLiteService().getDatabase();
+    const stream = {
+      streamType: CAMPAIGN_STREAM_TYPE,
+      streamId: world.campaign.id,
+    };
+    const branches = new SQLiteEventHistoryBranchStore(db);
+    const leases = new SQLiteEventHistoryCorrectionLeaseStore(db, branches, {
+      nowMs: () => Date.parse(NOW),
+    });
+    const head = readEffectiveStreamHead(db, branches, stream);
+    const held = leases.acquireCorrectionLease({
+      ...stream,
+      owner: 'host',
+      actor: 'gm',
+      reason: 'rewind',
+      ttlMs: 60_000,
+      expectedBranchId: head.branchId,
+      expectedRevision: head.revision,
+      expectedDigest: head.digest,
+      expectedGeneration: world.generation,
+    });
+    const { branchId } = createCorrectionCandidateBranch(db, leases, {
+      ...stream,
+      leaseId: held.leaseId,
+      owner: held.owner,
+      fencingEpoch: held.fencingEpoch,
+      createdAt: NOW,
+      baseRevision,
+    });
+    const manifests = new SQLiteEventHistoryArtifactManifestStore(db);
+    manifests.sealArtifactManifest(stream, branchId, [], NOW);
+    const { effectiveGeneration } = activateCandidateBranch(
+      db,
+      branches,
+      leases,
+      manifests,
+      {
+        stream,
+        candidateBranchId: branchId,
+        held,
+        reason: 'rewind',
+        activatedAt: NOW,
+      },
+    );
+    world = { ...world, branchId, generation: effectiveGeneration };
+    revision = baseRevision;
+  }
+
+  it('does not count events of a replaced branch', async () => {
+    const grant = issueDeviceGrant(world.campaign.id, SEAT);
+    await commit('campaign', 'gm');
+    await applyGrantItems(grant);
+    await opens();
+    // The new branch holds a visible event where the first one hid its own.
+    replaceBranch(2);
+    await commit('campaign');
+    await refuses();
+    // The channel still sends the first branch, so this proves nothing new.
+    await applyGrantItems(grant);
+    await refuses();
   });
 
   it('accepts a player the live session has proven, whatever the grant says', async () => {

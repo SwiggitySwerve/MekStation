@@ -45,7 +45,7 @@ import { grantAllowsScope } from '@/lib/campaign/grants/campaignGrantGuards';
 import { SQLiteCampaignGrantStore } from '@/lib/campaign/grants/SQLiteCampaignGrantStore';
 import { campaignStreamRef } from '@/lib/campaign/sync/campaignBranchRule';
 import {
-  campaignBaselineReachesViewer,
+  campaignEventReachesViewer,
   type CampaignScopeAdmits,
 } from '@/lib/campaign/sync/campaignViewerProjection';
 import { envelopeOf } from '@/lib/campaign/sync/JournalCampaignEventStore';
@@ -212,25 +212,44 @@ function listParticipantsBehind(
   const db = sqliteDbOrNull();
   if (db === null) return [];
   const nowIso = new Date().toISOString();
+  const grants = new SQLiteCampaignGrantStore(db)
+    .listGrants(campaignId)
+    .filter((grant) => isCampaignGrantActive(grant, nowIso));
   const behind: ICampaignParticipantConvergence[] = [];
   for (const { participantId } of listActiveCampaignSessionParticipants(
     campaignId,
     sessionId,
   )) {
     if (converged?.has(participantId)) continue;
-    const caughtUp = new SQLiteCampaignGrantStore(db)
-      .listGrants(campaignId)
-      .some(
-        (grant) =>
-          grant.participantId === participantId &&
-          isCampaignGrantActive(grant, nowIso) &&
-          grantHasCaughtUp(db, grant),
-      );
+    const caughtUp = hasCaughtUpOnEveryGrant(
+      db,
+      grants.filter((grant) => grant.participantId === participantId),
+    );
     // No revision is proven. The delivery number is not one, and it would
     // tell the caller how much this player may see.
     if (!caughtUp) behind.push({ participantId, acknowledgedRevision: 0 });
   }
   return behind;
+}
+
+/**
+ * Whether one player has applied everything their active grants show. A grant
+ * without an applied view of its own is answered by one that shows as much
+ * or more, such as an equal grant on another device, never by a narrower one.
+ */
+function hasCaughtUpOnEveryGrant(
+  db: Database.Database,
+  grants: readonly ICampaignGrant[],
+): boolean {
+  const applied = grants.filter((grant) => grantHasCaughtUp(db, grant));
+  return (
+    applied.length > 0 &&
+    grants.every((grant) =>
+      applied.some((other) =>
+        grant.scopes.every((scope) => grantAllowsScope(other, scope)),
+      ),
+    )
+  );
 }
 
 /**
@@ -254,7 +273,7 @@ function grantHasCaughtUp(
       // something was withheld up to here. That decides on a checkpoint.
       return (
         following === undefined ||
-        !reachesViewer(
+        !campaignEventReachesViewer(
           following,
           admits,
           applied.deliverySequence < stored.streamRevision,
@@ -262,23 +281,10 @@ function grantHasCaughtUp(
       );
     }
     // The event before this one is withheld, or is the applied one above.
-    if (reachesViewer(event, admits, true)) return false;
+    if (campaignEventReachesViewer(event, admits, true)) return false;
     following = event;
   }
   return false;
-}
-
-/** Scope first, then the baseline law, as the grant projection asks them. */
-function reachesViewer(
-  event: ICampaignEvent,
-  admits: CampaignScopeAdmits,
-  withheldBefore: boolean,
-): boolean {
-  return (
-    admits(event.scope) &&
-    (event.type !== 'CampaignSnapshotPublished' ||
-      campaignBaselineReachesViewer(event, admits, withheldBefore))
-  );
 }
 
 /**
