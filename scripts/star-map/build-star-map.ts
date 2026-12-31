@@ -14,12 +14,15 @@ import type {
 
 import { extremeTemperature } from '../../packages/engine/src/types/gameplay/EnvironmentalConditions';
 import { HiringHallLevel } from '../../packages/engine/src/types/starmap/StarSystem';
+import { recruitShare } from '../../packages/play/src/lib/campaign/markets/recruitShare';
 
 /** Many fields are either a value or a value with the book it comes from. */
 type Sourced<T> = T | { readonly source?: string; readonly value: T };
 
 interface ISourceEvent {
   readonly date: string;
+  /** What the planet is called from this day on. */
+  readonly name?: Sourced<string>;
   readonly faction?: Sourced<string | readonly string[]>;
   readonly population?: Sourced<number>;
   readonly socioIndustrial?: Sourced<string>;
@@ -197,10 +200,26 @@ class Table<T> {
   }
 }
 
-const sortedEvents = (planet: ISourcePlanet): readonly ISourceEvent[] =>
-  [...(planet.event ?? [])].sort(
-    (a, b) => dayNumber(a.date) - dayNumber(b.date),
-  );
+/**
+ * The planet's events by day, one for each day. Where entries of a day give the
+ * same field, one that names a book or says canon wins, else the later in the
+ * file.
+ */
+function sortedEvents(planet: ISourcePlanet): readonly ISourceEvent[] {
+  const byDay = new Map<number, Record<string, unknown>>();
+  for (const event of planet.event ?? []) {
+    const day = dayNumber(event.date);
+    const merged = byDay.get(day) ?? {};
+    for (const [field, value] of Object.entries(event)) {
+      if (isPublished(merged[field]) && !isPublished(value)) continue;
+      merged[field] = value;
+    }
+    byDay.set(day, merged);
+  }
+  return [...byDay]
+    .sort(([a], [b]) => a - b)
+    .map(([, event]) => event as unknown as ISourceEvent);
+}
 
 /**
  * The star's class as the map writes it (StarType.java:217-236). The pinned
@@ -284,25 +303,88 @@ function ratingsOf(text: string): string | undefined {
   return `${techLetter}${rest.join('')}`;
 }
 
-/** Population to two digits, and only when it changed by half or more. */
-function populationChanges(
+/** The recorded population, by day. */
+const populationOf = (
   events: readonly ISourceEvent[],
+): (readonly [day: number, people: number])[] =>
+  events.flatMap((event) => {
+    const value = valueOf(event.population);
+    return value === undefined || value === null
+      ? []
+      : [[dayNumber(event.date), value] as const];
+  });
+
+/** A count that moves the share of applicants this much is kept. */
+const RECRUIT_SHARE_STEP = 0.1;
+/** The share does not depend on the month past its floor of one roll. */
+const shareOf = (people: number): number => recruitShare(people, 31);
+
+/**
+ * Population to two digits, and only when it changed by half or more, or moved
+ * the share of applicants by more than a tenth, against the last one kept.
+ */
+function populationChanges(
+  people: readonly (readonly [day: number, people: number])[],
 ): readonly (readonly [number, number])[] {
   const kept: [number, number][] = [];
-  for (const event of events) {
-    const value = valueOf(event.population);
-    if (value === undefined || value === null) continue;
+  for (const [day, value] of people) {
     const last = kept.at(-1)?.[1];
     if (
       last === undefined ||
       (value === 0) !== (last === 0) ||
       value > last * 1.5 ||
-      value < last / 1.5
+      value < last / 1.5 ||
+      Math.abs(shareOf(value) - shareOf(last)) > RECRUIT_SHARE_STEP
     ) {
-      kept.push([dayNumber(event.date), Number(value.toPrecision(2))]);
+      kept.push([day, Number(value.toPrecision(2))]);
     }
   }
   return kept;
+}
+
+/**
+ * The people of all planets together on each day one of them is counted anew
+ * (MekHQ PlanetarySystem.java:537-540).
+ */
+function systemPopulation(
+  system: ISourceSystem,
+): readonly (readonly [day: number, people: number])[] {
+  const planets = (system.planet ?? []).map((planet) =>
+    populationOf(sortedEvents(planet)),
+  );
+  const days = [...new Set(planets.flat().map(([day]) => day))].sort(
+    (a, b) => a - b,
+  );
+  return days.map((day) => [
+    day,
+    planets.reduce(
+      (sum, of) => sum + (of.findLast(([since]) => since <= day)?.[1] ?? 0),
+      0,
+    ),
+  ]);
+}
+
+/**
+ * The names of the main planet by day (MekHQ PlanetarySystem.getName), `name`
+ * standing where it is called what its own entry says.
+ */
+function nameChanges(
+  planet: ISourcePlanet | undefined,
+  name: string,
+): (number | string)[] {
+  const first = FIRST_YEAR * 10_000 + 101;
+  const own = valueOf(planet?.name);
+  let kept: [number, string][] = [];
+  for (const event of planet ? sortedEvents(planet) : []) {
+    const called = valueOf(event.name);
+    if (!called) continue;
+    const next = called === own ? name : called;
+    const day = dayNumber(event.date);
+    if (day <= first) kept = [[0, next]];
+    else if ((kept.at(-1)?.[1] ?? name) !== next) kept.push([day, next]);
+  }
+  // Nothing to say while the row's own name holds from the start.
+  return (kept[0]?.[1] === name ? kept.slice(1) : kept).flat();
 }
 
 /** What HPG stations and technology score (Planet.java:787-808). */
@@ -383,6 +465,10 @@ function airOf(
     )
   )
     throw new Error('The air of a planet changes by date');
+  // Neither is on record: kept apart from ordinary air.
+  const unrecorded =
+    valueOf(planet.pressure) === undefined &&
+    valueOf(planet.atmosphere) === undefined;
   const pressure = PRESSURES[valueOf(planet.pressure) ?? 'STANDARD'];
   if (!pressure)
     throw new Error(`Unknown pressure ${valueOf(planet.pressure)}`);
@@ -392,10 +478,11 @@ function airOf(
     throw new Error(`Unknown air ${air}`);
   const taint = air.toLowerCase() as PlanetTaint;
   const celsius = valueOf(planet.temperature) ?? UNRECORDED_TEMPERATURE;
+  const recorded = unrecorded ? null : pressure;
   if (extremeTemperature(celsius) !== 'normal')
-    return [pressure, breathable ? 0 : taint, celsius];
-  if (!breathable) return [pressure, taint];
-  return pressure === 'standard' ? undefined : [pressure];
+    return [recorded, breathable ? 0 : taint, celsius];
+  if (!breathable) return [recorded, taint];
+  return recorded === 'standard' ? undefined : [recorded];
 }
 
 /** The source's words, in the order of PLANET_LIFE and PLANET_KINDS. */
@@ -694,7 +781,7 @@ export function buildStarMap(source: {
             : [];
         }),
       ),
-      timeline(populationChanges(events)),
+      timeline(populationChanges(populationOf(events))),
       starOf(system),
       stationChanges(system),
       ...planetColumns(primary),
@@ -746,6 +833,20 @@ export function buildStarMap(source: {
     ),
     diplomacy,
     worlds,
+    totals: source.worlds.flatMap((system) => {
+      const main = primaryOf(system);
+      const total = timeline(populationChanges(systemPopulation(system)));
+      const own = timeline(
+        populationChanges(main ? populationOf(sortedEvents(main)) : []),
+      );
+      return JSON.stringify(total) === JSON.stringify(own)
+        ? []
+        : [[systemId(system.id), total] as const];
+    }),
+    names: source.worlds.flatMap((system, at) => {
+      const names = nameChanges(primaryOf(system), worlds[at][1]);
+      return names.length ? [[systemId(system.id), names] as const] : [];
+    }),
     jumpPoints: source.jumpPoints.map((point) => [
       point.id,
       point.xcood,

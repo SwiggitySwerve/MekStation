@@ -56,6 +56,11 @@ describe('ContractMarketPanel', () => {
       await screen.findByText('None of your units can fight on this planet.'),
     ).toBeInTheDocument();
 
+    rerender(market('salonika'));
+    expect(
+      screen.getByTestId(`offer-planet-${SAMPLE_OFFERS[0]!.id}`),
+    ).toHaveTextContent('Air Not Recorded, Assumed');
+
     rerender(market('terra'));
     expect(screen.queryByTestId('offer-air-warning')).toBeNull();
     expect(

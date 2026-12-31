@@ -75,13 +75,15 @@ function recruitOrigin(
   if (typeof map === 'string') return undefined;
   const system = map.findSystem(currentSystemId ?? 'terra', currentDate);
   if (!system) return undefined;
-  const { name, population, isAbandoned } = system;
+  const { name, isAbandoned } = system;
+  // Applicants come from the whole system.
+  const population = map.systemPopulationOn(system.id, currentDate);
   if (!recruitsAreRare(population ?? 0, currentDate))
     return {
       text: `Applicants come from ${name}, ${people(population ?? 0)} people.`,
     };
   const isUninhabited = isAbandoned || population === 0;
-  const uncounted = uncountedRecruitsLine(system);
+  const uncounted = uncountedRecruitsLine({ name, population, isAbandoned });
   if (uncounted) return { text: uncounted, isRare: true, isUninhabited };
   if (population === 0)
     return {

@@ -162,6 +162,15 @@ it('marks the follow-up among the offered contracts', () => {
   ).toBeInTheDocument();
 });
 
+it('says that the air of the chosen world is assumed', () => {
+  renderPanel(
+    desk(null, {
+      offers: [{ ...offers[0]!, planet: ORDINARY_PLANET, airAssumed: true }],
+    }),
+  );
+  expect(screen.getByText(/Air Not Recorded, Assumed/)).toBeInTheDocument();
+});
+
 it('warns of fighters unless the player chooses the opponent', async () => {
   renderPanel(desk(null, { offers: [{ ...offers[0]!, airSupport: true }] }));
   const terms = () => screen.getByRole('region', { name: 'Offered Terms' });

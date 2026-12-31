@@ -23,6 +23,7 @@ beforeAll(loadStarMap);
 function show(
   systemId: string,
   options: Partial<ICampaign['options']> = {},
+  date = '3050-06-15',
 ): void {
   const base = createCampaign('Gray Dawn', 'mercenary', {
     planetAffectsRepairs: true,
@@ -33,7 +34,7 @@ function show(
     <PlanetTravelWarning
       campaign={{
         ...base,
-        currentDate: new Date('3050-06-15T00:00:00.000Z'),
+        currentDate: new Date(`${date}T00:00:00.000Z`),
         options: { ...base.options, ...options },
       }}
       systemId={systemId}
@@ -103,5 +104,11 @@ it.each([
   { personnelMarketStyle: PersonnelMarketStyle.DISABLED },
 ])('leaves applicants out with %o', (options) => {
   show('aalzorg', options);
+  expect(warning()).toBeNull();
+});
+
+/** 670,000 live on Simpson Desert itself, 232 million on Keats's Harvest. */
+it('calls no applicants rare where the rest of the system is full', () => {
+  show('simpson-desert', {}, '3025-06-15');
   expect(warning()).toBeNull();
 });

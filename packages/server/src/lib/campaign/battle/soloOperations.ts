@@ -94,6 +94,10 @@ function operationStatus(
       settings: stage.settings,
       offer: {
         ...describeSoloOffer(contract),
+        system: contractPlanet(
+          contract,
+          new Date(source.record.body.currentDate),
+        ).name,
         airSupport: plan.encounter.optionalRules.includes(ENEMY_AIR_SUPPORT),
       },
       opponents: plan.staging.opponents,
@@ -229,12 +233,20 @@ export function soloOperationDesk(
         offers:
           operation || !rules
             ? []
-            : vaultSoloContracts(body).map((contract) => ({
-                ...describeSoloOffer(contract),
-                airSupport: bringsAirSupport(contract, body.options),
-                planet: contractPlanet(contract, new Date(body.currentDate))
-                  .conditions,
-              })),
+            : vaultSoloContracts(body).map((contract) => {
+                const { name, conditions, airAssumed } = contractPlanet(
+                  contract,
+                  new Date(body.currentDate),
+                );
+                return {
+                  ...describeSoloOffer(contract),
+                  // Not in describeSoloOffer, whose words make the offer's id.
+                  system: name,
+                  airSupport: bringsAirSupport(contract, body.options),
+                  planet: conditions,
+                  ...(airAssumed && { airAssumed }),
+                };
+              }),
       };
     })
     .deferred();

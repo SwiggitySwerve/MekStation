@@ -161,7 +161,8 @@ it.each([
   [
     '3049-08-17',
     'Erin',
-    'Your location, Erin, passes from independence to Clan Jade Falcon.',
+    // Erin was renamed in 2786; the company's saved "Erin" still finds it.
+    "Your location, Von Strang's World, passes from independence to Clan Jade Falcon.",
   ],
 ])('words the news of %s at %s', (date, home, line) => {
   expect(news(date, company(home))[0]).toBe(line);

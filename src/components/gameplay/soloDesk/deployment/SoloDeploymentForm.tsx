@@ -215,7 +215,7 @@ export function SoloDeploymentForm({
                     </span>
                     {item.planet && (
                       <span className="text-text-theme-secondary block">
-                        {planetWords(item.planet)}
+                        {planetWords(item.planet, item.airAssumed)}
                       </span>
                     )}
                   </span>

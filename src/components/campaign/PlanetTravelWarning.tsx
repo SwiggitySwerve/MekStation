@@ -42,16 +42,16 @@ export function PlanetTravelWarning({
   const { options, currentDate } = campaign;
   const map = starMap();
   const system = map.findSystem(systemId, currentDate);
+  // Applicants come from the whole system.
+  const population = map.systemPopulationOn(systemId, currentDate);
   const isHiringLimited =
     !!options.populationLimitsRecruits && isPersonnelMarketEnabled(campaign);
   const lines = [
     options.planetAffectsRepairs
       ? repairWarning(map.planetOn(systemId, currentDate))
       : undefined,
-    isHiringLimited &&
-    system &&
-    recruitsAreRare(system.population ?? 0, currentDate)
-      ? (uncountedRecruitsLine(system) ??
+    isHiringLimited && system && recruitsAreRare(population ?? 0, currentDate)
+      ? (uncountedRecruitsLine({ ...system, population }) ??
         'Few people live here, so applicants are rare.')
       : undefined,
   ].filter((line) => line !== undefined);

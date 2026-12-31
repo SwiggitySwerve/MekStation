@@ -186,7 +186,7 @@ export function OfferCard({
           className="text-text-theme-secondary mt-1 text-xs"
           data-testid={`offer-planet-${offer.id}`}
         >
-          On {planet.name}: {planetWords(planet.conditions)}
+          On {planet.name}: {planetWords(planet.conditions, planet.airAssumed)}
         </p>
       )}
       {campaign && inertReason === null && (

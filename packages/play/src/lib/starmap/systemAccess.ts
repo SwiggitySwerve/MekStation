@@ -110,7 +110,7 @@ function closures(campaign: ICampaign) {
       // (FactionStandingUtilities.java:486-508, Campaign.java:4398-4401).
       const open =
         !system ||
-        system.population === 0 ||
+        map.systemPopulationOn(id, currentDate) === 0 ||
         contractSystems.has(id) ||
         system.factionCodes.some((code) => contractCodes.has(code));
       verdict = {
