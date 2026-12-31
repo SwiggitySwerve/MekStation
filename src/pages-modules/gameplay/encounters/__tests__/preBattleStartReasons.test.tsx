@@ -114,6 +114,11 @@ const NAMES = {
   interactive: 'Play Manually',
   spectator: 'Simulate Battle',
 };
+const does = {
+  auto: /^The computer fights every round/,
+  interactive: /^You command each turn/,
+  spectator: /^Watch AI control both sides/,
+};
 const MODE_BUTTONS = MODES.map(([button]) => button);
 
 let stored: IEncounter[];
@@ -195,6 +200,11 @@ it.each(MODES)(
     act(() => mockOptions.setIsResolving(true));
 
     expect(start(button)).toHaveTextContent(progress);
+    // What it does keeps its place, unseen, so that no card moves.
+    const place = screen.getByText(does[mode]);
+    expect(start(button)).toContainElement(place);
+    expect(place).toHaveClass('invisible', 'col-start-1', 'row-start-1');
+    expect(place).toHaveAttribute('aria-hidden', 'true');
     // It keeps its name, and stands out from those that have to wait.
     expect(start(button)).toHaveTextContent(NAMES[mode]);
     expect(start(button)).not.toHaveClass('disabled:opacity-60');

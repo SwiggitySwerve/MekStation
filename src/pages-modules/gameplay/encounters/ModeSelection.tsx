@@ -68,15 +68,17 @@ const MODES: readonly {
 function ModeCard({
   area,
   name,
-  running = false,
+  progress,
   children,
   className = '',
   ...button
 }: {
   readonly area: Area;
   readonly name: React.ReactNode;
-  readonly running?: boolean;
+  /** Said instead of what the card does, while its battle starts. */
+  readonly progress?: string;
 } & Omit<React.ComponentProps<'button'>, 'name'>): React.ReactElement {
+  const running = progress !== undefined;
   return (
     <PressCard
       {...button}
@@ -94,10 +96,19 @@ function ModeCard({
           {name}
         </h3>
       </div>
-      <p
-        className={`pr-4 text-sm ${running ? 'text-text-theme-primary' : 'text-text-theme-muted'}`}
-      >
-        {children}
+      {/* Both take the same place, so that a card that runs keeps its height. */}
+      <p className="grid pr-4 text-sm">
+        <span
+          aria-hidden={running || undefined}
+          className={`text-text-theme-muted col-start-1 row-start-1 ${running ? 'invisible' : ''}`}
+        >
+          {children}
+        </span>
+        {running && (
+          <span className="text-text-theme-primary col-start-1 row-start-1">
+            {progress}
+          </span>
+        )}
       </p>
     </PressCard>
   );
@@ -161,14 +172,14 @@ export function ModeSelection({
                 {mode === 'interactive' && <Badge>Usual Choice</Badge>}
               </>
             }
-            running={startingMode === mode}
+            progress={startingMode === mode ? progress : undefined}
             onClick={starts[mode]}
             disabled={!!hold}
             aria-describedby={describedBy}
             className={waits}
             data-testid={testId}
           >
-            {startingMode === mode ? progress : does}
+            {does}
           </ModeCard>
         ))}
         {networkedAvailable && (
