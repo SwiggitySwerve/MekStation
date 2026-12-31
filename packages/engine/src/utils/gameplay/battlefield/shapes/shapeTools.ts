@@ -1,0 +1,135 @@
+import { cheapestWay, nearestTo, noiseField, withoutLoops } from '../board';
+/**
+ * What the landform shapes are built from: directions across the board, a
+ * winding line from edge to edge, hills, noise and steep patches.
+ */
+import { type IBattlefieldDraft, between, clamp, isStart } from '../draft';
+
+/** Along the rows, across them, and 30 degrees to either side of both. */
+export type Direction = readonly [number, number];
+export const ACROSS_THE_FIELD: readonly Direction[] = [
+  [1, 0],
+  [0.866, 0.5],
+  [0.866, -0.5],
+];
+export const SIDE_TO_SIDE: readonly Direction[] = [
+  [0, 1],
+  [0.5, 0.866],
+  [-0.5, 0.866],
+];
+/** To a flank, turned by at most 15 degrees, so both rows reach the sea. */
+export const FLANKS: readonly Direction[] = [
+  [1, 0],
+  [0.966, 0.259],
+  [0.966, -0.259],
+];
+
+/** A winding line of hexes from edge to edge that passes near the middle. */
+export function course(
+  draft: IBattlefieldDraft,
+  [du, dv]: Direction,
+  wiggle: number,
+): number[] {
+  const { board, random } = draft;
+  const R = board.radius;
+  const noise = noiseField(board, random, 3);
+  const point = (along: number, off: number) =>
+    [along * du * R - dv * off, along * dv * R + du * off] as const;
+  const way = random.next() < 0.5 ? 1 : -1;
+  const bend = (random.next() < 0.5 ? 1 : -1) * wiggle * R;
+  const edge = (along: number) =>
+    nearestTo(
+      board,
+      ...point(along * 1.2, between(random, -0.3, 0.3) * R),
+      (i) => board.onEdge[i]!,
+    );
+  // Bends to one side and then to the other, never at the same places.
+  const stops = [
+    edge(way),
+    nearestTo(
+      board,
+      ...point(way * between(random, 0.4, 0.6), bend * between(random, 0.5, 1)),
+    ),
+    nearestTo(board, ...point(0, between(random, -0.12, 0.12) * R)),
+    nearestTo(
+      board,
+      ...point(
+        -way * between(random, 0.4, 0.6),
+        -bend * between(random, 0.5, 1),
+      ),
+    ),
+    edge(-way),
+  ];
+  const finish = stops[4]!;
+  // Cheap where the noise is low; the edge and the start rows cost more.
+  const cost = (_: number, to: number) => {
+    const rough = 1 + clamp(noise[to]!, -1, 1);
+    return (
+      0.6 +
+      rough * rough * 1.5 +
+      (board.onEdge[to] && to !== finish ? 6 : 0) +
+      (isStart(board, to) ? 1 : 0)
+    );
+  };
+  const line = [stops[0]!];
+  for (const stop of stops.slice(1))
+    line.push(
+      ...cheapestWay(board, [line.at(-1)!], (i) => i === stop, cost)!.slice(1),
+    );
+  return withoutLoops(board, line);
+}
+
+/** Rises in the height of the ground: cones, the highest of them counting. */
+export function addHills(
+  draft: IBattlefieldDraft,
+  count: number,
+  top: number,
+  size: number,
+): void {
+  const { board, random } = draft;
+  const R = board.radius;
+  // In pairs on opposite sides of the middle, so neither side gets them all.
+  for (let pair = 0; pair < count / 2; pair++) {
+    const u = between(random, -0.9, 0.9) * R;
+    const v = between(random, 0.05, 0.8) * R;
+    for (const side of [1, -1]) {
+      const hu = side * u + between(random, -2, 2);
+      const hv = side * v + between(random, -1.5, 1.5);
+      const high = top * between(random, 0.65, 1);
+      const wide = size * between(random, 0.8, 1.3);
+      const stretch = between(random, 0.6, 1);
+      for (let i = 0; i < board.count; i++) {
+        const x = (board.u[i]! - hu) * stretch;
+        const y = board.v[i]! - hv;
+        const near = 1 - (x * x + y * y) / (wide * wide);
+        if (near > 0)
+          draft.height[i] = Math.max(
+            draft.height[i]!,
+            high * near * (2 - near),
+          );
+      }
+    }
+  }
+}
+
+/** Adds smooth noise of patches `width` hexes wide to the height. */
+export function addNoise(
+  draft: IBattlefieldDraft,
+  width: number,
+  amount: number,
+): void {
+  const noise = noiseField(draft.board, draft.random, width);
+  for (let i = 0; i < draft.board.count; i++)
+    draft.height[i]! += noise[i]! * amount;
+}
+
+/** Raises the step limit to `limit` where a noise field is above `above`. */
+export function steepParts(
+  draft: IBattlefieldDraft,
+  limit: number,
+  above: number,
+): void {
+  const noise = noiseField(draft.board, draft.random, 4);
+  for (let i = 0; i < draft.board.count; i++)
+    if (noise[i]! > above) draft.limit[i] = Math.max(draft.limit[i]!, limit);
+}
