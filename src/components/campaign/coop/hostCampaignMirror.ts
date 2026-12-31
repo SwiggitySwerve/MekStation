@@ -120,6 +120,10 @@ function startHostCampaignMirror(
   const isUnread = (): boolean =>
     cell.isStoredCopy === true &&
     useCampaignPersistenceStore.getState().baseVersion === 0;
+  /** The history went back since the earlier connection. */
+  const isHistoryReplaced = (): boolean =>
+    cell.heard !== undefined &&
+    replacesCampaignHistory(cell.heard, cell.current);
   const wouldUndoUnsaved = (): boolean => {
     const campaign = openCampaign();
     const { state } = cell.current;
@@ -131,11 +135,16 @@ function startHostCampaignMirror(
       isUnread() &&
       campaign !== null &&
       !(cell.builtOn && showsShared(campaign, cell.builtOn));
+    // Nothing was installed yet on a new connection. What the campaign was
+    // built on before it tells the host's money from money they left alone,
+    // unless the server went back to a history without it.
+    const taken =
+      cell.installed ?? (isHistoryReplaced() ? undefined : cell.builtOn);
     return (
       (isUnreadChange || (saves.dirty && saves.campaignId === campaignId)) &&
       campaign !== null &&
       state !== null &&
-      !(cell.installed && showsShared(campaign, cell.installed)) &&
+      !(taken && showsShared(campaign, taken)) &&
       !(
         campaign.finances === fromRow?.finances &&
         campaign.factionStandings === fromRow.factionStandings
@@ -150,6 +159,10 @@ function startHostCampaignMirror(
     cell.isApart === true ||
     isOvertaken() ||
     wouldUndoUnsaved();
+  /** The last install went under an unsaved change, over this saved row. */
+  let underEdit:
+    | { readonly baseVersion: number; readonly serverState: boolean }
+    | undefined;
   // `serverState`: a baseline or checkpoint, or the remount re-projection,
   // installs without marking dirty. A committed event's fold stays an
   // edit: a snapshot-authority row does not move on a co-op command, so
@@ -158,6 +171,8 @@ function startHostCampaignMirror(
   // So does a baseline whose saved row is behind it (2.3.61): after a
   // full reload, the commands the row lacks are the host's to save.
   const install = (serverState: boolean, revision?: number): void => {
+    const { dirty, baseVersion } = useCampaignPersistenceStore.getState();
+    underEdit = dirty ? { baseVersion, serverState } : undefined;
     cell.waiting = undefined;
     cell.revision = revision;
     cell.copy = openCampaign()?.coopSession;
@@ -201,6 +216,25 @@ function startHostCampaignMirror(
     else cell.unsaved = false;
   };
 
+  // A save that failed for good puts back the row the page had, which can be
+  // older than what was installed under the change it takes back.
+  const restoreAfterRollback = (): void => {
+    const under = underEdit;
+    underEdit = undefined;
+    const { baseVersion, lastPersistedCampaign } =
+      useCampaignPersistenceStore.getState();
+    const { finances } = openCampaign() ?? {};
+    if (
+      under?.baseVersion === baseVersion &&
+      finances &&
+      finances === lastPersistedCampaign?.finances
+    )
+      cell.waiting ??= {
+        serverState: under.serverState,
+        revision: cell.revision,
+      };
+  };
+
   // After the step that settled the save, which can also replace the campaign.
   let disposed = false;
   const offSaves = useCampaignPersistenceStore.subscribe((state, before) => {
@@ -219,8 +253,10 @@ function startHostCampaignMirror(
       before.dirty &&
       (!state.dirty || isUnderEdits) &&
       state.campaignId === campaignId
-    )
+    ) {
       settleUnsaved();
+      if (!state.dirty) restoreAfterRollback();
+    }
     if (cell.waiting)
       queueMicrotask(() => {
         if (!disposed) installWaiting();
@@ -264,10 +300,12 @@ function startHostCampaignMirror(
     const asServerState = (cell.waiting?.serverState ?? true) && isInRow;
     if (isOldNews && !cell.waiting) cell.revision = revision;
     else if (mustWait()) {
-      // The history went back since the earlier connection. The revision the
-      // campaign includes can now stand for another order, or for none.
-      if (cell.heard && replacesCampaignHistory(cell.heard, folded))
+      // The revision the campaign includes can now stand for another order, or
+      // for none, and its money for orders that are gone.
+      if (isHistoryReplaced()) {
         cell.revision = undefined;
+        cell.builtOn = undefined;
+      }
       cell.waiting = { serverState: asServerState, revision };
     } else install(asServerState, revision);
   };

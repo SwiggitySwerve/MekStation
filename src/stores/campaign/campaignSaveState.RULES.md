@@ -422,7 +422,12 @@ orders. If the first read failed, the next order opens the row again.
 
 Equal amounts prove nothing: an order can cost what the host just paid. So a
 change of the host waits for its save or the row even where the room shows the
-same money. An answer to a read or a save also says how far the log was, as
+same money. On a new connection, which has put nothing on the page yet, the
+base answers whether the host changed the money. An unsaved change of anything
+else, such as the name, holds back no state of the room. If its save fails for good,
+the page goes back to its row and takes the state of the room again. A base
+from a history the server no longer has answers nothing. An answer to a read or
+a save also says how far the log was, as
 [campaignDelivery](../../../packages/server/src/api-routes/campaignDelivery.RULES.md)
 describes. Room state from before that can be older than the row, and waits for
 the frames that are still to come or for a new connection.

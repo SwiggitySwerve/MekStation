@@ -565,6 +565,27 @@ describe('the first save of an old co-op session', () => {
     await expectSeparate(START - SPENT, START - 3 * SPENT);
   });
 
+  it('keeps holding back a restored room after its next order', async () => {
+    const spend = await open();
+    const backup = `${getSQLiteService().getConfig().path}.backup`;
+    getSQLiteService().getDatabase().prepare('VACUUM INTO ?').run(backup);
+    answer = busy;
+    await spend();
+    leavePage();
+    _resetCampaignHostRegistry();
+    resetSQLiteService();
+    getSQLiteService({ path: backup }).initialize();
+    await spendAway(3 * SPENT);
+    const again = guestSpends(
+      await connectPage(),
+      await connect(guest, 'guest'),
+    );
+    await again('later');
+    expect(live().finances.balance.amount).toBe(START - SPENT);
+    answer = (_method, send) => send();
+    await expectSeparate(START - SPENT, START - 4 * SPENT);
+  });
+
   it('still keeps the save when the log no longer reads back', async () => {
     await open();
     const db = getSQLiteService().getDatabase();
@@ -644,6 +665,10 @@ describe('the first save of an old co-op session', () => {
         },
         unmute: () => {
           isMuted = false;
+        },
+        disconnect: () => {
+          release();
+          release = () => {};
         },
         close,
         reload: () => {
@@ -878,6 +903,65 @@ describe('the first save of an old co-op session', () => {
       expect(await next.saves().loadCampaign(id)).toBe(true);
       return next;
     }
+
+    it.each(['a reload', 'a new connection'])(
+      'shows orders at once under an unsaved name after %s, each charged once',
+      async (how) => {
+        const { page: first } = await openFirst(true);
+        answer = busy;
+        first.store.setState({
+          campaign: { ...first.campaign(), name: 'New Name' },
+        });
+        let page = first;
+        if (how === 'a reload') {
+          page = first.reload();
+          answer = (_method, send) => send();
+          expect(await page.saves().loadCampaign(id)).toBe(true);
+        } else first.disconnect();
+        expect(page.saves().dirty).toBe(true);
+        // The room alone brings the orders: no read or save is answered.
+        answer = busy;
+        await spendAway(SPENT);
+        const order = guestSpends(
+          await page.connect(),
+          await connect(guest, 'guest'),
+        );
+        expect([page.campaign().name, page.balance()]).toEqual([
+          'New Name',
+          START - SPENT,
+        ]);
+        await order('s2');
+        expect(page.balance()).toBe(START - 2 * SPENT);
+
+        // Each order rewrote the row, which the page reads before it saves.
+        answer = (_method, send) => send();
+        expect(await page.saves().loadCampaign(id)).toBe(true);
+        await expectPaid(page, 2 * SPENT, 0);
+        const db = getSQLiteService().getDatabase();
+        expect(readCampaignJournalState(db, id).balance).toBe(
+          START - 2 * SPENT,
+        );
+      },
+    );
+
+    it('shows the order again when the save of an unsaved name fails on a new connection', async () => {
+      const { page } = await openFirst(true);
+      answer = busy;
+      page.store.setState({
+        campaign: { ...page.campaign(), name: 'New Name' },
+      });
+      page.disconnect();
+      await spendAway(SPENT);
+      await page.connect();
+      expect((await page.saves().saveCampaign()).status).toBe('error');
+      await settled();
+      expect(page.campaign().name).toBe('Never Saved');
+      expect(page.balance()).toBe(START - SPENT);
+      expect(page.saves().dirty).toBe(false);
+      answer = (_method, send) => send();
+      expect(await page.saves().loadCampaign(id)).toBe(true);
+      await expectPaid(page, SPENT, 0);
+    });
 
     describe.each([
       ['this version', false],

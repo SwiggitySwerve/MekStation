@@ -527,8 +527,12 @@ async function mountLoadedHost({ baseline = true } = {}) {
   return { row, emit };
 }
 
-// This browser hosts the session, as one that started it does.
-beforeEach(() => rememberHostedCoopMatch(MATCH_ID, 'host-player'));
+beforeEach(() => {
+  // A browser copy left by the case before would make this load a reload of it.
+  window.localStorage.clear();
+  // This browser hosts the session, as one that started it does.
+  rememberHostedCoopMatch(MATCH_ID, 'host-player');
+});
 
 describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record after a co-op commit', () => {
   beforeEach(() => {
@@ -1055,6 +1059,92 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
         save: { dirty: false, label: 'Saved' },
         liveBalance: START_BALANCE,
         requests: [],
+      });
+    });
+
+    describe('after a reload with a change the server never got', () => {
+      /** The page goes away with `change` unsaved, and opens its own copy. */
+      async function reloadedWith(change: (now: ICampaign) => ICampaign) {
+        const { row } = await mountLoadedHost();
+        const store = useCampaignStore();
+        act(() => {
+          store.setState({ campaign: change(store.getState().campaign!) });
+        });
+        cleanup();
+        uninstallCampaignPersistenceWiring();
+        useCampaignPersistenceStore.getState().reset();
+        __resetCampaignPersistenceCoordinationForTests();
+        resetCampaignStore();
+        const emit = installTransport('host');
+        useCampaignStore();
+        installCampaignPersistenceWiring();
+        await act(async () => {
+          await useCampaignPersistenceStore
+            .getState()
+            .loadCampaign(CAMPAIGN_ID);
+        });
+        expect(saveSnapshot().dirty).toBe(true);
+        mountSurface();
+        await settle();
+        return { row, emit, from: row.requests.length };
+      }
+      const rename = (now: ICampaign) => ({ ...now, name: 'New Name' });
+      const pay = (now: ICampaign) => ({
+        ...now,
+        finances: { ...now.finances, balance: new Money(997_000) },
+      });
+      const page = () => ({
+        name: useCampaignStore().getState().campaign?.name,
+        balance: liveBalance(),
+      });
+
+      it('takes the baseline under a new name, and the first save names its revision', async () => {
+        const { row, emit, from } = await reloadedWith(rename);
+        await deliver(emit, baselineFrame(3, 1, SPENT_BALANCE));
+        expect(page()).toEqual({ name: 'New Name', balance: SPENT_BALANCE });
+        await hostSaves();
+        expect(putsSince(row, from)).toEqual([
+          { status: 200, foldSequence: 3, balance: SPENT_BALANCE },
+        ]);
+        expect(row.record.body.name).toBe('New Name');
+        expect(saveSnapshot()).toEqual({ dirty: false, label: 'Saved' });
+      });
+
+      it('takes a spend under a new name, and the first save has both once', async () => {
+        const { row, emit, from } = await reloadedWith(rename);
+        await deliver(emit, baselineFrame(0, 0));
+        await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+        expect(page()).toEqual({ name: 'New Name', balance: SPENT_BALANCE });
+        await hostSaves();
+        expect(putsSince(row, from)).toEqual([
+          { status: 200, foldSequence: 1, balance: SPENT_BALANCE },
+        ]);
+        expect(row.record.body.name).toBe('New Name');
+        expect(saveSnapshot()).toEqual({ dirty: false, label: 'Saved' });
+      });
+
+      it('keeps the money of a newer row that refuses the save of a new name', async () => {
+        const { row, emit } = await reloadedWith(rename);
+        await deliver(emit, baselineFrame(0, 0));
+        const { body, version } = row.record;
+        row.record = {
+          ...row.record,
+          version: version + 1,
+          body: { ...body, finances: { ...body.finances, balance: 990_000 } },
+        };
+        await hostSaves();
+        expect(page()).toEqual({ name: 'GM Campaign', balance: 990_000 });
+        await hostSaves();
+        expect(row.record.body.finances.balance).toBe(990_000);
+      });
+
+      it('keeps a payment of the host until it is saved', async () => {
+        const { row, emit, from } = await reloadedWith(pay);
+        await deliver(emit, baselineFrame(0, 0));
+        await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+        expect(page().balance).toBe(997_000);
+        await hostSaves();
+        expect(putsSince(row, from)[0]).toMatchObject({ balance: 997_000 });
       });
     });
   });
