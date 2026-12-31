@@ -40,3 +40,8 @@ The error says nothing about the save, so the log is read for the order's intent
 - The host catches up with its log before it answers (`CampaignMatchHost.committedAnswer`) and before its next order, so a
   saved order is published before the decision, and the next one is judged on what was saved.
 - After `close` nobody can decide again. `session-closed` for an `unconfirmed` proposal does not say whether it was saved.
+
+The game master's own order may also have reached the log without an answer.
+The host schedules a read under the writer lock even when no further order or
+join arrives. It publishes the verified difference once. A successful earlier
+read or the end of the session cancels the scheduled read.

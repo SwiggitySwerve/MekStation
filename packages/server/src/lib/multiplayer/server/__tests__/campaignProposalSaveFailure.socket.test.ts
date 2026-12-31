@@ -194,6 +194,90 @@ const UNCONFIRMED = expect.objectContaining({
   intentId: 'p',
 });
 
+describe("a game master's order with no save answer", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  async function sendOrder(saved: boolean, readable: boolean) {
+    const table = await openTable();
+    jest.useFakeTimers();
+    table.clear();
+    table.failAppend(saved, readable);
+    table.gm.inbound({
+      kind: 'CampaignHostIntent',
+      matchId: MATCH_ID,
+      ts: nowIso(),
+      playerId: 'pid_gm',
+      intent: {
+        kind: 'SpendFunds',
+        campaignId: CAMPAIGN_ID,
+        intentId: 'own-order',
+        payload: { amount: COST, reason: 'Ammo' },
+      },
+    });
+    await flush();
+    // A disconnect can announce the GM's absence. No order or private
+    // answer may reach the other seats until the log confirms it.
+    for (const socket of [table.guest, table.other]) {
+      for (const frame of socket.sent)
+        expect(frame).toMatchObject({
+          kind: 'MatchPaused',
+          reason: 'gm-absent',
+        });
+    }
+    table.clear();
+    return table;
+  }
+
+  it.each([true, false])(
+    'publishes the saved order once without another press or join (log readable: %s)',
+    async (readable) => {
+      const table = await sendOrder(true, readable);
+      if (!readable) {
+        await jest.advanceTimersByTimeAsync(1_000);
+        expect(kinds(table.guest)).toEqual([]);
+        expect(table.entry.host.getState().balance).toBe(START);
+        table.readable();
+      }
+      await jest.advanceTimersByTimeAsync(10_000);
+      expect(await table.spends()).toBe(1);
+      expect(table.entry.host.getState().balance).toBe(START - COST);
+      for (const socket of [table.guest, table.other])
+        expect(kinds(socket)).toEqual(['CampaignEvent']);
+    },
+  );
+
+  it('publishes nothing for an order that never reached the log', async () => {
+    const table = await sendOrder(false, false);
+    await jest.advanceTimersByTimeAsync(1_000);
+    table.readable();
+    const read = jest.spyOn(
+      table.entry.host.getEventLog(),
+      'getCampaignEvents',
+    );
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(await table.spends()).toBe(0);
+    expect(table.entry.host.getState().balance).toBe(START);
+    expect(kinds(table.guest)).toEqual([]);
+    expect(kinds(table.other)).toEqual([]);
+  });
+
+  it('stops the pending read when the campaign closes', async () => {
+    const table = await sendOrder(true, false);
+    registry.dispose(MATCH_ID);
+    table.readable();
+    const read = jest.spyOn(
+      table.entry.host.getEventLog(),
+      'getCampaignEvents',
+    );
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(read).not.toHaveBeenCalled();
+    expect(kinds(table.guest)).not.toContain('CampaignEvent');
+  });
+});
+
 describe('an approved proposal that fails to save', () => {
   it('tells the guest nothing was saved, and a second proposal is charged once', async () => {
     const table = await openTable();

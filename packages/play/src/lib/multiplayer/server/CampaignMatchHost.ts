@@ -753,8 +753,8 @@ export class CampaignMatchHost {
       this.eventStore.appendCommandBatch,
       identity,
     );
-    // The log may hold it after all, so the next door reads it again. Not for
-    // the first event, which is this very state.
+    // A dropped answer may hide a successful write. Recover it even when
+    // nobody sends another order. The first event is this very state.
     if (outcome.kind === 'commit-uncertain' && outcome.from > 0) {
       this.stateIsStale = true;
       this.unheard = {
@@ -763,6 +763,7 @@ export class CampaignMatchHost {
         retries: 0,
         mismatches: 0,
       };
+      this.rereadLater(this.unheard, outcome.error);
     }
     return outcome;
   }
