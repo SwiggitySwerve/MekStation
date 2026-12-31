@@ -74,8 +74,32 @@ it('says to hire while the roster has nobody to assign', () => {
       },
     ],
   });
-  expect(missionReason(projection, false)).toBe('Hire a pilot for Atlas.');
-  expect(missionReason(projection, true)).toBe('Assign a pilot to Atlas.');
+  expect(missionReason(projection, () => false)).toBe(
+    'Hire a pilot for Atlas.',
+  );
+  expect(missionReason(projection, () => true)).toBe(
+    'Assign a pilot to Atlas.',
+  );
+});
+
+it('names a unit the roster can crew before one that needs a hire', () => {
+  const projection = buildMissionReadinessProjection({
+    campaignId: 'patrol',
+    mission: undefined,
+    units: ['Manticore', 'Atlas'].map((unitName) => ({
+      unitId: unitName,
+      unitRef: 'atlas-as7-d',
+      unitName,
+      chassisVariant: 'AS7-D',
+      readiness: 'Ready' as const,
+    })),
+  });
+  expect(missionReason(projection, ({ unitId }) => unitId === 'Atlas')).toBe(
+    'Assign a pilot to Atlas.',
+  );
+  expect(missionReason(projection, () => false)).toBe(
+    'Hire a pilot for Manticore.',
+  );
 });
 
 it('passes on any other blocker as the rules word it', () => {

@@ -96,6 +96,7 @@ import {
   hasRecoveredResults,
   PendingOutcomesBanner,
 } from './PendingOutcomesBanner';
+import { rosterCanCrew } from './rosterCanCrew';
 
 export default function CampaignDashboardPage(): React.ReactElement {
   const router = useRouter();
@@ -566,9 +567,8 @@ export default function CampaignDashboardPage(): React.ReactElement {
         isGenerateDisabled={
           isGenerating || !missionReadinessProjection.canLaunch
         }
-        readinessSummary={missionReason(
-          missionReadinessProjection,
-          pilots.length > 0,
+        readinessSummary={missionReason(missionReadinessProjection, (unit) =>
+          rosterCanCrew(unit, campaign, pilots),
         )}
         unitMarketHref={
           units.length === 0
@@ -590,10 +590,10 @@ export default function CampaignDashboardPage(): React.ReactElement {
           />
         }
         units={units}
-        hirePilotHref={
-          pilots.length === 0
-            ? `/gameplay/campaigns/${encodeURIComponent(campaign.id)}/hiring`
-            : undefined
+        hirePilotHref={(unit) =>
+          rosterCanCrew(unit, campaign, pilots)
+            ? undefined
+            : `/gameplay/campaigns/${encodeURIComponent(campaign.id)}/hiring`
         }
         readinessByUnitId={
           new Map(

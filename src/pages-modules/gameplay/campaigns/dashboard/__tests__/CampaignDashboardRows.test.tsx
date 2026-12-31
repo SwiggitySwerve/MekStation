@@ -14,6 +14,10 @@ import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 import { rememberHostedCoopMatch } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import {
+  noteCampaignBlocked,
+  useCampaignDamageStore,
+} from '@/stores/campaign/campaignRepair';
+import {
   resetCampaignStore,
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
@@ -29,6 +33,7 @@ import {
 } from '../CampaignDashboardPage.sections';
 
 afterEach(() => {
+  useCampaignDamageStore.setState({ damaged: {} });
   resetCampaignStore();
   // Or the next test reads this one's campaign back.
   window.localStorage.clear();
@@ -40,7 +45,7 @@ function rosterOf(...units: Partial<IRosterUnitProjection>[]) {
   return rosterWith(undefined, ...units);
 }
 
-/** The same roster, with the way to a pilot when the campaign has none. */
+/** The same roster, with the way to a pilot when nobody on it can take a unit. */
 function rosterWith(
   hirePilotHref: string | undefined,
   ...units: Partial<IRosterUnitProjection>[]
@@ -62,7 +67,7 @@ function rosterWith(
   return (
     <CampaignRosterCard
       units={roster}
-      hirePilotHref={hirePilotHref}
+      hirePilotHref={() => hirePilotHref}
       readinessByUnitId={
         new Map(projection.units.map((entry) => [entry.unit.unitId, entry]))
       }
@@ -341,10 +346,13 @@ it('sends a roster without pilots to hire one, and still says the unit is blocke
   expect(
     within(atlas).getByRole('link', { name: 'Hire Pilot' }),
   ).toHaveAttribute('href', hiring);
-  // Only the missing pilot can be hired: a wreck keeps its own way out.
+  // Nobody can be put in a wreck, hired or not: it keeps only its own way out.
+  expect(within(locust).getByText('No pilot assigned.')).toBeInTheDocument();
   expect(
-    within(locust).getByRole('link', { name: 'Open Repair Detail' }),
-  ).toHaveAttribute('href', `${campaignPage}/repair-bay?unit=unit-1`);
+    within(locust)
+      .getAllByRole('link')
+      .map((link) => [link.textContent, link.getAttribute('href')]),
+  ).toEqual([['Open Repair Detail', `${campaignPage}/repair-bay?unit=unit-1`]]);
 
   // The first hire makes assigning possible, and the advice follows.
   rerender(rosterWith(undefined, {}));
@@ -355,13 +363,25 @@ it('sends a roster without pilots to hire one, and still says the unit is blocke
   );
 });
 
-it('offers a guest neither hiring nor assigning', () => {
-  useCampaignStore()
+it.each([
+  ['a guest', 'hiring', true],
+  ['a guest', 'assigning', true],
+  ['the owner of a damaged campaign', 'hiring', false],
+  ['the owner of a damaged campaign', 'assigning', false],
+])('offers %s no %s', (_who, step, guest) => {
+  const store = useCampaignStore();
+  store
     .getState()
-    .createCampaign('Patrol', 'mercenary', undefined, {
-      coopSession: createGuestCoopSession('match', 'ABC234'),
-    });
-  render(rosterWith(`${campaignPage}/hiring`, {}));
+    .createCampaign(
+      'Patrol',
+      'mercenary',
+      undefined,
+      guest ? { coopSession: createGuestCoopSession('match', 'ABC234') } : {},
+    );
+  if (!guest) noteCampaignBlocked(store.getState().campaign!.id);
+  render(
+    rosterWith(step === 'hiring' ? `${campaignPage}/hiring` : undefined, {}),
+  );
   const card = within(screen.getByTestId('roster-unit-card'));
   expect(card.getByRole('alert')).toHaveTextContent(/^No pilot assigned\.$/);
   expect(card.getByText('blocked')).toBeInTheDocument();

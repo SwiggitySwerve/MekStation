@@ -361,8 +361,8 @@ interface CampaignRosterCardProps {
   counts?: React.ReactNode;
   units: CampaignRosterUnit[];
   readinessByUnitId?: ReadonlyMap<string, IMissionReadinessUnitProjection>;
-  /** Where to get a pilot, while the campaign has none. */
-  hirePilotHref?: string;
+  /** Where to get a pilot for a unit that nobody on the roster can take. */
+  hirePilotHref?: (unit: CampaignRosterUnit) => string | undefined;
 }
 
 /**
@@ -446,7 +446,7 @@ export function CampaignRosterCard({
             >
               <UnitReadinessReasons
                 dashboard
-                hirePilotHref={hirePilotHref}
+                hirePilotHref={hirePilotHref?.(unit)}
                 unitId={unit.unitId}
                 reasons={readinessByUnitId?.get(unit.unitId)?.reasons ?? []}
               />

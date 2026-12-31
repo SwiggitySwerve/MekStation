@@ -2,14 +2,15 @@ import Link from 'next/link';
 import React from 'react';
 
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 import { plural } from '@/utils/formatting/plural';
 
 /**
  * The line beside Generate Mission: how many units go, or what is missing.
- * Without a deployable unit it names the first one that only needs a pilot, who
- * has to be hired while the roster has nobody.
+ * Without a deployable unit it names the first one that only needs a pilot and
+ * can get one from the roster, or else the first one to hire for.
  */
 export function missionReason(
   {
@@ -22,7 +23,7 @@ export function missionReason(
     IMissionReadinessProjection,
     'canLaunch' | 'loading' | 'selectedUnits' | 'units' | 'unresolvedBlockers'
   >,
-  hasPilots = true,
+  canAssign: (unit: IRosterUnitProjection) => boolean = () => true,
 ): string {
   if (loading && !unresolvedBlockers.length) return 'Checking readiness…';
   if (canLaunch) return `${plural(selectedUnits.length, 'unit')} will deploy.`;
@@ -31,12 +32,16 @@ export function missionReason(
   );
   if (other) return other.message;
   if (units.length === 0) return 'A mission needs a unit.';
-  const pilotless = units.find(({ reasons }) => {
-    const blockers = reasons.filter(({ severity }) => severity === 'blocker');
-    return blockers.length === 1 && blockers[0].code === 'pilot_unassigned';
-  });
-  return pilotless
-    ? `${hasPilots ? 'Assign a pilot to' : 'Hire a pilot for'} ${pilotless.unit.unitName}.`
+  const pilotless = units
+    .filter(({ reasons }) => {
+      const blockers = reasons.filter(({ severity }) => severity === 'blocker');
+      return blockers.length === 1 && blockers[0].code === 'pilot_unassigned';
+    })
+    .map(({ unit }) => unit);
+  const assignable = pilotless.find(canAssign);
+  if (assignable) return `Assign a pilot to ${assignable.unitName}.`;
+  return pilotless.length > 0
+    ? `Hire a pilot for ${pilotless[0].unitName}.`
     : 'No unit can deploy. The roster says why.';
 }
 

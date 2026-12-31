@@ -95,6 +95,18 @@ const RARE_TRADES = [
   },
 ] as const;
 
+/** Whether people of this trade ever apply. The others are only learned. */
+export const isTradeOffered = (
+  { campaignType }: Pick<ICampaign, 'campaignType'>,
+  trade: CampaignPersonnelRole,
+): boolean =>
+  COMBAT_ROLES.includes(trade) ||
+  RARE_TRADES.some(
+    ({ role, innerSphere, clan }) =>
+      role === trade &&
+      (campaignType === CampaignType.CLAN ? clan : innerSphere) > 0,
+  );
+
 /** Support roles available on the personnel market. */
 const SUPPORT_ROLES: readonly CampaignPersonnelRole[] = Object.freeze([
   CampaignPersonnelRole.MEK_TECH,

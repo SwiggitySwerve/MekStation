@@ -113,10 +113,12 @@ export function UnitReadinessReasons({
   readonly reasons: readonly IMissionReadinessReason[];
   /** Use the dashboard’s short reasons and buttons, respecting the player’s role. */
   readonly dashboard?: boolean;
-  /** Where the dashboard sends a unit without a pilot while nobody can be assigned. */
+  /** Where the dashboard sends a unit that nobody on the roster can take. */
   readonly hirePilotHref?: string;
   readonly actionTestId?: (reason: IMissionReadinessReason) => string;
 }): React.ReactElement | null {
+  // Nobody can be assigned to a wreck: its repair stands beside this reason.
+  const wreck = reasons.some(({ code }) => code === 'unit_destroyed');
   return reasons.length > 0 ? (
     <ul className={dashboard ? 'mt-1 space-y-1' : 'mt-2 space-y-1'}>
       {reasons.map((reason) => {
@@ -149,7 +151,7 @@ export function UnitReadinessReasons({
               severity={reason.severity}
               message={assign ? 'No pilot assigned.' : reason.message}
             />
-            {assign ? <HostOnly>{action}</HostOnly> : action}
+            {assign ? <HostOnly>{!wreck && action}</HostOnly> : action}
           </li>
         );
       })}

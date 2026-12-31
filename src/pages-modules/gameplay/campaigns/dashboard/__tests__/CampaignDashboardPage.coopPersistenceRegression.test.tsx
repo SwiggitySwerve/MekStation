@@ -43,6 +43,7 @@ import {
   createGuestCoopSession,
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import CampaignDashboardPage from '../CampaignDashboardPage';
 import { jsonResponse } from './jsonResponse.test-support';
@@ -251,7 +252,7 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     ).toBe(false);
   });
 
-  it('advises hiring a pilot until the roster has one, then assigning them', async () => {
+  it('advises hiring until somebody on the roster can take the unit, then assigning', async () => {
     const store = useCampaignStore();
     store.getState().createCampaign('Patrol', 'mercenary');
     const campaign = store.getState().campaign!;
@@ -321,6 +322,51 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     );
     expect(generate).toHaveAccessibleDescription('Assign a pilot to Atlas.');
     expect(generate).toBeDisabled();
+
+    // Neither a grave nor another trade can fill the seat: still one pilot.
+    const onlyAnn = (person: Partial<ICampaignRosterEntry>) =>
+      act(() =>
+        useCampaignRosterStore.setState(({ pilots }) => ({
+          pilots: [{ ...pilots[0], ...person }],
+        })),
+      );
+    const advice = () => [
+      roster.getByRole('link', { name: /^(Hire|Assign) Pilot$/ }).textContent,
+      document.getElementById(generate.getAttribute('aria-describedby')!)
+        ?.textContent,
+    ];
+    const hire = ['Hire Pilot', 'Hire a pilot for Atlas.'];
+    onlyAnn({ status: CampaignPilotStatus.KIA });
+    expect(roster.getByRole('link', { name: '1 pilot' })).toBeVisible();
+    expect(advice()).toEqual(hire);
+    // What the unit asks for is known now, so any combat trade is not enough.
+    act(() =>
+      store.getState().updateCampaign({
+        unitMaxStates: {
+          'unit-0': {
+            unitId: 'unit-0',
+            maxArmorPerLocation: {},
+            maxStructurePerLocation: {},
+            maxAmmoPerBin: {},
+            crewRole: CampaignPersonnelRole.PILOT,
+          },
+        },
+      }),
+    );
+    onlyAnn({
+      status: CampaignPilotStatus.Active,
+      primaryRole: CampaignPersonnelRole.VEHICLE_DRIVER,
+    });
+    await waitFor(() => expect(advice()).toEqual(hire));
+    onlyAnn({ primaryRole: CampaignPersonnelRole.PILOT });
+    expect(advice()).toEqual(['Assign Pilot', 'Assign a pilot to Atlas.']);
+
+    // A damaged campaign takes no more changes, so it advises none.
+    act(() => noteCampaignBlocked(campaign.id));
+    expect(roster.getByText('No pilot assigned.')).toBeVisible();
+    expect(
+      roster.queryByRole('link', { name: /^(Hire|Assign) Pilot$/ }),
+    ).toBeNull();
   });
 
   it('shows the save state once, in the save bar, until a damaged campaign puts repair above it', async () => {
