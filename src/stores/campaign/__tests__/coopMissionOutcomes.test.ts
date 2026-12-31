@@ -80,6 +80,41 @@ beforeEach(() => {
   });
 });
 
+it.each([
+  ['another campaign', true],
+  ['another campaign', false],
+  ['the same campaign reopened', true],
+  ['the same campaign reopened', false],
+] as const)(
+  'leaves the rest of the queue in %s alone after the first result answers %s',
+  async (next, applied) => {
+    open(createHostCoopSession('ROOM', SESSION));
+    const store = campaignStore();
+    const original = store.getState().campaign!;
+    const retry = jest.fn(async (matchId: string) => {
+      if (matchId !== 'first') return true;
+      // Both copies can have a battle with the same ID.
+      store.setState({
+        campaign: { ...original, id: 'elsewhere' },
+        pendingBattleOutcomes: [outcomeOf('second')],
+      });
+      if (next === 'the same campaign reopened')
+        store.setState({ campaign: original });
+      return applied;
+    });
+    store.setState({
+      pendingBattleOutcomes: [outcomeOf('first'), outcomeOf('second')],
+      retryOutcomeApplication: retry,
+    });
+
+    await expect(settleQueuedBattles()).rejects.toThrow(CAMPAIGN_LEFT);
+    expect(retry.mock.calls).toEqual([['first']]);
+    expect(
+      store.getState().pendingBattleOutcomes.map((o) => o.matchId),
+    ).toEqual(['second']);
+  },
+);
+
 it('records a finished mission once', async () => {
   const campaignId = open(createHostCoopSession('ROOM', SESSION));
   const matchId = coopMissionMatchId(campaignId, SESSION, MISSION);
