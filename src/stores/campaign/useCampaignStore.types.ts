@@ -104,6 +104,13 @@ export interface CampaignState {
    */
   pendingWrite: IPendingWrite | null;
   setPendingWrite: (marker: IPendingWrite | null) => void;
+  /**
+   * The id of the open campaign while its host has edits the server lacks. A
+   * co-op copy has no `pendingWrite`: this only keeps other pages from writing
+   * over the copy, and lets nothing save it.
+   */
+  hostEdits: string | null;
+  setHostEdits: (campaignId: string | null) => void;
   pendingBattleOutcomes: ICombatOutcome[];
   processedBattleIds: string[];
   reviewedBattleIds: Record<string, number>;

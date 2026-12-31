@@ -76,6 +76,7 @@ const SAVED_FIELDS = [
   'activityLog',
   'cachedCampaignKey',
   'pendingWrite',
+  'hostEdits',
 ] as const satisfies readonly (keyof CampaignStore)[];
 
 export function createCampaignStore(): StoreApi<CampaignStore> {
@@ -96,6 +97,13 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
           const written = writeIfRoom(() => set({ pendingWrite: marker }));
           const { campaign } = get();
           if (!written && marker === null && campaign)
+            clearStoredClaim(campaign.id);
+        },
+        hostEdits: null,
+        setHostEdits: (campaignId) => {
+          const written = writeIfRoom(() => set({ hostEdits: campaignId }));
+          const { campaign } = get();
+          if (!written && campaignId === null && campaign)
             clearStoredClaim(campaign.id);
         },
         pendingBattleOutcomes: [],
@@ -146,9 +154,10 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
               ),
             },
             activityLog: state.activityLog,
-            // Both describe this copy, so they are stored with it.
+            // They describe this copy, so they are stored with it.
             cachedCampaignKey: state.cachedCampaignKey,
             pendingWrite: state.pendingWrite,
+            ...(state.hostEdits !== null && { hostEdits: state.hostEdits }),
           };
         }),
         merge: (persisted: unknown, current) => {
@@ -157,6 +166,7 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
             activityLog?: IActivityLogEntry[];
             cachedCampaignKey?: ICampaignCacheKey | null;
             pendingWrite?: unknown;
+            hostEdits?: unknown;
             hostBase?: unknown;
           };
           const cachedCampaignKey = readCampaignCacheKey(
@@ -177,6 +187,7 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
               rehydratedCampaignId: null,
               cachedCampaignKey: null,
               pendingWrite: null,
+              hostEdits: null,
               forcesStore: null,
               missionsStore: null,
               activityLog,
@@ -196,6 +207,8 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
             rehydratedCampaignId: campaign.id,
             cachedCampaignKey,
             pendingWrite,
+            hostEdits:
+              persistedData.hostEdits === campaign.id ? campaign.id : null,
             forcesStore: null,
             missionsStore: null,
             activityLog,

@@ -48,6 +48,7 @@ import {
   restoreActivity,
   type IPersistedActivity,
 } from './campaignActivityEntries';
+import { campaignSaveSource } from './campaignSaveSource';
 import { unsavedCopyStays } from './campaignStorageFull';
 import {
   type IPersistedCampaign,
@@ -489,6 +490,15 @@ function unsavedPart(
 }
 
 /**
+ * `hostEdits` counts for a copy that another page left. An edit that its own
+ * page leaves is not kept: the host gets a toast if a save of it then fails.
+ */
+const withoutOwnHostEdits = (state: IPersistedCampaign): IPersistedCampaign =>
+  state.hostEdits && campaignSaveSource()?.getState().dirty
+    ? { ...state, hostEdits: null }
+    : state;
+
+/**
  * Puts aside, before a write for `nextCampaignId`, what that write would lose.
  * Returns false if another window's edits of this campaign cannot be put aside
  * and this write has none of its own: a trade that waits, or what the server
@@ -515,7 +525,7 @@ function keepUnsavedCopies(
     // wins over an older window's memory.
     const current = writer?.campaignId === left && isOwn(writer);
     if (
-      isUnsaved(value.state) &&
+      isUnsaved(withoutOwnHostEdits(value.state)) &&
       (current || clientSafeStorage.getItem(unsavedKey(left)) === null)
     )
       putAside(
@@ -813,10 +823,12 @@ export function clearStoredClaim(
     state?: IPersistedCampaign;
   } | null;
   if (copy?.state?.campaign?.id !== campaignId) return;
-  if (claim === 'pending' && !copy.state.pendingWrite) return;
+  if (claim === 'pending' && !copy.state.pendingWrite && !copy.state.hostEdits)
+    return;
   const state = {
     ...copy.state,
     pendingWrite: null,
+    hostEdits: undefined,
     ...(claim === 'pending-and-cache' && { cachedCampaignKey: null }),
   };
   writeIfRoom(() => {

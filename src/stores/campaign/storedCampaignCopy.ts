@@ -34,6 +34,8 @@ export interface IPersistedCampaign extends IPersistedActivity {
   /** The server's record this copy started from; none when it has none. */
   readonly cachedCampaignKey?: ICampaignCacheKey | null;
   readonly pendingWrite?: IPendingWrite | null;
+  /** The campaign, if this is a host's copy with edits the server lacks. */
+  readonly hostEdits?: string | null;
   /** The base of an unconfirmed trade. It cannot serve as a cache hit. */
   readonly pendingTradeBase?: ICampaignCacheKey | null;
   /**
@@ -57,16 +59,40 @@ export function isUnsaved({
   campaign,
   cachedCampaignKey,
   pendingWrite,
+  hostEdits,
   pendingTradeBase,
   keptHostTrade,
 }: IPersistedCampaign): boolean | null {
   if (pendingTradeBase !== undefined) return null;
   if (!campaign) return false;
-  if (keptHostTrade === true && campaign.coopSession?.mode === 'host')
+  if (
+    (keptHostTrade === true || hostEdits === campaign.id) &&
+    campaign.coopSession?.mode === 'host'
+  )
     return true;
   // A guest's copy is only a view of what the host has.
   const onlyHere = !cachedCampaignKey && campaign.coopSession?.mode !== 'guest';
   return onlyHere || pendingWrite?.campaignId === campaign.id;
+}
+
+/**
+ * The one transition of `hostEdits`, taken with every change of the save state:
+ * - a page that has not read the open campaign leaves the mark as it found it;
+ * - an edit of a host marks the copy, and so does a read that finds one;
+ * - a confirmed save, a rollback, a server row put over the copy, and the end
+ *   of the session clear it: nothing is owed, or `pendingWrite` says so.
+ * A failed read or save whose edit stands changes nothing. The mark lets no
+ * page save the copy: the row, the session and the host decide that.
+ */
+export function hostEditsAfter(
+  save: { readonly dirty: boolean; readonly campaignId: string | null },
+  open: IPersistedCampaign['campaign'],
+  mark: string | null,
+): string | null {
+  if (!open) return mark;
+  const editedUnread = save.campaignId === null && save.dirty;
+  if (save.campaignId !== open.id && !editedUnread) return mark;
+  return save.dirty && open.coopSession?.mode === 'host' ? open.id : null;
 }
 
 /** A trade mutates the stores before it can start its confirming save. */

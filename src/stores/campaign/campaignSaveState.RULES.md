@@ -80,7 +80,8 @@ version, journal revision, or replay fence.
   this save wrote, and both are kept as a conflict. After any
   other answer the copy stays and is sent, or shown as a conflict, when the
   campaign is opened. A co-op change
-  is never put aside: its player gets a toast. A save still queued when its
+  that its own page leaves is not put aside: its player gets a toast. One that
+  a closed page left is ([interrupted host edits](#interrupted-host-edits-and-pilot-training)). A save still queued when its
   campaign was left is not sent. A trade or a hosting that was left is not
   carried out, and a toast says so (`tellCampaignLeft`).
 - **A save answered after its campaign was left** can clear a copy put
@@ -361,7 +362,11 @@ Outcomes are not carried over onto a moved row.
 
 ## Interrupted host edits and pilot training
 
-A co-op host has no solo pending marker. After a reload with the same
+A co-op host has no solo pending marker. The copy names its campaign in
+`hostEdits` while the page has edits the server lacks
+([`hostEditsAfter`](storedCampaignCopy.ts) has the transitions). Another page
+that opens or creates a campaign puts such a copy aside first, or refuses when
+it does not fit. The mark saves nothing by itself. After a reload with the same
 campaign and cache key, restore a missing browser roster from that row
 without replacing the host's campaign. Compare the campaign and roster
 with the server row. Keep a real change unsaved for the host to confirm with

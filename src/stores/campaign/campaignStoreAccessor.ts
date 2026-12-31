@@ -24,6 +24,9 @@ interface CampaignStoreForRosterState {
   /** The unsaved-edit marker (`campaignPendingWrite`). */
   pendingWrite?: IPendingWrite | null;
   setPendingWrite?: (marker: IPendingWrite | null) => void;
+  /** A host's campaign with edits the server lacks. */
+  hostEdits?: string | null;
+  setHostEdits?: (campaignId: string | null) => void;
   /** The battle results it holds. */
   pendingBattleOutcomes?: ICampaign['pendingBattleOutcomes'];
   processedBattleIds?: ICampaign['processedBattleIds'];

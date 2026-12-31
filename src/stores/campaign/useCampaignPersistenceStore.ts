@@ -173,6 +173,7 @@ import {
   noteTrainingSaved,
   recoverPilotTraining,
 } from './pendingPilotTraining';
+import { hostEditsAfter } from './storedCampaignCopy';
 import {
   noteCampaignOnServer,
   noteServerRoster,
@@ -665,6 +666,15 @@ function syncPendingWrite(
   );
   if (next === undefined || pendingWritesEqual(previous, next)) return;
   store.getState().setPendingWrite?.(next);
+}
+
+/** The same for a host's copy. See `hostEditsAfter` for the transitions. */
+function syncHostEdits(state: CampaignSaveSnapshot): void {
+  const store = getCampaignStoreForRoster();
+  if (!store) return;
+  const { hostEdits = null, setHostEdits } = store.getState();
+  const next = hostEditsAfter(state, readLiveCampaign(), hostEdits);
+  if (next !== hostEdits) setHostEdits?.(next);
 }
 
 /** Installs `record`; a guest's page stays a guest's, whoever saved the record. */
@@ -3169,4 +3179,5 @@ useCampaignPersistenceStore.subscribe((state, previous) => {
     return;
   }
   syncPendingWrite(state);
+  syncHostEdits(state);
 });
