@@ -1241,8 +1241,12 @@ export class ServerMatchHost {
     this.pendingPeers.clearPending(playerId);
     this.unitControl.noteLost(playerId);
     const messages = await this.settleUnitControl();
-    // Another seat may still be awaited; the pause then names only that one.
-    if (this.isPaused && !this.closed) this.broadcastPauseState();
+    // A handover can already be in effect while delivery still holds the
+    // pause. Only the code that lifts it may announce a resume.
+    if (this.isPaused && !this.closed) {
+      const waiting = this.pauseSnapshot();
+      if (waiting) this.broadcast(waiting);
+    }
     return messages;
   };
 
@@ -2218,6 +2222,13 @@ export class ServerMatchHost {
     await this.finishDelivery();
     if (this.closed) return;
     await this.settleUnitControl();
+    // The handover may already have taken effect on the failed attempt.
+    // In that case settling again has no new messages to lift the pause.
+    if (
+      this.unsentOrder === undefined &&
+      this.pendingJournalCommandId === undefined
+    )
+      this.maybeResume();
     await this.driveOpponent();
   };
 
@@ -2229,8 +2240,10 @@ export class ServerMatchHost {
       this.matchId,
       this.session.getSession().events,
     );
-    if (this.journalAuthorityEnabled) await this.publishDurableCombatOutcome();
-    else this.tryPublishOutcome();
+    // Even a pre-journal battle can have a terminal batch in the outbox
+    // when its concession followed a server handover. Retire that row first.
+    await this.publishDurableCombatOutcome();
+    if (!this.journalAuthorityEnabled) this.tryPublishOutcome();
     this.unsentOrder = undefined;
     this.unsentAttempts = 0;
     if (this.claimEndOfHalt()) this.broadcastPauseState();

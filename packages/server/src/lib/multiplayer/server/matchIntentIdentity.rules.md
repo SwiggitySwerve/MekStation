@@ -36,7 +36,7 @@ After a command commits, [the host](ServerMatchHost.ts) keeps both the order and
 
 An order can reach the live battle on its first try and still fail to reach players. If sending or marking delivery fails, the host retries from the outbox even when the caller handled the error. It sends older events before deciding another order. Only viewers missing a frame receive it on retry.
 
-The computer plays on after its saved order reaches the live battle and delivery succeeds, or a rewind removes the order. A different computer fault still needs a player to return. A handover takes effect once on adoption. The host releases the wait for that commander or tells players which seats it still awaits, even when delivery needs another try.
+The computer plays on after its saved order reaches the live battle and delivery succeeds, or a rewind removes the order. A different computer fault still needs a player to return. A handover takes effect once on adoption. After a delivery retry succeeds, the host checks which seats it still awaits, even if the handover already took effect. It announces a resume only when the pause has lifted. A terminal batch saved during a handover uses its durable result even in a match begun before the journal.
 
 [Settlement](settleCoopBattle.ts) first tries to apply any held order. If the order still cannot be applied, settlement waits for another request. It never simulates from an earlier state. An order that commits during shutdown also blocks settlement until a host reopens the saved history.
 

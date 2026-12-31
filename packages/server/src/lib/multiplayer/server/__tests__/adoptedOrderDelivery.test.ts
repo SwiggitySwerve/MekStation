@@ -1,6 +1,7 @@
 /** A command adopted on its first try can still be waiting for delivery. */
 import type { IGameEvent } from '@/types/gameplay';
 
+import { subscribeToCombatOutcome } from '@/engine/combatOutcomeBus';
 import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { MembershipSourceUnavailableError } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { logger } from '@/utils/logger';
@@ -8,6 +9,7 @@ import { logger } from '@/utils/logger';
 import {
   CREW_MATCH,
   CrewBattle,
+  refusals,
   fakeTimeouts,
 } from './coopUnitControl.test-helpers';
 import { retried } from './savedOrderRetry.test-helpers';
@@ -130,6 +132,96 @@ describe.each(['send', 'mark'] as const)('when the first %s fails', (step) => {
     expect(ids(battle.host.getSessionForTests().events)).toEqual(
       ids(await stored()),
     );
+  });
+
+  it('resumes once after the host takes over a missing commander', async () => {
+    await open();
+    await battle.untilActive('unit-guest');
+    await battle.drop('guest');
+    const host = battle.sockets.get('host')!;
+    const from = host.frames.length;
+    const { events } = interrupt(HANDOVER, step);
+    expect(
+      refusals(
+        await battle.order('host', { kind: 'TakeOver', slotId: 'coop:guest' }),
+      ),
+    ).toEqual([]);
+    expect(events.length).toBeGreaterThan(0);
+    expect(battle.commander('unit-guest')).toBe('host');
+    expect(battle.host.isPausedForReconnect()).toBe(true);
+    expect(host.kinds(from)).not.toContain('MatchResumed');
+    await pass(250);
+    expect(await pending()).toEqual([]);
+    expect(
+      host.kinds(from).filter((kind) => kind === 'MatchResumed'),
+    ).toHaveLength(1);
+    expect(refusals(await battle.pass('host', 'unit-guest'))).toEqual([]);
+    expectSent(events, ['host', 'ally'], true);
+  });
+
+  it('lets the first player back give orders after everyone disconnected', async () => {
+    await open();
+    await battle.untilActive('unit-guest');
+    for (const player of ['ally', 'guest', 'host']) await battle.lose(player);
+    const { events } = interrupt(HANDOVER, step);
+    await battle.join('ally');
+    expect(events.length).toBeGreaterThan(0);
+    await pass(250);
+    expect(await pending()).toEqual([]);
+    expect(battle.commander('unit-guest')).toBe('ally');
+    expect(battle.host.getAwaitedSlotsForTests()).toEqual([]);
+    expect(refusals(await battle.pass('ally', battle.activeUnitId!))).toEqual(
+      [],
+    );
+  });
+
+  it('lets the teams play after the computer takes the missing seat', async () => {
+    await open('teams');
+    await battle.away('rival');
+    const { events } = interrupt(HANDOVER, step);
+    expect(
+      refusals(
+        await battle.order('guest', { kind: 'MarkSeatAi', slotId: 'bravo-2' }),
+      ),
+    ).toEqual([]);
+    expect(events.length).toBeGreaterThan(0);
+    await pass(250);
+    expect(await pending()).toEqual([]);
+    expect(battle.commander('unit-rival')).toBe('computer');
+    expect(
+      (await battle.store.getMatchMeta(CREW_MATCH)).away?.votes ?? [],
+    ).toEqual([]);
+    await battle.nextPhase('host');
+  });
+
+  it('publishes a saved concession once after a handover in a pre-journal battle', async () => {
+    await open('legacy');
+    const outcomes: string[] = [];
+    const stop = subscribeToCombatOutcome(({ matchId }) => {
+      outcomes.push(matchId);
+    });
+    try {
+      const transfer = interrupt(HANDOVER, step);
+      await battle.lose('ally');
+      expect(transfer.events.length).toBeGreaterThan(0);
+      transfer.saving.mockRestore();
+      const concession = interrupt('host', step);
+      await expect(
+        battle.order('host', { kind: 'Concede', side: 'player' }),
+      ).rejects.toThrow(step === 'mark' ? 'disk busy' : 'busy');
+      expect(concession.events.length).toBeGreaterThan(0);
+      expect(outcomes).toEqual([]);
+      await pass(250);
+      await pass(10_000);
+      expect(await battle.ended()).toBe(true);
+      expect(await pending()).toEqual([]);
+      expect(outcomes).toEqual([CREW_MATCH]);
+      expect(
+        (await battle.store.getCombatOutcomeOutbox(CREW_MATCH))?.publishedAt,
+      ).toEqual(expect.any(String));
+    } finally {
+      stop();
+    }
   });
 
   it('delivers a handover even though the change of command already took effect', async () => {
