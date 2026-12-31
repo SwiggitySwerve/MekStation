@@ -115,6 +115,10 @@ function startHostCampaignMirror(
   // stays, because an install does not write it. Money and standings that a saved
   // row put there under changes of the host are not a change of the host.
   let fromRow: ICampaign | undefined;
+  /** The page has the browser's copy, and no row was read or saved yet. */
+  const isUnread = (): boolean =>
+    cell.isStoredCopy === true &&
+    useCampaignPersistenceStore.getState().baseVersion === 0;
   const wouldUndoUnsaved = (): boolean => {
     const campaign = openCampaign();
     const { state } = cell.current;
@@ -122,13 +126,12 @@ function startHostCampaignMirror(
     // Nothing is dirty after a reload until the saved row was read. The money
     // the browser's copy was built on tells whether the host changed it since.
     // A copy that does not say waits for the row.
-    const isUnread =
-      cell.isStoredCopy === true &&
-      saves.baseVersion === 0 &&
+    const isUnreadChange =
+      isUnread() &&
       campaign !== null &&
       !(cell.builtOn && showsShared(campaign, cell.builtOn));
     return (
-      (isUnread || (saves.dirty && saves.campaignId === campaignId)) &&
+      (isUnreadChange || (saves.dirty && saves.campaignId === campaignId)) &&
       campaign !== null &&
       state !== null &&
       !showsShared(campaign, state) &&
@@ -152,12 +155,18 @@ function startHostCampaignMirror(
     cell.revision = revision;
     cell.copy = openCampaign()?.coopSession;
     cell.heard = undefined;
-    cell.installed = cell.current.state ?? undefined;
+    const { state } = cell.current;
+    cell.installed = state ?? undefined;
+    if (state)
+      cell.builtOn = {
+        balance: state.balance,
+        factionStanding: state.factionStanding,
+      };
     cell.unsaved = !serverState;
     projectStateOntoCampaignStore(
       getCampaignStore(),
       campaignId,
-      cell.current.state,
+      state,
       serverState,
     );
   };
@@ -263,15 +272,32 @@ function startHostCampaignMirror(
   // read stays owed, and the next heartbeat of the server repeats it: a receipt
   // that waited for it would hold back every later change.
   let owedSince: number | undefined;
+  // The first read of the page's copy failed, so there is no row to refresh yet:
+  // open it again, which decides about the changes in that copy. A page that is
+  // still reading, or was told that there is no row, is left to that.
+  const mustOpen = (): boolean => {
+    const { campaignId: bound, saveState } =
+      useCampaignPersistenceStore.getState();
+    return (
+      isUnread() &&
+      bound === null &&
+      saveState === 'error' &&
+      openCampaign() !== null
+    );
+  };
   const readRecord = async (): Promise<void> => {
     owedSince = undefined;
-    const read = await refreshSavedRecordAfterCommit({ campaignId }).catch(
-      () => false,
-    );
+    const read = await (
+      mustOpen()
+        ? useCampaignPersistenceStore.getState().loadCampaign(campaignId)
+        : refreshSavedRecordAfterCommit({ campaignId })
+    ).catch(() => false);
     const saves = useCampaignPersistenceStore.getState();
     // A campaign that is not open is read when it is opened.
     owedSince =
-      !read && saves.campaignId === campaignId ? saves.editSeq : undefined;
+      !read && (saves.campaignId === campaignId || mustOpen())
+        ? saves.editSeq
+        : undefined;
   };
   const readOwed = (): void => {
     const { dirty, editSeq } = useCampaignPersistenceStore.getState();

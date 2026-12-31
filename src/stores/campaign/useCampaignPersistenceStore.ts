@@ -25,6 +25,7 @@ import { evaluateCampaignAdoptionOffer } from '@/lib/campaign/authority/campaign
 import { withBattlesOnlyHere } from '@/lib/campaign/battle/battlesOnlyHere';
 import {
   heldCampaignHostFoldRevision,
+  heldCampaignHostFunds,
   heldCampaignHostState,
   noteCampaignHostRow,
 } from '@/lib/campaign/coop/campaignHostFoldStore';
@@ -65,6 +66,7 @@ import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRu
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
 import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { CAMPAIGN_DAMAGED_HEADER } from '@/types/campaign/CampaignRepair';
+import { Money } from '@/types/campaign/Money';
 import { sha256Sync, toCanonicalJson } from '@/utils/events/hashUtils';
 
 import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState';
@@ -113,6 +115,7 @@ import { updateSeatTrades } from './campaignSeatTrades';
 import { addMissingSharedLog } from './campaignSharedLog';
 import {
   getCampaignStoreForRoster,
+  installProjectedServerCampaign,
   installServerCampaign,
   installWaitingResults,
   rehydrateStoredCampaign,
@@ -594,13 +597,17 @@ function readCachedCampaignKey(): ReturnType<typeof campaignCacheKeyOf> | null {
 /**
  * Stamps the identity of the record this client now holds. Called on
  * every authoritative read and write, so the cache's claim about itself
- * is only ever set from a record the server actually returned.
+ * is only ever set from a record the server actually returned. With
+ * `keepsCopy` the page goes on with its own copy, not with this record.
  */
-function writeCachedCampaignKey(record: SerializedCampaign): void {
+function writeCachedCampaignKey(
+  record: SerializedCampaign,
+  keepsCopy = false,
+): void {
   noteCampaignOnServer();
   const live = readLiveCampaign();
   if (live?.id === record.campaignId)
-    noteCampaignHostRow(live.coopSession, record);
+    noteCampaignHostRow(live.coopSession, record, keepsCopy);
   const store = getCampaignStoreForRoster();
   store?.getState().setCachedCampaignKey?.(campaignCacheKeyOf(record));
 }
@@ -1287,6 +1294,7 @@ function applySavedRecord(
   set: PersistenceSet,
   record: SerializedCampaign,
   savedEditSeq?: number,
+  keepsCopy = false,
 ): void {
   // An acknowledged record supersedes whatever a best-effort flush may
   // have written: there is nothing left for a later visible transition to
@@ -1295,13 +1303,56 @@ function applySavedRecord(
   cleanSave = null;
   const persistedCampaign = deserializeCampaignRecord(record);
   noteTrainingSaved(record, readCachedCampaignKey()?.instanceId == null);
-  writeCachedCampaignKey(record);
+  writeCachedCampaignKey(record, keepsCopy);
   dispatchSaveEvent(set, {
     type: 'save-acknowledged',
     record,
     campaign: persistedCampaign,
     savedEditSeq,
   });
+}
+
+/**
+ * The first save of a co-op campaign can come back with orders of the log that
+ * the page had not heard of: the server adds their money and days to what was
+ * sent. The page takes them with the version that has them, or its next save
+ * would undo them. A copy nobody changed since is replaced by the record, one
+ * with later changes gets the money added under them. When the campaign took
+ * anything else from the server since the save was sent, that can hold the same
+ * orders already, and only the connection knows: false, and nothing is changed.
+ */
+function takeAddedOrders(
+  record: SerializedCampaign,
+  sent: ICampaign,
+  /** What `sent` was built on, by identity. */
+  builtOn: ReturnType<typeof heldCampaignHostFunds>,
+  isUnchanged: boolean,
+): boolean {
+  if (sent.coopSession?.mode !== 'host') return true;
+  if (heldCampaignHostFunds(sent.id) !== builtOn) return false;
+  const { body } = record;
+  const added = body.finances.balance - sent.finances.balance.amount;
+  const isLater = Date.parse(body.currentDate) !== sent.currentDate.getTime();
+  if (added === 0 && !isLater) return true;
+  // The copy goes to the browser's storage with what it is built on.
+  noteCampaignHostRow(sent.coopSession, record);
+  const live = readLiveCampaign();
+  if (isUnchanged) {
+    writeLiveCampaign(deserializeCampaignRecord(record), 'server', true);
+    restoreRosterProjection(
+      sent.id,
+      savedRosterOrEmpty(sent.id, body.rosterProjection),
+    );
+  } else if (added !== 0 && live?.id === sent.id) {
+    const store = getCampaignStoreForRoster();
+    const balance = new Money(live.finances.balance.amount + added);
+    if (store)
+      installProjectedServerCampaign(store, {
+        ...live,
+        finances: { ...live.finances, balance },
+      });
+  }
+  return true;
 }
 
 type CoopSaveEffect = 'undone' | 'unsaved' | 'unchanged';
@@ -1718,6 +1769,7 @@ async function runSave(
   const savedEditSeq = get().editSeq;
   const rosterAtSave = useCampaignRosterStore.getState();
   const sent = copyAtSave(baseVersion, savedEditSeq);
+  const builtOn = heldCampaignHostFunds(campaignId);
   const copiedAt = (saveOrder += 1);
   // A load or reset during the request owns what happens next: no retry.
   const generation = loadGeneration;
@@ -1787,6 +1839,7 @@ async function runSave(
       if (attempt.response.ok)
         noteCampaignChangesSupport(record, attempt.response);
       const rosterChanged = useCampaignRosterStore.getState() !== rosterAtSave;
+      let keepsCopy = false;
       if (attempt.superseded) {
         // A load can install this same head while the PUT is still pending.
         // Its edits and any later conflict belong to that newer copy.
@@ -1827,7 +1880,16 @@ async function runSave(
         // Keep this later edit pending when the sent copy is acknowledged.
         get().markDirty();
       }
-      applySavedRecord(set, record, savedEditSeq);
+      if (!attempt.superseded)
+        keepsCopy = !takeAddedOrders(
+          record,
+          campaign,
+          builtOn,
+          held.editSeq === savedEditSeq &&
+            readLiveCampaign() === campaign &&
+            !rosterChanged,
+        );
+      applySavedRecord(set, record, savedEditSeq, keepsCopy);
       noteStoredCopy(copiedAt);
       if (!attempt.elsewhere) dropUnreadCopies(record, () => heldBody(record));
       return { status: 'saved', record };
@@ -2323,7 +2385,7 @@ async function runLoad(
       else restoreRosterProjection(id, migrated.body.rosterProjection);
     }
     if (!current()) return false;
-    writeCachedCampaignKey(migrated);
+    writeCachedCampaignKey(migrated, cacheStands);
     if (!current()) return false;
     // The bridge excludes server installs. A timer from an earlier edit
     // must also be disarmed before record-loaded acknowledges this row.

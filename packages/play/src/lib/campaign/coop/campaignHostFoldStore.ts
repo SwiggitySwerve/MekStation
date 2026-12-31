@@ -57,8 +57,9 @@ export interface ICampaignHostFoldCell {
    */
   heard?: ICampaignFoldMark;
   /**
-   * What an earlier connection, or page, put on the campaign last, or what its
-   * saved row held if none did.
+   * The shared money and standings under the host's own changes: of the state,
+   * the row or the confirmed save the campaign took last. Always a new object,
+   * so that a save can tell whether the campaign took anything since.
    */
   builtOn?: SharedCampaignFunds;
   /** This page took the campaign from the browser, with its unsaved changes. */
@@ -136,20 +137,18 @@ export function campaignHostBase(
   const lineage = held.get(campaignId);
   if (!lineage) return undefined;
   const { cell, matchId } = lineage;
-  const { balance, factionStanding } = cell.installed ?? cell.builtOn ?? {};
+  const { builtOn } = cell;
   const heard = cell.heard ?? markCampaignFold(cell.current);
-  if (balance === undefined || !factionStanding) return undefined;
+  if (!builtOn) return undefined;
   const revision = cell.copy === copy ? cell.revision : undefined;
   const last = bases.get(cell);
   if (
     last?.revision === revision &&
     last?.heard?.lastSequence === heard?.lastSequence &&
     last?.heard?.digest === heard?.digest &&
-    last?.builtOn.balance === balance &&
-    last.builtOn.factionStanding === factionStanding
+    last?.builtOn === builtOn
   )
     return last;
-  const builtOn = { balance, factionStanding };
   const base = { matchId, revision, heard, builtOn };
   bases.set(cell, base);
   return base;
@@ -180,21 +179,29 @@ const fundsOf = (
   ),
 });
 
+/** What the open campaign of this host was built on last, if known. */
+export const heldCampaignHostFunds = (
+  campaignId: string,
+): SharedCampaignFunds | undefined => held.get(campaignId)?.cell.builtOn;
+
 /**
- * The page has this row of its host campaign, whose session is `copy`. Its copy
- * is built on that until a connection puts the shared state on it.
+ * The page has this row of its host campaign, whose session is `copy`, and is
+ * built on it from now on. With `keepsCopy` the row did not go on the page: a
+ * copy that says what it was built on knows better.
  */
 export function noteCampaignHostRow(
   copy: ICoopSession | undefined,
   { campaignId, body }: SerializedCampaign,
+  keepsCopy = false,
 ): void {
   const matchId = getCoopMatchId(copy);
   if (copy?.mode !== 'host' || !matchId) return;
   const lineage = held.get(campaignId);
   const cell = lineage?.matchId === matchId ? lineage.cell : undefined;
   const builtOn = fundsOf(body.finances.balance, body.factionStandings);
-  if (cell) cell.builtOn = builtOn;
-  else {
+  if (cell) {
+    if (!keepsCopy || !cell.builtOn) cell.builtOn = builtOn;
+  } else {
     const current = EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD;
     held.set(campaignId, {
       matchId,
@@ -270,7 +277,7 @@ export function claimCampaignHostFold(binding: ICampaignHostFoldBinding): {
     revision: before?.revision,
     copy: before?.copy,
     heard: (before && markCampaignFold(before.current)) ?? before?.heard,
-    builtOn: before?.installed ?? before?.builtOn,
+    builtOn: before?.builtOn,
     isStoredCopy: before?.isStoredCopy,
   };
   transport.resumeFrom?.(() => (cell.behind ? -1 : cell.current.lastSequence));

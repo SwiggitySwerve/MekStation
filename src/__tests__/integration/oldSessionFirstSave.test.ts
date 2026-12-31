@@ -599,6 +599,7 @@ describe('the first save of an old co-op session', () => {
       const saves = () => own.saves.useCampaignPersistenceStore.getState();
       const campaign = () => store.getState().campaign as ICampaignWithCommand;
       let release = () => {};
+      let isMuted = false;
       const close = () => {
         release();
         release = () => {};
@@ -617,7 +618,13 @@ describe('the first save of an old co-op session', () => {
         connect: () => {
           const page = openPage(own.mirror.bindHostCampaignMirror);
           release = page.release;
-          return connect(gm, 'host', page.hear);
+          return connect(gm, 'host', (message) => {
+            if (!isMuted) page.hear(message);
+          });
+        },
+        /** The connection says nothing more, while requests still work. */
+        mute: () => {
+          isMuted = true;
         },
         reload: () => {
           window.dispatchEvent(new Event('pagehide'));
@@ -937,6 +944,174 @@ describe('the first save of an old co-op session', () => {
       await spendAway(SPENT);
       await next.connect();
       expect(next.balance()).toBe(START - SPENT);
+    });
+
+    describe('with an order the room answered after the page heard it last', () => {
+      /** Reads the row and connects, in the given order. */
+      async function openAgain(page: Page, isRoomFirst: boolean) {
+        const next = page.reload();
+        if (isRoomFirst) await next.connect();
+        await next.saves().loadCampaign(id);
+        await settled();
+        if (!isRoomFirst) await next.connect();
+        return next;
+      }
+
+      const EDIT = 7;
+      /** The host pays for something else, which no save has carried yet. */
+      const editMoney = ({ store, campaign }: Page) =>
+        store.setState({
+          campaign: {
+            ...campaign(),
+            name: 'Renamed',
+            finances: {
+              ...campaign().finances,
+              balance: new Money(campaign().finances.balance.amount - EDIT),
+            },
+          },
+        });
+
+      it.each([true, false])(
+        'keeps the order the first save brought back over a reload (room first: %s)',
+        async (isRoomFirst) => {
+          const { page: first } = await openFirst(false);
+          await (
+            await buyThenFailDay(first)
+          )();
+          first.mute();
+          await spendAway(SPENT);
+          answer = (_method, send) => send();
+          sent.length = 0;
+          expect((await first.saves().saveCampaign()).status).toBe('saved');
+          // It named only the log it had heard, and the server added the rest.
+          expect(sent).toEqual([[0, START - PRICE]]);
+          expect(first.balance()).toBe(START - PRICE - SPENT);
+          const next = await openAgain(first, isRoomFirst);
+          expect(next.saves().dirty).toBe(false);
+          await expectPaid(next, SPENT, 1);
+        },
+      );
+
+      it.each([true, false])(
+        'keeps that order and an edit made during the save (room first: %s)',
+        async (isRoomFirst) => {
+          const { page: first } = await openFirst(false);
+          await (
+            await buyThenFailDay(first)
+          )();
+          first.mute();
+          await spendAway(SPENT);
+          let letThrough = () => {};
+          const gate = new Promise<void>((done) => (letThrough = done));
+          answer = async (_method, send) => {
+            const response = await send();
+            await gate;
+            return response;
+          };
+          const saving = first.saves().saveCampaign();
+          await waitFor(() => expect(readCampaign(id).kind).toBe('ok'));
+          editMoney(first);
+          letThrough();
+          expect((await saving).status).toBe('saved');
+          expect(first.saves().dirty).toBe(true);
+          expect(first.balance()).toBe(START - PRICE - SPENT - EDIT);
+          answer = (_method, send) => send();
+          const next = await openAgain(first, isRoomFirst);
+          expect(next.campaign().name).toBe('Renamed');
+          expect(next.saves().dirty).toBe(true);
+          await expectPaid(next, SPENT + EDIT, 1);
+        },
+      );
+
+      it('charges an order once that the page heard while its first save was on its way', async () => {
+        const { page: first, spend } = await openFirst(false);
+        let letThrough = () => {};
+        const gate = new Promise<void>((done) => (letThrough = done));
+        answer = async (_method, send) => {
+          await gate;
+          return send();
+        };
+        const saving = first.saves().saveCampaign();
+        await settled();
+        await spend();
+        expect(first.balance()).toBe(START - SPENT);
+        letThrough();
+        expect((await saving).status).toBe('saved');
+        await settled();
+        expect(first.balance()).toBe(START - SPENT);
+        answer = (_method, send) => send();
+        const next = await openAgain(first, true);
+        await expectPaid(next, SPENT, 0);
+      });
+
+      it.each([true, false])(
+        'does not take a save without an answer for saved (room first: %s)',
+        async (isRoomFirst) => {
+          const { page: first } = await openFirst(false);
+          await (
+            await buyThenFailDay(first)
+          )();
+          first.mute();
+          // The server stores it, and the answer is lost.
+          answer = async (_method, send) => {
+            await send();
+            return busy();
+          };
+          expect((await first.saves().saveCampaign()).status).toBe('error');
+          expect(row().body.finances.balance).toBe(START - PRICE);
+          expect(copy().state.hostBase.builtOn.balance).toBe(START);
+          await spendAway(SPENT);
+          answer = (_method, send) => send();
+          await expectPaid(await openAgain(first, isRoomFirst), SPENT, 1);
+        },
+      );
+
+      it.each([true, false])(
+        'shows later orders at once after a purchase saved while the room was silent (read fails: %s)',
+        async (isFailing) => {
+          const { page: first } = await openFirst(true);
+          first.mute();
+          expect((await first.buy()).applied).toBe(true);
+          await settled();
+          expect(copy().state.hostBase.builtOn.balance).toBe(START - PRICE);
+          const next = first.reload();
+          if (isFailing) {
+            answer = busy;
+            expect(await next.saves().loadCampaign(id)).toBe(false);
+          }
+          await spendAway(SPENT);
+          const order = guestSpends(
+            await next.connect(),
+            await connect(guest, 'guest'),
+          );
+          expect(next.balance()).toBe(START - PRICE - SPENT);
+          await order('s2');
+          expect(next.balance()).toBe(START - PRICE - 2 * SPENT);
+          answer = (_method, send) => send();
+          await order('s3');
+          await next.saves().loadCampaign(id);
+          await expectPaid(next, 3 * SPENT, 1);
+        },
+      );
+
+      it('reads the row again by itself where a copy without a base waits for it', async () => {
+        const { page: first } = await openFirst(true);
+        first.reload();
+        withoutBase();
+        const next = openDocument();
+        answer = busy;
+        expect(await next.saves().loadCampaign(id)).toBe(false);
+        await spendAway(SPENT);
+        const order = guestSpends(
+          await next.connect(),
+          await connect(guest, 'guest'),
+        );
+        expect(next.balance()).toBe(START);
+        answer = (_method, send) => send();
+        await order('s2');
+        await waitFor(() => expect(next.balance()).toBe(START - 2 * SPENT));
+        await expectPaid(next, 2 * SPENT, 0);
+      });
     });
   });
 });

@@ -370,6 +370,15 @@ read that fails or finds no row takes nothing from the host's copy. The base mar
 allows no save. A save names its revision only for the copy it was stored
 with, and not once the server gave that revision to another history.
 
+The base is what the campaign took from the server last: the room's state, a
+row put on the page, or a confirmed save. A row that leaves the copy standing
+does not replace it, and a save without an answer changes nothing. The first
+save can come back with orders the page had not heard of. The page takes their
+money together with that version, under any change made since, or its next save
+would undo them. It does not when it took a state of the room while the save
+was on its way, which can hold the same orders. If the first read failed, the
+next order opens the row again.
+
 [Pending training](pendingPilotTraining.ts) records the purchase before
 asking the pilot service to spend XP. A retry uses the same purchase ID.
 On reopening, the service checks the receipt against that pilot, campaign
