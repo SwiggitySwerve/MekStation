@@ -1,4 +1,6 @@
-import { renderHook } from '@testing-library/react';
+import type { NextRouter } from 'next/router';
+
+import { act, renderHook } from '@testing-library/react';
 
 import type { InteractiveSession } from '@/engine/GameEngine';
 import type { IGameSession } from '@/types/gameplay';
@@ -9,8 +11,19 @@ import {
   ACTIVE_INTERACTIVE_BATTLE_UNLOAD_MESSAGE,
   resolveGameSessionRouteId,
   shouldWarnBeforeInteractiveBattleUnload,
+  useGameSessionLifecycle,
   useInteractiveBattleBeforeUnloadWarning,
 } from './GameSessionPage.lifecycle';
+
+const mockFinalize = jest.fn().mockResolvedValue(undefined);
+jest.mock('@/lib/combat/combatResolution', () => ({
+  finalize: (...args: unknown[]) => mockFinalize(...args),
+}));
+const mockPersistEncounter = jest.fn().mockResolvedValue({ ok: true });
+jest.mock('@/pages-modules/gameplay/games/persistEncounterFromSession', () => ({
+  persistEncounterFromSession: (...args: unknown[]) =>
+    mockPersistEncounter(...args),
+}));
 
 function makeSession(status: GameStatus = GameStatus.Active): IGameSession {
   return {
@@ -53,6 +66,7 @@ interface QuietBeforeUnloadCase {
 
 const quietBeforeUnloadCases: readonly QuietBeforeUnloadCase[] = [
   { label: 'demo route', routeId: 'demo' },
+  { label: 'sandbox route', routeId: 'sandbox' },
   { label: 'spectator mode', isSpectatorMode: true },
   { label: 'completed match', status: GameStatus.Completed },
   { label: 'no session', session: null },
@@ -124,6 +138,38 @@ describe('interactive battle beforeunload warning', () => {
         isSpectatorMode: overrides.isSpectatorMode ?? false,
       }),
     ).toBe(false);
+  });
+});
+
+describe('a finished battle that is never saved', () => {
+  it('saves nothing and does not redirect on the sandbox route', async () => {
+    const replace = jest.fn();
+    const finished = makeSession(GameStatus.Completed);
+    const session = {
+      ...finished,
+      id: 'sandbox',
+      config: { ...finished.config, encounterId: 'encounter-1' },
+    };
+
+    renderHook(() =>
+      useGameSessionLifecycle({
+        router: { replace } as unknown as NextRouter,
+        routeId: 'sandbox',
+        matchId: null,
+        session,
+        interactiveSession: null,
+        isSpectatorMode: false,
+        isCompletedForRedirect: true,
+        isCampaignBound: false,
+        loadSession: jest.fn().mockResolvedValue(undefined),
+      }),
+    );
+    // The saves import their modules first, so give them a turn to run.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    expect(mockFinalize).not.toHaveBeenCalled();
+    expect(mockPersistEncounter).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
   });
 });
 

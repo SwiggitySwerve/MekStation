@@ -9,6 +9,7 @@ import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBa
 
 import {
   assertBattleOpeningMatches,
+  isPublishedBattleHistory,
   readBattleOpening,
   prepareUnlinkedBattle,
 } from '../battleOpening';
@@ -287,4 +288,19 @@ describe('unlinked battle recording', () => {
       ).toThrow();
     },
   );
+});
+
+it('never publishes the sandbox battle, by match id or by event', () => {
+  const match = startGame(
+    createGameSession(prepareUnlinkedBattle(config, config.seed), []),
+    GameSide.Player,
+  );
+  const sandbox = match.events.map((event) => ({
+    ...event,
+    gameId: 'sandbox',
+  }));
+  expect(isPublishedBattleHistory(match.id, match.events)).toBe(true);
+  expect(isPublishedBattleHistory('sandbox', sandbox)).toBe(false);
+  expect(isPublishedBattleHistory(match.id, [match.events[1]])).toBe(true);
+  expect(isPublishedBattleHistory(match.id, [sandbox[1]])).toBe(false);
 });
