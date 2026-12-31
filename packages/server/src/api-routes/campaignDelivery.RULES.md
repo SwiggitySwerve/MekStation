@@ -48,8 +48,16 @@ If the log is damaged or has orders but the save names
 no position, keep the first copy separate. Neither history can replace
 the other safely, so close the room in the same turn, with the reason, before
 an order can follow. Do not mark it as ended: reopening is refused as above.
-Every answer about such a row says that it has no shared log, and the host's
-page then puts nothing from that room on the campaign, however late it arrives.
+The save that decides this says so in its answer
+(`X-Campaign-Apart-From-Log`), without reading the log again after the commit.
+A read, a repeated save or a stale one says it of the stored row, by the same
+check that refuses to open the room, to whoever may save the campaign. The
+host's page then puts nothing from that room on the campaign, however late it
+arrives.
+
+`X-Campaign-Without-Log` only says that a campaign can still get a log. An old
+room that reopens adds one, so an answer from just before can arrive after the
+page connected. It never keeps the room off the campaign.
 
 A local source window may follow the campaign it can save. During a live match only the verified host may do so. Check the same live entry and any recorded GM seat again before answering a wait. A door guest, a replica and an enrolled solo workspace receive no ordinary write proof or change notice.
 

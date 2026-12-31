@@ -69,7 +69,7 @@ import { withReadableLogs } from '@/lib/campaign/persistence/waitingLogs';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
 import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
-import { NO_SHARED_LOG_HEADER } from '@/types/campaign/CampaignBackup';
+import { APART_FROM_LOG_HEADER } from '@/types/campaign/CampaignBackup';
 import { CAMPAIGN_DAMAGED_HEADER } from '@/types/campaign/CampaignRepair';
 import { Money } from '@/types/campaign/Money';
 import { sha256Sync, toCanonicalJson } from '@/utils/events/hashUtils';
@@ -618,24 +618,6 @@ function writeCachedCampaignKey(
   store?.getState().setCachedCampaignKey?.(campaignCacheKeyOf(record));
 }
 
-/** A row beside a log it could not join takes nothing more from its room. */
-function noteCampaignLog(
-  { campaignId }: SerializedCampaign,
-  response: Pick<Response, 'headers'>,
-): void {
-  if (response.headers?.get?.(NO_SHARED_LOG_HEADER))
-    keepCampaignHostApart(campaignId);
-}
-
-/** What the answer a record came with says about the campaign on the server. */
-function noteCampaignAnswer(
-  record: SerializedCampaign,
-  response: Pick<Response, 'headers'>,
-): void {
-  noteCampaignLog(record, response);
-  noteCampaignChangesSupport(record, response);
-}
-
 /** The unsaved-edit marker the persisted copy carries, or `null`. */
 function readPendingWrite(): IPendingWrite | null {
   const store = getCampaignStoreForRoster();
@@ -1161,8 +1143,7 @@ async function putLiveCampaign(
     },
   );
   if (result.kind === 'answer') return result.answer;
-  noteCampaignLog(result.record, result.response);
-  if (result.kind === 'receipt') noteLogHead(campaignId, result.response);
+  noteLogOfAnswer(campaignId, result.response);
   return {
     status: 'saved',
     record: result.record,
@@ -1178,8 +1159,7 @@ async function readCampaignSaveAnswer(
   writeId: string | undefined,
 ): Promise<SaveAttemptResult> {
   // Also on a conflict: the row can be an earlier save whose answer was lost.
-  noteCampaignLog(sent.envelope, response);
-  noteLogHead(sent.envelope.campaignId, response);
+  noteLogOfAnswer(sent.envelope.campaignId, response);
   if (response.status === 409) {
     const body: unknown = await response.json();
     const blocked = readBlockedSave(body);
@@ -1227,8 +1207,14 @@ async function readCampaignSaveAnswer(
   }
 }
 
-/** Room state from before this answer is not newer than its record. */
-function noteLogHead(campaignId: string, response: Response): void {
+/**
+ * What an answer with the saved row says about the log of its room. A row that
+ * stands beside the log takes nothing more from it. Otherwise room state from
+ * before this answer is not newer than its record.
+ */
+function noteLogOfAnswer(campaignId: string, response: Response): void {
+  if (response.headers?.get?.(APART_FROM_LOG_HEADER))
+    keepCampaignHostApart(campaignId);
   const head = response.headers?.get?.(CAMPAIGN_LOG_HEAD_HEADER);
   if (head) noteCampaignLogHead(campaignId, Number(head));
 }
@@ -1255,7 +1241,7 @@ export async function fetchCampaignRecord(
     },
     signal,
   });
-  noteLogHead(id, response);
+  noteLogOfAnswer(id, response);
   return response;
 }
 
@@ -2337,7 +2323,7 @@ async function runLoad(
       if (!current()) return false;
       writeCachedCampaignKey(migrated);
       if (!current()) return false;
-      noteCampaignAnswer(migrated, response);
+      noteCampaignChangesSupport(migrated, response);
       dispatchSaveEvent(set, {
         type: 'pending-write-adopted',
         campaignId: id,
@@ -2458,7 +2444,7 @@ async function runLoad(
     // A commit refresh that read the row this client already holds (a
     // snapshot-authority row, which a co-op command does not move)
     // adopted nothing, so a fold the row lacks is still unsaved (2.3.61).
-    noteCampaignAnswer(migrated, response);
+    noteCampaignChangesSupport(migrated, response);
     rowsOfLoaded.set(loadedCampaign, serverCampaign);
     dispatchSaveEvent(set, {
       type: 'record-loaded',

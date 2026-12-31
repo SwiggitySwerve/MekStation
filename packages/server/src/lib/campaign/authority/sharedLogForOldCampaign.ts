@@ -100,6 +100,28 @@ const NOT_OPENED = {
     'Co-op paused. Check whether a unit belongs to two of your forces. Your save is unchanged.',
 } as const;
 
+/** A log without a marker that no save goes on from: none says what it has. */
+const isUnsettled = (
+  log: ReturnType<typeof readLogWithoutMarker>,
+): log is 'orders' | 'damaged' => log === 'orders' || log === 'damaged';
+
+/**
+ * Whether the saved row stands beside a log it cannot join. `requireSharedLog`
+ * opens no room for it, now or later. Nor does it open one while the log cannot
+ * be read, so that counts too, and never fails the answer that says it.
+ */
+export function standsApartFromLog(
+  db: Database.Database,
+  record: SerializedCampaign,
+): boolean {
+  if (!lacksSharedLog(db, record)) return false;
+  try {
+    return isUnsettled(readLogWithoutMarker(db, record.campaignId));
+  } catch {
+    return true;
+  }
+}
+
 /**
  * Why a campaign without a marker cannot go on from its log beside a save that
  * does not say what it includes. Throws when the log could not be read.
@@ -188,7 +210,7 @@ async function tryAddSharedLog(
   if (!isOpen()) return null;
   // Without a marker no save says which orders of its log it includes.
   const log = readLogWithoutMarker(db, campaignId);
-  if (log === 'orders' || log === 'damaged') return log;
+  if (isUnsettled(log)) return log;
 
   const save = campaignSaveNow(db, campaignId);
   const before = isOpen();

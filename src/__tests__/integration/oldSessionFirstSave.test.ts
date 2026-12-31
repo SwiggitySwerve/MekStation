@@ -54,7 +54,10 @@ import {
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import campaignHandler from '@/pages/api/campaigns/[id]';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
-import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import {
+  readCampaign,
+  saveCampaign,
+} from '@/services/campaignPersistence/CampaignPersistenceService';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -71,7 +74,10 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
-import { NO_SHARED_LOG_HEADER } from '@/types/campaign/CampaignBackup';
+import {
+  APART_FROM_LOG_HEADER,
+  NO_SHARED_LOG_HEADER,
+} from '@/types/campaign/CampaignBackup';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import {
   UnitMarketRarity,
@@ -1366,6 +1372,92 @@ describe('the first save of an old co-op session', () => {
       });
     });
 
+    describe('whose saved row gets its log when the room reopens', () => {
+      /** A row saved before campaigns had a log, on a page that read it. */
+      async function openOldRow() {
+        answer = busy;
+        const first = openDocument();
+        await first.saves().loadCampaign(id);
+        await first.saves().saveCampaign();
+        const [, init] = jest
+          .mocked(fetch)
+          .mock.calls.find(([, options]) => options?.method === 'PUT')!;
+        const { envelope } = JSON.parse(String(init!.body));
+        expect(saveCampaign(envelope, 0).kind).toBe('ok');
+        answer = (_method, send) => send();
+        const page = first.reload();
+        expect(await page.saves().loadCampaign(id)).toBe(true);
+        await settled();
+        return page;
+      }
+
+      /** The page has the row that the order rewrote, and nothing on its way. */
+      const caughtUpPage = (page: Page) =>
+        waitFor(() => {
+          expect(page.saves().baseVersion).toBe(row().version);
+          expect(page.saves().saveState).not.toBe('saving');
+        });
+
+      it.each([
+        ['read', 'before'],
+        ['read', 'after'],
+        ['save', 'before'],
+        ['save', 'after'],
+      ])(
+        'goes on with the room when a %s from before arrives %s the page connects',
+        async (what, arrives) => {
+          const opened = await openOldRow();
+          const page = what === 'read' ? opened.reload() : opened;
+          let letThrough = () => {};
+          const gate = new Promise<void>((done) => (letThrough = done));
+          const answers: Response[] = [];
+          answer = async (_method, send) => {
+            const answered = await send();
+            answers.push(answered);
+            await gate;
+            return answered;
+          };
+          if (arrives === 'before') letThrough();
+          const asked =
+            what === 'read'
+              ? page.saves().loadCampaign(id)
+              : page.saves().saveCampaign();
+          await settled();
+          expect(readCampaignMigrationMarker(id).kind).toBe('not_found');
+          const wire = await page.connect();
+          const player = await connect(guest, 'guest');
+          expect(readCampaignMigrationMarker(id).kind).toBe('ok');
+          letThrough();
+          await asked;
+          await settled();
+          expect(answers).toHaveLength(1);
+          const { headers } = answers[0];
+          expect(headers.get(APART_FROM_LOG_HEADER)).toBeNull();
+          expect(headers.get(NO_SHARED_LOG_HEADER)).toBe(
+            what === 'read' ? '1' : null,
+          );
+
+          // The room alone brings the order: no request is answered meanwhile.
+          let answerAgain = () => {};
+          const quiet = new Promise<void>((done) => (answerAgain = done));
+          answer = async (_method, send) => {
+            await quiet;
+            return send();
+          };
+          await guestSpends(wire, player)();
+          expect(page.balance()).toBe(START - SPENT);
+          answerAgain();
+          await caughtUpPage(page);
+          await expectPaid(page, SPENT, 0);
+          sent.length = 0;
+          expect(await page.buy()).toEqual({ applied: true });
+          expect(sent[0][0]).toBeGreaterThan(0);
+          await expectPaid(page, SPENT, 1);
+          expect([wire.closes, player.closes]).toEqual([[], []]);
+        },
+      );
+    });
+
     describe('whose first save cannot join the log', () => {
       const PAUSED = {
         code: 'MATCH_QUARANTINED',
@@ -1610,7 +1702,7 @@ describe('the first save of an old co-op session', () => {
         ] as const) {
           const again = await route(url, { ...init, headers });
           expect(again.status).toBe(status);
-          expect(again.headers.get(NO_SHARED_LOG_HEADER)).toBe('1');
+          expect(again.headers.get(APART_FROM_LOG_HEADER)).toBe('1');
         }
         expect(row()).toMatchObject({
           version: 1,
@@ -1648,7 +1740,7 @@ describe('the first save of an old co-op session', () => {
           kind: 'conflict',
           current: { body: { finances: { balance: START - PRICE } } },
         });
-        expect(stale.headers.get(NO_SHARED_LOG_HEADER)).toBeNull();
+        expect(stale.headers.get(APART_FROM_LOG_HEADER)).toBeNull();
         await guestSpends(wire, player)();
         // The order also rewrote the row, which the page then reads.
         await waitFor(() => {

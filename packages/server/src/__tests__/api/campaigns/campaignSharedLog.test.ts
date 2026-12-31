@@ -25,7 +25,10 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { getPilotRepository, getPilotService } from '@/services/pilots';
-import { NO_SHARED_LOG_HEADER } from '@/types/campaign/CampaignBackup';
+import {
+  APART_FROM_LOG_HEADER,
+  NO_SHARED_LOG_HEADER,
+} from '@/types/campaign/CampaignBackup';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { PilotType } from '@/types/pilot';
@@ -182,6 +185,10 @@ it('backs the campaign up, adds one log and changes nothing else', async () => {
   expect(marker()).toBe('not_found');
   const opened = await call(idHandler, 'GET');
   expect(opened.headers).toHaveProperty(NO_SHARED_LOG_HEADER.toLowerCase());
+  // It can still get one, so no page may keep the room off it.
+  expect(opened.headers).not.toHaveProperty(
+    APART_FROM_LOG_HEADER.toLowerCase(),
+  );
 
   const answer = await add();
   expect(answer.status).toBe(200);

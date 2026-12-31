@@ -21,6 +21,7 @@ import {
   _resetCampaignHostRegistry,
   getCampaignHostRegistry,
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { DOOR_GUEST_HEADER } from '@/lib/server/homeDoorCampaign';
 import idHandler from '@/pages/api/campaigns/[id]';
 import adoptHandler from '@/pages/api/campaigns/[id]/adopt';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
@@ -30,6 +31,10 @@ import {
   readCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import {
+  APART_FROM_LOG_HEADER,
+  NO_SHARED_LOG_HEADER,
+} from '@/types/campaign/CampaignBackup';
 
 import {
   bearerOf,
@@ -384,6 +389,106 @@ describe('creating a campaign whose log has no marker', () => {
     });
     expect(history()).toEqual(before);
     expect(getCampaignHostRegistry().liveEntryFor(ID)).toBeNull();
+  });
+
+  /** The status, and whether the answer says the save stands beside the log. */
+  async function tell(
+    method: 'GET' | 'PUT',
+    headers: Record<string, string>,
+    envelope = copyAt(99_000),
+  ) {
+    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+      method,
+      query: { id: ID },
+      headers,
+      ...(method === 'PUT' && {
+        body: { envelope, baseVersion: 0 } as unknown as Body,
+      }),
+    });
+    await idHandler(req, res);
+    return {
+      status: res._getStatusCode(),
+      isApart: res.getHeader(APART_FROM_LOG_HEADER),
+      lacksLog: res.getHeader(NO_SHARED_LOG_HEADER),
+    };
+  }
+  const saveId = (last: number) => ({
+    [CAMPAIGN_WRITE_ID_HEADER]: `bdbc70f3-065a-4499-a479-54b5bd374b8${last}`,
+  });
+
+  it.each(['has orders', 'is damaged'])(
+    'says that the save stands beside a log that %s, to whoever may save',
+    async (log) => {
+      const { host, headers } = await hostWithoutRecord();
+      expect((await host.applyHostIntent(spend(1_000, 'first'))).ok).toBe(true);
+      if (log === 'is damaged')
+        db()
+          .prepare('UPDATE event_journal_stream_heads SET event_digest = ?')
+          .run('0'.repeat(64));
+      const apart = { isApart: '1', lacksLog: undefined };
+      const first = { ...headers, ...saveId(1) };
+      const copy = copyAt(99_000);
+      expect(await tell('PUT', first, copy)).toEqual({ status: 200, ...apart });
+      // The same save again, and another first save.
+      expect(await tell('PUT', first, copy)).toEqual({ status: 200, ...apart });
+      expect(await tell('PUT', saveId(2))).toEqual({ status: 409, ...apart });
+      expect(await tell('GET', {})).toEqual({
+        status: 200,
+        isApart: '1',
+        lacksLog: '1',
+      });
+      expect(await tell('GET', { [DOOR_GUEST_HEADER]: ID })).toEqual({
+        status: 200,
+        isApart: undefined,
+        lacksLog: undefined,
+      });
+      await expect(
+        getCampaignHostRegistry().register(
+          `match-${ID}`,
+          {
+            campaignId: ID,
+            hostPlayerId: 'gm',
+            roomCode: null,
+            state: host.getState(),
+          },
+          { rebuilt: true },
+        ),
+      ).rejects.toThrow(
+        log === 'is damaged' ? 'history is damaged' : 'missing earlier orders',
+      );
+    },
+  );
+
+  it('still says so when no log can be read after the save that decides it', async () => {
+    const { host, headers } = await hostWithoutRecord();
+    expect((await host.applyHostIntent(spend(1_000, 'first'))).ok).toBe(true);
+    const registry = getCampaignHostRegistry();
+    const { stopUnsettled } = registry;
+    const rename = (from: string, to: string) =>
+      db().exec(`ALTER TABLE ${from} RENAME TO ${to}`);
+    const stop = jest
+      .spyOn(registry, 'stopUnsettled')
+      .mockImplementation((...stopped) => {
+        stopUnsettled(...stopped);
+        rename('event_journal_events', 'away');
+      });
+    const copy = copyAt(99_000);
+    const first = { ...headers, ...saveId(1) };
+    expect(await tell('PUT', first, copy)).toMatchObject({
+      status: 200,
+      isApart: '1',
+    });
+    expect(stop).toHaveBeenCalledTimes(1);
+    stop.mockRestore();
+    rename('away', 'event_journal_events');
+    // No room opens on a log that cannot be read, and the save still does.
+    rename('event_journal_causations', 'away');
+    expect(await tell('GET', {})).toMatchObject({ status: 200, isApart: '1' });
+    expect(await tell('PUT', first, copy)).toMatchObject({
+      status: 200,
+      isApart: '1',
+    });
+    rename('away', 'event_journal_causations');
   });
 });
 

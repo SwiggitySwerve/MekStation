@@ -81,6 +81,7 @@ import {
 } from '@/lib/campaign/authority/newCampaignRules';
 import {
   lacksSharedLog,
+  standsApartFromLog,
   unsettledLogRefusal,
 } from '@/lib/campaign/authority/sharedLogForOldCampaign';
 import { shareCountedBattles } from '@/lib/campaign/battle/countedBattles';
@@ -121,7 +122,10 @@ import {
   SavedTrainingError,
   trainSavedPilots,
 } from '@/services/pilots/trainSavedPilots';
-import { NO_SHARED_LOG_HEADER } from '@/types/campaign/CampaignBackup';
+import {
+  APART_FROM_LOG_HEADER,
+  NO_SHARED_LOG_HEADER,
+} from '@/types/campaign/CampaignBackup';
 import {
   CAMPAIGN_DAMAGED_CODE,
   CAMPAIGN_DAMAGED_HEADER,
@@ -396,6 +400,16 @@ async function answerAsWriter(
   answer();
 }
 
+/**
+ * Tell whoever may save the campaign that this row stands beside its log, so
+ * that the page puts nothing it heard of the room on it. For a row stored
+ * before: the save that decides it says so by itself.
+ */
+function sayApart(res: NextApiResponse, record: SerializedCampaign): void {
+  if (standsApartFromLog(getSQLiteService().getDatabase(), record))
+    res.setHeader(APART_FROM_LOG_HEADER, '1');
+}
+
 export default acceptPackedBody(CAMPAIGN_SAVE_BODY_LIMIT, handler);
 
 type ItemResponse = NextApiResponse<
@@ -513,9 +527,10 @@ async function answer(
       if (!damage && !isDoorGuest(req)) {
         const live = getCampaignHostRegistry().liveEntryFor(id);
         if (!(await deliveryRefusal(req, live)))
-          await answerAsWriter(res, id, live, () =>
-            offerCampaignDelivery(req, res, result.record),
-          );
+          await answerAsWriter(res, id, live, () => {
+            offerCampaignDelivery(req, res, result.record);
+            sayApart(res, result.record);
+          });
       }
       res.status(200).json(recordFor(req, result.record));
       return;
@@ -597,12 +612,6 @@ async function answer(
         return;
       }
       const db = getSQLiteService().getDatabase();
-      // The page may not put what a room shared on a row that stands beside
-      // the log, however it learns that the row was stored.
-      const tellLog = (record: SerializedCampaign): void => {
-        if (lacksSharedLog(db, record))
-          res.setHeader(NO_SHARED_LOG_HEADER, '1');
-      };
       // A retry is already an accepted change. Do not run a second order,
       // training or day check against the state that change produced.
       const answerFromStored = (
@@ -615,14 +624,14 @@ async function answer(
         }
         if (write && version !== undefined) {
           if (version === current.version) {
-            tellLog(current);
+            sayApart(res, current);
             offerCampaignDelivery(req, res, current, write);
             res.status(200).json(current);
             return;
           }
           acknowledgeCampaignWrite(res, write.id, version);
         }
-        tellLog(current);
+        sayApart(res, current);
         // A later edit is still a stale result, even with proof of this write.
         res.status(409).json({
           kind: 'conflict',
@@ -873,6 +882,8 @@ async function answer(
           const refusal = unsettledLogRefusal(id);
           const apart = saveWithTraining();
           if (apart.kind === 'ok') {
+            // From the decision itself: a read now could fail a stored save.
+            res.setHeader(APART_FROM_LOG_HEADER, '1');
             getCampaignHostRegistry().stopUnsettled(live.matchId, refusal);
             host = null;
           }
@@ -963,7 +974,6 @@ async function answer(
           await announceDayWithoutLog(live, base, body.envelope.body);
         if (live !== null && stored.kind === 'ok')
           announceForceDetails(live, stored.record.body, result.record.body);
-        tellLog(result.record);
         await answerAsWriter(res, id, host, () =>
           offerCampaignDelivery(req, res, result.record, write),
         );
