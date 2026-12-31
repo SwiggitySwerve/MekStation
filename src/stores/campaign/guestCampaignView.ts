@@ -3,6 +3,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { replacesCampaignHistory } from '@/lib/campaign/coop/campaignAuthoritativeFold';
 import { projectForceCommand } from '@/lib/campaign/coop/campaignAuthoritativeState';
 import {
   campaignEventFromMessage,
@@ -116,10 +117,12 @@ export function bindGuestCampaignViews(
     if (!transport.campaignId || !sameGuest(transport)) return false;
     const showing = showingGuest(transport);
     const mirror = useCampaignMirrorStore.getState();
-    // While another campaign is open, only the existing seat's own mirror
-    // may advance. The saved campaign must be re-read before it is shown.
+    // While another campaign is open, only this seat's own mirror may advance,
+    // and only the opening of a verified connection may start it. The saved
+    // campaign must be re-read before it is shown.
     if (
       !showing &&
+      !isGuestOpeningSnapshot(message) &&
       (mirror.localPeerId !== transport.playerId ||
         mirror.campaign?.campaignId !== transport.campaignId)
     )
@@ -181,14 +184,25 @@ export function applyGuestCampaignMessage(
         playerId,
       );
     }
-    const folded = mirror.applySnapshot(event, isGuestOpeningSnapshot(message));
+    const opening = isGuestOpeningSnapshot(message);
+    const folded = mirror.applySnapshot(event, opening);
     if (!folded?.state) return false;
     if (mirrorOnly) return true;
     if (!campaign) return false;
     projectStateOntoCampaignStore(store, campaignId, folded.state);
+    // When a verified opening replaces history, refresh fields held only in
+    // the saved record before confirming the new view.
+    const rewritten =
+      opening &&
+      mirror.campaign?.campaignId === campaignId &&
+      replacesCampaignHistory(
+        { state: mirror.campaign, lastSequence: mirror.lastSequence },
+        folded,
+      );
     if (
       tagged &&
       (needsRecord ||
+        rewritten ||
         event.sequence >= 0 ||
         guestForcesDiffer(campaign.forces, folded.state))
     ) {

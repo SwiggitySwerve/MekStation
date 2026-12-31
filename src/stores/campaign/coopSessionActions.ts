@@ -180,7 +180,10 @@ export async function leaveEndedCoopSession(matchId: string): Promise<void> {
   getActiveCampaignSyncTransport(matchId)?.close();
   clearCoopCampaignToken(matchId);
   if (session?.mode === 'guest') {
-    useCampaignMirrorStore.getState().reset();
+    // The tab's one mirror may by now be that of another campaign it follows.
+    const mirror = useCampaignMirrorStore.getState();
+    if (mirror.campaign?.campaignId === store.getState().campaign?.id)
+      mirror.reset();
     clearLiveCampaign();
     return;
   }

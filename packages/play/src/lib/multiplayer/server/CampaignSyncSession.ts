@@ -465,8 +465,19 @@ export class CampaignSyncSession {
     return through;
   }
 
+  /**
+   * One window with nothing left to install proves its player current for all
+   * that was handed out, withheld events included. What another window was
+   * sent and never confirmed does not count against that.
+   */
   noteGuestViewApplied(participantId: string, revision: number): void {
-    if (revision >= 0)
+    const entry = this.retained.get(participantId);
+    if (entry && this.pendingGuestApplication(participantId) === undefined)
+      this.retained.set(participantId, {
+        ...entry,
+        acknowledged: entry.delivered,
+      });
+    else if (revision >= 0)
       this.noteParticipantAcknowledged(participantId, revision);
     // The last outstanding read may have no revision of its own.
     this.progressionAckWait.notify();
@@ -496,6 +507,8 @@ export class CampaignSyncSession {
    * rather than the session baseline. Legacy guests count as hydrated on
    * delivery. A guest negotiating application receipts keeps any proved
    * position until this window has actually installed its opening view.
+   * While another window is live, its own feed moves the position: the log
+   * can already hold an event that window has still to hear about.
    * The GM never waits on the authority's own connection.
    */
   retainHydratedParticipant = (
@@ -507,6 +520,7 @@ export class CampaignSyncSession {
     const previous = waitForApplication
       ? this.retained.get(participantId)
       : undefined;
+    if (previous && this.isParticipantAttached(participantId)) return;
     this.retained.set(participantId, {
       acknowledged: waitForApplication
         ? (previous?.acknowledged ?? -1)

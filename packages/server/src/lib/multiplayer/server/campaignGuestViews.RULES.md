@@ -15,11 +15,18 @@ existing numeric acknowledgements.
 - The client advances its resume position after the mirror and any required
   saved-record read succeed. A join snapshot carries the actual revision even
   when its wire sequence is -1. Only the authenticated opening can repair an
-  equal-revision disagreement.
+  equal-revision disagreement or go back to a lower revision, as after a
+  restored save. It moves the resume position back too, and a tab that showed
+  the replaced history reads the saved record again. No later frame, and no
+  frame of a replaced socket, can go back.
 - Day advance and scenario launch require one current connection for each
-  required player using this protocol. Other windows retry independently. A
-  remaining window needs its own proof if the current one closes. The existing
-  policy for absent participants still applies.
+  required player using this protocol. A window is current once it has
+  installed everything it was sent, whatever another window was handed. Other
+  windows retry independently. A remaining window needs its own proof if the
+  current one closes. The existing policy for absent participants still applies.
 - A tab keeps one guest mirror. While it shows a different campaign, only that
   mirror may advance. Refresh its saved record before showing it again. A new
-  shared campaign takes over only after the guest has joined successfully.
+  shared campaign takes over only after the guest has joined successfully: its
+  authenticated opening starts the mirror, also while hidden. The campaign on
+  screen and its unsaved edits stay as they are, and a page shows the mirror
+  only as the state of the mirror's own campaign.

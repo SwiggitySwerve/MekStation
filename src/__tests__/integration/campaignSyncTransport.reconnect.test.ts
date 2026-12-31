@@ -253,6 +253,35 @@ describe('campaign transport reconnect', () => {
     });
   });
 
+  it.each([
+    ['confirmed', { viewId: 'reset' }],
+    ['older-server', {}],
+  ])(
+    'rejoins from where a %s opening put the guest back, never from the history it replaced',
+    async (_name, tag) => {
+      const h = harness();
+      h.transport.installGuestViewApplier?.(() => true);
+      h.open();
+      h.inject({ ...snapshot(40), viewId: 'before' });
+      await jest.advanceTimersByTimeAsync(0);
+      const rejoin = () => {
+        h.drop();
+        jest.advanceTimersByTime(RECONNECT_MAX_MS);
+        h.open();
+        return h.sent()[0].lastSeq;
+      };
+      expect(rejoin()).toBe(40);
+      h.inject({ ...snapshot(0), ...tag });
+      await jest.advanceTimersByTimeAsync(0);
+      // The replaced socket can still deliver what it had on the way.
+      h.sockets[0].onmessage?.({ data: JSON.stringify(dayEvent(41)) });
+      expect(rejoin()).toBe(0);
+      h.inject({ ...dayEvent(3), viewId: 'after' });
+      await jest.advanceTimersByTimeAsync(0);
+      expect(rejoin()).toBe(3);
+    },
+  );
+
   it('keeps a join baseline pending for the guest page and never confirms after revocation', async () => {
     const h = harness();
     h.open();

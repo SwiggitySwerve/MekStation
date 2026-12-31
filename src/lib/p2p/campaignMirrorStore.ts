@@ -111,8 +111,8 @@ export const useCampaignMirrorStore = create<CampaignMirrorStore>()((set) => ({
       // The adoption rules live in `campaignAuthoritativeFold` so the
       // GM/host surface folds its own stream through the SAME reducer
       // (design D9), not a second copy that can drift from this one.
-      // A fresh authenticated join may repair the same revision. Older
-      // snapshots still fail the shared fold's ordering check.
+      // Only a fresh authenticated join may repair the same revision or go
+      // back to an earlier one.
       const next = foldCampaignSnapshot(
         { state: state.campaign, lastSequence: state.lastSequence },
         snapshot,

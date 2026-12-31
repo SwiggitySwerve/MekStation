@@ -41,6 +41,19 @@ export const EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD: ICampaignAuthoritativeFold = {
   lastSequence: -1,
 };
 
+/** A snapshot that would undo or change a revision already installed. */
+export function replacesCampaignHistory(
+  current: ICampaignAuthoritativeFold,
+  next: ICampaignAuthoritativeFold,
+): boolean {
+  return (
+    current.state !== null &&
+    (next.lastSequence < current.lastSequence ||
+      (next.lastSequence === current.lastSequence &&
+        JSON.stringify(current.state) !== JSON.stringify(next.state)))
+  );
+}
+
 /**
  * Adopt a `CampaignSnapshotPublished` baseline. The snapshot REPLACES
  * whatever state the fold held, so it is also the large-gap resync path.
@@ -51,8 +64,9 @@ export const EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD: ICampaignAuthoritativeFold = {
  *
  * Returns `null` when the frame is not an adoptable baseline: wrong type,
  * unparseable, older than what is held, or a same-revision snapshot that
- * disagrees with the held state, unless `repairs` says it is the opening of
- * a freshly verified connection.
+ * disagrees with the held state. `repairs` says it is the opening of a
+ * freshly verified connection: that is where the source stands now, also
+ * when its history was restored to an earlier revision.
  */
 export function foldCampaignSnapshot(
   fold: ICampaignAuthoritativeFold,
@@ -71,19 +85,11 @@ export function foldCampaignSnapshot(
   if (!parsed.ok) {
     return null;
   }
-  const adopted = snapshot.payload.revision ?? snapshot.sequence;
-  if (fold.state !== null && adopted < fold.lastSequence) {
-    return null;
-  }
-  if (
-    !repairs &&
-    fold.state !== null &&
-    adopted === fold.lastSequence &&
-    JSON.stringify(fold.state) !== JSON.stringify(parsed.snapshot.state)
-  ) {
-    return null;
-  }
-  return { state: parsed.snapshot.state, lastSequence: adopted };
+  const next = {
+    state: parsed.snapshot.state,
+    lastSequence: snapshot.payload.revision ?? snapshot.sequence,
+  };
+  return !repairs && replacesCampaignHistory(fold, next) ? null : next;
 }
 
 /**

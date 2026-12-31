@@ -130,8 +130,8 @@ export interface IConnectStoredCampaignSyncOptions {
   readonly socketFactory?: CampaignSyncSocketFactory;
 }
 
-// Only the first full baseline on an authenticated socket can repair
-// divergent cached state at the same revision.
+// Only the first full baseline on an authenticated socket can replace a mirror
+// that is as far as it or further, or start one while the guest is elsewhere.
 const guestOpenings = new WeakSet<IServerMessage>();
 let joinedGuest: ICampaignSyncTransport | undefined;
 
@@ -180,6 +180,18 @@ export function connectCampaignSyncTransport(
   let lastSeq = options.lastSeq ?? -1;
   // Where a rejoin resumes: `lastSeq`, or a baseline's revision if higher.
   let resumeAfter = lastSeq;
+  // A verified opening says where the source stands. Its history may have gone
+  // back, and a cursor left past it would skip what is committed there next.
+  const advanceResume = (message: IServerMessage): void => {
+    const baseline = baselineRevision(message);
+    resumeAfter = isGuestOpeningSnapshot(message)
+      ? baseline
+      : Math.max(
+          resumeAfter,
+          campaignEventFromMessage(message)?.sequence ?? -1,
+          baseline,
+        );
+  };
   let installed: (() => number) | undefined;
   let closed = false;
   let reconnecting = false;
@@ -383,11 +395,7 @@ export function connectCampaignSyncTransport(
             (view, repeated) => {
               // Only the frame installed by the consumer can advance a rejoin.
               if (!repeated) {
-                resumeAfter = Math.max(
-                  resumeAfter,
-                  campaignEventFromMessage(view)?.sequence ?? -1,
-                  baselineRevision(view),
-                );
+                advanceResume(view);
                 lastSeq = resumeAfter;
               }
               if (view.viewId)
@@ -516,11 +524,7 @@ export function connectCampaignSyncTransport(
           return;
       } else {
         // Older servers do not wait for application receipts.
-        resumeAfter = Math.max(
-          resumeAfter,
-          event?.sequence ?? -1,
-          baselineRevision(message),
-        );
+        advanceResume(message);
       }
       if (event) {
         if (!('viewId' in message && message.viewId))

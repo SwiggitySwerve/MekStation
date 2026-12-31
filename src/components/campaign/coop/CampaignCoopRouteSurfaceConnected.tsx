@@ -398,7 +398,9 @@ export function CampaignCoopRouteSurfaceConnected({
     if (campaign?.coopSession?.mode !== 'guest') return undefined;
     return guestMirrorSummaryOf({
       accessEnded,
-      mirrorCampaign,
+      // The tab's one mirror may be that of a campaign it is not showing.
+      mirrorCampaign:
+        mirrorCampaign?.campaignId === campaignId ? mirrorCampaign : null,
       reconnecting,
       gmAway,
       hasToken: readCoopCampaignToken(matchId) !== null,
@@ -406,6 +408,7 @@ export function CampaignCoopRouteSurfaceConnected({
   }, [
     accessEnded,
     campaign?.coopSession?.mode,
+    campaignId,
     gmAway,
     matchId,
     mirrorCampaign,

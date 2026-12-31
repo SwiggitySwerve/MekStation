@@ -55,15 +55,24 @@ describe('the fold each apply returns', () => {
     expect(store.applyEvent(dayEvent(75, 9))?.lastSequence).toBe(75);
   });
 
-  it('replaces a different state of the same revision only for a verified opening, never by an older one', () => {
-    const store = useCampaignMirrorStore.getState();
-    store.applySnapshot(snapshotEvent(-1, 20, 5));
-    expect(store.applySnapshot(snapshotEvent(-1, 30, 5))).toBeNull();
-    expect(store.applySnapshot(snapshotEvent(-1, 30, 4), true)).toBeNull();
-    expect(
-      store.applySnapshot(snapshotEvent(-1, 30, 5), true)?.state?.balance,
-    ).toBe(30);
-  });
+  it.each([5, 4, 0])(
+    'replaces a mirror at revision 5 with revision %i only for a verified opening of the same campaign',
+    (revision) => {
+      const store = useCampaignMirrorStore.getState();
+      store.applySnapshot(snapshotEvent(-1, 20, 5));
+      const opening = snapshotEvent(-1, 30, revision);
+      expect(store.applySnapshot(opening)).toBeNull();
+      expect(
+        store.applySnapshot({ ...opening, campaignId: 'foreign' }, true),
+      ).toBeNull();
+      expect(store.applySnapshot(opening, true)).toMatchObject({
+        state: { balance: 30 },
+        lastSequence: revision,
+      });
+      expect(store.applyEvent(dayEvent(revision, 9))).toBeNull();
+      expect(store.applyEvent(dayEvent(revision + 1, 9))?.state?.day).toBe(9);
+    },
+  );
 
   it('returns the installed shared fold, including a visible no-op', () => {
     const store = useCampaignMirrorStore.getState();

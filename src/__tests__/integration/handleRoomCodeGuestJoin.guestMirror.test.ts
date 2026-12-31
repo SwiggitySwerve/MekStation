@@ -39,6 +39,7 @@ import {
   resetCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { createCampaign } from '@/types/campaign/Campaign';
+import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 
 describe('room-code guest grant path', () => {
@@ -196,6 +197,101 @@ describe('room-code guest grant path', () => {
       window.sessionStorage.clear();
     }
   });
+
+  it.each([
+    ['an empty mirror behind another campaign', false, null],
+    ['the mirror of another campaign, hidden', false, 'visited'],
+    ['a mirror ahead of a restored source', true, CAMPAIGN_ID],
+    ['a hidden mirror ahead of a restored source', false, CAMPAIGN_ID],
+  ])(
+    'lets the campaign go on once a guest opens over %s',
+    async (_name, showing, held) => {
+      const { loadCampaign } = useCampaignPersistenceStore.getState();
+      const store = useCampaignStore();
+      store.getState().switchCampaign(
+        showing
+          ? {
+              ...createCampaign('Guest', 'mercenary'),
+              id: CAMPAIGN_ID,
+              coopSession: createGuestCoopSession(MATCH_ID, ROOM_CODE),
+            }
+          : { ...createCampaign('Own', 'mercenary'), id: 'own' },
+      );
+      const shown = store.getState().campaign;
+      if (held) {
+        const mirror = useCampaignMirrorStore.getState();
+        mirror.beginMirror(
+          { hostPeerId: 'pid_host', guestPeerId: GUEST_ID },
+          GUEST_ID,
+        );
+        mirror.applySnapshot({
+          type: 'CampaignSnapshotPublished',
+          sequence: -1,
+          campaignId: held,
+          ts: '3025-01-01T00:00:00.000Z',
+          authorPlayerId: 'pid_host',
+          scope: 'campaign',
+          payload: { revision: 40, state: createEmptyCampaignState(held) },
+        });
+      }
+      const identity = {
+        matchId: MATCH_ID,
+        playerId: GUEST_ID,
+        wireToken: 'guest-wire',
+      };
+      storeCoopCampaignToken({ ...identity, displayName: 'Guest' });
+      const read = jest.fn().mockResolvedValue(true);
+      useCampaignPersistenceStore.setState({ loadCampaign: read });
+      jest.useFakeTimers();
+      const server = new MockWireSocket();
+      const client = mockCampaignSocket();
+      const send = server.send.bind(server);
+      server.send = (data) => {
+        send(data);
+        client.inject(JSON.parse(data));
+      };
+      client.send = (data) => server.inbound(data);
+      const transport = connectCampaignSyncTransport({
+        ...identity,
+        role: 'guest',
+        roomCode: ROOM_CODE,
+        expectedCampaignId: CAMPAIGN_ID,
+        socketFactory: () => client,
+      });
+      const release = bindGuestCampaignViews(transport);
+      try {
+        await bindGuest(server);
+        client.onopen?.({});
+        await jest.advanceTimersByTimeAsync(0);
+        const session = registry.get(MATCH_ID)!.syncSession;
+        expect(await session.evaluateScenarioLaunch()).toMatchObject({
+          ok: true,
+        });
+        await advanceDay('after-opening');
+        await jest.advanceTimersByTimeAsync(0);
+        expect(await session.evaluateScenarioLaunch()).toMatchObject({
+          ok: true,
+        });
+        expect(useCampaignMirrorStore.getState()).toMatchObject({
+          campaign: { campaignId: CAMPAIGN_ID, day: 1, balance: 1_000_000 },
+          lastSequence: 1,
+        });
+        if (showing) expect(read).toHaveBeenCalled();
+        else {
+          expect(read).not.toHaveBeenCalled();
+          expect(store.getState().campaign).toBe(shown);
+        }
+      } finally {
+        release();
+        transport.close();
+        server.close();
+        jest.useRealTimers();
+        useCampaignPersistenceStore.setState({ loadCampaign });
+        resetCampaignStore();
+        window.sessionStorage.clear();
+      }
+    },
+  );
 
   it('keeps the applied guest mirror equal to a fresh baseline', async () => {
     const entry = registry.get(MATCH_ID);

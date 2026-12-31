@@ -1,3 +1,4 @@
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { campaignNoticeHub } from '@/lib/multiplayer/server/campaignNotices';
 import { nowIso, type IServerMessage } from '@/types/multiplayer/Protocol';
 
@@ -98,6 +99,18 @@ async function advance(intentId: string) {
   expect(result.ok).toBe(true);
 }
 
+/** A fact only the game master may see. */
+const privateFact = () => ({
+  type: 'FundsChanged' as const,
+  campaignId,
+  ts: nowIso(),
+  authorPlayerId: 'pid_host',
+  scope: 'gm' as const,
+  payload: { delta: 0, balance: 0, reason: 'PRIVATE FACT' },
+});
+const mayLaunch = async () =>
+  (await entry().syncSession.evaluateScenarioLaunch()).ok;
+
 it('retries the lost first view in order even after an observation ACK or another window applied it', async () => {
   const slow = await join();
   const fast = await join();
@@ -155,16 +168,7 @@ it('coalesces later public force notices and stops retrying on revocation', asyn
 });
 
 it('retries only a resumed seat’s visible tail and releases it on close', async () => {
-  await entry().host._commitEventsForTests([
-    {
-      type: 'FundsChanged',
-      campaignId,
-      ts: nowIso(),
-      authorPlayerId: 'pid_host',
-      scope: 'gm',
-      payload: { delta: 0, balance: 0, reason: 'PRIVATE FACT' },
-    },
-  ]);
+  await entry().host._commitEventsForTests([privateFact()]);
   await advance('visible');
   const guest = await join(0);
   expect(framesOf(guest, 'CampaignEvent').map((m) => m.event.sequence)).toEqual(
@@ -258,6 +262,88 @@ it('requires one current socket per player, never transfers that proof to an unp
   await step();
   expect(await gate()).toBe(true);
 });
+
+it('counts a tab that installed everything it was sent, whatever a tab that never answers was handed', async () => {
+  const current = await join();
+  receipt(current, framesOf(current, 'CampaignSnapshot')[0]);
+  await step();
+  await advance('owed');
+  await entry().host._commitEventsForTests([privateFact()]);
+  const silent = await join();
+  expect(await mayLaunch()).toBe(false);
+  receipt(current, framesOf(current, 'CampaignEvent')[0]);
+  await step();
+  expect(await mayLaunch()).toBe(true);
+  silent.close();
+  expect(await mayLaunch()).toBe(true);
+  expect(JSON.stringify(current.sent)).not.toContain('PRIVATE FACT');
+});
+
+it('leaves a player behind who closed with a view still owed', async () => {
+  const guest = await join();
+  await advance('never-installed');
+  receipt(guest, framesOf(guest, 'CampaignSnapshot')[0]);
+  await step();
+  expect(framesOf(guest, 'CampaignEvent')).toHaveLength(1);
+  guest.close();
+  expect(await mayLaunch()).toBe(false);
+});
+
+it('counts a returning tab even if another opened on a later private revision while it was away', async () => {
+  const first = await join();
+  receipt(first, framesOf(first, 'CampaignSnapshot')[0]);
+  await step();
+  first.close();
+  await entry().host._commitEventsForTests([privateFact()]);
+  const silent = await join();
+  const returned = await join(0);
+  expect(await mayLaunch()).toBe(false);
+  receipt(returned, framesOf(returned, 'CampaignForcesChanged')[0]);
+  await step();
+  expect(await mayLaunch()).toBe(true);
+  returned.close();
+  expect(await mayLaunch()).toBe(false);
+  silent.close();
+  expect(await mayLaunch()).toBe(true);
+});
+
+it.each([
+  ['private', false],
+  ['visible', true],
+])(
+  'keeps the place of a proved tab when another joins between the commit and the news of a %s event',
+  async (_name, visible) => {
+    const current = await join();
+    receipt(current, framesOf(current, 'CampaignSnapshot')[0]);
+    await step();
+    const saving = Promise.withResolvers<void>();
+    const saved = entry().host.adoptSavedCheckpoint(async () => {
+      await appendCampaignEvent(
+        entry().host.getEventLog()['store'],
+        campaignId,
+        {
+          ...privateFact(),
+          sequence: 1,
+          scope: visible ? 'campaign' : 'gm',
+        },
+      );
+      await saving.promise;
+    });
+    await step();
+    const silent = await join();
+    expect(framesOf(silent, 'CampaignSnapshot')[0].event).toMatchObject({
+      payload: { revision: 1 },
+    });
+    expect(await mayLaunch()).toBe(false);
+    saving.resolve();
+    await saved;
+    expect(await mayLaunch()).toBe(!visible);
+    if (!visible) return;
+    receipt(current, framesOf(current, 'CampaignEvent')[0]);
+    await step();
+    expect(await mayLaunch()).toBe(true);
+  },
+);
 
 it('does not treat a large-gap baseline as applied while the saved record is missing', async () => {
   for (let day = 1; day <= 74; day++) await advance('day-' + day);
