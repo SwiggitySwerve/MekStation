@@ -8,6 +8,7 @@ import type { IBoard3D, IBoardHex3D } from './battleView3d.model';
 
 import { tabletopChannels } from '../tabletop/tabletopColor';
 import { tabletopDirectionForEdge } from '../tabletop/TabletopTile.model';
+import { isHardBlock } from '../tabletop/TabletopTile.surface';
 import { terrainInk } from '../tabletop/terrainInk';
 import { terrainLevel } from './battleView3d.model';
 import { pigment, wash } from './groundPigment';
@@ -87,6 +88,7 @@ function paintHex(
 ): void {
   const { surface, world } = hex;
   const local = pigments(hex);
+  const hard = isHardBlock(surface.kind, hex.terrain);
   const adjacent = hexNeighbors(hex.coordinate);
   const edges = adjacent.map((_, i) => {
     const cell = board.byKey.get(
@@ -97,6 +99,10 @@ function paintHex(
       step: cell ? terrainLevel(cell) - terrainLevel(hex) : 0,
       bank: !surface.water && cell?.surface.water,
       surf: hex.shores.includes(i),
+      // One material still evens out its own tone from hex to hex.
+      mixes:
+        cell?.surface.kind === surface.kind ||
+        !(hard || (cell && isHardBlock(cell.surface.kind, cell.terrain))),
     };
   });
   const { width, scale, data } = image;
@@ -123,7 +129,7 @@ function paintHex(
       let neighbour = local;
       if (distance < 0.35) {
         const edge = facing(dx, dz, slope >= Math.abs(dz));
-        const { colour, step, bank, surf } = edges[edge];
+        const { colour, step, bank, surf, mixes } = edges[edge];
         const reach = 0.21 + 0.08 * patch + 0.03 * grain;
         const fade = Math.max(0, 1 - distance / reach);
         if (surf) {
@@ -137,7 +143,7 @@ function paintHex(
           strength -= 0.39 * fade;
         } else if (step < 0) {
           strength += 0.24 * fade;
-        } else {
+        } else if (mixes) {
           neighbour = colour;
           blend = coverage(edge, distance, patch, grain);
         }

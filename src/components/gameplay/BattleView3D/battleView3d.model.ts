@@ -28,7 +28,12 @@ import {
   selectionTargetRingColor,
   tokenSideBodyColor,
 } from '../UnitToken/tokenVisuals';
-import { hexToWorld, type IBoard3D, type IWorldPoint } from './boardGeometry';
+import {
+  hexToWorld,
+  standingY,
+  type IBoard3D,
+  type IWorldPoint,
+} from './boardGeometry';
 
 export * from './boardGeometry';
 
@@ -164,7 +169,8 @@ const CONTACT_SCALE = 0.8;
 const CONTACT_NAME = 'Unknown contact';
 
 function baseYAt(board: IBoard3D, hex: IHexCoordinate): number {
-  return board.byKey.get(coordToKey(hex))?.topY ?? 0;
+  const cell = board.byKey.get(coordToKey(hex));
+  return cell ? standingY(cell) : 0;
 }
 
 /**

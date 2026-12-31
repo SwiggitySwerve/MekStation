@@ -82,6 +82,15 @@ export function renderedTop(hex: IBoardHex3D): number {
   );
 }
 
+/** Bridge paint above the rendered top. The deck carries the units. */
+export const BRIDGE_LIFT = { rail: 0.002, deck: 0.005, planks: 0.008 } as const;
+
+/** Where a unit's feet are drawn: on a bridge deck, else the hex top. Its
+ * shadow then clears the planks and stays below the movement tint. */
+export function standingY(hex: IBoardHex3D): number {
+  return hex.surface.bridge ? renderedTop(hex) + BRIDGE_LIFT.deck : hex.topY;
+}
+
 /** The ground pigment beneath the props, including elevation and local tone. */
 export function terrainColour(terrain: IHexTerrain | undefined): string {
   return tabletopSurfaceFor(terrain?.coordinate ?? { q: 0, r: 0 }, terrain)

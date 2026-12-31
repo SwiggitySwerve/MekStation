@@ -23,6 +23,7 @@ import {
   tabletopShoreEdges,
 } from '../tabletop/TabletopTile.model';
 import {
+  isHardBlock,
   surfaceKindFor,
   tabletopSurfaceFor,
   type TabletopSurfaceKind,
@@ -42,19 +43,6 @@ interface ITransition {
   readonly kind: TabletopSurfaceKind;
   readonly fill: string;
   readonly edges: number[];
-}
-
-/** Masonry ends in a clean line. Loose ground neither covers it nor
- * takes its colour. */
-function isHardBlock(
-  kind: TabletopSurfaceKind,
-  row: IHexTerrain | undefined,
-): boolean {
-  return (
-    kind === 'pavement' ||
-    kind === 'industrial' ||
-    hasFeature(row, TerrainType.Building)
-  );
 }
 
 function hasFeature(row: IHexTerrain | undefined, type: TerrainType): boolean {

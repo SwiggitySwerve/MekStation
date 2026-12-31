@@ -1,5 +1,9 @@
 /** @spec docs/features/playing-a-battle.md */
-import { TerrainType, type IHexTerrain } from '@/types/gameplay';
+import {
+  TerrainType,
+  type IHexTerrain,
+  type IUnitToken,
+} from '@/types/gameplay';
 
 import {
   BRIDGE,
@@ -9,9 +13,13 @@ import {
 import { BAND_TINT_LIFT } from '../bandGeometry';
 import {
   buildBoard3D,
+  buildTokens3D,
   hexToWorld,
+  LEVEL_HEIGHT,
+  renderedTop,
   WATER_HALF_HEIGHT,
 } from '../battleView3d.model';
+import { SCULPT_SHADOW_LIFT } from '../BattleView3D.sculptBatch';
 import { buildRoadGeometry } from '../roadGeometry';
 
 function road(q: number, r: number, elevation = 0): IHexTerrain {
@@ -98,6 +106,47 @@ describe('Orbit roads', () => {
       expect(Math.max(...axis(positions, 1))).toBeLessThan(
         WATER_HALF_HEIGHT + BAND_TINT_LIFT,
       );
+    }
+  });
+
+  it.each([
+    ['over water', [{ type: TerrainType.Water, level: 2 }]],
+    ['over dry land', []],
+  ])(
+    'stands a unit on the deck of a bridge %s, its shadow over the planks',
+    (_, under) => {
+      const bridge = {
+        ...road(0, 0, 1),
+        features: [...under, { type: TerrainType.Bridge, level: 1 }],
+      };
+      const board = buildBoard3D(1, [bridge]);
+      const heightOf = ({ color }: { color: string }) => {
+        const layer = buildRoadGeometry(board).find((l) => l.colour === color);
+        return Math.max(...axis(layer!.positions, 1));
+      };
+      const unit = { unitId: 'u1', position: bridge.coordinate, facing: 0 };
+      const [{ baseY }] = buildTokens3D([unit as IUnitToken], board);
+      expect(baseY).toBeCloseTo(heightOf(BRIDGE.deck), 9);
+      const shadow = baseY + SCULPT_SHADOW_LIFT;
+      expect(shadow).toBeGreaterThan(heightOf(BRIDGE.planks));
+      expect(shadow).toBeLessThan(
+        renderedTop(board.byKey.get('0,0')!) + BAND_TINT_LIFT,
+      );
+      // Rules height is unchanged; only the drawn footing moves.
+      expect(board.byKey.get('0,0')!.topY).toBeCloseTo(LEVEL_HEIGHT);
+    },
+  );
+
+  it('leaves a unit on the bed of open water and on the surface of a road', () => {
+    const lake = {
+      ...road(0, 0),
+      features: [{ type: TerrainType.Water, level: 1 }],
+    };
+    for (const cell of [lake, road(0, 0)]) {
+      const board = buildBoard3D(1, [cell]);
+      const unit = { unitId: 'u1', position: cell.coordinate, facing: 0 };
+      const [{ baseY }] = buildTokens3D([unit as IUnitToken], board);
+      expect(baseY).toBe(board.byKey.get('0,0')!.topY);
     }
   });
 });

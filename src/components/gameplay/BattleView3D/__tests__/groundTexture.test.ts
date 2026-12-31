@@ -119,6 +119,33 @@ describe('Orbit board texture', () => {
     );
   });
 
+  it.each([
+    ['pavement', TerrainType.Pavement, []],
+    ['industry', TerrainType.HeavyIndustrial, []],
+    [
+      'a building',
+      TerrainType.Sand,
+      [{ type: TerrainType.Building, level: 2 }],
+    ],
+  ] as const)('keeps the edge of %s crisp on both sides', (_, type, extra) => {
+    const building = { type: TerrainType.Building, level: 2 };
+    const ground = tile(0, 1, type);
+    const block = { ...ground, features: [...ground.features, ...extra] };
+    const snow = tile(0, 1, TerrainType.Snow);
+    const other = { ...snow, features: [...snow.features, building] };
+    const strip = (rows: IHexTerrain[], offset: number) => {
+      const image = paintGround(buildBoard3D(1, rows));
+      return Array.from({ length: 25 }, (_unused, i) =>
+        pixel(image, (i - 12) / 36, Math.sqrt(3) / 2 + offset),
+      );
+    };
+    // Neither side changes with the material across a clean edge.
+    expect(strip([block], -0.045)).toEqual(strip([other], -0.045));
+    expect(strip([block], 0.045)).toEqual(
+      strip([block, tile(0, 0, TerrainType.Snow)], 0.045),
+    );
+  });
+
   it('lets a natural boundary wander across the grid while leaving the cell interiors distinct', () => {
     const mixed = paintGround(buildBoard3D(1, [tile(0, 1, TerrainType.Snow)]));
     const bare = paintGround(buildBoard3D(1, []));

@@ -106,6 +106,20 @@ export function surfaceKindFor(features: readonly ITerrainFeature[]): Ground {
   };
 }
 
+/** Masonry ends in a clean line. Loose ground neither covers it nor
+ * takes its colour. */
+export function isHardBlock(
+  kind: TabletopSurfaceKind,
+  terrain: IHexTerrain | undefined,
+): boolean {
+  return (
+    kind === 'pavement' ||
+    kind === 'industrial' ||
+    (terrain?.features.some(({ type }) => type === TerrainType.Building) ??
+      false)
+  );
+}
+
 /**
  * Muted top surface of a tile. Raised ground lightens toward warm light,
  * sunken ground cools (the shared `reliefFor` wash), and a seeded tone

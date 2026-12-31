@@ -103,7 +103,7 @@ describe('buildBoard3D', () => {
     expect(crossing.topY).toBe(0);
     expect(
       buildTokens3D([token({ position: bridge.coordinate })], board)[0].baseY,
-    ).toBe(0);
+    ).toBeGreaterThan(crossing.topY);
     expect(board.byKey.get('-1,1')!.links).toEqual([]);
     expect(board.byKey.get('0,0')!.shores).toEqual([0, 1, 2, 4, 5]);
     expect(buildBoard3D(2, [...cells].reverse()).byKey.get('-1,0')).toEqual(

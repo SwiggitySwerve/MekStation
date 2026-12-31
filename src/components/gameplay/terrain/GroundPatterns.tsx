@@ -4,13 +4,18 @@
  * pigment so the number of SVG nodes is independent of map size.
  * @spec docs/features/playing-a-battle.md
  */
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 import type { TabletopSurfaceKind } from '../tabletop/TabletopTile.surface';
 
 import { createSceneryRandom } from '../tabletop/sceneryRandom';
 import { terrainInk } from '../tabletop/terrainInk';
 import { ClimateGroundMarks, isClimateGround } from './ClimateGroundPlate';
+import {
+  GROUND_RASTER_FRAME,
+  paintGroundRasters,
+  useGroundRasters,
+} from './groundRaster';
 import {
   GROUND_PLATE,
   isNaturalGround,
@@ -124,45 +129,84 @@ function StampedMarks({
   );
 }
 
+/** Decode before painting: a tile must not appear without its marks first. */
+const DECODE_FIRST = { decoding: 'sync' } as const;
+
+interface IGroundPlateProps {
+  readonly id: string;
+  readonly image: string | undefined;
+  readonly transform?: string;
+  /** The drawn marks: the source of the image, and the art until it is ready. */
+  readonly children: React.ReactNode;
+}
+
 function GroundPlate({
-  kind,
-}: {
-  readonly kind: TabletopSurfaceKind;
-}): React.ReactElement {
-  const plate = PLATES[kind];
+  id,
+  image,
+  transform,
+  children,
+}: IGroundPlateProps): React.ReactElement {
   return (
     <pattern
-      id={`ground-${kind}`}
+      id={id}
       patternUnits="userSpaceOnUse"
       width={WIDTH}
       height={HEIGHT}
-      patternTransform={kind === 'field' ? 'rotate(-28)' : undefined}
+      patternTransform={transform}
     >
-      {isNaturalGround(kind) && <NaturalGroundMarks kind={kind} />}
-      {isClimateGround(kind) && <ClimateGroundMarks kind={kind} />}
-      {plate && <StampedMarks kind={kind} plate={plate} />}
+      {image ? (
+        <image
+          {...GROUND_RASTER_FRAME}
+          {...DECODE_FIRST}
+          href={image}
+          preserveAspectRatio="none"
+        />
+      ) : (
+        children
+      )}
     </pattern>
   );
 }
 
+function GroundMarks({
+  kind,
+}: {
+  readonly kind: TabletopSurfaceKind;
+}): React.ReactElement | null {
+  if (isNaturalGround(kind)) return <NaturalGroundMarks kind={kind} />;
+  if (isClimateGround(kind)) return <ClimateGroundMarks kind={kind} />;
+  const plate = PLATES[kind];
+  return plate ? <StampedMarks kind={kind} plate={plate} /> : null;
+}
+
+const KINDS = Object.keys(terrainInk) as TabletopSurfaceKind[];
+
 /** All interactive terrain in this SVG shares a single, fixed set of plates. */
 export const GroundPatterns = React.memo(
   function GroundPatterns(): React.ReactElement {
+    const images = useGroundRasters();
+    const plates = useRef<SVGGElement>(null);
+    useEffect(() => {
+      const drawn = plates.current?.querySelectorAll('pattern');
+      if (drawn) void paintGroundRasters(Array.from(drawn));
+    }, []);
     return (
-      <>
-        <pattern
-          id="ground-wash"
-          patternUnits="userSpaceOnUse"
-          width={WIDTH}
-          height={HEIGHT}
-        >
+      <g ref={plates}>
+        <GroundPlate id="ground-wash" image={images?.get('ground-wash')}>
           <path d={SHADE_WASH} fill="#293928" opacity={0.075} />
           <path d={SUN_WASH} fill="#fff4cd" opacity={0.09} />
-        </pattern>
-        {(Object.keys(terrainInk) as TabletopSurfaceKind[]).map((kind) => (
-          <GroundPlate key={kind} kind={kind} />
+        </GroundPlate>
+        {KINDS.map((kind) => (
+          <GroundPlate
+            key={kind}
+            id={`ground-${kind}`}
+            image={images?.get(`ground-${kind}`)}
+            transform={kind === 'field' ? 'rotate(-28)' : undefined}
+          >
+            <GroundMarks kind={kind} />
+          </GroundPlate>
         ))}
-      </>
+      </g>
     );
   },
 );

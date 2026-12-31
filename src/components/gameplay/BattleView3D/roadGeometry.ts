@@ -7,7 +7,12 @@ import { HEX_SIZE } from '@/constants/hexMap';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import { BRIDGE, ROAD } from '../terrain/TerrainRoadNetwork.model';
-import { hexToWorld, renderedTop, type IBoard3D } from './battleView3d.model';
+import {
+  BRIDGE_LIFT,
+  hexToWorld,
+  renderedTop,
+  type IBoard3D,
+} from './battleView3d.model';
 
 interface IRoadLayer {
   readonly colour: string;
@@ -92,9 +97,9 @@ export function buildRoadGeometry(board: IBoard3D): readonly IRoadLayer[] {
       }
     };
     if (hex.surface.bridge) {
-      paint(BRIDGE.rail, 0.002);
-      paint(BRIDGE.deck, 0.005);
-      paint(BRIDGE.planks, 0.008);
+      paint(BRIDGE.rail, BRIDGE_LIFT.rail);
+      paint(BRIDGE.deck, BRIDGE_LIFT.deck);
+      paint(BRIDGE.planks, BRIDGE_LIFT.planks);
     } else {
       paint(ROAD.shoulder, 0.002);
       paint(ROAD.asphalt, 0.005);
