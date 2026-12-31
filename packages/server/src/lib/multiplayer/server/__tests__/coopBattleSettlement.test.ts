@@ -29,6 +29,10 @@ import {
   deriveCoopBattleConsequences,
   reconcileCoopBattle,
 } from '@/lib/campaign/coop/reconcileCoopBattle';
+import {
+  applyGrantItems,
+  issueDeviceGrant,
+} from '@/lib/campaign/delivery/__tests__/appliedGrant.test-helpers';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { TACTICAL_SEAT_LIMIT } from '@/lib/events/storeCapabilityPorts';
 import correctionHandler from '@/pages/api/campaigns/[id]/battle-corrections';
@@ -1017,21 +1021,7 @@ describe('three players deploy', () => {
     assert.ok(head.kind === 'head');
     // Both players have seen everything, which the launch requires.
     for (const participantId of [fixture.guest.playerId, fixture.ally.playerId])
-      getSQLiteService()
-        .getDatabase()
-        .prepare(
-          `INSERT INTO campaign_participant_cursor
-             (campaign_id, grant_id, participant_id, delivery_epoch_id,
-              acked_sequence, updated_at)
-           VALUES (?, ?, ?, 'epoch-1', ?, ?)`,
-        )
-        .run(
-          entry.campaignId,
-          `grant-${participantId}`,
-          participantId,
-          head.revision,
-          nowIso(),
-        );
+      await applyGrantItems(issueDeviceGrant(entry.campaignId, participantId));
     const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
       method: 'POST',
       query: { id: entry.campaignId },

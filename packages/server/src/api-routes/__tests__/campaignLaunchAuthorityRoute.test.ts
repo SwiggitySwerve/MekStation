@@ -15,6 +15,10 @@ import path from 'node:path';
 import { z } from 'zod';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type {
+  CampaignEventScope,
+  ICampaignEvent,
+} from '@/types/campaign/CampaignSync';
 
 import handler from '@/api-routes/campaignLaunchAuthorityRoute';
 import {
@@ -27,10 +31,21 @@ import {
   playerSlotPlaceholderId,
 } from '@/lib/campaign/authority/campaignCreationCheckpoint';
 import { appendCampaignGenesis } from '@/lib/campaign/authority/campaignSourceGenesis';
+import {
+  applyGrantItems,
+  issueDeviceGrant,
+} from '@/lib/campaign/delivery/__tests__/appliedGrant.test-helpers';
+import { fundsEvent } from '@/lib/campaign/delivery/__tests__/grantProjectionHarness';
 import { materializeOwnedPlayerForces } from '@/lib/campaign/encounter/campaignOwnedForceMaterialization';
+import { SQLiteCampaignGrantStore } from '@/lib/campaign/grants/SQLiteCampaignGrantStore';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
-import { CAMPAIGN_STREAM_TYPE } from '@/lib/campaign/sync/JournalCampaignEventStore';
+import {
+  appendCampaignCommandBatch,
+  CAMPAIGN_STREAM_TYPE,
+  envelopeOf,
+  type ICampaignJournalEnvelope,
+} from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
@@ -45,6 +60,7 @@ import {
 import { openRouteFixture } from '@/lib/multiplayer/server/__tests__/coopMissionCreate.harness';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { createDurableCampaignProgressionReaders } from '@/lib/multiplayer/server/campaignProgressionReaders.durable';
+import { SQLiteDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/SQLiteDeliveryEpochStore';
 import {
   readCampaign,
   saveCampaign,
@@ -190,32 +206,6 @@ function bindPlayers(campaignId: string): void {
       boundAt: NOW,
     });
   }
-}
-
-/**
- * Write one durable ack watermark. WHY: launch reads
- * campaign_participant_cursor, not the session map.
- */
-function seedCursor(
-  campaignId: string,
-  participantId: string,
-  ackedSequence: number,
-): void {
-  getSQLiteService()
-    .getDatabase()
-    .prepare(
-      `INSERT INTO campaign_participant_cursor
-         (campaign_id, grant_id, participant_id, delivery_epoch_id,
-          acked_sequence, updated_at)
-       VALUES (?, ?, ?, 'epoch-1', ?, ?)`,
-    )
-    .run(
-      campaignId,
-      `grant-${participantId}`,
-      participantId,
-      ackedSequence,
-      NOW,
-    );
 }
 
 describe('POST /api/campaigns/:id/launch-authority', () => {
@@ -490,7 +480,7 @@ describe('POST /api/campaigns/:id/launch-authority', () => {
   it('refuses a launch when a retained participant is behind the head', async () => {
     const world = await buildWorld();
     bindPlayers(world.campaign.id);
-    seedCursor(world.campaign.id, PLAYER_1, world.revision);
+    await applyGrantItems(issueDeviceGrant(world.campaign.id, PLAYER_1));
     const materialize = jest.mocked(materializeOwnedPlayerForces);
     materialize.mockClear();
     const { req, res, result } = post(
@@ -688,6 +678,240 @@ describe('POST /api/campaigns/:id/launch-authority', () => {
   });
 });
 
+describe('who has caught up over a campaign grant', () => {
+  // This seat owns the first force, so an open gate answers with the forces.
+  const SEAT = playerSlotPlaceholderId(1);
+  let dir: string;
+  let world: IWorld;
+  let revision: number;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), 'launch-grants-'));
+    resetSQLiteService();
+    getSQLiteService({ path: path.join(dir, 'authority.db') }).initialize();
+    world = await buildWorld();
+    revision = world.revision;
+    bindCampaignSessionParticipant({
+      campaignId: world.campaign.id,
+      sessionId: SESSION_ID,
+      participantId: SEAT,
+      seat: 'player',
+      boundAt: NOW,
+    });
+  });
+
+  afterEach(async () => {
+    resetSQLiteService();
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
+
+  const journal = () =>
+    new SQLiteEventJournal<ICampaignJournalEnvelope>(
+      getSQLiteService().getDatabase(),
+      () => NOW,
+    );
+
+  async function append(event: ICampaignEvent): Promise<void> {
+    const result = await appendCampaignCommandBatch(journal(), {
+      campaignId: world.campaign.id,
+      commandId: `command-${event.sequence}`,
+      events: [event],
+      expectedPostStateDigest: null,
+    });
+    expect(result.kind).toBe('committed');
+    revision += 1;
+  }
+
+  async function commit(...scopes: CampaignEventScope[]): Promise<void> {
+    for (const scope of scopes)
+      await append(fundsEvent(world.campaign.id, revision, scope, scope));
+  }
+
+  /** Commits the first baseline's full state again, as a checkpoint does. */
+  async function commitCheckpoint(): Promise<void> {
+    const [genesis] = await journal().readStream({
+      streamType: CAMPAIGN_STREAM_TYPE,
+      streamId: world.campaign.id,
+      branchId: world.branchId,
+      afterRevision: 0,
+      limit: 1,
+    });
+    if (!genesis) throw new Error('Missing genesis');
+    const event = envelopeOf(genesis);
+    expect(event.type).toBe('CampaignSnapshotPublished');
+    await append({ ...event, sequence: revision });
+  }
+
+  async function launch() {
+    const request = post(
+      world.campaign.id,
+      bodyFor({ ...world, revision }, { sessionId: SESSION_ID }),
+    );
+    await handler(request.req, request.res);
+    return request.result;
+  }
+
+  const opens = async () =>
+    expect(await launch()).toMatchObject({
+      statusCode: 200,
+      body: { kind: 'materialized' },
+    });
+
+  /** The refusal gives no delivery number: it counts what a player may see. */
+  const refuses = async () =>
+    expect(await launch()).toMatchObject({
+      statusCode: 409,
+      body: {
+        code: 'CAMPAIGN_NOT_CONVERGED',
+        clause: 'participants-behind',
+        behind: [{ participantId: SEAT, acknowledgedRevision: 0 }],
+        requiredRevision: revision,
+      },
+    });
+
+  it('opens for a player who applied everything they may see', async () => {
+    await commit('gm', 'campaign', 'gm', 'gm');
+    const grant = issueDeviceGrant(world.campaign.id, SEAT);
+    expect(await applyGrantItems(grant)).toBe(2);
+    expect(revision).toBe(5);
+    await opens();
+  });
+
+  it('refuses until a visible event is applied, also behind withheld ones', async () => {
+    const grant = issueDeviceGrant(world.campaign.id, SEAT);
+    await applyGrantItems(grant);
+    await opens();
+    await commit('gm');
+    await opens();
+    await commit('campaign', 'gm');
+    await refuses();
+    await applyGrantItems(grant, 1);
+    await refuses();
+    await applyGrantItems(grant);
+    await opens();
+  });
+
+  it('looks past a long run of withheld events', async () => {
+    const grant = issueDeviceGrant(world.campaign.id, SEAT);
+    await applyGrantItems(grant);
+    await commit(...Array<CampaignEventScope>(60).fill('gm'));
+    await opens();
+  });
+
+  it('counts a checkpoint only for a player it is sent to', async () => {
+    const grant = issueDeviceGrant(world.campaign.id, SEAT);
+    await applyGrantItems(grant);
+    // Nothing was withheld before it, so it is sent.
+    await commitCheckpoint();
+    await refuses();
+    expect(await applyGrantItems(grant)).toBe(2);
+    await opens();
+    // The state now carries a private event, so it is not sent, whether that
+    // event follows the last applied one or came before it.
+    await commit('gm');
+    await commitCheckpoint();
+    await opens();
+    await commit('campaign');
+    expect(await applyGrantItems(grant)).toBe(3);
+    await commitCheckpoint();
+    await opens();
+  });
+
+  it('sends every checkpoint to a grant with full access', async () => {
+    const grant = issueDeviceGrant(world.campaign.id, SEAT, ['gm', 'campaign']);
+    await commit('gm', 'player:other');
+    await applyGrantItems(grant);
+    await opens();
+    await commitCheckpoint();
+    await refuses();
+    await applyGrantItems(grant);
+    await opens();
+  });
+
+  it('does not let a revoked grant answer for the one that replaced it', async () => {
+    await commit('gm', 'campaign', 'campaign');
+    const store = new SQLiteCampaignGrantStore(
+      getSQLiteService().getDatabase(),
+    );
+    const wide = issueDeviceGrant(world.campaign.id, SEAT, ['gm', 'campaign']);
+    expect(await applyGrantItems(wide)).toBe(revision);
+    await opens();
+    store.revokeGrant(wide.grantId, new Date().toISOString());
+    await refuses();
+    const narrow = issueDeviceGrant(world.campaign.id, SEAT);
+    await applyGrantItems(narrow, 1);
+    await refuses();
+    await applyGrantItems(narrow);
+    await opens();
+  });
+
+  it('does not count an expired grant', async () => {
+    const grant = issueDeviceGrant(
+      world.campaign.id,
+      SEAT,
+      ['campaign'],
+      '2026-01-02T00:00:00.000Z',
+    );
+    await applyGrantItems(grant, undefined, '2026-01-01T12:00:00.000Z');
+    await refuses();
+  });
+
+  it('keeps what a player applied when another grant starts new numbering', async () => {
+    await commit('gm', 'campaign');
+    const grant = issueDeviceGrant(world.campaign.id, SEAT);
+    await applyGrantItems(grant);
+    issueDeviceGrant(world.campaign.id, 'someone-else');
+    await opens();
+    await commit('campaign');
+    await refuses();
+    await applyGrantItems(grant, 2);
+    await refuses();
+    await applyGrantItems(grant);
+    await opens();
+  });
+
+  it('asks for a new acknowledgement after a rebaseline', async () => {
+    const grant = issueDeviceGrant(world.campaign.id, SEAT);
+    await applyGrantItems(grant);
+    await opens();
+    new SQLiteDeliveryEpochStore(
+      getSQLiteService().getDatabase(),
+      () => NOW,
+    ).bumpGeneration(
+      world.campaign.id,
+      CAMPAIGN_STREAM_TYPE,
+      world.campaign.id,
+    );
+    await refuses();
+    await applyGrantItems(grant);
+    await opens();
+  });
+
+  it('accepts a player the live session has proven, whatever the grant says', async () => {
+    await commit('campaign');
+    await applyGrantItems(issueDeviceGrant(world.campaign.id, SEAT), 1);
+    const gate = (converged?: ReadonlySet<string>) =>
+      evaluateCampaignLaunchProgression({
+        campaignId: world.campaign.id,
+        sessionId: SESSION_ID,
+        requiredRevision: revision,
+        readers: undefined,
+        converged,
+      });
+    expect(gate(new Set(['someone-else'])).ok).toBe(false);
+    expect(gate(new Set([SEAT])).ok).toBe(true);
+  });
+
+  it('writes nothing while it decides', async () => {
+    const db = getSQLiteService().getDatabase();
+    await commit('gm', 'campaign');
+    await applyGrantItems(issueDeviceGrant(world.campaign.id, SEAT), 1);
+    const changes = db.prepare('SELECT total_changes() AS n').get();
+    await refuses();
+    expect(db.prepare('SELECT total_changes() AS n').get()).toEqual(changes);
+  });
+});
+
 const signedResponse = z.object({
   kind: z.literal('materialized'),
   head: z.object({
@@ -739,10 +963,8 @@ async function signedWorld(
       expectedHead: missionRequest(entry).coopCampaign.expectedHead,
     };
     for (const identity of cursors ? [fixture.host, fixture.guest] : []) {
-      seedCursor(
-        mission.campaignId,
-        identity.playerId,
-        mission.expectedHead.revision,
+      await applyGrantItems(
+        issueDeviceGrant(mission.campaignId, identity.playerId),
       );
     }
     return { ...fixture, entry, mission };
@@ -840,6 +1062,31 @@ describe('launch preflight with real signed campaign claims (P2A)', () => {
         'applied',
       );
       expect(await callSignedPreflight(world, { expectedHead })).toMatchObject({
+        statusCode: 200,
+      });
+    } finally {
+      await world.close();
+    }
+  });
+
+  it('launches on what the live session has proven over a grant left behind', async () => {
+    const world = await signedWorld('deploy', 'deploy', false);
+    try {
+      const { campaignId } = world.mission;
+      const guestId = world.guest.playerId;
+      const grant = issueDeviceGrant(campaignId, guestId);
+      await applyGrantItems(grant, 1);
+      expect((await callSignedPreflight(world)).body).toMatchObject({
+        code: 'CAMPAIGN_NOT_CONVERGED',
+        behind: [{ participantId: guestId }],
+      });
+      world.entry.syncSession.noteGmConnected();
+      const joined = await world.entry.syncSession.joinMember(
+        () => undefined,
+        guestId,
+      );
+      expect(joined.ok).toBe(true);
+      expect(await callSignedPreflight(world)).toMatchObject({
         statusCode: 200,
       });
     } finally {
