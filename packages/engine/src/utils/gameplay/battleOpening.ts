@@ -26,6 +26,7 @@ import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { validateBattleFlags } from './houseRules';
 import { identitySeed } from './identitySeed';
+import { isUnsavedBattle } from './unsavedBattles';
 
 export {
   battleRuleEnabled,
@@ -116,13 +117,18 @@ export function isPublicHistoryFor(
 ): boolean {
   if (
     matchId.startsWith(DEVELOPMENT_MATCH_PREFIX) ||
-    isCoopMissionMatchId(matchId)
+    isCoopMissionMatchId(matchId) ||
+    isUnsavedBattle(matchId)
   )
     return false;
   if (binding && events[0]?.type !== GameEventType.GameCreated) return false;
   try {
     return events.every((event) => {
-      if (event.gameId.startsWith(DEVELOPMENT_MATCH_PREFIX)) return false;
+      if (
+        event.gameId.startsWith(DEVELOPMENT_MATCH_PREFIX) ||
+        isUnsavedBattle(event.gameId)
+      )
+        return false;
       if (event.type !== GameEventType.GameCreated) return true;
       const opening = readBattleOpening(event.payload as IGameCreatedPayload);
       if (!opening.config?.houseRules) return !binding;

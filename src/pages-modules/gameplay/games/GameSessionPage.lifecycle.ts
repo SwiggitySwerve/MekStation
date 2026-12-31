@@ -14,6 +14,7 @@ import {
 } from '@/hooks/useP2PReconnectSession';
 import { useP2PMirrorStore } from '@/lib/p2p/p2pMirrorStore';
 import { GameStatus } from '@/types/gameplay';
+import { isUnsavedBattle } from '@/utils/gameplay/unsavedBattles';
 import { logger } from '@/utils/logger';
 import { decodePathSegment, routeParam } from '@/utils/routeSegments';
 
@@ -42,7 +43,7 @@ export function shouldWarnBeforeInteractiveBattleUnload(params: {
     params.session &&
     params.interactiveSession &&
     typeof params.routeId === 'string' &&
-    params.routeId !== 'demo' &&
+    !isUnsavedBattle(params.routeId) &&
     !params.isSpectatorMode &&
     params.session.currentState.status !== GameStatus.Completed,
   );
@@ -119,7 +120,7 @@ export function useGameSessionLifecycle({
   const encounterReplayAttempts = useRef(new Set<string>());
   // The route whose completed battle is saved and then shown as a victory.
   const completedRouteId =
-    isCompletedForRedirect && routeId !== 'demo' ? routeId : null;
+    isCompletedForRedirect && !isUnsavedBattle(routeId) ? routeId : null;
 
   const redirectReconnectToLobby = useCallback(
     (reconnectMatchId: string, reason: string) => {

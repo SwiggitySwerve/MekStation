@@ -74,6 +74,7 @@ import {
   type StandUpMode,
 } from '@/types/gameplay';
 import { RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
+import { DEMO_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
 import { logger } from '@/utils/logger';
 
 import {
@@ -406,7 +407,11 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
       sessionId,
       get,
       set,
-      async () => (await import('@/engine/demoBattle')).createDemoBattle(),
+      async (id) => {
+        if (id !== DEMO_BATTLE_ID)
+          throw new Error('There is no sandbox battle yet.');
+        return (await import('@/engine/demoBattle')).createDemoBattle();
+      },
       recoverInteractiveSession,
     ),
   setSession: (session) => {
