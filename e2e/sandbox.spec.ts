@@ -16,6 +16,7 @@ async function startSandboxBattle(page: Page): Promise<void> {
   const fight = page.getByRole('button', { name: 'Fight', exact: true });
   // A first visit can fight at once.
   await expect(fight).toBeEnabled();
+  await expect(page.getByRole('img', { name: 'Map preview' })).toBeVisible();
   for (const [side, title, unit, first] of [
     ['player', 'Your Units', 'Atlas AS7-D', 'Hunchback HBK-4G'],
     ['opponent', 'Enemy Units', 'Locust LCT-1V', 'Centurion CN9-A'],

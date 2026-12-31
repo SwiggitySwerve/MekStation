@@ -203,8 +203,7 @@ export default function SandboxPage(): React.ReactElement {
               </Button>
             )}
           </div>
-          {/* The preview's own first line repeats the size chosen above. */}
-          <div className="max-w-xl [&>div>div:first-child]:hidden">
+          <div className="max-w-4xl">
             <DeploymentZonePreview
               radius={map.radius}
               preset={map.terrain}
