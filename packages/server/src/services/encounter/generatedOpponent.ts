@@ -19,8 +19,9 @@ import { recordDigest } from '../campaignPersistence/SoloStagingEvidence';
 import { getSQLiteService } from '../persistence/SQLiteService';
 import { getEncounterRepository } from './EncounterRepository';
 
-/** The column saying whose row it is, in the tables a generated opponent owns rows of. */
+/** The column saying whose row it is, where an encounter, a force or a pilot owns rows. */
 const OWN_ROWS: Readonly<Record<string, string>> = {
+  encounters: 'id',
   forces: 'id',
   force_assignments: 'force_id',
   pilots: 'id',

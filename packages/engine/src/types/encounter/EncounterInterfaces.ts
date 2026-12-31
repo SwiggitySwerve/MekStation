@@ -317,6 +317,8 @@ export interface ICreateEncounterInput {
    * encounter: a second create returns it.
    */
   readonly hostedMatchId?: string;
+  /** The new encounter's id, so the page can ask for it if the answer is lost. */
+  readonly id?: string;
 }
 
 /**

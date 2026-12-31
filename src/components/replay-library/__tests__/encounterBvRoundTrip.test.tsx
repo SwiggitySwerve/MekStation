@@ -150,7 +150,7 @@ it.each(['encounter', 'mission'] as const)(
             const created = [playerForce, opponentForce][forceIndex++];
             payload = { success: true, id: created.id, force: created };
           } else if (url === '/api/encounters' && init?.method === 'POST')
-            payload = { success: true, id: 'encounter-bv' };
+            payload = { success: true, encounter: { id: 'encounter-bv' } };
           return {
             ok: true,
             status: 200,

@@ -52,7 +52,6 @@ import {
 import { rosterUnitsToForceUnits } from './materializeCampaignMissionEncounter.forceUnits';
 import { assertOwnedForcesCurrent } from './materializeCampaignMissionEncounter.ownedForces';
 import {
-  attachEncounterForce,
   createAssignedForceWithUnits,
   createConfiguredEncounter,
   enemyBrings,
@@ -195,7 +194,6 @@ export async function materializeCampaignMissionEncounter({
   if (refused) return refused;
   /** What this launch stores, to be taken back when it fails. */
   const created: string[] = [];
-  let createdEncounter: string | undefined;
   try {
     assertOwnedForcesCurrent(ownedForces);
     if (readinessContext) {
@@ -381,23 +379,12 @@ export async function materializeCampaignMissionEncounter({
       playerUnits: playerUnits.length + (battle?.allies?.length ?? 0),
       arrivals: playerForce.arrivals,
       aboard,
-      onCreated: (id) => {
-        createdEncounter = id;
-      },
+      playerForceId: playerForce.forceId,
+      opponentForceId,
       fetchImpl,
-    });
-
-    await attachEncounterForce({
-      encounterId,
-      forceId: playerForce.forceId,
-      side: 'player-force',
-      fetchImpl,
-    });
-    await attachEncounterForce({
-      encounterId,
-      forceId: opponentForceId,
-      side: 'opponent-force',
-      fetchImpl,
+      onSilent,
+      left,
+      created,
     });
 
     logger.diagnostic({
@@ -456,7 +443,7 @@ export async function materializeCampaignMissionEncounter({
         error,
       });
     }
-    await discardCreated(created, fetchImpl, createdEncounter);
+    await discardCreated(created, fetchImpl);
     throw error;
   }
 }

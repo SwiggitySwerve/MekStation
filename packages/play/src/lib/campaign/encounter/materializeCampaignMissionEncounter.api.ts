@@ -68,7 +68,7 @@ export function assertOperationSuccess(
  * twice. When its answer is lost, the last of `ids`, read at `path`, tells
  * whether they were stored, asked until the server answers or `left` is
  * aborted: the player who waits for it has gone to another page. `created` gets
- * the ids, unless the server said that it did not store them.
+ * the ids, unless the server refused the request.
  */
 export async function createOnce<T extends object>(
   path: string,
@@ -104,7 +104,10 @@ export async function createOnce<T extends object>(
         headers: apiJsonHeaders(),
         body: JSON.stringify({ ...body, provisional: true }),
       });
-      return { ok: response.ok, payload: await response.json() };
+      const payload: ApiFailurePayload = await response.json();
+      if (!response.ok || payload.success === false)
+        created.splice(-ids.length);
+      return { ok: response.ok, payload };
     },
     async () => {
       const response = await fetchImpl(`${path}/${ids[ids.length - 1]}`).catch(
@@ -123,7 +126,6 @@ export async function createOnce<T extends object>(
     },
     left,
   ).finally(answered);
-  if (!ok || payload.success === false) created.splice(-ids.length);
   if (!ok) throw new Error(messageFromPayload(payload, fallback));
   assertOperationSuccess(payload, fallback);
   return payload as T;
@@ -131,44 +133,55 @@ export async function createOnce<T extends object>(
 
 /** How often the server is asked to take back what a failed launch stored: about two minutes. */
 const DISCARD_TRIES = 60;
+/** A question that hangs this long is asked again. */
+const DISCARD_ANSWER_MS = 10_000;
+/** The player reads why the launch failed after this long at the latest. */
+const DISCARD_WAIT_MS = 1000;
 
 /**
- * Takes back what a failed launch may have stored: its encounter, then the
- * forces and pilots `created` names. Nobody else can know the encounter yet, so
- * it is deleted at once or not at all. The server keeps every force and pilot
- * that is in use or was changed (`provisionalRecords.ts`), so they can wait for
- * a silent server. The promise does not: it ends at the first silence, and the
- * asking goes on until there is an answer or the tries are used up.
+ * Has the server take back what failed work may have stored, the records
+ * `created` names. The server keeps each one that is in use or was changed
+ * (`provisionalRecords.ts`), so this may come late: it asks until the server
+ * says that it is done, or the tries are used up. The promise waits only for a
+ * prompt answer; the asking then goes on without it.
  */
-export async function discardCreated(
+export function discardCreated(
   created: readonly string[],
   fetchImpl: FetchImpl,
-  encounterId?: string,
 ): Promise<void> {
-  if (encounterId)
-    await fetchImpl(encounterPath(encounterId), { method: 'DELETE' })
-      .then((response) => response.json())
-      .catch(() => undefined);
-  if (created.length === 0) return;
+  if (created.length === 0) return Promise.resolve();
   const failed = 'Could not take back what was not used';
   let tries = 0;
   const discard = async () => {
     tries += 1;
-    const response = await fetchImpl('/api/forces', {
+    const hung = new AbortController();
+    const timer = setTimeout(() => hung.abort(), DISCARD_ANSWER_MS);
+    const status = await fetchImpl('/api/forces', {
       method: 'DELETE',
       headers: apiJsonHeaders(),
       body: JSON.stringify({ ids: created }),
-    }).catch(() => {
-      throw tries < DISCARD_TRIES
-        ? new NoAnswerError(failed)
-        : new Error(failed);
-    });
-    await readJson(failed, response);
+      signal: hung.signal,
+    })
+      .then(async (response) => {
+        await response.json();
+        return response.status;
+      })
+      .catch(() => 0)
+      .finally(() => clearTimeout(timer));
+    if (status >= 200 && status < 300) return;
+    // No answer, or a server in trouble, which may be over soon.
+    if ((status === 0 || status >= 500) && tries < DISCARD_TRIES)
+      throw new NoAnswerError(failed);
+    throw new Error(`${failed} (${status})`);
   };
-  await new Promise<void>((resolve) => {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, DISCARD_WAIT_MS);
     untilAnswered(discard, () => resolve())
       .catch((error) => logger.error(`${failed}:`, error))
-      .finally(resolve);
+      .finally(() => {
+        clearTimeout(timer);
+        resolve();
+      });
   });
 }
 

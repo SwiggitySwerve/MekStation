@@ -111,12 +111,6 @@ const ROUTES: readonly RouteDefinition[] = [
     encounterByIdHandler,
   ),
   defineRoute(
-    'DELETE',
-    /^\/api\/encounters\/([^/]+)$/,
-    ['id'],
-    encounterByIdHandler,
-  ),
-  defineRoute(
     'GET',
     /^\/api\/encounters\/([^/]+)\/validate$/,
     ['id'],

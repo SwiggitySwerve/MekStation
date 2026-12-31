@@ -4,8 +4,9 @@
  * GET /api/forces - List all forces
  * POST /api/forces - Create a new force, with `units` in its slots: all of it
  *   or, when a unit is refused, nothing
- * DELETE /api/forces - Take back the `provisional` forces and pilots `ids` of a
- *   page whose work failed, as far as they are unchanged and unused
+ * DELETE /api/forces - Take back the `provisional` encounters, forces and
+ *   pilots `ids` of a page whose work failed, as far as they are unchanged and
+ *   unused
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

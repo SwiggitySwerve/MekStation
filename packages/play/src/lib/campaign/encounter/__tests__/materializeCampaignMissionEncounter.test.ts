@@ -127,15 +127,6 @@ function makeMaterializationFetch(
         201,
       );
     }
-    if (call.url === `/api/encounters/${encounterId}`) {
-      return jsonResponse({ success: true });
-    }
-    if (
-      call.url === `/api/encounters/${encounterId}/player-force` ||
-      call.url === `/api/encounters/${encounterId}/opponent-force`
-    ) {
-      return jsonResponse({ success: true });
-    }
     throw new Error(`Unexpected fetch: ${init?.method ?? 'GET'} ${call.url}`);
   }) as unknown as typeof fetch;
 }
@@ -273,9 +264,9 @@ describe('materializeCampaignMissionEncounter', () => {
       catalog: readyCatalog,
       fetchImpl: makeMaterializationFetch(calls),
     });
-    const patch = calls.find((call) => call.init?.method === 'PATCH')!;
-    expect(requestBody(patch)).toMatchObject({
-      optionalRules: ['quirks_off'],
+    const create = calls.find(({ url }) => url === '/api/encounters')!;
+    expect(requestBody(create)).toMatchObject({
+      settings: { optionalRules: ['quirks_off'] },
     });
   });
 
@@ -649,14 +640,7 @@ describe('materializeCampaignMissionEncounter', () => {
     });
     expect(
       calls.map((call) => `${call.init?.method ?? 'GET'} ${call.url}`),
-    ).toEqual([
-      'POST /api/forces',
-      'POST /api/forces',
-      'POST /api/encounters',
-      'PATCH /api/encounters/enc-organic',
-      'PUT /api/encounters/enc-organic/player-force',
-      'PUT /api/encounters/enc-organic/opponent-force',
-    ]);
+    ).toEqual(['POST /api/forces', 'POST /api/forces', 'POST /api/encounters']);
     expect(assignmentBodies(calls).slice(0, 4)).toEqual([
       {
         unitId: 'locust-lct-1v',
@@ -683,8 +667,9 @@ describe('materializeCampaignMissionEncounter', () => {
         rosterUnitId: 'wizard-unit-4',
       },
     ]);
-    expect(requestBody(calls.at(-2)!)).toEqual({ forceId: 'force-1' });
-    expect(requestBody(calls.at(-1)!)).toEqual({ forceId: 'force-2' });
+    expect(requestBody(calls.at(-1)!)).toMatchObject({
+      settings: { playerForceId: 'force-1', opponentForceId: 'force-2' },
+    });
     expect(getCapturedDiagnostics()).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
