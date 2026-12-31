@@ -6,7 +6,7 @@ import {
   saveDetailsLabel,
 } from '@/components/campaign/campaignSaveStatus';
 import { PageStatusLink } from '@/components/common/PageStatusLink';
-import { AppIcon } from '@/components/ui';
+import { AppIcon, Button } from '@/components/ui';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { formatCBills } from '@/types/campaign/Money';
 
@@ -20,11 +20,15 @@ const tones = {
   muted: ['border-edge-box', 'clock', 'text-text-theme-secondary'],
 } as const;
 
-/** Status, evidence and action share the dashboard's three columns on desktop. */
+/**
+ * Status, evidence and action share the dashboard's three columns on desktop.
+ * A saved campaign has two: the time joins the line under the heading.
+ */
 export function CampaignSaveBar({
   status,
   title,
   description,
+  savedAt,
   layout,
   testId,
   children,
@@ -32,7 +36,9 @@ export function CampaignSaveBar({
   status: SaveStatus;
   title?: string;
   description?: React.ReactNode;
-  layout: 'pair' | 'single' | 'plain';
+  /** The save time that completes the heading, before the description. */
+  savedAt?: React.ReactNode;
+  layout: 'pair' | 'single' | 'saved' | 'plain';
   testId?: string;
   children?: React.ReactNode;
 }): React.ReactElement {
@@ -45,10 +51,13 @@ export function CampaignSaveBar({
       ? 'grid-cols-1 min-[640px]:grid-cols-[minmax(0,1fr)_360px] min-[1200px]:grid-cols-[280px_minmax(0,1fr)_376px]'
       : layout === 'single'
         ? 'grid-cols-[minmax(0,1fr)_112px] min-[640px]:grid-cols-[minmax(180px,2fr)_minmax(0,3fr)_168px] min-[1200px]:grid-cols-[280px_minmax(0,1fr)_376px]'
-        : 'grid-cols-1';
+        : layout === 'saved'
+          ? 'grid-cols-[minmax(0,1fr)_auto]'
+          : 'grid-cols-1';
+  const spacing = layout === 'saved' ? 'items-center pb-0' : 'items-start pb-4';
   return (
     <div
-      className={`grid min-w-0 items-start gap-3 border-t-2 pt-3 pb-4 text-sm min-[640px]:gap-x-8 min-[1200px]:gap-y-2 ${border} ${columns}`}
+      className={`grid min-w-0 gap-3 border-t-2 pt-3 text-sm min-[640px]:gap-x-8 min-[1200px]:gap-y-2 ${border} ${spacing} ${columns}`}
       data-testid={testId}
     >
       {/* A recovery card can be taller than the screen: watch its heading. */}
@@ -85,14 +94,14 @@ export function CampaignSaveBar({
             )}
           </span>
         </h2>
-        {description && (
-          <p
-            role="status"
-            className="text-text-theme-secondary mt-0.5 text-pretty"
-          >
-            {description}
-          </p>
-        )}
+        <div className="mt-0.5 flex flex-wrap gap-x-3 empty:hidden">
+          {savedAt}
+          {description && (
+            <p role="status" className="text-text-theme-secondary text-pretty">
+              {description}
+            </p>
+          )}
+        </div>
       </div>
       {children}
     </div>
@@ -114,11 +123,17 @@ function SaveFact({
   );
 }
 
+/**
+ * When the campaign was last saved. `inHeading` leaves the term to screen
+ * readers, for the place right under the heading that says it is saved.
+ */
 export function LastSaved({
   heldEdits,
   restored,
   failed,
+  inHeading = false,
 }: {
+  inHeading?: boolean;
   failed: boolean;
   heldEdits: boolean;
   restored: boolean;
@@ -132,6 +147,18 @@ export function LastSaved({
   const savedAt =
     lastSavedAt && !Number.isNaN(Date.parse(lastSavedAt)) ? lastSavedAt : null;
   if (heldEdits && !savedAt) return null;
+  const time = savedAt ? (
+    <time dateTime={savedAt}>{new Date(savedAt).toLocaleString()}</time>
+  ) : (
+    'Never saved'
+  );
+  if (inHeading)
+    return (
+      <dl className="tabular-nums" data-testid="campaign-last-saved">
+        <dt className="sr-only">Last Saved</dt>
+        <dd>{time}</dd>
+      </dl>
+    );
   return (
     <dl
       className="col-span-full min-w-0 text-sm tabular-nums max-[640px]:row-start-2 min-[640px]:col-span-1"
@@ -147,11 +174,7 @@ export function LastSaved({
         }
       >
         {heldEdits && <strong className="block">version {version}</strong>}
-        {savedAt ? (
-          <time dateTime={savedAt}>{new Date(savedAt).toLocaleString()}</time>
-        ) : (
-          'Never saved'
-        )}
+        {time}
       </SaveFact>
       {funds && (
         <>
@@ -164,5 +187,40 @@ export function LastSaved({
         </>
       )}
     </dl>
+  );
+}
+
+/**
+ * Saves the campaign now. Filled while the player has to save by hand, text
+ * only while everything is saved, outlined otherwise. While a save runs, the
+ * card's heading is the reason the button is off. The button has no colour
+ * fade, so it never looks off after it is on again.
+ */
+export function SaveNowButton({
+  needed,
+  quiet,
+  retry,
+  saving,
+  onSave,
+}: {
+  needed: boolean;
+  quiet: boolean;
+  retry: boolean;
+  saving: boolean;
+  onSave: () => void;
+}): React.ReactElement {
+  return (
+    <Button
+      className="!transition-none"
+      variant={needed ? 'primary' : quiet ? 'ghost' : 'secondary'}
+      type="button"
+      fullWidth
+      onClick={onSave}
+      disabled={saving}
+      aria-describedby={saving ? CAMPAIGN_SAVE_CARD_ID : undefined}
+      data-testid="campaign-save-now-btn"
+    >
+      {retry ? 'Retry Save' : 'Save Now'}
+    </Button>
   );
 }

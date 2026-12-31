@@ -92,6 +92,8 @@ it('leads to the edits another window left once the newest are saved', async () 
   expect(waiting()).toHaveTextContent(
     'Unsaved changes from another window are still in this browser.',
   );
+  // The bar of a saved campaign ends with its text, so the notice stands off.
+  expect(waiting()?.parentElement).toHaveClass('pt-3');
 
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Review Changes' }));

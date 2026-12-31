@@ -64,6 +64,20 @@ describe('CampaignNavigation — Bays group', () => {
     );
   });
 
+  it('writes the names of the groups in the size of the tabs beside them', () => {
+    render(
+      <CampaignNavigation campaignId="campaign-1" currentPage="dashboard" />,
+    );
+    /** The text sizes an element sets from the tablet width on. */
+    const sizes = (element: HTMLElement): string[] =>
+      element.className
+        .split(' ')
+        .filter((part) => /^text-(xs|sm|base|lg)$/.test(part));
+    const tab = sizes(screen.getByRole('link', { name: 'Personnel' }));
+    for (const id of ['campaign-nav-bays-group', 'campaign-nav-command-group'])
+      expect(sizes(screen.getByTestId(id))).toEqual(tab);
+  });
+
   it('marks the active bay page with aria-current', () => {
     render(
       <CampaignNavigation campaignId="campaign-1" currentPage="repair-bay" />,

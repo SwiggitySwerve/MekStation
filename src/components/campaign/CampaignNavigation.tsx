@@ -188,7 +188,7 @@ export function CampaignNavigation({
           aria-current={isActive ? 'true' : undefined}
           // A heading there, not a control.
           tabIndex={sections.open ? -1 : undefined}
-          className={`rounded-control flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm transition-colors marker:content-none max-sm:pointer-events-none max-sm:bg-transparent max-sm:pb-0 max-sm:text-xs pointer-coarse:min-h-11 max-sm:pointer-coarse:min-h-0 [&::-webkit-details-marker]:hidden ${
+          className={`rounded-control flex cursor-pointer list-none items-center gap-2 px-3 py-2 transition-colors marker:content-none max-sm:pointer-events-none max-sm:bg-transparent max-sm:pb-0 max-sm:text-xs pointer-coarse:min-h-11 max-sm:pointer-coarse:min-h-0 [&::-webkit-details-marker]:hidden ${
             isActive
               ? 'bg-accent/10 text-accent font-semibold'
               : 'text-text-theme-secondary hover:bg-surface-raised hover:text-text-theme-primary font-normal'

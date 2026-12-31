@@ -31,7 +31,7 @@ import {
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import { pendingSaveAction } from './CampaignDashboardPage.utils';
-import { CampaignSaveBar, LastSaved } from './CampaignSaveBar';
+import { CampaignSaveBar, LastSaved, SaveNowButton } from './CampaignSaveBar';
 import {
   ConflictResolution,
   PendingWriteConflictDetail,
@@ -158,25 +158,18 @@ export function CampaignSaveStatusCard({
   const saving = saveState === 'saving';
   const failed = saveState === 'error' && !saveRefusal;
   const retrySave = failed && !!errorMessage && !readOnly && !coop;
-  // While a save runs, the card's heading is the reason the button is off. The
-  // button has no colour fade, so it never looks off after it is on again.
+  const clean = !readOnly && status.variant === 'success';
+  const restored = clean && serverSaveLoaded === metadata;
+  // Nothing to do and nothing to check: one short statement, a quiet button.
+  const settled = clean && !restored && !launchConflict;
   const saveButton = (
-    <Button
-      className="!transition-none"
-      variant={
-        hostNeedsSave || (retrySave && !retriesFailedSave)
-          ? 'primary'
-          : 'secondary'
-      }
-      type="button"
-      fullWidth
-      onClick={() => void saveCampaign()}
-      disabled={saving}
-      aria-describedby={saving ? CAMPAIGN_SAVE_CARD_ID : undefined}
-      data-testid="campaign-save-now-btn"
-    >
-      {retrySave ? 'Retry Save' : 'Save Now'}
-    </Button>
+    <SaveNowButton
+      needed={hostNeedsSave || (retrySave && !retriesFailedSave)}
+      quiet={settled}
+      retry={retrySave}
+      saving={saving}
+      onSave={() => void saveCampaign()}
+    />
   );
   const coopEditsHeld = !readOnly && !!coop && failed && dirty;
   const pendingWriteConflict = isPendingWriteConflict({
@@ -201,11 +194,14 @@ export function CampaignSaveStatusCard({
     getOutdatedTabNotices,
   );
 
-  const restored =
-    !readOnly &&
-    saveState === 'saved' &&
-    !dirty &&
-    serverSaveLoaded === metadata;
+  const lastSaved = (
+    <LastSaved
+      heldEdits={!!heldEdits}
+      restored={restored}
+      failed={failed}
+      inHeading={settled}
+    />
+  );
   const description = heldEdits ? (
     <>{heldEdits} Autosave is off while this campaign is read only.</>
   ) : undone ? (
@@ -231,6 +227,7 @@ export function CampaignSaveStatusCard({
 
   return (
     <section
+      className={settled ? 'mb-4' : ''}
       data-testid="campaign-save-status-card"
       aria-labelledby={CAMPAIGN_SAVE_CARD_ID}
     >
@@ -246,17 +243,16 @@ export function CampaignSaveStatusCard({
         <CampaignSaveBar
           status={status}
           title={heldEdits ? 'Edits from Your Last Session' : undefined}
-          layout={readOnly ? 'plain' : 'single'}
+          layout={readOnly ? 'plain' : settled ? 'saved' : 'single'}
+          savedAt={settled && lastSaved}
           description={description}
           testId={nextSave ? 'campaign-save-pending-detail' : undefined}
         >
-          <LastSaved
-            heldEdits={!!heldEdits}
-            restored={restored}
-            failed={failed}
-          />
+          {!settled && lastSaved}
           {!readOnly && (
-            <div className="grid w-full max-w-[184px] gap-2 justify-self-end max-[640px]:col-start-2 max-[640px]:row-start-1 md:pointer-fine:-mt-1">
+            <div
+              className={`grid w-full max-w-[184px] gap-2 justify-self-end max-[640px]:col-start-2 max-[640px]:row-start-1 ${settled ? '' : 'md:pointer-fine:-mt-1'}`}
+            >
               {launchConflict && (
                 <Button
                   onClick={handleResyncLaunch}
@@ -290,7 +286,9 @@ export function CampaignSaveStatusCard({
           )}
         </CampaignSaveBar>
       )}
-      <div className="space-y-2 pb-4 text-sm empty:hidden">
+      <div
+        className={`space-y-2 text-sm empty:hidden ${settled ? 'pt-3' : 'pb-4'}`}
+      >
         {dirty &&
           saveState !== 'saving' &&
           !pendingWriteConflict &&

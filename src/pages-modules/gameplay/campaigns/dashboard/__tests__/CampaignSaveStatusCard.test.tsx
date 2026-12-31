@@ -585,9 +585,9 @@ describe('CampaignSaveStatusCard single derived badge', () => {
     expect(save).not.toHaveAccessibleDescription();
     // The colour of a button that is off must not fade out on one that is on.
     expect(save).toHaveClass('!transition-none');
-    // Saving again remains possible, so it looks like a button. The saved page
-    // needs no prompt, so it is not the filled one.
-    expect(save).toHaveClass('border-edge-press', 'bg-transparent');
+    // Saving again remains possible, but the saved page needs no prompt: the
+    // button has text only, and gets its frame with the next edit.
+    expect(save).toHaveClass('border-transparent', 'bg-transparent');
     act(() => useCampaignPersistenceStore.getState().markDirty());
     expect(save).toHaveClass('border-edge-press', 'bg-transparent');
   });
@@ -1359,6 +1359,12 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     );
     expect(screen.getByRole('button', { name: 'Save Now' })).not.toHaveClass(
       'bg-accent',
+    );
+    // The loaded facts are there to be checked, so nothing is quiet yet, also
+    // without the refused launch.
+    act(() => useCampaignPersistenceStore.getState().clearLaunchConflict());
+    expect(screen.getByRole('button', { name: 'Save Now' })).toHaveClass(
+      'border-edge-press',
     );
     act(() => useCampaignPersistenceStore.getState().markDirty());
     expect(screen.queryByText(/server save loaded/i)).toBeNull();

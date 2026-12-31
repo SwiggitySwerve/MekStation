@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
+import { Tabs } from '@/components/ui/Tabs';
 
 import { ActivityLogCard } from '../CampaignDashboardActivityCards';
 import { FinancesCard } from '../CampaignDashboardSummaryCards';
@@ -76,6 +77,27 @@ it('keeps every kind of activity in one row that scrolls sideways', () => {
       'activity-log-entry-hire-1',
     ),
   ).toHaveTextContent('Ari Chen for 5,000');
+});
+
+it('marks the chosen kind in the colours of every other row of tabs', () => {
+  showLog();
+  render(
+    <Tabs
+      idBase="other"
+      label="Other"
+      tabs={[{ id: 'one', label: 'One' }]}
+      active="one"
+      onChange={() => undefined}
+    />,
+  );
+  /** The classes that colour a tab, without its line width and text size. */
+  const colours = (name: string): string[] =>
+    screen
+      .getByRole('tab', { name })
+      .className.split(' ')
+      .filter((part) => /^(border|text)-(?!b-|sm$)/.test(part));
+  expect(colours('One')).toHaveLength(2);
+  expect(colours('Battle')).toEqual(colours('One'));
 });
 
 it('writes the entries and the empty line in the size of the tabs', () => {

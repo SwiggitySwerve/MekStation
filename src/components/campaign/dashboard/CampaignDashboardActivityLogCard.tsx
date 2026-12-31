@@ -101,7 +101,7 @@ function ActivityTabs({
             onClick={() => choose(cat)}
             className={`${CONTROL_HEIGHT} focus-visible:ring-accent shrink-0 rounded-none border-b-2 px-2 py-1 text-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ${
               cat === active
-                ? 'border-sky-400 text-sky-200'
+                ? 'border-accent text-accent'
                 : 'text-text-theme-secondary hover:text-text-theme-primary border-transparent'
             }`}
           >
