@@ -320,8 +320,8 @@ export class CampaignMatchHost {
   /**
    * The state of the whole log and its events from `from` on. Throws for a
    * log read back short of its head, and for one that does not replay to a
-   * digest recorded in it. The events are left out when nothing recorded
-   * proves the last of them.
+   * digest recorded in it. A store with digests must prove the final event
+   * before the host can adopt the state. Older stores can only replay it.
    */
   private async readUnheard({ from, verified }: IUnheardEvents): Promise<{
     state: ICampaignAuthoritativeState;
@@ -330,7 +330,7 @@ export class CampaignMatchHost {
     const head = await this.log.nextSequence();
     const log = await this.log.getCampaignEvents(0);
     if (
-      log.length < head ||
+      log.length < Math.max(from, head) ||
       log.some((event, sequence) => event.sequence !== sequence)
     ) {
       throw new Error('The campaign log was not read back whole');
@@ -358,6 +358,11 @@ export class CampaignMatchHost {
       }
     }
     if (!proved) {
+      // A short head and a short log can agree in the middle of one command.
+      // Keep the old state and retry until we can prove the whole command.
+      if (this.eventStore.getRecordedStateDigest) {
+        throw new Error('The final campaign event could not be verified');
+      }
       logger.warn(
         `[campaign-host] unproved events not published campaignId=${this.campaignId} from=${from}`,
       );
@@ -495,8 +500,9 @@ export class CampaignMatchHost {
     // the serializer already covers. It is reachable only on an
     // inbox-capable store, which is why no row caught it until one was
     // written against a real journal store.
-    this.runExclusive(() =>
-      commitCampaignOutcomeConsequences(
+    this.runExclusive(async (): Promise<CampaignOutcomeConsequenceResult> => {
+      if (this.closed) return { kind: 'rejected', reason: 'session-closed' };
+      return commitCampaignOutcomeConsequences(
         {
           ...this.batchHost(),
           hostPlayerId: this.hostPlayerId,
@@ -504,8 +510,8 @@ export class CampaignMatchHost {
         },
         consequences,
         refused,
-      ),
-    );
+      );
+    });
 
   /** Server-only producer: consume a persisted receipt after releasing the create lock. */
   announceMissionLaunched = (

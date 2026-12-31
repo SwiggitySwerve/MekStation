@@ -6,7 +6,10 @@
  * live command route and a host in the shared registry.
  */
 
-import { setTimeout as pause } from 'node:timers/promises';
+import {
+  setImmediate as microtasksDone,
+  setTimeout as pause,
+} from 'node:timers/promises';
 
 import type { GmArbitrationMode } from '@/types/campaign/CoopCampaign';
 
@@ -217,6 +220,7 @@ describe('an HTTP command on a live campaign', () => {
     function breakReadback(
       change: (rows: readonly unknown[]) => readonly unknown[],
       times = 1,
+      includeHead = false,
     ): void {
       const journal = SQLiteEventJournal.prototype;
       const real = journal.readStream;
@@ -229,8 +233,8 @@ describe('an HTTP command on a live campaign', () => {
             const rows = await real.call(this, query);
             if (
               broken === times ||
-              query.afterRevision > 0 ||
-              rows.length <= length
+              (!includeHead && query.afterRevision > 0) ||
+              (rows.at(-1)?.streamRevision ?? 0) <= length
             )
               return rows;
             broken += 1;
@@ -360,6 +364,20 @@ describe('an HTTP command on a live campaign', () => {
         expect(got).toEqual(HIRED);
       },
     );
+
+    it('never installs half a hire even when the head and the log both stop early', async () => {
+      const { entry, got } = await joined();
+      const before = entry.host.getState();
+      breakReadback(dropLast, 6, true);
+      expect((await post('cmd', hire)).status).toBe(500);
+      expect(entry.host.getState()).toEqual(before);
+      expect(got).toEqual([]);
+      await jest.advanceTimersByTimeAsync(4_000);
+      expect(got).toEqual(HIRED);
+      expect(entry.host.getState()).toEqual(await replayed(ID));
+      expect((await post('cmd', hire)).json.kind).toBe('duplicate');
+      expect(got).toEqual(HIRED);
+    });
 
     it('tells the missed events before the ones of the next order', async () => {
       const { entry, got } = await joined();
@@ -726,7 +744,7 @@ describe('an HTTP command on a live campaign', () => {
       .then(() => order.push('second'));
     const idle = host.whenIdle().then(() => order.push('idle'));
     expect(host.isWorking()).toBe(true);
-    await pause(5);
+    await microtasksDone();
     expect(order).toEqual([]);
     release();
     await expect(failing).rejects.toThrow('order failed');
@@ -771,16 +789,62 @@ describe('an HTTP command on a live campaign', () => {
 
     const letGo = () => getCampaignHostRegistry().dispose(MATCH);
 
+    it('waits for a released host before shutdown can close the database', async () => {
+      const { balance, held, own } = await writing();
+      letGo();
+      const stopped = getCampaignHostRegistry().whenIdle();
+      const early = await Promise.race([
+        stopped.then(() => true),
+        microtasksDone().then(() => false),
+      ]).finally(held.release);
+      await stopped;
+      expect(early).toBe(false);
+      expect((await own).ok).toBe(true);
+      expect(storedRow(ID).balance).toBe(balance - 1_000);
+    });
+
+    it('only the replacement can take a late battle charge', async () => {
+      const { register } = await stored();
+      const old = await register();
+      letGo();
+      const next = await register();
+      const start = next.host.getState().balance;
+      const charge = {
+        campaignId: ID,
+        matchId: 'late-battle',
+        fundsDelta: -500,
+        fundsReason: 'repairs',
+        salvageValue: 0,
+        rosterChanges: [],
+      };
+      const events = eventTypes(ID);
+      expect(await old.host.commitCombatOutcomeConsequences(charge)).toEqual({
+        kind: 'rejected',
+        reason: 'session-closed',
+      });
+      expect(eventTypes(ID)).toEqual(events);
+      expect(
+        (await next.host.commitCombatOutcomeConsequences(charge)).kind,
+      ).toBe('committed');
+      expect(
+        (await next.host.commitCombatOutcomeConsequences(charge)).kind,
+      ).toBe('duplicate');
+      expect((await next.host.applyHostIntent(spend(1, 'own'))).ok).toBe(true);
+      expect((await replayed(ID)).balance).toBe(start - 501);
+      expect(storedRow(ID).balance).toBe(start - 501);
+    });
+
     it('opens the next host with that order, and refuses the ones behind it', async () => {
       const { register, old, balance, held, own } = await writing();
       const behind = old.host.applyHostIntent(spend(7, 'behind'));
       // This one needs the campaign's turn while it holds the old host's lock.
+      const adopt = jest.spyOn(old.host, 'adoptSavedCheckpoint');
       const http = post('cmd', spend(70, 'http'));
-      await pause(30);
+      await untilCalled(adopt);
       letGo();
       const opening = register();
       const after = old.host.applyHostIntent(spend(700, 'after'));
-      await pause(30);
+      await microtasksDone();
       held.release();
       const next = await opening;
 
@@ -797,8 +861,10 @@ describe('an HTTP command on a live campaign', () => {
     it('has an HTTP command wait for that order as well', async () => {
       const { balance, held, own } = await writing();
       letGo();
+      const turn = jest.spyOn(getCampaignHostRegistry(), 'inTurnAfterHosts');
       const direct = post('cmd', spend(70, 'http'));
-      await pause(30);
+      await untilCalled(turn);
+      await microtasksDone();
       held.release();
       expect((await own).ok).toBe(true);
       expect((await direct).json.kind).toBe('committed');
@@ -814,11 +880,11 @@ describe('an HTTP command on a live campaign', () => {
         () => new Promise<void>((resolve) => (endTurn = resolve)),
       );
       const opening = register();
-      await pause(5);
+      await microtasksDone();
       letGo();
       endTurn();
       await turn;
-      await pause(30);
+      await microtasksDone();
       held.release();
       await own;
       expect((await opening).host.getState().balance).toBe(balance - 1_000);

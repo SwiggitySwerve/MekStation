@@ -693,11 +693,10 @@ export class CampaignHostRegistry {
 
   /** Resolves when no campaign has a commit under way. */
   whenIdle = async (): Promise<void> => {
-    await Promise.all(
-      Array.from(this.entries.values(), ({ host }) =>
-        host.runBatchExclusive(async () => undefined),
-      ),
-    );
+    await Promise.all([
+      ...this.finishing.values(),
+      ...Array.from(this.entries.values(), ({ host }) => host.whenIdle()),
+    ]);
   };
 
   size = (): number => this.entries.size;
