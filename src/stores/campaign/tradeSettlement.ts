@@ -8,6 +8,7 @@ import {
   type CampaignPersistenceSaveResult,
   readServerVersion,
   useCampaignPersistenceStore,
+  tradeConfirmation,
 } from './useCampaignPersistenceStore';
 
 type TradeSettlement =
@@ -25,6 +26,7 @@ export async function settleTrade(
   isOpen: () => boolean,
   unchangedSince: () => boolean,
 ): Promise<TradeSettlement> {
+  const confirmTrade = tradeConfirmation();
   let unanswered = false;
   let result: CampaignPersistenceSaveResult;
   try {
@@ -33,7 +35,7 @@ export async function settleTrade(
         if (!isOpen()) return { status: 'skipped' };
         const saved = await useCampaignPersistenceStore
           .getState()
-          .saveCampaign({ quiet: true, confirmTrade: true });
+          .saveCampaign({ quiet: true, confirmTrade });
         if (
           saved.status === 'error' &&
           (saved.temporary === 'unanswered' ||
@@ -72,6 +74,12 @@ export async function settleTrade(
       status: 'pending',
       reason:
         'Check the trade in the campaign you left. Only try again if it was not saved.',
+    };
+  if (result.status !== 'conflict' && !confirmTrade.current())
+    return {
+      status: 'pending',
+      reason:
+        'A different copy of the campaign is open. Check the trade before trying again.',
     };
   if (mayBeStored)
     return {

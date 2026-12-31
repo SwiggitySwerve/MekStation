@@ -5,6 +5,7 @@ import type {
   ICampaignSaveMetadata,
   ICampaignSourceReplayFence,
   SerializedCampaign,
+  SerializedCampaignRosterState,
 } from '@/types/campaign/SerializedCampaign';
 
 export type CampaignFlushSkipReason = 'envelope-over-keepalive-cap';
@@ -54,6 +55,8 @@ export interface ICampaignSaveContext {
   baseVersion: number;
   launchConflict: ICampaignLaunchConflict | null;
   lastPersistedCampaign: ICampaign | null;
+  /** A host rolls back the whole saved copy, including its separate roster. */
+  lastPersistedRoster: SerializedCampaignRosterState | undefined;
   /** A storage-rehydrated copy awaiting explicit adoption must not auto-save. */
   legacyUnadopted: boolean;
   /** A skipped-flush diagnostic survives subsequent saves until reset. */

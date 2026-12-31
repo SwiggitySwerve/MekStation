@@ -271,6 +271,10 @@ owns the retry. A missing answer repeats only the save. A later refusal
 does not prove the server rejected the earlier request. Keep the local
 changes until the page can tell which copy the server has.
 
+A retry can confirm only the copy that placed the trade or the exact
+copy sent to the server. After a rollback or replacement, an older refusal
+must leave the new copy's save status alone.
+
 A confirmed refusal rolls the roster, forces and money back together. A
 later edit may already include the trade, so keep that whole edit unless a
 co-op conflict installed the server record. A host save queued before a

@@ -436,6 +436,71 @@ it('gives a hire back whole or not at all when a pilot changed meanwhile', async
   expect(ledger).toHaveLength(1);
 });
 
+const refusedSave = () =>
+  reply(403, {
+    kind: 'refused',
+    code: 'FORBIDDEN',
+    error: 'Refused.',
+  });
+
+it.each(['lost reply', 'refusal'])(
+  'does not confirm a lost order by saving the other window’s copy (%s)',
+  async (answer) => {
+    skipPauses();
+    const url = `/api/campaigns/${live().id}`;
+    const base = (await (await send(url)).json()) as SerializedCampaign;
+    const sent = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let puts = 0;
+    global.fetch = (async (path: string, init?: RequestInit) => {
+      if (init?.method === 'PUT' && ++puts === 1) {
+        sent.resolve();
+        await release.promise;
+        if (answer === 'refusal') return refusedSave();
+        throw new TypeError('Failed to fetch');
+      }
+      return send(path, init);
+    }) as typeof fetch;
+
+    const placed = order();
+    await Promise.race([sent.promise, placed]);
+    try {
+      expect(puts).toBe(1);
+      expect(onPage().orders).toHaveLength(1);
+      const other = {
+        ...base,
+        version: base.version + 1,
+        originDeviceId: 'another-device',
+        body: { ...base.body, name: 'Different window' },
+      };
+      const response = await send(url, {
+        method: 'PUT',
+        body: JSON.stringify({ baseVersion: base.version, envelope: other }),
+      });
+      expect(response.status).toBe(200);
+      expect(await persistence().loadCampaign(live().id)).toBe(false);
+      expect(persistence().saveState).toBe('conflict');
+      expect(await persistence().resolveConflictTakeServer()).toBe(true);
+    } finally {
+      release.resolve();
+      await placed;
+    }
+
+    expect((await placed).applied).toBe(false);
+    expect(puts).toBe(1);
+    expect(persistence()).toMatchObject({
+      baseVersion: base.version + 1,
+      saveState: 'saved',
+      dirty: false,
+    });
+    expect(live().name).toBe('Different window');
+    expect(onPage()).toEqual(await onServer());
+    expect(onPage().orders).toEqual([]);
+    expect(onPage().ledger).toEqual([]);
+    expect(onPage().balance).toBe(START);
+  },
+);
+
 it('keeps one payment and reports uncertainty until the server answers', async () => {
   skipPauses();
   const checking = Promise.withResolvers<void>();
@@ -486,11 +551,7 @@ it.each([true, false])(
           first = false;
           throw new TypeError('Failed to fetch');
         }
-        return reply(403, {
-          kind: 'refused',
-          code: 'FORBIDDEN',
-          error: 'Refused.',
-        });
+        return refusedSave();
       }
       if (!readable) throw new TypeError('Failed to fetch');
       return send(url, init);
@@ -514,11 +575,7 @@ it('keeps a changed recruit and the payment together even after an explicit refu
     useCampaignRosterStore.setState({
       pilots: roster().pilots.map((pilot) => ({ ...pilot, xp: 1 })),
     });
-    return reply(403, {
-      kind: 'refused',
-      code: 'FORBIDDEN',
-      error: 'Refused.',
-    });
+    return refusedSave();
   }) as typeof fetch;
   const result = await hireFromMarket(SAMPLE_CANDIDATES[0].id);
   expect(result.applied).toBe(false);
@@ -559,11 +616,7 @@ it.each(['refusal', 'follow-up read'])(
           held.resolve();
           await release.promise;
         }
-        return reply(403, {
-          kind: 'refused',
-          code: 'FORBIDDEN',
-          error: 'Refused.',
-        });
+        return refusedSave();
       }
       if (url === `/api/campaigns/${original}`) {
         reads++;
@@ -617,6 +670,7 @@ it('logs a confirmed late hire only on the original campaign', async () => {
     release.resolve();
     await hired;
   }
+  expect((await hired).applied).toBe(true);
   expect(live().id).toBe(other.id);
   expect(
     campaignStore()

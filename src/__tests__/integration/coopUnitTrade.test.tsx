@@ -73,6 +73,10 @@ import {
   addAcquisitionRequest,
   removeAcquisitionRequest,
 } from '@/stores/campaign/campaignCommandActions';
+import {
+  installCampaignPersistenceWiring,
+  uninstallCampaignPersistenceWiring,
+} from '@/stores/campaign/campaignPersistenceWiring';
 import { agreeContractTerms } from '@/stores/campaign/contractNegotiationActions';
 import { defaultOnLoan } from '@/stores/campaign/loanDefaultActions';
 import { saveTrade } from '@/stores/campaign/saveTrade';
@@ -306,6 +310,105 @@ describe('co-op unit trade', () => {
 
   const rename = () =>
     campaignStore().getState().updateCampaign({ name: 'Later edit' });
+
+  describe('when the host edits a campaign during a trade', () => {
+    afterEach(uninstallCampaignPersistenceWiring);
+
+    it.each([
+      { trade: 'purchase', status: 400 },
+      { trade: 'purchase', status: 503 },
+      { trade: 'sale', status: 400 },
+    ])(
+      'restores the saved roster after a denied $trade and a failed rename ($status)',
+      async ({ trade, status }) => {
+        await hostSession();
+        if (trade === 'sale') {
+          expect(await buyUnit('umo-1')).toMatchObject({ applied: true });
+        }
+        const before = row();
+        const savedUnits = rowUnits();
+        const sell = async () => {
+          const quote = await quoteUnitSale(BOUGHT);
+          if (quote.kind !== 'price') throw new Error(quote.reason);
+          return sellUnit(BOUGHT, quote.price);
+        };
+        installCampaignPersistenceWiring();
+        let edit: ReturnType<typeof rename> | undefined;
+        fetchSpy
+          .mockImplementationOnce(async () => {
+            edit = rename();
+            return { ok: false, status: 400 };
+          })
+          .mockImplementationOnce(async () => ({ ok: false, status }));
+
+        const result = await (trade === 'sale' ? sell() : buyUnit('umo-1'));
+        expect(await edit).toMatchObject({ committed: false });
+        expect(result.applied).toBe(false);
+        expect(row()).toEqual(before);
+        const expectRestored = () => {
+          expect(live().name).toBe(before.body.name);
+          expect(live().finances.balance.amount).toBe(
+            before.body.finances.balance,
+          );
+          expect(live().forces.get(live().rootForceId)?.unitIds).toEqual(
+            savedUnits,
+          );
+          expect(roster().units.map(({ unitId }) => unitId)).toEqual(
+            savedUnits,
+          );
+          expect(useCampaignPersistenceStore.getState().dirty).toBe(false);
+        };
+        expectRestored();
+        expect(
+          await useCampaignPersistenceStore.getState().loadCampaign(live().id),
+        ).toBe(true);
+        expectRestored();
+        expect((await save()).status).toBe('saved');
+        expect(rowUnits()).toEqual(savedUnits);
+        expect(rowForceUnits()).toEqual(savedUnits);
+        expect(row().body.finances).toEqual(before.body.finances);
+      },
+    );
+
+    it.each([false, true])(
+      'confirms an unanswered order only if the queued rename kept it (saved: %s)',
+      async (saved) => {
+        const { guest } = await hostSession();
+        const before = row();
+        installCampaignPersistenceWiring();
+        skipPauses();
+        let edit: ReturnType<typeof rename> | undefined;
+        fetchSpy.mockImplementationOnce(async () => {
+          edit = rename();
+          throw new TypeError('Failed to fetch');
+        });
+        if (!saved)
+          fetchSpy.mockImplementationOnce(async () => ({
+            ok: false,
+            status: 400,
+          }));
+
+        const placed = await orderPart();
+        expect(await edit).toMatchObject({ committed: saved });
+        expect(placed.applied).toBe(saved);
+        expect(live().shoppingList?.items ?? []).toEqual(
+          row().body.shoppingList?.items ?? [],
+        );
+        expect(live().finances.balance.amount).toBe(
+          row().body.finances.balance,
+        );
+        if (saved) {
+          expect(row().body.name).toBe('Later edit');
+          expect(row().body.shoppingList?.items).toHaveLength(1);
+          expect(rowTransactions()).toHaveLength(1);
+          expect(guest.at(-1)?.balance).toBeLessThan(START);
+        } else {
+          expect(row()).toEqual(before);
+          expect(guest).toEqual([]);
+        }
+      },
+    );
+  });
 
   it('reports a queued rename lost when the refused purchase installs a server copy', async () => {
     const { memberWire } = await hostSession();

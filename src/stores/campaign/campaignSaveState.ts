@@ -114,6 +114,7 @@ function contextOf(state: CampaignSaveSnapshot): ICampaignSaveContext {
     baseVersion: state.baseVersion,
     launchConflict: state.launchConflict,
     lastPersistedCampaign: state.lastPersistedCampaign,
+    lastPersistedRoster: state.lastPersistedRoster,
     legacyUnadopted: state.legacyUnadopted,
     flushSkip: state.flushSkip,
     sourceReplayFence: state.sourceReplayFence,
@@ -175,6 +176,7 @@ export const INITIAL_CAMPAIGN_SAVE_STATE: CampaignSaveSnapshot = {
   baseVersion: 0,
   launchConflict: null,
   lastPersistedCampaign: null,
+  lastPersistedRoster: undefined,
   legacyUnadopted: false,
   flushSkip: null,
   sourceReplayFence: null,
@@ -207,6 +209,7 @@ function recordEvidence(
       authority: record.authority,
     },
     lastPersistedCampaign: campaign,
+    lastPersistedRoster: record.body.rosterProjection,
     sourceReplayFence: record.sourceReplayFence ?? null,
   };
 }

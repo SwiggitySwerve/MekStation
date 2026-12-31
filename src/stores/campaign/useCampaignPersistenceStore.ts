@@ -77,7 +77,10 @@ import {
   noteCampaignDamage,
   useCampaignDamageStore,
 } from './campaignRepair';
-import { snapshotCampaignRoster } from './campaignRosterStore.helpers';
+import {
+  emptyRoster,
+  snapshotCampaignRoster,
+} from './campaignRosterStore.helpers';
 import { announceCampaignSave } from './campaignSaveAnnouncements';
 import {
   putCampaignSave,
@@ -182,8 +185,8 @@ export type CampaignPersistenceSaveResult =
 export interface ICampaignSaveOptions {
   /** The caller reports the status of this save. */
   readonly quiet?: boolean;
-  /** A trade checks an unanswered write before deciding whether to undo it. */
-  readonly confirmTrade?: boolean;
+  /** A retry may confirm the trade only while the same local copy survives. */
+  readonly confirmTrade?: ITradeConfirmation;
   /** What the day in this save gave its pilots; stored with it or not at all. */
   readonly pilotRecords?: readonly IDayPilotRecords[];
 }
@@ -342,8 +345,34 @@ let loadGeneration = 0;
  */
 let saveChain: Promise<unknown> = Promise.resolve();
 
-/** Queued host saves belong to the local changes present before a rollback. */
-let coopRollback = 0;
+/** Editing the campaign keeps its trades. Installing another copy may discard them. */
+let installedCopy = 0;
+
+interface ITradeConfirmation {
+  noteSent(body: SerializedCampaignBody): void;
+  current(): boolean;
+}
+
+/** Keep one check across all attempts to confirm the same trade. */
+export function tradeConfirmation(): ITradeConfirmation {
+  const copy = installedCopy;
+  let sent: SerializedCampaignBody | undefined;
+  return {
+    noteSent(body: SerializedCampaignBody): void {
+      sent = body;
+    },
+    current(): boolean {
+      if (copy === installedCopy) return true;
+      // A read after a lost reply can put the same trade back on the page.
+      const live = readLiveCampaign();
+      return (
+        !!sent &&
+        live?.id === sent.id &&
+        matchesFlushedCopy(live, readLiveRosterSnapshot(live.id), sent)
+      );
+    },
+  };
+}
 
 /** Read-only creation guard; dirty includes edits newer than the last save ACK. */
 export function hasUnsettledCampaignPersistence(): boolean {
@@ -552,6 +581,7 @@ function writeLiveCampaign(
   pendingSource?: CampaignPendingOutcomeSource,
 ): void {
   const campaign = preserveGuestCoopSession(record, readLiveCampaign());
+  installedCopy += 1;
   if (pendingSource === 'server' || pendingSource === 'server-only') {
     installServerCampaign(campaign, pendingSource);
     return;
@@ -638,6 +668,14 @@ function ensureRosterOwner(
 ): void {
   if (useCampaignRosterStore.getState().campaignId !== campaignId)
     restoreRosterProjection(campaignId, projection);
+}
+
+/** Co-op creation can save the campaign before the first roster exists. */
+function savedHostRoster(
+  campaignId: string,
+  projection: SerializedCampaignRosterState | undefined,
+): SerializedCampaignRosterState {
+  return projection ?? { campaignId, ...emptyRoster() };
 }
 
 /** The server has this roster, so it is shown although its copy does not fit. */
@@ -828,7 +866,7 @@ async function putLiveCampaign(
   campaignId: string,
   baseVersion: number,
   state: CampaignSaveSnapshot,
-  pilotRecords?: ICampaignSaveOptions['pilotRecords'],
+  options?: ICampaignSaveOptions,
 ): Promise<SaveAttemptResult> {
   const campaign = readLiveCampaign();
   if (!campaign) {
@@ -867,6 +905,7 @@ async function putLiveCampaign(
       };
     }
   }
+  options?.confirmTrade?.noteSent(envelope.body);
   const response = await putCampaignSave(
     `/api/campaigns/${encodeURIComponent(campaignId)}`,
     {
@@ -883,7 +922,7 @@ async function putLiveCampaign(
         campaign.coopSession?.mode === 'host'
           ? heldCampaignHostFoldRevision(campaign.id)
           : undefined,
-      pilotRecords,
+      pilotRecords: options?.pilotRecords,
     }),
   ).catch(saveUnanswered);
   if (response.status === 409) {
@@ -997,20 +1036,29 @@ function rollbackCoopCampaign(
   set: PersistenceSet,
   get: PersistenceGet,
   fallbackServerRecord?: SerializedCampaign,
+  dayOwnsRoster = false,
 ): void {
-  const rollbackCampaign = fallbackServerRecord
-    ? deserializeCampaignRecord(fallbackServerRecord)
-    : get().lastPersistedCampaign;
+  const { lastPersistedCampaign, lastPersistedRoster } = get();
+  const migrated =
+    fallbackServerRecord && migrateClientRecord(fallbackServerRecord);
+  const rollbackCampaign = migrated
+    ? deserializeCampaignBody(migrated.body)
+    : lastPersistedCampaign;
   if (rollbackCampaign) {
-    coopRollback += 1;
     writeLiveCampaign(rollbackCampaign);
+    // A failed day has its own snapshot. It undoes only that day's writes
+    // and keeps later changes from another writer. A 409 still supplies a
+    // newer server roster, which takes precedence over either snapshot.
+    if (migrated || !dayOwnsRoster)
+      restoreRosterProjection(
+        rollbackCampaign.id,
+        savedHostRoster(
+          rollbackCampaign.id,
+          migrated ? migrated.body.rosterProjection : lastPersistedRoster,
+        ),
+      );
   }
-  if (fallbackServerRecord) {
-    const migrated = migrateClientRecord(fallbackServerRecord);
-    restoreRosterProjection(
-      migrated.campaignId,
-      migrated.body.rosterProjection,
-    );
+  if (migrated) {
     // The live campaign IS this record now, so the cache names it. Left at
     // the pre-rollback revision, the next refresh would read this same row,
     // judge the copy diverged and replace the live campaign - dropping a
@@ -1161,7 +1209,7 @@ function performSave(
 ): Promise<CampaignPersistenceSaveResult> {
   const asked = readLiveCampaign();
   const isOpen = whileOpen();
-  const rollbackAtRequest = coopRollback;
+  const copyAtRequest = installedCopy;
   const queued = saveChain.then(async () => {
     if (armedAt < storedCopyAt) return { status: 'skipped' } as const;
     // A load in flight is about to replace `baseVersion`; writing before it
@@ -1175,7 +1223,11 @@ function performSave(
       tellRolledBack(asked, CAMPAIGN_LEFT, options);
       return { status: 'error', errorMessage: CAMPAIGN_LEFT } as const;
     }
-    if (rollbackAtRequest !== coopRollback && isCoopCampaign(asked)) {
+    if (
+      !options?.confirmTrade &&
+      copyAtRequest !== installedCopy &&
+      isCoopCampaign(asked)
+    ) {
       // A preceding refusal replaced this edit. Saving the replacement
       // would report the lost edit as committed and advance the wrong row.
       const errorMessage =
@@ -1288,6 +1340,10 @@ async function runSave(
       errorMessage: 'Only the host can change this campaign.',
     };
   }
+  // A rollback or a take-server choice can discard this trade while its save
+  // waits in the queue. Never send the replacement as proof of the trade.
+  if (options?.confirmTrade && !options.confirmTrade.current())
+    return { status: 'skipped' };
   const baseVersion = get().baseVersion;
   const savedEditSeq = get().editSeq;
   const copiedAt = (saveOrder += 1);
@@ -1305,8 +1361,15 @@ async function runSave(
       campaignId,
       baseVersion,
       get(),
-      options?.pilotRecords,
+      options,
     );
+    if (
+      attempt.status !== 'saved' &&
+      options?.confirmTrade &&
+      isOpen() &&
+      !options.confirmTrade.current()
+    )
+      return { status: 'skipped' };
     if (attempt.status === 'refused') {
       // Not rolled back and not cleared: the server holds nothing newer, so
       // the local change is still the player's and stays pending (dirty) for
@@ -1399,8 +1462,16 @@ async function runSave(
     const message = error instanceof Error ? error.message : 'save failed';
     const open = isOpen();
     const confirming = options?.confirmTrade;
+    if (confirming && open && !confirming.current())
+      return { status: 'skipped' };
     if (!confirming) {
-      if (open && isCoopCampaign(campaign)) rollbackCoopCampaign(set, get);
+      if (open && isCoopCampaign(campaign))
+        rollbackCoopCampaign(
+          set,
+          get,
+          undefined,
+          options?.pilotRecords !== undefined,
+        );
       tellRolledBack(campaign, message, options);
     }
     // A trade owns its retry. Other co-op changes have already rolled back.
