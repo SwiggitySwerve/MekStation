@@ -236,6 +236,9 @@ test('three friends at one computer fight until one side is left', async ({
   const ids: string[] = [];
   const turn = page.getByTestId('shared-turn');
   const cover = page.getByTestId('pass-screen');
+  await page.addInitScript(() =>
+    localStorage.setItem('mekstation-timings', 'on'),
+  );
   const picture = (name: string, of?: Locator) =>
     bothSizes(page, info, name, of);
   /** Gives each side its turn in the order the roll fixed. */
@@ -277,9 +280,32 @@ test('three friends at one computer fight until one side is left', async ({
     await battleAdvance(page).click();
 
     // Shots are given in secret: the screen is covered between two sides.
+    const checkHandoff = async () => {
+      const history = await page.evaluate(() => ({
+        records:
+          window.mekstationTimings?.records().map((record) => record.action) ??
+          [],
+        measures: performance
+          .getEntriesByType('measure')
+          .flatMap((entry) => [
+            entry.name,
+            (entry as PerformanceMeasure).detail?.action,
+          ]),
+      }));
+      for (const entries of [history.records, history.measures]) {
+        // Both channels were on before the friends began sharing the board.
+        expect(entries).toContain('Open Page');
+        expect(entries).not.toContainEqual(
+          expect.stringMatching(
+            /^(Fire|Hold Fire|Pass Activation|Choose Unit|Choose Weapon|Lock Facing)$/,
+          ),
+        );
+      }
+    };
     let shots = 0;
     await everySide(async (side) => {
       await expect(cover).toContainText(`Pass to ${side}`);
+      await checkHandoff();
       if (side === 'Bravo') await picture('pass');
       await page.getByRole('button', { name: `Continue as ${side}` }).click();
       const aim = await aimWheelIfTarget(page);
@@ -290,6 +316,7 @@ test('three friends at one computer fight until one side is left', async ({
     await expect(battleAdvance(page)).toBeEnabled({ timeout: 20_000 });
     await expect(cover).toHaveCount(0);
     await picture('shots-given');
+    await checkHandoff();
     // Keep all three sides alive for the two concessions. Resolving fire
     // here can kill a pilot and leave just two sides before the first vote.
     const phaseBeforeReturn = (await battlePhase(page).textContent())!;

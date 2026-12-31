@@ -107,6 +107,7 @@ import { withPassengerLosses } from '@/utils/gameplay/transport/passengerLosses'
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 import { mayOrderWeaponJamCleared } from '@/utils/gameplay/vehicleWeaponJam';
+import { timed } from '@/utils/timing';
 
 import type { IVolleyGroup } from './InteractiveSession.actions';
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
@@ -831,7 +832,9 @@ export class InteractiveSession
   applyMovement = (...args: ApplyMovementArgs): void => {
     assertActiveUnit(this.session, args[0]);
     this.assertActiveForAction();
-    applyInteractiveSessionMovementCommand(this.runtimeContext, ...args);
+    timed('rules', () =>
+      applyInteractiveSessionMovementCommand(this.runtimeContext, ...args),
+    );
   };
 
   /** Fly an aircraft; it moves in no other way while it is in the air. */
@@ -1059,10 +1062,12 @@ export class InteractiveSession
   applyVolley = (attackerId: string, groups: readonly IVolleyGroup[]): void => {
     assertActiveUnit(this.session, attackerId);
     this.assertActiveForAction();
-    applyInteractiveSessionVolleyCommand(
-      this.runtimeContext,
-      attackerId,
-      groups,
+    timed('rules', () =>
+      applyInteractiveSessionVolleyCommand(
+        this.runtimeContext,
+        attackerId,
+        groups,
+      ),
     );
   };
 
@@ -1191,25 +1196,29 @@ export class InteractiveSession
   };
 
   passActivation = (unitId: string): void => {
-    this.assertActiveForAction();
-    if (this.session.currentState.phase !== GamePhase.Movement) {
-      this.runtimeContext.setSession(passPhaseActivation(this.session, unitId));
-      return;
-    }
-    assertActiveUnit(this.session, unitId);
-    this.runtimeContext.setSession(
-      layMinesAfterMove(
-        lockMovementOrFlyOn(
-          this.session,
+    timed('rules', () => {
+      this.assertActiveForAction();
+      if (this.session.currentState.phase !== GamePhase.Movement) {
+        this.runtimeContext.setSession(
+          passPhaseActivation(this.session, unitId),
+        );
+        return;
+      }
+      assertActiveUnit(this.session, unitId);
+      this.runtimeContext.setSession(
+        layMinesAfterMove(
+          lockMovementOrFlyOn(
+            this.session,
+            unitId,
+            this.getGrid(),
+            this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+          ),
           unitId,
           this.getGrid(),
-          this.d6Roller ?? (() => this.random.nextInt(6) + 1),
         ),
-        unitId,
-        this.getGrid(),
-      ),
-    );
-    tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
+      );
+      tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
+    });
   };
 
   /**
@@ -1240,11 +1249,15 @@ export class InteractiveSession
     getGmCorrectionRefusal(this.session, this.grid, correction);
 
   advancePhase = (firstMover?: GameSide): void => {
-    advanceInteractiveSession(this.runtimeContext, firstMover);
+    timed('rules', () =>
+      advanceInteractiveSession(this.runtimeContext, firstMover),
+    );
   };
 
   runAITurn = (side: GameSide, unitId?: string): void => {
-    runInteractiveSessionAI(this.runtimeContext, side, unitId);
+    timed('computer', () =>
+      runInteractiveSessionAI(this.runtimeContext, side, unitId),
+    );
   };
 
   /**

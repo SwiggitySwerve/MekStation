@@ -50,6 +50,7 @@ import {
 } from '@/types/multiplayer/Protocol';
 import { attackRefusal } from '@/utils/gameplay/attackRefusal';
 import { readClientBattleOpening } from '@/utils/gameplay/battleOpening';
+import { beginTiming } from '@/utils/timing';
 import { generateUUID } from '@/utils/uuid';
 
 import { credentialExpired } from './credentialExpiry';
@@ -203,6 +204,7 @@ interface IClientState {
     {
       readonly envelope: IClientMessage;
       awaitingPublication: boolean;
+      endTiming?: () => void;
     }
   >;
   readonly orders: OrderHistory;
@@ -362,7 +364,8 @@ const SERVER_MESSAGE_HANDLERS: Record<
       if (!sameGeneration) {
         // Votes get side-specific answers. Even the generic warning would
         // tell the next side that somebody had given an order.
-        for (const { envelope } of state.pendingIntents.values()) {
+        for (const { envelope, endTiming } of state.pendingIntents.values()) {
+          endTiming?.();
           if (envelope.kind !== 'Intent' || !isPrivateVote(envelope.intent))
             clearedPendingIntentCount++;
         }
@@ -1170,6 +1173,8 @@ function handleSocketClose(runtime: IClientRuntime, code?: number): void {
       });
     }
   }
+  if (runtime.state.closedByCaller || runtime.options.reconnect === false)
+    endOrderWaits(runtime.state);
   emitLifecycle(runtime);
 }
 
@@ -1204,10 +1209,16 @@ function handleServerMessage(
     emitLifecycle(runtime);
     return;
   }
-  SERVER_MESSAGE_HANDLERS[message.kind]?.({
+  let endUpdate: (() => void) | undefined;
+  const context: ServerMessageHandlerContext = {
     message,
     state: runtime.state,
-    emit: (name, payload) => emitClientEvent(runtime, name, payload),
+    emit: (name, payload) => {
+      // Only an admitted update starts the receiving screen's clock.
+      // Heartbeats and duplicate deliveries never reach this point.
+      endUpdate ??= beginTiming('update');
+      return emitClientEvent(runtime, name, payload);
+    },
     updateLastSeq: (event) => updateLastSeq(runtime.state, event),
     resendPending: (scope) => resendPendingIntents(runtime, scope),
     requestResync: () => {
@@ -1222,8 +1233,13 @@ function handleServerMessage(
       const { socket } = runtime.state;
       if (socket !== null) sendHeartbeat(runtime, socket, ts);
     },
-  });
-  emitLifecycle(runtime);
+  };
+  try {
+    SERVER_MESSAGE_HANDLERS[message.kind]?.(context);
+    emitLifecycle(runtime);
+  } finally {
+    endUpdate?.();
+  }
 }
 
 /**
@@ -1742,6 +1758,7 @@ function sendClientIntent(
   runtime.state.pendingIntents.set(envelope.intentId, {
     envelope: parsed.data,
     awaitingPublication: false,
+    endTiming: beginTiming('server'),
   });
   emitLifecycle(runtime);
   try {
@@ -1833,7 +1850,17 @@ function finishOrderInquiry(
  * point of keying on the id rather than clearing on any traffic.
  */
 function settlePendingIntent(state: IClientState, intentId: unknown): void {
-  if (typeof intentId === 'string') state.pendingIntents.delete(intentId);
+  if (typeof intentId !== 'string') return;
+  state.pendingIntents.get(intentId)?.endTiming?.();
+  state.pendingIntents.delete(intentId);
+}
+
+/** A final disconnect ends the wait without changing any pending order. */
+function endOrderWaits(state: IClientState): void {
+  for (const pending of state.pendingIntents.values()) {
+    pending.endTiming?.();
+    pending.endTiming = undefined;
+  }
 }
 
 function addClientListener(
@@ -1854,6 +1881,7 @@ function addClientListener(
 
 function closeClient(runtime: IClientRuntime): void {
   runtime.state.closedByCaller = true;
+  endOrderWaits(runtime.state);
   stopHeartbeat(runtime.state);
   stopLiveness(runtime.state);
   runtime.state.reconnector.stop();
