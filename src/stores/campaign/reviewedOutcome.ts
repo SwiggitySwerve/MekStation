@@ -12,6 +12,7 @@ import type { CampaignStore, MaybePromise } from './useCampaignStore.types';
 import { applyOrTakeBack, applyWhenReady } from './campaignApplyKeeping';
 import { isOutcomeApplied } from './campaignBattleOutcomeState';
 import { emitBattleActivityEntries } from './campaignDayActivity';
+import { CAMPAIGN_LEFT } from './campaignVisit';
 import { isPromiseLike } from './maybePromise';
 import { announceAwardGrants } from './useAwardNoticeStore';
 
@@ -47,10 +48,11 @@ export function applyReviewedOutcome(
   store: StoreApi<CampaignStore>,
   outcome: ICombatOutcome,
 ): MaybePromise<ReviewedApplyResult> {
-  return applyWhenReady(
+  return applyWhenReady<ReviewedApplyResult>(
     store.getState,
     () => outcome,
     () => applyNow(store, outcome),
+    { failure: CAMPAIGN_LEFT },
   );
 }
 

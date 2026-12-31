@@ -170,6 +170,7 @@ export function retryCampaignOutcomeApplication(
     get,
     () => get().pendingBattleOutcomes.find((o) => o.matchId === matchId),
     () => retryLoadedOutcome(get, set, matchId),
+    false,
   );
 }
 

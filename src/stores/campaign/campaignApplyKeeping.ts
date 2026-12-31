@@ -27,6 +27,7 @@ import {
   toastOutcomeOnServerOnly,
 } from './campaignStorageFull';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
+import { whileOpen } from './campaignVisit';
 import {
   captureDayAdvanceSnapshot,
   recordPipelineWrites,
@@ -56,15 +57,18 @@ export function applyWhenReady<T>(
   get: CampaignGet,
   waiting: () => ICombatOutcome | undefined,
   apply: () => MaybePromise<T>,
+  left: T,
 ): MaybePromise<T> {
+  const here = whileOpen();
   const loadVault = (): MaybePromise<T> => {
+    if (!here()) return left;
     const { campaign } = get();
     const outcome = waiting();
     const load =
       campaign && outcome
         ? loadPilotVaultFor(campaign, [outcome], campaignDayStores)
         : null;
-    return load ? load.then(apply) : apply();
+    return load ? load.then(() => (here() ? apply() : left)) : apply();
   };
   const opening = openBeforeApply();
   return opening ? opening.then(loadVault) : loadVault();

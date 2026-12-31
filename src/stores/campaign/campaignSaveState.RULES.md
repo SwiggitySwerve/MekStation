@@ -690,6 +690,12 @@ When a day fails without a newer server row, its own snapshot undoes only
 the day's roster changes. Restoring the whole roster would also undo later
 changes to a pilot's XP or wounds.
 
+A queued result belongs to the visit where the player chose Apply or Retry,
+or where a launch began clearing the queue. [applyWhenReady](campaignApplyKeeping.ts)
+checks the visit after reading the campaign and after loading the pilots.
+Leaving and reopening the same campaign ends the first attempt. The result
+stays queued for the next attempt, with no pilot awards or review marks.
+
 While a day is running, a battle result may join the queue. Apply, Retry and
 automatic settlement must leave it there until the day finishes. Otherwise
 a failed save could undo the battle on the campaign but leave its pilot
