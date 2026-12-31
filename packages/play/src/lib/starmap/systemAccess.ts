@@ -9,6 +9,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IStarSystem } from '@/types/starmap/StarSystem';
 
+import { isInTransit } from '@/lib/campaign/isInTransit';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { getStandingLevel } from '@/types/campaign/factionStanding/IFactionStanding';
 import { isContract } from '@/types/campaign/Mission';
@@ -153,8 +154,7 @@ function hasCommandCircuit(campaign: ICampaign): boolean {
   if (options.standingCommandCircuit === false) return false;
   const map = starMap();
   const here = campaign.currentSystemId ?? 'terra';
-  const onTheRoad =
-    arrivesOn !== undefined && currentDate < new Date(arrivesOn);
+  const onTheRoad = isInTransit(arrivesOn, currentDate);
   const regards = selectSignedContracts(campaign)
     .filter(({ startDate, systemId }) => {
       if (startDate && new Date(startDate) > currentDate) return true;

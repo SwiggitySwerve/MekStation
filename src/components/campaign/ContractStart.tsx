@@ -1,4 +1,3 @@
-/** How far a contract is and when it starts, on its offer and its card. */
 import Link from 'next/link';
 import React from 'react';
 
@@ -11,6 +10,8 @@ import {
   formatCampaignDate,
 } from '@/lib/campaign/campaignCalendar';
 import { wayToContract } from '@/lib/campaign/contracts/contractArrival';
+/** How far a contract is and when it starts, on its offer and its card. */
+import { isInTransit } from '@/lib/campaign/isInTransit';
 import { plural } from '@/utils/formatting/plural';
 
 interface ContractStartProps {
@@ -50,8 +51,7 @@ export function WaitingContractStart({
   const start = formatCampaignDate(new Date(contract.startDate ?? currentDate));
   const way =
     typeof map === 'string' ? undefined : wayToContract(campaign, contract);
-  const isTravelling =
-    arrivesOn !== undefined && currentDate < new Date(arrivesOn);
+  const isTravelling = isInTransit(arrivesOn, currentDate);
   return (
     <div className="mb-2" data-testid={`contract-start-${contract.id}`}>
       <p className="text-text-theme-primary text-xs">

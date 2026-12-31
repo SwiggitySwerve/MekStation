@@ -34,6 +34,7 @@ import {
   formatScenarioType,
   type IScenarioGeneratedPayload,
 } from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import { isInTransit } from '@/lib/campaign/isInTransit';
 import {
   BASE_BATTLE_CHANCE,
   checkForBattle,
@@ -220,7 +221,7 @@ function runScenarioGeneration(
   // Gate 3: no battle finds a company on the road, where it could only be
   // missed. MekHQ asks the same of a contract's force
   // (ContractUtilities.java:159-162 hasArrivedAtContractLocation, e7adc2c).
-  if (campaign.arrivesOn && date < new Date(campaign.arrivesOn)) {
+  if (isInTransit(campaign.arrivesOn, date)) {
     return { events, campaign };
   }
 
