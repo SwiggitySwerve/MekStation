@@ -124,12 +124,8 @@ function stepCosts(
   return costs;
 }
 
-/** Reads a map and, for each way of moving, its steps and start hexes. */
-export function crossingGround(
-  hexes: readonly IHexTerrain[],
-  radius: number,
-  rows: StartRows = usualRows(radius),
-): ICrossingGround {
+/** A map as the engine's grid, with its tiles and features by board index. */
+function readMap(hexes: readonly IHexTerrain[], radius: number) {
   const board = boardOf(radius);
   const grid = createGridFromHexTerrain(radius, hexes);
   const tiles = Array.from(
@@ -137,6 +133,26 @@ export function crossingGround(
     (_, i) => grid.hexes.get(coordToKey(coordOf(board, i)))!,
   );
   const features = tiles.map((tile) => terrainFeaturesFromString(tile.terrain));
+  return { board, grid, tiles, features };
+}
+
+/** The steps of one way of moving on a map. */
+export function stepsOn(
+  hexes: readonly IHexTerrain[],
+  radius: number,
+  move: GroundMove,
+): StepCosts {
+  const { board, grid, features } = readMap(hexes, radius);
+  return stepCosts(board, grid, features, move);
+}
+
+/** Reads a map and, for each way of moving, its steps and start hexes. */
+export function crossingGround(
+  hexes: readonly IHexTerrain[],
+  radius: number,
+  rows: StartRows = usualRows(radius),
+): ICrossingGround {
+  const { board, grid, tiles, features } = readMap(hexes, radius);
   // Only says that the unit stands on the ground, so one state serves every move.
   const state = createInitialUnitState(
     probeOf('walk'),
