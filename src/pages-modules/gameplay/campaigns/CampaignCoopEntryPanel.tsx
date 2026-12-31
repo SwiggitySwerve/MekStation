@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignStartField } from '@/components/campaign/CampaignStartField';
@@ -44,6 +44,11 @@ import { createHostCoopSession } from '@/types/campaign/CoopSession';
 
 import { LocalSeatCredentialPanel } from '../../../components/campaign/coop/LocalSeatCredentialPanel';
 import {
+  type CoopCreationEvent,
+  nextCoopCreation,
+  NO_COOP_CREATION,
+} from './coopCreation';
+import {
   DEFAULT_COOP_FACTION_ID,
   defaultCoopCampaignName,
   joinCoopCampaign,
@@ -85,39 +90,35 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
   const [joinErrorKind, setJoinErrorKind] = useState<CoopErrorKind | null>(
     null,
   );
-  const [createCoopError, setCreateCoopError] = useState<string | null>(null);
-  const [createCoopErrorKind, setCreateCoopErrorKind] =
-    useState<CoopErrorKind | null>(null);
   const createPasswordRef = useRef<HTMLInputElement>(null);
-  const [createCoopBusy, setCreateCoopBusy] = useState(false);
-  const pendingCreateCleanup = useRef<(() => Promise<void>) | null>(null);
-  const [cleanupPending, setCleanupPending] = useState(false);
-  const [retainedCampaignId, setRetainedCampaignId] = useState<string | null>(
-    null,
+  const [creation, tellCreation] = useReducer(
+    nextCoopCreation,
+    NO_COOP_CREATION,
   );
+  const createCoopBusy =
+    creation.step === 'creating' || creation.step === 'cleaning';
+  const cleansUp =
+    creation.step === 'cleanup-owed' || creation.step === 'cleaning';
   const [coopTokenState, setCoopTokenState] =
     useState<IMintedCoopCredential | null>(null);
   const joinAttempt = useRef<AbortController | null>(null);
   useEffect(() => () => joinAttempt.current?.abort(), []);
 
   const handleCreateCoopCampaign = useCallback(async () => {
+    if (nextCoopCreation(creation, { type: 'submit' }) === creation) return;
+    const owedCleanup =
+      creation.step === 'cleanup-owed' ? creation.cleanup : undefined;
     const password = createPasswordRef.current?.value ?? '';
     if (createPasswordRef.current) createPasswordRef.current.value = '';
-    setCreateCoopError(null);
-    setCreateCoopErrorKind(null);
-    setCreateCoopBusy(true);
+    tellCreation({ type: 'submit' });
+    let outcome: CoopCreationEvent = { type: 'settled' };
     let cleanupAttempt: (() => Promise<void>) | null = null;
     let createdCampaignId: string | null = null;
     let savedTag: string | null = null;
     let changedElsewhere = false;
     let roomAcknowledged = false;
     try {
-      if (pendingCreateCleanup.current) {
-        await pendingCreateCleanup.current();
-        pendingCreateCleanup.current = null;
-        setCleanupPending(false);
-        return;
-      }
+      if (owedCleanup) return await owedCleanup();
       let auth = coopTokenState;
       if (!auth) {
         const stillHere = whileOpen();
@@ -255,27 +256,27 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         throw new Error('Could not open the created co-op campaign');
     } catch (e) {
       let message = e instanceof Error ? e.message : 'Unknown error';
-      if (roomAcknowledged) {
-        setRetainedCampaignId(createdCampaignId);
-      } else if (cleanupAttempt) {
+      let cleanup: (() => Promise<void>) | undefined;
+      if (owedCleanup) {
+        message = `Cleanup failed: ${message}. Retry cleanup before creating another campaign.`;
+      } else if (cleanupAttempt && !roomAcknowledged) {
         try {
           await cleanupAttempt();
         } catch (cleanupError: unknown) {
-          pendingCreateCleanup.current = cleanupAttempt;
-          setCleanupPending(true);
+          cleanup = cleanupAttempt;
           message += ` Cleanup failed: ${cleanupError instanceof Error ? cleanupError.message : 'Unknown error'}. Retry cleanup before creating another campaign.`;
         }
-      } else if (pendingCreateCleanup.current) {
-        message = `Cleanup failed: ${message}. Retry cleanup before creating another campaign.`;
       }
-      setCreateCoopError(message);
-      setCreateCoopErrorKind(
-        isVaultIdentityRequired(e) ? 'vault-identity' : 'generic',
-      );
+      outcome = {
+        type: 'failed',
+        problem: { message, needsIdentity: isVaultIdentityRequired(e) },
+        cleanup,
+        campaignId: (roomAcknowledged && createdCampaignId) || undefined,
+      };
     } finally {
-      setCreateCoopBusy(false);
+      tellCreation(outcome);
     }
-  }, [coopTokenState, router, startDate, store]);
+  }, [coopTokenState, creation, router, startDate, store]);
 
   const handleCloseJoinCoop = useCallback(() => {
     setJoinOpen(false);
@@ -285,9 +286,9 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
     setJoinErrorKind(null);
   }, []);
 
+  const handleCloseCreateCoop = () => tellCreation({ type: 'close' });
+
   const handleOpenJoinCoop = useCallback(() => {
-    setCreateCoopError(null);
-    setCreateCoopErrorKind(null);
     // Opens on the same empty form that closing leaves behind.
     handleCloseJoinCoop();
     setJoinOpen(true);
@@ -357,66 +358,53 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
     </>
   );
 
+  // In the dialog while it is open; what is left to do stays on the page after it.
+  const createProblem = 'problem' in creation ? creation.problem : undefined;
+  const createOutcome = createProblem && (
+    <>
+      <Notice tone="warning" data-testid="create-coop-unavailable">
+        {createProblem.message}
+        {createProblem.needsIdentity && vaultSetupLink}
+      </Notice>
+      {creation.step === 'created' && (
+        <Link
+          prefetch={false}
+          href={`/gameplay/campaigns/${creation.campaignId}`}
+          className="inline-block text-sm font-normal text-sky-300 underline underline-offset-2"
+        >
+          Open created co-op campaign
+        </Link>
+      )}
+    </>
+  );
+
   return (
     <>
       <CampaignPanel title="Play Together">
         <ModeAvailabilityNotice mode="coop" />
-        <div className="mt-3">
-          <CampaignStartField value={startDate} onChange={setStartDate} />
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        {/* Two choices of one size. What each needs is in its dialog. */}
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:max-w-80">
           <Button
             variant="secondary"
             onClick={() => {
-              void handleCreateCoopCampaign();
+              if (cleansUp) void handleCreateCoopCampaign();
+              else tellCreation({ type: 'open' });
             }}
             data-testid="create-coop-campaign-btn"
-            disabled={
-              createCoopBusy ||
-              retainedCampaignId !== null ||
-              campaignStartProblem(startDate, DEFAULT_COOP_FACTION_ID) !== null
-            }
+            disabled={createCoopBusy || creation.step === 'created'}
           >
-            {createCoopBusy
-              ? 'Creating Co-op...'
-              : cleanupPending
-                ? 'Retry Cleanup'
-                : 'Create Co-op Campaign'}
+            {cleansUp ? 'Retry Cleanup' : 'Create Co-op'}
           </Button>
           <Button
             variant="secondary"
             onClick={handleOpenJoinCoop}
             data-testid="join-coop-campaign-btn"
           >
-            Join Co-op Campaign
+            Join Co-op
           </Button>
         </div>
-
-        <p className="text-text-theme-secondary mt-3 text-sm">
-          Creates with defaults: Mercenary faction, Standard preset, and an
-          empty roster. You can rename the campaign and configure its faction,
-          preset, and roster from the campaign dashboard after creation.
-        </p>
-
-        {createCoopError && (
-          <Notice
-            tone="warning"
-            data-testid="create-coop-unavailable"
-            className="mt-3"
-          >
-            {createCoopError}
-            {createCoopErrorKind === 'vault-identity' && vaultSetupLink}
-          </Notice>
-        )}
-
-        {retainedCampaignId && (
-          <Link
-            prefetch={false}
-            href={`/gameplay/campaigns/${retainedCampaignId}`}
-            className="mt-3 inline-block text-sm font-normal text-sky-300 underline underline-offset-2"
-          >
-            Open created co-op campaign
-          </Link>
+        {!creation.open && createOutcome && (
+          <div className="mt-3 space-y-3">{createOutcome}</div>
         )}
 
         {!asksPassword && (
@@ -425,21 +413,69 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
             onRenamed={() => setCoopTokenState(null)}
           />
         )}
-        {asksPassword && !coopTokenState && (
-          <div className="mt-3 max-w-md">
-            <Input
-              label="Co-op Host Vault Password"
-              id="create-coop-password"
-              data-testid="create-coop-password-input"
-              type="password"
-              ref={createPasswordRef}
-              autoComplete="current-password"
-              disabled={createCoopBusy}
-            />
-          </div>
-        )}
         <LocalSeatOperatorPanel />
       </CampaignPanel>
+
+      <Dialog
+        isOpen={creation.open}
+        onClose={handleCloseCreateCoop}
+        title="Create Co-op Campaign"
+        preventClose={createCoopBusy}
+        hideCloseButton
+        className="max-w-md"
+        data-testid="create-coop-dialog"
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={handleCloseCreateCoop}
+              data-testid="create-coop-cancel-btn"
+              disabled={createCoopBusy}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                void handleCreateCoopCampaign();
+              }}
+              data-testid="create-coop-submit-btn"
+              disabled={
+                createCoopBusy ||
+                creation.step === 'created' ||
+                campaignStartProblem(startDate, DEFAULT_COOP_FACTION_ID) !==
+                  null
+              }
+            >
+              {creation.step === 'creating'
+                ? 'Creating Co-op...'
+                : cleansUp
+                  ? 'Retry Cleanup'
+                  : 'Create Campaign'}
+            </Button>
+          </>
+        }
+      >
+        <ModeAvailabilityNotice mode="coop" />
+        <CampaignStartField value={startDate} onChange={setStartDate} asList />
+        {asksPassword && !coopTokenState && (
+          <Input
+            label="Vault Password"
+            id="create-coop-password"
+            data-testid="create-coop-password-input"
+            type="password"
+            ref={createPasswordRef}
+            autoComplete="current-password"
+            disabled={createCoopBusy}
+          />
+        )}
+        <p className="text-text-theme-secondary text-sm">
+          Starts with the Mercenary faction, Standard preset, and an empty
+          roster. Change these or the name on the campaign dashboard after
+          creation.
+        </p>
+        {createOutcome}
+      </Dialog>
 
       <Dialog
         isOpen={joinOpen}

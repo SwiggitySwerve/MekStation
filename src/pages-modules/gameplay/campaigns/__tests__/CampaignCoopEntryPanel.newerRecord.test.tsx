@@ -81,13 +81,14 @@ async function failToCreate(answer: Answer): Promise<void> {
       : fakeServer(input, init);
   });
   render(<CampaignCoopEntryPanel />);
+  fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
   fireEvent.change(screen.getByTestId('create-coop-password-input'), {
     target: { value: 'vault-password' },
   });
-  fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
+  fireEvent.click(screen.getByTestId('create-coop-submit-btn'));
   await screen.findByTestId('create-coop-unavailable');
   await waitFor(() =>
-    expect(screen.getByTestId('create-coop-campaign-btn')).toBeEnabled(),
+    expect(screen.getByTestId('create-coop-submit-btn')).toBeEnabled(),
   );
 }
 

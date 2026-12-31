@@ -350,6 +350,7 @@ test.describe('live co-op campaign two-browser journey', () => {
 
       await hostPage.goto('/gameplay/campaigns');
       await hostPage.waitForLoadState('domcontentloaded');
+      await hostPage.getByTestId('create-coop-campaign-btn').click();
       await hostPage
         .getByTestId('create-coop-password-input')
         .fill(HOST_PASSWORD);
@@ -372,7 +373,7 @@ test.describe('live co-op campaign two-browser journey', () => {
         hostPage.waitForURL(/\/gameplay\/campaigns\/[^/]+$/, {
           timeout: 30_000,
         }),
-        hostPage.getByTestId('create-coop-campaign-btn').click(),
+        hostPage.getByTestId('create-coop-submit-btn').click(),
       ]);
 
       const hostToken = (await (

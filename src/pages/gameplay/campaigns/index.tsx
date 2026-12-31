@@ -13,7 +13,6 @@ import type { ICampaignListOmission } from '@/lib/campaign/persistence';
 import type { ICampaignSummary } from '@/types/campaign/SerializedCampaign';
 
 import { CampaignDeletionNotice } from '@/components/campaign/CampaignDeletionNotice';
-import { CampaignFact } from '@/components/campaign/CampaignRow';
 import {
   Badge,
   PageLayout,
@@ -73,6 +72,33 @@ interface CampaignCardProps {
 const campaignPath = ({ id, solo }: CampaignListEntry): string =>
   solo ? soloOperationsPath(id) : `/gameplay/campaigns/${id}`;
 
+/** One fact of a card. Every card has the same six, so they line up down the list. */
+function CardFact({
+  word,
+  unit = word,
+  children,
+}: {
+  /** What the value is, where the value itself does not say it. */
+  readonly word?: string;
+  readonly unit?: string;
+  /** `undefined` while this page cannot know it. That is not a zero. */
+  readonly children: string | undefined;
+}): React.ReactElement {
+  if (children === undefined)
+    return (
+      <span title={`${word ?? unit}: Not Known Here`}>
+        <span aria-hidden="true">— {unit}</span>
+        <span className="sr-only">{word ?? unit}: not known here</span>
+      </span>
+    );
+  return (
+    <span title={word} className="min-w-0 [overflow-wrap:anywhere]">
+      {word && <span className="sr-only">{word}: </span>}
+      {children}
+    </span>
+  );
+}
+
 function CampaignCard({
   campaign,
   listed,
@@ -121,39 +147,31 @@ function CampaignCard({
         {campaign.solo && <Badge variant="amber">Solo Campaign Battles</Badge>}
       </div>
 
-      {/* A fact has its own column on every card. One that is not known leaves
-          its place empty. */}
       <div className="text-text-theme-secondary grid grid-cols-2 gap-x-4 gap-y-1 text-sm md:grid-cols-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_minmax(0,3fr)_repeat(3,minmax(0,2fr))]">
-        <CampaignFact icon="calendar" word="Date" className="col-start-1">
+        <CardFact word="Date">
           {formatCampaignDate(campaign.currentDate)}
-        </CampaignFact>
-        <span className="col-start-2">
-          Faction: {factionName(campaign.factionId)}
-        </span>
-        {typeof campaign.balance === 'number' && (
-          <CampaignFact
-            icon="c-bills"
-            word="Balance"
-            className="col-start-1 md:col-start-3"
-          >
-            {formatCBills(campaign.balance)}
-          </CampaignFact>
-        )}
-        {personnelCount !== undefined && (
-          <span className="col-start-2 md:col-start-1 xl:col-start-4">
-            {personnelCount} Personnel
-          </span>
-        )}
-        {campaign.forcesCount !== undefined && (
-          <span className="col-start-1 md:col-start-2 xl:col-start-5">
-            {plural(campaign.forcesCount, 'Force')}
-          </span>
-        )}
-        {campaign.missionsCount !== undefined && (
-          <span className="col-start-2 md:col-start-3 xl:col-start-6">
-            {plural(campaign.missionsCount, 'Mission')}
-          </span>
-        )}
+        </CardFact>
+        <CardFact word="Faction">{factionName(campaign.factionId)}</CardFact>
+        <CardFact word="Balance" unit="C-bills">
+          {typeof campaign.balance === 'number'
+            ? formatCBills(campaign.balance)
+            : undefined}
+        </CardFact>
+        <CardFact unit="Personnel">
+          {personnelCount === undefined
+            ? undefined
+            : `${personnelCount} Personnel`}
+        </CardFact>
+        <CardFact unit="Forces">
+          {campaign.forcesCount === undefined
+            ? undefined
+            : plural(campaign.forcesCount, 'Force')}
+        </CardFact>
+        <CardFact unit="Missions">
+          {campaign.missionsCount === undefined
+            ? undefined
+            : plural(campaign.missionsCount, 'Mission')}
+        </CardFact>
       </div>
       <CampaignAdoptionNotice
         id={campaign.id}

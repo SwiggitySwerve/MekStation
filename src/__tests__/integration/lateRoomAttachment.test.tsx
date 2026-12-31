@@ -598,7 +598,7 @@ describe('a save that names a room which has ended', () => {
       expect(await screen.findByText('Co-op Session Ended')).toBeVisible();
       expect(
         screen.getByText(
-          'Your campaign is now single-player. It’s still only in this browser.',
+          'Now single-player and only in this browser. Save it to keep it safe.',
         ),
       ).toBeVisible();
       await waitFor(() => expect(button()).toBeEnabled());
@@ -621,7 +621,7 @@ describe('a save that names a room which has ended', () => {
       await waitFor(() => expect(button()).toBeEnabled());
       rerender(notice(true));
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Saved to the ServerYour campaign is now single-player. Open it to play alone.',
+        'Saved to the ServerOpen it to play alone.',
       );
     });
 

@@ -205,19 +205,38 @@ async function auditCoopEntry(
     hostPage.getByTestId('join-coop-campaign-btn'),
     `${viewport.name} join co-op`,
   );
-  await expect(
-    hostPage.getByTestId('create-coop-password-input'),
-  ).toBeVisible();
   await captureSurface({
     assertions: [
       'create and join controls reachable',
-      'host password input visible',
       'no horizontal overflow',
     ],
     page: hostPage,
     screen: 'create entry',
     viewport,
   });
+
+  await hostPage.getByTestId('create-coop-campaign-btn').click();
+  await expect(
+    hostPage.getByTestId('create-coop-password-input'),
+  ).toBeVisible();
+  await expect(
+    hostPage.getByTestId('create-coop-submit-btn'),
+    `${viewport.name} create submit in viewport`,
+  ).toBeInViewport({ timeout: 20_000 });
+  await captureSurface({
+    assertions: [
+      'create dialog visible',
+      'host password input visible',
+      'create submit in viewport',
+      'Escape closes the dialog',
+      'no horizontal overflow',
+    ],
+    page: hostPage,
+    screen: 'create dialog',
+    viewport,
+  });
+  await hostPage.keyboard.press('Escape');
+  await expect(hostPage.getByTestId('create-coop-dialog')).toHaveCount(0);
 
   await hostPage.getByTestId('join-coop-campaign-btn').click();
   await expect(hostPage.getByTestId('join-coop-dialog')).toBeVisible();
@@ -461,6 +480,7 @@ test.describe('co-op campaign UI audit', () => {
         await hostPage.waitForLoadState('domcontentloaded');
         await auditCoopEntry(hostPage, viewport);
 
+        await hostPage.getByTestId('create-coop-campaign-btn').click();
         await hostPage
           .getByTestId('create-coop-password-input')
           .fill(HOST_PASSWORD);
@@ -493,7 +513,7 @@ test.describe('co-op campaign UI audit', () => {
           hostPage.waitForURL(/\/gameplay\/campaigns\/[^/]+$/, {
             timeout: 30_000,
           }),
-          hostPage.getByTestId('create-coop-campaign-btn').click(),
+          hostPage.getByTestId('create-coop-submit-btn').click(),
         ]);
 
         hostWireToken = hostToken.token;

@@ -165,10 +165,11 @@ async function signIn(): Promise<void> {
 async function createCoopCampaign(): Promise<void> {
   mockPush.mockClear();
   render(<CampaignCoopEntryPanel />);
+  fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
   fireEvent.change(screen.getByTestId('create-coop-password-input'), {
     target: { value: 'vault-password' },
   });
-  const button = screen.getByTestId('create-coop-campaign-btn');
+  const button = screen.getByTestId('create-coop-submit-btn');
   fireEvent.click(button);
   const busy = 'Creating Co-op...';
   expect(button).toHaveTextContent(busy);

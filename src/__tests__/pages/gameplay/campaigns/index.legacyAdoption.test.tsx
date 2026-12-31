@@ -204,7 +204,9 @@ describe('campaigns index legacy adoption offer', () => {
 
     expect(
       await screen.findByTestId(`campaign-legacy-${LEGACY_ID}`),
-    ).toHaveTextContent('Only in this browser.');
+    ).toHaveTextContent(
+      /^Only in this browser\. Save it to keep it safe\.Save to Server$/,
+    );
     expect(
       screen.getByRole('button', { name: 'Save to Server' }),
     ).toBeEnabled();
@@ -273,6 +275,7 @@ describe('campaigns index legacy adoption offer', () => {
         await save();
         expect(facts()).toContain('5,000,000 C-bills');
         expect(facts()).not.toMatch(/1 Force|0 Missions/);
+        expect(facts()).toMatch(/— Forces.*— Missions/);
       },
     );
 
@@ -298,36 +301,54 @@ describe('campaigns index legacy adoption offer', () => {
       expect(facts()).toContain('2 Forces');
     });
 
-    it('keep their columns when one of them is not known', async () => {
-      /** The column of a fact on a phone, a tablet and a wide screen. */
-      const column = (text: string) => {
-        const names = screen
-          .getByText(text)
-          .closest('[class*="col-start-"]')!.className;
-        const at = (prefix: string) =>
-          names.match(`(?:^| )${prefix}col-start-(\\d)`)?.[1];
-        const phone = at('');
-        const tablet = at('md:') ?? phone;
-        return [phone, tablet, at('xl:') ?? tablet].join('');
-      };
+    /** The six facts of a card in their order, as they are seen. */
+    const shown = (id: string) =>
+      [
+        ...screen.getByTestId(`campaign-card-${id}`).querySelector('.grid')!
+          .children,
+      ].map((fact) => {
+        const seen = fact.cloneNode(true) as Element;
+        seen.querySelectorAll('.sr-only').forEach((part) => part.remove());
+        return seen.textContent;
+      });
+
+    it('are the same six on every card, with a dash for one that is not known', async () => {
       mockCampaignStoreState.campaign = browserCampaign();
-      const known = render(<CampaignsListPage />);
-      await screen.findByText('0 Missions');
-      const texts = ['0 Personnel', '1 Force', '0 Missions'];
-      const columns = texts.map(column);
-      expect([
-        ...['6/1/3025', 'Faction: Mercenary', '5,000,000 C-bills'].map(column),
-        ...columns,
-      ]).toEqual(['111', '222', '133', '214', '125', '236']);
-      known.unmount();
-      mockCampaignStoreState.campaign = {
-        ...browserCampaign(),
-        coopSession: { mode: 'guest' },
-      };
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => [
+          {
+            id: 'listed',
+            name: 'Listed Company',
+            factionId: 'mercenary',
+            currentDate: '3025-06-02T00:00:00.000Z',
+            balance: 0,
+          },
+        ],
+        headers: new Headers(),
+      });
       render(<CampaignsListPage />);
-      await screen.findByText('0 Missions');
-      expect(facts()).not.toMatch(/C-bills|Unknown|—/);
-      expect(texts.map(column)).toEqual(columns);
+      await screen.findByTestId('campaign-card-listed');
+      expect(shown(LEGACY_ID)).toEqual([
+        '6/1/3025',
+        'Mercenary',
+        '5,000,000 C-bills',
+        '0 Personnel',
+        '1 Force',
+        '0 Missions',
+      ]);
+      // An empty account is a fact; the counts are not known here.
+      expect(shown('listed')).toEqual([
+        '6/2/3025',
+        'Mercenary',
+        '0 C-bills',
+        '— Personnel',
+        '— Forces',
+        '— Missions',
+      ]);
+      expect(screen.getByText('Missions: not known here')).toHaveClass(
+        'sr-only',
+      );
     });
 
     it("do not name a balance for a guest's copy", async () => {
@@ -338,8 +359,12 @@ describe('campaigns index legacy adoption offer', () => {
       await act(async () => {
         render(<CampaignsListPage />);
       });
-      expect(facts()).toContain('1 Force');
-      expect(facts()).not.toContain('C-bills');
+      expect(shown(LEGACY_ID).slice(2)).toEqual([
+        '— C-bills',
+        '0 Personnel',
+        '1 Force',
+        '0 Missions',
+      ]);
     });
   });
 

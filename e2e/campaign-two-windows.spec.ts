@@ -80,8 +80,9 @@ async function hostCampaign(
   expect(identity.status(), await identity.text()).toBe(201);
   const { id: identityId } = (await identity.json()) as { id: string };
   await page.goto('/gameplay/campaigns');
-  await page.getByTestId('create-coop-password-input').fill(PASSWORD);
   await page.getByTestId('create-coop-campaign-btn').click();
+  await page.getByTestId('create-coop-password-input').fill(PASSWORD);
+  await page.getByTestId('create-coop-submit-btn').click();
   await page.waitForURL(/\/gameplay\/campaigns\/[^/]+$/, { timeout: 30_000 });
   await expect(page.getByTestId('end-coop-session-btn')).toBeVisible({
     timeout: 20_000,

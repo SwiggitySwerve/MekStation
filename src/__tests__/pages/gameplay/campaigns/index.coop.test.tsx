@@ -259,15 +259,20 @@ beforeEach(protectIdentity);
 
 describe('CampaignsListPage — co-op entry points', () => {
   afterEach(() => jest.restoreAllMocks());
-  it.each(['preview', 'available'] as const)(
-    'discloses %s in the entry and join dialog',
-    async (status) => {
+  it.each([
+    ['preview', 'create'],
+    ['preview', 'join'],
+    ['available', 'create'],
+    ['available', 'join'],
+  ] as const)(
+    'discloses %s in the entry and the %s dialog',
+    async (status, choice) => {
       jest.replaceProperty(modeAvailability.coop, 'status', status);
       await mountAndHydrate();
       expect(screen.queryByText(modeAvailability.coop.sentence) !== null).toBe(
         status !== 'available',
       );
-      fireEvent.click(screen.getByTestId('join-coop-campaign-btn'));
+      fireEvent.click(screen.getByTestId(`${choice}-coop-campaign-btn`));
       expect(
         screen.queryAllByText(modeAvailability.coop.sentence),
       ).toHaveLength(status === 'available' ? 0 : 2);
@@ -304,6 +309,18 @@ describe('CampaignsListPage — co-op entry points', () => {
   // ===========================================================================
   // Task 1.1 — host-mode create, honest unavailable state
   // ===========================================================================
+
+  it('leaves one filled button on the page and one in the open dialog', async () => {
+    const filled = () =>
+      [...document.querySelectorAll('button.bg-accent')].map(
+        ({ textContent }) => textContent,
+      );
+    await mountAndHydrate();
+    const onPage = filled();
+    expect(onPage).toHaveLength(1);
+    fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
+    expect(filled()).toEqual([...onPage, 'Create Campaign']);
+  });
 
   it('Create Co-op Campaign registers a match and stamps room code plus match id onto the host campaign', async () => {
     await mountAndHydrate();
@@ -353,11 +370,12 @@ describe('CampaignsListPage — co-op entry points', () => {
     });
     (globalThis as { fetch: unknown }).fetch = fetchSpy;
 
+    fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
     fireEvent.change(screen.getByTestId('create-coop-password-input'), {
       target: { value: 'vault-password' },
     });
     await act(async () => {
-      fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
+      fireEvent.click(screen.getByTestId('create-coop-submit-btn'));
     });
 
     await waitFor(() => {
@@ -451,11 +469,12 @@ describe('CampaignsListPage — co-op entry points', () => {
         throw new Error(`unexpected fetch ${url}`);
       });
       (globalThis as { fetch: unknown }).fetch = fetchSpy;
+      fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
       fireEvent.change(screen.getByTestId('create-coop-password-input'), {
         target: { value: 'vault-password' },
       });
       await act(async () => {
-        fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
+        fireEvent.click(screen.getByTestId('create-coop-submit-btn'));
       });
 
       expect(
@@ -483,7 +502,7 @@ describe('CampaignsListPage — co-op entry points', () => {
           ),
         ).toBe(false);
       }
-      expect(screen.getByTestId('create-coop-campaign-btn')).toBeEnabled();
+      expect(screen.getByTestId('create-coop-submit-btn')).toBeEnabled();
     },
   );
 

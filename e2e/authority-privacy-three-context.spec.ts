@@ -387,6 +387,7 @@ test.describe('authority privacy three-context evidence', () => {
           timeout: 20_000,
         },
       );
+      await gm.page.getByTestId('create-coop-campaign-btn').click();
       await gm.page
         .getByTestId('create-coop-password-input')
         .fill(fixturePassword(gm.role, fixture.seed));
@@ -409,7 +410,7 @@ test.describe('authority privacy three-context evidence', () => {
         gm.page.waitForURL(/\/gameplay\/campaigns\/[^/]+$/, {
           timeout: 30_000,
         }),
-        gm.page.getByTestId('create-coop-campaign-btn').click(),
+        gm.page.getByTestId('create-coop-submit-btn').click(),
       ]);
 
       const hostToken = (await (

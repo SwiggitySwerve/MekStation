@@ -19,13 +19,14 @@ interface IAdoptionProblem {
 }
 
 /** Under the facts, as wide as the card: its arrow is on the title's line. */
-const NOTICE_PLACE = 'mt-3 -mr-4';
+const PLACE = 'mt-3 -mr-4';
+/** On a phone the icon stands on the first line: the text may need a second. */
+const NOTICE_PLACE = `${PLACE} max-md:[&>svg]:mt-0.5 max-md:[&>svg]:self-start`;
 /** With a title the icon stands on its line. */
-const TITLED_PLACE = `${NOTICE_PLACE} [&>svg]:mt-0.5 [&>svg]:self-start`;
+const TITLED_PLACE = `${PLACE} [&>svg]:mt-0.5 [&>svg]:self-start`;
 /** Open takes the place of Save: a line of its own on a phone, else beside the text. */
 const BUTTON_PLACE = 'min-w-32 max-md:w-full';
 const ENDED_TITLE = 'Co-op Session Ended';
-const ENDED_FACT = 'Your campaign is now single-player.';
 
 /** Keep the result beside the campaign, even if the refreshed list reorders it. */
 export function CampaignAdoptionNotice({
@@ -87,7 +88,7 @@ export function CampaignAdoptionNotice({
         }
       >
         {alone
-          ? `${ENDED_FACT} Open it to play alone.`
+          ? 'Open it to play alone.'
           : saved
             ? 'Saved to the server.'
             : 'This campaign is on the server.'}
@@ -135,7 +136,8 @@ export function CampaignAdoptionNotice({
         setProblem({
           tone: 'warning',
           title: ENDED_TITLE,
-          message: `${ENDED_FACT} It’s still only in this browser.`,
+          message:
+            'Now single-player and only in this browser. Save it to keep it safe.',
         });
         return;
       }
@@ -169,8 +171,8 @@ export function CampaignAdoptionNotice({
     : 'Checking the server for this campaign…';
   return (
     <Notice
-      tone={busy ? 'info' : (problem?.tone ?? 'info')}
-      title={title}
+      // The only copy is at risk until the server has it.
+      tone={busy ? 'info' : (problem?.tone ?? 'warning')}
       className={title ? TITLED_PLACE : NOTICE_PLACE}
       data-testid={`campaign-legacy-${id}`}
       action={
@@ -193,11 +195,14 @@ export function CampaignAdoptionNotice({
         </span>
       }
     >
-      {busy
-        ? ended
-          ? `${ENDED_FACT} ${waiting}`
-          : waiting
-        : (problem?.message ?? 'Only in this browser.')}
+      {/* In the normal text colour: only the icon, the frame and the button are amber. */}
+      {title && <p className="font-semibold">{title}</p>}
+      <p>
+        {busy
+          ? waiting
+          : (problem?.message ??
+            'Only in this browser. Save it to keep it safe.')}
+      </p>
     </Notice>
   );
 }
