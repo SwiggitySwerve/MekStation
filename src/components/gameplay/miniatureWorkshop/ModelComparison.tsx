@@ -309,8 +309,7 @@ export function ModelComparison({
         <input
           type="range"
           className={
-            CONTROL_HEIGHT +
-            ' accent-tactical-primary min-w-0 flex-1 cursor-pointer'
+            CONTROL_HEIGHT + ' min-w-0 flex-1 cursor-pointer accent-cyan-500'
           }
           aria-label="Rotate Models"
           min={0}
@@ -350,15 +349,21 @@ export function ModelComparison({
         {fit && studio.armed && (
           <WeaponShapes designId={variant.id} fit={fit} />
         )}
-        <AppearanceSelect
-          designId={variant.id}
-          onChange={() => {
-            setPreviewing(undefined);
-            setPicked(undefined);
-            setShowInternals(false);
-          }}
-        />
-        <ForcePaint />
+        <div
+          role="group"
+          aria-label="Appearance"
+          className="border-tactical-border space-y-2 border-t pt-2"
+        >
+          <AppearanceSelect
+            designId={variant.id}
+            onChange={() => {
+              setPreviewing(undefined);
+              setPicked(undefined);
+              setShowInternals(false);
+            }}
+          />
+          <ForcePaint />
+        </div>
         <WorkshopView
           posture={posture}
           setPosture={setPosture}

@@ -44,8 +44,14 @@ export function WeaponShapes({
   const rearLocations = [
     ...new Set(rear.map(({ mount }) => mount.location).filter(Boolean)),
   ];
-  const labels = weaponLabels(weapons);
-  const rows = weapons.map(({ seat, shape, options }, i) => ({
+  // Keep rear mounts beside their summary on a phone. Only the display order
+  // changes. The fitter and saved choices still use the original seats.
+  const displayed = [
+    ...rear,
+    ...weapons.filter(({ mount }) => !mount.isRearMounted),
+  ];
+  const labels = weaponLabels(displayed);
+  const rows = displayed.map(({ seat, shape, options }, i) => ({
     seat,
     shape,
     shapes: options,

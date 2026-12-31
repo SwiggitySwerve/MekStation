@@ -214,6 +214,24 @@ describe('workshop stock controls', () => {
     ).toHaveTextContent('MAD-3R');
   });
 
+  it('distinguishes preview rotation and groups appearance choices apart from stock gear', async () => {
+    setup();
+    await screen.findByText(/3 stock items/);
+    expect(
+      screen.getByRole('slider', { name: 'Rotate Models' }),
+    ).not.toHaveClass('accent-tactical-primary');
+    const appearance = screen.getByRole('group', { name: 'Appearance' });
+    expect(
+      within(appearance).getByRole('combobox', { name: 'Battle Miniature' }),
+    ).toBeVisible();
+    expect(
+      within(appearance).getByRole('combobox', { name: 'Force Paint' }),
+    ).toBeVisible();
+    expect(
+      within(appearance).queryByRole('combobox', { name: 'Stock variant' }),
+    ).toBeNull();
+  });
+
   it('gives the workshop and map-size samples the same loadout, at 4× by default', async () => {
     const { load } = setup();
     await act(async () => undefined);
