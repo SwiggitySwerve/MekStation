@@ -16,14 +16,12 @@ import {
   getOutdatedTabNotices,
   subscribeOutdatedTabNotices,
 } from '@/lib/campaign/persistence/lifecycleStorage';
+import { editOnlyHere } from '@/stores/campaign/campaignOnlyHere';
 import {
   areChangesUndone,
   isPendingWriteConflict,
 } from '@/stores/campaign/campaignSaveState';
-import {
-  holdsForeignEdits,
-  isEditOnlyHere,
-} from '@/stores/campaign/campaignWindowCopies';
+import { holdsForeignEdits } from '@/stores/campaign/campaignWindowCopies';
 import {
   CAMPAIGN_BLOCKED,
   useCampaignPersistenceStore,
@@ -69,6 +67,10 @@ export function CampaignSaveStatusCard({
     (s) => s.campaign?.coopSession?.mode,
   );
   const campaignId = useStore(useCampaignStore(), (s) => s.campaign?.id);
+  const onlyOnPage = useStore(
+    editOnlyHere,
+    (s) => s.campaignId !== null && s.campaignId === campaignId,
+  );
   const loadCampaign = useCampaignPersistenceStore((s) => s.loadCampaign);
   const dirty = useCampaignPersistenceStore((s) => s.dirty);
   const undone = useCampaignPersistenceStore(areChangesUndone) && !readOnly;
@@ -207,7 +209,11 @@ export function CampaignSaveStatusCard({
   ) : undone ? (
     `Changes since the last save were undone.${failed ? ' Check the shared campaign before repeating them.' : ''}`
   ) : hostNeedsSave || coopEditsHeld ? (
-    'Edits are local to this browser.'
+    onlyOnPage ? (
+      'Edits are only on this page. Keep it open until they are saved.'
+    ) : (
+      'Edits are local to this browser.'
+    )
   ) : nextSave === 'automatic' ? (
     recoveredPendingWrite ? (
       'Found changes from your last session that the server does not have. Saving now.'
@@ -237,6 +243,7 @@ export function CampaignSaveStatusCard({
           readOnly={readOnly}
           conflict={saveConflict}
           serverRecord={conflictServerRecord}
+          onlyOnPage={onlyOnPage}
           onServerLoaded={acknowledgeServerSave}
         />
       ) : (
@@ -303,8 +310,8 @@ export function CampaignSaveStatusCard({
             {retrySave ? (
               <>
                 {errorMessage.replace(/\.$/, '')}. You’re playing offline.{' '}
-                {campaignId && isEditOnlyHere(campaignId)
-                  ? 'Keep this page open: this browser has no room for your changes.'
+                {onlyOnPage
+                  ? 'Keep this page open: this browser could not store your changes.'
                   : 'Changes are kept locally.'}
                 {retriesFailedSave && dirty
                   ? ' MekStation will retry automatically.'

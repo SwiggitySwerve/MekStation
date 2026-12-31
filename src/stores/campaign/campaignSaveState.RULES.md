@@ -258,6 +258,16 @@ version, journal revision, or replay fence.
   With no earlier server key, only a version-one record with a server identity
   and the exact request digest proves the first save arrived. Any other row
   stays in conflict. A missing row still requires explicit adoption after a reload.
+- **Changes that are only on the page.** A refused write throws, and the page
+  keeps the change. One that is stored already, as after a day is taken back,
+  is not missing. [The storage of the two stores](campaignWindowCopies.ts)
+  alone decides after each write whether unsaved changes are missing from the
+  campaign key or the roster key, for whatever reason, and notes it in
+  [campaignOnlyHere.ts](campaignOnlyHere.ts). The save card reads that before it
+  says where edits are. The player is told once to keep the page open, and the
+  notice goes once both keys are stored or the server has the changes. A day, a
+  battle result and the applying of an outcome tell of a refused write
+  themselves, so that notice waits for them.
 - **Several windows of one browser.** They share the stored copy, and each
   writes it whole. [Each write names its writer](campaignWindowCopies.ts). A
   window about to replace a copy with unsaved edits it does not hold puts that
@@ -275,8 +285,8 @@ version, journal revision, or replay fence.
   them in the same comparison. A switch is refused only when the
   copies do not all fit. An ordinary edit has already happened then: it stays on
   its page, the storage keeps what it had, and the write throws that the storage
-  is full, as for any other lack of room. The player is told once to keep the
-  page open; the save goes to the server as usual. A copy of the very write a
+  is full, as for any other lack of room. The save goes to the server as usual.
+  A copy of the very write a
   page started from is that page's own, so nobody is asked about it again after
   a reload. A trade still waits beside a copy of a third window. If
   the stored roster belongs to another campaign, take the matching roster

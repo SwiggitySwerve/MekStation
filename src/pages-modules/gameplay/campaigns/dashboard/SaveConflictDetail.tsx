@@ -115,10 +115,13 @@ export function PendingWriteConflictDetail({
   conflict,
   serverRecord,
   readOnly,
+  onlyOnPage,
   onServerLoaded,
 }: {
   status: React.ComponentProps<typeof CampaignSaveBar>['status'];
   readOnly: boolean;
+  /** The browser storage does not have the edits. */
+  onlyOnPage: boolean;
   conflict: NonNullable<PersistenceState['saveConflict']>;
   serverRecord: ServerRecord;
   onServerLoaded: () => void;
@@ -261,7 +264,7 @@ export function PendingWriteConflictDetail({
         ) : disputed ? (
           `${ledgerWarning} Your edits stay here.`
         ) : (
-          'Saving is paused. Your edits are only in this browser.'
+          `Saving is paused. Your edits are only ${onlyOnPage ? 'on this page. Keep it open' : 'in this browser'}.`
         )
       }
     >

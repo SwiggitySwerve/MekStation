@@ -9,6 +9,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import { CAMPAIGN_SAVE_MAX_BYTES } from '@/lib/campaign/persistence/campaignSaveLimit';
 import { hasRoomFor } from '@/stores/utils/clientSafeStorage';
 
+import { reportsRefusedWrites } from './campaignOnlyHere';
 import {
   battleNotFought,
   toastResultLeftBehind,
@@ -188,6 +189,7 @@ export function sendResultToServer(
     finish = resolve;
   });
   const attempt: ResultDelivery = { phase: 'sending', answer };
+  const reported = reportsRefusedWrites();
   owner.results.set(matchId, attempt);
   void send(matchId, queueAgain, current)
     .catch((error: unknown) => String(error))
@@ -196,6 +198,7 @@ export function sendResultToServer(
       if (!current()) {
         if (reason !== null && openCampaign()?.id !== id)
           toastResultLeftBehind();
+        reported();
         return;
       }
       const phase = reason === null ? 'confirmed' : 'refused';
@@ -204,5 +207,6 @@ export function sendResultToServer(
         if (reason === null) toastResultOnServerOnly();
         else toastResultNotStored(reason);
       }
+      reported(reason !== null);
     });
 }

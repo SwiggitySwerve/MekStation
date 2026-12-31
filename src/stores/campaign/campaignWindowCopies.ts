@@ -48,8 +48,8 @@ import {
   restoreActivity,
   type IPersistedActivity,
 } from './campaignActivityEntries';
-import { campaignSaveSource } from './campaignSaveSource';
-import { toastEditOnlyHere, unsavedCopyStays } from './campaignStorageFull';
+import { noteEditOnlyHere } from './campaignOnlyHere';
+import { unsavedCopyStays } from './campaignStorageFull';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import {
   type IPersistedCampaign,
@@ -62,7 +62,12 @@ import {
   stagingTrade,
   storedCopy,
 } from './storedCampaignCopy';
-import { noteReadRosterLag, noteRosterWrite } from './storedRosterCopy';
+import {
+  isRosterMissing,
+  noteReadRosterLag,
+  noteRosterSaved,
+  noteRosterWrite,
+} from './storedRosterCopy';
 
 const WRITER_KEY = 'open-campaign-writer';
 const UNSAVED_COPY_PREFIX = 'unsaved-campaign-';
@@ -633,30 +638,28 @@ function keepUnsavedCopies(
   }
 }
 
-/**
- * The campaign whose latest edit only this page has, because the storage still
- * holds other windows' edits and has no room for both.
- */
-let onlyHere: { readonly campaignId: string; told: boolean } | null = null;
+/** The storage does not have the campaign on the page. */
+let campaignMissing = false;
+/** The last write it refused, of the campaign or of the roster. */
+let lastRefusal: unknown;
 
-export const isEditOnlyHere = (campaignId: string): boolean =>
-  onlyHere?.campaignId === campaignId;
+/** Whether the shared copy already has the campaign whose write was refused: a
+ * change was taken back, or only the note of its writer did not fit. */
+function holdsCampaign({ campaign }: IPersistedCampaign): boolean {
+  const stored = lifecycleAwareStorage.getItem(CAMPAIGN_STORE_PERSIST_NAME) as
+    | string
+    | null;
+  return !!stored?.includes(`"campaign":${JSON.stringify(campaign)}`);
+}
 
-/** Tells the player once, unless the change is taken back at once, or a day
- * that does not fit tells of itself. */
-function noteOnlyHere(campaignId: string | null, refusal: unknown): void {
-  if (!campaignId || !isStorageFull(refusal)) return;
-  if (!isEditOnlyHere(campaignId)) onlyHere = { campaignId, told: false };
-  void Promise.resolve().then(() => {
-    if (
-      !onlyHere ||
-      onlyHere.told ||
-      !campaignSaveSource()?.getState().dirty ||
-      getCampaignStoreForRoster()?.getState().dayAdvanceInFlight
-    )
-      return;
-    onlyHere.told = true;
-    toastEditOnlyHere();
+/** Unsaved changes are only on this page while either key lacks them. */
+function noteWhereEditsAre(): void {
+  const state = held?.value.state;
+  const onlyHere =
+    !!state && isUnsaved(state) && (campaignMissing || isRosterMissing());
+  noteEditOnlyHere(onlyHere ? (state.campaign?.id ?? null) : null, {
+    full: isStorageFull(lastRefusal),
+    otherWindow: hasOtherEdits(read<IWriter>(WRITER_KEY)),
   });
 }
 
@@ -773,22 +776,22 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
         let refusal: unknown;
         try {
           publish = keepUnsavedCopies(id, writer, copy.state);
+          // A different writer's roster can be wrong even for the same campaign.
+          // Retry until this window publishes both keys. Putting the other copy
+          // aside clears its unsaved flag even if our roster write then fails.
+          if (
+            publish &&
+            foreign &&
+            writer.campaignId === id &&
+            id &&
+            heldRoster &&
+            rosterOwner(heldRoster) === id
+          )
+            writeRoster(CAMPAIGN_ROSTER_STORE_NAME, heldRoster);
         } catch (error) {
           refusal = error;
         }
         noteDay(copy);
-        // A different writer's roster can be wrong even for the same campaign.
-        // Retry until this window publishes both keys. Putting the other copy
-        // aside clears its unsaved flag even if our roster write then fails.
-        if (
-          publish &&
-          foreign &&
-          writer.campaignId === id &&
-          id &&
-          heldRoster &&
-          rosterOwner(heldRoster) === id
-        )
-          writeRoster(CAMPAIGN_ROSTER_STORE_NAME, heldRoster);
         if (tradeAlone?.editSeq !== undefined && !isUnsaved(copy.state))
           tradeAlone = null;
         held = {
@@ -802,15 +805,22 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
           copy.state.pendingWrite !== marker
         )
           noteSaveOverCopy(copy.state);
-        if (refusal) {
-          noteOnlyHere(id, refusal);
-          throw refusal;
+        try {
+          if (refusal) throw refusal;
+          if (publish) {
+            void storage.setItem(name, copy);
+            activity.written(value.state, state);
+            noteCampaignWrite(copy.state);
+          }
+          campaignMissing = false;
+        } catch (error) {
+          campaignMissing = !holdsCampaign(copy.state);
+          lastRefusal = error;
+          throw error;
+        } finally {
+          if (isUnsaved(copy.state) === false) noteRosterSaved();
+          noteWhereEditsAre();
         }
-        onlyHere = null;
-        if (!publish) return;
-        void storage.setItem(name, copy);
-        activity.written(value.state, state);
-        noteCampaignWrite(copy.state);
       },
     }
   );
@@ -833,14 +843,15 @@ export const rosterWindowStorage: StateStorage = {
     let publish = false;
     try {
       publish = keepUnsavedCopies(campaignId, writer);
+      if (publish) writeRoster(name, value);
     } catch (error) {
-      noteOnlyHere(campaignId, error);
+      lastRefusal = error;
       throw error;
     } finally {
       heldRoster = value;
       if (!publish) noteRosterWrite(false);
+      noteWhereEditsAre();
     }
-    if (publish) writeRoster(name, value);
   },
 };
 
@@ -849,7 +860,8 @@ function writeRoster(name: string, value: string): void {
   try {
     clientSafeStorage.setItem(name, value);
   } catch (error) {
-    noteRosterWrite(false);
+    // A change that is taken back can be stored already.
+    noteRosterWrite(clientSafeStorage.getItem(name) === value);
     throw error;
   }
   noteRosterWrite(true);

@@ -27,10 +27,24 @@ export const withRoomAdvice = (message: string): string =>
 export const unsavedCopyStays = (name = 'Another campaign'): string =>
   `${name} has unsaved changes and ${STORAGE_FULL}. Open it and save it first.`;
 
-/** Tell the player that an edit waits on this page for the server alone. */
-export function toastEditOnlyHere(): void {
-  toast({
-    message: `Your latest changes are only on this page: ${STORAGE_FULL}, and it still has unsaved changes from another window. Keep this page open until the campaign is saved.`,
+/** Tell the player that an edit waits on this page for the server alone.
+ * Returns what withdraws the notice. */
+export function toastEditOnlyHere({
+  full,
+  otherWindow,
+}: {
+  /** The storage has no room, rather than failing in another way. */
+  readonly full: boolean;
+  /** It still has another window's edits. */
+  readonly otherWindow: boolean;
+}): (() => void) | undefined {
+  const because = !full
+    ? 'this browser could not store them'
+    : otherWindow
+      ? `${STORAGE_FULL}, and it still has unsaved changes from another window`
+      : STORAGE_FULL;
+  return toast({
+    message: `Your latest changes are only on this page: ${because}. Keep this page open until the campaign is saved.${full ? ` To make room: ${HOW_TO_MAKE_ROOM}` : ''}`,
     variant: 'warning',
     duration: 0,
   });

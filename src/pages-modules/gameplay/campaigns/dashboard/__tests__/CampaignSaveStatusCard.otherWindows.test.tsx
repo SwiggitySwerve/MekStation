@@ -1,7 +1,7 @@
 /**
  * @jest-environment-options {"storageQuota":500000}
  */
-/** The save card while the browser still has unsaved edits of other windows. */
+/** The save card while the browser has other windows' edits, or no room. */
 import {
   act,
   cleanup,
@@ -12,6 +12,8 @@ import {
 
 import {
   fakeServer,
+  fillStorage,
+  makeRoom,
   newCampaign,
   openWindow,
   rows,
@@ -136,7 +138,7 @@ it('does not say that changes are kept locally when they are only on the page', 
   await act(async () => void (await save().saveCampaign()));
   const card = screen.getByTestId('campaign-save-status-card');
   expect(card).toHaveTextContent(
-    'Keep this page open: this browser has no room for your changes.',
+    'Keep this page open: this browser could not store your changes.',
   );
   expect(card).not.toHaveTextContent('kept locally');
 });
@@ -191,4 +193,84 @@ it('discards what another window left a host only after a clear question', async
   expect(save()).toMatchObject({ saveState: 'saved', dirty: false });
   expect(waiting()).toBeNull();
   expect(JSON.stringify({ ...localStorage })).not.toContain('Other window');
+});
+
+describe('with no other window', () => {
+  const card = () => screen.getByTestId('campaign-save-status-card');
+  const describeCompany = (description: string) =>
+    void useCampaignStore().getState().updateCampaign({ description });
+  const tooLong = 'x'.repeat(5000);
+
+  async function onlyWindow() {
+    const id = await newCampaign('A');
+    localStorage.clear();
+    installCampaignPersistenceWiring();
+    await save().loadCampaign(id);
+    return id;
+  }
+
+  it('says that changes are kept locally only while the storage has them', async () => {
+    await onlyWindow();
+    fillStorage(2000);
+    server.down = true;
+    render(<CampaignSaveStatusCard />);
+    act(() => {
+      expect(() => describeCompany(tooLong)).toThrow('storage is full');
+    });
+    await act(async () => void (await save().saveCampaign()));
+    expect(card()).toHaveTextContent('Keep this page open');
+    expect(card()).not.toHaveTextContent('kept locally');
+
+    makeRoom();
+    act(() => describeCompany('short'));
+    expect(card()).toHaveTextContent('Changes are kept locally.');
+    expect(card()).not.toHaveTextContent('Keep this page open');
+
+    fillStorage(2000);
+    act(() => {
+      expect(() => describeCompany(tooLong)).toThrow('storage is full');
+    });
+    expect(card()).toHaveTextContent('Keep this page open');
+  });
+
+  it('does not call the edits of a co-op host local to this browser', async () => {
+    await onlyWindow();
+    useCampaignStore().setState(({ campaign }) => ({
+      campaign: {
+        ...campaign!,
+        coopSession: createHostCoopSession('ABC234', 'match-1'),
+      },
+    }));
+    await save().saveCampaign();
+    render(<CampaignSaveStatusCard />);
+    const describeHosted = (description: string) =>
+      useCampaignStore().setState(({ campaign }) => ({
+        campaign: { ...campaign!, description },
+      }));
+    act(() => describeHosted('stored'));
+    expect(card()).toHaveTextContent('Edits are local to this browser.');
+    fillStorage(2000);
+    act(() => {
+      expect(() => describeHosted(tooLong)).toThrow('storage is full');
+    });
+    expect(card()).toHaveTextContent('Edits are only on this page.');
+    expect(card()).not.toHaveTextContent('local to this browser');
+  });
+
+  it('does not say that a conflict keeps the edits in this browser', async () => {
+    const id = await onlyWindow();
+    fillStorage(2000);
+    expect(() => describeCompany(tooLong)).toThrow('storage is full');
+    rows.set(id, {
+      ...rows.get(id)!,
+      version: 2,
+      body: { ...rows.get(id)!.body, name: 'Elsewhere' },
+    });
+    render(<CampaignSaveStatusCard />);
+    await act(async () => void (await save().loadCampaign(id)));
+    expect(save().saveState).toBe('conflict');
+    expect(
+      screen.getByTestId('campaign-pending-write-conflict'),
+    ).toHaveTextContent('Your edits are only on this page. Keep it open.');
+  });
 });

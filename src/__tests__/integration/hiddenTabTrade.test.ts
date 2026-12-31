@@ -207,7 +207,7 @@ describe.each(leaving)('%s while an order waits for its answer', (how) => {
       (async () => reply(400, { error: 'Bad request.' })) as typeof fetch,
     ]);
     // The player is told at the moment the pause before the retry begins.
-    jest.mocked(toast).mockImplementationOnce(() => LEAVE[how]());
+    jest.mocked(toast).mockImplementationOnce(() => void LEAVE[how]());
     const placed = order();
     await held.started;
     held.release();

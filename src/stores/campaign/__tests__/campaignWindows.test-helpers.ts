@@ -144,6 +144,7 @@ type TradeModule = typeof import('../saveTrade');
 type CommandModule = typeof import('../campaignCommandActions');
 type CopiesModule = typeof import('../campaignWindowCopies');
 type LoanModule = typeof import('../loanActions');
+type OnlyHereModule = typeof import('../campaignOnlyHere');
 
 function campaignStores() {
   return {
@@ -167,6 +168,7 @@ export function openWindow() {
     CommandModule,
     CopiesModule,
     LoanModule,
+    OnlyHereModule,
   ];
   jest.isolateModules(() => {
     ({ toast } = jest.requireMock('@/components/shared/Toast'));
@@ -178,10 +180,11 @@ export function openWindow() {
       jest.requireActual('../campaignCommandActions'),
       jest.requireActual('../campaignWindowCopies'),
       jest.requireActual('../loanActions'),
+      jest.requireActual('../campaignOnlyHere'),
     ];
   });
   const { store, persistence, roster, wiring } = stores;
-  const [forces, session, trade, command, copies, loans] = modules;
+  const [forces, session, trade, command, copies, loans, onlyHere] = modules;
   const campaign = store.useCampaignStore();
   const save = persistence.useCampaignPersistenceStore;
   wiring.installCampaignPersistenceWiring();
@@ -195,6 +198,7 @@ export function openWindow() {
     command,
     copies,
     loans,
+    isEditOnlyHere: onlyHere.isEditOnlyHere,
     toast,
     close: wiring.uninstallCampaignPersistenceWiring,
     async open(id: string) {
@@ -230,3 +234,20 @@ export async function newCampaign(name: string): Promise<string> {
     store.resetCampaignStore();
   }
 }
+
+/** Fills a real storage quota with another key, down to `free` characters. */
+export function fillStorage(free: number): void {
+  const key = 'other-data';
+  localStorage.removeItem(key);
+  let size = 0;
+  for (let step = 1 << 20; step >= 1; step /= 2)
+    try {
+      localStorage.setItem(key, 'x'.repeat(size + step));
+      size += step;
+    } catch {
+      // Too much: the next step is half of it.
+    }
+  localStorage.setItem(key, 'x'.repeat(Math.max(0, size - free)));
+}
+
+export const makeRoom = (): void => localStorage.removeItem('other-data');

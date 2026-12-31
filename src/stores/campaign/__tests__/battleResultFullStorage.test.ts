@@ -219,6 +219,10 @@ const onServer = (): string[] =>
 const messages = (): string[] =>
   toast.mock.calls.map(([config]) => (config as { message: string }).message);
 
+/** Without the ordinary notice that a save failed. */
+const aboutStorage = (): string[] =>
+  messages().filter((one) => !/save failed/.test(one));
+
 beforeEach(() => {
   localStorage.clear();
   toast.mockClear();
@@ -308,7 +312,7 @@ describe('a battle result offered while the browser storage is full', () => {
     await settled();
     expect(publish()).toBe(false);
     await settled();
-    expect(messages().filter((one) => /^The result/.test(one))).toEqual([
+    expect(aboutStorage()).toEqual([
       expect.stringMatching(
         /not stored yet.*storage is full.*MekStation did not answer.*leave this page.*make room/,
       ),
@@ -513,9 +517,9 @@ describe('applying a waiting result while the browser storage is full', () => {
       recent: [MATCH],
       waiting: [],
     });
-    expect(messages()).toContainEqual(
+    expect(aboutStorage()).toEqual([
       expect.stringMatching(/outcome was applied and is kept on the server/),
-    );
+    ]);
   });
 
   it.each([
@@ -534,6 +538,7 @@ describe('applying a waiting result while the browser storage is full', () => {
       expect(state.outcomeApplyErrors[MATCH]).toMatch(
         /outcome was not applied.*storage is full.*MekStation did not answer.*Nothing was changed/,
       );
+      expect(aboutStorage()).toEqual([]);
       expect(state.processedBattleIds).toEqual([]);
       expect(state.campaign?.processedBattleIds ?? []).toEqual([]);
       expect(state.reviewReady(MATCH)).toBe(true);

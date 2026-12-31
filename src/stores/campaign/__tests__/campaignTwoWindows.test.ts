@@ -556,7 +556,7 @@ describe('unsaved edits that several windows have of one campaign', () => {
         expect(() => here.rename('This page again')).toThrow(FULL);
         await Promise.resolve();
         expect(nameIn(here)).toBe('This page again');
-        expect(here.copies.isEditOnlyHere(a)).toBe(true);
+        expect(here.isEditOnlyHere(a)).toBe(true);
         expect(stored()).toEqual(before);
         expect(here.toast).toHaveBeenCalledTimes(1);
         expect(here.toast).toHaveBeenCalledWith(
@@ -569,7 +569,7 @@ describe('unsaved edits that several windows have of one campaign', () => {
 
         expect((await here.save()).status).toBe('saved');
         expect(rows.get(a)?.body.name).toBe('This page again');
-        expect(here.copies.isEditOnlyHere(a)).toBe(false);
+        expect(here.isEditOnlyHere(a)).toBe(false);
         expect(here.copies.holdsForeignEdits(a)).toBe(true);
         here.close();
         expect(await settleAll(a, b)).toEqual(all);

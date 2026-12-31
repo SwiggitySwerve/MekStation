@@ -17,6 +17,7 @@ import type {
 } from './useCampaignStore.types';
 
 import { campaignDayStores } from './campaignDayStores';
+import { reportsRefusedWrites } from './campaignOnlyHere';
 import {
   openCampaignFromServer,
   RESULT_ROOM,
@@ -122,7 +123,9 @@ export function applyOrTakeBack(
   }
   recordPipelineWrites(snapshot, get().campaign?.missions ?? new Map());
   recordStoredCampaign(snapshot, get().campaign);
-  return saveOpenCampaign().then((saved) => {
+  // Its caller shows the reason, or the toast below says where the outcome is.
+  const reported = reportsRefusedWrites();
+  const settle = (saved: Awaited<ReturnType<typeof saveOpenCampaign>>) => {
     if (
       typeof saved !== 'string' &&
       saved.record.body.processedBattleIds?.includes(matchId)
@@ -136,5 +139,8 @@ export function applyOrTakeBack(
     return outcomeNotApplied(
       typeof saved === 'string' ? saved : 'the campaign was replaced meanwhile',
     );
-  });
+  };
+  return saveOpenCampaign()
+    .then(settle)
+    .finally(() => reported());
 }
