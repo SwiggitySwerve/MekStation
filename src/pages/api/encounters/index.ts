@@ -2,17 +2,24 @@
  * Encounters API - List and Create
  *
  * GET /api/encounters - List all encounters
- * POST /api/encounters - Create a new encounter
+ * POST /api/encounters - Create a new encounter, with `settings` complete: all
+ *   of it or, when one is refused, nothing
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { IRawForceIds } from '@/services/encounter/encounterBrokenRefs';
-import type { IEncounter, ICreateEncounterInput } from '@/types/encounter';
+import type {
+  IEncounter,
+  ICreateEncounterInput,
+  IUpdateEncounterInput,
+} from '@/types/encounter';
 
 import { readableEncounters } from '@/api-routes/doorGuest';
+import { provisionalAttempt } from '@/api-routes/provisionalAttempt';
 import {
   initializeApiDatabase,
+  refuseFailure,
   sendCaughtApiError,
   sendOperationFailure,
   type ApiErrorResponse,
@@ -21,6 +28,10 @@ import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { type IEncounterOperationResult } from '@/services/encounter/encounterOperationResult';
 import { getEncounterRepository } from '@/services/encounter/EncounterRepository';
 import { getEncounterService } from '@/services/encounter/EncounterService';
+import { noteProvisional } from '@/services/encounter/provisionalRecords';
+import { getForceRepository } from '@/services/forces/ForceRepository';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { isNewRecordId } from '@/utils/uuid';
 
 // =============================================================================
 // Response Types
@@ -113,7 +124,7 @@ function handlePost(
   res: NextApiResponse<CreateResponse | ApiErrorResponse>,
 ) {
   try {
-    const body = req.body as ICreateEncounterInput;
+    const body = req.body as CreateEncounterRequest;
 
     if (!body.name) {
       return res.status(400).json({ error: 'Missing required field: name' });
@@ -125,6 +136,13 @@ function handlePost(
       !isCoopMissionMatchId(body.hostedMatchId)
     ) {
       return res.status(400).json({ error: 'Invalid hosted match id' });
+    }
+
+    if (body.id !== undefined) {
+      if (!isNewRecordId('encounter', body.id))
+        return res.status(400).json({ error: 'Invalid encounter id' });
+      const encounter = createWhole(encounterService, body, body.id);
+      return res.status(201).json({ success: true, id: body.id, encounter });
     }
 
     const result = encounterService.createEncounter(body);
@@ -142,4 +160,40 @@ function handlePost(
     sendCaughtApiError(res, error, 'Failed to create encounter');
     return;
   }
+}
+
+type CreateEncounterRequest = ICreateEncounterInput & {
+  readonly settings?: IUpdateEncounterInput;
+  readonly provisional?: unknown;
+  readonly attemptId?: unknown;
+};
+
+/**
+ * Creates an encounter with its settings under the page's own id, or throws and
+ * stores nothing. A browser that sends the request again gets the stored one,
+ * as in `createForceWithUnits`.
+ */
+function createWhole(
+  encounterService: ReturnType<typeof getEncounterService>,
+  { settings = {}, provisional, attemptId, ...input }: CreateEncounterRequest,
+  id: string,
+): IEncounter | undefined {
+  const stored = () => encounterService.getEncounter(id) ?? undefined;
+  // Outside the transaction: a rollback must not take back the tables the
+  // repositories note as made.
+  getEncounterRepository().initialize();
+  getForceRepository().initialize();
+  return getSQLiteService()
+    .getDatabase()
+    .transaction(() => {
+      const repeated = stored();
+      if (repeated) return repeated;
+      const failed = 'Failed to create encounter';
+      refuseFailure(encounterService.createEncounter(input), failed);
+      refuseFailure(encounterService.updateEncounter(id, settings), failed);
+      if (provisional === true)
+        noteProvisional('encounter', [id], provisionalAttempt(attemptId));
+      return stored();
+    })
+    .immediate();
 }

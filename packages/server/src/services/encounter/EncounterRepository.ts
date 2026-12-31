@@ -18,7 +18,7 @@ import {
 } from '@/services/encounter/encounterOperationResult';
 import { type IEncounterWithRawForceIds } from '@/services/encounter/EncounterRepository.types';
 import { EncounterStatus } from '@/types/encounter';
-import { generateUUID } from '@/utils/uuid';
+import { newRecordId } from '@/utils/uuid';
 
 import {
   hasSoloBattle,
@@ -84,7 +84,7 @@ export class EncounterRepository {
     try {
       if (input.hostedMatchId)
         return this.hostedEncounter(input, input.hostedMatchId, now);
-      const id = `encounter-${generateUUID()}`;
+      const id = input.id ?? newRecordId('encounter');
       insertEncounterRow(input, id, now);
       return { success: true, id };
     } catch (error) {

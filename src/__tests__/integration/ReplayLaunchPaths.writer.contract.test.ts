@@ -435,20 +435,17 @@ describe('real launch-path production writer/read contract', () => {
         } as Response;
       }
       if (url === '/api/encounters') {
-        source = encounter('mission-encounter', forces[0], forces[1]);
-      } else if (
-        url === '/api/encounters/mission-encounter' &&
-        init?.method === 'PATCH'
-      ) {
-        if (!source) throw new Error('Missing materialized encounter');
-        source = { ...source, ...(body as Partial<IEncounter>) };
-      } else if (!url.startsWith('/api/encounters/mission-encounter/')) {
+        source = {
+          ...encounter('mission-encounter', forces[0], forces[1]),
+          ...(body.settings as Partial<IEncounter>),
+        };
+      } else {
         throw new Error(`Unexpected materialization transport ${url}`);
       }
       return {
         ok: true,
         status: 200,
-        json: async () => ({ success: true, id: source?.id }),
+        json: async () => ({ success: true, encounter: source }),
       } as Response;
     };
     const mission = createContract({

@@ -11,16 +11,24 @@
 import Database from 'better-sqlite3';
 import { existsSync } from 'node:fs';
 
+import type { IEncounterOperationResult } from '@/services/encounter/encounterOperationResult';
+import type { EncounterService } from '@/services/encounter/EncounterService';
+import type { IUpdateEncounterInput } from '@/types/encounter';
+
 import { defaultDbPath as matchDbPath } from '@/lib/multiplayer/server/matchDatabaseFile';
+import { OPPONENT_CHANGED } from '@/services/encounter/generatedOpponentTarget';
 import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 
 import { recordDigest } from '../campaignPersistence/SoloStagingEvidence';
 import { getSQLiteService } from '../persistence/SQLiteService';
 import { getEncounterRepository } from './EncounterRepository';
+import { takeGeneratedOpponent } from './generatedOpponentRequest';
+import { readProvisionalCreationProof } from './provisionalCreationProof';
 
-/** The column saying whose row it is, in the tables a generated opponent owns rows of. */
+/** The column saying whose row it is, where an encounter, a force or a pilot owns rows. */
 const OWN_ROWS: Readonly<Record<string, string>> = {
+  encounters: 'id',
   forces: 'id',
   force_assignments: 'force_id',
   pilots: 'id',
@@ -57,23 +65,31 @@ function install(db: Database.Database): void {
 
 /** The force's pilots and a digest of every row it and they own; undefined if the force is gone. */
 function snapshot(db: Database.Database, forceId: string) {
-  const force = recordDigest(db, 'force', forceId);
-  if (!force) return;
+  const forceDigest = recordDigest(db, 'force', forceId);
+  if (!forceDigest) return;
   const pilotIds = db
     .prepare(
       'SELECT DISTINCT pilot_id FROM force_assignments WHERE force_id = ? AND pilot_id IS NOT NULL ORDER BY pilot_id',
     )
     .pluck()
     .all(forceId) as string[];
-  const pilots = pilotIds.map((id) => recordDigest(db, 'pilot', id));
-  return { pilotIds, fingerprint: JSON.stringify([force, ...pilots]) };
+  const pilotDigests = pilotIds.map((id) => recordDigest(db, 'pilot', id));
+  return {
+    pilotIds,
+    forceDigest,
+    pilotDigests,
+    fingerprint: JSON.stringify([forceDigest, ...pilotDigests]),
+  };
 }
 
-/** True when any column of any row, other than the opponent's own, contains one of the ids. */
-function isNamed(db: Database.Database, ids: readonly string[]): boolean {
+/** True when any column of any row, other than those of the ids themselves, contains one of the ids. */
+export function isNamed(
+  db: Database.Database,
+  ids: readonly string[],
+): boolean {
   const tables = db
     .prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'generated_opponents'",
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('generated_opponents', 'provisional_records')",
     )
     .pluck()
     .all() as string[];
@@ -97,7 +113,7 @@ function isNamed(db: Database.Database, ids: readonly string[]): boolean {
 }
 
 /** Hosted matches live in their own database file. */
-function isNamedInMatches(ids: readonly string[]): boolean {
+export function isNamedInMatches(ids: readonly string[]): boolean {
   const path = matchDbPath();
   if (!existsSync(path)) return false;
   const matches = new Database(path, { readonly: true });
@@ -137,25 +153,72 @@ function clearReplaced(
 }
 
 /**
- * Marks the just-generated opponent as it is now, then, in one transaction,
- * deletes the generated opponent it replaced if the rule above allows. The
- * encounter must already point at `forceId`. Repeating the call keeps the
- * first mark and deletes nothing more.
+ * A player can edit a force or pilot while the answer to its creation is
+ * still on the way. The encounter may use it, but only original records
+ * can be marked for deletion on the next replacement.
  */
-export function replaceGeneratedOpponent(
+function markGenerated(
+  db: Database.Database,
   encounterId: string,
   forceId: string,
-  replacesForceId?: string,
 ): void {
+  const generated = snapshot(db, forceId);
+  if (!generated) throw new Error('Generated opponent not found');
+  const original = readProvisionalCreationProof(db);
+  const { forceDigest, pilotIds, pilotDigests, fingerprint } = generated;
+  if (
+    !original('force', forceId, forceDigest) ||
+    !pilotIds.every((id, i) => original('pilot', id, pilotDigests[i]))
+  )
+    return;
+
+  const mark = db
+    .prepare(
+      'INSERT INTO generated_opponents (force_id, encounter_id, fingerprint) VALUES (?, ?, ?)',
+    )
+    .run(forceId, encounterId, fingerprint);
+  if (mark.changes !== 1) throw new Error('Cannot mark the generated opponent');
+}
+
+/**
+ * Read the previous opponent under the same write lock that sets the force
+ * and map, marks the new opponent and retires the old one. If any step fails,
+ * the original encounter and mark must survive for the next try.
+ */
+export function replaceGeneratedOpponent(
+  service: EncounterService,
+  encounterId: string,
+  forceId: string,
+  mapConfig: IUpdateEncounterInput['mapConfig'],
+  attemptId?: string,
+): IEncounterOperationResult {
   const db = getSQLiteService().getDatabase();
   install(db);
-  const generated = snapshot(db, forceId);
-  if (!generated) return;
-  db.prepare(
-    'INSERT OR IGNORE INTO generated_opponents (force_id, encounter_id, fingerprint) VALUES (?, ?, ?)',
-  ).run(forceId, encounterId, generated.fingerprint);
-  if (!replacesForceId || replacesForceId === forceId) return;
-  db.transaction(() =>
-    clearReplaced(db, encounterId, replacesForceId),
-  ).immediate();
+  return db
+    .transaction(() => {
+      const encounter = service.getEncounter(encounterId);
+      const replaced = encounter?.opponentForce?.forceId;
+      // A repeat must not reapply the map or mark the player's edits as generated.
+      if (replaced === forceId) return { success: true, id: encounterId };
+      if (
+        // Older pages already assigned their force by PATCH. Their marking
+        // request can acknowledge it, but cannot assign it again.
+        !attemptId ||
+        !encounter ||
+        !takeGeneratedOpponent(db, attemptId, encounter, forceId)
+      )
+        return {
+          success: false,
+          error: OPPONENT_CHANGED,
+        };
+
+      const result = service.setOpponentForce(encounterId, forceId, {
+        mapConfig,
+      });
+      if (!result.success) return result;
+      markGenerated(db, encounterId, forceId);
+      if (replaced) clearReplaced(db, encounterId, replaced);
+      return result;
+    })
+    .immediate();
 }

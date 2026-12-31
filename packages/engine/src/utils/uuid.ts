@@ -32,7 +32,7 @@ export function isValidUUID(id: string): boolean {
 }
 
 /** The kinds of record a page may name itself, to ask for it if the answer is lost. */
-type NamedRecord = 'pilot' | 'force';
+type NamedRecord = 'pilot' | 'force' | 'encounter';
 
 export const newRecordId = (kind: NamedRecord): string =>
   `${kind}-${generateUUID()}`;

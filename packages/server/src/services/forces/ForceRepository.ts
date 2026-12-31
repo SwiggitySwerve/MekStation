@@ -118,6 +118,15 @@ export class ForceRepository {
     return this.hydrate([row])[0] ?? null;
   };
 
+  /** Whether a force has this id, without reading its units. */
+  exists = (id: string): boolean => {
+    this.initialize();
+    const db = getSQLiteService().getDatabase();
+    return (
+      db.prepare('SELECT 1 FROM forces WHERE id = ?').get(id) !== undefined
+    );
+  };
+
   /** The named forces that exist, each read once, in the order first named. */
   getForcesByIds = (
     ids: readonly string[],

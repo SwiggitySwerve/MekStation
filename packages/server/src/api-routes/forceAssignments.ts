@@ -2,6 +2,9 @@
 import type { ForceService } from '@/services/forces/ForceService';
 import type { ICreateForceRequest, IForce } from '@/types/force';
 
+import { getEncounterRepository } from '@/services/encounter/EncounterRepository';
+import { prepareGeneratedOpponent } from '@/services/encounter/generatedOpponentRequest';
+import { noteProvisional } from '@/services/encounter/provisionalRecords';
 import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { ForcePosition, getForceTypeName } from '@/types/force';
@@ -13,6 +16,7 @@ import {
   linksSoloWorkspace,
   SOLO_WORKSPACE_REFUSAL,
 } from './legacySoloWorkspaceGuard';
+import { provisionalAttempt } from './provisionalAttempt';
 import { refuseFailure, RequestRefusal } from './routeHelpers';
 
 export interface AssignmentRequest {
@@ -111,12 +115,18 @@ export function saveAssignment(
  */
 export function createForceWithUnits(
   forceService: ForceService,
-  request: ICreateForceRequest,
+  request: ICreateForceRequest & {
+    readonly attemptId?: unknown;
+    readonly generatedFor?: unknown;
+  },
   units: readonly AssignmentRequest[],
 ): IForce {
   // Outside the transaction: a rollback must not take back the tables the
   // repository notes as made.
   getForceRepository().initialize();
+  // The provisional force's mark follows it into any encounter that fights.
+  if (request.provisional === true && request.attemptId !== undefined)
+    getEncounterRepository().initialize();
   const stored = (id: string | undefined): IForce => {
     const force = id && forceService.getForce(id);
     if (!force) throw new Error('Failed to create force');
@@ -137,7 +147,29 @@ export function createForceWithUnits(
       units.forEach((unit, index) =>
         saveAssignment(forceService, itemAt(assignments, index).id, unit),
       );
-      return stored(created.id);
+      const force = stored(created.id);
+      if (request.provisional === true) {
+        const attemptId = provisionalAttempt(request.attemptId);
+        noteProvisional('force', [force.id], attemptId);
+        const { generatedFor } = request;
+        if (generatedFor !== undefined) {
+          if (
+            !attemptId ||
+            typeof generatedFor !== 'string' ||
+            !/^[0-9a-f]{64}$/.test(generatedFor)
+          )
+            throw new RequestRefusal(400, {
+              error: 'Invalid generated opponent target',
+            });
+          prepareGeneratedOpponent(
+            getSQLiteService().getDatabase(),
+            attemptId,
+            generatedFor,
+            force.id,
+          );
+        }
+      }
+      return force;
     })
     .immediate();
 }

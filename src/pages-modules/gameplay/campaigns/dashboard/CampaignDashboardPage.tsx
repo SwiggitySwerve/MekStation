@@ -313,7 +313,10 @@ export default function CampaignDashboardPage(): React.ReactElement {
         onSilent: setMissionGenerationError,
         left,
       });
-      if (blocked()) return;
+      if (blocked()) {
+        await result.withdraw?.();
+        return;
+      }
       rosterStore
         .getState()
         .createMission(
