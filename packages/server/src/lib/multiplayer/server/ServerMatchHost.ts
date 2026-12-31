@@ -115,6 +115,7 @@ import {
   getEventsFromSeq,
   handleReconnectRequest,
   handleSessionJoin,
+  sendJoinClose,
   sendReplay,
 } from '@/lib/multiplayer/server/ServerMatchHostReplay';
 import { ServerMatchSocketLifecycle } from '@/lib/multiplayer/server/ServerMatchSocketLifecycle';
@@ -1922,9 +1923,17 @@ export class ServerMatchHost {
       await this.retryPendingRewindRebuild(socket);
       await this.retryPendingPublication();
       const streamNoted = this.fogStreamChanges.last(playerId) !== undefined;
-      const otherStream =
-        (await this.fogStreamChanges.changed(playerId)) &&
-        this.deliveryCursors.issued(playerId) > 0;
+      let changed: boolean;
+      try {
+        changed = await this.fogStreamChanges.changed(playerId);
+      } catch {
+        sendJoinClose(buildReplayContext(this.internals()), socket, {
+          kind: 'unavailable',
+        });
+        this.tearDownRefusedJoin(socket);
+        return;
+      }
+      const otherStream = changed && this.deliveryCursors.issued(playerId) > 0;
       if (otherStream) {
         this.deliveryCursors.forget(playerId);
         // Only this join noticed: tabs that got the old stream start again too.

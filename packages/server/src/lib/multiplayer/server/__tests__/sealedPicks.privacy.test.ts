@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { inspect } from 'node:util';
 
+import type { IGameEvent } from '@/types/gameplay';
 import type {
   IIntentPayload,
   IOwnPicks,
@@ -59,6 +60,7 @@ import { logger } from '@/utils/logger';
 
 import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnection';
 import { DurableMatchStore } from '../DurableMatchStore';
+import { FogStreamChanges } from '../fogStreamChanges';
 import {
   _resetDefaultMatchStore,
   _setDefaultMatchStoreForTests,
@@ -110,12 +112,14 @@ const GUESTS_CHOICE = /griffin|grf-1n|bo farrow/i;
 class Device extends EventEmitter {
   readyState = 1;
   bufferedAmount = 0;
+  closes = 0;
   readonly sent: string[] = [];
   send(text: string): void {
     this.sent.push(text);
   }
   close(): void {
     this.readyState = 3;
+    this.closes += 1;
     this.emit('close');
   }
   messages<K extends IServerMessage['kind']>(kind: K) {
@@ -242,6 +246,14 @@ async function createLobby(body: object = {}): Promise<string> {
 const socketLog = { error: jest.fn(), warn: jest.fn(), log: jest.fn() };
 
 async function connect(playerId: string): Promise<Device> {
+  const device = await dial(playerId);
+  await settled(() => device.messages('ReplayEnd').length > 0);
+  await settled(() => device.messages('LobbyUpdated').length > 0);
+  return device;
+}
+
+/** Asks to join; the server may answer with the battle or close. */
+async function dial(playerId: string): Promise<Device> {
   const device = new Device();
   await bindMultiplayerSocketConnection({
     socket: device as never,
@@ -261,8 +273,6 @@ async function connect(playerId: string): Promise<Device> {
       rulesFingerprint: rulesFingerprint(),
     }),
   );
-  await settled(() => device.messages('ReplayEnd').length > 0);
-  await settled(() => device.messages('LobbyUpdated').length > 0);
   return device;
 }
 
@@ -585,6 +595,121 @@ describe('a slow connection at the launch', () => {
     expect(buildMirrorSessionGated(shown).kind).toBe('view');
     await expectWhole(page, GUEST);
   });
+});
+
+describe('a server that cannot read which stream a player is owed', () => {
+  /** The next `times` checks for `playerId` cannot read the match. */
+  function failChecks(playerId: string, times: number): () => number {
+    const store = getDefaultMatchStore();
+    const read = store.getMatchMeta.bind(store);
+    const check = FogStreamChanges.prototype.changed;
+    let left = times;
+    let failing = false;
+    jest
+      .spyOn(store, 'getMatchMeta')
+      .mockImplementation((id) =>
+        failing ? Promise.reject(new Error('disk busy')) : read(id),
+      );
+    jest
+      .spyOn(FogStreamChanges.prototype, 'changed')
+      .mockImplementation(function (this: FogStreamChanges, id) {
+        // The check reads the match before it waits for anything.
+        failing = id === playerId && left > 0;
+        if (failing) left -= 1;
+        const answer = check.call(this, id);
+        failing = false;
+        return answer;
+      });
+    return () => left;
+  }
+
+  /** As a page does: joins, and again whenever the server closes. */
+  async function arrive(playerId: string, pages: Device[]): Promise<Device> {
+    for (let tries = 0; tries < 4; tries += 1) {
+      const page = await dial(playerId);
+      pages.push(page);
+      await settled(
+        () => page.readyState !== 1 || page.messages('LobbyUpdated').length > 0,
+      );
+      if (page.readyState === 1) return page;
+    }
+    throw new Error('The server never let the page in');
+  }
+
+  /** What the page can show after each message that brings it events. */
+  function shownBy(device: Device): readonly string[] {
+    let held: unknown[] = [];
+    const shown: string[] = [];
+    for (const text of device.sent) {
+      const message = JSON.parse(text) as IServerMessage;
+      if (message.kind === 'ReplayStart' && message.replacesStream) held = [];
+      if (message.kind === 'ReplayChunk') held = [...held, ...message.events];
+      if (message.kind === 'Event') held = [...held, message.event];
+      if (message.kind !== 'ReplayEnd' && message.kind !== 'Event') continue;
+      if (held.length === 0) continue;
+      try {
+        // As the client does, by delivery number: here from 0 without a gap.
+        const events = held.map((event, sequence) => ({
+          ...(event as IGameEvent),
+          sequence,
+        }));
+        shown.push(buildMirrorSessionGated(events).kind);
+      } catch (error) {
+        shown.push(String(error));
+      }
+    }
+    return shown;
+  }
+
+  it.each([
+    ['host', 'at the launch and once more', HOST, 2],
+    ['guest', 'at the launch and once more', GUEST, 2],
+    ['host', 'as they enter the lobby', HOST, 1],
+    ['guest', 'as they enter the lobby', GUEST, 1],
+  ] as const)(
+    'shows the %s the whole battle after failing %s',
+    async (_, when, victim, times) => {
+      await createLobby();
+      const inLobby = when === 'as they enter the lobby';
+      const pages: Device[] = [];
+      let left = inLobby ? failChecks(victim, times) : () => 0;
+      let host = await arrive(HOST, pages);
+      let guest = await arrive(GUEST, pages);
+      await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+      await chooseAndReady(host, guest);
+      if (!inLobby) left = failChecks(victim, times);
+      expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+
+      if (host.readyState !== 1) host = await arrive(HOST, pages);
+      if (guest.readyState !== 1) guest = await arrive(GUEST, pages);
+      // The other player rolls for initiative.
+      const [other, otherId] = victim === HOST ? [guest, GUEST] : [host, HOST];
+      expect(
+        await send(other, otherId, { kind: 'AdvancePhase' }, headOfPage(other)),
+      ).toBeUndefined();
+      expect(left()).toBe(0);
+
+      const page = victim === HOST ? host : guest;
+      expect(page.readyState).toBe(1);
+      expect(new Set(shownBy(page))).toEqual(new Set(['view']));
+      const fresh = await connect(victim);
+      expect(new Set(heldBy(page).values())).toEqual(
+        new Set(heldBy(fresh).values()),
+      );
+      // Only the refused join was closed, once, and nobody lost their place.
+      expect(pages.map(({ closes }) => closes).sort()).toEqual(
+        inLobby ? [0, 0, 1] : [0, 0],
+      );
+      expect(await getDefaultMatchStore().getMatchMeta(matchId)).toMatchObject({
+        hostPlayerId: HOST,
+        playerIds: [HOST, GUEST],
+        sideAssignments: [
+          { playerId: HOST, side: 'player' },
+          { playerId: GUEST, side: 'opponent' },
+        ],
+      });
+    },
+  );
 });
 
 describe('who chooses', () => {
