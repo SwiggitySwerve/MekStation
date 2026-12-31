@@ -428,6 +428,11 @@ export class ServerMatchHost {
     this.lifecycle = new ServerMatchSocketLifecycle({
       matchId: this.matchId,
       broadcaster: this.broadcaster,
+      // Read as the heartbeat is sent: all that was handed over arrives first.
+      owed: (socket, playerId) => ({
+        deliverySequence: this.broadcaster.deliveredCursor(socket),
+        streamGeneration: this.viewerHead(playerId)?.streamGeneration,
+      }),
       onLastSocketDropped: (playerId) => {
         if (this.closed) return;
         this.lostConnections.start(playerId);

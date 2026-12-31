@@ -303,6 +303,9 @@ export class ServerMatchBroadcaster {
       });
       this.noteDelivered(socket, message);
     } catch (error) {
+      // It lacks this event now, and only the server knows: the page is told
+      // in its next heartbeat of what it was handed, and that is not this.
+      if (deliverySequencesOf(message).length > 0) this.fallBehind(socket);
       traceSendFailure(message, socket, error, 'send');
     }
   };

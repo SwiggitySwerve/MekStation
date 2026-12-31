@@ -282,6 +282,8 @@ interface IClientState {
    * replay - turning a small loss into a stampede.
    */
   recoveringFromGap: boolean;
+  /** Heartbeats in a row at which this client did not hold what it should. */
+  beatsLacking: number;
   /** Highest contiguous sequence this client has successfully receipted. */
   highestAcknowledgedDelivery: number;
   suppressNextSocketCloseEvent: boolean;
@@ -568,7 +570,11 @@ const SERVER_MESSAGE_HANDLERS: Record<
       emit('lastOrder', item),
     );
   },
-  Heartbeat: ({ message, state, resendPending, answerHeartbeat }) => {
+  Heartbeat: (context) => {
+    const { message, state, resendPending, answerHeartbeat } = context;
+    // Before the answer, which tells the server that receipts sent earlier
+    // have all been read.
+    checkHeldStream(context);
     answerHeartbeat(message.ts);
     if (
       state.ready &&
@@ -754,6 +760,47 @@ function applyQueuedEvents({
   return true;
 }
 
+/**
+ * Compare what this client holds with what the server's heartbeat says it
+ * should. Everything the connection was handed came before the heartbeat, so
+ * a difference is a loss, unless a replay is under way. That one has until the
+ * next heartbeat; then it was lost itself, or the request for it.
+ *
+ * A number below ours is a loss too: a battle that went back is numbered from
+ * its start again. The server replaces the stream when it reads our cursor and
+ * generation, and otherwise sends only what is missing.
+ *
+ * If nothing is missing the receipt goes out again, since the last one may be
+ * what was lost. The server ignores one it already has.
+ */
+function checkHeldStream({
+  message,
+  state,
+  requestResync,
+  acknowledgeDelivery,
+}: ServerMessageHandlerContext): void {
+  if (message.kind !== 'Heartbeat' || state.blockedBySequenceCollision) return;
+  const { deliverySequence: handed, streamGeneration } = message;
+  // A server from before heartbeats said this.
+  if (handed === undefined && streamGeneration === undefined) return;
+  const held = state.deliveryResumeCursor ?? -1;
+  if (
+    state.ready &&
+    streamGeneration === state.streamGeneration &&
+    (handed ?? held) === held
+  ) {
+    state.beatsLacking = 0;
+    if (held >= 0) acknowledgeDelivery();
+    return;
+  }
+  state.beatsLacking += 1;
+  const underWay = !state.ready || state.recoveringFromGap;
+  if (underWay && state.beatsLacking < 2) return;
+  state.beatsLacking = 0;
+  state.recoveringFromGap = true;
+  requestResync();
+}
+
 function emitSequenceCollision(emit: ClientEmit): void {
   emit('error', {
     code: 'PROTOCOL_VIOLATION',
@@ -906,6 +953,7 @@ export function connect(
     deliveryHoleRevealSeq: null,
     deliveryHoleRevealDelivery: null,
     recoveringFromGap: false,
+    beatsLacking: 0,
     highestAcknowledgedDelivery: -1,
     suppressNextSocketCloseEvent: false,
   };
@@ -1013,6 +1061,7 @@ function openSocket(runtime: IClientRuntime): void {
     // which turns a hole that was open when the socket died into one
     // nobody can ever ask about again.
     runtime.state.lastDeliverySequence = null;
+    runtime.state.beatsLacking = 0;
     sendSessionJoin(runtime, socket);
     startHeartbeat(runtime, socket);
     armLiveness(runtime, socket);

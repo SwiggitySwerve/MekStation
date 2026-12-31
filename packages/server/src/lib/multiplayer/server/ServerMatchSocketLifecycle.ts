@@ -12,6 +12,7 @@
  */
 
 import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
+import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import {
   HEARTBEAT_INTERVAL_MS,
@@ -55,7 +56,15 @@ export interface IServerMatchSocketLifecycleDeps {
    * lifecycle has already removed the socket before invoking.
    */
   readonly onLastSocketDropped: (playerId: string) => void;
+  /** What each heartbeat tells this connection it should hold, in a battle. */
+  readonly owed?: (socket: IMatchSocket, playerId: string) => IOwedStream;
 }
+
+/** The part of a server's heartbeat that names the stream of a connection. */
+export type IOwedStream = Pick<
+  Extract<IServerMessage, { kind: 'Heartbeat' }>,
+  'deliverySequence' | 'streamGeneration'
+>;
 
 export class ServerMatchSocketLifecycle {
   /**
@@ -131,6 +140,7 @@ export class ServerMatchSocketLifecycle {
             kind: 'Heartbeat',
             matchId: this.deps.matchId,
             ts,
+            ...this.deps.owed?.(socket, state.playerId),
           }),
           { compress: false },
         );
