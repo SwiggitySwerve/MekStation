@@ -24,7 +24,7 @@ import { coordToKey, hexesInRange, hexNeighbors } from '../hexMath';
 import { SUPPORTED_MAP_RADII } from '../mapRadii';
 import { getMovementStepCostBreakdown } from '../movement/calculations';
 import { createGridFromHexTerrain } from '../sessionTerrain';
-import { startNeeds } from '../startHexes';
+import { startNeeds, unitsWithoutStart } from '../startHexes';
 
 /** Maps tried for each size. */
 const MAPS = 5;
@@ -45,7 +45,7 @@ const KINDS: readonly Partial<IGameUnit>[] = [
     battleArmorInit: { squadSize: 4, armorPointsPerTrooper: 5 },
   },
 ];
-/** 12 a side; the last of each side is a boat, where the map allows one. */
+/** 12 a side; the last of each side is a boat, with or without water. */
 const FORCES: readonly IGameUnit[] = [
   GameSide.Player,
   GameSide.Opponent,
@@ -129,48 +129,51 @@ it.each(SUPPORTED_MAP_RADII)(
           forces,
           { hexTerrain, preferOpenStarts: true },
         );
-      // A side with no water for its boat takes a 'Mech instead: a boat on
-      // dry land stays there, on a hex that may be given to another unit.
-      const { units: afloat } = create(FORCES).currentState;
-      const forces = FORCES.map((unit) => {
-        if (unit.motionType !== GroundMotionType.NAVAL) return unit;
-        const { allows } = startNeeds(grid, unit, afloat[unit.id]!);
-        const half = unit.side === GameSide.Player ? 1 : -1;
-        const floats = [...grid.hexes.values()].some(
-          ({ coord }) => coord.r * half > 0 && allows(coord),
-        );
-        return floats
-          ? unit
-          : {
-              ...unit,
-              ...KINDS[0],
-              motionType: undefined,
-              vehicleInit: undefined,
-            };
-      });
       // Without ground nothing moves but into ranks.
       const asked = readBattleDeployment(
-        create(forces).events[0]!.payload as IGameCreatedPayload,
+        create(FORCES).events[0]!.payload as IGameCreatedPayload,
       ).placements;
-      const session = create(forces, made.battlefield.hexes);
-      const units = forces.map(({ id }) => session.currentState.units[id]!);
+      const session = create(FORCES, made.battlefield.hexes);
+      const units = FORCES.map(({ id }) => session.currentState.units[id]!);
+      const stranded = new Set(
+        unitsWithoutStart(
+          session.events[0]!.payload as IGameCreatedPayload,
+        ).map(({ id }) => id),
+      );
       const taken = new Set(units.map(({ position }) => coordToKey(position)));
       if (taken.size !== units.length) faults.push(`${seed}: shared hex`);
       // A shut-in vehicle's first hex is held for it until it has moved.
       const held = new Set(
         units.flatMap((state, at) => {
           const { position } = asked[at]!;
-          const { allows } = startNeeds(grid, forces[at]!, state);
+          const { allows } = startNeeds(grid, FORCES[at]!, state);
           return allows(position) ? [coordToKey(position)] : [];
         }),
       );
       const goods = new Map<string, number>();
       units.forEach((state, at) => {
-        const unit = forces[at]!;
+        const unit = FORCES[at]!;
         const from = asked[at]!.position;
         const name = `${seed}: ${unit.id} ${unit.motionType ?? unit.unitType}`;
         if (state.position.r * from.r <= 0) faults.push(`${name} crossed`);
-        if (unit.motionType === GroundMotionType.NAVAL) return;
+        if (unit.motionType === GroundMotionType.NAVAL) {
+          const { allows } = startNeeds(grid, unit, state);
+          // Named exactly when its rule refuses where it stands, and only
+          // when its side of the map has no hex left for it.
+          if (stranded.has(unit.id) === allows(state.position))
+            faults.push(`${name} named wrongly`);
+          const free = [...grid.hexes.values()].find(
+            ({ coord }) =>
+              coord.r * from.r > 0 &&
+              !taken.has(coordToKey(coord)) &&
+              !held.has(coordToKey(coord)) &&
+              allows(coord),
+          );
+          if (stranded.has(unit.id) && free)
+            faults.push(`${name} stranded, ${coordToKey(free.coord)} free`);
+          return;
+        }
+        if (stranded.has(unit.id)) faults.push(`${name} stranded`);
         const needs = startNeeds(grid, unit, state);
         const motive = unit.motionType?.toLowerCase() as
           | 'tracked'

@@ -13,10 +13,15 @@ import type {
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
+import { noStartReason } from '@/lib/gameplay/noStartReason';
 import { linkEncounterSession } from '@/services/encounter/encounterLifecycleClient';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
-import { GameSide, type IGameUnit } from '@/types/gameplay';
+import {
+  GameSide,
+  type IGameCreatedPayload,
+  type IGameUnit,
+} from '@/types/gameplay';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
 import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
@@ -330,6 +335,10 @@ export function usePreBattleSkirmish({
           seedOverride,
         );
         const liveSession = interactiveSession.getSession();
+        const noStart = noStartReason(
+          liveSession.events[0]!.payload as IGameCreatedPayload,
+        );
+        if (noStart) throw new Error(noStart);
 
         await persistInteractiveLaunchRecoveryLog(liveSession);
         await linkEncounterSession(liveSession, { restart: true });
