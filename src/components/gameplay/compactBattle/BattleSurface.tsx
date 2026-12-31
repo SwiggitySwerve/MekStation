@@ -31,6 +31,7 @@ export const PANEL_TITLES = {
   volley: 'Shot Details',
   details: 'Battle details',
   log: 'Shooting Results',
+  sandbox: 'Sandbox',
 } as const;
 export type BattlePanel = keyof typeof PANEL_TITLES;
 export const COMPACT_MAP_GROUPS = ['View', 'Terrain', 'Targeting'] as const;

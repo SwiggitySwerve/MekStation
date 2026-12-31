@@ -1,6 +1,6 @@
 /**
  * The sign beside the battle's menu button that says automatic resets are on.
- * A press opens the menu with their form in it.
+ * A press opens the sandbox panel with their form in it.
  */
 import React from 'react';
 
@@ -36,8 +36,8 @@ export function SandboxResetsSign({
       aria-label="Automatic Resets: On"
       onClick={(event) => {
         setShown(true);
-        // Pressed again it would close the menu.
-        if (panel !== 'menu') show('menu', event.currentTarget);
+        // Pressed again it would close the panel.
+        if (panel !== 'sandbox') show('sandbox', event.currentTarget);
       }}
     >
       <AppIcon name="loop" className="text-accent size-4" />

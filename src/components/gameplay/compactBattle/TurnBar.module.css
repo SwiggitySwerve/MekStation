@@ -486,6 +486,18 @@
 /* Returning focus to the menu must not mark it as the next order. */
 .controls .row.turnRow .menuTrigger button:focus-visible {
   color: var(--tactical-text-strong);
+  position: relative;
+  outline: none;
+}
+/* The hit area is taller than the bar: the frame has the open state's size. */
+.controls .row.turnRow .menuTrigger button:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin-block: auto;
+  height: var(--round-face, 28px);
+  border-radius: inherit;
+  pointer-events: none;
   outline: 2px solid currentColor;
   outline-offset: -2px;
 }

@@ -10,6 +10,7 @@ import type { IHexGrid } from '@/types/gameplay';
 
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
+import { AI_FINISHES_CRIPPLED } from '@/utils/gameplay/aiFinishesCrippledId';
 import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
 import { c3RolesForUnit } from '@/utils/gameplay/c3Network/automaticFormation';
 import { createInitialUnitState } from '@/utils/gameplay/gameState/initialization';
@@ -139,6 +140,8 @@ export async function createSandboxBattle(
     mapRadius: radius,
     turnLimit: 0,
     grid,
+    // On unless the setup says not to.
+    optionalRules: setup.finishCrippled === false ? [] : [AI_FINISHES_CRIPPLED],
     // A generated map has water and woods on its start rows as anywhere else.
     preferOpenStarts: setup.map.kind === 'generated',
   });

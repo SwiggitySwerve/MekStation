@@ -21,11 +21,17 @@ import {
   type IBattleSurface,
 } from '../../compactBattle/BattleSurface';
 import { SandboxMenu } from '../SandboxMenu';
+import { SandboxPanel } from '../SandboxPanel';
 import { SandboxResetsSign } from '../SandboxResetsSign';
 
 const mockPush = jest.fn();
 jest.mock('next/router', () => ({
   useRouter: () => ({ push: mockPush, pathname: '', query: {} }),
+}));
+
+// The unit lists have their own tests, on a real battle.
+jest.mock('@/lib/sandbox/useSandboxUnits', () => ({
+  useSandboxUnits: () => ({ places: [] }),
 }));
 
 const fullscreen: IBattleFullscreen = {
@@ -55,19 +61,30 @@ const open = (id: string, status = GameStatus.Active) =>
     session: { id, currentState: { status } } as IGameSession,
     loadSession,
   });
-// As the battle's menu panel puts them: the sandbox's row comes last.
-const menu = (shown = true) => (
+const show = jest.fn();
+// The battle menu with the sandbox's button, and the panel that button opens.
+const menu = (panel: BattlePanel | null = 'sandbox') => (
   <>
-    <BattleMenu fullscreen={fullscreen} onHelp={jest.fn()} open={shown} />
-    <SandboxMenu fullscreen={fullscreen} open={shown} />
+    <BattleMenu
+      fullscreen={fullscreen}
+      onHelp={jest.fn()}
+      open={panel !== null}
+    />
+    <SandboxMenu panel={panel} show={show} />
+    {panel === 'sandbox' && (
+      <SandboxPanel fullscreen={fullscreen} dismiss={jest.fn()} />
+    )}
   </>
 );
 const button = (name: string) => screen.getByRole('button', { name });
 const press = (name: string) => fireEvent.click(button(name));
 const NAMES = ['Reset Battle', 'New Map', 'Change Setup'];
+/** Reset Battle stands behind More. */
+const more = () => press('More');
 
 beforeEach(() => {
   mockPush.mockReset().mockResolvedValue(true);
+  show.mockClear();
   loadSession.mockClear();
   store();
 });
@@ -85,20 +102,30 @@ it('offers none of the three in an ordinary battle', () => {
   expect(button('Back to Games')).toBeInTheDocument();
 });
 
+it('opens the sandbox panel from one button in the menu', () => {
+  open('sandbox');
+  render(menu('menu'));
+  press('Sandbox');
+  expect(show).toHaveBeenCalledWith('sandbox', button('Sandbox'));
+  expect(screen.queryByRole('button', { name: 'New Map' })).toBeNull();
+});
+
 it('offers the three in the sandbox, each with a tooltip', () => {
   open('sandbox');
   render(menu());
+  more();
   for (const name of NAMES) expect(button(name)).toHaveAttribute('title', name);
 });
 
 it('resets only at the second press, and Cancel changes nothing', () => {
   open('sandbox');
   render(menu());
+  more();
   const before = readSandboxSetup();
   press('Reset Battle');
   expect(
     screen.getByRole('group', { name: 'Reset this battle?' }),
-  ).toHaveTextContent('Everything since the start is lost.');
+  ).toHaveTextContent('Everything since the start is lost. Same map and dice.');
   expect(button('Cancel')).toHaveFocus();
   expect(loadSession).not.toHaveBeenCalled();
   press('Cancel');
@@ -119,11 +146,12 @@ it('resets only at the second press, and Cancel changes nothing', () => {
 it.each(['Escape', 'closing the menu'])('takes %s as Cancel', (how) => {
   open('sandbox');
   const view = render(menu());
+  more();
   press('Reset Battle');
   if (how === 'Escape') {
     fireEvent.keyDown(button('Cancel'), { key: 'Escape' });
   } else {
-    view.rerender(menu(false));
+    view.rerender(menu(null));
     view.rerender(menu());
   }
   expect(
@@ -137,6 +165,9 @@ it('fights on a new map with new dice, after asking', () => {
   open('sandbox');
   render(menu());
   press('New Map');
+  expect(
+    screen.getByRole('group', { name: 'Fight on a new map?' }),
+  ).toHaveTextContent('New map and dice.');
   expect(loadSession).not.toHaveBeenCalled();
   fireEvent.click(screen.getByTestId('sandbox-new-map-confirm'));
   const next = readSandboxSetup();
@@ -179,6 +210,7 @@ it('offers no new map for open ground, which has one map', () => {
   open('sandbox');
   render(menu());
   expect(screen.queryByRole('button', { name: 'New Map' })).toBeNull();
+  more();
   expect(button('Reset Battle')).toBeInTheDocument();
 });
 
@@ -234,6 +266,7 @@ it('offers no new map for a loaded board, which is one map', () => {
   open('sandbox');
   render(menu());
   expect(screen.queryByRole('button', { name: 'New Map' })).toBeNull();
+  more();
   expect(button('Reset Battle')).toBeInTheDocument();
 });
 
@@ -253,27 +286,25 @@ it('leaves full screen before Change Setup goes to the setup', async () => {
   exit.mockRestore();
 });
 
-it('keeps the three in their own row, in order, with one plain look', () => {
+it('keeps Reset Battle apart, behind More, with a red outline', () => {
   open('sandbox');
   render(menu());
-  const shown = screen
-    .getAllByRole('button')
-    .map((each) => each.getAttribute('aria-label'));
-  expect(shown.filter((name) => NAMES.includes(name!))).toEqual(NAMES);
-  for (const name of NAMES) {
-    expect(button(name)).not.toHaveAttribute('data-danger');
-    expect(button(name).className).toBe(button('Help').className);
-  }
+  expect(screen.queryByRole('button', { name: 'Reset Battle' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Restore Everyone' })).toBeNull();
+  more();
+  expect(button('More')).toHaveAttribute('aria-expanded', 'true');
+  expect(button('Reset Battle')).toHaveAttribute(
+    'data-battle-action',
+    'danger',
+  );
+  expect(button('Reset Battle')).toHaveClass('border-red-600');
+  expect(button('Restore Everyone').nextElementSibling).toBe(
+    button('Reset Battle'),
+  );
   expect(button('New Map').querySelector('[data-icon-name]')).toHaveAttribute(
     'data-icon-name',
     'map-renew',
   );
-  const rows = screen.getByTestId('sandbox-row');
-  expect(rows.nextElementSibling).toBe(button('Reset Battle'));
-  expect(button('Change Setup').nextElementSibling).toBe(
-    button('Automatic Resets'),
-  );
-  expect(button('Automatic Resets').nextElementSibling).toBeNull();
   expect(
     button('Change Setup').querySelector('[data-icon-name]'),
   ).toHaveAttribute('data-icon-name', 'sliders');
@@ -287,6 +318,7 @@ it.each([
 ])('asks %s with the one layout that takes the menu over', (name, title) => {
   open('sandbox');
   render(menu());
+  if (name === 'Reset Battle') more();
   press(name);
   const question = screen.getByRole('group', { name: title });
   expect(question).toHaveAttribute('data-takes-over');
@@ -303,11 +335,10 @@ describe('after the end', () => {
   };
 
   // The three stand on the screen then.
-  it('keeps none of the three in the menu, nor their line', () => {
+  it('keeps no Sandbox button and no panel', () => {
     ended();
-    for (const name of NAMES)
+    for (const name of [...NAMES, 'Sandbox', 'More'])
       expect(screen.queryByRole('button', { name })).toBeNull();
-    expect(screen.queryByTestId('sandbox-row')).toBeNull();
   });
 
   it('leaves at once by Back to Gameplay', async () => {
@@ -364,7 +395,7 @@ describe('Automatic Resets', () => {
     press('Automatic Resets');
     expect(form()).toHaveAttribute('data-takes-over');
     expect(
-      screen.getByText('At the Start of Each Round, Restore for Both Sides'),
+      screen.getByText('Restore Both Sides at the Start of Each Round'),
     ).toBeVisible();
     for (const name of ['Damage', 'Heat', 'Ammo'])
       expect(box(name)).not.toBeChecked();
@@ -397,16 +428,18 @@ describe('Automatic Resets', () => {
   it('shows the repeat loop, yellow while a reset is on', () => {
     open('sandbox');
     render(menu());
-    const icon = () =>
-      screen
-        .getByRole('button', { name: /^Automatic Resets/ })
-        .querySelector('svg');
-    expect(icon()).toHaveAttribute('data-icon-name', 'loop');
-    expect(icon()).not.toHaveClass('text-accent');
+    const tool = () =>
+      screen.getByRole('button', { name: /^Automatic Resets/ });
+    expect(tool().querySelector('svg')).toHaveAttribute(
+      'data-icon-name',
+      'loop',
+    );
+    expect(tool()).not.toHaveClass('text-accent');
     press('Automatic Resets');
     fireEvent.click(box('Heat'));
     press('Close Automatic Resets');
-    expect(icon()).toHaveClass('text-accent');
+    // Closing the form closed the panel's content; it opens without the form.
+    expect(tool()).toHaveClass('text-accent');
     expect(button('Automatic Resets: On')).not.toHaveAttribute('aria-pressed');
   });
 
@@ -462,21 +495,31 @@ describe('Automatic Resets', () => {
     expect(form()).toBeNull();
   });
 
-  it('closes with the menu', () => {
+  it('offers Respawn, and says when the unit comes back', () => {
+    open('sandbox');
+    render(menu());
+    press('Automatic Resets');
+    fireEvent.change(lost(), { target: { value: 'respawn' } });
+    expect(
+      screen.getByText('It comes back where it started, next round.'),
+    ).toBeVisible();
+    expect(readSandboxSetup()?.resets?.unitLost).toBe('respawn');
+  });
+
+  it('closes with the panel', () => {
     open('sandbox');
     const view = render(menu());
     press('Automatic Resets');
-    view.rerender(menu(false));
+    view.rerender(menu(null));
     view.rerender(menu());
     expect(form()).toBeNull();
   });
 
   describe('the sign beside the menu button', () => {
-    const show = jest.fn();
     const bar = (panel: BattlePanel | null = null) => (
       <>
         <SandboxResetsSign panel={panel} show={show} />
-        {menu(panel === 'menu')}
+        {menu(panel)}
       </>
     );
     const sign = () => screen.queryByTestId('sandbox-resets-sign');
@@ -488,8 +531,6 @@ describe('Automatic Resets', () => {
           eachTurn: { damage: false, heat: true, ammo: false },
         },
       });
-    beforeEach(() => show.mockClear());
-
     it('stands only in the sandbox, and only while a reset is on', () => {
       open('sandbox');
       const view = render(bar());
@@ -514,7 +555,7 @@ describe('Automatic Resets', () => {
 
     it('comes and goes as the form is changed', () => {
       open('sandbox');
-      render(bar('menu'));
+      render(bar('sandbox'));
       press('Automatic Resets');
       fireEvent.click(box('Ammo'));
       expect(sign()).toBeInTheDocument();
@@ -522,20 +563,20 @@ describe('Automatic Resets', () => {
       expect(sign()).toBeNull();
     });
 
-    it('opens the menu with the form in it', () => {
+    it('opens the sandbox panel with the form in it', () => {
       open('sandbox');
       heatOn();
       const view = render(bar());
       fireEvent.click(sign()!);
-      expect(show).toHaveBeenCalledWith('menu', sign());
-      view.rerender(bar('menu'));
+      expect(show).toHaveBeenCalledWith('sandbox', sign());
+      view.rerender(bar('sandbox'));
       expect(form()).toBeInTheDocument();
     });
 
-    it('keeps an open menu open', () => {
+    it('keeps an open panel open', () => {
       open('sandbox');
       heatOn();
-      render(bar('menu'));
+      render(bar('sandbox'));
       fireEvent.click(sign()!);
       expect(show).not.toHaveBeenCalled();
       expect(form()).toBeInTheDocument();

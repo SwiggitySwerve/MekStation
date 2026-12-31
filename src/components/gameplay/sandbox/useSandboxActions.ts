@@ -65,7 +65,7 @@ export function useSandboxActions(
     icon: 'restart',
     label: 'Reset Battle',
     question: 'Reset this battle?',
-    detail: LOST,
+    detail: `${LOST} Same map and dice.`,
     testId: 'sandbox-reset',
     run: restart,
   };
@@ -73,7 +73,7 @@ export function useSandboxActions(
     icon: 'map-renew',
     label: 'New Map',
     question: 'Fight on a new map?',
-    detail: LOST,
+    detail: `${LOST} New map and dice.`,
     testId: 'sandbox-new-map',
     run: () => {
       onNewMap();

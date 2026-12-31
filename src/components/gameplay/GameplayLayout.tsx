@@ -19,6 +19,7 @@ import {
   buildPhysicalAttackOptionsByTargetId,
   deriveValidPhysicalTargetIds,
 } from '@/lib/battle-session/planning/physicalAttackOptions';
+import { useSandboxPlacing } from '@/lib/sandbox/sandboxPlacing';
 import { useMovementAnimations } from '@/stores/useAnimationQueue';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.physicalAttackPlan';
@@ -641,6 +642,8 @@ export function GameplayLayout({
     commandedBy,
     onAction,
     onHexClick: hexAttack.onHexClick,
+    // The sandbox's `Choose Hex` asks over the same map.
+    outside: useSandboxPlacing((placing) => placing.placing) ?? undefined,
   });
   const controls = useGameplayLayoutControls({
     arrival: arrivalPick.arrival,

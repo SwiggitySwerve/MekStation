@@ -11,6 +11,7 @@ import {
   type IGameEvent,
 } from '@/types/gameplay';
 import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
+import { AI_FINISHES_CRIPPLED as ID } from '@/utils/gameplay/aiFinishesCrippledId';
 import {
   GENERATOR_VERSION,
   generateBattlefield,
@@ -259,6 +260,33 @@ it('throws other dice for another seed', async () => {
   expect(initiative(other)).not.toEqual(
     initiative(await createSandboxBattle(setup)),
   );
+});
+
+it.each([
+  [undefined, true],
+  [true, true],
+  [false, false],
+])(
+  'finishes crippled units unless the setup says not to (%s)',
+  async (finishCrippled, on) => {
+    const battle = await createSandboxBattle({ ...setup, finishCrippled });
+
+    expect(battle.getSession().config.optionalRules.includes(ID)).toBe(on);
+    expect(
+      sandboxSetupSchema.safeParse({ ...setup, finishCrippled }).success,
+    ).toBe(true);
+  },
+);
+
+it('keeps up to eight recently used units with the setup', () => {
+  const recent = (length: number) =>
+    sandboxSetupSchema.safeParse({
+      ...setup,
+      recent: Array.from({ length }, (_, i) => `unit-${i}`),
+    }).success;
+
+  expect(recent(8)).toBe(true);
+  expect(recent(9)).toBe(false);
 });
 
 it('saves nothing', async () => {

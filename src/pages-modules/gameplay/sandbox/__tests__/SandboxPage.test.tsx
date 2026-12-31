@@ -59,6 +59,8 @@ jest.mock('@/components/gameplay/UnitPicker', () => ({
     onRemove,
     onReplace,
     battleValues,
+    copies,
+    recent,
   }: {
     side: string;
     title: string;
@@ -69,11 +71,15 @@ jest.mock('@/components/gameplay/UnitPicker', () => ({
     onRemove: (unitId: string) => void;
     onReplace: (unitId: string, unit: unknown) => void;
     battleValues?: Record<string, number>;
+    copies?: boolean;
+    recent?: readonly string[];
   }) => (
     <section
       aria-label={title}
       data-max={maxUnits}
       data-sandbox={String(sandbox)}
+      data-copies={String(copies)}
+      data-recent={recent?.join(' ')}
     >
       {selectedUnits.map((unit) => unit.designation).join(', ')}
       <output>{JSON.stringify(battleValues)}</output>
@@ -758,4 +764,66 @@ it('keeps a replacement made alone on a later visit', () => {
     ),
   );
   expect(sideOf('Your Units')).toHaveTextContent('Newcomer');
+});
+
+it('takes several of one design a side, and removes the last of them', () => {
+  render(<SandboxPage />);
+  add('Your Units');
+  add('Your Units');
+  add('Enemy Units');
+  expect(screen.getByRole('region', { name: 'Your Units' })).toHaveAttribute(
+    'data-copies',
+    'true',
+  );
+  remove('Your Units');
+  fireEvent.click(fight());
+  expect(readSandboxSetup()?.player.map((unit) => unit.unitId)).toEqual([
+    'player-unit',
+  ]);
+});
+
+it('keeps the last eight designs fought with and offers them to both sides', () => {
+  const pick = (unitId: string) => ({
+    unitId,
+    designation: unitId,
+    tonnage: 1,
+    bv: 1,
+    pilot: null,
+  });
+  saveSandboxSetup({
+    version: 1,
+    player: [pick('a'), pick('a')],
+    opponent: [pick('b')],
+    map: { kind: 'preset', terrain: TerrainPreset.LightWoods, radius: 8 },
+    seed: 5,
+    recent: ['c', 'd', 'e', 'f', 'g', 'h', 'i', 'b'],
+  });
+  render(<SandboxPage />);
+  fireEvent.click(fight());
+  const recent = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+  expect(readSandboxSetup()?.recent).toEqual(recent);
+  for (const name of ['Your Units', 'Enemy Units'])
+    expect(screen.getByRole('region', { name })).toHaveAttribute(
+      'data-recent',
+      recent.join(' '),
+    );
+});
+
+it('lets the computer finish crippled units unless it is switched off', () => {
+  render(<SandboxPage />);
+  add('Your Units');
+  add('Enemy Units');
+  const box = screen.getByRole('checkbox', {
+    name: 'Computer Finishes Crippled Units',
+  });
+  expect(box).toBeChecked();
+  fireEvent.click(box);
+  expect(readSandboxSetup()?.finishCrippled).toBe(false);
+  fireEvent.click(fight());
+  expect(readSandboxSetup()?.finishCrippled).toBe(false);
+  cleanup();
+  render(<SandboxPage />);
+  expect(
+    screen.getByRole('checkbox', { name: 'Computer Finishes Crippled Units' }),
+  ).not.toBeChecked();
 });

@@ -27,12 +27,19 @@ export interface ISandboxSetup {
   readonly seed: number;
   /** Absent: nothing happens by itself. */
   readonly resets?: ISandboxResets;
+  /** Whether the computer also fires on crippled units. Absent: it does. */
+  readonly finishCrippled?: boolean;
+  /** Unit ids of the last eight designs fought with, the latest first. */
+  readonly recent?: readonly string[];
 }
 
 /** What a sandbox battle does by itself. */
 export interface ISandboxResets {
-  /** What happens when a unit is destroyed or its pilot ejects. */
-  readonly unitLost: 'nothing' | 'restart';
+  /**
+   * What happens when a unit is destroyed or its pilot ejects. `respawn`
+   * brings a spare at the next round, and starts again where there is none.
+   */
+  readonly unitLost: 'nothing' | 'respawn' | 'restart';
   /** Put back for every unit on the field at the start of each turn. */
   readonly eachTurn: {
     readonly damage: boolean;

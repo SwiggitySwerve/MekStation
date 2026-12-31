@@ -24,6 +24,7 @@ import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
 import {
   Button,
   Card,
+  Checkbox,
   PageLayout,
   Select,
   TabPanel,
@@ -53,6 +54,8 @@ import { useStartCheck } from './useStartCheck';
 type PresetMap = Extract<SandboxMap, { kind: 'preset' }>;
 
 const UNITS_PER_SIDE = 4;
+/** How many designs fought with are kept to be offered first. */
+const RECENT_KEPT = 8;
 const MAP_KINDS = [
   { id: 'preset', label: 'Preset Maps' },
   { id: 'generated', label: 'Generated Maps' },
@@ -72,15 +75,20 @@ function useSide(onChoose: () => void) {
       onChoose();
       setUnits((all) => [...all, unit].slice(0, UNITS_PER_SIDE));
     },
+    // A side may hold a design more than once: the last of them is meant.
     remove: (unitId: string) => {
       onChoose();
-      setUnits((all) => all.filter((unit) => unit.unitId !== unitId));
+      setUnits((all) => {
+        const last = all.findLastIndex((unit) => unit.unitId === unitId);
+        return all.filter((_, index) => index !== last);
+      });
     },
     replace: (unitId: string, next: ISkirmishUnitSelection) => {
       onChoose();
-      setUnits((all) =>
-        all.map((unit) => (unit.unitId === unitId ? next : unit)),
-      );
+      setUnits((all) => {
+        const last = all.findLastIndex((unit) => unit.unitId === unitId);
+        return all.map((unit, index) => (index === last ? next : unit));
+      });
     },
   };
 }
@@ -102,6 +110,8 @@ export default function SandboxPage(): React.ReactElement {
   const [generated, setGenerated] = useState<IRecipeChoice>({
     recipe: FIRST_RECIPE,
   });
+  const [finishCrippled, setFinishCrippled] = useState(true);
+  const [recent, setRecent] = useState<readonly string[]>();
   /** The stored map could not be drawn and the first one stands in. */
   const [mapLost, setMapLost] = useState(false);
   const battlefield = useBattlefield(
@@ -144,6 +154,8 @@ export default function SandboxPage(): React.ReactElement {
     setMapLost(savedMapWasReplaced());
     setPlayer(last.player);
     setOpponent(last.opponent);
+    setFinishCrippled(last.finishCrippled !== false);
+    setRecent(last.recent);
     if (last.map.kind === 'preset') setPreset(last.map);
     if (last.map.kind === 'generated') {
       setKind('generated');
@@ -154,16 +166,19 @@ export default function SandboxPage(): React.ReactElement {
   // As chosen, so that a reload keeps it.
   useEffect(() => {
     if (!chosen.current) return;
+    const kept = readSandboxDraft();
     saveSandboxSetup({
       version: 1,
       player: player.units,
       opponent: opponent.units,
       map,
       seed: newMapNumber(),
-      // The battle menu's choice, which this page does not show.
-      resets: readSandboxDraft()?.resets,
+      finishCrippled,
+      // Kept by others: the battle's panel and Fight.
+      resets: kept?.resets,
+      recent: kept?.recent,
     });
-  }, [player.units, opponent.units, map]);
+  }, [player.units, opponent.units, map, finishCrippled]);
 
   // Without an answer no value is shown.
   useEffect(() => {
@@ -204,14 +219,24 @@ export default function SandboxPage(): React.ReactElement {
     : (mapReason ??
       (starts.checking ? 'Checking start places' : starts.reason));
   const fight = () => {
+    const kept = readSandboxDraft();
+    const used = [
+      ...new Set([
+        ...[...player.units, ...opponent.units].map((unit) => unit.unitId),
+        ...(kept?.recent ?? []),
+      ]),
+    ].slice(0, RECENT_KEPT);
     saveSandboxSetup({
       version: 1,
       player: player.units,
       opponent: opponent.units,
       map,
       seed: newMapNumber(),
-      resets: readSandboxDraft()?.resets,
+      finishCrippled,
+      resets: kept?.resets,
+      recent: used,
     });
+    setRecent(used);
     void router.push(SANDBOX_BATTLE_ROUTE);
   };
 
@@ -228,6 +253,8 @@ export default function SandboxPage(): React.ReactElement {
           maxUnits={UNITS_PER_SIDE}
           sandbox
           battleValues={battleValues}
+          copies
+          recent={recent}
           selectedUnits={player.units}
           onAdd={player.add}
           onRemove={player.remove}
@@ -239,6 +266,8 @@ export default function SandboxPage(): React.ReactElement {
           maxUnits={UNITS_PER_SIDE}
           sandbox
           battleValues={battleValues}
+          copies
+          recent={recent}
           selectedUnits={opponent.units}
           onAdd={opponent.add}
           onRemove={opponent.remove}
@@ -326,6 +355,15 @@ export default function SandboxPage(): React.ReactElement {
               </>
             )}
           </TabPanel>
+          <Checkbox
+            className="mt-4"
+            label="Computer Finishes Crippled Units"
+            checked={finishCrippled}
+            onChange={(on) => {
+              choose();
+              setFinishCrippled(on);
+            }}
+          />
         </div>
       </Card>
 

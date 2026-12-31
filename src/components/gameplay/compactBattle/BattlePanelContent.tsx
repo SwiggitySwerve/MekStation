@@ -5,6 +5,7 @@ import { isEarlyPhysical } from '@/utils/gameplay/physicalTiming';
 
 import type { IBattleControlsProps } from './PlayableBattle';
 
+import { SandboxPanel } from '../sandbox/SandboxPanel';
 import { battleUnitNames } from '../TacticalActionDock/gmAttackChoices';
 import {
   EARLY_MELEE_GUIDANCE,
@@ -201,6 +202,7 @@ export function BattlePanelContent({
         panel === 'unit' ||
         panel === 'team' ||
         panel === 'details' ||
+        panel === 'sandbox' ||
         (panel === 'map' && surface.mapSection === 'View')) && (
         <BattleScrollRim key={panel} className={scrollStyles.rim} />
       )}
@@ -291,6 +293,9 @@ export function BattlePanelContent({
             </button>
           )}
         </div>
+        {panel === 'sandbox' && (
+          <SandboxPanel fullscreen={game.fullscreen} dismiss={dismiss} />
+        )}
         <BattleMenuPanel game={game} panels={panels} />
       </div>
     </BattleWindow>
