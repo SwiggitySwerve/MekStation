@@ -1,17 +1,14 @@
 /** What every launch checks first, and how the page shows a failure. */
+import type { ReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { classifyLaunchFailure } from '@/lib/campaign/encounter/requestLaunchAuthority';
-import {
-  type ReadinessAuthority,
-  selectUnitReadiness,
-} from '@/lib/campaign/readiness/selectUnitReadiness';
 import { syncCampaignPilotRecords } from '@/stores/campaign/campaignPilotRecords';
 import { withRoomAdvice } from '@/stores/campaign/campaignStorageFull';
 import { CAMPAIGN_LEFT } from '@/stores/campaign/campaignVisit';
+import { requireUnitsAsSent } from '@/stores/campaign/requireUnitsAsSent';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 /**
  * Throws when the visit a launch was started in is over (`whileStaying`, taken
@@ -34,21 +31,7 @@ export function requireReadyUnits(
   authority: ReadinessAuthority | undefined,
 ): void {
   if (open.coopSession) return;
-  const { pilots, units } = useCampaignRosterStore.getState();
-  for (const { unitId, unitName, unitRef, pilotId } of sent) {
-    const unit = units.find((one) => one.unitId === unitId);
-    if (!unit || unit.unitRef !== unitRef || unit.pilotId !== pilotId)
-      throw new Error(
-        `${unitName} or its pilot changed while the battle was being prepared. Check your units, then launch again.`,
-      );
-    const blocker = selectUnitReadiness({
-      unit,
-      pilots,
-      campaign: open,
-      authority,
-    }).reasons.find(({ severity }) => severity === 'blocker');
-    if (blocker) throw new Error(`${unitName}: ${blocker.message}`);
-  }
+  requireUnitsAsSent(sent, open, authority);
 }
 
 /**

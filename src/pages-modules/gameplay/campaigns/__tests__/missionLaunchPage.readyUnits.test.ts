@@ -56,6 +56,15 @@ function check(
 }
 afterEach(() => useCampaignRosterStore.setState({ units: [], pilots: [] }));
 
+it('refuses an empty seat even when it was empty at the solo launch click', () => {
+  const empty = { ...SENT[0], pilotId: undefined };
+  useCampaignRosterStore.setState({ units: [empty], pilots: [] });
+  const open = createCampaign('A', 'mercenary');
+  expect(() => requireReadyUnits([empty], open, undefined)).toThrow(
+    /No pilot assigned/,
+  );
+});
+
 const CHANGED = /^two 'Mech or its pilot changed while/;
 const lost = {
   kind: 'journal',
