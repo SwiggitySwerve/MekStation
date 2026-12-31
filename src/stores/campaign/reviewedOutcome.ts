@@ -4,16 +4,14 @@ import type { StoreApi } from 'zustand';
 import type { IDayEvent } from '@/lib/campaign/dayPipeline';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
-import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 
 import type { CampaignStore, MaybePromise } from './useCampaignStore.types';
 
-import { applyOrTakeBack, openBeforeApply } from './campaignApplyKeeping';
+import { applyOrTakeBack, applyWhenReady } from './campaignApplyKeeping';
 import { isOutcomeApplied } from './campaignBattleOutcomeState';
 import { emitBattleActivityEntries } from './campaignDayActivity';
-import { campaignDayStores } from './campaignDayStores';
 import { isPromiseLike } from './maybePromise';
 import { announceAwardGrants } from './useAwardNoticeStore';
 
@@ -49,16 +47,11 @@ export function applyReviewedOutcome(
   store: StoreApi<CampaignStore>,
   outcome: ICombatOutcome,
 ): MaybePromise<ReviewedApplyResult> {
-  const apply = () => applyNow(store, outcome);
-  const loadVault = (): MaybePromise<ReviewedApplyResult> => {
-    const { campaign } = store.getState();
-    const load = campaign
-      ? loadPilotVaultFor(campaign, [outcome], campaignDayStores)
-      : null;
-    return load ? load.then(apply) : apply();
-  };
-  const opening = openBeforeApply();
-  return opening ? opening.then(loadVault) : loadVault();
+  return applyWhenReady(
+    store.getState,
+    () => outcome,
+    () => applyNow(store, outcome),
+  );
 }
 
 function applyNow(

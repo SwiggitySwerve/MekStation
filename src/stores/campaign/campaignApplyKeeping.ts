@@ -4,8 +4,10 @@
  */
 import type { ICampaignDayStores } from '@/lib/campaign/campaignDayStores';
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { dayAdvanceRefusal } from '@/lib/campaign/dayAdvanceRefusal';
+import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { hasRoomFor, writeIfRoom } from '@/stores/utils/clientSafeStorage';
 
 import type {
@@ -39,13 +41,33 @@ import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
  * than the server has: open that one first. Null when there is nothing to wait
  * for. Without an answer the outcome is applied to the campaign on the page.
  */
-export function openBeforeApply(): Promise<unknown> | null {
+function openBeforeApply(): Promise<unknown> | null {
   const state = getCampaignStoreForRoster()?.getState();
   const isStoredCopy =
     !!state?.campaign && state.rehydratedCampaignId === state.campaign.id;
   return isStoredCopy || !hasRoomFor(RESULT_ROOM)
     ? openCampaignFromServer()
     : null;
+}
+
+/** The server copy is read first because it can change which outcome is
+ * waiting. Keep the synchronous path when neither read is needed. */
+export function applyWhenReady<T>(
+  get: CampaignGet,
+  waiting: () => ICombatOutcome | undefined,
+  apply: () => MaybePromise<T>,
+): MaybePromise<T> {
+  const loadVault = (): MaybePromise<T> => {
+    const { campaign } = get();
+    const outcome = waiting();
+    const load =
+      campaign && outcome
+        ? loadPilotVaultFor(campaign, [outcome], campaignDayStores)
+        : null;
+    return load ? load.then(apply) : apply();
+  };
+  const opening = openBeforeApply();
+  return opening ? opening.then(loadVault) : loadVault();
 }
 
 /**
