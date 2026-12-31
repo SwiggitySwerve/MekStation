@@ -17,14 +17,16 @@ import {
   readCoopCredentialChoice,
   rememberCoopCredential,
 } from '@/lib/campaign/coop/localSeatCredentialStore';
+import { campaignRecordTag } from '@/lib/campaign/persistence/campaignRecordTag';
 import { applyPreset } from '@/lib/campaign/presetService';
 import { parseRoomCode } from '@/lib/p2p/roomCodes';
 import { whileOpen } from '@/stores/campaign/campaignVisit';
 import {
+  canUndoCampaignCreation,
   forgetUnsavedCopy,
-  holdsForeignEdits,
 } from '@/stores/campaign/campaignWindowCopies';
 import {
+  checkRoomAttachment,
   endUnattachedCoopSession,
   signInToCoop,
 } from '@/stores/campaign/coopSessionActions';
@@ -106,7 +108,8 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
     setCreateCoopBusy(true);
     let cleanupAttempt: (() => Promise<void>) | null = null;
     let createdCampaignId: string | null = null;
-    let savedCampaignId: string | null = null;
+    let savedTag: string | null = null;
+    let changedElsewhere = false;
     let roomAcknowledged = false;
     try {
       if (pendingCreateCleanup.current) {
@@ -140,33 +143,39 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
       );
       createdCampaignId = campaignId;
       const isOpen = whileOpen();
-      const isSelected = () =>
-        store.getState().getCampaign()?.id === campaignId;
+      const { editSeq } = useCampaignPersistenceStore.getState();
+      const canUndoCreation = () =>
+        !changedElsewhere &&
+        isOpen() &&
+        store.getState().getCampaign()?.id === campaignId &&
+        useCampaignPersistenceStore.getState().editSeq === editSeq &&
+        canUndoCampaignCreation(campaignId);
       cleanupAttempt = async () => {
-        // A later visit owns its changes, even if it opened this very campaign.
-        if ((!isOpen() && isSelected()) || holdsForeignEdits(campaignId))
+        // A later visit owns its changes, even if it opened this very campaign,
+        // and so does another device that saved it since.
+        if (!canUndoCreation()) {
+          if (savedTag !== null) tellCampaignSaved();
           return;
-        if (savedCampaignId !== null) {
+        }
+        if (savedTag !== null) {
           const response = await fetch(
-            `/api/campaigns/${encodeURIComponent(savedCampaignId)}`,
-            { method: 'DELETE' },
+            `/api/campaigns/${encodeURIComponent(campaignId)}`,
+            { method: 'DELETE', headers: { 'If-Match': savedTag } },
           );
+          if (response.status === 412) return tellCampaignSaved();
           if (!response.ok && response.status !== 404) {
             throw new Error(
               `MekStation answered with error ${response.status}`,
             );
           }
-          savedCampaignId = null;
-          if (!isOpen() || holdsForeignEdits(campaignId)) return;
+          savedTag = null;
+          if (!canUndoCreation()) return;
         }
-        // A later selection owns its own state and persistence coordination.
-        if (isOpen() && isSelected()) {
-          useCampaignPersistenceStore.getState().reset();
-          store.setState(previousCampaignState);
-          useCampaignPersistenceStore
-            .getState()
-            .restoreAfterFailedCreation(previousPersistenceState);
-        }
+        useCampaignPersistenceStore.getState().reset();
+        store.setState(previousCampaignState);
+        useCampaignPersistenceStore
+          .getState()
+          .restoreAfterFailedCreation(previousPersistenceState);
         // Taken back, not left: no copy of it is to come back.
         forgetUnsavedCopy(campaignId);
       };
@@ -196,8 +205,10 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
           'The save acknowledgement did not identify the new campaign',
         );
       }
-      // Only the id acknowledged by this attempt's save is eligible for deletion.
-      savedCampaignId = persisted.record.campaignId;
+      savedTag = campaignRecordTag(JSON.stringify(persisted.record));
+      // This save wrote version one. When its answer was lost, the record can
+      // be a later one, which is not this attempt's to delete.
+      changedElsewhere = persisted.record.version > 1;
       if (!isOpen()) return tellCampaignSaved();
       const roster = useCampaignRosterStore.getState();
       const { matchId, roomCode } = await createCoopCampaignMatch(
@@ -220,12 +231,24 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         displayName: auth.displayName,
       });
       rememberCoopCredential(matchId, 'primary', auth.token.playerId);
-      await Promise.resolve(
-        store.getState().updateCampaign({
-          name: defaultCoopCampaignName(roomCode),
-          coopSession: createHostCoopSession(roomCode, matchId),
-        }),
-      );
+      // The room names a campaign that still has the name it was created with.
+      // Another device can have chosen one since the first save.
+      const unnamed =
+        store.getState().getCampaign()?.name === createdCampaign.name;
+      const attached = await store.getState().updateCampaign({
+        ...(unnamed && { name: defaultCoopCampaignName(roomCode) }),
+        coopSession: createHostCoopSession(roomCode, matchId),
+      });
+      if (attached?.unconfirmed) await checkRoomAttachment(campaignId, matchId);
+      // Any other failure can hide a stored save, so the room stays. After a
+      // refusal the server ends it, unless it is in use or the campaign names it.
+      if (attached?.isConflict || attached?.refusalCode !== undefined) {
+        await endUnattachedCoopSession(matchId, auth.wireToken);
+        if (!isOpen()) return tellCampaignSaved();
+        throw new Error(
+          'The campaign could not be saved with its new session.',
+        );
+      }
       if (!isOpen()) return;
       const navigated = await router.push(`/gameplay/campaigns/${campaignId}`);
       if (navigated === false)

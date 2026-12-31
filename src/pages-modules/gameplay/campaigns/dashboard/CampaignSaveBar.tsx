@@ -102,7 +102,9 @@ export function SaveFact({
 export function LastSaved({
   heldEdits,
   restored,
+  failed,
 }: {
+  failed: boolean;
   heldEdits: boolean;
   restored: boolean;
 }): React.ReactElement | null {
@@ -120,7 +122,15 @@ export function LastSaved({
       className="col-span-full min-w-0 text-sm tabular-nums max-[640px]:row-start-2 min-[640px]:col-span-1"
       data-testid="campaign-last-saved"
     >
-      <SaveFact label={heldEdits ? 'Last Server Save' : 'Last Saved'}>
+      <SaveFact
+        label={
+          heldEdits
+            ? 'Last Server Save'
+            : failed && savedAt
+              ? 'Last successful save'
+              : 'Last Saved'
+        }
+      >
         {heldEdits && <strong className="block">version {version}</strong>}
         {savedAt ? (
           <time dateTime={savedAt}>{new Date(savedAt).toLocaleString()}</time>

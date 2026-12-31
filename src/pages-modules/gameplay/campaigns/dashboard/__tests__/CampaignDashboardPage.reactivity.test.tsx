@@ -478,7 +478,9 @@ describe('CampaignDashboardPage reactivity', () => {
     if (state === 'blocked')
       act(() => noteCampaignBlocked(mockRouteCampaignId));
     expect(left.aborted).toBe(state !== 'waiting');
-    await act(async () => answer({ encounterId: 'encounter-ready' }));
+    const withdraw = jest.fn();
+    await act(async () => answer({ encounterId: 'encounter-ready', withdraw }));
+    expect(withdraw).toHaveBeenCalledTimes(state === 'blocked' ? 1 : 0);
     if (state === 'blocked') {
       expect(mockRosterCreateMission).not.toHaveBeenCalled();
       expect(mockPersistCampaign).not.toHaveBeenCalled();

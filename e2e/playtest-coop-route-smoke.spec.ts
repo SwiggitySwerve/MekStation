@@ -72,12 +72,15 @@ function isCritical(line: string): boolean {
  * Mirrors the createTestCampaign pattern: drives the store directly so
  * the test does not depend on the room-code prompt UI or the
  * multiplayer invite endpoint.
+ *
+ * Waits for the save this starts. Leaving the page before its answer takes
+ * the session back out of the browser's copy, so the badge would be missing.
  */
 async function stampHostCoopSession(
   page: Page,
   campaignId: string,
 ): Promise<void> {
-  await page.evaluate(
+  const saved = await page.evaluate(
     ({ id }) => {
       const stores = (
         window as unknown as {
@@ -95,26 +98,33 @@ async function stampHostCoopSession(
         'getState' in (raw as object)
           ? (raw as {
               getState: () => {
-                updateCampaign: (u: Record<string, unknown>) => void;
+                updateCampaign: (
+                  u: Record<string, unknown>,
+                ) => Promise<{ committed: boolean }>;
               };
             })
           : (
               raw as () => {
                 getState: () => {
-                  updateCampaign: (u: Record<string, unknown>) => void;
+                  updateCampaign: (
+                    u: Record<string, unknown>,
+                  ) => Promise<{ committed: boolean }>;
                 };
               }
             )();
-      storeApi.getState().updateCampaign({
+      void id;
+      return storeApi.getState().updateCampaign({
         coopSession: {
           mode: 'host',
           roomCode: 'TESTHOST',
         },
       });
-      void id;
     },
     { id: campaignId },
   );
+  expect(saved, 'the co-op session SHALL be saved').toEqual({
+    committed: true,
+  });
 }
 
 // =============================================================================

@@ -106,9 +106,6 @@ export const MAD_3R = [
   gun('Medium Laser', 'medium-laser', RIGHT_ARM),
   gun('AC/5', 'ac-5', RIGHT_TORSO),
 ];
-/** No weapon model comes near it, so no body shows it. */
-export const UNMODELLED = gun('Long Tom', 'long-tom', LEFT_ARM);
-
 /** Another shape than the usual one for the right arm's PPC. */
 export function otherPpc() {
   const weapon = fitted(MAD_3R).find(

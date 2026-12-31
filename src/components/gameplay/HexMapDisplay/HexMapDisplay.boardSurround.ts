@@ -13,16 +13,13 @@ import type {
   IHexTerrain,
   ITerrainFeature,
 } from '@/types/gameplay';
+import type { TerrainVisualKey } from '@/utils/terrain/terrainVisualMap';
 
 import { HEX_HEIGHT, HEX_SIZE, pixelToHex } from '@/constants/hexMap';
-import { TERRAIN_COLORS } from '@/constants/terrain';
 import { TerrainType } from '@/types/gameplay';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
-import {
-  TERRAIN_ART_BASE_FILLS,
-  type TerrainVisualKey,
-} from '@/utils/terrain/terrainVisualMap';
 
+import { surfaceKindFor } from '../tabletop/TabletopTile.surface';
 import { resolveTerrainStack } from '../terrain/TerrainArtLayer.model';
 import { projectMapPoint } from './projection';
 import { hexToPixel } from './renderHelpers';
@@ -48,20 +45,18 @@ export interface IPoint {
 }
 
 /** One painted surround hex: a resolved terrain art stack at a centre. */
-export interface IBoardSurroundArt {
+export interface IBoardSurroundArt extends IHexCoordinate {
   readonly x: number;
   readonly y: number;
   readonly base: TerrainVisualKey | null;
   readonly secondary: TerrainVisualKey | null;
-  /** Ground colour under the art (the board's base fill for the stack). */
+  /** Ground colour under the art, the same one the board paints. */
   readonly fill: string;
   /** 0-3: seeded mirror/tone variant so repeats do not read as copies. */
   readonly variant: number;
 }
 
 export interface IBoardSurroundCell extends IBoardSurroundArt {
-  readonly q: number;
-  readonly r: number;
   /** 1 for hexes touching the board, increasing outward. */
   readonly ring: number;
   /** The board hex whose terrain this cell continues. */
@@ -107,7 +102,7 @@ export function hash01(q: number, r: number, salt: number): number {
 const CLEAR_ART: IStackArt = {
   base: 'clear',
   secondary: null,
-  fill: TERRAIN_ART_BASE_FILLS.clear,
+  fill: surfaceKindFor([]).fill,
 };
 
 function continuingFeatures(
@@ -121,11 +116,10 @@ function continuingFeatures(
 export function stackArtFor(terrain: IHexTerrain | undefined): IStackArt {
   const features = continuingFeatures(terrain);
   if (features.length === 0) return CLEAR_ART;
-  const stack = resolveTerrainStack(features);
-  if (stack.base) {
-    return { ...stack, fill: TERRAIN_ART_BASE_FILLS[stack.base] };
-  }
-  return { ...stack, fill: TERRAIN_COLORS[features[0].type] };
+  return {
+    ...resolveTerrainStack(features),
+    fill: surfaceKindFor(features).fill,
+  };
 }
 
 function stackSignature(art: IStackArt): string {
@@ -366,7 +360,10 @@ function cellFor(
  * and a hex that straddles an edge is drawn again where it wraps around.
  */
 export function wrappedSurroundTile(
-  artFor: (column: number, row: number) => Omit<IBoardSurroundArt, 'x' | 'y'>,
+  artFor: (
+    column: number,
+    row: number,
+  ) => Omit<IBoardSurroundArt, 'x' | 'y' | 'q' | 'r'>,
 ): IBoardSurroundTile {
   const width = TILE_COLUMNS * 1.5 * HEX_SIZE;
   const height = TILE_ROWS * HEX_HEIGHT;
@@ -376,6 +373,8 @@ export function wrappedSurroundTile(
       const art = artFor(column, row);
       const x = 1.5 * HEX_SIZE * column;
       const y = HEX_HEIGHT * (row + (column % 2) / 2);
+      // Both halves of a wrapped hex must select the same layout.
+      const hex = pixelToHex(x, y);
       for (const dx of [-width, 0, width]) {
         for (const dy of [-height, 0, height]) {
           const cx = x + dx;
@@ -388,7 +387,7 @@ export function wrappedSurroundTile(
           ) {
             continue;
           }
-          cells.push({ ...art, x: cx, y: cy });
+          cells.push({ ...art, ...hex, x: cx, y: cy });
         }
       }
     }

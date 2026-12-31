@@ -73,14 +73,22 @@ const newId = (): string => Math.random().toString(36).slice(2);
 /** This document. A reload is a new one, which takes over the copy it reads. */
 const thisWindow = newId();
 
+function parseCopy<T>(raw: string | null): T | null {
+  try {
+    return raw === null ? null : (JSON.parse(raw) as T);
+  } catch {
+    return null;
+  }
+}
+
 function read<T>(
   key: string,
   storage: StateStorage = clientSafeStorage,
 ): T | null {
   try {
-    const raw = storage.getItem(key) as string | null;
-    return raw === null ? null : (JSON.parse(raw) as T);
+    return parseCopy<T>(storage.getItem(key) as string | null);
   } catch {
+    // The browser can refuse even a read of local storage.
     return null;
   }
 }
@@ -236,9 +244,10 @@ const isOwnCopy = (copy: IUnsavedCopy | null): copy is IUnsavedCopy =>
   copy !== null &&
   (copy.window === thisWindow || copy.window === inherited?.window);
 
-/** Deletes the copy put aside for a campaign if this window's edits are in it. */
+/** A previous writer can still be editing in its own window. Only a copy
+ * we actually took over belongs to us now. */
 function dropOwnUnsavedCopy(campaignId: string): void {
-  if (isOwnCopy(read<IUnsavedCopy>(unsavedKey(campaignId))))
+  if (read<IUnsavedCopy>(unsavedKey(campaignId))?.window === thisWindow)
     forgetUnsavedCopy(campaignId);
 }
 
@@ -425,6 +434,16 @@ export function holdsForeignEdits(campaignId: string): boolean {
   );
 }
 
+/** After another window takes over, a failed creation cannot restore the
+ * previous campaign over that window's copy, even if it saved its edits. */
+export function canUndoCampaignCreation(campaignId: string): boolean {
+  const writer = read<IWriter>(WRITER_KEY);
+  return (
+    (!writer || (writer.campaignId === campaignId && isOwn(writer))) &&
+    clientSafeStorage.getItem(unsavedKey(campaignId)) === null
+  );
+}
+
 /** What the campaign list shows of a campaign put aside that is not on it. */
 export interface IKeptCampaign {
   readonly id: string;
@@ -480,6 +499,28 @@ export function forgetUnsavedCopy(campaignId: string): void {
   clientSafeStorage.removeItem(unsavedKey(campaignId));
 }
 
+export interface ICopyAtSave extends Pick<
+  IPendingWrite,
+  'baseVersion' | 'editSeq'
+> {
+  readonly campaign: IPersistedCampaign['campaign'];
+  readonly roster: string | null;
+}
+
+/**
+ * Keep the browser values from the instant the save takes its copy. Two
+ * windows can have the same edit counter, and a conflict keeps its original
+ * marker through later edits. Compare the contents only on a late answer.
+ */
+export function copyAtSave(baseVersion: number, editSeq: number): ICopyAtSave {
+  return {
+    baseVersion,
+    editSeq,
+    campaign: held?.value.state.campaign,
+    roster: heldRoster,
+  };
+}
+
 /**
  * The server stored a save this window sent before it opened another campaign.
  * The copy put aside goes, unless it holds an edit newer than that save. A copy
@@ -488,17 +529,16 @@ export function forgetUnsavedCopy(campaignId: string): void {
  */
 export function noteEditsSaved(
   campaignId: string,
-  sent: Pick<IPendingWrite, 'baseVersion' | 'editSeq'>,
+  sent: ICopyAtSave,
   key: object,
   later: IPendingWrite | null,
 ): void {
   const copy = read<IUnsavedCopy>(unsavedKey(campaignId));
   if (!isOwnCopy(copy)) return;
-  const stored = JSON.parse(copy.campaign) as {
-    readonly state: IPersistedCampaign;
-  };
+  const stored = parseCopy<StorageValue<IPersistedCampaign>>(copy.campaign);
+  if (stored?.state?.campaign?.id !== campaignId) return;
   const marker = stored.state.pendingWrite;
-  if (!marker && later) {
+  if (!marker && later && copy.window === thisWindow) {
     const state = {
       ...stored.state,
       cachedCampaignKey: key,
@@ -509,10 +549,15 @@ export function noteEditsSaved(
       campaign: JSON.stringify({ ...stored, state }),
     });
   } else if (
-    !marker ||
-    (marker.baseVersion === sent.baseVersion && marker.editSeq === sent.editSeq)
-  )
+    (!marker ||
+      (marker.baseVersion === sent.baseVersion &&
+        marker.editSeq === sent.editSeq)) &&
+    sent.campaign?.id === campaignId &&
+    sent.roster === copy.roster &&
+    JSON.stringify(sent.campaign) === JSON.stringify(stored.state.campaign)
+  ) {
     forgetUnsavedCopy(campaignId);
+  }
 }
 
 /**

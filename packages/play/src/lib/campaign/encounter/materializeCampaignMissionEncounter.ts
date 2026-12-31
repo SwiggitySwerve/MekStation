@@ -40,6 +40,8 @@ import { enemyForceName, missionBattleTerms } from './battleOpponents';
 import { formatScenarioType } from './buildEncounterFromScenario';
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
 import {
+  beginProvisionalAttempt,
+  discardCreated,
   encounterExists,
   encounterFieldsUnits,
   encounterWasFought,
@@ -51,7 +53,6 @@ import {
 import { rosterUnitsToForceUnits } from './materializeCampaignMissionEncounter.forceUnits';
 import { assertOwnedForcesCurrent } from './materializeCampaignMissionEncounter.ownedForces';
 import {
-  attachEncounterForce,
   createAssignedForceWithUnits,
   createConfiguredEncounter,
   enemyBrings,
@@ -112,6 +113,8 @@ export interface MaterializeCampaignMissionEncounterResult {
   readonly encounterId: string;
   readonly reused: boolean;
   readonly missionScenarioIds: readonly string[];
+  /** Only a new, cancellable launch can be withdrawn before the campaign adopts it. */
+  readonly withdraw?: () => Promise<void>;
 }
 
 const MATERIALIZER_LOG_SERVICE = 'campaign-encounter-materializer';
@@ -192,6 +195,9 @@ export async function materializeCampaignMissionEncounter({
       )
     : null;
   if (refused) return refused;
+  // Both forces and their encounter belong to the same attempt.
+  const { created, stopWatching } = beginProvisionalAttempt(fetchImpl, left);
+  const sending = { fetchImpl, onSilent, left, created };
   try {
     assertOwnedForcesCurrent(ownedForces);
     if (readinessContext) {
@@ -323,9 +329,7 @@ export async function materializeCampaignMissionEncounter({
       campaignId: campaign.id,
       name: `${campaign.name} ${mission?.name ?? missionId} ${playerUnits.length > 4 ? 'Company' : 'Lance'}`,
       units: playerUnits,
-      fetchImpl,
-      onSilent,
-      left,
+      ...sending,
     });
     const terms =
       battle ?? missionBattleTerms(missionId, mission, campaign.currentDate);
@@ -362,9 +366,7 @@ export async function materializeCampaignMissionEncounter({
         // The encounter tells it from other forces of that faction in a list.
         name: `${enemyForceName(terms.enemy)} (${encounterName})`,
         units: [...enemies, ...convoyTrucksIn(battle)],
-        fetchImpl,
-        onSilent,
-        left,
+        ...sending,
       });
     const encounterId = await createConfiguredEncounter({
       campaign,
@@ -375,21 +377,11 @@ export async function materializeCampaignMissionEncounter({
       playerUnits: playerUnits.length + (battle?.allies?.length ?? 0),
       arrivals: playerForce.arrivals,
       aboard,
-      fetchImpl,
+      playerForceId: playerForce.forceId,
+      opponentForceId,
+      ...sending,
     });
-
-    await attachEncounterForce({
-      encounterId,
-      forceId: playerForce.forceId,
-      side: 'player-force',
-      fetchImpl,
-    });
-    await attachEncounterForce({
-      encounterId,
-      forceId: opponentForceId,
-      side: 'opponent-force',
-      fetchImpl,
-    });
+    left?.throwIfAborted();
 
     logger.diagnostic({
       level: 'info',
@@ -423,6 +415,7 @@ export async function materializeCampaignMissionEncounter({
       encounterId,
       reused: false,
       missionScenarioIds: [encounterId, ...(mission?.scenarioIds ?? [])],
+      ...(left && { withdraw: () => discardCreated(created, fetchImpl) }),
     };
   } catch (error) {
     logger.diagnostic({
@@ -430,10 +423,7 @@ export async function materializeCampaignMissionEncounter({
       service: MATERIALIZER_LOG_SERVICE,
       event: 'campaign_mission_encounter_failed',
       message: 'Failed to materialize a campaign mission encounter.',
-      entityIds: {
-        campaignId: campaign.id,
-        missionId,
-      },
+      entityIds: { campaignId: campaign.id, missionId },
       metadata: {
         rosterUnitCount: rosterUnits.length,
       },
@@ -447,6 +437,9 @@ export async function materializeCampaignMissionEncounter({
         error,
       });
     }
+    await discardCreated(created, fetchImpl);
     throw error;
+  } finally {
+    stopWatching();
   }
 }

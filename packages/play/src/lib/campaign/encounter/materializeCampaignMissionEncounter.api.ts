@@ -10,9 +10,21 @@ import {
 import { NoAnswerError, readJson } from '@/utils/loadJson';
 import { logger } from '@/utils/logger';
 import { answerFrom, sendOnce } from '@/utils/lostAnswer';
+import { generateUUID } from '@/utils/uuid';
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
+import {
+  apiJsonHeaders,
+  type IProvisionalAttempt,
+} from './provisionalRequests';
+
+export {
+  apiJsonHeaders,
+  beginProvisionalAttempt,
+  discardCreated,
+  type IProvisionalAttempt,
+} from './provisionalRequests';
 export type FetchImpl = typeof fetch;
 
 /** Gets a sentence to show while the server does not answer, then `null`. */
@@ -26,10 +38,6 @@ export interface ApiFailurePayload {
 
 interface EncounterValidationApiResponse extends ApiFailurePayload {
   readonly validation?: IEncounterValidationResult;
-}
-
-export function apiJsonHeaders(): HeadersInit {
-  return { 'Content-Type': 'application/json' };
 }
 
 function messageFromPayload(payload: unknown, fallback: string): string {
@@ -63,63 +71,111 @@ export function assertOperationSuccess(
   }
 }
 
+/** What hears that the server is silent, and when the player has left. */
+interface IWaiting {
+  readonly onSilent: OnSilent;
+  readonly left?: AbortSignal;
+}
+
 /**
- * Creates records under ids the page chose, in one request that is never sent
- * twice. When its answer is lost, `recordPath`, the address of one of them,
- * tells whether they were stored, asked until the server answers or `left` is
- * aborted: the player who waits for it has gone to another page.
+ * Sends a change once and gives its answer, or fails when it was refused.
+ * A lost answer or a server error can follow a commit. Ask `readBack` what
+ * was stored until the server answers or the player leaves.
  */
-export async function createOnce<T extends object>(
-  path: string,
-  body: object,
-  recordPath: string,
+export async function changeOnce<T extends object>(
+  send: () => Promise<Response>,
+  readBack: () => Promise<ApiFailurePayload>,
   fallback: string,
-  {
-    fetchImpl,
-    onSilent,
-    left,
-  }: {
-    readonly fetchImpl: FetchImpl;
-    readonly onSilent: OnSilent;
-    readonly left?: AbortSignal;
-  },
+  { onSilent, left }: IWaiting,
 ): Promise<T> {
+  // An earlier step can finish after the player chose another opponent.
+  left?.throwIfAborted();
   let said: string | null = null;
   const say = (sentence: string | null) => {
     if (sentence !== said) onSilent((said = sentence));
   };
   const answered = () => say(null);
+  const check = async () => ({ ok: true, payload: await readBack() });
   left?.addEventListener('abort', answered);
   const { ok, payload } = await sendOnce<{
     readonly ok: boolean;
     readonly payload: ApiFailurePayload;
   }>(
     async () => {
-      const response = await fetchImpl(path, {
-        method: 'POST',
-        headers: apiJsonHeaders(),
-        body: JSON.stringify(body),
-      });
-      return { ok: response.ok, payload: await response.json() };
+      const response = await send();
+      const payload = await response.json();
+      if (response.status >= 500 && !left?.aborted) {
+        const stored = await check();
+        if (stored.payload.success) return stored;
+        // The write failed. Keep the server's explanation.
+      }
+      return { ok: response.ok, payload };
     },
-    async () => {
-      const response = await fetchImpl(recordPath).catch(() => {
-        throw new NoAnswerError(fallback);
-      });
-      if (response.status === 404)
-        return { ok: true, payload: answerFrom(false) };
-      const record = await readJson<object>(fallback, response);
-      return { ok: true, payload: { ...answerFrom(true), ...record } };
-    },
+    check,
     (sentence, tryingAgain) => {
       logger.warn(sentence);
       say(tryingAgain);
     },
     left,
-  ).finally(answered);
+  ).finally(() => {
+    left?.removeEventListener('abort', answered);
+    answered();
+  });
+  left?.throwIfAborted();
   if (!ok) throw new Error(messageFromPayload(payload, fallback));
   assertOperationSuccess(payload, fallback);
   return payload as T;
+}
+
+/**
+ * Creates records under ids the page chose, in one request that is never sent
+ * twice. When its answer is lost, the last of `ids`, read at `path`, tells
+ * whether they were stored. Each create in this launch shares a fresh attempt
+ * id so the server can identify even a write whose answer never arrived.
+ */
+export function createOnce<T extends object>(
+  path: string,
+  body: object,
+  ids: readonly string[],
+  fallback: string,
+  {
+    fetchImpl,
+    created = {},
+    ...waiting
+  }: IWaiting & {
+    readonly fetchImpl: FetchImpl;
+    readonly created?: IProvisionalAttempt;
+  },
+): Promise<T> {
+  return changeOnce<T>(
+    async () => {
+      const first = !created.attemptId;
+      const attemptId = (created.attemptId ??= generateUUID());
+      const response = await fetchImpl(path, {
+        method: 'POST',
+        signal: waiting.left,
+        headers: apiJsonHeaders(),
+        body: JSON.stringify({ ...body, provisional: true, attemptId }),
+      });
+      // Only the create routes' explicit refusals prove nothing was stored.
+      // A timeout (408) can reach the page after a write.
+      if (first && (response.status === 400 || response.status === 403))
+        created.refusedFirst = true;
+      return response;
+    },
+    async () => {
+      const response = await fetchImpl(`${path}/${ids[ids.length - 1]}`, {
+        signal: waiting.left,
+      }).catch(() => {
+        throw new NoAnswerError(fallback);
+      });
+      if (response.status === 404) return answerFrom(false);
+      const record = await readJson<object>(fallback, response);
+      return { ...answerFrom(true), ...record };
+    },
+    fallback,
+    waiting,
+  );
 }
 
 export async function encounterExists(

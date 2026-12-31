@@ -16,6 +16,7 @@ import { getCoopMatchId } from '@/types/campaign/CoopSession';
 import { oneAtATime } from '@/utils/oneAtATime';
 
 import { installProjectedServerCampaign } from './campaignStoreAccessor';
+import { isOpeningAnother } from './campaignVisit';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 
@@ -46,11 +47,13 @@ export function projectStateOntoCampaignStore(
  * the read is newer than the answer, which replaces the whole campaign, so it
  * is put back on top. A state from before the read is not: a guest from whom a
  * private act was withheld is sent no later one, and the record is newer.
+ * Nothing is read while the page opens another campaign.
  */
 async function readOnce(
   campaignId: string,
   signal: AbortSignal,
 ): Promise<boolean> {
+  if (isOpeningAnother(campaignId)) return false;
   const store = getCampaignStore();
   const initial = store.getState().campaign;
   const matchId = getCoopMatchId(initial?.coopSession);

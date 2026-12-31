@@ -25,11 +25,13 @@ export function callId(
   method: RequestMethod,
   id: string,
   body?: Body,
+  headers?: Record<string, string>,
 ): Promise<Mocks> {
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
     method,
     query: { id },
     body,
+    headers,
   });
   return idHandler(req, res).then(() => ({ req, res }));
 }

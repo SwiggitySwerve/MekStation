@@ -28,7 +28,11 @@ import {
 } from './HexMapDisplay.boardSvg';
 import { MapControls } from './HexMapDisplay.controls';
 import { IsometricSceneLayer } from './HexMapDisplay.isometricSceneLayer';
-import { TerrainOverlayLayers, UnitTokensLayer } from './HexMapDisplay.layers';
+import {
+  TerrainOverlayLayers,
+  UnitTokensLayer,
+  withSceneCover,
+} from './HexMapDisplay.layers';
 import { MapLegends } from './HexMapDisplay.legends';
 import {
   OptionalLayers,
@@ -307,7 +311,7 @@ function HexMapBoard(
               {isIsometricView ? (
                 <IsometricSceneLayer
                   items={isometricSceneItems}
-                  renderHexCell={renderHexCell}
+                  renderHexCell={withSceneCover(renderHexCell, board)}
                   occlusionInfosByUnit={isometricTerrainOcclusionInfosByUnit}
                   movementAnimationsByUnit={movementAnimationsByUnit}
                   events={events}

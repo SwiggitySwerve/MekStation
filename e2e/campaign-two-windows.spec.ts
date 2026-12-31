@@ -197,6 +197,32 @@ test('a campaign opened while another one is being saved keeps its changes', asy
   await expectSaved(page);
 });
 
+test('a campaign only this browser has survives opening the list first', async ({
+  page,
+  request,
+}) => {
+  const other = await seedSavedCampaign(page, 'On the Server');
+  const local = await seedSavedCampaign(page, 'Only in the List');
+  expect((await request.delete(`/api/campaigns/${local}`)).ok()).toBe(true);
+
+  // No dashboard GET has seen the missing record yet.
+  await page.goto('/gameplay/campaigns');
+  const adopt = page.getByTestId(`campaign-adopt-${local}`);
+  await expect(adopt).toBeEnabled();
+  await page.getByTestId(`campaign-card-${other}`).getByRole('heading').click();
+  await page.waitForURL(`**/gameplay/campaigns/${other}`);
+  await expectSaved(page);
+  await page.goto('/gameplay/campaigns');
+  await expect(adopt).toBeEnabled();
+  await adopt.click();
+  await expect(page.getByTestId(`campaign-card-${local}`)).toContainText(
+    'Available on this server.',
+  );
+  const saved = await request.get(`/api/campaigns/${local}`);
+  expect(saved.status()).toBe(200);
+  expect((await saved.json()).body.name).toMatch(/^Only in the List /);
+});
+
 test('a campaign only this browser has is kept when another one is opened', async ({
   page,
   request,

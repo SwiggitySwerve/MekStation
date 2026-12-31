@@ -128,6 +128,8 @@ export function CampaignSaveStatusCard({
   const nextSave = !readOnly && pendingSaveAction(coop, { dirty, saveState });
   const hostNeedsSave = nextSave === 'manual';
   const saving = saveState === 'saving';
+  const failed = saveState === 'error' && !saveRefusal;
+  const retrySave = failed && !!errorMessage && !readOnly && !coop;
   // While a save runs, the card's heading is the reason the button is off. The
   // button has no colour fade, so it never looks off after it is on again.
   const saveButton = (
@@ -141,10 +143,9 @@ export function CampaignSaveStatusCard({
       aria-describedby={saving ? CAMPAIGN_SAVE_CARD_ID : undefined}
       data-testid="campaign-save-now-btn"
     >
-      Save Now
+      {retrySave ? 'Retry Save' : 'Save Now'}
     </Button>
   );
-  const failed = saveState === 'error' && !saveRefusal;
   const coopEditsHeld = !readOnly && !!coop && failed && dirty;
   const pendingWriteConflict = isPendingWriteConflict({
     saveState,
@@ -176,7 +177,7 @@ export function CampaignSaveStatusCard({
   const description = heldEdits ? (
     <>{heldEdits} Autosave is off while this campaign is read only.</>
   ) : undone ? (
-    `Changes since the last save were undone.${failed ? ' Make them again.' : ''}`
+    `Changes since the last save were undone.${failed ? ' Check the shared campaign before repeating them.' : ''}`
   ) : hostNeedsSave || coopEditsHeld ? (
     'Edits are local to this browser.'
   ) : nextSave === 'automatic' ? (
@@ -212,7 +213,11 @@ export function CampaignSaveStatusCard({
           description={description}
           testId={nextSave ? 'campaign-save-pending-detail' : undefined}
         >
-          <LastSaved heldEdits={!!heldEdits} restored={restored} />
+          <LastSaved
+            heldEdits={!!heldEdits}
+            restored={restored}
+            failed={failed}
+          />
           {!readOnly && (
             <div className="grid w-full max-w-[184px] gap-2 justify-self-end max-[640px]:col-start-2 max-[640px]:row-start-1">
               {launchConflict && (
@@ -254,23 +259,23 @@ export function CampaignSaveStatusCard({
           !pendingWriteConflict &&
           flushSkip && (
             <Notice tone="warning" data-testid="campaign-flush-skipped">
-              Too large to save when closing.{!readOnly && ' Use Save Now.'}
+              Too large to save when closing.
+              {!readOnly && (retrySave ? ' Use Retry Save.' : ' Use Save Now.')}
             </Notice>
           )}
         {failed && errorMessage && (
-          <Notice tone="warning">
-            {errorMessage}
-            {!readOnly &&
-              !undone &&
-              !coopEditsHeld &&
-              // A co-op change that is not saved is taken back at once.
-              (coop
-                ? ' — playing offline; co-op changes are not kept until they can be saved.'
-                : ' — playing offline; changes are kept locally.')}
-            {!readOnly &&
-              retriesFailedSave &&
-              dirty &&
-              ' Saving tries again by itself.'}
+          <Notice tone={coop && !readOnly ? 'error' : 'warning'}>
+            {retrySave ? (
+              <>
+                {errorMessage.replace(/\.$/, '')}. You’re playing offline.
+                Changes are kept locally.
+                {retriesFailedSave && dirty
+                  ? ' MekStation will retry automatically.'
+                  : ' Reconnect and retry.'}
+              </>
+            ) : (
+              errorMessage
+            )}
           </Notice>
         )}
         {rulesRefusal && (

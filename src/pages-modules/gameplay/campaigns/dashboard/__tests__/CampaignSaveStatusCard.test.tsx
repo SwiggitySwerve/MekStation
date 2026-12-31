@@ -420,15 +420,48 @@ describe('CampaignSaveStatusCard refusal block (CAMPAIGN-LIVE-WRITE-1)', () => {
       });
     useCampaignPersistenceStore.setState({
       saveState: 'error',
+      changesUndone: true,
+      dirty: false,
       errorMessage: 'network down',
       saveRefusal: null,
     });
 
     render(<CampaignSaveStatusCard />);
 
-    expect(screen.getByText(/network down/)).toHaveTextContent(
-      'network down — playing offline; co-op changes are not kept until they can be saved.',
+    const card = screen.getByTestId('campaign-save-status-card');
+    expect(screen.getByRole('alert')).toHaveTextContent('network down');
+    expect(card).toHaveTextContent('Changes since the last save were undone.');
+    expect(card).toHaveTextContent(
+      'Check the shared campaign before repeating them.',
     );
+    expect(card).not.toHaveTextContent(/kept locally|playing offline/);
+    expect(within(card).queryByRole('button')).toBeNull();
+  });
+
+  it('shows when the last save succeeded while an automatic retry is pending', () => {
+    const when = '3025-10-20T10:03:00.000Z';
+    useCampaignPersistenceStore.setState({
+      saveState: 'error',
+      errorMessage: 'network down.',
+      dirty: true,
+      retriesFailedSave: true,
+      metadata: {
+        ...useCampaignPersistenceStore.getState().metadata,
+        lastSavedAt: when,
+      },
+    });
+
+    render(<CampaignSaveStatusCard />);
+
+    const notice = screen.getByText(/network down/);
+    expect(notice).toHaveTextContent(
+      'network down. You’re playing offline. Changes are kept locally. MekStation will retry automatically.',
+    );
+    expect(notice).not.toHaveTextContent(/Reconnect and retry/);
+    expect(screen.getByRole('button', { name: 'Retry Save' })).toBeEnabled();
+    const last = screen.getByTestId('campaign-last-saved');
+    expect(last).toHaveTextContent('Last successful save');
+    expect(last.querySelector('time')).toHaveAttribute('datetime', when);
   });
 
   it('still says "playing offline" for a plain failure (pinned)', () => {
@@ -441,7 +474,11 @@ describe('CampaignSaveStatusCard refusal block (CAMPAIGN-LIVE-WRITE-1)', () => {
     render(<CampaignSaveStatusCard />);
 
     expect(screen.getByText(/network down/)).toHaveTextContent(
-      'playing offline; changes are kept locally',
+      'playing offline. Changes are kept locally. Reconnect and retry.',
+    );
+    expect(screen.getByRole('button', { name: 'Retry Save' })).toBeEnabled();
+    expect(screen.getByTestId('campaign-last-saved')).toHaveTextContent(
+      /Last successful save|Never saved/,
     );
     expect(
       screen.queryByTestId('campaign-save-refused'),
@@ -1313,7 +1350,11 @@ describe('CampaignSaveStatusCard after a failed co-op save', () => {
 
     expect(name()).toBe(hosted.name);
     expect(screen.getByRole('heading')).toHaveTextContent('Save Failed');
-    expect(screen.getByText(`${HINT} Make them again.`)).toBeVisible();
+    expect(
+      screen.getByText(
+        `${HINT} Check the shared campaign before repeating them.`,
+      ),
+    ).toBeVisible();
     expect(screen.getByText('network down')).toBeVisible();
     expect(card()).not.toHaveTextContent(/offline|local to this browser/);
     expect(saveNow()).toBeNull();
@@ -1398,7 +1439,9 @@ describe('CampaignSaveStatusCard after a failed co-op save', () => {
     render(<CampaignSaveStatusCard readOnly />);
     await save();
     expect(card()).toHaveTextContent('network down');
-    expect(card()).not.toHaveTextContent(/undone|make them again/i);
+    expect(card()).not.toHaveTextContent(
+      /undone|make them again|before repeating|reconnect and retry/i,
+    );
   });
 });
 

@@ -26,7 +26,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { IBoard3D, IBoardHex3D } from './battleView3d.model';
 
-import { hexToWorld } from './battleView3d.model';
+import { hexToWorld, renderedTop, terrainLevel } from './battleView3d.model';
 
 export const BAND_TINT_COLOURS: Readonly<
   Record<IMovementBandCell['mode'], string>
@@ -78,7 +78,8 @@ export function hexColourToRgb(
   return [((n >> 16) & 0xff) / 255, ((n >> 8) & 0xff) / 255, (n & 0xff) / 255];
 }
 
-const surface = (hex: IBoardHex3D): number => hex.waterSurfaceY ?? hex.topY;
+const surface = (hex: IBoardHex3D): number =>
+  hex.surface.road ? renderedTop(hex) : terrainLevel(hex);
 
 export function buildBandGeometry(
   board: IBoard3D,

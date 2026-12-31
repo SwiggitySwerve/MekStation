@@ -21,6 +21,7 @@ export function PassActivation({
     <>
       <button
         type="button"
+        data-testid="pass-activation"
         aria-label={label}
         aria-describedby={reason ? reasonId : undefined}
         title={

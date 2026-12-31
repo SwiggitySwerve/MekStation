@@ -36,6 +36,21 @@ export function whileOpen(opening?: string): () => boolean {
     (opening !== undefined && visit === started + 1 && openedId === opening);
 }
 
+let askedFor: string | null = null;
+
+/** A load of `id` was asked for, or, with null, the last one is over. */
+export function noteAskedFor(id: string | null): void {
+  askedFor = id;
+}
+
+/**
+ * Whether the player has already asked for another campaign than `id`, which is
+ * still being read. The last campaign asked for wins, so reading `id` again for
+ * something that was started there would keep the other one from opening.
+ */
+export const isOpeningAnother = (id: string): boolean =>
+  askedFor !== null && askedFor !== id;
+
 /** Why something asked for in a campaign was not done after it was left. */
 export const CAMPAIGN_LEFT =
   'Another campaign was opened before this was finished.';

@@ -13,7 +13,6 @@ import {
   BattleRow,
   battleWindowClass,
 } from './compactBattle/BattleWindow';
-import { COMPASS_GRID, PAD_KEY } from './compactBattle/directionPad';
 import mapStyles from './compactBattle/MapTools.module.css';
 import { useBoardDirections } from './HexMapDisplay/BoardDirections';
 import { compactMapName } from './tabletop/labelNames';
@@ -60,7 +59,7 @@ function WithdrawalPad({
   return (
     <div
       ref={group}
-      className={COMPASS_GRID}
+      className={mapStyles.withdrawCompass}
       role="radiogroup"
       aria-label="Withdrawal edge"
       data-testid="withdraw-edge-picker"
@@ -80,7 +79,6 @@ function WithdrawalPad({
     >
       {ARMS.map(({ name, slot }) => {
         const { edge, label, letter } = at(slot);
-        const span = name === 'up' || name === 'down' ? 'col-span-full' : '';
         return (
           <BattleAction
             key={name}
@@ -92,7 +90,6 @@ function WithdrawalPad({
             tabIndex={(selected ?? 'north') === edge ? 0 : -1}
             onClick={() => choose(edge)}
             data-testid={`withdraw-edge-${edge}`}
-            className={`${PAD_KEY} ${span} border-edge-press text-card border transition-none`}
           />
         );
       })}
@@ -170,23 +167,19 @@ export function WithdrawControl({
       data-testid="withdraw-control"
       className={mapStyles.withdrawDecision}
     >
-      <div className="col-span-2 col-start-2 row-start-1 justify-self-end pr-1 text-right whitespace-nowrap">
-        {unitName}
-        <strong
-          className={`block font-semibold ${selectedEdge ? 'text-tactical-primary' : ''}`}
-          aria-live="polite"
-        >
-          {selectedEdge ? `Withdraw ${selectedEdge}?` : 'Pick an exit edge'}
-        </strong>
-      </div>
+      <strong
+        className={`col-span-2 col-start-2 row-start-1 font-semibold ${selectedEdge ? 'text-tactical-primary' : ''}`}
+        aria-live="polite"
+      >
+        {selectedEdge ? `Withdraw ${selectedEdge}?` : 'Pick an exit edge'}
+      </strong>
       <div
         id={noteId}
-        className="col-span-2 col-start-2 row-start-3 justify-self-end pr-1 text-right text-xs leading-4 whitespace-nowrap"
+        className="col-span-2 col-start-2 row-start-3 text-xs"
+        title={IRREVERSIBLE_NOTE}
+        data-testid="withdraw-irreversible-note"
       >
-        <div>Leaves at the edge.</div>
-        <div title={IRREVERSIBLE_NOTE} data-testid="withdraw-irreversible-note">
-          Cannot be undone.
-        </div>
+        Cannot be undone.
       </div>
       {onCancel && (
         <BattleAction
@@ -236,6 +229,7 @@ export function WithdrawDisclosure({
   const [open, setOpen] = useState(false);
   const surface = useBattleSurface();
   const inMenu = !!surface;
+  const unit = surface?.mapLabels?.get(unitId);
   const panelId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -315,7 +309,9 @@ export function WithdrawDisclosure({
       {open && (
         <BattleQuestion
           id={panelId}
-          aria-label="Declare withdrawal"
+          aria-label={
+            unit ? `Declare withdrawal for ${unit.full}` : 'Declare withdrawal'
+          }
           data-testid="withdraw-disclosure"
           onKeyDownCapture={() => {
             openingTap.current = null;
@@ -330,7 +326,7 @@ export function WithdrawDisclosure({
           className={
             inMenu
               ? undefined
-              : `${battleWindowClass} absolute right-0 bottom-full z-30 mb-2 w-max max-w-[calc(100vw-2rem)] p-1`
+              : `${battleWindowClass} absolute right-0 bottom-full z-30 mb-2 w-max max-w-[calc(100vw-2rem)]`
           }
           onKeyDown={(event) => {
             if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;

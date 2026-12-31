@@ -181,6 +181,32 @@ describe('a new co-op room that its campaign does not name', () => {
     });
   });
 
+  it('is not hosted when a later version has already taken it off again', async () => {
+    attach = async (save) => {
+      await save();
+      await getCampaignHostRegistry().endSession(room.matchId);
+      const stored = readCampaign(campaignId);
+      if (stored.kind !== 'ok') throw new Error(stored.kind);
+      const { record } = stored;
+      const later = await serve(`/api/campaigns/${campaignId}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          baseVersion: record.version,
+          envelope: {
+            ...record,
+            version: record.version + 1,
+            body: { ...record.body, coopSession: undefined },
+          },
+        }),
+      });
+      expect(later.status).toBe(200);
+      throw new TypeError('Failed to fetch');
+    };
+
+    expect(await host()).toMatch(/could not be saved with its new session/);
+    expect(campaignStore().getState().campaign?.coopSession).toBeUndefined();
+  });
+
   it("ends when only this window's own page had connected to it", async () => {
     let release = (): void => undefined;
     attach = () => {

@@ -3,8 +3,8 @@ import type { IHexTerrain, MapIsometricRotationStep } from '@/types/gameplay';
 import { HEX_HEIGHT, HEX_SIZE, pixelToHex } from '@/constants/hexMap';
 import { TerrainType } from '@/types/gameplay';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
-import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 
+import { surfaceKindFor } from '../../tabletop/TabletopTile.surface';
 import {
   BOARD_SURROUND_RING_COUNT,
   boardBoundaryLoops,
@@ -122,7 +122,35 @@ describe('boardSurroundCells', () => {
     expect(new Set(cells.map((c) => c.variant)).size).toBeGreaterThan(2);
   });
 
+  it.each([
+    TerrainType.Clear,
+    TerrainType.Sand,
+    TerrainType.Mud,
+    TerrainType.Snow,
+    TerrainType.Ice,
+    TerrainType.Swamp,
+    TerrainType.PlantedField,
+    TerrainType.HeavyIndustrial,
+    TerrainType.Road,
+    TerrainType.Pavement,
+    TerrainType.HeavyWoods,
+    TerrainType.Building,
+    TerrainType.Rubble,
+    TerrainType.Water,
+  ])('continues %s in the colour the board paints it', (type) => {
+    const features = [{ type, level: 1 }];
+    const terrain = lookupOf(boardTerrain(radius, () => features));
+    const { fill } = surfaceKindFor(features);
+    const painted = [
+      ...boardSurroundCells(hexes, terrain),
+      ...boardSurroundTile(hexes, terrain).cells,
+    ];
+    expect(new Set(painted.map((cell) => cell.fill))).toEqual(new Set([fill]));
+  });
+
   it('never continues mines, fire or smoke', () => {
+    // The same colour as open ground, so a mined hex cannot be told apart.
+    const clear = surfaceKindFor([{ type: TerrainType.Clear, level: 0 }]).fill;
     const terrain = lookupOf(
       boardTerrain(radius, () => [
         { type: TerrainType.Mines, level: 1 },
@@ -132,12 +160,12 @@ describe('boardSurroundCells', () => {
     );
     const cells = boardSurroundCells(hexes, terrain);
     for (const cell of cells) {
-      expect(cell.fill).toBe(TERRAIN_ART_BASE_FILLS.clear);
+      expect(cell.fill).toBe(clear);
       expect(cell.base).toBe('clear');
       expect(cell.secondary).toBeNull();
     }
     for (const cell of boardSurroundTile(hexes, terrain).cells) {
-      expect(cell.fill).toBe(TERRAIN_ART_BASE_FILLS.clear);
+      expect(cell.fill).toBe(clear);
     }
   });
 });
@@ -173,6 +201,13 @@ describe('boardSurroundTile', () => {
       };
       expect(cell.x).toBeCloseTo(snapped.x, 6);
       expect(cell.y).toBeCloseTo(snapped.y, 6);
+      // Edge copies must use the original hex's art, even across a wrap.
+      const original = pixelToHex(
+        (cell.x + tile.width) % tile.width,
+        (cell.y + tile.height) % tile.height,
+      );
+      expect(cell.q).toBeCloseTo(original.q);
+      expect(cell.r).toBeCloseTo(original.r);
     }
   });
 });

@@ -30,6 +30,8 @@ export interface ICampaignUpdateOptions {
 export interface CampaignCommitResult {
   readonly committed: boolean;
   readonly reason?: string;
+  /** No answer proved whether the server stored this change. */
+  readonly unconfirmed?: boolean;
   /**
    * Not committed, but only because the server refused the write for want of
    * a credential it will accept (a typed live co-op refusal): the change was

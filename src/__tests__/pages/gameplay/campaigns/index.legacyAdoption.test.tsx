@@ -18,6 +18,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import React from 'react';
 
@@ -87,7 +88,7 @@ jest.mock('@/components/shared/Toast', () => ({
 
 const mockSaveFailure: {
   errorMessage: string | null;
-  saveRefusal: { message: string } | null;
+  saveRefusal: { message: string; code: string } | null;
 } = { errorMessage: null, saveRefusal: null };
 const mockLoadCampaign = jest.fn<Promise<boolean>, [string]>(async () => true);
 const mockAdoptLegacyCampaign = jest.fn<Promise<boolean>, []>(async () => true);
@@ -149,6 +150,10 @@ describe('campaigns index legacy adoption offer', () => {
     });
     global.fetch = jest.fn().mockReturnValue(delayed);
     render(<CampaignsListPage />);
+    expect(screen.getByText('Loading campaigns…')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Back to Gameplay/ }),
+    ).toBeVisible();
     expect(screen.queryByTestId(`campaign-adopt-${LEGACY_ID}`)).toBeNull();
     await act(async () =>
       respond({
@@ -180,6 +185,22 @@ describe('campaigns index legacy adoption offer', () => {
     expect(
       await screen.findByTestId(`campaign-legacy-${LEGACY_ID}`),
     ).toBeInTheDocument();
+  });
+
+  it('waits for the first list before saying there are no campaigns', async () => {
+    let finish!: (value: Partial<Response>) => void;
+    global.fetch = jest.fn().mockReturnValue(
+      new Promise<Partial<Response>>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(<CampaignsListPage />);
+    expect(screen.queryByTestId('campaigns-empty-state')).toBeNull();
+    expect(screen.getByText('Loading campaigns…')).toBeVisible();
+    await act(async () =>
+      finish({ ok: true, json: async () => [], headers: new Headers() }),
+    );
+    expect(screen.getByTestId('campaigns-empty-state')).toBeVisible();
   });
 
   it('does not label a campaign created this session as legacy', async () => {
@@ -267,6 +288,48 @@ describe('campaigns index legacy adoption offer', () => {
       expect(mockLoadCampaign).toHaveBeenCalledWith(LEGACY_ID);
     });
 
+    it('keeps every card in its place while another one is adopted', async () => {
+      const aside = (id: string) => {
+        const { forces: _f, missions: _m, ...copy } = browserCampaign();
+        localStorage.setItem(
+          `unsaved-campaign-${id}`,
+          JSON.stringify({
+            window: 'one',
+            campaign: JSON.stringify({ state: { campaign: { ...copy, id } } }),
+            roster: null,
+          }),
+        );
+      };
+      localStorage.clear();
+      ['b', 'c'].forEach(aside);
+      const open = (id: string) => {
+        mockCampaignStoreState.campaign = { ...browserCampaign(), id };
+        mockCampaignStoreState.rehydratedCampaignId = id;
+      };
+      open('a');
+      mockLoadCampaign.mockImplementation(async (id) => {
+        const previous = mockCampaignStoreState.campaign;
+        aside('a');
+        localStorage.removeItem(`unsaved-campaign-${id}`);
+        open(id);
+        noteOpenCampaign(mockCampaignStoreState, { campaign: previous });
+        return false;
+      });
+      mockAdoptLegacyCampaign.mockReturnValueOnce(new Promise(() => undefined));
+      const shown = () =>
+        screen
+          .getAllByTestId(/^campaign-card-/)
+          .map((card) => card.dataset.testid?.slice('campaign-card-'.length));
+
+      const page = render(<CampaignsListPage />);
+      await screen.findByTestId('campaign-card-c');
+      expect(shown()).toEqual(['a', 'b', 'c']);
+      fireEvent.click(screen.getByTestId('campaign-adopt-c'));
+      await waitFor(() => expect(mockAdoptLegacyCampaign).toHaveBeenCalled());
+      page.rerender(<CampaignsListPage />);
+      expect(shown()).toEqual(['a', 'b', 'c']);
+    });
+
     it.each([false, true])(
       'ignores the old Adopt read after a different campaign opened (came back: %s)',
       async (cameBack) => {
@@ -304,10 +367,11 @@ describe('campaigns index legacy adoption offer', () => {
       await act(async () => undefined);
       expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
       expect(mockAdoptLegacyCampaign).not.toHaveBeenCalled();
-      expect(mockToast).toHaveBeenCalledWith({
-        variant: 'error',
-        message: 'Could not open Grey Death Legion. Try Adopt again.',
-      });
+      const card = screen.getByTestId(`campaign-card-${LEGACY_ID}`);
+      expect(within(card).getByRole('alert')).toHaveTextContent(
+        'Could not open this campaign. Try Adopt again.',
+      );
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('does not try to adopt a campaign that the read found on the server', async () => {
@@ -348,7 +412,7 @@ describe('campaigns index legacy adoption offer', () => {
     });
   });
 
-  it('distinguishes a missing answer from a refusal, and says nothing on success', async () => {
+  it('keeps a missing answer and a refusal beside the right Adopt button', async () => {
     mockCampaignStoreState.campaign = browserCampaign();
     mockCampaignStoreState.rehydratedCampaignId = LEGACY_ID;
     mockSaveFailure.errorMessage = 'MekStation did not answer';
@@ -359,23 +423,73 @@ describe('campaigns index legacy adoption offer', () => {
       fireEvent.click(await screen.findByTestId(`campaign-adopt-${LEGACY_ID}`));
       await act(async () => undefined);
     };
+    mockAdoptLegacyCampaign.mockResolvedValueOnce(false);
     await adopt();
+    const card = screen.getByTestId(`campaign-card-${LEGACY_ID}`);
+    expect(within(card).getByRole('status')).toHaveTextContent(
+      'MekStation did not answer. Try Adopt again.',
+    );
+    expect(within(card).getByRole('button')).toBeEnabled();
+    mockSaveFailure.saveRefusal = {
+      code: 'CAMPAIGN_LIFECYCLE_RULES_UNREADABLE',
+      message: 'Update MekStation to continue.',
+    };
+    mockAdoptLegacyCampaign.mockResolvedValueOnce(false);
+    await adopt();
+    expect(within(card).getByRole('alert')).toHaveTextContent(
+      'Update MekStation to continue.',
+    );
+    expect(within(card).getByRole('button')).toBeDisabled();
     expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  it('confirms the server lists the campaign after a lost adoption answer', async () => {
+    mockCampaignStoreState.campaign = browserCampaign();
+    mockCampaignStoreState.rehydratedCampaignId = LEGACY_ID;
     mockAdoptLegacyCampaign.mockResolvedValueOnce(false);
-    await adopt();
-    expect(mockToast).toHaveBeenCalledWith({
-      variant: 'warning',
-      message:
-        'MekStation did not answer. If Grey Death Legion still shows Adopt, try again.',
+    mockSaveFailure.errorMessage = 'MekStation did not answer';
+    const other = { ...browserCampaign(), id: 'other', name: 'Other Company' };
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [other],
+      headers: new Headers(),
     });
-    mockSaveFailure.saveRefusal = { message: 'Update MekStation to continue.' };
-    mockAdoptLegacyCampaign.mockResolvedValueOnce(false);
-    await adopt();
-    expect(mockToast).toHaveBeenLastCalledWith({
-      variant: 'error',
-      message:
-        'Grey Death Legion could not be adopted. Update MekStation to continue.',
+    render(<CampaignsListPage />);
+    const adopt = await screen.findByTestId(`campaign-adopt-${LEGACY_ID}`);
+    const names = () =>
+      screen.getAllByRole('link').map((link) => link.textContent);
+    const before = names();
+    expect(before).toEqual(
+      expect.arrayContaining([other.name, browserCampaign().name]),
+    );
+    let finish!: (value: Partial<Response>) => void;
+    global.fetch = jest.fn().mockReturnValue(
+      new Promise<Partial<Response>>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await act(async () => {
+      fireEvent.click(adopt);
     });
+    expect(adopt).toBeDisabled();
+    expect(screen.queryByText(/Try Adopt again/)).toBeNull();
+    fireEvent.click(adopt);
+    expect(mockAdoptLegacyCampaign).toHaveBeenCalledTimes(1);
+    await act(async () =>
+      finish({
+        ok: true,
+        json: async () => [browserCampaign(), other],
+        headers: new Headers(),
+      }),
+    );
+    const card = await screen.findByTestId(`campaign-card-${LEGACY_ID}`);
+    expect(
+      await within(card).findByText('Available on this server.'),
+    ).toBeVisible();
+    expect(names()).toEqual(before);
+    expect(adopt).not.toBeInTheDocument();
+    expect(card).not.toHaveTextContent('Try Adopt again');
+    expect(mockToast).not.toHaveBeenCalled();
   });
 
   it('waits for one adoption and never reports an error from a later visit', async () => {
@@ -403,6 +517,7 @@ describe('campaigns index legacy adoption offer', () => {
     await act(async () => finish(false));
     expect(button).toBeEnabled();
     expect(mockToast).not.toHaveBeenCalled();
+    expect(screen.queryByText(/An error from a different visit/)).toBeNull();
   });
 
   it('adopts without also navigating into the campaign', async () => {

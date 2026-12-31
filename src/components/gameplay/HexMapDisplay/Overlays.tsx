@@ -15,6 +15,7 @@ import {
   getTerrainMovementCost,
 } from '@/utils/gameplay/terrainMovementCost';
 
+import { flatCoverPath, tabletopCoverPath } from './CoverOverlay.geometry';
 import {
   coverProjectionOverlayAttributes,
   coverProjectionOverlayLevel,
@@ -35,7 +36,8 @@ import {
   overlayHexCenter,
   useOverlayTabletopProjection,
 } from './Overlays.tabletopAnchor';
-import { getTerrainCoverLevel, hexPath } from './renderHelpers';
+import { getTerrainCoverLevel } from './renderHelpers';
+import { useTabletopProjection } from './TabletopContext';
 
 // Terrain surcharges sit off centre, leaving the route price and facing clear.
 const TERRAIN_SLOT_X = 14;
@@ -154,7 +156,7 @@ export const CoverOverlay = React.memo(function CoverOverlay({
   projectionExplanation,
   rotationStep = 0,
 }: CoverOverlayProps): React.ReactElement | null {
-  const projection = useOverlayTabletopProjection();
+  const projection = useTabletopProjection();
   const terrainCoverLevel = getTerrainCoverLevel(terrain);
   const coverLevel =
     coverProjectionOverlayLevel(combatInfo) ?? terrainCoverLevel;
@@ -180,13 +182,9 @@ export const CoverOverlay = React.memo(function CoverOverlay({
   });
 
   const partial = coverLevel === CoverLevel.Partial;
-  const center = overlayHexCenter(projection, hex);
-  const rim = hexPath(
-    center.x,
-    center.y,
-    undefined,
-    partial ? (projection?.rotationStep ?? rotationStep) : undefined,
-  );
+  const rim = projection
+    ? tabletopCoverPath(hex, projection, partial)
+    : flatCoverPath(hex, partial, rotationStep);
 
   return (
     <g
@@ -210,13 +208,13 @@ export const CoverOverlay = React.memo(function CoverOverlay({
           fill="none"
           stroke={MAP_COVER_RIM.under}
           strokeOpacity={0.8}
-          strokeWidth={4.5}
+          strokeWidth={3.8}
         />
         <path
           d={rim}
           fill="none"
           stroke={MAP_COVER_RIM.over}
-          strokeWidth={2.25}
+          strokeWidth={1.9}
         />
       </g>
     </g>

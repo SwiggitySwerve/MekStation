@@ -171,3 +171,15 @@ it('cancels a pending read when the guest loses access', async () => {
     setCoopAccessEnded('session', false);
   }
 });
+
+it('does not read again while another campaign is being opened', async () => {
+  useCampaignStore().setState({ campaign: base });
+  let release: () => void = () => undefined;
+  hold = new Promise((done) => (release = done));
+  const opening = useCampaignPersistenceStore.getState().loadCampaign('own');
+  await settle();
+  await readGuestCampaignAgain('shared');
+  release();
+  expect(await opening).toBe(true);
+  expect(read.mock.calls.map(([url]) => url)).toEqual(['/api/campaigns/own']);
+});

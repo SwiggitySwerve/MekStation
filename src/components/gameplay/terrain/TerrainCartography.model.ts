@@ -2,7 +2,7 @@
  * Terrain Cartography Model
  *
  * Pure presentation rules for the illustrated tactical board: which
- * rooftop variant a building hex draws, where roads continue, which
+ * variant a building, woods or rough hex draws, where roads continue, which
  * terrain gets a drawn texture without a dedicated visual key, how
  * elevation tints the ground, and when a terrain code must stay
  * visible because the art cannot show it.
@@ -34,6 +34,16 @@ const BUILDING_VISUAL_KEYS: ReadonlySet<TerrainVisualKey> = new Set([
   'medium-building',
   'heavy-building',
   'hardened-building',
+]);
+
+/** Layouts drawn for terrain whose trees or stones would otherwise repeat.
+ * Seven spreads evenly through `terrainVariantIndex`; six alternates. */
+export const NATURAL_VARIANT_COUNT = 7;
+
+const NATURAL_VARIANT_KEYS: ReadonlySet<TerrainVisualKey> = new Set([
+  'light-woods',
+  'heavy-woods',
+  'rough',
 ]);
 
 /** Terrain types that carry a road surface across the hex. */
@@ -109,15 +119,20 @@ export function variantSymbolIdFor(
   return variant === 0 ? symbolIdFor(key) : `${symbolIdFor(key)}--v${variant}`;
 }
 
+/** How many layouts a visual key is drawn in. */
+export function variantCountFor(key: TerrainVisualKey): number {
+  if (isBuildingVisualKey(key)) return BUILDING_VARIANT_COUNT;
+  return NATURAL_VARIANT_KEYS.has(key) ? NATURAL_VARIANT_COUNT : 1;
+}
+
 /** Symbol a hex should reference for a visual key. */
 export function symbolIdForHex(
   key: TerrainVisualKey,
   hex: IHexCoordinate,
 ): string {
-  if (!isBuildingVisualKey(key)) return symbolIdFor(key);
   return variantSymbolIdFor(
     key,
-    terrainVariantIndex(hex, BUILDING_VARIANT_COUNT),
+    terrainVariantIndex(hex, variantCountFor(key)),
   );
 }
 

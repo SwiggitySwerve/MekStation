@@ -4723,24 +4723,58 @@ async function expectWithdrawalPad(page: Page) {
             upright = false;
           if (el.getAttribute('role') === 'radiogroup') break;
         }
-        return { x: x + width / 2, y: y + height / 2, width, height, upright };
+        const face = getComputedStyle(button, '::after');
+        const matrix = new DOMMatrix(face.transform);
+        const pad = button.parentElement!.getBoundingClientRect();
+        return {
+          x: x + width / 2 - pad.left,
+          y: y + height / 2 - pad.top,
+          side: [face.width, face.height],
+          corner: face.borderRadius,
+          angle: Math.round((Math.atan2(matrix.b, matrix.a) * 180) / Math.PI),
+          upright,
+        };
       });
-      expect(box, name).toMatchObject({ width: 44, height: 44, upright: true });
-      return box;
+      expect(box, name).toMatchObject({
+        side: ['28px', '28px'],
+        corner: '4px',
+        angle: 45,
+        upright: true,
+      });
+      return [box.x, box.y];
     }),
   );
-  const [up, right, down, left] = centres;
-  // The two side keys share a gutter. The other arms straddle its centre,
-  // even when turning the map changes which letters occupy those slots.
-  const seam = (left.x + right.x) / 2;
-  expect(right.x - left.x - left.width).toBeCloseTo(2, 1);
-  expect(up.x).toBeCloseTo(seam, 1);
-  expect(down.x).toBeCloseTo(seam, 1);
-  expect(left.y).toBeCloseTo(right.y, 0);
-  expect(left.y - up.y - up.height).toBeCloseTo(2, 1);
-  expect(down.y - left.y - left.height).toBeCloseTo(2, 1);
-  // Removing the empty centre must also release that space on the map.
-  expect((await panel(page).boundingBox())!.width).toBeLessThanOrEqual(202);
+  expect(centres).toEqual([
+    [44, 20],
+    [68, 44],
+    [44, 68],
+    [20, 44],
+  ]);
+
+  // Sample both sides of every diagonal, the open middle and the outer
+  // margin. Only one arm may receive a tap, even between visible diamonds.
+  const misses = await picker.evaluate((pad) => {
+    const box = pad.getBoundingClientRect();
+    const misses = [];
+    for (const radius of [2, 18, 32, 47]) {
+      for (const offset of [1 - radius, 0, radius - 1]) {
+        for (const [arm, dx, dy] of [
+          ['up', offset, -radius],
+          ['down', offset, radius],
+          ['left', -radius, offset],
+          ['right', radius, offset],
+        ] as const) {
+          const hit = document
+            .elementFromPoint(box.left + 44 + dx, box.top + 44 + dy)
+            ?.closest('[role="radio"]')
+            ?.getAttribute('data-arm');
+          if (hit !== arm) misses.push({ arm, dx, dy, hit });
+        }
+      }
+    }
+    return misses;
+  });
+  expect(misses).toEqual([]);
 
   const tabStop = picker.locator('[role="radio"][tabindex="0"]');
   await expect(tabStop).toHaveCount(1);
@@ -4761,7 +4795,10 @@ async function expectWithdrawalPad(page: Page) {
       .getByRole('radio')
       .evaluateAll((buttons) =>
         buttons
-          .filter((button) => getComputedStyle(button).boxShadow !== 'none')
+          .filter(
+            (button) =>
+              getComputedStyle(button, '::after').boxShadow !== 'none',
+          )
           .map((button) => button.getAttribute('aria-label')),
       );
     expect(framed).toEqual([arms[slot].name]);
@@ -4829,9 +4866,27 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
     await expectWithdrawalClear(page, actor, viewBox);
     const pad = page.getByTestId('withdraw-edge-picker');
     await expect(pad.getByRole('radio', { checked: true })).toHaveCount(0);
+    expect(await panel(page).boundingBox()).toMatchObject({
+      width: 180,
+      height: 96,
+    });
+    expect(await pad.boundingBox()).toMatchObject({ width: 88, height: 88 });
+    await expect(page.getByTestId('withdraw-disclosure')).toHaveAccessibleName(
+      'Declare withdrawal for Atlas',
+    );
+    await expect(page.getByTestId('withdraw-control')).not.toContainText(
+      /Atlas|Leaves at the edge/,
+    );
     await expect(
-      page.getByTestId('withdraw-control').getByText('Atlas', { exact: true }),
-    ).toBeVisible();
+      page.getByText('Pick an exit edge', { exact: true }),
+    ).toHaveCSS('font-size', '12px');
+    await expect(page.getByTestId('withdraw-irreversible-note')).toHaveCSS(
+      'font-size',
+      '12px',
+    );
+    await page.screenshot({
+      path: info.outputPath(`withdrawal-open-${width}.png`),
+    });
     await expect(page.getByTestId('concede-button')).toBeHidden();
     // Check the complete decision before a tap or test helper can scroll
     // a clipped control into view.
@@ -4857,20 +4912,44 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
           answer!.height / 2,
       `Withdraw opens over the final check at ${width}`,
     ).toBe(true);
-    await expectMenuRow(cancel);
     const cancelBox = await cancel.boundingBox();
-    expect(answer!.x - cancelBox!.x - cancelBox!.width).toBeGreaterThanOrEqual(
-      8,
-    );
+    for (const box of [cancelBox, answer])
+      expect(box).toMatchObject({ width: 32, height: 32 });
+    for (const action of [cancel, confirm]) {
+      expect(await action.locator('svg').boundingBox()).toMatchObject({
+        width: 18,
+        height: 18,
+      });
+    }
+    expect(answer!.x - cancelBox!.x - cancelBox!.width).toBe(8);
+    const hitAreas = await panel(page).evaluate((menu) => {
+      const box = menu.getBoundingClientRect();
+      return [27, 48, 69].map((y) =>
+        [97, 139, 141, 179].map((x) =>
+          document
+            .elementFromPoint(box.left + x, box.top + y)
+            ?.closest('button')
+            ?.getAttribute('data-testid'),
+        ),
+      );
+    });
+    for (const row of hitAreas)
+      expect(row).toEqual([
+        'withdraw-cancel',
+        'withdraw-cancel',
+        'withdraw-declare-button',
+        'withdraw-declare-button',
+      ]);
     if (width !== 1440) await expectClearBoard(page, 'Choose withdrawal edge');
     if (width === 1440) await page.keyboard.press('Escape');
     else await cancel.tap();
     await expect(toggle).toBeFocused();
-    expect(await toggle.boundingBox()).toEqual(opener);
+    // The resize observer docks the restored, wider menu before paint.
+    await expect.poll(() => toggle.boundingBox()).toEqual(opener);
     await expect(camera).toHaveAttribute('viewBox', viewBox);
     await expect(confirm).toBeHidden();
     await toggle.tap();
-    // On small phones the lower arm sits where the opener was.
+    // A repeat at the opener's old position is never a choice.
     await page.touchscreen.tap(
       opener!.x + opener!.width / 2,
       opener!.y + opener!.height / 2,
@@ -4883,7 +4962,6 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
     for (const name of ['North', 'South', 'West', 'East']) {
       const edge = name.toLowerCase();
       const option = page.getByTestId('withdraw-edge-' + edge);
-      await expectMenuRow(option);
       await expect(option).toBeInViewport({ ratio: 1 });
       await expect(option).toHaveAccessibleName(name);
       await expect(option).toHaveAttribute('title', name);
@@ -4895,8 +4973,8 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
       await option.hover();
       const letters = await pad.getByRole('radio').evaluateAll((arms) =>
         arms.map((arm) => {
-          const { boxShadow, color, fontSize, fontWeight } =
-            getComputedStyle(arm);
+          const { color, fontSize, fontWeight } = getComputedStyle(arm);
+          const { boxShadow } = getComputedStyle(arm, '::after');
           return {
             name: arm.getAttribute('aria-label'),
             rim: boxShadow.includes(color),
@@ -4907,7 +4985,7 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
       );
       for (const letter of letters) {
         expect(letter.rim).toBe(letter.name === name);
-        expect(letter.size).toBe(letter.name === name ? '20px' : '16px');
+        expect(letter.size).toBe(letter.name === name ? '16px' : '14px');
         expect(letter.weight).toBe(letter.name === name ? '600' : '400');
       }
       const prompt = page.getByText(`Withdraw ${edge}?`, { exact: true });
@@ -4919,6 +4997,12 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
         prompt,
         page.getByTestId('withdraw-irreversible-note'),
       ]) {
+        const lineBox = (await line.boundingBox())!;
+        const compass = (await pad.boundingBox())!;
+        // A rotated 28px square reaches 14 sqrt(2) from its centre.
+        expect(lineBox.x - (compass.x + compass.width / 2)).toBeGreaterThan(
+          14 * Math.SQRT2,
+        );
         const fits = await line.evaluate((text) => {
           const range = document.createRange();
           range.selectNodeContents(text);
@@ -4942,11 +5026,17 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
     info.annotations.push({ type: `withdrawal-${width}`, description: step });
     if (width === 568)
       await page.screenshot({ path: info.outputPath('withdrawal.png') });
-    await expectMenuRow(confirm);
     await expect(confirm).toBeInViewport({ ratio: 1 });
     await confirm.tap({ trial: true });
     const question = page.getByText('Withdraw east?', { exact: true });
     await expect(question).toBeInViewport({ ratio: 1 });
+    for (const line of [
+      question,
+      page.getByTestId('withdraw-irreversible-note'),
+    ]) {
+      const box = (await line.boundingBox())!;
+      expect(box.x + box.width).toBeCloseTo(answer!.x + answer!.width, 1);
+    }
     await expect(page.getByTestId('withdraw-irreversible-note')).toBeInViewport(
       { ratio: 1 },
     );
@@ -5176,7 +5266,7 @@ test('a short phone shows the southern exit order beside Eject and Concede @game
   const toggle = page.getByTestId('withdraw-disclosure-toggle');
   await expect(toggle).toBeInViewport({ ratio: 1 });
   await toggle.tap();
-  // South is under the opening tap. A key is a deliberate second input.
+  // A key is a deliberate second input even just after the opening tap.
   await page.getByTestId('withdraw-edge-south').press('Space');
   await page.getByTestId('withdraw-declare-button').tap();
   const status = page.getByTestId('withdraw-status');

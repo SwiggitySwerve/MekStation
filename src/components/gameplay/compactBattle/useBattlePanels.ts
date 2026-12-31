@@ -311,9 +311,13 @@ export function useBattlePanels(
     if (!panel || panel === 'log' || paused) return;
     const body = scrollBody.current;
     if (body) body.scrollTop = 0;
+    // A launch notice shares the scroll body and takes its buttons with it
+    // when it expires. Turn Order owns focus for as long as it is open.
+    const list =
+      panel === 'roster' ? body?.querySelector('[data-floating-roster]') : body;
     // The roster and draft stay mounted behind other lists.
     const listButton = (selector = '') =>
-      body?.querySelector<HTMLButtonElement>(
+      list?.querySelector<HTMLButtonElement>(
         `button:enabled${selector}:not([hidden] *)`,
       );
     const focus =
@@ -332,7 +336,10 @@ export function useBattlePanels(
       body.focus({ preventScroll: true });
       return;
     }
-    if (!focus && (panel === 'goal' || panel === 'messages'))
+    if (
+      !focus &&
+      (panel === 'roster' || panel === 'goal' || panel === 'messages')
+    )
       body?.focus({ preventScroll: true });
     focus?.focus({ preventScroll: true });
     if (!closeButton.current && panel !== 'roster')

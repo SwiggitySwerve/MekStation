@@ -16,7 +16,10 @@ import {
 } from './helpers/armorLayout';
 import { expectContentFits, expectTouchTargets } from './helpers/compactLayout';
 import { playStep, readHiddenBattle } from './helpers/hiddenBattle';
-import { startInteractiveQuickSkirmish } from './helpers/interactiveQuickSkirmish';
+import {
+  beginPlayerMovement,
+  startInteractiveQuickSkirmish,
+} from './helpers/interactiveQuickSkirmish';
 import { expectClearBoard } from './helpers/mobileBattle';
 import { fixQuickSkirmishOpponent } from './helpers/quickSkirmishOpponents';
 import { battlePanel } from './helpers/sharedBattle';
@@ -663,6 +666,51 @@ test.describe('Quick Play Hidden Information', () => {
       expect((await readHiddenBattle(page)).all).not.toMatch(
         /Awesome|Stinger|Wasp/i,
       );
+    },
+  );
+});
+
+// =============================================================================
+// Quick Play - Timing Records
+// =============================================================================
+
+test.describe('Quick Play Timing Records', () => {
+  test(
+    'should record what opening the board and an order cost',
+    { tag: ['@game'] },
+    async ({ page }) => {
+      await page.addInitScript(() =>
+        localStorage.setItem('mekstation-timings', 'on'),
+      );
+      await prepareQuickGameReview(page);
+      await page.getByTestId('interactive-skirmish-btn').click();
+      await expect(page.getByTestId('game-session')).toBeVisible({
+        timeout: 20_000,
+      });
+
+      const read = () =>
+        page.evaluate(() => window.mekstationTimings?.records() ?? []);
+      const recordOf = async (action: string) =>
+        (await read()).find((record) => record.action === action);
+      await expect.poll(() => recordOf('Open Board')).toBeTruthy();
+      await beginPlayerMovement(page);
+      await page.getByTestId('movement-lock-in-btn').click();
+      await expect
+        .poll(async () => (await recordOf('Commit Move'))?.parts.computer ?? 0)
+        .toBeGreaterThan(0);
+
+      const records = await read();
+      for (const { ms, parts } of records)
+        expect(
+          Object.values(parts).reduce((sum, part) => sum + part, 0),
+        ).toBeCloseTo(ms, 0);
+      // A build without the model pack draws the units itself.
+      expect(
+        records
+          .flatMap(({ errors }) => errors)
+          .filter(({ what }) => !what.includes('/miniature')),
+      ).toEqual([]);
+      expect(JSON.stringify(records)).not.toMatch(/atlas|marauder/i);
     },
   );
 });

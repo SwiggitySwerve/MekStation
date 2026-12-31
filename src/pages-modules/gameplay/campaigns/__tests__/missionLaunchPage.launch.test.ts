@@ -19,6 +19,7 @@ import {
   launchMissionFromPage,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import { syncCampaignPilotRecords } from '@/stores/campaign/campaignPilotRecords';
+import { noteAskedFor } from '@/stores/campaign/campaignVisit';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign, type ICampaign } from '@/types/campaign/Campaign';
@@ -523,6 +524,24 @@ describe('launchMissionFromPage', () => {
     expect(launchCoopMissionMock).toHaveBeenCalledTimes(1);
     expect(input.router.push).toHaveBeenCalledTimes(1);
     expect(input.state.saveCampaign).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets another campaign open that was asked for during the launch', async () => {
+    answerLaunchAuthority();
+    const input = coopInput();
+    const { loadCampaign } = useCampaignPersistenceStore.getState();
+    launchCoopMissionMock.mockImplementationOnce(async () => {
+      noteAskedFor('another');
+      return okCoopLaunch();
+    });
+    await launchMissionFromPage(input);
+    expect(loadCampaign).not.toHaveBeenCalled();
+    expect(input.router.push).not.toHaveBeenCalled();
+    // It could not be opened, and the player is still here.
+    noteAskedFor(null);
+    await launchMissionFromPage(input);
+    expect(launchCoopMissionMock).toHaveBeenCalledTimes(1);
+    expect(input.router.push).toHaveBeenCalledTimes(1);
   });
 
   it('a guest refreshes and joins the recorded encounter without launch or save', async () => {

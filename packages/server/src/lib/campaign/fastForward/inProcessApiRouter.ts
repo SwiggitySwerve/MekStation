@@ -90,6 +90,7 @@ const ROUTES: readonly RouteDefinition[] = [
   ),
   defineRoute('POST', /^\/api\/forces$/, [], forcesHandler),
   defineRoute('GET', /^\/api\/forces\/([^/]+)$/, ['id'], forceByIdHandler),
+  defineRoute('DELETE', /^\/api\/forces$/, [], forcesHandler),
   defineRoute(
     'PUT',
     /^\/api\/forces\/assignments\/([^/]+)$/,

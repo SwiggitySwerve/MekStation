@@ -75,16 +75,38 @@ version, journal revision, or replay fence.
   save, an adoption, a flush read, a command refresh and a trade that waited for
   a save. After a stored save the other windows are told, and the copy put aside
   goes unless it holds a later edit. A later edit of a campaign the server took
-  over just now (first save or adoption) goes on from the new record. After any
+  over just now (first save or adoption) goes on from the new record. If another
+  device changed that record before the answer, the edit is based on the version
+  this save wrote, and both are kept as a conflict. After any
   other answer the copy stays and is sent, or shown as a conflict, when the
   campaign is opened. A co-op change
   is never put aside: its player gets a toast. A save still queued when its
   campaign was left is not sent. A trade or a hosting that was left is not
   carried out, and a toast says so (`tellCampaignLeft`).
+- **A save answered after its campaign was left** can clear a copy put
+  aside only when both the campaign and its roster match what was sent.
+  Windows can share a version and an edit count, and the marker stays
+  fixed during a conflict. Reading another window's copy at startup does
+  not give this window ownership of later edits that writer puts aside.
+  A blocked answer from a previous visit cannot
+  make a campaign read only again after a successful read.
 - **Starting a new co-op campaign** never borrows the previous campaign's
   roster. If the player leaves before a room is attached, the new campaign
   they saved stays available. Close only the unattached room. A failed
-  creation must not restore the previous campaign over a later visit.
+  creation may remove the new campaign only during the original visit,
+  before further edits or another window taking over. Cleanup sends the
+  saved record's tag with `If-Match`. The server checks the complete stored
+  record inside the deletion transaction, including when another record
+  has the same id and version. A changed record stays saved. The answer to the
+  first save can itself be a later record (above version one, after a lost
+  answer): that one is another device's, so no deletion is sent.
+- **Attaching a room** can finish after a switch. Keep the room and its
+  sign-in when the save succeeded. If the answer was lost, read the
+  original campaign without opening it. A matching room confirms the
+  attachment. Without confirmation, keep the room and tell the player
+  to check before hosting again. After a refusal, ask the server to end the
+  room only while it is unused. The server keeps a room that somebody is in
+  or that the saved campaign names.
 - **Correcting a battle** reloads the campaign the server corrected. If the
   player leaves during that read or the following pilot refresh, the
   correction cannot apply any battle of the newly opened campaign.
@@ -92,8 +114,14 @@ version, journal revision, or replay fence.
   its save state on the page without a wait in between. What was known of the
   campaign before it (version, refusals, legacy mark, launch conflict) goes at
   the same moment; only the edit counter runs on. A load that fails,
-  reads a record it cannot unpack, or is answered after another campaign was
-  asked for installs nothing, also when its campaign is open again by then.
+  reads a record it cannot unpack, or is answered after another read was
+  requested installs nothing, even when both reads name the same campaign.
+  The read after a hidden page belongs to the open campaign and never stops
+  the opening of the next one.
+  Neither does an action that reads its own campaign again when it is done
+  (`isOpeningAnother`). A battle result that no storage holds still does, and
+  so does entering a battle, which has to open the campaign it belongs to.
+  A timer armed during a visit cannot start a save on a later visit.
 - **Restoring a campaign** keeps the browser's current activity log, which
   covers several campaigns. A copy put aside earlier must not replace it or
   bring back entries that aged out. Use the copy's log only when the browser
@@ -101,11 +129,19 @@ version, journal revision, or replay fence.
 - **A campaign the server does not have** (never saved, or not adopted) has no
   cache key, and its copy is put aside like unsaved edits when another campaign
   is opened. The campaign list shows it, and opening it offers the adoption. A
-  guest's copy is only a view of the host's and is not put aside.
+  guest's copy is only a view of the host's and is not put aside. If the
+  first page after a reload is the list, an adoption offer also clears
+  the obsolete cache key of the open copy unless it has a pending write.
+  When one window adopts and another puts aside or reloads a different
+  browser-only copy, opening it keeps both for the player to decide. A copy
+  with no proven base cannot write over the newly adopted record.
 - **Adopt** sends one request at a time for that card. A read that finds the
   campaign on the server needs no adoption. After an attempt, the list reads
-  again even if the reply was lost. Only a refusal proves the server declined.
-  The page can report the reason only during the visit that asked.
+  again even if the reply was lost. Adopt stays busy through that read.
+  Only a refusal proves the server declined. The card reports the reason
+  only during the visit that asked. A successful reply covers only edits
+  sent with the request. Later edits still need a save, even if their
+  timer has already run. Only the latest card chosen can open its page.
 - **Stale guarded refresh binding:** a false `context.isCurrent()`, a newer
   load generation, or reset prevents further installs, status/error writes,
   maxima writes, and timer rearming. Existing orchestration guards perform

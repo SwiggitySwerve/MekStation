@@ -5,10 +5,15 @@ import type { IHexCoordinate, ITerrainFeature } from '@/types/gameplay';
 import { formatElevationLabel } from './HexCell.labels';
 import { ISOMETRIC_ELEVATION_UNIT } from './HexMapDisplay.isometricGeometry';
 import {
+  LEVEL_LINE_FILL,
+  LEVEL_LINE_INK,
+} from './HexMapDisplay.isometricMaterial';
+import {
   getIsometricTerrainEffectiveHeight,
   type IsometricTerrainOccluderInfo,
 } from './projection';
 import { hexPath } from './renderHelpers';
+import { IsometricHeading } from './TabletopContext';
 
 const MAX_RENDERED_ELEVATION_LAYERS = 8;
 
@@ -67,6 +72,7 @@ export function IsometricElevationStack({
 }): React.ReactElement | null {
   const { effectiveHeight, renderedLayerCount, capped, overflowLayerCount } =
     stackMetrics;
+  const heading = React.useContext(IsometricHeading);
   if (renderedLayerCount <= 0) return null;
 
   const occludedUnitIds = isometricOccluderInfo?.occludedUnitIds ?? [];
@@ -86,6 +92,7 @@ export function IsometricElevationStack({
     <g
       pointerEvents="none"
       data-testid={`hex-elevation-stack-${hex.q}-${hex.r}`}
+      transform={heading ? `rotate(${-60 * heading} ${x} ${y})` : undefined}
       data-elevation-effective-height={effectiveHeight}
       data-elevation-rendered-layers={renderedLayerCount}
       data-elevation-stack-capped={capped ? 'true' : undefined}
@@ -115,9 +122,9 @@ export function IsometricElevationStack({
             <title>{layerTitle}</title>
             <path
               d={hexPath(x, y + offset)}
-              fill="#475569"
+              fill={LEVEL_LINE_FILL}
               opacity={0.18 + (layer / renderedLayerCount) * 0.08}
-              stroke={occludesUnits ? '#38bdf8' : '#1e293b'}
+              stroke={occludesUnits ? '#38bdf8' : LEVEL_LINE_INK}
               strokeOpacity={occludesUnits ? 0.78 : 0.28}
               strokeWidth={occludesUnits ? 1.1 : 0.75}
               strokeDasharray={occludesUnits ? '4 3' : undefined}
