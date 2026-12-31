@@ -1,6 +1,6 @@
 /**
- * The connection points load when the first body is drawn. Here they cannot be
- * loaded at first. The tests run in order: the points load once per page.
+ * The fitting code loads when the first body is drawn. Here it cannot be loaded
+ * at first. The tests run in order: it loads once per page.
  * @spec docs/miniature-weapon-mounts.md
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
