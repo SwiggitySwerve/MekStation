@@ -291,7 +291,9 @@ version, journal revision, or replay fence.
   and the host's page reads it again. Edits of the host in the roster alone go
   back on top [in the same step](hostRosterEdits.ts), with the readiness the row
   gives each unit and the recruit a hire put there, and stay unsaved: the page
-  never says saved in between.
+  never says saved in between. A recruit already on the page appears once.
+  If the same pilot ID has different details, the saved row wins and the
+  host sees the usual notice about replaced edits.
   Only while the campaign, its units and their designs are still those of the
   last row, apart from the shared log, on the same server and in the same room.
   Otherwise an edit can have another half (a trade, a refit, a correction), or

@@ -182,8 +182,8 @@ import {
 import {
   changedOnlyRoster,
   isSameRoster,
-  splitRecruits,
   withReadinessOf,
+  withSavedRecruits,
 } from './hostRosterEdits';
 import {
   noteTrainingSaved,
@@ -1015,16 +1015,12 @@ function hostRosterOver(
   const read = rosterOf(id, savedRosterOrEmpty(id, row.body.rosterProjection));
   if (isSameRoster(mine, before) || isSameRoster(mine, read))
     return hostChangedOnlyRoster(id) ? 'unchanged' : null;
-  // A hire of this host put its recruit in the row.
-  const { rest, recruits } = splitRecruits(before, read);
-  return isSameRoster(before, rest) &&
+  const merged = withSavedRecruits(before, read, mine);
+  return merged &&
     metadata.instanceId === row.instanceId &&
     getCoopMatchId(live.coopSession) === getCoopMatchId(coopSession) &&
     hostChangedOnlyRoster(id)
-    ? withReadinessOf(read, {
-        ...mine,
-        pilots: [...mine.pilots, ...recruits],
-      })
+    ? withReadinessOf(read, merged)
     : 'replaced';
 }
 

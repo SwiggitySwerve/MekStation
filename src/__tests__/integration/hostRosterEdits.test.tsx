@@ -550,6 +550,43 @@ describe('a roster change the host has not saved', () => {
     expect(persistence().dirty).toBe(true);
   });
 
+  it.each([false, true])(
+    'does not duplicate a recruit already on the page (different details %s)',
+    async (changed) => {
+      await openPage();
+      assign();
+      const recruit = newPilot('hired-offer', CampaignPersonnelRole.PILOT);
+      act(() => {
+        roster().addPilot(recruit);
+      });
+      const snapshot = snapshotCampaignRoster(CAMPAIGN_ID, roster());
+      expect(snapshot).toBeDefined();
+      const shown = snapshot!.pilots.find(
+        ({ pilotId }) => pilotId === recruit.pilotId,
+      )!;
+      rowRoster(({ pilots }) => ({
+        pilots: [...pilots, changed ? { ...shown, rankIndex: 3 } : shown],
+      }));
+
+      await spend();
+      expect(
+        roster().pilots.filter(({ pilotId }) => pilotId === recruit.pilotId),
+      ).toHaveLength(1);
+      expect(person(recruit.pilotId).rankIndex).toBe(changed ? 3 : 0);
+      if (changed) {
+        expect(told()).toBe(1);
+        expect(seat()).toBeUndefined();
+      } else {
+        await expectKept(4_999_000);
+      }
+      expect(
+        row.body.rosterProjection?.pilots.filter(
+          ({ pilotId }) => pilotId === recruit.pilotId,
+        ),
+      ).toHaveLength(1);
+    },
+  );
+
   it('stays beside the recruit a hire put in the row', async () => {
     await openPage();
     assign();

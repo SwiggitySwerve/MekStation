@@ -8,6 +8,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
 import { projectAuthoritativeStateOntoCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
+import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import {
   deserializeCampaignBody,
   serializeCampaign,
@@ -32,22 +33,34 @@ export function isSameRoster(
   return content(one) === content(other);
 }
 
-/** `saved` without the people `before` lacks, and those people. */
-export function splitRecruits(
+/**
+ * Keep local assignments when the saved roster only added recruits or
+ * changed readiness. A recruit already on the page must match in full.
+ */
+export function withSavedRecruits(
   before: CampaignRosterState,
   saved: CampaignRosterState,
-): {
-  readonly rest: CampaignRosterState;
-  readonly recruits: CampaignRosterState['pilots'];
-} {
+  mine: CampaignRosterState,
+): CampaignRosterState | null {
   const known = new Set(before.pilots.map(({ pilotId }) => pilotId));
-  return {
-    rest: {
-      ...saved,
-      pilots: saved.pilots.filter(({ pilotId }) => known.has(pilotId)),
-    },
-    recruits: saved.pilots.filter(({ pilotId }) => !known.has(pilotId)),
-  };
+  const rest = saved.pilots.filter(({ pilotId }) => known.has(pilotId));
+  if (!isSameRoster(before, { ...saved, pilots: rest })) return null;
+
+  const pilots = [...mine.pilots];
+  const byId = new Map(pilots.map((pilot) => [pilot.pilotId, pilot]));
+  for (const recruit of saved.pilots) {
+    if (known.has(recruit.pilotId)) continue;
+    const existing = byId.get(recruit.pilotId);
+    if (!existing) {
+      pilots.push(recruit);
+      byId.set(recruit.pilotId, recruit);
+    } else if (
+      toCanonicalJson(serializeRosterEntry(existing)) !==
+      toCanonicalJson(serializeRosterEntry(recruit))
+    )
+      return null;
+  }
+  return { ...mine, pilots };
 }
 
 /** `mine` with the readiness `saved` has for each unit it also holds. */
