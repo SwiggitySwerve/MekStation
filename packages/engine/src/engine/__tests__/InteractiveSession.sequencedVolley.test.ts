@@ -11,25 +11,23 @@ import {
   Facing,
   GameEventType as Event,
   GamePhase as Phase,
-  GameSide as Side,
   GameStatus,
   LockState,
   MovementType,
   type IGameEndedPayload,
   type IGameSession,
 } from '@/types/gameplay';
+import {
+  cold,
+  startSequencedMovement,
+} from '@/utils/gameplay/__tests__/sequenced.test-helpers';
 import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import {
   advancePhase,
-  createGameSession,
   declareMovement,
-  hydrateGameSessionFromEvents,
   lockMovement,
-  rollInitiative,
-  startGame,
 } from '@/utils/gameplay/gameSessionCore';
-import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
 
 import type { IAdaptedUnit } from '../types';
 
@@ -38,6 +36,7 @@ import {
   subscribeToCombatOutcome,
 } from '../combatOutcomeBus';
 import { InteractiveSession } from '../InteractiveSession';
+import { decided } from './localRandomDrive.test-helpers';
 
 const SHOOTERS = ['p', 'o'] as const;
 const weaponId = (id: string) => `${id}-lethal`;
@@ -103,27 +102,7 @@ function adapted(
 /** Same opening and moves as the pure sequencedVolley fixture: 2 hexes apart, facing. */
 function shootingSession(): IGameSession {
   const units = SHOOTERS.map((id) => turnUnit(id, { gunnery: 1 }));
-  let s = startGame(
-    createGameSession(
-      {
-        mapRadius: 8,
-        turnLimit: 10,
-        optionalRules: [],
-        victoryConditions: ['elimination'],
-        seed: 12,
-      },
-      units,
-      { id: 'live-volley', sequencedTurns: true },
-    ),
-    Side.Player,
-  );
-  s = advancePhase(
-    chooseFirstMover(
-      rollInitiative(s, undefined, () => 4),
-      Side.Player,
-      Side.Player,
-    ),
-  );
+  let s = startSequencedMovement('live-volley', units);
   for (let id = getActivePhaseUnitId(s); id; id = getActivePhaseUnitId(s)) {
     s = declareMovement(
       s,
@@ -146,18 +125,12 @@ it('resolves both lethal shots from live activations and publishes one draw', ()
   const opened = shootingSession();
   expect(opened.currentState.phase).toBe(Phase.WeaponAttack);
   const d6 = jest.fn(() => 6);
-  const host = InteractiveSession.fromHydratedSession(
-    hydrateGameSessionFromEvents(
-      opened.id,
-      JSON.parse(JSON.stringify(opened.events)),
-    ),
-    {
-      random: new SeededRandom(1),
-      d6Roller: d6,
-      playerUnits: [adapted(opened, 'p')],
-      opponentUnits: [adapted(opened, 'o')],
-    },
-  );
+  const host = InteractiveSession.fromHydratedSession(cold(opened), {
+    random: new SeededRandom(1),
+    d6Roller: d6,
+    playerUnits: [adapted(opened, 'p')],
+    opponentUnits: [adapted(opened, 'o')],
+  });
   const published = jest.fn();
   subscribeToCombatOutcome(published);
   const count = (type: Event) =>
@@ -216,6 +189,41 @@ it('resolves both lethal shots from live activations and publishes one draw', ()
   host.getOutcome();
   expect(count(Event.GameEnded)).toBe(1);
   expect(published).toHaveBeenCalledTimes(1);
+});
+
+it('charges the walk and shot once even after a reload before Heat', () => {
+  const opened = shootingSession();
+  const laser = { ...lethalWeapon('p'), damage: 1, heat: 12 };
+  const host = InteractiveSession.fromHydratedSession(opened, {
+    random: new SeededRandom(1),
+    d6Roller: () => 4,
+    playerUnits: [adapted(opened, 'p', laser)],
+    opponentUnits: [adapted(opened, 'o')],
+  });
+  host.applyAttack('p', 'o', [laser.id]);
+  host.passActivation('o');
+  host.advancePhase();
+  expect(host.getState().phase).toBe(Phase.PhysicalAttack);
+  host.advancePhase();
+  expect(host.getState().phase).toBe(Phase.Heat);
+  expect(host.getState().units.p.heat).toBe(0);
+
+  const saved = cold(host.getSession());
+  const prefix = saved.events.length;
+  const resumed = InteractiveSession.fromSession(saved, () => 4);
+  host.advancePhase();
+  resumed.advancePhase();
+
+  // One for walking, twelve for firing, ten sunk (MegaMek 48fcb2f64
+  // HeatResolver.java:91-95, 503-506, 565-566).
+  expect(host.getState().phase).toBe(Phase.End);
+  expect(host.getState().units.p.heat).toBe(3);
+  expect(host.getState().units.o.heat).toBe(0);
+  expect(resumed.getState().units).toEqual(host.getState().units);
+  expect(decided(resumed.getSession().events.slice(prefix))).toEqual(
+    decided(host.getSession().events.slice(prefix)),
+  );
+  cold(resumed.getSession());
 });
 
 it('rolls a TAG that misses only once', () => {

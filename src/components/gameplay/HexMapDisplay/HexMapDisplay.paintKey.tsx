@@ -29,15 +29,17 @@ const readPaintedIds = (svg: SVGSVGElement): string => {
 };
 
 /** What `readMarks` finds on the map, renewed when the map draws or drops
- * something. A redraw that leaves the same marks renders nothing. */
+ * something. A redraw that leaves the same marks renders nothing. It starts
+ * with the commit that brings the board, so the key is in the first paint. */
 export function usePaintedMarks(
   svgRef: React.RefObject<SVGSVGElement | null>,
   readMarks: (svg: SVGSVGElement) => string,
+  framed = true,
 ): string {
   const [painted, setPainted] = useState('');
   useLayoutEffect(() => {
     const svg = svgRef.current;
-    if (!svg) return;
+    if (!svg || !framed) return;
     const read = (): void => setPainted(readMarks(svg));
     read();
     const observer = new MutationObserver(read);
@@ -47,7 +49,7 @@ export function usePaintedMarks(
       attributeFilter: ['data-map-key'],
     });
     return () => observer.disconnect();
-  }, [svgRef, readMarks]);
+  }, [svgRef, readMarks, framed]);
   return painted;
 }
 
@@ -119,6 +121,7 @@ function Swatch({
 
 export function MapPaintKey({
   svgRef,
+  framed,
   viewportWidth,
   inMovementLegend = false,
   inView = false,
@@ -127,6 +130,7 @@ export function MapPaintKey({
   movementKey,
 }: {
   readonly svgRef: React.RefObject<SVGSVGElement | null>;
+  readonly framed?: boolean;
   readonly viewportWidth?: number;
   /** Rendered inside the movement legend, which already explains its bands. */
   readonly inMovementLegend?: boolean;
@@ -142,7 +146,7 @@ export function MapPaintKey({
   /** The movement key, when this one button opens both. */
   readonly movementKey?: React.ReactNode;
 }): React.ReactElement | null {
-  const painted = usePaintedMarks(svgRef, readPaintedIds).split(' ');
+  const painted = usePaintedMarks(svgRef, readPaintedIds, framed).split(' ');
   const battle = useBattleSurface();
   const strengths = useMapFillStrengths();
   const [chosen, setOpen] = choice;

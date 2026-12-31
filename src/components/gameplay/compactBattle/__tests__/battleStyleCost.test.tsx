@@ -56,6 +56,12 @@ function outline(selector: string): string {
   return text;
 }
 
+/** What a selector says of the element it styles. */
+const lastPart = (selector: string) =>
+  outline(selector)
+    .split(/[\s>+~]+/)
+    .at(-1) ?? '';
+
 /** The selector without any `:has(...)`, whatever that asks. */
 function withoutHas(selector: string): string {
   const start = selector.indexOf(':has(');
@@ -143,6 +149,18 @@ it('ends no :has() rule in a part that matches any element', () => {
   ).toEqual([]);
 });
 
+// One such rule restyled 21,000 elements for each layer that joined the map.
+// A bare `*` in that place was measured too, and costs nothing.
+it('ends no rule for siblings in a bare :not()', () => {
+  const siblings = allSelectors.filter(({ selector }) =>
+    /[+~]/.test(outline(selector)),
+  );
+  expect(siblings.length).toBeGreaterThan(5);
+  expect(
+    siblings.filter(({ selector }) => /^\*?(:not)+$/.test(lastPart(selector))),
+  ).toEqual([]);
+});
+
 /**
  * The battle's frame holds the map and changes its attributes with each panel.
  * A rule that starts at such an attribute restyles whatever its last part can
@@ -156,10 +174,6 @@ describe('a changed attribute of the battle frame', () => {
     allSelectors.filter(({ selector }) =>
       new RegExp(`^[^ ]*\\[data-(${attributes})\\b`).test(selector),
     );
-  const lastPart = (selector: string) =>
-    outline(selector)
-      .split(/[\s>+~]+/)
-      .at(-1) ?? '';
 
   it('has rules to guard in the sheets of the battle and its map tools', () => {
     const files = startsAt('panel|shooting').map(({ file }) => file);

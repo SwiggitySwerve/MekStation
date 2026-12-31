@@ -5,12 +5,27 @@ const MATCH_HOST_REGISTRY_SLOT_KEY = Symbol.for(
   'mekstation.multiplayer.matchHostRegistry',
 );
 
+/**
+ * A running battle the start left for after the listener is up, because
+ * recovering it changes nothing outside it (`readMatchServerWork`). Until
+ * `settled`, nobody may see or touch it.
+ */
+export interface IPutOffBattle {
+  /** The match, and the campaign it is fought for with its co-op sessions. */
+  readonly names: readonly string[];
+  /** Everybody who asks shares this one recovery. */
+  recovery?: Promise<{ readonly recovered: number; readonly failed: number }>;
+  settled?: boolean;
+}
+
 /** The process registry and whether boot recovery already swept it. */
 interface IMatchHostRegistrySlot {
   registry: MatchHostRegistry | null;
   recoveryRan: boolean;
   /** Checkpoint writes the boot sweep queued for after listen. */
   deferredCheckpointWrites: IDeferredCheckpointWrite[];
+  /** By match id. Filled only by `soloStart.ts`, before the server listens. */
+  putOff: ReadonlyMap<string, IPutOffBattle>;
 }
 
 type GlobalMatchHostRegistrySlot = typeof globalThis & {
@@ -32,6 +47,7 @@ export function matchHostRegistrySlot(): IMatchHostRegistrySlot {
       registry: null,
       recoveryRan: false,
       deferredCheckpointWrites: [],
+      putOff: new Map(),
     };
     global[MATCH_HOST_REGISTRY_SLOT_KEY] = slot;
   }

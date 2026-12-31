@@ -26,11 +26,14 @@ export function errorFrame(
   };
 }
 
-/** Write one frame to an open socket; a failed write is dropped. */
+/**
+ * Write one frame to an open socket; a failed write is dropped. Never
+ * compressed: a campaign holds what guests may not see, next to their words.
+ */
 export function send(socket: IMatchSocket, message: IServerMessage): void {
   if (socket.readyState !== 1) return;
   try {
-    socket.send(JSON.stringify(message));
+    socket.send(JSON.stringify(message), { compress: false });
   } catch {
     // A closing socket throws here, and the close path calls this from inside a
     // catch: the server must not fail with it.

@@ -234,6 +234,7 @@ async function signGrantToken(
 /** Minimal campaign body the persistence route accepts. */
 function campaignBody(campaignId: string) {
   return {
+    options: {},
     id: campaignId,
     name: 'Two Device Drive',
     factionId: 'mercenary',

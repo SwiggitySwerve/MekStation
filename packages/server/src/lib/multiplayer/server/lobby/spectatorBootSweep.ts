@@ -25,7 +25,8 @@ import { logger } from '@/utils/logger';
 
 import { updateMatchSeats } from './seatUpdate';
 
-const releasableCount = (meta: IMatchMeta): number =>
+/** How many of the match's stored seats the boot sweep would release. */
+export const leftoverSpectatorCount = (meta: IMatchMeta): number =>
   (meta.seats ?? []).filter((seat) => isAutoReleasableSpectatorSeat(seat, meta))
     .length;
 
@@ -39,11 +40,11 @@ export async function releaseLeftoverSpectators(
   store: IMatchStore,
   listed: IMatchMeta,
 ): Promise<number> {
-  if (releasableCount(listed) === 0) return 0;
+  if (leftoverSpectatorCount(listed) === 0) return 0;
   const seen = { spectators: 0 };
   try {
     const result = await updateMatchSeats(store, listed.matchId, (current) => {
-      seen.spectators = releasableCount(current);
+      seen.spectators = leftoverSpectatorCount(current);
       return seen.spectators === 0
         ? null
         : {

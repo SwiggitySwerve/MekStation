@@ -35,12 +35,15 @@ export interface IRecordedSocket extends IMatchSocket {
   readonly sent: string[];
 }
 
-export function socket(): IRecordedSocket {
+export function socket(onSend?: IMatchSocket['send']): IRecordedSocket {
   const sent: string[] = [];
   return {
     sent,
     readyState: 1,
-    send: (data: string) => void sent.push(data),
+    send: (...message: Parameters<IMatchSocket['send']>) => {
+      sent.push(message[0]);
+      onSend?.(...message);
+    },
     close: () => undefined,
   } as unknown as IRecordedSocket;
 }
@@ -198,8 +201,9 @@ export async function hostOf(store: IMatchStore): Promise<ServerMatchHost> {
 export async function join(
   host: ServerMatchHost,
   playerId: string,
+  onSend?: IMatchSocket['send'],
 ): Promise<IRecordedSocket> {
-  const joining = socket();
+  const joining = socket(onSend);
   host.attachSocket(joining, playerId);
   await host.handleSessionJoin(
     joining,

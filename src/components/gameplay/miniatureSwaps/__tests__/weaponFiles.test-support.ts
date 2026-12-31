@@ -7,7 +7,7 @@ import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 
 import type { IMiniatureSurface } from '../../miniatureAssets/format';
 import type { IMiniatureMount } from '../../miniatureWorkshop/loadout/types';
-import type { IWeaponShape } from '../fittings';
+import type { IBodyPoints, IWeaponShape } from '../fittings';
 import type { IFittedWeapon, ShapeChoices } from '../fitWeapons';
 
 import { tri } from '../../miniatureAssets/__tests__/triangle.test-support';
@@ -17,8 +17,9 @@ import {
   MechPartGroup as G,
   MechPartMaterial as M,
 } from '../../tabletop/mechKitParts';
-import { bodySeats, WEAPON_FITTINGS } from '../fittings';
+import { WEAPON_FITTINGS } from '../fittings';
 import { fitWeapons } from '../fitWeapons';
+import marauder from '../points/marauder-original.json';
 
 /** Two loose triangles: legs below, torso above. */
 export const bodySurfaces = (): readonly IMiniatureSurface[] => [
@@ -77,12 +78,15 @@ export const drawnWeapons = (
 export const weaponTriangles = (...ids: readonly string[]): number =>
   ids.reduce((n, id) => n + trianglesOf(id), 0);
 
+/** The game loads these when it draws the body. */
+export const MARAUDER_SEATS = (marauder as unknown as IBodyPoints).seats;
+
 /** What the data draws on a Marauder for this loadout, weapon by weapon. */
 export const fitted = (
   loadout: readonly IMiniatureMount[],
   choices?: ShapeChoices,
 ): readonly IFittedWeapon[] =>
-  fitWeapons(bodySeats('marauder-original')!, loadout, 75, choices).weapons;
+  fitWeapons(MARAUDER_SEATS, loadout, 75, choices).weapons;
 
 export const gun = (
   name: string,

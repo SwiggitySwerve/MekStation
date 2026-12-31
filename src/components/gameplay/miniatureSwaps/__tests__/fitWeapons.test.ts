@@ -7,19 +7,16 @@ import { galleryPrintIds } from '../../miniatureAssets/gallery';
 import { isModuleStyle } from '../../miniatureAssets/weapons';
 import { applyFrame, frameErrors } from '../../miniatureHierarchy/frames';
 import {
-  bodySeats,
+  loadBodySeats,
   WEAPON_FITTINGS,
   type IWeaponSeat,
   type IWeaponShape,
 } from '../fittings';
 import { fitWeapons, modelledStyle } from '../fitWeapons';
+import { BODY_POINTS } from '../points';
 import { seatedFrame } from '../seatFrame';
+import { MARAUDER_SEATS as seats } from './weaponFiles.test-support';
 
-const seatsOf = (id: string) => {
-  const seats = bodySeats(id);
-  if (!seats) throw Error('No points for ' + id);
-  return seats;
-};
 const gun = (
   equipmentId: string,
   location: MechLocation | undefined,
@@ -41,7 +38,7 @@ const MAD_3R = [
 const drawn = (fit: ReturnType<typeof fitWeapons>) =>
   fit.weapons.map((w) => [w.mount.equipmentId, w.seat.id, w.shape.id]);
 
-describe('the fittings file', () => {
+describe('the fittings files', () => {
   it('lists each shape once, with a known style and at least one pad', () => {
     const ids = WEAPON_FITTINGS.shapes.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -58,9 +55,24 @@ describe('the fittings file', () => {
     }
   });
 
-  it.each(WEAPON_FITTINGS.bodies.map((b) => [b.id, b] as const))(
+  it('has points for exactly the bodies the manifest names', () => {
+    expect(Object.keys(BODY_POINTS)).toEqual(
+      WEAPON_FITTINGS.bodies.map((b) => b.id),
+    );
+  });
+
+  it('has nothing for a body without points', async () => {
+    for (const id of ['no-such-body', 'constructor'])
+      await expect(loadBodySeats(id)).rejects.toThrow(
+        'No connection points for ' + id,
+      );
+  });
+
+  it.each(WEAPON_FITTINGS.bodies.map((b) => b.id))(
     'names on %s only shapes with a pad for the point',
-    (id, { seats }) => {
+    async (id) => {
+      expect((await BODY_POINTS[id]()).default).toMatchObject({ id });
+      const seats = await loadBodySeats(id);
       expect(galleryPrintIds()).toContain(id);
       expect(new Set(seats.map((s) => s.id)).size).toBe(seats.length);
       for (const seat of seats) {
@@ -82,8 +94,6 @@ describe('the fittings file', () => {
 });
 
 describe('fitWeapons', () => {
-  const seats = seatsOf('marauder-original');
-
   it('draws every stock weapon of the MAD-3R in its checked shape', () => {
     const fit = fitWeapons(seats, MAD_3R, 75);
     expect(fit.leftOff).toEqual([]);
@@ -154,8 +164,8 @@ describe('fitWeapons', () => {
     ],
   ])(
     'changes one weapon and no other for every shape on %s',
-    (id, tonnage, loadout) => {
-      const points = seatsOf(id);
+    async (id, tonnage, loadout) => {
+      const points = await loadBodySeats(id);
       const usual = fitWeapons(points, loadout, tonnage);
       let offered = 0;
       for (const [i, { seat, shape, options }] of usual.weapons.entries()) {

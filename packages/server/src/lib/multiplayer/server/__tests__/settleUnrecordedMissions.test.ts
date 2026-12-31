@@ -29,7 +29,7 @@ import {
   bootstrapMultiplayerServer,
   getMatchHostRegistry,
 } from '../MatchHostRegistry';
-import { matchServerHasWork } from '../matchServerWork';
+import { readMatchServerWork } from '../matchServerWork';
 import {
   MissionReplySchema,
   openRouteFixture,
@@ -55,7 +55,7 @@ let fixture: Awaited<ReturnType<typeof openRouteFixture>>;
 let missionMatch: string;
 
 const main = () => getSQLiteService().getDatabase();
-const hasWork = () => matchServerHasWork(main());
+const hasWork = () => readMatchServerWork(main()).first;
 
 const body = () => campaignBody(fixture);
 

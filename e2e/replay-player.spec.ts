@@ -692,12 +692,45 @@ async function openUploadedReplay(
   );
   await page.getByRole('button', { name: 'Close Replay Details' }).click();
   await expect(page.getByTestId('replay-event-count')).toContainText(
-    '3 events',
+    `${events.length} events`,
   );
   await expect(page.getByTestId('replay-controls')).toBeVisible();
   await expect(
     page.locator('[role="slider"][aria-valuetext^="Event 0,"]'),
   ).toBeVisible();
+}
+
+const LONG_BATTLE_EVENTS = 5_001;
+const LONG_BATTLE_MOMENT_EVERY = 20;
+
+/** Several thousand events with a hit or a fall every few pixels. */
+function buildLongBattle(): readonly Record<string, unknown>[] {
+  const [opening, , heat] = buildReplayFixtureEvents('upload-e2e');
+  return Array.from({ length: LONG_BATTLE_EVENTS }, (_, sequence) => {
+    if (sequence === 0) return opening;
+    const event = {
+      ...heat,
+      id: `long-${sequence}`,
+      sequence,
+      turn: 1 + Math.floor(sequence / 200),
+    };
+    if (sequence % LONG_BATTLE_MOMENT_EVERY) return event;
+    const fall = sequence % (2 * LONG_BATTLE_MOMENT_EVERY) === 0;
+    return {
+      ...event,
+      type: fall ? 'unit_fell' : 'pilot_hit',
+      phase: 'weapon_attack',
+      payload: fall
+        ? { unitId: 'player-1', fallDamage: 0, newFacing: 0, pilotDamage: 0 }
+        : {
+            unitId: 'player-1',
+            wounds: 1,
+            totalWounds: 1,
+            source: 'head_hit',
+            consciousnessCheckRequired: false,
+          },
+    };
+  });
 }
 
 /** Exact playhead state: the visible slider announces the recorded event and progress. */
@@ -823,6 +856,116 @@ test.describe('Replay timeline scrub input', () => {
   });
 });
 
+test.describe('Replay timeline of a long battle', () => {
+  test.use({ hasTouch: true });
+  for (const [width, height] of [
+    [320, 480],
+    [390, 844],
+    [844, 390],
+    [768, 1024],
+    [1440, 900],
+  ]) {
+    test(`every tap, click and drag moves the replay there, with the key moments beside it, at ${width}x${height}`, async ({
+      page,
+    }, info) => {
+      await openUploadedReplay(page, buildLongBattle());
+      await page.setViewportSize({ width, height });
+      await expect(page.getByTestId('hex-map-container')).toHaveCSS(
+        'width',
+        `${width}px`,
+      );
+      const slider = page.getByRole('slider', { name: 'Timeline Scrubber' });
+      const box = (await slider.boundingBox())!;
+      const last = LONG_BATTLE_EVENTS - 1;
+      const at = (part: number) => box.x + box.width * part;
+      const event = async () =>
+        Number(
+          /^Event (\d+),/.exec(
+            (await slider.getAttribute('aria-valuetext')) ?? '',
+          )?.[1],
+        );
+      // A pixel holds up to 50 events, and the replay goes to the mark under
+      // the pointer or, for a finger, near it: a few pixels at most.
+      const expectAt = async (part: number, how: string) =>
+        expect
+          .poll(async () => Math.abs((await event()) - part * last), {
+            message: `${how} at ${Math.round(part * 100)}% of the timeline`,
+          })
+          .toBeLessThanOrEqual((4 * last) / box.width);
+
+      const places = 15;
+      for (let place = 0; place < places; place++) {
+        // Alternate between the halves, so every tap has to move the replay.
+        const part = (((place * 7) % places) + 0.5) / places;
+        const y = box.y + [3, box.height / 2, box.height - 3][place % 3];
+        await page.touchscreen.tap(at(part), y);
+        await expectAt(part, 'tap');
+        await page.mouse.click(at(1 - part), y);
+        await expectAt(1 - part, 'click');
+      }
+      const y = box.y + box.height / 2;
+      await page.mouse.move(at(0.2), y);
+      await page.mouse.down();
+      await page.mouse.move(at(0.8), y, { steps: 5 });
+      await expectAt(0.8, 'drag');
+      await page.mouse.up();
+      await expectAt(0.8, 'release');
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('Home');
+      await expectCursor(page, slider, 0, 0);
+
+      await expect(
+        page.getByTestId('key-moment-markers').locator('[data-event-type]'),
+      ).toHaveCount(last / LONG_BATTLE_MOMENT_EVERY);
+      const button = page.getByRole('button', {
+        name: 'Key Moments',
+        exact: true,
+      });
+      const size = (await button.boundingBox())!;
+      expect(size.width).toBeGreaterThanOrEqual(44);
+      expect(size.height).toBeGreaterThanOrEqual(44);
+      for (const control of await page
+        .getByTestId('replay-controls')
+        .getByRole('button')
+        .all())
+        await expect(control).toBeInViewport({ ratio: 1 });
+      expect(
+        await page.getByTestId('replay-page').evaluate(clearBoardPercent),
+      ).toBeGreaterThanOrEqual(70);
+      await page.screenshot({ path: info.outputPath('closed.png') });
+
+      const list = page.getByRole('dialog', { name: 'Key Moments' });
+      await button.tap();
+      await expect(list).toBeVisible();
+      await list.getByRole('button', { name: /Event 81$/ }).tap();
+      await expect(list).toBeHidden();
+      await expectCursor(page, slider, 80, 2);
+
+      // The list opens where the replay stands, not at the first turn.
+      await page.touchscreen.tap(at(0.5), y);
+      await expectAt(0.5, 'tap');
+      await button.press('Enter');
+      const near = list.locator(':focus');
+      await expect(near).toBeInViewport({ ratio: 1 });
+      const number = Number(
+        /Event (\d+)$/.exec((await near.innerText()).trim())?.[1],
+      );
+      expect(await event()).toBeGreaterThanOrEqual(number - 1);
+      expect((await event()) - number).toBeLessThan(LONG_BATTLE_MOMENT_EVERY);
+      await page.screenshot({ path: info.outputPath('list.png') });
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+      await expect(list).toBeHidden();
+      await expect.poll(event).toBe(number - 1 + LONG_BATTLE_MOMENT_EVERY);
+      await expect(button).toBeFocused();
+      await button.press('Enter');
+      await page.keyboard.press('Escape');
+      await expect(list).toBeHidden();
+      await expect(button).toBeFocused();
+    });
+  }
+});
+
 test.describe('Replay Keyboard Shortcuts', () => {
   test('a key moment seeks to its visible position across gaps in an uploaded replay', async ({
     page,
@@ -848,8 +991,16 @@ test.describe('Replay Keyboard Shortcuts', () => {
     ]);
     const slider = page.getByRole('slider', { name: 'Timeline Scrubber' });
     const details = page.getByRole('region', { name: 'Current Event' });
-    const hit = page.getByTestId('key-moment-marker-visible-pilot-hit');
-    await hit.click();
+    await page
+      .getByRole('button', {
+        name: 'Key Moments',
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole('dialog', { name: 'Key Moments' })
+      .getByRole('button', { name: /^Pilot Hit/ })
+      .click();
     await expectCursor(page, slider, 8, 50);
     await page.getByTestId('replay-details-toggle').click();
     await expect(details).toContainText('2 / 3');

@@ -60,7 +60,11 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly broadcastEvent: (message: IEventMessage) => Promise<void>;
   /** Undelivered-only broadcast for the outbox drains. */
   readonly broadcastUndeliveredEvent: (message: IEventMessage) => Promise<void>;
-  readonly safeSend: (socket: IMatchSocket, message: IServerMessage) => void;
+  readonly safeSend: (
+    socket: IMatchSocket,
+    message: IServerMessage,
+    compress?: boolean,
+  ) => void;
   readonly closeMatch: () => Promise<void>;
   readonly maybeResume: () => boolean;
   readonly takeOverUnits: IServerMatchHostReconnectContext['takeOverUnits'];

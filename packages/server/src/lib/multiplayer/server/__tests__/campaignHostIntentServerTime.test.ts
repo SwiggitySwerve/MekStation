@@ -17,7 +17,8 @@
  * the heal read, the gate and commit highest-sequence reads, the gate,
  * appendCommandBatch, the record rewrite inside it, publish, the grant
  * wake's journal reads after publish, and, for a host
- * PUT through the item route, the adoption's two reads.
+ * PUT through the item route, the adoption's two reads. The database work of
+ * each step is counted the same way.
  *
  * Sizes come from U89_LOG_SIZES (default 50,1000). Samples and per-step
  * medians are written to <U35E_ROWS_DIR>/u89-server-time-<U89_RUN>.json.
@@ -130,18 +131,14 @@ describe('U89 campaign host-intent server time by step and log size', () => {
       results[String(size)] = {
         eventsAtStart,
         eventsAtEnd,
-        ...(PERF_ASSERTIONS
-          ? {
-              commandMedians: medians(samples),
-              spendFundsMedians: medians(
-                samples.filter((sample) => sample.advanceDay === 0),
-              ),
-              advanceDayMedians: medians(
-                samples.filter((sample) => sample.advanceDay === 1),
-              ),
-              putMedians: medians(puts),
-            }
-          : {}),
+        commandMedians: medians(samples),
+        spendFundsMedians: medians(
+          samples.filter((sample) => sample.advanceDay === 0),
+        ),
+        advanceDayMedians: medians(
+          samples.filter((sample) => sample.advanceDay === 1),
+        ),
+        putMedians: medians(puts),
         samples,
         puts,
       };
@@ -168,10 +165,10 @@ describe('U89 campaign host-intent server time by step and log size', () => {
     600_000,
   );
 
-  // The red rows. A step grows when its median on the long log exceeds
-  // twice its median on the short log AND exceeds a 5 ms floor (so noise on
-  // sub-millisecond reads cannot fail it), or when it exceeds 50 ms
-  // outright; a missing median grows.
+  // A step grows when its median database work on the long log exceeds the
+  // median on the short log; a step the run did not record grows. Work instead
+  // of milliseconds, because a busy computer doubles a time of a few
+  // milliseconds without any extra read.
   const [short, long] = [SIZES[0], SIZES[SIZES.length - 1]];
   /** A measured median, or null when the run did not record it. */
   const medianAt = (size: number, group: string, step: string): number | null =>
@@ -180,56 +177,65 @@ describe('U89 campaign host-intent server time by step and log size', () => {
         | Record<string, Record<string, number | null>>
         | undefined
     )?.[group]?.[step] ?? null;
-  /** Each [group, step] pair's short and long medians and its verdict. */
-  const growth = (pairs: readonly (readonly [string, string])[]) =>
+  /** Each [group, step] pair's medians on both logs and whether `over` them. */
+  const rowsOf = (
+    pairs: readonly (readonly [string, string])[],
+    over: (short: number, long: number) => boolean,
+  ) =>
     pairs.map(([group, step]) => {
       const [a, b] = [short, long].map((size) => medianAt(size, group, step));
       return {
         step,
         short: a,
         long: b,
-        grows: a === null || b === null || (b > 2 * a && b > 5) || b > 50,
+        over: a === null || b === null || over(a, b),
       };
     });
 
-  // U89: the reads that fix owns.
-  perfIt(
-    'the heal read and the highest-sequence reads do not grow with the log',
-    () => {
-      const rows = growth([
-        ['commandMedians', 'healRead'],
-        ['commandMedians', 'gateHighestSequence'],
-        ['commandMedians', 'commitHighestSequence'],
-        ['putMedians', 'adoptHighestSequence'],
-      ]);
-      results.redRow = { short, long, rows };
-      expect(short).toBeLessThan(long);
-      expect(rows.filter((row) => row.grows)).toEqual([]);
-    },
-  );
-
-  // U98: the grant wake after publish (its journal page reads and the
-  // epoch's sequence assignment), and the GM frame in to the last timed step
-  // net of the record rewrite.
-  perfIt('the grant wake does not grow with the log', () => {
-    const rows = growth([
-      ['commandMedians', 'journalReadStream'],
-      ['commandMedians', 'grantAssignSequences'],
-      ['commandMedians', 'serverTotalWithoutRecordRewrite'],
-    ]);
-    results.redRowU98 = { short, long, rows };
+  // U89: the reads that fix owns. U98: the grant wake after publish (its
+  // journal page reads and the epoch's sequence assignment). Last everything
+  // else a command does, from the GM's frame in to the frames out, except the
+  // append itself.
+  it('a command reads no more of the log when the log is longer', () => {
+    const rows = rowsOf(
+      [
+        ['commandMedians', 'healReadWork'],
+        ['commandMedians', 'gateHighestSequenceWork'],
+        ['commandMedians', 'commitHighestSequenceWork'],
+        ['putMedians', 'adoptHighestSequenceWork'],
+        ['commandMedians', 'journalReadStreamWork'],
+        ['commandMedians', 'grantAssignSequencesWork'],
+        ['commandMedians', 'outsideAppendWork'],
+      ],
+      (a, b) => b > a,
+    );
+    results.growth = { short, long, rows };
     expect(short).toBeLessThan(long);
-    expect(rows.filter((row) => row.grows)).toEqual([]);
+    expect(rows.filter((row) => row.over)).toEqual([]);
   });
 
-  perfIt('the record rewrite stays under the absolute 50 ms ceiling', () => {
-    const row = {
-      step: 'recordRewrite',
-      short: medianAt(short, 'commandMedians', 'recordRewrite'),
-      long: medianAt(long, 'commandMedians', 'recordRewrite'),
-    };
-    results.recordRewriteCeiling = { short, long, row };
-    expect(short).toBeLessThan(long);
-    expect(row.long === null || row.long > 50).toBe(false);
+  // The append reads the whole log on purpose: it checks the history before it
+  // writes (each event and its entity reference) and folds the stored record
+  // from it (each payload). Three rows an event; a fourth is a read too many.
+  it('the append reads each event of the log no more than it needs', () => {
+    const rows = rowsOf(
+      [['commandMedians', 'appendCommandBatchWork']],
+      (a, b) => b - a > 3 * (long - short),
+    );
+    results.appendGrowth = { short, long, rows };
+    expect(rows.filter((row) => row.over)).toEqual([]);
+  });
+
+  perfIt('a command stays under the absolute 50 ms ceilings', () => {
+    const rows = rowsOf(
+      [
+        ['commandMedians', 'recordRewrite'],
+        ['commandMedians', 'serverTotalWithoutRecordRewrite'],
+        ['putMedians', 'adoptHighestSequence'],
+      ],
+      (a, b) => a > 50 || b > 50,
+    );
+    results.ceilings = { short, long, rows };
+    expect(rows.filter((row) => row.over)).toEqual([]);
   });
 });

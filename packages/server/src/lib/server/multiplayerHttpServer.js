@@ -143,10 +143,16 @@ const HOME_DOOR_PORT = 3816;
 // Shorter than the ten seconds a container has before it is killed.
 const STOP_LIMIT_MS = 5000;
 const CLOSE_SERVICE_RESTART = 1012;
-// How long nobody must have asked for anything before the server loads the unit
-// list by itself, and when it does so even if the requests never pause.
+/** How long a stop waits for one client to take what was sent to it. */
+const CLOSE_LIMIT_MS = 30_000;
+// How long nobody must have asked for anything before the server does by itself
+// what holds up every answer, and when it does so even if requests never pause.
 const QUIET_MS = 500;
-const UNIT_LIST_LATEST_MS = 10_000;
+const QUIET_LATEST_MS = 10_000;
+// The least time between two battles recovered at the start, for what came
+// meanwhile. A page needs several turns of the event loop, so a single one
+// would leave it waiting for all of them.
+const LET_IN_MS = 25;
 
 /**
  * The path and query of a request target, as sent and not normalized. A proxy
@@ -225,6 +231,7 @@ function sendTerminalSocketFrame(ws, matchId, code, reason, closeCode = 1011) {
         code,
         reason,
       }),
+      { compress: false },
     );
     ws.send(
       JSON.stringify({
@@ -234,6 +241,7 @@ function sendTerminalSocketFrame(ws, matchId, code, reason, closeCode = 1011) {
         code,
         reason,
       }),
+      { compress: false },
     );
   } catch {
     // Socket may already be half-closed.
@@ -255,8 +263,10 @@ function sendTerminalSocketFrame(ws, matchId, code, reason, closeCode = 1011) {
  *   - `loadServerRuntime` returns customServerRuntime.ts. A failure is logged
  *     and leaves HTTP up; the socket then answers `runtime-unavailable`.
  *   - `loadSoloStart` returns soloStart.ts. With it the server runtime is loaded
- *     at start only when a shared game waits for it, and otherwise by the first
- *     player whose credential is good, or when the host opens the home door.
+ *     at start only when something must be settled first. Otherwise it is loaded
+ *     once the server is quiet if a battle is running, by the first request that
+ *     needs one, by the first player whose credential is good, or when the host
+ *     opens the home door.
  *   - `guardEveryRequest` applies the same-host rule to every HTTP request,
  *     for a server with no pages. Otherwise only API requests are judged.
  *   - `handleRequest(req, res, parsedUrl)` answers every other HTTP request.
@@ -307,6 +317,10 @@ async function startMultiplayerHttpServer({
       unanswered.delete(res);
       lastAnswered = performance.now();
     });
+    if (soloStart && sameHostGuard.isApiRequestTarget(req.url))
+      await recoverBattles(
+        soloStart.battlesBeforeApiRequest(req.method, parsedUrl.pathname),
+      );
     await handleRequest(req, res, parsedUrl);
   }
 
@@ -332,6 +346,9 @@ async function startMultiplayerHttpServer({
 
   // Set once recovery has run, which is before any socket is served.
   let readyRuntime = null;
+  let announceRuntime;
+  /** Settles when the runtime is ready, however many loads failed before. */
+  const runtimeReady = new Promise((resolve) => (announceRuntime = resolve));
   let runtimeLoad = null;
   /**
    * Load the runtime and recover its matches, once: callers at the same time
@@ -344,6 +361,27 @@ async function startMultiplayerHttpServer({
       throw err;
     });
     return runtimeLoad;
+  }
+
+  // Set when the start could look for battles to put off.
+  let soloStart = null;
+  /**
+   * Recover running battles the start put off. Whoever needs one asks here, and
+   * all who need the same one share its recovery (`recoverPutOff`). When the
+   * runtime does not load they go on without, as after a start that could not
+   * load it, and the next one tries again. Other requests are answered in between.
+   */
+  async function recoverBattles(matchIds) {
+    for (const [index, matchId] of matchIds.entries()) {
+      if (index > 0)
+        await new Promise((resolve) => setTimeout(resolve, LET_IN_MS));
+      try {
+        await loadRecoveredRuntime();
+      } catch {
+        return;
+      }
+      await readyRuntime.recoverPutOffBattle(matchId);
+    }
   }
 
   /** Judge one request at the entry. Returns the refusal reason, or null. */
@@ -383,16 +421,22 @@ async function startMultiplayerHttpServer({
     });
     writeDeferredCheckpoints = boot?.writeDeferredCheckpoints ?? null;
     readyRuntime = runtime;
+    announceRuntime();
   }
 
   /** Start without the runtime when it has nothing to do yet. */
   async function startWithoutRuntime() {
     if (!loadSoloStart) return false;
     try {
-      const soloStart = loadSoloStart();
+      soloStart = loadSoloStart();
       if (!(await soloStart.startWithoutMatchServer())) return false;
       soloStart.attachLateHomeDoor(loadRecoveredRuntime);
-      console.log('[mp-boot] no shared game waits; match server on demand');
+      const running = soloStart.battlesPutOff().length;
+      console.log(
+        running > 0
+          ? `[mp-boot] ${running} running battle(s) to recover after the start`
+          : '[mp-boot] no shared game waits; match server on demand',
+      );
       return true;
     } catch (err) {
       console.error('[mp-boot] solo start failed', err);
@@ -447,7 +491,15 @@ async function startMultiplayerHttpServer({
   const { WebSocketServer } = require('ws');
   const wss = new WebSocketServer({
     noServer: true,
-    perMessageDeflate: false,
+    // For the replay of a long battle over a slow network. Without context
+    // takeover no message tells anything of another by its length. Senders keep
+    // the rest plain: see `IMatchSocket.send`.
+    perMessageDeflate: {
+      serverNoContextTakeover: true,
+      clientNoContextTakeover: true,
+      concurrencyLimit: 2,
+      zlibDeflateOptions: { level: 3 },
+    },
     maxPayload: WS_MAX_PAYLOAD_BYTES,
     // Echo ONLY the version marker. Selecting the credential
     // subprotocol would put the token straight back into a response
@@ -582,6 +634,7 @@ async function startMultiplayerHttpServer({
         (res) => new Promise((done) => res.once('close', done)),
       ),
     );
+    await recovering;
     await readyRuntime?.finishHostedWork().catch((err) => {
       console.error('[mp-boot] a hosted game did not finish its work', err);
     });
@@ -593,8 +646,19 @@ async function startMultiplayerHttpServer({
         // the player the close code.
         ws.removeAllListeners('message');
         ws.resume();
-        ws.close(CLOSE_SERVICE_RESTART, 'server-restart');
-        return new Promise((done) => ws._socket.end(() => done()));
+        // The ping and the close code are sent after what still waits to be
+        // compressed. Ending the connection before that would drop it all. A
+        // connection that is closing or broken refuses the ping. It can be
+        // ended at once if its close code is sent. `ws` has no time limit for a
+        // client that ended its half and stopped reading.
+        return new Promise((done) => {
+          ws.once('close', () => done());
+          setTimeout(() => ws.terminate(), CLOSE_LIMIT_MS).unref();
+          ws.ping('', (error) => {
+            if (!error || ws._closeFrameSent) ws._socket.end(() => done());
+          });
+          ws.close(CLOSE_SERVICE_RESTART, 'server-restart');
+        });
       }),
     );
     clearTimeout(limit);
@@ -700,7 +764,8 @@ async function startMultiplayerHttpServer({
     // handshake waits for it, so no frame arrives before a handler is bound.
     const dropSocket = () => socket.destroy();
     socket.on('error', dropSocket);
-    loadRecoveredRuntime()
+    recoverBattles(soloStart ? soloStart.battlesNamed(matchId) : [])
+      .then(loadRecoveredRuntime)
       // The connection handler tells the player.
       .catch(() => {})
       .then(() => {
@@ -758,23 +823,61 @@ async function startMultiplayerHttpServer({
   });
 
   /**
-   * Ask for the unit list, so that the first player who opens a list does not
-   * wait for its code and data. Loading holds up every other answer, so the
-   * first page goes first, with all its parts: between two of them the server
-   * is idle too, only not for long. A failure costs only the head start.
+   * Wait until nobody has asked for anything for a while. The first page goes
+   * first, with all its parts: between two of them the server is idle too, only
+   * not for long. Requests that came while the server was busy are let in
+   * before it judges: until then it does not know of them.
    */
-  function loadUnitListWhenQuiet(latest) {
-    const now = performance.now();
-    const pause = unanswered.size > 0 ? 0 : now - lastAnswered;
-    if (pause < QUIET_MS && now < latest) {
+  async function quiet(latest) {
+    await new Promise((resolve) => setTimeout(resolve, LET_IN_MS).unref());
+    for (;;) {
+      const now = performance.now();
+      const pause = unanswered.size > 0 ? 0 : now - lastAnswered;
+      if (pause >= QUIET_MS || now >= latest) return;
       const wait = Math.min(QUIET_MS - pause, latest - now);
-      setTimeout(loadUnitListWhenQuiet, wait, latest).unref();
-      return;
+      await new Promise((resolve) => setTimeout(resolve, wait).unref());
     }
+  }
+
+  /**
+   * Ask for the unit list, so that the first player who opens a list does not
+   * wait for its code and data. A failure costs only the head start.
+   */
+  async function loadUnitListWhenQuiet(latest) {
+    await quiet(latest);
     httpGet(
       { host: '127.0.0.1', port, path: '/api/catalog', agent: false },
       (res) => res.resume(),
     ).on('error', () => {});
+  }
+
+  // The battle being recovered with nobody waiting for it; a stop lets it end.
+  let recovering;
+  /**
+   * Recover the battles the start put off that nobody has asked for yet, each
+   * when the server is quiet. One that a player opens does not wait for this.
+   */
+  async function recoverBattlesWhenQuiet(latest) {
+    if (!soloStart || soloStart.battlesPutOff().length === 0) return;
+    await quiet(latest);
+    if (!server.listening) return;
+    // By itself, because loading holds up other answers as long as a battle.
+    try {
+      await loadRecoveredRuntime();
+    } catch {
+      console.warn('[mp-boot] battles wait until somebody opens one');
+      await runtimeReady;
+    }
+    for (;;) {
+      // Requests that never pause still get this long between two battles.
+      await quiet(Math.max(latest, performance.now() + QUIET_MS));
+      const [next] = soloStart.battlesPutOff();
+      if (!server.listening) return;
+      if (next === undefined) break;
+      recovering = recoverBattles([next]);
+      await recovering;
+    }
+    await readyRuntime.finishPutOffBattles();
   }
 
   server.listen({ port, host: hostname }, () => {
@@ -801,10 +904,12 @@ async function startMultiplayerHttpServer({
         console.error('[mp-boot] deferred checkpoint writes failed', err);
       });
     }
-    if (packaged) {
-      lastAnswered = performance.now();
-      loadUnitListWhenQuiet(lastAnswered + UNIT_LIST_LATEST_MS);
-    }
+    lastAnswered = performance.now();
+    const latest = lastAnswered + QUIET_LATEST_MS;
+    if (packaged) void loadUnitListWhenQuiet(latest);
+    recoverBattlesWhenQuiet(latest).catch((err) => {
+      console.error('[mp-boot] recovery after the start failed', err);
+    });
   });
   return server;
 }

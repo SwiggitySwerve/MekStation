@@ -6,6 +6,10 @@
 
 @custom-variant dark (&:where([data-color-scheme='dark'], [data-color-scheme='dark'] *));
 @custom-variant short-screen (@media (max-height: 31.25rem));
+/* The Add Unit catalog needs a wide window, or a short one that leaves columns
+   out, to stand in columns. Otherwise each unit is two lines. */
+@custom-variant unit-columns (@media (min-width: 64rem) or ((min-width: 40rem) and (max-height: 31.25rem)));
+@custom-variant unit-lines (@media not ((min-width: 64rem) or ((min-width: 40rem) and (max-height: 31.25rem))));
 
 :root {
   color-scheme: dark;
@@ -304,7 +308,10 @@ body {
 
 /* Parts of one box: a thin line between them, never a box round each. */
 @utility divided {
-  & > :not([hidden]) ~ :not([hidden]) {
+  /* `:where` asks for the parent first. Without it the browser looks for the
+     siblings of every element on the page and restyles a whole battle map
+     when one layer joins it. */
+  & > :not([hidden]) ~ :not([hidden]):where(& > *) {
     margin-top: 0.75rem;
     border-top: 1px solid var(--edge-box);
     padding-top: 0.75rem;

@@ -152,9 +152,12 @@ test('imports pinned MTF and vehicle BLK into the library and reopens after relo
       await expect(trigger).toBeFocused();
       const detail = await request.get(`/api/units/custom/${body.data.unitId}`);
       const record = await detail.json();
+      // An earlier test may have left another unit of this chassis.
       await expect(
-        page.getByRole('row', { name: new RegExp(record.chassis) }),
-      ).toContainText(record.variant);
+        page
+          .getByRole('row', { name: new RegExp(record.chassis) })
+          .filter({ hasText: record.variant }),
+      ).toBeVisible();
     }
     await page.reload();
     await expect(

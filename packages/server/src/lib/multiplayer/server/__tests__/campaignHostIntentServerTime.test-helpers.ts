@@ -6,6 +6,8 @@
  * wrappers are installed with jest spies and instance reassignment only.
  */
 
+import type Database from 'better-sqlite3';
+
 import { generateKeyPairSync } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { performance } from 'node:perf_hooks';
@@ -29,6 +31,7 @@ import { createCampaignSessionMembershipPort } from '@/lib/multiplayer/server/ca
 import { SQLiteDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/SQLiteDeliveryEpochStore';
 import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
@@ -82,19 +85,83 @@ function clock(): number {
   return PERF_ASSERTIONS ? performance.now() : 0;
 }
 
+/**
+ * Per step its database work under `<step>Work`: the statements run plus the
+ * rows they returned, which do not depend on how busy the computer is. The
+ * perf lanes add the milliseconds under `<step>`.
+ */
 export type Steps = Record<string, number>;
+
+/** Statements run plus rows returned since `instrument` wrapped the database. */
+let databaseWork = 0;
+
+/** Where a step began: its time and the database work done before it. */
+interface IStart {
+  readonly at: number;
+  readonly work: number;
+}
+
+/** The start of a step, for `add`. */
+function begin(): IStart {
+  return { at: clock(), work: databaseWork };
+}
 
 /** The command being measured; wrappers add into its steps. */
 let current: { steps: Steps; intentStarted: boolean; lastEnd: number } | null =
   null;
 const markers = { intent: false, gate: false, adopt: false };
 
-/** Adds `ms` to `step` of the command being measured, if any. */
-function add(step: string, start: number): void {
+/** Adds what happened since `start` to `step` of the command being measured, if any. */
+function add(step: string, start: IStart): void {
   const end = clock();
   if (current === null) return;
-  current.steps[step] = (current.steps[step] ?? 0) + (end - start);
+  const { steps } = current;
+  const work = `${step}Work`;
+  steps[work] = (steps[work] ?? 0) + (databaseWork - start.work);
+  if (PERF_ASSERTIONS) steps[step] = (steps[step] ?? 0) + (end - start.at);
   current.lastEnd = Math.max(current.lastEnd, end);
+}
+
+/** Counts every statement run on any connection and every row it returned. */
+function countDatabaseWork(): void {
+  type Statement = Database.Statement<unknown[]>;
+  const statement = Object.getPrototypeOf(
+    getSQLiteService().getDatabase().prepare('SELECT 1'),
+  ) as Statement;
+  const { run, get, all, iterate } = statement;
+  jest.spyOn(statement, 'run').mockImplementation(function (
+    this: Statement,
+    ...args
+  ) {
+    databaseWork += 1;
+    return run.apply(this, args);
+  });
+  jest.spyOn(statement, 'get').mockImplementation(function (
+    this: Statement,
+    ...args
+  ) {
+    const row = get.apply(this, args);
+    databaseWork += row === undefined ? 1 : 2;
+    return row;
+  });
+  jest.spyOn(statement, 'all').mockImplementation(function (
+    this: Statement,
+    ...args
+  ) {
+    const rows = all.apply(this, args);
+    databaseWork += 1 + rows.length;
+    return rows;
+  });
+  jest.spyOn(statement, 'iterate').mockImplementation(function* (
+    this: Statement,
+    ...args
+  ) {
+    databaseWork += 1;
+    for (const row of iterate.apply(this, args)) {
+      databaseWork += 1;
+      yield row;
+    }
+  });
 }
 
 /** Times `work` under `step` (resolved when it settles). */
@@ -102,7 +169,7 @@ async function timed<T>(
   step: () => string,
   work: () => Promise<T>,
 ): Promise<T> {
-  const start = clock();
+  const start = begin();
   const label = step();
   try {
     return await work();
@@ -266,10 +333,9 @@ export async function seed(
   }
 }
 
-/** Installs the step wrappers on the prototypes and on this entry's instances. */
+/** Installs the work counter and the step wrappers on the prototypes and on this entry's instances. */
 export function instrument(entry: ICampaignHostRegistryEntry): void {
-  if (!PERF_ASSERTIONS) return;
-
+  countDatabaseWork();
   const log = CampaignEventLog.prototype;
   const origRead = log.getCampaignEvents;
   const origNext = log.nextSequence;
@@ -307,7 +373,7 @@ export function instrument(entry: ICampaignHostRegistryEntry): void {
     this: unknown,
     event: ICampaignEvent,
   ) {
-    const start = clock();
+    const start = begin();
     origPublish.call(this, event);
     add('publish', start);
   });
@@ -329,7 +395,7 @@ export function instrument(entry: ICampaignHostRegistryEntry): void {
     this: SQLiteDeliveryEpochStore,
     ...args
   ) {
-    const start = clock();
+    const start = begin();
     try {
       return origAssign.apply(this, args);
     } finally {
@@ -350,7 +416,7 @@ export function instrument(entry: ICampaignHostRegistryEntry): void {
   const origRewrite = store.rewriteRecordAfterCommand;
   if (origRewrite !== undefined) {
     store.rewriteRecordAfterCommand = (db, campaignId) => {
-      const start = clock();
+      const start = begin();
       origRewrite(db, campaignId);
       add('recordRewrite', start);
     };
@@ -382,6 +448,7 @@ export async function command(
   const gm0 = gm.sent.length;
   const granted0 = grantDeliveries(grantee);
   current = { steps: {}, intentStarted: false, lastEnd: 0 };
+  const workBefore = databaseWork;
   const t0 = clock();
   gm.inbound({
     kind: 'CampaignHostIntent',
@@ -409,9 +476,11 @@ export async function command(
   const steps: Steps = {
     refused: refused ? 1 : 0,
     deliveredEvents: delivered.length,
+    ...current.steps,
+    outsideAppendWork:
+      databaseWork - workBefore - (current.steps.appendCommandBatchWork ?? 0),
     ...(PERF_ASSERTIONS
       ? {
-          ...current.steps,
           appendWithoutRecordRewrite:
             (current.steps.appendCommandBatch ?? Number.NaN) -
             (current.steps.recordRewrite ?? 0),
@@ -464,7 +533,8 @@ export async function hostPut(campaignId: string): Promise<Steps> {
   );
   const steps: Steps = {
     putStatus: put.status,
-    ...(PERF_ASSERTIONS ? { ...current.steps, putRoute: clock() - t0 } : {}),
+    ...current.steps,
+    ...(PERF_ASSERTIONS ? { putRoute: clock() - t0 } : {}),
   };
   current = null;
   await new Promise((resolve) => setTimeout(resolve, 50));

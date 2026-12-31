@@ -183,7 +183,8 @@ test.describe('campaign journal authority: revocation and redaction across two p
     );
     expect(strangerBefore.status).toBe(403);
     expect(strangerBefore.body).toEqual({
-      error: 'not a participant in this session',
+      error:
+        'Only the players of this campaign can read its shared log, and you are not one of them now.',
     });
 
     // --- CONTROL: the HTTP command route is NOT the removal path ------
@@ -242,7 +243,8 @@ test.describe('campaign journal authority: revocation and redaction across two p
     );
     expect(revokedRead.status).toBe(403);
     expect(revokedRead.body).toEqual({
-      error: 'not a participant in this session',
+      error:
+        'Only the players of this campaign can read its shared log, and you are not one of them now.',
     });
 
     // (R2) The remaining guest is NOT refused - the revocation is
