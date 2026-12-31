@@ -5,6 +5,8 @@
  * replay too. So numbers given again after a loss are the ones given before,
  * and a tab that still counts by those misses nothing.
  */
+import type { IMatchCommandReceipt } from '@/lib/multiplayer/server/matchCommandBatchTypes';
+
 import {
   isKeptBack,
   sealedDeclarationsRevealedBy,
@@ -24,6 +26,23 @@ export const comesAfterItsOrders = ({
   type,
 }: Pick<IGameEvent, 'type'>): boolean =>
   type === GameEventType.MovementLocked || type === GameEventType.GameEnded;
+
+/**
+ * The record as it was when `event` was sent: up to the next command. What came
+ * of a move can tell its order at once, but only if the move ended with the
+ * same command. After a failed stand-up it can end with a later one.
+ * Without a later receipt this is the whole record.
+ */
+export function recordWhenSent(
+  history: readonly IGameEvent[],
+  { sequence }: Pick<IGameEvent, 'sequence'>,
+  receipts: readonly Pick<IMatchCommandReceipt, 'firstRevision'>[],
+): readonly IGameEvent[] {
+  const next = receipts.find(({ firstRevision }) => firstRevision > sequence);
+  return next
+    ? history.filter((event) => event.sequence < next.firstRevision)
+    : history;
+}
 
 /**
  * The sequences in `owed`, in that order. `atOnce` tells whether the player is

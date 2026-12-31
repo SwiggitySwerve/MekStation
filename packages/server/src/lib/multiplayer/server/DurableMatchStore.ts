@@ -1386,6 +1386,12 @@ export class DurableMatchStore
     return readLastCommandReceipt(this.db, matchId);
   };
 
+  getCommandReceiptsFrom = async (
+    matchId: string,
+    fromRevision: number,
+  ): Promise<readonly IMatchCommandReceipt[]> =>
+    readCommandReceipts(this.db, matchId, fromRevision);
+
   getCommandActors = async (matchId: string): Promise<readonly string[]> =>
     readCommandActors(this.db, matchId);
 

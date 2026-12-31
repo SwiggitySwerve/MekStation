@@ -175,6 +175,101 @@ it.each([
   },
 );
 
+// A unit that fails to stand up may have points left to go on with. Its order
+// then stays secret, and the fall is told, until a later order ends the move.
+it.each(['stays down', 'turns on the ground'])(
+  'gives the same numbers again when a unit fails to stand up and %s',
+  async (then) => {
+    await withDuel(async ({ files, host }) => {
+      const turns = createHostedTurnDriver(MATCH_ID);
+      const guest = await joinObserver(host, MATCH_ID, GUEST, 'guest-page');
+      const { capture, deliveryCursors } = host as unknown as {
+        capture: { d6: () => number };
+        deliveryCursors: ViewerDeliveryCursors;
+      };
+      const standRolls: number[] = [];
+      const others = [4, 3, 5, 3, 4, 2, 4];
+      let rolled = 0;
+      jest
+        .spyOn(capture, 'd6')
+        .mockImplementation(
+          () => standRolls.shift() ?? others[rolled++ % others.length],
+        );
+      const order = (intentId: string, intent: object) =>
+        turns.submit(host, {
+          intentId,
+          playerId: GM,
+          intent: intent as IIntent['intent'],
+        });
+      const unit = () => host.getSessionForTests().currentState.units[unitId];
+
+      await turns.driveTo(host, 'first', GamePhase.Movement, 2);
+      const unitId = getActivePhaseUnitId(host.getSessionForTests())!;
+      expect(unit().side).toBe(GameSide.Player);
+      await order('prone', { kind: 'GoProne', unitId });
+      await turns.driveTo(host, 'second', GamePhase.Movement, 3);
+      const move = async (intentId: string, how: object) => {
+        const { position, facing } = unit();
+        await order(intentId, {
+          kind: 'Move',
+          unitId,
+          to: { q: position.q, r: position.r },
+          facing,
+          movementType: 'walk',
+          ...how,
+        });
+        return host
+          .getSessionForTests()
+          .events.findLast(
+            ({ type }) => type === GameEventType.MovementDeclared,
+          )!.sequence;
+      };
+      const sent = () =>
+        (
+          deliveryCursors as unknown as {
+            delivered: ReadonlyMap<string, readonly number[]>;
+          }
+        ).delivered.get(GUEST)!;
+      standRolls.push(1, 1);
+      const failed = await move('stand', {});
+      expect(getActivePhaseUnitId(host.getSessionForTests())).toBe(unitId);
+      // The fall is told, the order is not.
+      expect(sent().at(-1)).toBeGreaterThan(failed);
+      expect(sent()).not.toContain(failed);
+      if (then === 'turns on the ground') {
+        await move('turn', {
+          facing: (unit().facing + 1) % 6,
+          stayProne: true,
+        });
+        const { events } = host.getSessionForTests();
+        expect(
+          events.filter(
+            ({ type, sequence }) =>
+              type === GameEventType.MovementDeclared && sequence > failed,
+          ),
+        ).toHaveLength(1);
+      }
+      if (getActivePhaseUnitId(host.getSessionForTests()) === unitId)
+        await order('hold', { kind: 'Pass', unitId });
+      await untilHostIdle(host);
+      const before = [...sent()];
+      expect(before.indexOf(failed)).toBeGreaterThan(
+        before.indexOf(failed + 1),
+      );
+
+      guest.detach(host);
+      deliveryCursors.discardAll();
+      files
+        .store()
+        .getDatabase()
+        .prepare('DELETE FROM mp_viewer_delivery WHERE match_id = ?')
+        .run(MATCH_ID);
+      await joinObserver(host, MATCH_ID, GUEST, 'new-page');
+      expect(sent()).toEqual(before);
+    });
+  },
+);
+
 // What a player is sent at once depends on their side, so numbers can only be
 // given again if that is still the same.
 it('lets nobody change sides once the battle has begun', async () => {

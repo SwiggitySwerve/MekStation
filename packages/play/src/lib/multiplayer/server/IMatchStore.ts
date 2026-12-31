@@ -838,6 +838,12 @@ export interface IMatchStore
    */
   getLastCommandReceipt?(matchId: string): Promise<IMatchCommandReceipt | null>;
 
+  /** Receipts of the commands that end at `fromRevision` or later, in order. */
+  getCommandReceiptsFrom?(
+    matchId: string,
+    fromRevision: number,
+  ): Promise<readonly IMatchCommandReceipt[]>;
+
   /** Everybody with a command in the match as it stands, the server included; not its creator. */
   getCommandActors?(matchId: string): Promise<readonly string[]>;
 
