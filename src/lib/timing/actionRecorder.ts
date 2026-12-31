@@ -8,10 +8,12 @@
  * own performance tools. Records stay in this tab; nothing is sent anywhere.
  *
  * An action stays open while something is under way: a request, code that
- * loads, a new page, a battle that goes on by itself. Two painted frames with
- * nothing under way end it, and its result was on the screen at the last frame
- * that brought new content. A frame that only moves or recolours what is there
- * counts while something is under way, so an effect that plays on does not.
+ * loads, a new page, a battle that goes on by itself. Then its result was on
+ * the screen at the last frame that brought new content. A frame that only
+ * moves or recolours what is there counts while something is under way, so an
+ * effect that plays on does not. A battle says when the player can choose
+ * again, which ends its actions at once. Elsewhere the page must stay still for
+ * a moment, because it can wait for something that has no timing point.
  */
 import Router from 'next/router';
 
@@ -81,6 +83,8 @@ interface IAction {
   /** Something was under way since the last painted frame. */
   busy: boolean;
   newContent: boolean;
+  /** A battle order: the battle tells when it is over. */
+  order: boolean;
   first?: number;
   painted?: number;
   shown?: number;
@@ -89,6 +93,11 @@ interface IAction {
 
 const STORE = 'mekstation-timing-records';
 const KEPT_RECORDS = 200;
+const NO_ACTION = 'No Action';
+/** Painted frames with nothing under way that end an action. */
+const STILL_FRAMES = 15;
+const STILL_FRAMES_AFTER_ORDER = 2;
+const KEPT_ERRORS = 50;
 /** A press that changes nothing for this long had no result to wait for. */
 const NO_CHANGE_MS = 1000;
 const LONGEST_MS = 15_000;
@@ -111,12 +120,15 @@ function store(records: readonly IActionRecord[]): void {
   }
 }
 
-/** `/api/campaigns` of `/api/campaigns/4711/save`: what follows can be an id. */
+/**
+ * `/api/campaigns` of `/api/campaigns/4711/save`, `/miniatures` of a model:
+ * what follows can be an id or name a unit.
+ */
 function addressKind(input: RequestInfo | URL): string {
   const address =
     typeof input === 'object' && 'url' in input ? input.url : String(input);
   const path = new URL(address, location.href).pathname.split('/');
-  return path[1] === 'api' ? `/api/${path[2] ?? ''}` : 'file';
+  return path.slice(0, path[1] === 'api' ? 3 : 2).join('/');
 }
 
 function currentPage(): string {
@@ -135,6 +147,9 @@ export function startRecorder(): void {
   let records = readStored();
   let action: IAction | null = null;
   const reports = readBrowserReports(performance.now());
+
+  /** Records that wait for the browser's reports. */
+  const waiting = new Set<() => void>();
 
   const keep = (record: IActionRecord) => {
     records = [...records, record].slice(-KEPT_RECORDS);
@@ -192,6 +207,7 @@ export function startRecorder(): void {
       errors: [],
       busy: false,
       newContent: false,
+      order: false,
       quietFrames: 0,
     };
     action = opened;
@@ -223,10 +239,12 @@ export function startRecorder(): void {
         if (changed === 'content' || busy || watched.shown === undefined)
           watched.shown = now;
       }
-      watched.quietFrames = busy ? 0 : watched.quietFrames + 1;
+      const still = !busy && (watched.order || changed !== 'content');
+      watched.quietFrames = still ? watched.quietFrames + 1 : 0;
+      const enough = watched.order ? STILL_FRAMES_AFTER_ORDER : STILL_FRAMES;
       if (now - watched.start > LONGEST_MS) close(watched, 'too long');
       else if (
-        watched.quietFrames >= 2 &&
+        watched.quietFrames >= enough &&
         (watched.shown !== undefined || now - watched.start > NO_CHANGE_MS)
       )
         close(watched);
@@ -246,7 +264,8 @@ export function startRecorder(): void {
     const brought = closed.fromServer ? closed.newContent : name || shown;
     if (!brought && errors.length === 0) return;
     const end = shown ?? painted ?? performance.now();
-    setTimeout(() => {
+    const finish = () => {
+      if (!waiting.delete(finish)) return;
       const { spans, blocks } = reports.take(start, end);
       const computer = closed.spans.find((span) => span.part === 'computer');
       const parts = divide(start, end, [...closed.spans, ...spans]);
@@ -270,17 +289,29 @@ export function startRecorder(): void {
       };
       performance.measure(record.action, { start, end, detail: record });
       keep(record);
-    }, REPORT_WAIT_MS);
+    };
+    waiting.add(finish);
+    setTimeout(finish, REPORT_WAIT_MS);
   }
 
   /** An error belongs to the open action, or stands alone. */
   function fail(error: IActionError): void {
     if (action) {
-      action.errors.push(error);
+      if (action.errors.length < KEPT_ERRORS) action.errors.push(error);
+      return;
+    }
+    // Errors in a row with no action share one record.
+    const last = records.at(-1);
+    if (last?.action === NO_ACTION && last.errors.length < KEPT_ERRORS) {
+      records = [
+        ...records.slice(0, -1),
+        { ...last, errors: [...last.errors, error] },
+      ];
+      store(records);
       return;
     }
     keep({
-      action: 'No Action',
+      action: NO_ACTION,
       page: currentPage(),
       at: Date.now(),
       ms: 0,
@@ -318,19 +349,20 @@ export function startRecorder(): void {
   // would without the records.
   const request = window.fetch.bind(window);
   window.fetch = (input, init) => {
-    const end = begin('server');
+    const what = addressKind(input);
+    // The board is there and takes orders before its models are.
+    const end = what.startsWith('/miniature') ? () => {} : begin('server');
     const answer = request(input, init);
     answer.then(
       ({ status }) => {
         end();
-        if (status >= 400)
-          fail({ kind: 'request', what: `${status} ${addressKind(input)}` });
+        if (status >= 400) fail({ kind: 'request', what: `${status} ${what}` });
       },
       (error: unknown) => {
         end();
         fail({
           kind: nameOf(error) === 'AbortError' ? 'broken off' : 'request',
-          what: addressKind(input),
+          what,
         });
       },
     );
@@ -342,6 +374,7 @@ export function startRecorder(): void {
       if (!action) open('Update from Server', performance.now(), true);
       return begin('screen');
     }
+    if (action && part !== 'server') action.order = true;
     return begin(part);
   });
 
@@ -375,6 +408,11 @@ export function startRecorder(): void {
     },
     true,
   );
+
+  window.addEventListener('pagehide', () => {
+    if (action) close(action, 'interrupted');
+    for (const finish of [...waiting]) finish();
+  });
 
   window.mekstationTimings = {
     records: () => records,

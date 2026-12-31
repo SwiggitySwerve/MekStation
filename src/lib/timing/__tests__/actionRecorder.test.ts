@@ -83,6 +83,26 @@ describe('the records of a page', () => {
     ]);
   });
 
+  it('survive leaving the page, and gather errors that belong to no action', async () => {
+    await until(() => window.mekstationTimings!.records().length > 0);
+    for (const name of ['atlas', 'locust'])
+      await window.fetch(`/miniatures/${name}.glb`).catch(() => undefined);
+    await flush();
+    window.dispatchEvent(new Event('pagehide'));
+
+    const kept = JSON.parse(
+      sessionStorage.getItem('mekstation-timing-records')!,
+    ) as IActionRecord[];
+    expect(kept.map(({ action }) => action)).toEqual([
+      'Open Page',
+      'No Action',
+    ]);
+    expect(kept[1].errors).toEqual([
+      { kind: 'request', what: '404 /miniatures' },
+      { kind: 'request', what: '404 /miniatures' },
+    ]);
+  });
+
   it('name no unit, player or address with an id', () => {
     const kept = JSON.stringify(records) + JSON.stringify(sessionStorage);
 
