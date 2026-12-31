@@ -312,7 +312,7 @@ describe('the air of the main planet', () => {
 
   it.each([
     // As cold as MekHQ takes a planet without a temperature (Planet.java:82).
-    ['is deadly cold when nobody recorded it', {}, ['standard', 0, -100]],
+    ['is deadly cold when nobody recorded it', {}, [null, 0, -100]],
     [
       'is 0 when standard and breathable',
       {
@@ -328,7 +328,7 @@ describe('the air of the main planet', () => {
       { ...MILD, pressure: 'LOW' },
       ['thin'],
     ],
-    ['holds extreme heat', { temperature: 51 }, ['standard', 0, 51]],
+    ['holds extreme heat', { temperature: 51 }, [null, 0, 51]],
     [
       'holds extreme cold beside poison',
       { atmosphere: 'TAINTED_POISON', temperature: -31 },
@@ -451,5 +451,89 @@ it('rates the hiring hall of a system by its best planet', () => {
   );
   expect(map.halls).toEqual([
     ['a', [0, 3, 29000101, 0, 29500101, 2, 30000101, 4]],
+  ]);
+});
+
+/** A main planet of these fields, in a system with these other planets. */
+const planetOf = (
+  id: string,
+  fields: Record<string, unknown>,
+  others: ISourceSystem['planet'] = [],
+): ISourceSystem => ({
+  ...system(id),
+  planet: [
+    ...others,
+    { name: id, sysPos: 2, type: 'ASTEROID_BELT', ...fields },
+  ],
+});
+
+it('keeps air nobody recorded apart from ordinary air', () => {
+  const ordinary = { pressure: 'STANDARD', atmosphere: 'BREATHABLE' };
+  const map = build(
+    planetOf('A', { temperature: 20 }),
+    planetOf('B', { temperature: -89 }),
+    planetOf('C', { ...ordinary, temperature: 20 }),
+    planetOf('D', { pressure: 'VACUUM', temperature: 20 }),
+  );
+  expect(map.worlds.slice(0, 4).map((row) => row[11])).toEqual([
+    [null],
+    [null, 0, -89],
+    0,
+    ['vacuum'],
+  ]);
+});
+
+const lived = (date: string, population: number) => ({ date, population });
+
+it('adds up the people of every planet, by day', () => {
+  const map = build(
+    planetOf('A', { event: [lived('3000-01-01', 670_000)] }, [
+      { sysPos: 1, type: 'TERRESTRIAL', event: [lived('2900-01-01', 232e6)] },
+      { sysPos: 3, type: 'TERRESTRIAL', event: [lived('3050-01-01', 400e6)] },
+    ]),
+    planetOf('B', { event: [lived('3000-01-01', 5000)] }),
+  );
+  expect(map.worlds[0][8]).toEqual([30000101, 670_000]);
+  // B has one planet with people: its own count is the total.
+  expect(map.totals).toEqual([
+    ['a', [29000101, 230_000_000, 30500101, 630_000_000]],
+  ]);
+});
+
+it('lets the entry that names a book win a day two entries share', () => {
+  const canon = {
+    date: '3050-06-30',
+    faction: { source: 'canon', value: ['FS'] },
+  };
+  const fan = {
+    date: '3050-06-30',
+    faction: { source: 'SUCS', value: ['DC'] },
+  };
+  const bare = { date: '3060-01-01', faction: 'IND' };
+  const later = { date: '3060-01-01', faction: 'DC' };
+  for (const event of [
+    [canon, fan, bare, later],
+    [fan, canon, bare, later],
+  ]) {
+    const map = build(system('A', event));
+    // Where neither names a book, the later one in the file holds, as before.
+    expect(owners(map, map.worlds[0][6])).toEqual([
+      [30500630, 'FS'],
+      [30600101, 'DC'],
+    ]);
+  }
+});
+
+it('keeps the day a world was renamed, and no name it already had', () => {
+  const map = build(
+    system('Adhara', [
+      { date: '2108-12-05', name: 'Adhara' },
+      { date: '3040-01-01', name: 'Trip' },
+      { date: '3150-01-01', name: 'Adhara' },
+    ]),
+    system('Plain', [{ date: '2108-12-05', name: 'Plain' }]),
+  );
+  expect(map.names).toEqual([
+    ['adhara', [30400101, 'Trip', 31500101, 'Adhara']],
   ]);
 });

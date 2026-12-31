@@ -114,8 +114,10 @@ describe.each(CALLERS)('the weather of %s', (_name, offer) => {
     };
   };
 
+  // Rest Stop is a world in vacuum; over an asteroid belt there is no weather
+  // whatever the option says.
   it('is none in a vacuum', () => {
-    expect(drawn('Dark Nebula', true)).toEqual({
+    expect(drawn('Rest Stop', true)).toEqual({
       weather: ['clear'],
       wind: ['none'],
     });
@@ -131,7 +133,7 @@ describe.each(CALLERS)('the weather of %s', (_name, offer) => {
   });
 
   it.each([undefined, false])('is as drawn with the option %s', (fits) => {
-    const { weather, wind } = drawn('Dark Nebula', fits);
+    const { weather, wind } = drawn('Rest Stop', fits);
     expect(weather).toEqual(expect.arrayContaining(['snow', 'light_rain']));
     expect(wind).toContain('strong');
   });

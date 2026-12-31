@@ -231,9 +231,9 @@ describe('the star map', () => {
       facts.filter(
         (f) => f[fact] === undefined && f.unpublished?.includes(fact),
       ).length;
-    // 1,354 and 2,556 record standard pressure and untainted air (one has none
-    // at all); 3 and 4 more record nothing.
-    expect([marked('pressure'), marked('taint')]).toEqual([1357, 2560]);
+    // 1,354 and 2,556 record standard pressure and untainted air (one has no
+    // taint on file). The 3 with no air on file carry no mark.
+    expect([marked('pressure'), marked('taint')]).toEqual([1354, 2557]);
   });
 
   it('tells the raw materials from the farming rating', () => {

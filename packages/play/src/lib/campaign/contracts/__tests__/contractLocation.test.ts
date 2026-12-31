@@ -336,3 +336,25 @@ describe('the sides of a market offer', () => {
     expect(terms()).toEqual(terms());
   });
 });
+
+it('weighs a world by the people of its whole system', () => {
+  const sides: IContractSides = {
+    employer: 'Davion',
+    target: 'Liao',
+    type: AtBContractType.RIOT_DUTY,
+  };
+  const crowded = at(contractSystem(campaign, sides, 0.5)).id;
+  const share = (): number =>
+    Array.from({ length: 100 }, (_, index) =>
+      at(contractSystem(campaign, sides, index / 100)),
+    ).filter(({ id }) => id === crowded).length;
+  // Far more people than any main planet has, and only in the system's total.
+  const spy = jest
+    .spyOn(starMap(), 'systemPopulationOn')
+    .mockImplementation((id) => (id === crowded ? 1e300 : 0));
+  try {
+    expect(share()).toBeGreaterThan(20);
+  } finally {
+    spy.mockRestore();
+  }
+});

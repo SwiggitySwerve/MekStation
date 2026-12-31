@@ -82,8 +82,8 @@ export function planetFactLines(
     line(
       'Atmosphere',
       // Battles count very high pressure as high; the panel says which it is.
-      // Without a planet on file nobody knows; the battle's air is a guess.
-      facts.kind === undefined
+      // Without a planet or its air on file nobody knows; a battle assumes it.
+      facts.kind === undefined || facts.airUnrecorded
         ? undefined
         : pressure === 'very_high'
           ? words.replace('High Pressure', 'Very High Pressure')

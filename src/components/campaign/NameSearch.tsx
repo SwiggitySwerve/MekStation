@@ -8,6 +8,8 @@ const MAX_MATCHES = 12;
 export interface INamedItem {
   readonly id: string;
   readonly name: string;
+  /** Names that find the item too; `name` is what is shown. */
+  readonly otherNames?: readonly string[];
   /** Shown at the end of the row. */
   readonly detail?: string;
   /** A dot before the name. */
@@ -40,19 +42,23 @@ function plain(text: string): string {
 }
 
 /**
- * The items whose name holds `query`: names that begin with it first, then
- * names with a word that does, and the heaviest first among equals.
+ * The items one of whose names holds `query`: names that begin with it first,
+ * then names with a word that does, and the heaviest first among equals.
  */
 function matchesOf(
-  names: readonly { readonly item: INamedItem; readonly name: string }[],
+  names: readonly {
+    readonly item: INamedItem;
+    readonly names: readonly string[];
+  }[],
   query: string,
 ): readonly INamedItem[] {
   const wanted = plain(query);
   const groups: [INamedItem[], INamedItem[], INamedItem[]] = [[], [], []];
-  for (const { item, name } of names) {
-    if (name.startsWith(wanted)) groups[0].push(item);
-    else if (name.includes(` ${wanted}`)) groups[1].push(item);
-    else if (name.includes(wanted)) groups[2].push(item);
+  for (const { item, names: own } of names) {
+    if (own.some((name) => name.startsWith(wanted))) groups[0].push(item);
+    else if (own.some((name) => name.includes(` ${wanted}`)))
+      groups[1].push(item);
+    else if (own.some((name) => name.includes(wanted))) groups[2].push(item);
   }
   return groups.flatMap((group) =>
     group.sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0)),
@@ -75,7 +81,11 @@ export function NameSearch({
   const [query, setQuery] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const names = useMemo(
-    () => items.map((item) => ({ item, name: plain(item.name) })),
+    () =>
+      items.map((item) => ({
+        item,
+        names: [item.name, ...(item.otherNames ?? [])].map(plain),
+      })),
     [items],
   );
   const matches = useMemo(

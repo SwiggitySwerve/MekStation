@@ -6,7 +6,7 @@ import { getStandingLevel } from '@/types/campaign/factionStanding/IFactionStand
 
 import { campaignDayStores } from '../../campaign/__tests__/campaignDayStores.test-helpers';
 import { campaignMarketIntentContext } from '../../campaign/markets/authoritativeOffers';
-import { loadStarMap } from '../starMap';
+import { loadStarMap, starMap } from '../starMap';
 import {
   buildStarmapTravelPreview,
   departForSystem,
@@ -314,4 +314,16 @@ describe("a liked employer's command circuit", () => {
       days({ ...campaign, factionStandings: {} }, to),
     );
   });
+});
+
+/** Traussin's main planet is empty on 20 August 2903; others are not. */
+it('closes a system whose people live off its main planet', () => {
+  const campaign = {
+    ...makeCampaign('Davion'),
+    currentDate: new Date('2903-08-20T00:00:00.000Z'),
+  };
+  expect(
+    starMap().findSystem('traussin', campaign.currentDate)?.population,
+  ).toBe(0);
+  expect(closedSystemReason(campaign, 'traussin')).toContain('outlawed');
 });

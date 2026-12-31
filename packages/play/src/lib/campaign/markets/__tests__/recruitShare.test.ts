@@ -218,19 +218,19 @@ describe('a journey', () => {
 it('opens a market with the people of the eve', () => {
   const on = (date: string) =>
     recruitChance(
-      campaign('simpson-desert', true, { currentDate: new Date(date) }),
+      campaign('antallos-port-krin', true, { currentDate: new Date(date) }),
     );
-  expect(on('3035-06-01')).toBe(0.2);
-  expect(on('3045-06-01')).toBe(6_500_000 / 7_500_000);
+  expect(on('3035-06-01')).toBe(2_600_000 / 7_500_000);
+  expect(on('3045-06-01')).toBe(6_400_000 / 7_500_000);
   expect(on('3050-06-01')).toBe(1);
 
   const newYear = { currentDate: new Date('3050-01-01T00:00:00.000Z') };
   const eve = { currentDate: new Date('3049-12-31T00:00:00.000Z') };
   const opened = initializePersonnelMarket(
-    campaign('simpson-desert', true, newYear, 10),
+    campaign('antallos-port-krin', true, newYear, 10),
   ).personnelMarket;
-  expect(opened).toEqual(draw(campaign('simpson-desert', true, eve, 10)));
+  expect(opened).toEqual(draw(campaign('antallos-port-krin', true, eve, 10)));
   expect(opened!.length).toBeLessThan(
-    draw(campaign('simpson-desert', false, eve, 10)).length,
+    draw(campaign('antallos-port-krin', false, eve, 10)).length,
   );
 });

@@ -229,12 +229,18 @@ export function soloOperationDesk(
         offers:
           operation || !rules
             ? []
-            : vaultSoloContracts(body).map((contract) => ({
-                ...describeSoloOffer(contract),
-                airSupport: bringsAirSupport(contract, body.options),
-                planet: contractPlanet(contract, new Date(body.currentDate))
-                  .conditions,
-              })),
+            : vaultSoloContracts(body).map((contract) => {
+                const { conditions, airAssumed } = contractPlanet(
+                  contract,
+                  new Date(body.currentDate),
+                );
+                return {
+                  ...describeSoloOffer(contract),
+                  airSupport: bringsAirSupport(contract, body.options),
+                  planet: conditions,
+                  ...(airAssumed && { airAssumed }),
+                };
+              }),
       };
     })
     .deferred();
