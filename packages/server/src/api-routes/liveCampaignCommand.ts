@@ -13,7 +13,10 @@ import type { ICampaignHostRegistryEntry } from '@/lib/multiplayer/server/Campai
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
-import { activeCampaignSessionMembership } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import {
+  activeCampaignSessionMembership,
+  isActiveCampaignSeat,
+} from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { logger } from '@/utils/logger';
 
 import { liveDayRefusal } from './liveDayAdvance';
@@ -59,18 +62,38 @@ function refusalNow(
 }
 
 /**
- * Runs `execute` through the campaign's live host, or directly without one: a
- * host opened later reads the log. `isRepeated` says whether the command id is
- * already taken. Such a command writes nothing, so it needs only its seat.
+ * Runs `execute` through the campaign's live host, or directly without one.
+ * Either way it writes in the campaign's turn (`inTurn`), so a host that opens
+ * meanwhile reads the log after it. `isRepeated` says whether the command id
+ * is already taken. Such a command writes nothing, so it needs only its seat.
  */
 export async function runThroughLiveHost(
+  command: ILiveCommand,
+  isRepeated: () => Promise<boolean>,
+  execute: () => Promise<CampaignCommandResult>,
+): Promise<LiveCommandResult> {
+  const { campaignId, actor } = command;
+  const registry = getCampaignHostRegistry();
+  const found =
+    registry.liveEntryFor(campaignId) ??
+    (await registry.inTurn(campaignId, async () => {
+      // A host can have opened, or the seat can have gone, before this turn.
+      const opened = registry.liveEntryFor(campaignId);
+      if (opened) return opened;
+      return isActiveCampaignSeat(campaignId, actor) ? execute() : NOT_SEATED;
+    }));
+  return 'host' in found
+    ? runOnHost(found, command, isRepeated, execute)
+    : found;
+}
+
+/** The same on one host. Another that took its place refuses the command. */
+async function runOnHost(
+  live: ICampaignHostRegistryEntry,
   { campaignId, actor, intent }: ILiveCommand,
   isRepeated: () => Promise<boolean>,
   execute: () => Promise<CampaignCommandResult>,
 ): Promise<LiveCommandResult> {
-  const live = getCampaignHostRegistry().liveEntryFor(campaignId);
-  if (live === null) return execute();
-
   const admit = async (atOnce: boolean) => {
     if (await isRepeated())
       return isSeated(live, actor) ? undefined : NOT_SEATED;
@@ -83,21 +106,24 @@ export async function runThroughLiveHost(
   // Before the lock: the wait for a player's acknowledgement must not hold up
   // the host's other commands.
   const refusal = await admit(false);
-  if (refusal) return refusal;
+  // Another copy of this command can have been done during that wait.
+  if (refusal && !(await isRepeated())) return refusal;
 
   let result: CampaignCommandResult | undefined;
   try {
-    return await live.host.adoptSavedCheckpoint(async () => {
-      // The seat, the pause, the session and the revision the players have to
-      // reach can have changed in the queue.
-      const late = await admit(true);
-      if (late) return late;
-      result = await execute();
-      // Only a throw keeps the host from publishing what did not verify.
-      if (result.kind === 'divergent')
-        throw new Error('campaign command did not replay to its own state');
-      return result;
-    });
+    return await live.host.adoptSavedCheckpoint(() =>
+      getCampaignHostRegistry().inTurn(campaignId, async () => {
+        // The seat, the pause, the session and the revision the players have
+        // to reach can have changed in the queue.
+        const late = await admit(true);
+        if (late) return late;
+        result = await execute();
+        // Only a throw keeps the host from publishing what did not verify.
+        if (result.kind === 'divergent')
+          throw new Error('campaign command did not replay to its own state');
+        return result;
+      }),
+    );
   } catch (error) {
     if (result === undefined) throw error;
     // The command is settled in the log. A failed delivery is not its answer.

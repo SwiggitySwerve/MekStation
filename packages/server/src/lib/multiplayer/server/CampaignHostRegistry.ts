@@ -306,16 +306,53 @@ export class CampaignHostRegistry {
     string,
     Promise<ICampaignHostRegistryEntry | null>
   >();
+  /** Each campaign's last turn, while one is under way; see `inTurn`. */
+  private readonly turns = new Map<string, Promise<void>>();
   private readonly matchStore?: IMatchStore;
 
   constructor(deps: { readonly matchStore?: IMatchStore } = {}) {
     this.matchStore = deps.matchStore;
   }
 
-  register = async (
+  /**
+   * Runs `work` alone among a campaign's turns, in the order asked. A host
+   * opens in one, because it reads the log before `liveEntryFor` can find it:
+   * whoever writes the log outside a host's own doors decides that there is no
+   * host, and writes, in one turn. Under a host's lock a turn may be asked for;
+   * within a turn, neither another turn nor the lock of a host in the registry.
+   */
+  inTurn = async <T>(
+    campaignId: string,
+    work: () => Promise<T>,
+  ): Promise<T> => {
+    const before = this.turns.get(campaignId);
+    let finish = (): void => undefined;
+    const turn = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    this.turns.set(campaignId, turn);
+    try {
+      await before;
+      return await work();
+    } finally {
+      finish();
+      if (this.turns.get(campaignId) === turn) this.turns.delete(campaignId);
+    }
+  };
+
+  register = (
     matchId: string,
     snapshot: ICampaignHostRegistrationSnapshot,
     options: { readonly rebuilt?: boolean } = {},
+  ): Promise<ICampaignHostRegistryEntry> =>
+    this.inTurn(snapshot.campaignId, () =>
+      this.openEntry(matchId, snapshot, options),
+    );
+
+  private openEntry = async (
+    matchId: string,
+    snapshot: ICampaignHostRegistrationSnapshot,
+    options: { readonly rebuilt?: boolean },
   ): Promise<ICampaignHostRegistryEntry> => {
     const parsed = parseCampaignCoopSnapshot({
       campaignId: snapshot.campaignId,
