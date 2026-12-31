@@ -317,7 +317,12 @@ export default function CampaignDashboardPage(): React.ReactElement {
         isHere,
         withdraw: result.withdraw,
         change: (open) => {
-          requireReadyUnits(deployableUnits, open, readinessAuthority);
+          requireReadyUnits(
+            deployableUnits,
+            currentCampaign,
+            open,
+            readinessAuthority,
+          );
           return withLaunchedEncounter(mission, result.encounterId);
         },
         changeRoster: () =>

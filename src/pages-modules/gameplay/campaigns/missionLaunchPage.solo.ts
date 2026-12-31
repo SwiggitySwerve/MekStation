@@ -317,7 +317,12 @@ export async function prepareSoloMissionEncounter({
     withdraw: result.withdraw,
     change: (open) => {
       const mission = missionAsLaunched(launch, battle, open);
-      requireReadyUnits(rosterUnits, open, launchHead.readinessAuthority);
+      requireReadyUnits(
+        rosterUnits,
+        campaign,
+        open,
+        launchHead.readinessAuthority,
+      );
       return withLaunchedEncounter(
         battle
           ? keepReinforcements(

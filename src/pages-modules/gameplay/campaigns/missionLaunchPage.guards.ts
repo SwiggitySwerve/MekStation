@@ -9,6 +9,7 @@ import { withRoomAdvice } from '@/stores/campaign/campaignStorageFull';
 import { CAMPAIGN_LEFT } from '@/stores/campaign/campaignVisit';
 import { requireUnitsAsSent } from '@/stores/campaign/requireUnitsAsSent';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { getCoopMatchId } from '@/types/campaign/CoopSession';
 
 /**
  * Throws when the visit a launch was started in is over (`whileStaying`, taken
@@ -19,19 +20,40 @@ export function requireVisit(isHere: () => boolean): void {
 }
 
 /**
+ * A launch belongs to the session in which the player clicked. Older local
+ * rooms only have a code. A registered match can rotate its code.
+ */
+export function requireSameSession(
+  { coopSession: launched }: Pick<ICampaign, 'coopSession'>,
+  { coopSession: open }: Pick<ICampaign, 'coopSession'>,
+): void {
+  const match = getCoopMatchId(launched);
+  if (
+    launched?.mode !== open?.mode ||
+    match !== getCoopMatchId(open) ||
+    (match === undefined && launched?.roomCode !== open?.roomCode)
+  )
+    throw new Error(
+      'The co-op session of this campaign changed while the battle was being prepared. Launch it again.',
+    );
+}
+
+/**
  * Throws when a unit that a battle was prepared for cannot go, as the `open`
  * campaign and its roster are now, or has another design or pilot by now.
- * Asked before the battle is saved: preparing it takes a while. Damage a unit
- * may go out with refuses nothing, since the battle reads it when it starts.
- * In co-op the server decides who goes.
+ * Asked before the battle is saved: preparing it takes a while. A campaign
+ * `launched` in co-op has the server decide who goes, as long as it is still in
+ * that session.
  */
 export function requireReadyUnits(
   sent: readonly IRosterUnitProjection[],
+  launched: Pick<ICampaign, 'coopSession'>,
   open: ICampaign,
   authority: ReadinessAuthority | undefined,
 ): void {
-  if (open.coopSession) return;
-  requireUnitsAsSent(sent, open, authority);
+  requireSameSession(launched, open);
+  if (launched.coopSession) return;
+  requireUnitsAsSent(sent, open, 'launch', authority);
 }
 
 /**

@@ -317,6 +317,15 @@ describe('a battle that no longer fits is taken back', () => {
       () => store.setState({ dayAdvanceInFlight: true }),
       expect.stringContaining('Wait for the campaign clock'),
     ],
+    [
+      'prepared before its campaign was hosted',
+      WEEKLY,
+      () =>
+        readAgain(Array.from(live().missions.values()), {
+          coopSession: createHostCoopSession('ROOM1', 'm-1'),
+        }),
+      expect.stringContaining('The co-op session of this campaign changed'),
+    ],
   ])('%s', async (_what, battles, meanwhile, words = CHANGED) => {
     open(battles);
     let there: ICampaign | undefined;

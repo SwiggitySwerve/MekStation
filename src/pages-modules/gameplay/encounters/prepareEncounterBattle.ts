@@ -17,6 +17,7 @@ import { withCampaignConditions } from '@/lib/campaign/battle/battleCondition';
 import { encounterAllies } from '@/lib/campaign/contracts/contractBattles';
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { withCrewSkills } from '@/lib/campaign/personnel/vehicleCrew';
+import { requireUnitsAsSent } from '@/stores/campaign/requireUnitsAsSent';
 import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -128,6 +129,17 @@ export async function prepareEncounterBattle({
         useCampaignRosterStore.getState().units,
       )
     : prepared.gameUnits;
+  // The saved force may be days old. Recheck the pilot and unit after the
+  // last asynchronous read, just before starting the simulation.
+  if (roster)
+    requireUnitsAsSent(
+      playerForce.assignments.flatMap(({ rosterUnitId, pilotId }) => {
+        const unit = roster.find(({ unitId }) => unitId === rosterUnitId);
+        return unit ? [{ ...unit, pilotId: pilotId ?? undefined }] : [];
+      }),
+      campaign,
+      'start',
+    );
 
   const mapRadius = gameConfig?.mapRadius ?? mapConfig?.radius ?? 7;
   const hidden = fights

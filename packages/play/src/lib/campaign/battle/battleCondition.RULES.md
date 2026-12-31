@@ -25,6 +25,12 @@ A company's aircraft bomb [out of its stores](bombStores.ts), as in MekHQ. MegaM
 - The computer takes them aboard too when it plays the company's side.
 - An opening without `bombs` has none: the stores were empty, or the battle is from before they were counted.
 
+## A battle that waited to start
+
+Before saving a new solo launch, check every [readiness requirement](../readiness/selectUnitReadiness.ts), including the pilot assignment. A co-op launch belongs to the same role and match throughout preparation. For an older local room without a match ID, compare the room code.
+
+A saved battle can wait for days. Before starting it or forecasting its outcome, [check the roster again](../../../../../../src/stores/campaign/requireUnitsAsSent.ts) after loading the designs. If a unit left, its design or pilot changed, or it can no longer deploy, the player must launch again. An empty seat in a saved battle may stay empty. Once the battle starts, retrying its delivery must finish that battle.
+
 ## Battles from before this was recorded
 
 An opening without `campaignCondition` keeps its meaning: the unit started whole. Its loss is measured from the construction maxima, so a battle that was still waiting when the app was updated adds its damage to the record.

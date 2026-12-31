@@ -640,6 +640,35 @@ describe('CampaignDashboardPage reactivity', () => {
     expect(mockRouterPush).not.toHaveBeenCalled();
   });
 
+  it('records no generated mission for a campaign that is hosted meanwhile', async () => {
+    mockReadinessCanLaunch = true;
+    selectReadyLocust();
+    const withdraw = jest.fn();
+    mockMaterializeCampaignMissionEncounter.mockImplementation(async () => {
+      const { campaign, switchCampaign } = mockCampaignStore.getState();
+      switchCampaign(
+        {
+          ...campaign!,
+          coopSession: createHostCoopSession('ROOM1', 'match-1'),
+        },
+        'server',
+      );
+      return { encounterId: 'encounter-ready', withdraw };
+    });
+    render(<CampaignDashboardPage />);
+    await waitForLaunchReady();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Generate Mission' }),
+    );
+    expect(
+      await screen.findByText(/: The co-op session of this campaign changed/),
+    ).toBeInTheDocument();
+    expect(withdraw).toHaveBeenCalledTimes(1);
+    expect(mockCampaignStore.getState().campaign?.missions.size).toBe(0);
+    expect(mockRosterCreateMission).not.toHaveBeenCalled();
+    expect(mockRouterPush).not.toHaveBeenCalled();
+  });
+
   it('records no generated mission when a listener opens another campaign', async () => {
     mockReadinessCanLaunch = true;
     selectReadyLocust();

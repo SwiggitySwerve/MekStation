@@ -409,6 +409,24 @@ describe('encounter Quick Resolve forecast — campaign encounters', () => {
     expect(session.config.deployRow).toBeUndefined();
   });
 
+  it('refuses a unit whose pilot is another since the battle was prepared', async () => {
+    loadCampaign();
+    useCampaignRosterStore.setState({
+      units: [{ ...rosterUnit(), pilotId: 'new-pilot' }],
+    });
+    const hook = detailHook({
+      encounter: campaignEncounter(),
+      playerForce: linkedPlayer(),
+      opponentForce: opfor(),
+    });
+    await settle();
+    await act(async () => hook.result.current.openQuickResolveModal());
+    expect(hook.showToast).toHaveBeenCalledWith(
+      errorToast(/^Pinned Atlas or its pilot changed since this battle/),
+    );
+    expect(hook.result.current.battle).toBeNull();
+  });
+
   it('refuses when the roster assignment drifted from the force slot', async () => {
     loadCampaign('some-other-design');
     const hook = detailHook({

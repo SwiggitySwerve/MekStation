@@ -8,7 +8,11 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign, type ICampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { createHostCoopSession } from '@/types/campaign/CoopSession';
+import {
+  createGuestCoopSession,
+  createHostCoopSession,
+  type ICoopSession,
+} from '@/types/campaign/CoopSession';
 
 import { requireReadyUnits } from '../missionLaunchPage.guards';
 
@@ -38,7 +42,8 @@ const ticket = (status: string) =>
 function check(
   now: Partial<IRosterUnitProjection> | null,
   rest: Partial<ICampaign> = {},
-  authority?: Parameters<typeof requireReadyUnits>[2],
+  authority?: Parameters<typeof requireReadyUnits>[3],
+  launched: Pick<ICampaign, 'coopSession'> = rest,
 ) {
   useCampaignRosterStore.setState({
     units: now ? [SENT[0], { ...SENT[1], ...now }] : [SENT[0]],
@@ -52,7 +57,7 @@ function check(
     ),
   });
   const open = { ...createCampaign('A', 'mercenary'), ...rest };
-  return () => requireReadyUnits(SENT, open, authority);
+  return () => requireReadyUnits(SENT, launched, open, authority);
 }
 afterEach(() => useCampaignRosterStore.setState({ units: [], pilots: [] }));
 
@@ -60,7 +65,7 @@ it('refuses an empty seat even when it was empty at the solo launch click', () =
   const empty = { ...SENT[0], pilotId: undefined };
   useCampaignRosterStore.setState({ units: [empty], pilots: [] });
   const open = createCampaign('A', 'mercenary');
-  expect(() => requireReadyUnits([empty], open, undefined)).toThrow(
+  expect(() => requireReadyUnits([empty], open, open, undefined)).toThrow(
     /No pilot assigned/,
   );
 });
@@ -91,4 +96,34 @@ it.each<[string, () => () => void]>([
   ],
 ])('lets the units go %s', (_name, launch) => {
   expect(launch()).not.toThrow();
+});
+
+const HOST = createHostCoopSession('ROOM1', 'm-1');
+it.each<[string, ICoopSession | undefined, ICoopSession | undefined]>([
+  ['hosting began', undefined, HOST],
+  ['hosting began without a match', undefined, createHostCoopSession('ROOM1')],
+  ['the co-op session ended', HOST, undefined],
+  [
+    'the local room changed',
+    createHostCoopSession('ROOM1'),
+    createHostCoopSession('ROOM2'),
+  ],
+  ['another match took its place', HOST, createHostCoopSession('ROOM1', 'm-2')],
+  ['the host is a guest now', HOST, createGuestCoopSession('m-1', 'ROOM1')],
+])('refuses a launch when %s meanwhile', (_what, before, now) => {
+  expect(
+    check({}, { coopSession: now }, undefined, { coopSession: before }),
+  ).toThrow(/^The co-op session of this campaign changed while/);
+});
+
+it('allows the same local room without a registered match', () => {
+  const now = { coopSession: createHostCoopSession('ROOM1') };
+  expect(
+    check({}, now, undefined, { coopSession: createHostCoopSession('ROOM1') }),
+  ).not.toThrow();
+});
+
+it('takes a new room code of the same match for the same session', () => {
+  const now = { coopSession: createHostCoopSession('ROOM2', 'm-1') };
+  expect(check({}, now, undefined, { coopSession: HOST })).not.toThrow();
 });

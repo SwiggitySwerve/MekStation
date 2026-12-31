@@ -35,6 +35,7 @@ import {
   createInProcessApiFetch,
   initializeInProcessApiDatabase,
 } from '@/lib/campaign/fastForward/inProcessApiRouter';
+import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { lifecycleRulesRequestHeaders } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { ContractBattleList } from '@/pages-modules/gameplay/campaigns/ContractBattleList';
@@ -1267,6 +1268,8 @@ describe('a settlement whose player opened another campaign', () => {
 });
 
 describe('a settlement whose campaign another window saves meanwhile', () => {
+  // The battle on show is asked for, and one of an earlier test may be there.
+  beforeEach(() => useGameplayStore.getState().reset());
   const url = (id: string) => `/api/campaigns/${id}`;
   const headers = lifecycleRulesRequestHeaders();
   const onServer = async (id: string) =>
@@ -1520,6 +1523,339 @@ describe('a settlement whose campaign another window saves meanwhile', () => {
       center_torso: 11,
     });
   }, 60_000);
+
+  const ownPilots = () =>
+    useGameplayStore
+      .getState()
+      .session?.units.filter(({ side }) => side === 'player')
+      .map(({ pilotRef }) => pilotRef);
+  const seat = () =>
+    useCampaignRosterStore
+      .getState()
+      .units.find(({ unitId }) => unitId === UNIT)?.pilotId;
+  const spare = () => useCampaignRosterStore.getState().pilots[1].pilotId;
+  const host = () =>
+    useCampaignStore().setState(({ campaign }) => ({
+      campaign: {
+        ...campaign!,
+        coopSession: createHostCoopSession('ROOM1', 'match-1'),
+      },
+    }));
+  const war = (id: string) =>
+    useCampaignStore().getState().campaign!.missions.get(id) as IContract;
+  const REFIT = [
+    { id: 'refit', unitId: UNIT, status: 'in-progress' },
+  ] as unknown as NonNullable<Body['refitOrders']>;
+  /** What becomes of the unit once its battle is saved on the campaign. */
+  const CHANGES: Record<
+    string,
+    [RegExp, () => void, (b: Body) => Partial<Body>]
+  > = {
+    'swaps the pilot': [
+      /or its pilot changed since this battle was prepared/,
+      () => expect(assignCampaignPilot(UNIT, spare()).applied).toBe(true),
+      (body) => {
+        const [one, two, ...rest] = body.rosterProjection!.units;
+        return roster(body, {
+          units: [
+            { ...one, pilotId: two.pilotId },
+            { ...two, pilotId: one.pilotId },
+            ...rest,
+          ],
+        });
+      },
+    ],
+    'sends the pilot on leave': [
+      /Fixture Pilot 1 is on leave and cannot deploy/,
+      () =>
+        useCampaignRosterStore.setState(({ pilots }) => ({
+          pilots: pilots.map((pilot, index) =>
+            index === 0
+              ? { ...pilot, status: CampaignPilotStatus.OnLeave }
+              : pilot,
+          ),
+        })),
+      (body) => pilotNow(body, CampaignPilotStatus.OnLeave),
+    ],
+    'puts the unit into refit': [
+      /being refit and cannot deploy/,
+      () =>
+        useCampaignStore().setState(({ campaign }) => ({
+          campaign: { ...campaign!, refitOrders: REFIT },
+        })),
+      () => ({ refitOrders: REFIT }),
+    ],
+    'sells the unit': [
+      /is not uniquely present in the linked campaign roster/,
+      () =>
+        useCampaignRosterStore.setState(({ units }) => ({
+          units: units.filter(({ unitId }) => unitId !== UNIT),
+        })),
+      (body) =>
+        roster(body, {
+          units: body.rosterProjection!.units.filter(
+            ({ unitId }) => unitId !== UNIT,
+          ),
+        }),
+    ],
+  };
+
+  it.each(
+    Object.keys(CHANGES).flatMap((change) => [
+      ['this', change],
+      ['another', change],
+    ]),
+  )(
+    'fights nothing when %s window %s after the battle was saved',
+    async (window, change) => {
+      const [words, here, there] = CHANGES[change];
+      const { campaignId, contract } = seedCampaign();
+      await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+      renderCard(campaignId, contract);
+      await openSettle();
+      const held = holdRequest(/\/battle-rules$/);
+      fireEvent.click(confirmButton());
+      await held.asked;
+      const { encounterId } = war(contract.id).battles![0];
+      expect(encounterId).toBeTruthy();
+      const { finances } = useCampaignStore().getState().campaign!;
+      if (window === 'this') here();
+      else await savedElsewhere(campaignId, (_missions, body) => there(body));
+      held.letGo();
+      await waitFor(
+        () =>
+          expect(
+            screen.queryAllByText(words).length + mockPush.mock.calls.length,
+          ).toBeGreaterThan(0),
+        { timeout: 60_000 },
+      );
+      expect(ownPilots()).toBeUndefined();
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(useCampaignStore().getState().pendingBattleOutcomes).toEqual([]);
+      expect(useCampaignStore().getState().campaign!.finances).toEqual(
+        finances,
+      );
+      // The battle is still there to be launched again.
+      expect(war(contract.id).battles![0]).toMatchObject({ encounterId });
+      expect(screen.queryByText(/The battle has started/)).toBeNull();
+    },
+    60_000,
+  );
+
+  it('is settled by the new pilot, once, after the old one was refused', async () => {
+    const { campaignId, contract } = seedCampaign();
+    await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+    renderCard(campaignId, contract);
+    await openSettle();
+    const held = holdRequest(/\/battle-rules$/);
+    fireEvent.click(confirmButton());
+    await held.asked;
+    const pilot = spare();
+    CHANGES['swaps the pilot'][1]();
+    held.letGo();
+    await waitFor(
+      () =>
+        expect(
+          screen.queryAllByText(CHANGES['swaps the pilot'][0]).length +
+            mockPush.mock.calls.length,
+        ).toBeGreaterThan(0),
+      { timeout: 60_000 },
+    );
+    expect(mockPush).not.toHaveBeenCalled();
+    fireEvent.click(confirmButton());
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1), {
+      timeout: 60_000,
+    });
+    expect(ownPilots()).toEqual([pilot]);
+    await settleQueuedBattles();
+    expect(war(contract.id).lifecycle?.results).toHaveLength(1);
+  }, 120_000);
+
+  it.each([
+    ['is saved', /^\/api\/encounters$/, 'POST'],
+    ['is fought', /\/battle-rules$/, 'GET'],
+  ])(
+    'is refused when its campaign is hosted before the battle %s',
+    async (step, path, method) => {
+      const { campaignId, contract } = seedCampaign();
+      await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+      const held = holdRequest(path, method);
+      const settling = prepareContractBattleSettlement({
+        campaign: useCampaignStore().getState().campaign!,
+        missionId: contract.id,
+        battle: BATTLE,
+        selectedRosterUnitIds: [UNIT],
+        router: { push: mockPush } as never,
+        onSilent: jest.fn(),
+        isHere: () => true,
+        left: new AbortController().signal,
+      }).then(
+        () => 'fights',
+        ({ message }: Error) => message,
+      );
+      await held.asked;
+      const saved = step === 'is fought';
+      const before = war(contract.id);
+      expect(before.battles![0].encounterId !== undefined).toBe(saved);
+      host();
+      held.letGo();
+      expect(await settling).toMatch(
+        /^The co-op session of this campaign changed while/,
+      );
+      expect(war(contract.id)).toBe(before);
+      const { encounters } = await (await fetch('/api/encounters')).json();
+      expect(encounters).toHaveLength(saved ? 1 : 0);
+    },
+    60_000,
+  );
+
+  describe('opened directly, long after it was prepared', () => {
+    const start = async (
+      started: SettlementLaunch,
+      mode: 'auto' | 'interactive' | 'spectator' = 'interactive',
+    ) => {
+      const toasts: string[] = [];
+      await launchPreBattle(
+        mode,
+        {
+          ...started,
+          showToast: ({ message, variant }) => {
+            if (variant === 'error') toasts.push(message);
+          },
+        },
+        { current: null },
+        new AbortController().signal,
+      );
+      return toasts;
+    };
+    it.each(
+      (['auto', 'interactive', 'spectator'] as const).flatMap((mode) =>
+        Object.keys(CHANGES).map((change) => [mode, change] as const),
+      ),
+    )(
+      'it does not start (%s) after the player %s',
+      async (mode, change) => {
+        const { started } = await prepareSeededBattle();
+        CHANGES[change][1]();
+        const toasts = await start(started, mode);
+        expect(ownPilots()).toBeUndefined();
+        expect(mockPush).not.toHaveBeenCalled();
+        expect(toasts).toEqual([expect.stringMatching(CHANGES[change][0])]);
+      },
+      60_000,
+    );
+
+    it.each(['swaps the pilot', 'sends the pilot on leave', 'sells the unit'])(
+      'it does not start when the player %s while its designs are read',
+      async (change) => {
+        const { started } = await prepareSeededBattle();
+        jest.mocked(fetchAssignedDesign).mockImplementationOnce(async () => {
+          CHANGES[change][1]();
+          return { kind: 'unbound' };
+        });
+        expect(await start(started)).toEqual([
+          expect.stringMatching(
+            change === 'sells the unit'
+              ? CHANGES['swaps the pilot'][0]
+              : CHANGES[change][0],
+          ),
+        ]);
+        expect(ownPilots()).toBeUndefined();
+      },
+      60_000,
+    );
+
+    it('it is ready with its own pilot in a campaign that is hosted now', async () => {
+      const { started } = await prepareSeededBattle();
+      host();
+      expect((await opening(started)).map(({ pilotRef }) => pilotRef)).toEqual([
+        seat(),
+      ]);
+    }, 60_000);
+
+    it('but not with another pilot in it', async () => {
+      const { started } = await prepareSeededBattle();
+      host();
+      CHANGES['swaps the pilot'][1]();
+      expect(await start(started)).toEqual([
+        expect.stringMatching(CHANGES['swaps the pilot'][0]),
+      ]);
+      expect(mockPush).not.toHaveBeenCalled();
+    }, 60_000);
+
+    it.each<[string, () => void]>([
+      ['nothing changed', () => undefined],
+      [
+        'another unit lost its pilot',
+        () =>
+          useCampaignRosterStore.setState(({ units }) => ({
+            units: units.map((unit) =>
+              unit.unitId === UNIT ? unit : { ...unit, pilotId: undefined },
+            ),
+          })),
+      ],
+      [
+        'the unit waits for a repair',
+        () =>
+          useCampaignStore().setState(({ campaign }) => ({
+            campaign: {
+              ...campaign!,
+              repairQueue: [
+                {
+                  ticketId: 'later',
+                  unitId: UNIT,
+                  kind: 'armor',
+                  partsRequired: [],
+                  status: 'queued',
+                },
+              ] as unknown as NonNullable<typeof campaign>['repairQueue'],
+            },
+          })),
+      ],
+    ])(
+      'it starts with its own pilot when %s',
+      async (_what, change) => {
+        const { started } = await prepareSeededBattle();
+        const pilot = seat();
+        change();
+        expect(await start(started)).toEqual([]);
+        expect(ownPilots()).toEqual([pilot]);
+        expect(mockPush).toHaveBeenCalledTimes(1);
+      },
+      60_000,
+    );
+
+    it.each([
+      ['starts while nobody sits in it', undefined, 1],
+      ['does not start once somebody does', 'somebody', 0],
+    ])(
+      'a unit sent without a pilot %s',
+      async (_what, sitter, starts) => {
+        const { started } = await prepareSeededBattle();
+        useCampaignRosterStore.setState(({ units }) => ({
+          units: units.map((unit) =>
+            unit.unitId === UNIT
+              ? { ...unit, pilotId: sitter ? spare() : (null as never) }
+              : unit,
+          ),
+        }));
+        const { playerForce } = started;
+        const toasts = await start({
+          ...started,
+          playerForce: {
+            ...playerForce!,
+            assignments: playerForce!.assignments.map((slot) => ({
+              ...slot,
+              pilotId: null,
+            })),
+          },
+        });
+        expect(toasts).toHaveLength(1 - starts);
+        expect(mockPush).toHaveBeenCalledTimes(starts);
+      },
+      60_000,
+    );
+  });
 });
 
 it.each([
