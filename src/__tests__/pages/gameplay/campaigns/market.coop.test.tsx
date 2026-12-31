@@ -36,7 +36,10 @@ import { SAMPLE_OFFERS } from '@/stores/campaign/__fixtures__/commandFixtures';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { createCampaign } from '@/types/campaign/Campaign';
 
-import { createFakeHostTransport } from './coopCampaign.test-support';
+import {
+  createFakeHostTransport,
+  intentAck,
+} from './coopCampaign.test-support';
 
 const CAMPAIGN_ID = 'campaign-k14b-market';
 const MATCH_ID = 'match-k14b-market';
@@ -332,6 +335,104 @@ describe('co-op market pages (K14b PR4)', () => {
       ).not.toBeInTheDocument();
     });
   });
+
+  describe.each([
+    {
+      order: 'Hire',
+      Page: HiringPage,
+      button: `candidate-hire-${CANDIDATE.id}`,
+      done: pilotHiredAnswer,
+      maybe: /this recruit may already be hired/,
+      no: /did not hire/,
+    },
+    {
+      order: 'Accept',
+      Page: ContractMarketPage,
+      button: `offer-accept-${SAMPLE_OFFERS[0].id}`,
+      done: contractAcceptedAnswer,
+      maybe: /this contract may already be accepted/,
+      no: /did not accept/,
+    },
+  ])(
+    'host $order whose answer is lost',
+    ({ Page, button, done, maybe, no }) => {
+      const press = async (): Promise<void> => {
+        fireEvent.click(screen.getByTestId(button));
+        await settle();
+      };
+      /** The page, its order sent and the connection lost before an answer. */
+      async function lostOrder(
+        answers: ((intent: Record<string, unknown>) => IServerMessage)[],
+      ) {
+        mockCampaign = campaignOf('host');
+        const host = createFakeHostTransport(MATCH_ID, (intent) =>
+          host.sent.length > 1 ? answers[host.sent.length - 2](intent) : null,
+        );
+        registerCampaignSyncTransport(host.transport);
+        render(<Page />);
+        await press();
+        await act(async () => host.drop());
+        return host;
+      }
+
+      it('says that it may have been carried out, not that it was refused', async () => {
+        await lostOrder([]);
+
+        expect(screen.getByText(maybe)).toBeInTheDocument();
+        expect(screen.queryByText(no)).not.toBeInTheDocument();
+        expect(refreshSpy).not.toHaveBeenCalled();
+        expect(screen.getByTestId(button)).toBeEnabled();
+      });
+
+      it('sends the same intent when pressed again, and the ack alone answers it', async () => {
+        const { sent, listening } = await lostOrder([
+          ({ intentId }) => intentAck(MATCH_ID, intentId),
+        ]);
+        await press();
+
+        expect(sent).toHaveLength(2);
+        expect(sent[1]).toEqual(sent[0]);
+        expect(refreshSpy).toHaveBeenCalledTimes(1);
+        expect(screen.queryByTestId('command-error')).not.toBeInTheDocument();
+        expect(listening()).toBe(0);
+      });
+
+      it('stays uncertain when the repeat is turned away unread', async () => {
+        const { sent } = await lostOrder([
+          (intent) =>
+            ({
+              ...refusalAnswer('campaign-paused-gm-absent')(intent),
+              code: 'MATCH_PAUSED',
+            }) as IServerMessage,
+          refusalAnswer('session-closed'),
+          refusalAnswer('offer-expired'),
+          done,
+        ]);
+        await press();
+        expect(screen.getByText(maybe)).toBeInTheDocument();
+        await press();
+        expect(screen.getByText(maybe)).toBeInTheDocument();
+        // This one the server gives only after it found no earlier commit.
+        await press();
+        expect(screen.getByTestId('command-error')).toHaveTextContent(
+          /has (already ended|expired)/,
+        );
+        await press();
+
+        const ids = sent.map(({ intentId }) => intentId);
+        expect(new Set(ids.slice(0, 4)).size).toBe(1);
+        expect(ids[4]).not.toBe(ids[0]);
+      });
+
+      it('stays uncertain without a connection to repeat it on', async () => {
+        await lostOrder([]);
+        _resetCampaignSyncTransportsForTest();
+        await press();
+
+        expect(screen.getByText(maybe)).toBeInTheDocument();
+      });
+    },
+  );
 
   describe('guest', () => {
     it('disables Accept and Decline with the guest reason', () => {

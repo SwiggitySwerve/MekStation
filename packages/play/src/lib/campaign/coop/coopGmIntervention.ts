@@ -16,7 +16,11 @@ import type {
 
 import { SourceIntentPrefix } from '@/types/campaign/SourceIntentIds';
 
-import { sendCoopHostIntent } from './coopHostIntent';
+import { sendCoopHostIntent, type CoopHostAnswer } from './coopHostIntent';
+
+/** What the GM is told when nobody knows whether the correction was applied. */
+export const GM_CORRECTION_UNCONFIRMED =
+  "The co-op host's answer did not arrive, so this correction may already be applied. Check the balance once you are connected. If it has not changed, approve the same correction again. It will not be applied twice.";
 
 /**
  * The ApplyGmIntervention intent for a GM ledger approval of `campaign`, or
@@ -62,19 +66,23 @@ export function gmFundsInterventionIntent(
 }
 
 /**
- * Send `intent` to the live host. It settles on the FundsChanged with the
- * intent's delta and summary, because that event carries no intent id.
+ * Send `intent` to the live host. Only the host's ack accepts it: a
+ * FundsChanged with its delta and summary names no intent, and an equal
+ * correction makes the same one. Two approvals of one correction are the same
+ * order only while the first has no answer and has not shown in the ledger.
  */
 export function sendCoopGmIntervention(
   campaign: ICampaign,
   intent: ICampaignApplyGmInterventionIntent,
-): Promise<string | null> {
-  return sendCoopHostIntent(
-    campaign,
+): Promise<CoopHostAnswer> {
+  const { deltaCBills, summary } = intent.payload;
+  return sendCoopHostIntent(campaign, {
+    key: `${deltaCBills} ${summary}`,
     intent,
-    (event) =>
+    canRecur: true,
+    isDoneBy: (event) =>
       event.type === 'FundsChanged' &&
-      event.payload.delta === intent.payload.deltaCBills &&
-      event.payload.reason === intent.payload.summary,
-  );
+      event.payload.delta === deltaCBills &&
+      event.payload.reason === summary,
+  });
 }

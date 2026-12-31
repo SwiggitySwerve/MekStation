@@ -5,8 +5,8 @@
  * mocked to hand it one campaign and a store whose updateCampaign is a spy.
  * The co-op host transport is a fake registered in the real transport
  * registry: it records every host intent and answers the way the live host
- * does (a FundsChanged event of the campaign, or an Error frame carrying the
- * intent's id).
+ * does (a FundsChanged event of the campaign and an ack of the intent, or an
+ * Error frame carrying the intent's id).
  *
  * - (R4) a funds approval on a co-op host sends ApplyGmIntervention with the
  *   correction's signed C-bill delta and public summary instead of writing
@@ -47,7 +47,10 @@ import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore
 import { createCampaign } from '@/types/campaign/Campaign';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
-import { createFakeHostTransport } from './coopCampaign.test-support';
+import {
+  createFakeHostTransport,
+  intentAck,
+} from './coopCampaign.test-support';
 
 const CAMPAIGN_ID = 'campaign-u92-ledger';
 const MATCH_ID = 'match-u92-ledger';
@@ -94,11 +97,16 @@ function campaignOf(mode: 'host' | 'guest' | 'solo'): ICampaign {
 
 /** A host transport for MATCH_ID and the intents it is sent. */
 const fakeHostTransport = (
-  answer: (intent: Record<string, unknown>) => IServerMessage,
+  answer: Parameters<typeof createFakeHostTransport>[1],
 ) => createFakeHostTransport(MATCH_ID, answer);
 
-const answerFunds = (intent: Record<string, unknown>): IServerMessage =>
+const fundsChanged = (intent: Record<string, unknown>): IServerMessage =>
   fundsChangedAnswer(intent, { campaignId: CAMPAIGN_ID, matchId: MATCH_ID });
+
+const answerFunds = (intent: Record<string, unknown>): IServerMessage[] => [
+  fundsChanged(intent),
+  intentAck(MATCH_ID, intent.intentId),
+];
 
 /** Generates the charge reversal preview and approves it. */
 async function approveReversal(): Promise<void> {
@@ -293,6 +301,69 @@ describe('GM ledger page approve on a co-op host (U92)', () => {
     );
     expect(mockUpdateCampaign).not.toHaveBeenCalled();
     expect(refreshSpy).not.toHaveBeenCalled();
+  });
+
+  it('(lost answer) a correction without an answer is not called refused, and approving it again repeats it', async () => {
+    mockCampaign = campaignOf('host');
+    const host = fakeHostTransport((intent) =>
+      host.sent.length === 1 ? null : intentAck(MATCH_ID, intent.intentId),
+    );
+    registerCampaignSyncTransport(host.transport);
+    render(<GmLedgerPage />);
+    await approveReversal();
+    await act(async () => host.drop());
+
+    expect(document.body.textContent).toContain(
+      'this correction may already be applied',
+    );
+    expect(
+      screen.getByTestId('gm-ledger-approval-status').textContent,
+    ).not.toContain('Not applied');
+    expect(mockToast).not.toHaveBeenCalled();
+    expect(refreshSpy).not.toHaveBeenCalled();
+
+    await approveReversal();
+    expect(host.sent).toHaveLength(2);
+    expect(host.sent[1]).toEqual(host.sent[0]);
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
+
+    // Answered, so the next approval is a correction of its own.
+    await approveReversal();
+    expect(host.sent[2]?.intentId).not.toBe(host.sent[0]?.intentId);
+  });
+
+  it('(lost answer) a correction seen in the ledger after the loss is not repeated', async () => {
+    mockCampaign = campaignOf('host');
+    const host = fakeHostTransport(() => null);
+    registerCampaignSyncTransport(host.transport);
+    render(<GmLedgerPage />);
+    await approveReversal();
+    await act(async () => host.drop());
+    await act(async () => host.frame(fundsChanged(host.sent[0]!)));
+    expect(host.listening()).toBe(0);
+
+    await approveReversal();
+    expect(host.sent[1]?.intentId).not.toBe(host.sent[0]?.intentId);
+  });
+
+  it("(other command) an equal correction's event does not answer this one", async () => {
+    mockCampaign = campaignOf('host');
+    const host = fakeHostTransport(fundsChanged);
+    registerCampaignSyncTransport(host.transport);
+    render(<GmLedgerPage />);
+    await approveReversal();
+    expect(refreshSpy).not.toHaveBeenCalled();
+
+    await act(async () =>
+      host.frame({
+        ...intentAck(MATCH_ID, host.sent[0]?.intentId),
+        kind: 'Error',
+        code: 'INVALID_INTENT',
+        reason: 'insufficient-funds',
+      } as IServerMessage),
+    );
+    expect(refreshSpy).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledTimes(1);
   });
 
   it('(guest route) a guest balance takes the FundsChanged; the player ledger route lists no row for it', () => {

@@ -509,7 +509,7 @@ describe('a roster change the host has not saved', () => {
     await openPage();
     assign();
     await act(async () => {
-      const refusal = await sendCoopGmIntervention(campaign(), {
+      const answered = await sendCoopGmIntervention(campaign(), {
         kind: 'ApplyGmIntervention',
         campaignId: CAMPAIGN_ID,
         intentId: 'correction',
@@ -519,7 +519,7 @@ describe('a roster change the host has not saved', () => {
           summary: 'Correction',
         },
       });
-      expect(refusal).toBeNull();
+      expect(answered).toEqual({ kind: 'accepted' });
       // As the ledger, hiring and contract pages do.
       await persistence().refreshAfterCommittedCommand({
         kind: 'committed',

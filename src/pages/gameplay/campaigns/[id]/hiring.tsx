@@ -4,7 +4,7 @@ import { HiringPanel } from '@/components/campaign/command/HiringPanel';
 import { Notice } from '@/components/ui';
 import { selectPersonnelMarket } from '@/lib/campaign/campaignCommandSelectors';
 import {
-  coopHireRefusalMessage,
+  coopHireProblem,
   sendCoopHireOffer,
 } from '@/lib/campaign/coop/coopMarketCommands';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
@@ -79,8 +79,8 @@ export default function HiringPage(): React.ReactElement {
   const handleCoopHire = async (offerId: string): Promise<void> => {
     setActionError(null);
     setHiringOfferId(offerId);
-    const refusal = await sendCoopHireOffer(campaign, offerId);
-    if (refusal === null) {
+    const answer = await sendCoopHireOffer(campaign, offerId);
+    if (answer.kind === 'accepted') {
       await useCampaignPersistenceStore
         .getState()
         .refreshAfterCommittedCommand({
@@ -88,7 +88,7 @@ export default function HiringPage(): React.ReactElement {
           state: { campaignId: campaign.id },
         });
     } else {
-      setActionError(coopHireRefusalMessage(refusal));
+      setActionError(coopHireProblem(answer));
     }
     setHiringOfferId(null);
   };

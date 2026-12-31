@@ -7,6 +7,7 @@ import {
 import { toast } from '@/components/shared/Toast';
 import { canUseCampaignGmControls } from '@/lib/campaign/campaignAuthority';
 import {
+  GM_CORRECTION_UNCONFIRMED,
   gmFundsInterventionIntent,
   sendCoopGmIntervention,
 } from '@/lib/campaign/coop/coopGmIntervention';
@@ -65,15 +66,19 @@ export default function GmLedgerPage(): React.ReactElement {
             if (intent) {
               // The host's balance comes from the command, never from a
               // local write of `updates`.
-              refusal = await sendCoopGmIntervention(campaign, intent);
-              if (refusal === null) {
+              const answer = await sendCoopGmIntervention(campaign, intent);
+              if (answer.kind === 'accepted') {
                 await useCampaignPersistenceStore
                   .getState()
                   .refreshAfterCommittedCommand({
                     kind: 'committed',
                     state: { campaignId: campaign.id },
                   });
+              } else if (answer.kind === 'unconfirmed') {
+                // Not a refusal, which the ledger would show as not applied.
+                throw new Error(GM_CORRECTION_UNCONFIRMED);
               } else {
+                refusal = answer.reason;
                 toast({
                   message: `GM correction was not applied by the co-op host: ${refusal}.`,
                   variant: 'error',

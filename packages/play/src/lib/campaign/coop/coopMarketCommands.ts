@@ -16,14 +16,17 @@ import type { IContract } from '@/types/campaign/Mission';
 
 import { hiredPilotId } from '@/lib/campaign/markets/offerLifecycle';
 
-import { NO_LIVE_HOST, sendCoopHostIntent } from './coopHostIntent';
+import {
+  NO_LIVE_HOST,
+  sendCoopHostIntent,
+  type CoopHostAnswer,
+} from './coopHostIntent';
 
 /**
- * One id per press, as the GM ledger's corrections are. A second hire or
- * acceptance of the same offer is refused by the authority
- * (`offer-consumed`), so the id need not dedupe it - and a per-offer id would
- * let a retried press replay a committed command whose event is never
- * broadcast again.
+ * One id per press, as the GM ledger's corrections are. A press that repeats
+ * an order whose answer was lost sends the earlier intent instead
+ * (sendCoopHostIntent), so that the authority answers with what it did. Any
+ * other second hire or acceptance of an offer it refuses (`offer-consumed`).
  */
 function pressIntentId(prefix: string, offerId: string): string {
   return `${prefix}-${offerId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -66,32 +69,32 @@ function acceptContractIntent(
   };
 }
 
-/** A Hire of `offerId`; settles on the PilotHired of its deterministic pilot. */
+/** A Hire of `offerId`; the PilotHired of its deterministic pilot shows it. */
 export function sendCoopHireOffer(
   campaign: ICampaign,
   offerId: string,
-): Promise<string | null> {
+): Promise<CoopHostAnswer> {
   const pilotId = hiredPilotId(offerId);
-  return sendCoopHostIntent(
-    campaign,
-    hireOfferIntent(campaign, offerId),
-    (event) =>
+  return sendCoopHostIntent(campaign, {
+    key: offerId,
+    intent: hireOfferIntent(campaign, offerId),
+    isDoneBy: (event) =>
       event.type === 'PilotHired' && event.payload.pilot.pilotId === pilotId,
-  );
+  });
 }
 
-/** An Accept of `offer`; settles on the ContractAccepted of that contract. */
+/** An Accept of `offer`; the ContractAccepted of that contract shows it. */
 export function sendCoopAcceptContract(
   campaign: ICampaign,
   offer: Pick<IContract, 'id' | 'name' | 'employerId'>,
-): Promise<string | null> {
-  return sendCoopHostIntent(
-    campaign,
-    acceptContractIntent(campaign, offer),
-    (event) =>
+): Promise<CoopHostAnswer> {
+  return sendCoopHostIntent(campaign, {
+    key: offer.id,
+    intent: acceptContractIntent(campaign, offer),
+    isDoneBy: (event) =>
       event.type === 'ContractAccepted' &&
       event.payload.contract.contractId === offer.id,
-  );
+  });
 }
 
 /** Sentences for the refusals both commands can meet. */
@@ -118,18 +121,24 @@ const ACCEPT_REFUSAL_SENTENCES: Readonly<Record<string, string>> = {
   'offer-expired': 'This contract has already ended.',
 };
 
-/** The sentence a refused co-op hire shows. */
-export function coopHireRefusalMessage(refusal: string): string {
+type NotAccepted = Exclude<CoopHostAnswer, { kind: 'accepted' }>;
+
+/** What a co-op hire shows that was refused or not confirmed. */
+export function coopHireProblem(answer: NotAccepted): string {
+  if (answer.kind === 'unconfirmed')
+    return "The co-op host's answer did not arrive, so this recruit may already be hired. If the offer is still listed once you are connected, press Hire again. You will not pay twice.";
   return (
-    HIRE_REFUSAL_SENTENCES[refusal] ??
-    `The co-op host did not hire this recruit: ${refusal}.`
+    HIRE_REFUSAL_SENTENCES[answer.reason] ??
+    `The co-op host did not hire this recruit: ${answer.reason}.`
   );
 }
 
-/** The sentence a refused co-op acceptance shows. */
-export function coopAcceptRefusalMessage(refusal: string): string {
+/** What a co-op acceptance shows that was refused or not confirmed. */
+export function coopAcceptProblem(answer: NotAccepted): string {
+  if (answer.kind === 'unconfirmed')
+    return "The co-op host's answer did not arrive, so this contract may already be accepted. If the offer is still listed once you are connected, press Accept again. It cannot be signed twice.";
   return (
-    ACCEPT_REFUSAL_SENTENCES[refusal] ??
-    `The co-op host did not accept this contract: ${refusal}.`
+    ACCEPT_REFUSAL_SENTENCES[answer.reason] ??
+    `The co-op host did not accept this contract: ${answer.reason}.`
   );
 }

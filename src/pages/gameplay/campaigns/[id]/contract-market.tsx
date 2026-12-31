@@ -16,7 +16,7 @@ import { loadCompanyBattleValues } from '@/lib/campaign/contracts/companyScale';
 import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
 import { contractUnderOptions } from '@/lib/campaign/contracts/contractTerms';
 import {
-  coopAcceptRefusalMessage,
+  coopAcceptProblem,
   sendCoopAcceptContract,
 } from '@/lib/campaign/coop/coopMarketCommands';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
@@ -209,8 +209,8 @@ export default function ContractMarketPage(): React.ReactElement {
     const unsaved = await saveBeforeTrade();
     if (unsaved) return { applied: false, reason: unsaved };
     const answer = await sendCoopAcceptContract(campaign, offer);
-    if (answer !== null)
-      return { applied: false, reason: coopAcceptRefusalMessage(answer) };
+    if (answer.kind !== 'accepted')
+      return { applied: false, reason: coopAcceptProblem(answer) };
     await useCampaignPersistenceStore.getState().refreshAfterCommittedCommand({
       kind: 'committed',
       state: { campaignId: campaign.id },
