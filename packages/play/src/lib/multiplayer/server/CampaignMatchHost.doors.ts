@@ -46,7 +46,10 @@ import { loadStarMap } from '@/lib/starmap/starMap';
 import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
-import type { CampaignCommitOutcome } from './campaignHostBatchCommit';
+import type {
+  CampaignCommitOutcome,
+  ICampaignBatchCommitHost,
+} from './campaignHostBatchCommit';
 
 import { resultOfCommit, throwCommitFailure } from './campaignHostBatchCommit';
 
@@ -67,7 +70,7 @@ export interface ICampaignMatchHostLockedContext {
    * Take over and publish what another writer added to the log. Each door that
    * commits does this before it judges anything by `readState`.
    */
-  readonly catchUp: () => Promise<void>;
+  readonly catchUp: ICampaignBatchCommitHost['catchUp'];
   readonly commitEvents: (
     events: readonly UnsequencedCampaignEvent[],
     identity?: ICampaignIntentCommandIdentity,
@@ -171,7 +174,10 @@ export async function applyHostIntentLocked(
     host.eventStore,
     intent,
   );
-  if (retry) return answered(retry);
+  if (retry) {
+    if (retry.ok) await host.catchUp(retry);
+    return answered(retry);
+  }
   await loadStarMapFor(intent);
   const validation = validateCampaignIntent(
     intent,

@@ -265,6 +265,125 @@ describe('a host that loses a race', () => {
     await expectInStep(first);
   });
 
+  it('distinguishes two identical credits without IDs in the same millisecond', async () => {
+    const first = await writer();
+    const second = await writer();
+    jest
+      .spyOn(Date.prototype, 'toISOString')
+      .mockReturnValue('2026-12-31T12:00:01.000Z');
+    raceOnce(first.store, () => second.host.creditSalvagePool(70));
+
+    expect(await first.host.creditSalvagePool(70)).toMatchObject({
+      ok: false,
+      reason: 'lost-race',
+    });
+    expect(first.host.getState().salvagePool).toBe(70);
+    expect((await first.host.creditSalvagePool(70)).ok).toBe(true);
+    expect(first.host.getState().salvagePool).toBe(140);
+    await expectInStep(first);
+  });
+
+  it.each(['receipt lookup', 'append'])(
+    'adopts a retried order the other writer committed during %s',
+    async (during) => {
+      const first = await writer();
+      const second = await writer();
+      const order = spend(900_000, 'shared-order');
+      const commit = () => second.host.applyHostIntent(order);
+      if (during === 'append') {
+        raceOnce(first.store, commit);
+      } else {
+        const receipt = first.store.getCommandReceipt;
+        jest
+          .spyOn(first.store, 'getCommandReceipt')
+          .mockImplementationOnce(async (...args) => {
+            await commit();
+            return receipt(...args);
+          });
+      }
+
+      expect((await first.host.applyHostIntent(order)).ok).toBe(true);
+      expect(first.host.getState().balance).toBe(100_000);
+      expect(await orders()).toHaveLength(1);
+      await expectInStep(first);
+      expect((await first.host.applyHostIntent(order)).ok).toBe(true);
+      await expectInStep(first);
+    },
+  );
+
+  it.each(['before delivery', 'during append'])(
+    'adopts a duplicate battle result committed %s without a second debit',
+    async (when) => {
+      const first = await writer();
+      const second = await writer();
+      const battle = {
+        campaignId: ID,
+        matchId: 'shared-battle',
+        fundsDelta: -900_000,
+        fundsReason: 'battle',
+        salvageValue: 0,
+        rosterChanges: [],
+      };
+      const commit = () => second.host.commitCombatOutcomeConsequences(battle);
+      if (when === 'before delivery') await commit();
+      else {
+        const append = first.store.appendCombatOutcomeBatch;
+        jest
+          .spyOn(first.store, 'appendCombatOutcomeBatch')
+          .mockImplementationOnce(async (...args) => {
+            await commit();
+            return append(...args);
+          });
+      }
+
+      await expect(
+        first.host.commitCombatOutcomeConsequences(battle),
+      ).resolves.toMatchObject({ kind: 'duplicate' });
+      expect(first.host.getState().balance).toBe(100_000);
+      expect(await orders()).toHaveLength(1);
+      await expectInStep(first);
+      await expect(
+        first.host.commitCombatOutcomeConsequences(battle),
+      ).resolves.toMatchObject({ kind: 'duplicate' });
+      await expectInStep(first);
+    },
+  );
+
+  it('keeps the answer and retries a log that stops before the receipt', async () => {
+    const first = await writer();
+    const second = await writer();
+    const opening = await saved();
+    const battle = {
+      campaignId: ID,
+      matchId: 'unheard-battle',
+      fundsDelta: -900_000,
+      fundsReason: 'battle',
+      salvageValue: 0,
+      rosterChanges: [],
+    };
+    expect(
+      (await second.host.commitCombatOutcomeConsequences(battle)).kind,
+    ).toBe('committed');
+    jest.spyOn(first.store, 'highestSequence').mockResolvedValueOnce(0);
+    jest.spyOn(first.store, 'getEvents').mockResolvedValueOnce(opening);
+    jest.useFakeTimers();
+    try {
+      expect(
+        (await first.host.commitCombatOutcomeConsequences(battle)).kind,
+      ).toBe('duplicate');
+      expect(first.heard).toEqual([]);
+      expect(first.host.getState().balance).toBe(1_000_000);
+      await jest.advanceTimersByTimeAsync(1000);
+      await first.host.whenIdle();
+      expect(first.host.getState().balance).toBe(100_000);
+      await expectInStep(first);
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      jest.useRealTimers();
+      first.host.close();
+    }
+  });
+
   it('refuses a battle debit it lost the race with, and judges it again', async () => {
     const first = await writer();
     const second = await writer();

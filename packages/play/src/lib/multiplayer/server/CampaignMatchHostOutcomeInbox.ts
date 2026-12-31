@@ -53,7 +53,10 @@ export async function commitCampaignOutcomeConsequences(
     host.campaignId,
     commandId,
   );
-  if (accepted) return { kind: 'duplicate', events: [] };
+  if (accepted) {
+    await host.catchUp(accepted);
+    return { kind: 'duplicate', events: [] };
+  }
   // Closing the session prevents a new debit. An existing receipt still
   // answers a retry, including one that waited for the previous result.
   if (host.isClosed()) return { kind: 'rejected', reason: 'session-closed' };
@@ -82,7 +85,10 @@ export async function commitCampaignOutcomeConsequences(
     events: sequenced,
     expectedPostStateDigest: expectedDigest,
   });
-  if (appended.kind === 'duplicate') return { kind: 'duplicate', events: [] };
+  if (appended.kind === 'duplicate') {
+    await host.catchUp(appended.receipt);
+    return { kind: 'duplicate', events: [] };
+  }
   if (appended.kind === 'outcome-version-conflict') return appended;
   if (appended.kind !== 'committed') {
     await host.catchUp().catch(() => undefined);

@@ -22,6 +22,8 @@
 import type {
   CampaignCommandBatchResult,
   ICampaignCommandBatchInput,
+  ICampaignCommandReceipt,
+  ICampaignCombatOutcomeReceipt,
 } from '@/lib/campaign/sync/ICampaignEventStore';
 import type { ICampaignIntentCommandIdentity } from '@/lib/multiplayer/server/campaignIntentIdentity';
 import type { UnsequencedCampaignEvent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
@@ -112,8 +114,12 @@ export interface ICampaignBatchCommitHost {
     state: ICampaignAuthoritativeState,
     sequence: number,
   ) => void;
-  /** Take over and publish what another writer added to the log. */
-  readonly catchUp: () => Promise<void>;
+  /** A receipt proves the log reaches at least that order, even if a read is short. */
+  readonly catchUp: (
+    receipt?:
+      | Pick<ICampaignCommandReceipt, 'events'>
+      | Pick<ICampaignCombatOutcomeReceipt, 'lastStreamRevision'>,
+  ) => Promise<void>;
   /** Replay the durable log after a divergence. */
   readonly rebuildState: () => Promise<ICampaignAuthoritativeState>;
   /** Record that a divergence happened; diagnostic, never cleared. */
@@ -204,6 +210,7 @@ export async function commitCampaignEventBatch(
   // took the position took the id too, and its events are no answer to this.
   if (identity !== undefined) {
     if (result.kind === 'duplicate-command') {
+      await host.catchUp(result.receipt);
       return { kind: 'committed', events: result.receipt.events };
     }
     if (result.kind === 'command-identity-conflict') {

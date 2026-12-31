@@ -103,6 +103,8 @@ export type CampaignEventSubscriber = (event: ICampaignEvent) => void;
 interface IUnheardEvents {
   /** The sequence of the first one. */
   readonly from: number;
+  /** A receipt already witnessed this many events, even if a later read is short. */
+  readonly minimum?: number;
   /** The save returned, so whoever ran it has verified them. */
   readonly verified: boolean;
   /** Retries the host has started by itself. */
@@ -314,19 +316,35 @@ export class CampaignMatchHost {
   /**
    * Take over what another writer added to the log since this state, and
    * publish it once proved. Costs one read of the head when nothing was added.
-   * A throw leaves the state stale. Only under the lock.
+   * A receipt already answers the caller. A short read must still be retried,
+   * but cannot turn that answer into a refusal. Only under the lock.
    */
-  private catchUp = async (): Promise<void> => {
-    if ((await this.log.nextSequence()) === this.stateSequence || this.closed)
+  private catchUp: ICampaignBatchCommitHost['catchUp'] = async (receipt) => {
+    if (this.closed) return;
+    const minimum =
+      receipt &&
+      ('events' in receipt
+        ? (receipt.events.at(-1)?.sequence ?? -1) + 1
+        : receipt.lastStreamRevision);
+    if (minimum !== undefined) {
+      if (minimum <= this.stateSequence) return;
+    } else if (
+      (await this.log.nextSequence()) === this.stateSequence ||
+      this.closed
+    ) {
       return;
+    }
     this.stateIsStale = true;
     this.unheard ??= {
       from: this.stateSequence,
+      minimum,
       verified: false,
       retries: 0,
       mismatches: 0,
     };
-    await this.rereadState();
+    // rereadState arms the retry and keeps new commands behind it on failure.
+    if (receipt) await this.rereadState().catch(() => undefined);
+    else await this.rereadState();
   };
 
   /**
@@ -368,12 +386,13 @@ export class CampaignMatchHost {
    */
   private async readUnheard({
     from,
+    minimum = from,
     verified,
   }: IUnheardEvents): Promise<ILogRead> {
     const head = await this.log.nextSequence();
     const log = await this.log.getCampaignEvents(0);
     if (
-      log.length < Math.max(from, head) ||
+      log.length < Math.max(from, head, minimum) ||
       log.some((event, sequence) => event.sequence !== sequence)
     ) {
       throw new Error('The campaign log was not read back whole');
@@ -612,7 +631,13 @@ export class CampaignMatchHost {
       throw new Error('committedAnswer reached without the lock held');
     }
     if (this.stateIsStale && !this.closed) await this.rereadState();
-    return replayCommittedIntent(this.campaignId, this.eventStore, intent);
+    const answer = await replayCommittedIntent(
+      this.campaignId,
+      this.eventStore,
+      intent,
+    );
+    if (answer?.ok) await this.catchUp(answer);
+    return answer;
   };
 
   /**
