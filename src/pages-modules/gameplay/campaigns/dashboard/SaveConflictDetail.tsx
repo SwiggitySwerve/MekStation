@@ -148,6 +148,8 @@ export function PendingWriteConflictDetail({
 
   // Only the save decision knows whether the two histories disagree.
   const disputed = conflict.conflictingFields.includes('finances.transactions');
+  const ledgerWarning =
+    'This browser and the server have different C-bill records.';
   const balances =
     disputed && local.finances && server.finances
       ? {
@@ -247,11 +249,11 @@ export function PendingWriteConflictDetail({
       description={
         readOnly ? (
           <>
-            {disputed && 'C-bill records differ. '}
+            {disputed && `${ledgerWarning} `}
             {readOnlyNote}
           </>
         ) : disputed ? (
-          'C-bill records differ. Edits stay in this browser.'
+          `${ledgerWarning} Your edits stay here.`
         ) : (
           'Saving is paused. Your edits are only in this browser.'
         )

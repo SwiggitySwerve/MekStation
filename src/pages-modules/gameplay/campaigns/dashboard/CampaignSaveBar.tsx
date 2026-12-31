@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useRef } from 'react';
 
 import {
   CAMPAIGN_SAVE_CARD_ID,
@@ -6,7 +6,7 @@ import {
   saveDetailsLabel,
 } from '@/components/campaign/campaignSaveStatus';
 import { PageStatusLink } from '@/components/common/PageStatusLink';
-import { AppIcon, Button } from '@/components/ui';
+import { AppIcon } from '@/components/ui';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { formatCBills } from '@/types/campaign/Money';
 
@@ -97,7 +97,7 @@ export function CampaignSaveBar({
   );
 }
 
-export function SaveFact({
+function SaveFact({
   label,
   children,
 }: {
@@ -108,73 +108,6 @@ export function SaveFact({
     <div className="grid grid-cols-[116px_minmax(0,1fr)] gap-3 py-0.5 min-[1200px]:grid-cols-[128px_minmax(0,1fr)]">
       <dt className="text-text-theme-secondary">{label}</dt>
       <dd className="[overflow-wrap:anywhere]">{children}</dd>
-    </div>
-  );
-}
-
-/** Notes longer than this are cut to three lines, except on a wide screen. */
-const LONG_NOTES = 180;
-
-/** One copy of the campaign: its label and version, then the facts passed in. */
-export function SaveCopy({
-  testId,
-  label,
-  version,
-  name,
-  notes,
-  date,
-  changed,
-}: {
-  testId: string;
-  label: string;
-  version: React.ReactNode;
-  name?: string;
-  notes?: string;
-  date?: string;
-  changed?: string;
-}): React.ReactElement {
-  const labelId = useId();
-  const [fullNotes, setFullNotes] = useState(false);
-  const longNotes = (notes?.length ?? 0) > LONG_NOTES;
-  return (
-    <div data-testid={testId}>
-      <div className="mb-0.5 flex items-baseline justify-between gap-4">
-        <h3 id={labelId} className="font-semibold">
-          {label}
-        </h3>
-        <span className="text-right">{version}</span>
-      </div>
-      <dl>
-        {name !== undefined && <SaveFact label="Name">{name}</SaveFact>}
-        {notes && (
-          <div className="py-0.5">
-            <dt className="text-text-theme-secondary">Notes</dt>
-            <dd
-              className={
-                longNotes && !fullNotes
-                  ? 'line-clamp-3 min-[1200px]:line-clamp-none'
-                  : undefined
-              }
-            >
-              {notes}
-            </dd>
-            {longNotes && (
-              <dd className="mt-1 min-[1200px]:hidden">
-                <Button
-                  type="button"
-                  aria-expanded={fullNotes}
-                  aria-describedby={labelId}
-                  onClick={() => setFullNotes(!fullNotes)}
-                >
-                  {fullNotes ? 'Show Less' : 'Show Full Notes'}
-                </Button>
-              </dd>
-            )}
-          </div>
-        )}
-        {date && <SaveFact label="Campaign Date">{date}</SaveFact>}
-        {changed && <SaveFact label="Last Changed">{changed}</SaveFact>}
-      </dl>
     </div>
   );
 }

@@ -1067,7 +1067,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
       screen.getByRole('heading', { name: 'Saving Paused' }),
     ).toHaveAttribute('id', 'campaign-save-status');
     expect(screen.getByRole('status')).toHaveTextContent(
-      'C-bill records differ. Edits stay in this browser.',
+      'This browser and the server have different C-bill records. Your edits stay here.',
     );
     expect(detail).not.toHaveTextContent(/moved on|nothing was sent|payment/i);
     const table = within(
@@ -1130,7 +1130,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     });
     render(<CampaignSaveStatusCard />);
     expect(screen.getByRole('status')).toHaveTextContent(
-      /C-bill records differ/i,
+      /browser and the server have different C-bill records/i,
     );
     const table = within(
       screen.getByRole('table', { name: 'C-bill records by save' }),
