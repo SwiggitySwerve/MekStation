@@ -27,6 +27,7 @@ import { rosterCopyLag, type RosterCopyLag } from './storedRosterCopy';
 export interface IPersistedCampaign extends IPersistedActivity {
   readonly campaign?: {
     readonly id: string;
+    readonly name?: string;
     readonly rootForceId: string;
     readonly coopSession?: { readonly mode: string; readonly matchId?: string };
   } | null;

@@ -30,6 +30,7 @@ import {
 } from './campaignBattleOutcomeState';
 import { tradeBeforeSave } from './campaignTradeConfirmation';
 import { CAMPAIGN_LEFT, whileOpen } from './campaignVisit';
+import { keepUnsavedCopiesBefore } from './campaignWindowCopies';
 import {
   CAMPAIGN_BLOCKED,
   hasUnsettledCampaignPersistence,
@@ -171,6 +172,7 @@ function resetPersistenceForCreatedCampaign(campaignId: string): void {
       'Your current campaign is still saving. Try again in a moment.',
     );
   }
+  keepUnsavedCopiesBefore(campaignId);
   useCampaignPersistenceStore.getState().reset();
   useCampaignPersistenceStore.getState().initializeCreatedCampaign(campaignId);
 }

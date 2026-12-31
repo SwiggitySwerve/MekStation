@@ -37,6 +37,7 @@ import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreN
 import { changedStateStorage } from '@/stores/utils/changedStateStorage';
 import {
   clientSafeStorage,
+  isStorageFull,
   writeIfRoom,
 } from '@/stores/utils/clientSafeStorage';
 import { lifecycleAwareStorage } from '@/stores/utils/lifecycleAwareStorage';
@@ -47,6 +48,7 @@ import {
   restoreActivity,
   type IPersistedActivity,
 } from './campaignActivityEntries';
+import { unsavedCopyStays } from './campaignStorageFull';
 import {
   type IPersistedCampaign,
   isUnsaved,
@@ -215,13 +217,22 @@ let heldRoster: string | null = null;
 const unsavedKey = (campaignId: string): string =>
   `${UNSAVED_COPY_PREFIX}${campaignId}`;
 
-/** Puts a copy aside; false when the storage takes nothing more. */
-function putAside(campaignId: string, copy: IUnsavedCopy): boolean {
+/** A switch can still be refused. An ordinary edit has already happened. */
+function putAside(
+  campaignId: string,
+  copy: IUnsavedCopy,
+  required = false,
+): boolean {
   try {
     write(unsavedKey(campaignId), copy);
     return true;
   } catch (error) {
-    // Storage is full: the write that follows matters more than the old copy.
+    if (required) {
+      if (!isStorageFull(error)) throw error;
+      const name = parseCopy<StorageValue<IPersistedCampaign>>(copy.campaign)
+        ?.state.campaign?.name;
+      throw new Error(unsavedCopyStays(name), { cause: error });
+    }
     logger.warn('An unsaved campaign copy could not be kept', error);
     return false;
   }
@@ -402,6 +413,7 @@ const hasOtherEdits = (
 function keepOtherEdits(
   writer: IWriter & { readonly campaignId: string },
   replaces: 'any' | 'own' | 'none',
+  required = false,
 ): boolean {
   const kept = read<IUnsavedCopy>(unsavedKey(writer.campaignId));
   if (
@@ -416,7 +428,13 @@ function keepOtherEdits(
     | null;
   if (campaign === null) return true;
   const roster = storedRoster(writer);
-  if (!putAside(writer.campaignId, { window: writer.window, campaign, roster }))
+  if (
+    !putAside(
+      writer.campaignId,
+      { window: writer.window, campaign, roster },
+      required,
+    )
+  )
     return false;
   write(WRITER_KEY, { ...writer, unsaved: false });
   return true;
@@ -488,13 +506,14 @@ function keepUnsavedCopies(
   nextCampaignId: string | null,
   writer = read<IWriter>(WRITER_KEY),
   next?: IPersistedCampaign,
+  required = false,
 ): boolean {
   keepEarlierTrade(nextCampaignId, writer);
   const left = held?.value.state.campaign?.id;
   if (held && left && left !== nextCampaignId) {
     const { window } = held;
     const value = { ...held.value, state: leftCopy(held.value.state) };
-    held = null;
+    if (!required) held = null;
     // A later writer may already have left this campaign too. Its copy
     // wins over an older window's memory.
     const current = writer?.campaignId === left && isOwn(writer);
@@ -502,11 +521,15 @@ function keepUnsavedCopies(
       isUnsaved(value.state) &&
       (current || clientSafeStorage.getItem(unsavedKey(left)) === null)
     )
-      putAside(left, {
-        window,
-        campaign: JSON.stringify(value),
-        roster: heldRoster,
-      });
+      putAside(
+        left,
+        {
+          window,
+          campaign: JSON.stringify(value),
+          roster: heldRoster,
+        },
+        required,
+      );
   }
   if (!hasOtherEdits(writer)) return true;
   const part =
@@ -515,7 +538,13 @@ function keepUnsavedCopies(
       : 'edits';
   // This page's own copy under a trade is obsolete once the server has both.
   const replaces = { edits: 'any', trade: 'none', nothing: 'own' } as const;
-  return keepOtherEdits(writer, replaces[part]) || part === 'edits';
+  return keepOtherEdits(writer, replaces[part], required) || part === 'edits';
+}
+
+/** Keep the only copy before a create or load can replace it. A failure
+ * leaves this page's campaign and roster in place for the player to save. */
+export function keepUnsavedCopiesBefore(nextCampaignId: string): void {
+  keepUnsavedCopies(nextCampaignId, undefined, undefined, true);
 }
 
 /** Notes this window as the writer of the campaign it just stored. */

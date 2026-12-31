@@ -150,6 +150,7 @@ import {
   noteEditsRefused,
   noteEditsSaved,
   reopenedHostTrade,
+  keepUnsavedCopiesBefore,
   restoreUnsavedCopy,
   startedWithForeignRoster,
 } from './campaignWindowCopies';
@@ -2140,6 +2141,17 @@ class FailedLoad extends Error {
   }
 }
 
+/**
+ * A page that has not read the campaign in the browser cannot have saved its
+ * edits, or told the player about them. `id` is not opened when they would be
+ * lost.
+ */
+function keepUnreadCopy(get: PersistenceGet, id: string): void {
+  const live = readLiveCampaign();
+  if (!live || (live.id !== id && live.id !== get().campaignId))
+    keepUnsavedCopiesBefore(id);
+}
+
 /** Puts the copy kept aside for `id`, if there is one, back on the page. */
 function openUnsavedCopy(id: string, record?: SerializedCampaign): void {
   if (record)
@@ -2228,6 +2240,7 @@ async function runLoad(
       return false;
     }
     if (response.status === 404) {
+      keepUnreadCopy(get, id);
       if (readLiveCampaign()?.id !== id) openUnsavedCopy(id);
       // Not every missing record is an error. A campaign the browser
       // rehydrated from storage that this server has never held is a
@@ -2283,6 +2296,7 @@ async function runLoad(
     noteCampaignDamage(id, response);
     // Before anything is replaced: a record that cannot be read opens nothing.
     const serverCampaign = deserializeCampaignRecord(migrated);
+    keepUnreadCopy(get, id);
     // Unsaved edits of this campaign that another window, or this one when
     // it opened another campaign, wrote over in browser storage.
     if (!guard && !refresh && readPendingWrite()?.campaignId !== id)
