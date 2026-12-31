@@ -1654,8 +1654,10 @@ async function handleCampaignParticipation({
   });
   if (!chosen.ok)
     send(socket, errorFrame(matchId, 'INVALID_INTENT', chosen.reason));
-  // Only the host's own frame says anything about their choices.
+  // Only the host's own frame says anything about their choices, and one that
+  // was refused says nothing.
   const choicesChanged =
+    chosen.ok &&
     verifiedPlayerId === entry.hostPlayerId &&
     (envelope.forPlayerId ?? verifiedPlayerId) === verifiedPlayerId &&
     entry.setHostChoices(missionId, envelope);

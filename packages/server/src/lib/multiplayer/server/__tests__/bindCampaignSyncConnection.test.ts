@@ -2509,6 +2509,103 @@ describe('bindCampaignSyncConnection', () => {
         });
       });
 
+      describe('the ground the host sends with their own pick', () => {
+        const GROUND = 'Heavy Woods';
+        /** Picks for themselves: the headquarters, or a force. */
+        const choose = (
+          { host }: World,
+          participation: Record<string, unknown> = { choice: 'command-hq' },
+        ) =>
+          host.inbound({
+            kind: 'CampaignParticipation',
+            matchId: 'match-campaign',
+            ts: nowIso(),
+            playerId: 'pid_host',
+            ground: GROUND,
+            participation: { missionId: 'mission-alpha', ...participation },
+          });
+        const groundOf = ({ entry }: World) =>
+          entry.getHostChoices('mission-alpha').ground;
+        const heard = ({ guest }: World) =>
+          guest.sent.flatMap((frame) =>
+            frame.kind === 'CampaignParticipation' && frame.role === 'host'
+              ? [frame.ground]
+              : [],
+          );
+
+        /** The host stands at the headquarters, with nothing said of ground. */
+        async function standing(): Promise<World> {
+          const world = await seated('host command');
+          world.host.inbound({
+            kind: 'CampaignParticipation',
+            matchId: 'match-campaign',
+            ts: nowIso(),
+            playerId: 'pid_host',
+            participation: { missionId: 'mission-alpha', choice: 'command-hq' },
+          });
+          await flushAsyncHandlers();
+          world.guest.sent.length = 0;
+          world.host.sent.length = 0;
+          return world;
+        }
+
+        it('is dropped with a pick refused because their seat is gone', async () => {
+          const world = await standing();
+          const { host, membership } = world;
+          await behind(
+            world,
+            () => choose(world),
+            () =>
+              membership.revoke({
+                participantId: 'pid_host',
+                revokedAt: nowIso(),
+              }),
+          );
+
+          expect(sawError(host, 'INVALID_INTENT', 'not-a-participant')).toBe(
+            true,
+          );
+          expect(groundOf(world)).toBeUndefined();
+          expect(heard(world)).toEqual([]);
+        });
+
+        it('is dropped with a pick refused for its force, and kept with a good one', async () => {
+          const world = await standing();
+          choose(world, { choice: 'deploy', forceId: 'force-of-nobody' });
+          await flushAsyncHandlers();
+
+          expect(sawError(world.host, 'INVALID_INTENT', 'foreign-force')).toBe(
+            true,
+          );
+          expect(groundOf(world)).toBeUndefined();
+          expect(heard(world)).toEqual([]);
+
+          choose(world, { choice: 'deploy', forceId: 'force-host' });
+          await flushAsyncHandlers();
+          expect(groundOf(world)).toBe(GROUND);
+          expect(heard(world)).toEqual([GROUND]);
+        });
+
+        it.each([
+          ['their pick stays the same', () => undefined],
+          ['they have gone meanwhile', ({ host }: World) => host.close()],
+        ])('reaches the players though %s', async (_when, first) => {
+          const world = await standing();
+          const { entry } = world;
+          const log = entry.host.getEventLog();
+          const before = await log.getCampaignEvents(0);
+          await behind(
+            world,
+            () => choose(world),
+            () => first(world),
+          );
+
+          expect(groundOf(world)).toBe(GROUND);
+          expect(heard(world)).toEqual([GROUND]);
+          expect(await log.getCampaignEvents(0)).toEqual(before);
+        });
+      });
+
       it.each(['AdvanceDay', 'SpendFunds'] as const)(
         'leaves a %s vetoed while its approval waited vetoed',
         async (kind) => {

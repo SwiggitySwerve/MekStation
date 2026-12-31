@@ -16,11 +16,7 @@ import {
 } from '@/lib/campaign/persistence/campaignDelivery';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { readCampaign } from '@/services/campaignPersistence/CampaignReads';
-import {
-  activeCampaignSessionMembership,
-  isRevokedCampaignSessionParticipant,
-  listActiveCampaignSessionParticipants,
-} from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import { hostMayWrite } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import {
   readCampaignWrite,
   spendCampaignWrites,
@@ -56,16 +52,7 @@ export function stillCampaignWriter(
     findSoloWorkspace(getSQLiteService().getDatabase(), id)
   )
     return false;
-  if (!live) return true;
-  const key = [id, live.matchId, live.hostPlayerId] as const;
-  const seat = activeCampaignSessionMembership(...key);
-  if (seat) return seat.seat === 'gm';
-  // A host can register before the first seat is bound. Never treat a
-  // revocation or an existing session's missing GM as a new registration.
-  return (
-    !isRevokedCampaignSessionParticipant(...key) &&
-    listActiveCampaignSessionParticipants(id, live.matchId).length === 0
-  );
+  return !live || hostMayWrite(live);
 }
 
 type SettlementResult =

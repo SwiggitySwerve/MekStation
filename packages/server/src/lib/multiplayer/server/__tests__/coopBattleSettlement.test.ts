@@ -39,7 +39,10 @@ import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignAr
 import correctionHandler from '@/pages/api/campaigns/[id]/battle-corrections';
 import launchAuthority from '@/pages/api/campaigns/[id]/launch-authority';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
-import { bindCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import {
+  bindCampaignSessionParticipant,
+  revokeCampaignSessionParticipant,
+} from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
@@ -670,6 +673,97 @@ describe('the game master corrects a counted battle', () => {
       body: { error: expect.stringContaining('still being fought') },
     });
     expect(record()).toEqual(fighting);
+  });
+
+  describe('while the seat of the game master', () => {
+    const forgetSeat = (playerId: string) =>
+      getSQLiteService()
+        .getDatabase()
+        .prepare(
+          `DELETE FROM campaign_session_participant WHERE participant_id = ?`,
+        )
+        .run(playerId);
+    const revoke = () =>
+      revokeCampaignSessionParticipant({
+        campaignId: fixture.entry.campaignId,
+        sessionId: fixture.entry.matchId,
+        participantId: fixture.host.playerId,
+        revokedAt: nowIso(),
+      });
+    const correct = async (version: number) =>
+      call('POST', request(missionMatch, version, { winner: GameSide.Player }));
+    /** The correction waits for the lock while `first` runs under it. */
+    async function correctBehind(first: () => unknown) {
+      const { host } = fixture.entry;
+      const { version } = await list();
+      const asked = jest.spyOn(host, 'adoptSavedCheckpoint');
+      let release = (): void => undefined;
+      const held = host.runBatchExclusive(async () => {
+        await new Promise<void>((resolve) => (release = resolve));
+        first();
+      });
+      const answer = correct(version);
+      while (asked.mock.calls.length === 0)
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      release();
+      await held;
+      return answer;
+    }
+    const saved = async () => [
+      record(),
+      await fixture.entry.host.getEventLog().getCampaignEvents(0),
+    ];
+    const REFUSED = {
+      status: 403,
+      body: { error: 'Only the game master can correct a battle.' },
+    };
+
+    beforeEach(finish);
+
+    it('is gone, refuses it and does not list the battles', async () => {
+      const { version } = await list();
+      const before = await saved();
+      revoke();
+
+      expect(await correct(version)).toEqual(REFUSED);
+      expect(await call('GET')).toEqual(REFUSED);
+      // Nor is a game master without players a new one.
+      forgetSeat(fixture.guest.playerId);
+      expect(await correct(version)).toEqual(REFUSED);
+      expect(await saved()).toEqual(before);
+    });
+
+    it('goes while it waits, refuses it', async () => {
+      const before = await saved();
+
+      expect(await correctBehind(revoke)).toEqual({
+        status: 422,
+        body: { error: 'The co-op session has changed. Load the page again.' },
+      });
+      expect(await saved()).toEqual(before);
+    });
+
+    it('stands, takes one that waited, once', async () => {
+      expect(await correctBehind(() => undefined)).toMatchObject({
+        status: 200,
+      });
+      const { body } = record();
+      expect(body.processedBattleIds).toEqual([missionMatch]);
+      expect(body.battleCorrections).toHaveLength(1);
+      expect(body.recentlyAppliedOutcomes?.[0].report.winner).toBe(
+        GameSide.Player,
+      );
+    });
+
+    it('was never given: takes it only from a host who has no players yet', async () => {
+      const { version } = await list();
+      forgetSeat(fixture.host.playerId);
+      expect(await correct(version)).toEqual(REFUSED);
+
+      forgetSeat(fixture.guest.playerId);
+      expect(await correct(version)).toMatchObject({ status: 200 });
+      expect(record().body.battleCorrections).toHaveLength(1);
+    });
   });
 
   it('takes back the salvage of a lost battle that ended at the same moment', async () => {
