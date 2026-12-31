@@ -10,14 +10,17 @@ export interface ICompareFact {
   label: string;
   browser?: string;
   server?: string;
-  /** The save that this fact makes the newer one. */
-  newer?: CopyKey;
 }
+
+const NOTHING_OPENED: { notes: string; texts: readonly string[] } = {
+  notes: '',
+  texts: [],
+};
 
 /**
  * The two copies side by side, then what they share. The browser owns whether
- * the comparison is open. This component owns whether the notes are in full:
- * closing the comparison, or a change to either note, makes them short again.
+ * the comparison is open. This component owns which texts of the notes are in
+ * full: closing the comparison, or a change to either note, makes all short.
  */
 export function SaveComparison({
   readOnly,
@@ -36,9 +39,10 @@ export function SaveComparison({
   facts: ICompareFact[];
   same: { label: string; value: React.ReactNode }[];
 }): React.ReactElement {
-  // The notes that were opened, not a flag, so other notes never start open.
-  const [fullNotes, setFullNotes] = useState<string | null>(null);
-  const notesKey = notes && JSON.stringify([notes.browser, notes.server]);
+  const notesKey = notes ? JSON.stringify([notes.browser, notes.server]) : '';
+  // With the notes they belong to, so that other notes never start in full.
+  const [opened, setOpened] = useState(NOTHING_OPENED);
+  const full = opened.notes === notesKey ? opened.texts : [];
   // Both copies use the same row for a fact, even when one copy lacks it.
   // Notes can be the only difference. They still need visible column headings.
   const copies = (facts.length > 0 || versions || notes) && (
@@ -70,15 +74,7 @@ export function SaveComparison({
                     className="min-w-0"
                     style={{ gridRow: index + 1 }}
                   >
-                    <dt className="text-text-theme-secondary">
-                      {fact.label}
-                      {fact.newer === copy && (
-                        <span className="text-text-theme-primary">
-                          {' '}
-                          (Newer)
-                        </span>
-                      )}
-                    </dt>
+                    <dt className="text-text-theme-secondary">{fact.label}</dt>
                     <dd>{value}</dd>
                   </div>
                 );
@@ -94,20 +90,32 @@ export function SaveComparison({
       {copies}
       {notes && (
         <SaveNotesComparison
-          {...notes}
-          full={fullNotes === notesKey}
-          onToggle={() =>
-            setFullNotes((open) => (open === notesKey ? null : notesKey!))
+          notes={notes}
+          full={full}
+          onToggle={(text) =>
+            setOpened({
+              notes: notesKey,
+              texts: full.includes(text)
+                ? full.filter((other) => other !== text)
+                : [...full, text],
+            })
           }
         />
       )}
       {same.length > 0 && (
         <div className="flex flex-wrap gap-x-6">
-          <h3 className="font-semibold">Same in Both Saves</h3>
+          <h3 className="font-semibold max-[640px]:w-full">
+            Same in Both Saves
+          </h3>
           <dl className="contents">
             {same.map(({ label, value }) => (
-              <div key={label} className="flex flex-wrap gap-x-2">
-                <dt className="text-text-theme-secondary">{label}</dt>
+              <div
+                key={label}
+                className="flex flex-wrap gap-x-2 max-[640px]:w-full"
+              >
+                <dt className="text-text-theme-secondary max-[640px]:min-w-28">
+                  {label}
+                </dt>
                 <dd>{value}</dd>
               </div>
             ))}
@@ -123,7 +131,7 @@ export function SaveComparison({
       // The focus ring gets room on every side; the text stays on the page edge.
       className="col-span-full min-w-0 [&>div]:pt-3 [&>summary]:-mx-2 [&>summary]:mt-1 [&>summary]:w-fit [&>summary]:px-2"
       onOpenChange={(open) => {
-        if (!open) setFullNotes(null);
+        if (!open) setOpened(NOTHING_OPENED);
       }}
       title={
         <span className="flex flex-wrap items-center gap-x-3 font-semibold">
@@ -131,16 +139,11 @@ export function SaveComparison({
             <span className="text-text-theme-primary">
               {notes && <span>Notes Differ</span>}
               {notes && newer && ' · '}
-              {newer && (
-                <span>
-                  {newer === 'browser'
-                    ? 'Last Changed in This Browser'
-                    : 'Last Changed on the Server'}
-                </span>
-              )}
+              {newer === 'browser' && 'This Browser Changed Last'}
+              {newer === 'server' && 'Server Save Changed Last'}
             </span>
           )}
-          <span>Compare Save Details</span>
+          <span className="text-sky-400">Compare Save Details</span>
         </span>
       }
     >

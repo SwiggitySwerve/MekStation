@@ -200,7 +200,6 @@ export function PendingWriteConflictDetail({
       label: 'Last Changed',
       browser: localTime,
       server: serverTime,
-      newer,
     });
   if (!sameDate)
     facts.push({ label: 'Campaign Date', browser: here, server: there });

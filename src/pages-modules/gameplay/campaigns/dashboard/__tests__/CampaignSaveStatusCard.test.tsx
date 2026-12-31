@@ -979,21 +979,20 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     render(<CampaignSaveStatusCard />);
     const local = screen.getByTestId('campaign-pending-write-local');
     const remote = screen.getByTestId('campaign-pending-write-server');
-    const newer = /Last Changed \(Newer\)/;
-    const closed = screen.getByText('Compare Save Details').closest('summary');
-    expect(closed).toHaveTextContent('Last Changed on the Server');
-    expect(remote).toHaveTextContent(newer);
-    expect(local).toHaveTextContent('Last Changed');
+    const line = screen.getByText('Compare Save Details').closest('summary');
+    // Said once, for the whole save. The times are there without a verdict.
+    const card = screen.getByTestId('campaign-pending-write-conflict');
+    expect(line).toHaveTextContent('Server Save Changed Last');
+    expect(card.textContent?.match(/changed last|\(newer\)/gi)).toHaveLength(1);
+    for (const copy of [local, remote])
+      expect(copy).toHaveTextContent(/Last Changed\d/);
     expect(screen.queryByText('Same in Both Saves')).toBeNull();
-    expect(local).not.toHaveTextContent(newer);
 
     act(() => changeHere('2026-12-25T13:00:00.000Z'));
-    expect(local).toHaveTextContent(newer);
-    expect(remote).not.toHaveTextContent(newer);
-    expect(closed).toHaveTextContent('Last Changed in This Browser');
+    expect(line).toHaveTextContent('This Browser Changed Last');
 
     act(() => changeHere('2026-12-25T12:00:00.000Z'));
-    expect(closed).not.toHaveTextContent('Last Changed');
+    expect(line).not.toHaveTextContent('Changed Last');
   });
 
   it('says that the server has the battle, and speaks only of results it lacks', () => {
@@ -1468,7 +1467,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
       expect(remote).toHaveTextContent('version 9 · newer');
       expect(factsOf(local)).toEqual([
         ['Name', 'Renamed Here'],
-        ['Last Changed (Newer)', new Date(changedHere).toLocaleString()],
+        ['Last Changed', new Date(changedHere).toLocaleString()],
         ['Campaign Date', dateText(localCampaign.currentDate)],
       ]);
       expect(factsOf(remote)).toEqual([
@@ -1477,8 +1476,8 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
         ['Campaign Date', dateText(server.currentDate)],
       ]);
       expect(factsOf(notesSection())).toEqual([
-        ['This Browser', here || 'None'],
-        ['Server Save', there || 'None'],
+        ['This Browser Notes', here ? expect.stringContaining(here) : 'None'],
+        ['Server Save Notes', there || 'None'],
       ]);
     },
   );
@@ -1490,8 +1489,8 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     render(<CampaignSaveStatusCard />);
     fireEvent.click(screen.getByText('Compare Save Details'));
     expect(factsOf(notesSection())).toEqual([
-      ['This Browser', 'Unsaved deployment notes'],
-      ['Server Save', server.description],
+      ['This Browser Notes', 'Unsaved deployment notes'],
+      ['Server Save Notes', server.description],
     ]);
     expect(screen.getByText('Same in Both Saves')).toBeVisible();
   });
@@ -1528,36 +1527,93 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
       });
       useCampaignStore().setState({ campaign: { ...server, description } });
     });
-  const fullNotesButton = () =>
-    screen.getByRole('button', { name: 'Show Full Notes' });
+  const fullNotesButton = (source = 'This Browser') =>
+    screen.getByRole('button', { name: `Show Full Notes, ${source}` });
+  /** What a narrow screen shows of a text: no hidden part, but the ellipsis. */
+  const shortText = (note: Element) => {
+    const copy = note.cloneNode(true) as Element;
+    for (const part of copy.querySelectorAll('.max-\\[1200px\\]\\:hidden'))
+      part.remove();
+    for (const part of copy.querySelectorAll('[class*="after:content"]'))
+      part.textContent = '…';
+    return copy.textContent;
+  };
+  const noteOf = (button: HTMLElement) => button.previousElementSibling!;
   const compareOpen = () => {
     render(<CampaignSaveStatusCard />);
     fireEvent.click(screen.getByText('Compare Save Details'));
   };
 
-  it('shortens only a long note, with one button that shows it all', () => {
+  it('cuts only a long note, with its own button right under it', () => {
     noteHere(LONG);
     compareOpen();
-    const note = screen.getByText(LONG);
-    // Cut at a whole line: an ellipsis after a full stop reads as four dots.
-    expect(note).toHaveClass('max-h-[4lh]', 'overflow-hidden');
-    expect(screen.getByText(server.description!)).not.toHaveClass(
-      'overflow-hidden',
-    );
     const show = fullNotesButton();
+    expect(screen.getAllByRole('button', { name: /notes/i })).toEqual([show]);
+    const note = noteOf(show);
+    // In the browser's own column, not in the one of the short server note.
+    const [here, there] = within(notesSection()).getAllByRole('definition');
+    expect(here).toContainElement(show);
+    expect(there).toHaveTextContent(server.description!);
+    expect(show).toHaveAttribute('aria-controls', note.id);
     expect(show).toHaveAttribute('aria-expanded', 'false');
+    // It ends after a whole word, never with a full stop and three more dots.
+    expect(shortText(note)).toMatch(/[a-z]…$/);
+    expect(LONG).toContain(shortText(note)!.slice(0, -1));
+    expect(shortText(note)!.length).toBeLessThanOrEqual(91);
+    // A wide screen, and a search of the page, have the whole text.
+    expect(note.textContent).toBe(LONG);
+
     fireEvent.click(show);
     expect(show).toHaveAttribute('aria-expanded', 'true');
-    expect(note).not.toHaveClass('overflow-hidden');
-    fireEvent.click(screen.getByRole('button', { name: 'Show Less' }));
-    expect(note).toHaveClass('overflow-hidden');
+    expect(show).toHaveAccessibleName('Show Less, This Browser');
+    expect(shortText(note)).toBe(LONG);
+    fireEvent.click(show);
+    expect(shortText(note)).toMatch(/…$/);
 
     // Notes that fit are never cut, so nothing offers to show the rest.
     noteHere('Hold the ridge.');
-    expect(screen.getByText('Hold the ridge.')).not.toHaveClass(
-      'overflow-hidden',
+    expect(shortText(screen.getByText('Hold the ridge.'))).toBe(
+      'Hold the ridge.',
     );
     expect(screen.queryByRole('button', { name: /notes|less/i })).toBeNull();
+  });
+
+  it('ends a cut note after a whole word, wherever the cut falls', () => {
+    noteHere(LONG);
+    compareOpen();
+    // One sentence is 16 letters long, so the cut meets each of them once.
+    for (let shift = 1; shift <= 16; shift++) {
+      const text = `${'x'.repeat(shift)} ${LONG}`;
+      noteHere(text);
+      const short = shortText(noteOf(fullNotesButton()))!;
+      expect(short).toMatch(/[a-z]…$/);
+      expect(text.startsWith(short.slice(0, -1))).toBe(true);
+      expect(text[short.length - 1]).toMatch(/[ .]/);
+    }
+  });
+
+  it('gives two long notes one button each, and each opens its own', () => {
+    noteHere(LONG, 'Pay the crew at noon. '.repeat(12).trim());
+    compareOpen();
+    const [here, there] = [fullNotesButton(), fullNotesButton('Server Save')];
+    fireEvent.click(there);
+    expect(there).toHaveAttribute('aria-expanded', 'true');
+    expect(here).toHaveAttribute('aria-expanded', 'false');
+    expect(shortText(noteOf(here))).toMatch(/…$/);
+    fireEvent.click(here);
+    fireEvent.click(there);
+    expect(here).toHaveAttribute('aria-expanded', 'true');
+    expect(there).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('cuts a note of many short lines, and one that is a single long word', () => {
+    noteHere('Alpha\nBravo\nCharlie\nDelta\nEcho\nFoxtrot', '');
+    compareOpen();
+    expect(shortText(noteOf(fullNotesButton()))).toBe(
+      'Alpha\nBravo\nCharlie\nDelta…',
+    );
+    noteHere('W'.repeat(200), '');
+    expect(shortText(noteOf(fullNotesButton()))).toBe(`${'W'.repeat(90)}…`);
   });
 
   it('shows what two long notes share once, and marks the words that differ', () => {
@@ -1568,40 +1624,43 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
       `${start}Hold ridge 241 until dawn.${end}`,
     );
     compareOpen();
-    expect(factsOf(notesSection())).toEqual([
-      ['Same in Both', start.trim()],
-      ['This Browser', 'Hold ridge 214 until dawn. '.trim()],
-      ['Server Save', 'Hold ridge 241 until dawn. '.trim()],
-      ['Same in Both', end.trim()],
+    // Only the long shared part is cut; the difference is always in view.
+    const show = fullNotesButton('Both Saves');
+    expect(screen.getAllByRole('button', { name: /notes/i })).toEqual([show]);
+    expect(noteOf(show).textContent).toBe(start.trim());
+    expect(factsOf(notesSection()).slice(1)).toEqual([
+      ['This Browser Notes', 'Hold ridge 214 until dawn.'],
+      ['Server Save Notes', 'Hold ridge 241 until dawn.'],
+      ['Notes · Same in Both', end.trim()],
     ]);
     expect(
       Array.from(notesSection().querySelectorAll('mark'), (mark) =>
         mark.textContent?.trim(),
       ),
     ).toEqual(['214', '241']);
-    // Only the long shared part is cut; the difference is always in view.
-    expect(notesSection().querySelectorAll('.overflow-hidden')).toHaveLength(1);
-    fireEvent.click(fullNotesButton());
-    expect(notesSection().querySelectorAll('.overflow-hidden')).toHaveLength(0);
   });
 
   it('starts a short view near a difference that is late in one long sentence', () => {
     const lead = 'march past the river and '.repeat(12);
-    noteHere(`${lead}hold`, `${lead}withdraw`);
+    const tail = ' the ridge until the relief arrives'.repeat(6);
+    noteHere(`${lead}hold${tail}`, `${lead}withdraw${tail}`);
     compareOpen();
-    const [here] = screen
-      .getAllByRole('definition')
-      .filter((part) => part.textContent?.endsWith('hold'));
-    expect(here).toHaveTextContent(/^… /);
-    const hidden = here.querySelector('.max-\\[1200px\\]\\:hidden');
-    // What stays before the difference is a few words, not the whole lead.
-    expect(lead.length - hidden!.textContent!.length).toBeLessThanOrEqual(32);
-    fireEvent.click(fullNotesButton());
-    expect(here).toHaveTextContent(`${lead}hold`, {
-      normalizeWhitespace: true,
-    });
-    expect(here).not.toHaveTextContent('…');
-    expect(here.querySelector('.max-\\[1200px\\]\\:hidden')).toBeNull();
+    const show = fullNotesButton();
+    const text = shortText(noteOf(show))!;
+    expect(text).toMatch(/^….{1,32}hold .*[a-z]…$/);
+    expect(text.length).toBeLessThanOrEqual(93);
+    fireEvent.click(show);
+    expect(shortText(noteOf(show))).toBe(`${lead}hold${tail}`);
+  });
+
+  it('marks all of a long change, also the part that a narrow screen cuts', () => {
+    const lead = 'march past the river and '.repeat(10);
+    const change = 'cross at the old bridge or '.repeat(7);
+    noteHere(`${lead}${change}hold`, `${lead}hold`);
+    compareOpen();
+    const marks = noteOf(fullNotesButton()).querySelectorAll('mark');
+    expect(marks).toHaveLength(2);
+    expect(Array.from(marks, (mark) => mark.textContent).join('')).toBe(change);
   });
 
   it('marks nothing in notes that merely end in the same word', () => {
@@ -1614,9 +1673,9 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     noteHere('Hold the ridge. Then withdraw.', 'Hold the ridge.');
     compareOpen();
     expect(factsOf(notesSection())).toEqual([
-      ['Same in Both', 'Hold the ridge.'],
-      ['This Browser', 'Then withdraw.'],
-      ['Server Save', 'Not in the server save'],
+      ['Notes · Same in Both', 'Hold the ridge.'],
+      ['This Browser Notes', 'Then withdraw.'],
+      ['Server Save Notes', 'Not in the server save'],
     ]);
   });
 
@@ -1628,7 +1687,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     compareOpen();
     expect(screen.getByText('Notes Differ')).toBeVisible();
     expect(notesSection()).toHaveTextContent(
-      'NotesSame in BothHold the ridge. Then withdraw.Only spaces or line breaks differ.',
+      'Notes · Same in BothHold the ridge. Then withdraw.Only spaces or line breaks differ.',
     );
   });
 
@@ -1641,7 +1700,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     fireEvent.click(fullNotesButton());
     // Opening must not undo the click, only closing.
     fireEvent(details, new Event('toggle'));
-    expect(screen.getByRole('button', { name: 'Show Less' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Show Less/ })).toBeVisible();
     fireEvent.click(compare);
     expect(details).not.toHaveAttribute('open');
     fireEvent(details, new Event('toggle'));
@@ -1683,6 +1742,18 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
       );
     },
   );
+
+  it('takes no room for two columns when nothing differs', () => {
+    const { saveConflict } = useCampaignPersistenceStore.getState();
+    useCampaignStore().setState({ campaign: server });
+    useCampaignPersistenceStore.setState({
+      saveConflict: { ...saveConflict!, localBaseVersion: 9 },
+    });
+    compareOpen();
+    expect(screen.queryByRole('heading', { name: 'This Browser' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Notes' })).toBeNull();
+    expect(screen.getByText('Same in Both Saves')).toBeVisible();
+  });
 
   it('leaves the notes out of a read-only comparison', () => {
     useCampaignStore().setState({
