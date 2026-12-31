@@ -89,6 +89,14 @@ const ended = event(GameEventType.GameEnded, {
   reason: 'destruction',
 });
 
+/** A move of match `m` as the store keeps it until it is sent. */
+const storeMove = (store: DurableMatchStore) =>
+  store.getDatabase().exec(
+    `INSERT INTO mp_match_outbox
+       (match_id, sequence, command_id, event_json, created_at)
+     VALUES ('m', 0, 'c', '{}', 'x')`,
+  );
+
 const week = () =>
   new Date(Date.now() - STALE_LOBBY_AGE_MS - 1000).toISOString();
 
@@ -140,6 +148,13 @@ it.each<[string, (store: DurableMatchStore) => Promise<unknown> | void]>([
            (match_id, outcome_id, outcome_version, outcome_json, created_at)
          VALUES ('m', 'o', 1, '{}', 'x')`,
       );
+    },
+  ],
+  [
+    'a running match with a move that was stored but not sent',
+    async (store) => {
+      await store.createMatch(meta({ status: 'active' }));
+      storeMove(store);
     },
   ],
   [
@@ -231,6 +246,16 @@ it('puts off the battles that can wait although another cannot', async () => {
   });
   expect(first()).toBe(true);
   expect(later()).toEqual([['goes-on', ['goes-on']]]);
+});
+
+it('puts off a battle whose moves were all sent', async () => {
+  await saved(async (store) => {
+    await store.createMatch(meta({ status: 'active' }));
+    storeMove(store);
+    await store.markPublicationsPublished('m', [0]);
+  });
+  expect(first()).toBe(false);
+  expect(later()).toEqual([['m', ['m']]]);
 });
 
 it('puts off no battle of a campaign that has another to do first', async () => {

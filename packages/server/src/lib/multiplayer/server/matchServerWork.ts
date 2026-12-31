@@ -20,11 +20,12 @@ import {
 import { listUnrecordedMissions } from './unrecordedMissions';
 
 /**
- * Every running match, and whether it may have ended: an ending may be stored
- * although the server stopped before it closed the match. Looks for the ending's
- * name anywhere in an event, which is quicker than reading the event and never
- * misses one. In the order they were stored, like the sweep: the clock may have
- * been set back.
+ * Every running match, and whether it has to be recovered before anybody is
+ * answered. One reason is a move that was stored but not sent when the server
+ * died. The other is an ending that may be stored although the match was not
+ * closed. That looks for the ending's name anywhere in an event, which is
+ * quicker than reading the event and never misses one. In the order they were
+ * stored, like the sweep: the clock may have been set back.
  */
 const RUNNING_SQL = `
   SELECT m.match_id AS matchId, m.meta_json AS meta,
@@ -34,7 +35,10 @@ const RUNNING_SQL = `
         AND instr(e.event_json, '${GameEventType.GameEnded}') > 0
     ) OR EXISTS (
       SELECT 1 FROM mp_combat_outcome_outbox AS o WHERE o.match_id = m.match_id
-    ) AS mayHaveEnded
+    ) OR EXISTS (
+      SELECT 1 FROM mp_match_outbox AS p
+      WHERE p.match_id = m.match_id AND p.published_at IS NULL
+    ) AS cannotWait
   FROM mp_matches AS m
   WHERE m.status = 'active'
   ORDER BY m.rowid
@@ -61,8 +65,8 @@ export interface IMatchServerWork {
   /**
    * The running battles that can be recovered once the server listens.
    * Recovering one closes no match, finishes no encounter, settles no mission,
-   * saves no replay and changes no seat, so only a request about the battle,
-   * its campaign or another match of that has to wait for it.
+   * saves no replay, changes no seat and sends no move, so only a request about
+   * the battle, its campaign or another match of that has to wait for it.
    */
   readonly later: ReadonlyMap<string, IPutOffBattle>;
 }
@@ -95,15 +99,15 @@ export function readMatchServerWork(
     const running = matches.prepare(RUNNING_SQL).all() as readonly {
       readonly matchId: string;
       readonly meta: string;
-      readonly mayHaveEnded: number;
+      readonly cannotWait: number;
     }[];
     const matchesOf = matches.prepare(CAMPAIGN_MATCHES_SQL).pluck();
-    const battles = running.map(({ matchId, meta: json, mayHaveEnded }) => {
+    const battles = running.map(({ matchId, meta: json, cannotWait }) => {
       const meta = JSON.parse(json) as IMatchMeta;
       const { sessionId, campaignId = meta.coopCampaign?.campaignId } =
         meta.coopMission ?? {};
       // The sweep releases these seats, and the list of battles counts them.
-      const now = !!mayHaveEnded || leftoverSpectatorCount(meta) > 0;
+      const now = !!cannotWait || leftoverSpectatorCount(meta) > 0;
       return { matchId, sessionId, campaignId, now };
     });
     // The battles of a campaign stay in order: the first one recovered opens
