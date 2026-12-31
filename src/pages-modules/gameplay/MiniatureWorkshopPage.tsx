@@ -377,9 +377,7 @@ export default function MiniatureWorkshopPage({
                         · In Battle
                       </span>
                     )}
-                    {asset && !mount && (
-                      <span className="text-tactical-primary"> · 3D</span>
-                    )}
+                    {asset && !mount && <span> · 3D</span>}
                   </span>
                 </button>
               );

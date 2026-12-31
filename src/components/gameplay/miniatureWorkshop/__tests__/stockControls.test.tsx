@@ -317,6 +317,7 @@ describe('workshop stock controls', () => {
     setup(load);
     await act(async () => undefined);
     expect(screen.getByRole('alert')).toHaveTextContent('could not be loaded');
+    expect(screen.getByRole('alert')).toHaveClass('border-warning');
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Stock weapons cannot be verified.',
     );

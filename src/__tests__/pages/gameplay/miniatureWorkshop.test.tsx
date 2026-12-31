@@ -76,6 +76,8 @@ it('jumps to the catalog and distinguishes default thumbnails from force paint',
     within(catalog).getByRole('option', { name: 'All Bodies' }),
   ).toBeVisible();
   expect(within(catalog).getByText(/default colors/i)).toBeVisible();
+  for (const label of within(catalog).getAllByText('· 3D'))
+    expect(label).not.toHaveClass('text-tactical-primary');
 });
 
 it('groups rotation with the preview before force paint and reports the active view while its controls are closed', async () => {

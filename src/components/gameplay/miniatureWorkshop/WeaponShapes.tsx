@@ -40,7 +40,10 @@ export function WeaponShapes({
   const heading = useRef<HTMLHeadingElement>(null);
   const { weapons, leftOff } = fit;
   if (!weapons.length) return null;
-  const rear = weapons.filter(({ mount }) => mount.isRearMounted).length;
+  const rear = weapons.filter(({ mount }) => mount.isRearMounted);
+  const rearLocations = [
+    ...new Set(rear.map(({ mount }) => mount.location).filter(Boolean)),
+  ];
   const labels = weaponLabels(weapons);
   const rows = weapons.map(({ seat, shape, options }, i) => ({
     seat,
@@ -62,7 +65,8 @@ export function WeaponShapes({
         </h3>
         <span className="text-text-theme-secondary text-sm tabular-nums">
           {weapons.length} {weapons.length === 1 ? 'weapon' : 'weapons'}
-          {rear > 0 && ` · ${rear} rear`}
+          {rear.length > 0 && ` · ${rear.length} rear`}
+          {rearLocations.length > 0 && ` (${rearLocations.join(', ')})`}
         </span>
         {rows.some(({ shape, usual }) => shape !== usual) && (
           <Button
@@ -90,7 +94,7 @@ export function WeaponShapes({
             label={label}
             value={shape.id}
             disabled={shapes.length < 2}
-            className="disabled:appearance-none disabled:border-transparent disabled:bg-transparent disabled:pr-2 disabled:opacity-100"
+            className="disabled:border-transparent disabled:bg-transparent disabled:bg-none disabled:pr-2 disabled:opacity-100"
             aria-describedby={shapes.length < 2 ? fixedHint : undefined}
             options={shapes.map(({ id, name }) => ({
               value: id,

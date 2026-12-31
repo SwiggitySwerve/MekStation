@@ -155,7 +155,7 @@ export function StockControls(props: {
       {state.status === 'error' && (
         <div
           role="alert"
-          className="text-text-theme-primary border-accent flex flex-wrap items-center gap-2 border-l-2 pl-3 text-sm"
+          className="text-text-theme-primary border-warning flex flex-wrap items-center gap-2 border-l-2 pl-3 text-sm"
         >
           <span className="min-w-0 flex-1">
             Stock equipment could not be loaded. Stock weapons cannot be
