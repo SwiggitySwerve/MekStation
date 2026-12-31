@@ -7,11 +7,12 @@ import type { ISiteProfile, Landform } from '@/types/battlefield/SiteProfile';
 
 import { cover } from './cover';
 import { type IBattlefieldDraft, newDraft } from './draft';
+import { lake } from './lake';
 import { hills } from './shapes/hills';
 import { plain } from './shapes/plain';
 import { valley } from './shapes/valley';
 import { settle } from './slopes';
-import { isRiver, lake, rivers } from './water';
+import { isRiver, rivers } from './water';
 
 /** The landforms that can be made. */
 const SHAPES: Partial<Record<Landform, (draft: IBattlefieldDraft) => void>> = {

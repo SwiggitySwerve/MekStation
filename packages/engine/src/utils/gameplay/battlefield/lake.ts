@@ -1,0 +1,197 @@
+/**
+ * The lake of a map: one body of still water at one level, of any size from a
+ * pond to a fifth of the board, round or long, at times with an island or as two
+ * pools joined by a ford.
+ */
+import { startRowOf } from '@/utils/gameplay/deployRows';
+
+import {
+  cheapestWay,
+  hexGap,
+  nearestTo,
+  noiseField,
+  spreadFrom,
+} from './board';
+import {
+  type IBattlefieldDraft,
+  between,
+  isStart,
+  parts,
+  pick,
+  range,
+} from './draft';
+import { bearing, oval, patch } from './shapes/shapeTools';
+import { ford, gradeBottom } from './water';
+
+/** A lake of fewer hexes than this is 2 deep at most. */
+const DEEP_FROM = 40;
+/** A lake of this many hexes or more may have an island or be two pools. */
+const VARIED_FROM = 24;
+
+/**
+ * Which hexes may be under the lake: none next to the middle of the map and no
+ * more than a third of a start row. `inside` says whether a pool may start at a
+ * hex, between the rows; `may` is asked as each hex joins, and counts those on
+ * a start row.
+ */
+function shoreRules(draft: IBattlefieldDraft) {
+  const { board } = draft;
+  const row = startRowOf('player', board.radius);
+  const middle = nearestTo(board, 0, 0);
+  const left = [1, -1].map((side) =>
+    Math.floor(
+      range(board.count).filter((i) => isStart(board, i, side)).length / 3,
+    ),
+  );
+  const offMiddle = (i: number) => hexGap(board, i, middle) >= 2;
+  return {
+    inside: (i: number) => Math.abs(board.r[i]!) < row && offMiddle(i),
+    may: (i: number) => {
+      if (!offMiddle(i)) return false;
+      if (Math.abs(board.r[i]!) !== row) return true;
+      const side = board.r[i]! > 0 ? 0 : 1;
+      if (left[side]! === 0) return false;
+      left[side]!--;
+      return true;
+    },
+  };
+}
+
+/** The hexes of the lake: one pool, or two with a short ford between them. */
+function body(
+  draft: IBattlefieldDraft,
+  count: number,
+  { inside, may }: ReturnType<typeof shoreRules>,
+): Set<number> {
+  const { board, random } = draft;
+  const R = board.radius;
+  const centre = [
+    (random.next() < 0.5 ? 1 : -1) * between(random, 0.35, 0.65) * R,
+    between(random, -0.2, 0.2) * R,
+  ] as const;
+  const axis = bearing(random);
+  const stretch = between(random, 1, 3.5);
+  const twin = count >= VARIED_FROM && random.next() < 0.2;
+  // Bays and points: noise on the price of each hex.
+  const shore = noiseField(board, random, 3);
+  const pool = (
+    at: readonly [number, number],
+    size: number,
+    long: number,
+    open: (i: number) => boolean,
+  ) => {
+    const price = oval(board, at, axis, long, size);
+    const from = nearestTo(board, at[0], at[1], (i) => open(i) && inside(i));
+    return patch(
+      board,
+      from,
+      size,
+      (i) => price(i) + shore[i]! * 0.6,
+      (i) => open(i) && may(i),
+    );
+  };
+  if (!twin) return new Set(pool(centre, count, stretch, () => true));
+
+  const first = new Set(pool(centre, Math.round(count * 0.6), 1.3, () => true));
+  // The second pool keeps a hex of land to the first, toward the middle row.
+  const apart = Math.sqrt(count * 0.2757) * 1.7;
+  const way = axis[1] * centre[1] > 0 ? -1 : 1;
+  const second = pool(
+    [centre[0] + way * axis[0] * apart, centre[1] + way * axis[1] * apart],
+    count - first.size,
+    1.3,
+    (i) => !first.has(i) && !board.near[i]!.some((n) => first.has(n)),
+  );
+  const joined = new Set(second);
+  const channel = cheapestWay(
+    board,
+    Array.from(first),
+    (i) => joined.has(i),
+    (_, to) => (first.has(to) || joined.has(to) ? 1 : 2),
+  );
+  // Too far apart, or the way runs where no water may be: one pool only.
+  const link = channel?.filter((i) => !first.has(i) && !joined.has(i));
+  if (!link || link.length > 3 || !link.every(may)) return first;
+  for (const i of link) draft.fords.add(i);
+  return new Set([...first, ...link, ...joined]);
+}
+
+/**
+ * Fills the holes in a lake: dry ground that does not reach the board's edge,
+ * unless water may not lie on some of it.
+ */
+function fillHoles(
+  { board }: IBattlefieldDraft,
+  water: Set<number>,
+  may: (i: number) => boolean,
+): void {
+  for (const dry of parts(board, (i) => !water.has(i)))
+    if (!dry.some((i) => board.onEdge[i]) && dry.every(may))
+      for (const i of dry) water.add(i);
+}
+
+/** Leaves one to three hexes of a lake dry, with water all round them. */
+function island(draft: IBattlefieldDraft, water: Set<number>): void {
+  const { board, random } = draft;
+  const inner = (i: number) =>
+    !board.onEdge[i] &&
+    water.has(i) &&
+    !draft.fords.has(i) &&
+    board.near[i]!.every((n) => water.has(n) && !draft.fords.has(n));
+  const open = Array.from(water).filter(inner);
+  if (open.length === 0) return;
+  const at = pick(random, open);
+  const dry = [at, ...board.near[at]!.filter(inner)].slice(
+    0,
+    1 + random.nextInt(3),
+  );
+  for (const i of dry) {
+    water.delete(i);
+    draft.islands.add(i);
+  }
+}
+
+/**
+ * Lays the lake. It has one level, a level under the lower quarter of the ground
+ * it covers and not below 0. It is 1 deep at its shores and deeper away from
+ * them: up to 2, or up to 3 in some of the larger ones. On one side lies a
+ * shelf that stays 1 deep.
+ */
+export function lake(draft: IBattlefieldDraft): void {
+  const { board, random } = draft;
+  const count = Math.round(board.count * between(random, 0.05, 0.18));
+  const rules = shoreRules(draft);
+  const water = body(draft, Math.max(5, count), rules);
+  fillHoles(draft, water, rules.may);
+  const heights = Array.from(water, (i) => draft.height[i]!).toSorted(
+    (x, y) => x - y,
+  );
+  const level = Math.max(
+    0,
+    Math.round(heights[Math.floor(heights.length / 4)]!) - 1,
+  );
+  if (water.size >= VARIED_FROM && random.next() < 0.3) island(draft, water);
+
+  const deepest = water.size >= DEEP_FROM && random.next() < 0.75 ? 3 : 2;
+  const { gap } = spreadFrom(
+    board,
+    range(board.count).filter((i) => !water.has(i)),
+  );
+  // The shelf: the part of the lake farthest to one side.
+  const [su, sv] = bearing(random);
+  const along = (i: number) => board.u[i]! * su + board.v[i]! * sv;
+  const spots = Array.from(water, along).toSorted((x, y) => x - y);
+  const shelfFrom = spots[Math.floor(spots.length * 0.75)]!;
+  for (const i of water) {
+    draft.height[i] = level;
+    draft.limit[i] = 1;
+    draft.depth[i] = along(i) > shelfFrom ? 1 : Math.min(gap[i]!, deepest);
+  }
+  for (const i of draft.islands) {
+    draft.height[i] = level;
+    draft.limit[i] = 1;
+  }
+  gradeBottom(draft, Array.from(water));
+  const channel = Array.from(draft.fords);
+  if (channel.length > 0) ford(draft, channel);
+}

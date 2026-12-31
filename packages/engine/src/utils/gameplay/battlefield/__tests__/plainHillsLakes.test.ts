@@ -14,10 +14,12 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
+import { boardOf, hexGap, nearestTo, straightest } from '../board';
 import {
   type IBattlefieldDraft,
   DRY,
   hexesOf,
+  isStart,
   parts,
   wetHexes,
 } from '../draft';
@@ -91,18 +93,32 @@ const hasCrossing = (draft: IBattlefieldDraft): boolean => {
 describe.each(SUPPORTED_MAP_RADII)('radius %i', (radius) => {
   // Not every plain has exactly one step: of 400 seeds, 19 are flat at radius 5
   // and 3 have two steps at radius 17. The prototype's noise does the same.
-  it.each(WATERS)('has a plain of nearly one level, water %s', (water) => {
-    const spans = mapsOf('plain', water, radius).map(span);
+  it.each(['river', 'lake'] as const)(
+    'has a plain of nearly one level, water %s',
+    (water) => {
+      const spans = mapsOf('plain', water, radius).map(span);
+      expect(Math.max(...spans)).toBeLessThanOrEqual(2);
+      expect(spans.filter((levels) => levels !== 1).length).toBeLessThanOrEqual(
+        2,
+      );
+    },
+  );
+
+  // A dry plain has a rise or a dry bed on some maps, a step more.
+  it('has a dry plain of one or two levels', () => {
+    const spans = mapsOf('plain', 'none', radius).map(span);
+    expect(Math.min(...spans)).toBeGreaterThanOrEqual(1);
     expect(Math.max(...spans)).toBeLessThanOrEqual(2);
-    expect(spans.filter((levels) => levels !== 1).length).toBeLessThanOrEqual(
-      2,
-    );
   });
 
+  // On the smallest board a lake can take the low ground: 4 of 400 seeds.
   it.each(WATERS)('has hills two steps high or more, water %s', (water) => {
-    expect(
-      Math.min(...mapsOf('hills', water, radius).map(span)),
-    ).toBeGreaterThanOrEqual(2);
+    const low = mapsOf('hills', water, radius)
+      .map(span)
+      .filter((levels) => levels < 2);
+    expect(low.length).toBeLessThanOrEqual(
+      radius === 5 && water === 'lake' ? 1 : 0,
+    );
   });
 
   it.each(LANDFORMS)('has a river from edge to edge on a %s', (landform) => {
@@ -131,9 +147,65 @@ describe.each(SUPPORTED_MAP_RADII)('radius %i', (radius) => {
       const shore = Array.from(wet).filter((i) =>
         draft.board.near[i]!.some((n) => !wet.has(n)),
       );
-      expect(shore.map((i) => draft.depth[i])).toEqual(shore.map(() => 1));
+      expect(
+        shore.filter((i) => draft.depth[i] !== 1 && !draft.fords.has(i)),
+      ).toEqual([]);
       expect(waterFaults(draft)).toEqual([]);
     }
+  });
+
+  it.each(LANDFORMS)('keeps a lake of a %s where it may be', (landform) => {
+    for (const draft of mapsOf(landform, 'lake', radius)) {
+      const { board, depth } = draft;
+      const wet = wetHexes(draft);
+      for (const side of [1, -1]) {
+        const row = Array.from({ length: board.count }, (_, i) => i).filter(
+          (i) => isStart(board, i, side),
+        );
+        expect(row.filter((i) => depth[i] !== DRY).length).toBeLessThanOrEqual(
+          Math.floor(row.length / 3),
+        );
+      }
+      const middle = nearestTo(board, 0, 0);
+      expect(wet.filter((i) => hexGap(board, i, middle) < 2)).toEqual([]);
+      if (wet.length < 40)
+        expect(Math.max(...wet.map((i) => depth[i]!))).toBeLessThanOrEqual(2);
+      // An island has trees or rough on it, but for the start rows.
+      const hexes = hexesOf(draft);
+      for (const i of draft.islands)
+        if (!isStart(board, i))
+          expect(hexes[i]!.features[0]!.type).not.toBe(TerrainType.Clear);
+    }
+  });
+
+  if (radius >= 8)
+    it.each(LANDFORMS)('winds the river of a %s', (landform) => {
+      const long = mapsOf(landform, 'river', radius).map((draft) =>
+        straightest(draft.board, draft.rivers[0]!),
+      );
+      expect(Math.max(...long)).toBeLessThanOrEqual(radius);
+    });
+
+  // The grove of a dry plain, on the finished map: lanes clear some of it.
+  it('has woods in the middle third of every dry plain', () => {
+    const board = boardOf(radius);
+    const fewest = SEEDS.map((seed) => {
+      const site = siteOf('plain', 'none');
+      const result = generateBattlefield({ site, seed, radius });
+      if (!result.ok) return 0;
+      return result.battlefield.hexes.filter(
+        ({ coordinate, features }) =>
+          Math.abs(coordinate.r) <= Math.floor(board.radius / 3) &&
+          features.some(
+            ({ type }) =>
+              type === TerrainType.LightWoods ||
+              type === TerrainType.HeavyWoods,
+          ),
+      ).length;
+    });
+    expect(Math.min(...fewest)).toBeGreaterThanOrEqual(
+      { 5: 1, 8: 3, 12: 8, 17: 16 }[radius],
+    );
   });
 
   it.each(LANDFORMS)('gives trees their share of a %s', (landform) => {
@@ -186,9 +258,36 @@ describe('the sites', () => {
   });
 });
 
+/** Length over width of a body of hexes, from how they spread. */
+const elongation = (
+  draft: IBattlefieldDraft,
+  hexes: readonly number[],
+): number => {
+  const { u, v } = draft.board;
+  const mu = mean(hexes.map((i) => u[i]!));
+  const mv = mean(hexes.map((i) => v[i]!));
+  const a = mean(hexes.map((i) => (u[i]! - mu) * (u[i]! - mu)));
+  const c = mean(hexes.map((i) => (v[i]! - mv) * (v[i]! - mv)));
+  const b = mean(hexes.map((i) => (u[i]! - mu) * (v[i]! - mv)));
+  const half = Math.sqrt(((a - c) / 2) * ((a - c) / 2) + b * b);
+  return Math.sqrt(((a + c) / 2 + half) / ((a + c) / 2 - half));
+};
+
+/** How much longer the hops of every third hex are than the line end to end. */
+const winding = (draft: IBattlefieldDraft): number => {
+  const { u, v } = draft.board;
+  const line = draft.rivers[0]!;
+  const hop = (i: number, j: number) =>
+    Math.sqrt((u[i]! - u[j]!) ** 2 + (v[i]! - v[j]!) ** 2);
+  let sum = 0;
+  let at = 0;
+  for (; at + 3 < line.length; at += 3) sum += hop(line[at]!, line[at + 3]!);
+  return (sum + hop(line[at]!, line.at(-1)!)) / hop(line[0]!, line.at(-1)!);
+};
+
 type Limits = readonly [number, number];
-/** Share of a plain above its lowest level; 400 seeds give 0.58 to 0.66. */
-const PLAIN_RAISED: Limits = [0.55, 0.69];
+/** Share of a plain above its lowest level; 400 seeds give 0.58 to 0.70. */
+const PLAIN_RAISED: Limits = [0.55, 0.73];
 /** Share of hills two levels or more above their foot; measured 0.63 to 0.70. */
 const HILLS_HIGH: Limits = [0.6, 0.73];
 /** Share of all hexes under water. */
@@ -196,8 +295,8 @@ const WATER_SHARE: Record<
   (typeof LANDFORMS)[number],
   Record<'river' | 'lake', Limits>
 > = {
-  plain: { river: [0.1, 0.125], lake: [0.132, 0.165] },
-  hills: { river: [0.107, 0.13], lake: [0.132, 0.165] },
+  plain: { river: [0.125, 0.155], lake: [0.095, 0.14] },
+  hills: { river: [0.125, 0.155], lake: [0.095, 0.14] },
 };
 
 /*
@@ -244,22 +343,154 @@ describe('on average, at radius 12', () => {
   });
 });
 
+/*
+ * Lakes, rivers and dry plains differ from map to map: shares of 40 seeds at
+ * radius 12, with limits a little outside ten such runs, 400 seeds.
+ */
+describe('over many maps, at radius 12', () => {
+  const share = (
+    maps: readonly IBattlefieldDraft[],
+    is: (draft: IBattlefieldDraft) => boolean,
+  ): number => maps.filter(is).length / maps.length;
+  const within = (value: number, [low, high]: Limits) => {
+    expect(value).toBeGreaterThanOrEqual(low);
+    expect(value).toBeLessThanOrEqual(high);
+  };
+
+  describe.each(LANDFORMS)('the lakes of a %s', (landform) => {
+    const lakes = () => mapsOf(landform, 'lake', 12);
+    const size = (draft: IBattlefieldDraft) =>
+      wetHexes(draft).length / draft.board.count;
+
+    it('are ponds as well as large lakes', () => {
+      within(
+        share(lakes(), (d) => size(d) < 0.09),
+        [0.15, 0.5],
+      );
+      within(
+        share(lakes(), (d) => size(d) > 0.14),
+        [0.15, 0.5],
+      );
+    });
+
+    it('are long as well as round', () => {
+      const long = lakes().map((d) => elongation(d, wetHexes(d)));
+      within(mean(long), [1.9, 2.5]);
+      expect(Math.min(...long)).toBeLessThan(1.3);
+    });
+
+    it('have an island now and then', () => {
+      within(
+        share(lakes(), (d) => d.islands.size > 0),
+        [0.15, 0.45],
+      );
+    });
+
+    it('are now and then two pools joined by a ford', () => {
+      within(
+        share(lakes(), (d) => d.fords.size > 0),
+        [0.07, 0.35],
+      );
+    });
+
+    it('are 3 deep in some, not in all', () => {
+      within(
+        share(lakes(), (d) => wetHexes(d).some((i) => d.depth[i] === 3)),
+        [0.28, 0.68],
+      );
+    });
+
+    // Without a shelf every hex of depth 1 would lie on a shore.
+    it('often have a shallow shelf', () => {
+      const shelf = (d: IBattlefieldDraft) =>
+        wetHexes(d).filter(
+          (i) =>
+            d.depth[i] === 1 &&
+            d.board.near[i]!.every((n) => d.depth[n] !== DRY),
+        ).length >= 3;
+      within(share(lakes(), shelf), [0.4, 0.85]);
+    });
+  });
+
+  /** Most hexes of one row in a line that are shore to the same side. */
+  const straightShore = ({ board, depth }: IBattlefieldDraft): number => {
+    const dry = (q: number, r: number) => {
+      const i = board.at(q, r);
+      return i >= 0 && depth[i] === DRY;
+    };
+    let most = 0;
+    for (const side of [-1, 1])
+      for (let r = -board.radius; r <= board.radius; r++) {
+        let run = 0;
+        for (let q = -board.radius; q <= board.radius; q++) {
+          const i = board.at(q, r);
+          const shore =
+            i >= 0 &&
+            depth[i] !== DRY &&
+            dry(side < 0 ? q + 1 : q - 1, r + side) &&
+            dry(q, r + side);
+          run = shore ? run + 1 : 0;
+          most = Math.max(most, run);
+        }
+      }
+    return most;
+  };
+
+  // A limit on where water may lie shows as a ruled shore on the largest board.
+  it.each(LANDFORMS)('the lakes of a %s have no ruled shore', (landform) => {
+    expect(
+      mean(mapsOf(landform, 'lake', 17).map(straightShore)),
+    ).toBeLessThanOrEqual(4.5);
+  });
+
+  it.each(LANDFORMS)('the rivers of a %s wind', (landform) => {
+    expect(
+      mean(mapsOf(landform, 'river', 12).map(winding)),
+    ).toBeGreaterThanOrEqual(1.2);
+  });
+
+  describe('dry plains', () => {
+    const plains = () => mapsOf('plain', 'none', 12);
+    const largest = (d: IBattlefieldDraft, are: (i: number) => boolean) =>
+      Math.max(0, ...parts(d.board, are).map((part) => part.length));
+    const hasBed = (d: IBattlefieldDraft) => d.bed.includes(1);
+
+    it('have a dry bed on some', () => {
+      within(share(plains(), hasBed), [0.15, 0.55]);
+    });
+
+    it('have a field of rough on some', () => {
+      const field = (d: IBattlefieldDraft) =>
+        largest(d, (i) => d.ground[i] === TerrainType.Rough) >= 15;
+      within(share(plains(), field), [0.2, 0.6]);
+    });
+
+    it('have a low rise on some', () => {
+      const rise = (d: IBattlefieldDraft) => {
+        const low = Math.min(...d.level);
+        return !hasBed(d) && largest(d, (i) => d.level[i]! - low === 2) >= 8;
+      };
+      within(share(plains(), rise), [0.08, 0.5]);
+    });
+  });
+});
+
 // Until step 28 is merged nobody has stored a generated map, so a step that
 // changes maps on purpose updates these hashes and says why in its pull
 // request. From step 28 on it also raises GENERATOR_VERSION.
 it.each([
-  ['plain', 'none', 8, [2640620858, 189000925]],
-  ['plain', 'none', 12, [2371747448, 1176280302]],
-  ['plain', 'river', 8, [1261236243, 3670400952]],
-  ['plain', 'river', 12, [4244135928, 1079607100]],
-  ['plain', 'lake', 8, [3365526291, 1079058690]],
-  ['plain', 'lake', 12, [3394860146, 1836954350]],
+  ['plain', 'none', 8, [975730982, 1796359231]],
+  ['plain', 'none', 12, [1316376833, 1727597136]],
+  ['plain', 'river', 8, [3409562758, 3087153445]],
+  ['plain', 'river', 12, [417028207, 3057626384]],
+  ['plain', 'lake', 8, [4150787441, 256568520]],
+  ['plain', 'lake', 12, [2997144723, 4071431084]],
   ['hills', 'none', 8, [1924803955, 2285677667]],
   ['hills', 'none', 12, [4210213524, 641381140]],
-  ['hills', 'river', 8, [296834339, 2218515742]],
-  ['hills', 'river', 12, [3872642831, 3336259624]],
-  ['hills', 'lake', 8, [3445111199, 2460745061]],
-  ['hills', 'lake', 12, [266790950, 2076171754]],
+  ['hills', 'river', 8, [511021656, 1033944377]],
+  ['hills', 'river', 12, [2828761745, 3239061621]],
+  ['hills', 'lake', 8, [1023609868, 2889239768]],
+  ['hills', 'lake', 12, [3245611060, 2509640270]],
 ] as const)(
   'makes the pinned maps: %s, %s, radius %i',
   (landform, water, radius, hashes) => {

@@ -14,6 +14,7 @@ import {
   range,
 } from './draft';
 import { bankOf, smooth } from './slopes';
+import { ford } from './water';
 
 const wheelSteps = (draft: IBattlefieldDraft): StepCosts =>
   stepsOn(hexesOf(draft), draft.board.radius, 'wheeled');
@@ -23,13 +24,20 @@ const mayEnd = (draft: IBattlefieldDraft, i: number): boolean =>
   draft.depth[i]! < 1 && !draft.ridge?.crest.has(i);
 
 /**
+ * What a lane pays on top for each hex of a lake it would have to ford: a lake
+ * is to be gone round, where a river has to be crossed somewhere.
+ */
+const STILL_WATER = 40;
+
+/**
  * The price of a step for a lane: the movement points where wheels may take it,
- * else a high price that grows with the climb and the depth to be removed.
- * Infinity into the crest of a ridge. Hexes on the edge or far out on a flank
- * cost more.
+ * else a high price that grows with the climb and the depth to be removed, and
+ * far higher into a lake. Infinity into the crest of a ridge. Hexes on the edge
+ * or far out on a flank cost more.
  */
 export function openingPrice(draft: IBattlefieldDraft, steps: StepCosts) {
-  const { board, level, depth } = draft;
+  const { board, level, depth, site } = draft;
+  const still = site.water === 'lake' || site.water === 'frozen_lake';
   return (from: number, to: number): number => {
     if (draft.ridge?.crest.has(to)) return Infinity;
     const aside =
@@ -45,7 +53,8 @@ export function openingPrice(draft: IBattlefieldDraft, steps: StepCosts) {
       aside +
       Math.max(0, rise - 1) * 5 +
       Math.max(0, depth[to]!) * 4 +
-      (depth[to] !== DRY && rise > 1 ? 40 : 0)
+      (depth[to] !== DRY && rise > 1 ? 40 : 0) +
+      (depth[to] !== DRY && still ? STILL_WATER : 0)
     );
   };
 }
@@ -56,13 +65,9 @@ export function openingPrice(draft: IBattlefieldDraft, steps: StepCosts) {
  * above the lane are lowered, though not below the water beside them.
  */
 function clearLane(draft: IBattlefieldDraft, lane: readonly number[]): void {
-  const { board, depth, level } = draft;
+  const { depth, level } = draft;
   for (const i of lane) {
-    if (depth[i]! > 0) {
-      depth[i] = 0;
-      draft.fords.add(i);
-      for (const n of board.near[i]!) depth[n] = Math.min(depth[n]!, 1);
-    }
+    if (depth[i]! > 0) ford(draft, [i]);
     draft.woods[i] = 0;
     clearGround(draft, i);
   }

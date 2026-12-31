@@ -13,6 +13,7 @@ import {
 import { uneven } from '../evenness';
 import { joinRows, openingPrice, openLanes } from '../lanes';
 import { TRIAL_SITES } from '../trialSites';
+import { waterFaults } from '../water';
 
 /** Flat ground on which cliffs may stand, so that only a lane takes them down. */
 const flat = (radius: number) => {
@@ -147,6 +148,35 @@ describe('the ends of a lane', () => {
     const from = draft.board.at(2, -4);
     const inner = price(from, draft.board.at(2, -3));
     expect(price(from, draft.board.at(2, -5))).toBe(inner + 4);
+  });
+});
+
+describe('lanes and still water', () => {
+  /** A lake on flat ground with a level bottom step from row -2 to row 2. */
+  const lakeAcross = (dryFrom: number) => {
+    const draft = newDraft(TRIAL_SITES.plain!.lake!, 8, new SeededRandom(1));
+    const { board, depth } = draft;
+    for (let i = 0; i < board.count; i++)
+      if (Math.abs(board.r[i]!) <= 2 && board.u[i]! < dryFrom)
+        depth[i] = 3 - Math.abs(board.r[i]!);
+    return draft;
+  };
+
+  it('fords deep water without a step over 1 in the bottom', () => {
+    const draft = lakeAcross(Infinity);
+    openLanes(draft);
+    expect(draft.fords.size).toBeGreaterThan(0);
+    expect(waterFaults(draft)).toEqual([]);
+  });
+
+  it('goes round a lake and leaves it as it was', () => {
+    const draft = lakeAcross(6);
+    const before = [...draft.depth];
+    openLanes(draft);
+    joinRows(draft);
+    expect(draft.lanes).toHaveLength(2);
+    expect([...draft.depth]).toEqual(before);
+    expect(wheelWays(draft)).toBeGreaterThanOrEqual(1);
   });
 });
 

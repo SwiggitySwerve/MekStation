@@ -1,6 +1,7 @@
 /**
- * The water of a map: the rivers, with their course cut into the ground, a side
- * stream and fords, the lake, and the check that water obeys nature.
+ * The rivers of a map: their course cut into the ground, a side stream and
+ * fords. Also what every water of a map keeps to: how a ford is made and the
+ * check that water obeys nature.
  */
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
@@ -10,55 +11,50 @@ import {
   nearestTo,
   noiseField,
   spreadFrom,
+  straightest,
   withoutLoops,
 } from './board';
 import {
   type IBattlefieldDraft,
   DRY,
   between,
-  clamp,
   isStart,
-  parts,
   pick,
   range,
 } from './draft';
-import { ACROSS_THE_FIELD, SIDE_TO_SIDE } from './shapes/shapeTools';
+import { ACROSS_THE_FIELD, SIDE_TO_SIDE, course } from './shapes/shapeTools';
 
 /** Whether the site has a river: flowing, frozen or a dry bed. */
 export const isRiver = ({ water }: ISiteProfile): boolean =>
   water === 'river' || water === 'frozen_river' || water === 'dry_bed';
 
+/** How often a course is drawn anew for having too long a straight stretch. */
+const COURSES = 12;
+
 /**
- * The course of a river the shape did not lay: from edge to edge through a hex
- * near the middle, along low ground, keeping off the edge and the start rows.
+ * The course of a river the shape did not lay: from edge to edge, winding from
+ * one side to the other on flat ground and keeping low where it is not. The
+ * first course without a straight stretch longer than the radius; if each of
+ * them has one, the course with the shortest.
  */
 function findRiver(draft: IBattlefieldDraft): void {
   const { board, random } = draft;
-  const wander = noiseField(board, random, 4);
-  const low = (_: number, to: number) =>
-    1 +
-    Math.max(0, draft.height[to]!) * 1.5 +
-    (1 + wander[to]!) * 1.5 +
-    (board.onEdge[to] ? 6 : 0) +
-    (isStart(board, to) ? 2 : 0);
-  const [du, dv] = pick(random, [...ACROSS_THE_FIELD, ...SIDE_TO_SIDE]);
-  const reach = board.radius * 1.2;
-  const end = (way: 1 | -1) =>
-    nearestTo(
-      board,
-      way * du * reach,
-      way * dv * reach,
-      (i) => board.onEdge[i]!,
+  let best: number[] = [];
+  let least = Infinity;
+  for (let n = 0; n < COURSES && least > board.radius; n++) {
+    const line = course(
+      draft,
+      pick(random, [...ACROSS_THE_FIELD, ...SIDE_TO_SIDE]),
+      between(random, 0.35, 0.55),
+      (i) => Math.max(0, draft.height[i]!) * 1.5,
     );
-  const finish = end(-1);
-  const middle = nearestTo(
-    board,
-    between(random, -2, 2),
-    between(random, -2, 2),
-  );
-  const first = cheapestWay(board, [end(1)], (i) => i === middle, low)!;
-  const second = cheapestWay(board, [middle], (i) => i === finish, low)!;
-  draft.rivers.push(withoutLoops(board, [...first, ...second.slice(1)]));
+    const straight = straightest(board, line);
+    if (straight < least) {
+      best = line;
+      least = straight;
+    }
+  }
+  draft.rivers.push(best);
 }
 
 /**
@@ -161,14 +157,45 @@ function addFords(draft: IBattlefieldDraft, line: readonly number[]): void {
   }
 }
 
-/** Shallow water in these hexes, and at most depth 1 beside them. */
-function ford(draft: IBattlefieldDraft, across: readonly number[]): void {
+/**
+ * Raises the bottom around `from` until no water hex reached this way lies more
+ * than one step below the water beside it.
+ */
+export function gradeBottom(
+  draft: IBattlefieldDraft,
+  from: readonly number[],
+): void {
+  const { board, depth } = draft;
+  const waiting = [...from];
+  for (const i of waiting) {
+    if (depth[i] === DRY) continue;
+    for (const n of board.near[i]!)
+      if (depth[n]! > depth[i]! + 1) {
+        depth[n] = depth[i]! + 1;
+        waiting.push(n);
+      }
+  }
+}
+
+/**
+ * Makes these hexes fords, with at most depth 1 beside them and a bottom that
+ * falls away from there by one step at a time.
+ */
+export function ford(
+  draft: IBattlefieldDraft,
+  across: readonly number[],
+): void {
   for (const i of across) {
     draft.depth[i] = 0;
     draft.fords.add(i);
     for (const n of draft.board.near[i]!)
       draft.depth[n] = Math.min(draft.depth[n]!, 1);
   }
+  // The hexes beside them were lowered, so grading starts from those too.
+  gradeBottom(draft, [
+    ...across,
+    ...across.flatMap((i) => draft.board.near[i]!),
+  ]);
 }
 
 /** A side stream from higher ground down to the river. */
@@ -225,45 +252,6 @@ export function rivers(draft: IBattlefieldDraft): void {
     sideStream(draft, main);
   if (site.water !== 'dry_bed')
     for (const line of draft.rivers) addFords(draft, line);
-}
-
-/**
- * A lake to one side of the middle. All of it has one level, a level under the
- * lower quarter of the ground it covers and not below 0. It is 1 deep at the
- * shore and deeper away from it, up to 3.
- */
-export function lake(draft: IBattlefieldDraft): void {
-  const { board, random } = draft;
-  const R = board.radius;
-  const u = (random.next() < 0.5 ? 1 : -1) * between(random, 0.25, 0.55) * R;
-  const v = between(random, -0.12, 0.12) * R;
-  const size = Math.min(5.5, R * between(random, 0.28, 0.38));
-  const shore = noiseField(board, random, 4);
-  const inOval = (i: number) => {
-    const x = board.u[i]! - u;
-    const y = board.v[i]! - v;
-    return (x * x * 0.7 + y * y) / (size * size) + shore[i]! * 0.45 < 1;
-  };
-  // The noise may tear pieces off: only the largest is the lake.
-  const [body = []] = parts(board, inOval).toSorted(
-    (x, y) => y.length - x.length,
-  );
-  if (body.length === 0) return;
-  const heights = body.map((i) => draft.height[i]!).toSorted((x, y) => x - y);
-  const level = Math.max(
-    0,
-    Math.round(heights[Math.floor(heights.length / 4)]!) - 1,
-  );
-  const inside = new Set(body);
-  const { gap } = spreadFrom(
-    board,
-    range(board.count).filter((i) => !inside.has(i)),
-  );
-  for (const i of body) {
-    draft.height[i] = level;
-    draft.limit[i] = 1;
-    draft.depth[i] = clamp(gap[i]!, 1, 3);
-  }
 }
 
 /** Water that breaks a rule of nature. Empty when all is well. */
