@@ -88,7 +88,11 @@ import {
   campaignSaveAnswer,
   type ISentCampaignSave,
 } from './campaignSaveAnswer';
-import { replaceWaitingSave, sendWaitingSavesNow } from './campaignSaveRequest';
+import {
+  releaseOnAbort,
+  replaceWaitingSave,
+  sendWaitingSavesNow,
+} from './campaignSaveRequest';
 import { registerCampaignSaveSource } from './campaignSaveSource';
 import {
   INITIAL_CAMPAIGN_SAVE_STATE as INITIAL_STATE,
@@ -122,6 +126,7 @@ import {
 } from './campaignWindowCopies';
 import {
   campaignWriteFor,
+  checkCampaignWrite,
   isSettlingWrites,
   matchesCampaignWriteSource,
   noteTradeCarrier,
@@ -1080,9 +1085,12 @@ export function fetchCampaignRecord(
   });
 }
 
-async function readServerCopy(id: string): Promise<SerializedCampaign | null> {
+async function readServerCopy(
+  id: string,
+  signal?: AbortSignal,
+): Promise<SerializedCampaign | null> {
   try {
-    const response = await fetchCampaignRecord(id);
+    const response = await fetchCampaignRecord(id, signal);
     const record = (await response.json()) as SerializedCampaign;
     return response.ok &&
       record.campaignId === id &&
@@ -1703,12 +1711,20 @@ async function runSave(
         let fallback: SerializedCampaign | undefined;
         const trade = confirmingTrade();
         if (!options?.pilotRecords && trade?.unanswered && trade.current()) {
-          const record = await readServerCopy(campaign.id);
+          const record = await checkCampaignWrite((signal) =>
+            readServerCopy(campaign.id, signal),
+          );
           if (
             !isOpen() ||
             confirmingTrade() !== trade ||
             readLiveCampaign() !== campaign ||
             !record ||
+            !matchesCampaignWriteSource(record, {
+              campaignId: campaign.id,
+              rootForceId: campaign.rootForceId,
+              instanceId: get().metadata.instanceId,
+            }) ||
+            !canLoadCampaignRecord(record, campaign.id) ||
             record.version < get().baseVersion
           )
             return { status: 'error', errorMessage: message };
@@ -1760,26 +1776,6 @@ async function runSave(
 }
 
 /**
- * The fetch, body reader or staged unit lookup may ignore cancellation.
- * Release the queue immediately. The load guard blocks any late write.
- */
-function releaseOnAbort(
-  read: Promise<boolean>,
-  signal?: AbortSignal,
-): Promise<boolean> {
-  if (!signal) return read;
-  if (signal.aborted) return Promise.resolve(false);
-  let cancel!: () => void;
-  const aborted = new Promise<false>((resolve) => {
-    cancel = () => resolve(false);
-    signal.addEventListener('abort', cancel, { once: true });
-  });
-  return Promise.race([read, aborted]).finally(() =>
-    signal.removeEventListener('abort', cancel),
-  );
-}
-
-/**
  * Read the record, published for the duration so a concurrent write waits for
  * the version this load establishes instead of racing it.
  */
@@ -1797,7 +1793,7 @@ function startLoad(
   // cancelled visit never publishes a partial copy or leaves a saving status.
   const visit = signal && whileOpen(id);
   const read = runLoad(set, get, id, wanted, visit, false, signal);
-  const load = releaseOnAbort(read, signal);
+  const load = releaseOnAbort(read, signal, false);
   inFlightLoad = load;
   return load.finally(() => {
     if (inFlightLoad === load) {
@@ -2544,7 +2540,7 @@ function refreshAfterCommittedCommandAction(
           context?.signal,
           context?.expected,
         );
-        return releaseOnAbort(read, context?.signal);
+        return releaseOnAbort(read, context?.signal, false);
       })
       .then((adopted) => {
         // A failed read leaves the edits dirty with their save cancelled, so

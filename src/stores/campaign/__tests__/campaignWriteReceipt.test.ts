@@ -10,8 +10,10 @@ import { isValidUUID } from '@/utils/uuid';
 import { noteCampaignChangesSupport } from '../campaignChanges';
 import { replaceWaitingSave } from '../campaignSaveRequest';
 import {
+  campaignWriteFor,
   checkPendingCampaignWrite,
   putCampaignWithReceipt,
+  settleCampaignWrites,
 } from '../campaignWriteReceipt';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
@@ -100,6 +102,33 @@ afterEach(() => {
   globalThis.CompressionStream = compression;
   jest.restoreAllMocks();
   jest.useRealTimers();
+});
+
+it('keeps a trade pending when the settlement body ignores the deadline', async () => {
+  const command = {};
+  const { id } = campaignWriteFor(command, record.savedAt, [], () => json);
+  const timeout = new AbortController();
+  jest.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(timeout.signal);
+  const answer = Promise.withResolvers<unknown>();
+  const reading = Promise.withResolvers<void>();
+  jest.mocked(fetch).mockResolvedValueOnce({
+    ok: true,
+    json: () => {
+      reading.resolve();
+      return answer.promise;
+    },
+  } as Response);
+  const settled = settleCampaignWrites(
+    { ...source, rootForceId: body.rootForceId },
+    command,
+    headers,
+  );
+  await reading.promise;
+  timeout.abort();
+  await tick();
+  // A late refusal must not undo the trade once its status is unknown.
+  answer.resolve({ outcome: 'spent', spend: [id] });
+  await expect(settled).resolves.toBeUndefined();
 });
 
 it('sends a fresh id for each ordinary save and skips digest work on the fast path', async () => {

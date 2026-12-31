@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks, type RequestMethod } from 'node-mocks-http';
+import { setImmediate as drainRequests } from 'node:timers/promises';
 
 /**
  * The first save of a trade can still be on its way when its connection drops.
@@ -28,6 +29,7 @@ import {
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { _resetCoopRuntimeSessions } from '@/lib/campaign/coop/coopRuntimeSession';
 import { UNIT_MARKET_DESIGNS } from '@/lib/campaign/markets/unitMarketDesigns';
+import { CAMPAIGN_WRITE_ID_HEADER } from '@/lib/campaign/persistence/campaignDelivery';
 import {
   _resetCampaignHostRegistry,
   getCampaignHostRegistry,
@@ -221,7 +223,7 @@ function dropFirstSave({ answer, duringFirst, settle }: ILink) {
       return settle(() => route(input, init), init);
     if (init?.method !== 'PUT') return route(input, init);
     const { signal: _, ...sent } = init;
-    ids.add(new Headers(init.headers).get('x-mekstation-write-id'));
+    ids.add(new Headers(init.headers).get(CAMPAIGN_WRITE_ID_HEADER));
     if (saves.push(() => route(input, sent)) === 1) {
       duringFirst?.();
       throw new TypeError('Failed to fetch');
@@ -486,6 +488,81 @@ it('keeps a stored trade when its 503 is followed by a failed host edit', async 
   await expectSettled(stored);
 });
 
+it.each([
+  'another source',
+  'another root',
+  'a copy',
+  'a stalled read',
+] as const)(
+  'keeps the paid trade if the failed host edit reads %s',
+  async (fault) => {
+    await savedCampaign(true);
+    const before = row();
+    let puts = 0;
+    let reads = 0;
+    let edit: unknown;
+    const release = Promise.withResolvers<Response>();
+    const stopped = Promise.withResolvers<void>();
+    const timeout = new AbortController();
+    jest.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal);
+    jest.mocked(global.fetch).mockImplementation(async (input, init) => {
+      if (init?.method === 'PUT') {
+        if (++puts === 1) {
+          expect((await route(input, init)).status).toBe(200);
+          edit = campaignStore().getState().updateCampaign({ name: 'Edit' });
+        }
+        return reply(503, {});
+      }
+      if (init?.method === 'PATCH') return reply(503, {});
+      // Only interrupt the rollback read. The subscription and receipt
+      // checks have separate lifetimes.
+      if (
+        String(input) !== `/api/campaigns/${before.campaignId}` ||
+        new Headers(init?.headers).has(CAMPAIGN_WRITE_ID_HEADER)
+      )
+        return route(input, init);
+      reads += 1;
+      if (fault === 'a stalled read') {
+        stopped.resolve();
+        return release.promise;
+      }
+      return reply(200, {
+        ...before,
+        version: row().version,
+        ...(fault === 'another source' && { instanceId: 'other' }),
+        ...(fault === 'another root' && {
+          body: { ...before.body, rootForceId: 'other' },
+        }),
+        ...(fault === 'a copy' && {
+          authority: { ...before.authority, role: 'replica' },
+        }),
+      });
+    });
+    const order = trades.order();
+    if (fault === 'a stalled read') {
+      await stopped.promise;
+      timeout.abort();
+      try {
+        expect(
+          await Promise.race([
+            order.then(() => 'done'),
+            drainRequests().then(() => 'waiting'),
+          ]),
+        ).toBe('done');
+      } finally {
+        release.resolve(reply(503, {}));
+      }
+    }
+    const result = await order;
+    expect(await edit).toMatchObject({ committed: false });
+    expect(reads).toBe(1);
+    expect(result.applied).toBe(false);
+    expect(onServer().orders).toHaveLength(1);
+    expect(onPage()).toEqual(onServer());
+    expect(persistence().metadata.instanceId).toBe(before.instanceId);
+  },
+);
+
 it('keeps a trade pending when the answer names another save', async () => {
   await savedCampaign(false);
   const link = dropFirstSave({
@@ -686,7 +763,7 @@ describe('a save that carries the trade under an id of its own', () => {
   const lost = (): never => {
     throw new TypeError('Failed to fetch');
   };
-  const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
+
   const rename = () =>
     Promise.resolve(
       campaignStore().getState().updateCampaign({ name: 'Carrier' }),
@@ -716,7 +793,7 @@ describe('a save that carries the trade under an id of its own', () => {
         return saves.length > 0 && saves.length < answers.length
           ? lost()
           : send();
-      const id = new Headers(init.headers).get('x-mekstation-write-id');
+      const id = new Headers(init.headers).get(CAMPAIGN_WRITE_ID_HEADER);
       const answer = answers[saves.push({ id, send }) - 1];
       return answer ? answer(send) : send();
     });
@@ -779,7 +856,7 @@ describe('a save that carries the trade under an id of its own', () => {
           return badRequest();
         },
         async (send) => {
-          await tick();
+          await drainRequests();
           return lands ? send() : lost();
         },
       ]);
@@ -806,7 +883,7 @@ describe('a save that carries the trade under an id of its own', () => {
     const { saves } = link([lost, badRequest], async (ask) => {
       const response = await ask();
       renamed = rename();
-      await tick();
+      await drainRequests();
       sent = saves.length;
       return response;
     });
@@ -831,12 +908,12 @@ describe('a save that carries the trade under an id of its own', () => {
         return badRequest();
       },
       async () => {
-        await tick();
+        await drainRequests();
         resetCampaignStore();
         persistence().reset();
         campaignStore().getState().createCampaign('Other', 'mercenary');
         other = persistence().saveCampaign();
-        await tick();
+        await drainRequests();
         return lost();
       },
     ]);

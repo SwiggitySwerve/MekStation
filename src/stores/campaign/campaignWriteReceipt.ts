@@ -14,7 +14,7 @@ import {
   campaignChangesSupported,
   offersCampaignChanges,
 } from './campaignChanges';
-import { putCampaignSave } from './campaignSaveRequest';
+import { putCampaignSave, releaseOnAbort } from './campaignSaveRequest';
 
 /** A notice is a reason to check the server, never proof of a save. */
 type ReceiptCheck = (instanceId: string, version: number) => void;
@@ -157,14 +157,14 @@ export async function settleCampaignWrites(
   writes.settling = true;
   await writes.carriers;
   const spend = [...writes.ids];
-  try {
+  return checkCampaignWrite(async (signal) => {
     const response = await fetch(
       `/api/campaigns/${encodeURIComponent(campaignId)}`,
       {
         method: 'PATCH',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({ spend, instanceId, rootForceId }),
-        signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+        signal,
       },
     );
     if (!response.ok) return;
@@ -177,8 +177,18 @@ export async function settleCampaignWrites(
       (outcome === 'stored' || outcome === 'spent')
     )
       return outcome;
+  });
+}
+
+/** A failed or late read proves neither acceptance nor refusal. */
+export async function checkCampaignWrite<T>(
+  read: (signal: AbortSignal) => Promise<T>,
+): Promise<T | undefined> {
+  try {
+    const signal = AbortSignal.timeout(CHECK_TIMEOUT_MS);
+    return await releaseOnAbort<T | undefined>(read(signal), signal, undefined);
   } catch {
-    // Unknown, like a refusal.
+    return undefined;
   }
 }
 

@@ -10,6 +10,27 @@
  * refuses the packed form: then the plain one follows.
  */
 
+/**
+ * A fetch or body reader can ignore cancellation. Free the save queue as soon
+ * as the caller leaves or a check expires. The caller guards any later effects.
+ */
+export function releaseOnAbort<T>(
+  read: Promise<T>,
+  signal: AbortSignal | undefined,
+  cancelled: T,
+): Promise<T> {
+  if (!signal) return read;
+  let cancel!: () => void;
+  const aborted = new Promise<T>((resolve) => {
+    cancel = () => resolve(cancelled);
+    if (signal.aborted) cancel();
+    else signal.addEventListener('abort', cancel, { once: true });
+  });
+  return Promise.race([aborted, read]).finally(() =>
+    signal.removeEventListener('abort', cancel),
+  );
+}
+
 interface IWaitingSave {
   readonly url: string;
   readonly sendPlain: () => Promise<Response>;
