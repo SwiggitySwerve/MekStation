@@ -180,11 +180,9 @@ export function ReplayTimeline({
           </div>
         </div>
 
-        {/* Key-moment overlay (kills / crits / ammo / pilot hits /
-            falls). Click a badge to seek to that event. */}
-        {events.length > 0 && (
-          <KeyMomentMarkers events={events} {...scale} onSeek={onSeek} />
-        )}
+        {/* Key-moment marks (kills / crits / ammo / pilot hits / falls).
+            Nothing laid over the timeline may take a tap from it. */}
+        {events.length > 0 && <KeyMomentMarkers events={events} {...scale} />}
       </div>
 
       {/* Marker Tooltip */}

@@ -10,6 +10,7 @@ import { formatSpeed } from '@/hooks/replay';
 
 import type { ReplayTransport } from './GameReplayPage.types';
 
+import { KeyMomentList } from './KeyMomentList';
 import {
   formatReplayCurrentStage,
   replayCurrentStage,
@@ -45,8 +46,14 @@ export function ReplayFooter({
           </p>
         )}
       </div>
-      <div className="min-w-0">
+      <div className="flex min-w-0 items-center">
+        <KeyMomentList
+          events={events}
+          currentIndex={replay.currentIndex}
+          onSelect={replay.jumpToIndex}
+        />
         <ReplayTimeline
+          className="min-w-0 flex-1"
           progress={replay.progress}
           markers={replay.markers}
           onSeek={replay.seek}
