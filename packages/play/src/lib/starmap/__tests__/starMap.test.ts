@@ -287,6 +287,9 @@ describe('the star map', () => {
     expect(climateFactsOf('no-such-system', in3025)).toEqual({
       id: 'no-such-system',
     });
+    // Air nobody recorded is not the standard air an absent pressure means.
+    expect(climateFactsOf('salonika', in3025).airUnrecorded).toBe(true);
+    expect(climateFactsOf('terra', in3025)).not.toHaveProperty('airUnrecorded');
   });
 
   it('knows the air of a planet, and names none that is standard', () => {

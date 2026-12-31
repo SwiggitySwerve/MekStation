@@ -2,7 +2,7 @@ import type { IContract } from '@/types/campaign/Mission';
 import type { IEnvironmentalConditions } from '@/types/gameplay';
 
 import { describePlanetConditions } from '@/constants/scenario/battleConditions';
-import { starMap } from '@/lib/starmap/starMap';
+import { starMap, systemNameOn } from '@/lib/starmap/starMap';
 
 import { battleConditionsOf } from '../encounter/buildEncounterFromScenario';
 import { contractPlanetConditions } from '../scenario/scenarioConditions';
@@ -44,12 +44,10 @@ export function contractPlanet(
   readonly conditions: PlanetConditions;
   readonly airAssumed?: true;
 } {
-  const map = starMap();
-  const id = map.resolveId(systemId);
   const { gravity, atmosphere, taint, taintKind, temperature } =
     battleConditionsOf(contractPlanetConditions({ systemId }, date));
   return {
-    name: (id && map.findSystem(id, date)?.name) ?? systemId,
+    name: systemNameOn(systemId, date),
     conditions: {
       gravity,
       atmosphere,

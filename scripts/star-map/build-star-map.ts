@@ -14,6 +14,7 @@ import type {
 
 import { extremeTemperature } from '../../packages/engine/src/types/gameplay/EnvironmentalConditions';
 import { HiringHallLevel } from '../../packages/engine/src/types/starmap/StarSystem';
+import { recruitShare } from '../../packages/play/src/lib/campaign/markets/recruitShare';
 
 /** Many fields are either a value or a value with the book it comes from. */
 type Sourced<T> = T | { readonly source?: string; readonly value: T };
@@ -313,7 +314,15 @@ const populationOf = (
       : [[dayNumber(event.date), value] as const];
   });
 
-/** Population to two digits, and only when it changed by half or more. */
+/** A count that moves the share of applicants this much is kept. */
+const RECRUIT_SHARE_STEP = 0.1;
+/** The share does not depend on the month past its floor of one roll. */
+const shareOf = (people: number): number => recruitShare(people, 31);
+
+/**
+ * Population to two digits, and only when it changed by half or more, or moved
+ * the share of applicants by more than a tenth, against the last one kept.
+ */
 function populationChanges(
   people: readonly (readonly [day: number, people: number])[],
 ): readonly (readonly [number, number])[] {
@@ -324,7 +333,8 @@ function populationChanges(
       last === undefined ||
       (value === 0) !== (last === 0) ||
       value > last * 1.5 ||
-      value < last / 1.5
+      value < last / 1.5 ||
+      Math.abs(shareOf(value) - shareOf(last)) > RECRUIT_SHARE_STEP
     ) {
       kept.push([day, Number(value.toPrecision(2))]);
     }

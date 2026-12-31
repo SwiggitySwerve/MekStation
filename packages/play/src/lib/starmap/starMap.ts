@@ -149,6 +149,16 @@ export function starMap(): IStarMap {
   return loaded;
 }
 
+/**
+ * What the system a campaign saved as `saved` (a name or an id) is called on
+ * `date`. `saved` itself for one the map does not know, and while the map is
+ * not loaded.
+ */
+export function systemNameOn(saved: string, date: Date): string {
+  const id = loaded?.resolveId(saved);
+  return (id && loaded?.findSystem(id, date)?.name) || saved;
+}
+
 /** `color` mixed with white until it shows on a dark map. */
 function readable(color: string): string {
   let rgb = [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16));

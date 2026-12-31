@@ -93,6 +93,13 @@ export function NameSearch({
     [names, query],
   );
   const shown = matches.slice(0, MAX_MATCHES);
+  /** The name, and the other one typed where the name itself was not. */
+  const listed = ({ name, otherNames = [] }: INamedItem): string => {
+    const wanted = plain(query ?? '');
+    if (plain(name).includes(wanted)) return name;
+    const other = otherNames.find((one) => plain(one).includes(wanted));
+    return other ? `${name} (Also ${other})` : name;
+  };
   const isOpen = query !== null;
 
   const choose = (item: INamedItem | undefined): void => {
@@ -178,7 +185,7 @@ export function NameSearch({
                     aria-hidden="true"
                   />
                 ) : null}
-                <span className="text-text-theme-primary">{item.name}</span>
+                <span className="text-text-theme-primary">{listed(item)}</span>
                 <span className="text-text-theme-secondary ml-auto text-right text-xs">
                   {item.detail}
                 </span>

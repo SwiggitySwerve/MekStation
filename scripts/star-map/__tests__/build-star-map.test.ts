@@ -142,6 +142,41 @@ it('leaves small changes of the population out', () => {
   ]);
 });
 
+it('keeps a smaller change that moves the share of applicants by over a tenth', () => {
+  const map = build(
+    planetOf('A', { event: [lived('2900-01-01', 6_600_000)] }, []),
+    planetOf('B', {
+      event: [
+        lived('2900-01-01', 6_800_000),
+        // A share of 0.91 becomes 1: under a tenth, so it is left out.
+        lived('3000-01-01', 7_600_000),
+      ],
+    }),
+    // The main planet stands still; the system as a whole does not.
+    planetOf('C', { event: [lived('2900-01-01', 100_000)] }, [
+      {
+        sysPos: 1,
+        type: 'TERRESTRIAL',
+        event: [lived('2900-01-01', 6_500_000), lived('3000-01-01', 8_900_000)],
+      },
+    ]),
+  );
+  expect(map.worlds[1][8]).toEqual([29000101, 6_800_000]);
+  expect(map.totals).toEqual([
+    ['c', [29000101, 6_600_000, 30000101, 9_000_000]],
+  ]);
+  const grown = build(
+    system('D', [
+      { date: '2900-01-01', population: 6_600_000 },
+      // 0.88 of the applicants become all of them.
+      { date: '3000-01-01', population: 9_000_000 },
+    ]),
+  );
+  expect(grown.worlds[0][8]).toEqual([
+    29000101, 6_600_000, 30000101, 9_000_000,
+  ]);
+});
+
 it('writes the star and when a recharge station stands', () => {
   const map = build(
     {

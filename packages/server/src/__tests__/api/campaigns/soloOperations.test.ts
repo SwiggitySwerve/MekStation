@@ -16,6 +16,7 @@ import {
   enrollSeededCompany,
   twoUnitCompany,
   operationSettings,
+  saveProgress,
 } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
 import { loadSoloBattle } from '@/lib/campaign/battle/soloEncounter';
 import { SOLO_CAMPAIGN_CODE } from '@/lib/campaign/soloRoutes';
@@ -31,6 +32,30 @@ import { soloEnrollmentSchema } from '@/types/campaign/SoloEnrollment';
 import { GameStatus } from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
 import { deriveState } from '@/utils/gameplay/gameState';
+
+// The market's own rolls, unless a test sends its offers somewhere.
+let mockOfferSystem: string | undefined;
+jest.mock('@/lib/campaign/contractMarket', () => {
+  const actual = jest.requireActual<
+    typeof import('@/lib/campaign/contractMarket')
+  >('@/lib/campaign/contractMarket');
+  return {
+    ...actual,
+    generateAtBContracts: (
+      ...args: Parameters<typeof actual.generateAtBContracts>
+    ) =>
+      actual
+        .generateAtBContracts(...args)
+        .map((contract) =>
+          mockOfferSystem
+            ? { ...contract, systemId: mockOfferSystem }
+            : contract,
+        ),
+  };
+});
+afterEach(() => {
+  mockOfferSystem = undefined;
+});
 
 withSoloDatabase();
 const id = 'campaign-http';
@@ -771,4 +796,21 @@ it('tells the owner why a recruit of another trade cannot take a Mech', async ()
     },
   });
   expect((await call(undefined, credential)).body.desk).toEqual(hired);
+});
+
+it('calls the world of an offer by the name it has that day', async () => {
+  const credential = await create();
+  // Saved as Adhara, which is called Trip from 3040.
+  mockOfferSystem = 'Adhara';
+  saveProgress({ campaignId: id, credential }, (body) => ({
+    ...body,
+    currentDate: '3045-03-01T00:00:00.000Z',
+  }));
+  const desk = (await call(undefined, credential)).body.desk;
+  expect(desk.offers[0].system).toBe('Trip');
+  const reviewed = await call(
+    { kind: 'Prepare', input: reviewInput(desk) },
+    credential,
+  );
+  expect(reviewed.body.desk.operation.offer.system).toBe('Trip');
 });

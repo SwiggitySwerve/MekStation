@@ -16,7 +16,7 @@ import {
 } from '../../campaign/scenario/scenarioConditions';
 import { warNews } from '../../campaign/warNews';
 import { planetFactLines } from '../planetFactLines';
-import { loadStarMap, starMap } from '../starMap';
+import { loadStarMap, starMap, systemNameOn } from '../starMap';
 
 const on = (date: string): Date => new Date(`${date}T00:00:00.000Z`);
 const ASSUMED = 'Air Not Recorded, Assumed';
@@ -138,5 +138,21 @@ describe('Adhara, renamed Trip on 1 January 3040', () => {
     expect(
       starMap().findSystem('terra', on('3045-01-01'))?.otherNames,
     ).toBeUndefined();
+  });
+});
+
+describe('the name of the day for a system a campaign saved', () => {
+  it.each([
+    ['Adhara', '3039-12-31', 'Adhara'],
+    ['Adhara', '3045-01-01', 'Trip'],
+    ['baltazar-iii-himmels-3025', '2900-01-01', 'Helbrent'],
+    ['no-such-system', '3045-01-01', 'no-such-system'],
+  ])('calls %s on %s %s', (saved, date, name) => {
+    expect(systemNameOn(saved, on(date))).toBe(name);
+  });
+
+  // Baltazar III was called Helbrent until 3025, and a system of its own was.
+  it('lets a system keep its own name over one another had', () => {
+    expect(starMap().resolveId('Helbrent')).toBe('andiron-helbrent-3025');
   });
 });

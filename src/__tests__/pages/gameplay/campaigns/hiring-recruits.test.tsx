@@ -100,6 +100,11 @@ const originText = (): string | null =>
 it.each([
   ['galatea', 'Applicants come from Galatea, 400 million people.'],
   [undefined, 'Applicants come from Terra, 8.9 billion people.'],
+  // 670,000 on Simpson Desert itself, the rest on Keats's Harvest.
+  [
+    'simpson-desert',
+    'Applicants come from Simpson Desert, 250 million people.',
+  ],
   // 7.3 million keeps nearly everyone.
   ['brim', 'Applicants come from Brim, 7.3 million people.'],
   [

@@ -40,6 +40,28 @@ const systems = (sides: IContractSides): string[] =>
 beforeAll(loadStarMap);
 
 describe('contractSystem', () => {
+  it('saves a world by its id where the name of the day is another system’s', () => {
+    const id = 'baltazar-iii-himmels-3025';
+    const when = new Date('2900-01-01T00:00:00Z');
+    const world = starMap().findSystem(id, when);
+    expect(world?.name).toBe('Helbrent');
+    // With no range only the company's own world is near.
+    const saved = contractSystem(
+      {
+        currentDate: when,
+        currentSystemId: id,
+        options: { contractSearchRadius: 0 },
+      },
+      {
+        employer: 'Kell Hounds',
+        target: world?.faction ?? '',
+        typeName: 'Raid',
+      },
+      0.5,
+    );
+    expect(saved).toBe(id);
+  });
+
   it('sends a Davion raid on Liao to a Liao system on their border', () => {
     for (const name of systems({
       employer: 'Davion',

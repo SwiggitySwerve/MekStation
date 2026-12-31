@@ -128,9 +128,12 @@ it('finds a renamed world by either name, and lists the name of the day', async 
       onSelect={onSelect}
     />,
   );
-  for (const typed of ['adhar', 'tri']) {
+  for (const [typed, listed] of [
+    ['adhar', 'Trip (Also Adhara)'],
+    ['tri', 'Trip'],
+  ] as const) {
     await userEvent.clear(box());
     await userEvent.type(box(), typed);
-    expect(options()).toEqual(['Trip']);
+    expect(options()).toEqual([listed]);
   }
 });
