@@ -256,7 +256,13 @@ version, journal revision, or replay fence.
   window: it puts them aside from its memory when it leaves the campaign, and
   shows the conflict again when their campaign is opened. When a stored copy and
   one put aside are of the same campaign, the stored one is newer and wins.
-  An older window leaving last cannot replace the newer copy put aside. If
+  One key keeps the copies put aside for a campaign, one of each window, the
+  newest first; a window replaces only its own. An older window leaving last
+  goes under the newer ones. Opening the campaign brings back the newest one
+  and leaves the others for the next time, when the player is asked about them
+  as after any other save. A switch is refused only when they do not all fit;
+  an ordinary edit then drops the oldest. A trade still waits beside a copy of
+  a third window. If
   the stored roster belongs to another campaign, take the matching roster
   kept with the unsaved campaign. On a clean load whose stored roster another
   window wrote, the server's roster is taken.

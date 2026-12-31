@@ -501,6 +501,24 @@ describe('a campaign that the full storage of the browser keeps closed', () => {
     expect(screen.getByRole('button', { name: 'Try Again' })).toBeEnabled();
   });
 
+  it('leads to its own unsaved campaign, also with an older copy of another window beside it', async () => {
+    const unsent = unsentHere();
+    refused = null;
+    const elsewhere = openWindow();
+    elsewhere.rename('Unsent Company');
+    elsewhere.close();
+    useCampaignStore().getState().updateCampaign({ name: 'Unsent Company' });
+    expect(localStorage).toHaveProperty([`unsaved-campaign-${unsent}`]);
+    refused = 'unsaved-campaign-';
+    render(<CampaignDashboardPage />);
+    await settle();
+
+    says('Unsent Company has unsaved changes');
+    expect(
+      screen.getByRole('link', { name: 'Open Unsent Company' }),
+    ).toHaveAttribute('href', `/gameplay/campaigns/${unsent}`);
+  });
+
   it('says how to make room when no campaign is in the way, and asks again only on Try Again', async () => {
     unsentElsewhere();
     // The copy fits. The note that it was put aside does not.

@@ -239,6 +239,31 @@ describe('copies of one campaign in two windows', () => {
     },
   );
 
+  it('forgets only the copy whose own save lands, under a newer one', async () => {
+    const { a, b, w } = await twoCampaigns();
+    const other = openWindow();
+    await other.open(a);
+    w.rename('A sent');
+    const save = hold(a, 'PUT');
+    const saving = w.save();
+    await save.reached;
+    await w.open(b);
+    other.rename('A by the other');
+    await other.open(b);
+    await save.release();
+    await saving;
+    expect(row(a).body.name).toBe('A sent');
+    const kept = localStorage.getItem(`unsaved-campaign-${a}`);
+    expect(kept).toContain('A by the other');
+    expect(kept).not.toContain('A sent');
+
+    await w.open(a);
+    expect(openName(w)).toBe('A by the other');
+    expect(page(w).saveState).toBe('conflict');
+    await page(w).resolveConflictTakeServer();
+    expect(w.copies.holdsForeignEdits(a)).toBe(false);
+  });
+
   it.each(['name', 'roster'])(
     'keeps a %s change during a conflict when the earlier save answers',
     async (change) => {

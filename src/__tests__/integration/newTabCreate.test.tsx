@@ -493,6 +493,49 @@ describe('with a battle result that fits in the browser only once', () => {
     },
   );
 
+  it.each(['open', 'create'] as const)(
+    'refuses to %s beside the results of two windows until the newest is saved',
+    async (how) => {
+      const [other, third] = [await newCampaign('B'), await newCampaign('C')];
+      localStorage.clear();
+      const page = openWindow();
+      await page.open(other);
+      let two!: ReturnType<typeof openWindow>;
+      const { id, one } = await editedWindow(() => {
+        two = openWindow();
+      });
+      two.rename('Second window');
+      two.campaign.getState().enqueueOutcome(resultOf(180_000));
+      two.close();
+      // One wrote first and closes with the newest.
+      one.campaign.getState().enqueueOutcome(resultOf(180_000));
+      one.close();
+      server.down = false;
+      const before = stored();
+
+      const go = async () => {
+        if (how === 'create') return refusable.create(page);
+        await page.open(third);
+        return page.persistence.getState().errorMessage ?? 'done';
+      };
+      expect(await go()).toMatch(
+        /A changed has unsaved changes and this browser's storage is full\. Open it and save it first/,
+      );
+      expect(page.campaign.getState().campaign?.id).toBe(other);
+      expect(stored()).toEqual(before);
+
+      await page.open(id);
+      expect(page.campaign.getState().campaign?.name).toBe('A changed');
+      expect((await page.save()).status).toBe('saved');
+      expect(await go()).toBe('done');
+      page.close();
+      expect(await reopenResult(id)).toMatchObject({
+        name: 'Second window',
+        results: ['battle'],
+      });
+    },
+  );
+
   it('opens the result, not an older copy of the same window put aside', async () => {
     const other = await newCampaign('B');
     localStorage.clear();

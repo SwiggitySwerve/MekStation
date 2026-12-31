@@ -1639,6 +1639,25 @@ describe('a failed host edit after a trade the server has not decided', () => {
       });
     });
 
+    it('keeps an older copy of another window beside its own', async () => {
+      await onReopened(async ({ next, id }) => {
+        const other = openWindow();
+        try {
+          await other.open(id);
+          void other.campaign.getState().updateCampaign({ name: 'Window two' });
+          other.persistence.getState().reset();
+          other.campaign.getState().createCampaign('Third', 'mercenary');
+          expect(aside(id)).toContain('Window two');
+          await next.campaign.getState().updateCampaign({ name: 'Mine' });
+          await deliver(next);
+        } finally {
+          next.close();
+          other.close();
+        }
+        expect(aside(id)).toContain('Window two');
+      });
+    });
+
     it('refuses the delivery when the older copy has no room', async () => {
       await onReopened(async (link) => {
         const { next, id, page, saves } = link;
@@ -1772,6 +1791,7 @@ describe('a failed host edit after a trade the server has not decided', () => {
       'another edit',
       'a roster edit',
       'a second delivery',
+      'a third window creates a campaign',
     ])(
       'recovers both copies after the other window edits during delivery and then %s',
       async (next) => {
@@ -1793,6 +1813,11 @@ describe('a failed host edit after a trade the server has not decided', () => {
           if (next === 'another edit') void rename('Work in progress');
           if (next === 'a roster edit') damageRoster();
           if (next === 'a second delivery') await finish();
+          if (next === 'a third window creates a campaign') {
+            const third = openWindow();
+            third.campaign.getState().createCampaign('Third', 'mercenary');
+            third.close();
+          }
           crash();
           other.close();
           line.put = line.patch = (send) => send();
@@ -1820,6 +1845,28 @@ describe('a failed host edit after a trade the server has not decided', () => {
         }
       },
     );
+
+    it('forgets the copy under a stored delivery, also under a newer one of another window', async () => {
+      const { line, id } = await keptOrder();
+      const finish = await startDelivery(line, campaignStore, 'saved');
+      crash();
+      const under = JSON.parse(aside(id)!);
+      await finish();
+      expect(onServer().units).toEqual(['due-1']);
+      localStorage.setItem(
+        `unsaved-campaign-${id}`,
+        JSON.stringify({
+          ...under,
+          window: 'another',
+          underTrade: undefined,
+          older: [under],
+        }),
+      );
+      await reopened(id, async (page) => {
+        expect(page.campaign.getState().campaign?.name).toBe('Edit');
+        expect(aside(id)).toBeNull();
+      });
+    });
 
     it.each([
       ['saved', true, false],

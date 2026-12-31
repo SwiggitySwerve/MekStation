@@ -25,7 +25,7 @@ import {
   unsavedCopyStays,
   withRoomAdvice,
 } from '@/stores/campaign/campaignStorageFull';
-import { holdsForeignEdits } from '@/stores/campaign/campaignWindowCopies';
+import { isBehindOtherWindow } from '@/stores/campaign/campaignWindowCopies';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { isStorageFull, STORAGE_FULL } from '@/stores/utils/clientSafeStorage';
@@ -79,7 +79,7 @@ function storageFailure(
   const live = getCampaignStore().getState().campaign;
   return live &&
     refusal === unsavedCopyStays(live.name) &&
-    !holdsForeignEdits(live.id)
+    !isBehindOtherWindow(live.id)
     ? { message: refusal, openFirst: { id: live.id, name: live.name } }
     : // Another window wrote the unsaved copy after this page had read the
       // storage. Only a page that starts again has it, and can open it.
