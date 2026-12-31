@@ -33,6 +33,7 @@ import {
 import { GameSide, type IHexCoordinate, type IHexGrid } from '@/types/gameplay';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { plural } from '@/utils/formatting/plural';
+import { sizeOfGrid } from '@/utils/gameplay/boardShape';
 import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -265,9 +266,9 @@ export function DeploymentZonePreview({
       const row = hiddenRow ?? convoyDeployRow(mission, grid.config.radius);
       const r =
         side === GameSide.Player
-          ? (row ?? startRowOf('player', grid.config.radius))
+          ? (row ?? startRowOf('player', sizeOfGrid(grid)))
           : row === undefined
-            ? startRowOf('opponent', grid.config.radius)
+            ? startRowOf('opponent', sizeOfGrid(grid))
             : -row;
       return new Set(
         Array.from(grid.hexes.values())

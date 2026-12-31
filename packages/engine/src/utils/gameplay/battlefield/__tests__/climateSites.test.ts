@@ -6,6 +6,7 @@ import type {
 } from '@/types/battlefield/SiteProfile';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 
 import { generateBattlefield } from '../generate';
@@ -63,7 +64,7 @@ const iced = (
   radius: 8 | 12,
 ): (readonly [number, number])[] => {
   const site = { ...PLAIN, landform, water, celsius: -20, relief: 0.4 };
-  const row = startRowOf('player', radius);
+  const row = startRowOf('player', hexagonOf(radius));
   return Array.from({ length: 60 }, (_, i) => {
     const made = generateBattlefield({ site, seed: i + 1, radius });
     if (!made.ok) throw new Error(`No map for seed ${i + 1}`);

@@ -9,6 +9,7 @@ import {
   AXIAL_DIRECTION_DELTAS,
   type IHexCoordinate,
 } from '@/types/gameplay/HexGridInterfaces';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 import { hexDistance, hexesInRange } from '@/utils/gameplay/hexMath';
 import { OpenNodeHeap } from '@/utils/gameplay/movement/pathfinding';
@@ -69,8 +70,8 @@ export function boardOf(radius: number): IBattlefieldBoard {
     onEdge: near.map((n) => n.length < 6),
     at,
     rows: {
-      north: startRowOf('opponent', radius),
-      south: startRowOf('player', radius),
+      north: startRowOf('opponent', hexagonOf(radius)),
+      south: startRowOf('player', hexagonOf(radius)),
     },
   };
   boards.set(radius, board);

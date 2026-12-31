@@ -1,5 +1,6 @@
 /** The shape of a plain. */
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 
 import { nearestTo, noiseField } from '../board';
@@ -88,7 +89,10 @@ function rise(draft: IBattlefieldDraft): void {
 function features(draft: IBattlefieldDraft): void {
   const { board, random } = draft;
   const R = board.radius;
-  const band = Math.min(Math.floor(R / 3), startRowOf('player', R) - 1);
+  const band = Math.min(
+    Math.floor(R / 3),
+    startRowOf('player', hexagonOf(R)) - 1,
+  );
   const at = [
     between(random, -0.95, 0.95) * R,
     between(random, -0.5, 0.5) * band,

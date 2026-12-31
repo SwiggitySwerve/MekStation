@@ -5,6 +5,7 @@ import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
 import { Facing, GameSide, type IGameUnit } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 import {
@@ -42,10 +43,10 @@ export function simulationDeployment(
     radius: config.mapRadius,
     playerRow: playerRows.length
       ? Math.max(...playerRows)
-      : startRowOf('player', config.mapRadius),
+      : startRowOf('player', hexagonOf(config.mapRadius)),
     opponentRow: opponentRows.length
       ? Math.min(...opponentRows)
-      : startRowOf('opponent', config.mapRadius),
+      : startRowOf('opponent', hexagonOf(config.mapRadius)),
     deploymentRows: new Set(rows),
   };
   return { placements, objectives: simulationObjectives(config, zone) };

@@ -3,6 +3,7 @@
  * pond to a fifth of the board, round or long, at times with an island or as two
  * pools joined by a ford.
  */
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 
 import {
@@ -46,7 +47,7 @@ const VARIED_FROM = 24;
  */
 function shoreRules(draft: IBattlefieldDraft) {
   const { board } = draft;
-  const row = startRowOf('player', board.radius);
+  const row = startRowOf('player', hexagonOf(board.radius));
   const middle = nearestTo(board, 0, 0);
   const left = [1, -1].map((side) =>
     Math.floor(

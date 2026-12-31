@@ -5,6 +5,7 @@
  */
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 
 import {
@@ -66,7 +67,7 @@ function findRiver(draft: IBattlefieldDraft): void {
   const frozen = isFrozen(draft.site);
   const nearStart =
     board.radius <= 5 || frozen
-      ? startRowOf('player', board.radius) - 2
+      ? startRowOf('player', hexagonOf(board.radius)) - 2
       : Infinity;
   let best: number[] = [];
   let least = Infinity;

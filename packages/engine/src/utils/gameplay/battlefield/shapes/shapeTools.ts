@@ -4,6 +4,7 @@
  */
 import type { SeededRandom } from '@/simulation/core/SeededRandom';
 
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 import { OpenNodeHeap } from '@/utils/gameplay/movement/pathfinding';
 
@@ -207,7 +208,7 @@ export function brokenRise(
   may: (i: number) => boolean = () => true,
 ): number[] {
   const { board, random, height } = draft;
-  const row = startRowOf('player', board.radius);
+  const row = startRowOf('player', hexagonOf(board.radius));
   const open = (i: number) => Math.abs(board.r[i]!) < row - 1 && may(i);
   const count = Math.round(board.radius * 1.4);
   const axis = pick(random, ACROSS_THE_FIELD);

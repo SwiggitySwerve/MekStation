@@ -15,6 +15,7 @@ import type {
 } from '@/types/gameplay';
 
 import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
+import { sizeOfGrid } from '@/utils/gameplay/boardShape';
 import { keyToCoord } from '@/utils/gameplay/hexMath';
 import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
 import { movementCostContextForCapability } from '@/utils/gameplay/movement/costContext';
@@ -68,8 +69,8 @@ function hasWayOut(
   capability: IMovementCapability | undefined,
 ): boolean {
   if (!retreatTargetEdge || capability?.jumpMP) return true;
-  const { radius } = grid.config;
-  if (hasReachedEdge(position, retreatTargetEdge, radius)) return true;
+  const size = sizeOfGrid(grid);
+  if (hasReachedEdge(position, retreatTargetEdge, size)) return true;
   const open = floodSearchSpace(
     createPathSearchSpace(
       grid,
@@ -82,7 +83,7 @@ function hasWayOut(
     Infinity,
   );
   return [...open.keys()].some((key) =>
-    hasReachedEdge(keyToCoord(key), retreatTargetEdge, radius),
+    hasReachedEdge(keyToCoord(key), retreatTargetEdge, size),
   );
 }
 

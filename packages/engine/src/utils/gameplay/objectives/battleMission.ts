@@ -35,6 +35,7 @@ import type {
 import { GameSide } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
+import { hexagonOf } from '../boardShape';
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { CONVOY_TRUCK } from '../convoy/convoy';
 import { isUnitCrippled } from '../crippledUnit';
@@ -65,7 +66,7 @@ export function farEdge(side: MissionSide): 'north' | 'south' {
 
 /** Points sit three fifths of the way from the middle to a side's own row. */
 function pointRow(side: MissionSide, radius: number): number {
-  return Math.round(startRowOf(side, radius) * 0.6);
+  return Math.round(startRowOf(side, hexagonOf(radius)) * 0.6);
 }
 
 function pointMarker(
@@ -269,7 +270,7 @@ export function missionExitHexes(
   radius: number,
 ): readonly IHexCoordinate[] {
   return hexesInRange({ q: 0, r: 0 }, radius).filter((hex) =>
-    hasReachedEdge(hex, edge, radius),
+    hasReachedEdge(hex, edge, hexagonOf(radius)),
   );
 }
 

@@ -2,6 +2,8 @@
  * The rows the two sides deploy on. A file of its own, so a form that offers
  * minefields does not load the battle engine for two numbers.
  */
+import type { IBoardSize } from './boardShape';
+
 export const PLAYER_DEPLOY_ROW = 5;
 export const OPPONENT_DEPLOY_ROW = -PLAYER_DEPLOY_ROW;
 
@@ -9,15 +11,22 @@ export const OPPONENT_DEPLOY_ROW = -PLAYER_DEPLOY_ROW;
 export const rowWithin = (row: number, radius: number): number =>
   Math.max(-radius, Math.min(row, radius));
 
+/** Rows behind the start row of a rectangle. */
+const ROWS_BEHIND_START = 2;
+
 /**
- * The row a side starts on, on a board of this radius: PLAYER_DEPLOY_ROW or,
- * on a smaller board, its edge. The opponent's is the same row on the other side.
+ * The row a side starts on: on a hexagon PLAYER_DEPLOY_ROW or, on a smaller
+ * one, its edge; on a rectangle near its end. The opponent's is the same row on
+ * the other side.
  */
 export function startRowOf(
   side: 'player' | 'opponent',
-  radius: number,
+  { radius, halfWidth }: IBoardSize,
 ): number {
-  const row = rowWithin(PLAYER_DEPLOY_ROW, radius);
+  const row =
+    halfWidth === undefined
+      ? rowWithin(PLAYER_DEPLOY_ROW, radius)
+      : radius - ROWS_BEHIND_START;
   // Subtracting from 0 keeps a row of 0 from turning into -0.
   return side === 'player' ? row : 0 - row;
 }

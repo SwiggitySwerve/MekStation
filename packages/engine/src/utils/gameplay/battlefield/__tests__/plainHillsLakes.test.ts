@@ -11,6 +11,7 @@ import type {
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
@@ -620,7 +621,8 @@ describe('over many maps, at radius 12', () => {
     Array.from({ length: board.count }, (_, i) => i).filter(
       (i) =>
         limit[i] === 2 &&
-        Math.abs(board.r[i]!) >= startRowOf('player', board.radius) - 1,
+        Math.abs(board.r[i]!) >=
+          startRowOf('player', hexagonOf(board.radius)) - 1,
     );
 
   describe('bare plains', () => {

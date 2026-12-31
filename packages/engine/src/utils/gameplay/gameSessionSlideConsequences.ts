@@ -16,6 +16,7 @@ import { itemAt } from '@/utils/indexed';
 
 import type { ISlideBattle } from './gameSessionSlideBattle';
 
+import { hexagonOf } from './boardShape';
 import { strikeInfantry } from './buildingCollapse';
 import { skillsInBattle } from './crewSeats';
 import {
@@ -201,7 +202,7 @@ function appendPushedOff(session: IGameSession, unitId: string): IGameSession {
   const edge = resolveEdge(
     { retreatEdge: 'nearest' },
     unit.position,
-    session.config.mapRadius,
+    hexagonOf(session.config.mapRadius),
   );
   return unit.destroyed || !edge
     ? session

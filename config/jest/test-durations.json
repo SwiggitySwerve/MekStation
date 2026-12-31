@@ -723,6 +723,7 @@
   "packages/engine/src/utils/construction/__tests__/equipmentConverterQualifiers.test.ts": 540,
   "packages/engine/src/utils/construction/__tests__/equipmentIdNormalization.test.ts": 2000,
   "packages/engine/src/utils/equipment/__tests__/equipmentListUtils.test.ts": 670,
+  "packages/engine/src/utils/gameplay/__tests__/boardShape.test.ts": 2500,
   "packages/engine/src/utils/gameplay/__tests__/attackResolution.test.ts": 610,
   "packages/engine/src/utils/gameplay/__tests__/implementPhysicalAttackPhase.smoke.test.ts": 1130,
   "packages/engine/src/utils/gameplay/__tests__/integrateDamagePipeline.smoke.test.ts": 1400,
