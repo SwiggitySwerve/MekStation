@@ -27,6 +27,7 @@ import {
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { createCampaign } from '@/types/campaign/Campaign';
+import { LIFECYCLE_RULES_READER_MAX } from '@/types/campaign/ContractLifecycleRules';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
@@ -185,6 +186,25 @@ async function launch(meanwhile: () => void = () => undefined) {
 
 const WEEKLY = [battleOf('war-1'), battleOf('war-2')];
 
+const UNSUPPORTED = expect.stringContaining(
+  'cannot read the rules of this contract',
+);
+
+it.each([LIFECYCLE_RULES_READER_MAX + 1, 0])(
+  'does not launch an engagement in place of a contract with rules version %s',
+  async (lifecycleRulesVersion) => {
+    open(WEEKLY);
+    readAgain([{ ...mission(), lifecycleRulesVersion } as IContract]);
+    const before = live();
+    const { router, setLaunchError } = await launch();
+    expect(live()).toBe(before);
+    expect(materialize).not.toHaveBeenCalled();
+    expect(saved).toEqual([]);
+    expect(router.push).not.toHaveBeenCalled();
+    expect(setLaunchError).toHaveBeenLastCalledWith(UNSUPPORTED);
+  },
+);
+
 describe('what changed while the battle was prepared stays', () => {
   it.each<[string, readonly IContractBattle[] | undefined, () => void]>([
     [
@@ -316,6 +336,25 @@ describe('a battle that no longer fits is taken back', () => {
       () => put('war', { status: MissionStatus.SUCCESS }),
     ],
     ['of a contract that is gone', WEEKLY, () => readAgain([mission('other')])],
+    [
+      'of a contract that now requires a newer reader',
+      WEEKLY,
+      () =>
+        readAgain([
+          {
+            ...mission(),
+            lifecycleRulesVersion: LIFECYCLE_RULES_READER_MAX + 1,
+          } as IContract,
+        ]),
+      UNSUPPORTED,
+    ],
+    [
+      'of an engagement whose contract is now unreadable',
+      undefined,
+      () =>
+        readAgain([{ ...mission(), lifecycleRulesVersion: 0 } as IContract]),
+      UNSUPPORTED,
+    ],
     [
       'prepared while a day is being advanced',
       WEEKLY,

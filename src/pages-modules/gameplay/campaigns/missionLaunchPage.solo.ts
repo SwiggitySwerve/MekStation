@@ -36,6 +36,7 @@ import { whileStaying } from '@/stores/campaign/campaignVisit';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
+import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { getAllUnits } from '@/types/campaign/Force';
 import { contractBattleIds, isContract } from '@/types/campaign/Mission';
 
@@ -130,6 +131,14 @@ type SoloLaunch = Pick<
   readonly isHere: () => boolean;
 };
 
+/** A contract the game cannot read must not become an open engagement. */
+function requireReadableContract(mission: IMission | undefined): void {
+  if (mission && isContract(mission) && isContractInert(mission))
+    throw new Error(
+      'MekStation cannot read the rules of this contract. The battle cannot start.',
+    );
+}
+
 /** The battle to fight; throws when its result only waits to be applied. */
 function unfoughtBattle({
   campaign,
@@ -137,7 +146,9 @@ function unfoughtBattle({
   battleKey,
   store,
 }: Omit<SoloLaunch, 'isHere'>) {
-  const battle = battleToFight(campaign.missions.get(missionKey), battleKey);
+  const mission = campaign.missions.get(missionKey);
+  requireReadableContract(mission);
+  const battle = battleToFight(mission, battleKey);
   if (battle && waitingResult(battle, store.getState().pendingBattleOutcomes))
     throw new Error(ALREADY_FOUGHT);
   return battle;
@@ -179,6 +190,7 @@ function missionAsLaunched(
   if (battle && waitingResult(battle, store.getState().pendingBattleOutcomes))
     throw new Error(ALREADY_FOUGHT);
   const mission = open.missions.get(missionKey);
+  requireReadableContract(mission);
   if (
     !mission ||
     !campaignJsonEquals(

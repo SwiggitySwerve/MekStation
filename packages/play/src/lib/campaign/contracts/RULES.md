@@ -126,6 +126,10 @@ CampaignNewDayManager.java:2230-2258).
   breakthrough they count among the units that must leave the map.
 - **An engagement of the player's own** can still be launched while no battle is
   open, and counts like any other. Nothing limits how many are fought in a day.
+  An unreadable contract offers neither a battle nor an engagement. Check the
+  rules at launch and again before storing reinforcement rolls or the encounter
+  link. If a newer copy has made the contract unreadable, withdraw the prepared
+  encounter and leave the new contract untouched.
 - **A convoy to interdict** (`convoyInterdiction.ts`) is ordered by the player
   where an engagement of their own can be launched, on a contract with weekly
   battles. It is then a battle like the others, against an enemy sized
