@@ -295,6 +295,37 @@ describe('grade', () => {
     grade(work);
     expect(path.map((i) => work.draft.level[i])).toEqual([3, 2]);
   });
+
+  it('moves the lower of two linked water hexes', () => {
+    const work = open();
+    const path = [at(work, 0, 0), at(work, 0, -1)] as const;
+    path.forEach((i) => (work.draft.depth[i] = 1));
+    work.draft.level[path[0]] = 3;
+    work.links.push([...path]);
+    grade(work);
+    expect(path.map((i) => work.draft.level[i])).toEqual([3, 2]);
+  });
+
+  it('goes on for as many rounds as a chain of links needs', () => {
+    const work = open();
+    const path = range(4).map((k) => at(work, 0, -k));
+    [5, 5, 5, 0].forEach((level, k) => (work.draft.level[path[k]!] = level));
+    for (let k = 1; k < 4; k++) work.links.push([path[k - 1]!, path[k]!]);
+    grade(work);
+    expect(path.map((i) => work.draft.level[i])).toEqual([3, 2, 1, 0]);
+  });
+
+  it('leaves a step where water holds a hex above a lower one', () => {
+    const work = open();
+    const path = range(3).map((k) => at(work, 0, -k));
+    work.draft.depth[path[0]!] = 1;
+    work.draft.level[path[0]!] = 3;
+    work.links.push([path[0]!, path[1]!], [path[1]!, path[2]!]);
+    grade(work);
+    const [a, b, c] = path.map((i) => work.draft.level[i]!);
+    expect(a).toBe(3);
+    expect(Math.max(a! - b!, b! - c!)).toBeGreaterThan(1);
+  });
 });
 
 it('tells which hexes may be built on', () => {
@@ -326,6 +357,267 @@ it('tells which hexes may be built on', () => {
   ]);
   expect(around(work, clear!, 1)).toHaveLength(7);
   expect(around(work, at(work, 5, 0), 1)).toHaveLength(4);
+});
+
+describe('what route keeps out of', () => {
+  it.each([Use.Building, Use.Tank, Use.Kept])(
+    'never enters a hex in use as %i',
+    (use) => {
+      const work = open();
+      const closed = at(work, 0, -2);
+      work.use[closed] = use;
+      const way = wayTo(work, at(work, 0, -5));
+      expect(way.length).toBeGreaterThan(0);
+      expect(way).not.toContain(closed);
+    },
+  );
+
+  it('never ends in water', () => {
+    const work = open();
+    const wet = at(work, 0, -2);
+    work.draft.depth[wet] = 0;
+    expect(wayTo(work, wet)).toEqual([]);
+    const dry = at(work, 0, 2);
+    const way = route(work, work.centre, (i) =>
+      i === wet ? 0 : i === dry ? 50 : Infinity,
+    );
+    expect(way.at(-1)).toBe(dry);
+  });
+});
+
+describe('what a step of a road costs', () => {
+  /** A way to the priced goal must be chosen just when it costs less. */
+  const costs = (
+    work: ISettlementWork,
+    from: number,
+    priced: number,
+    plain: number,
+    plainCost: number,
+    price: number,
+    avoidBridge = 1,
+  ) => {
+    for (const [off, chosen] of [
+      [-1, plain],
+      [1, priced],
+    ] as const) {
+      const way = route(
+        work,
+        from,
+        (i) =>
+          i === priced ? 0 : i === plain ? price - plainCost + off : Infinity,
+        avoidBridge,
+      );
+      expect(way.at(-1)).toBe(chosen);
+    }
+  };
+
+  /** One step east to a hex that `set` changes, or one step west. */
+  const step = (
+    price: number,
+    set: (work: ISettlementWork, i: number) => void,
+  ) => {
+    const work = open();
+    const east = at(work, 1, 0);
+    set(work, east);
+    costs(work, work.centre, east, at(work, -1, 0), 10, price);
+  };
+
+  it.each([
+    ['a climb of 1', 22, (w, i) => (w.draft.level[i] = 1)],
+    ['a climb of 2', 60, (w, i) => (w.draft.level[i] = 2)],
+    ['a climb of 3', 210, (w, i) => (w.draft.level[i] = 3)],
+    ['the shore', 15, (w) => (w.draft.depth[at(w, 2, -1)] = 0)],
+    ['light woods', 14, (w, i) => (w.draft.woods[i] = 1)],
+    ['rough ground', 14, (w, i) => (w.draft.ground[i] = TerrainType.Rough)],
+    ['heavy woods', 19, (w, i) => (w.draft.woods[i] = 2)],
+    ['swamp', 19, (w, i) => (w.draft.ground[i] = TerrainType.Swamp)],
+    ['paving', 16, (w, i) => (w.use[i] = Use.Paved)],
+  ] as [string, number, (w: ISettlementWork, i: number) => void][])(
+    'prices %s',
+    (_, price, set) => step(price, set),
+  );
+
+  it('counts the shore on leaving a bridge, which is not open water', () => {
+    const work = open();
+    const bridged = at(work, 0, -1);
+    work.draft.depth[bridged] = 2;
+    work.draft.built.set(bridged, [bridge(40)]);
+    work.use[bridged] = Use.Bridge;
+    // Along the old bridge, 3, then off it onto the shore, 15.
+    costs(work, work.centre, at(work, 0, -2), at(work, -1, 1), 10, 18);
+  });
+
+  it('prices the edge of the board', () => {
+    const work = open();
+    costs(work, at(work, 4, 0), at(work, 5, 0), at(work, 3, 0), 10, 18);
+  });
+
+  it('prices a bend of one hexside', () => {
+    const work = open();
+    // Two steps with a turn between them, or two straight ones.
+    costs(work, work.centre, at(work, 1, 1), at(work, -2, 0), 20, 24);
+  });
+
+  /** Across the river along row -1, or two steps the other way. */
+  const crossing = (
+    price: number,
+    depth: number,
+    avoidBridge = 1,
+  ): ISettlementWork => {
+    const work = open();
+    onRow(work, -1, (i) => (work.draft.depth[i] = depth));
+    costs(
+      work,
+      work.centre,
+      at(work, 0, -2),
+      at(work, 0, 2),
+      20,
+      price,
+      avoidBridge,
+    );
+    return work;
+  };
+
+  // Each price holds the step off the water, 10, and the ford the shore twice,
+  // 5 on the way in and 5 on the way out.
+  it.each([
+    ['a ford', 44, 0, 1],
+    ['a bridge over shallow water', 55, 1, 1],
+    ['a bridge over deep water', 75, 2, 1],
+    ['a bridge that is avoided twice as much', 90, 1, 2],
+  ])('prices %s', (_, price, depth, avoidBridge) => {
+    crossing(price, depth, avoidBridge);
+  });
+});
+
+describe('a crossing', () => {
+  /** Whether the road goes on as it came from every hex of it in water. */
+  const bendsOnWater = (work: ISettlementWork, way: readonly number[]) => {
+    const { q, r } = work.draft.board;
+    return way.filter(
+      (i, k) =>
+        k > 0 &&
+        k < way.length - 1 &&
+        work.draft.depth[i] !== DRY &&
+        (q[i]! - q[way[k - 1]!]! !== q[way[k + 1]!]! - q[i]! ||
+          r[i]! - r[way[k - 1]!]! !== r[way[k + 1]!]! - r[i]!),
+    );
+  };
+
+  it.each([0, 1])('bends on the bank, not on water of depth %i', (depth) => {
+    const work = open();
+    onRow(work, -2, (i) => (work.draft.depth[i] = depth));
+    onRow(work, -3, (i) => (work.draft.depth[i] = depth));
+    const way = wayTo(work, at(work, 2, -5));
+    expect(way.length).toBeGreaterThan(0);
+    expect(bendsOnWater(work, way)).toEqual([]);
+  });
+
+  it('joins an old bridge from the bank', () => {
+    const work = open();
+    onRow(work, -2, (i) => (work.draft.depth[i] = 1));
+    const end = at(work, 0, -5);
+    layRoad(work, wayTo(work, end), 1);
+    const way = wayTo(work, end, at(work, 3, 0));
+    const old = way.filter((i) => work.use[i] === Use.Bridge);
+    expect(old).toEqual([at(work, 0, -2)]);
+    expect(bendsOnWater(work, way)).toEqual([]);
+  });
+
+  it('is still found where the road has to bend on water', () => {
+    const work = open();
+    const path = [
+      [0, 0],
+      [0, -1],
+      [1, -2],
+      [1, -3],
+    ].map(([q, r]) => at(work, q!, r!));
+    work.draft.depth[path[1]!] = 0;
+    work.draft.ridge = {
+      crest: new Set(
+        range(work.draft.board.count).filter((i) => !path.includes(i)),
+      ),
+      passes: new Set(),
+      foot: [],
+    };
+    expect(wayTo(work, path.at(-1)!)).toEqual(path);
+    expect(bendsOnWater(work, path)).toEqual([path[1]]);
+  });
+});
+
+describe('one road, one surface', () => {
+  it.each([1, 2])(
+    'brings a track across water of depth %i to the strength of a paved road',
+    (depth) => {
+      const work = open();
+      const i = at(work, 0, 0);
+      work.draft.depth[i] = depth;
+      layRoad(work, [i], 3);
+      const under = work.draft.depth[i]!;
+      layRoad(work, [i], 1);
+      expect(featuresAt(work, i)).toEqual([water(under), bridge(100)]);
+      layRoad(work, [i], 3);
+      expect(featuresAt(work, i)).toEqual([water(under), bridge(100)]);
+    },
+  );
+
+  it('leaves the ford of a track to the next track', () => {
+    const work = open();
+    const i = at(work, 0, 0);
+    work.draft.depth[i] = 1;
+    layRoad(work, [i], 3);
+    layRoad(work, [i], 3);
+    expect(featuresAt(work, i)).toEqual([water(0), GRAVEL]);
+  });
+
+  it('bridges a track on the ice when paved over it', () => {
+    const work = open();
+    const i = at(work, 0, 0);
+    work.draft.depth[i] = 1;
+    work.draft.ice[i] = 1;
+    layRoad(work, [i], 3);
+    layRoad(work, [i], 1);
+    expect(featuresAt(work, i).at(-1)).toEqual(bridge(100));
+  });
+});
+
+describe('layTrunks', () => {
+  const laid = (work: ISettlementWork, road: 1 | 3 | 4, exits: number) =>
+    layTrunks(work, { road, exits });
+
+  it('lets the roads leave by different hexes of an edge', () => {
+    const ends = new Set(
+      range(20).map((seed) => {
+        const work = { ...open(), random: new SeededRandom(seed) };
+        laid(work, 3, 1);
+        return work.links.at(-1)![1];
+      }),
+    );
+    expect(ends.size).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each([
+    [4, [4, 4, 3]],
+    [1, [1, 1, 1]],
+  ] as const)(
+    'lays the first two roads of level %i and the third to match',
+    (road, levels) => {
+      const work = open();
+      laid(work, road, 3);
+      const { links, centre } = work;
+      const ends = links
+        .filter((_, k) => k === links.length - 1 || links[k + 1]![0] === centre)
+        .map(([, end]) => end);
+      expect(ends.map((i) => featuresAt(work, i)[0]!.level)).toEqual(levels);
+    },
+  );
+
+  it('says how many of the asked roads it laid', () => {
+    expect(laid(open(), 1, 4)).toBe(4);
+    const work = open();
+    onRow(work, 5, (i) => (work.use[i] = Use.Kept));
+    expect(laid(work, 1, 4)).toBe(3);
+  });
 });
 
 describe('the roads of a town in a river valley of radius 12', () => {

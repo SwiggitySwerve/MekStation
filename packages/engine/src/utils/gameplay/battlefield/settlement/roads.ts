@@ -36,6 +36,9 @@ const BRIDGE_CF = { paved: 100, plain: 40 } as const;
 const STATES = 7;
 const NO_DIRECTION = 6;
 
+/** What a bend on a water hex adds to the price of a road. */
+const BEND_ON_WATER = 120;
+
 const roadFeature = (level: RoadLevel): IBuiltFeature => ({
   type: TerrainType.Road,
   level,
@@ -46,8 +49,8 @@ const roadLevelAt = ({ draft }: ISettlementWork, i: number) =>
 
 /**
  * The cheapest way for a road from a hex to the goal with the lowest sum of its
- * price and `goal(i)`, both ends included: gentle, straight, over short bridges
- * and along old roads. `goal` is Infinity for a hex that is no goal, and a hex
+ * price and `goal(i)`, both ends included: gentle, straight, over short and
+ * straight crossings and along old roads. `goal` is Infinity for a hex that is no goal, and a hex
  * with water is none. Empty when no goal can be reached. It never enters a
  * building, a tank, a kept hex or the crest of a ridge.
  */
@@ -99,8 +102,10 @@ export function route(
       const wasDeep = wet(i);
       let step = old ? onRoad : u === Use.Paved ? 16 : 10;
       step += turn === 0 ? 0 : turn === 1 ? 4 : 25;
-      // A bridge does not bend.
-      if (turn && (deep || wasDeep)) step += 120;
+      // Crossings are straight: a bend on a water hex is dear, fords, ice and
+      // old roads included, so a road turns on the bank. It is a price, so the
+      // road still bends in water where there is no other way.
+      if (turn && isWater(work, i)) step += BEND_ON_WATER;
       if (!old) {
         const climb = Math.abs(level[j]! - level[i]!);
         step += climb === 0 ? 0 : climb === 1 ? 12 : climb === 2 ? 50 : 200;
@@ -138,6 +143,12 @@ export function route(
   return path.reverse();
 }
 
+const bridgeFeature = (constructionFactor: number): IBuiltFeature => ({
+  type: TerrainType.Bridge,
+  level: 1,
+  constructionFactor,
+});
+
 /** Puts something on a hex in place of its trees and ground cover. */
 function build(
   work: ISettlementWork,
@@ -154,13 +165,23 @@ function build(
  * Makes one hex part of a road of this level. A dry hex gets the road. A dirt
  * or gravel track stays on the ice, and fords water of depth 1 or less that has
  * no deeper water beside it, as gravel at depth 0. All other water gets a
- * bridge and stays as it is. A hex already paved or bridged is left; a paved
- * road paves a track it runs along.
+ * bridge and stays as it is. A paved road paves a track it runs along, and
+ * brings the track's ford, ice or weaker bridge to a bridge of its own
+ * strength, over the water as it then is. A hex paved as ground (`Use.Paved`)
+ * is left, and so is a road by a road of the same or a lower kind.
  */
 export function pave(work: ISettlementWork, i: number, level: RoadLevel): void {
   const { draft, use } = work;
-  if (use[i] === Use.Bridge || use[i] === Use.Paved) return;
+  if (use[i] === Use.Paved) return;
   const paved = level === ROAD_LEVEL_PAVED;
+  if (use[i] === Use.Bridge) {
+    const strong = draft.built
+      .get(i)
+      ?.some((f) => f.constructionFactor === BRIDGE_CF.paved);
+    if (paved && !strong)
+      build(work, i, Use.Bridge, [bridgeFeature(BRIDGE_CF.paved)]);
+    return;
+  }
   if (use[i] === Use.Road) {
     if (paved && roadLevelAt(work, i) !== ROAD_LEVEL_PAVED)
       build(work, i, Use.Road, [roadFeature(level)]);
@@ -188,11 +209,7 @@ export function pave(work: ISettlementWork, i: number, level: RoadLevel): void {
     return;
   }
   build(work, i, Use.Bridge, [
-    {
-      type: TerrainType.Bridge,
-      level: 1,
-      constructionFactor: paved ? BRIDGE_CF.paved : BRIDGE_CF.plain,
-    },
+    bridgeFeature(paved ? BRIDGE_CF.paved : BRIDGE_CF.plain),
   ]);
 }
 
@@ -211,12 +228,14 @@ export function layRoad(
 /**
  * Roads from the centre out of the place: to both sides' edges of the board,
  * then sideways, as many as `exits`. The first two have the plan's level, the
- * others that level when paved and else dirt.
+ * others that level when paved and else dirt. A road that cannot reach its side
+ * is left out. Returns how many were laid.
  */
 export function layTrunks(
   work: ISettlementWork,
   { road, exits }: ITrunkPlan,
-): void {
+): number {
+  let laid = 0;
   const { random } = work;
   const { radius: R, q, r } = work.draft.board;
   const side = random.next() < 0.5 ? 1 : -1;
@@ -238,13 +257,25 @@ export function layTrunks(
       path,
       k < 2 || road === ROAD_LEVEL_PAVED ? road : ROAD_LEVEL_DIRT,
     );
+    if (path.length > 0) laid++;
   });
+  return laid;
 }
 
 /**
- * Lowers linked road hexes until no link climbs more than a level, in 40 rounds
- * at most. Where the higher hex of a link has water, the lower one is raised to
- * a level below it instead, so that no water moves.
+ * Lowers the higher hex of each link until no link climbs more than a level, in
+ * 40 rounds at most. Where the higher hex has water, the lower one is raised to
+ * a level below it instead. Two exceptions follow:
+ *
+ * - A step can stay: a dry hex between water and a much lower hex is raised for
+ *   one link and cut for the other until the rounds run out.
+ * - Of two linked water hexes the lower one moves.
+ *
+ * Nothing here checks the water; the caller has to run `waterFaults`
+ * (`../water.ts`) afterwards.
+ *
+ * Known: cutting or raising a road hex can leave a new step of two or more
+ * between it and a hex beside the road.
  */
 export function grade(work: ISettlementWork): void {
   const { level } = work.draft;
