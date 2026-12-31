@@ -31,7 +31,10 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { getMechCrewRoles } from '@/types/pilot/MechCrewType';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
-import { assertCombatFamily } from '@/types/unit/CombatUnitFamily';
+import {
+  assertCombatFamily,
+  UnitDesignError,
+} from '@/types/unit/CombatUnitFamily';
 import {
   formatUnitReference,
   parseUnitReference,
@@ -137,7 +140,9 @@ function adaptConstruction(
   const family = getFamilyForUnitType(fullUnit.unitType);
   if (family) assertCombatFamily(family);
   else if (!armorAllocation || !isRepresentedUnitType(fullUnit.unitType))
-    throw new Error(`Unsupported combat unit family: ${fullUnit.unitType}`);
+    throw new UnitDesignError(
+      `Unsupported combat unit family: ${fullUnit.unitType}`,
+    );
   const aerospace = tryAdaptAerospaceUnit(fullUnit, options);
   const hasDNICockpitMod = hydrateDNICockpitModFromFullUnit(fullUnit);
   const nativeHardware =
@@ -413,7 +418,7 @@ export function adaptCustomCombatDesign(
     formatUnitReference(reference.id, reference.family),
   );
   if (!definition) {
-    throw new Error(
+    throw new UnitDesignError(
       'Saved custom unit ' +
         unitRef +
         ' is missing, invalid or unsupported for combat.',
