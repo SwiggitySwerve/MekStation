@@ -694,11 +694,9 @@ test.describe('Quick Play Timing Records', () => {
         (await read()).find((record) => record.action === action);
       await expect.poll(() => recordOf('Open Board')).toBeTruthy();
       await beginPlayerMovement(page);
-      await page.getByTestId('pass-activation').click();
+      await page.getByTestId('movement-lock-in-btn').click();
       await expect
-        .poll(
-          async () => (await recordOf('Pass Activation'))?.parts.computer ?? 0,
-        )
+        .poll(async () => (await recordOf('Commit Move'))?.parts.computer ?? 0)
         .toBeGreaterThan(0);
 
       const records = await read();

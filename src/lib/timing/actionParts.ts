@@ -5,7 +5,9 @@ import type { TimingPart } from '@/utils/timing';
  * - `draw`: the browser works out style, layout and the picture
  * - `code`: program files load
  * - `press`: the finger or button is still down
- * - `screen`: our own work in the page, and whatever no other part explains
+ * - `screen`: our own work in the page, and whatever no other part explains.
+ *   The browser reports frames of 50 ms and more: a shorter redraw during a
+ *   pause or a wait for the server counts as that wait.
  */
 export type ActionPart =
   | Exclude<TimingPart, 'update' | 'battle'>
