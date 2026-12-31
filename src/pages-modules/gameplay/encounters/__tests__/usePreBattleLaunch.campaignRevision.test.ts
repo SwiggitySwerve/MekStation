@@ -658,7 +658,11 @@ describe('usePreBattleLaunch campaign revision binding', () => {
       status: 409,
       json: async () => ({
         kind: 'conflict',
-        record: buildSerializedCampaign(other, 'elsewhere', 5),
+        reason: 'base-state-unavailable',
+        recoveryAction: 'resync-to-active-head',
+        conflictingFields: [],
+        currentVersion: 5,
+        current: buildSerializedCampaign(other, 'elsewhere', 5),
       }),
     } as Response);
     const hook = launchHook({ campaignId: CAMPAIGN, scenarioId: 'scn-1' });

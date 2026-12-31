@@ -12,8 +12,11 @@ const usual = global.fetch;
 const calls: string[] = [];
 let saveStatus = 200;
 
+// Every answer is about the same campaign, so they share its root force.
+const saved = buildPopulatedCampaign();
+
 const record = (id: string) =>
-  buildSerializedCampaign({ ...buildPopulatedCampaign(), id }, 'device', 4, {
+  buildSerializedCampaign({ ...saved, id }, 'device', 4, {
     campaignId: id,
     units: [],
     pilots: [],
@@ -35,7 +38,14 @@ beforeEach(async () => {
       headers: new Headers(),
       json: async () =>
         status === 409
-          ? { kind: 'conflict', record: { ...record(id), version: 5 } }
+          ? {
+              kind: 'conflict',
+              reason: 'base-state-unavailable',
+              recoveryAction: 'resync-to-active-head',
+              conflictingFields: [],
+              currentVersion: 5,
+              current: { ...record(id), version: 5 },
+            }
           : record(id),
     } as Response;
   }) as unknown as typeof fetch;
