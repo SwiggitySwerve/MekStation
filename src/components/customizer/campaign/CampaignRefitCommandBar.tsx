@@ -24,6 +24,7 @@ import {
 } from '@/stores/campaign/campaignRefitActions';
 import { useUnitStore, useUnitStoreApi } from '@/stores/useUnitStore';
 import { formatCBills } from '@/types/campaign/Money';
+import { getUnitDraftFingerprint } from '@/unit-editor/unitEditSnapshot';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 import {
   getPrimaryFixTab,
@@ -163,6 +164,8 @@ export function CampaignRefitCommandBar({
       const latestTarget = extractMechBuildConfigFromUnitState(
         store.getState(),
       );
+      // The design that is checked and priced below; only it may be ordered.
+      const priced = getUnitDraftFingerprint(store.getState());
       const latestValidation = validateConstruction(latestTarget);
       if (!latestValidation.isValid) {
         setSaveError('Resolve construction blockers before saving this refit.');
@@ -188,7 +191,7 @@ export function CampaignRefitCommandBar({
         targetConfiguration: latestTarget,
         work: refitWorkOf(session, store.getState()),
         design: store.getState(),
-        saveDesign: () => saveRefitDesign(store.getState().id),
+        saveDesign: () => saveRefitDesign(store.getState().id, priced),
       });
       if (!result.applied || !result.order) {
         setSaveError(

@@ -10,6 +10,7 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
 import { extractMechBuildConfigFromUnitState } from '@/lib/campaign/customizer/campaignCustomizerSession';
 import { loadCampaignRefitDesign } from '@/lib/campaign/customizer/campaignRefitAssignedDesign';
+import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { acknowledgeTradeSave } from '@/stores/campaign/__tests__/acknowledgeTradeSave.test-helpers';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -33,6 +34,7 @@ import { generateUUID } from '@/utils/uuid';
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { CampaignCustomizerSessionProvider } from '../CampaignCustomizerSessionContext';
 import { CampaignRefitCommandBar } from '../CampaignRefitCommandBar';
+import { REFIT_DESIGN_CHANGED } from '../saveRefitDesign';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@/lib/campaign/customizer/campaignCustomizerNavigation', () => ({
@@ -78,8 +80,9 @@ const arms = ({ armorAllocation: armor } = editor().getState()) => [
   armor[MechLocation.RIGHT_ARM],
 ];
 
-async function orderRefit(): Promise<void> {
+async function orderRefit(rightAfter?: () => void): Promise<void> {
   fireEvent.click(screen.getByTestId('campaign-refit-save'));
+  if (rightAfter) act(rightAfter);
   await act(async () => {
     const deadline = Date.now() + 10_000;
     const settled = () =>
@@ -244,4 +247,60 @@ it('orders nothing when the design changes while it is being saved', async () =>
   expect(live().refitOrders ?? []).toEqual([]);
   expect(navigateToCampaignCustomizerReturn).not.toHaveBeenCalled();
   expect(editor().getState().isModified).toBe(true);
+});
+
+/** Fits a PPC, which costs 200,000 C-bills, where the AC/20 was. */
+function swapCannonForPpc(): void {
+  const { equipment, removeEquipment, addEquipment, updateEquipmentLocation } =
+    editor().getState();
+  const cannon = equipment.find(({ equipmentId }) => equipmentId === 'ac-20')!;
+  removeEquipment(cannon.instanceId);
+  const ppc = getEquipmentLookupService().getById('ppc')!;
+  updateEquipmentLocation(
+    addEquipment(ppc),
+    cannon.location as MechLocation,
+    cannon.slots!.slice(0, 3),
+  );
+}
+const holdsPpc = (design: unknown) =>
+  (design as typeof atlas).equipment.some(({ id }) => id === 'ppc');
+
+it.each(['right after the press', 'while a name is looked up'])(
+  'orders only the design it priced, and one edited %s at its own price',
+  async (moment) => {
+    if (moment === 'right after the press') await orderRefit(swapCannonForPpc);
+    else {
+      during.name = swapCannonForPpc;
+      await orderRefit();
+    }
+    expect(screen.getByRole('alert')).toHaveTextContent(REFIT_DESIGN_CHANGED);
+    expect(savedArms).toEqual([]);
+    expect(live().refitOrders ?? []).toEqual([]);
+    expect(live().finances.balance.amount).toBe(1_000_000);
+    expect(navigateToCampaignCustomizerReturn).not.toHaveBeenCalled();
+    // The newer edit is kept, still unsaved, and the bar shows its price.
+    expect(editor().getState().isModified).toBe(true);
+    expect(screen.getByTestId('campaign-refit-price')).toHaveTextContent(
+      'This refit costs 200,000 C-bills',
+    );
+
+    await orderRefit();
+    expectOrdered();
+    expect(
+      holdsPpc(jest.mocked(customUnitApiService.create).mock.calls[0][0]),
+    ).toBe(true);
+    expect(live().refitOrders).toMatchObject([{ price: 200_000 }]);
+    expect(live().finances.balance.amount).toBe(800_000);
+    expect(editor().getState().isModified).toBe(false);
+  },
+);
+
+it('orders the design it priced when an edit was taken back in time', async () => {
+  during.name = () => {
+    editRightArm();
+    setArm(MechLocation.RIGHT_ARM, 34);
+  };
+  await orderRefit();
+  expectOrdered();
+  expect(editor().getState().isModified).toBe(false);
 });
