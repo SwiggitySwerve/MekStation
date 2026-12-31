@@ -14,6 +14,7 @@ import type {
 import { tradeWaiting } from './campaignTradeConfirmation';
 import { whileOpen } from './campaignVisit';
 import { restoreTradeCampaign } from './restoreTradeCampaign';
+import { stageTradeCopy } from './storedCampaignCopy';
 import { settleTrade } from './tradeSettlement';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
@@ -117,23 +118,28 @@ function commitRosterChangeAction(
       }
     };
     try {
-      if (
-        !roster.replaceUnitsForCampaign(expected.id, nextUnits) ||
-        !roster.replacePilotsForCampaign(expected.id, nextPilots)
-      )
+      const staged = stageTradeCopy(expected.id, () => {
+        if (
+          !roster.replaceUnitsForCampaign(expected.id, nextUnits) ||
+          !roster.replacePilotsForCampaign(expected.id, nextPilots)
+        )
+          return false;
+        for (const force of changedForces) {
+          forcesStore?.getState().updateForce(force.id, force);
+          const committed = forcesStore?.getState().getForce(force.id);
+          if (committed) nextForces.set(committed.id, committed);
+          writtenForces.set(force.id, committed);
+        }
+        // Cache writes that can fail happen before the acknowledged server write.
+        set({ campaign: nextCampaign });
+        useCampaignPersistenceStore.getState().markDirty();
+        return true;
+      });
+      if (!staged)
         return {
           committed: false,
           reason: 'The campaign roster changed; retry.',
         };
-      for (const force of changedForces) {
-        forcesStore?.getState().updateForce(force.id, force);
-        const committed = forcesStore?.getState().getForce(force.id);
-        if (committed) nextForces.set(committed.id, committed);
-        writtenForces.set(force.id, committed);
-      }
-      // Cache writes that can fail happen before the acknowledged server write.
-      set({ campaign: nextCampaign });
-      useCampaignPersistenceStore.getState().markDirty();
       const result = await settleTrade(
         expected,
         saveBefore.baseVersion,

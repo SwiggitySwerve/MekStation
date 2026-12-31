@@ -4,6 +4,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import { toast } from '@/components/shared/Toast';
 import { NoAnswerError, untilAnswered } from '@/utils/loadJson';
 
+import { finishTradeCopy } from './campaignWindowCopies';
 import {
   type CampaignPersistenceSaveResult,
   readServerVersion,
@@ -30,7 +31,13 @@ export async function settleTrade(
   const confirmTrade = tradeConfirmation(isOpen, unchangedSince);
   try {
     const outcome = await confirm(campaign, baseVersion, confirmTrade);
-    if (outcome.status === 'refused') rollback();
+    if (outcome.status === 'refused') finishTradeCopy(campaign.id, rollback);
+    if (
+      outcome.status === 'pending' &&
+      confirmTrade.current() &&
+      !unchangedSince()
+    )
+      finishTradeCopy(campaign.id);
     return outcome;
   } finally {
     confirmTrade.finish();

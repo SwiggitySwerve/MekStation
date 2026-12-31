@@ -15,6 +15,7 @@ import { whileOpen } from './campaignVisit';
 import { isPromiseLike } from './maybePromise';
 import { restoreTradeCampaign } from './restoreTradeCampaign';
 import { saveBeforeTrade } from './saveBeforeTrade';
+import { stageTradeCopy } from './storedCampaignCopy';
 import { settleTrade } from './tradeSettlement';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
@@ -41,7 +42,8 @@ export async function saveTrade<R extends ICommandActionResult>(
   const { pilots: pilotsBefore } = useCampaignRosterStore.getState();
   let result: R;
   try {
-    const made = trade();
+    const made =
+      before && !legacyUnadopted ? stageTradeCopy(before.id, trade) : trade();
     result = isPromiseLike(made) ? await made : made;
   } catch (error) {
     if (isOpen()) writeIfRoom(() => store.setState({ campaign: before }));

@@ -37,11 +37,14 @@ import {
   type IPersistedActivity,
 } from './campaignActivityEntries';
 import {
-  noteReadRosterLag,
-  noteRosterWrite,
-  rosterCopyLag,
-  type RosterCopyLag,
-} from './storedRosterCopy';
+  type IPersistedCampaign,
+  isUnsaved,
+  keepLaterTradeEdit,
+  readableCopy,
+  rosterOwner,
+  storedCopy,
+} from './storedCampaignCopy';
+import { noteReadRosterLag, noteRosterWrite } from './storedRosterCopy';
 
 const WRITER_KEY = 'open-campaign-writer';
 const UNSAVED_COPY_PREFIX = 'unsaved-campaign-';
@@ -52,8 +55,8 @@ interface IWriter {
   /** New with every campaign write, so a reader can tell its copy is current. */
   readonly stamp: string;
   readonly campaignId: string | null;
-  /** The copy holds what the server has not: edits, or the whole campaign. */
-  readonly unsaved: boolean;
+  /** True for edits or a local campaign. Null while a trade awaits its answer. */
+  readonly unsaved: boolean | null;
   /** The window that wrote the roster key last. */
   readonly rosterWindow: string;
 }
@@ -62,22 +65,6 @@ interface IUnsavedCopy {
   readonly window: string;
   readonly campaign: string;
   readonly roster: string | null;
-}
-
-/** The parts of the persisted campaign state this module reads. */
-interface IPersistedCampaign extends IPersistedActivity {
-  readonly campaign?: {
-    readonly id: string;
-    readonly coopSession?: { readonly mode: string };
-  } | null;
-  /** The server's record this copy started from; none when it has none. */
-  readonly cachedCampaignKey?: object | null;
-  readonly pendingWrite?: Pick<
-    IPendingWrite,
-    'campaignId' | 'baseVersion' | 'editSeq'
-  > | null;
-  /** See storedRosterCopy; absent when the stored roster is up to date. */
-  readonly rosterLag?: RosterCopyLag;
 }
 
 const newId = (): string => Math.random().toString(36).slice(2);
@@ -115,23 +102,32 @@ let held: {
   readonly window: string;
 } | null = null;
 
+/**
+ * A refusal either rolls back or leaves a genuine later edit on this page.
+ * End the provisional copy before either write. Another window may have
+ * replaced both keys while waiting, even if only the roster changed here.
+ */
+export function finishTradeCopy(
+  campaignId: string,
+  rollback?: () => void,
+): void {
+  if (
+    held?.value.state.pendingTradeBase === undefined ||
+    held.value.state.campaign?.id !== campaignId
+  ) {
+    rollback?.();
+    return;
+  }
+  held = null;
+  if (rollback) return rollback();
+  keepLaterTradeEdit(campaignId, heldRoster, rosterWindowStorage);
+}
+
 /** The roster text this document read or wrote last. */
 let heldRoster: string | null = null;
 
 const unsavedKey = (campaignId: string): string =>
   `${UNSAVED_COPY_PREFIX}${campaignId}`;
-
-/** Whether a copy holds what the server has not: edits, or the whole campaign. */
-function isUnsaved({
-  campaign,
-  cachedCampaignKey,
-  pendingWrite,
-}: IPersistedCampaign): boolean {
-  if (!campaign) return false;
-  // A guest's copy is only a view of what the host has.
-  const onlyHere = !cachedCampaignKey && campaign.coopSession?.mode !== 'guest';
-  return onlyHere || pendingWrite?.campaignId === campaign.id;
-}
 
 /** Puts a copy aside; false when the storage takes nothing more. */
 function putAside(campaignId: string, copy: IUnsavedCopy): boolean {
@@ -144,11 +140,6 @@ function putAside(campaignId: string, copy: IUnsavedCopy): boolean {
     return false;
   }
 }
-
-/** The campaign a stored roster text belongs to. */
-const rosterOwner = (text: string): string | null | undefined =>
-  (JSON.parse(text) as { state?: { campaignId?: string | null } }).state
-    ?.campaignId;
 
 /**
  * A window can change A's name after another window opened B. Then A's
@@ -234,7 +225,7 @@ function noteCampaignWrite(state: IPersistedCampaign): void {
         ? thisWindow
         : last.rosterWindow,
   } satisfies IWriter);
-  if (campaignId !== null && !unsaved) dropOwnUnsavedCopy(campaignId);
+  if (campaignId !== null && unsaved === false) dropOwnUnsavedCopy(campaignId);
 }
 
 /** Whether this window's edits are in a copy put aside, also after a reload. */
@@ -273,15 +264,15 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
       ...storage,
       getItem: (name) => {
         const stored = storage.getItem(name);
-        if (!(stored instanceof Promise)) {
-          noteReadRosterLag(stored?.state.rosterLag);
-          activity.read(stored?.state);
-          held = stored && {
-            value: stored,
-            window: read<IWriter>(WRITER_KEY)?.window ?? thisWindow,
-          };
-        }
-        return stored;
+        if (stored instanceof Promise) return stored;
+        const visible = readableCopy(stored);
+        noteReadRosterLag(visible?.state.rosterLag);
+        activity.read(visible?.state);
+        held = visible && {
+          value: visible,
+          window: read<IWriter>(WRITER_KEY)?.window ?? thisWindow,
+        };
+        return visible;
       },
       setItem: (name, value) => {
         if (typeof window === 'undefined') return;
@@ -292,17 +283,11 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
           value.state,
           foreign ? sharedLog : undefined,
         );
-        // The lag is no store field. The new object it makes is always written,
-        // and so is the first one without it.
-        const rosterLag = rosterCopyLag();
-        const copy = {
-          ...value,
-          state: rosterLag ? { ...state, rosterLag } : state,
-        };
+        const copy = { ...value, state: storedCopy(state, held?.value.state) };
         held = { value: copy, window: thisWindow };
         void storage.setItem(name, copy);
         activity.written(value.state, state);
-        noteCampaignWrite(value.state);
+        noteCampaignWrite(copy.state);
       },
     }
   );
@@ -312,7 +297,9 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
 export const rosterWindowStorage: StateStorage = {
   ...clientSafeStorage,
   getItem: (name) => {
-    heldRoster = storedRoster(read<IWriter>(WRITER_KEY), name);
+    const writer = read<IWriter>(WRITER_KEY);
+    // The roster can hydrate before the campaign. Neither may expose a speculative hire.
+    heldRoster = writer?.unsaved === null ? null : storedRoster(writer, name);
     return heldRoster;
   },
   setItem: (name, value) => {

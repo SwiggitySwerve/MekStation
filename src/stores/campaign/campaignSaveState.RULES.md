@@ -329,6 +329,12 @@ owns the retry. A missing answer repeats only the save. A later refusal
 does not prove the server rejected the earlier request. Keep the local
 changes until the page can tell which copy the server has.
 
+A [browser copy](campaignWindowCopies.ts) written while a trade awaits its
+answer is provisional. Another window reads the campaign and roster from
+the server before it can save or retry. If settlement keeps a later edit,
+keep its roster and payment together as an unsaved edit. This does not
+confirm the original trade.
+
 Until the trade settles, a second trade cannot start. An ordinary save waits
 outside the write queue so the trade can retry and undo a refused order
 before another save reads it. Save Now waits before updating the timestamp.

@@ -1,0 +1,149 @@
+/** The campaign and roster a browser copy may offer to another window. */
+import type { StateStorage, StorageValue } from 'zustand/middleware';
+
+import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
+
+import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
+import {
+  clientSafeStorage,
+  writeIfRoom,
+} from '@/stores/utils/clientSafeStorage';
+
+import type { IPersistedActivity } from './campaignActivityEntries';
+
+import { getCampaignStoreForRoster } from './campaignStoreAccessor';
+import { confirmingTrade } from './campaignTradeConfirmation';
+import { isPromiseLike } from './maybePromise';
+import { rosterCopyLag, type RosterCopyLag } from './storedRosterCopy';
+
+/** The parts of the persisted campaign state this module reads. */
+export interface IPersistedCampaign extends IPersistedActivity {
+  readonly campaign?: {
+    readonly id: string;
+    readonly coopSession?: { readonly mode: string };
+  } | null;
+  /** The server's record this copy started from; none when it has none. */
+  readonly cachedCampaignKey?: object | null;
+  readonly pendingWrite?: Pick<
+    IPendingWrite,
+    'campaignId' | 'baseVersion' | 'editSeq'
+  > | null;
+  /** The base of an unconfirmed trade. It cannot serve as a cache hit. */
+  readonly pendingTradeBase?: object | null;
+  /** See storedRosterCopy; absent when the stored roster is up to date. */
+  readonly rosterLag?: RosterCopyLag;
+}
+
+/** The campaign a stored roster text belongs to. */
+export const rosterOwner = (text: string): string | null | undefined =>
+  (JSON.parse(text) as { state?: { campaignId?: string | null } }).state
+    ?.campaignId;
+
+/** True for recoverable edits and local campaigns, null for a provisional trade. */
+export function isUnsaved({
+  campaign,
+  cachedCampaignKey,
+  pendingWrite,
+  pendingTradeBase,
+}: IPersistedCampaign): boolean | null {
+  if (pendingTradeBase !== undefined) return null;
+  if (!campaign) return false;
+  // A guest's copy is only a view of what the host has.
+  const onlyHere = !cachedCampaignKey && campaign.coopSession?.mode !== 'guest';
+  return onlyHere || pendingWrite?.campaignId === campaign.id;
+}
+
+/** A trade mutates the stores before it can start its confirming save. */
+let staging: { readonly campaignId: string } | null = null;
+
+/** Mark every cache write made by the trade, including one before an async wait. */
+export function stageTradeCopy<T>(campaignId: string, change: () => T): T;
+export function stageTradeCopy<T>(
+  campaignId: string,
+  change: () => T | Promise<T>,
+): T | Promise<T> {
+  const trade = { campaignId };
+  staging = trade;
+  const finish = (): void => {
+    if (staging === trade) staging = null;
+  };
+  try {
+    const result = change();
+    if (isPromiseLike(result)) return result.finally(finish);
+    finish();
+    return result;
+  } catch (error) {
+    finish();
+    throw error;
+  }
+}
+
+/** Keep even later edits private until settlement. An acknowledgement changes the key. */
+function provisionalTrade(
+  state: IPersistedCampaign,
+  previous?: IPersistedCampaign,
+): boolean {
+  if (!state.campaign) return false;
+  if (staging?.campaignId === state.campaign.id) return true;
+  if (
+    previous?.pendingTradeBase === undefined ||
+    previous.campaign?.id !== state.campaign.id ||
+    previous.pendingTradeBase !== state.cachedCampaignKey
+  )
+    return false;
+  return !!confirmingTrade()?.isOpen();
+}
+
+/** Replace the cache key during a trade so the quota check still tests the whole write. */
+export function storedCopy<S extends IPersistedCampaign>(
+  state: S,
+  previous?: IPersistedCampaign,
+): S {
+  // A lag is not a store field. Write it, and the first copy without it.
+  const rosterLag = rosterCopyLag();
+  const cached = rosterLag ? { ...state, rosterLag } : state;
+  return provisionalTrade(state, previous)
+    ? {
+        ...cached,
+        cachedCampaignKey: undefined,
+        pendingTradeBase: state.cachedCampaignKey ?? null,
+      }
+    : cached;
+}
+
+/** Only the server can answer for a provisional trade. Retain the shared log. */
+export function readableCopy<S extends IPersistedCampaign>(
+  stored: StorageValue<S> | null,
+): StorageValue<S> | null {
+  if (!stored || stored.state.pendingTradeBase === undefined) return stored;
+  return {
+    ...stored,
+    state: {
+      ...stored.state,
+      campaign: null,
+      cachedCampaignKey: null,
+      pendingWrite: null,
+      rosterLag: 'server',
+    },
+  };
+}
+
+/** Publish the retained edit and its paired payment without claiming a save. */
+export function keepLaterTradeEdit(
+  campaignId: string,
+  roster: string | null,
+  rosterWindowStorage: StateStorage,
+): void {
+  const store = getCampaignStoreForRoster();
+  if (store?.getState().campaign?.id !== campaignId) return;
+  if (
+    roster &&
+    rosterOwner(roster) === campaignId &&
+    clientSafeStorage.getItem(CAMPAIGN_ROSTER_STORE_NAME) !== roster
+  )
+    writeIfRoom(() =>
+      rosterWindowStorage.setItem(CAMPAIGN_ROSTER_STORE_NAME, roster),
+    );
+  // Run the persist adapter without publishing a second mutation to subscribers.
+  writeIfRoom(() => store.setState((current) => current));
+}
