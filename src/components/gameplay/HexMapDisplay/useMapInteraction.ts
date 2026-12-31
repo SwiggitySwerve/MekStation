@@ -114,6 +114,12 @@ export interface MapInteractionState
   viewBox: ViewBox;
   zoom: number;
   pan: CameraPoint;
+  /**
+   * False only for the first commit, which lays out the map's box and its
+   * controls for the default camera to measure. The board waits for that
+   * camera, so it is drawn once, at the heading the fit picks.
+   */
+  readonly framed?: boolean;
   /** The camera an ease to a hex left from, while it runs. */
   easeFrom?: CameraState | null;
   /**
@@ -458,6 +464,11 @@ export function useMapInteraction(
     headingTurn,
   ]);
 
+  // In the layout pass of the fit above, so the board reaches the first paint.
+  // With nothing to measure (jsdom, a hidden tab) it takes the camera as it is.
+  const [framed, setFramed] = useState(false);
+  useLayoutEffect(() => setFramed(true), []);
+
   const resetView = useCallback(() => {
     const rect = viewportRect();
     const fit = fitInputs.current.fittedCamera(0, true);
@@ -566,5 +577,8 @@ export function useMapInteraction(
     () => onInteractionReady?.(controls),
     [onInteractionReady, controls],
   );
-  return useMemo(() => ({ ...controls, tabletop }), [controls, tabletop]);
+  return useMemo(
+    () => ({ ...controls, tabletop, framed }),
+    [controls, tabletop, framed],
+  );
 }

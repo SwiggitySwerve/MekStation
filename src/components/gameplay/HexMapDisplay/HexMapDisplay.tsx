@@ -4,6 +4,7 @@ import { AttackEffectsLayer } from '@/components/gameplay/effects/AttackEffectsL
 import {
   DrawnLogContext,
   useDrawnLog,
+  useRecordDrawn,
 } from '@/components/gameplay/effects/pastEvents';
 import { PersistentEffectsLayer } from '@/components/gameplay/effects/PersistentEffectsLayer';
 import { WaypointMarker } from '@/components/gameplay/overlays/WaypointLayer';
@@ -21,6 +22,7 @@ import { useMapDirections } from './BoardDirections';
 import { BOARD_SURROUND_BACKDROP } from './HexMapDisplay.boardSurroundLayer';
 import {
   BOARD_FOCUS_RING_CLASS,
+  BoardSvg,
   boardSvgStyle,
   usePausedSvgAnimations,
 } from './HexMapDisplay.boardSvg';
@@ -59,19 +61,25 @@ export type { HexMapDisplayProps } from './HexMapDisplay.types';
 export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
   const viewer = useBattleViewer();
   const playheadId = React.useContext(DamagePlayheadContext);
-  const { log, events } = useDrawnLog(props.mapId, props.events, playheadId);
+  const { log, events, recordDrawn } = useDrawnLog(
+    props.mapId,
+    props.events,
+    playheadId,
+  );
   return (
     <DrawnLogContext.Provider value={log}>
       <BattleViewer.Provider
         value={props.spectator ? null : (props.friendlySide ?? viewer)}
       >
-        <HexMapBoard {...props} events={events} />
+        <HexMapBoard {...props} events={events} onDrawn={recordDrawn} />
       </BattleViewer.Provider>
     </DrawnLogContext.Provider>
   );
 }
 
-function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
+function HexMapBoard(
+  props: HexMapDisplayProps & { readonly onDrawn: () => void },
+): React.ReactElement {
   const viewer = useBattleViewer();
   const {
     className = '',
@@ -127,6 +135,7 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
     handleTokenClick,
     handleTokenDoubleClick,
   } = board;
+  useRecordDrawn(interaction.framed, props.onDrawn);
   useMapDirections(
     interaction.projectionMode,
     interaction.isometricRotationStep,
@@ -182,6 +191,7 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
       mpLegend={mpLegend}
       onMovementModeSelect={onMovementModeSelect}
       svgRef={interaction.svgRef}
+      framed={interaction.framed}
       viewportWidth={interaction.viewportSize?.width}
       inView={keyInView}
     />
@@ -241,7 +251,8 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
             aria-hidden="true"
             data-testid="map-viewport-sizer"
           />
-          <svg
+          <BoardSvg
+            framed={interaction.framed}
             ref={interaction.svgRef}
             viewBox={interaction.renderedViewBox}
             // select-none: a drag would otherwise select hex label text, and
@@ -427,7 +438,7 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
                 {props.foregroundSvgChildren}
               </MapHeadingPlates>
             </g>
-          </svg>
+          </BoardSvg>
         </div>
         {boardOverride?.({
           validTargetUnitIds: combatProjectionValidTargetUnitIds,

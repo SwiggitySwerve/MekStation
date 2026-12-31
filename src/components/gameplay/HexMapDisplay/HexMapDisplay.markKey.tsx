@@ -45,12 +45,14 @@ function readMarks(svg: SVGSVGElement): string {
 
 export function MapMarkKey({
   svgRef,
+  framed,
   legend,
 }: {
   readonly svgRef: React.RefObject<SVGSVGElement | null>;
+  readonly framed?: boolean;
   readonly legend: MapMovementPointLegendState;
 }): React.ReactElement {
-  const marks = usePaintedMarks(svgRef, readMarks).split(' ');
+  const marks = usePaintedMarks(svgRef, readMarks, framed).split(' ');
   const threshold = marks.find((mark) => mark.startsWith('+'));
   const priced = (type: MovementType): string | undefined =>
     marks.includes('price:' + type) ? formatMovementTypeLabel(type) : undefined;

@@ -1,6 +1,13 @@
 import type { RefObject } from 'react';
 
-import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+} from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
 
@@ -50,7 +57,12 @@ export function useDrawnLog(
   mapId: string | undefined,
   events: readonly IGameEvent[] = NO_EVENTS,
   playheadId: string | null,
-): { readonly log: IDrawnLog; readonly events: readonly IGameEvent[] } {
+): {
+  readonly log: IDrawnLog;
+  readonly events: readonly IGameEvent[];
+  /** Records the events as drawn: see `useRecordDrawn`. */
+  readonly recordDrawn: () => void;
+} {
   const own = useRef<IKeptLog | null>(null);
   const kept = useContext(KeptLogContext) ?? own;
   const firstId = events[0]?.id;
@@ -73,12 +85,25 @@ export function useDrawnLog(
     [mapId, firstId],
   );
   const drawn = useMemo(() => named(events, log.names), [events, log]);
-  // Runs after the effects of every child, which still see the earlier log.
-  useEffect(() => {
+  const recordDrawn = useCallback(() => {
     log.ids = idsOf(drawn);
     kept.current = { mapId, log, events: drawn };
   }, [log, drawn, kept, mapId]);
-  return { log, events: drawn };
+  return { log, events: drawn, recordDrawn };
+}
+
+/**
+ * For the component that holds the board, after its other effects. It runs
+ * after the effects of every child, which still see the earlier log. A commit
+ * without the board has drawn nothing, so it records nothing.
+ */
+export function useRecordDrawn(
+  framed: boolean | undefined,
+  recordDrawn: () => void,
+): void {
+  useEffect(() => {
+    if (framed) recordDrawn();
+  }, [framed, recordDrawn]);
 }
 
 /**
