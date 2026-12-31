@@ -9,6 +9,7 @@
 
 import React, { useState } from 'react';
 
+import { PlanetRepairNotice } from '@/components/campaign/bays/PlanetRepairNotice';
 import { RepairBay } from '@/components/campaign/bays/RepairBay';
 import { Notice } from '@/components/ui';
 import { ordersAsShown } from '@/lib/campaign/acquisition/heldDeliveries';
@@ -71,6 +72,7 @@ export default function RepairBayPage(): React.ReactElement {
 
   return (
     <CampaignShell.CampaignPageFrameFromShell shell={shell} frame={frame}>
+      <PlanetRepairNotice campaign={campaign} units={units} />
       <Notice className="mb-3">{orderError}</Notice>
       {saveError ?? (
         <RepairBay

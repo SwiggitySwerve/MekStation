@@ -22,7 +22,8 @@ import { campaignDayStores } from './campaignDayStores';
  * waits for the company, a housing bill
  * that standing changes, a refresh of either market, contract morale, and the
  * turnover of a force that names its House or Clan. A journey always does, and
- * its caller sees to that.
+ * its caller sees to that. So does work the planet affects, once a system is
+ * recorded.
  */
 export function daysNeedStarMap(
   campaign: ICampaign,
@@ -30,6 +31,7 @@ export function daysNeedStarMap(
 ): boolean {
   return (
     !!campaign.options.planetAffectsParts ||
+    (!!campaign.options.planetAffectsRepairs && !!campaign.currentSystemId) ||
     !!campaign.options.usePlanetaryCostReductions ||
     standingChangesHousingCost(campaign) ||
     mayOfferContractBattle(campaign) ||

@@ -109,6 +109,8 @@ export interface IMaintenanceCheckInput {
   readonly quirkModifier?: number;
   /** Where the unit is worked on (`repairSite.ts`). */
   readonly site?: IMaintenanceModifier;
+  /** What the planet adds, one part for each condition (`planetWork.ts`). */
+  readonly planet?: readonly IMaintenanceModifier[];
   /** The faction's era modifier (`eraCheckModifier`). */
   readonly eraModifier?: number;
   readonly options?: MaintenanceCheckOptions;
@@ -150,6 +152,7 @@ export function maintenanceModifiers({
   inShift,
   unpaid,
   site,
+  planet = [],
   eraModifier,
   options,
 }: IMaintenanceCheckInput): readonly IMaintenanceModifier[] {
@@ -175,6 +178,7 @@ export function maintenanceModifiers({
     },
     { name: 'Maintenance not paid', modifier: unpaid ? 1 : 0 },
     ...(site ? [site] : []),
+    ...planet,
     { name: 'Era', modifier: eraModifier ?? 0 },
     {
       // Maintenance.java:755-759: only somebody working on it takes longer.

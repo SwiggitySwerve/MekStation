@@ -15,6 +15,7 @@ import {
   DEFAULT_DAILY_REPAIR_HOURS,
   maintenanceShiftHours,
 } from '../maintenance/maintenanceHours';
+import { planetWork } from '../maintenance/planetWork';
 import { torsoToRebuildFirst } from '../repair/blownOffLimb';
 import {
   jobInStock,
@@ -103,8 +104,14 @@ export const repairProgressProcessor: IDayProcessor = {
       }
 
       const ticketRemaining = job.remainingHours ?? job.expectedHours;
-      const work = Math.min(ticketRemaining, remainingHours);
-      remainingHours = hoursLeft(remainingHours, work, queue.length);
+      // Bad planets make each hour of the job take longer out of the shift.
+      const { timeFactor } = planetWork(campaign, ticket.unitId, date);
+      const work = Math.min(ticketRemaining, remainingHours / timeFactor);
+      remainingHours = hoursLeft(
+        remainingHours,
+        work * timeFactor,
+        queue.length,
+      );
       const nextRemaining = hoursLeft(ticketRemaining, work, queue.length);
       changed = true;
 

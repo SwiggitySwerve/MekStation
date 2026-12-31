@@ -65,6 +65,7 @@ export function applyPreset(
     useAtBScenarios: true,
     reinforcementsArriveLater: true,
     weatherFitsPlanet: true,
+    planetAffectsRepairs: true,
     enemyAirSupport: NEW_CAMPAIGN_AIR_SUPPORT,
     checkMaintenance: true,
     unitMarketMethod: 'atb_monthly',

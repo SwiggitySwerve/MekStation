@@ -364,6 +364,11 @@ export interface ICampaignOptions
 
   readonly useAcquisitionSystem?: boolean;
   readonly planetAffectsParts?: boolean;
+  /**
+   * Gravity and air make maintenance checks harder and repairs slower
+   * (`planetWork.ts`). Absent in older saves, where they change nothing.
+   */
+  readonly planetAffectsRepairs?: boolean;
   readonly acquisitionTransitUnit?: 'day' | 'week' | 'month';
   readonly clanPartsPenalty?: boolean;
   readonly restockParts?: boolean;
