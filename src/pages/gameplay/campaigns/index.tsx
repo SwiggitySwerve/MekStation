@@ -90,7 +90,8 @@ function CampaignCard({
   return (
     <Card
       variant="interactive"
-      className="flex h-full flex-col"
+      // The arrow stays on the title's line, whatever stands below it.
+      className="flex h-full flex-col [&>svg]:top-7"
       onClick={onClick}
       data-testid={`campaign-card-${campaign.id}`}
     >
@@ -146,11 +147,15 @@ function CampaignCard({
   );
 }
 
-function summaryToEntry(summary: ICampaignSummary): CampaignListEntry {
+/** Only fill missing counts from the server record behind this list entry. */
+function summaryToEntry(
+  summary: ICampaignSummary,
+  saved?: ICampaign,
+): CampaignListEntry {
   return {
     solo: summary.solo,
-    forcesCount: summary.solo?.forces,
-    missionsCount: summary.solo?.missions,
+    forcesCount: summary.solo?.forces ?? saved?.forces.size,
+    missionsCount: summary.solo?.missions ?? saved?.missions.size,
     id: summary.id,
     name: summary.name,
     factionId: summary.factionId,
@@ -169,6 +174,11 @@ function campaignToEntry(
     factionId: campaign.factionId,
     currentDate: campaign.currentDate,
     legacyUnadopted,
+    // A guest's copy need not have the host's funds.
+    balance:
+      campaign.coopSession?.mode === 'guest'
+        ? undefined
+        : campaign.finances.balance.amount,
     forcesCount: campaign.forces.size,
     missionsCount: campaign.missions.size,
   };
@@ -246,7 +256,21 @@ export default function CampaignsListPage(): React.ReactElement {
   > | null>(null);
   const [listAnswer, setListAnswer] = useState(refreshOrder);
   const selection = useRef(0);
-  const summaryEntries = (campaignSummaries ?? []).map(summaryToEntry);
+  const saved = useCampaignPersistenceStore((s) =>
+    s.dirty ? null : s.lastPersistedCampaign,
+  );
+  const metadata = useCampaignPersistenceStore((s) => s.metadata);
+  const summaryEntries = (campaignSummaries ?? []).map((summary) =>
+    summaryToEntry(
+      summary,
+      saved?.id === summary.id &&
+        metadata.instanceId &&
+        metadata.instanceId === summary.instanceId &&
+        metadata.lastSavedAt === summary.updatedAt
+        ? saved
+        : undefined,
+    ),
+  );
   const listed = new Set(
     [...summaryEntries, ...campaignListOmissions].map(({ id }) => id),
   );

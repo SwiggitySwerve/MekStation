@@ -135,7 +135,7 @@ version, journal revision, or replay fence.
   When one window adopts and another puts aside or reloads a different
   browser-only copy, opening it keeps both for the player to decide. A copy
   with no proven base cannot write over the newly adopted record.
-- **Adopt** sends one request at a time for that card. A read that finds the
+- **Adopt** (Save to Server on the campaign list) sends one request at a time for that card. A read that finds the
   campaign on the server needs no adoption. After an attempt, the list reads
   again even if the reply was lost. Adopt stays busy through that read.
   Only a refusal proves the server declined. The card reports the reason

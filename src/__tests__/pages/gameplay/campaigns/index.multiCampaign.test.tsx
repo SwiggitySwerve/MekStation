@@ -36,6 +36,7 @@ interface MockCampaign {
   readonly currentDate: Date;
   readonly forces: Map<string, unknown>;
   readonly missions: Map<string, unknown>;
+  readonly finances: { readonly balance: { readonly amount: number } };
 }
 
 const mockCampaignStoreState: {
@@ -69,9 +70,9 @@ jest.mock('@/stores/campaign/useCampaignRosterStore', () => ({
 const mockLoadCampaign = jest.fn<Promise<boolean>, [string]>(async () => true);
 jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => ({
   hasUnsettledCampaignPersistence: () => false,
-  useCampaignPersistenceStore: {
+  useCampaignPersistenceStore: Object.assign(() => null, {
     getState: () => ({ loadCampaign: mockLoadCampaign }),
-  },
+  }),
 }));
 
 import CampaignsListPage from '@/pages/gameplay/campaigns/index';
@@ -91,6 +92,7 @@ function localCampaign(): MockCampaign {
     currentDate: new Date('3025-03-01T00:00:00.000Z'),
     forces: new Map(),
     missions: new Map(),
+    finances: { balance: { amount: 750_000 } },
   };
 }
 
@@ -336,6 +338,7 @@ describe('CampaignsListPage multi-campaign backend list', () => {
       currentDate: new Date('3025-03-01T00:00:00.000Z'),
       forces: new Map(),
       missions: new Map(),
+      finances: { balance: { amount: 750_000 } },
     };
     (globalThis as unknown as { fetch: jest.Mock }).fetch = jest.fn(
       async () => ({

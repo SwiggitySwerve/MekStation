@@ -216,7 +216,7 @@ test('a campaign only this browser has survives opening the list first', async (
   await expect(adopt).toBeEnabled();
   await adopt.click();
   await expect(page.getByTestId(`campaign-card-${local}`)).toContainText(
-    'Available on this server.',
+    'Saved to the server.',
   );
   const saved = await request.get(`/api/campaigns/${local}`);
   expect(saved.status()).toBe(200);

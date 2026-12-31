@@ -49,6 +49,8 @@ interface MockCampaign {
   readonly currentDate: Date;
   readonly forces: Map<string, unknown>;
   readonly missions: Map<string, unknown>;
+  readonly finances: { readonly balance: { readonly amount: number } };
+  readonly coopSession?: { readonly mode: 'host' | 'guest' };
 }
 
 const mockCampaignStoreState: {
@@ -75,8 +77,8 @@ jest.mock('@/stores/campaign/useCampaignStore', () => ({
 
 jest.mock('@/stores/campaign/useCampaignRosterStore', () => ({
   useCampaignRosterStore: Object.assign(
-    (selector: (state: { pilots: readonly unknown[] }) => unknown) =>
-      selector({ pilots: [] }),
+    (selector: (state: object) => unknown) =>
+      selector({ campaignId: 'campaign-browser-only', pilots: [] }),
     { getState: () => ({ pilots: [] }) },
   ),
 }));
@@ -92,16 +94,29 @@ const mockSaveFailure: {
 } = { errorMessage: null, saveRefusal: null };
 const mockLoadCampaign = jest.fn<Promise<boolean>, [string]>(async () => true);
 const mockAdoptLegacyCampaign = jest.fn<Promise<boolean>, []>(async () => true);
-jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => ({
-  hasUnsettledCampaignPersistence: () => false,
-  useCampaignPersistenceStore: {
-    getState: () => ({
-      loadCampaign: mockLoadCampaign,
-      adoptLegacyCampaign: mockAdoptLegacyCampaign,
-      ...mockSaveFailure,
-    }),
-  },
-}));
+/** What the page knows of the open campaign's last save. */
+const mockSave: {
+  campaignId: string | null;
+  dirty: boolean;
+  metadata: { lastSavedAt: string | null; instanceId?: string };
+  lastPersistedCampaign?: MockCampaign;
+} = { campaignId: null, dirty: false, metadata: { lastSavedAt: null } };
+jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => {
+  const getState = () => ({
+    loadCampaign: mockLoadCampaign,
+    adoptLegacyCampaign: mockAdoptLegacyCampaign,
+    ...mockSaveFailure,
+    ...mockSave,
+  });
+  return {
+    hasUnsettledCampaignPersistence: () => false,
+    useCampaignPersistenceStore: Object.assign(
+      (selector: (state: ReturnType<typeof getState>) => unknown) =>
+        selector(getState()),
+      { getState },
+    ),
+  };
+});
 
 import CampaignsListPage from '@/pages/gameplay/campaigns/index';
 
@@ -113,8 +128,9 @@ function browserCampaign(): MockCampaign {
     name: 'Grey Death Legion',
     factionId: 'mercenary',
     currentDate: new Date('3025-06-01T00:00:00.000Z'),
-    forces: new Map(),
+    forces: new Map([['lance', {}]]),
     missions: new Map(),
+    finances: { balance: { amount: 5_000_000 } },
   };
 }
 
@@ -135,6 +151,10 @@ describe('campaigns index legacy adoption offer', () => {
     mockToast.mockClear();
     mockSaveFailure.errorMessage = null;
     mockSaveFailure.saveRefusal = null;
+    mockSave.campaignId = null;
+    mockSave.dirty = false;
+    mockSave.metadata = { lastSavedAt: null };
+    mockSave.lastPersistedCampaign = undefined;
     mockCampaignStoreState.campaign = null;
     mockCampaignStoreState.rehydratedCampaignId = null;
     emptyServerList();
@@ -184,7 +204,111 @@ describe('campaigns index legacy adoption offer', () => {
 
     expect(
       await screen.findByTestId(`campaign-legacy-${LEGACY_ID}`),
-    ).toBeInTheDocument();
+    ).toHaveTextContent('Only in this browser.');
+    expect(
+      screen.getByRole('button', { name: 'Save to Server' }),
+    ).toBeEnabled();
+  });
+
+  describe('the facts on the card', () => {
+    const SAVED_AT = '2026-12-31T08:35:00.000Z';
+    const INSTANCE = 'original-host';
+    const facts = () =>
+      screen.getByTestId(`campaign-card-${LEGACY_ID}`).textContent;
+    const allFacts = /5,000,000 C-bills.*0 Personnel.*1 Force.*0 Missions/;
+
+    /** Saves the open campaign; the server then lists it. */
+    async function save(): Promise<void> {
+      mockCampaignStoreState.campaign = browserCampaign();
+      mockCampaignStoreState.rehydratedCampaignId = LEGACY_ID;
+      render(<CampaignsListPage />);
+      const button = await screen.findByRole('button', {
+        name: 'Save to Server',
+      });
+      expect(facts()).toMatch(allFacts);
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => [
+          {
+            id: LEGACY_ID,
+            name: 'Grey Death Legion',
+            factionId: 'mercenary',
+            currentDate: '3025-06-01T00:00:00.000Z',
+            balance: 5_000_000,
+            updatedAt: SAVED_AT,
+            instanceId: INSTANCE,
+          },
+        ],
+        headers: new Headers(),
+      });
+      fireEvent.click(button);
+      await screen.findByText('Saved to the server.');
+    }
+
+    it('stay the same, in the same order, once the campaign is saved', async () => {
+      mockSave.campaignId = LEGACY_ID;
+      mockSave.metadata = { lastSavedAt: SAVED_AT, instanceId: INSTANCE };
+      mockSave.lastPersistedCampaign = browserCampaign();
+      await save();
+      expect(facts()).toMatch(allFacts);
+      fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+      await waitFor(() =>
+        expect(mockRouterPush).toHaveBeenCalledWith(
+          `/gameplay/campaigns/${LEGACY_ID}`,
+        ),
+      );
+      expect(mockRouterPush).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['another window saved later', false, '2026-12-31T08:00:00.000Z'],
+      ['this window has unsaved edits', true, SAVED_AT],
+    ])(
+      'leave out counts the saved record may not have: %s',
+      async (_why, dirty, lastSavedAt) => {
+        mockSave.campaignId = LEGACY_ID;
+        mockSave.dirty = dirty;
+        mockSave.metadata = { lastSavedAt, instanceId: INSTANCE };
+        mockSave.lastPersistedCampaign = browserCampaign();
+        await save();
+        expect(facts()).toContain('5,000,000 C-bills');
+        expect(facts()).not.toMatch(/1 Force|0 Missions/);
+      },
+    );
+
+    it('does not borrow counts from another server with the same date', async () => {
+      mockSave.campaignId = LEGACY_ID;
+      mockSave.metadata = { lastSavedAt: SAVED_AT, instanceId: 'other-host' };
+      mockSave.lastPersistedCampaign = browserCampaign();
+      await save();
+      expect(facts()).not.toMatch(/1 Force|0 Missions/);
+    });
+
+    it('takes the counts from the saved record, never the working copy', async () => {
+      mockSave.campaignId = LEGACY_ID;
+      mockSave.metadata = { lastSavedAt: SAVED_AT, instanceId: INSTANCE };
+      mockSave.lastPersistedCampaign = {
+        ...browserCampaign(),
+        forces: new Map([
+          ['lance', {}],
+          ['support', {}],
+        ]),
+      };
+      await save();
+      expect(facts()).toContain('2 Forces');
+    });
+
+    it("do not name a balance for a guest's copy", async () => {
+      mockCampaignStoreState.campaign = {
+        ...browserCampaign(),
+        coopSession: { mode: 'guest' },
+      };
+      await act(async () => {
+        render(<CampaignsListPage />);
+      });
+      expect(facts()).toContain('1 Force');
+      expect(facts()).not.toContain('C-bills');
+    });
   });
 
   it('waits for the first list before saying there are no campaigns', async () => {
@@ -331,7 +455,7 @@ describe('campaigns index legacy adoption offer', () => {
     });
 
     it.each([false, true])(
-      'ignores the old Adopt read after a different campaign opened (came back: %s)',
+      'ignores the old read of a save after a different campaign opened (came back: %s)',
       async (cameBack) => {
         let finish!: (loaded: boolean) => void;
         mockLoadCampaign.mockReturnValueOnce(
@@ -369,7 +493,7 @@ describe('campaigns index legacy adoption offer', () => {
       expect(mockAdoptLegacyCampaign).not.toHaveBeenCalled();
       const card = screen.getByTestId(`campaign-card-${LEGACY_ID}`);
       expect(within(card).getByRole('alert')).toHaveTextContent(
-        'Could not open this campaign. Try Adopt again.',
+        'Could not open this campaign. Use Save to Server again.',
       );
       expect(mockToast).not.toHaveBeenCalled();
     });
@@ -412,7 +536,7 @@ describe('campaigns index legacy adoption offer', () => {
     });
   });
 
-  it('keeps a missing answer and a refusal beside the right Adopt button', async () => {
+  it('keeps a missing answer and a refusal beside the right button', async () => {
     mockCampaignStoreState.campaign = browserCampaign();
     mockCampaignStoreState.rehydratedCampaignId = LEGACY_ID;
     mockSaveFailure.errorMessage = 'MekStation did not answer';
@@ -427,7 +551,7 @@ describe('campaigns index legacy adoption offer', () => {
     await adopt();
     const card = screen.getByTestId(`campaign-card-${LEGACY_ID}`);
     expect(within(card).getByRole('status')).toHaveTextContent(
-      'MekStation did not answer. Try Adopt again.',
+      'MekStation did not answer. Use Save to Server again.',
     );
     expect(within(card).getByRole('button')).toBeEnabled();
     mockSaveFailure.saveRefusal = {
@@ -472,7 +596,7 @@ describe('campaigns index legacy adoption offer', () => {
       fireEvent.click(adopt);
     });
     expect(adopt).toBeDisabled();
-    expect(screen.queryByText(/Try Adopt again/)).toBeNull();
+    expect(screen.queryByText(/Use Save to Server again/)).toBeNull();
     fireEvent.click(adopt);
     expect(mockAdoptLegacyCampaign).toHaveBeenCalledTimes(1);
     await act(async () =>
@@ -484,11 +608,13 @@ describe('campaigns index legacy adoption offer', () => {
     );
     const card = await screen.findByTestId(`campaign-card-${LEGACY_ID}`);
     expect(
-      await within(card).findByText('Available on this server.'),
+      await within(card).findByText('This campaign is on the server.'),
     ).toBeVisible();
+    // The answer was lost: another browser's copy may be the one listed.
+    expect(card).not.toHaveTextContent('Saved to the server');
     expect(names()).toEqual(before);
     expect(adopt).not.toBeInTheDocument();
-    expect(card).not.toHaveTextContent('Try Adopt again');
+    expect(card).not.toHaveTextContent('Use Save to Server again');
     expect(mockToast).not.toHaveBeenCalled();
   });
 
@@ -506,7 +632,7 @@ describe('campaigns index legacy adoption offer', () => {
     const button = await screen.findByTestId(`campaign-adopt-${LEGACY_ID}`);
     fireEvent.click(button);
     expect(button).toBeDisabled();
-    expect(button).toHaveTextContent('Adopting');
+    expect(button).toHaveTextContent('Saving');
     fireEvent.click(button);
     expect(mockAdoptLegacyCampaign).toHaveBeenCalledTimes(1);
     expect(mockRouterPush).not.toHaveBeenCalled();

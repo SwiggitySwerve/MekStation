@@ -594,7 +594,12 @@ describe('a save that names a room which has ended', () => {
       );
       const button = () => screen.getByTestId(`campaign-adopt-${campaignId}`);
       fireEvent.click(button());
-      await screen.findByText(/This co-op session has ended/);
+      expect(await screen.findByText('Co-op Session Ended')).toBeVisible();
+      expect(
+        screen.getByText(
+          'Your campaign is now single-player. It’s still only in this browser.',
+        ),
+      ).toBeVisible();
       await waitFor(() => expect(button()).toBeEnabled());
       // The page keeps its copy, without the room, until the player asks again.
       expect(readCampaign(campaignId).kind).toBe('not_found');
@@ -699,7 +704,7 @@ describe('a save that names a room which has ended', () => {
           });
           expect(session()?.matchId).toBe('another');
           expect(page().legacyUnadopted).toBe(visited);
-          expect(screen.queryByText(/single-player again/)).toBeNull();
+          expect(screen.queryByText('Co-op Session Ended')).toBeNull();
         },
       );
 
@@ -716,7 +721,7 @@ describe('a save that names a room which has ended', () => {
         });
         expect(session()).toEqual(guest);
         expect(page().legacyUnadopted).toBe(false);
-        expect(screen.queryByText(/single-player again/)).toBeNull();
+        expect(screen.queryByText('Co-op Session Ended')).toBeNull();
         expect(readCampaign(campaignId).kind).toBe('not_found');
       });
 

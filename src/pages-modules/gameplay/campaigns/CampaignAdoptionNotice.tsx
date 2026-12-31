@@ -12,10 +12,14 @@ import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersis
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 interface IAdoptionProblem {
+  readonly title?: string;
   readonly message: string;
   readonly tone: 'error' | 'warning';
   readonly blocked?: boolean;
 }
+
+/** Under the facts, as wide as the card: its arrow is on the title's line. */
+const NOTICE_PLACE = 'mt-3 -mr-4';
 
 /** Keep the result beside the campaign, even if the refreshed list reorders it. */
 export function CampaignAdoptionNotice({
@@ -34,6 +38,8 @@ export function CampaignAdoptionNotice({
   const store = useCampaignStore();
   const [adopting, setAdopting] = useState(false);
   const [attempted, setAttempted] = useState(false);
+  // The server took this copy, not just some copy of the same campaign.
+  const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<IAdoptionProblem | null>(null);
   const busy = adopting || (attempted && checking);
 
@@ -53,14 +59,22 @@ export function CampaignAdoptionNotice({
 
   if (!offered) {
     return attempted && listed ? (
-      <Notice tone="success" className="mt-3">
-        Available on this server.
+      <Notice
+        tone="success"
+        className={NOTICE_PLACE}
+        action={
+          // The press goes on to the card, which opens the campaign.
+          <Button className="relative z-10">Open</Button>
+        }
+      >
+        {saved ? 'Saved to the server.' : 'This campaign is on the server.'}
       </Notice>
     ) : null;
   }
 
   async function adopt(): Promise<void> {
     setProblem(null);
+    setSaved(false);
     setAdopting(true);
     const saves = useCampaignPersistenceStore.getState();
     const isHere = () => store.getState().campaign?.id === id;
@@ -74,13 +88,15 @@ export function CampaignAdoptionNotice({
       if (!isHere()) {
         setProblem({
           tone: 'error',
-          message: 'Could not open this campaign. Try Adopt again.',
+          message: 'Could not open this campaign. Use Save to Server again.',
         });
         return;
       }
       const isOpen = whileOpen();
       const session = store.getState().campaign?.coopSession;
-      if ((await saves.adoptLegacyCampaign()) || !isOpen()) return;
+      const adopted = await saves.adoptLegacyCampaign();
+      setSaved(adopted);
+      if (adopted || !isOpen()) return;
       const { saveRefusal, errorMessage } =
         useCampaignPersistenceStore.getState();
       const matchId = sameHostedRoom(
@@ -93,8 +109,9 @@ export function CampaignAdoptionNotice({
         if (!isOpen()) return;
         setProblem({
           tone: 'warning',
+          title: 'Co-op Session Ended',
           message:
-            'This co-op session has ended, so the campaign is single-player again. Try Adopt again.',
+            'Your campaign is now single-player. It’s still only in this browser.',
         });
         return;
       }
@@ -106,10 +123,10 @@ export function CampaignAdoptionNotice({
         });
       } else {
         const why =
-          errorMessage?.replace(/\.$/, '') ?? 'Adoption was not confirmed';
+          errorMessage?.replace(/\.$/, '') ?? 'The save was not confirmed';
         setProblem({
           tone: 'warning',
-          message: `${why}. Try Adopt again.`,
+          message: `${why}. Use Save to Server again.`,
         });
       }
     } finally {
@@ -123,7 +140,8 @@ export function CampaignAdoptionNotice({
   return (
     <Notice
       tone={busy ? 'info' : (problem?.tone ?? 'info')}
-      className="mt-3"
+      title={busy ? undefined : problem?.title}
+      className={NOTICE_PLACE}
       data-testid={`campaign-legacy-${id}`}
       action={
         // Keep a second press off the card even while the button is disabled.
@@ -132,24 +150,24 @@ export function CampaignAdoptionNotice({
           onClick={(event) => event.stopPropagation()}
         >
           <Button
-            variant="secondary"
-            className="min-w-16 [&_svg]:text-sky-400"
+            variant="primary"
+            className="min-w-32"
             data-testid={`campaign-adopt-${id}`}
             isLoading={busy}
             disabled={problem?.blocked}
             aria-busy={busy}
             onClick={() => void adopt()}
           >
-            {busy ? <span className="sr-only">Adopting…</span> : 'Adopt'}
+            {busy ? <span className="sr-only">Saving…</span> : 'Save to Server'}
           </Button>
         </span>
       }
     >
       {busy
         ? adopting
-          ? 'Adopting… Waiting for the server.'
+          ? 'Saving… Waiting for the server.'
           : 'Checking the server for this campaign…'
-        : (problem?.message ?? 'Only in this browser. Adopt to share.')}
+        : (problem?.message ?? 'Only in this browser.')}
     </Notice>
   );
 }

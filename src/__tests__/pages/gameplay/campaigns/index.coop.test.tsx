@@ -217,7 +217,7 @@ const mockPersistenceSetState = jest.fn();
 
 jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => ({
   hasUnsettledCampaignPersistence: () => false,
-  useCampaignPersistenceStore: {
+  useCampaignPersistenceStore: Object.assign(() => null, {
     setState: (...args: unknown[]) => mockPersistenceSetState(...args),
     getState: () => ({
       saveCampaign: mockSaveCampaign,
@@ -227,7 +227,7 @@ jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => ({
         mockPersistenceSetState(snapshot);
       },
     }),
-  },
+  }),
 }));
 
 // Import the page AFTER the mocks so they take effect.
