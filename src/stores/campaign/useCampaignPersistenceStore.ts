@@ -685,7 +685,10 @@ class RetryableSaveError extends Error {}
 /** No answer, or only a part of one: the server may have stored the save. */
 class UnansweredSaveError extends RetryableSaveError {}
 
+/** A dropped connection or truncated JSON gives each browser's own wording. */
 function saveUnanswered(error: unknown): never {
+  if (error instanceof TypeError || error instanceof SyntaxError)
+    throw new UnansweredSaveError('MekStation did not answer');
   throw new UnansweredSaveError(
     error instanceof Error ? error.message : 'save failed',
   );
@@ -1692,7 +1695,7 @@ async function runAdoptLegacyCampaign(
         },
         body: JSON.stringify({ envelope }),
       },
-    );
+    ).catch(saveUnanswered);
     if (response.status === 426 || response.status === 422) {
       const refusal = readSaveRefusal(await response.json().catch(() => null));
       if (refusal) {
@@ -1703,7 +1706,9 @@ async function runAdoptLegacyCampaign(
     if (!response.ok) {
       throw new Error(`MekStation answered with error ${response.status}`);
     }
-    const record = (await response.json()) as SerializedCampaign;
+    const record = (await response
+      .json()
+      .catch(saveUnanswered)) as SerializedCampaign;
     if (!isOpen()) {
       void settleLeftSave(set, get, record, { baseVersion: 0, editSeq });
       return true;

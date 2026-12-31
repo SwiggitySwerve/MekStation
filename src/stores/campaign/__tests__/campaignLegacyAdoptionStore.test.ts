@@ -119,6 +119,38 @@ describe('legacy campaign adoption', () => {
     expect(state.saveState).toBe('error');
   });
 
+  it.each(['request', 'connection while reading', 'end of the reply'])(
+    'says that MekStation did not answer an adoption when the %s is lost',
+    async (lost) => {
+      seedBrowserCopy(campaign.id);
+      const request = jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValueOnce(jsonResponse(404, {}));
+      if (lost === 'request')
+        request.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      else {
+        const answer = jsonResponse(201);
+        jest
+          .spyOn(answer, 'json')
+          .mockRejectedValue(
+            lost === 'end of the reply'
+              ? new SyntaxError('Unexpected end of JSON input')
+              : new TypeError('network error'),
+          );
+        request.mockResolvedValueOnce(answer);
+      }
+      await useCampaignPersistenceStore.getState().loadCampaign(campaign.id);
+
+      expect(
+        await useCampaignPersistenceStore.getState().adoptLegacyCampaign(),
+      ).toBe(false);
+      expect(useCampaignPersistenceStore.getState()).toMatchObject({
+        legacyUnadopted: true,
+        errorMessage: 'MekStation did not answer',
+      });
+    },
+  );
+
   it('clears the legacy label once the server does hold the campaign', async () => {
     seedBrowserCopy(campaign.id);
     const stored = buildSerializedCampaign(campaign, 'device-legacy', 3);

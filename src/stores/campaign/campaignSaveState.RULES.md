@@ -84,6 +84,10 @@ version, journal revision, or replay fence.
   cache key, and its copy is put aside like unsaved edits when another campaign
   is opened. The campaign list shows it, and opening it offers the adoption. A
   guest's copy is only a view of the host's and is not put aside.
+- **Adopt** sends one request at a time for that card. A read that finds the
+  campaign on the server needs no adoption. After an attempt, the list reads
+  again even if the reply was lost. Only a refusal proves the server declined.
+  The page can report the reason only during the visit that asked.
 - **Stale guarded refresh binding:** a false `context.isCurrent()`, a newer
   load generation, or reset prevents further installs, status/error writes,
   maxima writes, and timer rearming. Existing orchestration guards perform
