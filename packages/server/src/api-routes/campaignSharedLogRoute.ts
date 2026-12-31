@@ -111,23 +111,27 @@ export default async function handler(
         .json({ backup: hosted ? null : campaignBackupOf(record) });
       return;
     }
+    const registry = getCampaignHostRegistry();
+    const isHosted = () => hosted || registry.liveEntryFor(id) !== null;
+    // Both write in the campaign's turn: a host that opens reads the log
+    // before `liveEntryFor` can find it.
     if (body.data.action === 'add') {
-      const backup = hosted
-        ? null
-        : await addSharedLog(
-            id,
-            () => getCampaignHostRegistry().liveEntryFor(id) !== null,
-          );
+      const backup = await registry.inTurn(id, () =>
+        addSharedLog(id, isHosted),
+      );
       res.status(200).json({ backup });
       return;
     }
-    if (hosted || getCampaignHostRegistry().liveEntryFor(id)) {
+    const { baseVersion } = body.data;
+    const result = await registry.inTurn(id, async () =>
+      isHosted() ? null : restoreCampaignBackup(record, baseVersion),
+    );
+    if (!result) {
       res.status(409).json({
         error: 'End the co-op session before you go back to the backup.',
       });
       return;
     }
-    const result = await restoreCampaignBackup(record, body.data.baseVersion);
     if (result.kind === 'ok') {
       res.status(200).json({ version: result.record.version });
       return;

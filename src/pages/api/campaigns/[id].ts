@@ -919,20 +919,25 @@ async function answer(
     }
 
     case 'DELETE': {
-      const live = getCampaignHostRegistry().liveEntryFor(id);
-      if (live !== null) {
-        const verdict = await judgeLiveWrite(req, live);
-        refuseLiveWrite(
-          res,
-          live.matchId,
-          verdict.kind === 'unverified' ? 401 : 403,
-          verdict.kind === 'host' ? LIVE_COOP_SESSION_REASON : verdict.reason,
-          'DELETE',
-        );
-        return;
-      }
       try {
-        const result = deleteCampaign(id);
+        // In the campaign's turn: a host that opens reads the log before
+        // `liveEntryFor` can find it.
+        const registry = getCampaignHostRegistry();
+        const result = await registry.inTurn(
+          id,
+          async () => registry.liveEntryFor(id) ?? deleteCampaign(id),
+        );
+        if ('host' in result) {
+          const verdict = await judgeLiveWrite(req, result);
+          refuseLiveWrite(
+            res,
+            result.matchId,
+            verdict.kind === 'unverified' ? 401 : 403,
+            verdict.kind === 'host' ? LIVE_COOP_SESSION_REASON : verdict.reason,
+            'DELETE',
+          );
+          return;
+        }
         if (result.kind === 'blocked') {
           res.status(409).json({
             ...result,

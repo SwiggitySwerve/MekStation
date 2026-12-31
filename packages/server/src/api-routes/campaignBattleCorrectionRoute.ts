@@ -141,7 +141,14 @@ export default async function handler(
     const request = { campaignId: id, ...body.data };
     const result = live
       ? await correctCoopBattle(getDefaultMatchStore(), live, request)
-      : await correctCountedBattle(request);
+      : // A host that opens reads the log before `liveEntryFor` can find it.
+        await registry.inTurn(id, async () => {
+          if (registry.liveEntryFor(id))
+            throw new BattleCorrectionError(
+              'The co-op session has changed. Load the page again.',
+            );
+          return correctCountedBattle(request);
+        });
     if (result.kind === 'ok') {
       res.status(200).json({ version: result.record.version });
       return;

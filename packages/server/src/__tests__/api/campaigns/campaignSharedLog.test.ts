@@ -36,12 +36,20 @@ jest.mock('@/lib/campaign/sync/campaignJournalAuthorityEnabled', () => ({
 }));
 const mockLive = jest.fn();
 const mockMeta = jest.fn();
-jest.mock('@/lib/multiplayer/server/CampaignHostRegistry', () => ({
-  getCampaignHostRegistry: () => ({
-    liveEntryFor: mockLive,
-    getOrCreate: async () => null,
-  }),
-}));
+// The hosts are told by each test; the turns are the registry's own.
+jest.mock('@/lib/multiplayer/server/CampaignHostRegistry', () => {
+  const { CampaignHostRegistry } = jest.requireActual<
+    typeof import('@/lib/multiplayer/server/CampaignHostRegistry')
+  >('@/lib/multiplayer/server/CampaignHostRegistry');
+  const { inTurn } = new CampaignHostRegistry();
+  return {
+    getCampaignHostRegistry: () => ({
+      liveEntryFor: mockLive,
+      getOrCreate: async () => null,
+      inTurn,
+    }),
+  };
+});
 jest.mock('@/lib/multiplayer/server/getDefaultMatchStore', () => ({
   getDefaultMatchStore: () => ({ getMatchMeta: mockMeta }),
 }));
