@@ -117,7 +117,11 @@ export async function changeOnce<T extends object>(
       say(tryingAgain);
     },
     left,
-  ).finally(answered);
+  ).finally(() => {
+    left?.removeEventListener('abort', answered);
+    answered();
+  });
+  left?.throwIfAborted();
   if (!ok) throw new Error(messageFromPayload(payload, fallback));
   assertOperationSuccess(payload, fallback);
   return payload as T;
@@ -143,12 +147,13 @@ export function createOnce<T extends object>(
     readonly created?: IProvisionalAttempt;
   },
 ): Promise<T> {
-  const first = !created.attemptId;
-  const attemptId = (created.attemptId ??= generateUUID());
   return changeOnce<T>(
     async () => {
+      const first = !created.attemptId;
+      const attemptId = (created.attemptId ??= generateUUID());
       const response = await fetchImpl(path, {
         method: 'POST',
+        signal: waiting.left,
         headers: apiJsonHeaders(),
         body: JSON.stringify({ ...body, provisional: true, attemptId }),
       });
@@ -159,11 +164,11 @@ export function createOnce<T extends object>(
       return response;
     },
     async () => {
-      const response = await fetchImpl(`${path}/${ids[ids.length - 1]}`).catch(
-        () => {
-          throw new NoAnswerError(fallback);
-        },
-      );
+      const response = await fetchImpl(`${path}/${ids[ids.length - 1]}`, {
+        signal: waiting.left,
+      }).catch(() => {
+        throw new NoAnswerError(fallback);
+      });
       if (response.status === 404) return answerFrom(false);
       const record = await readJson<object>(fallback, response);
       return { ...answerFrom(true), ...record };

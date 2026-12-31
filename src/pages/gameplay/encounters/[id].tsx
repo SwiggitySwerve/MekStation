@@ -50,6 +50,7 @@ import { encounterEditsStored } from '@/pages-modules/gameplay/encounters/useEnc
 import { useIsContractBattle } from '@/pages-modules/gameplay/encounters/useIsContractBattle';
 import { useQuickResolveEncounterPrep } from '@/pages-modules/gameplay/encounters/useQuickResolveEncounterPrep';
 import { useRunningBattles } from '@/pages-modules/gameplay/games/useUnfinishedBattles';
+import { OPPONENT_CHANGED } from '@/services/encounter/generatedOpponentTarget';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
@@ -117,14 +118,18 @@ export default function EncounterDetailPage(): React.ReactElement {
   ).campaignId;
   const home = encounterHome(ownCampaignId);
 
+  const refresh = useCallback(
+    () => Promise.all([loadEncounters(), loadForces(), loadPilots()]),
+    [loadEncounters, loadForces, loadPilots],
+  );
   useEffect(() => {
     const initialize = async () => {
-      await Promise.all([loadEncounters(), loadForces(), loadPilots()]);
+      await refresh();
       setIsInitialized(true);
     };
 
     void initialize();
-  }, [loadEncounters, loadForces, loadPilots]);
+  }, [refresh]);
 
   useEffect(() => {
     if (isInitialized && encounterId) {
@@ -209,7 +214,7 @@ export default function EncounterDetailPage(): React.ReactElement {
     };
     try {
       await applyGeneratedScenario(encounter, scenario, { onSilent, left });
-      await Promise.all([loadEncounters(), loadForces(), loadPilots()]);
+      await refresh();
       if (left.aborted) return;
       showToast({
         message: 'The generated opponent and map are on this encounter.',
@@ -218,8 +223,16 @@ export default function EncounterDetailPage(): React.ReactElement {
     } catch (cause) {
       logger.error('Could not apply the generated scenario:', cause);
       if (left.aborted) return;
+      const changed =
+        cause instanceof Error && cause.message === OPPONENT_CHANGED;
+      if (changed) {
+        await refresh();
+        if (left.aborted) return;
+      }
       showToast({
-        message: 'Could not apply the scenario. The encounter is unchanged.',
+        message: changed
+          ? OPPONENT_CHANGED
+          : 'Could not apply the scenario. The encounter is unchanged.',
         variant: 'error',
       });
     }

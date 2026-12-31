@@ -30,6 +30,7 @@ import EncounterDetailPage from '@/pages/gameplay/encounters/[id]';
 import { getEncounterService } from '@/services/encounter/EncounterService';
 import { getForceService } from '@/services/forces/ForceService';
 import { getPilotService } from '@/services/pilots/PilotService';
+import { useEncounterStore } from '@/stores/useEncounterStore';
 import { VictoryConditionType } from '@/types/encounter';
 import { ForceType } from '@/types/force';
 import { PilotType } from '@/types/pilot';
@@ -337,3 +338,27 @@ it('keeps the saved opponent when only the lists cannot be refreshed', async () 
   const { opponentForce } = savedEncounter();
   expect(getForceService().getForce(opponentForce?.forceId ?? '')).toBeTruthy();
 }, 30000);
+
+it('warns about a changed map and refreshes the encounter before the next attempt', async () => {
+  const app = await openGenerator();
+  const before = savedEncounter();
+  const radius = before.mapConfig.radius === 12 ? 8 : 12;
+  const { success } = getEncounterService().updateEncounter(mockEncounterId, {
+    mapConfig: { radius },
+  });
+  expect(success).toBe(true);
+  fireEvent.click(screen.getByTestId('generate-scenario-btn'));
+  fireEvent.click(await screen.findByTestId('accept-scenario-btn'));
+  expect(
+    await screen.findByText(
+      'The opponent or map changed. Generate a new scenario.',
+    ),
+  ).toBeVisible();
+  expect(savedEncounter().mapConfig.radius).toBe(radius);
+  expect(
+    useEncounterStore.getState().getEncounter(mockEncounterId)?.mapConfig
+      .radius,
+  ).toBe(radius);
+  expect(savedEncounter().opponentForce).toEqual(before.opponentForce);
+  app.unmount();
+});

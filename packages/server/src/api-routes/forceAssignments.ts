@@ -156,20 +156,17 @@ export function createForceWithUnits(
           if (
             !attemptId ||
             typeof generatedFor !== 'string' ||
-            !generatedFor.trim()
+            !/^[0-9a-f]{64}$/.test(generatedFor)
           )
             throw new RequestRefusal(400, {
               error: 'Invalid generated opponent target',
             });
-          if (
-            !prepareGeneratedOpponent(
-              getSQLiteService().getDatabase(),
-              attemptId,
-              generatedFor,
-              force.id,
-            )
-          )
-            throw new RequestRefusal(400, { error: 'Encounter not found' });
+          prepareGeneratedOpponent(
+            getSQLiteService().getDatabase(),
+            attemptId,
+            generatedFor,
+            force.id,
+          );
         }
       }
       return force;

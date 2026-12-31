@@ -52,7 +52,7 @@ export async function createAssignedForceWithUnits({
   ...sending
 }: {
   readonly campaignId?: string;
-  /** The encounter whose opponent and map this force would replace. */
+  /** Digest of the encounter and settings the player agreed to replace. */
   readonly generatedFor?: string;
   readonly name: string;
   /** The smallest usual formation with a place for every unit, unless named. */

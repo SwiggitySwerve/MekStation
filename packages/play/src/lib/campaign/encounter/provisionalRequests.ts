@@ -6,6 +6,8 @@ import { isValidUUID } from '@/utils/uuid';
 export interface IProvisionalAttempt {
   attemptId?: string;
   refusedFirst?: boolean;
+  /** An abort and a late failure share the same withdrawal. */
+  withdrawal?: Promise<void>;
 }
 
 export function apiJsonHeaders(): HeadersInit {
@@ -38,37 +40,49 @@ function setPending(attemptId: string, pending: boolean): void {
 }
 
 /**
- * A departing page can disappear before the first failed request answers.
- * Only a terminal departure abandons the attempt. The back/forward cache
- * can resume it, and another window must never cancel a live attempt.
+ * Leaving a route can abort a launch while a create still has no answer.
+ * A closing document gets only a chance to remember it. The back/forward
+ * cache can resume a live attempt, so leave that one alone.
  */
-export function beginProvisionalAttempt(): {
+export function beginProvisionalAttempt(
+  fetchImpl: typeof fetch,
+  left?: AbortSignal,
+): {
   created: IProvisionalAttempt;
   stopWatching: () => void;
 } {
   const created: IProvisionalAttempt = {};
   const stopWatching = () => {
+    left?.removeEventListener('abort', abort);
     if (typeof window !== 'undefined')
       window.removeEventListener('pagehide', leave);
   };
+  function abort(): void {
+    stopWatching();
+    void discardCreated(created, fetchImpl);
+  }
   function leave(event: PageTransitionEvent): void {
     if (event.persisted) return;
     stopWatching();
     if (created.attemptId && !created.refusedFirst)
       setPending(created.attemptId, true);
   }
+  left?.addEventListener('abort', abort);
   if (typeof window !== 'undefined') window.addEventListener('pagehide', leave);
   return { created, stopWatching };
 }
 
 /** Record a known failure before the first await. */
 export function discardCreated(
-  { attemptId, refusedFirst }: IProvisionalAttempt,
+  created: IProvisionalAttempt,
   fetchImpl: typeof fetch,
 ): Promise<void> {
+  const { attemptId, refusedFirst, withdrawal } = created;
   if (!attemptId) return Promise.resolve();
+  if (withdrawal) return withdrawal;
   if (!refusedFirst) setPending(attemptId, true);
-  return discard(attemptId, fetchImpl);
+  created.withdrawal = discard(attemptId, fetchImpl);
+  return created.withdrawal;
 }
 
 /** Retry withdrawals, never the launch or the generated opponent itself. */

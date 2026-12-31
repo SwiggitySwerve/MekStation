@@ -113,6 +113,8 @@ export interface MaterializeCampaignMissionEncounterResult {
   readonly encounterId: string;
   readonly reused: boolean;
   readonly missionScenarioIds: readonly string[];
+  /** Only a new, cancellable launch can be withdrawn before the campaign adopts it. */
+  readonly withdraw?: () => Promise<void>;
 }
 
 const MATERIALIZER_LOG_SERVICE = 'campaign-encounter-materializer';
@@ -194,7 +196,7 @@ export async function materializeCampaignMissionEncounter({
     : null;
   if (refused) return refused;
   // Both forces and their encounter belong to the same attempt.
-  const { created, stopWatching } = beginProvisionalAttempt();
+  const { created, stopWatching } = beginProvisionalAttempt(fetchImpl, left);
   const sending = { fetchImpl, onSilent, left, created };
   try {
     assertOwnedForcesCurrent(ownedForces);
@@ -379,6 +381,7 @@ export async function materializeCampaignMissionEncounter({
       opponentForceId,
       ...sending,
     });
+    left?.throwIfAborted();
 
     logger.diagnostic({
       level: 'info',
@@ -412,6 +415,7 @@ export async function materializeCampaignMissionEncounter({
       encounterId,
       reused: false,
       missionScenarioIds: [encounterId, ...(mission?.scenarioIds ?? [])],
+      ...(left && { withdraw: () => discardCreated(created, fetchImpl) }),
     };
   } catch (error) {
     logger.diagnostic({
@@ -419,10 +423,7 @@ export async function materializeCampaignMissionEncounter({
       service: MATERIALIZER_LOG_SERVICE,
       event: 'campaign_mission_encounter_failed',
       message: 'Failed to materialize a campaign mission encounter.',
-      entityIds: {
-        campaignId: campaign.id,
-        missionId,
-      },
+      entityIds: { campaignId: campaign.id, missionId },
       metadata: {
         rosterUnitCount: rosterUnits.length,
       },

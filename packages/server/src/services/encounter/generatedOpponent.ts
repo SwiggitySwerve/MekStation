@@ -16,6 +16,7 @@ import type { EncounterService } from '@/services/encounter/EncounterService';
 import type { IUpdateEncounterInput } from '@/types/encounter';
 
 import { defaultDbPath as matchDbPath } from '@/lib/multiplayer/server/matchDatabaseFile';
+import { OPPONENT_CHANGED } from '@/services/encounter/generatedOpponentTarget';
 import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 
@@ -195,17 +196,20 @@ export function replaceGeneratedOpponent(
   install(db);
   return db
     .transaction(() => {
-      const replaced =
-        service.getEncounter(encounterId)?.opponentForce?.forceId;
+      const encounter = service.getEncounter(encounterId);
+      const replaced = encounter?.opponentForce?.forceId;
       // A repeat must not reapply the map or mark the player's edits as generated.
       if (replaced === forceId) return { success: true, id: encounterId };
       if (
-        attemptId &&
-        !takeGeneratedOpponent(db, attemptId, encounterId, forceId)
+        // Older pages already assigned their force by PATCH. Their marking
+        // request can acknowledge it, but cannot assign it again.
+        !attemptId ||
+        !encounter ||
+        !takeGeneratedOpponent(db, attemptId, encounter, forceId)
       )
         return {
           success: false,
-          error: 'The opponent or map changed. Generate a new scenario.',
+          error: OPPONENT_CHANGED,
         };
 
       const result = service.setOpponentForce(encounterId, forceId, {

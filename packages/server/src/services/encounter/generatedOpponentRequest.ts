@@ -1,38 +1,19 @@
 import type Database from 'better-sqlite3';
 
+import type { IEncounter } from '@/types/encounter';
+
+import { generatedOpponentTarget } from '@/services/encounter/generatedOpponentTarget';
 import { hashState } from '@/utils/events/hashUtils';
 
 import { tableExists } from '../persistence/sqliteSchema';
-import { getEncounterRepository } from './EncounterRepository';
 
-/** Only the fields the request would replace, plus the battle's identity. */
-function target(encounterId: string, forceId: string): string | undefined {
-  const encounter = getEncounterRepository().getEncounterById(encounterId);
-  if (!encounter) return;
-  return hashState([
-    encounterId,
-    encounter.createdAt,
-    encounter.gameSessionId,
-    encounter.opponentForce,
-    encounter.opForConfig,
-    encounter.mapConfig,
-    forceId,
-  ]);
-}
-
-/**
- * The request to put a generated force on an encounter can arrive after
- * another window chose a new opponent or map, but before cleanup. Capture
- * the target in the force's creation transaction, without another round trip.
- */
+/** Bind this force to the page's original target, even if its first POST was delayed. */
 export function prepareGeneratedOpponent(
   db: Database.Database,
   attemptId: string,
-  encounterId: string,
+  expected: string,
   forceId: string,
-): boolean {
-  const expected = target(encounterId, forceId);
-  if (!expected) return false;
+): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS pending_opponents (
       attempt_id TEXT PRIMARY KEY,
@@ -46,21 +27,19 @@ export function prepareGeneratedOpponent(
   `);
   db.prepare(
     'INSERT INTO pending_opponents (attempt_id, target) VALUES (?, ?)',
-  ).run(attemptId, expected);
-  return true;
+  ).run(attemptId, hashState([expected, forceId]));
 }
 
 /** Check and consume the request in the transaction that assigns the force. */
 export function takeGeneratedOpponent(
   db: Database.Database,
   attemptId: string,
-  encounterId: string,
+  encounter: IEncounter,
   forceId: string,
 ): boolean {
   if (!tableExists(db, 'pending_opponents')) return false;
-  const expected = target(encounterId, forceId);
+  const expected = hashState([generatedOpponentTarget(encounter), forceId]);
   return (
-    !!expected &&
     db
       .prepare(
         'DELETE FROM pending_opponents WHERE attempt_id = ? AND target = ?',

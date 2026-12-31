@@ -27,6 +27,7 @@ import {
 } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.api';
 import { createAssignedForceWithUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.rest';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
+import { generatedOpponentTarget } from '@/services/encounter/generatedOpponentTarget';
 import { ForceType, getDefaultSlotCount } from '@/types/force';
 import { type ICreatePilotOptions, PilotType } from '@/types/pilot';
 import { itemAt } from '@/utils/indexed';
@@ -114,14 +115,18 @@ async function saveOpponent(
  * server is silent makes it fail.
  */
 export async function applyGeneratedScenario(
-  encounter: Pick<IEncounter, 'id' | 'name'>,
+  encounter: IEncounter,
   { opFor, mapPreset }: IGeneratedScenario,
   waiting: IWaiting,
 ): Promise<void> {
   const { faction, era } = opFor.metadata;
   const factionName = enemyFactionName(faction, era as Era);
 
-  const { created, stopWatching } = beginProvisionalAttempt();
+  const generatedFor = generatedOpponentTarget(encounter);
+  const { created, stopWatching } = beginProvisionalAttempt(
+    fetch,
+    waiting.left,
+  );
   try {
     const pilotRefs = await savePilots(
       opFor.units.map(({ pilot }) => ({
@@ -137,7 +142,7 @@ export async function applyGeneratedScenario(
     }));
 
     const { forceId } = await createAssignedForceWithUnits({
-      generatedFor: encounter.id,
+      generatedFor,
       name: `${factionName} - ${encounter.name}`,
       forceType: FORCE_SIZES.find(
         (type) => getDefaultSlotCount(type) >= units.length,

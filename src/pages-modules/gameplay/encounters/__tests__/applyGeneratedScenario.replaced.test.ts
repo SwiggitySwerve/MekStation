@@ -26,6 +26,9 @@ import pilotHandler from '@/pages/api/pilots/[id]';
 import pilotsHandler from '@/pages/api/pilots/index';
 import { getEncounterService } from '@/services/encounter/EncounterService';
 import { writeEncounterStatus } from '@/services/encounter/encounterStatusWrite';
+import { prepareGeneratedOpponent } from '@/services/encounter/generatedOpponentRequest';
+import { generatedOpponentTarget } from '@/services/encounter/generatedOpponentTarget';
+import { noteProvisional } from '@/services/encounter/provisionalRecords';
 import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
@@ -33,7 +36,7 @@ import { EncounterStatus } from '@/types/encounter';
 import { ForceType } from '@/types/force';
 import { PilotType } from '@/types/pilot';
 import { BiomeType } from '@/types/scenario';
-import { newRecordId } from '@/utils/uuid';
+import { generateUUID, newRecordId } from '@/utils/uuid';
 
 const SCENARIO = {
   opFor: {
@@ -382,11 +385,23 @@ it.each<[string, (id: string, forceId: string) => [string, string, object]]>([
   ],
   [
     'a generated opponent',
-    (id, forceId) => [
-      'PUT',
-      `/api/encounters/${id}/opponent-force`,
-      { forceId, generated: { mapConfig: encounter(id).mapConfig } },
-    ],
+    (id, forceId) => {
+      // Reach the force reader with a valid request, despite the broken design.
+      const attemptId = generateUUID();
+      const current = encounter(id);
+      noteProvisional('force', [forceId], attemptId);
+      prepareGeneratedOpponent(
+        db(),
+        attemptId,
+        generatedOpponentTarget(current),
+        forceId,
+      );
+      return [
+        'PUT',
+        `/api/encounters/${id}/opponent-force`,
+        { forceId, generated: { mapConfig: current.mapConfig, attemptId } },
+      ];
+    },
   ],
   [
     'a new encounter’s force',
@@ -915,11 +930,17 @@ it.each([
     expect(exists(opponent(id))).toEqual(KEPT);
     expect(counts()).toEqual([before[0] + 1, before[1] + 2]);
 
-    await applyGeneratedScenario(
-      fresh ? encounter(id) : page,
-      SCENARIO,
-      waiting(),
-    );
+    if (!fresh) {
+      // Even a successful generation the old page has not seen is a newer
+      // choice. Refresh the page before deciding to replace that opponent.
+      const current = encounter(id);
+      await expect(
+        applyGeneratedScenario(page, SCENARIO, waiting()),
+      ).rejects.toThrow('The opponent or map changed');
+      expect(encounter(id)).toEqual(current);
+      expect(counts()).toEqual([before[0] + 1, before[1] + 2]);
+    }
+    await generate(id);
     expect(exists(opponent(id))).toEqual(KEPT);
     expect(counts()).toEqual([before[0] + 1, before[1] + 2]);
   },
@@ -1043,3 +1064,66 @@ it('refuses a late assignment after cleanup kept an edited force', async () => {
   expect(encounter(id)).toEqual(before);
   expect(forces().getForceById(edited)?.name).toBe('Saved by hand');
 });
+
+it.each(['POST /api/pilots', 'POST /api/forces'])(
+  'preserves a newer opponent and map even when %s was delayed before reaching the server',
+  async (late) => {
+    const id = newEncounter();
+    const totals = counts();
+    let newer: Opponent | undefined;
+    let started = false;
+    await sentDuring(
+      () => expect(generate(id)).rejects.toThrow('The opponent or map changed'),
+      async (request, send) => {
+        if (!started && request === late) {
+          started = true;
+          await applyGeneratedScenario(
+            encounter(id),
+            { ...SCENARIO, mapPreset: { ...SCENARIO.mapPreset, radius: 12 } },
+            waiting(),
+          );
+          newer = opponent(id);
+          expect(exists(newer)).toEqual(KEPT);
+        }
+        return send();
+      },
+    );
+    expect(newer).toBeDefined();
+    expect(opponent(id)).toEqual(newer);
+    expect(exists(opponent(id))).toEqual(KEPT);
+    expect(encounter(id).mapConfig.radius).toBe(12);
+    expect(counts()).toEqual([totals[0] + 1, totals[1] + 2]);
+  },
+);
+
+it.each([true, false])(
+  'an older page cannot reclaim its opponent after another generation (prior force %s)',
+  async (hadOpponent) => {
+    const id = newEncounter();
+    const replacesForceId = hadOpponent ? otherForce() : undefined;
+    if (replacesForceId)
+      getEncounterService().setOpponentForce(id, replacesForceId);
+    const path = `/api/encounters/${id}`;
+    const forceId = otherForce();
+    const assigned = await fetch(path, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        opponentForceId: forceId,
+        mapConfig: { radius: 8 },
+      }),
+    });
+    expect(assigned.ok).toBe(true);
+    const mark = () =>
+      fetch(`${path}/opponent-force`, {
+        method: 'PUT',
+        body: JSON.stringify({ forceId, generated: { replacesForceId } }),
+      });
+    expect((await mark()).ok).toBe(true);
+    await generate(id);
+    const newer = opponent(id);
+    const before = encounter(id);
+    expect((await mark()).status).toBe(400);
+    expect(encounter(id)).toEqual(before);
+    expect(exists(newer)).toEqual(KEPT);
+  },
+);

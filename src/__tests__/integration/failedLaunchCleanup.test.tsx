@@ -7,8 +7,16 @@ import React from 'react';
 
 import type { IGeneratedScenario } from '@/types/scenario';
 
-import { initializeInProcessApiDatabase } from '@/lib/campaign/fastForward/inProcessApiRouter';
+import { makeCampaign } from '@/lib/campaign/encounter/__tests__/materializeCampaignMissionEncounter.test-helpers';
+import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import {
+  createInProcessApiFetch,
+  initializeInProcessApiDatabase,
+} from '@/lib/campaign/fastForward/inProcessApiRouter';
+import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
+import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import App from '@/pages/_app';
+import { saveCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { getEncounterService } from '@/services/encounter/EncounterService';
 import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
@@ -80,13 +88,17 @@ const counts = () => [
   getPilotRepository().list().length,
 ];
 
-function generate() {
+function generate(left = new AbortController().signal) {
   const name = 'Bridgehead';
   const { id } = getEncounterService().createEncounter({ name });
-  return generator.applyGeneratedScenario({ id: id!, name }, scenario, {
-    left: new AbortController().signal,
-    onSilent: jest.fn(),
-  });
+  return generator.applyGeneratedScenario(
+    getEncounterService().getEncounter(id!)!,
+    scenario,
+    {
+      left,
+      onSilent: jest.fn(),
+    },
+  );
 }
 
 async function visit(server = appFetch, reconnect = false) {
@@ -384,4 +396,160 @@ it('closing the page after a successful opponent never requests a withdrawal', a
   );
   expect(await visit()).toEqual([]);
   expect(counts()).toEqual(saved);
+});
+
+function campaignLaunch(
+  left: AbortSignal,
+  scenarioIds: readonly string[] = [],
+) {
+  return materializeCampaignMissionEncounter({
+    campaign: makeCampaign(scenarioIds),
+    missionId: 'contract-1',
+    rosterUnits: [
+      {
+        unitId: 'roster-atlas',
+        unitName: 'Atlas',
+        chassisVariant: 'AS7-D',
+        unitRef: 'atlas-as7-d',
+        readiness: 'Ready',
+      },
+    ],
+    onSilent: jest.fn(),
+    left,
+  });
+}
+
+it.each([
+  ['generated pilots', generate, '/api/pilots', 0, 1],
+  ['generated force', generate, '/api/forces', 1, 1],
+  ['campaign force', campaignLaunch, '/api/forces', 1, 0],
+  ['campaign encounter', campaignLaunch, '/api/encounters', 2, 0],
+] as const)(
+  'withdraws %s when the route changes before the POST answers',
+  async (_what, launch, path, forces, pilots) => {
+    const before = counts();
+    const reached = Promise.withResolvers<RequestInit['signal']>();
+    const release = Promise.withResolvers<void>();
+    const left = new AbortController();
+    const withdrawals: Promise<Response>[] = [];
+    const sent: string[] = [];
+    let encounterId = '';
+    global.fetch = (async (url: string, init?: RequestInit) => {
+      sent.push(`${init?.method} ${url}`);
+      const reply = appFetch(url, init);
+      if (init?.method === 'DELETE') withdrawals.push(reply);
+      const response = await reply;
+      if (url === path && init?.method === 'POST') {
+        if (url === '/api/encounters')
+          encounterId = JSON.parse(String(init.body)).id;
+        reached.resolve(init.signal);
+        // A late response can still arrive after the browser cancels the fetch.
+        await release.promise;
+      }
+      return response;
+    }) as typeof fetch;
+    const running = launch(left.signal);
+    try {
+      const signal = await Promise.race([
+        reached.promise,
+        running.then(() => {
+          throw new Error(
+            'The launch finished without waiting for the create.',
+          );
+        }),
+      ]);
+      expect(counts()).toEqual([before[0] + forces, before[1] + pilots]);
+      if (encounterId)
+        expect(getEncounterService().getEncounter(encounterId)).not.toBeNull();
+      left.abort();
+      expect(withdrawals).toHaveLength(1);
+      expect(signal?.aborted).toBe(true);
+      await Promise.all(withdrawals);
+      expect(counts()).toEqual(before);
+      if (encounterId)
+        expect(getEncounterService().getEncounter(encounterId)).toBeNull();
+    } finally {
+      release.resolve();
+      await running.catch(() => {});
+    }
+    await expect(running).rejects.toThrow();
+    expect(sent.at(-1)).toBe('DELETE /api/forces');
+    expect(withdrawals).toHaveLength(1);
+    expect(await visit()).toEqual([]);
+  },
+);
+
+it.each([generate, campaignLaunch])(
+  'leaves a completed %p alone on a route change',
+  async (launch) => {
+    const left = new AbortController();
+    const server = jest.fn(appFetch);
+    global.fetch = server as typeof fetch;
+    await launch(left.signal);
+    const saved = counts();
+    server.mockClear();
+    left.abort();
+    expect(server).not.toHaveBeenCalled();
+    expect(await visit()).toEqual([]);
+    expect(counts()).toEqual(saved);
+  },
+);
+
+it.each([false, true])(
+  'withdraws a completed launch before the campaign can adopt it (force reused: %s)',
+  async (reused) => {
+    global.fetch = createInProcessApiFetch();
+    const before = counts();
+    const { encounterId, withdraw } = await campaignLaunch(
+      new AbortController().signal,
+    );
+    const encounters = getEncounterService();
+    const encounter = encounters.getEncounter(encounterId)!;
+    const player = encounter.playerForce!.forceId;
+    const enemy = encounter.opponentForce!.forceId;
+    if (reused) {
+      const { id } = encounters.createEncounter({ name: 'Second window' });
+      expect(encounters.setPlayerForce(id!, player).success).toBe(true);
+    }
+    await withdraw?.();
+    expect(encounters.getEncounter(encounterId)).toBeNull();
+    expect(getForceRepository().exists(player)).toBe(reused);
+    expect(getForceRepository().exists(enemy)).toBe(false);
+    expect(counts()).toEqual([before[0] + Number(reused), before[1]]);
+  },
+);
+
+it('never offers to withdraw a campaign encounter it only reused', async () => {
+  global.fetch = createInProcessApiFetch();
+  const { encounterId } = await campaignLaunch(new AbortController().signal);
+  const before = counts();
+  const left = new AbortController();
+  const result = await campaignLaunch(left.signal, [encounterId]);
+  expect(result).toMatchObject({ encounterId, reused: true });
+  expect(result.withdraw).toBeUndefined();
+  left.abort();
+  expect(getEncounterService().getEncounter(encounterId)).not.toBeNull();
+  expect(counts()).toEqual(before);
+});
+
+it('keeps a battle another window linked after cancellation but before the dashboard could withdraw it', async () => {
+  global.fetch = createInProcessApiFetch();
+  const left = new AbortController();
+  const pending = campaignLaunch(left.signal);
+  // The materializer has finished. Another window saves the link before the
+  // blocked dashboard resumes and asks to release its unused result.
+  const linked = pending.then(({ encounterId }) => {
+    left.abort();
+    const campaign = {
+      ...buildPopulatedCampaign(),
+      ...makeCampaign([encounterId]),
+    };
+    return saveCampaign(buildSerializedCampaign(campaign, 'device', 1), 0);
+  });
+  const { encounterId, withdraw } = await pending;
+  expect((await linked).kind).toBe('ok');
+  await withdraw?.();
+  const saved = getEncounterService().getEncounter(encounterId)!;
+  expect(getForceRepository().exists(saved.playerForce!.forceId)).toBe(true);
+  expect(getForceRepository().exists(saved.opponentForce!.forceId)).toBe(true);
 });
