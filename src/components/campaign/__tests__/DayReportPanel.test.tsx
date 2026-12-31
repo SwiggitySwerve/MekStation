@@ -1,12 +1,39 @@
-import { render, screen, within } from '@testing-library/react';
+import {
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 
 import type { DayReport } from '@/lib/campaign/dayReportTypes';
 
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { createCampaign } from '@/types/campaign/Campaign';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
 import { DayReportPanel } from '../DayReportPanel';
+import { useStarMap } from '../useStarMap';
+
+/** While set, the star map cannot be fetched. */
+let isOffline = false;
+jest.mock('@/lib/starmap/starMap', () => {
+  const actual = jest.requireActual<typeof import('@/lib/starmap/starMap')>(
+    '@/lib/starmap/starMap',
+  );
+  return {
+    ...actual,
+    isStarMapLoaded: () => !isOffline && actual.isStarMapLoaded(),
+    loadStarMap: () =>
+      isOffline ? Promise.reject(new Error('offline')) : actual.loadStarMap(),
+  };
+});
+
+const NEARBY =
+  'Nearby, Syrma, Summer, Mizar, Zebebelgenubi and Skye pass from the Lyran Commonwealth to the Federated Commonwealth Alliance.';
+const BELOW = 'War news is listed under each day.';
 
 function createReport(
   date: string,
@@ -27,7 +54,9 @@ function createReport(
     turnoverDepartures: [],
     campaign: {
       finances: { balance: new Money(0) },
-    } as DayReport['campaign'],
+      missions: new Map(),
+      currentSystemId: 'galatea',
+    } as unknown as DayReport['campaign'],
     ...overrides,
   };
 }
@@ -205,3 +234,107 @@ describe('DayReportPanel', () => {
     expect(screen.getAllByTitle('Returned to Active Duty')).toHaveLength(2);
   });
 });
+
+describe('war news', () => {
+  const war = () => createReport('3040-01-19T00:00:00.000Z');
+  const quiet = () => createReport('3028-08-20T00:00:00.000Z');
+
+  it('adds the news of the day once the map is there', async () => {
+    render(<DayReportPanel reports={[war()]} onDismiss={jest.fn()} />);
+    expect(await screen.findByText(NEARBY)).toBeInTheDocument();
+    expect(screen.queryByText(BELOW)).toBeNull();
+  });
+
+  it('leaves a quiet day with nothing to tell', async () => {
+    render(<DayReportPanel reports={[quiet()]} onDismiss={jest.fn()} />);
+    await renderedWithMap();
+    expect(screen.queryByTitle('News')).toBeNull();
+    expect(screen.getByText('Nothing notable happened.')).toBeInTheDocument();
+  });
+
+  it('gives each day of several its own news', async () => {
+    const later = createReport('3059-09-30T00:00:00.000Z');
+    render(<DayReportPanel reports={[war(), later]} onDismiss={jest.fn()} />);
+    await screen.findByText(NEARBY);
+    const [first, second] = screen.getAllByRole('group');
+    expect(within(first).getByText(NEARBY)).toBeInTheDocument();
+    expect(within(second).queryByText(NEARBY)).toBeNull();
+    expect(second).toHaveTextContent('to Clan Smoke Jaguar');
+  });
+
+  it('never puts the war news of several days in their total', async () => {
+    const { container } = render(
+      <DayReportPanel reports={[war(), quiet()]} onDismiss={jest.fn()} />,
+    );
+    // Once, under its own day.
+    expect(await screen.findByText(NEARBY)).toBeInTheDocument();
+    const [total] = container.textContent?.split('Per-day breakdown') ?? [];
+    expect(total).not.toContain('pass');
+    expect(total).toContain(BELOW);
+    expect(total).not.toContain('Nothing notable happened.');
+  });
+
+  it('uses the campaign of its own day for each day', async () => {
+    const after = createReport('3059-09-30T00:00:00.000Z');
+    const atLuthien = {
+      ...after,
+      campaign: { ...after.campaign, currentSystemId: 'luthien' },
+    };
+    render(
+      <DayReportPanel reports={[war(), atLuthien]} onDismiss={jest.fn()} />,
+    );
+    await screen.findByText(NEARBY);
+    const [, second] = screen.getAllByRole('group');
+    expect(second).toHaveTextContent('Nearby, Jeronimo');
+  });
+
+  it('keeps saved news under its day and in the total', async () => {
+    const rent = 'The rental has ended.';
+    const day = { ...war(), news: [rent] };
+    render(<DayReportPanel reports={[day, quiet()]} onDismiss={jest.fn()} />);
+    await screen.findByText(NEARBY);
+    const [first] = screen.getAllByRole('group');
+    expect(within(first).getByText(rent)).toBeInTheDocument();
+    expect(screen.getAllByText(rent)).toHaveLength(2);
+  });
+
+  it('says nothing about war news over quiet days', async () => {
+    const next = createReport('3028-08-21T00:00:00.000Z');
+    render(<DayReportPanel reports={[quiet(), next]} onDismiss={jest.fn()} />);
+    await renderedWithMap();
+    expect(screen.queryByText(BELOW)).toBeNull();
+    expect(screen.getByText('Nothing notable happened.')).toBeInTheDocument();
+  });
+
+  it('shows the report of a day advanced without the map', async () => {
+    isOffline = true;
+    const store = createCampaignStore();
+    const campaign = createCampaign('Gray Dawn', 'mercenary');
+    store.setState({
+      campaign: {
+        ...campaign,
+        currentDate: new Date('3040-01-19T00:00:00.000Z'),
+        currentSystemId: 'galatea',
+        options: { ...campaign.options, planetAffectsParts: false },
+      } as never,
+    });
+    const report = await store.getState().advanceDay();
+    expect(report).not.toBeNull();
+    expect(store.getState().campaign?.currentDate.toISOString()).toBe(
+      '3040-01-20T00:00:00.000Z',
+    );
+    render(<DayReportPanel reports={[report!]} onDismiss={jest.fn()} />);
+    await renderedWithMap();
+    expect(
+      screen.getByRole('button', { name: 'Dismiss report' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(NEARBY)).toBeNull();
+    isOffline = false;
+  });
+});
+
+/** Waits for a map load started after the panel's own to have settled. */
+async function renderedWithMap(): Promise<void> {
+  const { result } = renderHook(() => useStarMap());
+  await waitFor(() => expect(result.current.map).not.toBe('loading'));
+}

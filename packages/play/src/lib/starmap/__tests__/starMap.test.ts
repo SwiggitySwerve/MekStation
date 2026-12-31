@@ -360,3 +360,72 @@ describe('how long a system has stood empty', () => {
     expect(since(id, date)).toBe(year);
   });
 });
+
+describe('the changes of owner on a day', () => {
+  beforeAll(loadStarMap);
+
+  it('gives the owners before and after', () => {
+    const [change] = starMap()
+      .ownerChangesOn(on('3081-11-30'))
+      .filter(({ after }) => after.id === 'aconcagua');
+    expect(change?.before.factionCodes).not.toEqual(['IND']);
+    expect(change?.after.factionCodes).toEqual(['IND']);
+  });
+
+  it('counts the worlds of 19 January 3040', () => {
+    expect(starMap().ownerChangesOn(on('3040-01-19'))).toHaveLength(1043);
+  });
+
+  it('leaves out the yearly list and entries that restate an owner', () => {
+    expect(starMap().ownerChangesOn(on('3059-12-31'))).toEqual([]);
+    expect(
+      starMap()
+        .ownerChangesOn(on('3059-03-31'))
+        .map(({ after }) => after.id),
+    ).not.toContain('australia');
+  });
+
+  const changed = (date: string) =>
+    starMap()
+      .ownerChangesOn(on(date))
+      .map(({ after }) => after.id);
+
+  it.each([
+    ['3028-12-24', 'gaul'],
+    ['2891-07-03', 'falsterbo-hl'],
+    ['3095-08-14', 'aurigae'],
+  ])('has no news on %s of %s, whose owners stay', (date, id) => {
+    expect(changed(date)).not.toContain(id);
+  });
+
+  it.each([
+    ['3083-01-06', 'dneiper'],
+    ['3083-03-19', 'lushann'],
+    ['3083-03-19', 'trimaldix'],
+    ['3083-04-01', 'crestoblus'],
+    ['3083-05-27', 'crestoblus'],
+  ])(
+    'has no news on %s of %s, whose owner only takes a new code',
+    (date, id) => {
+      expect(changed(date)).not.toContain(id);
+    },
+  );
+
+  it.each([
+    ['3030-01-18', 'skokie'],
+    ['3130-03-14', 'marduk'],
+    ['3012-03-15', 'elidere-iv'],
+  ])(
+    'tells on %s of %s, long after the yearly entry it repeats',
+    (date, id) => {
+      expect(changed(date)).toContain(id);
+    },
+  );
+
+  it('names the owner before as of the day before', () => {
+    const [change] = starMap()
+      .ownerChangesOn(on('3080-01-01'))
+      .filter(({ after }) => after.id === 'waystation-531');
+    expect(change?.before.faction).toBe('Clan Goliath Scorpion');
+  });
+});
