@@ -9,6 +9,7 @@ import { beginTiming, listenToTiming, timed } from '@/utils/timing';
 
 import type { IActionRecord } from '../actionRecorder';
 
+import { addressKind } from '../actionNames';
 import { TIMING_SWITCH, startTimingsIfOn } from '../timingSwitch';
 
 // The shared setup replaces the router by one without its page events.
@@ -39,12 +40,28 @@ describe('the switch', () => {
   });
 });
 
+describe('request categories', () => {
+  it.each([
+    ['/api/campaigns', '/api/campaigns'],
+    ['/api/campaigns/hidden-atlas?pilot=Natasha', '/api/campaigns'],
+    ['/api/campaigns-private', '/api'],
+    ['/api/%63ampaigns', '/api'],
+    ['/api/hidden-atlas', '/api'],
+    ['/miniatures/hidden-atlas.glb', '/miniatures'],
+    ['/miniatures-private/hidden-atlas.glb', 'resource'],
+    ['https://other.example/api/campaigns', 'resource'],
+  ])('keeps only a known group from %s', (input, expected) => {
+    expect(addressKind(input)).toBe(expected);
+  });
+});
+
 describe('the records of a page', () => {
   const answer = Promise.resolve({ status: 404 } as Response);
   const request = jest.fn((_input: RequestInfo | URL) => answer);
   let returned: Promise<Response>;
   let records: readonly IActionRecord[];
   let keydown: EventListener;
+  let click: EventListener;
 
   beforeAll(async () => {
     Object.assign(globalThis, {
@@ -60,6 +77,9 @@ describe('the records of a page', () => {
     // jsdom will not dispatch a trusted key. Exercise the registered listener.
     keydown = added.mock.calls.find(
       ([type, , capture]) => type === 'keydown' && capture === true,
+    )![1] as EventListener;
+    click = added.mock.calls.find(
+      ([type, , capture]) => type === 'click' && capture === true,
     )![1] as EventListener;
     added.mockRestore();
 
@@ -219,6 +239,97 @@ describe('the records of a page', () => {
       if (order === 'unrelated')
         expect(seen[1].at).toBeGreaterThanOrEqual(receivedAt);
       else expect(seen[0].unfinished).toBeUndefined();
+    },
+  );
+
+  it.each(['Shift', 'Tab', 'Enter', ' '])(
+    'names a focused order only when the key %j activates it',
+    (key) => {
+      window.mekstationTimings!.clear();
+      const target = document.createElement('button');
+      target.dataset.testid = 'volley-fire-button';
+      const timeStamp = performance.now() - 100;
+      keydown({
+        isTrusted: true,
+        key,
+        repeat: false,
+        timeStamp,
+        target,
+      } as unknown as KeyboardEvent);
+      const activated = key === 'Enter' || key === ' ';
+      if (activated)
+        click({
+          isTrusted: true,
+          detail: 0,
+          target,
+        } as unknown as MouseEvent);
+      window.dispatchEvent(new Event('pagehide'));
+      expect(window.mekstationTimings!.records()).toMatchObject([
+        {
+          action: activated ? 'Fire' : 'Key Press',
+          at: Math.round(performance.timeOrigin + timeStamp),
+        },
+      ]);
+    },
+  );
+
+  it('starts a separate update once the local reply has been painted', async () => {
+    window.mekstationTimings!.clear();
+    keydown({
+      isTrusted: true,
+      key: 'Enter',
+      repeat: false,
+      timeStamp: performance.now(),
+      target: document.body,
+    } as unknown as KeyboardEvent);
+    const acknowledge = beginTiming('server');
+    acknowledge?.();
+    document.body.append('acknowledgement');
+    await new Promise((resolve) => setTimeout(resolve, 75));
+    timed('update', () => document.body.append('ready'));
+    timed('update', () => document.body.append('same picture'));
+    await new Promise((resolve) => setTimeout(resolve, 75));
+    const receivedAt = Math.round(performance.timeOrigin + performance.now());
+    timed('update', () => document.body.append('other player ready'));
+    await new Promise((resolve) => setTimeout(resolve, 75));
+    window.dispatchEvent(new Event('pagehide'));
+    const seen = window.mekstationTimings!.records();
+    expect(seen.map(({ action }) => action)).toEqual([
+      'Key Press',
+      'Update from Server',
+    ]);
+    expect(seen[0].unfinished).toBeUndefined();
+    expect(seen[1].at).toBeGreaterThanOrEqual(receivedAt);
+  });
+
+  it.each(['script', 'stylesheet'])(
+    'keeps a failed %s with its initiating action after another press',
+    async (what) => {
+      window.mekstationTimings!.clear();
+      const code =
+        what === 'script'
+          ? Object.assign(document.createElement('script'), {
+              src: '/hidden-atlas.js',
+            })
+          : Object.assign(document.createElement('link'), {
+              href: '/hidden-atlas.css',
+              rel: 'stylesheet',
+            });
+      timed('update', () => document.head.append(code));
+      await flush();
+      keydown({
+        isTrusted: true,
+        key: 'Tab',
+        repeat: false,
+        timeStamp: performance.now(),
+        target: document.body,
+      } as unknown as KeyboardEvent);
+      code.dispatchEvent(new Event('error'));
+      code.remove();
+      window.dispatchEvent(new Event('pagehide'));
+      expect(
+        window.mekstationTimings!.records().map((record) => record.errors),
+      ).toEqual([[{ kind: 'request', what }], []]);
     },
   );
 

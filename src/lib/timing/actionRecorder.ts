@@ -24,7 +24,7 @@ import { listenToTiming, type TimingPart } from '@/utils/timing';
 import { actionName, errorKind } from './actionNames';
 import { divide, type ActionPart, type ISpan } from './actionParts';
 import { readBrowserReports } from './browserReports';
-import { observeRequests } from './observeRequests';
+import { observeCode, observeRequests } from './observeRequests';
 import { SHARED_SCREEN_ID } from './timingSwitch';
 
 export interface IActionError {
@@ -71,9 +71,11 @@ declare global {
 }
 
 interface IAction {
-  readonly name?: string;
+  name?: string;
   /** A press can start a page load or send a multiplayer order. */
   source: 'press' | 'page' | 'order' | 'update';
+  /** An acknowledgement can arrive before the server changes the board. */
+  update?: 'received' | 'shown';
   readonly page: string;
   readonly start: number;
   /** Parts that are still running keep the action open. */
@@ -151,18 +153,15 @@ export function startRecorder(): void {
 
   const changes = new MutationObserver((mutations) => {
     if (!action) return;
-    action.changed ??= 'look';
+    const owner = action;
+    const code = {
+      begin: () => begin('code', owner),
+      fail: (error: IActionError) => fail(error, owner),
+    };
+    owner.changed ??= 'look';
     for (const { type, addedNodes } of mutations) {
-      if (type !== 'attributes') action.changed = 'content';
-      addedNodes.forEach((node) => {
-        const loads =
-          (node instanceof HTMLScriptElement && node.src) ||
-          (node instanceof HTMLLinkElement && node.rel === 'stylesheet');
-        if (!loads) return;
-        const end = begin('code');
-        node.addEventListener('load', end, { once: true });
-        node.addEventListener('error', end, { once: true });
-      });
+      if (type !== 'attributes') owner.changed = 'content';
+      if (addedNodes.length) observeCode(addedNodes, code);
     }
   });
 
@@ -223,7 +222,7 @@ export function startRecorder(): void {
   /** Looks after each painted frame whether the result is there. */
   function frame(watched: IAction): void {
     if (action !== watched) return;
-    const { changed } = watched;
+    const { changed, update } = watched;
     const busy = watched.busy || watched.running > 0;
     watched.changed = undefined;
     watched.busy = false;
@@ -234,6 +233,7 @@ export function startRecorder(): void {
       const now = performance.now();
       watched.painted ??= now;
       if (changed) {
+        if (update === 'received') watched.update = 'shown';
         watched.first ??= now;
         if (changed === 'content') watched.newContent = true;
         if (changed === 'content' || busy || watched.shown === undefined)
@@ -278,7 +278,9 @@ export function startRecorder(): void {
       errors.length === 0 &&
       closed.downloads === 0 &&
       !closed.spans.some(
-        (span) => span.part === 'server' && span.end === Infinity,
+        (span) =>
+          (span.part === 'server' || span.part === 'code') &&
+          span.end === Infinity,
       )
     )
       return;
@@ -382,8 +384,15 @@ export function startRecorder(): void {
 
   listenToTiming((part: TimingPart) => {
     if (part === 'update') {
-      if (!action || action.source === 'press')
+      // Frames delivered together can build one picture. Once the reply is
+      // visible, the next order needs its own arrival time on this screen.
+      if (
+        !action ||
+        action.source === 'press' ||
+        (action.update === 'shown' && !action.busy && !action.running)
+      )
         open('Update from Server', performance.now(), 'update');
+      if (action && action.source !== 'page') action.update = 'received';
       return begin('screen');
     }
     // The acknowledgement can precede the visible reply. Keep the connection
@@ -420,8 +429,17 @@ export function startRecorder(): void {
   window.addEventListener(
     'keydown',
     (event) => {
-      if (event.isTrusted && !event.repeat)
-        open(actionName(event.target) ?? 'Key Press', event.timeStamp);
+      if (event.isTrusted && !event.repeat) open('Key Press', event.timeStamp);
+    },
+    true,
+  );
+  // Only an activation names the order. Tab or Shift can have the very
+  // same target. Keep the original keydown time, including a held space.
+  window.addEventListener(
+    'click',
+    (event) => {
+      if (event.isTrusted && event.detail === 0 && action?.name === 'Key Press')
+        action.name = actionName(event.target) ?? action.name;
     },
     true,
   );

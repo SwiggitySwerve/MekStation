@@ -31,29 +31,28 @@ export function actionName(target: EventTarget | null): string | undefined {
 }
 
 // Even the first path segment or an error's name can be player supplied.
-const REQUEST_GROUPS = [
-  '/api/campaigns',
-  '/api/units',
-  '/api/matches',
-  '/api/multiplayer',
-  '/api/replay-library',
-  '/api',
-  '/miniatures',
-  '/miniature-mounts',
-  '/miniature-weapons',
-];
+const API_GROUPS = new Set([
+  'campaigns',
+  'units',
+  'matches',
+  'multiplayer',
+  'replay-library',
+]);
+const MODEL_GROUPS = new Set([
+  'miniatures',
+  'miniature-mounts',
+  'miniature-weapons',
+]);
 
 export function addressKind(input: RequestInfo | URL): string {
   try {
     const address =
       typeof input === 'object' && 'url' in input ? input.url : input;
     const { origin, pathname } = new URL(address, document.baseURI);
-    if (origin === location.origin)
-      return (
-        REQUEST_GROUPS.find(
-          (group) => pathname === group || pathname.startsWith(group + '/'),
-        ) ?? 'resource'
-      );
+    if (origin !== location.origin) return 'resource';
+    const [, root, group] = pathname.split('/', 3);
+    if (root === 'api') return API_GROUPS.has(group) ? `/api/${group}` : '/api';
+    if (MODEL_GROUPS.has(root)) return `/${root}`;
   } catch {
     // Leave invalid addresses to fetch so its caller gets the usual rejection.
   }

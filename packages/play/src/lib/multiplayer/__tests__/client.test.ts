@@ -1631,6 +1631,15 @@ describe('multiplayer client', () => {
         intentId: 'a',
       });
       liveDeliveredEvent(f, 3, 3, 'a3');
+      // A private receipt can arrive before the visible reply.
+      client.send({ kind: 'AdvancePhase' });
+      expect(intentIdsOn(socket)).toHaveLength(1);
+      socket.inject({
+        kind: 'IntentAck',
+        matchId: 'm1',
+        ts: nowIsoForTest(),
+        intentId: intentIdsOn(socket)[0]!,
+      });
       jest.advanceTimersByTime(100);
       const receivedAt = Date.now();
       liveDeliveredEvent(f, 4, 4, 'next');
