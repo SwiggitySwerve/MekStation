@@ -400,6 +400,7 @@ export function ScenarioConfigStep(): React.ReactElement {
         <Button
           variant="primary"
           onClick={generateScenario}
+          className="!transition-none"
           disabled={isLoading}
           aria-describedby={isLoading ? statusId : undefined}
           data-testid="generate-scenario-btn"

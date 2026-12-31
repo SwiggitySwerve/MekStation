@@ -125,6 +125,8 @@ it('says while the first opponent is drawn that Back stops it', async () => {
   await answer(0, new Error('offline'));
   expect(screen.getByRole('alert')).toHaveTextContent('offline');
   expect(generate()).toBeEnabled();
+  // Enabled text must not fade from the disabled colour during the retry.
+  expect(generate()).toHaveClass('!transition-none');
   expect(generate()).not.toHaveAccessibleDescription();
   click('Dismiss error');
   expect(screen.queryByRole('alert')).toBeNull();
