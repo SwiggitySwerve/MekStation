@@ -407,11 +407,11 @@
     padding: 2px;
   }
   [data-phone-battle]
-    [data-battle-window].flyout[data-phone-menu]:has(.withdrawStatus) {
+    [data-battle-window].flyout[data-battle-panel='menu']:has(.withdrawStatus) {
     width: 220px;
   }
   [data-phone-battle]
-    [data-battle-window].flyout[data-phone-menu]:has(.withdrawStatus)
+    [data-battle-window].flyout[data-battle-panel='menu']:has(.withdrawStatus)
     > div {
     padding: 0;
   }

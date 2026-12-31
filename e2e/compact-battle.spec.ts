@@ -5055,6 +5055,52 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
       path: info.outputPath(`withdrawing-${width}.png`),
     });
   }
+  // Other panels stand where the menu was. The order must not widen them.
+  await closeBattlePanel(page);
+  await settleView(480, 320);
+  for (const name of ['Map Key', 'Ammunition dumps']) {
+    if (name === 'Map Key') await openMovementKey(page);
+    else {
+      await showUnitActions(page);
+      await openAmmoDumps(page);
+    }
+    for (const [width, height] of [
+      [480, 320],
+      [320, 480],
+    ]) {
+      await settleView(width, height);
+      await expect(panel(page)).toBeVisible();
+      await expectClearBoard(page, `${name} of a withdrawing unit`);
+    }
+    await closeBattlePanel(page);
+  }
+});
+
+test('Shot Details of a withdrawing unit leaves 70% of a small phone clear @game', async ({
+  page,
+}) => {
+  await page.setViewportSize(viewport(390, 844));
+  await readyToFire(page);
+  await page.getByTestId('compact-menu').tap();
+  await page.getByTestId('withdraw-disclosure-toggle').tap();
+  // A tap this soon counts as a repeat of the one that opened the menu.
+  await page.getByTestId('withdraw-edge-south').press('Space');
+  await page.getByTestId('withdraw-declare-button').tap();
+  await expect(page.getByTestId('withdraw-status')).toContainText('south');
+  await closeBattlePanel(page);
+  await confirmFacing(page);
+  const targets = await compareTargets(page);
+  await targets.getByRole('button', { name: /Awesome/i }).tap();
+  await page.getByTestId('shot-details').tap();
+  for (const [width, height] of [
+    [480, 320],
+    [320, 480],
+  ]) {
+    await page.setViewportSize(viewport(width, height));
+    await expectMapFillsViewport(page);
+    await expect(page.getByTestId('compact-shot-modifiers')).toBeVisible();
+    await expectClearBoard(page, 'Shot Details of a withdrawing unit');
+  }
 });
 
 test('the withdrawal pad stays clear of visible units on a wide board @game', async ({
