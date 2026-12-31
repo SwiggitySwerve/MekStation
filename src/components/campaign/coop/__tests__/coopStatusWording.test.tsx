@@ -104,7 +104,11 @@ describe('the host’s co-op panel', () => {
   it('says in one line that no proposal waits', () => {
     showHost();
     const empty = screen.getByTestId('host-gm-review-empty');
-    expect(empty).toHaveTextContent(/^No proposals to approve or veto\.$/);
+    expect(empty).toHaveTextContent(/^None waiting\.$/);
+    // Beside the title, and nothing below them but what only a reader hears.
+    expect(empty.parentElement).toContainElement(
+      screen.getByRole('heading', { name: 'Guest Proposals' }),
+    );
     expect(
       empty.compareDocumentPosition(screen.getByTestId('gm-lifecycle-state')) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -120,7 +124,7 @@ describe('the host’s co-op panel', () => {
     (props) => {
       showHost(props);
       expect(screen.getByTestId('host-gm-review-empty')).toHaveTextContent(
-        /^No proposals in this window\.$/,
+        /^None in this window\.$/,
       );
     },
   );
@@ -236,7 +240,7 @@ describe('the guest’s shared status', () => {
     );
     expect(within(panel).getByRole('status')).toHaveClass('border');
     expect(panel).toHaveClass('border-red-500');
-    expect(panel).not.toHaveTextContent(/You can propose|Live with Host/);
+    expect(panel).not.toHaveTextContent(/Propose|Live with Host/);
   });
 
   it('tells the guest of an older server that changes may be missing, and what to propose', () => {
@@ -247,17 +251,18 @@ describe('the guest’s shared status', () => {
     );
     expect(line).toHaveClass('border');
     expect(panel.innerHTML).not.toMatch(/emerald/);
-    expect(panel).toHaveTextContent(/You can propose/);
+    expect(panel).toHaveTextContent(/Propose Spending/);
     expect(panel).not.toHaveTextContent(/up to date|\bsaved\b/i);
   });
 
-  it('explains the guest’s part in one go, then gives the figures', () => {
+  it('gives the status, who saves, what to propose and then the figures', () => {
     const panel = showGuest('synced');
     const order = [
       within(panel).getByRole('status'),
       within(panel).getByTestId('guest-save-owner'),
-      within(panel).getByText(/You can propose spending/),
+      within(panel).getByRole('link', { name: 'Propose Spending' }),
       within(panel).getByTestId('guest-mirror-sync-summary'),
+      within(panel).getByTestId('guest-scoped-perspective-label'),
     ];
     order.slice(1).forEach((part, at) => {
       expect(
@@ -267,17 +272,44 @@ describe('the guest’s shared status', () => {
     });
   });
 
+  it('leaves the balance to Finances and keeps the salvage and the unit count', () => {
+    expect(
+      within(showGuest('synced')).getByTestId('guest-mirror-sync-summary'),
+    ).toHaveTextContent(/^Salvage\s*0\s*Units\s*0$/);
+  });
+
+  it.each([
+    ['connecting', true],
+    ['closed', false],
+  ] as const)(
+    'waits for figures while a view may still come, but not once it is %s: %s',
+    (status, waits) => {
+      render(
+        <CampaignCoopRouteSurface
+          campaign={{
+            ...buildPopulatedCampaign(),
+            coopSession: createGuestCoopSession('match-1', 'ROOMAA'),
+          }}
+          routeId="dashboard"
+          dashboardMount
+          guestMirrorSummary={{ status }}
+        />,
+      );
+      expect(screen.queryAllByText('Loading')).toHaveLength(waits ? 2 : 0);
+    },
+  );
+
   it('links the two pages where a guest may propose something', () => {
     const links = within(showGuest('synced')).getAllByRole('link');
     expect(
       links.map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
       [
-        'Finances & Loans',
+        'Propose Spending',
         expect.stringMatching(/^\/gameplay\/campaigns\/[^/]+\/finances$/),
       ],
       [
-        'Mech Bay',
+        'Propose Salvage',
         expect.stringMatching(/^\/gameplay\/campaigns\/[^/]+\/mech-bay$/),
       ],
     ]);
@@ -304,7 +336,7 @@ describe('the guest’s shared status', () => {
       );
       expect(panel).toHaveTextContent(/Only the host changes and saves/);
       expect(panel.innerHTML).not.toMatch(/emerald/);
-      expect(panel).not.toHaveTextContent(/You can propose/);
+      expect(panel).not.toHaveTextContent(/Propose/);
       expect(panel).toHaveTextContent(/private and not shown to you/);
     },
   );

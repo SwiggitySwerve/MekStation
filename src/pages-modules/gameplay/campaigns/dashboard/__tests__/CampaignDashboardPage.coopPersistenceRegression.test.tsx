@@ -497,6 +497,7 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
       name: 'Shared Access',
     }).parentElement!;
     expect(row).toContainElement(end);
+    expect(row).not.toHaveClass('sm:border-t-0');
     // This window holds no sign-in, so the way back in stands there too.
     expect(row).toHaveTextContent('You are not signed in as the host here');
     expect(within(access).getAllByTestId('coop-session-controls')).toHaveLength(
@@ -685,6 +686,11 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
       );
     });
+    // Its colour is enough of a warning beside a calm save.
+    expect(access.getByTestId('end-coop-session-btn')).toHaveClass(
+      'text-danger',
+      'border-transparent!',
+    );
     // Both stand in one row where there is room for two.
     expect(screen.getByTestId('home-door-control').parentElement).toBe(
       screen.getByTestId('coop-players').parentElement,
@@ -777,6 +783,10 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     ).toContainElement(screen.getByText(modeAvailability.coop.sentence));
     const warning = screen.getByTestId('coop-preview-limits');
     expect(warning).toHaveTextContent('Tell the host if a result is missing.');
+    // The navigation above draws the line there; the host's save bar has none.
+    expect(
+      screen.getByRole('heading', { name: 'Shared Access' }).parentElement,
+    ).toHaveClass('sm:border-t-0');
     expect(warning).not.toHaveTextContent('advance the day');
     expect(within(warning).queryByRole('link')).toBeNull();
     expect(screen.queryByTestId('campaign-share-panel')).toBeNull();

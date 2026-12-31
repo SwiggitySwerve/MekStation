@@ -98,7 +98,7 @@ describe('what a guest can propose', () => {
     const panel = screen.getByTestId(
       'campaign-coop-route-surface-guest-dashboard-banner',
     );
-    expect(panel).toHaveTextContent('Balance5,000,000Salvage0');
+    expect(panel).toHaveTextContent('Salvage0Units');
     expect(panel).not.toHaveTextContent(/synced|\bseq\b|mutation|scoped/i);
   });
 });

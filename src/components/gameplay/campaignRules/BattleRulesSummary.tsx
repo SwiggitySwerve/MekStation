@@ -52,8 +52,11 @@ export interface IBattleRulesSummaryProps {
   readonly heading?: 'h2' | 'h3';
   /** Above the full list while it is shown. */
   readonly expandedNote?: ReactNode;
-  /** What belongs to these rules: their scope and how to change them. */
-  readonly children?: ReactNode;
+  /**
+   * What belongs to these rules: their scope and how to change them. A function
+   * is told whether every rule is in view.
+   */
+  readonly children?: ReactNode | ((allShown: boolean) => ReactNode);
 }
 
 export function BattleRulesSummary({
@@ -67,6 +70,7 @@ export function BattleRulesSummary({
   expandedNote,
   children,
 }: IBattleRulesSummaryProps): ReactElement {
+  const [expanded, setExpanded] = useState(false);
   const parsed =
     rules === undefined ? undefined : recordedHouseRulesSchema.safeParse(rules);
   const record = parsed?.success ? parsed.data : undefined;
@@ -81,6 +85,11 @@ export function BattleRulesSummary({
   const Heading = heading;
   const renderPageToggle = compactTitle ? undefined : pageToggle;
   const showChanges = compactTitle && compactDetail === 'changes';
+  const readable = record && review?.ok;
+  const below =
+    typeof children === 'function'
+      ? children(!!readable && expanded)
+      : children;
   const version = record && (
     <span className="text-xs">
       {formatBaseName(record.baseId, record.baseVersion)}
@@ -124,6 +133,8 @@ export function BattleRulesSummary({
       ) : (
         <RecordedRules
           record={record}
+          expanded={expanded}
+          onToggle={() => setExpanded((open) => !open)}
           inlineHeading={compactTitle && headingContent}
           expandedVersion={showChanges && version}
           expandedNote={expandedNote}
@@ -139,7 +150,7 @@ export function BattleRulesSummary({
           chosen={changedRuleLabels(chosen)}
         />
       )}
-      {children && <div className="mt-3 space-y-3">{children}</div>}
+      {below && <div className="mt-3 space-y-3">{below}</div>}
     </BattleSection>
   );
 }
@@ -151,6 +162,8 @@ function RecordedRules({
   pageHeading,
   renderPageToggle,
   record,
+  expanded,
+  onToggle,
   changes,
   chosen,
 }: {
@@ -160,11 +173,12 @@ function RecordedRules({
   readonly pageHeading?: ReactNode;
   readonly renderPageToggle?: IBattleRulesSummaryProps['renderPageToggle'];
   readonly record: RecordedHouseRules;
+  readonly expanded: boolean;
+  readonly onToggle: () => void;
   readonly changes: IHouseRuleReview['changes'];
   /** The names of the other rules this battle changes. */
   readonly chosen: readonly string[];
 }): ReactElement {
-  const [expanded, setExpanded] = useState(false);
   const panelId = useId();
   const count = changes.length + chosen.length;
   const changedKeys = new Set(changes.map((change) => change.key));
@@ -173,7 +187,7 @@ function RecordedRules({
   const toggleProps = {
     'aria-expanded': expanded,
     'aria-controls': panelId,
-    onClick: () => setExpanded((open) => !open),
+    onClick: onToggle,
   };
   const toggle = renderPageToggle ? (
     renderPageToggle({ label: toggleLabel, icon: chevron, ...toggleProps })
@@ -222,6 +236,12 @@ function RecordedRules({
                 <li key={change.key} className={CHANGED_RULE}>
                   {change.label},{' '}
                   <ValueChange from={change.defaultValue} to={change.value} />
+                  {/* The full list below says it too, once it is open. */}
+                  {pageHeading && !expanded && (
+                    <span className="text-text-theme-secondary block">
+                      {ruleDefinition(change.key).description}
+                    </span>
+                  )}
                 </li>
               ))}
               {chosen.map((label) => (

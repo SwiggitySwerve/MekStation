@@ -155,6 +155,7 @@ export function HostGmReviewSurface({
 
   // Only then is it sure that proposals arrive here and can be answered.
   const live = lifecycle === undefined || lifecycle.state === 'live';
+  const idle = pending.length === 0;
 
   return (
     <div
@@ -164,18 +165,22 @@ export function HostGmReviewSurface({
       // control it came from no longer exists. Never in the tab order.
       tabIndex={-1}
     >
-      <CampaignPanel title="Guest Proposals" level={3}>
-        {pending.length === 0 && (
-          <p
-            data-testid="host-gm-review-empty"
-            className="text-text-theme-primary text-sm"
-          >
-            {live
-              ? 'No proposals to approve or veto.'
-              : 'No proposals in this window.'}
-          </p>
-        )}
-
+      <CampaignPanel
+        title="Guest Proposals"
+        level={3}
+        // Nothing is seen below the title then, unless `children` bring a line.
+        className={idle && live ? '[&>div:last-child]:mt-0' : undefined}
+        actions={
+          idle && (
+            <p
+              data-testid="host-gm-review-empty"
+              className="text-text-theme-secondary text-sm"
+            >
+              {live ? 'None waiting.' : 'None in this window.'}
+            </p>
+          )
+        }
+      >
         {/*
         What the host just did. Separate from the posture
         strip above: the posture says whether the server will take a

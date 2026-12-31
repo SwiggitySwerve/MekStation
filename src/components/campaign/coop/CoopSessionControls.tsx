@@ -123,6 +123,12 @@ export function CoopSessionControls({
           fullWidth={inviteOnly}
           // Signing in is the next step then; ending still asks first.
           variant={signedOut ? 'ghost' : hosting ? 'danger' : 'secondary'}
+          // Like Delete Campaign: no frame that outshines a calm save.
+          className={
+            compact && hosting && !signedOut
+              ? 'border-transparent! px-0! hover:underline'
+              : undefined
+          }
           onClick={() => setAction(hosting ? 'end' : 'host')}
           data-testid={
             hosting ? 'end-coop-session-btn' : 'host-coop-session-btn'

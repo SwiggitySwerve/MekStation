@@ -24,7 +24,7 @@ export function GuestSharedStatus({
 }: {
   /** Absent while nothing is known of the connection. */
   readonly posture?: ICampaignLifecyclePosture;
-  /** Who saves, what a guest may do and the shared figures, in columns. */
+  /** Who saves, in the second column, and what a guest may do, below both. */
   readonly children?: React.ReactNode;
 }): React.ReactElement {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -34,7 +34,7 @@ export function GuestSharedStatus({
     <section
       aria-label="Shared Status"
       data-testid="campaign-coop-route-surface-guest-dashboard-banner"
-      className={`mb-6 grid min-w-0 grid-cols-1 items-start gap-x-8 gap-y-3 border-t-2 pt-3 text-sm ${mark?.edge ?? 'border-edge-box'} ${children ? 'min-[640px]:grid-cols-2 min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_376px]' : ''}`}
+      className={`mb-6 grid min-w-0 grid-cols-1 items-start gap-x-8 gap-y-3 border-t-2 pt-3 text-sm ${mark?.edge ?? 'border-edge-box'} ${children ? 'min-[640px]:grid-cols-2' : ''}`}
     >
       <div className="min-w-0">
         <h3

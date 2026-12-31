@@ -180,6 +180,7 @@ describe('SharedBattleRulesPanel through the battle-rules route', () => {
         name: 'Saved Rules for Future Battles',
       }),
     ).toHaveTextContent('Using defaults');
+    await userEvent.click(button('Review Rules'));
     expect(button('I Have Reviewed These Rules')).toBeEnabled();
     noButton('Edit Battle Rules');
     noButton(/confirm/i);

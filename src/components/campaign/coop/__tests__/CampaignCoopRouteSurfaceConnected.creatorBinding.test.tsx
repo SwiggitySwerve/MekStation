@@ -337,7 +337,7 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
       expect(status()).toHaveAttribute('data-sync-state', 'blocked');
       expect(status()).toHaveTextContent(NOT_CONNECTED);
       // What was shared stays readable.
-      expect(screen.getByTestId('guest-mirror-balance')).toBeVisible();
+      expect(screen.getByTestId('guest-mirror-salvage')).toBeVisible();
     });
 
     it('is not up to date from a kept copy while a new one still waits', async () => {
@@ -402,13 +402,13 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
         });
         await settled();
         expect(status()).toHaveTextContent('Up to date');
-        expect(screen.getByTestId('guest-mirror-balance')).toBeVisible();
+        expect(screen.getByTestId('guest-mirror-salvage')).toBeVisible();
 
         say(refusal(reason));
         act(() => mockSockets.at(-1)?.close());
         expect(status()).toHaveTextContent(ENDED);
         expect(status()).toHaveAttribute('data-state', 'blocked');
-        expect(screen.queryByTestId('guest-mirror-balance')).toBeNull();
+        expect(screen.queryByTestId('guest-mirror-salvage')).toBeNull();
         expect(mockSockets).toHaveLength(1);
 
         page.unmount();
@@ -452,10 +452,11 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
       mount('guest', true);
       await settled();
       say(legacyFrame(0, 'CampaignSnapshotPublished'));
-      expect(screen.getByText(/You can propose spending/)).toBeVisible();
+      const offers = () => screen.queryAllByRole('link', { name: /^Propose/ });
+      expect(offers()).toHaveLength(2);
       say(refusal('no-active-membership'));
       expect(status()).toHaveTextContent(ENDED);
-      expect(screen.queryByText(/You can propose spending/)).toBeNull();
+      expect(offers()).toHaveLength(0);
     });
 
     // The server never lets a removed player back into the same session, so
@@ -484,7 +485,7 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
       await settled();
       say({ kind: 'MatchResumed', matchId: next, ts: TS });
       expect(status()).toHaveTextContent('Up to date');
-      expect(screen.getByTestId('guest-mirror-balance')).toBeVisible();
+      expect(screen.getByTestId('guest-mirror-salvage')).toBeVisible();
     });
 
     it('stays so on a page loaded afterwards, without trying to connect again', async () => {

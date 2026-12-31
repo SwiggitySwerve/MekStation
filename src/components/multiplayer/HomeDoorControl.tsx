@@ -1,12 +1,12 @@
 /**
  * The host's control for letting a friend on another computer at home join
- * this battle or co-op campaign: the address and code to read out or scan, who
- * is connected, and Turn Off. It talks to `/api/multiplayer/home-door`, which
- * only answers this computer.
+ * this battle or co-op campaign: the address and code to read out, copy or
+ * scan, which guests came through it, and Turn Off Network. It talks to
+ * `/api/multiplayer/home-door`, which only answers this computer.
  */
 import { Fragment, useRef } from 'react';
 
-import { Button, Notice } from '@/components/ui';
+import { AppIcon, Button, Notice } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { scanLink } from '@/lib/multiplayer/homeDoorStatus';
 
@@ -14,6 +14,7 @@ import { BattleHomeDoorPanel } from './BattleHomeDoor';
 import { HomeDoorDevices } from './HomeDoorDevices';
 import { HomeNetworkSelect } from './HomeNetworkSelect';
 import { PictureCode } from './PictureCode';
+import { useCopyText } from './useCopyText';
 import {
   homeDoorProps,
   useHomeDoorPanel,
@@ -37,6 +38,34 @@ export function HomeDoorPanel(
     <BattleHomeDoorPanel {...props} />
   ) : (
     <LobbyHomeDoor {...props} />
+  );
+}
+
+/**
+ * The address and code, and a button that copies both as they are shown. Where
+ * the browser lets no page copy, the button selects them instead.
+ */
+function LobbyInvitation({
+  value,
+  children,
+}: React.PropsWithChildren<{ readonly value: string }>): React.ReactElement {
+  const { text, state, copy } = useCopyText(value);
+  const copied = state === 'copied';
+  return (
+    <div className="basis-full">
+      <span ref={text} className="block">
+        {children}
+      </span>
+      <Button
+        variant="secondary"
+        className="mt-2"
+        leftIcon={<AppIcon name={copied ? 'check' : 'copy'} size="inline" />}
+        onClick={() => void copy()}
+      >
+        {copied ? 'Copied' : 'Copy Invitation'}
+      </Button>
+      {state === 'selected' && <p role="status">Selected. Copy by hand.</p>}
+    </div>
   );
 }
 
@@ -73,7 +102,7 @@ function LobbyHomeDoor(props: IHomeDoorPanelProps): React.ReactElement | null {
       : 'bg-surface-deep rounded-box w-full shrink-0 p-4';
   const stop = (
     <Button variant="secondary" className="shrink-0" onClick={door.stop}>
-      Turn Off
+      Turn Off Network
     </Button>
   );
   const devices = open && (
@@ -92,8 +121,8 @@ function LobbyHomeDoor(props: IHomeDoorPanelProps): React.ReactElement | null {
         </Notice>
       )}
       <p className={inCampaign ? 'mt-1 mb-3' : 'mb-1'}>
-        {open && open.requests
-          ? 'Guests on this network can ask to join or use a code.'
+        {open
+          ? `A friend on your home network can scan the picture code, or open the address and enter the code${open.requests ? ' or ask to join' : ''}.`
           : 'Only people on your home network can join.'}
       </p>
       {open ? (
@@ -104,7 +133,9 @@ function LobbyHomeDoor(props: IHomeDoorPanelProps): React.ReactElement | null {
             className="flex w-full items-start gap-2"
           >
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-              {invitation}
+              <LobbyInvitation value={`${open.url}\n${open.code}`}>
+                {invitation}
+              </LobbyInvitation>
               <div
                 role="group"
                 aria-label="Network Controls"
@@ -124,13 +155,10 @@ function LobbyHomeDoor(props: IHomeDoorPanelProps): React.ReactElement | null {
                 )}
               </div>
             </div>
-            <figure className="flex shrink-0 flex-col items-center gap-1">
-              <PictureCode
-                text={scanLink(open.url, open.code, open.matchId)}
-                label="Picture code with the address and the code"
-              />
-              <figcaption className="text-xs">Scan to join.</figcaption>
-            </figure>
+            <PictureCode
+              text={scanLink(open.url, open.code, open.matchId)}
+              label="Picture code with the address and the code"
+            />
           </div>
 
           {designWarning}

@@ -213,27 +213,29 @@ export function useHomeDoorPanel({
   );
   const guests = isOpen && (
     <span className="block min-w-0 [overflow-wrap:anywhere]">
-      {guestList(status.guests, playerIds, marked) || 'Nobody connected'}
+      {guestList(status.guests, playerIds, marked) || 'No home network guests'}
     </span>
   );
+  // Each value stands below its label. The lobby has room to show the code
+  // large enough to read aloud.
   const invitation = isOpen && (
     <>
-      <span className="min-w-0 [overflow-wrap:anywhere]">
+      <span className="block min-w-0 [overflow-wrap:anywhere]">
         {inBattle ? <span className="sr-only">Address</span> : 'Address'}{' '}
         <span
-          className={`text-text-theme-primary font-mono select-all ${inBattle ? 'block max-w-full text-xs leading-5' : ''}`}
+          className={`text-text-theme-primary block font-mono select-all ${inBattle ? 'max-w-full text-xs leading-5' : ''}`}
         >
           {status.url}
         </span>
       </span>
-      <span>
+      <span className={inBattle ? undefined : 'mt-2 block'}>
         {inBattle ? (
           <span className="sr-only">Invitation Code</span>
         ) : (
           'Invitation Code'
         )}{' '}
         <span
-          className={`text-text-theme-primary font-mono text-sm select-all ${inBattle ? 'block leading-5 font-semibold' : ''}`}
+          className={`text-text-theme-primary block font-mono select-all ${inBattle ? 'text-sm leading-5 font-semibold' : 'text-section tracking-widest'}`}
         >
           {`${status.code.slice(0, 4)} ${status.code.slice(4)}`}
         </span>

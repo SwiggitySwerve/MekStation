@@ -193,6 +193,31 @@ describe('the host players list', () => {
     ).toHaveLength(2);
   });
 
+  it('keeps its place while the list has not come, but not without a sign-in', async () => {
+    const answer = jest.spyOn(global, 'fetch');
+    answer.mockReturnValue(new Promise(() => undefined));
+    const panel = (
+      <CoopPlayersPanel
+        coopSession={createHostCoopSession('ABC234', MATCH_ID)}
+      />
+    );
+    const { unmount } = render(panel);
+    expect(screen.getByRole('heading', { name: 'Players' })).toBeVisible();
+    expect(screen.getByText('Loading players…')).toBeVisible();
+    expect(screen.queryByText(/Connected/)).toBeNull();
+    unmount();
+
+    answer.mockRestore();
+    installServer();
+    const shown = render(panel);
+    await screen.findByText('Sam');
+    expect(screen.queryByText('Loading players…')).toBeNull();
+    shown.unmount();
+
+    window.sessionStorage.clear();
+    expect(render(panel).container).toBeEmptyDOMElement();
+  });
+
   /** The list the server gives before this window has joined the session. */
   const early = { ...GM, displayName: 'Dana', connected: false };
 

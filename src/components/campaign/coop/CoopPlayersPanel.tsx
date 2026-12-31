@@ -4,7 +4,7 @@ import type { CoopParticipant } from '@/lib/campaign/coop/coopParticipants';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
-import { Badge, Button } from '@/components/ui';
+import { Badge, Button, LoadingState } from '@/components/ui';
 import {
   campaignEventFromMessage,
   getActiveCampaignSyncTransport,
@@ -127,7 +127,19 @@ function HostPlayers({
   const ownId = readCoopCampaignToken(matchId)?.playerId;
   const [leaving, setLeaving] = useState<CoopParticipant | null>(null);
 
-  if (!list) return null;
+  // Without a sign-in the list is never read. With one, the panel keeps its
+  // place beside Home Network until the list comes.
+  if (!list)
+    return ownId ? (
+      <CampaignPanel
+        title="Players"
+        level={3}
+        data-testid="coop-players"
+        className="flex-1 basis-80"
+      >
+        <LoadingState inline message="Loading players…" />
+      </CampaignPanel>
+    ) : null;
 
   const remove = async (member: CoopParticipant): Promise<boolean> => {
     const removed = await sendRemoval(

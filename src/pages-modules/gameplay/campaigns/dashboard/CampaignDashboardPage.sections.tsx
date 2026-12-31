@@ -189,7 +189,10 @@ export function CampaignAccessRow({
     <CoopSessionControls compact coopSession={coopSession} />
   );
   const row = (
-    <div className={dashboardRow}>
+    // A guest has no save bar between this row and the line of the navigation.
+    <div
+      className={`${dashboardRow} ${coopSession?.mode === 'guest' ? 'sm:border-t-0' : ''}`}
+    >
       <h2 id={headingId} className="text-text-theme-primary text-card">
         Shared Access
       </h2>

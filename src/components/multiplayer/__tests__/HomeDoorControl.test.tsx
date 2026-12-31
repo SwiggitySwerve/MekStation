@@ -206,7 +206,9 @@ it('folds optional sharing when seats are full and keeps a live code visible', a
   });
   fireEvent.click(screen.getByText('Let a Friend Join'));
   expect(await screen.findByText('ABCD EFGH')).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Turn Off' })).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Turn Off Network' }),
+  ).toBeVisible();
 });
 
 it('explains when there is no network address', async () => {
@@ -246,7 +248,7 @@ it('asks which network when there are several, then shows the code', async () =>
       body: JSON.stringify({ address: '192.168.1.20', matchId: 'match-1' }),
     }),
   );
-  const stop = screen.getByRole('button', { name: 'Turn Off' });
+  const stop = screen.getByRole('button', { name: 'Turn Off Network' });
   expect(stop).not.toHaveClass('text-danger');
   fireEvent.click(stop);
   await waitFor(() =>
@@ -430,6 +432,81 @@ it('puts the address and code before the advice and copies both together', async
   }
 });
 
+describe('the lobby invitation', () => {
+  const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  const install = (writeText: () => Promise<undefined>) =>
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+  afterEach(() => {
+    if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  });
+
+  it('says what the friend does and sets the address and a larger code below their labels', async () => {
+    current = openState;
+    render(control());
+    const code = await screen.findByText('ABCD EFGH');
+    const address = screen.getByText(openState.status.url);
+    expect(
+      screen.getByText(
+        /scan the picture code, or open the address and enter the code/,
+      ),
+    ).toAppearBefore(address);
+    for (const [value, label] of [
+      [address, 'Address'],
+      [code, 'Invitation Code'],
+    ] as const) {
+      expect(value).toHaveClass('block', 'select-all');
+      expect(screen.getByText(label)).toContainElement(value);
+    }
+    expect(code).toHaveClass('text-section');
+    expect(address).not.toHaveClass('text-section');
+  });
+
+  it('copies the address and code already shown and asks the server for no new code', async () => {
+    current = openState;
+    const writeText = jest.fn(async () => undefined);
+    install(writeText);
+    render(control());
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Copy Invitation' }),
+    );
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeVisible();
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText).toHaveBeenCalledWith(
+      openState.status.url + '\n' + openState.status.code,
+    );
+    expect(
+      fetchMock.mock.calls.filter(([, init]) => init?.method),
+    ).toHaveLength(0);
+  });
+
+  it('selects the address and code where the browser lets no page copy', async () => {
+    current = openState;
+    install(async () => {
+      throw new Error('denied');
+    });
+    render(control());
+    const copy = await screen.findByRole('button', { name: 'Copy Invitation' });
+    expect(screen.queryByText(/Copy by hand/)).toBeNull();
+    fireEvent.click(copy);
+    expect(await screen.findByText('Selected. Copy by hand.')).toHaveAttribute(
+      'role',
+      'status',
+    );
+    const selected = window.getSelection()!;
+    expect(selected.containsNode(screen.getByText('ABCD EFGH'), true)).toBe(
+      true,
+    );
+    expect(
+      selected.containsNode(screen.getByText(openState.status.url), true),
+    ).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Copied' })).toBeNull();
+  });
+});
+
 it('keeps the lobby guests beside Turn Off with the invitation open', async () => {
   current = openState;
   render(control({ full: true }));
@@ -439,7 +516,9 @@ it('keeps the lobby guests beside Turn Off with the invitation open', async () =
   const controls = within(invitation).getByRole('group', {
     name: 'Network Controls',
   });
-  const stop = within(controls).getByRole('button', { name: 'Turn Off' });
+  const stop = within(controls).getByRole('button', {
+    name: 'Turn Off Network',
+  });
   const guests = within(controls).getByText('Robin (connected)');
   expect(stop).toAppearBefore(guests);
   // A long list wraps to its own row instead of being cut off.
@@ -932,7 +1011,9 @@ describe('allowing a device at home', () => {
     expect(panel.getByText(openState.status.url)).toBeVisible();
     expect(panel.getByText('Invitation Code')).toHaveTextContent('ABCD EFGH');
     expect(panel.getByRole('img', { name: /Picture code/ })).toBeVisible();
-    expect(panel.getByRole('button', { name: 'Turn Off' })).toBeVisible();
+    expect(
+      panel.getByRole('button', { name: 'Turn Off Network' }),
+    ).toBeVisible();
     const advice = screen.getByText(/firewall/);
     expect(advice).not.toBeVisible();
     fireEvent.click(screen.getByText('Network Help'));
@@ -1058,11 +1139,11 @@ describe('allowing a device at home', () => {
       });
       await acrossOnePoll(
         control({ status: inBattle ? 'active' : 'lobby' }),
-        () => expect(screen.getByText('Nobody connected')).toBeVisible(),
+        () => expect(screen.getByText('No home network guests')).toBeVisible(),
         () => door({ requests: [] }),
         () => {
           expect(screen.getByText('Robin (connected)')).toBeVisible();
-          expect(screen.queryByText('Nobody connected')).toBeNull();
+          expect(screen.queryByText('No home network guests')).toBeNull();
         },
       );
     },
@@ -1071,7 +1152,7 @@ describe('allowing a device at home', () => {
   it('asks for the guests at once when the last seat fills', async () => {
     door({ guests: [], requests: [] });
     const { rerender } = render(control());
-    await screen.findByText('Nobody connected');
+    await screen.findByText('No home network guests');
     door({ requests: [] });
     rerender(control({ full: true }));
     // Sooner than the next two-second poll.

@@ -14,7 +14,11 @@ import {
   CampaignRulesChoice,
   STALE_RULES_NOTICE,
 } from '@/components/gameplay/campaignRules/CampaignRulesChoice';
-import { formatChangeCount } from '@/components/gameplay/campaignRules/ruleDisplay';
+import {
+  formatChangeCount,
+  ruleDefinition,
+  ruleKeys,
+} from '@/components/gameplay/campaignRules/ruleDisplay';
 import { AppIcon, Button, LoadingState, Notice } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import {
@@ -42,6 +46,7 @@ export interface ISharedBattleRulesPanelProps {
 }
 
 const REVIEWED = 'You reviewed these rules.';
+const NAMES = new Intl.ListFormat('en', { type: 'conjunction' });
 
 function awaitingText(count: number): string {
   if (count === 0) return 'Every member has reviewed these rules.';
@@ -54,6 +59,24 @@ function awaitingText(count: number): string {
 function missingReviewText(count: number): string {
   if (count <= 1) return 'You have not reviewed these rules yet.';
   return `You and ${count - 1} other ${count === 2 ? 'member' : 'members'} have not reviewed these rules yet.`;
+}
+
+/**
+ * The rules that differ from the ones this viewer last reviewed while the panel
+ * was open or, before any review, from the first ones it showed. The server
+ * does not say what changed, so after a reload nothing is named.
+ */
+function useChangedRules(
+  review: IHouseRuleReview | undefined,
+  reviewed: boolean,
+): readonly string[] {
+  const [seen, setSeen] = useState(review);
+  if (review && (!seen || (reviewed && seen.digest !== review.digest)))
+    setSeen(review);
+  if (!review || !seen) return [];
+  return ruleKeys
+    .filter((key) => seen.recorded.values[key] !== review.recorded.values[key])
+    .map((key) => ruleDefinition(key).label);
 }
 
 function reviewOf(view: SharedRulesView): IHouseRuleReview | undefined {
@@ -88,6 +111,7 @@ export function SharedBattleRulesPanel({
   const error =
     actionError || loadError || (view && !review && UNREADABLE_RULES);
   const phase = rulesPhase(view, error);
+  const changed = useChangedRules(review, !!view?.reviewed);
   const [drafting, setDrafting] = useState(false);
   const [held, setHeld] = useState(INITIAL_RULES_FOLD);
   const fold = nextRulesFold(held, {
@@ -113,6 +137,7 @@ export function SharedBattleRulesPanel({
         <SharedRules
           view={view}
           review={review}
+          changed={changed}
           busy={busy}
           onSave={onSave}
           onAcknowledge={onAcknowledge}
@@ -205,6 +230,7 @@ export function SharedBattleRulesPanel({
 function SharedRules({
   view,
   review,
+  changed,
   summarized,
   busy,
   onSave,
@@ -213,6 +239,8 @@ function SharedRules({
 }: {
   readonly view: SharedRulesView;
   readonly review: IHouseRuleReview;
+  /** The names of rules that changed since this viewer last saw them. */
+  readonly changed: readonly string[];
   readonly summarized: boolean;
   readonly busy: boolean;
   readonly onSave: (command: SetHouseRules) => Promise<boolean>;
@@ -244,12 +272,7 @@ function SharedRules({
       }
       waitingNotice="Waiting for the host to confirm the battle rules before the next battle launches."
       reviewStatus={
-        !summarized && (
-          <>
-            <ReviewStatus view={view} />
-            {!view.editHead && acknowledge}
-          </>
-        )
+        !summarized && <ReviewStatus view={view} changed={changed} />
       }
       savedAction={acknowledge}
       staleNotice={STALE_RULES_NOTICE}
@@ -259,16 +282,24 @@ function SharedRules({
   );
 }
 
-/** Whose review is missing; the viewer's own is a request, so it stands out. */
+/**
+ * Whose review is missing; the viewer's own is a request, so it stands out. A
+ * guest is also told which rules the host changed; only the host can save any.
+ */
 function ReviewStatus({
   view,
+  changed,
 }: {
   readonly view: SharedRulesView;
+  readonly changed: readonly string[];
 }): ReactElement {
   return (
     <p
       className={`text-sm ${view.reviewed ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
     >
+      {changed.length > 0 && !view.editHead && (
+        <span>The host changed {NAMES.format(changed)}. </span>
+      )}
       {view.reviewed && view.awaitingCount > 0 && <span>{REVIEWED} </span>}
       <span>
         {view.reviewed

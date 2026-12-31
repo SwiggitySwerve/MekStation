@@ -399,8 +399,7 @@ async function auditGuestMissionLaunch(
 }
 
 async function readGuestMirrorBalance(page: Page): Promise<number> {
-  const text =
-    (await page.getByTestId('guest-mirror-balance').textContent()) ?? '';
+  const text = (await page.getByTestId('finances-balance').textContent()) ?? '';
   expect(text.toLowerCase()).not.toContain('pending');
   const numeric = Number(text.replace(/[^\d-]/g, ''));
   if (!Number.isFinite(numeric)) {

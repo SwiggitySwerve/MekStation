@@ -68,7 +68,7 @@ interface ICampaignRecordResponse {
 }
 
 async function readGuestMirrorBalance(page: Page): Promise<number> {
-  return readRenderedNumber(page, 'guest-mirror-balance');
+  return readRenderedNumber(page, 'finances-balance');
 }
 
 async function readGuestMirrorSalvage(page: Page): Promise<number> {
@@ -258,6 +258,7 @@ async function reviewSharedRules(host: Page, guest: Page): Promise<void> {
   const edit = { name: 'Edit Battle Rules' };
   const acknowledge = { name: 'I Have Reviewed These Rules' };
   const review = async (panel: Locator, last: boolean) => {
+    await panel.getByRole('button', { name: 'Review Rules' }).click();
     await panel.getByRole('button', acknowledge).click();
     await expect(panel.getByRole('button', acknowledge)).toHaveCount(0);
     await expect(panel).toContainText(

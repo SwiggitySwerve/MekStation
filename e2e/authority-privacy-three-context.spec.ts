@@ -464,7 +464,7 @@ test.describe('authority privacy three-context evidence', () => {
 
       const initialPlayer2Balance = await readRenderedNumber(
         player2.page,
-        'guest-mirror-balance',
+        'finances-balance',
       );
 
       await player1.page.goto(`/gameplay/campaigns/${campaignId}/finances`);
@@ -491,7 +491,7 @@ test.describe('authority privacy three-context evidence', () => {
 
       const spentBalance = initialPlayer2Balance - GUEST_SPEND_AMOUNT;
       await expect
-        .poll(() => readRenderedNumber(player2.page, 'guest-mirror-balance'), {
+        .poll(() => readRenderedNumber(player2.page, 'finances-balance'), {
           timeout: 20_000,
         })
         .toBe(spentBalance);
@@ -510,7 +510,7 @@ test.describe('authority privacy three-context evidence', () => {
       assertTypedAuthRejected(refusal);
 
       await expect
-        .poll(() => readRenderedNumber(player2.page, 'guest-mirror-balance'), {
+        .poll(() => readRenderedNumber(player2.page, 'finances-balance'), {
           timeout: 10_000,
         })
         .toBe(spentBalance);
@@ -522,7 +522,7 @@ test.describe('authority privacy three-context evidence', () => {
       await player1.page.goto(`/gameplay/campaigns/${campaignId}`);
       await expectGuestDashboardSynced(player1.page);
       await expect
-        .poll(() => readRenderedNumber(player1.page, 'guest-mirror-balance'), {
+        .poll(() => readRenderedNumber(player1.page, 'finances-balance'), {
           timeout: 20_000,
         })
         .toBe(spentBalance);
@@ -539,7 +539,7 @@ test.describe('authority privacy three-context evidence', () => {
       ]);
       await expectGuestDashboardSynced(player1.page);
       await expect
-        .poll(() => readRenderedNumber(player1.page, 'guest-mirror-balance'), {
+        .poll(() => readRenderedNumber(player1.page, 'finances-balance'), {
           timeout: 20_000,
         })
         .toBe(spentBalance);
