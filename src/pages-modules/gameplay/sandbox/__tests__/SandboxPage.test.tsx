@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 import { readSandboxSetup, saveSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import { TerrainPreset } from '@/types/encounter';
@@ -10,27 +10,41 @@ const mockPush = jest.fn();
 jest.mock('next/router', () => ({
   useRouter: () => ({ push: mockPush }),
 }));
+let mockIndex: readonly unknown[] = [];
+jest.mock('@/services/units/CanonicalUnitService', () => ({
+  getCanonicalUnitService: () => ({ getIndex: async () => mockIndex }),
+}));
+const entry = (id: string, chassis: string, variant: string) => ({
+  id,
+  chassis,
+  variant,
+  tonnage: 50,
+});
+const PAIR = [
+  entry('hunchback-hbk-4g', 'Hunchback', 'HBK-4G'),
+  entry('centurion-cn9-a', 'Centurion', 'CN9-A'),
+];
 // The picker has its own tests; here each side takes one unit at a press.
 jest.mock('@/components/gameplay/UnitPicker', () => ({
   UnitPicker: ({
     side,
     title,
     maxUnits,
-    needsPilots,
+    sandbox,
     selectedUnits,
     onAdd,
   }: {
     side: string;
     title: string;
     maxUnits: number;
-    needsPilots?: boolean;
+    sandbox?: boolean;
     selectedUnits: readonly { designation: string }[];
     onAdd: (unit: unknown) => void;
   }) => (
     <section
       aria-label={title}
       data-max={maxUnits}
-      data-needs-pilots={String(needsPilots)}
+      data-sandbox={String(sandbox)}
     >
       {selectedUnits.map((unit) => unit.designation).join(', ')}
       <button
@@ -56,14 +70,19 @@ const add = (title: string) =>
   fireEvent.click(screen.getByRole('button', { name: `Add to ${title}` }));
 const REASON = 'Choose at least one unit for each side.';
 
-beforeEach(() => mockPush.mockReset());
+beforeEach(() => {
+  mockPush.mockReset();
+  mockIndex = [];
+});
 afterEach(() => localStorage.clear());
 
-it('opens empty on Light Woods, radius 8, for four units a side without pilots', () => {
+it('opens on Light Woods, radius 8, for four sandbox units a side', () => {
   render(<SandboxPage />);
   expect(screen.getByRole('heading', { name: 'Sandbox' })).toBeInTheDocument();
   expect(
-    screen.getByText('Every pilot has gunnery 4 and piloting 5.'),
+    screen.getByText(
+      'Choose units for both sides and a map, then fight. The computer plays the enemy. Every pilot has gunnery 4 and piloting 5.',
+    ),
   ).toBeInTheDocument();
   expect(screen.getByLabelText('Terrain')).toHaveValue(
     TerrainPreset.LightWoods,
@@ -72,7 +91,7 @@ it('opens empty on Light Woods, radius 8, for four units a side without pilots',
   for (const title of ['Your Units', 'Enemy Units']) {
     const side = screen.getByRole('region', { name: title });
     expect(side).toHaveAttribute('data-max', '4');
-    expect(side).toHaveAttribute('data-needs-pilots', 'false');
+    expect(side).toHaveAttribute('data-sandbox', 'true');
   }
 });
 
@@ -149,4 +168,39 @@ it('opens with the last setup', () => {
   expect(screen.getByLabelText('Size')).toHaveValue('5');
   fireEvent.click(fight());
   expect(readSandboxSetup()?.map).toMatchObject({ mapNumber: 9 });
+});
+
+const sideOf = (title: string) => screen.getByRole('region', { name: title });
+
+it('starts a first visit with a Hunchback against a Centurion', async () => {
+  mockIndex = PAIR;
+  render(<SandboxPage />);
+  expect(await screen.findByText('Hunchback HBK-4G')).toBeInTheDocument();
+  expect(sideOf('Enemy Units')).toHaveTextContent('Centurion CN9-A');
+  expect(fight()).toBeEnabled();
+});
+
+it('starts empty when one of the two is not in the unit index', async () => {
+  mockIndex = PAIR.slice(0, 1);
+  render(<SandboxPage />);
+  await act(async () => {});
+  expect(sideOf('Your Units')).not.toHaveTextContent('Hunchback');
+  expect(fight()).toBeDisabled();
+});
+
+it('draws a new map from the row of Terrain and Size, not for open ground', () => {
+  jest.spyOn(Math, 'random').mockReturnValue(0.5);
+  render(<SandboxPage />);
+  add('Your Units');
+  add('Enemy Units');
+  const again = screen.getByRole('button', { name: 'New Map' });
+  expect(again.parentElement).toContainElement(screen.getByLabelText('Size'));
+  fireEvent.click(again);
+  fireEvent.click(fight());
+  expect(readSandboxSetup()?.map).toMatchObject({ mapNumber: 500000 });
+  fireEvent.change(screen.getByLabelText('Terrain'), {
+    target: { value: TerrainPreset.Clear },
+  });
+  expect(screen.queryByRole('button', { name: 'New Map' })).toBeNull();
+  jest.restoreAllMocks();
 });

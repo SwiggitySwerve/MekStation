@@ -102,6 +102,7 @@ interface ICatalogControls {
   readonly setFamily?: (family: UnitFamily) => void;
   readonly side: 'player' | 'opponent';
   readonly title: string;
+  readonly sandbox?: boolean;
   readonly searchQuery: string;
   readonly tonnageFilter: TonnageFilter;
   readonly setSearchQuery: (value: string) => void;
@@ -132,7 +133,7 @@ export function CatalogPicker({
   readonly maxUnits: number;
   readonly onAdd: (selection: ISkirmishUnitSelection) => void;
 }): React.ReactElement {
-  const { family, side, title } = controls;
+  const { family, side, title, sandbox } = controls;
   if (isFull) {
     return <RosterFullMessage side={side} maxUnits={maxUnits} />;
   }
@@ -152,6 +153,7 @@ export function CatalogPicker({
         setPage={modelsOnly && family === 'battlemechs' ? setPage : undefined}
         side={side}
         title={title}
+        plain={sandbox}
         isLoading={isLoading}
         loadError={loadError}
         filteredCatalog={filteredCatalog}
@@ -171,6 +173,7 @@ export function CatalogControls({
   tonnageFilter,
   setSearchQuery,
   setTonnageFilter,
+  sandbox,
 }: ICatalogControls): React.ReactElement {
   return (
     <div className="mb-3 grid grid-cols-1 gap-2 md:grid-cols-2">
@@ -190,9 +193,11 @@ export function CatalogControls({
               label: FAMILY_LABELS[value],
             }))}
           />
-          <p className="text-text-theme-muted text-xs">
-            Capital ships are read-only.
-          </p>
+          {(!sandbox || family === 'aerospace') && (
+            <p className="text-text-theme-muted text-xs">
+              Capital ships are read-only.
+            </p>
+          )}
         </>
       )}
       <SearchField
@@ -238,6 +243,7 @@ export function CatalogControls({
 export function CatalogResults({
   action = 'Add',
   disabled,
+  plain,
   setPage,
   side,
   title,
@@ -250,6 +256,8 @@ export function CatalogResults({
   /** What pressing a unit does, in one word. */
   readonly action?: string;
   readonly disabled?: boolean;
+  /** The rows' own words in ordinary text, with no frame inside a row. */
+  readonly plain?: boolean;
   readonly setPage?: (value: number) => void;
   readonly side: 'player' | 'opponent';
   readonly title: string;
@@ -339,6 +347,7 @@ export function CatalogResults({
             action={action}
             choice={choices.get(entry.id)}
             disabled={disabled}
+            plain={plain}
             onAdd={onAdd}
           />
         ))}
@@ -351,6 +360,7 @@ function CatalogUnitRow({
   action,
   choice,
   disabled,
+  plain,
   side,
   entry,
   onAdd,
@@ -360,6 +370,7 @@ function CatalogUnitRow({
   readonly action: string;
   readonly choice?: string;
   readonly disabled?: boolean;
+  readonly plain?: boolean;
   readonly onAdd: (selection: ISkirmishUnitSelection) => void;
 }): React.ReactElement {
   const available = bodyForRow(entry);
@@ -396,9 +407,13 @@ function CatalogUnitRow({
             ) : null}
           </span>
         </span>
-        <span className="text-text-theme-muted flex shrink-0 items-center gap-2 text-xs">
+        <span
+          className={`flex shrink-0 items-center gap-2 text-xs ${plain ? 'text-text-theme-primary' : 'text-text-theme-muted'}`}
+        >
           {available && (
-            <span className="rounded-tag border border-cyan-400/30 px-1 py-0.5 text-cyan-400">
+            <span
+              className={`text-cyan-400 ${plain ? '' : 'rounded-tag border border-cyan-400/30 px-1 py-0.5'}`}
+            >
               3D
             </span>
           )}

@@ -127,6 +127,7 @@ export const generalGlyphs = {
       <path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
     </>
   ),
+  sliders: <path d="M3 6h11M18 6h3M3 18h5M12 18h9M14 3v6M8 15v6" />,
   link: (
     <path d="M10 13a5 5 0 0 0 7 .1l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.1l-3 3a5 5 0 0 0 7 7l2-2" />
   ),

@@ -15,12 +15,15 @@ import {
   TERRAIN_PRESET_OPTIONS,
 } from '@/components/gameplay/generatedEncounterMap';
 import { UnitPicker } from '@/components/gameplay/UnitPicker';
+import { toSelection } from '@/components/gameplay/UnitPicker.catalog';
+import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
 import { Button, Card, PageLayout, Select } from '@/components/ui';
 import {
   readSandboxSetup,
   SANDBOX_BATTLE_ROUTE,
   saveSandboxSetup,
 } from '@/lib/sandbox/sandboxSetup';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { TerrainPreset } from '@/types/encounter';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 
@@ -32,6 +35,9 @@ const FIRST_MAP: PresetMap = {
   terrain: TerrainPreset.LightWoods,
   radius: 8,
 };
+
+/** A first visit can fight at once: these two, yours and the enemy's. */
+const FIRST_PAIR = ['hunchback-hbk-4g', 'centurion-cn9-a'] as const;
 
 /** A side's chosen units and how they change. */
 function useSide() {
@@ -57,7 +63,25 @@ export default function SandboxPage(): React.ReactElement {
   // Storage is read after the first draw: the server has none.
   useEffect(() => {
     const last = readSandboxSetup();
-    if (!last) return;
+    if (!last) {
+      let left = false;
+      void getCanonicalUnitService()
+        .getIndex()
+        .then((index) => {
+          const [mine, theirs] = FIRST_PAIR.map((id) =>
+            index.find((entry) => entry.id === id),
+          );
+          if (left || !mine || !theirs) return;
+          // Never over a unit chosen while the index was loading.
+          setPlayer((now) => (now.length ? now : [toSelection(mine)]));
+          setOpponent((now) => (now.length ? now : [toSelection(theirs)]));
+        })
+        // The picker reports a catalog that cannot be read.
+        .catch(() => {});
+      return () => {
+        left = true;
+      };
+    }
     setPlayer(last.player);
     setOpponent(last.opponent);
     if (last.map.kind === 'preset') setMap(last.map);
@@ -78,18 +102,15 @@ export default function SandboxPage(): React.ReactElement {
   return (
     <PageLayout
       title="Sandbox"
-      subtitle="Choose units for both sides and a map, then fight."
+      subtitle="Choose units for both sides and a map, then fight. The computer plays the enemy. Every pilot has gunnery 4 and piloting 5."
       backLink={{ href: '/gameplay', label: 'Gameplay' }}
     >
-      <p className="text-text-theme-secondary mb-3 text-sm">
-        Every pilot has gunnery 4 and piloting 5.
-      </p>
       <div className="grid grid-cols-1 items-start gap-x-4 md:grid-cols-2">
         <UnitPicker
           side="player"
           title="Your Units"
           maxUnits={UNITS_PER_SIDE}
-          needsPilots={false}
+          sandbox
           selectedUnits={player.units}
           onAdd={player.add}
           onRemove={player.remove}
@@ -98,7 +119,7 @@ export default function SandboxPage(): React.ReactElement {
           side="opponent"
           title="Enemy Units"
           maxUnits={UNITS_PER_SIDE}
-          needsPilots={false}
+          sandbox
           selectedUnits={opponent.units}
           onAdd={opponent.add}
           onRemove={opponent.remove}
@@ -108,7 +129,7 @@ export default function SandboxPage(): React.ReactElement {
       <Card className="mb-6">
         <div className="p-4">
           <h2 className="text-text-theme-primary mb-3 font-semibold">Map</h2>
-          <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="mb-4 flex max-w-xl flex-wrap items-end gap-4 [&>*:not(button)]:min-w-40 [&>*:not(button)]:flex-1">
             <Select
               label="Terrain"
               id="sandbox-terrain"
@@ -133,19 +154,30 @@ export default function SandboxPage(): React.ReactElement {
               }}
               options={MAP_RADIUS_SELECT_OPTIONS}
             />
+            {map.terrain !== TerrainPreset.Clear && (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() =>
+                  setMap((now) => ({ ...now, mapNumber: newMapNumber() }))
+                }
+              >
+                New Map
+              </Button>
+            )}
           </div>
-          <div className="mx-auto max-w-xl">
+          {/* The preview's own first line repeats the size chosen above. */}
+          <div className="max-w-xl [&>div>div:first-child]:hidden">
             <DeploymentZonePreview
               radius={map.radius}
               preset={map.terrain}
               mapNumber={map.mapNumber}
-              onNewMap={(mapNumber) => setMap((now) => ({ ...now, mapNumber }))}
             />
           </div>
         </div>
       </Card>
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <MatchActionBar>
         {!ready && (
           <p
             id="sandbox-fight-reason"
@@ -156,13 +188,14 @@ export default function SandboxPage(): React.ReactElement {
         )}
         <Button
           variant="primary"
+          className="ml-auto"
           disabled={!ready}
           aria-describedby={ready ? undefined : 'sandbox-fight-reason'}
           onClick={fight}
         >
           Fight
         </Button>
-      </div>
+      </MatchActionBar>
     </PageLayout>
   );
 }

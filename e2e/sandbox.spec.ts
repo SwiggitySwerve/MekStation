@@ -10,15 +10,17 @@ import { battleMenu, battlePanel } from './helpers/sharedBattle';
 
 test.setTimeout(90_000);
 
-/** Picks one unit for each side and starts the battle. */
+/** Puts one chosen unit on each side in place of the first visit's pair. */
 async function startSandboxBattle(page: Page): Promise<void> {
   await page.goto('/gameplay/sandbox');
   const fight = page.getByRole('button', { name: 'Fight', exact: true });
-  await expect(fight).toBeDisabled();
-  for (const [side, title, unit] of [
-    ['player', 'Your Units', 'Atlas AS7-D'],
-    ['opponent', 'Enemy Units', 'Locust LCT-1V'],
+  // A first visit can fight at once.
+  await expect(fight).toBeEnabled();
+  for (const [side, title, unit, first] of [
+    ['player', 'Your Units', 'Atlas AS7-D', 'Hunchback HBK-4G'],
+    ['opponent', 'Enemy Units', 'Locust LCT-1V', 'Centurion CN9-A'],
   ]) {
+    await page.getByRole('button', { name: `Remove ${first}` }).click();
     await page.getByLabel(`Search units for ${title}`).fill(unit);
     await page
       .getByTestId(`${side}-catalog-list`)
@@ -88,10 +90,83 @@ test('keeps a finished battle on its page and lists none in Games', async ({
   await expect(page).toHaveURL(/\/gameplay\/games\/sandbox$/);
   await expect(page.getByTestId('game-completed')).toHaveCount(0);
 
+  // Nothing can be lost any more: the next steps stand there and act at once.
+  const next = page.getByTestId('sandbox-finished-actions');
+  await expect(next.getByRole('button')).toHaveText([
+    'Reset Battle',
+    'New Map',
+    'Change Setup',
+  ]);
+  // The menu is still open, and no longer offers to concede.
+  await expect(page.getByTestId('concede-button')).toHaveCount(0);
+  await next.getByRole('button', { name: 'Reset Battle' }).click();
+  await expect.poll(async () => (await battle(page)).status).toBe('active');
+
   await page.goto('/gameplay/games');
   await expect(page.getByRole('heading', { name: 'Games' })).toBeVisible();
   await expect(page.locator('a[href*="/gameplay/games/sandbox"]')).toHaveCount(
     0,
   );
   await expect(page.locator('[data-testid^="game-card-"]')).toHaveCount(0);
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('folds a side that has a unit', async ({ page }) => {
+    await page.goto('/gameplay/sandbox');
+    const catalog = page.getByTestId('player-catalog');
+    await expect(page.getByTestId('player-selected-units')).toBeVisible();
+    await expect(catalog).toBeHidden();
+    await expect(
+      page.getByRole('button', { name: 'Fight', exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+    await page
+      .getByTestId('player-unit-picker')
+      .getByRole('button', { name: 'Add Another Unit' })
+      .click();
+    await expect(catalog).toBeVisible();
+  });
+
+  test('shows each question of the menu alone and complete', async ({
+    page,
+  }) => {
+    await page.goto('/gameplay/sandbox');
+    await page.getByRole('button', { name: 'Fight', exact: true }).click();
+    await expect(page.locator('[data-battle-root]')).toBeVisible({
+      timeout: 30_000,
+    });
+    await openMenu(page);
+    // The phone's menu is short: every button must still be in view.
+    for (const name of [
+      'Help',
+      'Reset Battle',
+      'New Map',
+      'Change Setup',
+      'Back to Sandbox',
+      'Concede Match',
+    ])
+      await expect(
+        page.getByRole('button', { name, exact: true }),
+      ).toBeInViewport({ ratio: 1 });
+    for (const name of [
+      'Reset Battle',
+      'New Map',
+      'Change Setup',
+      'Back to Sandbox',
+    ]) {
+      await page.getByRole('button', { name, exact: true }).click();
+      const question = battlePanel(page).locator('[data-takes-over]');
+      await expect(question.getByRole('button')).toHaveCount(2);
+      for (const answer of await question.getByRole('button').all())
+        await expect(answer).toBeInViewport({ ratio: 1 });
+      await expect(
+        page.getByRole('button', { name: 'Help', exact: true }),
+      ).toBeHidden();
+      await question.getByRole('button', { name: 'Cancel' }).click();
+      await expect(
+        page.getByRole('button', { name: 'Help', exact: true }),
+      ).toBeVisible();
+    }
+  });
 });

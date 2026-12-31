@@ -2607,9 +2607,9 @@ test('short viewports retain camera controls, guarded exit and navigation @game'
   await page.getByTestId('compact-menu').tap();
   await page.screenshot({ path: info.outputPath('battle-menu.png') });
   await page.getByRole('button', { name: 'Back to Games' }).tap();
-  await page.getByRole('button', { name: 'Stay in battle' }).tap();
+  await page.getByRole('button', { name: 'Cancel' }).tap();
   await page.getByRole('button', { name: 'Back to Games' }).tap();
-  await page.getByRole('button', { name: 'Leave battle', exact: true }).tap();
+  await page.getByRole('button', { name: 'Leave Battle', exact: true }).tap();
   await expect(page).toHaveURL(/\/gameplay\/games$/, { timeout: 60000 });
   await expect(page.getByTestId('app-top-bar')).toBeVisible();
   await expect(page.locator('[data-battle-viewport]')).toHaveCount(0);
@@ -2926,7 +2926,7 @@ for (const [mode, title] of [
     await page.setViewportSize(viewport(390, 844));
     await trigger.tap();
     await menu.getByRole('button', { name: 'Back to Games' }).tap();
-    await menu.getByRole('button', { name: 'Leave battle', exact: true }).tap();
+    await menu.getByRole('button', { name: 'Leave Battle', exact: true }).tap();
     await expect(page).toHaveURL(/\/gameplay\/games$/, { timeout: 60000 });
     await expect(page.getByTestId('app-top-bar')).toBeVisible();
     await expect(page.getByTestId('compact-battle')).toHaveCount(0);

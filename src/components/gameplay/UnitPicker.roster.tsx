@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
 
 import { AppearanceSelect } from './miniatureAssets/AppearanceSelect';
@@ -10,9 +12,9 @@ export function SelectedUnitsList({
   side,
   selectedUnits,
   onRemove,
-  needsPilots = true,
+  sandbox = false,
 }: {
-  readonly needsPilots?: boolean;
+  readonly sandbox?: boolean;
   readonly side: 'player' | 'opponent';
   readonly selectedUnits: readonly ISkirmishUnitSelection[];
   readonly onRemove: (unitId: string) => void;
@@ -20,7 +22,7 @@ export function SelectedUnitsList({
   if (selectedUnits.length === 0) {
     return (
       <p
-        className="text-text-theme-muted text-sm italic"
+        className={`text-text-theme-muted text-sm italic ${sandbox ? 'mb-3' : ''}`}
         data-testid={`${side}-empty-roster-msg`}
       >
         No units selected. Pick from the catalog below.
@@ -36,7 +38,7 @@ export function SelectedUnitsList({
           side={side}
           unit={unit}
           onRemove={onRemove}
-          needsPilots={needsPilots}
+          sandbox={sandbox}
         />
       ))}
     </ul>
@@ -47,9 +49,9 @@ function SelectedUnitRow({
   side,
   unit,
   onRemove,
-  needsPilots,
+  sandbox,
 }: {
-  readonly needsPilots: boolean;
+  readonly sandbox: boolean;
   readonly side: 'player' | 'opponent';
   readonly unit: ISkirmishUnitSelection;
   readonly onRemove: (unitId: string) => void;
@@ -57,6 +59,7 @@ function SelectedUnitRow({
   const choice = useMiniatureChoices().get(unit.unitId);
   const body = modelBody(unit.unitId, unit.tonnage);
   const asset = body && stockModel(unit.unitId, choice);
+  const [showMiniature, setShowMiniature] = useState(false);
   return (
     <li
       className="flex flex-wrap items-center justify-between gap-2"
@@ -84,20 +87,30 @@ function SelectedUnitRow({
           {unit.pilot ? (
             <PilotSummary unit={unit} />
           ) : (
-            needsPilots && <PilotNeeded />
+            !sandbox && <PilotNeeded />
           )}
         </p>
       </div>
+      {sandbox && body && (
+        <button
+          type="button"
+          className="text-text-theme-secondary min-h-11 px-1 text-xs underline"
+          aria-expanded={showMiniature}
+          onClick={() => setShowMiniature((shown) => !shown)}
+        >
+          Battle Miniature
+        </button>
+      )}
       <button
         type="button"
         onClick={() => onRemove(unit.unitId)}
-        className="text-text-theme-muted text-xs hover:text-red-400"
+        className={`text-xs hover:text-red-400 ${sandbox ? 'text-text-theme-primary min-h-11 px-1' : 'text-text-theme-muted'}`}
         data-testid={`${side}-remove-${unit.unitId}`}
         aria-label={`Remove ${unit.designation}`}
       >
         Remove
       </button>
-      {body && (
+      {body && (!sandbox || showMiniature) && (
         <div className="min-w-0 basis-full">
           <AppearanceSelect designId={unit.unitId} unit={unit.designation} />
           <p className="text-text-theme-muted mt-1 text-xs">

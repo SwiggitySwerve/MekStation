@@ -137,19 +137,19 @@ export const standalonePrimaryEntries: readonly SweptScreenEntry[] = [
     label: 'sandbox setup',
     manifestPaths: ['/gameplay/sandbox'],
     goto: '/gameplay/sandbox',
-    // Fight is disabled until units are chosen: the first step is to search.
+    // A first visit opens with a pair, so Fight works at once.
     primaryAffordances: [
       affordance({
-        label: 'your units search',
-        role: 'textbox',
-        name: /Search units for Your Units/,
+        label: 'fight',
+        role: 'button',
+        name: 'Fight',
       }),
     ],
     overlapTargets: [
       affordance({
-        label: 'your units search',
-        role: 'textbox',
-        name: /Search units for Your Units/,
+        label: 'fight',
+        role: 'button',
+        name: 'Fight',
       }),
     ],
     quarantine: [],

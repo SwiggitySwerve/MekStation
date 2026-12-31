@@ -14,7 +14,7 @@ import type { UnitFamily } from '@/types/unit/UnitIndex';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
 
 import { pickerLook } from '@/components/gameplay/forcePickerLook';
-import { Badge, Card } from '@/components/ui';
+import { Badge, Button, Card } from '@/components/ui';
 
 import { filterCatalog, type TonnageFilter } from './UnitPicker.catalog';
 import { CatalogPicker, useCanonicalUnitCatalog } from './UnitPicker.parts';
@@ -30,8 +30,11 @@ export interface UnitPickerProps {
   selectedUnits: readonly ISkirmishUnitSelection[];
   onAdd: (selection: ISkirmishUnitSelection) => void;
   onRemove: (unitId: string) => void;
-  /** False where units fight without chosen pilots. */
-  needsPilots?: boolean;
+  /**
+   * The sandbox's look: no pilots to choose, a catalog that folds on a phone
+   * and Battle Miniature behind a button.
+   */
+  sandbox?: boolean;
 }
 
 export function UnitPicker({
@@ -41,7 +44,7 @@ export function UnitPicker({
   selectedUnits,
   onAdd,
   onRemove,
-  needsPilots = true,
+  sandbox = false,
 }: UnitPickerProps): React.ReactElement {
   const { badge, border, text } = pickerLook(side);
 
@@ -73,10 +76,19 @@ export function UnitPicker({
   );
   const isFull = selectedUnits.length >= maxUnits;
   const remainingSlots = maxUnits - selectedUnits.length;
+  // Opened for one choice: the next unit folds the catalog again.
+  const [openedAt, setOpenedAt] = useState<number>();
+  const folded =
+    sandbox &&
+    !isFull &&
+    selectedUnits.length > 0 &&
+    openedAt !== selectedUnits.length;
+  // The card's own edge colour outweighs the side's without `!`.
+  const frame = sandbox && side === 'player' ? 'border-cyan-500/30!' : border;
 
   return (
     <Card
-      className={`mb-6 border ${border} ${text}`}
+      className={`mb-6 border ${frame} ${text}`}
       data-testid={`${side}-unit-picker`}
     >
       <div className="border-edge-box border-b p-4">
@@ -93,43 +105,59 @@ export function UnitPicker({
           side={side}
           selectedUnits={selectedUnits}
           onRemove={onRemove}
-          needsPilots={needsPilots}
+          sandbox={sandbox}
         />
-        <CatalogPicker
-          modelsOnly={modelsOnly}
-          setModelsOnly={(value) => {
-            setPage(0);
-            setModelsOnly(value);
-          }}
-          setPage={setPage}
-          family={family}
-          setFamily={(value) => {
-            setPage(0);
-            setFamily(value);
-          }}
-          side={side}
-          title={title}
-          searchQuery={searchQuery}
-          tonnageFilter={tonnageFilter}
-          isLoading={isLoading}
-          loadError={loadError}
-          filteredCatalog={filteredCatalog}
-          remainingSlots={remainingSlots}
-          isFull={isFull}
-          maxUnits={maxUnits}
-          setSearchQuery={(value) => {
-            setPage(0);
-            setSearchQuery(value);
-          }}
-          setTonnageFilter={(value) => {
-            setPage(0);
-            setTonnageFilter(value);
-          }}
-          onAdd={onAdd}
-        />
-        {!isFull && (
-          <SkirmishSavedDesigns selectedUnits={selectedUnits} onAdd={onAdd} />
+        {folded && (
+          <Button
+            type="button"
+            variant="secondary"
+            className="mb-2 w-full md:hidden"
+            onClick={() => setOpenedAt(selectedUnits.length)}
+          >
+            Add Another Unit
+          </Button>
         )}
+        <div
+          className={folded ? 'max-md:hidden' : undefined}
+          data-testid={`${side}-catalog`}
+        >
+          <CatalogPicker
+            sandbox={sandbox}
+            modelsOnly={modelsOnly}
+            setModelsOnly={(value) => {
+              setPage(0);
+              setModelsOnly(value);
+            }}
+            setPage={setPage}
+            family={family}
+            setFamily={(value) => {
+              setPage(0);
+              setFamily(value);
+            }}
+            side={side}
+            title={title}
+            searchQuery={searchQuery}
+            tonnageFilter={tonnageFilter}
+            isLoading={isLoading}
+            loadError={loadError}
+            filteredCatalog={filteredCatalog}
+            remainingSlots={remainingSlots}
+            isFull={isFull}
+            maxUnits={maxUnits}
+            setSearchQuery={(value) => {
+              setPage(0);
+              setSearchQuery(value);
+            }}
+            setTonnageFilter={(value) => {
+              setPage(0);
+              setTonnageFilter(value);
+            }}
+            onAdd={onAdd}
+          />
+          {!isFull && (
+            <SkirmishSavedDesigns selectedUnits={selectedUnits} onAdd={onAdd} />
+          )}
+        </div>
       </div>
     </Card>
   );

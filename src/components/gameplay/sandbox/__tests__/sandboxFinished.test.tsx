@@ -7,8 +7,11 @@ import type { IGameEvent, IGameSession } from '@/types/gameplay';
 
 import { ConcedeButton } from '@/components/gameplay/ConcedeButton';
 import { RevealNotice } from '@/components/gameplay/RevealNotice';
+import { buttonClasses } from '@/components/ui';
+import { saveSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import { renderGameSessionBlockingSurface } from '@/pages-modules/gameplay/games/gameSessionPage.blocking';
 import { InteractivePhase } from '@/stores/useGameplayStore';
+import { TerrainPreset } from '@/types/encounter';
 import { Facing, GamePhase, GameSide, GameStatus } from '@/types/gameplay';
 import { createUnitRevealedEvent } from '@/utils/gameplay/gameEvents/unitRevealed';
 
@@ -16,6 +19,14 @@ let mockQuery: Record<string, string> = {};
 jest.mock('next/router', () => ({
   useRouter: () => ({ push: jest.fn(), query: mockQuery }),
 }));
+
+const PICK = {
+  unitId: 'atlas-as7-d',
+  designation: 'Atlas AS7-D',
+  tonnage: 100,
+  bv: 1897,
+  pilot: null,
+};
 
 afterEach(() => {
   localStorage.clear();
@@ -54,6 +65,11 @@ const concede = (sessionId: string): jest.Mock => {
 
 it('stays on the page after conceding the sandbox battle', () => {
   expect(concede('sandbox')).not.toHaveBeenCalled();
+});
+
+it('shows no Concede after the sandbox battle has ended', () => {
+  concede('sandbox');
+  expect(screen.queryByTestId('concede-button')).toBeNull();
 });
 
 it('still goes to the victory page from any other battle', () => {
@@ -131,4 +147,41 @@ it.each([
   fireEvent.click(screen.getByRole('button', { name: 'Close reveal' }));
   expect(screen.queryByTestId('reveal-notice')).toBeNull();
   expect(localStorage).toHaveLength(stored);
+});
+
+describe('a sandbox battle opened without a setup', () => {
+  const failed = () => {
+    mockQuery = { id: 'sandbox' };
+    render(surface('sandbox', 'There is no sandbox battle yet.'));
+  };
+
+  it('says so and offers the sandbox in yellow, with nothing to retry', () => {
+    failed();
+    expect(
+      screen.getByRole('heading', { name: 'No Sandbox Battle Yet' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try Again' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Back to Sandbox' }).className,
+    ).toBe(buttonClasses('primary'));
+  });
+
+  it('keeps retry for a sandbox battle that has a setup and failed', () => {
+    saveSandboxSetup({
+      version: 1,
+      player: [PICK],
+      opponent: [PICK],
+      map: {
+        kind: 'preset',
+        terrain: TerrainPreset.Clear,
+        radius: 8,
+      },
+      seed: 1,
+    });
+    failed();
+    expect(
+      screen.getByRole('button', { name: 'Try Again' }),
+    ).toBeInTheDocument();
+  });
 });

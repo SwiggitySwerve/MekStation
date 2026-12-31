@@ -151,6 +151,9 @@ export function ConcedeButton({
     return () => clearInterval(id);
   }, [hasNavigated, interactiveSession, navigateToVictory]);
 
+  // The sandbox battle stays on its page when it ends: nothing to concede.
+  if (isGameOver && sessionId === SANDBOX_BATTLE_ID) return <></>;
+
   return (
     <>
       <button

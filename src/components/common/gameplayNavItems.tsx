@@ -29,7 +29,8 @@ export function getGameplayNavItems(): GameplayHubItem[] {
       href: '/gameplay/sandbox',
       area: 'sandbox',
       label: 'Sandbox',
-      description: 'Try any units on any map. Nothing is saved to your games.',
+      description:
+        'Try any units on any map, and restart as often as you like. Nothing is saved.',
     },
     {
       ...guidedBattleLink,
