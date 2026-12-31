@@ -1133,3 +1133,42 @@ for (const [width, height, hasTouch, inARow] of [
     });
   });
 }
+
+for (const [width, height, hasTouch] of [
+  [390, 844, true],
+  [1440, 900, false],
+] as const) {
+  test.describe(`computer battles at ${width} x ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch });
+
+    test('counts them while the page stays usable, and keeps them on Stop', async ({
+      page,
+    }) => {
+      await page.goto('/gameplay/sandbox');
+      await page.getByRole('tab', { name: 'Generated Maps' }).click();
+      const start = page.getByRole('button', {
+        name: 'Test With Computer Battles',
+      });
+      await expect(start).toBeEnabled({ timeout: 30_000 });
+      await start.click();
+      await expect(page.getByText(/^[1-9]\d* of 100$/)).toBeVisible({
+        timeout: 60_000,
+      });
+      const good = page.getByRole('button', { name: 'Good', exact: true });
+      await good.click();
+      await expect(good).toHaveAttribute('aria-pressed', 'true');
+      await page.getByRole('button', { name: 'Stop', exact: true }).click();
+      const result = page.getByTestId('map-battles-result');
+      await expect(result).toContainText(/Stopped after \d+ of 100 battles\./);
+      await expect(result).toContainText(
+        /South won \d+, north \d+, \d+ drawn\. Median [\d.]+ turns\./,
+      );
+      await expect(result).toContainText('No clear side.');
+
+      // A result belongs to its map.
+      await page.getByRole('button', { name: 'New Map', exact: true }).click();
+      await expect(result).toHaveCount(0);
+      await expect(start).toBeVisible();
+    });
+  });
+}

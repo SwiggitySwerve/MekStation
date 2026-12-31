@@ -382,6 +382,12 @@ export default function SandboxPage(): React.ReactElement {
                 battlefield={battlefield}
                 opening={starts.opening}
                 onChange={chooseRecipe}
+                forces={{
+                  player: player.units,
+                  opponent: opponent.units,
+                  finishCrippled,
+                }}
+                fightReason={reason}
               />
             ) : (
               <>

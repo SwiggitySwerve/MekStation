@@ -367,6 +367,26 @@ describe('generated maps', () => {
     expect(screen.getByTestId('map-checks')).toHaveTextContent('Playable');
   });
 
+  it('offers computer battles under the report, off while Fight is off', async () => {
+    mockIndex = [];
+    render(<SandboxPage />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Generated Maps' }));
+    const test = await screen.findByRole(
+      'button',
+      { name: 'Test With Computer Battles' },
+      { timeout: 8000 },
+    );
+    expect(test).toBeDisabled();
+    expect(test).toHaveAccessibleDescription(REASON);
+    add('Your Units');
+    add('Enemy Units');
+    expect(test).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Many Maps' }));
+    expect(
+      screen.queryByRole('button', { name: 'Test With Computer Battles' }),
+    ).toBeNull();
+  }, 20_000);
+
   it('fights on the recipe shown, and keeps it over a reload', async () => {
     const first = render(<SandboxPage />);
     await drawn();
