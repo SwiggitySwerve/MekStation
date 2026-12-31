@@ -873,3 +873,121 @@ test('opens the game master tools from the sandbox panel', async ({ page }) => {
   await expect(page).toHaveURL(/mode=gm/);
   await expect(battlePanel(page)).toHaveAttribute('data-gm-tools', 'true');
 });
+
+/** Puts two more units on each side, so that the panel's list scrolls. */
+async function fightWithThreeASide(page: Page): Promise<void> {
+  await page.goto('/gameplay/sandbox');
+  const fight = page.getByRole('button', { name: 'Fight', exact: true });
+  await expect(fight).toBeEnabled();
+  for (const [side, title] of [
+    ['player', 'Your Units'],
+    ['opponent', 'Enemy Units'],
+  ] as const)
+    for (const unit of ['Locust LCT-1V', 'Atlas AS7-D']) {
+      const search = page.getByLabel(`Search units for ${title}`);
+      if (!(await search.isVisible())) {
+        const add = page.getByRole('button', {
+          name: /^Add (Another )?Unit$/,
+        });
+        await (side === 'player' ? add.first() : add.last()).click();
+      }
+      await search.fill(unit);
+      await page
+        .getByTestId(`${side}-catalog-list`)
+        .getByRole('button', { name: `Add ${unit}`, exact: true })
+        .click();
+    }
+  await fight.click();
+  await expect(page.locator('[data-battle-root]')).toBeVisible({
+    timeout: 30_000,
+  });
+}
+
+test.describe('the view under the sandbox panel at 1440', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('stays still while taking away, asking and choosing a hex', async ({
+    page,
+  }) => {
+    await fightWithThreeASide(page);
+    /** Where a hex stands on the screen, once the map has stood still. */
+    const hex = async () => {
+      const read = () => page.getByTestId('hex-0-0').boundingBox();
+      let now = await read();
+      await expect
+        .poll(
+          async () => {
+            const last = now;
+            now = await read();
+            return JSON.stringify(now) === JSON.stringify(last);
+          },
+          { intervals: [300] },
+        )
+        .toBe(true);
+      return now!;
+    };
+    await openSandbox(page);
+    const was = await hex();
+    const still = async () => {
+      const now = await hex();
+      expect(Math.abs(now.x - was.x)).toBeLessThanOrEqual(2);
+      expect(Math.abs(now.y - was.y)).toBeLessThanOrEqual(2);
+    };
+    await page
+      .getByRole('button', { name: /^Take Away Locust/ })
+      .first()
+      .click();
+    await still();
+    await page
+      .getByRole('button', { name: 'Reset Battle', exact: true })
+      .click();
+    await still();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Automatic Resets', exact: true })
+      .click();
+    await still();
+    await page.getByRole('button', { name: 'Close Automatic Resets' }).click();
+    await openSandbox(page);
+    const again = await hex();
+    was.x = again.x;
+    was.y = again.y;
+    await page
+      .getByRole('button', { name: /^Choose Hex for/ })
+      .first()
+      .click();
+    await expect(page.getByTestId('arrival-hex-layer')).toBeAttached();
+    await still();
+  });
+});
+
+test.describe('the list of the sandbox panel at 390', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('never cuts the tool row after a press, with rows 44px apart', async ({
+    page,
+  }) => {
+    await fightWithThreeASide(page);
+    await openSandbox(page);
+    const panel = battlePanel(page);
+    const rows = panel.getByRole('region', { name: 'Enemy' }).locator('li');
+    const tops = await rows.evaluateAll((each) =>
+      each.map((row) => row.getBoundingClientRect().top),
+    );
+    expect(Math.round(tops[1]! - tops[0]!)).toBe(44);
+    // The last row, so that the list has scrolled to reach it.
+    await rows.last().getByRole('button').click();
+    await expect(panel.getByRole('region', { name: 'Lost' })).toBeVisible();
+    await expect(panel.locator('[data-tool="sandbox-resets"]')).toBeInViewport({
+      ratio: 1,
+    });
+    await expect
+      .poll(() =>
+        panel
+          .locator('[data-battle-scroll]')
+          .evaluate((list) => list.scrollTop),
+      )
+      .toBe(0);
+    await expect(panel.getByRole('button', { name: /^Respawn/ })).toBeFocused();
+  });
+});

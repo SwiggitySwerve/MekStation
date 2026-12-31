@@ -529,6 +529,15 @@ describe('TabletopLabels', () => {
     expect(container.innerHTML).toContain('scale(0.5)');
   });
 
+  it('hides the plate of a wreck while a unit stands on its hex', () => {
+    renderLabels([
+      mech({ unitId: 'wreck', isDestroyed: true }),
+      mech({ unitId: 'up' }),
+    ]);
+    expect(screen.queryByRole('img', { name: /destroyed$/ })).toBeNull();
+    expect(screen.getAllByRole('img')).toHaveLength(1);
+  });
+
   it('shows no live heading on a wreck', () => {
     renderLabels([mech({ unitId: 'a', isDestroyed: true })]);
     expect(screen.queryByTestId('tabletop-heading-arrow')).toBeNull();
