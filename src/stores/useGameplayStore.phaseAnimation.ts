@@ -8,7 +8,7 @@
  * | idle    | press, an animation holds it       | waiting                    |
  * | waiting | press, an animation holds it       | waiting for this one only  |
  * | waiting | the last such animation ends       | idle, runs if still current |
- * | waiting | queue reset, board left or loading | idle, never runs           |
+ * | waiting | queue reset, battle loads or changes | idle, never runs           |
  *
  * Whatever ends a wait also ends its subscriptions, so a replaced press never
  * runs. A press is current while the store holds the same battle in the same
