@@ -12,6 +12,7 @@
 
 import type { IProjectCampaignStreamDeps } from '@/lib/campaign/delivery/projectCampaignStreamForGrant';
 import type { ICampaignGrantSigner } from '@/lib/campaign/grants/ICampaignGrantStore';
+import type { IDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
@@ -263,6 +264,12 @@ function grantStillActive(
  * projection sees live co-op commits while the flag-off host still
  * writes ICampaignEventStore. Each adapter read asks the host log for
  * the page's events only, not the whole log.
+ *
+ * The numbers this projection hands out are never stored. The guest gets a
+ * state, not numbered items, and the stored numbering belongs to the devices
+ * paired with the player's grants. This adapter names events differently from
+ * the journal those devices read, so storing here would number every event a
+ * second time and leave each device a gap it cannot pass.
  */
 function projectDepsOverHostLog(
   base: IProjectCampaignStreamDeps,
@@ -276,7 +283,30 @@ function projectDepsOverHostLog(
         return entry.host.getEventLog().getCampaignEvents(fromSequence, limit);
       },
     ),
+    deliveryStore: UNSTORED_NUMBERING,
   };
+}
+
+/** For one projection read from the start: numbers its items 1, 2, 3. */
+const UNSTORED_NUMBERING: IDeliveryEpochStore = {
+  resolveEpoch: () => ({
+    deliveryEpochId: 'room-code-join',
+    effectiveGeneration: 1,
+  }),
+  assignSequences: (_epoch, identities) =>
+    identities.map((projectedEventIdentity, index) => ({
+      projectedEventIdentity,
+      deliverySequence: index + 1,
+      reused: false,
+    })),
+  validateCursor: refuseStoredNumbering,
+  readMappings: refuseStoredNumbering,
+  bumpGeneration: refuseStoredNumbering,
+};
+
+/** The join has no cursor and keeps no numbers, so nothing may ask for them. */
+function refuseStoredNumbering(): never {
+  throw new Error('A room-code join stores no delivery numbering');
 }
 
 /**
