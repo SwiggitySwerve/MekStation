@@ -10,163 +10,27 @@
 import type {
   GameSide,
   IHexCoordinate,
-  IHexTerrain,
   IUnitToken,
   MapIsometricRotationStep,
 } from '@/types/gameplay';
 
-import { HEX_COLORS, HEX_SIZE } from '@/constants/hexMap';
-import { TERRAIN_COLORS } from '@/constants/terrain';
+import { HEX_SIZE } from '@/constants/hexMap';
 import { WeightClass } from '@/types/enums/WeightClass';
-import { TerrainType, TokenUnitType } from '@/types/gameplay';
-import { foliageLevel } from '@/utils/gameplay/foliage';
+import { TokenUnitType } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
-import { getPrimaryTerrainFeature } from '@/utils/gameplay/terrainMovementCost';
-import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 
 import { fogContactFromToken, isTokenVisibleToViewer } from '../fogVisibility';
 import { hexPlaces, hexStackKey, hexStacks } from '../HexMapDisplay/hexStack';
-import { generateHexesInRadius } from '../HexMapDisplay/renderHelpers';
 import { sideLook } from '../sideLook';
-import { resolveTerrainStack } from '../terrain/TerrainArtLayer.model';
 import {
   ACTIVE_TARGET_RING_COLOR,
   SECONDARY_TARGET_RING_COLOR,
   selectionTargetRingColor,
   tokenSideBodyColor,
 } from '../UnitToken/tokenVisuals';
+import { hexToWorld, type IBoard3D, type IWorldPoint } from './boardGeometry';
 
-/** World units per elevation level (a hex is 1 unit centre-to-vertex). */
-export const LEVEL_HEIGHT = 0.4;
-/** Prism depth below the lowest hex top so every hex has a visible side. */
-const PRISM_FLOOR_LEVELS = 2;
-
-export interface IWorldPoint {
-  readonly x: number;
-  readonly z: number;
-}
-
-/**
- * Flat-top axial layout with size 1; the same maths as `hexToPixel`, with
- * pixel y mapped to world z so north (screen up) is world -z.
- */
-export function hexToWorld({ q, r }: IHexCoordinate): IWorldPoint {
-  return { x: 1.5 * q, z: (Math.sqrt(3) / 2) * q + Math.sqrt(3) * r };
-}
-
-export interface IBoardHex3D {
-  readonly coordinate: IHexCoordinate;
-  readonly key: string;
-  readonly world: IWorldPoint;
-  /** Height of the hex top surface (the ground units stand on). */
-  readonly topY: number;
-  readonly colour: string;
-  readonly terrainType: TerrainType;
-  /** Water surface height when the hex holds water, else null. */
-  readonly waterSurfaceY: number | null;
-  /** Number of tree cones to scatter (woods and jungle). */
-  readonly treeCount: number;
-}
-
-export interface IBoard3D {
-  readonly hexes: readonly IBoardHex3D[];
-  readonly byKey: ReadonlyMap<string, IBoardHex3D>;
-  /** Bottom of every hex prism. */
-  readonly floorY: number;
-  /** Distance from the board centre to the furthest hex centre. */
-  readonly extent: number;
-}
-
-function shadeHex(hex: string, amount: number): string {
-  const n = Number.parseInt(hex.slice(1), 16);
-  const channel = (shift: number): number => {
-    const c = (n >> shift) & 0xff;
-    const shaded = amount < 0 ? c * (1 + amount) : c + (255 - c) * amount;
-    return Math.max(0, Math.min(255, Math.round(shaded)));
-  };
-  return `#${((channel(16) << 16) | (channel(8) << 8) | channel(0))
-    .toString(16)
-    .padStart(6, '0')}`;
-}
-
-/**
- * Ground colour for a hex: the background fill of the terrain art the SVG
- * board draws for it (the woods symbol over a clear base wins, as it paints
- * on top), or the flat `TERRAIN_COLORS` fallback the SVG uses for terrain
- * without art. Hexes with no terrain read as clear. Land is darkened by
- * elevation so height reads at a glance.
- */
-export function terrainColour(terrain: IHexTerrain | undefined): string {
-  const feature = getPrimaryTerrainFeature(terrain);
-  const stack = resolveTerrainStack(terrain?.features);
-  const artKey = stack.secondary ?? stack.base;
-  const base = artKey
-    ? TERRAIN_ART_BASE_FILLS[artKey]
-    : feature
-      ? (TERRAIN_COLORS[feature.type] ?? HEX_COLORS.hexFill)
-      : TERRAIN_ART_BASE_FILLS.clear;
-  if (feature?.type === TerrainType.Water) return base;
-  return shadeHex(base, -0.06 * (terrain?.elevation ?? 0));
-}
-
-/** Three trees for each level of woods or jungle. */
-const TREES_PER_LEVEL = 3;
-
-/**
- * Every hex inside the board radius, plus any terrain hex outside it, with
- * world position, heights and colour. Missing terrain is clear level 0, as on
- * the SVG board.
- */
-export function buildBoard3D(
-  radius: number,
-  hexTerrain: readonly IHexTerrain[],
-): IBoard3D {
-  const terrainByKey = new Map<string, IHexTerrain>();
-  for (const terrain of hexTerrain) {
-    terrainByKey.set(coordToKey(terrain.coordinate), terrain);
-  }
-  const coords = new Map<string, IHexCoordinate>();
-  for (const coord of generateHexesInRadius(radius)) {
-    coords.set(coordToKey(coord), coord);
-  }
-  terrainByKey.forEach((terrain, key) => {
-    if (!coords.has(key)) coords.set(key, terrain.coordinate);
-  });
-
-  const hexes: IBoardHex3D[] = [];
-  let minTop = 0;
-  let extent = 0;
-  coords.forEach((coordinate, key) => {
-    const terrain = terrainByKey.get(key);
-    const feature = getPrimaryTerrainFeature(terrain);
-    const elevation = terrain?.elevation ?? 0;
-    const terrainType = feature?.type ?? TerrainType.Clear;
-    const isWater = terrainType === TerrainType.Water;
-    const depth = isWater ? (feature?.level ?? 0) : 0;
-    const topY = (elevation - depth) * LEVEL_HEIGHT;
-    const world = hexToWorld(coordinate);
-    minTop = Math.min(minTop, topY);
-    extent = Math.max(extent, Math.hypot(world.x, world.z));
-    hexes.push({
-      coordinate,
-      key,
-      world,
-      topY,
-      colour: terrainColour(terrain),
-      terrainType,
-      waterSurfaceY: isWater ? elevation * LEVEL_HEIGHT : null,
-      treeCount: feature ? foliageLevel(feature) * TREES_PER_LEVEL : 0,
-    });
-  });
-
-  const byKey = new Map(hexes.map((hex) => [hex.key, hex]));
-  return {
-    hexes,
-    byKey,
-    floorY: minTop - PRISM_FLOOR_LEVELS * LEVEL_HEIGHT,
-    extent,
-  };
-}
+export * from './boardGeometry';
 
 /** Side colours: the SVG token palette (`tokenSideBodyColor`). */
 export function tokenBodyColour(

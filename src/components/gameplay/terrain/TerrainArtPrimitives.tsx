@@ -56,14 +56,6 @@ export function SymbolBody({
   );
 }
 
-export function Ground({
-  fill,
-}: {
-  readonly fill: string;
-}): React.ReactElement {
-  return <rect width="200" height="200" fill={fill} />;
-}
-
 interface FirProps {
   readonly x: number;
   readonly y: number;

@@ -1,4 +1,6 @@
-/** Instanced hex terrain for the 3D battle view (lazy scene chunk only). */
+/** Instanced hex terrain for the 3D battle view (lazy scene chunk only).
+ * @spec docs/features/playing-a-battle.md
+ */
 
 import type { ThreeEvent } from '@react-three/fiber';
 
@@ -11,6 +13,9 @@ import type { IBoard3D } from './battleView3d.model';
 import type { BattleView3DSceneProps } from './BattleView3D.types';
 
 import { CLICK_DRAG_TOLERANCE_PX } from './BattleView3D.hover';
+import { renderedTop, WATER_HALF_HEIGHT } from './battleView3d.model';
+import { groundMaterials } from './groundMaterial';
+import { paintGround } from './groundTexture';
 
 const prismGeometry = new THREE.CylinderGeometry(
   1,
@@ -22,23 +27,17 @@ const prismGeometry = new THREE.CylinderGeometry(
   Math.PI / 2,
 );
 const waterGeometry = new THREE.CylinderGeometry(
-  0.995,
-  0.995,
-  0.03,
+  1,
+  1,
+  2 * WATER_HALF_HEIGHT,
   6,
   1,
   false,
   Math.PI / 2,
 );
-const treeGeometry = new THREE.ConeGeometry(0.26, 0.85, 6);
 
 /** Names the clickable hex-prism mesh so the E2E probe can find its hits. */
 export const GROUND_MESH_NAME = 'battle-view-3d-ground';
-
-function hash(n: number): number {
-  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return s - Math.floor(s);
-}
 
 export function Terrain({
   board,
@@ -52,34 +51,31 @@ export function Terrain({
   const invalidate = useThree((state) => state.invalidate);
   const ground = useRef<THREE.InstancedMesh>(null);
   const water = useRef<THREE.InstancedMesh>(null);
-  const trees = useRef<THREE.InstancedMesh>(null);
+  const textureLimit = useThree(
+    (state) => state.gl.capabilities.maxTextureSize,
+  );
+  const materials = useMemo(
+    () => groundMaterials(paintGround(board, textureLimit)),
+    [board, textureLimit],
+  );
+  useLayoutEffect(
+    () => () => {
+      materials.map.dispose();
+      materials.land.dispose();
+      materials.water.dispose();
+    },
+    [materials],
+  );
 
   const waterHexes = useMemo(
     () => board.hexes.filter((hex) => hex.waterSurfaceY !== null),
     [board],
   );
-  const treeSpots = useMemo(() => {
-    const spots: { x: number; y: number; z: number; s: number }[] = [];
-    board.hexes.forEach((hex, i) => {
-      for (let k = 0; k < hex.treeCount; k += 1) {
-        const angle = hash(i * 13 + k) * Math.PI * 2;
-        const reach = 0.25 + hash(i * 7 + k * 3) * 0.5;
-        const s = 0.75 + hash(i + k * 11) * 0.5;
-        spots.push({
-          x: hex.world.x + Math.cos(angle) * reach,
-          y: hex.topY + 0.42 * s,
-          z: hex.world.z + Math.sin(angle) * reach,
-          s,
-        });
-      }
-    });
-    return spots;
-  }, [board]);
 
   const outline = useMemo(() => {
     const points: number[] = [];
     for (const hex of board.hexes) {
-      const y = hex.topY + 0.004;
+      const y = renderedTop(hex) + 0.004;
       for (let k = 0; k < 6; k += 1) {
         const a0 = (Math.PI / 3) * k;
         const a1 = (Math.PI / 3) * (k + 1);
@@ -107,7 +103,8 @@ export function Terrain({
     const rotation = new THREE.Quaternion();
     const position = new THREE.Vector3();
     const scale = new THREE.Vector3();
-    const colour = new THREE.Color();
+    const land = new THREE.Color(1, 1, 1);
+    const submerged = new THREE.Color(0.4, 0.54, 0.61);
     const groundMesh = ground.current;
     if (groundMesh) {
       board.hexes.forEach((hex, i) => {
@@ -115,7 +112,7 @@ export function Terrain({
         position.set(hex.world.x, board.floorY + height / 2, hex.world.z);
         scale.set(1, height, 1);
         groundMesh.setMatrixAt(i, matrix.compose(position, rotation, scale));
-        groundMesh.setColorAt(i, colour.set(hex.colour));
+        groundMesh.setColorAt(i, hex.waterSurfaceY === null ? land : submerged);
       });
       groundMesh.instanceMatrix.needsUpdate = true;
       if (groundMesh.instanceColor) groundMesh.instanceColor.needsUpdate = true;
@@ -129,18 +126,10 @@ export function Terrain({
         waterMesh.setMatrixAt(i, matrix.compose(position, rotation, scale));
       });
       waterMesh.instanceMatrix.needsUpdate = true;
-    }
-    const treeMesh = trees.current;
-    if (treeMesh) {
-      treeSpots.forEach((spot, i) => {
-        position.set(spot.x, spot.y, spot.z);
-        scale.set(spot.s, spot.s, spot.s);
-        treeMesh.setMatrixAt(i, matrix.compose(position, rotation, scale));
-      });
-      treeMesh.instanceMatrix.needsUpdate = true;
+      waterMesh.computeBoundingSphere();
     }
     invalidate();
-  }, [board, waterHexes, treeSpots, invalidate]);
+  }, [board, waterHexes, invalidate]);
 
   const hexAt = (event: ThreeEvent<PointerEvent | MouseEvent>) =>
     event.instanceId === undefined
@@ -153,7 +142,7 @@ export function Terrain({
         key={`ground-${board.hexes.length}`}
         ref={ground}
         name={GROUND_MESH_NAME}
-        args={[prismGeometry, undefined, board.hexes.length]}
+        args={[prismGeometry, materials.land, board.hexes.length]}
         onPointerMove={(event) => {
           event.stopPropagation();
           const hex = hexAt(event);
@@ -168,37 +157,22 @@ export function Terrain({
           hover(null);
           onHexClick?.(hex);
         }}
-      >
-        <meshStandardMaterial flatShading roughness={0.95} />
-      </instancedMesh>
+      />
       <lineSegments geometry={outline} raycast={() => null}>
-        <lineBasicMaterial color="#1f2a1a" transparent opacity={0.35} />
+        <lineBasicMaterial
+          color="#26351e"
+          transparent
+          opacity={0.19}
+          depthWrite={false}
+        />
       </lineSegments>
       {waterHexes.length > 0 && (
         <instancedMesh
           key={`water-${waterHexes.length}`}
           ref={water}
-          args={[waterGeometry, undefined, waterHexes.length]}
+          args={[waterGeometry, materials.water, waterHexes.length]}
           raycast={() => null}
-        >
-          <meshStandardMaterial
-            color="#3b8fd0"
-            transparent
-            opacity={0.6}
-            roughness={0.2}
-            metalness={0.1}
-          />
-        </instancedMesh>
-      )}
-      {treeSpots.length > 0 && (
-        <instancedMesh
-          key={`trees-${treeSpots.length}`}
-          ref={trees}
-          args={[treeGeometry, undefined, treeSpots.length]}
-          raycast={() => null}
-        >
-          <meshStandardMaterial color="#2f5a24" flatShading roughness={0.9} />
-        </instancedMesh>
+        />
       )}
     </group>
   );

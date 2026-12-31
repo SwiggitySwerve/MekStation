@@ -190,8 +190,23 @@ describe('tabletop tile surface', () => {
       tabletopSurfaceFor({ q: 3, r: -2 }, terrain(3, -2, 0)),
     );
     expect(surface.fill).toMatch(/^#[0-9a-f]{6}$/);
-    expect(surface.variant).toBeGreaterThanOrEqual(0);
-    expect(surface.variant).toBeLessThan(4);
+  });
+
+  /** @spec docs/features/playing-a-battle.md */
+  it('keeps cold ground blue-white and dry sand warm, even on a grassland map', () => {
+    const colour = (type: TerrainType) =>
+      tabletopChannels(
+        tabletopSurfaceFor(origin, terrain(0, 0, 0, { type, level: 1 })).fill,
+      );
+    const [snowRed, snowGreen, snowBlue] = colour(TerrainType.Snow);
+    expect(snowBlue).toBeGreaterThan(snowGreen);
+    expect(snowRed).toBeGreaterThan(190);
+    const [sandRed, sandGreen, sandBlue] = colour(TerrainType.Sand);
+    expect(sandRed).toBeGreaterThan(sandGreen);
+    expect(sandGreen).toBeGreaterThan(sandBlue);
+    expect(colour(TerrainType.Ice)[2]).toBeGreaterThan(
+      colour(TerrainType.Ice)[0],
+    );
   });
 
   it('keeps consecutive urban terraces distinct across the seeded tile variation', () => {

@@ -165,6 +165,7 @@ export const TabletopSurround = React.memo(function TabletopSurround({
           />
         ))}
       </g>
+      <rect {...cover} fill="url(#ground-wash)" />
       <rect
         data-testid="board-surround-shade"
         {...cover}

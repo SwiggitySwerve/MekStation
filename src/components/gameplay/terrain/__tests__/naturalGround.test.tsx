@@ -1,0 +1,137 @@
+/** @spec docs/features/playing-a-battle.md */
+import { render } from '@testing-library/react';
+import React from 'react';
+
+import { terrainInk } from '../../tabletop/terrainInk';
+import { GroundPatterns } from '../GroundPatterns';
+
+const NATURAL = [
+  'grass',
+  'woods',
+  'field',
+  'swamp',
+  'rough',
+  'rubble',
+] as const;
+
+interface IMark {
+  readonly x: number;
+  readonly y: number;
+  readonly shape: string;
+}
+
+/** Each brush mark starts at an absolute point and is relative after it. */
+function marksOf(path: Element): IMark[] {
+  return (path.getAttribute('d') ?? '')
+    .split('M')
+    .slice(1)
+    .map((mark) => {
+      const [, x, y, shape] = /^(-?[\d.]+),(-?[\d.]+)(.*)$/.exec(mark) ?? [];
+      return { x: Number(x), y: Number(y), shape };
+    });
+}
+
+/** Control-point bounds of a relative path, which contain the painted mark. */
+function boundsOf({ x, y, shape }: IMark) {
+  let [px, py] = [x, y];
+  let [sx, sy] = [x, y];
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const [, command, args] of Array.from(
+    shape.matchAll(/([a-z])([^a-z]*)/g),
+  )) {
+    if (command === 'z') {
+      [px, py] = [sx, sy];
+      continue;
+    }
+    const n = (args.match(/-?(?:\d+\.?\d*|\.\d+)/g) ?? []).map(Number);
+    const step = command === 'q' ? 4 : 2;
+    for (let i = 0; i < n.length; i += step) {
+      for (let k = 0; k < step; k += 2) {
+        if (command !== 'm') {
+          xs.push(px + n[i + k]);
+          ys.push(py + n[i + k + 1]);
+        }
+      }
+      if (command !== 'm') {
+        xs.push(px);
+        ys.push(py);
+      }
+      px += n[i + step - 2];
+      py += n[i + step - 1];
+      if (command === 'm') [sx, sy] = [px, py];
+    }
+  }
+  return {
+    left: Math.min(...xs),
+    right: Math.max(...xs),
+    top: Math.min(...ys),
+    bottom: Math.max(...ys),
+  };
+}
+
+function plate(kind: string): Element {
+  const { container } = render(
+    <svg>
+      <defs>
+        <GroundPatterns />
+      </defs>
+    </svg>,
+  );
+  const [pattern] = Array.from(
+    container.querySelectorAll(`pattern#ground-${kind}`),
+  );
+  return pattern;
+}
+
+describe('natural ground plates', () => {
+  it.each(NATURAL)('draws %s by hand rather than stamping one icon', (kind) => {
+    const shapes = Array.from(plate(kind).querySelectorAll('path'))
+      .flatMap(marksOf)
+      .map((mark) => mark.shape);
+    const counts = new Map<string, number>();
+    for (const shape of shapes) counts.set(shape, (counts.get(shape) ?? 0) + 1);
+    expect(counts.size).toBeGreaterThan(100);
+    // A mark on a corner of the plate is drawn four times, never more often
+    // than a coincidence of two such marks.
+    expect(Math.max(...Array.from(counts.values()))).toBeLessThanOrEqual(8);
+  });
+
+  it.each(NATURAL)('continues every %s mark across the repeat', (kind) => {
+    const pattern = plate(kind);
+    const width = Number(pattern.getAttribute('width'));
+    const height = Number(pattern.getAttribute('height'));
+    let crossings = 0;
+    for (const path of Array.from(pattern.querySelectorAll('path'))) {
+      const marks = marksOf(path);
+      const drawn = new Set(marks.map((m) => `${m.x},${m.y}${m.shape}`));
+      for (const mark of marks) {
+        const { left, right, top, bottom } = boundsOf(mark);
+        if (left >= width || right <= 0 || top >= height || bottom <= 0)
+          continue;
+        const dx = left < 0 ? width : right > width ? -width : 0;
+        const dy = top < 0 ? height : bottom > height ? -height : 0;
+        if (dx) {
+          crossings++;
+          expect(drawn).toContain(`${mark.x + dx},${mark.y}${mark.shape}`);
+        }
+        if (dy) {
+          crossings++;
+          expect(drawn).toContain(`${mark.x},${mark.y + dy}${mark.shape}`);
+        }
+      }
+    }
+    expect(crossings).toBeGreaterThan(8);
+  });
+
+  it.each(NATURAL)('keeps %s in its pigments and a fixed few paths', (kind) => {
+    const paths = Array.from(plate(kind).querySelectorAll('path'));
+    const { light, dark } = terrainInk[kind];
+    expect(paths.length).toBeLessThanOrEqual(8);
+    for (const path of paths) {
+      const inks = [path.getAttribute('fill'), path.getAttribute('stroke')];
+      for (const ink of inks.filter((value) => value && value !== 'none'))
+        expect([light, dark]).toContain(ink);
+    }
+  });
+});

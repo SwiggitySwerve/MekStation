@@ -36,7 +36,6 @@ import React, {
 import * as THREE from 'three';
 
 import { coordToKey } from '@/utils/gameplay/hexMath';
-import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 
 import type { IBoard3D, IToken3D } from './battleView3d.model';
 import type { BattleView3DSceneProps } from './BattleView3D.types';
@@ -51,6 +50,7 @@ import { TagFeedback } from '../tabletop/TagFeedback';
 import { CameraRig } from './BattleView3D.camera';
 import { useHoverDispatch } from './BattleView3D.hover';
 import {
+  boardGroundColour,
   buildBoard3D,
   buildTokens3D,
   ORBIT_FOV,
@@ -58,19 +58,14 @@ import {
   hexToWorld,
 } from './battleView3d.model';
 import { MapPinLayer3D } from './BattleView3D.pins';
+import { BattlefieldRoads } from './BattleView3D.roads';
 import { MovementBandLayer, MovementRouteLayer } from './BattleView3D.routes';
+import { BattlefieldScenery } from './BattleView3D.scenery';
 import { renderedMiniatureId } from './BattleView3D.sculpts';
 import { GROUND_MESH_NAME, Terrain } from './BattleView3D.terrain';
 import { ToldContactLayer3D } from './BattleView3D.told';
 import { TrackOrbitLabels } from './BattleView3D.trackLabels';
 import { Units } from './BattleView3D.units';
-
-// The middle shade of the Tabletop surround, beyond the playable hexes.
-const BACKGROUND = mixTabletopColor(
-  TERRAIN_ART_BASE_FILLS.clear,
-  BOARD_SURROUND_BACKDROP,
-  0.5,
-);
 
 /**
  * Lights for an untone-mapped scene. three's Lambert term divides both lights
@@ -241,6 +236,11 @@ export default function BattleView3DScene({
     () => buildBoard3D(radius, hexTerrain),
     [radius, hexTerrain],
   );
+  const background = useMemo(
+    () =>
+      mixTabletopColor(boardGroundColour(board), BOARD_SURROUND_BACKDROP, 0.5),
+    [board],
+  );
   const viewer = useBattleViewer(viewerSide);
   const tokens3d = useMemo(
     () => buildTokens3D(tokens, board, validTargetUnitIds, viewer),
@@ -301,10 +301,12 @@ export default function BattleView3DScene({
         onPointerMissed={() => hover(null)}
         data-testid="battle-view-3d-canvas"
       >
-        <color attach="background" args={[BACKGROUND]} />
+        <color attach="background" args={[background]} />
         <hemisphereLight args={['#ffffff', '#4b4636', HEMISPHERE_INTENSITY]} />
         <directionalLight position={[18, 30, 12]} intensity={SUN_INTENSITY} />
         <Terrain board={board} hover={hover} onHexClick={onHexClick} />
+        <BattlefieldRoads board={board} />
+        <BattlefieldScenery board={board} tokens={tokens3d} />
         <MapPinLayer3D board={board} />
         <ToldContactLayer3D board={board} fogView={fogView} />
         {!!movementBands?.length && (

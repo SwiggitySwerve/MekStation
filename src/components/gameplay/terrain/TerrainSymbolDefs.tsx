@@ -23,6 +23,7 @@ import {
   symbolIdFor,
 } from '@/utils/terrain/terrainVisualMap';
 
+import { GroundPatterns } from './GroundPatterns';
 import { renderBuildingBody } from './TerrainBuildingArt';
 import {
   BUILDING_VARIANT_COUNT,
@@ -48,6 +49,7 @@ const EXTRA_BUILDING_VARIANTS = Array.from(
 export function TerrainSymbolDefs(): React.ReactElement {
   return (
     <>
+      <GroundPatterns />
       {TERRAIN_VISUAL_KEYS.map((key) => (
         <symbol
           key={key}

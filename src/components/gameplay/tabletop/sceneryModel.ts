@@ -33,6 +33,11 @@ function buildingTheme(feature: ITerrainFeature): SceneryTheme {
   return 'heavyUrban';
 }
 
+/** Stacked effects such as smoke do not thin out the trees below. */
+export function canopyDensity(features: readonly ITerrainFeature[]): number {
+  return Math.max(0, ...features.map(foliageLevel));
+}
+
 function themeFor(terrain: IHexTerrain | undefined): SceneryTheme | null {
   if (!terrain) return null;
   const has = (type: TerrainType) =>
@@ -40,7 +45,7 @@ function themeFor(terrain: IHexTerrain | undefined): SceneryTheme | null {
   const building = has(TerrainType.Building);
   if (building) return buildingTheme(building);
   if (has(TerrainType.HeavyIndustrial)) return 'industrial';
-  const trees = Math.max(0, ...terrain.features.map(foliageLevel));
+  const trees = canopyDensity(terrain.features);
   if (trees > 0) return trees === 1 ? 'lightWoods' : 'heavyWoods';
   if (has(TerrainType.Rubble)) return 'rubble';
   if (has(TerrainType.Rough)) return 'rough';

@@ -63,6 +63,20 @@ function renderLayer(withTabletop: boolean) {
 }
 
 describe('BoardSurroundLayer on the tabletop camera', () => {
+  /** @spec docs/features/playing-a-battle.md */
+  it.each([true, false])(
+    'continues the ground wash below the distant shade with tabletop=%s',
+    (tabletop) => {
+      const { getByTestId } = renderLayer(tabletop);
+      const near = getByTestId('board-surround-near');
+      const shade = getByTestId('board-surround-shade');
+      expect(near.nextElementSibling?.getAttribute('fill')).toBe(
+        'url(#ground-wash)',
+      );
+      expect(near.nextElementSibling?.nextElementSibling).toBe(shade);
+    },
+  );
+
   it('drops the fixed border and glow for a quiet, inert landscape', () => {
     const { getByTestId, container } = renderLayer(true);
     const surround = getByTestId('board-surround');

@@ -3,7 +3,7 @@
  *
  * Renders the static terrain background for a single hex:
  * 1. Elevation shading
- * 2. Base terrain art
+ * 2. Shared ground colour, then base terrain art
  * 3. Feature textures (fields, sand, swamp, ...) and roads
  * 4. Secondary terrain art (woods, buildings, rubble)
  * 5. Elevation relief wash
@@ -27,6 +27,8 @@ import { shadingFor } from '@/utils/terrain/elevationShading';
 
 import { hexPath, hexToPixel } from '../HexMapDisplay/renderHelpers';
 import { tabletopDirectionForEdge } from '../tabletop/TabletopTile.model';
+import { surfaceKindFor } from '../tabletop/TabletopTile.surface';
+import { GroundTexture } from './GroundTexture';
 import {
   TerrainBaseLayer,
   TerrainContourLines,
@@ -65,7 +67,7 @@ export const TerrainArtLayer = React.memo(function TerrainArtLayer({
   const { x, y } = hexToPixel(hex);
   const elevation = terrain?.elevation ?? 0;
   const pathD = hexPath(x, y);
-  const firstFeature = terrain?.features[0];
+  const ground = surfaceKindFor(terrain?.features ?? []);
 
   const stack = React.useMemo(
     () => resolveBoardTerrainStack(terrain?.features),
@@ -107,10 +109,15 @@ export const TerrainArtLayer = React.memo(function TerrainArtLayer({
         x={x}
         y={y}
         stack={stack}
-        firstFeature={firstFeature}
+        fill={ground.fill}
         pathD={pathD}
       />
       <TerrainFeatureTextureLayer hex={hex} x={x} y={y} types={textureTypes} />
+      <GroundTexture
+        hex={hex}
+        terrainLookup={terrainLookup}
+        kind={ground.kind}
+      />
       {roadDirections && (
         <TerrainRoadNetwork
           hex={hex}

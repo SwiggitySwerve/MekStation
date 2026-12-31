@@ -19,14 +19,12 @@ import type { ITabletopProjection } from '../HexMapDisplay/tabletopProjection';
 
 import { hexPath, hexToPixel } from '../HexMapDisplay/renderHelpers';
 import { projectTabletopVertex } from '../HexMapDisplay/tabletopProjection';
+import { GroundTexture } from '../terrain/GroundTexture';
 import { roadLinkDirections } from '../terrain/TerrainCartography.model';
 import { TerrainRoadNetwork } from '../terrain/TerrainRoadNetwork';
 import { shadeTabletopColor } from './tabletopColor';
 import { TabletopScenery } from './TabletopScenery';
-import {
-  TABLETOP_TILE_CLIP_ID,
-  tabletopTexturePatternId,
-} from './TabletopTile.defs';
+import { TABLETOP_TILE_CLIP_ID } from './TabletopTile.defs';
 import {
   TABLETOP_PLINTH_DEPTH,
   buildTabletopWalls,
@@ -37,7 +35,6 @@ import {
   tabletopLitEdges,
   tabletopPolygonPath,
   tabletopRimEdges,
-  tabletopShoreEdges,
   tabletopWallDetailPath,
   type ITabletopWall,
   type TabletopProjectPoint,
@@ -67,7 +64,6 @@ const RIM_DARK = '#1d221f';
 const TOP_JOINT = '#46503f';
 const LIT_LIP = '#fbf5dc';
 const SHADE_LIP = '#26301f';
-const SHORE = '#dfece6';
 
 const floorCache = new WeakMap<
   ITabletopProjection,
@@ -249,7 +245,6 @@ export const TabletopTile = React.memo(function TabletopTile({
     contains,
   );
   const cast = tabletopCastShadow(hex, contact, rotationStep, lift);
-  const shore = surface.water ? tabletopShoreEdges(hex, terrainLookup) : [];
 
   return (
     <g
@@ -270,19 +265,13 @@ export const TabletopTile = React.memo(function TabletopTile({
         )}
       </g>
       <path d={HEX_D} fill={surface.fill} />
-      <path
-        d={HEX_D}
-        fill={`url(#${tabletopTexturePatternId(surface.texture, surface.variant)})`}
+      <GroundTexture
+        hex={hex}
+        terrainLookup={terrainLookup}
+        kind={surface.kind}
+        local
       />
       <g clipPath={CLIP} fill="none" strokeLinecap="round">
-        {surface.kind === 'deepWater' && (
-          <path
-            d={HEX_D}
-            transform="scale(0.68)"
-            fill="#20343c"
-            opacity={0.22}
-          />
-        )}
         {cast && (
           <path
             data-testid="tabletop-cast-shadow"
@@ -298,14 +287,6 @@ export const TabletopTile = React.memo(function TabletopTile({
             stroke="#141a16"
             strokeWidth={7}
             strokeOpacity={0.24}
-          />
-        )}
-        {shore.length > 0 && (
-          <path
-            d={tabletopEdgesPath(shore)}
-            stroke={SHORE}
-            strokeWidth={3}
-            opacity={0.42}
           />
         )}
         <path
