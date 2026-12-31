@@ -83,8 +83,8 @@ it('keeps room for a page status while there is none, so the menu stays put', ()
   const status = document.getElementById('page-status')!;
   expect(status).toBeEmptyDOMElement();
   expect(status).not.toHaveClass('empty:hidden');
-  // Two lines beside the narrow menu, one line where there is space.
-  expect(status).toHaveClass('md:w-28', 'xl:w-36', 'justify-end');
+  // Leave room for “Live with Host” beside the icon menu at 768 px.
+  expect(status).toHaveClass('md:w-32', 'lg:w-28', 'xl:w-36', 'justify-end');
   // Just above 1024 px the labeled menu needs some of that room back. It must
   // come out of the empty room, never out of the icons.
   expect(status).toHaveClass('min-w-0');

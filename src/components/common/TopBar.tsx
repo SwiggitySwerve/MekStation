@@ -205,7 +205,7 @@ const TopBar: React.FC = () => {
                 more lines instead. */}
             <div
               id="page-status"
-              className="flex min-w-0 justify-end md:w-28 xl:w-36"
+              className="flex min-w-0 justify-end md:w-32 lg:w-28 xl:w-36"
             />
             {/* Desktop/Tablet: Settings and GitHub */}
             <div className="hidden shrink-0 items-center gap-1 md:flex">
