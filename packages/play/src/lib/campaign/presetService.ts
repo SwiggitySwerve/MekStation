@@ -65,6 +65,7 @@ export function applyPreset(
     useAtBScenarios: true,
     reinforcementsArriveLater: true,
     weatherFitsPlanet: true,
+    planetMaps: true,
     planetAffectsRepairs: true,
     populationLimitsRecruits: true,
     enemyAirSupport: NEW_CAMPAIGN_AIR_SUPPORT,

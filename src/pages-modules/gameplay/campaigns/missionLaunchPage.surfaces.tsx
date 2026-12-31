@@ -30,7 +30,7 @@ import { generateUUID } from '@/utils/uuid';
 
 import { MissionReadinessPanel } from '../../../components/campaign/missionLaunchReadinessPanel';
 import { ArrivalNotes, arrivalSummary, chanceFacts } from './ArrivalNotes';
-import { battleFacts } from './missionContractDisplay';
+import { battleFacts, battleGround } from './missionContractDisplay';
 import { groundWords, MissionGroundControl } from './MissionGroundControl';
 import { MissionHiddenControl } from './MissionHiddenControl';
 import {
@@ -299,7 +299,9 @@ export function CoopMissionLaunchSurface({
   const { allChosen, canLaunch, noDeploy, tooManyDeploy } = readiness;
   const sessionId = getCoopMatchId(loadedCampaign.coopSession);
   const guest = loadedCampaign.coopSession.mode === 'guest';
-  const ownGround = titleWords(missionMap(battle).terrain);
+  const ownGround = battle
+    ? battleGround(battle)
+    : titleWords(missionMap(battle).terrain);
   const chosenGround = guest ? hostGround : ground && groundWords(ground);
   const groundText =
     chosenGround ??
