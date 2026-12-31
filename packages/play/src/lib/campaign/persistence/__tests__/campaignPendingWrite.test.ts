@@ -286,6 +286,24 @@ const source: IPendingWriteSource = {
 };
 
 describe('derivePendingWrite', () => {
+  it.each([null, 'second'])(
+    'keeps unread solo edits while the wizard resets for %s',
+    (campaignId) => {
+      const unread = { ...source, campaignId, dirty: false };
+      expect(derivePendingWrite(unread, flushed)).toBeUndefined();
+      expect(derivePendingWrite(unread, null)).toBeNull();
+      expect(
+        derivePendingWrite({ ...unread, liveIsCoop: true }, flushed),
+      ).toBeNull();
+      expect(
+        derivePendingWrite({ ...unread, legacyUnadopted: true }, flushed),
+      ).toBeNull();
+      expect(
+        derivePendingWrite({ ...unread, liveCampaignId: 'elsewhere' }, flushed),
+      ).toBeNull();
+    },
+  );
+
   it('writes {campaignId, baseVersion, editSeq} while dirty', () => {
     expect(derivePendingWrite(source, null)).toEqual(marker);
   });

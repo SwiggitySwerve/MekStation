@@ -168,7 +168,17 @@ export function derivePendingWrite(
   previous: IPendingWrite | null,
   sent: Pick<IPendingWrite, 'flush' | 'save'> = {},
 ): IPendingWrite | null | undefined {
-  if (!source.dirty) return null;
+  if (!source.dirty) {
+    // A wizard can reset the new page before it has read the stored campaign.
+    // Its clean state says nothing about edits owed by that earlier copy.
+    const unread =
+      !source.liveIsCoop &&
+      !source.legacyUnadopted &&
+      previous !== null &&
+      previous.campaignId === source.liveCampaignId &&
+      previous.campaignId !== source.campaignId;
+    return unread ? undefined : null;
+  }
   const campaignId = source.campaignId ?? source.liveCampaignId;
   if (
     campaignId === null ||

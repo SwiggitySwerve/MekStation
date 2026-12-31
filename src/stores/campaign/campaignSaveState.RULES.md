@@ -168,6 +168,8 @@ version, journal revision, or replay fence.
   `legacyUnadopted`; every other dispatch leaves a reloaded document's marker
   alone until `runLoad` decides it (`campaignPendingWrite.ts`). The two
   pending-write events are the only ways that decision reaches this reducer.
+  Starting another campaign before reading the stored one leaves that solo
+  copy's marker intact so its edits and roster can be put aside together.
 - **Reload after an earlier flush.** A document that cannot read the row can
   persist another edit while the marker still describes the first flush.
   The server's matching write proves the next base version. Only matching
