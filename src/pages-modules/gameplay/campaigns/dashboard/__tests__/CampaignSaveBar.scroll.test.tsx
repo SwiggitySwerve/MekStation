@@ -14,14 +14,14 @@ const mockRouter = {
 };
 jest.mock('next/router', () => ({ useRouter: () => mockRouter }));
 
-it('offers a way back to the current save only after scrolling past it', () => {
+it('offers a way back as soon as the save heading scrolls out, even with the rest of the card in view', () => {
   const original = globalThis.IntersectionObserver;
   let observe: ((bottom: number, visible: boolean) => void) | undefined;
   const disconnect = jest.fn();
   globalThis.IntersectionObserver = class {
     constructor(private send: IntersectionObserverCallback) {}
     observe(node: Element) {
-      if (!node.querySelector('#campaign-save-status')) return;
+      if (!node.matches('h2#campaign-save-status')) return;
       observe = (bottom, isIntersecting) =>
         act(() => {
           this.send(
@@ -60,6 +60,8 @@ it('offers a way back to the current save only after scrolling past it', () => {
     const header = within(screen.getByTestId('app-top-bar'));
     const link = () => header.queryByRole('link', { name: /Campaign save:/ });
     expect(link()).toBeNull();
+    const slot = document.getElementById('page-status')!;
+    expect(slot).not.toBeEmptyDOMElement();
     expect(observe).toBeDefined();
     observe!(1500, false);
     expect(link()).toBeNull();
@@ -69,6 +71,7 @@ it('offers a way back to the current save only after scrolling past it', () => {
     expect(link()).toHaveAccessibleName(
       'Campaign save: Saved. View save details.',
     );
+    expect(slot).toContainElement(link());
     const heading = screen.getByRole('heading', { name: 'Campaign Saved' });
     expect(link()).toHaveAttribute('href', '#' + heading.id);
     view.rerender(page(true));

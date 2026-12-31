@@ -20,27 +20,34 @@ const tones = {
   muted: ['border-edge-box', 'clock', 'text-text-theme-secondary'],
 } as const;
 
-/** Share the bar's state in the app header after the player scrolls past it. */
+/** A recovery card can be taller than the screen. Track the status itself. */
 function useSaveLink() {
-  const bar = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [above, setAbove] = useState(false);
   useEffect(() => {
     const target = document.getElementById('page-status');
-    if (!bar.current || !target || typeof IntersectionObserver === 'undefined')
+    if (
+      !heading.current ||
+      !target ||
+      typeof IntersectionObserver === 'undefined'
+    )
       return;
+    // Reserve the link's width even while hidden so scrolling cannot move the menu.
+    setSlot(target);
     const observer = new IntersectionObserver(
       ([entry]) => {
-        const above =
+        setAbove(
           !entry.isIntersecting &&
-          entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0);
-        setSlot(above ? target : null);
+            entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0),
+        );
       },
-      { root: bar.current.closest('main') },
+      { root: heading.current.closest('main') },
     );
-    observer.observe(bar.current);
+    observer.observe(heading.current);
     return () => observer.disconnect();
   }, []);
-  return { bar, slot };
+  return { heading, slot, above };
 }
 
 /** Status, evidence and action share the dashboard's three columns on desktop. */
@@ -60,7 +67,7 @@ export function CampaignSaveBar({
   children?: React.ReactNode;
 }): React.ReactElement {
   const [border, icon, color] = tones[status.variant];
-  const { bar, slot } = useSaveLink();
+  const { heading, slot, above } = useSaveLink();
   const label = title ?? status.label;
   const columns =
     layout === 'pair'
@@ -70,16 +77,16 @@ export function CampaignSaveBar({
         : 'grid-cols-1';
   return (
     <div
-      ref={bar}
       className={`grid min-w-0 items-start gap-3 border-t-2 pt-3 pb-4 text-sm min-[640px]:gap-x-8 min-[1200px]:gap-y-2 ${border} ${columns}`}
       data-testid={testId}
     >
       {slot &&
         createPortal(
           <a
-            href={`#${CAMPAIGN_SAVE_CARD_ID}`}
+            href={above ? `#${CAMPAIGN_SAVE_CARD_ID}` : undefined}
+            aria-hidden={!above}
             aria-label={saveDetailsLabel(label, status.unsentDetail)}
-            className="focus-visible:outline-accent rounded-control text-text-theme-primary hover:bg-surface-raised flex min-h-11 min-w-11 items-center justify-center gap-1.5 text-sm focus-visible:outline-2"
+            className={`focus-visible:outline-accent rounded-control text-text-theme-primary hover:bg-surface-raised flex min-h-11 min-w-11 items-center justify-center gap-2 text-sm focus-visible:outline-2 md:mr-2 ${above ? '' : 'invisible'}`}
           >
             <AppIcon name={icon} size="inline" className={color} />
             <span className="max-w-32 text-balance max-[380px]:sr-only">
@@ -96,6 +103,7 @@ export function CampaignSaveBar({
         }
       >
         <h2
+          ref={heading}
           id={CAMPAIGN_SAVE_CARD_ID}
           tabIndex={-1}
           className="text-text-theme-primary text-card flex items-center gap-2 font-semibold"
