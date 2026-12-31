@@ -101,9 +101,30 @@ async function storeAutoResolvedOutcome(
   return true;
 }
 
+type LaunchStep = 'link' | 'prepare' | 'complete' | 'activate';
+
+/**
+ * The order of a launch. A campaign's server accepts the rules before anything
+ * is stored; a battle of its own is stored first, so it can be recovered.
+ */
+function launchSteps(
+  mode: BattleMode,
+  linkage: IPreBattleLaunchLinkage | undefined,
+): LaunchStep[] {
+  return [
+    ...(linkage?.campaignId
+      ? (['link', 'prepare'] as const)
+      : (['prepare', 'link'] as const)),
+    ...(mode === 'auto' ? (['complete'] as const) : []),
+    'activate',
+  ];
+}
+
 /**
  * Keep the launch and advance only after each acknowledgement. This lets a
  * retry finish the original match, even if the next campaign's rules changed.
+ * A failed step is the next one tried, a finished step never runs again, and
+ * only opening the page repeats. A call during another joins it.
  */
 export function createBattleLaunchCommit(
   session: IGameSession,
@@ -116,16 +137,9 @@ export function createBattleLaunchCommit(
   activate: (outcomePublished: boolean) => void,
   navigate: () => Promise<void>,
 ): () => Promise<void> {
-  let linked = false;
-  let prepared = false;
-  let completed = false;
-  let activated = false;
-  return async () => {
-    if (!linked && linkage?.campaignId) {
-      await linkEncounterSession(session, { restart: true });
-      linked = true;
-    }
-    if (!prepared) {
+  const run: Record<LaunchStep, () => Promise<void>> = {
+    link: () => linkEncounterSession(session, { restart: true }),
+    prepare: async () => {
       await persistInteractiveLaunchRecoveryLog(
         session,
         undefined,
@@ -137,22 +151,24 @@ export function createBattleLaunchCommit(
       // A settled battle is saved whole in a moment, on the server if need be.
       if (mode === 'auto') writeIfRoom(record);
       else record();
-      prepared = true;
-    }
-    if (!linked) {
-      await linkEncounterSession(session, { restart: true });
-      linked = true;
-    }
-    if (!activated) {
-      if (mode === 'auto' && !completed) {
-        await completeEncounterSession(session);
-        completed = true;
-      }
+    },
+    complete: () => completeEncounterSession(session),
+    activate: async () =>
       activate(
         mode === 'auto' && (await storeAutoResolvedOutcome(session, linkage)),
-      );
-      activated = true;
+      ),
+  };
+  const remaining = launchSteps(mode, linkage);
+  const advance = async () => {
+    for (let step = remaining[0]; step; step = remaining[0]) {
+      await run[step]();
+      remaining.shift();
     }
     await navigate();
   };
+  let running: Promise<void> | null = null;
+  return () =>
+    (running ??= advance().finally(() => {
+      running = null;
+    }));
 }
