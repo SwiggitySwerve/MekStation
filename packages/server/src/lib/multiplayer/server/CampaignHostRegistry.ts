@@ -369,8 +369,16 @@ interface IOpenOptions {
   readonly prepare?: () => Promise<(() => void) | undefined>;
 }
 
+interface IRoomEnd {
+  users: number;
+  writes: number;
+  ended: boolean;
+}
+
 export class CampaignHostRegistry {
   private readonly endingIdle = new Set<string>();
+  /** Only rooms with an attachment or an end in flight. */
+  private readonly roomEnds = new Map<string, IRoomEnd>();
   /** Campaigns a new session is being created for; see `reserveStart`. */
   private readonly starting = new Set<string>();
   private readonly entries = new Map<string, CampaignHostRegistryEntry>();
@@ -797,14 +805,54 @@ export class CampaignHostRegistry {
     return opened;
   };
 
-  /** Write that a session is over, so that nothing opens it again. */
-  markEnded = async (matchId: string): Promise<void> => {
-    await this.matches().updateMatchMeta(matchId, {
-      status: 'completed',
-      roomCode: null,
-      coopSessionEndedAt: new Date().toISOString(),
-    });
+  /** Share an end only with overlapping writes. Later saves read the store. */
+  private trackRoomEnd = async <T>(
+    matchId: string,
+    work: (end: IRoomEnd) => Promise<T>,
+  ): Promise<T> => {
+    const end = this.roomEnds.get(matchId) ?? {
+      users: 0,
+      writes: 0,
+      ended: false,
+    };
+    this.roomEnds.set(matchId, end);
+    end.users += 1;
+    try {
+      return await work(end);
+    } finally {
+      end.users -= 1;
+      if (!end.users) this.roomEnds.delete(matchId);
+    }
   };
+
+  /** Write that a session is over before any later save can attach it. */
+  markEnded = (matchId: string): Promise<void> =>
+    this.trackRoomEnd(matchId, async (end) => {
+      end.writes += 1;
+      try {
+        await this.matches().updateMatchMeta(matchId, {
+          status: 'completed',
+          roomCode: null,
+          coopSessionEndedAt: new Date().toISOString(),
+        });
+        end.ended = true;
+      } finally {
+        end.writes -= 1;
+      }
+    });
+
+  /**
+   * A session without an open host can end while the save waits for the
+   * stored answer. Check both again, synchronously, at the write boundary.
+   */
+  withRoomAttachment = <T>(
+    matchId: string,
+    save: (ended: () => boolean) => Promise<T>,
+  ): Promise<T> =>
+    this.trackRoomEnd(matchId, async (end) => {
+      const stored = await this.hasEnded(matchId);
+      return save(() => stored || end.ended || end.writes > 0);
+    });
 
   /**
    * End a co-op campaign session for good, as its host asked. The match

@@ -22,6 +22,11 @@ counts as usual. An ended room never settles it later.
 After a failed attachment, ask the server to close the room only if it is
 unused. The server checks connections, pending joins, guests, battles and
 the saved campaign before closing. An explicit End is a separate request.
+Check the stored end marker before attaching a room, including on the
+first save. If the room ends or its end is being written while the save
+waits, refuse the attachment at the write. A stale save still gets a
+conflict. A campaign that already names that room may keep it until the
+host removes it.
 
 For a new room with durable storage, save `coopOpensWithSeat` on the match.
 Check the roster and the opening record before granting any rights. Bind the

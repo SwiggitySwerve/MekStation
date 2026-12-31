@@ -11,7 +11,8 @@
  *          from the verified bearer - its principal is the entry's
  *          `hostPlayerId` - and never from the envelope's co-op session, which
  *          any client can write. Every refusal writes nothing and tells the
- *          live host nothing.
+ *          live host nothing. A save cannot put a co-op room on the campaign
+ *          that has ended.
  * PATCH  — `{ spend: ids, instanceId, rootForceId }`: whether any of these writes
  *          is stored. If none is, the ids are spent, and a copy of such a save
  *          that is still on its way is refused. Changes no campaign. Taken from
@@ -121,6 +122,7 @@ import {
   CAMPAIGN_DAMAGED_HEADER,
   type CampaignDamage,
 } from '@/types/campaign/CampaignRepair';
+import { getCoopMatchId } from '@/types/campaign/CoopSession';
 
 /**
  * The typed stale-write refusal (umbrella 8.3/8.4). Carries the server's
@@ -219,10 +221,14 @@ const REFIT_ALREADY_OPEN = 'REFIT_ALREADY_OPEN';
 /** Why a save whose money does not follow from the stored record is refused. */
 const MONEY_MISMATCH = 'MONEY_MISMATCH';
 
+/** Why a save that puts an ended co-op room on the campaign is refused. */
+const COOP_SESSION_ENDED = 'COOP_SESSION_ENDED';
+
 type TradeRefusalCause =
   | { code: typeof PART_NOT_ALLOWED; reason: 'part-not-allowed' }
   | { code: typeof REFIT_ALREADY_OPEN; reason: 'refit-already-open' }
   | { code: typeof MONEY_MISMATCH; reason: 'money-mismatch' }
+  | { code: typeof COOP_SESSION_ENDED; reason: 'coop-session-ended' }
   | { code: 'CAMPAIGN_NOT_CONVERGED' | 'SYSTEM_CLOSED'; reason: string };
 
 type TradeRefusal = { error: string; kind: 'refused' } & TradeRefusalCause;
@@ -742,6 +748,7 @@ async function answer(
       let lateDayRefusal: ILiveDayRefusal | undefined;
       const sessionChanged = new Error('live-session-changed');
       const campaignDeleted = new Error('campaign-deleted');
+      const roomEnded = new Error('coop-session-ended');
       try {
         // Journal-native: checkpoint; a create under journal authority:
         // genesis, unless it finds a log; both with the row in the writer's one transaction.
@@ -771,7 +778,7 @@ async function answer(
           if (saved.kind === 'ok') alongside(db, saved.record);
           return saved;
         }).immediate;
-        const save = async () => {
+        const writeRecord = async (ended?: () => boolean) => {
           // The players the day waited for can have fallen behind in the queue.
           lateDayRefusal = await dayRefusal(true);
           if (lateDayRefusal) throw new Error('live-day-refused');
@@ -789,6 +796,7 @@ async function answer(
             readCampaign(id).kind === 'not_found'
           )
             throw campaignDeleted;
+          if (ended?.()) throw roomEnded;
           // The campaign can have got its shared log since the check above.
           const marker = readCampaignMigrationMarker(id);
           const through =
@@ -817,9 +825,20 @@ async function answer(
                 );
           // A live host plays on from the log it opened on, so its own save is
           // stored beside that log.
-          return saved.kind === 'unsettled-log' && live !== null
-            ? saveWithTraining()
-            : saved;
+          if (saved.kind !== 'unsettled-log' || live === null) return saved;
+          if (ended?.()) throw roomEnded;
+          return saveWithTraining();
+        };
+        const save = () => {
+          // A delayed save must not attach a room the page has since closed.
+          // A stale save still gets a conflict and an existing link may stay.
+          const room = getCoopMatchId(body.envelope.body.coopSession);
+          const attaching = base
+            ? room !== getCoopMatchId(base.coopSession)
+            : stored.kind === 'not_found' && body.baseVersion === 0;
+          return room && attaching
+            ? getCampaignHostRegistry().withRoomAttachment(room, writeRecord)
+            : writeRecord();
         };
         // Without a shared log the save cannot carry what a battle brings.
         if (purpose === null && base)
@@ -896,6 +915,13 @@ async function answer(
         }
         if (error === sessionChanged) {
           refuseChangedSession();
+          return;
+        }
+        if (error === roomEnded) {
+          refuse('This co-op session has ended.', {
+            code: COOP_SESSION_ENDED,
+            reason: 'coop-session-ended',
+          });
           return;
         }
         if (error === campaignDeleted) {
