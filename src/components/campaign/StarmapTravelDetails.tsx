@@ -6,6 +6,7 @@ import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
 
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { Button, Notice } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { plural } from '@/utils/formatting/plural';
 
@@ -228,6 +229,12 @@ export function StarmapLensDetails({
           variant="secondary"
           className="sm:hidden"
           aria-expanded={isPlanetOpen}
+          rightIcon={
+            <AppIcon
+              name={isPlanetOpen ? 'chevron-up' : 'chevron-down'}
+              size="inline"
+            />
+          }
           onClick={() => setIsPlanetOpen((open) => !open)}
         >
           Planet

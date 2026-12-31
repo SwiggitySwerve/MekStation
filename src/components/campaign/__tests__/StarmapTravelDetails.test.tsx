@@ -195,7 +195,11 @@ it('folds the planet away on a phone until asked', () => {
   expect(toggle).toHaveClass('sm:hidden');
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
   expect(facts).toHaveClass('max-sm:hidden');
+  const arrow = () => toggle.querySelector('svg')?.innerHTML;
+  const closed = arrow();
+  expect(closed).toBeTruthy();
   fireEvent.click(toggle);
+  expect(arrow()).not.toBe(closed);
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
   expect(facts).not.toHaveClass('max-sm:hidden');
 });

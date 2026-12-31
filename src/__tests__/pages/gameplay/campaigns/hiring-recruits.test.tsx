@@ -169,7 +169,8 @@ it('hides the empty market of an opened one under the failed map', async () => {
 });
 
 it.each([
-  ['aalzorg', 'New recruits are rare here.'],
+  ['aalzorg', MORE],
+  ['alamagordo', 'New recruits are rare here.'],
   ['brim', 'New recruits arrive as days pass.'],
 ])('words the empty market on %s', async (currentSystemId, text) => {
   await open(campaignOf({ currentSystemId }, true, []));
@@ -179,6 +180,17 @@ it.each([
 it('keeps the line off the first group', async () => {
   await open(campaignOf({ currentSystemId: 'galatea' }));
   expect(screen.getByTestId('recruit-origin')).toHaveClass('mb-3', 'pb-2');
+});
+
+it('says nothing about applicants while hiring is off', async () => {
+  const campaign = campaignOf({ currentSystemId: 'galatea' }, true, []);
+  const options = {
+    ...(campaign.options as object),
+    personnelMarketStyle: PersonnelMarketStyle.DISABLED,
+  };
+  await open({ ...campaign, options } as typeof campaign);
+  expect(screen.getByText('Hiring Is Off')).toBeInTheDocument();
+  expect(originText()).toBeNull();
 });
 
 it('says nothing with the option off', async () => {

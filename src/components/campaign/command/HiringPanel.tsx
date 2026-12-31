@@ -208,7 +208,9 @@ export function HiringPanel({
             {isTravelling
               ? 'New recruits arrive once the company lands.'
               : isRare
-                ? 'New recruits are rare here.'
+                ? isUninhabited
+                  ? 'Travel to a bigger world to find more.'
+                  : 'New recruits are rare here.'
                 : 'New recruits arrive as days pass.'}
             <HostOnly>
               {isTravelling
