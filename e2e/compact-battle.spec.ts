@@ -4686,10 +4686,8 @@ test('Help owns touches and keys while a route is open, then restores the opener
 });
 
 /** Use the board's ground plane, ignoring the elevation of individual cells.
- * On a flat-top grid (0,-1) is due north and (2,-1) is due east.
- * What a key chooses depends only on the quarter the compass stands on, so
- * `keyed` skips the keys on a quarter that has had them. */
-async function expectWithdrawalPad(page: Page, keyed = new Set<number>()) {
+ * On a flat-top grid (0,-1) is due north and (2,-1) is due east. */
+async function expectWithdrawalPad(page: Page) {
   const picker = page.getByTestId('withdraw-edge-picker');
   await expect(picker.getByRole('radio')).toHaveCount(4);
   await expect(picker.locator('svg')).toHaveCount(0);
@@ -4798,8 +4796,6 @@ async function expectWithdrawalPad(page: Page, keyed = new Set<number>()) {
     return misses;
   });
   expect(misses).toEqual([]);
-  if (keyed.has(north)) return;
-  keyed.add(north);
 
   const tabStop = picker.locator('[role="radio"][tabindex="0"]');
   await expect(tabStop).toHaveCount(1);
@@ -4900,7 +4896,6 @@ for (const sizes of [
     const note = page.getByTestId('withdraw-irreversible-note');
     // Both layouts open the same menu. Reads with no action between them share
     // one wait, as every question waits for the drawn map.
-    const keyed = new Set<number>();
     for (const [width, height] of sizes) {
       const step = await settleView(width, height);
       const viewBox = (await camera.getAttribute('viewBox'))!;
@@ -5008,7 +5003,7 @@ for (const sizes of [
       ]);
       await page.keyboard.press('Tab');
       await expect(pad.getByRole('radio', { name: 'North' })).toBeFocused();
-      await expectWithdrawalPad(page, keyed);
+      await expectWithdrawalPad(page);
       for (const name of ['North', 'South', 'West', 'East']) {
         const edge = name.toLowerCase();
         const option = page.getByTestId('withdraw-edge-' + edge);
@@ -5120,7 +5115,6 @@ for (const sizes of [
           expect(question).toBeVisible(),
           expect(page.getByTestId('withdraw-edge-east')).toBeChecked(),
         ]);
-        // Press the keys again: the pad turned while it was open.
         await expectWithdrawalPad(page);
       }
       await menu.tap();
