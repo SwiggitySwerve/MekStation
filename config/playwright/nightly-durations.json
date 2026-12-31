@@ -788,6 +788,8 @@
     "[chromium] › replay-player.spec.ts › Replay timeline of a long battle › every tap, click and drag moves the replay there, with the key moments beside it, at 844x390": 4100,
     "[chromium] › replay-player.spec.ts › Replay timeline scrub input › touch drag captures past the bar, releases and repeats; focused keys step once and jump with Home/End": 2461,
     "[chromium] › replay-player.spec.ts › Timeline Export Functionality › downloads a seeded timeline export as JSON": 1998,
+    "[chromium] › sandbox.spec.ts › fights the chosen units, resets and goes back to the setup": 3000,
+    "[chromium] › sandbox.spec.ts › keeps a finished battle on its page and lists none in Games": 1500,
     "[chromium] › saved-custom-combat-launch.spec.ts › server-saved custom unit launches through production combat to a durable post-battle roster @customizer @campaign @encounter @combat": 4185,
     "[chromium] › saved-custom-combat.spec.ts › server-saved construction reaches campaign persistence with distinct identities @customizer @campaign": 1475,
     "[chromium] › saved-family-quick-game.spec.ts › a lone published platoon reaches a result with a replay @game": 2610,

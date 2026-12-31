@@ -83,6 +83,18 @@ const routeProofs: readonly RouteProof[] = [
     ],
   },
   {
+    path: '/gameplay/sandbox',
+    label: 'sandbox',
+    heading: 'Sandbox',
+    affordances: [
+      { label: 'sandbox fight button', role: 'button', name: /^Fight$/ },
+    ],
+    // The unit lists ask for miniature pictures, which only a fetched pack has.
+    allowedConsoleErrors: [
+      'Failed to load resource: the server responded with a status of 404 (Not Found)',
+    ],
+  },
+  {
     path: '/gameplay/pilots',
     label: 'pilot roster',
     pageTitle: 'Pilot Roster',

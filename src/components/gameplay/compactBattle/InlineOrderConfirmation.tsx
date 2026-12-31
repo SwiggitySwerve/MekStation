@@ -15,6 +15,10 @@ interface IInlineOrderConfirmationProps {
   readonly harmless?: boolean;
   readonly dangerConfirm?: boolean;
   readonly disabled?: boolean;
+  /** The order is being carried out: neither answer can be given. */
+  readonly busy?: boolean;
+  /** While asked, the menu shows nothing but this question. */
+  readonly takesOver?: boolean;
   readonly testId?: string;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
@@ -29,6 +33,8 @@ export function InlineOrderConfirmation({
   harmless = false,
   dangerConfirm,
   disabled,
+  busy,
+  takesOver,
   testId,
   onConfirm,
   onCancel,
@@ -50,6 +56,7 @@ export function InlineOrderConfirmation({
       id={id}
       role="group"
       data-order-confirmation
+      data-takes-over={takesOver || undefined}
       aria-labelledby={heading}
       aria-describedby={children ? description : undefined}
       className="flex w-full min-w-0 flex-wrap items-center gap-1 px-2 text-sm"
@@ -68,7 +75,10 @@ export function InlineOrderConfirmation({
           onDismiss();
       }}
     >
-      <div data-testid={testId && testId + '-confirm-text'}>
+      <div
+        className={takesOver ? 'basis-full' : undefined}
+        data-testid={testId && testId + '-confirm-text'}
+      >
         <strong id={heading}>{title}</strong>{' '}
         {children && (
           <div className="mt-1" id={description}>
@@ -82,12 +92,13 @@ export function InlineOrderConfirmation({
           ref={cancel}
           icon="close"
           label="Cancel"
+          disabled={busy}
           data-testid={testId && testId + '-cancel'}
           onClick={onCancel}
         />
         <BattleAction
           data-match-action
-          disabled={disabled}
+          disabled={disabled || busy}
           icon="check"
           label={confirmLabel}
           data-danger-confirm={dangerConfirm || undefined}

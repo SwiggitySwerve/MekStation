@@ -14,6 +14,7 @@ const AREAS = {
   compare: ['#7c3aed', 'compare'],
   onboarding: ['#0284c7', 'help'],
   quick: ['#d97706', 'quick'],
+  sandbox: ['#65a30d', 'terrain'],
   guidedBattle: ['#0d9488', 'play'],
   miniatures: ['#7c3aed', 'mech'],
   pilots: ['#0284c7', 'pilot'],
