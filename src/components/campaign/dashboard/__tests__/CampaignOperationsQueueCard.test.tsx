@@ -58,8 +58,40 @@ const ATTENTION_SUMMARY: ICampaignOperationsSummary = {
 };
 
 describe('OperationsQueueCard', () => {
+  const CHOOSE_CONTRACT = {
+    id: 'choose-contract',
+    title: 'Choose a Contract',
+    priority: 'ready',
+    detail: 'A contract brings battles and pay.',
+    href: '/gameplay/campaigns/campaign-1/contract-market',
+    ctaLabel: 'Browse Contracts',
+  } as const;
+
+  it('tells a guest once that the host chooses, beside a link to read the offers', () => {
+    render(
+      <OperationsQueueCard
+        readOnly
+        waitsForHost
+        summary={{
+          unresolvedCount: 0,
+          statusLabel: 'No blockers',
+          items: [CHOOSE_CONTRACT],
+        }}
+      />,
+    );
+    const row = screen.getByTestId('operations-queue-item-choose-contract');
+    expect(row.textContent).toBe(
+      'Waiting for the host to choose a contract.Browse Contracts',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Browse Contracts' }),
+    ).toHaveAttribute('href', CHOOSE_CONTRACT.href);
+    // Yellow is the next step, and a guest has none here.
+    expect(row.innerHTML).not.toMatch(/amber|accent\/|warning/);
+  });
+
   /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
-  it('marks browsing read only and keeps the ledger without repeating a banner result', () => {
+  it('marks a damaged campaign view only, without waiting for a host', () => {
     render(
       <OperationsQueueCard
         readOnly
@@ -67,22 +99,18 @@ describe('OperationsQueueCard', () => {
         summary={{
           ...ATTENTION_SUMMARY,
           unresolvedCount: 1,
-          items: [
-            ATTENTION_SUMMARY.items[0],
-            {
-              id: 'choose-contract',
-              title: 'Choose a Contract',
-              priority: 'ready',
-              detail: 'A contract brings battles and pay.',
-            },
-          ],
+          items: [ATTENTION_SUMMARY.items[0], CHOOSE_CONTRACT],
         }}
       />,
     );
     expect(screen.queryByText('Ready')).toBeNull();
-    expect(
-      screen.getByRole('heading', { name: /View Contracts.*View Only/i }),
-    ).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Contracts' })).toBeVisible();
+    const state = screen.getByTestId(
+      'operations-queue-priority-choose-contract',
+    );
+    expect(state).toHaveTextContent('View Only');
+    expect(state).not.toHaveClass('text-amber-300');
+    expect(screen.queryByText(/host/i)).toBeNull();
     expect(screen.queryByText('Choose a Contract')).toBeNull();
     expect(screen.queryByText('Battle Outcome Waiting')).toBeNull();
     expect(screen.queryByText('Critical')).toBeNull();

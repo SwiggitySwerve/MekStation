@@ -1,4 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+
+import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 
 import { ActivityLogCard } from '../CampaignDashboardActivityCards';
 import { FinancesCard } from '../CampaignDashboardSummaryCards';
@@ -31,21 +33,99 @@ function showLog(): void {
   );
 }
 
-it('keeps the kinds of activity in one row that scrolls sideways', () => {
+/** jsdom has no layout: how wide the row is, what it holds, how far it is moved. */
+function layOutRow(clientWidth: number, scrollWidth: number): void {
+  jest
+    .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+    .mockReturnValue(clientWidth);
+  jest
+    .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+    .mockReturnValue(scrollWidth);
+}
+
+afterEach(() => jest.restoreAllMocks());
+
+it('keeps every kind of activity in one row that scrolls sideways', () => {
   showLog();
-  const row = screen.getByRole('tablist');
+  const row = screen.getByRole('tablist', { name: 'Kind of Activity' });
   expect(row).toHaveClass('overflow-x-auto');
   expect(row).not.toHaveClass('flex-wrap');
   const tabs = screen.getAllByRole('tab');
-  expect(tabs).toHaveLength(7);
+  expect(tabs.map((tab) => tab.textContent)).toEqual([
+    'Battle',
+    'Personnel',
+    'Medical',
+    'Finances',
+    'Acquisitions',
+    'Technical',
+    'Travel',
+  ]);
   // A chosen tab keeps its height, so its word stays level with the others.
   for (const tab of tabs)
-    expect(tab).toHaveClass('shrink-0', 'border-b-2', 'rounded-none');
+    expect(tab).toHaveClass(
+      'shrink-0',
+      'border-b-2',
+      'rounded-none',
+      'text-sm',
+      ...CONTROL_HEIGHT.split(' '),
+    );
 
   fireEvent.click(screen.getByRole('tab', { name: 'Personnel' }));
-  expect(screen.getByTestId('activity-log-entry-hire-1')).toHaveTextContent(
-    'Ari Chen for 5,000',
-  );
+  expect(
+    within(screen.getByRole('tabpanel', { name: 'Personnel' })).getByTestId(
+      'activity-log-entry-hire-1',
+    ),
+  ).toHaveTextContent('Ari Chen for 5,000');
+});
+
+it('fades only the edge of the row behind which more kinds wait', () => {
+  layOutRow(324, 500);
+  showLog();
+  const row = screen.getByRole('tablist');
+  const faded = () =>
+    ['mask-l-from-[calc(100%-3rem)]', 'mask-r-from-[calc(100%-3rem)]'].filter(
+      (name) => row.classList.contains(name),
+    );
+  expect(faded()).toEqual(['mask-r-from-[calc(100%-3rem)]']);
+
+  row.scrollLeft = 90;
+  fireEvent.scroll(row);
+  expect(faded()).toEqual([
+    'mask-l-from-[calc(100%-3rem)]',
+    'mask-r-from-[calc(100%-3rem)]',
+  ]);
+
+  row.scrollLeft = 176;
+  fireEvent.scroll(row);
+  expect(faded()).toEqual(['mask-l-from-[calc(100%-3rem)]']);
+});
+
+it('fades nothing where every kind fits', () => {
+  layOutRow(686, 686);
+  showLog();
+  expect(screen.getByRole('tablist').className).not.toContain('mask-');
+});
+
+it('moves through the kinds with the arrow keys and never scrolls the page by itself', () => {
+  const reveal = jest.fn();
+  Element.prototype.scrollIntoView = reveal;
+  try {
+    showLog();
+    // The card stands below the fold, so showing it must not move the page.
+    expect(reveal).not.toHaveBeenCalled();
+    const battle = screen.getByRole('tab', { name: 'Battle' });
+    battle.focus();
+    fireEvent.keyDown(battle, { key: 'ArrowRight' });
+    const personnel = screen.getByRole('tab', { name: 'Personnel' });
+    expect(personnel).toHaveFocus();
+    expect(personnel).toHaveAttribute('aria-selected', 'true');
+    expect(battle).toHaveAttribute('tabindex', '-1');
+    expect(reveal.mock.contexts).toEqual([personnel]);
+    fireEvent.keyDown(personnel, { key: 'End' });
+    expect(screen.getByRole('tab', { name: 'Travel' })).toHaveFocus();
+  } finally {
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  }
 });
 
 it('draws the link to the whole log like the link to the ledger', () => {

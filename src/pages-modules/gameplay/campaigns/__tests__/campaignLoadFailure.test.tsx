@@ -104,12 +104,17 @@ describe.each([
     expect(reads).toBe(2);
     expect(screen.queryByText('Could Not Load the Campaign')).toBeNull();
     expect(screen.queryByText('Campaign Not Found')).toBeNull();
-    // The dashboard's cards stand in one column up to the same width.
-    expect(
-      screen
-        .getByRole('status', { name: 'Loading' })
-        .classList.contains('lg:grid-cols-2'),
-    ).toBe(Page === CampaignDashboardPage);
+    if (Page === CampaignDashboardPage) {
+      expect(screen.getByTestId('command-loading')).toHaveTextContent(
+        'Loading campaign...',
+      );
+      expect(screen.getByRole('status')).toBeVisible();
+      expect(
+        screen.getByRole('link', { name: 'Back to Campaigns' }),
+      ).toHaveAttribute('href', '/gameplay/campaigns');
+    } else {
+      expect(screen.getByRole('status', { name: 'Loading' })).toBeVisible();
+    }
   });
 
   it('says in plain words that no usable answer came, and keeps the browser error in the details', async () => {
@@ -124,9 +129,9 @@ describe.each([
       level: 1,
       name: 'Could Not Load the Campaign',
     });
-    const alert = screen.getByRole('alert');
+    const alert = screen.getByRole('status');
     expect(alert).toHaveTextContent(
-      /^The server gave no usable answer\. Trying again every few seconds\.Try Again$/,
+      /^Couldn’t read the save from the server\. Trying again every few seconds\.Try Again$/,
     );
     const order = [
       back,
@@ -270,6 +275,7 @@ describe.each([
     expect(
       screen.getByText(/MekStation answered with error 422/),
     ).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('422');
     expect(screen.queryByText(/Trying again/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try Again' })).toBeNull();
     await settle(20_000);
@@ -281,7 +287,7 @@ describe.each([
     render(<Page />);
     await settle();
 
-    expect(screen.getByRole('alert')).toHaveTextContent(
+    expect(screen.getByRole('status')).toHaveTextContent(
       `MekStation answered with error ${status}. Trying again every few seconds.`,
     );
     expect(screen.queryByText('Error Details')).toBeNull();

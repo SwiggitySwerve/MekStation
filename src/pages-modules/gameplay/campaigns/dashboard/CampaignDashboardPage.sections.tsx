@@ -171,13 +171,17 @@ export function CampaignAccessRow({
   coopSession,
   hostsSession,
   readOnly,
+  children,
 }: {
   readonly campaignId: string;
   readonly coopSession?: ICoopSession;
   readonly hostsSession: boolean;
   readonly readOnly: boolean;
+  /** Keep the connection above missions, and the solo invitation below the roster. */
+  readonly children?: React.ReactNode;
 }): React.ReactElement | null {
   const headingId = useId();
+  if (children && !coopSession) return <>{children}</>;
   if (!coopSession && readOnly) return null;
   const notice = coopSession && getModeNotice('coop');
   const row = (
@@ -185,29 +189,7 @@ export function CampaignAccessRow({
       <h2 id={headingId} className="text-text-theme-primary text-card">
         Shared Access
       </h2>
-      {coopSession ? (
-        <p
-          className={`${dashboardRowValue} flex items-start gap-2 text-pretty sm:col-end-4`}
-        >
-          {notice && (
-            <AppIcon
-              name="warning"
-              size="inline"
-              className="text-accent mt-1"
-            />
-          )}
-          <span>
-            <strong className="text-text-theme-primary">
-              Co-op session active.
-            </strong>{' '}
-            {notice && (
-              <span id={campaignAvailabilitySentenceId(campaignId)}>
-                {notice.sentence}
-              </span>
-            )}
-          </span>
-        </p>
-      ) : (
+      {!coopSession && (
         <>
           <p className={dashboardRowValue}>Local network or this computer</p>
           <div className={dashboardRowAction}>
@@ -229,6 +211,27 @@ export function CampaignAccessRow({
         >
           {row}
         </CampaignSharePanelConnected>
+      )}
+      {children}
+      {notice && (
+        <div className="border-edge-box mb-6 flex items-start gap-2 border-l-2 pl-3 text-sm">
+          <AppIcon
+            name="warning"
+            size="inline"
+            className="text-accent mt-0.5 shrink-0"
+          />
+          <div>
+            <h3 className="text-text-theme-primary font-semibold">
+              Co-op Preview Limits
+            </h3>
+            <p
+              id={campaignAvailabilitySentenceId(campaignId)}
+              className="text-text-theme-secondary max-w-prose text-pretty"
+            >
+              {notice.sentence}
+            </p>
+          </div>
+        </div>
       )}
     </section>
   );
@@ -263,7 +266,7 @@ export function CampaignOperationsCard({
         Missions
       </h2>
       <div className={`${dashboardRowValue} ${dashboardRowFigures}`}>
-        <p className="flex items-center gap-x-1 min-[640px]:flex-col min-[640px]:items-start min-[1200px]:flex-row min-[1200px]:items-center">
+        <p className="flex items-baseline gap-x-1 whitespace-nowrap">
           <span className="text-text-theme-primary text-card">
             {finishedCount}
           </span>{' '}

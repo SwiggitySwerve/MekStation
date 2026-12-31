@@ -22,7 +22,7 @@ import { useCoopBattles } from '@/components/campaign/coop/useCoopBattles';
 import { CampaignDashboard } from '@/components/campaign/dashboard/CampaignDashboard';
 import { ForceCounts } from '@/components/campaign/dashboard/CampaignDashboardCards';
 import { DayReportPanel } from '@/components/campaign/DayReportPanel';
-import { Button, Notice, PageLayout } from '@/components/ui';
+import { Button, LoadingState, Notice, PageLayout } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
@@ -49,10 +49,7 @@ import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssigne
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
 import { buildEncounterPreBattleHref } from '@/lib/encounters/encounterRouteIdentity';
 import { CampaignLoadFailurePage } from '@/pages-modules/gameplay/campaigns/CampaignLoadFailure';
-import {
-  CampaignLoadingState,
-  useCampaignRouteLoader,
-} from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { useCampaignRouteLoader } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { syncLaunchedMission } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import { generateId } from '@/stores/campaign/campaignRosterStore.helpers';
@@ -400,11 +397,17 @@ export default function CampaignDashboardPage(): React.ReactElement {
 
   if (!isClient || routeLoader.isLoadingCampaign) {
     return (
-      <CampaignLoadingState
+      <PageLayout
         title="Campaign"
-        subtitle="Loading campaign..."
-        columns="lg:grid-cols-2"
-      />
+        backLink="/gameplay/campaigns"
+        backLabel="Back to Campaigns"
+      >
+        <LoadingState
+          inline
+          message="Loading campaign..."
+          data-testid="command-loading"
+        />
+      </PageLayout>
     );
   }
 
@@ -424,14 +427,12 @@ export default function CampaignDashboardPage(): React.ReactElement {
     );
   }
 
-  const sharePanel = (
-    <CampaignAccessRow
-      campaignId={campaign.id}
-      coopSession={campaign.coopSession}
-      hostsSession={hostsSession}
-      readOnly={readOnly}
-    />
-  );
+  const access = {
+    campaignId: campaign.id,
+    coopSession: campaign.coopSession,
+    hostsSession,
+    readOnly,
+  };
 
   // Keep the actions on the same side when a long title wraps the date row.
   const guest = campaign.coopSession?.mode === 'guest';
@@ -462,7 +463,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
   return (
     <PageLayout
       title={campaign.name}
-      backLink={readOnly || repair ? '/gameplay/campaigns' : undefined}
+      backLink="/gameplay/campaigns"
       backLabel="Back to Campaigns"
       subtitle={`Faction: ${factionName(campaign.factionId)}`}
       headerContent={
@@ -515,42 +516,33 @@ export default function CampaignDashboardPage(): React.ReactElement {
           onResynced={() => setResyncs((count) => count + 1)}
         />
       </HostOnly>
-      {campaign.coopSession && sharePanel}
+      <CampaignAccessRow {...access}>
+        {battles
+          .filter(({ state }) => state === 'fighting')
+          .map((battle) => (
+            <CoopBattleNotice
+              key={battle.matchId}
+              campaignId={campaign.id}
+              sessionId={getCoopMatchId(campaign.coopSession)}
+              battle={battle}
+              isHost={campaign.coopSession?.mode === 'host'}
+              missionName={campaign.missions.get(battle.missionId)?.name}
+              onRecorded={readBattles}
+            />
+          ))}
 
-      {battles
-        .filter(({ state }) => state === 'fighting')
-        .map((battle) => (
-          <CoopBattleNotice
-            key={battle.matchId}
-            campaignId={campaign.id}
-            sessionId={getCoopMatchId(campaign.coopSession)}
-            battle={battle}
-            isHost={campaign.coopSession?.mode === 'host'}
-            missionName={campaign.missions.get(battle.missionId)?.name}
-            onRecorded={readBattles}
-          />
-        ))}
-
-      {/*
-       * Co-op route surface mount (`wire-coop-campaign-route` task 2.1).
-       * Renders <HostGmReviewSurface> on the dashboard when this campaign
-       * is a host-mode co-op session with `host-review` arbitration.
-       * Renders nothing on single-player or guest-mode (the guest sees
-       * proposal overlays on mutation routes, not on the dashboard).
-       * The connected co-op surface subscribes to the opened runtime
-       * session so host-review proposals are visible from the dashboard.
-       */}
-      <CampaignCoopRouteSurfaceConnected
-        campaign={campaign}
-        routeId="dashboard"
-        dashboardMount
-        onBattleNews={readBattles}
-      />
-      {campaign.coopSession && (
-        <CoopSessionControls coopSession={campaign.coopSession} />
-      )}
-      <CoopPlayersPanel coopSession={campaign.coopSession} />
-      <CampaignHomeDoor coopSession={campaign.coopSession} />
+        <CampaignCoopRouteSurfaceConnected
+          campaign={campaign}
+          routeId="dashboard"
+          dashboardMount
+          onBattleNews={readBattles}
+        />
+        <CoopPlayersPanel coopSession={campaign.coopSession} />
+        <CampaignHomeDoor coopSession={campaign.coopSession} />
+        {campaign.coopSession && (
+          <CoopSessionControls coopSession={campaign.coopSession} />
+        )}
+      </CampaignAccessRow>
 
       {!readOnly && dayWarningDialog}
 
@@ -636,7 +628,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         contracts={liveCampaign?.missions}
       />
 
-      {!campaign.coopSession && sharePanel}
+      {!campaign.coopSession && <CampaignAccessRow {...access} />}
 
       <Notice className="my-4" data-testid="delete-campaign-error">
         {deleteError}
@@ -644,7 +636,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
 
       <footer className={dashboardFooter}>
         <p
-          className={`text-text-theme-secondary ${guest ? 'max-sm:col-span-full' : 'sm:col-span-2'}`}
+          className={`text-text-theme-secondary whitespace-nowrap ${guest ? 'max-sm:col-span-full' : 'sm:col-span-2'}`}
         >
           Created{' '}
           <time dateTime={campaign.createdAt} className="whitespace-nowrap">

@@ -97,7 +97,7 @@ export function useCampaignLoadFailure(
     const reason =
       failedLoad && errorMessage
         ? `${errorMessage}.`
-        : 'The server gave no usable answer.';
+        : 'Couldn’t read the save from the server.';
     if (isFinalAnswer(failedLoad)) {
       // A matching browser cache can outlive this page. Keep it read only
       // until a successful load establishes the current save's status.
@@ -168,6 +168,7 @@ export function CampaignLoadFailurePage({
     >
       <div className="max-w-2xl space-y-2">
         <Notice
+          tone={failure.onRetry ? 'warning' : 'error'}
           action={
             failure.onRetry && (
               <Button variant="primary" onClick={failure.onRetry}>

@@ -30,12 +30,15 @@ const OPERATION_PRIORITY: Record<
 export interface IOperationsQueueCardProps {
   readonly summary: ICampaignOperationsSummary;
   readonly readOnly?: boolean;
+  /** The reader is a guest: the host takes the contracts. */
+  readonly waitsForHost?: boolean;
   readonly pendingInBanner?: boolean;
 }
 
 export function OperationsQueueCard({
   summary,
   readOnly,
+  waitsForHost,
   pendingInBanner,
 }: IOperationsQueueCardProps): React.ReactElement {
   const pending = pendingInBanner
@@ -84,7 +87,8 @@ export function OperationsQueueCard({
       ) : (
         <ul className="space-y-2">
           {visibleItems.map((item) => {
-            const viewOnly = readOnly && item.priority === 'ready';
+            const viewOnly = readOnly && item.id === 'choose-contract';
+            const waiting = viewOnly && waitsForHost;
             const priority = OPERATION_PRIORITY[item.priority];
             return (
               <CampaignRow
@@ -92,32 +96,22 @@ export function OperationsQueueCard({
                 data-testid={`operations-queue-item-${item.id}`}
                 level={4}
                 title={
-                  viewOnly ? (
-                    <span className="flex flex-wrap items-center gap-2">
-                      {item.id === 'choose-contract'
-                        ? 'View Contracts'
-                        : item.title}
-                      <span
-                        data-testid={`operations-queue-priority-${item.id}`}
-                        className="text-amber-300"
-                      >
-                        View Only
-                      </span>
-                    </span>
-                  ) : (
-                    item.title
-                  )
+                  waiting
+                    ? 'Waiting for the host to choose a contract.'
+                    : viewOnly
+                      ? 'Contracts'
+                      : item.title
                 }
-                facts={item.detail}
+                facts={!waiting && item.detail}
                 actions={
                   <>
-                    {!viewOnly && (
+                    {!waiting && (
                       <Badge
                         size="sm"
-                        variant={priority.variant}
+                        variant={viewOnly ? 'slate' : priority.variant}
                         data-testid={`operations-queue-priority-${item.id}`}
                       >
-                        {priority.label}
+                        {viewOnly ? 'View Only' : priority.label}
                       </Badge>
                     )}
                     {item.href && (

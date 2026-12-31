@@ -201,6 +201,9 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     const save = await screen.findByTestId('campaign-save-status-card');
     const access = screen.getByRole('region', { name: 'Shared Access' });
     const remove = screen.getByTestId('delete-campaign-btn');
+    expect(
+      screen.getByRole('link', { name: 'Back to Campaigns' }),
+    ).toHaveAttribute('href', '/gameplay/campaigns');
     expect(screen.queryByText(modeAvailability.coop.sentence)).toBeNull();
     expect(access).toHaveTextContent('Local network or this computer');
     expect(
@@ -307,6 +310,12 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     ).toHaveAttribute('aria-describedby', sentence.id);
     expect(screen.queryByTestId('host-coop-session-btn')).toBeNull();
     expect(screen.getByTestId('end-coop-session-btn')).toBeEnabled();
+    const end = within(access).getByTestId('end-coop-session-btn');
+    expect(end.compareDocumentPosition(sentence)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(within(access).getByText('Co-op Preview Limits')).toBeVisible();
+    expect(within(access).queryByText(/session active/i)).toBeNull();
     expect(save.compareDocumentPosition(access)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
@@ -556,6 +565,10 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
       screen.getByRole('region', { name: 'Shared Access' }),
     ).toContainElement(screen.getByText(modeAvailability.coop.sentence));
     expect(screen.queryByTestId('campaign-share-panel')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Back to Campaigns' }),
+    ).toHaveAttribute('href', '/gameplay/campaigns');
+    expect(screen.getByText('Co-op Preview Limits')).toBeVisible();
     expect(screen.queryByTestId('campaign-save-status-card')).toBeNull();
     expect(
       screen.queryByRole('status', { name: 'Campaign save status' }),
@@ -564,8 +577,11 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
 
     // A guest reads who can act, in the column of the host's own reasons.
     expect(
-      screen.getByTestId('operations-queue-priority-choose-contract'),
-    ).toHaveTextContent('View Only');
+      screen.getByRole('heading', {
+        name: 'Waiting for the host to choose a contract.',
+      }),
+    ).toBeVisible();
+    expect(screen.queryByText('View Only')).toBeNull();
     expect(screen.queryByText('Choose a Contract')).toBeNull();
     const missions = screen.getByRole('region', { name: 'Missions' });
     const footer = document.querySelector('footer')!;
