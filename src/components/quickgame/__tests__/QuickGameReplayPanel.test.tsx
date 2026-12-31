@@ -13,6 +13,7 @@ import {
   IMovementDeclaredPayload,
   MovementType,
 } from '@/types/gameplay';
+import { SANDBOX_ONLY } from '@/utils/gameplay/rectangleDoors';
 
 import { QuickGameReplayPanel } from '../QuickGameReplayPanel';
 
@@ -230,6 +231,24 @@ describe('QuickGameReplayPanel', () => {
       // mapRadius from GameCreated payload.
       expect(map).toHaveAttribute('data-radius', '17');
     });
+  });
+
+  it('refuses a battle on a long map instead of drawing a hexagon', () => {
+    const [created, ...rest] = makeStandardEvents();
+    const { config, ...payload } = created!.payload as IGameCreatedPayload;
+    const long = {
+      ...created!,
+      payload: { ...payload, config: { ...config, mapHalfWidth: 11 } },
+    } as IGameEvent;
+    render(
+      <QuickGameReplayPanel
+        gameId="long"
+        events={[long, ...rest]}
+        {...results}
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(SANDBOX_ONLY);
+    expect(screen.queryByTestId('hex-map-display-mock')).toBeNull();
   });
 
   describe('Scrubber state owned by useSharedReplayPlayer', () => {

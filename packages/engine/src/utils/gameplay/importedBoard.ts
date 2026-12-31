@@ -10,6 +10,7 @@ import type { IImportedBoard } from '@/types/encounter';
 import { hexTerrainSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
+import { SANDBOX_ONLY } from '@/utils/gameplay/rectangleDoors';
 
 export const BOARD_NAME_LIMIT = 100;
 export const BOARD_SIDE_LIMIT = 1000;
@@ -42,6 +43,7 @@ export const importedBoardSchema: z.ZodType<IImportedBoard> = z
   .strictObject({
     name: z.string().min(1).max(BOARD_NAME_LIMIT),
     radius: z.literal([...SUPPORTED_MAP_RADII]),
+    halfWidth: z.never(SANDBOX_ONLY).optional(),
     width: side,
     height: side,
     hexesOutside: count,
@@ -64,7 +66,10 @@ export const importedBoardSchema: z.ZodType<IImportedBoard> = z
 
 /** Why `board` cannot be used, or undefined when it can. */
 export function importedBoardError(board: unknown): string | undefined {
-  const issue = importedBoardSchema.safeParse(board).error?.issues[0];
+  const issues = importedBoardSchema.safeParse(board).error?.issues;
+  // Said before anything else a rectangle has that a hexagon may not.
+  if (issues?.some(({ path }) => path[0] === 'halfWidth')) return SANDBOX_ONLY;
+  const issue = issues?.[0];
   return (
     issue &&
     `The board cannot be used (${issue.path.join('.') || 'board'}: ${issue.message}).`
@@ -82,14 +87,19 @@ export const UNREADABLE_BOARD =
 export class UnusableBoardError extends Error {}
 
 /**
- * Throws what was said of an unreadable stored board. Every route that starts
- * a battle from an encounter calls this: without its board the encounter
- * would be fought on open ground.
+ * Throws what was said of an unreadable stored board, and for a rectangle.
+ * Every route that starts a battle from an encounter calls this: without its
+ * board the encounter would be fought on open ground, and without its half
+ * width on a hexagon.
  */
 export function assertUsableBoard({
+  board,
   boardError,
 }: {
+  readonly board?: Pick<IImportedBoard, 'halfWidth'> | null;
   readonly boardError?: string;
 }): void {
   if (boardError) throw new UnusableBoardError(boardError);
+  if (board?.halfWidth !== undefined)
+    throw new UnusableBoardError(SANDBOX_ONLY);
 }
