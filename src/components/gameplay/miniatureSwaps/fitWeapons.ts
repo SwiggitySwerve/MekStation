@@ -21,6 +21,7 @@ import {
   type IWeaponShape,
 } from './fittings';
 import { seatedFrame } from './seatFrame';
+import { usualWeaponFaces } from './weaponFaces';
 
 export interface IFittedWeapon {
   readonly mount: IMiniatureMount;
@@ -70,23 +71,6 @@ export function modelledStyle(
     (a, b) => a.rating - b.rating || a.variant - b.variant || a.size - b.size,
   );
   return ranked[0]?.other;
-}
-
-/** The usual width times height of each weapon type: the middle one of its
- * shapes, so one odd shape does not move a gun to another port. */
-function facesOf(shapes: readonly IWeaponShape[]): Map<ModuleStyle, number> {
-  const all = new Map<ModuleStyle, number[]>();
-  for (const { style, box } of shapes) {
-    const [lo, hi] = box;
-    const list = all.get(style) ?? [];
-    all.set(style, [...list, (hi[0] - lo[0]) * (hi[2] - lo[2])]);
-  }
-  return new Map(
-    [...all].map(([style, list]) => [
-      style,
-      list.sort((a, b) => a - b)[Math.floor(list.length / 2)],
-    ]),
-  );
 }
 
 /** How far a weapon is from what a point was made for: mostly how much larger
@@ -143,7 +127,18 @@ interface IRequest {
     readonly seat: IWeaponSeat;
     readonly cost: number;
     readonly options: readonly ICandidate[];
+    /** Options for automatic placement. The player can still pick any
+     * compatible housing after the points are settled. */
+    readonly defaults: readonly ICandidate[];
   }[];
+}
+
+function sameLocation(
+  mount: IMiniatureMount,
+  location: IMiniatureMount['location'],
+  rear?: boolean,
+): boolean {
+  return mount.location === location && !!mount.isRearMounted === !!rear;
 }
 
 /** The points which can take this weapon, the closest match first. */
@@ -156,11 +151,7 @@ function openSeats(
 ): IRequest['seats'] {
   const scale = gunFactors(style, { tonnage }).across;
   return seats
-    .filter(
-      (seat) =>
-        seat.location === mount.location &&
-        !!seat.rear === !!mount.isRearMounted,
-    )
+    .filter((seat) => sameLocation(mount, seat.location, seat.rear))
     .flatMap((seat) => {
       const options = seat.fits.flatMap((i) => {
         const shape = shapes[i];
@@ -169,7 +160,14 @@ function openSeats(
         return frame ? [{ shape, frame, box: boxOf(shape, frame) }] : [];
       });
       if (!options.length) return [];
-      return [{ seat, cost: mismatch(seat, style, faces), options }];
+      return [
+        {
+          seat,
+          cost: mismatch(seat, style, faces),
+          options,
+          defaults: options,
+        },
+      ];
     })
     .sort((a, b) => a.cost - b.cost);
 }
@@ -181,8 +179,9 @@ export function fitWeapons(
   choices: ShapeChoices = {},
   shapes: readonly IWeaponShape[] = WEAPON_FITTINGS.shapes,
 ): IWeaponFit {
-  const faces = facesOf(shapes);
+  const faces = usualWeaponFaces(shapes);
   const modelled = [...faces.keys()];
+  const regular = seats.filter((s) => !s.reserve);
   const order: IMiniatureMount[] = [];
   const requests: IRequest[] = [];
   for (const mount of loadout) {
@@ -194,17 +193,20 @@ export function fitWeapons(
     const request = { mount, style };
     requests.push({
       ...request,
-      seats: openSeats(request, seats, shapes, tonnage, faces),
+      seats: openSeats(request, regular, shapes, tonnage, faces),
     });
   }
 
-  // Large weapons choose first, so they take the large ports. Where that leaves
-  // one without a point, the weapon with the fewest points goes first instead.
   const bulk = ({ style }: IRequest) => faces.get(style) ?? 0;
   const bySize = [...requests].sort((a, b) => bulk(b) - bulk(a));
-  const byChoice = [...bySize].sort((a, b) => a.seats.length - b.seats.length);
-  const [first, second] = [bySize, byChoice].map(seatAll);
-  const placed = shaped(second.size > first.size ? second : first, choices);
+  const usual = fillGaps(bySize, initialLayout(bySize));
+  // A complete fit keeps its points, shapes and choices, even when the
+  // body gains reserve points for other loadouts.
+  const layout =
+    usual.size === bySize.length
+      ? usual
+      : tryReserves(bySize, usual, seats, shapes, tonnage, faces);
+  const placed = shaped(layout, choices);
   return {
     weapons: order.flatMap((mount) => placed.get(mount) ?? []),
     leftOff: order.filter((mount) => !placed.has(mount)),
@@ -217,13 +219,154 @@ interface IPlaced {
   readonly usual: ICandidate;
 }
 
+/** Fill unused points before moving a weapon. If one is still missing,
+ * give it first pick in its own location, including the stock points. */
+function tryReserves(
+  bySize: readonly IRequest[],
+  usual: ReadonlyMap<IMiniatureMount, IPlaced>,
+  seats: readonly IWeaponSeat[],
+  shapes: readonly IWeaponShape[],
+  tonnage: number,
+  faces: ReadonlyMap<ModuleStyle, number>,
+): ReadonlyMap<IMiniatureMount, IPlaced> {
+  const reserve = seats.filter((s) => s.reserve);
+  if (!reserve.length) return fillGaps(bySize, usual, true);
+  const expanded = bySize.map((r) => ({
+    ...r,
+    seats: [...r.seats, ...openSeats(r, reserve, shapes, tonnage, faces)],
+  }));
+  const missing = expanded.filter((r) => !usual.has(r.mount));
+  return fillGaps(expanded, seatAll(missing, usual), true);
+}
+
+/** Try the large guns first, then the ones with the fewest possible points. */
+function bestLayout(bySize: readonly IRequest[]) {
+  const first = seatAll(bySize);
+  if (first.size === bySize.length) return first;
+  const byChoice = [...bySize].sort((a, b) => a.seats.length - b.seats.length);
+  const second = seatAll(byChoice);
+  return second.size > first.size ? second : first;
+}
+
+/** A new compact housing can make a narrow point look available to a pulse
+ * laser and displace another weapon. Keep a complete full-size layout. Only
+ * count compact ports in the search when they put more guns on the body. */
+function initialLayout(bySize: readonly IRequest[]) {
+  if (!bySize.some((r) => r.style === 'pulse.s1')) return bestLayout(bySize);
+  const regular = bySize.map((request) => {
+    if (request.style !== 'pulse.s1') return request;
+    const seats = request.seats.flatMap((at) => {
+      const defaults = at.options.filter(
+        ({ shape }) =>
+          shape.id !== 'pulse-deck-wing' && shape.id !== 'pulse-cheek-plate',
+      );
+      return defaults.length ? [{ ...at, defaults }] : [];
+    });
+    return { ...request, seats };
+  });
+  const usual = bestLayout(regular);
+  if (usual.size === bySize.length) return usual;
+  // Try the compact housings at free points before moving another weapon.
+  return seatAll(
+    bySize.filter((r) => !usual.has(r.mount)),
+    usual,
+  );
+}
+
+/** Keep a companion on its previous point if the other weapons allow it. */
+function previousPointFirst(
+  request: IRequest,
+  layout: ReadonlyMap<IMiniatureMount, IPlaced>,
+): IRequest {
+  const old = layout.get(request.mount);
+  if (!old) return request;
+  const seats = [...request.seats].sort(
+    (a, b) => Number(b.seat === old.seat) - Number(a.seat === old.seat),
+  );
+  return { ...request, seats };
+}
+
+/** Try free points before displacing another weapon. */
+function freePointFirst(
+  request: IRequest,
+  layout: ReadonlyMap<IMiniatureMount, IPlaced>,
+): IRequest {
+  const occupied = new Set([...layout.values()].map((p) => p.seat));
+  const seats = [...request.seats].sort(
+    (a, b) => Number(occupied.has(a.seat)) - Number(occupied.has(b.seat)),
+  );
+  return { ...request, seats };
+}
+
+/** Hold one gun at a different point or in a different housing for a retry.
+ * Keep its full list of options for the player's subsequent choice. */
+function* alternatives(gun: IRequest, prior?: IPlaced): Generator<IRequest> {
+  for (const at of gun.seats) {
+    for (const usual of at.defaults) {
+      if (usual !== prior?.usual)
+        yield { ...gun, seats: [{ ...at, defaults: [usual] }] };
+    }
+  }
+}
+
+/** A bulky weapon may occupy the only clear space for several small ones.
+ * Retry in that location only. Never give up an already visible weapon. */
+function fillGaps(
+  bySize: readonly IRequest[],
+  layout: ReadonlyMap<IMiniatureMount, IPlaced>,
+  missingFirst = false,
+): ReadonlyMap<IMiniatureMount, IPlaced> {
+  if (layout.size === bySize.length) return layout;
+  let best = layout;
+  // Each of the two passes gets a fixed number of attempts per preview.
+  let remaining = 64;
+  for (const missing of bySize) {
+    const { mount, seats, style } = missing;
+    if (best.has(mount) || !seats.length) continue;
+    const local = bySize.filter(
+      (r) =>
+        sameLocation(mount, r.mount.location, r.mount.isRearMounted) &&
+        (missingFirst || best.get(r.mount)?.seat.style !== r.style),
+    );
+    // The last pass may also fit a bank of identical guns by trying
+    // slimmer housings together.
+    if (!missingFirst && local.every((r) => r.style === style)) continue;
+    const fixed = new Map(best);
+    for (const r of local) fixed.delete(r.mount);
+    const firstGuns = missingFirst ? [freePointFirst(missing, best)] : local;
+    for (const gun of firstGuns) {
+      const prior = best.get(gun.mount);
+      if (!missingFirst && !prior) continue;
+      const others = local
+        .filter((r) => r.mount !== gun.mount)
+        .map((r) => previousPointFirst(r, best));
+      for (const first of alternatives(gun, prior)) {
+        if (remaining === 0) return best;
+        remaining--;
+        const next = seatAll([first, ...others], fixed);
+        if (next.size <= best.size) continue;
+        if (local.some((r) => best.has(r.mount) && !next.has(r.mount)))
+          continue;
+        best = next;
+        if (best.size === bySize.length) return best;
+      }
+    }
+  }
+  return best;
+}
+
 /** Every weapon on its point in its usual shape. */
 function seatAll(
   requests: readonly IRequest[],
+  fixed?: ReadonlyMap<IMiniatureMount, IPlaced>,
 ): ReadonlyMap<IMiniatureMount, IPlaced> {
-  const placed = new Map<IMiniatureMount, IPlaced>();
+  const placed = new Map(fixed);
   const used = new Set<IWeaponSeat>();
   const boxes: Box[] = [];
+  for (const { seat, usual } of placed.values()) {
+    used.add(seat);
+    boxes.push(usual.box);
+  }
   const place = (
     { mount }: IRequest,
     { seat, options }: IRequest['seats'][number],
@@ -236,16 +379,20 @@ function seatAll(
 
   // A stock weapon keeps its own point whatever the order of the list. Those
   // points were checked together, so their boxes need no comparing.
-  for (const request of requests) {
-    const own = request.seats.find((s) => !s.cost && !used.has(s.seat));
-    if (own) place(request, own, own.options[0]);
+  // Every weapon placed during a retry must clear its neighbors, even
+  // on a point of its own type.
+  if (!fixed) {
+    for (const request of requests) {
+      const own = request.seats.find((s) => !s.cost && !used.has(s.seat));
+      if (own) place(request, own, own.defaults[0]);
+    }
   }
   // A shape which would run into a neighbor is passed over: no weapon hides
   // another.
   for (const request of requests)
     for (const at of placed.has(request.mount) ? [] : request.seats) {
       if (used.has(at.seat)) continue;
-      const free = at.options.find(({ box }) =>
+      const free = at.defaults.find(({ box }) =>
         boxes.every((other) => depth(box, other) <= TOUCH),
       );
       if (!free) continue;

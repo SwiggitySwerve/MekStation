@@ -94,6 +94,27 @@ describe('the fittings files', () => {
 });
 
 describe('fitWeapons', () => {
+  it('keeps the Dragonfly H torso guns in place with compact pulse shapes', async () => {
+    const points = await loadBodySeats('dragonfly-original');
+    const { LEFT_TORSO, RIGHT_TORSO } = MechLocation;
+    const loadout = [
+      gun('clan-ams', LEFT_TORSO),
+      gun('clan-er-medium-laser', LEFT_TORSO),
+      gun('clan-small-pulse-laser', LEFT_TORSO),
+      gun('clan-er-medium-laser', RIGHT_TORSO),
+      gun('clan-small-pulse-laser', RIGHT_TORSO),
+    ];
+    const fit = fitWeapons(points, loadout, 40);
+    expect(fit.leftOff).toEqual([]);
+    expect(drawn(fit)).toEqual([
+      ['clan-ams', 'left-torso-1', 'additions-meridian-nightjar'],
+      ['clan-er-medium-laser', 'left-torso-x2', 'additions-browline-horizon'],
+      ['clan-small-pulse-laser', 'left-torso-x1', 'pulse-sidecar-eye'],
+      ['clan-er-medium-laser', 'right-torso-2', 'additions-browline-horizon'],
+      ['clan-small-pulse-laser', 'right-torso-1', 'pulse-sidecar-eye'],
+    ]);
+  });
+
   it('draws every stock weapon of the MAD-3R in its checked shape', () => {
     const fit = fitWeapons(seats, MAD_3R, 75);
     expect(fit.leftOff).toEqual([]);
@@ -133,12 +154,140 @@ describe('fitWeapons', () => {
     );
   });
 
-  // Two crowded designs. A choice on them once took a gun off, or moved one.
+  // A shape choice on a crowded design must keep every other weapon in place.
   const many = (id: string, location: MechLocation, count: number) =>
     Array.from({ length: count }, (_, i) =>
       gun(id, location, { instanceId: [id, location, i].join() }),
     );
+  it('keeps the Piranha’s other lasers when a launcher fills the right torso', async () => {
+    const points = await loadBodySeats('piranha-original');
+    const { LEFT_TORSO, RIGHT_TORSO, LEFT_ARM, RIGHT_ARM, CENTER_TORSO } =
+      MechLocation;
+    const others = [
+      gun('medium-heavy-laser', LEFT_ARM),
+      gun('medium-heavy-laser', RIGHT_ARM),
+      ...many('clan-er-micro-laser', LEFT_TORSO, 6),
+      gun('small-heavy-laser', CENTER_TORSO),
+    ];
+    const armed = [
+      ...others,
+      gun('lrm-20', RIGHT_TORSO),
+      ...many('clan-er-micro-laser', RIGHT_TORSO, 5),
+    ];
+    const fit = fitWeapons(points, armed, 20);
+    expect(fit.leftOff).toEqual([]);
+    expect(fit.weapons.map((w) => w.mount)).toEqual(armed);
+    expect(new Set(fit.weapons.map((w) => w.seat.id)).size).toBe(armed.length);
+    expect(drawn(fit).slice(0, others.length)).toEqual(
+      drawn(fitWeapons(points, others, 20)),
+    );
+  });
+
+  it('keeps the Thug PPC on its own point when a different housing fits', async () => {
+    const points = await loadBodySeats('thug-original');
+    const arm = MechLocation.LEFT_ARM;
+    const ppc = gun('ppc', arm);
+    const pair = [ppc, gun('medium-pulse-laser', arm)];
+    const usual = fitWeapons(points, [ppc], 80).weapons[0];
+    const fit = fitWeapons(points, pair, 80);
+    expect(fit.leftOff).toEqual([]);
+    expect(fit.weapons[0].seat).toBe(usual.seat);
+    expect(fit.weapons[0].shape).not.toBe(usual.shape);
+  });
+
   it.each([
+    [
+      'locust-original',
+      20,
+      [
+        gun('medium-laser', MechLocation.CENTER_TORSO),
+        gun('srm-6', MechLocation.CENTER_TORSO),
+      ],
+    ],
+    [
+      'javelin-original',
+      30,
+      [
+        gun('medium-pulse-laser', MechLocation.RIGHT_TORSO),
+        gun('er-medium-laser', MechLocation.RIGHT_TORSO),
+        gun('ac-10', MechLocation.RIGHT_TORSO),
+      ],
+    ],
+    [
+      'tarantula-original',
+      25,
+      [
+        gun('lrm-15', MechLocation.LEFT_TORSO),
+        gun('medium-laser', MechLocation.RIGHT_TORSO),
+        gun('streak-srm-2', MechLocation.CENTER_TORSO),
+      ],
+    ],
+    [
+      'katana-crockett-original',
+      85,
+      [
+        gun('lrm-20', MechLocation.LEFT_ARM),
+        gun('small-laser', MechLocation.LEFT_ARM),
+        gun('large-laser', MechLocation.RIGHT_ARM),
+        gun('small-laser', MechLocation.RIGHT_ARM),
+        gun('srm-6', MechLocation.LEFT_TORSO),
+        gun('lb-10-x-ac', MechLocation.LEFT_TORSO),
+        gun('srm-6', MechLocation.RIGHT_TORSO),
+      ],
+    ],
+    [
+      'iron-cheetah-original',
+      100,
+      [
+        ...many('clan-large-pulse-laser', MechLocation.LEFT_ARM, 2),
+        ...many('clan-machine-gun', MechLocation.LEFT_ARM, 4),
+        gun('clan-uac-20', MechLocation.RIGHT_ARM),
+        gun('clan-machine-gun', MechLocation.RIGHT_ARM),
+        gun('clan-streak-srm-6', MechLocation.LEFT_TORSO),
+        gun('lrm-20', MechLocation.LEFT_TORSO),
+        gun('clan-streak-srm-6', MechLocation.RIGHT_TORSO),
+      ],
+    ],
+    [
+      'flashfire-original',
+      30,
+      [
+        gun('medium-pulse-laser', MechLocation.LEFT_ARM),
+        ...many('flamer', MechLocation.LEFT_ARM, 2),
+        ...many('srm-6', MechLocation.RIGHT_ARM, 2),
+        gun('ppc', MechLocation.RIGHT_ARM),
+        ...many('flamer', MechLocation.RIGHT_ARM, 2),
+      ],
+    ],
+    [
+      'xanthos-original',
+      100,
+      [
+        gun('lrm-10', MechLocation.CENTER_TORSO),
+        ...many('er-medium-laser', MechLocation.CENTER_TORSO, 2),
+        ...many('small-pulse-laser', MechLocation.CENTER_TORSO, 2),
+      ],
+    ],
+    [
+      'naga-original',
+      80,
+      [
+        gun('clan-arrow-iv-launcher', MechLocation.LEFT_TORSO),
+        gun('clan-arrow-iv-launcher', MechLocation.RIGHT_TORSO),
+        gun('clan-er-small-laser', MechLocation.LEFT_TORSO),
+        gun('clan-er-small-laser', MechLocation.RIGHT_TORSO),
+        gun('clan-er-small-laser', MechLocation.CENTER_TORSO),
+      ],
+    ],
+    [
+      'minsk-original',
+      70,
+      [
+        gun('clan-streak-srm-6', MechLocation.LEFT_TORSO),
+        gun('clan-small-pulse-laser', MechLocation.LEFT_TORSO),
+        gun('clan-mech-mortar-4', MechLocation.LEFT_TORSO),
+      ],
+    ],
     [
       'catapult-original',
       65,
@@ -167,6 +316,7 @@ describe('fitWeapons', () => {
     async (id, tonnage, loadout) => {
       const points = await loadBodySeats(id);
       const usual = fitWeapons(points, loadout, tonnage);
+      expect(usual.weapons).toHaveLength(loadout.length);
       let offered = 0;
       for (const [i, { seat, shape, options }] of usual.weapons.entries()) {
         expect(options[0]).toBe(shape);
@@ -203,6 +353,19 @@ describe('fitWeapons', () => {
     expect(fit.weapons[0].seat.id).toBe('left-arm-1');
     expect(fit.weapons[0].shape.style).toBe('laser.s3');
     expect(fit.weapons[1].seat.id).toBe('left-arm-2');
+  });
+
+  it('fits a custom mortar on the Marauder deck without disturbing either arm', () => {
+    const mortar = gun('is-mech-mortar-1-registry', MechLocation.RIGHT_TORSO, {
+      name: "'Mech Mortar 1",
+    });
+    const fit = fitWeapons(seats, [...MAD_3R.slice(0, 4), mortar], 75);
+    expect(fit.leftOff).toEqual([]);
+    expect(drawn(fit)).toEqual([
+      ...drawn(fitWeapons(seats, MAD_3R, 75)).slice(0, 4),
+      [mortar.equipmentId, 'right-torso-1', 'artillery-mortar-box'],
+    ]);
+    expect(fit.weapons[4].frame.up[2]).toBeGreaterThan(0.9);
   });
 
   it('gives the large port to the large weapon', () => {
@@ -251,22 +414,141 @@ describe('fitWeapons', () => {
     fits,
   });
 
+  it('keeps the usual pulse port and offers a compact laser there', () => {
+    const index = (id: string) =>
+      WEAPON_FITTINGS.shapes.findIndex((s) => s.id === id);
+    const compact = index('pulse-cheek-plate');
+    const regular = index('pulse-sidecar-eye');
+    const points = [
+      headSeat('narrow', 0, [compact]),
+      headSeat('usual', 15, [regular, compact]),
+    ];
+    const pulse = gun('small-pulse-laser', MechLocation.HEAD);
+    const fit = fitWeapons(points, [pulse], 50);
+    expect(drawn(fit)).toEqual([
+      ['small-pulse-laser', 'usual', 'pulse-sidecar-eye'],
+    ]);
+    expect(fit.weapons[0].options.map((s) => s.id)).toContain(
+      'pulse-cheek-plate',
+    );
+    expect(
+      drawn(fitWeapons(points, [pulse], 50, { usual: 'pulse-cheek-plate' })),
+    ).toEqual([['small-pulse-laser', 'usual', 'pulse-cheek-plate']]);
+    const pair = fitWeapons(
+      points,
+      [pulse, { ...pulse, instanceId: 'second' }],
+      50,
+    );
+    expect(pair.leftOff).toEqual([]);
+    expect(drawn(pair)).toContainEqual([
+      'small-pulse-laser',
+      'narrow',
+      'pulse-cheek-plate',
+    ]);
+  });
+
+  it('checks a compact laser against the stock gun even on a matching point', () => {
+    const head = MechLocation.HEAD;
+    const points = ['pulse-sidecar-eye', 'pulse-cheek-plate'].map(
+      (id): IWeaponSeat => ({
+        ...headSeat(id, 0, [
+          WEAPON_FITTINGS.shapes.findIndex((s) => s.id === id),
+        ]),
+        style: 'pulse.s1',
+      }),
+    );
+    const loadout = many('small-pulse-laser', head, 2);
+    const fit = fitWeapons(points, loadout, 50);
+    expect(fit.leftOff).toEqual([loadout[1]]);
+    expect(fit.weapons.map((w) => w.seat.id)).toEqual(['pulse-sidecar-eye']);
+  });
+
+  it('uses a reserve point only for a missing weapon', () => {
+    const laser = WEAPON_FITTINGS.shapes.findIndex(
+      (s) => s.style === 'laser.s2',
+    );
+    const usual = headSeat('usual', 0, [laser]);
+    const spare: IWeaponSeat = {
+      ...headSeat('spare', 15, [laser]),
+      reserve: true,
+    };
+    const points = [spare, usual];
+    const guns = many('medium-laser', MechLocation.HEAD, 2);
+    expect(fitWeapons(points, [guns[0]], 50).weapons[0].seat).toBe(usual);
+    const fit = fitWeapons(points, guns, 50);
+    expect(fit.leftOff).toEqual([]);
+    expect(fit.weapons.map((w) => w.seat.id)).toEqual(['usual', 'spare']);
+  });
+
+  it('moves a stock gun onto a reserve when only its point fits another gun', () => {
+    const index = (style: string) =>
+      WEAPON_FITTINGS.shapes.findIndex((s) => s.style === style);
+    const medium = index('laser.s2');
+    const points: IWeaponSeat[] = [
+      {
+        ...headSeat('regular', 0, [medium, index('laser.s3')]),
+        style: 'laser.s2',
+      },
+      { ...headSeat('reserve', 20, [medium]), reserve: true },
+    ];
+    const guns = [
+      gun('medium-laser', MechLocation.HEAD),
+      gun('large-laser', MechLocation.HEAD),
+    ];
+    const fit = fitWeapons(points, guns, 50);
+    expect(fit.leftOff).toEqual([]);
+    expect(fit.weapons.map((w) => w.seat.id)).toEqual(['reserve', 'regular']);
+  });
+
+  it('checks a matching reserve point against an occupied point', () => {
+    const laser = WEAPON_FITTINGS.shapes.findIndex(
+      (s) => s.style === 'laser.s2',
+    );
+    const points: IWeaponSeat[] = [
+      { ...headSeat('usual', 0, [laser]), style: 'laser.s2' },
+      { ...headSeat('blocked', 0, [laser]), style: 'laser.s2', reserve: true },
+    ];
+    const guns = many('medium-laser', MechLocation.HEAD, 2);
+    const fit = fitWeapons(points, guns, 50);
+    expect(fit.leftOff).toEqual([guns[1]]);
+    expect(fit.weapons.map((w) => w.seat.id)).toEqual(['usual']);
+  });
+
+  const shape = (id: string, half: number): IWeaponShape => ({
+    ...WEAPON_FITTINGS.shapes[0],
+    id,
+    style: 'laser.s2',
+    contacts: [{ face: 'back', point: [0, 0, 0] }],
+    box: [
+      [-half, 0, -half],
+      [half, 3, half],
+    ],
+  });
+
+  it('keeps a visible weapon when two hidden guns would displace it', () => {
+    const large = gun('large-laser', MechLocation.HEAD);
+    const small = many('medium-laser', MechLocation.HEAD, 2);
+    const fit = fitWeapons(
+      [
+        headSeat('fixed', 0, [0]),
+        { ...headSeat('left', -0.9, [1]), reserve: true },
+        { ...headSeat('right', 0.9, [1]), reserve: true },
+      ],
+      [large, ...small],
+      50,
+      {},
+      [{ ...shape('large', 2.5), style: 'laser.s3' }, shape('small', 0.4)],
+    );
+    expect(fit.weapons.map((w) => w.mount)).toEqual([large]);
+    expect(fit.leftOff).toEqual(small);
+  });
+
   /** Two lasers so far apart, each wide or slim, the first listed as usual. */
   const pair = (
     gap: number,
     fits: number[],
     choices: Record<string, string> = {},
   ) => {
-    const shape = (id: string, half: number): IWeaponShape => ({
-      ...WEAPON_FITTINGS.shapes[0],
-      id,
-      style: 'laser.s2',
-      contacts: [{ face: 'back', point: [0, 0, 0] }],
-      box: [
-        [-half, 0, -half],
-        [half, 3, half],
-      ],
-    });
     return fitWeapons(
       [headSeat('one', 0, fits), headSeat('two', gap, fits)],
       ['a', 'b'].map((instanceId) =>
@@ -283,7 +565,8 @@ describe('fitWeapons', () => {
   it.each([
     [4, ['wide', 'wide']],
     [1.1, ['wide', 'slim']],
-    [0.5, ['wide']],
+    [0.5, ['slim', 'slim']],
+    [0, ['wide']],
   ])('draws no weapon inside its neighbor %s away', (gap, expected) => {
     const fit = pair(gap, [0, 1]);
     expect(shown(fit)).toEqual(expected);
@@ -361,8 +644,15 @@ describe('modelledStyle', () => {
     ['laser.heavy.s3', 'laser.s3'],
     ['pulse.er.s3', 'pulse.s3'],
     ['missile.mrm.s3.r20', 'missile.lrm.s3.r20'],
-    ['artillery.s3', undefined],
+    ['artillery.s3', 'artillery.s3'],
+    ['artillery.s2', 'artillery.s2'],
+    ['artillery.arrow-iv.s3', 'artillery.arrow-iv.s3'],
+    ['artillery.mortar.s2.r4', 'artillery.mortar.s2.r4'],
   ] as const)('draws %s as %s', (style, expected) => {
     expect(modelledStyle(style, modelled)).toBe(expected);
+  });
+
+  it('leaves a weapon out if no related family is available', () => {
+    expect(modelledStyle('artillery.s3', ['laser.s3'])).toBeUndefined();
   });
 });
