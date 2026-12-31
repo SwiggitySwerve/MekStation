@@ -126,11 +126,11 @@ it('keeps the running battle and the page the player went to, and opens the stor
   expect(mockToast).not.toHaveBeenCalled();
   // This encounter is free to start, and is offered nothing of the other one.
   expect(autoResolve()).toBeEnabled();
-  expect(screen.queryByText('Retry battle launch')).not.toBeInTheDocument();
+  expect(screen.queryByText('Retry Battle Launch')).not.toBeInTheDocument();
 
   turnTo('enc-a');
   await act(async () => {
-    fireEvent.click(screen.getByText('Retry battle launch'));
+    fireEvent.click(screen.getByText('Retry Battle Launch'));
   });
   expect(linkEncounterSession).toHaveBeenCalledTimes(1);
   expect(useGameplayStore.getState().session?.id).toBe('battle-a');

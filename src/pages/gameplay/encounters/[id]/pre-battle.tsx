@@ -683,7 +683,7 @@ export default function PreBattlePage(): React.ReactElement {
                 isLoading={isResolving}
                 onClick={() => startBattle(retry.mode)}
               >
-                Retry battle launch
+                Retry Battle Launch
               </Button>
             }
           >

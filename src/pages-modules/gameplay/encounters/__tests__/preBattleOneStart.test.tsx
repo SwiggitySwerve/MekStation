@@ -162,6 +162,6 @@ it('keeps the retry of an unfinished launch as the only start', async () => {
   );
   expect(skirmish()).toBeDisabled();
   expect(screen.queryByTestId('play-manually-btn')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByText('Retry battle launch'));
+  fireEvent.click(screen.getByText('Retry Battle Launch'));
   expect(mockLaunchBattle).toHaveBeenCalledWith('spectator');
 });

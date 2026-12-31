@@ -308,7 +308,7 @@ it('sends the player to the retry of a battle that may have started', async () =
     mockOptions.onRetryChange({ encounterId: 'enc-1', mode: 'spectator' }),
   );
   expectRefused(['launch-skirmish-btn'], RETRY_FIRST);
-  const retry = screen.getByRole('button', { name: 'Retry battle launch' });
+  const retry = screen.getByRole('button', { name: 'Retry Battle Launch' });
   fireEvent.click(retry);
   expect(mockLaunchBattle).toHaveBeenCalledWith('spectator');
   act(() => mockOptions.setIsResolving(true));
