@@ -143,6 +143,16 @@ export function parts(
   return out;
 }
 
+/** Whether the site's water lies under ice. */
+export const isFrozen = ({ water }: ISiteProfile): boolean =>
+  water.startsWith('frozen_');
+
+/** Hexes of the two start rows that have water under ice. */
+export const icedStarts = (draft: IBattlefieldDraft): number =>
+  isFrozen(draft.site)
+    ? wetHexes(draft).filter((i) => isStart(draft.board, i)).length
+    : 0;
+
 /** A hex of a start row: of both with `side` 0, else of the row at `side` 1 or -1. */
 export const isStart = (
   board: IBattlefieldBoard,

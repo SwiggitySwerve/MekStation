@@ -26,10 +26,12 @@ import {
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { titleWords } from '@/utils/formatting/titleWords';
-import { readRecipe, recipeText } from '@/utils/gameplay/battlefield/recipe';
 import {
   SITE_LEVELS,
   type SiteLevel,
+} from '@/utils/gameplay/battlefield/levels';
+import { readRecipe, recipeText } from '@/utils/gameplay/battlefield/recipe';
+import {
   TRIAL_SITES,
   trialSite,
 } from '@/utils/gameplay/battlefield/trialSites';

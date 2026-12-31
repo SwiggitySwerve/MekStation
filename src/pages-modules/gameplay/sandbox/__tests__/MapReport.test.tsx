@@ -441,7 +441,7 @@ it('says nothing of the opening before it is known', () => {
   expect(checks()).not.toHaveTextContent('at the start');
 });
 
-it('warns for your units standing lower, from the limit up', () => {
+it('warns for your units standing lower, above the limit', () => {
   const view = render(
     <Report
       result={made()}
@@ -455,15 +455,6 @@ it('warns for your units standing lower, from the limit up', () => {
     <Report
       result={made()}
       opening={opening({ heightGap: 2, lower: 'south' })}
-    />,
-  );
-  expect(checks()).toHaveTextContent(
-    'Your units start 2.0 levels lower on average. Limit 2.0 levels.',
-  );
-  view.rerender(
-    <Report
-      result={made()}
-      opening={opening({ heightGap: 1.9, lower: 'south' })}
     />,
   );
   expect(checks()).not.toHaveTextContent('Limit');

@@ -19,7 +19,7 @@ import {
 import { unitSightLevel } from '@/utils/gameplay/movement/stacking';
 import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 
-/** A gap in mean height from this many levels up is warned about. */
+/** A gap in mean height of more than this many levels is warned about. */
 export const OPENING_HEIGHT_LIMIT = 2;
 
 export interface IOpeningFigures {

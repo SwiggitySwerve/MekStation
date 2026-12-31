@@ -309,8 +309,13 @@ export const generalGlyphs = {
   // A unit, and an arrow back to it.
   respawn: (
     <>
-      <circle cx="16" cy="7" r="3.5" />
-      <path d="M10 21v-2a6 6 0 0 1 12 0v2M3 18V9a4 4 0 0 1 4-4h2M6.5 2.5 9 5 6.5 7.5" />
+      <path d="M3 18V9a4 4 0 0 1 4-4h2M6.5 2.5 9 5 6.5 7.5" />
+      {/* The figure of `mech`, smaller, with its strokes as heavy. */}
+      <g transform="translate(7 4) scale(0.75)" strokeWidth={2.6}>
+        <rect x="9" y="2" width="6" height="4" rx="1" />
+        <rect x="6" y="7" width="12" height="8" rx="1" />
+        <path d="M6 8H3v8h3M18 8h3v8h-3M8 15v7H5M16 15v7h3M9 10h6" />
+      </g>
     </>
   ),
   'location-plus': (
