@@ -266,34 +266,6 @@ describe('HexMapDisplay default fit when the control reservation grows', () => {
     expect(drawn.length).toBe(1);
   });
 
-  // A browser paints right after these callbacks, before React's own turn.
-  it.each<[string, () => void]>([
-    ['resized', () => controlsResized?.()],
-    [
-      'replaced',
-      () => {
-        const camera = screen.getByTestId('map-viewport-sizer').parentElement;
-        camera!.after(document.createElement('div'));
-      },
-    ],
-  ])(
-    'has the new camera before the paint when controls are %s',
-    async (_, report) => {
-      renderHostedMap();
-      const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
-      env.IS_REACT_ACT_ENVIRONMENT = false;
-      try {
-        row = LARGE_ROW;
-        report();
-        // Mutations are reported in a microtask, still ahead of the paint.
-        await Promise.resolve();
-        expect(sizerViewBox()).toBe(expectedFitViewBox(LARGE_ROW));
-      } finally {
-        env.IS_REACT_ACT_ENVIRONMENT = true;
-      }
-    },
-  );
-
   it('returns to exactly the same camera when the controls shrink back', () => {
     renderHostedMap();
     const before = sizerViewBox();

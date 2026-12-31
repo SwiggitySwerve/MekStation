@@ -1,5 +1,3 @@
-import { flushSync } from 'react-dom';
-
 /** A rectangle in px, relative to the map viewport's top-left corner. */
 export interface ViewportFrame {
   /** An open panel may conceal a miniature. Fixed rails only displace labels. */
@@ -357,16 +355,13 @@ export function observeFitInsets(
   // Ignore notifications queued by a previous set of controls. Replacing
   // the edge strip can leave one last resize callback awaiting delivery.
   let active = true;
-  // The browser reports a change just before it paints. Drawing at once
-  // keeps the old camera out of that frame.
-  const measureAndDraw = () => flushSync(measure);
   const sizes =
     typeof ResizeObserver !== 'undefined'
       ? new ResizeObserver(() => {
-          if (active) measureAndDraw();
+          if (active) measure();
         })
       : null;
-  const refresh = (update: () => void) => {
+  const refresh = () => {
     if (!active) return;
     sizes?.disconnect();
     children?.disconnect();
@@ -408,14 +403,13 @@ export function observeFitInsets(
         children?.observe(element, { childList: true, subtree: true });
       }
     }
-    update();
+    measure();
   };
   const children =
     typeof MutationObserver !== 'undefined'
-      ? new MutationObserver(() => refresh(measureAndDraw))
+      ? new MutationObserver(refresh)
       : null;
-  // The caller is an effect, which React already draws before the paint.
-  refresh(measure);
+  refresh();
   return () => {
     active = false;
     children?.disconnect();
