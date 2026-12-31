@@ -70,6 +70,8 @@ const NO_BODY_CALLS: Record<string, readonly string[]> = {
   'stores/campaign/correctCountedBattle.ts': ['/${route}`'],
   // Asks for the shared log; the backup's path comes back.
   'stores/campaign/campaignSharedLog.ts': ['/shared-log`'],
+  // Settle write IDs against their source. Only the IDs and decision come back.
+  'stores/campaign/campaignWriteReceipt.ts': ["method: 'PATCH'"],
   'components/campaign/CampaignRepair.tsx': ["method: 'DELETE'"],
   // The last good save's facts in, a new campaign's id back.
   'stores/campaign/campaignRepair.ts': ['/repair`'],

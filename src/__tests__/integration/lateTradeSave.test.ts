@@ -338,6 +338,154 @@ describe.each(['solo', 'live host'])('%s', (mode) => {
   }, 15_000);
 });
 
+describe.each(['solo', 'live host'])('a temporary error first, %s', (mode) => {
+  const host = mode === 'live host';
+
+  /** Answers the first save with `status`; the route gets it `stored` or late. */
+  function failFirstSave(status: number, stored: boolean) {
+    const sent: string[] = [];
+    let late!: () => Promise<Response>;
+    jest.mocked(global.fetch).mockImplementation(async (input, init) => {
+      const method = init?.method ?? 'GET';
+      if (method !== 'GET') sent.push(method);
+      if (method !== 'PUT' || sent.length > 1) return route(input, init);
+      const { signal: _, ...rest } = init!;
+      late = () => route(input, rest);
+      if (stored) expect((await late()).status).toBe(200);
+      return reply(status, {});
+    });
+    return { sent, arrive: async () => (await late()).status };
+  }
+
+  it.each([408, 429, 500, 502, 503, 504])(
+    'takes the trade back after %i only once its save can no longer land',
+    async (status) => {
+      await savedCampaign(host);
+      const before = onServer();
+      const { version } = row();
+      const { sent, arrive } = failFirstSave(status, false);
+      expect(await trades.order()).toEqual({
+        applied: false,
+        reason: `MekStation answered with error ${status}`,
+      });
+      // One question settles it. The save itself is not sent again.
+      expect(sent).toEqual(['PUT', 'PATCH']);
+      expect(await arrive()).toBe(422);
+      expect(row().version).toBe(version);
+      await expectSettled(before);
+    },
+  );
+
+  it.each(['order', 'purchase'] as const)(
+    'applies a stored %s once after a 503',
+    async (kind) => {
+      await savedCampaign(host);
+      const { version } = row();
+      const { sent } = failFirstSave(503, true);
+      expect((await trades[kind]()).applied).toBe(true);
+      expect(sent).toEqual(['PUT', 'PATCH', 'PUT']);
+      expect(row().version).toBe(version + 1);
+      const stored = onServer();
+      expect(stored.ledger).toHaveLength(1);
+      expect([...stored.orders, ...stored.units]).toHaveLength(1);
+      await expectSettled(stored);
+    },
+  );
+
+  it('keeps the trade while a server that stays busy cannot settle it', async () => {
+    await savedCampaign(host);
+    const link = failFirstSave(503, false);
+    const first = jest.mocked(global.fetch).getMockImplementation()!;
+    jest
+      .mocked(global.fetch)
+      .mockImplementation(async (input, init) =>
+        init?.method === 'PATCH' ? reply(503, {}) : first(input, init),
+      );
+    const placed = await trades.order();
+    expect(placed.applied).toBe(false);
+    expect(placed.reason).toMatch(/may already have stored/i);
+    expect(onPage().orders).toHaveLength(1);
+    expect(link.sent).toEqual(['PUT']);
+    expect(await link.arrive()).toBe(200);
+    const stored = onServer();
+    expect(stored.orders).toEqual(onPage().orders);
+    jest.mocked(global.fetch).mockImplementation(route);
+    expect((await persistence().saveCampaign()).status).toBe('saved');
+    await expectSettled(stored);
+  });
+
+  it('refuses at once, without a question, after a 400', async () => {
+    await savedCampaign(host);
+    const before = onServer();
+    const { sent } = failFirstSave(400, false);
+    expect((await trades.order()).applied).toBe(false);
+    expect(sent).toEqual(['PUT']);
+    await expectSettled(before);
+  });
+});
+
+it('takes a trade back at once when the read before its save was refused', async () => {
+  await savedCampaign(false);
+  const before = onServer();
+  // A page that holds only the stored copy reads the record before it saves.
+  persistence().reset();
+  campaignStore().setState({ rehydratedCampaignId: live().id });
+  const sent: string[] = [];
+  jest.mocked(global.fetch).mockImplementation(async (_input, init) => {
+    sent.push(init?.method ?? 'GET');
+    return reply(503, {});
+  });
+  expect(await trades.order()).toEqual({
+    applied: false,
+    reason: 'MekStation answered with error 503',
+  });
+  expect(sent).toEqual(['GET']);
+  expect(onPage()).toEqual(before);
+  expect(onServer()).toEqual(before);
+});
+
+it('applies a trade the live host stored before one of its listeners failed', async () => {
+  await savedCampaign(true);
+  const { version } = row();
+  const stop = getCampaignHostRegistry()
+    .get(matchId)!
+    .host.subscribe(() => {
+      throw new Error('listener');
+    });
+  const answers: string[] = [];
+  jest.mocked(global.fetch).mockImplementation(async (input, init) => {
+    const answer = await route(input, init);
+    if (init?.method) answers.push(`${init.method} ${answer.status}`);
+    return answer;
+  });
+  const placed = await trades.order();
+  stop();
+  expect(answers).toEqual(['PUT 500', 'PATCH 200', 'PUT 200']);
+  expect(placed.applied).toBe(true);
+  expect(row().version).toBe(version + 1);
+  expect(onServer().ledger).toHaveLength(1);
+  await expectSettled(onServer());
+});
+
+it('keeps a stored trade when its 503 is followed by a failed host edit', async () => {
+  await savedCampaign(true);
+  let edit: unknown;
+  let puts = 0;
+  jest.mocked(global.fetch).mockImplementation(async (input, init) => {
+    if (init?.method !== 'PUT' || ++puts > 2) return route(input, init);
+    if (puts === 1) {
+      expect((await route(input, init)).status).toBe(200);
+      edit = campaignStore().getState().updateCampaign({ name: 'Edit' });
+    }
+    return reply(503, {});
+  });
+  expect((await trades.order()).applied).toBe(true);
+  expect(await edit).toMatchObject({ committed: false });
+  const stored = onServer();
+  expect(stored.ledger).toHaveLength(1);
+  await expectSettled(stored);
+});
+
 it('keeps a trade pending when the answer names another save', async () => {
   await savedCampaign(false);
   const link = dropFirstSave({
@@ -531,4 +679,174 @@ describe('the request that settles a save', () => {
       .run('0'.repeat(32));
     expect((await ask([ID])).status).toBe(409);
   });
+});
+
+/** Another save sends the campaign with the unproven trade still in it. */
+describe('a save that carries the trade under an id of its own', () => {
+  const lost = (): never => {
+    throw new TypeError('Failed to fetch');
+  };
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
+  const rename = () =>
+    Promise.resolve(
+      campaignStore().getState().updateCampaign({ name: 'Carrier' }),
+    );
+
+  /**
+   * Gives each save in turn to `answers`, later ones to the route. No read is
+   * answered before the last of them. `arrive` hands all saves to the server.
+   */
+  function link(
+    answers: readonly ((
+      send: () => Promise<Response>,
+    ) => Response | Promise<Response>)[],
+    settle = (ask: () => Promise<Response>) => ask(),
+  ) {
+    skipPauses();
+    const saves: { id: string | null; send: () => Promise<Response> }[] = [];
+    const spent: string[][] = [];
+    jest.mocked(global.fetch).mockImplementation(async (input, init) => {
+      const { signal: _, ...sent } = init ?? {};
+      const send = () => route(input, sent);
+      if (init?.method === 'PATCH') {
+        spent.push(JSON.parse(String(init.body)).spend);
+        return settle(send);
+      }
+      if (init?.method !== 'PUT')
+        return saves.length > 0 && saves.length < answers.length
+          ? lost()
+          : send();
+      const id = new Headers(init.headers).get('x-mekstation-write-id');
+      const answer = answers[saves.push({ id, send }) - 1];
+      return answer ? answer(send) : send();
+    });
+    return {
+      saves,
+      spent,
+      arrive: async () => {
+        const statuses = [];
+        for (const { send } of [...saves]) statuses.push((await send()).status);
+        return statuses;
+      },
+    };
+  }
+
+  it.each([
+    ['a rename by the host', true, rename],
+    [
+      'the save of a day',
+      false,
+      () => persistence().saveCampaign({ quiet: true, pilotRecords: [] }),
+    ],
+  ])(
+    'cannot charge a refused trade: %s that was lost',
+    async (_name, host, carry) => {
+      await savedCampaign(host);
+      const before = onServer();
+      const { saves, spent, arrive } = link([
+        () => {
+          void carry();
+          return lost();
+        },
+        lost,
+        badRequest,
+      ]);
+      const placed = await trades.order();
+      expect(placed).toEqual({
+        applied: false,
+        reason: 'MekStation answered with error 400',
+      });
+      expect(await arrive()).toEqual([422, 422, 422]);
+      expect(spent).toEqual([[...new Set(saves.map(({ id }) => id))]]);
+      await expectSettled(before);
+    },
+    15_000,
+  );
+
+  it.each([
+    ['lands', true],
+    ['is lost', false],
+  ])(
+    'is answered before the trade is settled: a rename on its way that %s',
+    async (_name, lands) => {
+      await savedCampaign(true);
+      const before = onServer();
+      let renamed: ReturnType<typeof rename> | undefined;
+      const { spent, arrive } = link([
+        lost,
+        () => {
+          renamed = rename();
+          return badRequest();
+        },
+        async (send) => {
+          await tick();
+          return lands ? send() : lost();
+        },
+      ]);
+      expect((await trades.order()).applied).toBe(lands);
+      expect(await renamed).toMatchObject({ committed: lands });
+      expect(live().name).toBe(lands ? 'Carrier' : 'Trades');
+      expect(spent).toHaveLength(1);
+      expect(spent[0]).toHaveLength(2);
+      if (!lands) expect(await arrive()).toEqual([422, 422, 422]);
+      const stored = onServer();
+      expect(stored.orders).toHaveLength(lands ? 1 : 0);
+      expect(stored.ledger).toHaveLength(
+        before.ledger.length + (lands ? 1 : 0),
+      );
+      await expectSettled(stored);
+    },
+    15_000,
+  );
+
+  it('waits while the server settles the trade, and is then saved', async () => {
+    await savedCampaign(true);
+    let renamed: ReturnType<typeof rename> | undefined;
+    let sent = 0;
+    const { saves } = link([lost, badRequest], async (ask) => {
+      const response = await ask();
+      renamed = rename();
+      await tick();
+      sent = saves.length;
+      return response;
+    });
+    const placed = await trades.order();
+    expect(sent).toBe(2);
+    expect(placed.applied).toBe(false);
+    expect(placed.reason).toMatch(/was kept/);
+    expect(await renamed).toMatchObject({ committed: true });
+    expect(row().body.name).toBe('Carrier');
+    expect(onServer().orders).toHaveLength(1);
+    await expectSettled(onServer());
+  }, 15_000);
+
+  it('is no save of a campaign opened meanwhile', async () => {
+    await savedCampaign(true);
+    const { id } = live();
+    let other: ReturnType<ReturnType<typeof persistence>['saveCampaign']>;
+    const { saves, spent } = link([
+      lost,
+      () => {
+        void rename();
+        return badRequest();
+      },
+      async () => {
+        await tick();
+        resetCampaignStore();
+        persistence().reset();
+        campaignStore().getState().createCampaign('Other', 'mercenary');
+        other = persistence().saveCampaign();
+        await tick();
+        return lost();
+      },
+    ]);
+    expect((await trades.order()).reason).toMatch(/campaign you left/i);
+    expect((await other!).status).toBe('saved');
+    expect(saves).toHaveLength(4);
+    expect(spent).toEqual([[saves[0]!.id, saves[2]!.id]]);
+    expect(row().body.name).toBe('Other');
+    expect(readCampaign(id)).toMatchObject({
+      record: { body: { name: 'Trades', finances: { transactions: [] } } },
+    });
+  }, 15_000);
 });

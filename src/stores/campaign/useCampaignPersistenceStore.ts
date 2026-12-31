@@ -122,7 +122,9 @@ import {
 } from './campaignWindowCopies';
 import {
   campaignWriteFor,
+  isSettlingWrites,
   matchesCampaignWriteSource,
+  noteTradeCarrier,
   putCampaignWithReceipt,
 } from './campaignWriteReceipt';
 import {
@@ -938,6 +940,10 @@ async function putLiveCampaign(
         pilotRecords: options?.pilotRecords,
       }),
   );
+  // The queue ends after this save, whose turn it is.
+  const carried = confirmingTrade();
+  if (carried && carried !== options?.confirmTrade && carried.current())
+    noteTradeCarrier(carried, id, saveChain);
   const envelope = { ...current, savedAt };
   // Before the request leaves: the document may close before the answer.
   if (!isCoopCampaign(campaign)) {
@@ -1450,9 +1456,16 @@ async function runSave(
 ): Promise<CampaignPersistenceSaveResult | ITradeConfirmation> {
   // A trade can start while this write is queued or awaiting a 409. Only
   // a save requested during that trade can be a later host edit. Yield the
-  // slot before either attempt reads a newer trade's provisional copy.
+  // slot before either attempt reads a newer trade's provisional copy. The
+  // same goes for a later edit once the server settles the trade it carries.
   const pending = confirmingTrade();
-  if (pending !== tradeAtRequest && pending?.current()) return pending;
+  if (
+    pending &&
+    (pending !== tradeAtRequest ||
+      (!options?.confirmTrade && isSettlingWrites(pending))) &&
+    pending.current()
+  )
+    return pending;
   // Check when the queued write actually runs, after any load has decided
   // pending-write adoption. Save now cannot bypass the held local conflict.
   const held = get();
@@ -1677,7 +1690,10 @@ async function runSave(
     const confirming = options?.confirmTrade;
     if (confirming && open && !confirming.current())
       return { status: 'skipped' };
-    if (confirming && error instanceof UnansweredSaveError)
+    // A temporary PUT failure can still leave the trade on the server. Mark
+    // it before the next queued edit runs. If opening the record failed,
+    // we never sent the PUT and there is nothing new to settle.
+    if (confirming && unopened === null && error instanceof RetryableSaveError)
       confirming.unanswered = true;
     if (!confirming) {
       let effect: CoopSaveEffect | undefined;

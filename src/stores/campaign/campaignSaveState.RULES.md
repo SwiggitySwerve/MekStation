@@ -330,9 +330,15 @@ across refusal and reload.
 
 A hire, order, refund, refit or change to the unit roster makes one campaign
 save, including for a co-op host. [Trade settlement](tradeSettlement.ts)
-owns the retry. A missing answer repeats only the save. A later refusal
-does not prove the server rejected the earlier request. Keep the local
-changes until the page can tell which copy the server has.
+owns the retry. A missing answer repeats only the save. A temporary reply
+(408, 429 or 5xx) to a submitted save also leaves its outcome unknown. A
+failed read before submission cannot have saved the trade.
+
+The source settles every save ID that could have stored this trade, including
+later edits that sent the same trade with the campaign. Let those writes
+finish first and hold new ones until the decision. Only the source can
+confirm a save or rule out all those IDs, including requests still in transit.
+Keep the local changes while the outcome is unknown.
 
 A [browser copy](campaignWindowCopies.ts) written while a trade awaits its
 answer is provisional. Another window reads the campaign and roster from

@@ -20,8 +20,9 @@ type TradeSettlement =
 /**
  * Only retry the save. Repeating the action could create another order.
  * The save queue recognises a row that holds the same change. After a lost
- * reply the first save can still be on its way: neither a later refusal nor a
- * read without the trade disproves it. The server settles it by the save's ID.
+ * reply or a temporary error (5xx, 408, 429) the first save can be stored or
+ * still on its way: neither a later refusal nor a read without the trade
+ * disproves it. The server settles it by the save's ID.
  */
 export async function settleTrade(
   campaign: ICampaign,
@@ -100,7 +101,7 @@ async function confirm(
     };
   }
   if (result.status === 'saved') return { status: 'saved' };
-  let mayBeStored = unanswered && isOpen();
+  let mayBeStored = confirmTrade.unanswered && isOpen();
   if (mayBeStored && result.status === 'error') {
     const outcome = await settleCampaignWrites(
       {

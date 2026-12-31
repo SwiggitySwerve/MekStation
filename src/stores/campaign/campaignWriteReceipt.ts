@@ -76,15 +76,26 @@ interface ICampaignWrite {
   readonly json: string;
 }
 
-/** The last write of a command, and every ID it used. It goes with the command. */
-const lastWrites = new WeakMap<
-  object,
-  {
-    readonly write: ICampaignWrite;
-    readonly context: string;
-    readonly ids: readonly string[];
+interface ICommandWrites {
+  /** Every ID that can store the command: its own and those of its carriers. */
+  readonly ids: Set<string>;
+  last?: { readonly write: ICampaignWrite; readonly context: string };
+  /** The save queue up to the last carrier: it ends with that one's result. */
+  carriers?: Promise<unknown>;
+  settling: boolean;
+}
+
+/** The writes of a command. They go with the command. */
+const commandWrites = new WeakMap<object, ICommandWrites>();
+
+function writesOf(command: object): ICommandWrites {
+  let writes = commandWrites.get(command);
+  if (!writes) {
+    writes = { ids: new Set(), settling: false };
+    commandWrites.set(command, writes);
   }
->();
+  return writes;
+}
 
 /**
  * The write to send for `command`: one save or trade and its own retries. A
@@ -98,28 +109,54 @@ export function campaignWriteFor(
   context: readonly unknown[],
   jsonAt: (savedAt: string) => string,
 ): ICampaignWrite {
-  const last = lastWrites.get(command);
+  const writes = writesOf(command);
+  const { last } = writes;
   const now = JSON.stringify(context);
   if (last?.context === now && jsonAt(last.write.savedAt) === last.write.json)
     return last.write;
   const write = { id: generateUUID(), savedAt, json: jsonAt(savedAt) };
-  const ids = [...(last?.ids ?? []), write.id];
-  lastWrites.set(command, { write, context: now, ids });
+  writes.last = { write, context: now };
+  writes.ids.add(write.id);
   return write;
+}
+
+/**
+ * Another save sends the whole campaign with `trade` still in it, under an ID
+ * of its own. That write can store the trade too, even after its own edit is
+ * taken back, so it is settled with the trade. `queue` ends with that save.
+ */
+export function noteTradeCarrier(
+  trade: object,
+  id: string,
+  queue: Promise<unknown>,
+): void {
+  const writes = writesOf(trade);
+  writes.ids.add(id);
+  writes.carriers = queue;
+}
+
+/** From here on no other save may carry `trade`: its ID would come too late. */
+export function isSettlingWrites(trade: object): boolean {
+  return !!commandWrites.get(trade)?.settling;
 }
 
 /**
  * Ask the server whether it stored a write of `command`. If not, it refuses
  * every one of them from now on, also one that is still on its way. `undefined`
- * without its word: no answer, a refusal, or a server that cannot tell.
+ * without its word: no answer, a refusal, or a server that cannot tell. A
+ * carrier that still waits for its answer gets it first: spending its ID would
+ * refuse the edit it was sent for.
  */
 export async function settleCampaignWrites(
   { campaignId, instanceId, rootForceId }: IWriteSource,
   command: object,
   headers: Readonly<Record<string, string>>,
 ): Promise<ICampaignWriteSettlement['outcome'] | undefined> {
-  const spend = lastWrites.get(command)?.ids;
-  if (!spend || !instanceId) return;
+  const writes = commandWrites.get(command);
+  if (!writes || !instanceId) return;
+  writes.settling = true;
+  await writes.carriers;
+  const spend = [...writes.ids];
   try {
     const response = await fetch(
       `/api/campaigns/${encodeURIComponent(campaignId)}`,
