@@ -12,7 +12,7 @@ npm run test:mechanics -- campaign
 
 The battle checks cover initiative, turn ownership, legal and refused moves, simultaneous shots, damage, heat and resuming from a saved log. The campaign checks advance days, verify orders and payments, and exercise a roster trade through the save route and an in-memory database, including missing replies, refusal and reload.
 
-[The runner](../../scripts/jest/test-mechanics.mjs) starts Jest once and stops on a failed suite. Every selected file must report passing tests. A missing file, empty result or skipped test fails the run.
+[The runner](../../scripts/jest/test-mechanics.mjs) starts Jest once and asks it to stop after a test fails. Every selected file must report passing tests. A missing file, empty result or skipped test fails the run.
 
 Add the test for the specific change and run the affected tests below. For a screen, check its browser flow too. When measuring speed, time the changed action and the next one separately, including the first press. Keep correctness checks independent of clock speed.
 
