@@ -1,4 +1,5 @@
 import { planetFactLines } from '../planetFactLines';
+import { loadStarMap, starMap } from '../starMap';
 
 const AIR = { atmosphere: 'standard' } as const;
 
@@ -31,5 +32,40 @@ describe('the words for a planet', () => {
     expect(line('Water', {})).toBe('Not Recorded');
     expect(line('Life', {})).toBe('Not Recorded');
     expect(line('Life', { life: 'none' })).toBe('No life');
+  });
+});
+
+describe('worlds of the star map', () => {
+  beforeAll(loadStarMap);
+
+  const row = (name: string, label: string) => {
+    const date = new Date('3025-01-01T00:00:00.000Z');
+    const id = starMap()
+      .systemsOn(date)
+      .find((system) => system.name === name)?.id;
+    if (!id) throw new Error(`no world ${name}`);
+    return planetFactLines(starMap().planetOn(id, date), AIR).find(
+      (one) => one.label === label,
+    );
+  };
+
+  it('knows no air where the file has no planet', () => {
+    expect(row('EC821-387D', 'Air')).toMatchObject({
+      text: 'Not Recorded',
+      unpublished: false,
+    });
+  });
+
+  it('marks air when only its pressure has no published source', () => {
+    expect(starMap().planetOn('coromodir', new Date()).unpublished).toEqual(
+      expect.not.arrayContaining(['taint']),
+    );
+    expect(row('Coromodir', 'Air')?.unpublished).toBe(true);
+  });
+
+  it('marks temperature and water each by their own source', () => {
+    expect(row('Mirfak', 'Temperature')?.unpublished).not.toBe(
+      row('Mirfak', 'Water')?.unpublished,
+    );
   });
 });

@@ -64,9 +64,12 @@ export function planetFactLines(
     line(
       'Air',
       // Battles count very high pressure as high; the panel says which it is.
-      pressure === 'very_high'
-        ? words.replace('High Pressure', 'Very High Pressure')
-        : words || 'Breathable',
+      // Without a planet on file nobody knows; the battle's air is a guess.
+      facts.kind === undefined
+        ? undefined
+        : pressure === 'very_high'
+          ? words.replace('High Pressure', 'Very High Pressure')
+          : words || 'Breathable',
       'pressure',
       'taint',
     ),
