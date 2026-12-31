@@ -7,15 +7,21 @@ import React from 'react';
 
 import type { IHexTerrain, ITerrainFeature } from '@/types/gameplay';
 
+import { HEX_SIZE } from '@/constants/hexMap';
 import { TerrainType } from '@/types/gameplay';
+
+import type { IsometricSceneLayerProps } from '../HexMapDisplay.isometricSceneLayer';
 
 import { tabletopChannels } from '../../tabletop/tabletopColor';
 import { surfaceKindFor } from '../../tabletop/TabletopTile.surface';
+import { TerrainArtLayer } from '../../terrain/TerrainArtLayer';
 import {
   getIsometricElevationStackMetrics,
   IsometricElevationStack,
 } from '../HexCell.isometricStack';
 import { buildIsometricSceneItems } from '../HexMapDisplay.isometric';
+import { IsometricSceneLayer } from '../HexMapDisplay.isometricSceneLayer';
+import { IsometricHeading } from '../TabletopContext';
 
 const CENTER = { q: 0, r: 0 };
 /** The hex across each face, listed as the scene names its faces. */
@@ -118,6 +124,133 @@ describe('isometric cliff material', () => {
       }
     },
   );
+});
+
+describe('isometric side outlines', () => {
+  it.each([0, 1, 2, 3, 4, 5] as const)(
+    'keeps real steps visible inside the higher tile when the next tile paints at heading %i',
+    (step) => {
+      const own = tile(CENTER, 2);
+      const across = Object.values(ACROSS).map((hex) => tile(hex, 1));
+      const rows = [own, ...across];
+      const terrainLookup = new Map(
+        rows.map((row) => [`${row.coordinate.q},${row.coordinate.r}`, row]),
+      );
+      const { container, rerender } = render(
+        <svg>
+          <IsometricHeading.Provider value={step}>
+            {rows.map((row, index) => (
+              <TerrainArtLayer
+                key={index}
+                hex={row.coordinate}
+                terrain={row}
+                terrainLookup={terrainLookup}
+              />
+            ))}
+          </IsometricHeading.Provider>
+        </svg>,
+      );
+      const owner = screen.getByTestId('terrain-art-0-0');
+      const sides = owner.querySelectorAll('[data-isometric-step]');
+      expect(sides).toHaveLength(2);
+      const faces = facesOf(rows, step);
+      const width = (side: Element) => {
+        const radii = side
+          .getAttribute('points')!
+          .split(' ')
+          .map((pair) => {
+            const [x, y] = pair.split(',').map(Number);
+            return Math.hypot(x, y);
+          });
+        expect(Math.max(...radii)).toBeCloseTo(HEX_SIZE, 2);
+        return HEX_SIZE - Math.min(...radii);
+      };
+      const firstDrop = Array.from(sides, width);
+      Array.from(sides).forEach((side, index) => {
+        expect(side).toHaveAttribute(
+          'data-isometric-step',
+          faces[index].face.id,
+        );
+        expect(side).toHaveAttribute('fill', faces[index].fill);
+        expect(side).toHaveAttribute('pointer-events', 'none');
+        // At 390 px, a narrower band collapses into the grid outline.
+        expect(firstDrop[index]).toBeGreaterThan(HEX_SIZE * 0.18);
+      });
+      expect(container.querySelectorAll('[data-isometric-step]')).toHaveLength(
+        2,
+      );
+      const flat = new Map(
+        Array.from(terrainLookup, ([key, row]) => [
+          key,
+          { ...row, elevation: 2 },
+        ]),
+      );
+      const draw = (
+        heading: typeof step | null,
+        lookup: typeof terrainLookup,
+      ) => (
+        <svg>
+          <IsometricHeading.Provider value={heading}>
+            <TerrainArtLayer
+              hex={CENTER}
+              terrain={own}
+              terrainLookup={lookup}
+            />
+          </IsometricHeading.Provider>
+        </svg>
+      );
+      const lower = new Map(terrainLookup);
+      for (const [key, row] of lower) {
+        if (row !== own) lower.set(key, { ...row, elevation: 0 });
+      }
+      rerender(draw(step, lower));
+      const secondDrop = Array.from(
+        container.querySelectorAll('[data-isometric-step]'),
+        width,
+      );
+      expect(secondDrop).toHaveLength(2);
+      secondDrop.forEach((depth, index) => {
+        expect(depth).toBeGreaterThan(firstDrop[index] + 1);
+        expect(depth).toBeLessThan(HEX_SIZE * 0.3);
+      });
+      rerender(draw(step, flat));
+      expect(container.querySelector('[data-isometric-step]')).toBeNull();
+      rerender(draw(null, terrainLookup));
+      expect(container.querySelector('[data-isometric-step]')).toBeNull();
+    },
+  );
+
+  it('outlines a real drop and leaves level ground unmarked', () => {
+    // Heading 0 shows the edges towards (0,1) and (-1,1); only the first drops.
+    const items = facesOf([
+      tile(CENTER, 2),
+      tile(ACROSS.southeast, 1),
+      tile(ACROSS.southwest, 2),
+    ]);
+    const props = {
+      items,
+      events: [],
+      tokens: [],
+      isometricOcclusionUnitIds: new Set(),
+      movementAnimationsByUnit: new Map(),
+      occlusionInfosByUnit: new Map(),
+      tacticalMapProjectionLookup: new Map(),
+      onTokenClick: () => undefined,
+      onTokenDoubleClick: () => undefined,
+      renderHexCell: () => null,
+    } as unknown as IsometricSceneLayerProps;
+    render(
+      <svg>
+        <IsometricSceneLayer {...props} />
+      </svg>,
+    );
+    const stroke = (id: string) =>
+      screen
+        .getByTestId(`isometric-extrusion-face-0-0-${id}`)
+        .getAttribute('stroke');
+    expect(stroke('southeast')).toBe('#0f172a');
+    expect(stroke('southwest')).toBe('none');
+  });
 });
 
 describe('isometric level lines', () => {

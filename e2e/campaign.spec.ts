@@ -72,28 +72,39 @@ test.describe('Campaign List Page @smoke @campaign', () => {
     await expect(page.getByTestId('create-campaign-btn')).toBeVisible();
   });
 
-  test('updates displayed campaign when current campaign changes', async ({
+  test('keeps a campaign only this browser has when another is created', async ({
     page,
   }) => {
-    // The current campaign store is a singleton, so creating a new campaign
-    // replaces the visible campaign on the list.
-    await createTestCampaign(page, { name: 'Alpha Strike Force' });
-
+    // Neither campaign is on the server. The browser stores one open campaign,
+    // so the first one is put aside when the second one takes its place.
+    const alpha = await createTestCampaign(page, {
+      name: 'Alpha Strike Force',
+    });
+    await listPage.navigate();
+    const beta = await createTestCampaign(page, { name: 'Beta Recon Unit' });
     await listPage.navigate();
 
-    let names = await listReadPage.getCampaignNames();
-    expect(names).toContain('Alpha Strike Force');
+    const campaigns = [
+      { id: alpha, name: 'Alpha Strike Force' },
+      { id: beta, name: 'Beta Recon Unit' },
+    ];
+    for (const { id, name } of campaigns) {
+      const card = page.getByTestId(`campaign-card-${id}`);
+      await expect(card).toHaveCount(1);
+      await expect(card.getByRole('heading')).toHaveText(name);
+      await expect(card).toContainText('Only in this browser.');
+    }
+    // Nor is either listed a second time under another ID.
+    const names = await listReadPage.getCampaignNames();
+    expect(
+      names.filter((name) => campaigns.some((one) => one.name === name)),
+    ).toEqual(['Alpha Strike Force', 'Beta Recon Unit']);
 
-    const id = await createTestCampaign(page, { name: 'Beta Recon Unit' });
-
+    for (const { id } of campaigns) await deleteCampaign(page, id);
     await listPage.navigate();
-
-    names = await listReadPage.getCampaignNames();
-    expect(names).toContain('Beta Recon Unit');
-    expect(names).not.toContain('Alpha Strike Force');
-
-    // Cleanup
-    await deleteCampaign(page, id);
+    await expect(page.getByTestId('create-campaign-btn')).toBeVisible();
+    for (const { id } of campaigns)
+      await expect(page.getByTestId(`campaign-card-${id}`)).toHaveCount(0);
   });
 });
 

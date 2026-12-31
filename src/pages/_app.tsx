@@ -5,10 +5,13 @@ import { useRouter } from 'next/router';
 import { useState, useEffect } from 'react';
 
 import '../styles/globals.css';
+import { resumeLaunchCleanup } from '@/lib/campaign/encounter/provisionalRequests';
+import { onBrowserReturn } from '@/lib/multiplayer/reconnector';
 // Import only browser-safe services directly to avoid Node.js-only SQLite
 import { formulaRegistry } from '@/services/equipment/FormulaRegistry';
 import { customFormulaStorage } from '@/services/persistence/customFormulaStorage';
 import { getIndexedDBService } from '@/services/persistence/IndexedDBService';
+import { isAtHomeDoor } from '@/utils/browserPage';
 import { logger } from '@/utils/logger';
 
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
@@ -103,6 +106,13 @@ export default function App({
   // The data restore page writes browser storage, so nothing else may run
   // beside it: no services, no screens that save what they hold.
   const bare = useRouter().pathname === '/data-restore';
+
+  // A failed launch can outlive the page that tried to take it back.
+  useEffect(() => {
+    if (bare || isAtHomeDoor()) return;
+    resumeLaunchCleanup();
+    return onBrowserReturn(resumeLaunchCleanup);
+  }, [bare]);
 
   // Initialize browser services on app mount
   useEffect(() => {

@@ -23,6 +23,7 @@ import {
   REPLAY_CHUNK_SIZE,
   SOCKET_OPEN_TIMEOUT_MS,
 } from '@/types/multiplayer/Protocol';
+import { listenToTiming } from '@/utils/timing';
 
 import {
   connect,
@@ -1611,6 +1612,85 @@ describe('multiplayer client', () => {
     expect(client.lifecycle().pendingIntentCount).toBe(0);
     expect(cleared).toEqual([{ matchId: 'm1', clearedPendingIntentCount: 1 }]);
   });
+
+  it('starts the update clock on the order, after idle, rejected and duplicate frames', () => {
+    const { f, client, order } = replayedStream();
+    const updates: number[] = [];
+    listenToTiming((part) => {
+      if (part === 'update') updates.push(Date.now());
+      return () => {};
+    });
+    try {
+      const socket = f.lastSocket();
+      socket.inject({ kind: 'Heartbeat', matchId: 'm1', ts: nowIsoForTest() });
+      socket.inject({ kind: 'Event', matchId: 'm1', ts: nowIsoForTest() });
+      socket.inject({
+        kind: 'IntentAck',
+        matchId: 'other',
+        ts: nowIsoForTest(),
+        intentId: 'a',
+      });
+      liveDeliveredEvent(f, 3, 3, 'a3');
+      // A private receipt can arrive before the visible reply.
+      client.send({ kind: 'AdvancePhase' });
+      expect(intentIdsOn(socket)).toHaveLength(1);
+      socket.inject({
+        kind: 'IntentAck',
+        matchId: 'm1',
+        ts: nowIsoForTest(),
+        intentId: intentIdsOn(socket)[0]!,
+      });
+      jest.advanceTimersByTime(100);
+      const receivedAt = Date.now();
+      liveDeliveredEvent(f, 4, 4, 'next');
+      expect(order).toEqual(['event:next']);
+      expect(updates).toEqual([receivedAt]);
+
+      jest.advanceTimersByTime(100);
+      socket.inject({
+        kind: 'LobbyUpdated',
+        matchId: 'm1',
+        ts: nowIsoForTest(),
+        seats: [],
+        status: 'lobby',
+        hostPlayerId: 'p1',
+      });
+      expect(updates).toEqual([receivedAt, Date.now()]);
+    } finally {
+      listenToTiming(null);
+      client.close();
+    }
+  });
+
+  it.each(['rewind', 'close', 'ack'])(
+    'ends the wait for an order on %s',
+    (reason) => {
+      const { f, client } = replayedStream();
+      const finished = jest.fn();
+      listenToTiming((part) => (part === 'server' ? finished : () => {}));
+      try {
+        client.send({ kind: 'AdvancePhase' });
+        const [intentId] = intentIdsOn(f.lastSocket());
+        const ack = (id: string) =>
+          f.lastSocket().inject({
+            kind: 'IntentAck',
+            matchId: 'm1',
+            ts: nowIsoForTest(),
+            intentId: id,
+          });
+        ack('another-order');
+        expect(finished).not.toHaveBeenCalled();
+        if (reason === 'rewind')
+          injectReplay(f, ['a0'], { replacesStream: true });
+        else if (reason === 'close') client.close();
+        else ack(intentId!);
+        expect(finished).toHaveBeenCalledTimes(1);
+      } finally {
+        listenToTiming(null);
+        client.close();
+      }
+    },
+  );
 
   it('tells of a rewind once, also when the stream is replaced again without one', () => {
     const f = makeMockSocketFactory();

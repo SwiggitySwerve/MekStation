@@ -69,6 +69,7 @@ import {
   socketRefusal,
 } from './fogMatchAdmission';
 import { awayFor } from './givingUp';
+import { inLiveOrder, recordWhenSent } from './liveOrder';
 import { ownPicks, picksUnitsInLobby } from './lobby/sealedPicks';
 import { lobbyUpdate } from './lobbyUpdate';
 
@@ -166,7 +167,8 @@ export async function sendReplay(
     : history;
   const frames = streamReplay(ctx.matchId, events, readFrom);
   if (viewer !== null) {
-    const audienceContext = await sealedChoiceAudienceContext(ctx);
+    const audienceAt = await sealedChoiceAudience(ctx);
+    const audienceContext = audienceAt(Number.MAX_SAFE_INTEGER);
     const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardReplayFrames(
       viewer,
       frames,
@@ -176,6 +178,17 @@ export async function sendReplay(
       closeUnprojectableSocket(ctx, socket);
       return false;
     }
+    const liveOrder =
+      playerId != null
+        ? await missedInLiveOrder(
+            ctx,
+            viewer,
+            playerId,
+            events,
+            guarded.frames,
+            audienceAt,
+          )
+        : [];
     const outbound =
       playerId != null
         ? ctx.deliveryCursors.assignTogether(() =>
@@ -184,6 +197,7 @@ export async function sendReplay(
               playerId,
               events,
               guarded.frames,
+              liveOrder,
             ),
           )
         : guarded.frames;
@@ -229,7 +243,7 @@ async function openEvents(
   ctx: IServerMatchHostReplayContext,
   viewer: IAuthorizedViewer,
   frames: IReplayStreamFrames,
-  audience: Awaited<ReturnType<typeof sealedChoiceAudienceContext>>,
+  audience: ReturnType<SealedChoiceAudience>,
 ): Promise<ReadonlySet<string>> {
   const { config } = await ctx.store.getMatchMeta(ctx.matchId);
   if (viewer.role === 'gm' || hidesInformation(config)) return new Set();
@@ -248,13 +262,71 @@ async function openEvents(
   );
 }
 
+function authoritySequences(
+  originals: readonly IGameEvent[],
+): ReadonlyMap<string, number> {
+  const authorityById = new Map<string, number>();
+  for (const event of originals)
+    if (typeof event.id === 'string')
+      authorityById.set(event.id, event.sequence);
+  return authorityById;
+}
+
+/**
+ * The events of this replay that have no number yet, in the order in which they
+ * were sent live. None if no order that was secret is among them: then that is
+ * the order of the record. None either in a numbering with a mark of its own,
+ * which is never taken for an earlier one.
+ */
+async function missedInLiveOrder(
+  ctx: IServerMatchHostReplayContext,
+  viewer: IAuthorizedViewer,
+  playerId: string,
+  originals: readonly IGameEvent[],
+  frames: IReplayStreamFrames,
+  audienceAt: SealedChoiceAudience,
+): Promise<readonly number[]> {
+  const { deliveryCursors: cursors, matchId } = ctx;
+  if (cursors.numberingMark() !== undefined) return [];
+  const authorityById = authoritySequences(originals);
+  const owed = new Set<number>();
+  for (const chunk of frames.chunks)
+    if (chunk.kind === 'ReplayChunk')
+      for (const event of chunk.events) {
+        const authority = authoritySequenceForReplayItem(event, authorityById);
+        if (
+          authority !== null &&
+          cursors.deliverySequenceOf(playerId, authority) === null
+        )
+          owed.add(authority);
+      }
+  const firstOrder = originals.find(
+    (event) => owed.has(event.sequence) && isKeptBack(event),
+  );
+  if (!firstOrder) return [];
+  const receipts =
+    (await ctx.store.getCommandReceiptsFrom?.(matchId, firstOrder.sequence)) ??
+    [];
+  const history = ctx.session.getSession().events;
+  return inLiveOrder(
+    history,
+    owed,
+    (event) =>
+      MATCH_WIRE_PUBLICATION_BOUNDARY.guardLiveEvent(
+        viewer,
+        { kind: 'Event', matchId, ts: nowIso(), event },
+        audienceAt(event.sequence, recordWhenSent(history, event, receipts)),
+      ).kind === 'send',
+  );
+}
+
 /**
  * Stamp each replayed item with this viewer's deliverySequence.
  *
  * An event already in the record (matched by authority sequence)
  * reuses that index; one not yet recorded is assigned through the
  * same `ViewerDeliveryCursors.assign` live sends use, so the record
- * stays gapless. `ReplayStart.fromDeliverySequence` /
+ * stays gapless. Those in `liveOrder` get theirs first. `ReplayStart.fromDeliverySequence` /
  * `ReplayEnd.toDeliverySequence` are the lowest and highest stamps in
  * this stream so the envelope span is the viewer's delivery range,
  * not iteration order (prefix events never live-sent are assigned
@@ -265,13 +337,12 @@ function stampReplayDeliveries(
   playerId: string,
   originals: readonly IGameEvent[],
   frames: IReplayStreamFrames,
+  liveOrder: readonly number[],
 ): IReplayStreamFrames {
-  const authorityById = new Map<string, number>();
-  for (const event of originals) {
-    if (typeof event.id === 'string') {
-      authorityById.set(event.id, event.sequence);
-    }
-  }
+  const authorityById = authoritySequences(originals);
+  for (const authority of liveOrder)
+    if (cursors.deliverySequenceOf(playerId, authority) === null)
+      cursors.assign(playerId, authority);
   let minDelivery: number | null = null;
   let maxDelivery: number | null = null;
   const chunks: IServerMessage[] = [];
@@ -645,26 +716,30 @@ async function getReplayEventsForPlayer(
     : ctx.fogFrames.since(access, fromSeq);
 }
 
-async function sealedChoiceAudienceContext(ctx: IServerMatchHostReplayContext) {
+type SealedChoiceAudience = Awaited<ReturnType<typeof sealedChoiceAudience>>;
+
+/**
+ * Who may read a sealed order once the record is out up to a sequence. Give
+ * `events` for the record as it was at an earlier time.
+ */
+async function sealedChoiceAudience(ctx: IServerMatchHostReplayContext) {
+  const { events: history, currentState } = ctx.session.getSession();
   try {
     const meta = await ctx.store.getMatchMeta(ctx.matchId);
-    return createMatchWireSealedChoiceAudienceContext(
-      ctx.session.getSession().events,
-      withVisibilityAssignments(
-        ctx.session.getSession().currentState,
-        meta,
-        ctx.session,
-      ),
-      Number.MAX_SAFE_INTEGER,
-      meta.seats ?? [],
-      fullRecordConfig(meta.config),
-      (viewer) => leadsMatch(meta, viewer),
-    );
+    const state = withVisibilityAssignments(currentState, meta, ctx.session);
+    return (visibleThroughSequence: number, events = history) =>
+      createMatchWireSealedChoiceAudienceContext(
+        events,
+        state,
+        visibleThroughSequence,
+        meta.seats ?? [],
+        fullRecordConfig(meta.config),
+        (viewer) => leadsMatch(meta, viewer),
+      );
   } catch {
     // Without seats nothing sealed is shown, and no dice of a mined battle.
-    return {
-      hidesMinefields: openingHidesMinefields(ctx.session.getSession().events),
-    };
+    const hidesMinefields = openingHidesMinefields(history);
+    return () => ({ hidesMinefields });
   }
 }
 

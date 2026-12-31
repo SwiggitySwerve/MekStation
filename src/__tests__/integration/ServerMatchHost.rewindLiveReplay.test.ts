@@ -294,6 +294,25 @@ describe('ServerMatchHost rewind reaches connected players', () => {
       expect(recovered.viewerUnacked(GUEST)).toBe(fixture.prefix.length);
     });
 
+    it('restart before the rebuild also cuts a rewind of a single event', async () => {
+      const fixture = await standUpCommittedRewind({
+        ...PLAIN,
+        targetRevision: 3,
+      });
+      await joinedViewer(fixture.host, GUEST);
+      expect(await store.getEvents(PLAIN.matchId)).toHaveLength(4);
+      for (const viewer of opened.splice(0)) viewer.close();
+
+      const recovered = (await recoverActiveMatches(store)).hosts.get(
+        PLAIN.matchId,
+      );
+
+      if (!recovered) throw new Error('rewound match was not recovered');
+      expect(await store.getEvents(PLAIN.matchId)).toEqual(fixture.prefix);
+      expect(await store.listViewerDeliveryRecords(PLAIN.matchId)).toEqual([]);
+      expect(recovered.viewerIssued(GUEST)).toBe(0);
+    });
+
     it('D-2b rebuilding a closed host changes nothing and is not left pending', async () => {
       const fixture = await standUpCommittedRewind(PLAIN);
       const viewer = await joinedViewer(fixture.host, GUEST);

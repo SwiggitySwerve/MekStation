@@ -12,6 +12,7 @@
  */
 
 import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
+import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import {
   HEARTBEAT_INTERVAL_MS,
@@ -36,6 +37,8 @@ interface ISocketState {
    * tiebreak so the most stable connection inherits host privilege.
    */
   connectedAt: number;
+  /** Its first join was served: see `claimArrival`. */
+  arrived?: true;
   heartbeatTimer: NodeJS.Timeout;
 }
 
@@ -55,7 +58,15 @@ export interface IServerMatchSocketLifecycleDeps {
    * lifecycle has already removed the socket before invoking.
    */
   readonly onLastSocketDropped: (playerId: string) => void;
+  /** What each heartbeat tells this connection it should hold, in a battle. */
+  readonly owed?: (socket: IMatchSocket, playerId: string) => IOwedStream;
 }
+
+/** The part of a server's heartbeat that names the stream of a connection. */
+export type IOwedStream = Pick<
+  Extract<IServerMessage, { kind: 'Heartbeat' }>,
+  'deliverySequence' | 'streamGeneration'
+>;
 
 export class ServerMatchSocketLifecycle {
   /**
@@ -131,6 +142,7 @@ export class ServerMatchSocketLifecycle {
             kind: 'Heartbeat',
             matchId: this.deps.matchId,
             ts,
+            ...this.deps.owed?.(socket, state.playerId),
           }),
           { compress: false },
         );
@@ -158,6 +170,17 @@ export class ServerMatchSocketLifecycle {
     if (previousPlayerId !== null && !this.hasPlayer(previousPlayerId)) {
       this.deps.onLastSocketDropped(previousPlayerId);
     }
+  };
+
+  /**
+   * Whether this connection has just come: true for its first join. A page
+   * that lacks something joins again on the same connection.
+   */
+  claimArrival = (socket: IMatchSocket): boolean => {
+    const state = this.sockets.get(socket);
+    if (!state || state.arrived) return false;
+    state.arrived = true;
+    return true;
   };
 
   /**

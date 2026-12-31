@@ -451,6 +451,8 @@ describe('usePreBattleLaunch campaign revision binding', () => {
   afterEach(() => {
     uninstallCampaignPersistenceWiring();
     useCampaignPersistenceStore.getState().reset();
+    // Leave it, or its browser copy is put aside in the next test.
+    useCampaignStore().setState({ campaign: null });
     resetCampaignStore();
     localStorage.clear();
     jest.restoreAllMocks();

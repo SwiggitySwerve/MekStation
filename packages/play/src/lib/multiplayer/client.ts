@@ -50,6 +50,7 @@ import {
 } from '@/types/multiplayer/Protocol';
 import { attackRefusal } from '@/utils/gameplay/attackRefusal';
 import { readClientBattleOpening } from '@/utils/gameplay/battleOpening';
+import { beginTiming } from '@/utils/timing';
 import { generateUUID } from '@/utils/uuid';
 
 import { credentialExpired } from './credentialExpiry';
@@ -203,6 +204,7 @@ interface IClientState {
     {
       readonly envelope: IClientMessage;
       awaitingPublication: boolean;
+      endTiming?: () => void;
     }
   >;
   readonly orders: OrderHistory;
@@ -282,6 +284,8 @@ interface IClientState {
    * replay - turning a small loss into a stampede.
    */
   recoveringFromGap: boolean;
+  /** Heartbeats in a row at which this client did not hold what it should. */
+  beatsLacking: number;
   /** Highest contiguous sequence this client has successfully receipted. */
   highestAcknowledgedDelivery: number;
   suppressNextSocketCloseEvent: boolean;
@@ -362,7 +366,8 @@ const SERVER_MESSAGE_HANDLERS: Record<
       if (!sameGeneration) {
         // Votes get side-specific answers. Even the generic warning would
         // tell the next side that somebody had given an order.
-        for (const { envelope } of state.pendingIntents.values()) {
+        for (const { envelope, endTiming } of state.pendingIntents.values()) {
+          endTiming?.();
           if (envelope.kind !== 'Intent' || !isPrivateVote(envelope.intent))
             clearedPendingIntentCount++;
         }
@@ -568,7 +573,11 @@ const SERVER_MESSAGE_HANDLERS: Record<
       emit('lastOrder', item),
     );
   },
-  Heartbeat: ({ message, state, resendPending, answerHeartbeat }) => {
+  Heartbeat: (context) => {
+    const { message, state, resendPending, answerHeartbeat } = context;
+    // Before the answer, which tells the server that receipts sent earlier
+    // have all been read.
+    checkHeldStream(context);
     answerHeartbeat(message.ts);
     if (
       state.ready &&
@@ -754,6 +763,47 @@ function applyQueuedEvents({
   return true;
 }
 
+/**
+ * Compare what this client holds with what the server's heartbeat says it
+ * should. Everything the connection was handed came before the heartbeat, so
+ * a difference is a loss, unless a replay is under way. That one has until the
+ * next heartbeat; then it was lost itself, or the request for it.
+ *
+ * A number below ours is a loss too: a battle that went back is numbered from
+ * its start again. The server replaces the stream when it reads our cursor and
+ * generation, and otherwise sends only what is missing.
+ *
+ * If nothing is missing the receipt goes out again, since the last one may be
+ * what was lost. The server also catches up a connection it holds back then.
+ */
+function checkHeldStream({
+  message,
+  state,
+  requestResync,
+  acknowledgeDelivery,
+}: ServerMessageHandlerContext): void {
+  if (message.kind !== 'Heartbeat') return;
+  const { deliverySequence: handed, streamGeneration } = message;
+  // A server from before heartbeats said this.
+  if (handed === undefined && streamGeneration === undefined) return;
+  const sameStream = streamGeneration === state.streamGeneration;
+  // Two events under one number: within one stream asking cannot settle that.
+  // Of another stream, the second one is what follows the lost replay.
+  if (state.blockedBySequenceCollision && sameStream) return;
+  const held = state.deliveryResumeCursor ?? -1;
+  if (state.ready && sameStream && (handed ?? held) === held) {
+    state.beatsLacking = 0;
+    if (held >= 0) acknowledgeDelivery();
+    return;
+  }
+  state.beatsLacking += 1;
+  const underWay = !state.ready || state.recoveringFromGap;
+  if (underWay && state.beatsLacking < 2) return;
+  state.beatsLacking = 0;
+  state.recoveringFromGap = true;
+  requestResync();
+}
+
 function emitSequenceCollision(emit: ClientEmit): void {
   emit('error', {
     code: 'PROTOCOL_VIOLATION',
@@ -906,6 +956,7 @@ export function connect(
     deliveryHoleRevealSeq: null,
     deliveryHoleRevealDelivery: null,
     recoveringFromGap: false,
+    beatsLacking: 0,
     highestAcknowledgedDelivery: -1,
     suppressNextSocketCloseEvent: false,
   };
@@ -1013,6 +1064,7 @@ function openSocket(runtime: IClientRuntime): void {
     // which turns a hole that was open when the socket died into one
     // nobody can ever ask about again.
     runtime.state.lastDeliverySequence = null;
+    runtime.state.beatsLacking = 0;
     sendSessionJoin(runtime, socket);
     startHeartbeat(runtime, socket);
     armLiveness(runtime, socket);
@@ -1170,6 +1222,8 @@ function handleSocketClose(runtime: IClientRuntime, code?: number): void {
       });
     }
   }
+  if (runtime.state.closedByCaller || runtime.options.reconnect === false)
+    endOrderWaits(runtime.state);
   emitLifecycle(runtime);
 }
 
@@ -1204,10 +1258,16 @@ function handleServerMessage(
     emitLifecycle(runtime);
     return;
   }
-  SERVER_MESSAGE_HANDLERS[message.kind]?.({
+  let endUpdate: (() => void) | undefined;
+  const context: ServerMessageHandlerContext = {
     message,
     state: runtime.state,
-    emit: (name, payload) => emitClientEvent(runtime, name, payload),
+    emit: (name, payload) => {
+      // Only an admitted update starts the receiving screen's clock.
+      // Heartbeats and duplicate deliveries never reach this point.
+      endUpdate ??= beginTiming('update');
+      return emitClientEvent(runtime, name, payload);
+    },
     updateLastSeq: (event) => updateLastSeq(runtime.state, event),
     resendPending: (scope) => resendPendingIntents(runtime, scope),
     requestResync: () => {
@@ -1222,8 +1282,13 @@ function handleServerMessage(
       const { socket } = runtime.state;
       if (socket !== null) sendHeartbeat(runtime, socket, ts);
     },
-  });
-  emitLifecycle(runtime);
+  };
+  try {
+    SERVER_MESSAGE_HANDLERS[message.kind]?.(context);
+    emitLifecycle(runtime);
+  } finally {
+    endUpdate?.();
+  }
 }
 
 /**
@@ -1742,6 +1807,7 @@ function sendClientIntent(
   runtime.state.pendingIntents.set(envelope.intentId, {
     envelope: parsed.data,
     awaitingPublication: false,
+    endTiming: beginTiming('server'),
   });
   emitLifecycle(runtime);
   try {
@@ -1833,7 +1899,17 @@ function finishOrderInquiry(
  * point of keying on the id rather than clearing on any traffic.
  */
 function settlePendingIntent(state: IClientState, intentId: unknown): void {
-  if (typeof intentId === 'string') state.pendingIntents.delete(intentId);
+  if (typeof intentId !== 'string') return;
+  state.pendingIntents.get(intentId)?.endTiming?.();
+  state.pendingIntents.delete(intentId);
+}
+
+/** A final disconnect ends the wait without changing any pending order. */
+function endOrderWaits(state: IClientState): void {
+  for (const pending of state.pendingIntents.values()) {
+    pending.endTiming?.();
+    pending.endTiming = undefined;
+  }
 }
 
 function addClientListener(
@@ -1854,6 +1930,7 @@ function addClientListener(
 
 function closeClient(runtime: IClientRuntime): void {
   runtime.state.closedByCaller = true;
+  endOrderWaits(runtime.state);
   stopHeartbeat(runtime.state);
   stopLiveness(runtime.state);
   runtime.state.reconnector.stop();

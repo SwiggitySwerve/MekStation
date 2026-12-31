@@ -313,7 +313,10 @@ export default function CampaignDashboardPage(): React.ReactElement {
         onSilent: setMissionGenerationError,
         left,
       });
-      if (blocked()) return;
+      if (blocked()) {
+        await result.withdraw?.();
+        return;
+      }
       rosterStore
         .getState()
         .createMission(
@@ -381,8 +384,9 @@ export default function CampaignDashboardPage(): React.ReactElement {
     setDeleteError(null);
     try {
       await deleteCampaign();
-      if (left.aborted || store.getState().campaign?.id !== campaign.id) return;
+      const isOpen = store.getState().campaign?.id === campaign.id;
       forgetDeletedCampaign(campaign.id);
+      if (left.aborted || !isOpen) return;
       setDeletingId(null);
       await router.push('/gameplay/campaigns');
     } catch (error) {

@@ -74,6 +74,20 @@ export function mapDirections(
   };
 }
 
+/** Invert the board's linear projection once for a camera or a group of marks.
+ * The input is a screen displacement before pan and zoom. */
+export function groundFromScreen(
+  view: IBoardDirections,
+): (point: GroundVector) => GroundVector {
+  const a = view.project({ x: 1, y: 0 });
+  const b = view.project({ x: 0, y: 1 });
+  const det = a.x * b.y - b.x * a.y;
+  return (point) => ({
+    x: (point.x * b.y - b.x * point.y) / det,
+    y: (a.x * point.y - point.x * a.y) / det,
+  });
+}
+
 /** Clockwise from screen up, including the camera's foreshortening. */
 export function facingDegrees(view: IBoardDirections, facing: number): number {
   const { x, y } = view.project(rotateMapPoint({ x: 0, y: -1 }, facing));

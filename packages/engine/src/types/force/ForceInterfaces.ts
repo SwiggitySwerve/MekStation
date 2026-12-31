@@ -163,6 +163,8 @@ export interface ICreateForceRequest {
   readonly affiliation?: string;
   readonly parentId?: string;
   readonly description?: string;
+  /** The page may take it back (`services/encounter/provisionalRecords`). */
+  readonly provisional?: boolean;
 }
 
 /**

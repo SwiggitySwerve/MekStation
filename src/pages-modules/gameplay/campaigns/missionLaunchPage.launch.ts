@@ -18,6 +18,7 @@ import {
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { requestCoopSettlement } from '@/lib/campaign/coop/requestCoopSettlement';
+import { isOpeningAnother } from '@/stores/campaign/campaignVisit';
 import {
   recordCoopMissionOutcome,
   recordFinishedCoopMissions,
@@ -206,6 +207,7 @@ async function launchCoopMissionFromPage(
       if (!receipt.encounterId)
         throw new Error('Mission launch returned no encounter id.');
       if (
+        isOpeningAnother(campaign.id) ||
         !(await useCampaignPersistenceStore
           .getState()
           .loadCampaign(campaign.id))
@@ -262,7 +264,8 @@ async function launchCoopMissionFromPage(
   if (outcome.kind === 'failed') {
     if (outcome.error instanceof CoopReinforcementsRolled) {
       if (
-        await useCampaignPersistenceStore.getState().loadCampaign(campaign.id)
+        !isOpeningAnother(campaign.id) &&
+        (await useCampaignPersistenceStore.getState().loadCampaign(campaign.id))
       )
         input.onReinforcementsRolled?.(outcome.error.forces);
       else

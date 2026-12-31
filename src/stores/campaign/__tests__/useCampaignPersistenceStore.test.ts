@@ -698,16 +698,22 @@ describe('useCampaignPersistenceStore', () => {
   // Offline non-fatal error
   // ---------------------------------------------------------------------------
 
-  it('an offline save failure is non-fatal — saveState becomes error', async () => {
-    jest.spyOn(global, 'fetch').mockRejectedValue(new Error('network down'));
+  it.each([
+    [new Error('network down'), 'network down'],
+    [new TypeError('Failed to fetch'), 'MekStation did not answer'],
+  ] as const)(
+    'an offline save failure is non-fatal and explains %s',
+    async (error, message) => {
+      jest.spyOn(global, 'fetch').mockRejectedValue(error);
 
-    useCampaignPersistenceStore.getState().markDirty();
-    await useCampaignPersistenceStore.getState().saveCampaign();
+      useCampaignPersistenceStore.getState().markDirty();
+      await useCampaignPersistenceStore.getState().saveCampaign();
 
-    const state = useCampaignPersistenceStore.getState();
-    expect(state.saveState).toBe('error');
-    expect(state.errorMessage).toBe('network down');
-  });
+      const state = useCampaignPersistenceStore.getState();
+      expect(state.saveState).toBe('error');
+      expect(state.errorMessage).toBe(message);
+    },
+  );
 
   // ---------------------------------------------------------------------------
   // Save metadata (task 5.3)

@@ -264,7 +264,7 @@ describe('per-hex overlays in legacy modes', () => {
     const outline = getByTestId('cover-overlay-hex-2--1').querySelector('path');
     expect(outline).toHaveAttribute(
       'd',
-      hexPath(hexToPixel(HEX).x, hexToPixel(HEX).y),
+      hexPath(hexToPixel(HEX).x, hexToPixel(HEX).y, COVER_SIZE),
     );
     expect(
       Number(

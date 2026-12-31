@@ -31,6 +31,7 @@ import type { CampaignStore } from './useCampaignStore.types';
 import { hydrateCampaignBattleState } from './campaignBattleOutcomeState';
 import { resetResultKeeping } from './campaignResultKeeping';
 import { registerCampaignStoreAccessor } from './campaignStoreAccessor';
+import { noteOpenCampaign } from './campaignVisit';
 import {
   campaignWindowStorage,
   clearStoredClaim,
@@ -204,6 +205,7 @@ let busUnsubscribe: (() => void) | null = null;
 export function useCampaignStore(): StoreApi<CampaignStore> {
   if (!campaignStoreInstance) {
     campaignStoreInstance = createCampaignStore();
+    campaignStoreInstance.subscribe(noteOpenCampaign);
     busUnsubscribe = subscribeToCombatOutcome(
       (event: ICombatOutcomeReadyEvent) => {
         const store = campaignStoreInstance;

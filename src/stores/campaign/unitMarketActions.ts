@@ -19,6 +19,7 @@ import { Money } from '@/types/campaign/Money';
 
 import { logAction } from './campaignActionLog';
 import { ensureCampaignUnitMaxStates } from './campaignUnitMaxStates';
+import { tellCampaignLeft, whileOpen } from './campaignVisit';
 import { saveBeforeTrade } from './saveBeforeTrade';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
@@ -163,7 +164,9 @@ export async function sellUnit(
   unitId: string,
   quotedPrice: number,
 ): Promise<UnitTradeResult> {
+  const isOpen = whileOpen();
   const quote = await quoteUnitSale(unitId);
+  if (!isOpen()) return refuse(tellCampaignLeft());
   if (quote.kind === 'refused') return refuse(quote.reason);
   if (quote.price !== quotedPrice)
     return refuse('The price has changed. Look at it again.');

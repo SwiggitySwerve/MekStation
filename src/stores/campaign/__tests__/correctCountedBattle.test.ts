@@ -206,6 +206,128 @@ it('counts a corrected battle again after the copies older versions left are gon
   expect(salvageOf(campaign)).toEqual(light);
 });
 
+it('opens the campaign over no other one the player went to meanwhile', async () => {
+  const { store, id } = await countedBattle();
+  const { version } = await loadCorrectableBattles(id);
+  const answered = global.fetch;
+  let other = '';
+  global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
+    const response = await answered(String(url), init);
+    if (String(url).endsWith('/battle-corrections'))
+      other = store.getState().createCampaign('Other', 'davion') as string;
+    return response;
+  }) as unknown as typeof fetch;
+  await expect(
+    correctCountedBattle(id, {
+      matchId: BATTLE,
+      baseVersion: version,
+      reason: 'The objective was theirs.',
+      correction: { winner: 'draw' },
+    }),
+  ).resolves.toMatch(/could not load it/);
+  expect(store.getState().campaign!.id).toBe(other);
+});
+
+it('lets another campaign open that was asked for meanwhile', async () => {
+  const { store, id } = await countedBattle();
+  const persistence = useCampaignPersistenceStore.getState();
+  const other = store.getState().createCampaign('Other', 'davion') as string;
+  await persistence.saveCampaign();
+  await persistence.loadCampaign(id);
+  const { version } = await loadCorrectableBattles(id);
+  const answered = global.fetch;
+  let arrive!: () => void;
+  const held = new Promise<void>((resolve) => (arrive = resolve));
+  let opening: Promise<boolean> | undefined;
+  global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
+    if (String(url).endsWith('/battle-corrections'))
+      opening = persistence.loadCampaign(other);
+    if (String(url).endsWith(other)) await held;
+    return answered(String(url), init);
+  }) as unknown as typeof fetch;
+  await expect(
+    correctCountedBattle(id, {
+      matchId: BATTLE,
+      baseVersion: version,
+      reason: 'The objective was theirs.',
+      correction: { winner: 'draw' },
+    }),
+  ).resolves.toMatch(/could not load it/);
+  arrive();
+  expect(await opening).toBe(true);
+  expect(store.getState().campaign!.id).toBe(other);
+});
+
+it('never counts the next campaign’s battle when the pilots arrive after a correction', async () => {
+  const { store, id, outcome } = await countedBattle();
+  const { version } = await loadCorrectableBattles(id);
+  const answered = global.fetch;
+  const apply = jest.fn(() => true);
+  let other = '';
+  global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
+    const response = await answered(String(url), init);
+    if (
+      String(url) === '/api/pilots' &&
+      store.getState().campaign?.battleCorrections?.length
+    ) {
+      other = store.getState().createCampaign('Other', 'davion') as string;
+      store.setState({
+        pendingBattleOutcomes: [{ ...outcome, matchId: 'another-battle' }],
+        retryOutcomeApplication: apply,
+      });
+    }
+    return response;
+  }) as unknown as typeof fetch;
+  const result = await correctCountedBattle(id, {
+    matchId: BATTLE,
+    baseVersion: version,
+    reason: 'The objective was theirs.',
+    correction: { winner: 'draw' },
+  });
+  expect(other).not.toBe('');
+  expect(store.getState().campaign!.id).toBe(other);
+  expect(apply).not.toHaveBeenCalled();
+  expect(result).toMatch(/could not load it/);
+});
+
+it.each(['before', 'after'])(
+  'loads the campaign again when it was left and opened again %s the server went back',
+  async (when) => {
+    const { store, id, held, save } = await countedBattle();
+    const persistence = useCampaignPersistenceStore.getState();
+    const other = store.getState().createCampaign('Other', 'davion') as string;
+    await persistence.saveCampaign();
+    await persistence.loadCampaign(id);
+    const { version } = await loadCorrectableBattles(id);
+    const answered = global.fetch;
+    global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
+      const corrects = String(url).endsWith('/battle-corrections');
+      const comeBack = async () => {
+        await persistence.loadCampaign(other);
+        await persistence.loadCampaign(id);
+      };
+      if (corrects && when === 'before') await comeBack();
+      const response = await answered(String(url), init);
+      if (corrects && when === 'after') await comeBack();
+      return response;
+    }) as unknown as typeof fetch;
+    await expect(
+      correctCountedBattle(id, {
+        matchId: BATTLE,
+        baseVersion: version,
+        reason: 'The objective was theirs.',
+        correction: { winner: 'draw' },
+      }),
+    ).resolves.toBeNull();
+    await drain(held);
+    expect(store.getState().campaign).toMatchObject({ id });
+    expect(store.getState().campaign!.battleCorrections).toHaveLength(1);
+    // The next change is saved: the page is at the version the server has.
+    await store.getState().updateCampaign({ description: 'and on' });
+    await save();
+  },
+);
+
 it('says the campaign may have gone back when the answer is lost', async () => {
   const { id } = await countedBattle();
   const { version } = await loadCorrectableBattles(id);

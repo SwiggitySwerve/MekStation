@@ -32,6 +32,7 @@ import { hydrateCampaignRecord } from '@/lib/campaign/authority/campaignAuthorit
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
 import { withoutCampaignHouseRules } from '@/lib/campaign/persistence/campaignEnvelope';
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
+import { campaignRecordTag } from '@/lib/campaign/persistence/campaignRecordTag';
 import { canLoadCampaignRecord } from '@/lib/campaign/persistence/serializeCampaign';
 import { withReadableLogs } from '@/lib/campaign/persistence/waitingLogs';
 import {
@@ -71,6 +72,7 @@ export type CampaignSaveResult =
 
 export type CampaignDeleteResult =
   | { readonly kind: 'ok' }
+  | { readonly kind: 'changed' }
   | {
       readonly kind: 'blocked';
       readonly reason: 'active-solo-battle' | 'solo-owner-required';
@@ -313,9 +315,19 @@ export function storeRedeemedReplica(
  * Remove a stored campaign record. Idempotent for missing rows. Replica
  * and unknown-authority rows are not deleted — those are mutations.
  */
-export function deleteCampaign(id: string): CampaignDeleteResult {
+export function deleteCampaign(
+  id: string,
+  expectedTag?: string,
+): CampaignDeleteResult {
   const db = getSQLiteService().getDatabase();
   const remove = db.transaction((): CampaignDeleteResult => {
+    // Compare under the same write lock as all three deletions. Another
+    // window can have saved the campaign while its room was being created.
+    if (expectedTag !== undefined) {
+      const current = readCampaignPayloadRow(db, id);
+      if (!current || campaignRecordTag(current.payload) !== expectedTag)
+        return { kind: 'changed' };
+    }
     if (findSoloWorkspace(db, id))
       return { kind: 'blocked', reason: 'solo-owner-required' };
     if (activeSoloBattles(db, id).length)

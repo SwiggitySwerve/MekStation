@@ -97,11 +97,15 @@ const ACTIONS: readonly IActionDescriptor[] = [
   },
   {
     label: 'record-missing(adoptable=true)',
-    event: { type: 'record-missing', adoptable: true },
+    event: { type: 'record-missing', campaignId: CAMPAIGN.id, adoptable: true },
   },
   {
     label: 'record-missing(adoptable=false)',
-    event: { type: 'record-missing', adoptable: false },
+    event: {
+      type: 'record-missing',
+      campaignId: CAMPAIGN.id,
+      adoptable: false,
+    },
   },
   {
     label: 'record-loaded',

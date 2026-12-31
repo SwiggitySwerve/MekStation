@@ -10,13 +10,15 @@ import React from 'react';
 
 import type { IHexCoordinate, IHexTerrain } from '@/types/gameplay';
 
-import { symbolIdFor } from '@/utils/terrain/terrainVisualMap';
-
 import type {
   IBoardSurroundSceneryRequest,
   ITabletopSurroundProjection,
 } from './HexMapDisplay.boardSurroundTabletop';
 
+import {
+  symbolIdForHex,
+  variantCountFor,
+} from '../terrain/TerrainCartography.model';
 import {
   boardBoundaryLoops,
   boardSurroundCells,
@@ -44,8 +46,14 @@ const BORDER = {
   edge: { color: '#d8b56a', width: 4.5 },
 } as const;
 
-/** Variant 1 and 3 mirror the art; 2 and 3 sit a shade darker. */
+/** Only mirror art without alternate layouts. Mirroring a tree would
+ * reverse the turn that keeps its trunk upright in the camera. */
 function variantTransform(art: IBoardSurroundArt): string | undefined {
+  if (
+    (art.base && variantCountFor(art.base) > 1) ||
+    (art.secondary && variantCountFor(art.secondary) > 1)
+  )
+    return undefined;
   return art.variant % 2 === 1
     ? `translate(${2 * art.x} 0) scale(-1 1)`
     : undefined;
@@ -66,7 +74,7 @@ function SurroundArt({
       <path d={boardSurroundHexPath(art.x, art.y)} fill={art.fill} />
       {art.base && (
         <use
-          href={`#${symbolIdFor(art.base)}`}
+          href={`#${symbolIdForHex(art.base, art)}`}
           x={x}
           y={y}
           width={ART_SIZE}
@@ -75,7 +83,7 @@ function SurroundArt({
       )}
       {art.secondary && (
         <use
-          href={`#${symbolIdFor(art.secondary)}`}
+          href={`#${symbolIdForHex(art.secondary, art)}`}
           x={x}
           y={y}
           width={ART_SIZE}

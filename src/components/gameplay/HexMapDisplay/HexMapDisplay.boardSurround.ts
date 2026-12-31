@@ -45,7 +45,7 @@ export interface IPoint {
 }
 
 /** One painted surround hex: a resolved terrain art stack at a centre. */
-export interface IBoardSurroundArt {
+export interface IBoardSurroundArt extends IHexCoordinate {
   readonly x: number;
   readonly y: number;
   readonly base: TerrainVisualKey | null;
@@ -57,8 +57,6 @@ export interface IBoardSurroundArt {
 }
 
 export interface IBoardSurroundCell extends IBoardSurroundArt {
-  readonly q: number;
-  readonly r: number;
   /** 1 for hexes touching the board, increasing outward. */
   readonly ring: number;
   /** The board hex whose terrain this cell continues. */
@@ -362,7 +360,10 @@ function cellFor(
  * and a hex that straddles an edge is drawn again where it wraps around.
  */
 export function wrappedSurroundTile(
-  artFor: (column: number, row: number) => Omit<IBoardSurroundArt, 'x' | 'y'>,
+  artFor: (
+    column: number,
+    row: number,
+  ) => Omit<IBoardSurroundArt, 'x' | 'y' | 'q' | 'r'>,
 ): IBoardSurroundTile {
   const width = TILE_COLUMNS * 1.5 * HEX_SIZE;
   const height = TILE_ROWS * HEX_HEIGHT;
@@ -372,6 +373,8 @@ export function wrappedSurroundTile(
       const art = artFor(column, row);
       const x = 1.5 * HEX_SIZE * column;
       const y = HEX_HEIGHT * (row + (column % 2) / 2);
+      // Both halves of a wrapped hex must select the same layout.
+      const hex = pixelToHex(x, y);
       for (const dx of [-width, 0, width]) {
         for (const dy of [-height, 0, height]) {
           const cx = x + dx;
@@ -384,7 +387,7 @@ export function wrappedSurroundTile(
           ) {
             continue;
           }
-          cells.push({ ...art, x: cx, y: cy });
+          cells.push({ ...art, ...hex, x: cx, y: cy });
         }
       }
     }
