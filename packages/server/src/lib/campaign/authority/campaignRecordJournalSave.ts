@@ -174,6 +174,8 @@ export async function saveCampaignRecordThroughJournal(
     readonly hostInstanceId: string;
     readonly occurredAt: string;
     readonly origin?: 'ordinary-put';
+    /** The id of that PUT, kept with the rules of the campaign it creates. */
+    readonly writeId?: string;
     /** Writes that stand or fall with the row; it throws to undo both. */
     readonly alongside?: (
       db: Database.Database,
@@ -304,7 +306,7 @@ export async function saveCampaignRecordThroughJournal(
             db,
           );
         }
-        if (pin) commitNewCampaignRules(db, record, 'journal');
+        if (pin) commitNewCampaignRules(db, record, 'journal', input.writeId);
         return { kind: 'ok', record };
       }
       if (

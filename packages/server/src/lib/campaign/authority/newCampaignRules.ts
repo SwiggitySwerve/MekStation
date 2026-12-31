@@ -92,6 +92,21 @@ export function hasOrdinarySnapshotOrigin(
   return true;
 }
 
+/**
+ * Whether the identified save `writeId` created this campaign. The rule
+ * receipt outlives a deletion, unlike the save's own receipt. It covers only
+ * the first creation of an id made since creations carry their save id.
+ */
+export function wasCreatedByWrite(
+  db: Database.Database,
+  campaignId: string,
+  writeId: string,
+): boolean {
+  return storedRuleCommandIds(db, campaignId).includes(
+    CREATION_COMMAND_PREFIX + writeId,
+  );
+}
+
 /** Whether `table` exists and has a row whose `column` names this campaign. */
 function names(
   db: Database.Database,
@@ -175,14 +190,17 @@ function readCommittedRules(
  * planned `record` from no prior row. It writes the row and the receipt. In
  * journal mode the caller has already appended a genesis carrying
  * `withNewCampaignRules`, so the receipt names the head after that genesis.
+ * The receipt is named after `writeId`, the save that creates the campaign,
+ * so that `wasCreatedByWrite` knows it again.
  */
 export function commitNewCampaignRules(
   db: Database.Database,
   record: SerializedCampaign,
   mode: 'snapshot' | 'journal',
+  writeId: string = randomUUID(),
 ): void {
   ensureRuleReceipts(db);
-  const command = creationCommand(CREATION_COMMAND_PREFIX + randomUUID());
+  const command = creationCommand(CREATION_COMMAND_PREFIX + writeId);
   commitHouseRules(
     db,
     {
@@ -203,6 +221,7 @@ export function commitNewCampaignRules(
 export function saveOrdinaryCampaign(
   envelope: SerializedCampaign,
   baseVersion: number,
+  writeId?: string,
 ): CampaignSaveResult {
   if (baseVersion !== 0) return saveCampaign(envelope, baseVersion);
   const db = getSQLiteService().getDatabase();
@@ -214,7 +233,7 @@ export function saveOrdinaryCampaign(
       const plan = campaignRecordRow.plan(db, envelope, 0, hostInstanceId);
       if (plan.kind !== 'ok') return plan;
       const record = withNewCampaignRules(plan.record);
-      commitNewCampaignRules(db, record, 'snapshot');
+      commitNewCampaignRules(db, record, 'snapshot', writeId);
       return { kind: 'ok', record };
     })
     .immediate();

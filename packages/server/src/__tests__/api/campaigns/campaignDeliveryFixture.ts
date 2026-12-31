@@ -67,6 +67,7 @@ export function proof(body: Body) {
 export async function requestItem(
   body?: Body,
   headers: Record<string, string> = {},
+  route: typeof item = item,
 ) {
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>(
     {
@@ -77,7 +78,7 @@ export async function requestItem(
     },
     { eventEmitter: EventEmitter },
   );
-  await item(req, res);
+  await route(req, res);
   return res;
 }
 

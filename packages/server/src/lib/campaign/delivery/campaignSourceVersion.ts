@@ -5,6 +5,7 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import { checkCampaign } from '@/lib/campaign/authority/campaignHealth';
 import { isCampaignSourceHere } from '@/lib/campaign/authority/localCampaignSource';
 import { readCampaign } from '@/services/campaignPersistence/CampaignReads';
+import { readCampaignRowVersion } from '@/services/campaignPersistence/campaignRows';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { databaseVersion } from '@/services/persistence/sqliteSchema';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
@@ -28,10 +29,7 @@ export function hasSavedCampaignVersion(
   return (
     Number.isSafeInteger(record.version) &&
     record.version > 0 &&
-    db
-      .prepare('SELECT version FROM campaigns WHERE id = ?')
-      .pluck()
-      .get(record.campaignId) === record.version
+    readCampaignRowVersion(db, record.campaignId) === record.version
   );
 }
 

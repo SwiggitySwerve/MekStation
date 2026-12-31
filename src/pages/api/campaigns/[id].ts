@@ -19,7 +19,11 @@
 
 import type { NextApiRequest, NextApiResponse, PageConfig } from 'next';
 
+import { isDeepStrictEqual } from 'node:util';
+
 import type { IDayPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
+import type { ICampaignHostRegistryEntry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import type { CampaignReadResult } from '@/services/campaignPersistence/CampaignReads';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import {
@@ -61,10 +65,13 @@ import {
 } from '@/lib/campaign/authority/campaignHealth';
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
-import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
+import {
+  saveOrdinaryCampaign,
+  wasCreatedByWrite,
+} from '@/lib/campaign/authority/newCampaignRules';
 import { lacksSharedLog } from '@/lib/campaign/authority/sharedLogForOldCampaign';
 import { shareCountedBattles } from '@/lib/campaign/battle/countedBattles';
-import { announceCampaignSave } from '@/lib/campaign/delivery/campaignSaveNotices';
+import { claimCampaignSave } from '@/lib/campaign/delivery/campaignSavesInFlight';
 import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
 import { CAMPAIGN_SAVE_BODY_LIMIT } from '@/lib/campaign/persistence/campaignSaveLimit';
@@ -234,6 +241,25 @@ type LiveWriteRefusal = {
   matchId: string;
 };
 
+/** A refused save, and the session and stored row it was judged against. */
+interface ISaveRefusal {
+  readonly live: ICampaignHostRegistryEntry | null;
+  readonly stored: CampaignReadResult;
+  readonly body: TradeRefusal | LiveWriteRefusal;
+}
+
+/** One pass over a request, from its sign-in to its answer. */
+interface ITurn {
+  /** What refused the same submission while this request waited for it. */
+  readonly known?: ISaveRefusal;
+  /** Ends the wait of the copies of the save this pass decides. */
+  settle?: (refusal?: ISaveRefusal) => void;
+  /** What this pass, or the one it waited for, refused the save for. */
+  refusal?: ISaveRefusal;
+  /** Not answered yet: what this pass read is out of date. */
+  again?: true;
+}
+
 /**
  * Answers a live-write refusal: `401` when no usable bearer was presented,
  * `403` for a verified non-host, a changed session or any live DELETE.
@@ -334,16 +360,38 @@ export const config: PageConfig = { api: { bodyParser: false } };
 
 export default acceptPackedBody(CAMPAIGN_SAVE_BODY_LIMIT, handler);
 
+type ItemResponse = NextApiResponse<
+  | SerializedCampaign
+  | ConflictResponse
+  | ErrorResponse
+  | LiveWriteRefusal
+  | TradeRefusal
+>;
+
+/**
+ * Takes the request from the start again when a wait made its reads old, so
+ * the sender, the session, the reader and the row are all checked as they are
+ * at the answer.
+ */
+async function handler(req: NextApiRequest, res: ItemResponse): Promise<void> {
+  let turn: ITurn;
+  let known: ISaveRefusal | undefined;
+  do {
+    turn = { known };
+    try {
+      await answer(req, res, turn);
+    } finally {
+      turn.settle?.(turn.refusal);
+    }
+    known = turn.refusal;
+  } while (turn.again);
+}
+
 /** GET reads, PUT saves and DELETE removes one campaign record (see the header). */
-async function handler(
+async function answer(
   req: NextApiRequest,
-  res: NextApiResponse<
-    | SerializedCampaign
-    | ConflictResponse
-    | ErrorResponse
-    | LiveWriteRefusal
-    | TradeRefusal
-  >,
+  res: ItemResponse,
+  turn: ITurn,
 ): Promise<void> {
   if (req.method === 'GET') varyByLifecycleRules(res);
   if (!initCampaignDb(res)) return;
@@ -557,6 +605,40 @@ async function handler(
         answerFromStored(stored.record, false)
       )
         return;
+      if (
+        turn.known?.live === live &&
+        isDeepStrictEqual(turn.known.stored, stored)
+      ) {
+        res.status(403).json(turn.known.body);
+        return;
+      }
+      if (write) {
+        const claim = claimCampaignSave<ISaveRefusal>(
+          id,
+          stored.kind === 'ok'
+            ? stored.record.instanceId
+            : getOrCreateHostInstanceId(),
+          write,
+        );
+        if (claim.first) {
+          turn.refusal = await claim.first;
+          if (stillCampaignWriter(id, live)) turn.again = true;
+          else refuseChangedSession();
+          return;
+        }
+        turn.settle = claim.settle;
+      }
+      // Several checks below wait, and the row can move meanwhile, even by
+      // this same save. Only a refusal of the row that still stands is given.
+      const refuseSave = (body: ISaveRefusal['body']): void => {
+        if (!stillCampaignWriter(id, live)) refuseChangedSession();
+        else if (!isDeepStrictEqual(readCampaign(id), stored))
+          turn.again = true;
+        else {
+          turn.refusal = { live, stored, body };
+          res.status(403).json(body);
+        }
+      };
       if (live !== null && stored.kind === 'ok') {
         const change = [
           live.matchId,
@@ -569,7 +651,7 @@ async function handler(
             ? 'This unit is in a battle being fought. Correct it there, or after it.'
             : null;
         if (inBattle) {
-          res.status(403).json({
+          refuseSave({
             error: inBattle,
             kind: 'refused',
             code: UNIT_IN_BATTLE,
@@ -581,7 +663,7 @@ async function handler(
       }
 
       const refuse = (error: string, cause: TradeRefusalCause): void =>
-        void res.status(403).json({ error, kind: 'refused', ...cause });
+        refuseSave({ error, kind: 'refused', ...cause });
 
       const orderRefusal =
         stored.kind === 'ok' &&
@@ -645,6 +727,7 @@ async function handler(
       }
 
       const sessionChanged = new Error('live-session-changed');
+      const campaignDeleted = new Error('campaign-deleted');
       try {
         // Journal-native: checkpoint; a create under journal authority:
         // genesis; both with the row in the writer's one transaction.
@@ -666,7 +749,11 @@ async function handler(
           if (write) saveCampaignWrite(handle, write, record);
         };
         const saveWithTraining = db.transaction(() => {
-          const saved = saveOrdinaryCampaign(body.envelope, body.baseVersion);
+          const saved = saveOrdinaryCampaign(
+            body.envelope,
+            body.baseVersion,
+            write?.id,
+          );
           if (saved.kind === 'ok') alongside(db, saved.record);
           return saved;
         }).immediate;
@@ -677,6 +764,14 @@ async function handler(
             // A returned refusal would still let the adopter fold the journal tail.
             throw sessionChanged;
           }
+          // A late copy of the save that created a campaign since deleted.
+          if (
+            write &&
+            body.baseVersion === 0 &&
+            wasCreatedByWrite(db, id, write.id) &&
+            readCampaign(id).kind === 'not_found'
+          )
+            throw campaignDeleted;
           // The campaign can have got its shared log since the check above.
           const marker = readCampaignMigrationMarker(id);
           const through =
@@ -699,10 +794,10 @@ async function handler(
                     hostInstanceId: getOrCreateHostInstanceId(),
                     occurredAt: new Date().toISOString(),
                     origin: 'ordinary-put',
+                    writeId: write?.id,
                     alongside,
                   },
                 );
-          if (saved.kind === 'ok') announceCampaignSave(id);
           return saved;
         };
         // Without a shared log the save cannot carry what a battle brings.
@@ -766,6 +861,14 @@ async function handler(
           refuseChangedSession();
           return;
         }
+        if (error === campaignDeleted) {
+          res.status(409).json({
+            error: 'This campaign was saved and then deleted.',
+            kind: 'blocked',
+            reason: 'campaign-deleted',
+          });
+          return;
+        }
         if (error instanceof SavedTrainingError) {
           refuseMoney(error.message);
           return;
@@ -809,7 +912,6 @@ async function handler(
           sendAuthorityRefusal(res, result);
           return;
         }
-        announceCampaignSave(id);
         res.status(204).end();
       } catch (error) {
         sendCampaignError(res, error, 'failed to delete campaign');
