@@ -25,7 +25,8 @@ const marksSchema: z.ZodType<IMapMark[]> = z.array(
   }),
 );
 
-function readMarks(): IMapMark[] {
+/** All marks, the newest last. */
+export function readMapMarks(): IMapMark[] {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     const parsed = marksSchema.safeParse(JSON.parse(stored ?? '[]'));
@@ -40,7 +41,7 @@ function readMarks(): IMapMark[] {
  * when the browser did not take them.
  */
 function write(recipe: string, mark?: IMapMark): boolean {
-  const marks = readMarks().filter((other) => other.recipe !== recipe);
+  const marks = readMapMarks().filter((other) => other.recipe !== recipe);
   if (mark) marks.push(mark);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(marks.slice(-KEPT)));
@@ -52,10 +53,10 @@ function write(recipe: string, mark?: IMapMark): boolean {
 }
 
 export const readMapMark = (recipe: string): IMapMark | undefined =>
-  readMarks().find((mark) => mark.recipe === recipe);
+  readMapMarks().find((mark) => mark.recipe === recipe);
 
 /** How many maps have a mark. */
-export const countMapMarks = (): number => readMarks().length;
+export const countMapMarks = (): number => readMapMarks().length;
 
 export const saveMapMark = (mark: IMapMark): boolean =>
   write(mark.recipe, mark);

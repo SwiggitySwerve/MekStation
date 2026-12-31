@@ -23,6 +23,7 @@ import {
 import { SandboxMenu } from '../SandboxMenu';
 import { SandboxPanel } from '../SandboxPanel';
 import { SandboxResetsSign } from '../SandboxResetsSign';
+import { useResetsForm } from '../useResetsForm';
 
 const mockPush = jest.fn();
 jest.mock('next/router', () => ({
@@ -499,6 +500,30 @@ describe('Automatic Resets', () => {
   });
 
   describe('the sign beside the menu button', () => {
+    it('opens the form the setup page asked for, once the panel is open', () => {
+      open('sandbox');
+      saveSandboxSetup({
+        ...readSandboxSetup()!,
+        resets: {
+          unitLost: 'restart',
+          eachTurn: { damage: false, heat: false, ammo: false },
+        },
+      });
+      useResetsForm.setState({ asked: true });
+      const view = render(<SandboxResetsSign panel={null} show={show} />);
+      expect(show).toHaveBeenCalledWith(
+        'sandbox',
+        screen.getByTestId('sandbox-resets-sign'),
+      );
+      // Before the panel is open, opening it would take the form away again.
+      expect(useResetsForm.getState().shown).toBe(false);
+      view.rerender(<SandboxResetsSign panel="sandbox" show={show} />);
+      expect(useResetsForm.getState()).toMatchObject({
+        shown: true,
+        asked: false,
+      });
+      useResetsForm.setState({ shown: false });
+    });
     const bar = (panel: BattlePanel | null = null) => (
       <>
         <SandboxResetsSign panel={panel} show={show} />

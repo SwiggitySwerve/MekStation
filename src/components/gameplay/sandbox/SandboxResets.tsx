@@ -4,26 +4,13 @@
  */
 import React, { useEffect, useRef } from 'react';
 
-import type { ISandboxResets } from '@/types/battlefield/SandboxSetup';
-
+import { PUT_BACK, WHEN_LOST } from '@/lib/sandbox/resetWords';
 import { useSandboxUnits } from '@/lib/sandbox/useSandboxUnits';
 
 import { BattleCheck, BattleSelect } from '../compactBattle/BattleFields';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { BattleAction, BattleSection } from '../compactBattle/BattleWindow';
 import { useResets, useResetsForm } from './useResetsForm';
-
-const PUT_BACK = [
-  ['damage', 'Damage'],
-  ['heat', 'Heat'],
-  ['ammo', 'Ammo'],
-] as const;
-
-const WHEN_LOST: { value: ISandboxResets['unitLost']; label: string }[] = [
-  { value: 'nothing', label: 'Nothing' },
-  { value: 'respawn', label: 'Respawn' },
-  { value: 'restart', label: 'Start Again' },
-];
 
 /** While the form is shown the sandbox panel holds nothing else. */
 export function SandboxResets(): React.ReactElement {

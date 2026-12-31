@@ -1,8 +1,9 @@
 /**
  * The sign beside the battle's menu button that says automatic resets are on.
- * A press opens the sandbox panel with their form in it.
+ * A press opens the sandbox panel with their form in it, and so does the
+ * battle's start where the setup page asked for the form.
  */
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
@@ -27,9 +28,20 @@ export function SandboxResetsSign({
   );
   const setShown = useResetsForm((state) => state.setShown);
   const { on } = useResets();
-  if (id !== SANDBOX_BATTLE_ID || over || !on) return null;
+  const asked = useResetsForm((state) => state.asked);
+  const sign = useRef<HTMLButtonElement>(null);
+  const hidden = id !== SANDBOX_BATTLE_ID || over || !on;
+  useEffect(() => {
+    if (hidden || !asked || !sign.current) return;
+    // The form is asked for only once the panel is open: the menu takes it
+    // away while the panel is shut.
+    if (panel !== 'sandbox') show('sandbox', sign.current);
+    else useResetsForm.setState({ asked: false, shown: true });
+  }, [hidden, asked, panel, show]);
+  if (hidden) return null;
   return (
     <button
+      ref={sign}
       type="button"
       data-testid="sandbox-resets-sign"
       title="Automatic Resets: On"

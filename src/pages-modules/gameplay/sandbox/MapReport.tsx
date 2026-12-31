@@ -101,7 +101,7 @@ function warningText(
 }
 
 /** What was found on a playable map that the player should know. */
-function warningsOf({
+export function warningsOf({
   uneven,
   settlementDropped,
   warnings,
@@ -201,10 +201,13 @@ function Checks({
 }
 
 /** The colour of a rating that is given. */
-const PRESSED = {
+export const PRESSED = {
   good: 'aria-pressed:border-green-700 aria-pressed:bg-green-700 aria-pressed:hover:bg-green-700 aria-pressed:text-white',
   bad: 'aria-pressed:border-red-600 aria-pressed:bg-red-600 aria-pressed:hover:bg-red-600 aria-pressed:text-white',
 } as const;
+
+/** Said where the browser did not keep a mark or a note. */
+export const NOT_SAVED = 'Not saved: this browser did not store it.';
 
 /**
  * Calls `act` for G, B or N on a wide screen, unless a field, dialog or menu
@@ -378,7 +381,7 @@ export function MapReport({
       />
       {unsaved === recipe && (
         <p role="alert" className="text-sm text-red-400">
-          Not saved: this browser did not store it.
+          {NOT_SAVED}
         </p>
       )}
       {saved && (

@@ -15,12 +15,15 @@ const OFF: ISandboxResets = {
 
 export const useResetsForm = create<{
   readonly shown: boolean;
+  /** The setup page asked for the form of the battle it starts. */
+  readonly asked: boolean;
   /** Counts the changes, so that both readers of the setup read it again. */
   readonly saved: number;
   readonly setShown: (shown: boolean) => void;
   readonly save: (resets: ISandboxResets) => void;
 }>((set) => ({
   shown: false,
+  asked: false,
   saved: 0,
   setShown: (shown) => set({ shown }),
   save: (resets) => {

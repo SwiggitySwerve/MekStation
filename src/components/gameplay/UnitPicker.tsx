@@ -37,7 +37,7 @@ export interface UnitPickerProps {
   /** With it each chosen unit offers Replace: another unit in its place. */
   onReplace?: (unitId: string, selection: ISkirmishUnitSelection) => void;
   /**
-   * The sandbox's look: no pilots to choose, a catalog that folds on a phone
+   * The sandbox's look: no pilots to choose, a catalog that folds
    * and Battle Miniature behind a button.
    */
   sandbox?: boolean;
@@ -184,7 +184,7 @@ export function UnitPicker({
           <Button
             type="button"
             variant="secondary"
-            className="mb-2 w-full md:hidden"
+            className="mb-2 w-full"
             onClick={() => setOpenedAt(selectedUnits.length)}
           >
             Add Another Unit
@@ -192,7 +192,7 @@ export function UnitPicker({
         )}
         <div
           ref={catalogRef}
-          className={folded ? 'max-md:hidden' : 'scroll-mb-24'}
+          className={folded ? 'hidden' : 'scroll-mb-24'}
           data-testid={`${side}-catalog`}
         >
           {replacing && (

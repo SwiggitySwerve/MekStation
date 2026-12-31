@@ -141,6 +141,11 @@ test('shows Battle Value and keeps a choice over a reload', async ({
   await page.goto('/gameplay/sandbox');
   const total = page.getByTestId('player-battle-value');
   await expect(total).toHaveText(/^Battle Value [\d,]+$/);
+  // A side with a unit has its catalog folded.
+  await page
+    .getByTestId('player-unit-picker')
+    .getByRole('button', { name: 'Add Another Unit' })
+    .click();
   await expect(
     page.getByTestId('player-catalog-list').getByRole('button').first(),
   ).toContainText('BV');
@@ -873,3 +878,111 @@ test('opens the game master tools from the sandbox panel', async ({ page }) => {
   await expect(page).toHaveURL(/mode=gm/);
   await expect(battlePanel(page)).toHaveAttribute('data-gm-tools', 'true');
 });
+
+for (const [width, height, hasTouch, inARow] of [
+  [390, 844, true, 2],
+  [1440, 900, false, 6],
+] as const) {
+  test.describe(`many maps at ${width} x ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch });
+
+    test('rates one of 24 maps, opens it and fights on it', async ({
+      page,
+    }) => {
+      await page.goto('/gameplay/sandbox');
+      await page.getByRole('tab', { name: 'Generated Maps' }).click();
+      await page.getByRole('button', { name: 'Many Maps' }).click();
+      const fight = page.getByRole('button', { name: 'Fight', exact: true });
+      await expect(fight).toBeDisabled();
+      await expect(
+        page.getByText('Open one map to fight on it.'),
+      ).toBeVisible();
+      await expect(page.getByTestId('sheet-sum')).toHaveText(
+        /^24 maps, \d+ with warnings, \d+ without a map, \d+ ms each\.$/,
+        { timeout: 30_000 },
+      );
+      const pictures = page.getByTestId('map-tile');
+      await expect(pictures).toHaveCount(24);
+      const boxes = await pictures.evaluateAll((tiles) =>
+        tiles.map((tile) => {
+          const { x, y, width } = tile.getBoundingClientRect();
+          return { x, y, width };
+        }),
+      );
+      expect(boxes.filter((box) => box.y === boxes[0]!.y)).toHaveLength(inARow);
+      if (hasTouch) expect(boxes[0]!.width).toBeGreaterThanOrEqual(160);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+
+      const first = pictures.first();
+      const name = (await first.getByTestId('map-tile-number').textContent())!;
+      const bad = first.getByRole('button', { name: `Bad, ${name}` });
+      const target = (await bad.boundingBox())!;
+      if (hasTouch)
+        expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(
+          44,
+        );
+      await bad.click();
+      await expect(bad).toHaveAttribute('aria-pressed', 'true');
+      await expect(
+        page.getByText('0 good, 1 bad', { exact: true }),
+      ).toBeVisible();
+
+      await first.getByRole('button', { name: `Open ${name}` }).click();
+      await expect(page.getByLabel('Map Number')).toHaveValue(
+        name.replace('Map ', ''),
+      );
+      await expect(
+        page.getByRole('button', { name: 'Bad', exact: true }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('map-column')).toBeInViewport();
+      await fight.click();
+      await expect(page.locator('[data-battle-root]')).toBeVisible({
+        timeout: 30_000,
+      });
+    });
+
+    test('folds both catalogues and says the resets beside Fight', async ({
+      page,
+    }) => {
+      await page.goto('/gameplay/sandbox');
+      const fight = page.getByRole('button', { name: 'Fight', exact: true });
+      await expect(fight).toBeEnabled();
+      // The first visit's setup is stored: turn two resets on in it.
+      await page.evaluate(() => {
+        const key = 'mekstation.sandbox.setup';
+        const setup = JSON.parse(localStorage.getItem(key)!);
+        setup.resets = {
+          unitLost: 'restart',
+          eachTurn: { damage: true, heat: false, ammo: false },
+        };
+        localStorage.setItem(key, JSON.stringify(setup));
+      });
+      await page.reload();
+      await expect(fight).toBeEnabled();
+      for (const side of ['player', 'opponent'])
+        await expect(page.getByTestId(`${side}-catalog`)).toBeHidden();
+      if (!hasTouch)
+        for (const tab of ['Preset Maps', 'Generated Maps'])
+          await expect(page.getByRole('tab', { name: tab })).toBeInViewport({
+            ratio: 1,
+          });
+      const line = page.getByRole('button', {
+        name: 'Damage restored each round. Starts again after a loss.',
+      });
+      await expect(line).toBeInViewport({ ratio: 1 });
+      await expect(fight).toBeInViewport({ ratio: 1 });
+      await line.click();
+      const form = battlePanel(page).getByRole('group', {
+        name: 'Automatic Resets',
+      });
+      await expect(form).toBeVisible({ timeout: 30_000 });
+      await expect(
+        form.getByRole('checkbox', { name: 'Damage' }),
+      ).toBeChecked();
+    });
+  });
+}
