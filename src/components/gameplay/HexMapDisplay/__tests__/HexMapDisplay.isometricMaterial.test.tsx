@@ -7,6 +7,7 @@ import React from 'react';
 
 import type { IHexTerrain, ITerrainFeature } from '@/types/gameplay';
 
+import { HEX_SIZE } from '@/constants/hexMap';
 import { TerrainType } from '@/types/gameplay';
 
 import type { IsometricSceneLayerProps } from '../HexMapDisplay.isometricSceneLayer';
@@ -153,15 +154,7 @@ describe('isometric side outlines', () => {
       const sides = owner.querySelectorAll('[data-isometric-step]');
       expect(sides).toHaveLength(2);
       const faces = facesOf(rows, step);
-      Array.from(sides).forEach((side, index) => {
-        expect(side).toHaveAttribute(
-          'data-isometric-step',
-          faces[index].face.id,
-        );
-        expect(side).toHaveAttribute('fill', faces[index].fill);
-        expect(side).toHaveAttribute('pointer-events', 'none');
-        // The outline of the whole side must stay on the owner's side
-        // of the joint, with enough width left to read at normal zoom.
+      const width = (side: Element) => {
         const radii = side
           .getAttribute('points')!
           .split(' ')
@@ -169,9 +162,19 @@ describe('isometric side outlines', () => {
             const [x, y] = pair.split(',').map(Number);
             return Math.hypot(x, y);
           });
-        expect(Math.max(...radii)).toBeCloseTo(40, 2);
-        expect(Math.min(...radii)).toBeLessThan(37);
-        expect(Math.min(...radii)).toBeGreaterThan(33);
+        expect(Math.max(...radii)).toBeCloseTo(HEX_SIZE, 2);
+        return HEX_SIZE - Math.min(...radii);
+      };
+      const firstDrop = Array.from(sides, width);
+      Array.from(sides).forEach((side, index) => {
+        expect(side).toHaveAttribute(
+          'data-isometric-step',
+          faces[index].face.id,
+        );
+        expect(side).toHaveAttribute('fill', faces[index].fill);
+        expect(side).toHaveAttribute('pointer-events', 'none');
+        // At 390 px, a narrower band collapses into the grid outline.
+        expect(firstDrop[index]).toBeGreaterThan(HEX_SIZE * 0.18);
       });
       expect(container.querySelectorAll('[data-isometric-step]')).toHaveLength(
         2,
@@ -196,6 +199,20 @@ describe('isometric side outlines', () => {
           </IsometricHeading.Provider>
         </svg>
       );
+      const lower = new Map(terrainLookup);
+      for (const [key, row] of lower) {
+        if (row !== own) lower.set(key, { ...row, elevation: 0 });
+      }
+      rerender(draw(step, lower));
+      const secondDrop = Array.from(
+        container.querySelectorAll('[data-isometric-step]'),
+        width,
+      );
+      expect(secondDrop).toHaveLength(2);
+      secondDrop.forEach((depth, index) => {
+        expect(depth).toBeGreaterThan(firstDrop[index] + 1);
+        expect(depth).toBeLessThan(HEX_SIZE * 0.3);
+      });
       rerender(draw(step, flat));
       expect(container.querySelector('[data-isometric-step]')).toBeNull();
       rerender(draw(null, terrainLookup));

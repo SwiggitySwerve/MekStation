@@ -91,8 +91,9 @@ function IsometricSteps({
         ({ face, fill, interiorDrop }) => {
           if (!interiorDrop) return null;
           const { edgeStartIndex: a, edgeEndIndex: b } = face;
-          // Even the steepest bank stops short of the inset Cover mark.
-          const upper = 1 - Math.min(0.14, 0.07 + interiorDrop * 0.035);
+          // At phone scale the first level must read as a face, not another
+          // grid line. Leave the middle of the hex free on steeper banks.
+          const upper = 1 - Math.min(0.28, 0.16 + interiorDrop * 0.06);
           return (
             <polygon
               key={face.id}

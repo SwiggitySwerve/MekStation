@@ -11,7 +11,10 @@ import { shadeTabletopColor } from '../tabletop/tabletopColor';
 import { tabletopDirectionForEdge } from '../tabletop/TabletopTile.model';
 import { surfaceKindFor } from '../tabletop/TabletopTile.surface';
 import { terrainInk } from '../tabletop/terrainInk';
-import { getCameraFacingExtrusionFaces } from './HexMapDisplay.isometricGeometry';
+import {
+  getCameraFacingExtrusionFaces,
+  type IsometricExtrusionFace,
+} from './HexMapDisplay.isometricGeometry';
 import { getIsometricTerrainEffectiveHeight } from './projection';
 
 const EARTH = surfaceKindFor([{ type: TerrainType.Mud, level: 1 }]).fill;
@@ -31,13 +34,19 @@ function heightOf(terrain: IHexTerrain | undefined): number {
     : 0;
 }
 
+interface IVisibleSide {
+  readonly face: IsometricExtrusionFace;
+  readonly interiorDrop: number;
+  readonly fill: string;
+}
+
 /** The scene walls and the exposed edge of the ground share one decision
  * about the drop, material and light. A level joint gets no paint. */
 export function isometricFacingSides(
   hex: IHexCoordinate,
   terrainLookup: ReadonlyMap<string, IHexTerrain>,
   rotationStep: number,
-) {
+): readonly IVisibleSide[] {
   const terrain = terrainLookup.get(coordToKey(hex));
   const height = heightOf(terrain);
   const neighbours = hexNeighbors(hex);
