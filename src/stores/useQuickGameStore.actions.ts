@@ -164,7 +164,9 @@ export function createBattleActions(
     const { signal } = controller;
     set({ isLoading: true, error: null });
     const wanted = (): boolean => {
-      if (signal.aborted) return false;
+      // Leaving during a write cancels opening the battle. The game still
+      // owns the write and must report a failure when the player returns.
+      if (playing !== controller) return false;
       if (get().game?.id === gameId) return true;
       set({ isLoading: false });
       return false;

@@ -134,6 +134,34 @@ describe.each([
     });
   });
 
+  it('reports a failed write after leaving only to the game that started it', async () => {
+    const { game } = store();
+    await start();
+    await finishLoading();
+    act(() => store().stopBattle());
+    mockStored[0]!.reject(new Error('no room'));
+    await settle();
+    expect(store()).toMatchObject({
+      error: 'no room',
+      isLoading: false,
+      isStoringBattle: false,
+    });
+    expect(store().game).toBe(game);
+    expect(mockOpened).not.toHaveBeenCalled();
+
+    await start();
+    await finishLoading();
+    expect(store().error).toBeNull();
+    act(() => store().stopBattle());
+    const other = createQuickGameInstance();
+    act(() => useQuickGameStore.setState({ game: other }));
+    mockStored[1]!.reject(new Error('write failed'));
+    await settle();
+    expect(store().error).toBeNull();
+    expect(store().game).toBe(other);
+    expect(mockOpened).not.toHaveBeenCalled();
+  });
+
   it('gives the setup back when it cannot be stored, for another try', async () => {
     const { game } = store();
     await start();
