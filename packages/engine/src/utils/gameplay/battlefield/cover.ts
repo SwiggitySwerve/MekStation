@@ -4,7 +4,7 @@
  */
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
-import { noiseField, spreadFrom } from './board';
+import { boardOf, noiseField, spreadFrom } from './board';
 import {
   type IBattlefieldDraft,
   DRY,
@@ -38,7 +38,8 @@ const HEAVY_SHARE = 0.38;
  * asked for and never on ground it laid, thins large woods with clearings, and
  * lays the ground cover and ice. Islands get trees or rough. On the start rows
  * it then takes away jungle, turns heavy woods into light, removes rough, rubble
- * and swamp, and thins deep snow.
+ * and swamp, and thins deep snow. On start rows of a battle's own (hidden
+ * forces, a convoy) and behind them no tree is left.
  */
 export function cover(draft: IBattlefieldDraft): void {
   const { board, random, site } = draft;
@@ -130,7 +131,13 @@ export function cover(draft: IBattlefieldDraft): void {
   }
   // Nobody chose their start hex: no jungle, heavy woods, rough, rubble, swamp
   // or deep snow there. Light woods, mud, water and ice stay.
+  // Rows of a battle's own lie at the edge, with little ground behind them.
+  const { north, south } = board.rows;
+  const usual = boardOf(board.radius).rows;
+  const own = north !== usual.north || south !== usual.south;
   for (let i = 0; i < board.count; i++) {
+    if (own && (board.r[i]! <= north || board.r[i]! >= south))
+      draft.woods[i] = 0;
     if (!isStart(board, i)) continue;
     // Jungle keeps every vehicle out, light woods only wheels and hovercraft.
     if (site.plants === 'jungle') draft.woods[i] = 0;

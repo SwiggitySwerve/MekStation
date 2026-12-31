@@ -12,6 +12,7 @@ import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
 import { AI_FINISHES_CRIPPLED } from '@/utils/gameplay/aiFinishesCrippledId';
 import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
+import { noMapText } from '@/utils/gameplay/battlefield/prepare';
 import { c3RolesForUnit } from '@/utils/gameplay/c3Network/automaticFormation';
 import { createInitialUnitState } from '@/utils/gameplay/gameState/initialization';
 import { withForceLeaders } from '@/utils/gameplay/pilotAbilityProjection';
@@ -79,11 +80,8 @@ function sandboxGround(map: SandboxMap): { radius: number; grid: IHexGrid } {
       grid: createEncounterGrid({ radius, terrain, mapNumber }),
     };
   }
-  const made = battlefieldOf(map.recipe);
-  if (!made.ok)
-    throw new Error(
-      `Map ${map.recipe.seed} could not be made. Try another map number.`,
-    );
+  const made = battlefieldOf(map.recipe, undefined);
+  if (!made.ok) throw new Error(noMapText(map.recipe));
   const { radius } = map.recipe;
   return {
     radius,

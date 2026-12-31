@@ -99,10 +99,10 @@ it('makes the map of one recipe object only once', () => {
     radius: 5,
     generatorVersion: GENERATOR_VERSION,
   } as const;
-  const first = battlefieldOf(recipe);
-  expect(battlefieldOf(recipe)).toBe(first);
+  const first = battlefieldOf(recipe, undefined);
+  expect(battlefieldOf(recipe, undefined)).toBe(first);
   expect(first).toEqual(generateBattlefield(recipe));
-  expect(battlefieldOf({ ...recipe, seed: 8 })).not.toEqual(first);
+  expect(battlefieldOf({ ...recipe, seed: 8 }, undefined)).not.toEqual(first);
 });
 
 it('opens a way over a frozen river', () => {

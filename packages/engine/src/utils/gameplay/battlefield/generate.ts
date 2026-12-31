@@ -6,6 +6,7 @@ import type {
   BattlefieldResult,
   IBattlefieldRecipe,
   IBattlefieldRequest,
+  IGeneratorNeeds,
   IGuaranteeFault,
 } from '@/types/battlefield/Battlefield';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
@@ -13,6 +14,8 @@ import type { IHexTerrain } from '@/types/gameplay/TerrainTypes';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 
+import { boardOf } from './board';
+import { layConvoyRoad } from './convoyWay';
 import { type IBattlefieldDraft, DRY, hexesOf, icedStarts } from './draft';
 import { uneven } from './evenness';
 import { battlefieldFigures, figureWarnings } from './figures';
@@ -73,9 +76,11 @@ export function pickTry(
 function tryOf(
   site: ISiteProfile,
   { seed, radius }: IBattlefieldRequest,
+  { rows, convoy }: IGeneratorNeeds,
   k: number,
 ): ITry {
-  const draft = makeGround(site, radius, new SeededRandom(mixSeed(seed, k)));
+  const random = new SeededRandom(mixSeed(seed, k));
+  const draft = makeGround(site, radius, random, rows);
   return {
     draft,
     uneven: uneven(draft) > 1,
@@ -83,11 +88,25 @@ function tryOf(
     faults: () => {
       openLanes(draft);
       joinRows(draft);
+      const drivable = convoy && layConvoyRoad(draft, convoy);
       const water = Array.from(new Set(waterFaults(draft)), (what) => ({
         guarantee: 'water' as const,
         text: `The water breaks a rule of nature: ${what}.`,
       }));
-      return [...water, ...guaranteeFaults(hexesOf(draft), radius)];
+      const road =
+        !drivable || drivable()
+          ? []
+          : [
+              {
+                guarantee: 'wheeled_route' as const,
+                text: 'The convoy cannot drive its road.',
+              },
+            ];
+      return [
+        ...water,
+        ...guaranteeFaults(hexesOf(draft), radius, draft.board.rows),
+        ...road,
+      ];
     },
   };
 }
@@ -106,11 +125,12 @@ function hexesFromZero(draft: IBattlefieldDraft): IHexTerrain[] {
 /**
  * Makes the map of a request: up to 8 tries with the site and, where that
  * gives none and the site has a settlement, 8 more without it. The same
- * request gives the same answer. `onTry` hears the faults of each try that was
- * finished.
+ * request and needs give the same answer. `onTry` hears the faults of each try
+ * that was finished.
  */
 export function generateBattlefield(
   request: IBattlefieldRequest,
+  needs: IGeneratorNeeds = {},
   onTry?: (faults: readonly IGuaranteeFault[]) => void,
 ): BattlefieldResult {
   const { site, seed, radius } = request;
@@ -133,7 +153,7 @@ export function generateBattlefield(
     };
   const triesOf = (of: ISiteProfile) =>
     pickTry((k) => {
-      const attempt = tryOf(of, request, k);
+      const attempt = tryOf(of, request, needs, k);
       return {
         ...attempt,
         faults: () => {
@@ -154,7 +174,7 @@ export function generateBattlefield(
   if (!picked.found) return { ok: false, recipe, faults: picked.last };
 
   const hexes = hexesFromZero(picked.found.draft);
-  const figures = battlefieldFigures(hexes, radius);
+  const figures = battlefieldFigures(hexes, radius, needs.rows);
   return {
     ok: true,
     battlefield: {
@@ -169,14 +189,22 @@ export function generateBattlefield(
   };
 }
 
-const made = new WeakMap<IBattlefieldRecipe, BattlefieldResult>();
+const made = new WeakMap<IBattlefieldRecipe, Map<string, BattlefieldResult>>();
 
 /**
- * The map of a recipe object, made the first time it is asked for: a picture, a
- * check and a battle of one recipe share it. Nobody may change it.
+ * The map of a recipe object for these needs (`undefined` for a plain picture),
+ * made the first time it is asked for: a picture, a check and a battle of one
+ * recipe share it. Nobody may change it.
  */
-export function battlefieldOf(recipe: IBattlefieldRecipe): BattlefieldResult {
-  const known = made.get(recipe) ?? generateBattlefield(recipe);
-  made.set(recipe, known);
+export function battlefieldOf(
+  recipe: IBattlefieldRecipe,
+  needs: IGeneratorNeeds | undefined,
+): BattlefieldResult {
+  const ofRecipe = made.get(recipe) ?? new Map<string, BattlefieldResult>();
+  made.set(recipe, ofRecipe);
+  const { north, south } = needs?.rows ?? boardOf(recipe.radius).rows;
+  const key = JSON.stringify([north, south, needs?.convoy]);
+  const known = ofRecipe.get(key) ?? generateBattlefield(recipe, needs);
+  ofRecipe.set(key, known);
   return known;
 }
