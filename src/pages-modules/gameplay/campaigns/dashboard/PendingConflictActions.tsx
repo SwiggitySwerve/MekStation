@@ -71,7 +71,7 @@ export function PendingConflictActions({
           size="inline"
           className="mt-0.5 shrink-0 text-amber-400"
         />
-        <span>
+        <span className="text-balance">
           Use Server Version resumes saving and discards your{' '}
           {kept > 0 && 'other '}unsaved changes.
         </span>

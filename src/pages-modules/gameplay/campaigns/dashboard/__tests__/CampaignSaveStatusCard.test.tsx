@@ -836,6 +836,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     const remote = screen.getByTestId('campaign-pending-write-server');
     expect(remote).toHaveTextContent('the newer one');
     expect(local).toHaveTextContent('last changed');
+    expect(screen.queryByText('Same in both saves')).toBeNull();
     expect(local).not.toHaveTextContent('the newer one');
 
     act(() => changeHere('2026-12-25T13:00:00.000Z'));
@@ -959,11 +960,12 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     fireEvent.click(screen.getByText('Compare Save Details'));
     expect(screen.getByText(/Unsaved deployment notes/)).toBeVisible();
     expect(detail).toHaveTextContent(server.description!);
+    expect(screen.getByText('Same in both saves')).toBeVisible();
     expect(screen.getByText('Save Version')).toBeVisible();
     expect(screen.getByText('Campaign Date')).toBeVisible();
     expect(screen.getByText('Last Changed')).toBeVisible();
     expect(detail).toHaveTextContent(
-      /Browser notes.*Unsaved deployment notes.*Server notes.*Save Version.*9/,
+      /Browser notes.*Unsaved deployment notes.*Server notes.*Same in both saves.*Save Version.*9/,
     );
     expect(screen.getByText('500,000 C-bills').parentElement).toHaveClass(
       'grid',

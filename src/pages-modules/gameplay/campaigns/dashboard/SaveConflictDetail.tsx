@@ -163,6 +163,7 @@ export function PendingWriteConflictDetail({
       )}
       {sameDates && (
         <StatList>
+          <strong className="block">Same in both saves</strong>
           {sameMetadata && (
             <StatRow label="Save Version" value={base} mono={false} />
           )}
