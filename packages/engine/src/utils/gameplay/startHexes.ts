@@ -30,7 +30,7 @@ import type { IMovementCostContext } from './movement/costContext';
 
 import { isFreeForAll, battleSides } from './battleSides';
 import { type IDeployPlacement, readBattleDeployment } from './deployPlacement';
-import { PLAYER_DEPLOY_ROW } from './deployRows';
+import { PLAYER_DEPLOY_ROW, rowWithin } from './deployRows';
 import { nearestHex } from './freeForAllPlacement';
 import { createInitialUnitState } from './gameState/initialization';
 import { getHex } from './hexGrid';
@@ -199,8 +199,7 @@ function rankHexes(
   deployRow = PLAYER_DEPLOY_ROW,
 ): ReadonlyMap<number, IHexCoordinate> {
   const board = hexesInRange({ q: 0, r: 0 }, mapRadius);
-  // The usual row, or the edge of a board that ends before it.
-  const row = Math.min(deployRow, mapRadius);
+  const row = rowWithin(deployRow, mapRadius);
   const starts = new Map<number, IHexCoordinate>();
   for (const side of [1, -1]) {
     const force = [...placements.keys()].filter(

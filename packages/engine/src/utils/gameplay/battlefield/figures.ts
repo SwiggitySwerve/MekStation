@@ -1,0 +1,204 @@
+/** What is measured on a finished map and shown. No figure refuses a map. */
+import {
+  FIGURE_WARNINGS,
+  type FigureWarning,
+  type GroundMove,
+  GROUND_MOVES,
+  type IBattlefieldFigures,
+  type PerMove,
+} from '@/types/battlefield/Battlefield';
+import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
+import { startRowOf } from '@/utils/gameplay/deployRows';
+import { calculateLOS } from '@/utils/gameplay/lineOfSight';
+import { maximumBuildingHeight } from '@/utils/gameplay/lineOfSight.terrain';
+
+import { coordOf } from './board';
+import {
+  crossingGround,
+  type ICrossingGround,
+  isClosed,
+  routesAcross,
+  spread,
+} from './crossing';
+
+/** Ways across are counted up to this many. */
+const ROUTES_COUNTED = 3;
+
+/** Lengths of the sampled lines of sight, in hexes. */
+const SIGHT_STEPS = [3, 6, 9, 12, 15] as const;
+/** The longest length is left out of the blocked share. */
+const SHARE_STEPS = 4;
+
+/** Terrain that gives cover to who stands in it. */
+const COVER: ReadonlySet<TerrainType> = new Set([
+  TerrainType.LightWoods,
+  TerrainType.HeavyWoods,
+  TerrainType.Jungle,
+  TerrainType.HeavyIndustrial,
+]);
+
+/**
+ * For each side the neighbours that count as cover towards the other, as places
+ * in AXIAL_DIRECTION_DELTAS. The south side's are those of the north turned
+ * half round.
+ */
+const AHEAD = { north: [3, 2, 4], south: [0, 1, 5] } as const;
+
+/** A hex closed to walkers or to vehicles: nothing is measured there. */
+const unused = ({ features }: ICrossingGround, i: number): boolean =>
+  isClosed(features[i]!, 'walk') || isClosed(features[i]!, 'wheeled');
+
+const perMove = (value: (move: GroundMove) => number): PerMove =>
+  Object.fromEntries(
+    GROUND_MOVES.map((move) => [move, value(move)]),
+  ) as PerMove;
+
+/**
+ * The cheapest way across of each way of moving, taken from the worse side, and
+ * the largest share by which one side's walk to the middle rows is longer.
+ */
+function crossings({ board, moves }: ICrossingGround) {
+  let walkDifference = 0;
+  const crossing = perMove((move) => {
+    const { steps, starts } = moves[move];
+    const north = spread(board, steps, starts.north);
+    const south = spread(board, steps, starts.south);
+    let fromNorth = 0;
+    let fromSouth = 0;
+    for (let i = 0; i < board.count; i++)
+      if (
+        Math.abs(board.r[i]!) <= 1 &&
+        north[i]! < Infinity &&
+        south[i]! < Infinity
+      ) {
+        fromNorth += north[i]!;
+        fromSouth += south[i]!;
+      }
+    const longer = Math.max(fromNorth, fromSouth);
+    if (longer > 0)
+      walkDifference = Math.max(
+        walkDifference,
+        Math.abs(fromNorth - fromSouth) / longer,
+      );
+    const cheapest = (paid: Float64Array, to: readonly number[]) =>
+      to.reduce((least, i) => Math.min(least, paid[i]!), Infinity);
+    return Math.max(
+      cheapest(north, starts.south),
+      cheapest(south, starts.north),
+    );
+  });
+  return { crossing, walkDifference };
+}
+
+/**
+ * How the ground each side holds differs: the share of hexes with cover and the
+ * mean height, from two rows off the middle to two behind the start row.
+ */
+function sideDifferences(ground: ICrossingGround) {
+  const { board, features, elevation } = ground;
+  const back = startRowOf('player', board.radius) + 2;
+  const top = (i: number) =>
+    elevation[i]! + maximumBuildingHeight(features[i]!);
+  const sides = {
+    north: { hexes: 0, covered: 0, height: 0 },
+    south: { hexes: 0, covered: 0, height: 0 },
+  };
+  for (let i = 0; i < board.count; i++) {
+    const out = Math.abs(board.r[i]!);
+    if (out < 2 || out > back || unused(ground, i)) continue;
+    const name = board.r[i]! > 0 ? 'south' : 'north';
+    const side = sides[name];
+    side.hexes++;
+    side.height += elevation[i]!;
+    if (
+      features[i]!.some(({ type }) => COVER.has(type)) ||
+      AHEAD[name].some((k) => {
+        const next = board.beside[i * 6 + k]!;
+        return next >= 0 && top(next) > elevation[i]!;
+      })
+    )
+      side.covered++;
+  }
+  const { north, south } = sides;
+  const both = north.hexes > 0 && south.hexes > 0;
+  const gap = (of: 'covered' | 'height') =>
+    both ? Math.abs(south[of] / south.hexes - north[of] / north.hexes) : 0;
+  return { coverDifference: gap('covered'), heightDifference: gap('height') };
+}
+
+/** A step along a bearing, turned by sixths of a circle. */
+const turn = (q: number, r: number, sixths: number): [number, number] => {
+  for (let k = 0; k < sixths; k++) [q, r] = [-r, q + r];
+  return [q, r];
+};
+
+/**
+ * Sight between standing 'Mechs from an even lattice of open hexes, on bearings
+ * off the hex rows so that one straight street does not stand for them all.
+ */
+function sight(ground: ICrossingGround) {
+  const { board, grid } = ground;
+  const seen = SIGHT_STEPS.map(() => ({ lines: 0, blocked: 0 }));
+  const pitch = board.radius >= 12 ? 5 : board.radius >= 8 ? 4 : 3;
+  for (let i = 0; i < board.count; i++) {
+    if (board.q[i]! % pitch !== 0 || board.r[i]! % pitch !== 0) continue;
+    if (unused(ground, i)) continue;
+    for (let k = 0; k < 6; k++)
+      for (const [s, length] of SIGHT_STEPS.entries()) {
+        const aside = Math.round(length * (k % 2 ? 0.3 : 0.6));
+        const [dq, dr] = turn(length, -aside, k);
+        const j = board.at(board.q[i]! + dq, board.r[i]! + dr);
+        if (j < 0) break;
+        if (unused(ground, j)) continue;
+        seen[s]!.lines++;
+        if (!calculateLOS(coordOf(board, i), coordOf(board, j), grid).hasLOS)
+          seen[s]!.blocked++;
+      }
+  }
+
+  const counted = seen.slice(0, SHARE_STEPS);
+  const lines = counted.reduce((sum, at) => sum + at.lines, 0);
+  const blocked = counted.reduce((sum, at) => sum + at.blocked, 0);
+
+  // Between the two sampled lengths around the half. Under 6 lines say nothing.
+  let halfBlockedRange: number = SIGHT_STEPS[SIGHT_STEPS.length - 1]!;
+  let below = { length: 0, share: 0 };
+  for (const [s, length] of SIGHT_STEPS.entries()) {
+    const { lines, blocked } = seen[s]!;
+    if (lines < 6) continue;
+    const share = blocked / lines;
+    if (share >= 0.5) {
+      halfBlockedRange =
+        below.length +
+        ((length - below.length) * (0.5 - below.share)) / (share - below.share);
+      break;
+    }
+    below = { length, share };
+  }
+  return { sightBlocked: lines ? blocked / lines : 0, halfBlockedRange };
+}
+
+/** The figures of a map with the sides on their usual rows. */
+export function battlefieldFigures(
+  hexes: readonly IHexTerrain[],
+  radius: number,
+): IBattlefieldFigures {
+  const ground = crossingGround(hexes, radius);
+  const { board, moves } = ground;
+  return {
+    startHexes: {
+      north: perMove((move) => moves[move].room.north),
+      south: perMove((move) => moves[move].room.south),
+    },
+    routes: perMove((move) => routesAcross(board, moves[move], ROUTES_COUNTED)),
+    ...crossings(ground),
+    ...sideDifferences(ground),
+    ...sight(ground),
+  };
+}
+
+/** The figures that are past their warning number; on the number is none. */
+export const figureWarnings = (figures: IBattlefieldFigures): FigureWarning[] =>
+  (Object.keys(FIGURE_WARNINGS) as FigureWarning[]).filter(
+    (name) => figures[name] > FIGURE_WARNINGS[name],
+  );
