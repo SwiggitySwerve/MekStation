@@ -32,6 +32,7 @@ import {
   squadWreckIsLost,
   type SalvageDiceCampaign,
 } from '@/lib/campaign/salvage/salvageEngine';
+import { SourceIntentPrefix } from '@/types/campaign/SourceIntentIds';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -129,7 +130,7 @@ async function walkReconciliationDoors(
     const result = await host.applyHostIntent({
       kind: 'SpendFunds',
       campaignId: consequences.campaignId,
-      intentId: `coop-recon-funds-${consequences.matchId}`,
+      intentId: `${SourceIntentPrefix.BattleFunds}${consequences.matchId}`,
       payload: {
         amount: Math.abs(consequences.fundsDelta),
         reason: consequences.fundsReason,

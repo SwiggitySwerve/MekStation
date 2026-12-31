@@ -10,6 +10,7 @@ import {
   getCoopMatchId,
   type ICoopSession,
 } from '@/types/campaign/CoopSession';
+import { SourceIntentPrefix } from '@/types/campaign/SourceIntentIds';
 
 import { RemovePlayerDialog } from './RemovePlayerDialog';
 import { coopMemberName, useCoopParticipants } from './useCoopParticipants';
@@ -36,7 +37,7 @@ function sendRemoval(
 ): Promise<boolean> {
   const transport = getActiveCampaignSyncTransport(matchId);
   if (transport?.role !== 'host') return Promise.resolve(false);
-  const intentId = `remove-participant-${participantId}-${Date.now().toString(36)}`;
+  const intentId = `${SourceIntentPrefix.Removal}${participantId}-${Date.now().toString(36)}`;
   return new Promise((resolve) => {
     const stops: (() => void)[] = [];
     const answer = (removed: boolean): void => {

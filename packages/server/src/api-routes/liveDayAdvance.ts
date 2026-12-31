@@ -15,6 +15,7 @@ import {
 } from '@/lib/multiplayer/server/CampaignProgressionGate';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { SourceIntentPrefix } from '@/types/campaign/SourceIntentIds';
 
 const daysMoved = (
   stored: SerializedCampaignBody,
@@ -100,7 +101,7 @@ export async function announceDayWithoutLog(
   await live.host.applyHostIntent({
     kind: 'AdvanceDay',
     campaignId: live.campaignId,
-    intentId: `host-advance-day-${live.campaignId}-${stored.currentDate}`,
+    intentId: `${SourceIntentPrefix.DayWithoutLog}${live.campaignId}-${stored.currentDate}`,
     payload: { days },
   });
 }

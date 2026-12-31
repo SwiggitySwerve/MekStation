@@ -14,6 +14,8 @@ import type {
   IGmCampaignProjectedEffect,
 } from '@/types/interventions';
 
+import { SourceIntentPrefix } from '@/types/campaign/SourceIntentIds';
+
 import { sendCoopHostIntent } from './coopHostIntent';
 
 /**
@@ -49,7 +51,7 @@ export function gmFundsInterventionIntent(
   return {
     kind: 'ApplyGmIntervention',
     campaignId: campaign.id,
-    intentId: `gm-intervention-${interventionId}`,
+    intentId: `${SourceIntentPrefix.GmIntervention}${interventionId}`,
     payload: {
       interventionId,
       summary: effect.publicSummary,
