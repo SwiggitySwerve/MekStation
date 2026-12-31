@@ -33,7 +33,7 @@ function useSaveLink() {
       typeof IntersectionObserver === 'undefined'
     )
       return;
-    // Reserve the link's width even while hidden so scrolling cannot move the menu.
+    // The top bar keeps the room, so neither scrolling nor a new state moves the menu.
     setSlot(target);
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -89,7 +89,7 @@ export function CampaignSaveBar({
             className={`focus-visible:outline-accent rounded-control text-text-theme-primary hover:bg-surface-raised flex min-h-11 min-w-11 items-center justify-center gap-2 text-sm focus-visible:outline-2 md:mr-2 ${above ? '' : 'invisible'}`}
           >
             <AppIcon name={icon} size="inline" className={color} />
-            <span className="max-w-32 text-balance max-[380px]:sr-only">
+            <span className="max-w-32 leading-4 text-balance max-[380px]:sr-only">
               {label}
             </span>
           </a>,

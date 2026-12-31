@@ -199,10 +199,16 @@ const TopBar: React.FC = () => {
           </nav>
 
           {/* Right: Actions */}
-          <div className="ml-auto flex flex-shrink-0 items-center gap-1">
-            <div id="page-status" className="empty:hidden" />
+          <div className="ml-auto flex min-w-0 items-center gap-1">
+            {/* The menu is centered in what is left of the bar, so this room is
+                the same on every page and in every state. A long status takes
+                more lines instead. */}
+            <div
+              id="page-status"
+              className="flex min-w-0 justify-end md:w-28 xl:w-36"
+            />
             {/* Desktop/Tablet: Settings and GitHub */}
-            <div className="hidden items-center gap-1 md:flex">
+            <div className="hidden shrink-0 items-center gap-1 md:flex">
               <Link
                 prefetch={false}
                 href="/settings"
