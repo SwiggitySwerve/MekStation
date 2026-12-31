@@ -25,12 +25,19 @@ export function EncounterScenarioGeneratorSection({
 }: EncounterScenarioGeneratorSectionProps): React.ReactElement {
   const reasonId = useId();
   const retry = useRef<HTMLButtonElement>(null);
+  const wasSaving = useRef(isSaving);
   useEffect(() => {
-    // The preview has closed. Keep keyboard focus with the next action.
-    if (stalePreview && document.activeElement === document.body) {
+    // The dialog cannot return focus while the opener is disabled. Respect
+    // any other control the player chose while the request was pending.
+    const finished = wasSaving.current && !isSaving;
+    wasSaving.current = isSaving;
+    if (
+      (finished || stalePreview) &&
+      document.activeElement === document.body
+    ) {
       retry.current?.focus();
     }
-  }, [stalePreview]);
+  }, [isSaving, stalePreview]);
   const generate = (
     <Button
       variant="secondary"

@@ -569,6 +569,38 @@ describe('overlapping scenario previews', () => {
     },
   );
 
+  it.each([false, true])(
+    'returns focus after saving unless the player moved it (moved: %s)',
+    async (moved) => {
+      const layout = jest
+        .spyOn(HTMLElement.prototype, 'getClientRects')
+        .mockReturnValue([{}] as never);
+      const app = render(encounterPage());
+      let save: ReturnType<typeof holdNext> | undefined;
+      try {
+        const trigger = await screen.findByTestId('open-generate-modal-btn');
+        trigger.focus();
+        fireEvent.click(trigger);
+        const accept = await urbanPreview();
+        save = holdNext('/api/forces');
+        accept.focus();
+        fireEvent.click(accept);
+        await save.reached;
+        expect(open()).toBeDisabled();
+        const next = screen.getByTestId('delete-encounter-btn');
+        if (moved) next.focus();
+        await act(async () => save?.release());
+        await screen.findByText(success);
+        await waitFor(() => expect(open()).toBeEnabled());
+        expect(moved ? next : open()).toHaveFocus();
+      } finally {
+        save?.release();
+        app.unmount();
+        layout.mockRestore();
+      }
+    },
+  );
+
   it('checks the latest target even when acceptance and a store update share a render', async () => {
     await openGenerator();
     const accept = await urbanPreview();
