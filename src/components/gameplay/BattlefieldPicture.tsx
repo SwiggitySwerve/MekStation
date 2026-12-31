@@ -19,6 +19,7 @@ import {
   hexPoints,
   lowerThirdPoints,
 } from './battlefieldPicture.geometry';
+import { StillGround, UNDER_ICE } from './battlefieldPicture.ground';
 import { FordDots, GroundMark, StartMark } from './battlefieldPicture.marks';
 import {
   edgeStep,
@@ -49,6 +50,11 @@ export interface BattlefieldPictureProps {
   smallHexes?: boolean;
   /** What the picture is called. */
   label: string;
+  /**
+   * One of many small pictures: no hex has words or answers the pointer, and
+   * the picture is laid out and painted only while in view.
+   */
+  still?: boolean;
   /** The pointer entered a hex (its side and what it is) or left it. */
   onHoverZone?: (zone: PictureZone | null, hex: IInspectedHex | null) => void;
 }
@@ -75,8 +81,6 @@ const START_OUTLINE_WIDTH = 2.8;
 /** The white under a start outline, which shows as a thin line either side. */
 const START_CASING_WIDTH = START_OUTLINE_WIDTH + 2;
 
-/** The deep water seen through the lower part of ice over water. */
-const UNDER_ICE = '#1e3a8a';
 /** Magenta: no ground, step or side is drawn in it. */
 const INSPECTED = '#d500f9';
 
@@ -183,6 +187,7 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
   smallHexes,
   label,
   onHoverZone,
+  still,
 }: BattlefieldPictureProps): React.ReactElement {
   const { hexes } = picture;
   const zoneColors = useZoneColors();
@@ -232,7 +237,7 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
     <div
       // No taller than the window, so both starts are seen at once; with the
       // key under it, short enough to leave the key in the window too.
-      className="bg-surface-raised rounded-tag border-edge-box relative max-h-[max(16rem,calc(100dvh-26rem))] w-full overflow-hidden border @2xl:max-h-[calc(100dvh-14rem)]"
+      className={`bg-surface-raised rounded-tag border-edge-box relative max-h-[max(16rem,calc(100dvh-26rem))] w-full overflow-hidden border @2xl:max-h-[calc(100dvh-14rem)] ${still ? '[content-visibility:auto]' : ''}`}
       data-testid="deployment-zone-svg-container"
       style={{ aspectRatio: `${width} / ${height}` }}
     >
@@ -241,42 +246,47 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
         role="img"
         aria-label={label}
         // A layer of its own: without it, drawing the inspected outline over
-        // the map paints every hex again.
-        className="h-full w-full will-change-transform"
+        // the map paints every hex again. A still picture has no outline.
+        className={`h-full w-full ${still ? '' : 'will-change-transform'}`}
         data-testid="deployment-zone-svg"
       >
-        {placed.map(({ hex, x, y }) => {
-          const zone = zoneOf(hex);
-          const tooltip = words(hex, zone);
-          return (
-            <g
-              key={`${hex.q},${hex.r}`}
-              onMouseEnter={() =>
-                onHoverZone?.(zone, { words: tooltip, q: hex.q, r: hex.r })
-              }
-              onMouseLeave={() => onHoverZone?.(null, null)}
-              data-testid={`hex-${hex.q}-${hex.r}`}
-              data-terrain={hex.terrain}
-            >
-              <polygon
-                points={hexPoints(x, y)}
-                fill={hex.fill}
-                stroke="#374151"
-                strokeWidth={0.5}
+        {still ? (
+          <StillGround placed={placed} />
+        ) : (
+          placed.map(({ hex, x, y }) => {
+            const key = `${hex.q},${hex.r}`;
+            const zone = zoneOf(hex);
+            const tooltip = words(hex, zone);
+            return (
+              <g
+                key={key}
+                onMouseEnter={() =>
+                  onHoverZone?.(zone, { words: tooltip, q: hex.q, r: hex.r })
+                }
+                onMouseLeave={() => onHoverZone?.(null, null)}
+                data-testid={`hex-${hex.q}-${hex.r}`}
+                data-terrain={hex.terrain}
               >
-                <title>{tooltip}</title>
-              </polygon>
-              {hex.frozen && hex.depth !== undefined && (
                 <polygon
-                  data-testid="ice-water"
-                  points={lowerThirdPoints(x, y)}
-                  fill={UNDER_ICE}
-                  pointerEvents="none"
-                />
-              )}
-            </g>
-          );
-        })}
+                  points={hexPoints(x, y)}
+                  fill={hex.fill}
+                  stroke="#374151"
+                  strokeWidth={0.5}
+                >
+                  <title>{tooltip}</title>
+                </polygon>
+                {hex.frozen && hex.depth !== undefined && (
+                  <polygon
+                    data-testid="ice-water"
+                    points={lowerThirdPoints(x, y)}
+                    fill={UNDER_ICE}
+                    pointerEvents="none"
+                  />
+                )}
+              </g>
+            );
+          })
+        )}
         {/* Over all the hexes, so that no later hex covers a line or a mark. */}
         <g pointerEvents="none">
           {/* Under the steps, so that no start hides one. */}
@@ -363,6 +373,7 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
           {placed.map(({ hex, x, y }) => {
             const zone = zoneOf(hex);
             const numbered = showLevels && hex.level !== 0;
+            if (!zone && !hex.ford && !numbered) return null;
             return (
               <g key={`${hex.q},${hex.r}`}>
                 {zone && (
