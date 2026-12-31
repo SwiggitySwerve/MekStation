@@ -675,6 +675,7 @@ export class ServerMatchHost {
         '[ServerMatchHost] viewer delivery restore failed; resume will fall back to a full replay',
         error,
       );
+      this.deliveryCursors.loseNumbers(null);
     }
   };
 
@@ -1787,11 +1788,17 @@ export class ServerMatchHost {
       const heldStream = catchUp ? streamGeneration : heldGeneration;
       // A restart may have lost the best-effort delivery map. The client
       // must then admit a new numbering from zero, even on the same branch.
-      const missingDeliveries =
+      // A number never given out proves it for every tab of this player: the
+      // next one may hold a lower number, which names another event now. Which
+      // tabs have the new numbers already is not known, so all start again.
+      const sameStream =
         view !== undefined &&
         heldStream === view.streamGeneration &&
-        heldCursor !== undefined &&
-        heldCursor > view.deliveryCursor;
+        heldCursor !== undefined;
+      if (sameStream && heldCursor > view.deliveryCursor)
+        this.deliveryCursors.loseNumbers(playerId);
+      const missingDeliveries =
+        sameStream && !catchUp && this.deliveryCursors.hasLostNumbers(playerId);
       // A cursor from an older host has no generation. Its delivery
       // numbers cannot be interpreted as positions on this branch.
       const unmarkedResume =

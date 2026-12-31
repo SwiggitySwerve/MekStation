@@ -101,7 +101,10 @@ interface ICase {
   readonly rewind: boolean;
   readonly restart: 'after the phase' | 'while secret' | 'never';
   readonly away: 'after the lock' | 'after the phase';
-  readonly returnsFirst: 'other tab' | 'tab that was away';
+  /** A new tab holds no number that could show a loss. */
+  readonly returnsFirst: 'other tab' | 'tab that was away' | 'new tab';
+  /** What the restart finds of the guest's stored numbers, if not all. */
+  readonly numbers?: 'one lost' | 'all lost' | 'unreadable';
 }
 
 async function play(
@@ -159,10 +162,23 @@ async function play(
   const restart = async () => {
     await untilHostIdle(host);
     sent = await storedNumbers();
-    const { hosts } = await recoverActiveMatches(files.reopen());
+    const store = files.reopen();
+    if (given.numbers === 'unreadable')
+      jest
+        .spyOn(store, 'listViewerDeliveryRecords')
+        .mockRejectedValueOnce(new Error('disk failure'));
+    else if (given.numbers)
+      store
+        .getDatabase()
+        .prepare(
+          `DELETE FROM mp_viewer_delivery WHERE player_id = ?
+           AND delivery_sequence >= ? AND delivery_sequence <= ?`,
+        )
+        .run(GUEST, ...(given.numbers === 'one lost' ? [3, 3] : [0, 999]));
+    const { hosts } = await recoverActiveMatches(store);
     const recovered = hosts.get(MATCH_ID);
     if (!recovered) throw new Error('Recovery built no host');
-    kept = await storedNumbers();
+    kept = given.numbers ? sent : await storedNumbers();
     seatHost(recovered);
     await joinObserver(recovered, MATCH_ID, GM, 'gm-page-again');
     switchable.use(recovered);
@@ -188,9 +204,11 @@ async function play(
     if (given.restart === 'after the phase') await restart();
     jest.advanceTimersByTime(RECONNECT_MAX_MS);
     if (given.returnsFirst === 'other tab') await other.wire.join();
+    if (given.returnsFirst === 'new tab')
+      await joinObserver(switchable.current(), MATCH_ID, GUEST, 'new-tab');
   }
   await away.wire.join();
-  if (given.returnsFirst === 'tab that was away') await other.wire.join();
+  if (given.returnsFirst !== 'other tab') await other.wire.join();
 
   const fresh = await joinObserver(
     switchable.current(),
@@ -236,6 +254,28 @@ describe('a second tab after a rewind and a restart', () => {
     ],
     ['the server did not restart', { ...REPORTED, restart: 'never' }],
     ['nothing was rewound', { ...REPORTED, rewind: false }],
+    [
+      'one stored number was lost',
+      {
+        ...REPORTED,
+        rewind: false,
+        numbers: 'one lost',
+        returnsFirst: 'new tab',
+      },
+    ],
+    [
+      'all stored numbers were lost',
+      { ...REPORTED, rewind: false, numbers: 'all lost' },
+    ],
+    [
+      'the stored numbers cannot be read',
+      {
+        ...REPORTED,
+        rewind: false,
+        numbers: 'unreadable',
+        returnsFirst: 'new tab',
+      },
+    ],
   ])('holds every event once when %s', async (_name, given) => {
     await withDuel((duel) => play(duel, given));
   });
