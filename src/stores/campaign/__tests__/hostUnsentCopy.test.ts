@@ -699,10 +699,7 @@ describe('an unsent result on a row that another writer changed', () => {
 
   it('is named when the row has another result for its battle', async () => {
     const { id, host } = await hosting();
-    host.campaign.setState({ processedBattleIds: ['gone'] });
-    host.campaign.setState((state) => ({
-      campaign: { ...state.campaign!, processedBattleIds: ['gone'] },
-    }));
+    markMissingResult(host);
     host.close();
     moveRow(id);
     const w = openWindow();
@@ -716,7 +713,52 @@ describe('an unsent result on a row that another writer changed', () => {
   });
 });
 
+/** The host counted a battle whose outcome is no longer in this browser. */
+function markMissingResult(host: Window): void {
+  host.campaign.setState({ processedBattleIds: ['gone'] });
+  host.campaign.setState((state) => ({
+    campaign: { ...state.campaign!, processedBattleIds: ['gone'] },
+  }));
+}
+
 describe('an unsent result of an open page whose save is refused', () => {
+  it.each([
+    ['another writer', false],
+    ['another writer', true],
+    ['a lost connection', false],
+    ['a lost connection', true],
+  ] as const)(
+    'reports a lost result after %s, even with a waiting result (%s)',
+    async (cause, waiting) => {
+      const { id, host } = await hosting();
+      if (waiting) host.campaign.getState().enqueueOutcome(result);
+      markMissingResult(host);
+      host.toast.mockClear();
+      const save = hold(id, 'PUT');
+      const saving = host.save();
+      await save.reached;
+      await save.release(
+        cause === 'another writer'
+          ? conflictWith(id, 'By the room')
+          : new TypeError('Failed to fetch'),
+      );
+      await saving;
+      expect(applied(host)).toEqual([]);
+      expect(results(host)).toEqual(waiting ? ['battle'] : []);
+      expect(page(host).dirty).toBe(waiting);
+      expect(toasts(host)).toEqual([
+        expect.stringMatching(
+          /save failed.*rolled back.*battle result could not be kept/,
+        ),
+      ]);
+      expect(toasts(host)[0].includes('waits for review')).toBe(waiting);
+      expect(host.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ duration: 0 }),
+      );
+      host.close();
+    },
+  );
+
   it.each([
     ['another writer', (id: string) => conflictWith(id, 'By the room')],
     ['a lost connection', () => new TypeError('Failed to fetch')],

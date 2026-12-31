@@ -465,8 +465,10 @@ the last saved campaign after a refused save, takes the place of such a copy.
 Results that are neither waiting nor counted there
 ([the rule for a save conflict](../../../packages/play/src/lib/campaign/battle/battlesOnlyHere.ts))
 wait for review on it, unsaved, until the host chooses **Save Now**. So a save
-that did arrive never counts a battle twice. The host is told, also of a result
-the row cannot take. A row that has all of the copy is taken without a word.
+that did arrive never counts a battle twice. A refusal or replacement names
+both results that still wait and results the row cannot take. The notice
+stays until the host closes it. A row that has all of the copy is taken
+without a word.
 
 The room can answer before that row is read, and a campaign never saved has
 no row. Nothing is dirty then, so the host's copy says

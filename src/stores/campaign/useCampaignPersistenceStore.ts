@@ -734,14 +734,22 @@ function replaceLiveCampaign(
 const RESULT_WAITS =
   'A battle result waits for review again and is not saved yet: choose Save Now to keep it.';
 
+function resultNotice({ waiting, lost }: IHostCopyReplaced): string {
+  return [
+    waiting && RESULT_WAITS,
+    lost &&
+      'A battle result could not be kept: the saved campaign has another result for that battle, or this browser no longer has it.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 /** Tells a host that a newer row took the place of an unsaved copy. */
 function tellHostCopyReplaced({ waiting, lost }: IHostCopyReplaced): void {
   toast({
     message: [
       'The saved campaign is newer than your unsaved changes in this browser, so it was opened instead.',
-      waiting && RESULT_WAITS,
-      lost &&
-        'A battle result could not be kept: the saved campaign has another result for that battle, or this browser no longer has it.',
+      resultNotice({ waiting, lost }),
       'Check the campaign and make any other changes again.',
     ]
       .filter(Boolean)
@@ -1505,10 +1513,10 @@ function takeAddedOrders(
 
 type CoopSaveEffect =
   | 'undone'
-  | 'undone-result-waits'
   | 'unsaved'
   | 'unchanged'
-  | 'kept';
+  | 'kept'
+  | IHostCopyReplaced;
 
 /**
  * Puts a co-op campaign back after a refused or failed save: to the server's
@@ -1562,10 +1570,8 @@ function rollbackCoopCampaign(
   clearAutoSaveTimer();
   if (rollbackCampaign)
     dispatchSaveEvent(set, { type: 'coop-rollback-settled', undone });
-  if (replaced?.waiting) {
-    get().markDirty();
-    return 'undone-result-waits';
-  }
+  if (replaced?.waiting) get().markDirty();
+  if (replaced?.waiting || replaced?.lost) return replaced;
   if (!undone) return 'unchanged';
   return rollbackCampaign ? 'undone' : 'unsaved';
 }
@@ -1722,17 +1728,13 @@ function mayReadBack(get: PersistenceGet, saved: SerializedCampaign): boolean {
   );
 }
 
-function notifyFailedSave(message: string): void {
-  toast({
-    message,
-    variant: 'error',
-    duration: 7000,
-  });
+function notifyFailedSave(message: string, duration = 7000): void {
+  toast({ message, variant: 'error', duration });
 }
 
-const COOP_SAVE_EFFECTS: Partial<Record<CoopSaveEffect, string>> = {
+const COOP_SAVE_EFFECTS: Record<Extract<CoopSaveEffect, string>, string> = {
   undone: ' Your local change was rolled back.',
-  'undone-result-waits': ` Your local change was rolled back. ${RESULT_WAITS}`,
+  unchanged: '',
   unsaved: ' Your changes are not saved.',
   kept: ' Your changes are kept in this browser. Open that campaign again to save them.',
 };
@@ -1757,9 +1759,13 @@ function tellCoopSaveFailure(
 ): void {
   if (!campaign?.coopSession || options?.quiet) return;
   const outcome = effect ?? effectAfterLeaving(campaign);
-  const detail = (outcome && COOP_SAVE_EFFECTS[outcome]) ?? '';
+  const detail =
+    typeof outcome === 'object'
+      ? `${COOP_SAVE_EFFECTS.undone} ${resultNotice(outcome)}`
+      : ((outcome && COOP_SAVE_EFFECTS[outcome]) ?? '');
   notifyFailedSave(
     `Co-op campaign save failed: ${message.replace(/\.$/, '')}.${detail}`,
+    typeof outcome === 'object' ? 0 : undefined,
   );
 }
 
