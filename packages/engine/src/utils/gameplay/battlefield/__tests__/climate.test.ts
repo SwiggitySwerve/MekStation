@@ -19,13 +19,15 @@ import {
   SITE_CLIMATES,
   SITE_WATERS,
 } from '@/types/battlefield/SiteProfile';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import { siteOptions, siteProfile } from '../climate';
-import { canMake } from '../ground';
+import { BANDS, CHOSEN, RELIEF } from '../climateTable';
+import { canMake } from '../pairs';
 
 let mockEverything = true;
-jest.mock('../ground', () => {
-  const actual = jest.requireActual<typeof import('../ground')>('../ground');
+jest.mock('../pairs', () => {
+  const actual = jest.requireActual<typeof import('../pairs')>('../pairs');
   return {
     ...actual,
     canMake: (...args: Parameters<typeof actual.canMake>) =>
@@ -56,6 +58,10 @@ const AIRLESS: IClimateFacts = {
 };
 const FRIGID: IClimateFacts = { ...EARTHLIKE, id: 'frigid', celsius: -30 };
 const FURNACE: IClimateFacts = { ...EARTHLIKE, id: 'furnace', celsius: 200 };
+/** Little enough water for a desert. */
+const PARCHED: IClimateFacts = { ...EARTHLIKE, id: 'parched', water: 20 };
+/** Recorded as nothing but a name. */
+const UNKNOWN: IClimateFacts = { id: 'unknown', airUnrecorded: true };
 
 const WHOLE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const DIMENSIONS = ['climate', 'landform', 'water', 'settlement'] as const;
@@ -135,32 +141,23 @@ describe('reasons', () => {
     [FRIGID, {}, 'river', 'Rivers freeze below 0 °C.'],
     [FRIGID, {}, 'sea', 'The sea freezes below -5 °C.'],
     [EARTHLIKE, { climate: 'frozen' }, 'lake', 'Lakes freeze below 0 °C.'],
-    [AIRLESS, {}, 'river', 'There is no liquid water without air.'],
+    [AIRLESS, {}, 'river', 'There is no water without air.'],
+    [AIRLESS, { climate: 'airless' }, 'lake', 'There is no water without air.'],
     [
       EARTHLIKE,
       { climate: 'airless' },
       'lake',
-      'There is no liquid water without air.',
+      'This world has no airless climate.',
     ],
     [FURNACE, {}, 'lake', 'No water stays liquid at 100 °C or more.'],
     [{ ...EARTHLIKE, water: 0 }, {}, 'lake', 'This world has no water.'],
-    [EARTHLIKE, { climate: 'desert' }, 'lake', 'A desert site has no lake.'],
+    [PARCHED, { climate: 'desert' }, 'lake', 'A desert site has no lake.'],
   ])('refuses %#: %o %o %s', (facts, choices, water, words) => {
     expect(reason(facts, choices, 'water', water)).toBe(words);
     for (const site of WHOLE)
       expect(() => siteProfile(facts, site, { ...choices, water }, 12)).toThrow(
         new RangeError(words),
       );
-  });
-
-  it('lets a chosen climate bring water back to a dry, airless world', () => {
-    const profile = siteProfile(
-      AIRLESS,
-      1,
-      { climate: 'temperate', water: 'river' },
-      12,
-    );
-    expect(profile).toMatchObject({ water: 'river', airless: false });
   });
 
   it('offers a choice that only some sites of a world can have, and every site then has it', () => {
@@ -283,7 +280,7 @@ describe('where a value comes from', () => {
     expect(
       sources(EARTHLIKE, {
         climate: 'wet',
-        latitude: 'polar',
+        latitude: 'temperate',
         landform: 'hills',
         water: 'none',
         settlement: 'none',
@@ -339,4 +336,204 @@ describe('site numbers', () => {
     );
     expect(sites.size).toBeGreaterThan(5);
   });
+});
+
+describe('the climates of a world', () => {
+  const climates = (facts?: IClimateFacts) =>
+    siteOptions({}, 12, facts)
+      .climate.filter((entry) => !entry.reason)
+      .map((entry) => entry.value);
+
+  it.each([
+    [AIRLESS, ['airless', 'volcanic']],
+    [FURNACE, ['scorched', 'volcanic']],
+    [{ ...EARTHLIKE, kind: 'gas_giant' }, ['airless', 'volcanic']],
+    [{ ...EARTHLIKE, kind: 'ice_giant' }, ['airless', 'volcanic']],
+    [{ ...EARTHLIKE, kind: 'belt' }, ['airless', 'volcanic']],
+    [{ ...EARTHLIKE, pressure: 'trace' }, ['airless', 'volcanic']],
+  ] as [IClimateFacts, string[]][])('offers only what %# has', (facts, has) => {
+    expect(climates(facts)).toEqual(has);
+    for (const climate of SITE_CLIMATES.filter((c) => !has.includes(c))) {
+      const words = `This world has no ${climate} climate.`;
+      expect(reasonOf(siteOptions({}, 12, facts), 'climate', climate)).toBe(
+        words,
+      );
+      expect(() => siteProfile(facts, 1, { climate }, 12)).toThrow(
+        new RangeError(words),
+      );
+    }
+  });
+
+  it('moves no temperature of a world into a chosen climate', () => {
+    for (const climate of climates(EARTHLIKE))
+      for (const site of WHOLE) {
+        const { celsius, latitude, sources } = siteProfile(
+          EARTHLIKE,
+          site,
+          { climate },
+          12,
+        );
+        expect(
+          Math.abs(celsius - 30 - BANDS[latitude].celsius),
+        ).toBeLessThanOrEqual(5);
+        expect(sources.celsius).toBe('planet');
+      }
+  });
+
+  it('stays as open as unrecorded facts allow', () => {
+    expect(climates(UNKNOWN)).toEqual([...SITE_CLIMATES]);
+    for (const climate of SITE_CLIMATES)
+      expect(siteProfile(UNKNOWN, 1, { climate }, 12).climate).toBe(climate);
+    const { celsius: _, ...cold } = EARTHLIKE;
+    expect(climates(cold)).toEqual(
+      expect.arrayContaining(['frozen', 'scorched', 'temperate']),
+    );
+    expect(climates(cold)).not.toContain('airless');
+  });
+});
+
+describe('without a planet', () => {
+  const at = (site: number, choices: SiteChoices) =>
+    siteProfile(undefined, site, choices, 12);
+  const MANY = Array.from({ length: 200 }, (_, i) => i + 1);
+
+  it.each(SITE_CLIMATES)(
+    'draws the temperature of a %s site inside its range',
+    (climate) => {
+      const [low, high] = CHOSEN[climate].celsius;
+      const [dry, moist] = CHOSEN[climate].moisture;
+      const seen = new Set<number>();
+      for (const site of MANY) {
+        const got = at(site, { climate });
+        expect(got.climate).toBe(climate);
+        expect(got.celsius).toBeGreaterThanOrEqual(low);
+        expect(got.celsius).toBeLessThanOrEqual(high);
+        expect(got.moisture * 100).toBeGreaterThanOrEqual(dry);
+        expect(got.moisture * 100).toBeLessThanOrEqual(moist);
+        expect(got.sources.celsius).toBe('drawn');
+        expect(got.sources.airless).toBe('choice');
+        seen.add(got.celsius);
+      }
+      expect(seen.size).toBeGreaterThan((high - low) / 2);
+    },
+  );
+
+  it('gives a cold site either side of 0 °C, with water to match', () => {
+    for (const water of ['lake', 'frozen_lake'] as const)
+      for (const site of WHOLE) {
+        const got = at(site, { climate: 'cold', water });
+        expect(got.water).toBe(water);
+        expect(got.celsius < 0).toBe(water === 'frozen_lake');
+      }
+  });
+
+  it('keeps every climate open and labels no value planet', () => {
+    expect(siteOptions({}, 12).climate.every((entry) => !entry.reason)).toBe(
+      true,
+    );
+    for (const site of MANY)
+      expect(Object.values(at(site, {}).sources)).not.toContain('planet');
+  });
+
+  it('gives the reason of the nearest miss', () => {
+    mockEverything = false;
+    expect(
+      reasonOf(siteOptions({ landform: 'valley' }, 12), 'water', 'frozen_lake'),
+    ).toBe('A valley cannot have a frozen lake.');
+  });
+});
+
+describe('reasons that are true', () => {
+  it.each<[SiteChoices, 'water' | 'climate', string, string]>([
+    [
+      { latitude: 'polar' },
+      'water',
+      'dry_bed',
+      'No site with these choices has a dry bed.',
+    ],
+    [
+      { latitude: 'polar' },
+      'climate',
+      'tropical',
+      'No site with these choices has a tropical climate.',
+    ],
+  ])(
+    'names the choices, not the world: %o %s %s',
+    (choices, dim, value, words) => {
+      const options = siteOptions(choices, 12, EARTHLIKE);
+      expect(reasonOf(options, dim, value)).toBe(words);
+      expect(
+        reasonOf(siteOptions({}, 12, EARTHLIKE), dim, value),
+      ).toBeUndefined();
+      expect(() =>
+        siteProfile(EARTHLIKE, 1, { ...choices, [dim]: value }, 12),
+      ).toThrow(new RangeError(words));
+    },
+  );
+});
+
+describe('what the facts decide', () => {
+  const MANY = Array.from({ length: 300 }, (_, i) => i + 1);
+  const of = (facts: IClimateFacts, choices: SiteChoices = {}, site = 1) =>
+    siteProfile(facts, site, choices, 12);
+
+  it('grows nothing where no life is recorded, and says so', () => {
+    for (const site of WHOLE) {
+      const got = of({ ...EARTHLIKE, life: 'none' }, {}, site);
+      expect(got.vegetation).toBe(0);
+      expect(got.plants).toBe('none');
+      expect(got.sources.vegetation).toBe('planet');
+    }
+  });
+
+  it('grows nothing above 50 °C', () => {
+    const hot = { ...EARTHLIKE, id: 'hot', celsius: 80 };
+    for (const site of MANY) {
+      const got = of(hot, {}, site);
+      if (got.celsius > 50) expect(got.vegetation).toBe(0);
+    }
+  });
+
+  it('puts no snow or ice on a world without water', () => {
+    const dry = { ...FRIGID, id: 'dry-frost', water: 0 };
+    for (const site of WHOLE) {
+      const { groundCover, climate } = of(dry, {}, site);
+      const covers = groundCover.map((cover) => cover.terrain);
+      expect(covers).not.toContain(TerrainType.Snow);
+      expect(covers).not.toContain(TerrainType.Ice);
+      if (climate === 'frozen')
+        expect(groundCover).toEqual([
+          { terrain: TerrainType.Rough, share: 0.2 },
+        ]);
+    }
+  });
+
+  it('draws only the settlements its people allow', () => {
+    const empty = { ...EARTHLIKE, id: 'empty', population: 0 };
+    const drawn = new Set(MANY.map((site) => of(empty, {}, site).settlement));
+    expect(Array.from(drawn).sort()).toEqual(['none', 'outpost']);
+  });
+
+  it('draws each value from a stream of its own', () => {
+    const rows = MANY.map((site) => of(EARTHLIKE, {}, site));
+    const warmth = rows.map((s) => s.celsius - 30 - BANDS[s.latitude].celsius);
+    const noise = rows.map((s) => s.relief * 100 - RELIEF[s.landform]);
+    const mean = (of: number[]) => of.reduce((a, b) => a + b, 0) / of.length;
+    const [a, b] = [mean(warmth), mean(noise)];
+    const spread = (of: number[], m: number) =>
+      Math.sqrt(mean(of.map((v) => (v - m) ** 2)));
+    const together =
+      mean(warmth.map((v, i) => (v - a) * (noise[i]! - b))) /
+      (spread(warmth, a) * spread(noise, b));
+    expect(Math.abs(together)).toBeLessThan(0.2);
+  });
+
+  it.each(['pressure', 'taint'] as const)(
+    'gives the climate the weaker label when no book publishes the %s',
+    (fact) => {
+      expect(of({ ...EARTHLIKE, unpublished: [fact] }).sources.climate).toBe(
+        'planet_unpublished',
+      );
+    },
+  );
 });

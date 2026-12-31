@@ -215,6 +215,33 @@ export const CLIMATE_TABLE: Readonly<Record<SiteClimate, IClimate>> = {
   },
 };
 
+/**
+ * °C and moisture (percent) of a chosen climate where there is no planet, both
+ * ends included. They are the values at which a planet's draw gives it, cut to
+ * what a battle is likely to meet.
+ */
+export const CHOSEN: Readonly<
+  Record<
+    SiteClimate,
+    {
+      readonly celsius: readonly [number, number];
+      readonly moisture: readonly [number, number];
+    }
+  >
+> = {
+  scorched: { celsius: [51, 130], moisture: [0, 100] },
+  frozen: { celsius: [-43, -6], moisture: [0, 100] },
+  cold: { celsius: [-5, 4], moisture: [0, 100] },
+  desert: { celsius: [18, 45], moisture: [0, 19] },
+  dry: { celsius: [5, 45], moisture: [20, 34] },
+  tropical: { celsius: [25, 40], moisture: [50, 100] },
+  wet: { celsius: [5, 24], moisture: [70, 100] },
+  temperate: { celsius: [5, 24], moisture: [35, 69] },
+  airless: { celsius: [11, 55], moisture: [0, 0] },
+  toxic: { celsius: [11, 55], moisture: [0, 100] },
+  volcanic: { celsius: [11, 55], moisture: [0, 100] },
+};
+
 /** The climates a temperature and moisture can give, the first that fits first. */
 export const DRAWN: readonly SiteClimate[] = [
   'scorched',

@@ -2,14 +2,18 @@
  * The battle sites of the worlds on the committed star map
  * (`battlefield/climate.ts`).
  */
-import type { IClimateFacts } from '@/types/battlefield/SiteOptions';
+import type {
+  IClimateFacts,
+  ISiteOption,
+} from '@/types/battlefield/SiteOptions';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
-import { SITE_CLIMATES } from '@/types/battlefield/SiteProfile';
-import { siteProfile } from '@/utils/gameplay/battlefield/climate';
+import { LATITUDES, SITE_CLIMATES } from '@/types/battlefield/SiteProfile';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { siteOptions, siteProfile } from '@/utils/gameplay/battlefield/climate';
 import { CLIMATE_TABLE } from '@/utils/gameplay/battlefield/climateTable';
 import { generateBattlefield } from '@/utils/gameplay/battlefield/generate';
-import { canMake } from '@/utils/gameplay/battlefield/ground';
+import { canMake } from '@/utils/gameplay/battlefield/pairs';
 
 import { climateFactsOf } from '../climateFacts';
 import { loadStarMap, starMap } from '../starMap';
@@ -25,7 +29,11 @@ beforeAll(async () => {
 });
 
 /** What the table, the size of the map and nature forbid about a site. */
-function wrongWith(site: ISiteProfile, radius: number): string[] {
+function wrongWith(
+  site: ISiteProfile,
+  radius: number,
+  facts: IClimateFacts,
+): string[] {
   const row = CLIMATE_TABLE[site.climate];
   const { landform, water, settlement, celsius } = site;
   const liquid = water === 'river' || water === 'lake' || water === 'sea';
@@ -40,6 +48,13 @@ function wrongWith(site: ISiteProfile, radius: number): string[] {
     liquid && (celsius >= 100 || celsius < 0) && `liquid at ${celsius}`,
     frozen && celsius >= 0 && `ice at ${celsius}`,
     (site.vegetation === 0) !== (site.plants === 'none') && 'plants',
+    celsius > 50 && site.vegetation > 0 && `plants at ${celsius}`,
+    facts.water === 0 &&
+      site.groundCover.some(
+        ({ terrain }) =>
+          terrain === TerrainType.Snow || terrain === TerrainType.Ice,
+      ) &&
+      'snow without water',
     [site.relief, site.moisture, site.vegetation].some((v) => v < 0 || v > 1) &&
       'a share outside 0 to 1',
   ].filter((fault): fault is string => fault !== false);
@@ -52,7 +67,7 @@ const faultsOf = (
 ) =>
   of.flatMap((facts) =>
     Array.from({ length: sites }, (_, i) => i + 1).flatMap((number) =>
-      wrongWith(siteProfile(facts, number, {}, radius), radius).map(
+      wrongWith(siteProfile(facts, number, {}, radius), radius, facts).map(
         (fault) => `${facts.id} ${number}: ${fault}`,
       ),
     ),
@@ -87,8 +102,13 @@ it('builds 300 sites, spread over the climates, without a fault', () => {
   for (const climate of SITE_CLIMATES) {
     const of = found.get(climate) ?? [];
     found.set(climate, of);
-    for (let number = 1; of.length < full; number++)
-      of.push(siteProfile(worlds[number]!, number, { climate }, 12));
+    for (let number = 1; of.length < full; number++) {
+      const facts = worlds[number % worlds.length]!;
+      const entry = siteOptions({}, 12, facts).climate.find(
+        ({ value }) => value === climate,
+      );
+      if (!entry!.reason) of.push(siteProfile(facts, number, { climate }, 12));
+    }
   }
   const sites = Array.from(found.values()).flat().slice(0, 300);
   expect(new Set(sites.map((site) => site.climate)).size).toBe(11);
@@ -99,6 +119,44 @@ it('builds 300 sites, spread over the climates, without a fault', () => {
       : [`${seed} ${site.climate} ${site.landform} ${site.water}`];
   });
   expect(failed).toEqual([]);
+}, 300_000);
+
+it('says a world has none only of what no site of it has', () => {
+  const lacking =
+    /^(?:No site of this world has (?:an? )?(.+)|This world has no (.+) climate)\.$/;
+  const wrong: string[] = [];
+  let said = 0;
+  for (const facts of worlds.filter((_, i) => i % 60 === 0).slice(0, 50)) {
+    const alone = siteOptions({}, 12, facts);
+    const refusedAlone = new Set(
+      (Object.values(alone) as ISiteOption<string>[][]).flatMap((list) =>
+        list.filter((e) => e.reason).map((e) => e.value),
+      ),
+    );
+    const given = [
+      ...alone.climate.map((e) => ({ climate: e.value })),
+      ...alone.landform.map((e) => ({ landform: e.value })),
+      ...alone.water.map((e) => ({ water: e.value })),
+      ...LATITUDES.map((latitude) => ({ latitude })),
+    ];
+    for (const choices of given)
+      for (const [dimension, list] of Object.entries(
+        siteOptions(choices, 12, facts),
+      ))
+        for (const { value, reason } of list) {
+          const found = reason && lacking.exec(reason);
+          if (!found) continue;
+          said++;
+          const word = (found[1] ?? found[2])!.replaceAll(' ', '_');
+          // The sentence names the entry asked for, or an earlier choice.
+          if (!refusedAlone.has(word))
+            wrong.push(
+              `${facts.id} ${JSON.stringify(choices)} ${dimension} ${value}: ${reason}`,
+            );
+        }
+  }
+  expect(said).toBeGreaterThan(0);
+  expect(wrong.slice(0, 5)).toEqual([]);
 }, 300_000);
 
 /** Climate, landform, water, settlement, °C, relief, moisture and vegetation. */

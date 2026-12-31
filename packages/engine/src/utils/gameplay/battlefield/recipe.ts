@@ -5,9 +5,6 @@ import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 
 import {
   type ISiteProfile,
-  type Landform,
-  type Settlement,
-  type SiteWater,
   BUILDING_STYLES,
   LANDFORMS,
   LATITUDES,
@@ -20,7 +17,13 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 import { GENERATOR_VERSION } from './generate';
-import { canMake } from './ground';
+import { canMake } from './pairs';
+import {
+  LANDFORM_WORDS,
+  SETTLEMENT_WORDS,
+  WATER_WORDS,
+  some,
+} from './siteWords';
 
 const share = z.number().min(0).max(1);
 
@@ -80,37 +83,6 @@ const NOT_A_CODE =
 const OTHER_VERSION =
   'This map code was made by another version of the map generator. It cannot be drawn here.';
 
-const LANDFORM_WORDS: Record<Landform, string> = {
-  plain: 'a plain',
-  hills: 'hills',
-  mountains: 'mountains',
-  valley: 'a valley',
-  canyon: 'a canyon',
-  coast: 'a coast',
-  islands: 'islands',
-  crater_field: 'a crater field',
-};
-const WATER_WORDS: Record<SiteWater, string> = {
-  none: 'without water',
-  dry_bed: 'with a dry bed',
-  lake: 'with a lake',
-  river: 'with a river',
-  sea: 'with a sea',
-  frozen_lake: 'with a frozen lake',
-  frozen_river: 'with a frozen river',
-  frozen_sea: 'with a frozen sea',
-};
-const SETTLEMENT_WORDS: Record<Settlement, string> = {
-  none: 'no settlement',
-  outpost: 'an outpost',
-  farmland: 'farmland',
-  village: 'a village',
-  town: 'a town',
-  city: 'a city',
-  industrial: 'an industrial area',
-  spaceport: 'a spaceport',
-};
-
 /**
  * Why a site cannot be made, or nothing: `canMake` says which landform, water
  * and settlement go together.
@@ -121,9 +93,11 @@ export function siteRefusal({
   settlement,
 }: ISiteProfile): string | undefined {
   const asked = !canMake(landform, water)
-    ? `${LANDFORM_WORDS[landform]} ${WATER_WORDS[water]}`
+    ? `${some(LANDFORM_WORDS[landform])} ${water === 'none' ? 'without water' : `with ${some(WATER_WORDS[water])}`}`
     : !canMake(landform, water, settlement)
-      ? SETTLEMENT_WORDS[settlement]
+      ? settlement === 'none'
+        ? 'no settlement'
+        : some(SETTLEMENT_WORDS[settlement])
       : undefined;
   return asked && `This map code asks for ${asked}, which cannot be made yet.`;
 }

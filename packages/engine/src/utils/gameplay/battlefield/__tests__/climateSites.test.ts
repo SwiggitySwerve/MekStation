@@ -9,7 +9,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 
 import { generateBattlefield } from '../generate';
-import { canMake } from '../ground';
+import { canMake } from '../pairs';
 import { readRecipe, recipeText, siteRefusal } from '../recipe';
 import { TRIAL_SITES } from '../trialSites';
 

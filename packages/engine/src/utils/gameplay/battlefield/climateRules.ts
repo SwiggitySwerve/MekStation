@@ -1,6 +1,6 @@
 /**
- * What the climate, the size of the map and nature allow: the places a world
- * has and the rules a site must keep. `refusalOf` is the one answer both
+ * What the climate, the size of the map and nature allow: the places a site can
+ * be at and the rules it must keep. `refusalOf` is the one answer both
  * `siteOptions` and `siteProfile` give.
  */
 import type {
@@ -8,6 +8,7 @@ import type {
   SiteChoices,
 } from '@/types/battlefield/SiteOptions';
 
+import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   type Landform,
   type Latitude,
@@ -17,12 +18,15 @@ import {
   LANDFORMS,
   LATITUDES,
   SETTLEMENTS,
+  SITE_CLIMATES,
   SITE_WATERS,
 } from '@/types/battlefield/SiteProfile';
+import { identitySeed } from '@/utils/gameplay/identitySeed';
 
-import { clamp, streamOf, usual } from './climateDraws';
 import {
+  type Weights,
   BANDS,
+  CHOSEN,
   CLIMATE_TABLE,
   DRAWN,
   NO_GROUND,
@@ -30,22 +34,64 @@ import {
   USUAL_WATER,
   WIDE,
 } from './climateTable';
-import { canMake } from './ground';
+import { canMake } from './pairs';
+import {
+  LANDFORM_WORDS,
+  SETTLEMENT_WORDS,
+  WATER_WORDS,
+  some,
+} from './siteWords';
+
+/** A stream of its own for each value, so a value added later moves no other. */
+export const streamOf = (...key: readonly (string | number)[]): SeededRandom =>
+  new SeededRandom(identitySeed(key.join('|')));
+
+/** The key of one weight, drawn by the weights. Some weight must be above 0. */
+export function pick<K extends string>(
+  weights: Weights<K>,
+  random: SeededRandom,
+): K {
+  const entries = (Object.entries(weights) as [K, number][]).filter(
+    ([, w]) => w > 0,
+  );
+  let left = random.nextInt(entries.reduce((sum, [, w]) => sum + w, 0));
+  for (const [key, weight] of entries) if ((left -= weight) < 0) return key;
+  throw new Error('Nothing to draw from');
+}
+
+export const clamp = (
+  value: number,
+  [min, max]: readonly [number, number],
+): number => Math.min(max, Math.max(min, value));
+
+/** A value between the ends of the quartiles, a quarter of them in each. */
+function usual(quartiles: readonly number[], random: SeededRandom): number {
+  const at = random.nextInt(4);
+  return (
+    quartiles[at]! + random.nextInt(quartiles[at + 1]! - quartiles[at]! + 1)
+  );
+}
 
 /** What holds for every site of a world. */
 export interface IWorld {
   readonly noAir: boolean;
   readonly toxic: boolean;
-  /** At the equator, recorded or else drawn once for the world. */
+  /** At the equator. */
   readonly equator: number;
-  /** Percent of the surface under water, recorded or else drawn once. */
+  /** Percent of the surface under water. */
   readonly share: number;
   readonly waterless: boolean;
 }
 
-export function worldOf(facts: IClimateFacts): IWorld {
+/**
+ * The worlds these facts may describe. The first fills each unrecorded
+ * temperature and water share with a value drawn once for the world, and takes
+ * unrecorded air as ordinary; the others, present only where a fact is
+ * unrecorded, try other values of it.
+ */
+export function worldsOf(facts: IClimateFacts): [IWorld, ...IWorld[]] {
   const drawn = (what: string) => streamOf(facts.id, 'planet', what);
-  return {
+  const first: IWorld = {
     noAir:
       NO_GROUND.includes(facts.kind) ||
       facts.pressure === 'vacuum' ||
@@ -55,28 +101,44 @@ export function worldOf(facts: IClimateFacts): IWorld {
     share: facts.water ?? usual(USUAL_WATER, drawn('water')),
     waterless: facts.water === 0,
   };
+  const air = facts.airUnrecorded
+    ? [first, { noAir: true }, { toxic: true }]
+    : [first];
+  const equators = facts.celsius === undefined ? USUAL_CELSIUS : [];
+  // The lowest, the middle and the highest share.
+  const shares = facts.water === undefined ? [13, 57, 96] : [];
+  const others = air.flatMap((gas) =>
+    [first.equator, ...equators].flatMap((equator) =>
+      [first.share, ...shares].map((share) => ({
+        ...first,
+        ...gas,
+        equator,
+        share,
+      })),
+    ),
+  );
+  return [first, ...others.slice(1)];
 }
 
-/** A place on a world: what decides which landforms, waters and settlements it can have. */
+/** A place: what decides which landforms, waters and settlements it can have. */
 export interface IPlace {
   readonly latitude: Latitude;
-  /** 0 to 10, the draw of the temperature. */
+  /** 0 to 10, the draw of the temperature on a planet; else 0. */
   readonly warmth: number;
   readonly climate: SiteClimate;
   readonly celsius: number;
   readonly moisture: number;
-  /** °C and moisture before a chosen climate moved them into its range. */
-  readonly natural: {
-    readonly celsius: number;
-    readonly moisture: number;
-  };
   readonly airless: boolean;
+  /** The world it is on; none where there is no planet. */
+  readonly world?: IWorld;
 }
 
-/** The place of these draws; `rain` is 0 to 70, the draw of the moisture. */
+/**
+ * The place of these draws on a world, its climate the one nature gives there.
+ * `rain` is 0 to 70, the draw of the moisture.
+ */
 export function placeOf(
   world: IWorld,
-  chosen: SiteClimate | undefined,
   latitude: Latitude,
   warmth: number,
   rain: number,
@@ -90,100 +152,82 @@ export function placeOf(
     world.noAir || celsius >= 100
       ? 0
       : clamp(20 + Math.floor((world.share * 55) / 100) + rain - 35, [0, 100]);
-  const climate =
-    chosen ??
-    (volcanic
-      ? 'volcanic'
-      : world.noAir
-        ? 'airless'
-        : world.toxic
-          ? 'toxic'
-          : DRAWN.find((name) => {
-              const when = CLIMATE_TABLE[name].when!;
-              return (
-                clamp(celsius, when.celsius) === celsius &&
-                clamp(moisture, when.moisture) === moisture
-              );
-            })!);
-  const when = chosen && CLIMATE_TABLE[chosen].when;
+  const climate = volcanic
+    ? 'volcanic'
+    : world.noAir
+      ? 'airless'
+      : world.toxic
+        ? 'toxic'
+        : DRAWN.find((name) => {
+            const when = CLIMATE_TABLE[name].when!;
+            return (
+              clamp(celsius, when.celsius) === celsius &&
+              clamp(moisture, when.moisture) === moisture
+            );
+          })!;
   return {
     latitude,
     warmth,
     climate,
-    celsius: when ? clamp(celsius, when.celsius) : celsius,
-    moisture: when ? clamp(moisture, when.moisture) : moisture,
-    natural: { celsius, moisture },
-    airless: climate === 'airless' || (climate === 'volcanic' && world.noAir),
+    celsius,
+    moisture,
+    airless: climate === 'airless' || (volcanic && world.noAir),
+    world,
   };
 }
 
-/** Every kind of place the draws and these choices can give. */
-export function placesOf(world: IWorld, choices: SiteChoices): IPlace[] {
+/** Every kind of place the draws of a world can give. */
+export function placesOf(world: IWorld): IPlace[] {
   // Moisture decides a climate only by these bounds.
   const base = 20 + Math.floor((world.share * 55) / 100);
-  const rains = choices.climate
-    ? [35]
-    : [0, 70, ...[20, 35, 50, 70].map((bound) => bound - base + 35)].filter(
-        (rain) => rain >= 0 && rain <= 70,
-      );
+  const rains = [
+    0,
+    70,
+    ...[20, 35, 50, 70].map((bound) => bound - base + 35),
+  ].filter((rain) => rain >= 0 && rain <= 70);
   const places = new Map<string, IPlace>();
-  for (const latitude of choices.latitude ? [choices.latitude] : LATITUDES)
+  for (const latitude of LATITUDES)
     for (let warmth = 0; warmth <= 10; warmth++)
-      for (const volcanic of choices.climate ? [false] : [false, true])
+      for (const volcanic of [false, true])
         for (const rain of rains) {
-          const place = placeOf(
-            world,
-            choices.climate,
-            latitude,
-            warmth,
-            rain,
-            volcanic,
-          );
+          const place = placeOf(world, latitude, warmth, rain, volcanic);
           places.set(`${latitude} ${warmth} ${place.climate}`, place);
         }
   return Array.from(places.values());
 }
+
+/** A place where there is no planet, of a climate and at its temperature. */
+export const openPlace = (
+  climate: SiteClimate,
+  latitude: Latitude,
+  celsius: number,
+  moisture: number,
+): IPlace => ({
+  latitude,
+  warmth: 0,
+  climate,
+  celsius,
+  moisture: celsius >= 100 ? 0 : moisture,
+  airless: climate === 'airless',
+});
+
+/** Every temperature of every climate, or of one, where there is no planet. */
+export const openPlaces = (
+  latitude: Latitude,
+  chosen?: SiteClimate,
+): IPlace[] =>
+  (chosen ? [chosen] : SITE_CLIMATES).flatMap((climate) => {
+    const [low, high] = CHOSEN[climate].celsius;
+    return Array.from({ length: high - low + 1 }, (_, i) =>
+      openPlace(climate, latitude, low + i, CHOSEN[climate].moisture[0]),
+    );
+  });
 
 export const isCoastal = (landform: Landform): boolean =>
   landform === 'coast' || landform === 'islands';
 const isSea = (water: SiteWater): boolean =>
   water === 'sea' || water === 'frozen_sea';
 
-const LANDFORM_WORDS: Record<Landform, string> = {
-  plain: 'plain',
-  hills: 'hills',
-  mountains: 'mountains',
-  valley: 'valley',
-  canyon: 'canyon',
-  coast: 'coast',
-  islands: 'islands',
-  crater_field: 'crater field',
-};
-const WATER_WORDS: Record<SiteWater, string> = {
-  none: 'dry ground',
-  dry_bed: 'dry bed',
-  lake: 'lake',
-  river: 'river',
-  sea: 'sea',
-  frozen_lake: 'frozen lake',
-  frozen_river: 'frozen river',
-  frozen_sea: 'frozen sea',
-};
-const SETTLEMENT_WORDS: Record<Settlement, string> = {
-  none: 'open country',
-  outpost: 'outpost',
-  farmland: 'farmland',
-  village: 'village',
-  town: 'town',
-  city: 'city',
-  industrial: 'industrial area',
-  spaceport: 'spaceport',
-};
-/** "a lake", "an outpost"; words that take no article stand alone. */
-const some = (word: string): string =>
-  /^(hills|mountains|islands|farmland|dry ground|open country)$/.test(word)
-    ? word
-    : `${/^[aeiou]/.test(word) ? 'an' : 'a'} ${word}`;
 const capital = (words: string): string =>
   words[0]!.toUpperCase() + words.slice(1);
 
@@ -191,28 +235,27 @@ const capital = (words: string): string =>
 interface IBroken {
   readonly rank: number;
   /** Written only when asked for: most rules broken are never read. */
-  readonly reason: () => string;
+  readonly reason: (climate?: SiteClimate) => string;
+  /** The value no climate row here has, so that another choice may be at fault. */
+  readonly lacks?: SiteChoices;
 }
 
 /** The first rule that keeps water from a place. */
-function waterRefusal(
-  water: SiteWater,
-  place: IPlace,
-  waterless: boolean,
-): IBroken | undefined {
+function waterRefusal(water: SiteWater, place: IPlace): IBroken | undefined {
   if (water === 'none') return undefined;
   if (water === 'dry_bed')
     return place.airless
       ? { rank: 3, reason: () => 'There is no dry bed without air.' }
       : undefined;
   if (place.airless)
-    return { rank: 3, reason: () => 'There is no liquid water without air.' };
+    return { rank: 3, reason: () => 'There is no water without air.' };
   if (place.celsius >= 100)
     return {
       rank: 4,
       reason: () => 'No water stays liquid at 100 °C or more.',
     };
-  if (waterless) return { rank: 5, reason: () => 'This world has no water.' };
+  if (place.world?.waterless)
+    return { rank: 5, reason: () => 'This world has no water.' };
   const freezes = isSea(water) ? -5 : 0;
   const frozen = water.startsWith('frozen_');
   if (frozen === place.celsius < freezes) return undefined;
@@ -229,15 +272,24 @@ function waterRefusal(
   };
 }
 
+const OF_THIS_WORLD = 'No site of this world';
+/** A value the climate's row does not have. */
+const absent = (rank: number, lacks: SiteChoices, word: string): IBroken => ({
+  rank,
+  lacks,
+  reason: (climate) =>
+    climate
+      ? `${capital(some(climate))} site has no ${word}.`
+      : `${OF_THIS_WORLD} has ${some(word)}.`,
+});
+
 /** The first rule these values break at a place; nothing for a site that is allowed. */
 function broken(
   place: IPlace,
   landform: Landform,
   water: SiteWater,
   settlement: Settlement,
-  { climate }: SiteChoices,
   radius: number,
-  waterless: boolean,
 ): IBroken | undefined {
   if (radius < WIDE && (landform === 'mountains' || isCoastal(landform))) {
     return {
@@ -254,21 +306,14 @@ function broken(
           ? 'The sea comes with the coast.'
           : `${capital(some(LANDFORM_WORDS[landform]))} ${landform === 'islands' ? 'come' : 'comes'} with the sea.`,
     };
-  // A chosen climate brings its own water to a world without.
-  const refused = waterRefusal(water, place, waterless && !climate);
+  const refused = waterRefusal(water, place);
   if (refused) return refused;
   const row = CLIMATE_TABLE[place.climate];
-  const absent = (rank: number, word: string): IBroken => ({
-    rank,
-    reason: () =>
-      climate
-        ? `${capital(some(climate))} site has no ${word}.`
-        : `No site of this world has ${some(word)}.`,
-  });
-  if (!row.landforms[landform]) return absent(7, LANDFORM_WORDS[landform]);
-  if (!row.waters[water]) return absent(8, WATER_WORDS[water]);
+  if (!row.landforms[landform])
+    return absent(7, { landform }, LANDFORM_WORDS[landform]);
+  if (!row.waters[water]) return absent(8, { water }, WATER_WORDS[water]);
   if (!row.settlements.includes(settlement))
-    return absent(9, SETTLEMENT_WORDS[settlement]);
+    return absent(9, { settlement }, SETTLEMENT_WORDS[settlement]);
   if (!canMake(landform, water, settlement))
     return {
       rank: 10,
@@ -278,36 +323,57 @@ function broken(
   return undefined;
 }
 
+/** What a rule reads of a place: places of one kind have the same sites. */
+export const kindOf = (place: IPlace): string =>
+  `${place.climate} ${place.airless} ${place.world?.waterless ?? false} ${[-5, 0, 100].filter((c) => place.celsius >= c).length}`;
+
+type Site = readonly [Landform, SiteWater, Settlement];
+/** Every combination asked at the places of a kind, kept for one question. */
+export type Asked = Map<
+  string,
+  readonly { readonly site: Site; readonly miss?: IBroken }[]
+>;
+
 /** The pairs of landform and water, with a settlement, that these choices leave at a place. */
 export function fitting(
   place: IPlace,
   choices: SiteChoices,
   radius: number,
-  waterless: boolean,
+  asked: Asked,
 ): {
-  readonly sites: readonly (readonly [Landform, SiteWater, Settlement])[];
+  readonly sites: readonly Site[];
   /** The rule that the nearest miss broke. */
   readonly nearest?: IBroken;
 } {
-  const sites: [Landform, SiteWater, Settlement][] = [];
+  const key = `${kindOf(place)} ${radius}`;
+  let all = asked.get(key);
+  if (!all) {
+    // What cannot be made anywhere is never chosen, and no reason may come from it.
+    const settlements = SETTLEMENTS.filter((s) => !unmade({ settlement: s }));
+    all = LANDFORMS.filter((l) => !unmade({ landform: l })).flatMap(
+      (landform) =>
+        SITE_WATERS.filter((w) => !unmade({ water: w })).flatMap((water) =>
+          settlements.map((settlement) => ({
+            site: [landform, water, settlement] as const,
+            miss: broken(place, landform, water, settlement, radius),
+          })),
+        ),
+    );
+    asked.set(key, all);
+  }
+  const sites: Site[] = [];
   let nearest: IBroken | undefined;
-  for (const landform of choices.landform ? [choices.landform] : LANDFORMS)
-    for (const water of choices.water ? [choices.water] : SITE_WATERS)
-      for (const settlement of choices.settlement
-        ? [choices.settlement]
-        : SETTLEMENTS) {
-        const miss = broken(
-          place,
-          landform,
-          water,
-          settlement,
-          choices,
-          radius,
-          waterless,
-        );
-        if (!miss) sites.push([landform, water, settlement]);
-        else if (miss.rank > (nearest?.rank ?? 0)) nearest = miss;
-      }
+  for (const { site, miss } of all) {
+    const [landform, water, settlement] = site;
+    if (
+      (choices.landform && choices.landform !== landform) ||
+      (choices.water && choices.water !== water) ||
+      (choices.settlement && choices.settlement !== settlement)
+    )
+      continue;
+    if (!miss) sites.push(site);
+    else if (miss.rank > (nearest?.rank ?? 0)) nearest = miss;
+  }
   return { sites, nearest };
 }
 
@@ -330,27 +396,42 @@ export function unmade({
   return undefined;
 }
 
-/** What a rule reads of a place: places of one kind have the same sites. */
-export const kindOf = ({ climate, airless, celsius }: IPlace): string =>
-  `${climate} ${airless} ${[-5, 0, 100].filter((c) => celsius >= c).length}`;
-
-/** Why no site of a world has all of these choices; nothing when one has. */
+/**
+ * Why none of `places`, all there are on the world or without one, has all of
+ * these choices; nothing when one has.
+ */
 export function refusalOf(
-  world: IWorld,
+  places: readonly IPlace[],
   choices: SiteChoices,
   radius: number,
+  asked: Asked,
 ): string | undefined {
   const notYet = unmade(choices);
   if (notYet) return notYet;
+  const { climate, latitude } = choices;
+  const ofClimate = places.filter((p) => !climate || p.climate === climate);
+  if (ofClimate.length === 0) return `This world has no ${climate} climate.`;
   let nearest: IBroken | undefined;
-  const asked = new Set<string>();
-  for (const place of placesOf(world, choices)) {
-    if (asked.has(kindOf(place))) continue;
-    asked.add(kindOf(place));
-    const found = fitting(place, choices, radius, world.waterless);
+  const seen = new Set<string>();
+  for (const place of ofClimate) {
+    // Where there is no planet every latitude is alike.
+    if (latitude && place.latitude !== latitude) continue;
+    if (seen.has(kindOf(place))) continue;
+    seen.add(kindOf(place));
+    const found = fitting(place, choices, radius, asked);
     if (found.sites.length > 0) return undefined;
     if (found.nearest && found.nearest.rank > (nearest?.rank ?? 0))
       nearest = found.nearest;
   }
-  return nearest?.reason();
+  // No place at this latitude is of the climate.
+  if (!nearest)
+    return `No site with these choices has ${some(`${climate} climate`)}.`;
+  const { lacks } = nearest;
+  // The world alone may have the value: then an earlier choice is in the way.
+  const others = Object.values(choices).filter(Boolean).length > 1;
+  if (lacks && !climate && others && !refusalOf(places, lacks, radius, asked))
+    return nearest
+      .reason()
+      .replace(OF_THIS_WORLD, 'No site with these choices');
+  return nearest.reason(climate);
 }

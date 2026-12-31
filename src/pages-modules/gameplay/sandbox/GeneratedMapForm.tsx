@@ -29,7 +29,7 @@ import { titleWords } from '@/utils/formatting/titleWords';
 import {
   SITE_LEVELS,
   type SiteLevel,
-} from '@/utils/gameplay/battlefield/climate';
+} from '@/utils/gameplay/battlefield/levels';
 import { readRecipe, recipeText } from '@/utils/gameplay/battlefield/recipe';
 import {
   TRIAL_SITES,

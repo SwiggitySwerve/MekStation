@@ -7,7 +7,7 @@ import type {
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
-import { type SiteLevel, withLevels } from './climate';
+import { type SiteLevel, withLevels } from './levels';
 
 /** What every trial site shares: a temperate place without a settlement. */
 const TEMPERATE = {

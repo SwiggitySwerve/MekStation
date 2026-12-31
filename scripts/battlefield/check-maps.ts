@@ -5,8 +5,8 @@
  *   node_modules/.bin/tsx scripts/battlefield/check-maps.ts --landform hills \
  *     --water lake --radius 8,12 --seeds 1000 --from 1
  *
- * With `--climate frozen` each seed has its own site of that climate, and the waters are those of the climate that
- * can be made of the landform.
+ * With `--climate frozen` each seed has its own site of that climate, drawn without a planet, and the waters are
+ * those of the climate that can be made of the landform.
  */
 import type {
   BattlefieldRadius,
@@ -23,8 +23,8 @@ import {
 import { siteProfile } from '@/utils/gameplay/battlefield/climate';
 import { CLIMATE_TABLE } from '@/utils/gameplay/battlefield/climateTable';
 import { generateBattlefield } from '@/utils/gameplay/battlefield/generate';
-import { canMake } from '@/utils/gameplay/battlefield/ground';
 import { guaranteeFaults } from '@/utils/gameplay/battlefield/guarantees';
+import { canMake } from '@/utils/gameplay/battlefield/pairs';
 import { TRIAL_SITES } from '@/utils/gameplay/battlefield/trialSites';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
@@ -96,15 +96,6 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
 const byName = (counts: ReadonlyMap<Guarantee, number>): string =>
   Array.from(counts, ([name, n]) => `${name} ${n}`).join(' ') || 'none';
 
-/** A settled, temperate world: the sites of a climate are drawn on it. */
-const WORLD = {
-  id: 'check-maps',
-  celsius: 20,
-  water: 60,
-  life: 'mammals',
-  population: 1_000_000,
-} as const;
-
 /**
  * Checks one site of a landform at one radius, prints its line and says if it
  * passed.
@@ -116,7 +107,7 @@ function checkRadius(
 ): boolean {
   const siteOf = (seed: number) =>
     climate
-      ? siteProfile(WORLD, seed, { climate, landform, water }, radius)
+      ? siteProfile(undefined, seed, { climate, landform, water }, radius)
       : TRIAL_SITES[landform]![water]!;
   const times: number[] = [];
   const failedTries = new Map<Guarantee, number>();

@@ -1,8 +1,8 @@
 /**
  * Which sites a planet can have: what the player may choose (`siteOptions`) and
  * the site of a number (`siteProfile`). A choice made by hand obeys the climate
- * table as a draw does (`climateRules.ts`), so an entry has a reason exactly
- * when choosing it throws.
+ * table as a draw does, and a planet limits its climates (`climateRules.ts`),
+ * so an entry has a reason exactly when choosing it throws.
  */
 import type {
   IClimateFacts,
@@ -13,6 +13,7 @@ import type {
 import type { PlanetPublishable } from '@/types/starmap/StarSystem';
 
 import {
+  type IGroundCover,
   type ISiteProfile,
   type Landform,
   type Latitude,
@@ -25,59 +26,54 @@ import {
   SITE_CLIMATES,
   SITE_WATERS,
 } from '@/types/battlefield/SiteProfile';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
-import { clamp, pick, streamOf } from './climateDraws';
 import {
+  type Asked,
   type IPlace,
-  type IWorld,
+  clamp,
   fitting,
   isCoastal,
   kindOf,
+  openPlace,
+  openPlaces,
+  pick,
   placeOf,
   placesOf,
   refusalOf,
+  streamOf,
   unmade,
-  worldOf,
+  worldsOf,
 } from './climateRules';
 import {
   type Weights,
   BANDS,
+  CHOSEN,
   CLIMATE_TABLE,
   NO_GROUND,
   RELIEF,
   SETTLEMENT_WEIGHTS,
-  USUAL_CELSIUS,
 } from './climateTable';
 
 /**
  * What can be chosen for a map of this radius, on this world or on any
  * (without `facts`), given the other choices. An entry the generator cannot
- * make is left out; one the climate, the size or another choice rules out has
- * its reason.
+ * make is left out; one the world, the climate, the size or another choice
+ * rules out has its reason.
  */
 export function siteOptions(
   choices: SiteChoices,
   radius: number,
   facts?: IClimateFacts,
 ): ISiteOptions {
-  // Without a world every climate brings its own temperature, so a chosen one is needed for a reason.
-  const world = facts && worldOf(facts);
-  const reasonOf = (asked: SiteChoices): string | undefined => {
-    if (world) return refusalOf(world, asked, radius);
-    const worlds = USUAL_CELSIUS.map((equator) => ({
-      noAir: false,
-      toxic: false,
-      equator,
-      share: 50,
-      waterless: false,
-    }));
-    const reasons = (
-      asked.climate
-        ? [asked]
-        : SITE_CLIMATES.map((climate) => ({ ...asked, climate }))
-    ).flatMap((one) => worlds.map((any) => refusalOf(any, one, radius)));
-    return reasons.includes(undefined) ? undefined : reasons[0];
-  };
+  const all = facts
+    ? worldsOf(facts).flatMap(placesOf)
+    : openPlaces(choices.latitude ?? 'temperate');
+  // Places of one kind at one latitude answer alike.
+  const places = Array.from(
+    new Map(all.map((p) => [`${p.latitude} ${kindOf(p)}`, p])).values(),
+  );
+  const asked: Asked = new Map();
   const list = <K extends keyof SiteChoices>(
     key: K,
     values: readonly NonNullable<SiteChoices[K]>[],
@@ -85,7 +81,13 @@ export function siteOptions(
     values
       .filter((value) => !unmade({ [key]: value }))
       .map((value) => {
-        const reason = reasonOf({ ...choices, [key]: value });
+        const reason = refusalOf(
+          places,
+          // Without a planet the latitude changes nothing.
+          { ...choices, ...(!facts && { latitude: undefined }), [key]: value },
+          radius,
+          asked,
+        );
         return reason ? { value, reason } : { value };
       });
   return {
@@ -96,8 +98,12 @@ export function siteOptions(
   };
 }
 
-/** People and industry limit what the draw puts here; a choice may go beyond them. */
-function likely(settlement: Settlement, facts: IClimateFacts): boolean {
+/**
+ * People and industry limit what the draw puts on a planet; a choice may go
+ * beyond them, and without a planet nothing limits it.
+ */
+function likely(settlement: Settlement, facts?: IClimateFacts): boolean {
+  if (!facts) return true;
   const people = facts.population ?? 0;
   const may: Readonly<Record<Settlement, boolean>> = {
     none: true,
@@ -112,18 +118,23 @@ function likely(settlement: Settlement, facts: IClimateFacts): boolean {
   return may[settlement];
 }
 
+/** A stream of one value of one site. */
+type Draw = (what: string) => ReturnType<typeof streamOf>;
+
 /**
- * The place of a site number: its own draws where the choices allow them, else
- * another that they do. Throws a `RangeError` where none does.
+ * The place of a site number on a world: its own draws where the choices allow
+ * them, else another natural place of the world that they do. Only where the
+ * world's drawn values allow none are other values of its unrecorded facts
+ * tried. Throws a `RangeError` where none does.
  */
-function placeFor(
+function planetPlace(
   facts: IClimateFacts,
-  site: number,
-  world: IWorld,
+  drawn: Draw,
   choices: SiteChoices,
   radius: number,
+  asked: Asked,
 ): IPlace {
-  const drawn = (what: string) => streamOf(facts.id, site, what);
+  const [world, ...others] = worldsOf(facts);
   const latitude =
     choices.latitude ??
     pick(
@@ -137,21 +148,21 @@ function placeFor(
   // MekHQ makes a tenth of the mountain ranges volcanic, fewer on mild worlds (OrogenyProfile.java:68).
   const volcanic =
     drawn('volcanic').nextInt(100) < (world.noAir || world.toxic ? 10 : 3);
-  const own = placeOf(world, choices.climate, latitude, warmth, rain, volcanic);
-  const known = new Map<string, boolean>();
-  const fits = (place: IPlace): boolean => {
-    const fit =
-      known.get(kindOf(place)) ??
-      fitting(place, choices, radius, world.waterless).sites.length > 0;
-    known.set(kindOf(place), fit);
-    return fit;
-  };
+  const own = placeOf(world, latitude, warmth, rain, volcanic);
+  const wanted = (place: IPlace): boolean =>
+    (!choices.climate || place.climate === choices.climate) &&
+    (!choices.latitude || place.latitude === choices.latitude) &&
+    fitting(place, choices, radius, asked).sites.length > 0;
   const possible = !unmade(choices);
-  if (possible && fits(own)) return own;
-  const places = possible ? placesOf(world, choices).filter(fits) : [];
+  if (possible && wanted(own)) return own;
+  let places = possible ? placesOf(world).filter(wanted) : [];
+  if (possible && places.length === 0)
+    places = others.flatMap(placesOf).filter(wanted);
   // No place has all of the choices: say which rule is in the way.
   if (places.length === 0)
-    throw new RangeError(refusalOf(world, choices, radius));
+    throw new RangeError(
+      refusalOf([world, ...others].flatMap(placesOf), choices, radius, asked),
+    );
   const random = drawn('fitting');
   const found =
     places[
@@ -167,15 +178,63 @@ function placeFor(
   // Another moisture of the same climate, so that such sites are not all alike.
   const moist = Array.from({ length: 71 }, (_, at) =>
     placeOf(
-      world,
-      choices.climate,
+      found.world!,
       found.latitude,
       found.warmth,
       at,
       found.climate === 'volcanic',
     ),
-  ).filter((place) => place.climate === found.climate);
+  ).filter((place) => place.climate === found.climate && wanted(place));
   return moist[random.nextInt(moist.length)]!;
+}
+
+/**
+ * The place of a site number without a planet: the chosen climate, or one drawn
+ * evenly, at a temperature and moisture drawn inside its range; where the
+ * choices do not fit that, another temperature or climate where they do.
+ */
+function openSite(
+  drawn: Draw,
+  choices: SiteChoices,
+  radius: number,
+  asked: Asked,
+): IPlace {
+  const latitude =
+    choices.latitude ?? LATITUDES[drawn('latitude').nextInt(LATITUDES.length)]!;
+  const between = (
+    [low, high]: readonly [number, number],
+    what: string,
+  ): number => low + drawn(what).nextInt(high - low + 1);
+  const climate =
+    choices.climate ??
+    SITE_CLIMATES[drawn('climate').nextInt(SITE_CLIMATES.length)]!;
+  const own = openPlace(
+    climate,
+    latitude,
+    between(CHOSEN[climate].celsius, 'celsius'),
+    between(CHOSEN[climate].moisture, 'moisture'),
+  );
+  const wanted = (place: IPlace): boolean =>
+    fitting(place, choices, radius, asked).sites.length > 0;
+  const possible = !unmade(choices);
+  if (possible && wanted(own)) return own;
+  const places = possible
+    ? openPlaces(latitude, choices.climate).filter(wanted)
+    : [];
+  if (places.length === 0)
+    throw new RangeError(
+      refusalOf(openPlaces(latitude), choices, radius, asked),
+    );
+  const random = drawn('fitting');
+  const climates = Array.from(new Set(places.map((place) => place.climate)));
+  const other = climates[random.nextInt(climates.length)]!;
+  const of = places.filter((place) => place.climate === other);
+  return openPlace(
+    other,
+    latitude,
+    of[random.nextInt(of.length)]!.celsius,
+    between(CHOSEN[other].moisture, 'moisture'),
+  );
 }
 
 /** The weaker of the labels of recorded facts: a draw where one is missing. */
@@ -195,32 +254,64 @@ function sourceOf(
     : 'planet';
 }
 
+/** Labels from the weakest to the strongest. */
+const STRENGTH: readonly ValueSource[] = [
+  'drawn',
+  'assumed',
+  'planet_unpublished',
+  'planet',
+];
+/** The label of a value made from several facts. */
+const weakest = (...labels: readonly ValueSource[]): ValueSource =>
+  STRENGTH.find((label) => labels.includes(label))!;
+
+/** What snow and ice cover, without water: bare ground, a quarter of it rough. */
+function waterlessCover(
+  cover: readonly IGroundCover[],
+): readonly IGroundCover[] {
+  const icy = ({ terrain }: IGroundCover) =>
+    terrain === TerrainType.Snow || terrain === TerrainType.Ice;
+  const lost = cover.filter(icy).reduce((sum, { share }) => sum + share, 0);
+  if (lost === 0) return cover;
+  const rough = cover.find(({ terrain }) => terrain === TerrainType.Rough);
+  return [
+    ...cover.filter((one) => !icy(one) && one !== rough),
+    {
+      terrain: TerrainType.Rough,
+      share: Math.round(((rough?.share ?? 0) + lost / 4) * 100) / 100,
+    },
+  ];
+}
+
 /**
- * Site number `site` of a world, on a map of `radius`. The same world, number,
- * choices and radius always give the same site. Every entry `siteOptions`
- * offers can be chosen; one it gives a reason for throws a `RangeError` with
- * that sentence.
+ * Site number `site` of a world, or without `facts` of no world, on a map of
+ * `radius`. The same world, number, choices and radius always give the same
+ * site. Every entry `siteOptions` offers can be chosen; one it gives a reason
+ * for throws a `RangeError` with that sentence.
  */
 export function siteProfile(
-  facts: IClimateFacts,
+  facts: IClimateFacts | undefined,
   site: number,
   choices: SiteChoices,
   radius: number,
 ): ISiteProfile {
-  const world = worldOf(facts);
-  const drawn = (what: string) => streamOf(facts.id, site, what);
-  const place = placeFor(facts, site, world, choices, radius);
-  const { climate, airless, celsius, moisture, latitude } = place;
+  const drawn: Draw = (what) => streamOf(facts?.id ?? 'no planet', site, what);
+  const asked: Asked = new Map();
+  const place = facts
+    ? planetPlace(facts, drawn, choices, radius, asked)
+    : openSite(drawn, choices, radius, asked);
+  const { climate, airless, celsius, moisture, latitude, world } = place;
   const row = CLIMATE_TABLE[climate];
-  const { sites } = fitting(place, choices, radius, world.waterless);
-
+  const { sites } = fitting(place, choices, radius, asked);
+  // Half the surface is under water where there is no planet.
+  const share = world?.share ?? 50;
   const forms = Array.from(new Set(sites.map(([form]) => form)));
   const formWeight = (form: Landform): number => {
     if (!isCoastal(form)) return row.landforms[form]!;
     if (choices.water) return 1;
     return form === 'coast'
-      ? Math.max(0, world.share - 20)
-      : Math.max(0, (world.share - 70) * 2);
+      ? Math.max(0, share - 20)
+      : Math.max(0, (share - 70) * 2);
   };
   const weighted = forms.map((form) => [form, formWeight(form)] as const);
   const landform =
@@ -265,16 +356,18 @@ export function siteProfile(
           .map(([, , kind]) => [
             kind,
             SETTLEMENT_WEIGHTS[kind] *
-              (kind === 'city' && (facts.population ?? 0) >= 1e9 ? 2 : 1),
+              (kind === 'city' && (facts?.population ?? 0) >= 1e9 ? 2 : 1),
           ]),
       ) as Weights<Settlement>,
       drawn('settlement'),
     );
 
-  const barren = airless || facts.life === 'none' || row.plants === 'none';
+  // Nothing grows without air or life, or above 50 °C.
+  const barren =
+    airless || facts?.life === 'none' || row.plants === 'none' || celsius > 50;
   const scant =
-    (facts.taint?.startsWith('tainted') ? 2 : 1) *
-    (facts.life === 'microbes' ? 4 : 1);
+    (facts?.taint?.startsWith('tainted') ? 2 : 1) *
+    (facts?.life === 'microbes' ? 4 : 1);
   const vegetation = barren
     ? 0
     : Math.floor(
@@ -287,47 +380,46 @@ export function siteProfile(
   const relief =
     clamp(RELIEF[landform] + drawn('relief').nextInt(21) - 10, [0, 100]) / 100;
 
+  const recorded = (...of: readonly PlanetPublishable[]): ValueSource =>
+    facts ? sourceOf(facts, ...of) : 'drawn';
   // Where the air comes from: nobody's record, the rock beside a giant or belt, or the planet's entry.
   const air = (fact: 'pressure' | 'taint'): ValueSource =>
-    facts.airUnrecorded ||
-    (NO_GROUND.includes(facts.kind) && facts.pressure !== 'vacuum')
+    facts?.airUnrecorded ||
+    (NO_GROUND.includes(facts?.kind) && facts?.pressure !== 'vacuum')
       ? 'assumed'
-      : sourceOf(facts, fact);
+      : recorded(fact);
   const chosen = (value: unknown, else_: ValueSource): ValueSource =>
     value === undefined ? else_ : 'choice';
+  // The air says whether a world is airless or toxic at all, so it counts towards every climate.
   const climateSource: ValueSource =
-    climate === 'volcanic'
+    !facts || climate === 'volcanic'
       ? 'drawn'
       : climate === 'airless'
         ? air('pressure')
-        : climate === 'toxic'
-          ? air('taint')
-          : sourceOf(facts, 'celsius', 'water');
+        : weakest(
+            air('pressure'),
+            air('taint'),
+            climate === 'toxic' ? 'planet' : recorded('celsius', 'water'),
+          );
   const sources: ISiteProfile['sources'] = {
     climate: chosen(choices.climate, climateSource),
     latitude: chosen(choices.latitude, 'drawn'),
-    // A value a chosen climate moved into its range is the table's.
-    celsius:
-      celsius === place.natural.celsius
-        ? sourceOf(facts, 'celsius')
-        : 'assumed',
-    moisture:
-      moisture !== place.natural.moisture
-        ? 'assumed'
-        : world.noAir
-          ? air('pressure')
-          : sourceOf(facts, 'water'),
+    celsius: recorded('celsius'),
+    moisture: world?.noAir ? air('pressure') : recorded('water'),
     airless: chosen(choices.climate, air('pressure')),
     landform: chosen(choices.landform, 'drawn'),
     water: chosen(choices.water, 'drawn'),
     settlement: chosen(choices.settlement, 'drawn'),
     relief: 'drawn',
-    vegetation: barren ? 'assumed' : 'drawn',
+    vegetation: !barren
+      ? 'drawn'
+      : facts?.life === 'none'
+        ? recorded('life')
+        : 'assumed',
     plants: 'assumed',
     groundCover: 'assumed',
     style: 'assumed',
   };
-
   return {
     version: 1,
     climate,
@@ -339,7 +431,7 @@ export function siteProfile(
     moisture: moisture / 100,
     plants: vegetation ? row.plants : 'none',
     vegetation,
-    groundCover: row.ground,
+    groundCover: facts?.water === 0 ? waterlessCover(row.ground) : row.ground,
     settlement,
     style:
       airless || climate === 'toxic'
@@ -351,34 +443,5 @@ export function siteProfile(
             : 'open',
     airless,
     sources,
-  };
-}
-
-/** How much of woods or of hills a player asks for. Not part of the climate. */
-export const SITE_LEVELS = ['less', 'usual', 'more'] as const;
-export type SiteLevel = (typeof SITE_LEVELS)[number];
-
-const WOODS: Record<SiteLevel, number> = { less: 0.5, usual: 1, more: 1.6 };
-const RELIEF_CHANGE: Record<SiteLevel, number> = {
-  less: -0.2,
-  usual: 0,
-  more: 0.2,
-};
-
-const share = (value: number): number => Math.min(1, Math.max(0, value));
-
-/**
- * A finished site with fewer or more woods and hills: woods halve or multiply
- * the vegetation by 1.6, hills take 0.2 from the relief or add it, both kept
- * between 0 and 1.
- */
-export function withLevels(
-  site: ISiteProfile,
-  { woods, hills }: { readonly woods: SiteLevel; readonly hills: SiteLevel },
-): ISiteProfile {
-  return {
-    ...site,
-    vegetation: share(site.vegetation * WOODS[woods]),
-    relief: share(site.relief + RELIEF_CHANGE[hills]),
   };
 }
