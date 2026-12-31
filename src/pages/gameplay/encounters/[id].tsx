@@ -50,7 +50,10 @@ import { encounterEditsStored } from '@/pages-modules/gameplay/encounters/useEnc
 import { useIsContractBattle } from '@/pages-modules/gameplay/encounters/useIsContractBattle';
 import { useQuickResolveEncounterPrep } from '@/pages-modules/gameplay/encounters/useQuickResolveEncounterPrep';
 import { useRunningBattles } from '@/pages-modules/gameplay/games/useUnfinishedBattles';
-import { OPPONENT_CHANGED } from '@/services/encounter/generatedOpponentTarget';
+import {
+  changedScenarioInputs,
+  OPPONENT_CHANGED,
+} from '@/services/encounter/generatedOpponentTarget';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
@@ -94,6 +97,10 @@ export default function EncounterDetailPage(): React.ReactElement {
   const [isInitialized, setIsInitialized] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showGenerateModal, setShowGenerateModal] = useState(false);
+  const [stalePreview, setStalePreview] = useState<{
+    id: string;
+    change: ReturnType<typeof changedScenarioInputs>;
+  } | null>(null);
   const [quickResolveResult, setQuickResolveResult] =
     useState<IBatchResult | null>(null);
 
@@ -228,13 +235,16 @@ export default function EncounterDetailPage(): React.ReactElement {
       if (changed) {
         await refresh();
         if (left.aborted) return;
+        setStalePreview({
+          id: encounterId,
+          change: changedScenarioInputs(encounter, getEncounter(encounterId)),
+        });
+      } else {
+        showToast({
+          message: 'Could not apply the scenario. The encounter is unchanged.',
+          variant: 'error',
+        });
       }
-      showToast({
-        message: changed
-          ? OPPONENT_CHANGED
-          : 'Could not apply the scenario. The encounter is unchanged.',
-        variant: 'error',
-      });
     }
     void validateEncounter(encounterId);
   };
@@ -337,7 +347,13 @@ export default function EncounterDetailPage(): React.ReactElement {
           showGenerateModal={showGenerateModal}
           onCancelDelete={() => setShowDeleteConfirm(false)}
           onConfirmDelete={handleDelete}
-          onOpenGenerateModal={() => setShowGenerateModal(true)}
+          stalePreview={
+            stalePreview?.id === encounterId ? stalePreview.change : undefined
+          }
+          onOpenGenerateModal={() => {
+            setStalePreview(null);
+            setShowGenerateModal(true);
+          }}
           onCloseGenerateModal={() => setShowGenerateModal(false)}
           onGenerateScenario={handleGenerateScenario}
           onDeleteRequest={() => setShowDeleteConfirm(true)}

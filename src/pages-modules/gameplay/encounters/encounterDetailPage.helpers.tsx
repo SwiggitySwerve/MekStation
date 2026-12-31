@@ -162,6 +162,7 @@ export function EncounterDetailBody({
   quickResolveResult,
   showDeleteConfirm,
   showGenerateModal,
+  stalePreview,
   onCancelDelete,
   onConfirmDelete,
   onOpenGenerateModal,
@@ -188,6 +189,9 @@ export function EncounterDetailBody({
   readonly quickResolveResult: IBatchResult | null;
   readonly showDeleteConfirm: boolean;
   readonly showGenerateModal: boolean;
+  readonly stalePreview?: React.ComponentProps<
+    typeof EncounterScenarioGeneratorSection
+  >['stalePreview'];
   readonly onCancelDelete: () => void;
   readonly onConfirmDelete: () => Promise<void>;
   readonly onOpenGenerateModal: () => void;
@@ -225,6 +229,11 @@ export function EncounterDetailBody({
         }
       />
 
+      {stalePreview && (!canChange || !encounter.playerForce) && (
+        <Notice tone="warning" className="mb-6" title="Encounter changed">
+          Your scenario preview is out of date.
+        </Notice>
+      )}
       <EncounterValidationCard validation={validation} />
       <QuickResolveSummary
         canLaunch={canLaunch}
@@ -253,6 +262,7 @@ export function EncounterDetailBody({
 
       {canChange && encounter.playerForce && (
         <EncounterScenarioGeneratorSection
+          stalePreview={stalePreview}
           onOpenGenerateModal={onOpenGenerateModal}
         />
       )}

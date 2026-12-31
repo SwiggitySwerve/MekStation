@@ -12,6 +12,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { createMocks, type RequestMethod } from 'node-mocks-http';
 
@@ -349,16 +350,27 @@ it('warns about a changed map and refreshes the encounter before the next attemp
   expect(success).toBe(true);
   fireEvent.click(screen.getByTestId('generate-scenario-btn'));
   fireEvent.click(await screen.findByTestId('accept-scenario-btn'));
+  const message = await screen.findByText('Map changed');
+  const section = screen.getByTestId('scenario-generator-section');
+  expect(section).toContainElement(message);
+  expect(section).toHaveAttribute('role', 'status');
+  expect(section).toHaveTextContent('Your scenario preview is out of date.');
+  const retry = within(section).getByRole('button', {
+    name: 'Generate Scenario',
+  });
+  expect(retry).toBeEnabled();
+  expect(retry).toHaveAccessibleDescription(/Map changed/);
   expect(
-    await screen.findByText(
-      'The opponent or map changed. Generate a new scenario.',
-    ),
-  ).toBeVisible();
+    screen.queryByText('The opponent or map changed. Generate a new scenario.'),
+  ).not.toBeInTheDocument();
   expect(savedEncounter().mapConfig.radius).toBe(radius);
   expect(
     useEncounterStore.getState().getEncounter(mockEncounterId)?.mapConfig
       .radius,
   ).toBe(radius);
   expect(savedEncounter().opponentForce).toEqual(before.opponentForce);
+  fireEvent.click(retry);
+  expect(await screen.findByTestId('generate-scenario-btn')).toBeEnabled();
+  expect(screen.queryByText('Map changed')).not.toBeInTheDocument();
   app.unmount();
 });
