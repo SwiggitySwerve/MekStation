@@ -31,13 +31,16 @@ import type {
 
 import {
   getMissionResultBadge,
-  pendingSaveAction,
+  isAdvanceDayNext,
 } from './CampaignDashboardPage.utils';
 import {
   dashboardRow,
   dashboardRowAction,
   dashboardRowValue,
 } from './CampaignDashboardRow';
+
+/** Without the colour fade, a button never looks off after it is on again. */
+const NO_FADE = '!transition-none';
 
 interface CampaignNotFoundStateProps {
   onCreateCampaign: () => void;
@@ -101,12 +104,12 @@ export function CampaignHeaderContent({
     useCampaignStore(),
     (s) => s.campaign?.coopSession?.mode,
   );
-  const saveFirst = useCampaignPersistenceStore(
-    (s) => pendingSaveAction(mode, s) === 'manual',
+  const dayIsNext = useCampaignPersistenceStore((s) =>
+    isAdvanceDayNext(mode, s),
   );
   return (
     <div className="flex flex-wrap items-center gap-4 max-sm:w-full max-sm:justify-between max-sm:gap-2">
-      <div className="sm:text-right">
+      <div>
         <p className="text-text-theme-secondary text-sm">Current Date</p>
         <p className="text-text-theme-primary text-card">
           <time
@@ -126,6 +129,7 @@ export function CampaignHeaderContent({
             Advance
           </span>
           <Button
+            className={NO_FADE}
             variant="secondary"
             onClick={onAdvanceMonth}
             disabled={isAdvancing}
@@ -134,6 +138,7 @@ export function CampaignHeaderContent({
             <AdvanceLabel by="Month" />
           </Button>
           <Button
+            className={NO_FADE}
             variant="secondary"
             onClick={onAdvanceWeek}
             disabled={isAdvancing}
@@ -142,7 +147,8 @@ export function CampaignHeaderContent({
             <AdvanceLabel by="Week" />
           </Button>
           <Button
-            variant={saveFirst ? 'secondary' : 'primary'}
+            className={NO_FADE}
+            variant={dayIsNext ? 'primary' : 'secondary'}
             onClick={onAdvanceDay}
             disabled={isAdvancing}
             data-testid="advance-day-btn"
@@ -276,6 +282,7 @@ export function CampaignOperationsCard({
       <div className={dashboardRowAction}>
         <HostOnly to="generate a mission">
           <Button
+            className={NO_FADE}
             fullWidth
             onClick={onGenerateMission}
             disabled={isGenerateDisabled}

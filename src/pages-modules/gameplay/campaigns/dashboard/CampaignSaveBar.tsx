@@ -40,7 +40,7 @@ export function CampaignSaveBar({
     layout === 'pair'
       ? 'grid-cols-1 min-[640px]:grid-cols-[minmax(0,1fr)_344px] min-[1200px]:grid-cols-[280px_minmax(0,1fr)_376px]'
       : layout === 'single'
-        ? 'grid-cols-[minmax(0,1fr)_112px] min-[640px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_168px] min-[1200px]:grid-cols-[280px_minmax(0,1fr)_376px]'
+        ? 'grid-cols-[minmax(0,1fr)_112px] min-[640px]:grid-cols-[minmax(180px,2fr)_minmax(0,3fr)_168px] min-[1200px]:grid-cols-[280px_minmax(0,1fr)_376px]'
         : 'grid-cols-1';
   return (
     <div
@@ -99,6 +99,55 @@ export function SaveFact({
   );
 }
 
+/** One copy of the campaign: its label and version, then the facts passed in. */
+export function SaveCopy({
+  testId,
+  label,
+  version,
+  name,
+  notes,
+  clampNotes = false,
+  date,
+  changed,
+}: {
+  testId: string;
+  label: string;
+  version: React.ReactNode;
+  name?: string;
+  notes?: string;
+  clampNotes?: boolean;
+  date?: string;
+  changed?: string;
+}): React.ReactElement {
+  return (
+    <div data-testid={testId}>
+      <div className="mb-0.5 flex items-baseline justify-between gap-4">
+        <h3 className="font-semibold">{label}</h3>
+        <span className="text-right">{version}</span>
+      </div>
+      <dl>
+        {name !== undefined && <SaveFact label="Name">{name}</SaveFact>}
+        {notes && (
+          <div className="py-0.5">
+            <dt className="text-text-theme-secondary">Notes</dt>
+            <dd
+              className={
+                clampNotes
+                  ? 'line-clamp-3 min-[1200px]:line-clamp-none'
+                  : undefined
+              }
+            >
+              {notes}
+            </dd>
+          </div>
+        )}
+        {date && <SaveFact label="Campaign Date">{date}</SaveFact>}
+        {changed && <SaveFact label="Last Changed">{changed}</SaveFact>}
+      </dl>
+    </div>
+  );
+}
+
 export function LastSaved({
   heldEdits,
   restored,
@@ -141,7 +190,9 @@ export function LastSaved({
       {funds && (
         <SaveFact label="Server Balance">
           {formatCBills(funds.balance.amount)} ·{' '}
-          {plural(funds.transactions.length, 'entry', 'entries')}
+          <span className="whitespace-nowrap">
+            {plural(funds.transactions.length, 'entry', 'entries')}
+          </span>
         </SaveFact>
       )}
     </dl>

@@ -14,11 +14,13 @@ export function PendingConflictActions({
   lost,
   onServerLoaded,
   comparison,
+  notesDiffer,
 }: {
   kept: number;
   lost: number;
   onServerLoaded: () => void;
   comparison?: React.ReactNode;
+  notesDiffer: boolean;
 }): React.ReactElement {
   const downloadNote = useId();
   const replaceNote = useId();
@@ -69,7 +71,9 @@ export function PendingConflictActions({
 
   return (
     <>
-      <div className="grid min-w-0 grid-cols-2 items-start gap-x-2 gap-y-3 min-[640px]:col-start-2 min-[640px]:row-span-2 min-[640px]:row-start-2 min-[1200px]:col-start-3 min-[1200px]:row-start-1">
+      <div
+        className={`grid min-w-0 grid-cols-2 items-start gap-x-2 gap-y-3 min-[1200px]:col-span-1 min-[1200px]:col-start-3 min-[1200px]:row-span-2 min-[1200px]:row-start-1 ${comparison ? 'min-[640px]:col-start-2 min-[640px]:row-start-2' : 'max-w-[560px] min-[640px]:col-span-full'}`}
+      >
         {error && (
           <Notice className="col-span-full">
             {error === 'download'
@@ -79,25 +83,6 @@ export function PendingConflictActions({
                 : 'Could not open the server save. Check the campaign and try again.'}
           </Notice>
         )}
-        <div>
-          <Button
-            fullWidth
-            type="button"
-            aria-describedby={downloadNote}
-            onClick={downloadLocalCopy}
-            data-testid="campaign-conflict-download-btn"
-          >
-            {error === 'download' || error === 'unavailable'
-              ? 'Retry Download'
-              : 'Download Copy'}
-          </Button>
-          <p
-            className="text-text-theme-secondary mt-2 text-pretty"
-            id={downloadNote}
-          >
-            For reference only. Can’t be imported.
-          </p>
-        </div>
         <div>
           <Button
             fullWidth
@@ -113,7 +98,28 @@ export function PendingConflictActions({
             className="text-text-theme-secondary mt-2 text-pretty"
             id={replaceNote}
           >
-            Discards {kept > 0 && 'other '}local edits. Resumes saving.
+            The only way to resume saving. Discards {kept > 0 && 'other '}local
+            edits.
+          </p>
+        </div>
+        <div>
+          <Button
+            fullWidth
+            type="button"
+            variant="primary"
+            aria-describedby={downloadNote}
+            onClick={downloadLocalCopy}
+            data-testid="campaign-conflict-download-btn"
+          >
+            {error === 'download' || error === 'unavailable'
+              ? 'Retry Download'
+              : 'Download Copy'}
+          </Button>
+          <p
+            className="text-text-theme-secondary mt-2 text-pretty"
+            id={downloadNote}
+          >
+            Keep a record first. Reference only, can’t be imported.
           </p>
         </div>
       </div>
@@ -130,11 +136,12 @@ export function PendingConflictActions({
         onConfirm={() => void takeServer()}
       >
         <p>
-          The server save will replace your unsaved changes in this browser.
+          The server save will replace your unsaved changes in this browser
+          {notesDiffer && ', including the notes'}.
           {kept > 0 &&
             ` You’ll keep ${plural(kept, 'battle result')} for review.`}
           {lost > 0 && ` You’ll lose ${plural(lost, 'battle result')}.`} This
-          cannot be undone.
+          cannot be undone. You can download a copy first, for reference only.
         </p>
         {comparison && (
           <div className="text-text-theme-primary mt-3">{comparison}</div>

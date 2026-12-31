@@ -5,7 +5,13 @@ import type { IFailedLoadAnswer } from '@/stores/campaign/campaignSaveState.type
 
 import { DamagedCampaignPage } from '@/components/campaign/CampaignRepair';
 import { isElectron } from '@/components/settings/useElectron';
-import { LoadingCards, PageError, PageLayout } from '@/components/ui';
+import {
+  Button,
+  Disclosure,
+  LoadingCards,
+  Notice,
+  PageLayout,
+} from '@/components/ui';
 import { isLifecycleRefusalCode } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import {
   SOLO_CAMPAIGN_CODE,
@@ -20,6 +26,8 @@ export interface CampaignLoadFailure {
   /** The server answered, and it does not have this campaign. */
   readonly missing: boolean;
   readonly message: string;
+  /** The browser's own words for it, when the server gave no error. */
+  readonly details?: string;
   /** Absent when asking again cannot help. */
   readonly onRetry?: () => void;
   /** Where this campaign is shown instead. */
@@ -85,7 +93,11 @@ export function useCampaignLoadFailure(
       });
       return;
     }
-    const reason = `The campaign could not be read (${errorMessage ?? 'no answer'}).`;
+    // Without a status the request failed or its answer could not be used.
+    const reason =
+      failedLoad && errorMessage
+        ? `${errorMessage}.`
+        : 'The server gave no usable answer.';
     if (isFinalAnswer(failedLoad)) {
       // A matching browser cache can outlive this page. Keep it read only
       // until a successful load establishes the current save's status.
@@ -107,7 +119,8 @@ export function useCampaignLoadFailure(
     setFailure({
       campaignId,
       missing,
-      message: `${reason} MekStation keeps trying.`,
+      message: `${reason} Trying again every few seconds.`,
+      details: failedLoad ? undefined : (errorMessage ?? undefined),
       onRetry: () => {
         setFailure(null);
         load(campaignId);
@@ -148,12 +161,27 @@ export function CampaignLoadFailurePage({
   if (failure.damagedId)
     return <DamagedCampaignPage campaignId={failure.damagedId} />;
   return (
-    <PageError
+    <PageLayout
       title="Could Not Load the Campaign"
-      message={failure.message}
       backLink="/gameplay/campaigns"
       backLabel="Back to Campaigns"
-      onRetry={failure.onRetry}
-    />
+    >
+      <div className="max-w-2xl space-y-2">
+        <Notice
+          action={
+            failure.onRetry && (
+              <Button variant="primary" onClick={failure.onRetry}>
+                Try Again
+              </Button>
+            )
+          }
+        >
+          {failure.message}
+        </Notice>
+        {failure.details && (
+          <Disclosure title="Error Details">{failure.details}</Disclosure>
+        )}
+      </div>
+    </PageLayout>
   );
 }

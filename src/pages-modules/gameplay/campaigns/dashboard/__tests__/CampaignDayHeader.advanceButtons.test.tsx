@@ -78,6 +78,52 @@ describe('campaign day header', () => {
     expect(save()).not.toHaveClass('bg-accent');
   });
 
+  type SaveState = Partial<
+    ReturnType<typeof useCampaignPersistenceStore.getState>
+  >;
+  const refusal = { code: 'NO', reason: 'no', message: 'No.' };
+  it.each<[string, SaveState, boolean]>([
+    ['a conflict holds saving', { saveState: 'conflict' }, false],
+    [
+      'a failed save waits for the player',
+      { saveState: 'error', retriesFailedSave: false },
+      false,
+    ],
+    [
+      'the server refused the save',
+      { saveState: 'error', saveRefusal: refusal },
+      false,
+    ],
+    [
+      'a failed save is tried again by itself',
+      { saveState: 'error', retriesFailedSave: true },
+      true,
+    ],
+    ['the campaign is saved', { saveState: 'saved', dirty: false }, true],
+  ])('when %s, says whether the day is next', (_when, state, isNext) => {
+    useCampaignStore().setState({
+      campaign: createCampaign('Paused', 'mercenary'),
+    });
+    useCampaignPersistenceStore.setState({ dirty: true });
+    useCampaignPersistenceStore.setState(state);
+    render(<DayHeader />);
+    const day = screen.getByTestId('advance-day-btn');
+    expect(day.classList.contains('bg-accent')).toBe(isNext);
+    // Only the look changes: play goes on.
+    expect(day).toBeEnabled();
+  });
+
+  it('never fades a button from its disabled look after it is enabled', () => {
+    useCampaignStore().setState({
+      campaign: createCampaign('Steady', 'mercenary'),
+    });
+    render(<DayHeader />);
+    for (const by of ['day', 'week', 'month'])
+      expect(screen.getByTestId(`advance-${by}-btn`)).toHaveClass(
+        '!transition-none',
+      );
+  });
+
   it('(B8) one click starts one advance, both buttons stay disabled until it settles', async () => {
     const store = useCampaignStore();
     let settle: () => void = () => undefined;

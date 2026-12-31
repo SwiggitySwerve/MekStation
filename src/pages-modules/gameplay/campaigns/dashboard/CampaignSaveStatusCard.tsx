@@ -135,7 +135,13 @@ export function CampaignSaveStatusCard({
   const saveButton = (
     <Button
       className="!transition-none"
-      variant={hostNeedsSave ? 'primary' : 'secondary'}
+      variant={
+        hostNeedsSave || (retrySave && !retriesFailedSave)
+          ? 'primary'
+          : status.variant === 'success'
+            ? 'ghost'
+            : 'secondary'
+      }
       type="button"
       fullWidth
       onClick={() => void saveCampaign()}

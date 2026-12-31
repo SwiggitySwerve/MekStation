@@ -399,7 +399,11 @@ export default function CampaignDashboardPage(): React.ReactElement {
 
   if (!isClient || routeLoader.isLoadingCampaign) {
     return (
-      <CampaignLoadingState title="Campaign" subtitle="Loading campaign..." />
+      <CampaignLoadingState
+        title="Campaign"
+        subtitle="Loading campaign..."
+        columns="lg:grid-cols-2"
+      />
     );
   }
 

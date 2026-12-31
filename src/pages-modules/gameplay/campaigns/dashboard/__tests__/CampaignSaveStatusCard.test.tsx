@@ -459,6 +459,9 @@ describe('CampaignSaveStatusCard refusal block (CAMPAIGN-LIVE-WRITE-1)', () => {
     );
     expect(notice).not.toHaveTextContent(/Reconnect and retry/);
     expect(screen.getByRole('button', { name: 'Retry Save' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Retry Save' })).not.toHaveClass(
+      'bg-accent',
+    );
     const last = screen.getByTestId('campaign-last-saved');
     expect(last).toHaveTextContent('Last successful save');
     expect(last.querySelector('time')).toHaveAttribute('datetime', when);
@@ -477,6 +480,9 @@ describe('CampaignSaveStatusCard refusal block (CAMPAIGN-LIVE-WRITE-1)', () => {
       'playing offline. Changes are kept locally. Reconnect and retry.',
     );
     expect(screen.getByRole('button', { name: 'Retry Save' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Retry Save' })).toHaveClass(
+      'bg-accent',
+    );
     expect(screen.getByTestId('campaign-last-saved')).toHaveTextContent(
       /Last successful save|Never saved/,
     );
@@ -551,6 +557,10 @@ describe('CampaignSaveStatusCard single derived badge', () => {
     expect(save).not.toHaveAccessibleDescription();
     // The colour of a button that is off must not fade out on one that is on.
     expect(save).toHaveClass('!transition-none');
+    // Saving again remains possible, but the saved page needs no prompt.
+    expect(save).toHaveClass('border-transparent', 'bg-transparent');
+    act(() => useCampaignPersistenceStore.getState().markDirty());
+    expect(save).toHaveClass('border-edge-press');
   });
 
   it('can never read Saved while edits are pending, whatever the status says', () => {
@@ -821,11 +831,24 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     const card = screen.getByTestId('campaign-save-status-card');
     expect(
       screen.getByRole('button', { name: 'Use Server Version' }),
-    ).toHaveAccessibleDescription('Discards local edits. Resumes saving.');
+    ).toHaveAccessibleDescription(
+      'The only way to resume saving. Discards local edits.',
+    );
     expect(card.textContent?.match(/discards/gi)).toHaveLength(1);
+    // One next step: the safe one. The one that loses edits stays a danger.
+    const download = screen.getByRole('button', { name: 'Download Copy' });
+    const replace = screen.getByRole('button', { name: 'Use Server Version' });
+    expect(replace.compareDocumentPosition(download)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(download).toHaveAccessibleDescription(
+      'Keep a record first. Reference only, can’t be imported.',
+    );
     expect(
-      screen.getByRole('button', { name: 'Download Copy' }),
-    ).toHaveAccessibleDescription('For reference only. Can’t be imported.');
+      screen
+        .getAllByRole('button')
+        .filter((button) => button.classList.contains('bg-accent')),
+    ).toEqual([download]);
     expect(card).not.toHaveTextContent(/C-bill|payment/i);
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getByText('Conflict')).toBeInTheDocument();
@@ -866,6 +889,11 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent(
       /1 battle result.*review/i,
     );
+    expect(
+      screen.getByTestId('campaign-conflict-take-server-btn'),
+    ).toHaveAccessibleDescription(
+      'The only way to resume saving. Discards other local edits.',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     act(() => store.getState().markBattleReviewed('conflicted-battle'));
     expect(
@@ -901,14 +929,15 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     render(<CampaignSaveStatusCard />);
     const local = screen.getByTestId('campaign-pending-write-local');
     const remote = screen.getByTestId('campaign-pending-write-server');
-    expect(remote).toHaveTextContent('the newer one');
+    const newer = /Last Changed.* · newer$/;
+    expect(remote).toHaveTextContent(newer);
     expect(local).toHaveTextContent('Last Changed');
     expect(screen.queryByText('Same in Both Saves')).toBeNull();
-    expect(local).not.toHaveTextContent('the newer one');
+    expect(local).not.toHaveTextContent(newer);
 
     act(() => changeHere('2026-12-25T13:00:00.000Z'));
-    expect(local).toHaveTextContent('the newer one');
-    expect(remote).not.toHaveTextContent('the newer one');
+    expect(local).toHaveTextContent(newer);
+    expect(remote).not.toHaveTextContent(newer);
   });
 
   it('says that the server has the battle, and speaks only of results it lacks', () => {
@@ -1039,7 +1068,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     expect(screen.getByText('Campaign Date')).toBeVisible();
     expect(screen.getByText('Last Changed')).toBeVisible();
     expect(detail).toHaveTextContent(
-      /Notes.*This Browser.*Unsaved deployment notes.*Server.*Same in Both Saves.*Save Version.*9/,
+      /This Browser.*Notes.*Unsaved deployment notes.*Server Save.*Notes.*Same in Both Saves.*Save Version.*9/,
     );
     expect(
       detail.textContent?.split(dateText(server.currentDate)),
@@ -1051,11 +1080,14 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Use Server Version' }));
     const confirmation = within(screen.getByRole('dialog'));
     expect(
-      confirmation.getByRole('row', { name: 'Discard This Browser 500,000 1' }),
+      confirmation.getByRole('row', { name: 'Discard My Edits 500,000 1' }),
     ).toBeVisible();
     expect(
-      confirmation.getByRole('row', { name: 'Load Server 380,000 2' }),
+      confirmation.getByRole('row', { name: 'Load Server Save 380,000 2' }),
     ).toBeVisible();
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'replace your unsaved changes in this browser, including the notes. This cannot be undone. You can download a copy first, for reference only.',
+    );
     fireEvent.click(confirmation.getByRole('button', { name: 'Cancel' }));
     expect(
       useCampaignStore().getState().campaign?.finances.balance.amount,
@@ -1194,7 +1226,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     choose();
     expect(
       screen.getByRole('dialog', { name: 'Use Server Version?' }),
-    ).toHaveTextContent(/cannot be undone/i);
+    ).toHaveTextContent(/in this browser\. This cannot be undone/i);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(useCampaignPersistenceStore.getState().saveState).toBe('conflict');
@@ -1334,10 +1366,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
         ['Name', 'Renamed Here'],
         ['Notes', here || 'None'],
         ['Campaign Date', dateText(localCampaign.currentDate)],
-        [
-          'Last Changed',
-          `${new Date(changedHere).toLocaleString()} (the newer one)`,
-        ],
+        ['Last Changed', `${new Date(changedHere).toLocaleString()} · newer`],
       ]);
       expect(factsOf(remote)).toEqual([
         ['Name', server.name],
@@ -1362,6 +1391,56 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
       factsOf(screen.getByTestId('campaign-pending-write-server')),
     ).toEqual([['Notes', server.description]]);
     expect(screen.getByText('Same in Both Saves')).toBeVisible();
+  });
+
+  it('names an equal date once, however different the notes and times are', () => {
+    useCampaignStore().setState({
+      campaign: {
+        ...server,
+        description: 'Unsaved deployment notes',
+        updatedAt: '2026-12-25T13:00:00.000Z',
+      },
+    });
+    render(<CampaignSaveStatusCard />);
+    const day = dateText(server.currentDate);
+    const detail = screen.getByTestId('campaign-pending-write-conflict');
+    expect(detail.textContent?.split(day)).toHaveLength(2);
+    expect(detail).toHaveTextContent(`Same in Both SavesCampaign Date${day}`);
+    expect(
+      factsOf(screen.getByTestId('campaign-pending-write-local')).map(
+        ([label]) => label,
+      ),
+    ).toEqual(['Notes', 'Last Changed']);
+  });
+
+  it('shortens long notes in both copies, and shows all of them on request', () => {
+    const long = `Rotate the lance. ${'Hold the ridge. '.repeat(20)}`.trim();
+    useCampaignStore().setState({
+      campaign: { ...server, description: long },
+    });
+    render(<CampaignSaveStatusCard />);
+    fireEvent.click(screen.getByText('Compare Save Details'));
+    const notes = [
+      screen.getByText(long),
+      screen.getByText(server.description!),
+    ];
+    for (const note of notes) expect(note).toHaveClass('line-clamp-3');
+    const show = screen.getByRole('button', { name: 'Show Full Notes' });
+    expect(show).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(show);
+    expect(show).toHaveAttribute('aria-expanded', 'true');
+    for (const note of notes) expect(note).not.toHaveClass('line-clamp-3');
+    fireEvent.click(screen.getByRole('button', { name: 'Show Less' }));
+    for (const note of notes) expect(note).toHaveClass('line-clamp-3');
+
+    // Notes that fit are never cut, so nothing offers to show the rest.
+    act(() =>
+      useCampaignStore().setState({
+        campaign: { ...server, description: 'Hold the ridge.' },
+      }),
+    );
+    expect(screen.getByText('Hold the ridge.')).not.toHaveClass('line-clamp-3');
+    expect(screen.queryByRole('button', { name: /notes|less/i })).toBeNull();
   });
 
   it('leaves the notes out of a read-only comparison', () => {

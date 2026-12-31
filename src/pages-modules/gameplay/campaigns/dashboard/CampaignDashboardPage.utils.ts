@@ -16,6 +16,23 @@ export function pendingSaveAction(
 }
 
 /**
+ * Whether Advance Day is the next step. It is not while saving is held by a
+ * conflict, after a failed save that is not tried again by itself, or while a
+ * host has edits to save by hand. The day can still be advanced then.
+ */
+export function isAdvanceDayNext(
+  mode: CoopSessionMode | undefined,
+  state: Pick<
+    CampaignSaveSnapshot,
+    'dirty' | 'saveState' | 'retriesFailedSave'
+  >,
+): boolean {
+  if (state.saveState === 'conflict') return false;
+  if (state.saveState === 'error') return state.retriesFailedSave;
+  return pendingSaveAction(mode, state) !== 'manual';
+}
+
+/**
  * How many missions are over: those of the roster's history with a result,
  * and the campaign's missions and contracts with a final status. Generated
  * missions are kept in both, so each id counts once.

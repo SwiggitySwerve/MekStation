@@ -20,6 +20,13 @@ describe('multiplayer availability owner and documentation contract', () => {
     expect(isModeDisabled('p2p')).toBe(true);
   });
 
+  it('names co-op in every risk, so none reads as a doubt about an ordinary save', () => {
+    const risks = modeAvailability.coop.sentence.split(/(?<=\.) /);
+    expect(risks).toHaveLength(2);
+    for (const risk of risks) expect(risk).toMatch(/^Co-op /);
+    expect(risks[1]).toMatch(/lost, even after a save or reload/);
+  });
+
   it.each(documents)(
     '%s discloses every unavailable mode verbatim and omits available blocks',
     (file) => {

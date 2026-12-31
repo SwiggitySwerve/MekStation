@@ -3,12 +3,12 @@
  * conflict: what each holds, which one changed last, and which one has the
  * results of battles the other lacks.
  */
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useStore } from 'zustand';
 
 import type { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
-import { DataTable, Disclosure, Notice } from '@/components/ui';
+import { Button, DataTable, Disclosure, Notice } from '@/components/ui';
 import { battlesOnlyHere } from '@/lib/campaign/battle/battlesOnlyHere';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { mergeBattleOutcomeState } from '@/stores/campaign/campaignBattleOutcomeState';
@@ -16,11 +16,14 @@ import { deserializeCampaignRecord } from '@/stores/campaign/useCampaignPersiste
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { wholeCBills } from '@/types/campaign/Money';
 
-import { CampaignSaveBar, SaveFact } from './CampaignSaveBar';
+import { CampaignSaveBar, SaveCopy, SaveFact } from './CampaignSaveBar';
 import { PendingConflictActions } from './PendingConflictActions';
 
 type PersistenceState = ReturnType<typeof useCampaignPersistenceStore.getState>;
 type ServerRecord = PersistenceState['conflictServerRecord'];
+
+/** Notes longer than this are cut to three lines, except on a wide screen. */
+const LONG_NOTES = 180;
 
 /** The date the dashboard header shows, for the same instant. */
 function campaignDateText(value: Date | string | null | undefined): string {
@@ -33,7 +36,7 @@ function campaignDateText(value: Date | string | null | undefined): string {
 function lastChangedText(own?: string, other?: string): string {
   const time = Date.parse(own ?? '');
   if (Number.isNaN(time)) return '';
-  const newer = time > Date.parse(other ?? '') ? ' (the newer one)' : '';
+  const newer = time > Date.parse(other ?? '') ? ' · newer' : '';
   return `${new Date(time).toLocaleString()}${newer}`;
 }
 
@@ -71,17 +74,18 @@ function BalanceComparison({
           header: confirming ? 'Outcome' : 'Version',
           rowHeader: true,
           className: 'w-[40%]',
-          cell: (row) => (
-            <>
-              {confirming &&
-                (row === browser ? (
-                  <strong className="text-danger">Discard </strong>
-                ) : (
-                  <strong className="text-emerald-400">Load </strong>
-                ))}
-              {row.version}
-            </>
-          ),
+          cell: (row) =>
+            !confirming ? (
+              row.version
+            ) : row === browser ? (
+              <>
+                <strong className="text-danger">Discard</strong> My Edits
+              </>
+            ) : (
+              <>
+                <strong className="text-emerald-400">Load</strong> Server Save
+              </>
+            ),
         },
         {
           key: 'balance',
@@ -101,40 +105,6 @@ function BalanceComparison({
   );
 }
 
-/** One copy of the campaign: its label and version, then the facts passed in. */
-function SaveCopy({
-  testId,
-  label,
-  version,
-  name,
-  notes,
-  date,
-  changed,
-}: {
-  testId: string;
-  label: string;
-  version: React.ReactNode;
-  name?: string;
-  notes?: string;
-  date?: string;
-  changed?: string;
-}) {
-  return (
-    <div data-testid={testId}>
-      <div className="mb-0.5 flex items-baseline justify-between gap-4">
-        <h3 className="font-semibold">{label}</h3>
-        <span className="text-right">{version}</span>
-      </div>
-      <dl>
-        {name !== undefined && <SaveFact label="Name">{name}</SaveFact>}
-        {notes && <SaveFact label="Notes">{notes}</SaveFact>}
-        {date && <SaveFact label="Campaign Date">{date}</SaveFact>}
-        {changed && <SaveFact label="Last Changed">{changed}</SaveFact>}
-      </dl>
-    </div>
-  );
-}
-
 export function PendingWriteConflictDetail({
   status,
   conflict,
@@ -149,6 +119,7 @@ export function PendingWriteConflictDetail({
   onServerLoaded: () => void;
 }): React.ReactElement {
   const local = useStore(useCampaignStore(), (s) => s.campaign);
+  const [fullNotes, setFullNotes] = useState(false);
   const server = serverRecord?.body;
   const readOnlyNote = readOnly ? (
     <>
@@ -205,73 +176,89 @@ export function PendingWriteConflictDetail({
     server.updatedAt,
     readOnly ? undefined : local.updatedAt,
   );
-  const sameDates = here === there && localTime === serverTime;
   const base = conflict.localBaseVersion;
   const higher = base !== undefined && conflict.currentVersion > base;
   const differentNames = server.name !== local.name;
   const notesDiffer =
     !readOnly && (local.description ?? '') !== (server.description ?? '');
-  const sameMetadata =
-    !readOnly &&
-    sameDates &&
-    base === conflict.currentVersion &&
-    !differentNames;
+  const sameVersion = !readOnly && base === conflict.currentVersion;
+  const sameDate = here === there;
+  const sameTime = localTime === serverTime;
+  const longNotes =
+    notesDiffer &&
+    [local.description, server.description].some(
+      (notes) => (notes?.length ?? 0) > LONG_NOTES,
+    );
+  const clampNotes = longNotes && !fullNotes;
   const details = (
     <div className="space-y-2 text-sm [overflow-wrap:anywhere] tabular-nums">
-      {notesDiffer && sameMetadata && (
-        <div className="border-edge-box border-b pb-2">
-          <h3 className="mb-0.5 font-semibold">Notes</h3>
-          <dl>
-            <SaveFact label="This Browser">
-              {local.description || 'None'}
-            </SaveFact>
-            <SaveFact label="Server">{server.description || 'None'}</SaveFact>
-          </dl>
-        </div>
-      )}
-      {!sameMetadata && (
-        <>
+      {(notesDiffer ||
+        differentNames ||
+        !sameVersion ||
+        !sameDate ||
+        !sameTime) && (
+        <div
+          className={`grid gap-x-8 gap-y-3 ${readOnly ? '' : 'min-[640px]:grid-cols-2 min-[1200px]:grid-cols-1'}`}
+        >
           <SaveCopy
             testId="campaign-pending-write-local"
             label="This Browser"
             version={
-              <>
-                Based on{' '}
-                <strong className="whitespace-nowrap">
-                  version {base ?? 'unknown'}
-                </strong>
-              </>
+              !sameVersion && (
+                <>
+                  Based on{' '}
+                  <strong className="whitespace-nowrap">
+                    version {base ?? 'unknown'}
+                  </strong>
+                </>
+              )
             }
             name={!readOnly && differentNames ? local.name : undefined}
             notes={notesDiffer ? local.description || 'None' : undefined}
-            date={sameDates ? undefined : here}
-            changed={sameDates ? undefined : localTime}
+            clampNotes={clampNotes}
+            date={sameDate ? undefined : here}
+            changed={sameTime ? undefined : localTime}
           />
           <SaveCopy
             testId="campaign-pending-write-server"
             label="Server Save"
             version={
-              <>
-                <strong className="whitespace-nowrap">
-                  version {conflict.currentVersion}
-                </strong>
-                {higher && ' · newer'}
-              </>
+              !sameVersion && (
+                <>
+                  <strong className="whitespace-nowrap">
+                    version {conflict.currentVersion}
+                  </strong>
+                  {higher && ' · newer'}
+                </>
+              )
             }
             name={differentNames ? server.name : undefined}
             notes={notesDiffer ? server.description || 'None' : undefined}
-            date={sameDates ? undefined : there}
-            changed={sameDates ? undefined : serverTime}
+            clampNotes={clampNotes}
+            date={sameDate ? undefined : there}
+            changed={sameTime ? undefined : serverTime}
           />
-        </>
+        </div>
       )}
-      {sameDates && (
+      {longNotes && (
+        <Button
+          type="button"
+          className="min-[1200px]:hidden"
+          aria-expanded={fullNotes}
+          onClick={() => setFullNotes(!fullNotes)}
+        >
+          {fullNotes ? 'Show Less' : 'Show Full Notes'}
+        </Button>
+      )}
+      {(sameVersion || sameDate || (sameTime && localTime)) && (
         <div>
           <h3 className="mb-0.5 font-semibold">Same in Both Saves</h3>
           <dl>
-            {sameMetadata && <SaveFact label="Save Version">{base}</SaveFact>}
-            <SaveFact label="Campaign Date">{here}</SaveFact>
-            {localTime && <SaveFact label="Last Changed">{localTime}</SaveFact>}
+            {sameVersion && <SaveFact label="Save Version">{base}</SaveFact>}
+            {sameDate && <SaveFact label="Campaign Date">{here}</SaveFact>}
+            {sameTime && localTime && (
+              <SaveFact label="Last Changed">{localTime}</SaveFact>
+            )}
           </dl>
         </div>
       )}
@@ -307,11 +294,12 @@ export function PendingWriteConflictDetail({
         serverRecord={serverRecord}
         onServerLoaded={readOnly ? undefined : onServerLoaded}
         comparison={balances && <BalanceComparison {...balances} confirming />}
+        notesDiffer={notesDiffer}
       />
       {!readOnly && (
         <Disclosure
           frame="line"
-          className="max-w-[560px] min-w-0 min-[640px]:col-start-1 min-[1200px]:col-start-2"
+          className="min-w-0 min-[640px]:col-span-full min-[1200px]:col-span-1 min-[1200px]:col-start-2 min-[1200px]:max-w-[560px]"
           title={
             <span className="flex flex-1 items-center justify-between gap-2">
               {notesDiffer && (
@@ -342,10 +330,12 @@ export function ConflictResolution({
   serverRecord,
   readOnly,
   onServerLoaded,
+  notesDiffer = false,
 }: {
   readOnly: boolean;
   serverRecord: NonNullable<ServerRecord>;
   comparison?: React.ReactNode;
+  notesDiffer?: boolean;
   /** Only a writable held conflict offers a download and confirmation. */
   onServerLoaded?: () => void;
 }): React.ReactElement | null {
@@ -406,6 +396,7 @@ export function ConflictResolution({
       {onServerLoaded && (
         <PendingConflictActions
           comparison={comparison}
+          notesDiffer={notesDiffer}
           kept={kept.length}
           lost={lost.length}
           onServerLoaded={onServerLoaded}

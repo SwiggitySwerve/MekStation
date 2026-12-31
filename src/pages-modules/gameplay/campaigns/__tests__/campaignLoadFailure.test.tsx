@@ -8,6 +8,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 
 import FinancesPage from '@/pages/gameplay/campaigns/[id]/finances';
@@ -103,6 +104,54 @@ describe.each([
     expect(reads).toBe(2);
     expect(screen.queryByText('Could Not Load the Campaign')).toBeNull();
     expect(screen.queryByText('Campaign Not Found')).toBeNull();
+    // The dashboard's cards stand in one column up to the same width.
+    expect(
+      screen
+        .getByRole('status', { name: 'Loading' })
+        .classList.contains('lg:grid-cols-2'),
+    ).toBe(Page === CampaignDashboardPage);
+  });
+
+  it('says in plain words that no usable answer came, and keeps the browser error in the details', async () => {
+    answer = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+    render(<Page />);
+    await settle();
+
+    const back = screen.getByRole('link', { name: 'Back to Campaigns' });
+    const title = screen.getByRole('heading', {
+      level: 1,
+      name: 'Could Not Load the Campaign',
+    });
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(
+      /^The server gave no usable answer\. Trying again every few seconds\.Try Again$/,
+    );
+    const order = [
+      back,
+      title,
+      alert,
+      within(alert).getByRole('button', { name: 'Try Again' }),
+      screen.getByText('Error Details'),
+    ];
+    order.slice(1).forEach((element, i) => {
+      expect(
+        order[i].compareDocumentPosition(element) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+    const details = screen.getByRole('group');
+    expect(details).not.toHaveAttribute('open');
+    expect(details).toHaveTextContent('Failed to fetch');
+
+    // What the player opened stays open while the page asks again.
+    fireEvent.click(screen.getByText('Error Details'));
+    expect(details).toHaveAttribute('open');
+    await settle(5_000);
+    expect(reads).toBe(2);
+    expect(screen.getByRole('group')).toBe(details);
+    expect(details).toHaveAttribute('open');
   });
 
   it('says not found only when the server does not have the campaign', async () => {
@@ -206,7 +255,7 @@ describe.each([
     expect(
       screen.getByText(/MekStation answered with error 403/),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/keeps trying/)).toBeNull();
+    expect(screen.queryByText(/Trying again/)).toBeNull();
     expect(
       screen.getByRole('link', { name: 'Back to Campaigns' }),
     ).toBeInTheDocument();
@@ -221,7 +270,7 @@ describe.each([
     expect(
       screen.getByText(/MekStation answered with error 422/),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/keeps trying/)).toBeNull();
+    expect(screen.queryByText(/Trying again/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try Again' })).toBeNull();
     await settle(20_000);
     expect(reads).toBe(1);
@@ -232,7 +281,10 @@ describe.each([
     render(<Page />);
     await settle();
 
-    expect(screen.getByText(/keeps trying/)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      `MekStation answered with error ${status}. Trying again every few seconds.`,
+    );
+    expect(screen.queryByText('Error Details')).toBeNull();
     await settle(5_000);
     expect(reads).toBe(2);
   });

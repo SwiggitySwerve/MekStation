@@ -71,6 +71,8 @@ interface LoadingStateProps {
   readonly title: string;
   readonly subtitle: string;
   readonly variant?: 'bay' | 'command';
+  /** The column classes of the page's cards, so they do not move once loaded. */
+  readonly columns?: string;
 }
 
 interface MissingCampaignProps {
@@ -388,10 +390,12 @@ export function CampaignLoadingState({
   title,
   subtitle,
   variant = 'command',
+  columns,
 }: LoadingStateProps): React.ReactElement {
   return (
     <PageLayout title={title} subtitle={subtitle}>
       <LoadingCards
+        className={columns}
         data-testid={variant === 'bay' ? 'bay-loading' : 'command-loading'}
       />
     </PageLayout>
