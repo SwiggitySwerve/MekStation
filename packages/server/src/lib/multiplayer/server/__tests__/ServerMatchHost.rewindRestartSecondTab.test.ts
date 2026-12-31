@@ -335,11 +335,19 @@ describe('a second tab after a rewind and a restart', () => {
     await withDuel((duel) => play(duel, given));
   });
 
-  it.each<ICase['returnsFirst']>(['other tab', 'new tab'])(
-    'holds every event once when it reads all of a battle with hidden information and the %s comes first',
-    async (returnsFirst) => {
+  it.each<[string, Partial<ICase>]>([
+    ['another old tab comes first', {}],
+    ['a new tab comes first', { returnsFirst: 'new tab' }],
+    // What a launch from the lobby leaves: it ends the storing of numbers.
+    [
+      'a new tab comes first and no numbers were stored',
+      { returnsFirst: 'new tab', numbers: 'all lost' },
+    ],
+  ])(
+    'holds every event once when it reads all of a battle with hidden information and %s',
+    async (_name, given) => {
       await withHiddenDuel(true, (duel) =>
-        play(duel, { ...REPORTED, rewind: false, returnsFirst }),
+        play(duel, { ...REPORTED, rewind: false, ...given }),
       );
     },
   );

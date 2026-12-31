@@ -87,9 +87,9 @@ export class ViewerDeliveryCursors {
   private readonly unsaved = new Set<string>();
 
   /**
-   * Viewers whose earlier numbers a restart did not find again; `null` stands
-   * for all. They are numbered anew under the same stream name, so a number
-   * one of their tabs comes back with may name another event now.
+   * Viewers whose earlier numbers a restart did not find again or cannot use;
+   * `null` stands for all. They are numbered anew under the same stream name,
+   * so a number one of their tabs comes back with may name another event now.
    */
   private readonly lostNumbers = new Set<string | null>();
 

@@ -639,6 +639,10 @@ export class ServerMatchHost {
     if (this.startOldBattleAgain()) return;
     if (!hasViewerDeliveryStore(this.store)) return;
     try {
+      // With hidden information the launch ends the storing of numbers, and
+      // the first join after a restart starts them again in any case.
+      const { config } = await this.store.getMatchMeta(this.matchId);
+      if (config?.fogOfWar === true) this.deliveryCursors.loseNumbers(null);
       const rows = await this.store.listViewerDeliveryRecords(this.matchId);
       this.deliveryCursors.loadFromRecords(rows);
       if (!hasViewerDeliveryAcknowledgementStore(this.store)) return;
@@ -1779,9 +1783,6 @@ export class ServerMatchHost {
             socket,
             new Set([playerId]),
           );
-        // After a restart the stream may be the same one: a tab still away
-        // then holds a number from before.
-        else this.deliveryCursors.loseNumbers(playerId);
       }
       const view = this.viewerHead(playerId);
       const streamGeneration = view?.streamGeneration;
