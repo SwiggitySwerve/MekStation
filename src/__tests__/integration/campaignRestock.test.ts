@@ -12,6 +12,7 @@ import {
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
+import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
 const START = 1_000_000;
@@ -79,11 +80,20 @@ describe('restocking', () => {
     expect(live().currentDate.getUTCDay()).toBe(0);
     for (let day = 0; day < 9; day += 1)
       await campaignStore().getState().advanceDay();
-    expect(orders()).toEqual([
+    expect(live().currentDate).toEqual(new Date('3025-01-11T00:00:00Z'));
+    const expected = [
       { partId: 'standard-armor', quantity: 15, price: 15 * 625 },
       // A ton of LRM 20 costs 30,000 and holds 6 rounds.
       { partId: 'ammo-lt-1-ammo-lrm-20', quantity: 3, price: 15_000 },
-    ]);
+    ];
+    expect(orders()).toEqual(expected);
+    expect(live().finances.transactions).toMatchObject(
+      expected.map(({ price }) => ({
+        type: TransactionType.PartPurchase,
+        date: new Date('3025-01-03T00:00:00Z'),
+        amount: new Money(price),
+      })),
+    );
     expect(live().finances.balance.amount).toBe(START - 15 * 625 - 15_000);
   });
 
