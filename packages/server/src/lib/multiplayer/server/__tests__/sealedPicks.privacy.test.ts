@@ -23,6 +23,7 @@ import { rulesFingerprint } from '@/constants/appVersion';
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import {
   getDefaultPlayerStore,
   _resetDefaultPlayerStore,
@@ -500,6 +501,21 @@ function heldBy(device: Device): ReadonlyMap<number, unknown> {
 const headOfPage = (device: Device) =>
   headOf(device.sent.map((text) => JSON.parse(text) as unknown));
 
+/** Once the host has the battle, the read for the guest's stream fails once. */
+function failGuestsOpening(host: Device): () => boolean {
+  const store = getDefaultMatchStore();
+  const read = store.getEvents.bind(store);
+  let failed = false;
+  jest.spyOn(store, 'getEvents').mockImplementation(async (...range) => {
+    if (!failed && heldBy(host).size > 0) {
+      failed = true;
+      throw new Error('disk busy');
+    }
+    return read(...range);
+  });
+  return () => failed;
+}
+
 describe('a slow connection at the launch', () => {
   /** What a page holds is what one opened now is sent, in the same order. */
   async function expectWhole(device: Device, playerId: string) {
@@ -547,6 +563,27 @@ describe('a slow connection at the launch', () => {
     expect(socketLog.log.mock.calls.join('\n')).not.toContain('DeliveryAck');
     await expectWhole(guest, GUEST);
     await expectWhole(host, HOST);
+  });
+
+  it('never gives the guest a later event without the opening when reading it failed', async () => {
+    const { host, guest } = await openLobby();
+    await chooseAndReady(host, guest);
+    const failed = failGuestsOpening(host);
+    expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+    expect(failed()).toBe(true);
+
+    // A page whose connection was closed comes back by itself.
+    const page = guest.readyState === 1 ? guest : await connect(GUEST);
+    // The roll for initiative.
+    expect(
+      await send(host, HOST, { kind: 'AdvancePhase' }, headOfPage(host)),
+    ).toBeUndefined();
+    const shown = Array.from(heldBy(page), ([sequence, event]) => ({
+      ...(event as object),
+      sequence,
+    }));
+    expect(buildMirrorSessionGated(shown).kind).toBe('view');
+    await expectWhole(page, GUEST);
   });
 });
 

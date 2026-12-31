@@ -970,7 +970,8 @@ export class ServerMatchHost {
    * fact. The context is built here, so it carries the rebuilt session
    * and replay ceiling. Resync marks are left as they are: the player's
    * next SessionJoin still resumes from the rebuilt head. A replay that
-   * throws is logged; the rebuild itself has already completed.
+   * throws is logged and closes its socket, whose page then joins again;
+   * the rebuild itself has already completed.
    */
   private replayRebuiltStreamToAttachedViewers = async (
     joining?: IMatchSocket,
@@ -1001,6 +1002,9 @@ export class ServerMatchHost {
           '[ServerMatchHost] replaying a new stream to an attached viewer failed; it resyncs on its next join',
           error,
         );
+        // Its numbers start again: left attached, it would get the next event
+        // as the first of a stream whose opening it never got.
+        this.tearDownRefusedJoin(socket);
       }
     }
   };
