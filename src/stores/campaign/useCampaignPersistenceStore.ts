@@ -219,6 +219,8 @@ export interface ICampaignSaveOptions {
   readonly confirmTrade?: ITradeConfirmation;
   /** What the day in this save gave its pilots; stored with it or not at all. */
   readonly pilotRecords?: readonly IDayPilotRecords[];
+  /** The host's sign-in, for a session the campaign does not name yet. */
+  readonly hostToken?: string;
 }
 
 interface CampaignPersistenceActions {
@@ -859,6 +861,7 @@ export function readSaveRefusal(body: unknown): ICampaignSaveRefusal | null {
     code: string;
     reason: string;
     error: string;
+    matchId: string;
   }> | null;
   if (
     typed?.kind !== 'refused' ||
@@ -873,6 +876,7 @@ export function readSaveRefusal(body: unknown): ICampaignSaveRefusal | null {
     // The 426 tells a browser tab to reload; the desktop shell serves the same
     // embedded build on reload, so it is told to update the app instead.
     message: lifecycleRefusalMessageFor(typed.code, typed.error, isElectron()),
+    ...(typeof typed.matchId === 'string' && { matchId: typed.matchId }),
   };
 }
 
@@ -926,6 +930,7 @@ async function putLiveCampaign(
     'Content-Type': 'application/json',
     ...lifecycleRulesRequestHeaders(),
     ...coopRecordAuthHeaders(campaign),
+    ...(options?.hostToken && { Authorization: `Bearer ${options.hostToken}` }),
   };
   // A co-op host names the log revision its campaign holds (2.3.61),
   // which the live host records as what the saved row now includes.

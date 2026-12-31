@@ -37,6 +37,8 @@ export interface ICampaignSaveRefusal {
   readonly code: string;
   readonly reason: string;
   readonly message: string;
+  /** The live co-op session that holds the campaign, if that is why. */
+  readonly matchId?: string;
 }
 
 /** What a server that did not hand over the campaign answered instead. */
