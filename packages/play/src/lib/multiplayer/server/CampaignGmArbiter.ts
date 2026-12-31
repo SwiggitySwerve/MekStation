@@ -58,6 +58,8 @@ import { parseGuestProposal } from '@/types/campaign/coopCampaignSchemas';
 import type { ICampaignHostBatchDoors } from './campaignHostDoors';
 import type { CampaignMatchHost } from './CampaignMatchHost';
 
+import { CampaignProposalLifecycles } from './campaignProposalLifecycle';
+
 export { PRODUCTION_PROPOSAL_TIMEOUT_MS } from '@/lib/multiplayer/server/campaignGmArbiterTimeout';
 
 import {
@@ -140,24 +142,19 @@ export class CampaignGmArbiter {
   get arbitrationMode(): GmArbitrationMode {
     return this.mode;
   }
-  /** Proposals awaiting a host decision (`host-review` mode only). */
-  private readonly pending = new Map<string, IPendingProposal>();
-  private readonly submittedIds = new Set<string>();
+  /** The phase of every proposal submitted here, by id. */
+  private readonly proposals =
+    new CampaignProposalLifecycles<IPendingProposal>();
   private readonly closedListeners = new Set<() => void>();
   private readonly listeners = new Set<PendingProposalListener>();
   private readonly resolvedListeners = new Set<ProposalResolvedListener>();
   /** How long a proposal may stay `pending` before the auto-veto; 0 disables. */
   private readonly timeoutMs: number;
-  /**
-   * Active auto-veto timers keyed by proposalId, so `decide()` can cancel
-   * the timer when the host resolves the proposal before timeout fires.
-   */
-  private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private closed = false;
 
   /** Transport checks this immediately before submit, without an intervening await. */
   hasSubmittedProposal = (proposalId: string): boolean =>
-    this.submittedIds.has(proposalId);
+    !this.closed && this.proposals.has(proposalId);
 
   constructor(
     host: CampaignMatchHost,
@@ -186,7 +183,7 @@ export class CampaignGmArbiter {
    * never queues). This is the host GM review surface's data source.
    */
   getPendingProposals = (): readonly IPendingProposal[] => {
-    return Array.from(this.pending.values());
+    return this.proposals.waiting();
   };
 
   /**
@@ -231,11 +228,9 @@ export class CampaignGmArbiter {
     if (this.closed) return;
     this.closed = true;
     const pending = this.getPendingProposals();
-    this.pending.clear();
-    for (const proposalId of Array.from(this.timers.keys())) {
-      this.cancelTimeoutFor(proposalId);
+    for (const entry of pending) {
+      this.proposals.move(entry.proposal.proposalId, 'close');
     }
-    this.submittedIds.clear();
     for (const entry of pending) {
       this.notifyResolved({
         status: 'mechanically-rejected',
@@ -293,7 +288,9 @@ export class CampaignGmArbiter {
     // the checks below, so nothing yields between them and the queue.
     await loadStarMapFor(proposal.intent);
 
-    if (this.closed || this.submittedIds.has(proposal.proposalId)) {
+    // Reserve before an auto-approved commit can yield. Keep the id
+    // after resolution so a replay cannot commit a different intent under it.
+    if (this.closed || !this.proposals.reserve(proposal.proposalId)) {
       return {
         status: 'mechanically-rejected',
         proposalId: proposal.proposalId,
@@ -301,9 +298,6 @@ export class CampaignGmArbiter {
         reason: this.closed ? 'session-closed' : 'malformed-intent',
       };
     }
-    // Reserve before an auto-approved commit can yield. Keep the id
-    // after resolution so a replay cannot commit a different intent under it.
-    this.submittedIds.add(proposal.proposalId);
 
     // Step 2 — CO1 mechanical validation FIRST (the floor in
     // BOTH modes). The check runs against the host's CURRENT
@@ -311,6 +305,7 @@ export class CampaignGmArbiter {
     const state = this.host.getState();
     const mechanical = this.runMechanicalCheck(proposal, state);
     if (!mechanical.ok) {
+      this.proposals.move(proposal.proposalId, 'refuse');
       return {
         status: 'mechanically-rejected',
         proposalId: proposal.proposalId,
@@ -321,6 +316,7 @@ export class CampaignGmArbiter {
 
     // Step 3 — mode branch.
     if (this.mode === 'auto-approve') {
+      this.proposals.move(proposal.proposalId, 'commit');
       return this.commitProposal(proposal, commit);
     }
 
@@ -351,15 +347,11 @@ export class CampaignGmArbiter {
     decision: GmDecision,
     commit: CommitDoor = this.host.applyHostIntent,
   ): Promise<GuestProposalResult | null> => {
-    const entry = this.pending.get(proposalId);
+    // The proposal leaves the queue regardless of the decision.
+    const entry = this.proposals.move(proposalId, decision)?.waiting;
     if (entry === undefined) {
       return null;
     }
-    // The proposal leaves the queue regardless of the decision.
-    this.pending.delete(proposalId);
-    // Cancel the auto-veto timer so a resolved proposal never receives a
-    // stale timeout-veto.
-    this.cancelTimeoutFor(proposalId);
     this.notifyPending();
 
     if (decision === 'veto') {
@@ -389,12 +381,9 @@ export class CampaignGmArbiter {
    * resolved by the host, or the timer fired twice).
    */
   autoVetoForTimeout = (proposalId: string): GuestProposalResult | null => {
-    const entry = this.pending.get(proposalId);
-    if (entry === undefined) {
+    if (this.proposals.move(proposalId, 'timeout') === null) {
       return null;
     }
-    this.pending.delete(proposalId);
-    this.cancelTimeoutFor(proposalId);
     this.notifyPending();
     const result: GuestProposalResult = {
       status: 'vetoed',
@@ -448,7 +437,16 @@ export class CampaignGmArbiter {
     proposal: IGuestProposal,
     commit: CommitDoor,
   ): Promise<GuestProposalResult> {
-    return this.proposalResult(proposal, await commit(proposal.intent));
+    const { proposalId } = proposal;
+    let result: CampaignIntentResult;
+    try {
+      result = await commit(proposal.intent);
+    } catch (error) {
+      this.proposals.move(proposalId, 'threw');
+      throw error;
+    }
+    this.proposals.move(proposalId, 'answered');
+    return this.proposalResult(proposal, result);
   }
 
   private proposalResult(
@@ -481,20 +479,6 @@ export class CampaignGmArbiter {
   }
 
   /**
-   * Cancel an outstanding auto-veto timer for `proposalId` if one was
-   * armed at `enqueue` time. No-op if no timer is registered. Called by
-   * both `decide()` and `autoVetoForTimeout()` so a proposal can be
-   * resolved cleanly regardless of which path wins the race.
-   */
-  private cancelTimeoutFor(proposalId: string): void {
-    const timer = this.timers.get(proposalId);
-    if (timer !== undefined) {
-      clearTimeout(timer);
-      this.timers.delete(proposalId);
-    }
-  }
-
-  /**
    * Add a proposal to the host review queue with the campaign context
    * the host needs to decide (spec "Host GM Review Surface").
    */
@@ -502,31 +486,39 @@ export class CampaignGmArbiter {
     proposal: IGuestProposal,
     state: ICampaignAuthoritativeState,
   ): void {
-    this.pending.set(proposal.proposalId, {
+    const waiting: IPendingProposal = {
       proposal,
       balanceAtSubmit: state.balance,
       relevantStanding: relevantStandingFor(proposal, state),
       effectSummary: describeProposalEffect(proposal),
+    };
+    this.proposals.move(proposal.proposalId, 'queue', {
+      waiting,
+      timer: this.armTimeout(proposal.proposalId),
     });
-
-    // Arm the auto-veto timer. The arbiter fires its own callback rather
-    // than going through `decide()`
-    // so the resulting rejection carries `reason: 'host-review-timeout'`
-    // (distinguishable in the guest UI). 0 means "no timeout" — preserves
-    // legacy behavior for callers that opt out.
-    if (this.timeoutMs > 0) {
-      const timer = setTimeout(() => {
-        this.autoVetoForTimeout(proposal.proposalId);
-      }, this.timeoutMs);
-      // Node-only: don't keep the event loop alive for an idle timer.
-      // (Browser builds get a no-op; jsdom respects setTimeout's return.)
-      if (typeof (timer as { unref?: () => void }).unref === 'function') {
-        (timer as { unref: () => void }).unref();
-      }
-      this.timers.set(proposal.proposalId, timer);
-    }
-
     this.notifyPending();
+  }
+
+  /**
+   * Arm the auto-veto timer. The arbiter fires its own callback rather
+   * than going through `decide()`
+   * so the resulting rejection carries `reason: 'host-review-timeout'`
+   * (distinguishable in the guest UI). 0 means "no timeout" — preserves
+   * legacy behavior for callers that opt out.
+   */
+  private armTimeout(
+    proposalId: string,
+  ): ReturnType<typeof setTimeout> | undefined {
+    if (this.timeoutMs <= 0) return undefined;
+    const timer = setTimeout(() => {
+      this.autoVetoForTimeout(proposalId);
+    }, this.timeoutMs);
+    // Node-only: don't keep the event loop alive for an idle timer.
+    // (Browser builds get a no-op; jsdom respects setTimeout's return.)
+    if (typeof (timer as { unref?: () => void }).unref === 'function') {
+      (timer as { unref: () => void }).unref();
+    }
+    return timer;
   }
 
   /** Notify every pending-queue listener with the current snapshot. */
