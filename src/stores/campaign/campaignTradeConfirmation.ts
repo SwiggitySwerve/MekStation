@@ -30,11 +30,21 @@ export function confirmingTrade(): ITradeConfirmation | undefined {
 /** Trades whose check ended with the trade still on the page, not saved. */
 let unsaved: readonly ITradeConfirmation[] = [];
 
+/** Old write IDs and their campaign snapshots belong only to this save base. */
+export function releaseUnsavedTrades(): void {
+  unsaved = [];
+}
+
 /**
  * The check of `trade` ended without a save, and the page keeps it: one of its
  * saves can be stored or still land, or a later edit was made on it.
  */
-export function keepUnsavedTrade(trade: ITradeConfirmation): void {
+export function keepUnsavedTrade(
+  trade: ITradeConfirmation,
+  baseVersion: number,
+): void {
+  // A queued save can already have advanced the version during confirmation.
+  if (trade.sentAt !== baseVersion) return;
   unsaved = [...unsaved.filter((kept) => kept.current()), trade];
 }
 

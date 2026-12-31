@@ -50,7 +50,10 @@ export async function settleTrade(
       if (!unchangedSince()) finishTradeCopy(campaign.id);
       // Its saves, and that of the edit it was kept for, outlive this check: a
       // later failure must settle them before it may put an older copy back.
-      keepUnsavedTrade(confirmTrade);
+      keepUnsavedTrade(
+        confirmTrade,
+        useCampaignPersistenceStore.getState().baseVersion,
+      );
     }
     return outcome;
   } finally {

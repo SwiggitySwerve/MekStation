@@ -111,6 +111,7 @@ import {
   beginTradeConfirmation,
   carriedTrades,
   confirmingTrade,
+  releaseUnsavedTrades,
   tradeBeforeSave,
   type ITradeConfirmation,
 } from './campaignTradeConfirmation';
@@ -449,6 +450,7 @@ export function hasUnsettledCampaignPersistence(): boolean {
  */
 export function __resetCampaignPersistenceCoordinationForTests(): void {
   confirmingTrade()?.finish();
+  releaseUnsavedTrades();
   noteAskedFor(null);
   inFlightLoad = null;
   saveChain = Promise.resolve();
@@ -2929,6 +2931,12 @@ registerCampaignSaveSource(useCampaignPersistenceStore);
 // derived from wake it; every other dispatch leaves the stored marker alone,
 // which is what keeps a reloaded document's marker alive until it is decided.
 useCampaignPersistenceStore.subscribe((state, previous) => {
+  if (
+    state.baseVersion !== previous.baseVersion ||
+    state.campaignId !== previous.campaignId ||
+    state.metadata.instanceId !== previous.metadata.instanceId
+  )
+    releaseUnsavedTrades();
   if (
     state.dirty === previous.dirty &&
     state.baseVersion === previous.baseVersion &&

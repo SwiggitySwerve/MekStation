@@ -50,6 +50,7 @@ import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
 } from '@/stores/campaign/campaignPersistenceWiring';
+import { carriedTrades } from '@/stores/campaign/campaignTradeConfirmation';
 import { saveTrade } from '@/stores/campaign/saveTrade';
 import { buyUnit } from '@/stores/campaign/unitMarketActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -1138,6 +1139,22 @@ describe('a failed host edit after a trade the server has not decided', () => {
       expect(await rename('Edit')).toMatchObject({ committed: false });
       expect(persistence().dirty).toBe(false);
       await expectSettled(page);
+    },
+  );
+
+  it.each(['saved', 'closed'])(
+    'releases the previous order and its roster when the campaign is %s',
+    async (finish) => {
+      const { line } = await undecidedOrder(false);
+      const base = persistence().baseVersion;
+      expect(carriedTrades(base)).toHaveLength(1);
+      if (finish === 'saved') {
+        line.put = (send) => send();
+        expect((await persistence().saveCampaign()).status).toBe('saved');
+        expect(persistence().baseVersion).toBeGreaterThan(base);
+        expect(onServer().orders).toHaveLength(1);
+      } else persistence().reset();
+      expect(carriedTrades(base)).toHaveLength(0);
     },
   );
 
