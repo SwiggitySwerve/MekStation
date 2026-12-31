@@ -154,9 +154,7 @@ async function hoverExposedHex(hex: Locator): Promise<void> {
     // Badges and scenery extend past the hex. Probe the actual playable
     // surface, then express the hit relative to the group Playwright hovers.
     const rect = cell.getBoundingClientRect();
-    const surface = cell.querySelector(
-      ':scope > path[data-terrain][pointer-events="all"]',
-    );
+    const surface = cell.querySelector(':scope > path[pointer-events="all"]');
     if (!surface)
       throw new Error(
         'Missing hex surface on ' + cell.getAttribute('data-testid'),
