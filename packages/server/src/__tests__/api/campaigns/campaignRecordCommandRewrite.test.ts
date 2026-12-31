@@ -304,10 +304,21 @@ describe('U35e record rewrite and checkpoint guards', () => {
     };
     await flushMeasurements('guards', measurements);
 
-    expect(results.map((result) => result.kind)).toEqual([
+    // Either store can win. Both callers must see the same payment, and only
+    // the winner can report a new commit.
+    expect(results.map((result) => result.kind).sort()).toEqual([
       'committed',
-      'committed',
+      'duplicate-command',
     ]);
+    for (const result of results) {
+      expect(result).toMatchObject({
+        receipt: {
+          commandId: input.commandId,
+          intentFingerprint: input.intentFingerprint,
+          events,
+        },
+      });
+    }
     expect(eventTypes(id).filter((type) => type === 'FundsChanged')).toEqual([
       'FundsChanged',
     ]);
