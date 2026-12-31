@@ -128,6 +128,37 @@ test('shows Battle Value and keeps a choice over a reload', async ({
   );
 });
 
+test('generates a map, keeps its rating over a reload and fights on it', async ({
+  page,
+}) => {
+  await page.goto('/gameplay/sandbox');
+  await page.getByRole('tab', { name: 'Generated Maps' }).click();
+  const fight = page.getByRole('button', { name: 'Fight', exact: true });
+  await expect(page.getByTestId('map-checks')).toContainText('Playable');
+  await page.getByLabel('Map Number').fill('4');
+  await expect(fight).toBeEnabled();
+  await page.getByRole('button', { name: 'Bad', exact: true }).click();
+  await page.reload();
+  await expect(page.getByLabel('Map Number')).toHaveValue('4');
+  await expect(
+    page.getByRole('button', { name: 'Bad', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+
+  await fight.click();
+  await expect(page.locator('[data-battle-root]')).toBeVisible({
+    timeout: 30_000,
+  });
+  // The battle's ground has the heights of the generated valley.
+  const levels = await page.evaluate(() => {
+    const { session } = window.__ZUSTAND_STORES__!.gameplay.getState();
+    const created = session!.events[0]!.payload as {
+      hexTerrain: readonly { elevation: number }[];
+    };
+    return new Set(created.hexTerrain.map((hex) => hex.elevation)).size;
+  });
+  expect(levels).toBeGreaterThan(1);
+});
+
 test('stays in full screen over a reset', async ({ page }) => {
   await startSandboxBattle(page);
   await page.getByRole('button', { name: 'Enter fullscreen' }).click();

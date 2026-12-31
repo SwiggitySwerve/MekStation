@@ -8,6 +8,7 @@ import {
   battleSeedSchema,
   mapNumberSchema,
 } from '@/types/gameplay/BattleLimits';
+import { battlefieldRecipeSchema } from '@/utils/gameplay/battlefield/recipe';
 import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
@@ -39,6 +40,10 @@ const setupSchema = (fewest: number): z.ZodType<ISandboxSetup> =>
         mapNumber: mapNumberSchema.optional(),
       }),
       z.strictObject({ kind: z.literal('board'), board: importedBoardSchema }),
+      z.strictObject({
+        kind: z.literal('generated'),
+        recipe: battlefieldRecipeSchema,
+      }),
     ]),
     seed: battleSeedSchema,
   });

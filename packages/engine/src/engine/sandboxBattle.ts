@@ -2,13 +2,21 @@
  * The sandbox battle: chosen units on a chosen map. Like the demo it neither
  * creates a player match, publishes an outcome nor writes a recovery log.
  */
-import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
+import type {
+  ISandboxSetup,
+  SandboxMap,
+} from '@/types/battlefield/SandboxSetup';
+import type { IHexGrid } from '@/types/gameplay';
 
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
+import { generateBattlefield } from '@/utils/gameplay/battlefield/generate';
 import { withForceLeaders } from '@/utils/gameplay/pilotAbilityProjection';
 import { skirmishGameUnit } from '@/utils/gameplay/preBattleSessionBuilder';
-import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
+import {
+  createEncounterGrid,
+  createGridFromHexTerrain,
+} from '@/utils/gameplay/sessionTerrain';
 import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
 import { loadTogether } from '@/utils/loadTogether';
 import { logger } from '@/utils/logger';
@@ -48,6 +56,31 @@ async function loadSandboxUnits(units: readonly IGameUnit[]) {
   return designs.flatMap((design) => design ?? []);
 }
 
+/** The radius of a setup's map and the grid the battle is fought on. */
+function sandboxGround(map: SandboxMap): { radius: number; grid: IHexGrid } {
+  if (map.kind === 'board') {
+    const { radius } = map.board;
+    return { radius, grid: createEncounterGrid({ radius, board: map.board }) };
+  }
+  if (map.kind === 'preset') {
+    const { radius, terrain, mapNumber } = map;
+    return {
+      radius,
+      grid: createEncounterGrid({ radius, terrain, mapNumber }),
+    };
+  }
+  const made = generateBattlefield(map.recipe);
+  if (!made.ok)
+    throw new Error(
+      `Map ${map.recipe.seed} could not be made. Try another map number.`,
+    );
+  const { radius } = map.recipe;
+  return {
+    radius,
+    grid: createGridFromHexTerrain(radius, made.battlefield.hexes),
+  };
+}
+
 /** A new battle from the setup, with no turn limit. */
 export async function createSandboxBattle(
   setup: ISandboxSetup,
@@ -61,17 +94,12 @@ export async function createSandboxBattle(
     ),
   ]);
   const designs = await loadSandboxUnits(gameUnits);
-  const { map } = setup;
-  const radius = map.kind === 'board' ? map.board.radius : map.radius;
+  const { radius, grid } = sandboxGround(setup.map);
   const engine = createLiveBattleEngine({
     seed: setup.seed,
     mapRadius: radius,
     turnLimit: 0,
-    grid: createEncounterGrid(
-      map.kind === 'board'
-        ? { radius, board: map.board }
-        : { radius, terrain: map.terrain, mapNumber: map.mapNumber },
-    ),
+    grid,
   });
   // Both sides loaded in setup order, so the players' designs come first.
   return engine.createInteractiveSession(

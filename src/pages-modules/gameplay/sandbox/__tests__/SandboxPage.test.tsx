@@ -2,7 +2,11 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 import { forgetHeldSandboxSetup } from '@/lib/sandbox/sandboxSetup';
-import { readSandboxSetup, saveSandboxSetup } from '@/lib/sandbox/sandboxSetup';
+import {
+  readSandboxDraft,
+  readSandboxSetup,
+  saveSandboxSetup,
+} from '@/lib/sandbox/sandboxSetup';
 import { TerrainPreset } from '@/types/encounter';
 
 import SandboxPage from '../SandboxPage';
@@ -293,4 +297,88 @@ it('stores nothing on a visit that chooses nothing', async () => {
   render(<SandboxPage />);
   await act(async () => {});
   expect(localStorage).toHaveLength(0);
+});
+
+const generated = () =>
+  fireEvent.click(screen.getByRole('tab', { name: 'Generated Maps' }));
+const drawn = () => act(() => jest.advanceTimersByTimeAsync(1000));
+const storedMap = () => readSandboxDraft()?.map;
+
+describe('generated maps', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockIndex = PAIR;
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('opens on map number 1 and holds Fight until it is drawn', async () => {
+    render(<SandboxPage />);
+    await drawn();
+    generated();
+    expect(screen.getByLabelText('Map Number')).toHaveValue('1');
+    expect(screen.queryByLabelText('Terrain')).toBeNull();
+    expect(fight()).toBeDisabled();
+    expect(fight()).toHaveAccessibleDescription('Waiting for the map');
+    await drawn();
+    expect(fight()).toBeEnabled();
+    expect(screen.getByRole('img', { name: 'Map preview' })).toBeVisible();
+    expect(screen.getByTestId('map-checks')).toHaveTextContent('Playable');
+  });
+
+  it('fights on the recipe shown, and keeps it over a reload', async () => {
+    const first = render(<SandboxPage />);
+    await drawn();
+    generated();
+    fireEvent.change(screen.getByLabelText('Size'), {
+      target: { value: '12' },
+    });
+    await drawn();
+    fireEvent.click(fight());
+    expect(storedMap()).toMatchObject({
+      kind: 'generated',
+      recipe: { seed: 1, radius: 12 },
+    });
+    expect(mockPush).toHaveBeenCalledWith('/gameplay/games/sandbox');
+    first.unmount();
+    forgetHeldSandboxSetup();
+    render(<SandboxPage />);
+    await drawn();
+    expect(screen.getByLabelText('Size')).toHaveValue('12');
+    expect(screen.getByRole('tab', { name: 'Generated Maps' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  it('keeps the preset map for when it is chosen again', async () => {
+    render(<SandboxPage />);
+    await drawn();
+    fireEvent.change(screen.getByLabelText('Size'), {
+      target: { value: '12' },
+    });
+    generated();
+    await drawn();
+    fireEvent.click(screen.getByRole('tab', { name: 'Preset Maps' }));
+    expect(screen.getByLabelText('Size')).toHaveValue('12');
+    expect(storedMap()).toMatchObject({ kind: 'preset', radius: 12 });
+  });
+
+  it('draws once after the map number has been typed', async () => {
+    render(<SandboxPage />);
+    await drawn();
+    generated();
+    await drawn();
+    const size = () => screen.getByTestId('map-size').textContent;
+    const before = size();
+    for (const value of ['1', '12', '123'])
+      fireEvent.change(screen.getByLabelText('Map Number'), {
+        target: { value },
+      });
+    expect(screen.getByLabelText('Map Number')).toHaveValue('123');
+    await act(() => jest.advanceTimersByTimeAsync(100));
+    expect(fight()).toBeDisabled();
+    expect(size()).toBe(before);
+    await drawn();
+    expect(fight()).toBeEnabled();
+  });
 });

@@ -9,6 +9,8 @@ import { readSandboxSetup, saveSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { TerrainPreset } from '@/types/encounter';
 import { GameStatus } from '@/types/gameplay';
+import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
+import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 
 import type { IBattleFullscreen } from '../../compactBattle/useBattleFullscreen';
 
@@ -136,6 +138,33 @@ it('fights on a new map with new dice, after asking', () => {
   expect(next?.seed).not.toBe(5);
   expect(next?.player).toEqual([pick]);
   expect(loadSession.mock.calls).toEqual([['sandbox']]);
+  jest.restoreAllMocks();
+});
+
+it('gives a generated map a new seed', () => {
+  const recipe = {
+    site: trialSite('valley', 'river', { woods: 'more', hills: 'usual' }),
+    seed: 7,
+    radius: 12 as const,
+    generatorVersion: GENERATOR_VERSION,
+  };
+  saveSandboxSetup({
+    version: 1,
+    player: [pick],
+    opponent: [pick],
+    map: { kind: 'generated', recipe },
+    seed: 5,
+  });
+  jest.spyOn(Math, 'random').mockReturnValue(0.5);
+  open('sandbox');
+  render(menu());
+  press('New Map');
+  fireEvent.click(screen.getByTestId('sandbox-new-map-confirm'));
+
+  expect(readSandboxSetup()?.map).toEqual({
+    kind: 'generated',
+    recipe: { ...recipe, seed: 500000 },
+  });
   jest.restoreAllMocks();
 });
 
