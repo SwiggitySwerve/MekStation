@@ -141,14 +141,15 @@ const JOINED = 0.55;
 
 /**
  * Where more than the rest of a start row is cut off from the main ground of
- * wheels, clears a lane from its largest shut part to that ground. Up to nine
- * times for each side: a part is row hexes that touch, each of which may be
- * closed by itself (light woods), so a lane may free only one of them.
+ * wheels, clears lanes from its largest shut part to that ground until enough of
+ * the row is joined. A lane may free a single hex, since each may be closed by
+ * itself (light woods); a row that may stay shut by 45% never needs as many
+ * lanes as the radius.
  */
 export function joinRows(draft: IBattlefieldDraft): void {
   const { board } = draft;
   for (const side of [1, -1] as const)
-    for (let n = 0; n < 9; n++) {
+    for (let n = 0; n < board.radius; n++) {
       const steps = wheelSteps(draft);
       const main = mainGround(board, steps);
       const row = range(board.count).filter(
