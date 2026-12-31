@@ -376,10 +376,12 @@ export function MapConfigEditor({
         <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold">
           Battlefield Configuration
         </h3>
-        <Notice className="mb-3">
-          {mapConfig.boardError &&
-            `${mapConfig.boardError} Choose another terrain or load another board to remove it.`}
-        </Notice>
+        {mapConfig.boardError && (
+          <p className="text-text-theme-muted mb-3 text-sm">
+            Choose another terrain or load another board to remove the unusable
+            one.
+          </p>
+        )}
         {/* A loaded board decides the size and the terrain. */}
         {!mapConfig.board && (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
