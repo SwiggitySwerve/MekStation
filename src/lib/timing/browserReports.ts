@@ -69,7 +69,9 @@ export function readBrowserReports(began: number): IBrowserReports {
   return {
     take: (start, end) => {
       for (const { observer, read } of observers) read(observer.takeRecords());
-      const taken = {
+      // Records can overlap: a press during a freeze, an update during a press.
+      // Each keeps what it sat through, so both can count the same block.
+      return {
         // A file that was loading before the press is not what it waits for.
         spans: spans.filter(
           (span) => span.part !== 'code' || span.start >= start,
@@ -78,9 +80,6 @@ export function readBrowserReports(began: number): IBrowserReports {
           .filter((block) => block.end > start && block.start < end)
           .map((block) => block.end - block.start),
       };
-      spans = spans.filter((span) => span.end > end);
-      blocks = blocks.filter((block) => block.end > end);
-      return taken;
     },
   };
 }
