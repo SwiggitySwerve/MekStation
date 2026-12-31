@@ -28,6 +28,7 @@ import { victoryDecidedByNote } from '@/types/encounter';
 import { encounterForceName } from '@/utils/encounterForceName';
 import { plural } from '@/utils/formatting/plural';
 import { titleWords } from '@/utils/formatting/titleWords';
+import { boardWords } from '@/utils/gameplay/terrainSummary';
 
 export function EncounterDetailLoadingState(): React.ReactElement {
   return (
@@ -285,10 +286,16 @@ export function EncounterBattleSettingsCard({
           data-testid="map-terrain"
         >
           Terrain:{' '}
-          {encounter.mapConfig.board
-            ? `MegaMek board ${encounter.mapConfig.board.name}`
-            : titleWords(encounter.mapConfig.terrain)}
+          {encounter.mapConfig.boardError
+            ? 'Unusable Board'
+            : encounter.mapConfig.board
+              ? boardWords(
+                  encounter.mapConfig.board,
+                  encounter.mapConfig.origin,
+                )
+              : titleWords(encounter.mapConfig.terrain)}
         </div>
+        <Notice className="my-2">{encounter.mapConfig.boardError}</Notice>
         <div
           className="text-text-theme-muted text-sm"
           data-testid="map-conditions"

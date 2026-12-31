@@ -70,3 +70,19 @@ export function importedBoardError(board: unknown): string | undefined {
     `The board cannot be used (${issue.path.join('.') || 'board'}: ${issue.message}).`
   );
 }
+
+/** A launch refused because the encounter's stored board cannot be used. */
+export class UnusableBoardError extends Error {}
+
+/**
+ * Throws what was said of an unreadable stored board. Every route that starts
+ * a battle from an encounter calls this: without its board the encounter
+ * would be fought on open ground.
+ */
+export function assertUsableBoard({
+  boardError,
+}: {
+  readonly boardError?: string;
+}): void {
+  if (boardError) throw new UnusableBoardError(boardError);
+}

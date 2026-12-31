@@ -84,6 +84,18 @@ export const FIGURE_WARNINGS = {
 } as const satisfies Partial<Record<keyof IBattlefieldFigures, number>>;
 export type FigureWarning = keyof typeof FIGURE_WARNINGS;
 
+/**
+ * Says where the hexes of `mapConfig.board` came from. Sits beside the board,
+ * never inside it (`importedBoardSchema` is strict), counts only while
+ * `hexesHash` matches the board, and is never sent in hosted settings. An
+ * older app drops it when it saves: the hexes stay and only the label is lost.
+ */
+export interface IBattlefieldOrigin {
+  readonly recipe: IBattlefieldRecipe;
+  /** Eight hex digits, from `hashHexes`. */
+  readonly hexesHash: string;
+}
+
 export interface IBattlefield {
   readonly recipe: IBattlefieldRecipe;
   /** Every hex of the hexagon, plain ones too. Lowest dry ground is level 0. */

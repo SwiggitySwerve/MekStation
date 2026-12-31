@@ -39,6 +39,7 @@ import {
   validateBattleFlags,
   type IHouseRuleReview,
 } from '@/utils/gameplay/houseRules';
+import { assertUsableBoard } from '@/utils/gameplay/importedBoard';
 
 import { readSoloDeployment } from './soloDeployment';
 import { readSoloMission, assertSoloDeploymentAvailable } from './soloScenario';
@@ -91,6 +92,7 @@ export function planSoloEncounter(
     encounter.gameSessionId
   )
     throw new Error('Encounter is unavailable or already linked');
+  assertUsableBoard(encounter.mapConfig);
   soloBattleSettingsSchema.parse({
     rngSeed: body.rngSeed,
     mapConfig: encounter.mapConfig,

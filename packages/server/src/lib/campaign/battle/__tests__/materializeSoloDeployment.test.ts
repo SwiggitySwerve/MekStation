@@ -22,6 +22,7 @@ import {
 } from '@/types/encounter';
 import { ForcePosition, ForceType } from '@/types/force';
 import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
+import { savedValley } from '@/utils/gameplay/battlefield/__tests__/savedValley';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { materializeSoloDeployment } from '../materializeSoloDeployment';
@@ -308,6 +309,17 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
       getEncounterService().getEncounter(selection.encounterId)!.mapConfig
         .minefields,
     ).toEqual({ count: 16, density: 10 });
+  });
+
+  it('stages a deployment with its board and origin, on the board size', () => {
+    const { access } = setupCampaign(mode);
+    const { board, origin } = savedValley();
+    const selection = inCaller(() =>
+      materializeSoloDeployment(access, { ...request, board, origin }),
+    );
+    expect(
+      getEncounterService().getEncounter(selection.encounterId)!.mapConfig,
+    ).toMatchObject({ radius: 17, board, origin });
   });
 
   it('stores the chosen mission in place of Destroy All', () => {

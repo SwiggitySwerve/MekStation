@@ -11,6 +11,7 @@ import type {
 import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { PilotPicker } from '@/components/gameplay/PilotPicker';
 import { UnitPicker } from '@/components/gameplay/UnitPicker';
+import { Notice } from '@/components/ui';
 import { BV_IMBALANCE_WARNING_THRESHOLD } from '@/utils/gameplay/bvImbalance';
 import {
   computeBvTotals,
@@ -145,17 +146,21 @@ export function SkirmishLauncher({
         />
       </div>
 
-      <DeploymentZonePreview
-        radius={mapConfig.radius}
-        preset={mapConfig.terrain}
-        mapNumber={mapConfig.mapNumber}
-        board={mapConfig.board}
-        onNewMap={onNewMap}
-        disabled={isLaunching}
-        startsOn={startsOn}
-        hiddenInformation={mapConfig.hiddenInformation}
-        mission={mission}
-      />
+      {/* The preview of an unreadable board would be open ground. */}
+      <Notice className="mb-3">{mapConfig.boardError}</Notice>
+      {!mapConfig.boardError && (
+        <DeploymentZonePreview
+          radius={mapConfig.radius}
+          preset={mapConfig.terrain}
+          mapNumber={mapConfig.mapNumber}
+          board={mapConfig.board}
+          onNewMap={onNewMap}
+          disabled={isLaunching}
+          startsOn={startsOn}
+          hiddenInformation={mapConfig.hiddenInformation}
+          mission={mission}
+        />
+      )}
 
       {showBvWarning && (
         <p
