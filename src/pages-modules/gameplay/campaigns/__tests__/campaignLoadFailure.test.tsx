@@ -89,7 +89,7 @@ describe.each([
     await settle();
 
     const failed = () =>
-      screen.getByRole('heading', { name: 'Could Not Load the Campaign' });
+      screen.getByRole('heading', { name: 'Couldn’t Open Campaign' });
     expect(failed()).toBeInTheDocument();
     expect(
       screen.getByText(/MekStation answered with error 500/),
@@ -113,13 +113,17 @@ describe.each([
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     await settle();
     expect(reads).toBe(2);
-    expect(screen.queryByText('Could Not Load the Campaign')).toBeNull();
+    expect(screen.queryByText('Couldn’t Open Campaign')).toBeNull();
     expect(screen.queryByText('Campaign Not Found')).toBeNull();
     if (Page === CampaignDashboardPage) {
       expect(screen.getByTestId('command-loading')).toHaveTextContent(
-        'Loading campaign...',
+        'Checking the server save…',
+      );
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+        'Opening Campaign',
       );
       expect(screen.getByRole('status')).toBeVisible();
+      expect(screen.queryByTestId('campaign-save-now-btn')).toBeNull();
       expect(
         screen.getByRole('link', { name: 'Back to Campaigns' }),
       ).toHaveAttribute('href', '/gameplay/campaigns');
@@ -138,11 +142,11 @@ describe.each([
     const back = screen.getByRole('link', { name: 'Back to Campaigns' });
     const title = screen.getByRole('heading', {
       level: 1,
-      name: 'Could Not Load the Campaign',
+      name: 'Couldn’t Open Campaign',
     });
     const alert = screen.getByRole('status');
     expect(alert).toHaveTextContent(
-      /^Couldn’t read the save from the server\. Trying again every few seconds\.Try Again$/,
+      /^Server save status unknown\. Trying again every few seconds\.Try Again$/,
     );
     const order = [
       back,
@@ -176,7 +180,7 @@ describe.each([
     await settle();
 
     expect(screen.getAllByText('Campaign Not Found').length).toBeGreaterThan(0);
-    expect(screen.queryByText('Could Not Load the Campaign')).toBeNull();
+    expect(screen.queryByText('Couldn’t Open Campaign')).toBeNull();
   });
 
   function cacheCampaign() {
@@ -238,7 +242,7 @@ describe.each([
     await settle();
 
     expect(screen.getByTestId('damaged-campaign')).toBeInTheDocument();
-    expect(screen.queryByText('Could Not Load the Campaign')).toBeNull();
+    expect(screen.queryByText('Couldn’t Open Campaign')).toBeNull();
     await settle(20_000);
     expect(reads).toBe(1);
   });
@@ -251,7 +255,7 @@ describe.each([
     expect(mockRouter.replace).toHaveBeenCalledWith(
       '/gameplay/campaigns/c-1/operations',
     );
-    expect(screen.queryByText('Could Not Load the Campaign')).toBeNull();
+    expect(screen.queryByText('Couldn’t Open Campaign')).toBeNull();
     await settle(20_000);
     expect(mockRouter.replace).toHaveBeenCalledTimes(1);
     expect(reads).toBe(1);
@@ -384,7 +388,7 @@ describe('a campaign that the full storage of the browser keeps closed', () => {
 
   function expectNoServerFault() {
     expect(
-      screen.getByRole('heading', { name: 'Could Not Load the Campaign' }),
+      screen.getByRole('heading', { name: 'Couldn’t Open Campaign' }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/read the save from the server/)).toBeNull();
     expect(screen.queryByText(/Trying again/)).toBeNull();
@@ -433,7 +437,7 @@ describe('a campaign that the full storage of the browser keeps closed', () => {
     expect(
       screen.getByRole('heading', { name: 'Unsent Company' }),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Could Not Load the Campaign')).toBeNull();
+    expect(screen.queryByText('Couldn’t Open Campaign')).toBeNull();
 
     refused = null;
     goTo(other);

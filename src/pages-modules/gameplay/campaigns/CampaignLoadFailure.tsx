@@ -153,7 +153,7 @@ export function useCampaignLoadFailure(
     const reason =
       failedLoad && errorMessage
         ? `${errorMessage}.`
-        : 'Couldn’t read the save from the server.';
+        : 'Server save status unknown.';
     if (isFinalAnswer(failedLoad)) {
       // A matching browser cache can outlive this page. Keep it read only
       // until a successful load establishes the current save's status.
@@ -216,11 +216,11 @@ export function CampaignLoadFailurePage({
     return <DamagedCampaignPage campaignId={failure.damagedId} />;
   return (
     <PageLayout
-      title="Could Not Load the Campaign"
+      title="Couldn’t Open Campaign"
       backLink="/gameplay/campaigns"
       backLabel="Back to Campaigns"
     >
-      <div className="max-w-2xl space-y-2">
+      <div className="space-y-2 lg:w-[calc(50%-0.5rem)]">
         <Notice
           tone={onRetry || openFirst ? 'warning' : 'error'}
           action={

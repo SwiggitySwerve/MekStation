@@ -16,7 +16,8 @@ import { useCoopBattles } from '@/components/campaign/coop/useCoopBattles';
 import { CampaignDashboard } from '@/components/campaign/dashboard/CampaignDashboard';
 import { ForceCounts } from '@/components/campaign/dashboard/CampaignDashboardCards';
 import { DayReportPanel } from '@/components/campaign/DayReportPanel';
-import { LoadingState, Notice, PageLayout } from '@/components/ui';
+import { Notice, PageLayout } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { canUseCampaignGmControls } from '@/lib/campaign/campaignAuthority';
@@ -375,15 +376,31 @@ export default function CampaignDashboardPage(): React.ReactElement {
   if (!isClient || routeLoader.isLoadingCampaign) {
     return (
       <PageLayout
-        title="Campaign"
+        title={isClient && campaign ? campaign.name : 'Opening Campaign'}
         backLink="/gameplay/campaigns"
         backLabel="Back to Campaigns"
       >
-        <LoadingState
-          inline
-          message="Loading campaign..."
+        <div
+          role="status"
           data-testid="command-loading"
-        />
+          className="border-t-2 border-sky-400 pt-3"
+        >
+          <div className="text-text-theme-primary text-card flex items-center gap-2">
+            <AppIcon
+              name="loader"
+              size="inline"
+              className="text-sky-400 motion-safe:animate-spin"
+            />
+            Checking the server save…
+          </div>
+          <div
+            aria-hidden="true"
+            className="mt-3 flex gap-4 motion-safe:animate-pulse"
+          >
+            <div className="bg-surface-raised rounded-control h-3 w-24" />
+            <div className="bg-surface-raised rounded-control h-3 w-40" />
+          </div>
+        </div>
       </PageLayout>
     );
   }
