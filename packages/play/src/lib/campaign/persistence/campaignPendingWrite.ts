@@ -290,6 +290,25 @@ export interface IPendingWriteDecisionInput {
   readonly localLedgerMatches: () => boolean;
 }
 
+/** The write of ours that a server row at `version` is. Digests it only once. */
+export function landedWrite(
+  marker: IPendingWrite,
+  version: number,
+  digestOf: () => string,
+): ISentWrite | undefined {
+  // Only a write one version behind the row can be it.
+  const possible = [
+    marker.flush,
+    marker.save,
+    ...(marker.earlier ?? []),
+  ].filter(
+    (sent): sent is ISentWrite =>
+      sent !== undefined && version === sent.baseVersion + 1,
+  );
+  const digest = possible.length > 0 ? digestOf() : undefined;
+  return possible.find((sent) => sent.digest === digest);
+}
+
 /** The section 3 decision table, in order. */
 export function decidePendingWrite(
   input: IPendingWriteDecisionInput,
@@ -322,17 +341,7 @@ export function decidePendingWrite(
       localBaseVersion: marker.baseVersion,
     };
   }
-  // Only a write one version behind the row can be it; digest the row once.
-  const possible = [
-    marker.flush,
-    marker.save,
-    ...(marker.earlier ?? []),
-  ].filter(
-    (sent): sent is ISentWrite =>
-      sent !== undefined && record.version === sent.baseVersion + 1,
-  );
-  const digest = possible.length > 0 ? input.digestOf() : undefined;
-  const landed = possible.find((sent) => sent.digest === digest);
+  const landed = landedWrite(marker, record.version, input.digestOf);
   if (
     landed &&
     marker.editSeq === landed.editSeq &&
