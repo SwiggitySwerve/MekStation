@@ -340,6 +340,23 @@ describe('other answers that arrive after another campaign was opened', () => {
     expect(puts).toEqual([]);
   });
 
+  it('looks for the row of a lost closing save once', async () => {
+    const { a, w } = await twoCampaigns();
+    w.rename('A changed');
+    server.down = true;
+    page(w).flushPendingMutations();
+    await settle();
+    server.down = false;
+    asked.length = 0;
+    page(w).reconcileAfterDiscardFlush();
+    await settle();
+    page(w).reconcileAfterDiscardFlush();
+    await settle();
+    expect(asked.filter((one) => one.includes(a))).toHaveLength(1);
+    await pass(5000);
+    expect(row(a).body.name).toBe('A changed');
+  });
+
   it('saves the open one though the page was hidden in the one before', async () => {
     const { a, b, w } = await twoCampaigns();
     w.rename('A changed');

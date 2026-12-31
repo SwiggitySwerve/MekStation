@@ -319,6 +319,33 @@ Timer behavior, legacy/guest creation exemptions, co-op rollback and typed
 refusal distinctions, the keepalive cap and flush diagnostic lifetime are
 deliberate. All state here is transient.
 
+## Closing save
+
+A page that is hidden or closed sends its unsaved edits at once, and never
+reads the answer. [campaignClosingSave.ts](campaignClosingSave.ts) owns what is
+known of that save. It decides nothing about `dirty` or the version: only a row
+read from the server does. A state belongs to the visit it was sent in, and
+counts as `none` once the campaign is left.
+
+| State      | Meaning                                     | May send | Row still to look for |
+| ---------- | ------------------------------------------- | -------- | --------------------- |
+| `none`     | nothing sent for the edits owed             | yes      | no                    |
+| `sent`     | it holds every edit                         | no       | yes                   |
+| `outdated` | edited since                                | yes      | yes                   |
+| `spent`    | its evidence was used, and not edited since | no       | no                    |
+
+| Event     | From `none` | From `sent` | From `outdated` | From `spent` |
+| --------- | ----------- | ----------- | --------------- | ------------ |
+| `sent`    | `sent`      | refused     | `sent`          | refused      |
+| `edited`  | `none`      | `outdated`  | `outdated`      | `none`       |
+| `settled` | `none`      | `spent`     | `none`          | `spent`      |
+| `reset`   | `none`      | `none`      | `none`          | `none`       |
+
+`settled` is an ordinary save or an adopted row that decided it, or the page
+that is shown again and takes the evidence to look for the row, once. The
+stored marker keeps its own evidence for a reload. A refused event throws one
+domain error; the store asks `isClosingSaveSent` first.
+
 ## Retry of a failed save
 
 The store tries a failed save again after 2, 5, 15 and then every 60 seconds,

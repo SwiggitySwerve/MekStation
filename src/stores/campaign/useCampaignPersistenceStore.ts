@@ -89,6 +89,12 @@ import {
   noteCampaignChangesSupport,
   offersCampaignChanges,
 } from './campaignChanges';
+import {
+  type IClosingSave,
+  isClosingSaveSent,
+  noteClosingSave,
+  unsettledClosingSave,
+} from './campaignClosingSave';
 import { ensureCampaignCombatStateMigration } from './campaignCombatStateMigration';
 import { matchesFlushedCopy } from './campaignFlushedCopy';
 import {
@@ -360,32 +366,6 @@ let retryCount = 0;
 let announcedFailureFor: string | null = null;
 
 /**
- * True once a discard-time flush has fired for the current pending set.
- * `dirty` deliberately stays true across a flush (the response is never
- * read, so nothing was acknowledged), which would otherwise let a
- * `pagehide` immediately followed by a hidden transition write twice. A
- * new mutation clears it: that is genuinely new pending work.
- */
-let pendingFlushIssued: () => boolean = () => false;
-
-/**
- * What the last closing save sent, or `null`: evidence to know its row again,
- * not an acknowledgement (the response is never read). It outlives
- * `pendingFlushIssued`, which a later mutation clears.
- */
-interface IIssuedCampaignFlush {
-  readonly campaignId: string;
-  /** The compare-and-swap token the flush wrote against. */
-  readonly baseVersion: number;
-  /** Digest of the envelope fields the server stores verbatim. */
-  readonly envelopeDigest: string;
-  /** The campaign has not been left since. */
-  readonly isOpen: () => boolean;
-}
-
-let issuedFlush: IIssuedCampaignFlush | null = null;
-
-/**
  * Save Now and creation can start with a clean copy. Remember what was sent
  * for this visit, without marking the campaign dirty or writing to storage.
  * The first subsequent edit needs the proof if the answer is late or lost.
@@ -396,10 +376,6 @@ let cleanSave: {
   readonly isOpen: () => boolean;
   readonly evidence: () => IPendingWrite;
 } | null = null;
-
-/** The last closing save, if it was one of the open campaign. */
-const openFlush = (): IIssuedCampaignFlush | null =>
-  issuedFlush?.isOpen() ? issuedFlush : null;
 
 /**
  * The load currently in flight, if any. `baseVersion` is the compare-and-swap
@@ -470,7 +446,7 @@ export function hasUnsettledCampaignPersistence(): boolean {
     (state.dirty && canSaveDirtyCampaign) ||
     state.saveState === 'saving' ||
     autoSaveTimer !== null ||
-    openFlush() !== null ||
+    unsettledClosingSave() !== null ||
     inFlightLoad !== null
   );
 }
@@ -485,8 +461,7 @@ export function __resetCampaignPersistenceCoordinationForTests(): void {
   noteAskedFor(null);
   inFlightLoad = null;
   saveChain = Promise.resolve();
-  pendingFlushIssued = () => false;
-  issuedFlush = null;
+  noteClosingSave({ type: 'reset' });
   cleanSave = null;
   retryCount = 0;
   announcedFailureFor = null;
@@ -1336,7 +1311,7 @@ function applySavedRecord(
   // An acknowledged record supersedes whatever a best-effort flush may
   // have written: there is nothing left for a later visible transition to
   // reconcile against.
-  issuedFlush = null;
+  noteClosingSave({ type: 'settled' });
   cleanSave = null;
   const persistedCampaign = deserializeCampaignRecord(record);
   noteTrainingSaved(record, readCachedCampaignKey()?.instanceId == null);
@@ -1513,7 +1488,7 @@ function adoptOwnRefusingRow(
   }
   if (decision.kind !== 'keep-local' || !decision.viaFlush) return 'unrelated';
   // A flush against this base is decided too: it was this row or it lost.
-  issuedFlush = null;
+  noteClosingSave({ type: 'settled' });
   writeCachedCampaignKey(record);
   dispatchSaveEvent(set, {
     type: 'pending-write-adopted',
@@ -2700,7 +2675,7 @@ function flushPendingMutationsAction(
     // guard `runSave` applies to an unadopted legacy campaign).
     if (
       !state.dirty ||
-      pendingFlushIssued() ||
+      isClosingSaveSent() ||
       state.legacyUnadopted ||
       isPendingWriteConflict(state)
     ) {
@@ -2758,19 +2733,16 @@ function flushPendingMutationsAction(
     // Cancelled only when something is sent, or an over-limit save would be
     // lost. The evidence of what is sent is stored before the request leaves.
     clearAutoSaveTimer();
-    const isOpen = whileOpen();
-    pendingFlushIssued = isOpen;
-    issuedFlush = {
-      campaignId,
-      baseVersion,
-      envelopeDigest: sentEnvelopeDigest(envelope),
-      isOpen,
-    };
+    const envelopeDigest = sentEnvelopeDigest(envelope);
+    noteClosingSave({
+      type: 'sent',
+      save: { campaignId, baseVersion, envelopeDigest, isOpen: whileOpen() },
+    });
     syncPendingWrite(state, {
       flush: {
         baseVersion,
         editSeq: state.editSeq,
-        digest: issuedFlush.envelopeDigest,
+        digest: envelopeDigest,
       },
     });
     fireKeepaliveFlush(campaignId, body);
@@ -2788,7 +2760,7 @@ function flushPendingMutationsAction(
  */
 async function adoptFlushedRevision(
   set: PersistenceSet,
-  flushed: IIssuedCampaignFlush,
+  flushed: IClosingSave,
 ): Promise<boolean> {
   try {
     const response = await fetchCampaignRecord(flushed.campaignId);
@@ -2841,7 +2813,7 @@ function reconcileAfterDiscardFlushAction(
   get: PersistenceGet,
 ): CampaignPersistenceStore['reconcileAfterDiscardFlush'] {
   return () => {
-    const flushed = openFlush();
+    const flushed = unsettledClosingSave();
     const state = get();
     // Nothing is owed, or the write path is closed
     // for the same reasons the flush itself declines. A conflict is left
@@ -2869,7 +2841,7 @@ function reconcileAfterDiscardFlushAction(
     }
     // Consumed: one reconciliation per flush, so a second visible
     // transition does not re-read a record already accounted for.
-    issuedFlush = null;
+    noteClosingSave({ type: 'settled' });
     // A mutation since the flush armed its own save carrying the STALE
     // token. Drop it - this reconciliation owns the next write, and it
     // arms one on every path below.
@@ -2978,7 +2950,7 @@ function markDirtyAction(
     if (live?.coopSession?.mode === 'guest') return;
     const liveId = live?.id ?? null;
     // Genuinely new pending work: a later discard may flush again.
-    pendingFlushIssued = () => false;
+    noteClosingSave({ type: 'edited' });
     dispatchSaveEvent(set, { type: 'edited', liveCampaignId: liveId });
     if (liveId) lastEdits.set(liveId, get().editSeq);
     clearAutoSaveTimer();
@@ -3162,8 +3134,7 @@ function createPersistenceActions(
       noteAskedFor(null);
       inFlightLoad = null;
       saveChain = Promise.resolve();
-      pendingFlushIssued = () => false;
-      issuedFlush = null;
+      noteClosingSave({ type: 'reset' });
       cleanSave = null;
       retryCount = 0;
       announcedFailureFor = null;
