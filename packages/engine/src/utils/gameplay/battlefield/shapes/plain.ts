@@ -91,7 +91,7 @@ function features(draft: IBattlefieldDraft): void {
   const band = Math.min(Math.floor(R / 3), startRowOf('player', R) - 1);
   const grove = field(
     draft,
-    [between(random, -0.55, 0.55) * R, between(random, -0.5, 0.5) * band],
+    [between(random, -0.95, 0.95) * R, between(random, -0.5, 0.5) * band],
     [0.03, 0.055],
     (i) => Math.abs(board.r[i]!) <= band,
   );

@@ -5,6 +5,8 @@
  */
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
+import { startRowOf } from '@/utils/gameplay/deployRows';
+
 import {
   cheapestWay,
   hexGap,
@@ -28,8 +30,27 @@ import { ACROSS_THE_FIELD, SIDE_TO_SIDE, course } from './shapes/shapeTools';
 export const isRiver = ({ water }: ISiteProfile): boolean =>
   water === 'river' || water === 'frozen_river' || water === 'dry_bed';
 
-/** How often a course is drawn anew for having too long a straight stretch. */
-const COURSES = 12;
+/** Whether the site has a lake, open or frozen. */
+export const isLake = ({ water }: ISiteProfile): boolean =>
+  water === 'lake' || water === 'frozen_lake';
+
+/**
+ * How often a course is drawn anew for having too long a straight stretch. On
+ * the smallest board a third of them have one.
+ */
+const COURSES = 200;
+/**
+ * What a course pays for each level of a hex above the lowest ground, on top of
+ * a step: enough to outweigh the winding in hill country.
+ */
+const HEIGHT_PRICE = 8;
+/**
+ * What a course pays on the smallest board on a start row, behind one and on
+ * the two lines of hexes before one: a river there leaves a side too little
+ * room to start. A larger board has the room, and there the price would push
+ * rivers up into the hills.
+ */
+const START_PRICE = 20;
 
 /**
  * The course of a river the shape did not lay: from edge to edge, winding from
@@ -39,6 +60,8 @@ const COURSES = 12;
  */
 function findRiver(draft: IBattlefieldDraft): void {
   const { board, random } = draft;
+  const nearStart =
+    board.radius <= 5 ? startRowOf('player', board.radius) - 2 : Infinity;
   let best: number[] = [];
   let least = Infinity;
   for (let n = 0; n < COURSES && least > board.radius; n++) {
@@ -46,7 +69,9 @@ function findRiver(draft: IBattlefieldDraft): void {
       draft,
       pick(random, [...ACROSS_THE_FIELD, ...SIDE_TO_SIDE]),
       between(random, 0.35, 0.55),
-      (i) => Math.max(0, draft.height[i]!) * 1.5,
+      (i) =>
+        Math.max(0, draft.height[i]!) * HEIGHT_PRICE +
+        (Math.abs(board.r[i]!) >= nearStart ? START_PRICE : 0),
     );
     const straight = straightest(board, line);
     if (straight < least) {

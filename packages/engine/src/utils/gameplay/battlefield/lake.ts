@@ -20,7 +20,7 @@ import {
   pick,
   range,
 } from './draft';
-import { bearing, oval, patch } from './shapes/shapeTools';
+import { bearing, oval, patch, patchRadius } from './shapes/shapeTools';
 import { ford, gradeBottom } from './water';
 
 /** A lake of fewer hexes than this is 2 deep at most. */
@@ -94,7 +94,7 @@ function body(
 
   const first = new Set(pool(centre, Math.round(count * 0.6), 1.3, () => true));
   // The second pool keeps a hex of land to the first, toward the middle row.
-  const apart = Math.sqrt(count * 0.2757) * 1.7;
+  const apart = patchRadius(count) * 1.7;
   const way = axis[1] * centre[1] > 0 ? -1 : 1;
   const second = pool(
     [centre[0] + way * axis[0] * apart, centre[1] + way * axis[1] * apart],

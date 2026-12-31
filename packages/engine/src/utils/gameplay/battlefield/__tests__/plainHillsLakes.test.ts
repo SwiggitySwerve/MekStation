@@ -20,12 +20,14 @@ import {
   DRY,
   hexesOf,
   isStart,
+  newDraft,
   parts,
   wetHexes,
 } from '../draft';
 import { generateBattlefield } from '../generate';
 import { makeGround } from '../ground';
 import { guaranteeFaults } from '../guarantees';
+import { hills } from '../shapes/hills';
 import { TRIAL_SITES } from '../trialSites';
 import { waterFaults } from '../water';
 
@@ -143,7 +145,10 @@ describe.each(SUPPORTED_MAP_RADII)('radius %i', (radius) => {
       const wet = new Set(wetHexes(draft));
       expect(parts(draft.board, (i) => wet.has(i))).toHaveLength(1);
       expect(wet.size).toBeGreaterThanOrEqual(5);
-      expect(new Set(Array.from(wet, (i) => draft.level[i])).size).toBe(1);
+      // One level for the water and for the islands in it.
+      expect(
+        new Set([...wet, ...draft.islands].map((i) => draft.level[i])).size,
+      ).toBe(1);
       const shore = Array.from(wet).filter((i) =>
         draft.board.near[i]!.some((n) => !wet.has(n)),
       );
@@ -178,13 +183,12 @@ describe.each(SUPPORTED_MAP_RADII)('radius %i', (radius) => {
     }
   });
 
-  if (radius >= 8)
-    it.each(LANDFORMS)('winds the river of a %s', (landform) => {
-      const long = mapsOf(landform, 'river', radius).map((draft) =>
-        straightest(draft.board, draft.rivers[0]!),
-      );
-      expect(Math.max(...long)).toBeLessThanOrEqual(radius);
-    });
+  it.each(LANDFORMS)('winds the river of a %s', (landform) => {
+    const long = mapsOf(landform, 'river', radius).map((draft) =>
+      straightest(draft.board, draft.rivers[0]!),
+    );
+    expect(Math.max(...long)).toBeLessThanOrEqual(radius);
+  });
 
   // The grove of a dry plain, on the finished map: lanes clear some of it.
   it('has woods in the middle third of every dry plain', () => {
@@ -241,6 +245,20 @@ describe.each(SUPPORTED_MAP_RADII)('radius %i', (radius) => {
   });
 });
 
+/*
+ * On the smallest board a river near a start row leaves too little room to
+ * start, and these seeds then failed all their tries.
+ */
+it.each([
+  ['hills', 146],
+  ['hills', 246],
+  ['hills', 1010],
+  ['plain', 1715],
+] as const)('makes a map of radius 5 for a %s river, seed %i', (on, seed) => {
+  const site = siteOf(on, 'river');
+  expect(generateBattlefield({ site, seed, radius: 5 }).ok).toBe(true);
+});
+
 describe('the sites', () => {
   it.each(LANDFORMS)(
     'offer a %s dry first, then river and lake',
@@ -286,9 +304,12 @@ const winding = (draft: IBattlefieldDraft): number => {
 };
 
 type Limits = readonly [number, number];
-/** Share of a plain above its lowest level; 400 seeds give 0.58 to 0.70. */
-const PLAIN_RAISED: Limits = [0.55, 0.73];
-/** Share of hills two levels or more above their foot; measured 0.63 to 0.70. */
+/**
+ * Share of a plain above its lowest level. Means of 40 seeds, over 4000 of
+ * them: 0.62 to 0.76 dry, 0.55 to 0.66 with water.
+ */
+const PLAIN_RAISED: Limits = [0.52, 0.8];
+/** Share of hills two levels or more above their foot; 0.59 to 0.72 likewise. */
 const HILLS_HIGH: Limits = [0.6, 0.73];
 /** Share of all hexes under water. */
 const WATER_SHARE: Record<
@@ -334,6 +355,19 @@ describe('on average, at radius 12', () => {
     expect(high).toBeLessThanOrEqual(HILLS_HIGH[1]);
   });
 
+  // 40 seeds give 6.5 to 14 pairs of dry hexes two levels apart on a map.
+  it.each(WATERS)('hills have steps of two levels, water %s', (kind) => {
+    const steps = measured('hills', kind, ({ board, depth, level }) => {
+      let pairs = 0;
+      for (let i = 0; i < board.count; i++)
+        for (const j of board.near[i]!)
+          if (j > i && depth[i] === DRY && depth[j] === DRY)
+            if (Math.abs(level[i]! - level[j]!) === 2) pairs++;
+      return pairs;
+    });
+    expect(steps).toBeGreaterThanOrEqual(5);
+  });
+
   it.each(LANDFORMS)('a river and a lake of a %s keep their size', (on) => {
     for (const kind of ['river', 'lake'] as const) {
       const share = measured(on, kind, water);
@@ -371,6 +405,16 @@ describe('over many maps, at radius 12', () => {
         share(lakes(), (d) => size(d) > 0.14),
         [0.15, 0.5],
       );
+    });
+
+    it('lie north and south of the middle, left and right of it', () => {
+      const side = (axis: 'u' | 'v') =>
+        share(
+          lakes(),
+          (d) => mean(wetHexes(d).map((i) => d.board[axis][i]!)) > 0,
+        );
+      within(side('u'), [0.25, 0.75]);
+      within(side('v'), [0.25, 0.75]);
     });
 
     it('are long as well as round', () => {
@@ -443,10 +487,44 @@ describe('over many maps, at radius 12', () => {
     ).toBeLessThanOrEqual(4.5);
   });
 
+  /*
+   * Mean height under the course less the mean height of the map, both of the
+   * ground the shape made, before the river is cut into it. A course that does
+   * not care gives 0, a weak price for height about -0.27, this one -0.57.
+   */
+  it('keeps the rivers of hills to low ground', () => {
+    const under = [8, 12, 17].flatMap((radius) =>
+      SEEDS.map((seed) => {
+        const site = siteOf('hills', 'river');
+        const ground = newDraft(site, radius, new SeededRandom(seed));
+        hills(ground);
+        const line = make(site, seed, radius).rivers[0]!;
+        return (
+          mean(line.map((i) => ground.height[i]!)) -
+          mean(Array.from(ground.height))
+        );
+      }),
+    );
+    expect(mean(under)).toBeLessThanOrEqual(-0.45);
+  });
+
   it.each(LANDFORMS)('the rivers of a %s wind', (landform) => {
     expect(
       mean(mapsOf(landform, 'river', 12).map(winding)),
     ).toBeGreaterThanOrEqual(1.2);
+  });
+
+  // A river runs from one start row to the other, or from flank to flank.
+  it.each(LANDFORMS)('rivers of a %s run either way', (landform) => {
+    const flankToFlank = ({ board, rivers }: IBattlefieldDraft) => {
+      const from = rivers[0]![0]!;
+      const to = rivers[0]!.at(-1)!;
+      return (
+        Math.abs(board.u[from]! - board.u[to]!) >
+        Math.abs(board.v[from]! - board.v[to]!)
+      );
+    };
+    within(share(mapsOf(landform, 'river', 12), flankToFlank), [0.15, 0.8]);
   });
 
   describe('dry plains', () => {
@@ -465,6 +543,42 @@ describe('over many maps, at radius 12', () => {
       within(share(plains(), field), [0.2, 0.6]);
     });
 
+    // A third of the width each: the middle third must not draw them in.
+    it('have their grove left, in the middle and right', () => {
+      const at = (d: IBattlefieldDraft) =>
+        mean(Array.from(d.grove, (i) => d.board.u[i]!));
+      within(
+        share(plains(), (d) => at(d) < -4),
+        [0.15, 0.55],
+      );
+      within(
+        share(plains(), (d) => Math.abs(at(d)) <= 4),
+        [0.15, 0.5],
+      );
+      within(
+        share(plains(), (d) => at(d) > 4),
+        [0.15, 0.55],
+      );
+    });
+
+    it('lay a dry bed below the ground beside it', () => {
+      for (const { board, bed, level } of plains().filter(hasBed)) {
+        const fall: number[] = [];
+        for (let i = 0; i < board.count; i++)
+          if (bed[i])
+            for (const j of board.near[i]!)
+              if (!bed[j]) fall.push(level[j]! - level[i]!);
+        expect(mean(fall)).toBeGreaterThanOrEqual(0.5);
+      }
+    });
+
+    it('grow no trees on rough ground', () => {
+      for (const { woods, ground } of plains())
+        expect(
+          woods.filter((w, i) => w > 0 && ground[i] === TerrainType.Rough),
+        ).toHaveLength(0);
+    });
+
     it('have a low rise on some', () => {
       const rise = (d: IBattlefieldDraft) => {
         const low = Math.min(...d.level);
@@ -479,16 +593,16 @@ describe('over many maps, at radius 12', () => {
 // changes maps on purpose updates these hashes and says why in its pull
 // request. From step 28 on it also raises GENERATOR_VERSION.
 it.each([
-  ['plain', 'none', 8, [975730982, 1796359231]],
-  ['plain', 'none', 12, [1316376833, 1727597136]],
-  ['plain', 'river', 8, [3409562758, 3087153445]],
-  ['plain', 'river', 12, [417028207, 3057626384]],
+  ['plain', 'none', 8, [62315466, 1514539351]],
+  ['plain', 'none', 12, [295694918, 2449143841]],
+  ['plain', 'river', 8, [3941841445, 2913623244]],
+  ['plain', 'river', 12, [949246245, 217575596]],
   ['plain', 'lake', 8, [4150787441, 256568520]],
   ['plain', 'lake', 12, [2997144723, 4071431084]],
   ['hills', 'none', 8, [1924803955, 2285677667]],
   ['hills', 'none', 12, [4210213524, 641381140]],
-  ['hills', 'river', 8, [511021656, 1033944377]],
-  ['hills', 'river', 12, [2828761745, 3239061621]],
+  ['hills', 'river', 8, [1124937483, 2351237999]],
+  ['hills', 'river', 12, [471774182, 390335684]],
   ['hills', 'lake', 8, [1023609868, 2889239768]],
   ['hills', 'lake', 12, [3245611060, 2509640270]],
 ] as const)(

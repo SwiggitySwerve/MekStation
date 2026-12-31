@@ -160,6 +160,9 @@ export function bearing(random: SeededRandom): Direction {
   }
 }
 
+/** The radius of a circle of `count` hexes, whose centres are one apart. */
+export const patchRadius = (count: number): number => Math.sqrt(count * 0.2757);
+
 /**
  * The price of a hex in an oval patch around a point: below 1 about inside the
  * size asked for. `stretch` is how much longer than wide it is, along `axis`.
@@ -171,8 +174,7 @@ export function oval(
   stretch: number,
   count: number,
 ): (i: number) => number {
-  // The radius of a circle of `count` hexes, whose centres are one apart.
-  const size = Math.sqrt(count * 0.2757);
+  const size = patchRadius(count);
   return (i) => {
     const x = board.u[i]! - u;
     const y = board.v[i]! - v;

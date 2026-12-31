@@ -14,7 +14,7 @@ import {
   range,
 } from './draft';
 import { bankOf, smooth } from './slopes';
-import { ford } from './water';
+import { ford, isLake } from './water';
 
 const wheelSteps = (draft: IBattlefieldDraft): StepCosts =>
   stepsOn(hexesOf(draft), draft.board.radius, 'wheeled');
@@ -37,7 +37,7 @@ const STILL_WATER = 40;
  */
 export function openingPrice(draft: IBattlefieldDraft, steps: StepCosts) {
   const { board, level, depth, site } = draft;
-  const still = site.water === 'lake' || site.water === 'frozen_lake';
+  const still = isLake(site);
   return (from: number, to: number): number => {
     if (draft.ridge?.crest.has(to)) return Infinity;
     const aside =
