@@ -22,6 +22,13 @@ const PEOPLE: Readonly<Record<string, string>> = {
   MERC: 'mercenaries',
   REB: 'rebels',
 };
+/** Realms whose name the star map's general rule would word wrongly. */
+const SAID: Readonly<Record<string, string>> = {
+  "Morgraine's Valkyrate": "Morgraine's Valkyrate",
+  'Nueva Castile': 'Nueva Castile',
+  'Clan Protectorate': 'the Clan Protectorate',
+  'All Clans': 'all Clans',
+};
 /** Nobody: a world these hold has no owner. */
 const NOBODY: readonly string[] = ['ABN', 'UND'];
 
@@ -47,7 +54,9 @@ function realmsOf(system: IStarSystem): readonly IRealm[] {
     const own = itemAt(names, index);
     // "The Protectorate" brings its article with it.
     const name =
-      PEOPLE[code] ?? (own.startsWith('The ') ? own : factionInSentence(own));
+      PEOPLE[code] ??
+      SAID[own] ??
+      (own.startsWith('The ') ? own : factionInSentence(own));
     return [{ code, name }];
   });
 }
@@ -59,7 +68,12 @@ const namesOf = (realms: readonly IRealm[]): string =>
 /** What happened to a world, as news. */
 type Change =
   | { readonly kind: 'abandoned' | 'independent' }
-  | { readonly kind: 'disputed'; readonly between: string }
+  /** `still` when more than one owner held it before, too. */
+  | {
+      readonly kind: 'disputed';
+      readonly still: boolean;
+      readonly between: string;
+    }
   | { readonly kind: 'settled'; readonly by: string }
   | { readonly kind: 'passed'; readonly from: string; readonly to: string };
 
@@ -68,13 +82,24 @@ function changeOf({ before, after }: IOwnerChange): Change {
   const then = realmsOf(before);
   const [owner] = now;
   if (!owner) return { kind: 'abandoned' };
-  if (now.length > 1) return { kind: 'disputed', between: namesOf(now) };
+  if (now.length > 1)
+    return { kind: 'disputed', still: then.length > 1, between: namesOf(now) };
   if (owner.code === 'IND') return { kind: 'independent' };
   if (!then.length) return { kind: 'settled', by: owner.name };
   // A realm that held a disputed world does not pass it to itself.
-  const from = namesOf(then.filter(({ code }) => code !== owner.code));
+  const others = then.filter(
+    ({ code, name }) => code !== owner.code && name !== owner.name,
+  );
+  const from =
+    then.length === 1 && then[0]?.code === 'IND'
+      ? 'independence'
+      : namesOf(others);
   return { kind: 'passed', from, to: owner.name };
 }
+
+/** "is disputed", "are still disputed". */
+const disputed = (still: boolean, count: number): string =>
+  `${count === 1 ? 'is' : 'are'} ${still ? 'still ' : ''}disputed`;
 
 /** What is said after the name, or names, of `count` worlds. */
 function predicate(what: Change, count: number): string {
@@ -85,7 +110,7 @@ function predicate(what: Change, count: number): string {
     case 'independent':
       return `${one ? 'becomes' : 'become'} independent`;
     case 'disputed':
-      return `${one ? 'is' : 'are'} disputed between ${what.between}`;
+      return `${disputed(what.still, count)} between ${what.between}`;
     case 'settled':
       return `${one ? 'is' : 'are'} settled by ${what.by}`;
     case 'passed':
@@ -118,22 +143,24 @@ const nearLines = (changes: readonly IOwnerChange[]): readonly string[] =>
 
 /**
  * One line for each pair of owners and each other kind of change, largest
- * first. A change of a single world gets a line only where none has more. The
+ * first; a new dispute and one that goes on are two kinds. A change of a single
+ * world gets a line only where none has more, and that line names it. The
  * worlds without a line are counted in the last.
  */
 function farLines(changes: readonly IOwnerChange[]): readonly string[] {
-  const groups = grouped(changes, (what) =>
-    what.kind === 'passed' ? predicate(what, 1) : what.kind,
-  )
+  const groups = grouped(changes, (what) => {
+    if (what.kind === 'passed') return predicate(what, 1);
+    return what.kind === 'disputed' ? disputed(what.still, 1) : what.kind;
+  })
     .map(({ what, systems }) => {
       const count = systems.length;
-      const many = count === 1 ? '1 world' : `${count} worlds`;
-      // Far worlds are not listed by who disputes or settles them.
-      const said =
-        what.kind === 'disputed' || what.kind === 'settled'
-          ? `${count === 1 ? 'is' : 'are'} ${what.kind}`
-          : predicate(what, count);
-      return { count, line: `Elsewhere, ${many} ${said}.` };
+      // Many worlds are not listed by who disputes or settles them.
+      let said = predicate(what, count);
+      if (count > 1 && what.kind === 'disputed')
+        said = disputed(what.still, count);
+      if (count > 1 && what.kind === 'settled') said = 'are settled';
+      const who = count > 1 ? `${count} worlds` : itemAt(systems, 0).name;
+      return { count, line: `Elsewhere, ${who} ${said}.` };
     })
     .sort((a, b) => b.count - a.count || a.line.localeCompare(b.line));
   const isAnyShared = groups.some(({ count }) => count > 1);

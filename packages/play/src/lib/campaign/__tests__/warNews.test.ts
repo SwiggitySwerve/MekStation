@@ -147,7 +147,7 @@ it.each([
     'Albiero is disputed between Clan Smoke Jaguar and the Draconis Combine.',
   ],
   ['3081-11-30', 'aconcagua', 'Aconcagua becomes independent.'],
-  ['3049-08-17', 'Erin', 'Erin passes from independents to Clan Jade Falcon.'],
+  ['3049-08-17', 'Erin', 'Erin passes from independence to Clan Jade Falcon.'],
 ])('words the news of %s at %s', (date, home, line) => {
   expect(news(date, company(home))[0]).toBe(line);
 });
@@ -187,7 +187,7 @@ it('counts a world 120 light-years away as near', () => {
     made(['Edge', 120, ['DC'], ['FS']], ['Past', 120.1, ['DC'], ['FS']]),
   ).toEqual([
     'Nearby, Edge passes from the DC to the FS.',
-    'Elsewhere, 1 world passes from the DC to the FS.',
+    'Elsewhere, Past passes from the DC to the FS.',
   ]);
 });
 
@@ -252,7 +252,7 @@ it('gives single worlds their lines where no change has more, five at most', () 
     ),
   );
   expect(lines).toHaveLength(6);
-  expect(lines[0]).toBe('Elsewhere, 1 world passes from the A to the FS.');
+  expect(lines[0]).toBe('Elsewhere, w0 passes from the A to the FS.');
   expect(lines[5]).toBe('And 2 more worlds change hands elsewhere.');
 });
 
@@ -260,4 +260,78 @@ it('gives a realm whose name starts with "The" no second article', () => {
   expect(news('3130-12-02', company('terra')).join(' ')).toContain(
     'from The Protectorate to the Oriente Protectorate',
   );
+});
+
+it('names a far world that is alone in its kind, with the whole sentence', () => {
+  expect(made(['Ko', 500, ['DC'], ['DC', 'FS']])).toEqual([
+    'Elsewhere, Ko is disputed between the DC and the FS.',
+  ]);
+  expect(made(['Gaul', 500, ['ABN'], ['FS']])).toEqual([
+    'Elsewhere, Gaul is settled by the FS.',
+  ]);
+});
+
+it('says that a dispute goes on, apart from a new one', () => {
+  expect(
+    made(
+      ['a', 1, ['DC', 'LA'], ['DC', 'FS']],
+      ['b', 2, ['DC'], ['DC', 'FS']],
+      ['c', 3, ['DC', 'LA'], ['DC', 'FS']],
+      ['d', 500, ['DC', 'LA'], ['DC', 'FS']],
+      ['e', 500, ['DC', 'LA'], ['LA', 'FS']],
+      ['f', 500, ['DC'], ['LA', 'FS']],
+      ['g', 500, ['LA'], ['LA', 'FS']],
+    ),
+  ).toEqual([
+    'Nearby, a and c are still disputed between the DC and the FS.',
+    'Nearby, b is disputed between the DC and the FS.',
+    'Elsewhere, 2 worlds are disputed.',
+    'Elsewhere, 2 worlds are still disputed.',
+  ]);
+});
+
+it('says independents where they were one owner among several', () => {
+  expect(made(['a', 1, ['IND', 'DC'], ['FS']])).toEqual([
+    'Nearby, a passes from independents and the DC to the FS.',
+  ]);
+});
+
+it.each([
+  ["Morgraine's Valkyrate", "Morgraine's Valkyrate"],
+  ['Nueva Castile', 'Nueva Castile'],
+  ['Clan Protectorate', 'the Clan Protectorate'],
+  ['All Clans', 'all Clans'],
+])('puts %s in a sentence as "%s"', (realm, said) => {
+  expect(made(['a', 1, ['DC'], [realm]])).toEqual([
+    `Nearby, a passes from the DC to ${said}.`,
+  ]);
+});
+
+it('does not put first the world of a finished or an unreadable contract', () => {
+  const campaign = company('galatea', 'biloela', 'syrma');
+  const [finished, inert] = Array.from(campaign.missions.values());
+  campaign.missions.set('c0', { ...finished!, status: MissionStatus.SUCCESS });
+  campaign.missions.set('c1', {
+    ...inert!,
+    lifecycleRulesVersion: 999,
+  } as never);
+  expect(news('3040-01-19', campaign)).toEqual(news('3040-01-19'));
+});
+
+it('takes the new owner out of those a world passes from', () => {
+  expect(made(['a', 1, ['DC', 'FS'], ['FS']])).toEqual([
+    'Nearby, a passes from the DC to the FS.',
+  ]);
+});
+
+it('names realms in the same order however the map lists them', () => {
+  expect(
+    made(['a', 1, ['X'], ['LA', 'DC']], ['b', 2, ['X'], ['DC', 'LA']]),
+  ).toEqual(['Nearby, a and b are disputed between the DC and the LA.']);
+});
+
+it('orders two worlds equally far away by their ids', () => {
+  expect(made(['b', 10, ['DC'], ['FS']], ['a', 10, ['DC'], ['FS']])).toEqual([
+    'Nearby, a and b pass from the DC to the FS.',
+  ]);
 });

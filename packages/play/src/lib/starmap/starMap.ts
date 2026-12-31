@@ -42,10 +42,15 @@ export interface IStarMap extends IJumpGraph, IFactionData {
    */
   systemsOn(date: Date): readonly IStarSystem[];
   /**
-   * The systems whose owners change on `date`, each side with the realm names
-   * of that year. A change dated 31 December is left out: such entries are a
-   * yearly list, not days of conquest. So is one that only takes back such an
-   * entry. Nothing after `date` is read.
+   * The systems whose owners change on `date`: `before` as of the day before,
+   * realm names included, `after` as of `date`. Left out are:
+   * - a change dated 31 December: such entries are a yearly list, not days of
+   *   conquest;
+   * - one that takes back such an entry within 366 days of it;
+   * - one after which the same codes, or realms of the same names, hold the
+   *   system, abandoned and undiscovered counting as nobody;
+   * - one that leaves the system undiscovered.
+   * Nothing after `date` is read.
    */
   ownerChangesOn(date: Date): readonly IOwnerChange[];
   /** The system with this id, retired and undiscovered ones included. */
@@ -58,6 +63,36 @@ export interface IStarMap extends IJumpGraph, IFactionData {
   planetOn(id: string, date: Date): IPlanetFacts;
   /** The best hiring hall of any planet of the system with this id. */
   hiringHallOn(id: string, date: Date): HiringHallLevel;
+}
+
+/** `day`, as a timeline writes it, in milliseconds. */
+const timeOf = (day: number): number =>
+  Date.UTC(
+    Math.floor(day / 10_000),
+    (Math.floor(day / 100) % 100) - 1,
+    day % 100,
+  );
+const DAY_MS = 86_400_000;
+/** A change back to before a yearly entry is older news no longer than this. */
+const RESTATED_WITHIN_MS = 366 * DAY_MS;
+
+/** Whether the same codes, or realms of the same names, hold both. */
+function isSameOwner(before: IStarSystem, after: IStarSystem): boolean {
+  const held = ({ factionCodes, faction }: IStarSystem) => {
+    const names = faction.split(' / ');
+    const realms = factionCodes.flatMap((code, index) =>
+      code === 'ABN' || code === 'UND'
+        ? []
+        : [{ code, name: itemAt(names, index) }],
+    );
+    // Two codes can be one realm, so each name counts once.
+    return [realms.map(({ code }) => code), realms.map(({ name }) => name)].map(
+      (list) => [...new Set(list)].sort().join(' / '),
+    );
+  };
+  const [codes, names] = held(before);
+  const [newCodes, newNames] = held(after);
+  return codes === newCodes || names === newNames;
 }
 
 const ABANDONED_COLOR = '#64748b';
@@ -213,17 +248,9 @@ function createStarMap(file: IStarMapFile): IStarMap {
       : itemAt(owners, owner);
   };
   const yearOf = (day: number): number => Math.floor(day / 10_000);
-  const systemOf = (
-    row: StarMapWorldRow,
-    day: number,
-    /** The day whose owner it shows; names and population are `day`'s. */
-    heldOn = day,
-  ): IStarSystem => {
+  const systemOf = (row: StarMapWorldRow, day: number): IStarSystem => {
     const [id, name, , x, y, , owners, , population] = row;
-    const { capitals, ...owner } = ownerIn(
-      yearOf(day),
-      valueOn(owners, heldOn),
-    );
+    const { capitals, ...owner } = ownerIn(yearOf(day), valueOn(owners, day));
     return {
       id,
       name,
@@ -272,19 +299,22 @@ function createStarMap(file: IStarMapFile): IStarMap {
     ownerChangesOn(date) {
       const day = dayOf(date);
       if (day % 10_000 === 1231) return [];
+      const dayBefore = dayOf(new Date(timeOf(day) - DAY_MS));
       return file.worlds.flatMap((row) => {
         const [, , sourceName, , , , owners] = row;
         // Days at even places, the owner from that day after each.
         const at = owners.findIndex((value, i) => i % 2 === 0 && value === day);
         const owner = owners[at + 1];
         if (at < 0 || sourceName === -1 || owner === undefined) return [];
+        const previous = owners[at - 2] ?? 0;
         const restates =
-          (owners[at - 2] ?? 0) % 10_000 === 1231 && owners[at - 3] === owner;
+          previous % 10_000 === 1231 &&
+          owners[at - 3] === owner &&
+          timeOf(day) - timeOf(previous) <= RESTATED_WITHIN_MS;
         if (restates || isUndiscovered(owner)) return [];
-        // `day - 1` need not be a date: a timeline only compares it.
-        return [
-          { before: systemOf(row, day, day - 1), after: systemOf(row, day) },
-        ];
+        const before = systemOf(row, dayBefore);
+        const after = systemOf(row, day);
+        return isSameOwner(before, after) ? [] : [{ before, after }];
       });
     },
     findSystem(id, date) {

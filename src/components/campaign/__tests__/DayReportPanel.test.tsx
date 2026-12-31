@@ -274,6 +274,30 @@ describe('war news', () => {
     expect(total).not.toContain('Nothing notable happened.');
   });
 
+  it('uses the campaign of its own day for each day', async () => {
+    const after = createReport('3059-09-30T00:00:00.000Z');
+    const atLuthien = {
+      ...after,
+      campaign: { ...after.campaign, currentSystemId: 'luthien' },
+    };
+    render(
+      <DayReportPanel reports={[war(), atLuthien]} onDismiss={jest.fn()} />,
+    );
+    await screen.findByText(NEARBY);
+    const [, second] = screen.getAllByRole('group');
+    expect(second).toHaveTextContent('Nearby, Jeronimo');
+  });
+
+  it('keeps saved news under its day and in the total', async () => {
+    const rent = 'The rental has ended.';
+    const day = { ...war(), news: [rent] };
+    render(<DayReportPanel reports={[day, quiet()]} onDismiss={jest.fn()} />);
+    await screen.findByText(NEARBY);
+    const [first] = screen.getAllByRole('group');
+    expect(within(first).getByText(rent)).toBeInTheDocument();
+    expect(screen.getAllByText(rent)).toHaveLength(2);
+  });
+
   it('says nothing about war news over quiet days', async () => {
     const next = createReport('3028-08-21T00:00:00.000Z');
     render(<DayReportPanel reports={[quiet(), next]} onDismiss={jest.fn()} />);
