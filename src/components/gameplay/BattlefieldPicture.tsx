@@ -105,13 +105,14 @@ export type SampleSwatch =
 /** The small hex beside a key entry, drawn as the map draws it. */
 export function KeySample({
   swatch,
+  clear = TERRAIN_COLORS[TerrainType.Clear],
 }: {
   swatch: SampleSwatch;
+  /** Clear ground, under the sample of a step or a start. */
+  clear?: string;
 }): React.ReactElement {
   const ground =
-    swatch.kind === 'edge' || swatch.kind === 'start'
-      ? TERRAIN_COLORS[TerrainType.Clear]
-      : swatch.color;
+    swatch.kind === 'edge' || swatch.kind === 'start' ? clear : swatch.color;
   return (
     <svg
       viewBox="-15 -13.5 30 27"

@@ -53,6 +53,23 @@ const HILLS: ISiteProfile = {
   groundCover: [{ terrain: TerrainType.Rough, share: 0.05 }],
 };
 
+/** A world without air: nothing grows, no water lies, frost-cold. */
+const CRATER_FIELD: ISiteProfile = {
+  ...TEMPERATE,
+  climate: 'airless',
+  latitude: 'polar',
+  celsius: -60,
+  landform: 'crater_field',
+  water: 'none',
+  relief: 0.35,
+  moisture: 0,
+  plants: 'none',
+  vegetation: 0,
+  groundCover: [{ terrain: TerrainType.Rough, share: 0.2 }],
+  style: 'sealed',
+  airless: true,
+};
+
 /** For each landform the waters it is offered with; the first is the usual one. */
 export const TRIAL_SITES: Partial<
   Record<Landform, Partial<Record<SiteWater, ISiteProfile>>>
@@ -76,6 +93,7 @@ export const TRIAL_SITES: Partial<
     },
   },
   valley: { river: VALLEY },
+  crater_field: { none: CRATER_FIELD },
 };
 
 /** How much of woods or of hills a player asks for. */

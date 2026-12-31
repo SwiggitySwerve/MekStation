@@ -83,7 +83,8 @@ function clearLane(draft: IBattlefieldDraft, lane: readonly number[]): void {
  * Opens two lanes on boards of radius 8 and below and three above, from the
  * north start row to the south one. A lane takes the ground that needs the
  * fewest changes, so it finds the passes and fords by itself, and keeps away
- * from the lanes before it where it can.
+ * from the lanes it laid before where it can. Lanes a shape already listed in
+ * the draft are cleared with these.
  */
 export function openLanes(draft: IBattlefieldDraft): void {
   const { board } = draft;

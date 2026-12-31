@@ -140,7 +140,12 @@ it('offers plain and hills, each dry, with a river and with a lake', () => {
   render(<Form />);
   const offered = (name: string) =>
     Array.from(field(name).querySelectorAll('option'), (o) => o.textContent);
-  expect(offered('Landform')).toEqual(['Plain', 'Hills', 'Valley']);
+  expect(offered('Landform')).toEqual([
+    'Plain',
+    'Hills',
+    'Valley',
+    'Crater Field',
+  ]);
   for (const landform of ['plain', 'hills']) {
     choose('Landform', landform);
     expect(offered('Water')).toEqual(['None', 'River', 'Lake']);

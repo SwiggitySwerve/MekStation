@@ -11,3 +11,5 @@ The same site, seed and radius give the same hexes on every machine.
 - `opening.ts` measures a battle's opening, the chosen units where they stand, and is only shown: it takes no part in choosing or refusing a map.
 - What is built lies on top of the ground. `settlement/roads.ts` lays roads, bridges and fords on a finished one and levels the roads; `settlement/site.ts` holds what the builders share.
 - `scripts/battlefield/check-maps.ts` makes many maps and checks them; a step that changes the generator runs it.
+- A site without air grows nothing and holds no open water, whatever else it says (`ground.ts`, `grows` in `draft.ts`). `previewGround.ts` only paints a map's preview.
+- `shapes/craterField.ts` cuts the large craters first; each rimmed one hands a slide to `lanes.ts`, which lowers and clears it so that wheels get in and out.

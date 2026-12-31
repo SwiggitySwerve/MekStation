@@ -44,7 +44,10 @@ export interface IBattlefieldDraft {
   readonly islands: Set<number>;
   /** Where trees are wanted before anywhere else. */
   readonly grove: Set<number>;
-  /** Ways between the start rows that were opened for wheels. */
+  /**
+   * Ways opened for wheels: those a shape asks for, as the slides of craters,
+   * then those between the start rows.
+   */
   readonly lanes: number[][];
   /** Set by the mountains only. */
   ridge?: IRidge;
