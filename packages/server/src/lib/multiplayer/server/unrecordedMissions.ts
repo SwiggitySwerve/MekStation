@@ -37,6 +37,7 @@ const COUNTED_BATTLES_SQL = `
 
 export interface IUnrecordedMission {
   readonly matchId: string;
+  readonly campaignId: string;
   readonly sessionId: string;
 }
 
@@ -55,11 +56,7 @@ export function listUnrecordedMissions(
   // A session may close even when another campaign's save is unreadable.
   const missions = matches
     .prepare(CLOSED_MISSIONS_SQL)
-    .all({ sessionId }) as readonly {
-    readonly matchId: string;
-    readonly campaignId: string;
-    readonly sessionId: string;
-  }[];
+    .all({ sessionId }) as readonly IUnrecordedMission[];
   const countedBattles = new Map<string, ReadonlySet<unknown> | null>();
   /** Null for a campaign the server cannot record on. */
   const countedOn = (campaignId: string): ReadonlySet<unknown> | null => {

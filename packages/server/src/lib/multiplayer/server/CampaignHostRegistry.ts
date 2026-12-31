@@ -733,7 +733,7 @@ export class CampaignHostRegistry {
     campaignId: string,
     hostPlayerId: string,
   ): Promise<void> => {
-    const { hasWaitingMission, settleSessionMissions } =
+    const { hasUncountedMission, settleSessionMissions } =
       await import('./coopBattleSettlement');
     const matches = await this.openedMatches(campaignId);
     const fighting = new Set(
@@ -750,7 +750,7 @@ export class CampaignHostRegistry {
         // A closed invite can still have a battle in progress or waiting.
         (meta.status !== 'completed' ||
           fighting.has(meta.matchId) ||
-          hasWaitingMission(this.matches(), meta.matchId)),
+          hasUncountedMission(this.matches(), meta.matchId)),
     );
     if (
       this.liveEntryFor(campaignId) ||

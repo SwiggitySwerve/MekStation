@@ -12,6 +12,7 @@ import type {
   IMatchMeta,
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
+import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
@@ -34,7 +35,20 @@ import type { DurableMatchStore } from './DurableMatchStore';
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
 import { saveCoopRecord, writableCoopRecord } from './coopCampaignRecord';
 import { readCoopMissionOutcome } from './coopMissionOutcome';
-import { listUnrecordedMissions } from './unrecordedMissions';
+import {
+  type IUnrecordedMission,
+  listUnrecordedMissions,
+} from './unrecordedMissions';
+
+/**
+ * A corrected result that waits on the record and replaces what was fought.
+ * One a browser sent without its log was never corrected here.
+ */
+const correctedOutcome = ({ body }: SerializedCampaign, battleId: string) =>
+  body.pendingBattleOutcomes?.find(
+    ({ matchId, unreadableLog }) =>
+      matchId === battleId && unreadableLog === undefined,
+  );
 
 /** Plan the battle on the record as it is now, and save both as one. */
 async function saveBattle(
@@ -97,13 +111,9 @@ export async function settleCoopMission(
     const record = writableCoopRecord(campaignId);
     if (!record) return false;
     if (isBattleOutcomeApplied(record.body, meta.matchId)) return true;
-    // A corrected result waits on the record and replaces what was fought. One
-    // a browser sent without its log was never corrected here.
     const outcome =
-      record.body.pendingBattleOutcomes?.find(
-        ({ matchId, unreadableLog }) =>
-          matchId === meta.matchId && unreadableLog === undefined,
-      ) ?? (await readCoopMissionOutcome(store, meta));
+      correctedOutcome(record, meta.matchId) ??
+      (await readCoopMissionOutcome(store, meta));
     if (!outcome) return false;
     const entry = await getCampaignHostRegistry().getOrCreate(sessionId);
     return entry ? await settle(entry, outcome) : false;
@@ -156,12 +166,55 @@ function waitingMissions(
     : [];
 }
 
-/** Whether the campaign still waits for a finished mission of a session. */
-export function hasWaitingMission(
+/**
+ * Whether no result can be taken from a mission: its signed record is damaged
+ * (`readEffectiveCommittedEvents` refuses it) and no corrected one waits. Only
+ * that verdict says so. A record or campaign that cannot be read now, or a
+ * journal that disagrees with the match, leaves the mission waiting.
+ */
+function hasNoUsableResult(
+  store: IMatchStore,
+  { matchId, campaignId }: IUnrecordedMission,
+): boolean {
+  try {
+    const { recheckMatchRecord } = store as Partial<
+      Pick<DurableMatchStore, 'recheckMatchRecord'>
+    >;
+    if (!recheckMatchRecord?.(matchId)) return false;
+    const record = writableCoopRecord(campaignId);
+    return record !== null && !correctedOutcome(record, matchId);
+  } catch (error) {
+    logger.error(
+      `[coopBattleSettlement] the record of ${matchId} was not read`,
+      error,
+    );
+    return false;
+  }
+}
+
+/**
+ * Whether a session has a finished mission that is not on its campaign, usable
+ * or not. Until such a session is ended, a start counts what was restored.
+ */
+export function hasUncountedMission(
   store: IMatchStore,
   sessionId: string,
 ): boolean {
   return waitingMissions(store, sessionId).length > 0;
+}
+
+/**
+ * Whether the campaign still waits for a finished mission of a session. One
+ * without a usable result keeps no session open. It stays as it is stored,
+ * uncounted, and an ended session does not settle it later.
+ */
+export function hasWaitingMission(
+  store: IMatchStore,
+  sessionId: string,
+): boolean {
+  return waitingMissions(store, sessionId).some(
+    (mission) => !hasNoUsableResult(store, mission),
+  );
 }
 
 /**
