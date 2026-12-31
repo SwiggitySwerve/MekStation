@@ -153,9 +153,11 @@ export function createBattleActions(
   /**
    * Begins loading a battle of `game`; a second start replaces the first, so
    * one battle is recorded once. `wanted` turns false once the player leaves,
-   * starts again, or closes or replaces the game.
+   * goes back, starts again, or closes or replaces the game. Nothing begins
+   * while a battle is being stored.
    */
   const beginBattle = (gameId: string) => {
+    if (get().isStoringBattle) return undefined;
     playing?.abort();
     const controller = new AbortController();
     playing = controller;
@@ -167,16 +169,35 @@ export function createBattleActions(
       set({ isLoading: false });
       return false;
     };
-    const done = (): void => {
-      if (playing === controller) playing = undefined;
+    /**
+     * Stores a battle to play or watch, then opens it. From the first write it
+     * belongs to its game: the player cannot go back, and one who left the page
+     * finds it there, not opened over what they do now.
+     */
+    const storeAndOpen = async (
+      store: () => Promise<void>,
+      open: () => void,
+      started: IQuickGameInstance,
+    ): Promise<void> => {
+      set({ isStoringBattle: true });
+      await store();
+      if (get().game?.id !== gameId) return;
+      if (!signal.aborted) open();
+      set({ game: started, isLoading: false, isStoringBattle: false });
     };
-    return { signal, wanted, done };
+    const done = (): void => {
+      if (playing !== controller) return;
+      playing = undefined;
+      set({ isLoading: false, isStoringBattle: false });
+    };
+    return { signal, wanted, storeAndOpen, done };
   };
 
   return {
     stopBattle: () => {
       if (!playing) return;
       playing.abort();
+      if (get().isStoringBattle) return;
       playing = undefined;
       set({ isLoading: false });
     },
@@ -192,7 +213,9 @@ export function createBattleActions(
         return;
       }
 
-      const { signal, wanted, done } = beginBattle(game.id);
+      const begun = beginBattle(game.id);
+      if (!begun) return;
+      const { signal, wanted, done } = begun;
 
       try {
         const battle = await loadBattle();
@@ -241,7 +264,9 @@ export function createBattleActions(
         return;
       }
 
-      const { wanted, done } = beginBattle(game.id);
+      const begun = beginBattle(game.id);
+      if (!begun) return;
+      const { wanted, storeAndOpen, done } = begun;
 
       try {
         const battle = await loadBattle();
@@ -259,23 +284,23 @@ export function createBattleActions(
         );
         const session = interactiveSession.getSession();
 
-        await battle.persistInteractiveLaunchRecoveryLog(
-          session,
-          undefined,
-          undefined,
-          true,
-        );
-        if (!wanted()) return;
-        battle.useGameplayStore
-          .getState()
-          .setSpectatorMode(interactiveSession, {
-            enabled: true,
-            playing: true,
-            speed: 1,
-          });
-
-        set({
-          game: {
+        await storeAndOpen(
+          () =>
+            battle.persistInteractiveLaunchRecoveryLog(
+              session,
+              undefined,
+              undefined,
+              true,
+            ),
+          () =>
+            battle.useGameplayStore
+              .getState()
+              .setSpectatorMode(interactiveSession, {
+                enabled: true,
+                playing: true,
+                speed: 1,
+              }),
+          {
             ...setup.game,
             status: GameStatus.Active,
             step: QuickGameStep.Playing,
@@ -284,8 +309,7 @@ export function createBattleActions(
               mode: 'spectator',
             },
           },
-          isLoading: false,
-        });
+        );
       } catch (error) {
         if (!wanted()) return;
         set({
@@ -311,7 +335,9 @@ export function createBattleActions(
         return;
       }
 
-      const { wanted, done } = beginBattle(game.id);
+      const begun = beginBattle(game.id);
+      if (!begun) return;
+      const { wanted, storeAndOpen, done } = begun;
 
       try {
         const battle = await loadBattle();
@@ -330,14 +356,13 @@ export function createBattleActions(
         );
         const session = interactiveSession.getSession();
 
-        await battle.persistInteractiveLaunchRecoveryLog(session);
-        if (!wanted()) return;
-        battle.useGameplayStore
-          .getState()
-          .setInteractiveSession(interactiveSession);
-
-        set({
-          game: {
+        await storeAndOpen(
+          () => battle.persistInteractiveLaunchRecoveryLog(session),
+          () =>
+            battle.useGameplayStore
+              .getState()
+              .setInteractiveSession(interactiveSession),
+          {
             ...setup.game,
             status: GameStatus.Active,
             step: QuickGameStep.Playing,
@@ -347,8 +372,7 @@ export function createBattleActions(
               mode: 'interactive',
             },
           },
-          isLoading: false,
-        });
+        );
       } catch (error) {
         if (!wanted()) return;
         set({

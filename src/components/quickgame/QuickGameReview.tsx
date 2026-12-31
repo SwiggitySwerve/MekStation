@@ -165,6 +165,9 @@ export function QuickGameReview(): React.ReactElement {
     (state) => state.startInteractiveSkirmish,
   );
   const isLoading = useQuickGameSelector((state) => state.isLoading);
+  const isStoringBattle = useQuickGameSelector(
+    (state) => state.isStoringBattle,
+  );
 
   const handleAutoResolve = () => {
     if (startGame()) {
@@ -320,7 +323,11 @@ export function QuickGameReview(): React.ReactElement {
 
       {/* Navigation */}
       <div className="flex flex-wrap justify-between gap-3">
-        <Button variant="secondary" onClick={previousStep}>
+        <Button
+          variant="secondary"
+          onClick={previousStep}
+          disabled={isStoringBattle}
+        >
           Back to Configuration
         </Button>
         <div className="flex flex-wrap gap-3">

@@ -1,0 +1,165 @@
+/** Back while a battle starts gives it up, until it is being stored. */
+import '@testing-library/jest-dom';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+
+import { atlasQuickGameUnit } from '@/stores/__tests__/quickGameUnit.test-helpers';
+import { useQuickGameStore } from '@/stores/useQuickGameStore';
+import { GameStatus } from '@/types/gameplay';
+import { createQuickGameInstance, QuickGameStep } from '@/types/quickgame';
+
+import { QuickGameReview } from '../QuickGameReview';
+
+interface IPending {
+  resolve: () => void;
+  reject: (error: Error) => void;
+}
+const mockPrepared: IPending[] = [];
+const mockStored: IPending[] = [];
+const mockOpened = jest.fn();
+const mockWait = (list: IPending[]) =>
+  new Promise<void>((resolve, reject) => {
+    list.push({ resolve, reject });
+  });
+
+jest.mock('@/stores/useQuickGameStore.battle', () => ({
+  prepareQuickGameBattle: async (game: unknown) => {
+    await mockWait(mockPrepared);
+    return { game };
+  },
+  createEngineForQuickGame: () => ({
+    engine: {
+      createInteractiveSession: () => ({ getSession: () => ({ id: 'match' }) }),
+    },
+    gameUnits: [],
+  }),
+  persistInteractiveLaunchRecoveryLog: () => mockWait(mockStored),
+  useGameplayStore: {
+    getState: () => ({
+      setInteractiveSession: () => mockOpened('interactive'),
+      setSpectatorMode: () => mockOpened('spectator'),
+    }),
+  },
+}));
+
+const store = () => useQuickGameStore.getState();
+const settle = () =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+const back = () =>
+  screen.getByRole('button', { name: 'Back to Configuration' });
+
+beforeEach(async () => {
+  mockPrepared.length = 0;
+  mockStored.length = 0;
+  mockOpened.mockClear();
+  store().startNewGame();
+  store().addUnit(atlasQuickGameUnit());
+  store().generateScenario();
+  await act(async () => {
+    while (store().isLoading)
+      await new Promise((resolve) => setTimeout(resolve, 5));
+  });
+  useQuickGameStore.setState({
+    game: { ...store().game!, step: QuickGameStep.Review },
+  });
+  render(<QuickGameReview />);
+});
+
+describe.each([
+  ['interactive-skirmish-btn', 'interactive'],
+  ['watch-ai-battle-btn', 'spectator'],
+] as const)('%s', (button, mode) => {
+  const start = async () => {
+    fireEvent.click(screen.getByTestId(button));
+    await settle();
+  };
+  const finishLoading = async () => {
+    mockPrepared.at(-1)!.resolve();
+    await settle();
+  };
+  const linked = {
+    status: GameStatus.Active,
+    step: QuickGameStep.Playing,
+    activeTacticalSession: { id: 'match', mode },
+  };
+
+  it('is given up by Back before anything is stored, and keeps later edits', async () => {
+    await start();
+    fireEvent.click(back());
+    expect(store()).toMatchObject({ isLoading: false, error: null });
+    act(() => store().setScenarioConfig({ aiTier: 'Elite' }));
+    const edited = store().game;
+
+    await finishLoading();
+    expect(mockStored).toHaveLength(0);
+    expect(mockOpened).not.toHaveBeenCalled();
+    expect(store().game).toBe(edited);
+    expect(edited).toMatchObject({ step: QuickGameStep.ConfigureScenario });
+  });
+
+  it('cannot be left by Back once it is being stored, and then opens', async () => {
+    await start();
+    expect(back()).toBeEnabled();
+    await finishLoading();
+    expect(back()).toBeDisabled();
+    act(() => store().previousStep());
+    expect(store().game!.step).toBe(QuickGameStep.Review);
+
+    mockStored[0]!.resolve();
+    await settle();
+    expect(mockOpened.mock.calls).toEqual([[mode]]);
+    expect(store()).toMatchObject({
+      game: linked,
+      isLoading: false,
+      isStoringBattle: false,
+    });
+  });
+
+  it('stays with its game, unopened, when the page is left while it is stored', async () => {
+    await start();
+    await finishLoading();
+    act(() => store().stopBattle());
+    // Back on the page before it is stored: still no second start.
+    expect(store().isLoading).toBe(true);
+    act(() => void store().startInteractiveSkirmish());
+    await settle();
+    expect(mockPrepared).toHaveLength(1);
+
+    mockStored[0]!.resolve();
+    await settle();
+    expect(mockOpened).not.toHaveBeenCalled();
+    expect(store()).toMatchObject({
+      game: linked,
+      isLoading: false,
+      isStoringBattle: false,
+    });
+  });
+
+  it('gives the setup back when it cannot be stored, for another try', async () => {
+    const { game } = store();
+    await start();
+    await finishLoading();
+    mockStored[0]!.reject(new Error('no room'));
+    await settle();
+    expect(store()).toMatchObject({ error: 'no room', isLoading: false });
+    expect(store().game).toBe(game);
+    expect(back()).toBeEnabled();
+
+    await start();
+    await finishLoading();
+    mockStored[1]!.resolve();
+    await settle();
+    expect(store().game).toMatchObject(linked);
+  });
+
+  it('leaves a game that replaced it alone', async () => {
+    await start();
+    await finishLoading();
+    const other = createQuickGameInstance();
+    act(() => useQuickGameStore.setState({ game: other }));
+    mockStored[0]!.resolve();
+    await settle();
+    expect(mockOpened).not.toHaveBeenCalled();
+    expect(store().game).toBe(other);
+    expect(store()).toMatchObject({ isLoading: false, isStoringBattle: false });
+  });
+});
