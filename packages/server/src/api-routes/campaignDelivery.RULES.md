@@ -12,9 +12,11 @@ The host may end a room when the campaign record or history is confirmed
 damaged. This includes a successful read that finds no history at all
 for a campaign that had a journal. A failed read keeps the room open.
 Repair uses the last readable save to make a new campaign. It
-leaves the damaged one and its battles intact. A damaged signed battle
-record without a corrected outcome also permits End. If restored before
-End, the result counts as usual. An ended room never settles it later.
+leaves the damaged one and its battles intact. A damaged signed record or
+an unreadable battle event or header also permits End unless a corrected
+outcome is waiting. A restart must still count that correction even when
+the ending is unreadable. If the record is restored before End, the result
+counts as usual. An ended room never settles it later.
 
 After a failed attachment, ask the server to close the room only if it is
 unused. The server checks connections, pending joins, guests, battles and

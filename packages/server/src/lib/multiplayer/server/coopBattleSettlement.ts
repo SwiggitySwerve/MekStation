@@ -8,6 +8,8 @@
  * as processed is not touched again, and the save that counts it brings its
  * salvage to the campaign log (`countedBattles`).
  */
+import type Database from 'better-sqlite3';
+
 import type {
   IMatchMeta,
   IMatchStore,
@@ -37,6 +39,7 @@ import { getCampaignHostRegistry } from './CampaignHostRegistry';
 import { saveCoopRecord, writableCoopRecord } from './coopCampaignRecord';
 import { readCoopMissionOutcome } from './coopMissionOutcome';
 import {
+  hasUnreadableMissionRecord,
   type IUnrecordedMission,
   listUnrecordedMissions,
 } from './unrecordedMissions';
@@ -150,14 +153,16 @@ export async function settleSessionMissions(
   }
 }
 
+/** The match database. Only the durable store has one. */
+const matchDatabase = (store: IMatchStore): Database.Database | undefined =>
+  (store as Partial<Pick<DurableMatchStore, 'getDatabase'>>).getDatabase?.();
+
 /** The missions campaigns wait for. Only the durable store keeps any. */
 function waitingMissions(
   store: IMatchStore,
   sessionId?: string,
 ): ReturnType<typeof listUnrecordedMissions> {
-  const matches = (
-    store as Partial<Pick<DurableMatchStore, 'getDatabase'>>
-  ).getDatabase?.();
+  const matches = matchDatabase(store);
   return matches && getSQLiteService().isInitialized()
     ? listUnrecordedMissions(
         matches,
@@ -169,7 +174,7 @@ function waitingMissions(
 
 /**
  * A host must be able to end the session before repairing a damaged campaign.
- * A damaged signed battle record also leaves nothing to count unless a
+ * A damaged or unreadable battle record also leaves nothing to count unless a
  * corrected result waits. Keep the session for a newer save, a temporary
  * read failure or a journal that disagrees with the match.
  */
@@ -183,7 +188,12 @@ function hasNoUsableResult(
     const { recheckMatchRecord } = store as Partial<
       Pick<DurableMatchStore, 'recheckMatchRecord'>
     >;
-    if (!recheckMatchRecord?.(matchId)) return false;
+    const matches = matchDatabase(store);
+    if (
+      !(matches && hasUnreadableMissionRecord(matches, matchId)) &&
+      !recheckMatchRecord?.(matchId)
+    )
+      return false;
     const record = writableCoopRecord(campaignId);
     return record !== null && !correctedOutcome(record, matchId);
   } catch (error) {
