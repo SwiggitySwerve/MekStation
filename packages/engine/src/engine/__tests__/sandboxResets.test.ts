@@ -7,13 +7,21 @@ import type { IUnitGameState } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
-import { offeredHits } from '@/utils/gameplay/gmEquipmentCorrection';
+import {
+  gmEquipmentCorrection,
+  offeredHits,
+} from '@/utils/gameplay/gmEquipmentCorrection';
 
 import type { InteractiveSession } from '../InteractiveSession';
 
 import { lostUnit, putBack } from '../sandboxResets';
 import { catalogBattle, changeUnit } from './catalogBattle';
 import { recordHit } from './recordHit';
+
+jest.mock('@/utils/gameplay/gmEquipmentCorrection', () => {
+  const real = jest.requireActual('@/utils/gameplay/gmEquipmentCorrection');
+  return { ...real, offeredHits: jest.fn(real.offeredHits) };
+});
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 
@@ -217,4 +225,115 @@ describe('a lost unit', () => {
         .filter((e) => e.type === GameEventType.GmCorrectionApplied),
     ).toEqual([]);
   });
+});
+
+it('refills every bin, not only the first', () => {
+  const { session, built } = hurtAtlas();
+  const bins = Object.keys(target(session).ammoState ?? {});
+  expect(bins.length).toBeGreaterThan(1);
+  for (const binId of bins)
+    session.applyGmCorrection({
+      family: 'ammo',
+      unitId: 'target',
+      binId,
+      remainingRounds: 1,
+    });
+  putBack(session, { ...NONE, ammo: true });
+  expect(read(target(session)).ammo).toEqual(read(built).ammo);
+});
+
+it.each([0, 2])(
+  'reads the list of hits once, with %i hits to take back',
+  (n) => {
+    const { session } = hurtAtlas();
+    if (n) {
+      recordHit(session, 'right_arm', 5);
+      recordHit(session, 'right_arm', 4);
+    }
+    jest.mocked(offeredHits).mockClear();
+    putBack(session, ALL);
+    expect(offeredHits).toHaveBeenCalledTimes(1);
+  },
+);
+
+/** Every unit's hits, asked about one unit at a time, as before. */
+function takeEveryHitBack(battle: InteractiveSession) {
+  for (const unitId of Object.keys(battle.getSession().currentState.units)) {
+    const one = () =>
+      offeredHits(battle.getSession()).some((hit) => {
+        if (hit.unitId !== unitId) return false;
+        const worked = gmEquipmentCorrection(
+          battle.getSession(),
+          hit.hitSequence,
+        );
+        if (
+          !('correction' in worked) ||
+          battle.getGmCorrectionRefusal(worked.correction)
+        )
+          return false;
+        battle.applyGmCorrection(worked.correction);
+        return true;
+      });
+    while (one());
+  }
+}
+
+it.each([
+  [['left_arm'], [5]],
+  [
+    ['right_arm', 'left_arm'],
+    [5, 4],
+  ],
+  [
+    ['center_torso', 'left_leg', 'right_torso'],
+    [3, 2, 1],
+  ],
+  // Two gyro hits: the earlier one is free only after the later one.
+  [
+    ['center_torso', 'center_torso'],
+    [3, 4],
+  ],
+])('takes back the same hits in the same order (%s)', (places, slots) => {
+  const corrections = (undo: (battle: InteractiveSession) => void) => {
+    const { session } = catalogBattle(ATLAS, 3);
+    places.forEach((place, i) => recordHit(session, place, slots[i]!));
+    const before = session.getSession().events.length;
+    undo(session);
+    return session
+      .getSession()
+      .events.slice(before)
+      .map(({ type, payload }) => ({ type, payload }));
+  };
+  const hits = corrections(takeEveryHitBack);
+  expect(hits.length).toBeGreaterThan(0);
+  const all = corrections((battle) => putBack(battle, ALL));
+  expect(all.slice(all.length - hits.length)).toEqual(hits);
+});
+
+it('restores a burning unit and leaves it burning', () => {
+  const { session, built } = hurtAtlas();
+  changeUnit(session, 'target', () => ({ infernoBurning: true }));
+  putBack(session, ALL);
+  expect(read(target(session))).toEqual(read(built));
+  expect(target(session).infernoBurning).toBe(true);
+});
+
+it('neither restores nor counts a unit that is carried aboard another', () => {
+  const { session } = hurtAtlas();
+  const carried = {
+    carrierId: 'target',
+    room: 0,
+    space: 1,
+    unit: { ...target(session), id: 'rider' },
+  };
+  const held = session as unknown as { session: { currentState: object } };
+  held.session.currentState = {
+    ...held.session.currentState,
+    passengers: { rider: carried },
+  };
+  // Stamps the edited state, so that it is not folded from the log again.
+  changeUnit(session, 'target', () => ({}));
+  expect(lostUnit(session.getSession(), new Set())).toBeUndefined();
+  putBack(session, ALL);
+  expect(session.getSession().currentState.passengers?.rider).toEqual(carried);
 });
