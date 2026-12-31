@@ -25,8 +25,6 @@ interface IAdoptionProblem {
 const PLACE = 'mt-3 -mr-4';
 /** The icon stands on the title's line. */
 const TITLED_PLACE = `${PLACE} [&>svg]:mt-0.5 [&>svg]:self-start`;
-/** Only the icon of a warning is amber, so the button is the one yellow area. */
-const QUIET_FRAME = '!border-edge-box !bg-surface-raised/50';
 /** Open takes the place of Save: a line of its own on a phone, else beside the text. */
 const BUTTON_PLACE = 'min-w-32 max-md:w-full';
 const RISK = "Clearing this browser's data would delete this copy.";
@@ -232,7 +230,8 @@ export function CampaignAdoptionNotice({
   return (
     <Notice
       tone={tone}
-      className={`${TITLED_PLACE} ${tone === 'warning' ? QUIET_FRAME : ''}`}
+      className={TITLED_PLACE}
+      quietWarning
       data-testid={`campaign-legacy-${id}`}
       action={
         // Keep a second press off the card even while the button is disabled.
