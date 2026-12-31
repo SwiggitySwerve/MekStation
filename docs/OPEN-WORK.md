@@ -234,6 +234,7 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 
 Waiting until the generated battlefields and the sandbox are built.
 
+- **Ice on start rows.** A frozen lake still lies on a start row on about a quarter of radius-12 maps and most radius-17 maps (seeds 1 to 400): `lake.ts` lets a lake take a third of a start row, and further tries do not avoid it. A frozen valley river does on about 1 map in 7 at radius 12 and half at radius 17. _Where:_ `shoreRules` in `lake.ts`, `shapes/valley.ts` in `packages/engine/src/utils/gameplay/battlefield/`.
 - **Other planets of a system.**
 - **Garrisons.**
 - **Lava.**

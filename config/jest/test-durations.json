@@ -1,4 +1,7 @@
 {
+  "packages/play/src/lib/starmap/__tests__/starMapSites.test.ts": 35000,
+  "packages/engine/src/utils/gameplay/battlefield/__tests__/climateSites.test.ts": 30000,
+  "packages/engine/src/utils/gameplay/battlefield/__tests__/climate.test.ts": 13000,
   "src/__tests__/integration/oldHostedMatchPlayed.pairs.integration.test.tsx": 60000,
   "src/__tests__/integration/oldHostedMatchPlayed.fog.integration.test.tsx": 30000,
   "src/__tests__/integration/oldHostedMatchPlayed.team.integration.test.tsx": 30000,

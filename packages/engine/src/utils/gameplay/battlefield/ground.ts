@@ -3,7 +3,12 @@
  * levels and cover.
  */
 import type { SeededRandom } from '@/simulation/core/SeededRandom';
-import type { ISiteProfile, Landform } from '@/types/battlefield/SiteProfile';
+import type {
+  ISiteProfile,
+  Landform,
+  Settlement,
+  SiteWater,
+} from '@/types/battlefield/SiteProfile';
 
 import { cover } from './cover';
 import { type IBattlefieldDraft, newDraft } from './draft';
@@ -14,16 +19,42 @@ import { valley } from './shapes/valley';
 import { settle } from './slopes';
 import { isLake, isRiver, rivers } from './water';
 
-/** The landforms that can be made. */
+/** The shape of each landform that can be made. */
 const SHAPES: Partial<Record<Landform, (draft: IBattlefieldDraft) => void>> = {
   plain,
   hills,
   valley,
 };
 
-/** Whether there is a shape for a landform, so that a map of it can be made. */
-export const canMake = (landform: Landform): boolean =>
-  SHAPES[landform] !== undefined;
+/** The waters the plain and the hills are made with. */
+const OPEN_GROUND: readonly SiteWater[] = [
+  'none',
+  'dry_bed',
+  'lake',
+  'river',
+  'frozen_lake',
+  'frozen_river',
+];
+/** For each landform that can be made, the waters it can be made with. */
+const PAIRS: Partial<Record<Landform, readonly SiteWater[]>> = {
+  plain: OPEN_GROUND,
+  hills: OPEN_GROUND,
+  valley: ['river', 'dry_bed', 'frozen_river'],
+};
+
+/**
+ * Whether a map can be made of a landform, and of it with a water and a
+ * settlement where they are named. No settlement is built yet.
+ */
+export const canMake = (
+  landform: Landform,
+  water?: SiteWater,
+  settlement: Settlement = 'none',
+): boolean =>
+  settlement === 'none' &&
+  (water === undefined
+    ? PAIRS[landform] !== undefined
+    : (PAIRS[landform]?.includes(water) ?? false));
 
 /**
  * The ground of a site on a board of this radius. The same site, radius and

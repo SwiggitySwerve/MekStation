@@ -20,7 +20,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 import { GENERATOR_VERSION } from './generate';
-import { TRIAL_SITES } from './trialSites';
+import { canMake } from './ground';
 
 const share = z.number().min(0).max(1);
 
@@ -32,6 +32,7 @@ const COVER_TERRAIN = [
   TerrainType.Mud,
   TerrainType.Snow,
   TerrainType.Swamp,
+  TerrainType.Ice,
 ] as const;
 
 const siteValues = {
@@ -111,18 +112,17 @@ const SETTLEMENT_WORDS: Record<Settlement, string> = {
 };
 
 /**
- * Why a site cannot be made, or nothing: its landform with its water, and its
- * settlement, must be a pair that `TRIAL_SITES` offers.
+ * Why a site cannot be made, or nothing: `canMake` says which landform, water
+ * and settlement go together.
  */
 export function siteRefusal({
   landform,
   water,
   settlement,
 }: ISiteProfile): string | undefined {
-  const offered = TRIAL_SITES[landform]?.[water];
-  const asked = !offered
+  const asked = !canMake(landform, water)
     ? `${LANDFORM_WORDS[landform]} ${WATER_WORDS[water]}`
-    : settlement !== offered.settlement
+    : !canMake(landform, water, settlement)
       ? SETTLEMENT_WORDS[settlement]
       : undefined;
   return asked && `This map code asks for ${asked}, which cannot be made yet.`;

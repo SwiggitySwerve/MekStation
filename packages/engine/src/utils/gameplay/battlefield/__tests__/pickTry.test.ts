@@ -23,6 +23,26 @@ function made(...kinds: readonly string[]) {
 }
 
 describe('pickTry', () => {
+  it('takes clear start rows over even ground, and keeps the best', () => {
+    const kinds: readonly Pick<ITry, 'iced' | 'uneven'>[] = [
+      { iced: true, uneven: false },
+      { iced: false, uneven: true },
+      { iced: true, uneven: false },
+      { iced: false, uneven: true },
+    ];
+    const tries = Array.from(
+      { length: 8 },
+      (_, k): ITry => ({
+        ...kinds[Math.min(k, 3)]!,
+        draft: DRAFT,
+        faults: () => [],
+      }),
+    );
+    const picked = pickTry((k) => tries[k]!);
+    expect(picked.found).toBe(tries[1]);
+    expect(picked.tries).toBe(8);
+  });
+
   it('takes an even try without a fault over an earlier uneven one', () => {
     const { makeTry, tries } = made('uneven', 'bad', 'ok');
     const picked = pickTry(makeTry);
