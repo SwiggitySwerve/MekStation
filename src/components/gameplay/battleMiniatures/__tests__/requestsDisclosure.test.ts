@@ -2,6 +2,7 @@
  * A stored weapon-mount choice never discloses more than Automatic: it can
  * only change which print draws for a request whose rows Automatic could
  * already use, and never applies to a custom design.
+ * @spec docs/miniature-weapon-mounts.md
  */
 
 import type { IGameUnit } from '@/types/gameplay';
@@ -14,6 +15,7 @@ import {
   TokenUnitType,
   type IMechToken,
 } from '@/types/gameplay';
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { itWithModels } from '../../miniatureAssets/__tests__/modelFiles.test-support';
 import { loadModel } from '../../miniatureAssets/load';
@@ -278,20 +280,57 @@ describe('disclosed section loss gating', () => {
     ]);
   });
 
-  it('omits nothing for non-biped tokens (quad or LAM) even with destroyedLocations', () => {
-    const damaged: IBattleRoster = {
+  it('withholds construction facts and damage for a solo opponent', () => {
+    const [model] = displayModels([{ ...enemy, isQuad: true }], {
       ...board,
-      destroyedLocations: { own: ['left_arm', 'left_leg'] },
+      units: [{ ...unit(enemy), isQuad: true, conversionMode: 'mek' }],
+      solo: { playerIds: new Set(['own']), tonnageByUnit: new Map() },
+      destroyedLocations: { enemy: ['left_arm'] },
+    });
+    expect(model.request.configuration).toBe(MechConfiguration.QUAD);
+    expect(model.request.weapons).toBeUndefined();
+    expect(model.omitted).toEqual([]);
+    expect(model.key).not.toContain('conversionMode');
+    const [tripod] = displayModels([enemy], {
+      ...board,
+      units: [{ ...unit(enemy), isTripod: true }],
+      solo: { playerIds: new Set(['own']), tonnageByUnit: new Map() },
+      destroyedLocations: { enemy: ['center_leg'] },
+    });
+    expect(tripod.request.configuration).toBeUndefined();
+    expect(tripod.omitted).toEqual([]);
+  });
+
+  it('uses the disclosed layout when a token omits its quad flag and refuses a contradiction', () => {
+    const roster = {
+      ...board,
+      units: [{ ...unit(own), isQuad: true, conversionMode: 0 }],
     };
-    for (const token of [
-      { ...own, isQuad: true },
-      { ...own, isLAM: true },
-    ]) {
-      const [model] = displayModels([token], damaged);
-      expect(model).toBeDefined();
-      expect(model!.request.sectionLoss).toBeUndefined();
-      expect(model!.omitted).toEqual([]);
-    }
+    const [quadVee] = displayModels([own], roster);
+    expect(quadVee.request.configuration).toBe(MechConfiguration.QUADVEE);
+    expect(quadVee.request).not.toHaveProperty('conversionMode');
+    expect(displayModels([{ ...own, isQuad: false }], roster)).toEqual([]);
+  });
+
+  it('rejects conflicting layouts and retains arm loss on a walking LAM', () => {
+    const token = { ...own, isLAM: true };
+    expect(displayModels([{ ...token, isQuad: true }], board)).toEqual([]);
+    expect(
+      displayModels([token], {
+        ...board,
+        units: [{ ...unit(own), isTripod: true }],
+      }),
+    ).toEqual([]);
+    const [model] = displayModels([token], {
+      ...board,
+      destroyedLocations: { own: ['left_arm'] },
+    });
+    expect(model.request.configuration).toBe(MechConfiguration.LAM);
+    expect(model.omitted).toEqual([
+      SectionId.LEFT_UPPER_ARM,
+      SectionId.LEFT_FOREARM,
+      SectionId.LEFT_HAND,
+    ]);
   });
 
   it('omits nothing when only center_torso is destroyed (wreck handling applies)', () => {
