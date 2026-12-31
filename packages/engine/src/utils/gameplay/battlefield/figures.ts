@@ -17,7 +17,7 @@ import {
   crossingGround,
   type ICrossingGround,
   isClosed,
-  separateRoutes,
+  routesAcross,
   spread,
 } from './crossing';
 
@@ -190,16 +190,7 @@ export function battlefieldFigures(
       north: perMove((move) => moves[move].room.north),
       south: perMove((move) => moves[move].room.south),
     },
-    routes: perMove((move) => {
-      const { steps, starts } = moves[move];
-      return separateRoutes(
-        board,
-        steps,
-        starts.north,
-        starts.south,
-        ROUTES_COUNTED,
-      );
-    }),
+    routes: perMove((move) => routesAcross(board, moves[move], ROUTES_COUNTED)),
     ...crossings(ground),
     ...sideDifferences(ground),
     ...sight(ground),

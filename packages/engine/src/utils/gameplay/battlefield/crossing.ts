@@ -9,17 +9,20 @@ import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 
 import { GROUND_MOVES } from '@/types/battlefield/Battlefield';
 import { Facing, GameSide } from '@/types/gameplay';
-import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
+import { type IHexTerrain } from '@/types/gameplay/TerrainTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { rowWithin, startRowOf } from '@/utils/gameplay/deployRows';
 import { createInitialUnitState } from '@/utils/gameplay/gameState/initialization';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { maximumBuildingHeight } from '@/utils/gameplay/lineOfSight.terrain';
 import { getMovementStepCostBreakdown } from '@/utils/gameplay/movement/calculations';
+import { strainsIce } from '@/utils/gameplay/movement/iceStep';
 import { OpenNodeHeap } from '@/utils/gameplay/movement/pathfinding';
+import { waterDepthFromFeatures } from '@/utils/gameplay/movement/terrainFeatureQueries';
 import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 import { startNeeds } from '@/utils/gameplay/startHexes';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
+import { isHeldAboveWater } from '@/utils/gameplay/waterDepth';
 
 import { type IBattlefieldBoard, boardOf, coordOf } from './board';
 
@@ -51,7 +54,8 @@ export interface IMoveGround {
   readonly starts: ISides<readonly number[]>;
   /**
    * How many it may start in, on the row and up to two rows behind it. It may
-   * start where the engine allows and the hex is not closed to it.
+   * start where the engine allows, the hex is not closed to it and a way leads
+   * from it to the other side's start row.
    */
   readonly room: ISides<number>;
 }
@@ -68,20 +72,20 @@ export interface ICrossingGround {
 }
 
 /**
- * A hex no route goes into: a building; for walkers water too deep to wade that
- * neither ice nor a bridge covers; for vehicles ice over water without a
- * bridge, since a vehicle that breaks it is lost.
+ * A hex no route of this way of moving goes into: a building; for walkers water
+ * too deep to wade that nothing holds them above; for tracks and wheels ice they
+ * would strain, since a vehicle that breaks it is lost. Hovercraft stay afloat.
  */
 export function isClosed(
   features: readonly ITerrainFeature[],
   move: GroundMove,
 ): boolean {
   if (maximumBuildingHeight(features) > 0) return true;
-  if (features.some(({ type }) => type === TerrainType.Bridge)) return false;
-  const water = features.find(({ type }) => type === TerrainType.Water);
-  const iced = features.some(({ type }) => type === TerrainType.Ice);
-  const depth = water?.level ?? 0;
-  return move === 'walk' ? depth > 1 && !iced : depth >= 1 && iced;
+  if (move === 'walk')
+    return (
+      (waterDepthFromFeatures(features) ?? 0) > 1 && !isHeldAboveWater(features)
+    );
+  return move !== 'hover' && strainsIce('forward', features, undefined, move);
 }
 
 /** A unit that stands for all that move this way. */
@@ -150,21 +154,30 @@ export function crossingGround(
   };
   const band = { north: bandOf(rows.north, -1), south: bandOf(rows.south, 1) };
 
+  const rowHexes = (side: 'north' | 'south') =>
+    band[side].filter(({ back }) => back === 0).map(({ i }) => i);
+
   const moveGround = (move: GroundMove): IMoveGround => {
+    const steps = stepCosts(board, grid, features, move);
     const { allows } = startNeeds(grid, probeOf(move), state);
     const of = (side: 'north' | 'south') => {
       const open = band[side].filter(
         ({ i }) => !isClosed(features[i]!, move) && allows(coordOf(board, i)),
       );
+      const onward = reaching(
+        board,
+        steps,
+        rowHexes(side === 'north' ? 'south' : 'north'),
+      );
       return {
         starts: open.filter(({ back }) => back === 0).map(({ i }) => i),
-        room: open.length,
+        room: open.filter(({ i }) => onward[i]).length,
       };
     };
     const north = of('north');
     const south = of('south');
     return {
-      steps: stepCosts(board, grid, features, move),
+      steps,
       starts: { north: north.starts, south: south.starts },
       room: { north: north.room, south: south.room },
     };
@@ -180,6 +193,27 @@ export function crossingGround(
       GROUND_MOVES.map((move) => [move, moveGround(move)]),
     ) as Record<GroundMove, IMoveGround>,
   };
+}
+
+/** 1 for each hex a way leads from to one of `to`, those included. */
+function reaching(
+  board: IBattlefieldBoard,
+  steps: StepCosts,
+  to: readonly number[],
+): Uint8Array {
+  const found = new Uint8Array(board.count);
+  for (const i of to) found[i] = 1;
+  const queue = [...to];
+  for (const at of queue)
+    for (let k = 0; k < 6; k++) {
+      const before = board.beside[at * 6 + k]!;
+      // The step back to `at` is the neighbour's in the opposite direction.
+      if (before < 0 || found[before] || !steps[before * 6 + ((k + 3) % 6)])
+        continue;
+      found[before] = 1;
+      queue.push(before);
+    }
+  return found;
 }
 
 /** Movement points from the nearest of `from` to each hex; Infinity if none. */
@@ -208,6 +242,19 @@ export function spread(
     }
   }
   return paid;
+}
+
+/**
+ * Separate ways across that work from either side: the smaller of the counts
+ * from north to south and from south to north, up to `most`.
+ */
+export function routesAcross(
+  board: IBattlefieldBoard,
+  { steps, starts }: IMoveGround,
+  most: number,
+): number {
+  const there = separateRoutes(board, steps, starts.north, starts.south, most);
+  return separateRoutes(board, steps, starts.south, starts.north, there);
 }
 
 /** The flow into a route's first hex, and out of its last. */

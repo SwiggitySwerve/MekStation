@@ -11,7 +11,7 @@ import { importedBoardError } from '@/utils/gameplay/importedBoard';
 
 import { asImportedBoard } from './asBoard';
 import { boardOf } from './board';
-import { crossingGround, separateRoutes, type StartRows } from './crossing';
+import { crossingGround, routesAcross, type StartRows } from './crossing';
 import { parts } from './draft';
 
 /**
@@ -94,9 +94,8 @@ export function guaranteeFaults(
     }
 
   for (const move of GROUND_MOVES) {
-    const { steps, starts } = moves[move];
     const most = routes[move];
-    const ways = separateRoutes(board, steps, starts.north, starts.south, most);
+    const ways = routesAcross(board, moves[move], most);
     if (ways < most)
       fault(
         ROUTE_GUARANTEE[move],

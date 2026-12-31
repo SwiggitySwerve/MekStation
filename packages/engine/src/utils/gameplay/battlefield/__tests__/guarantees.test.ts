@@ -15,6 +15,14 @@ const namesOf = (
 
 const VEHICLE_ROUTES = ['tracked_route', 'wheeled_route', 'hover_route'];
 const ALL_ROUTES = ['walker_routes', ...VEHICLE_ROUTES];
+/** Who goes through ice that breaks under them; hovercraft stay afloat. */
+const ICE_ROUTES = ['tracked_route', 'wheeled_route'];
+
+/** The faults but for start room, which a map without a way across lacks too. */
+const routeFaults = (hexes: readonly IHexTerrain[], radius: number) =>
+  guaranteeFaults(hexes, radius).filter((f) => f.guarantee !== 'start_room');
+const routeNames = (hexes: readonly IHexTerrain[], radius: number) =>
+  routeFaults(hexes, radius).map((fault) => fault.guarantee);
 
 /** A wall across the middle of the board, open at the columns of `gaps`. */
 const wall = (radius: number, level: number, ...gaps: readonly number[]) =>
@@ -31,7 +39,7 @@ describe('guaranteeFaults', () => {
   );
 
   it('finds no way across a wall of three levels', () => {
-    expect(guaranteeFaults(wall(8, 3), 8)).toEqual([
+    expect(routeFaults(wall(8, 3), 8)).toEqual([
       {
         guarantee: 'walker_routes',
         text: 'Walkers have 0 of 2 separate ways across.',
@@ -40,8 +48,8 @@ describe('guaranteeFaults', () => {
       { guarantee: 'wheeled_route', text: 'Wheels have no way across.' },
       { guarantee: 'hover_route', text: 'Hovercraft have no way across.' },
     ]);
-    expect(namesOf(wall(5, 3), 5)).toEqual(ALL_ROUTES);
-    expect(guaranteeFaults(wall(5, 3), 5)[0]!.text).toBe(
+    expect(routeNames(wall(5, 3), 5)).toEqual(ALL_ROUTES);
+    expect(routeFaults(wall(5, 3), 5)[0]!.text).toBe(
       'Walkers have no way across.',
     );
   });
@@ -61,7 +69,7 @@ describe('guaranteeFaults', () => {
   });
 
   it('stops only vehicles at a wall of two levels', () => {
-    expect(namesOf(wall(8, 2), 8)).toEqual(VEHICLE_ROUTES);
+    expect(routeNames(wall(8, 2), 8)).toEqual(VEHICLE_ROUTES);
   });
 
   it('does not take breakable ice for a road, but a bridge', () => {
@@ -73,17 +81,74 @@ describe('guaranteeFaults', () => {
             ? water(1, ICE, BRIDGE)
             : water(1, ICE),
       );
-    expect(namesOf(river(false), 8)).toEqual(VEHICLE_ROUTES);
+    expect(routeNames(river(false), 8)).toEqual(ICE_ROUTES);
     expect(guaranteeFaults(river(true), 8)).toEqual([]);
   });
 
   it.each([5, -5])(
-    'lets no vehicle set out from breakable ice on row %i',
+    'lets no tracks or wheels set out from breakable ice on row %i',
     (row) => {
       const iced = mapOf(8, (_, r) => (r === row ? water(1, ICE) : undefined));
-      expect(namesOf(iced, 8)).toEqual(VEHICLE_ROUTES);
+      expect(routeNames(iced, 8)).toEqual(ICE_ROUTES);
     },
   );
+
+  it.each([
+    [
+      'houses',
+      {
+        features: [{ type: TerrainType.Building, level: 1, buildingId: 'row' }],
+      },
+    ],
+    ['deep water', water(2)],
+  ])('lets no walker through a row of %s', (_, ground) => {
+    const barred = mapOf(8, (__, r) => (r === 0 ? ground : undefined));
+    expect(guaranteeFaults(barred, 8)).toContainEqual({
+      guarantee: 'walker_routes',
+      text: 'Walkers have 0 of 2 separate ways across.',
+    });
+  });
+
+  it.each([
+    ['north', -1],
+    ['south', 1],
+  ])('counts no way that only leads from the %s', (_, high) => {
+    // A cliff along row 0 that faces the lower half.
+    const exits = high === -1 ? [3, 4] : [0, 1];
+    const cliff = mapOf(8, (__, r) =>
+      r * high < 0
+        ? undefined
+        : {
+            elevation: 1,
+            features:
+              r === 0
+                ? [
+                    {
+                      type: TerrainType.Clear,
+                      level: 0,
+                      cliffTopExits: exits,
+                    },
+                  ]
+                : [],
+          },
+    );
+    expect(namesOf(cliff, 8)).toContain('wheeled_route');
+  });
+
+  it('counts no start hex that leads nowhere', () => {
+    // Rows 6 and 7 are flooded; all but two hexes of row 5 stand on a block.
+    const blocked = mapOf(8, (q, r) =>
+      r === 6 || r === 7
+        ? water(2)
+        : r === 5 && q !== -1 && q !== 0
+          ? { elevation: 3 }
+          : undefined,
+    );
+    expect(guaranteeFaults(blocked, 8)).toContainEqual({
+      guarantee: 'start_room',
+      text: 'The south side has 2 of 12 start hexes for walkers.',
+    });
+  });
 
   it('pays no heed to ice on dry land', () => {
     const iced = mapOf(8, (_, r) =>
@@ -170,9 +235,9 @@ describe('guaranteeFaults', () => {
       expect(namesOf(eight, 5, rows)).not.toContain('start_room');
     });
 
-    it('lets no vehicle start on breakable ice, but walkers', () => {
+    it('lets no tracks or wheels start on breakable ice, but the others', () => {
       expect(guaranteeFaults(taken(8, 8, 4, water(1, ICE)), 8, edge)).toEqual(
-        short('5 of 6', 'tracks', 'wheels', 'hovercraft'),
+        short('5 of 6', 'tracks', 'wheels'),
       );
       expect(
         guaranteeFaults(taken(8, 8, 4, water(1, ICE, BRIDGE)), 8, edge),

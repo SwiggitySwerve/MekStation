@@ -76,6 +76,17 @@ describe('battlefieldFigures', () => {
     expect(figures.crossing.walk).toBe(Infinity);
   });
 
+  it('measures the height of each side', () => {
+    const raised = mapOf(8, (_, r) => (r > 0 ? { elevation: 1 } : undefined));
+    expect(battlefieldFigures(raised, 8).heightDifference).toBe(1);
+  });
+
+  it('counts a ledge as cover for the side it shields only', () => {
+    // Shields the south's row behind it; the row before it is in no one's ground.
+    const ledge = mapOf(8, (_, r) => (r === 2 ? { elevation: 1 } : undefined));
+    expect(battlefieldFigures(ledge, 8).coverDifference).toBeGreaterThan(0.1);
+  });
+
   it('warns of cover on one side only, and not on the number itself', () => {
     const wooded = mapOf(8, (_, r) => (r > 0 ? WOODS : undefined));
     const figures = battlefieldFigures(wooded, 8);
