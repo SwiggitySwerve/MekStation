@@ -30,6 +30,8 @@ import {
   hostOpensDuring,
   nextTurnAsked,
   openHost,
+  WAITED,
+  whileHostFinishes,
   whileHostOpens,
 } from './campaignOpeningFixture';
 import { type IHolder, mintHolder } from './campaignRouteFixture';
@@ -109,6 +111,21 @@ describe('a save of the next day while a host opens', () => {
     expect((await host.applyHostIntent(nextDay)).ok).toBe(true);
     expect((await replayed(ID)).day).toBe(day + 2);
     expect(storedRow(ID).currentDate).toBe(dateAfter(2));
+  });
+
+  it('waits for the same day of a host that was let go of, and is stale then', async () => {
+    const { day, dateAfter, saveNextDay } = await stored();
+    const events = eventTypes(ID);
+    const { answer, ...order } = await whileHostFinishes(ID, saveNextDay);
+
+    expect(order).toEqual(WAITED);
+    expect(answer).toMatchObject({
+      status: 409,
+      json: { kind: 'conflict', currentVersion: 2 },
+    });
+    expect(eventTypes(ID)).toEqual([...events, 'CampaignDayAdvanced']);
+    expect((await replayed(ID)).day).toBe(day + 1);
+    expect(storedRow(ID).currentDate).toBe(dateAfter(1));
   });
 
   it('is refused when its game master lost the seat in the queue', async () => {

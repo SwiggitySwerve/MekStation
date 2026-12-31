@@ -16,7 +16,11 @@ import {
   mintIdentity,
   useTempCampaignDatabase,
 } from '@/__tests__/api/campaigns/campaignJournalEffectsFixture';
-import { whileHostOpens } from '@/__tests__/api/campaigns/campaignOpeningFixture';
+import {
+  WAITED,
+  whileHostFinishes,
+  whileHostOpens,
+} from '@/__tests__/api/campaigns/campaignOpeningFixture';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import {
   rememberHostedCoopMatch,
@@ -485,6 +489,17 @@ describe('the request that settles a save', () => {
     const { answer } = await whileHostOpens(live().id, () => ask([ID]));
     expect(answer.status).toBe(403);
     expect(findReceipt(ID)).toBeUndefined();
+  });
+
+  it('waits for the last day of a host that was let go of', async () => {
+    await savedCampaign(false);
+    const { version } = row();
+    const { answer, ...order } = await whileHostFinishes(live().id, () =>
+      ask([ID]),
+    );
+    expect(order).toEqual(WAITED);
+    expect(await answer.json()).toEqual({ outcome: 'spent', spend: [ID] });
+    expect(row().version).toBe(version + 1);
   });
 
   it('is only taken from the host of a live campaign', async () => {

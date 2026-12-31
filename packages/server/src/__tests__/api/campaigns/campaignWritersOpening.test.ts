@@ -34,7 +34,13 @@ import {
   storedRow,
   useTempCampaignDatabase,
 } from './campaignJournalEffectsFixture';
-import { hostOpensDuring, whileHostOpens } from './campaignOpeningFixture';
+import {
+  hostOpensDuring,
+  openHost,
+  WAITED,
+  whileHostFinishes,
+  whileHostOpens,
+} from './campaignOpeningFixture';
 
 let mockJournal = true;
 jest.mock('@/lib/campaign/sync/campaignJournalAuthorityEnabled', () => ({
@@ -176,6 +182,16 @@ describe.each(GOING_BACK)('$name', ({ prepare, goBack, refusal }) => {
     expect(storedRow(ID).currentDate).toBe(dateAfter(0));
     await expectNextDay(entry, 1);
   });
+
+  it('waits for the last day of a host that was let go of, and keeps it', async () => {
+    const { answer, ...order } = await whileHostFinishes(ID, goBack);
+
+    expect(order).toEqual(WAITED);
+    expect(answer.status).toBe(409);
+    expect(answer.json.error).toContain('The campaign has changed since');
+    expect(storedRow(ID).currentDate).toBe(dateAfter(8));
+    await expectNextDay(await openHost(ID), 9);
+  });
 });
 
 describe('the first shared log', () => {
@@ -206,5 +222,19 @@ describe('the first shared log', () => {
     expect(readCampaignMigrationMarker(ID).kind).toBe('ok');
     expect(eventTypes(ID)).toEqual(['CampaignSnapshotPublished']);
     await expectNextDay(entry, 1);
+  });
+
+  it('starts after the last day of a host that was let go of', async () => {
+    const { answer, ...order } = await whileHostFinishes(ID, addLog);
+
+    expect(order).toEqual(WAITED);
+    expect(answer.json.backup).not.toBeNull();
+    expect(readCampaignMigrationMarker(ID).kind).toBe('ok');
+    expect(eventTypes(ID)).toEqual([
+      'CampaignSnapshotPublished',
+      'CampaignDayAdvanced',
+      'CampaignSnapshotPublished',
+    ]);
+    await expectNextDay(await openHost(ID), 1);
   });
 });

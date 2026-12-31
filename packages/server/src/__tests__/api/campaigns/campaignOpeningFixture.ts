@@ -1,6 +1,7 @@
 /**
- * Puts a write of a campaign and the opening of its host in a chosen order,
- * for the suites that prove neither misses the other.
+ * Puts a write of a campaign and the opening of its host, or the last order of
+ * one that was let go of, in a chosen order, for the suites that prove neither
+ * misses the other.
  */
 import { setImmediate as microtasksDone } from 'node:timers/promises';
 
@@ -11,6 +12,8 @@ import { CampaignEventLog } from '@/lib/campaign/sync/campaignEventLog';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+
+import { intentOf } from './campaignJournalEffectsFixture';
 
 /** A gate: `open` lets everything behind `opened` go on. */
 export function gate() {
@@ -101,3 +104,36 @@ export async function hostOpensDuring<T>(
   const [entry, answer] = await Promise.all([opening, writing]);
   return { entry, answer };
 }
+
+/**
+ * `write` arrives after a host was let go of while on its next day, and before
+ * that day is in the log. `early`: the write was answered before the day was
+ * stored. `finished`: the host could still store its day.
+ */
+export async function whileHostFinishes<T>(
+  campaignId: string,
+  write: () => Promise<T>,
+): Promise<{ early: boolean; finished: boolean; answer: T }> {
+  const { host, matchId } = await openHost(campaignId);
+  const held = holdNext(SQLiteEventJournal.prototype, 'appendWithExtension');
+  const lastDay = host
+    .applyHostIntent(intentOf(campaignId, 'last-day', 'AdvanceDay', {}))
+    .then(
+      ({ ok }) => ok,
+      () => false,
+    );
+  await held.reached;
+  getCampaignHostRegistry().dispose(matchId);
+  const writing = write();
+  // With the journal held, a route can drain its promise chain but cannot
+  // answer. No wall-clock delay is needed to give it that opportunity.
+  const early = await Promise.race([
+    writing.then(() => true),
+    microtasksDone().then(() => false),
+  ]).finally(held.release);
+  const [answer, finished] = await Promise.all([writing, lastDay]);
+  return { early, finished, answer };
+}
+
+/** What `whileHostFinishes` finds when the write waited for the host. */
+export const WAITED = { early: false, finished: true };

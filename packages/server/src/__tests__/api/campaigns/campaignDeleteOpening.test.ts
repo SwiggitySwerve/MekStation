@@ -10,12 +10,17 @@ import { bindCampaignSessionParticipant } from '@/services/campaignPersistence/C
 import {
   callId,
   createJournalNative,
+  eventTypes,
   intentOf,
   replayed,
   storedRow,
   useTempCampaignDatabase,
 } from './campaignJournalEffectsFixture';
-import { whileHostOpens } from './campaignOpeningFixture';
+import {
+  WAITED,
+  whileHostFinishes,
+  whileHostOpens,
+} from './campaignOpeningFixture';
 import { type IHolder, mintHolder } from './campaignRouteFixture';
 
 const ID = 'delete-opening';
@@ -61,5 +66,20 @@ describe('a delete that arrives while a host opens', () => {
     expect(advanced.ok).toBe(true);
     expect((await replayed(ID)).day).toBe(entry.host.getState().day);
     expect(storedRow(ID).version).toBe(2);
+  });
+
+  it('waits for the last day of a host that was let go of', async () => {
+    const events = eventTypes(ID);
+    const { answer, ...order } = await whileHostFinishes(ID, async () => ({
+      ...(await callId('DELETE', ID)),
+      events: eventTypes(ID),
+    }));
+
+    expect(order).toEqual(WAITED);
+    expect(answer.status).toBe(204);
+    expect(readCampaign(ID).kind).toBe('not_found');
+    // Nothing reaches the log of a campaign that is already deleted.
+    expect(answer.events).toEqual([...events, 'CampaignDayAdvanced']);
+    expect(eventTypes(ID)).toEqual(answer.events);
   });
 });
