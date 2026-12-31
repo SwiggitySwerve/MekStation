@@ -47,7 +47,10 @@ export type StepCosts = Float64Array;
 /** What one way of moving finds on a map. */
 export interface IMoveGround {
   readonly steps: StepCosts;
-  /** The hexes of each start row where it may start. */
+  /**
+   * The hexes of each start row where a route may begin or end: it may start
+   * there and the hex is not closed to it.
+   */
   readonly starts: ISides<readonly number[]>;
   /** How many it may start in, on the row and up to two rows behind it. */
   readonly room: ISides<number>;
@@ -145,7 +148,9 @@ export function crossingGround(
         const back = (board.r[i]! - first) * behind;
         if (back < 0 || back > 2 || !allows(coordOf(board, i))) continue;
         room++;
-        if (back === 0) starts.push(i);
+        // A closed hex can be left but not entered, so one side's ways would
+        // count more than the other's.
+        if (back === 0 && !isClosed(features[i]!, move)) starts.push(i);
       }
       return { starts, room };
     };

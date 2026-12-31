@@ -77,6 +77,14 @@ describe('guaranteeFaults', () => {
     expect(guaranteeFaults(river(true), 8)).toEqual([]);
   });
 
+  it.each([5, -5])(
+    'lets no vehicle set out from breakable ice on row %i',
+    (row) => {
+      const iced = mapOf(8, (_, r) => (r === row ? water(1, ICE) : undefined));
+      expect(namesOf(iced, 8)).toEqual(VEHICLE_ROUTES);
+    },
+  );
+
   it('pays no heed to ice on dry land', () => {
     const iced = mapOf(8, (_, r) =>
       r === 0 ? { features: [ICE] } : undefined,
