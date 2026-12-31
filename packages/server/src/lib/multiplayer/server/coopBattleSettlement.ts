@@ -15,8 +15,7 @@ import type {
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
-import { CAMPAIGN_AUTHORITY_BLOCKED_REASONS } from '@/lib/campaign/authority/campaignAuthorityMode';
-import { checkCampaign } from '@/lib/campaign/authority/campaignHealth';
+import { campaignHealthForSettlement } from '@/lib/campaign/authority/campaignHealth';
 import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
 import {
   creditBattlePilots,
@@ -179,12 +178,8 @@ function hasNoUsableResult(
   { matchId, campaignId }: IUnrecordedMission,
 ): boolean {
   try {
-    const { damage } = checkCampaign(campaignId);
-    if (damage)
-      return (
-        damage.damage === 'record' ||
-        damage.reason === CAMPAIGN_AUTHORITY_BLOCKED_REASONS.journalDamaged
-      );
+    const health = campaignHealthForSettlement(campaignId);
+    if (health !== 'intact') return health === 'damaged';
     const { recheckMatchRecord } = store as Partial<
       Pick<DurableMatchStore, 'recheckMatchRecord'>
     >;

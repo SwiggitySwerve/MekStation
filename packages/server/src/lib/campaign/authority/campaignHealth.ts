@@ -2,13 +2,17 @@ import type Database from 'better-sqlite3';
 
 import type { CampaignDamage } from '@/types/campaign/CampaignRepair';
 
+import { CAMPAIGN_AUTHORITY_BLOCKED_REASONS } from '@/lib/campaign/authority/campaignAuthorityMode';
 import { canLoadCampaignRecord } from '@/lib/campaign/persistence/serializeCampaign';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { newerCampaign } from '@/services/campaignPersistence/campaignVersion';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
-import { resolveStoredCampaignAuthority } from './resolveCampaignAuthorityFromStores';
+import {
+  readStoredCampaignAuthority,
+  resolveStoredCampaignAuthority,
+} from './resolveCampaignAuthorityFromStores';
 
 export interface IFoundDamage {
   readonly damage: CampaignDamage;
@@ -43,6 +47,14 @@ export function isCampaignNotOpened(
 export function checkCampaign(
   campaignId: string,
   db: Database.Database = getSQLiteService().getDatabase(),
+) {
+  return inspectCampaign(campaignId, db, resolveStoredCampaignAuthority);
+}
+
+function inspectCampaign(
+  campaignId: string,
+  db: Database.Database,
+  readAuthority: typeof readStoredCampaignAuthority,
 ): { readonly damage: IFoundDamage | null; readonly hasLog: boolean } {
   const damaged = (damage: IFoundDamage) => ({ damage, hasLog: false });
   if (newerCampaign(db, campaignId)) return damaged(NEWER_CAMPAIGN);
@@ -56,7 +68,7 @@ export function checkCampaign(
       detail: 'The saved campaign is damaged and cannot be read.',
       reason: 'record-damaged',
     });
-  const authority = resolveStoredCampaignAuthority(
+  const authority = readAuthority(
     db,
     campaignId,
     readCampaignMigrationMarker(campaignId, db),
@@ -68,6 +80,28 @@ export function checkCampaign(
       reason: authority.reason,
     });
   return { damage: null, hasLog: authority.kind === 'journal' };
+}
+
+/**
+ * End can release a damaged campaign for repair. A failed read must leave a
+ * waiting result alone, even though it blocks ordinary writes like a missing log.
+ */
+export function campaignHealthForSettlement(
+  campaignId: string,
+): 'intact' | 'damaged' | 'blocked' {
+  const { damage } = inspectCampaign(
+    campaignId,
+    getSQLiteService().getDatabase(),
+    readStoredCampaignAuthority,
+  );
+  if (!damage) return 'intact';
+  if (
+    damage.damage === 'record' ||
+    damage.reason === CAMPAIGN_AUTHORITY_BLOCKED_REASONS.journalDamaged ||
+    damage.reason === CAMPAIGN_AUTHORITY_BLOCKED_REASONS.journalStreamMissing
+  )
+    return 'damaged';
+  return 'blocked';
 }
 
 /** Recheck on the writer's handle after the command's asynchronous reads. */

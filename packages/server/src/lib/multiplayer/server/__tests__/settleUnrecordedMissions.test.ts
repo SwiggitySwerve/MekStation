@@ -334,15 +334,24 @@ describe('a new session after the server started again', () => {
     return { status: res.statusCode, body: res._getJSONData() as unknown };
   };
 
-  it.each(['unreadable', 'incomplete', 'missing history'] as const)(
+  it.each([
+    'unreadable',
+    'incomplete',
+    'missing history',
+    'missing history and head',
+  ] as const)(
     'lets the host end a room for repair when its save is %s and a result is waiting',
     async (damage) => {
       await finishCutShort('campaigns');
       const { campaignId, matchId } = fixture.entry;
       const backup =
-        damage === 'missing history'
+        damage === 'missing history' || damage === 'missing history and head'
           ? removeCampaignHistory(campaignId)
           : await backUpThenDamage(campaignId, nowIso());
+      if (damage === 'missing history and head')
+        main()
+          .prepare('DELETE FROM event_journal_stream_heads WHERE stream_id = ?')
+          .run(campaignId);
       if (damage === 'incomplete') {
         main()
           .prepare("UPDATE campaigns SET payload='{}' WHERE id=?")
@@ -388,6 +397,29 @@ describe('a new session after the server started again', () => {
       .run(fixture.entry.campaignId);
     expect((await end()).status).toBe(409);
     expect((await session()).coopSessionEndedAt).toBeUndefined();
+  });
+
+  it('holds a waiting result until a temporary history read failure clears', async () => {
+    await finishCutShort('campaigns');
+    const db = main();
+    db.pragma('legacy_alter_table = ON');
+    db.exec(
+      'ALTER TABLE event_journal_stream_heads RENAME TO temporarily_unavailable',
+    );
+    try {
+      expect((await end()).status).toBe(409);
+      expect((await session()).coopSessionEndedAt).toBeUndefined();
+      expect(counted()).toEqual([]);
+    } finally {
+      db.exec(
+        'ALTER TABLE temporarily_unavailable RENAME TO event_journal_stream_heads',
+      );
+      db.pragma('legacy_alter_table = OFF');
+    }
+    expect((await end()).status).toBe(200);
+    expect(counted()).toEqual([missionMatch]);
+    expect(earned()).toBeGreaterThan(0);
+    expect(vaultXp()).toBe(earned());
   });
 
   it('counts the battle that waits, then ends the old session', async () => {

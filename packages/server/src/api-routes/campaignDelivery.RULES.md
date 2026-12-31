@@ -9,7 +9,9 @@ pilot experience once before allowing a replacement. A failed read, a
 newer save or a journal disagreement keeps the result waiting.
 
 The host may end a room when the campaign record or history is confirmed
-damaged. Repair uses the last readable save to make a new campaign. It
+damaged. This includes a successful read that finds no history at all
+for a campaign that had a journal. A failed read keeps the room open.
+Repair uses the last readable save to make a new campaign. It
 leaves the damaged one and its battles intact. A damaged signed battle
 record without a corrected outcome also permits End. If restored before
 End, the result counts as usual. An ended room never settles it later.
