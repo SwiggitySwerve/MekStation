@@ -590,87 +590,96 @@ export class CampaignSyncSession {
     const delivered: ICampaignEvent[] = [];
     const buffered: ICampaignEvent[] = [];
     const liveUnsub = this.host.subscribe((event) => buffered.push(event));
-    const revision = resume ?? (await this.currentRevision());
-    const history = await this.host.getEventLog().getCampaignEvents(0);
-    gate.seed(history);
-    if (resume === undefined) {
-      const baseline = this.buildBaselineEvent(
-        revision,
-        participantId,
-        history,
-      );
-      if (waitForApplication && participantId !== undefined) {
-        // Keep the real head unconfirmed until this seat installs the baseline.
-        this.retainHydratedParticipant(participantId, revision, true);
+    try {
+      const revision = resume ?? (await this.currentRevision());
+      const history = await this.host.getEventLog().getCampaignEvents(0);
+      gate.seed(history);
+      if (resume === undefined) {
+        const baseline = this.buildBaselineEvent(
+          revision,
+          participantId,
+          history,
+        );
+        if (waitForApplication && participantId !== undefined) {
+          // Keep the real head unconfirmed until this seat installs the baseline.
+          this.retainHydratedParticipant(participantId, revision, true);
+        }
+        delivered.push(baseline);
+        // Already projected for this viewer and not a log event: the gate
+        // does not step on it.
+        rawSink(baseline);
+        const viewer = this.wireViewer(participantId);
+        replayCampaignMissionLaunches(
+          history,
+          revision,
+          (scope) => campaignScopeAdmits(scope, viewer),
+          rawSink,
+          delivered,
+        );
+      } else if (
+        participantId !== undefined &&
+        participantId !== this.host.getHostPlayerId()
+      ) {
+        // A claimed resume cursor may be from an older window. Its own
+        // scoped refresh must finish before the session can count it.
+        this.retainHydratedParticipant(
+          participantId,
+          resume,
+          waitForApplication,
+        );
       }
-      delivered.push(baseline);
-      // Already projected for this viewer and not a log event: the gate
-      // does not step on it.
-      rawSink(baseline);
-      const viewer = this.wireViewer(participantId);
-      replayCampaignMissionLaunches(
-        history,
-        revision,
-        (scope) => campaignScopeAdmits(scope, viewer),
-        rawSink,
-        delivered,
-      );
-    } else if (
-      participantId !== undefined &&
-      participantId !== this.host.getHostPlayerId()
-    ) {
-      // A claimed resume cursor may be from an older window. Its own
-      // scoped refresh must finish before the session can count it.
-      this.retainHydratedParticipant(participantId, resume, waitForApplication);
+
+      // The highest revision this join actually handed the participant.
+      // The baseline IS `revision`; the tail can carry more when the host
+      // commits while we are reading it.
+      let deliveredRevision = revision;
+      const seen = new Set<number>();
+      const tail = await this.host
+        .getEventLog()
+        .getCampaignEvents(revision + 1);
+      for (const event of [...tail, ...buffered]) {
+        if (event.sequence <= revision || seen.has(event.sequence)) continue;
+        seen.add(event.sequence);
+        delivered.push(event);
+        gate.offer(event);
+        if (event.sequence > deliveredRevision)
+          deliveredRevision = event.sequence;
+      }
+
+      if (
+        resume === undefined &&
+        !waitForApplication &&
+        participantId !== undefined &&
+        participantId !== this.host.getHostPlayerId()
+      ) {
+        // A member is converged the moment they are hydrated: the baseline
+        // they were handed IS `revision`, so seeding here rather than at
+        // their first acknowledgement stops someone who just walked in from
+        // blocking a launch they are not behind on. AFTER the frames rather
+        // than before them, so a sink that throws part-way leaves nobody
+        // retained-and-converged for a hydration that never completed.
+        //
+        // Plain assignment, not a max: a re-join reads the CURRENT head
+        // and the head never falls, so rehydration can only raise this.
+        // Guarding a fall that cannot happen made a bad value permanent.
+        //
+        // Never the GM: the host arm hydrates through this method too, and
+        // retaining the campaign's own authority would gate the GM's next
+        // command on the GM's acknowledgement of their previous one - the
+        // authority waiting for itself.
+        this.retained.set(participantId, {
+          acknowledged: revision,
+          delivered: deliveredRevision,
+          sent: deliveredRevision,
+        });
+      }
+
+      const unsubscribe = this.subscribeLive(gate, participantId);
+
+      return { ok: true, delivered, disconnect: unsubscribe };
+    } finally {
+      liveUnsub();
     }
-
-    // The highest revision this join actually handed the participant.
-    // The baseline IS `revision`; the tail can carry more when the host
-    // commits while we are reading it.
-    let deliveredRevision = revision;
-    const seen = new Set<number>();
-    const tail = await this.host.getEventLog().getCampaignEvents(revision + 1);
-    for (const event of [...tail, ...buffered]) {
-      if (event.sequence <= revision || seen.has(event.sequence)) continue;
-      seen.add(event.sequence);
-      delivered.push(event);
-      gate.offer(event);
-      if (event.sequence > deliveredRevision)
-        deliveredRevision = event.sequence;
-    }
-    liveUnsub();
-
-    if (
-      resume === undefined &&
-      !waitForApplication &&
-      participantId !== undefined &&
-      participantId !== this.host.getHostPlayerId()
-    ) {
-      // A member is converged the moment they are hydrated: the baseline
-      // they were handed IS `revision`, so seeding here rather than at
-      // their first acknowledgement stops someone who just walked in from
-      // blocking a launch they are not behind on. AFTER the frames rather
-      // than before them, so a sink that throws part-way leaves nobody
-      // retained-and-converged for a hydration that never completed.
-      //
-      // Plain assignment, not a max: a re-join reads the CURRENT head
-      // and the head never falls, so rehydration can only raise this.
-      // Guarding a fall that cannot happen made a bad value permanent.
-      //
-      // Never the GM: the host arm hydrates through this method too, and
-      // retaining the campaign's own authority would gate the GM's next
-      // command on the GM's acknowledgement of their previous one - the
-      // authority waiting for itself.
-      this.retained.set(participantId, {
-        acknowledged: revision,
-        delivered: deliveredRevision,
-        sent: deliveredRevision,
-      });
-    }
-
-    const unsubscribe = this.subscribeLive(gate, participantId);
-
-    return { ok: true, delivered, disconnect: unsubscribe };
   };
 
   /**

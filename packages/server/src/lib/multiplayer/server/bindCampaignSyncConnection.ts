@@ -182,8 +182,12 @@ const UNKNOWN_CAMPAIGN_MATCH = {
 
 // This binder's Error frames carry the reason as given.
 const closeWithTypedError = typedCloser(errorFrame);
-/** Each socket's latest join; it resolves once the join has been answered. */
-const joinsBySocket = new WeakMap<object, Promise<void>>();
+/** Settles once every join sent on the socket so far has been answered. */
+const joinsBySocket = new WeakMap<object, Promise<unknown>>();
+/** An earlier join still being answered attaches later than a newer one. */
+const trackJoin = (socket: object, join: Promise<void>): void => {
+  joinsBySocket.set(socket, Promise.all([joinsBySocket.get(socket), join]));
+};
 const socketsByMatch = new Map<string, Set<IWireCampaignSocket>>();
 const timeoutOutcomeArmed = new WeakSet<ICampaignHostRegistryEntry>();
 const campaignSocketLifecycles = new WeakMap<
@@ -449,7 +453,7 @@ async function handleInbound({
 
   let joinSettled = (): void => undefined;
   if (envelope.kind === 'CampaignJoin') {
-    joinsBySocket.set(
+    trackJoin(
       socket,
       new Promise((resolve) => {
         joinSettled = resolve;
@@ -1157,7 +1161,7 @@ function joinWhenGmReturns(join: ICampaignJoinRequest): void {
     if (paused) return;
     stop();
     cleanupFns.delete(stop);
-    joinsBySocket.set(
+    trackJoin(
       socket,
       handleCampaignJoin(join).catch((error: unknown) => {
         serverLogger.error(
