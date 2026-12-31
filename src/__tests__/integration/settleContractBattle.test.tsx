@@ -50,7 +50,10 @@ import pilotsHandler from '@/pages/api/pilots/index';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
+import {
+  installCampaignPersistenceWiring,
+  uninstallCampaignPersistenceWiring,
+} from '@/stores/campaign/campaignPersistenceWiring';
 import { readSavedCampaignAgain } from '@/stores/campaign/campaignWindowSync';
 import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -265,6 +268,8 @@ afterEach(async () => {
   await matchLogStorage.flushPendingWrites();
   matchLogStorage.close();
   jest.restoreAllMocks();
+  // The next launch gets a new campaign store and needs its own dirty listener.
+  uninstallCampaignPersistenceWiring();
   resetWorld();
 });
 
