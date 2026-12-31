@@ -50,3 +50,8 @@ it.each([
     Error,
   );
 });
+
+it('leaves out the sizes a landform cannot be made on', () => {
+  expect(parseArgs(['--landform', 'coast']).radii).toEqual([8, 12, 17]);
+  expect(parseArgs(['--landform', 'islands']).radii).toEqual([5, 8, 12, 17]);
+});

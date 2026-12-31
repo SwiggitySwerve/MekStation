@@ -9,5 +9,8 @@ The same site, seed and radius give the same hexes on every machine.
 - A finished map is walked in `crossing.ts`, which `guarantees.ts` (why a map is refused) and `figures.ts` (what is measured, never refused) both read. Every step is priced by `getMovementStepCostBreakdown` and every start hex judged by `startNeeds`: no second movement rule. A hex closed to a way of moving is no start hex for it either.
 - `generate.ts` is the only way to make a map: it never returns one that lacks a guarantee. `lanes.ts` opens the ways for wheels in a try, priced by `crossing.ts`. A change that moves hexes of a stored map raises `GENERATOR_VERSION`.
 - `opening.ts` measures a battle's opening, the chosen units where they stand, and is only shown: it takes no part in choosing or refusing a map.
+- A sea belongs to the coast and the islands only (`water.ts`, `sea`): one level, 1 deep beside land and a level deeper for every two hexes out, at most 4.
+- A landform that needs a size says so in `LEAST_RADIUS` (`trialSites.ts`); `generate.ts` throws below it.
+- On islands walkers wade and jump and hovercraft cross anywhere. Wheels and tracks cross only where `lanes.ts` lays a ford; a map without such a way for them is never returned.
 - What is built lies on top of the ground. `settlement/roads.ts` lays roads, bridges and fords on a finished one and levels the roads; `settlement/site.ts` holds what the builders share.
 - `scripts/battlefield/check-maps.ts` makes many maps and checks them; a step that changes the generator runs it.

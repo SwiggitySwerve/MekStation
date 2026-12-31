@@ -1,4 +1,5 @@
 /** The sites the sandbox offers until a planet can describe its own. */
+import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
 import type {
   ISiteProfile,
   Landform,
@@ -53,6 +54,33 @@ const HILLS: ISiteProfile = {
   groundCover: [{ terrain: TerrainType.Rough, share: 0.05 }],
 };
 
+const COAST: ISiteProfile = {
+  ...TEMPERATE,
+  landform: 'coast',
+  water: 'sea',
+  relief: 0.3,
+  moisture: 0.5,
+  vegetation: 0.2,
+  groundCover: [
+    { terrain: TerrainType.Sand, share: 0.16 },
+    { terrain: TerrainType.Rough, share: 0.05 },
+  ],
+};
+
+const ISLANDS: ISiteProfile = {
+  ...TEMPERATE,
+  climate: 'tropical',
+  latitude: 'tropical',
+  celsius: 28,
+  plants: 'jungle',
+  landform: 'islands',
+  water: 'sea',
+  relief: 0.35,
+  moisture: 0.7,
+  vegetation: 0.35,
+  groundCover: [{ terrain: TerrainType.Sand, share: 0.25 }],
+};
+
 /** For each landform the waters it is offered with; the first is the usual one. */
 export const TRIAL_SITES: Partial<
   Record<Landform, Partial<Record<SiteWater, ISiteProfile>>>
@@ -76,7 +104,28 @@ export const TRIAL_SITES: Partial<
     },
   },
   valley: { river: VALLEY },
+  coast: { sea: COAST },
+  islands: { sea: ISLANDS },
 };
+
+/** The smallest map a landform can be made on; absent means any size. */
+export const LEAST_RADIUS: Partial<Record<Landform, BattlefieldRadius>> = {
+  coast: 8,
+};
+
+/** How a player reads the landforms that need a size. */
+const NEEDS: Partial<Record<Landform, string>> = { coast: 'A coast needs' };
+
+/** Why a map of this radius cannot be made of a landform, or nothing. */
+export function sizeRefusal(
+  landform: Landform,
+  radius: BattlefieldRadius,
+): string | undefined {
+  const least = LEAST_RADIUS[landform];
+  return least !== undefined && radius < least
+    ? `${NEEDS[landform]} a map of radius ${least} or more.`
+    : undefined;
+}
 
 /** How much of woods or of hills a player asks for. */
 export const SITE_LEVELS = ['less', 'usual', 'more'] as const;

@@ -20,7 +20,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 import { GENERATOR_VERSION } from './generate';
-import { TRIAL_SITES } from './trialSites';
+import { sizeRefusal, TRIAL_SITES } from './trialSites';
 
 const share = z.number().min(0).max(1);
 
@@ -182,6 +182,7 @@ export function readRecipe(
     return { error: OTHER_VERSION };
   const parsed = battlefieldRecipeSchema.safeParse(value);
   if (!parsed.success) return { error: NOT_A_CODE };
-  const refusal = siteRefusal(parsed.data.site);
+  const { site, radius } = parsed.data;
+  const refusal = siteRefusal(site) ?? sizeRefusal(site.landform, radius);
   return refusal ? { error: refusal } : { recipe: parsed.data };
 }

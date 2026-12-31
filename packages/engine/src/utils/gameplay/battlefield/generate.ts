@@ -20,6 +20,7 @@ import { canMake, makeGround } from './ground';
 import { guaranteeFaults } from './guarantees';
 import { joinRows, openLanes } from './lanes';
 import { mixSeed } from './mixSeed';
+import { sizeRefusal } from './trialSites';
 import { waterFaults } from './water';
 
 /** Raised when a change moves any hex of a map that may have been stored. */
@@ -97,12 +98,16 @@ function hexesFromZero(draft: IBattlefieldDraft): IHexTerrain[] {
  * gives none and the site has a settlement, 8 more without it. The same
  * request gives the same answer. `onTry` hears the faults of each try that was
  * finished.
+ *
+ * @throws RangeError for a map below the smallest of its landform.
  */
 export function generateBattlefield(
   request: IBattlefieldRequest,
   onTry?: (faults: readonly IGuaranteeFault[]) => void,
 ): BattlefieldResult {
   const { site, seed, radius } = request;
+  const tooSmall = sizeRefusal(site.landform, radius);
+  if (tooSmall) throw new RangeError(tooSmall);
   const recipe: IBattlefieldRecipe = {
     site,
     seed,

@@ -140,7 +140,13 @@ it('offers plain and hills, each dry, with a river and with a lake', () => {
   render(<Form />);
   const offered = (name: string) =>
     Array.from(field(name).querySelectorAll('option'), (o) => o.textContent);
-  expect(offered('Landform')).toEqual(['Plain', 'Hills', 'Valley']);
+  expect(offered('Landform')).toEqual([
+    'Plain',
+    'Hills',
+    'Valley',
+    'Coast',
+    'Islands',
+  ]);
   for (const landform of ['plain', 'hills']) {
     choose('Landform', landform);
     expect(offered('Water')).toEqual(['None', 'River', 'Lake']);
@@ -157,6 +163,32 @@ it('keeps the water where it is offered, else takes the usual one', () => {
   // A valley is offered with a river only.
   choose('Landform', 'valley');
   expect(last().site.water).toBe('river');
+});
+
+const tiny = () => field('Size').querySelector('option[value="5"]');
+
+it('does not offer a coast on a tiny map, and says why beside the size', () => {
+  render(<Form />);
+  expect(tiny()).toBeEnabled();
+  expect(field('Size')).not.toHaveAccessibleDescription();
+  choose('Landform', 'coast');
+  expect(tiny()).toBeDisabled();
+  expect(field('Size')).toHaveAccessibleDescription(
+    'A coast needs a map of radius 8 or more.',
+  );
+  choose('Landform', 'islands');
+  expect(tiny()).toBeEnabled();
+});
+
+it('takes the smallest size a coast can have when the map was smaller', () => {
+  render(<Form />);
+  choose('Size', '5');
+  choose('Landform', 'coast');
+  expect(last().radius).toBe(8);
+  expect(last().site).toEqual(trialSite('coast', 'sea', usual));
+  choose('Size', '17');
+  choose('Landform', 'islands');
+  expect(last().radius).toBe(17);
 });
 
 describe('where nothing grows', () => {

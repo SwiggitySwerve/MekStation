@@ -3,6 +3,7 @@
  * site, the floor of a dry bed and ice.
  */
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { startRowOf } from '@/utils/gameplay/deployRows';
 
 import { noiseField, spreadFrom } from './board';
 import {
@@ -30,13 +31,29 @@ function take(
     .map(({ i }) => i);
 }
 
+/**
+ * Where no jungle is planted: on the start rows and, in ragged patches, up to 3
+ * rows beside them, fewer of them the farther off. Jungle must go from the
+ * start rows, and left to stand beside them it would show two ruled lanes.
+ */
+function nearStartRows(draft: IBattlefieldDraft): (i: number) => boolean {
+  const { board, random } = draft;
+  const row = startRowOf('player', board.radius);
+  const ragged = noiseField(board, random, 3);
+  return (i) => {
+    const off = Math.abs(Math.abs(board.r[i]!) - row);
+    return off === 0 || (off <= 3 && ragged[i]! > (off - 2) * 0.3);
+  };
+}
+
 /** Share of the hexes with trees that start as heavy woods. */
 const HEAVY_SHARE = 0.38;
 
 /**
  * Lays trees on the site's share of the dry land, first in the grove the shape
  * asked for and never on ground it laid, thins large woods with clearings, and
- * lays the ground cover and ice. Islands get trees or rough. On the start rows
+ * lays the ground cover and ice. Jungle is not planted on the start rows nor in
+ * ragged patches beside them. A lake's islands get trees or rough. On the start rows
  * it then takes away jungle, turns heavy woods into light, removes rough, rubble
  * and swamp, and thins deep snow.
  */
@@ -62,8 +79,9 @@ export function cover(draft: IBattlefieldDraft): void {
       nearWater(i) * (1 - site.moisture) -
       Math.max(0, draft.level[i]! - 4) * 0.35 -
       Math.max(0, slope[i]! - 1) * 0.3;
+    const bare = site.plants === 'jungle' ? nearStartRows(draft) : () => false;
     // No trees on a field of rough the shape laid.
-    const soil = land.filter((i) => draft.ground[i] === undefined);
+    const soil = land.filter((i) => draft.ground[i] === undefined && !bare(i));
     take(soil, score, land.length * site.vegetation).forEach((i, rank, all) => {
       draft.woods[i] = rank < all.length * HEAVY_SHARE ? 2 : 1;
     });

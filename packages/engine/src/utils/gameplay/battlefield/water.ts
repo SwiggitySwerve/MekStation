@@ -1,7 +1,7 @@
 /**
  * The rivers of a map: their course cut into the ground, a side stream and
- * fords. Also what every water of a map keeps to: how a ford is made and the
- * check that water obeys nature.
+ * fords. Also the sea of a coast or of islands, and what every water of a map
+ * keeps to: how a ford is made and the check that water obeys nature.
  */
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
@@ -20,15 +20,54 @@ import {
   type IBattlefieldDraft,
   DRY,
   between,
+  clamp,
   isStart,
+  parts,
   pick,
   range,
+  wetHexes,
 } from './draft';
 import { ACROSS_THE_FIELD, SIDE_TO_SIDE, course } from './shapes/shapeTools';
 
 /** Whether the site has a river: flowing, frozen or a dry bed. */
 export const isRiver = ({ water }: ISiteProfile): boolean =>
   water === 'river' || water === 'frozen_river' || water === 'dry_bed';
+
+/** A body of sea of fewer hexes than this is a pond, and becomes land. */
+const POND = 6;
+/** A speck of fewer dry hexes than this goes under the sea. */
+const SPECK = 3;
+
+/**
+ * Lays the sea, at level 0, on the hexes `isSea` says. A body of fewer than
+ * POND of them stays land and a piece of fewer than SPECK dry hexes goes under.
+ * The water is 1 deep beside land and one level deeper for every two hexes
+ * farther from it, at most 4.
+ */
+export function sea(
+  draft: IBattlefieldDraft,
+  isSea: (i: number) => boolean,
+): void {
+  const { board, depth } = draft;
+  for (let i = 0; i < board.count; i++) if (isSea(i)) depth[i] = 1;
+  for (const pond of parts(board, (i) => depth[i] !== DRY))
+    if (pond.length < POND) for (const i of pond) depth[i] = DRY;
+  for (const speck of parts(board, (i) => depth[i] === DRY))
+    if (speck.length < SPECK) for (const i of speck) depth[i] = 1;
+  const { gap } = spreadFrom(
+    board,
+    range(board.count).filter((i) => depth[i] === DRY),
+  );
+  for (const i of wetHexes(draft)) {
+    depth[i] = clamp(Math.floor((gap[i]! + 1) / 2), 1, 4);
+    draft.height[i] = 0;
+    draft.limit[i] = 1;
+  }
+}
+
+/** Whether the site lies by a sea, open or frozen. */
+export const isSea = ({ water }: ISiteProfile): boolean =>
+  water === 'sea' || water === 'frozen_sea';
 
 /** Whether the site has a lake, open or frozen. */
 export const isLake = ({ water }: ISiteProfile): boolean =>
@@ -53,6 +92,39 @@ const HEIGHT_PRICE = 8;
 const START_PRICE = 20;
 
 /**
+ * The course of a river on a sea coast or an island: from one of the dry hexes
+ * farthest from the sea, at the map's edge on a coast, down to the sea, keeping
+ * low. None where no ground lies 4 hexes inland.
+ */
+function riverToSea(draft: IBattlefieldDraft): void {
+  const { board, random, site, height, depth } = draft;
+  const { gap } = spreadFrom(board, wetHexes(draft));
+  const inland = range(board.count).filter(
+    (i) => depth[i] === DRY && (site.landform === 'islands' || board.onEdge[i]),
+  );
+  const most = Math.max(...inland.map((i) => gap[i]!));
+  if (most < 4) return;
+  const wander = noiseField(board, random, 4);
+  const line = cheapestWay(
+    board,
+    [
+      pick(
+        random,
+        inland.filter((i) => gap[i]! >= most - 1),
+      ),
+    ],
+    (i) => depth[i] !== DRY,
+    (_, to) =>
+      1 +
+      Math.max(0, height[to]!) * HEIGHT_PRICE +
+      (1 + wander[to]!) * 1.5 +
+      (board.onEdge[to] ? 6 : 0) +
+      (isStart(board, to) ? 2 : 0),
+  );
+  if (line) draft.rivers.push(withoutLoops(board, line));
+}
+
+/**
  * The course of a river the shape did not lay: from edge to edge, winding from
  * one side to the other on flat ground and keeping low where it is not. The
  * first course without a straight stretch longer than the radius; if each of
@@ -60,6 +132,8 @@ const START_PRICE = 20;
  */
 function findRiver(draft: IBattlefieldDraft): void {
   const { board, random } = draft;
+  // A shape that laid a sea leaves one way for it to go.
+  if (wetHexes(draft).length > 0) return riverToSea(draft);
   const nearStart =
     board.radius <= 5 ? startRowOf('player', board.radius) - 2 : Infinity;
   let best: number[] = [];
@@ -251,14 +325,16 @@ function sideStream(draft: IBattlefieldDraft, river: readonly number[]): void {
 
 /**
  * Cuts the river whose course the shape laid, or one found along low ground,
- * maybe with a side stream, and lays fords where there is water. The floor of a
- * course the shape laid falls along the river.
+ * maybe with a side stream (none where it runs to a sea), and lays fords where
+ * there is water. The floor of a course the shape laid falls along the river.
+ * Nothing where a sea leaves no room for a river.
  */
 export function rivers(draft: IBattlefieldDraft): void {
   const { board, random, site } = draft;
   const flatFloor = draft.rivers.length > 0;
   if (!flatFloor) findRiver(draft);
-  const main = draft.rivers[0]!;
+  const main = draft.rivers[0];
+  if (!main) return;
   const broad =
     site.landform === 'mountains'
       ? -0.4
@@ -272,6 +348,9 @@ export function rivers(draft: IBattlefieldDraft): void {
     board.radius > 8 &&
     site.landform !== 'canyon' &&
     site.landform !== 'mountains' &&
+    // A side stream knows nothing of the sea, and would run uphill out of it.
+    site.landform !== 'coast' &&
+    site.landform !== 'islands' &&
     random.next() < 0.65
   )
     sideStream(draft, main);

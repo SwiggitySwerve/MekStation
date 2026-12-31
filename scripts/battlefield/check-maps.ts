@@ -13,7 +13,10 @@ import type { Landform, SiteWater } from '@/types/battlefield/SiteProfile';
 
 import { generateBattlefield } from '@/utils/gameplay/battlefield/generate';
 import { guaranteeFaults } from '@/utils/gameplay/battlefield/guarantees';
-import { TRIAL_SITES } from '@/utils/gameplay/battlefield/trialSites';
+import {
+  sizeRefusal,
+  TRIAL_SITES,
+} from '@/utils/gameplay/battlefield/trialSites';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 interface ICheckArgs {
@@ -61,7 +64,9 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
   const waters =
     water === undefined ? offered : offered.filter((w) => w === water);
   if (waters.length === 0) throw new Error(`Cannot use --water ${water}`);
-  return { landform, waters, radii, seeds, from };
+  // A size the landform cannot be made on is left out.
+  const made = radii.filter((radius) => !sizeRefusal(landform, radius));
+  return { landform, waters, radii: made, seeds, from };
 }
 
 const byName = (counts: ReadonlyMap<Guarantee, number>): string =>
