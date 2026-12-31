@@ -1,13 +1,14 @@
 import type { IImportedBoard, TerrainPreset } from '@/types/encounter';
-import type { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
+
+import type { BattlefieldRadius } from './Battlefield';
 
 /** The ground of a sandbox battle: a ready-made terrain or a loaded board. */
 export type SandboxMap =
   | {
       readonly kind: 'preset';
       readonly terrain: TerrainPreset;
-      readonly radius: (typeof SUPPORTED_MAP_RADII)[number];
+      readonly radius: BattlefieldRadius;
       readonly mapNumber?: number;
     }
   | { readonly kind: 'board'; readonly board: IImportedBoard };

@@ -4,7 +4,10 @@
  */
 import type { SeededRandom } from '@/simulation/core/SeededRandom';
 
-import { AXIAL_DIRECTION_DELTAS } from '@/types/gameplay/HexGridInterfaces';
+import {
+  AXIAL_DIRECTION_DELTAS,
+  type IHexCoordinate,
+} from '@/types/gameplay/HexGridInterfaces';
 import { hexDistance, hexesInRange } from '@/utils/gameplay/hexMath';
 import { OpenNodeHeap } from '@/utils/gameplay/movement/pathfinding';
 
@@ -25,6 +28,8 @@ export interface IBattlefieldBoard {
   /** Six for each hex in the order of AXIAL_DIRECTION_DELTAS, -1 off the board. */
   readonly beside: Int16Array;
   readonly onEdge: readonly boolean[];
+  /** The index of the hex at a coordinate, -1 off the board. */
+  readonly at: (q: number, r: number) => number;
 }
 
 const boards = new Map<number, IBattlefieldBoard>();
@@ -35,10 +40,11 @@ export function boardOf(radius: number): IBattlefieldBoard {
   if (known) return known;
   const hexes = hexesInRange({ q: 0, r: 0 }, radius);
   const index = new Map(hexes.map((h, i) => [`${h.q},${h.r}`, i]));
+  const at = (q: number, r: number) => index.get(`${q},${r}`) ?? -1;
   const beside = new Int16Array(hexes.length * 6);
   hexes.forEach((h, i) =>
     AXIAL_DIRECTION_DELTAS.forEach((step, k) => {
-      beside[i * 6 + k] = index.get(`${h.q + step.q},${h.r + step.r}`) ?? -1;
+      beside[i * 6 + k] = at(h.q + step.q, h.r + step.r);
     }),
   );
   const near = hexes.map((_, i) =>
@@ -54,21 +60,24 @@ export function boardOf(radius: number): IBattlefieldBoard {
     near,
     beside,
     onEdge: near.map((n) => n.length < 6),
+    at,
   };
   boards.set(radius, board);
   return board;
 }
+
+/** Where the hex of an index lies. */
+export const coordOf = (
+  board: IBattlefieldBoard,
+  i: number,
+): IHexCoordinate => ({ q: board.q[i]!, r: board.r[i]! });
 
 /** Steps between two hexes of the board. */
 export const hexGap = (
   board: IBattlefieldBoard,
   i: number,
   j: number,
-): number =>
-  hexDistance(
-    { q: board.q[i]!, r: board.r[i]! },
-    { q: board.q[j]!, r: board.r[j]! },
-  );
+): number => hexDistance(coordOf(board, i), coordOf(board, j));
 
 /**
  * The hex whose centre is nearest to a point, of those that `may`. Of equally

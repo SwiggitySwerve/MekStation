@@ -3,7 +3,7 @@
  * minefields does not load the battle engine for two numbers.
  */
 export const PLAYER_DEPLOY_ROW = 5;
-export const OPPONENT_DEPLOY_ROW = -5;
+export const OPPONENT_DEPLOY_ROW = -PLAYER_DEPLOY_ROW;
 
 /**
  * The row a side starts on, on a board of this radius: PLAYER_DEPLOY_ROW or,

@@ -12,7 +12,7 @@ import {
 } from '@/types/gameplay/TerrainTypes';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 
-import { type IBattlefieldBoard, boardOf } from './board';
+import { type IBattlefieldBoard, boardOf, coordOf } from './board';
 
 /** Depth of a hex without water. 0 is a ford. */
 export const DRY = -1;
@@ -176,7 +176,7 @@ function featuresOf(draft: IBattlefieldDraft, i: number): ITerrainFeature[] {
 /** Every hex of the board as the engine reads it, in the order of the board. */
 export const hexesOf = (draft: IBattlefieldDraft): IHexTerrain[] =>
   range(draft.board.count).map((i) => ({
-    coordinate: { q: draft.board.q[i]!, r: draft.board.r[i]! },
+    coordinate: coordOf(draft.board, i),
     elevation: draft.level[i]!,
     features: featuresOf(draft, i),
   }));

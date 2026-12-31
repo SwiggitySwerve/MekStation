@@ -1,6 +1,6 @@
 /**
  * A seed of its own for each `step` of `seed`, so that neighbouring seeds and
- * tries share nothing of their random streams.
+ * tries almost always start far apart in the random stream.
  */
 export function mixSeed(seed: number, step: number): number {
   let h = (seed ^ Math.imul(step + 1, 0x9e3779b1)) >>> 0;

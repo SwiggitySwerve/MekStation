@@ -11,6 +11,7 @@ import {
   noiseField,
   spreadFrom,
   withoutLoops,
+  coordOf,
 } from '../board';
 import { mixSeed } from '../mixSeed';
 
@@ -18,7 +19,7 @@ const every = (board: IBattlefieldBoard) =>
   Array.from({ length: board.count }, (_, i) => i);
 
 const indexOf = (board: IBattlefieldBoard, q: number, r: number) =>
-  every(board).find((i) => board.q[i] === q && board.r[i] === r)!;
+  board.at(q, r);
 
 /** The price of the cheapest way, found by walking every way without a loop. */
 function cheapestPrice(
@@ -184,6 +185,25 @@ describe('withoutLoops', () => {
       indexOf(board, 2, 0),
     ];
     expect(withoutLoops(board, way)).toEqual([way[0], way[2], way[3]]);
+  });
+
+  it('ends a course that returns to its start there', () => {
+    const board = boardOf(2);
+    const [a, b] = [board.at(0, 0), board.at(1, 0)];
+    expect(withoutLoops(board, [a, b, a])).toEqual([a]);
+  });
+});
+
+describe('at and coordOf', () => {
+  it('turn a coordinate into an index and back', () => {
+    const board = boardOf(3);
+    for (const i of every(board)) {
+      const { q, r } = coordOf(board, i);
+      expect([q, r]).toEqual([board.q[i], board.r[i]]);
+      expect(board.at(q, r)).toBe(i);
+    }
+    expect(board.at(4, 0)).toBe(-1);
+    expect(board.at(3, 1)).toBe(-1);
   });
 });
 
