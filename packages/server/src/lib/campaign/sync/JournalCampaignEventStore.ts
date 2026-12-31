@@ -312,7 +312,7 @@ function signalNotCommitted(onNotCommitted: (() => void) | undefined): void {
   }
 }
 
-async function appendControlledCampaignBatch(
+export async function appendControlledCampaignBatch(
   journal: IEventJournal<ICampaignJournalEnvelope>,
   input: {
     readonly campaignId: string;

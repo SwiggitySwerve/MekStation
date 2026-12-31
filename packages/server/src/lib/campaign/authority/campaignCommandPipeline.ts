@@ -60,12 +60,13 @@ import { readDurableStreamRebuild } from '@/lib/events/journal/EventHistoryDurab
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { logger } from '@/utils/logger';
 
 import type { CampaignOfferDurabilityReason } from './campaignAcceptContractCommand';
 
 import {
-  appendCampaignCommandBatch,
+  appendControlledCampaignBatch,
   JournalCampaignEventStore,
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
@@ -84,6 +85,7 @@ import { canAppendCampaignCommand } from './campaignHealth';
 import { appendDurableHireOffer } from './campaignHireOfferCommand';
 import { campaignStreamRef } from './campaignLaunchHead';
 import { rewriteCampaignRecordAfterCommand } from './campaignRecordJournalState';
+import { sourceRowMarketIntentContext } from './campaignSourceMarketContext';
 import { soloDatabase } from './soloAuthority';
 import { commitSoloHouseRules } from './soloCampaign';
 
@@ -596,12 +598,37 @@ async function runCampaignCommand(
 
   // The saved record follows the command in the append's transaction, so a
   // whole-envelope save built before it is refused instead of erasing it.
-  const appended = await appendCampaignCommandBatch(
+  // A journey must leave the same work owing as a socket command. Read the
+  // company's current standing inside the transaction, even with no host.
+  const travelToSystemId =
+    intent.kind === 'AdvanceDay' ? intent.payload.travelToSystemId : undefined;
+  if (travelToSystemId) await loadStarMap();
+  const appended = await appendControlledCampaignBatch(
     deps.journal,
-    { ...batch, intentFingerprint: campaignWorkFingerprint(request.intent) },
+    {
+      ...batch,
+      intentFingerprint: campaignWorkFingerprint(intent),
+      travelToSystemId,
+    },
     rewriteCampaignRecordAfterCommand,
+    travelToSystemId
+      ? {
+          guard: (db) => {
+            const source = sourceRowMarketIntentContext(
+              request.campaignId,
+              () => db,
+            );
+            return source.journeyClosed?.(travelToSystemId)
+              ? { kind: 'refused', reason: 'system-closed' }
+              : null;
+          },
+        }
+      : {},
     canAppendCampaignCommand,
   );
+  if (appended.kind === 'refused') {
+    return { kind: 'rejected', reason: appended.reason };
+  }
   if (appended.kind === 'sequence-conflict') {
     return lostRaceConflict(
       appended.expectedNextSequence,
