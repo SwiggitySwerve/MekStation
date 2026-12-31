@@ -473,6 +473,10 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     expect(access).not.toHaveTextContent(
       'Tell the host if a result is missing.',
     );
+    // The page that asks the server for the result and lets the host record it.
+    expect(
+      within(access).getByRole('link', { name: 'Check Missions' }),
+    ).toHaveAttribute('href', `/gameplay/campaigns/${campaign.id}/missions`);
     expect(sentence).toHaveAttribute(
       'id',
       `campaign-${campaign.id}-availability`,
@@ -774,6 +778,7 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     const warning = screen.getByTestId('coop-preview-limits');
     expect(warning).toHaveTextContent('Tell the host if a result is missing.');
     expect(warning).not.toHaveTextContent('advance the day');
+    expect(within(warning).queryByRole('link')).toBeNull();
     expect(screen.queryByTestId('campaign-share-panel')).toBeNull();
     expect(
       screen.getByRole('link', { name: 'Back to Campaigns' }),

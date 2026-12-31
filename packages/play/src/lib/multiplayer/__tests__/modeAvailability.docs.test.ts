@@ -26,7 +26,9 @@ describe('multiplayer availability owner and documentation contract', () => {
     for (const risk of risks) expect(risk).toMatch(/^Co-op /);
     expect(risks[0]).toMatch(/may fail to launch/);
     expect(risks[1]).toMatch(/battle results/);
-    expect(risks[1]).toMatch(/lost after saving or reloading/);
+    // It stands under "Campaign Saved", so it says that a save does not rule
+    // the loss out.
+    expect(risks[1]).toMatch(/lost even after a campaign is saved or reloaded/);
     // The shared notice also appears before joining and to guests.
     expect(risks[1]).not.toMatch(/advance|advancing/);
   });

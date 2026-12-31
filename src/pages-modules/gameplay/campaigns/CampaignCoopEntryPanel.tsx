@@ -468,14 +468,31 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
             asList
           />
           <p className="text-text-theme-secondary text-sm">
-            Starts with the Mercenary faction, Standard preset, and an empty
-            roster. You can change the campaign options later.
+            Starts with the Mercenary faction, standard campaign options, and an
+            empty roster. You can change the options later.
           </p>
         </div>
         {asksPassword && !coopTokenState && (
           <Input
             label="Vault Password"
-            description="Signs you in as the host. You set it in Settings."
+            // As large as the explanation above it. No way out while creating.
+            description={
+              <span className="text-sm">
+                Signs you in as the host. You set it in{' '}
+                {createCoopBusy ? (
+                  'Settings'
+                ) : (
+                  <Link
+                    prefetch={false}
+                    href="/settings#vault"
+                    className="text-sky-400 underline underline-offset-2"
+                  >
+                    Settings
+                  </Link>
+                )}
+                .
+              </span>
+            }
             variant="compact"
             id="create-coop-password"
             data-testid="create-coop-password-input"

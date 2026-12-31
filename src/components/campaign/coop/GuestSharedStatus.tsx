@@ -24,7 +24,7 @@ export function GuestSharedStatus({
 }: {
   /** Absent while nothing is known of the connection. */
   readonly posture?: ICampaignLifecyclePosture;
-  /** Who saves, the shared figures and what a guest may do, in columns. */
+  /** Who saves, what a guest may do and the shared figures, in columns. */
   readonly children?: React.ReactNode;
 }): React.ReactElement {
   const heading = useRef<HTMLHeadingElement>(null);

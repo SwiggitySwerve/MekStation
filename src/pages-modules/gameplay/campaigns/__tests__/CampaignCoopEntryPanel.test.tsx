@@ -638,8 +638,18 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
       expect(dialog.getByText('Co-op Preview Limits')).toBeInTheDocument();
       const password = dialog.getByLabelText('Vault Password');
       expect(password).toHaveAccessibleDescription(
-        'Signs you in as the host. You set it in Settings.',
+        // jsdom puts a space behind the link.
+        /^Signs you in as the host\. You set it in Settings ?\.$/,
       );
+      expect(dialog.getByRole('link', { name: 'Settings' })).toHaveAttribute(
+        'href',
+        '/settings#vault',
+      );
+      // No role yet, so neither a step nor a way to a campaign's missions.
+      expect(dialog.queryByRole('link', { name: 'Check Missions' })).toBeNull();
+      // Both explanations have one size.
+      for (const text of [/^Starts with/, /^Signs you in/])
+        expect(dialog.getByText(text)).toHaveClass('text-sm');
       const era = dialog.getByLabelText('Start Era');
       const date = dialog.getByLabelText('Start Date');
       const eraName = () =>
@@ -723,6 +733,21 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
       expect(mockCreateCampaign).toHaveBeenCalledTimes(1);
     });
 
+    it('offers no way out to Settings while it creates', async () => {
+      mockFetch.mockReturnValue(new Promise(() => undefined));
+      submitCreation();
+      const dialog = within(screen.getByTestId('create-coop-dialog'));
+      await waitFor(() =>
+        expect(dialog.getByTestId('create-coop-submit-btn')).toBeDisabled(),
+      );
+      expect(
+        dialog.getByLabelText('Vault Password'),
+      ).toHaveAccessibleDescription(
+        'Signs you in as the host. You set it in Settings.',
+      );
+      expect(dialog.queryByRole('link', { name: 'Settings' })).toBeNull();
+    });
+
     it('keeps the way to a created campaign on the page', async () => {
       mockRouterPush.mockRejectedValueOnce(new Error('Navigation failed'));
       serveCreationRequests(createdMatch);
@@ -739,18 +764,18 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
 
   it('discloses the one-click co-op defaults near the create control', () => {
     render(<CampaignCoopEntryPanel />);
-    expect(screen.queryByText(/Standard preset/)).toBeNull();
+    expect(screen.queryByText(/standard campaign options/)).toBeNull();
     fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
 
     expect(screen.getByTestId('create-coop-submit-btn')).toBeInTheDocument();
     expect(
       screen.getByText(
-        /Mercenary faction, Standard preset, and an empty roster/i,
+        /Mercenary faction, standard campaign options, and an empty roster/i,
       ),
     ).toBeInTheDocument();
     // Neither the faction nor the name can be changed afterwards.
     expect(
-      screen.getByText(/You can change the campaign options later\.$/),
+      screen.getByText(/You can change the options later\.$/),
     ).toBeInTheDocument();
   });
 

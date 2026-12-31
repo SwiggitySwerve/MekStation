@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import React, { useMemo } from 'react';
 
 import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbiter';
@@ -359,6 +360,16 @@ export function CampaignCoopRouteSurface(
       const nothingComes =
         guestLifecycle?.state === 'blocked' &&
         guestMirrorSummary?.balance === undefined;
+      /** A link within a sentence to another page of this campaign. */
+      const campaignPage = (page: string, name: string) => (
+        <Link
+          prefetch={false}
+          href={`/gameplay/campaigns/${encodeURIComponent(campaign.id)}/${page}`}
+          className="text-sky-400 underline underline-offset-2"
+        >
+          {name}
+        </Link>
+      );
       return (
         <GuestSharedStatus posture={guestLifecycle}>
           {!accessEnded && (
@@ -366,7 +377,7 @@ export function CampaignCoopRouteSurface(
               {/* Nothing a guest is sent tells of the host's unsaved edits, so
                   this says whom to ask, and why. A live view is not a save. */}
               <div data-testid="guest-save-owner" className="min-w-0">
-                <p className="text-text-theme-primary flex items-center gap-2 leading-6 font-semibold">
+                <p className="text-text-theme-primary text-card flex items-center gap-2">
                   <AppIcon
                     name="lock"
                     size="inline"
@@ -375,16 +386,39 @@ export function CampaignCoopRouteSurface(
                   Ask the host to save before you leave.
                 </p>
                 <p className="text-text-theme-secondary mt-0.5 text-pretty">
-                  Only the host changes and saves this campaign. Save status
-                  isn’t shared.
+                  Only the host changes and saves this campaign. You can’t see
+                  whether they have unsaved changes.
                 </p>
               </div>
+              {/*
+                Scoped-perspective label (task 3.6). A guest view legitimately
+                omits events outside its grant, and a view that omits silently
+                is indistinguishable from a quiet campaign - so the partial
+                nature is stated outright. It deliberately reports NO count or
+                marker of what was withheld: that would rebuild exactly the
+                inference channel the scoped projection and snapshot proofs
+                exist to close.
+              */}
+              <p className="text-text-theme-secondary col-span-full text-pretty">
+                {guestLifecycle?.commandsEnabled && (
+                  <>
+                    You can propose spending in{' '}
+                    {campaignPage('finances', 'Finances & Loans')} and salvage
+                    in the {campaignPage('mech-bay', 'Mech Bay')}.{' '}
+                  </>
+                )}
+                <span data-testid="guest-scoped-perspective-label">
+                  Some of what the host does is private and not shown to you.
+                </span>
+              </p>
+              {/* Last, so they do not part what a guest reads; beside the status
+                  where there is room for a third column. */}
               {guestMirrorSummary && !nothingComes && (
                 <dl
-                  className="col-span-full grid grid-cols-3 gap-x-4 tabular-nums min-[1200px]:col-span-1"
+                  className="col-span-full grid grid-cols-3 gap-x-4 tabular-nums max-sm:flex max-sm:flex-wrap min-[1200px]:col-span-1 min-[1200px]:col-start-3 min-[1200px]:row-start-1"
                   data-testid="guest-mirror-sync-summary"
                 >
-                  <div>
+                  <div className="max-sm:flex max-sm:gap-1.5">
                     <dt className="text-text-theme-secondary">Balance</dt>
                     <dd data-testid="guest-mirror-balance">
                       {guestMirrorSummary.balance === undefined
@@ -392,7 +426,7 @@ export function CampaignCoopRouteSurface(
                         : wholeCBills(guestMirrorSummary.balance)}
                     </dd>
                   </div>
-                  <div>
+                  <div className="max-sm:flex max-sm:gap-1.5">
                     <dt className="text-text-theme-secondary">Salvage</dt>
                     <dd data-testid="guest-mirror-salvage">
                       {guestMirrorSummary.salvagePool === undefined
@@ -400,7 +434,7 @@ export function CampaignCoopRouteSurface(
                         : wholeCBills(guestMirrorSummary.salvagePool)}
                     </dd>
                   </div>
-                  <div>
+                  <div className="max-sm:flex max-sm:gap-1.5">
                     <dt className="text-text-theme-secondary">Units</dt>
                     <dd data-testid="guest-mirror-unit-count">
                       {guestMirrorSummary.balance === undefined
@@ -414,22 +448,6 @@ export function CampaignCoopRouteSurface(
                   </div>
                 </dl>
               )}
-              {/*
-                Scoped-perspective label (task 3.6). A guest view legitimately
-                omits events outside its grant, and a view that omits silently
-                is indistinguishable from a quiet campaign - so the partial
-                nature is stated outright. It deliberately reports NO count or
-                marker of what was withheld: that would rebuild exactly the
-                inference channel the scoped projection and snapshot proofs
-                exist to close.
-              */}
-              <p className="text-text-theme-secondary col-span-full text-pretty">
-                {guestLifecycle?.commandsEnabled &&
-                  'You can propose spending under Finances & Loans and salvage in the Mech Bay. '}
-                <span data-testid="guest-scoped-perspective-label">
-                  Some of what the host does is private and not shown to you.
-                </span>
-              </p>
             </>
           )}
         </GuestSharedStatus>

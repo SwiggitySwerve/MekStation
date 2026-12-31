@@ -1,11 +1,14 @@
 import type { CoopSessionMode } from '@/types/campaign/CoopSession';
 
 import { campaignAvailabilitySentenceId } from '@/components/campaign/CampaignAvailabilityFooter';
+import { CampaignDashboardLink } from '@/components/campaign/dashboard/CampaignDashboardLink';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
 
 /** The same limits before joining and in play. On the dashboard the navigation
- * badge also points to this sentence, so it is read with the badge. `quiet`:
+ * badge also points to this sentence, so it is read with the badge, and each
+ * role reads its own step for a missing result: Missions asks the server for it
+ * again and lets the host record one that waits. `quiet`:
  * beside the campaigns, where the triangle is for one that is at risk. */
 export function CoopPreviewLimits({
   title = 'Co-op Preview Limits',
@@ -45,11 +48,20 @@ export function CoopPreviewLimits({
           {notice.sentence}
         </p>
         {role && (
-          <p className="text-text-theme-primary max-w-prose text-pretty">
-            {role === 'guest'
-              ? 'Tell the host if a result is missing.'
-              : 'If a result is missing, don’t advance the day.'}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-3">
+            <p className="text-text-theme-primary">
+              {role === 'guest'
+                ? 'Tell the host if a result is missing.'
+                : 'If a result is missing, don’t advance the day.'}
+            </p>
+            {inCampaign && role === 'host' && (
+              <CampaignDashboardLink
+                href={`/gameplay/campaigns/${encodeURIComponent(campaignId)}/missions`}
+              >
+                Check Missions
+              </CampaignDashboardLink>
+            )}
+          </div>
         )}
       </div>
     </div>

@@ -201,9 +201,10 @@ describe('the guest’s shared status', () => {
     expect(action).toHaveTextContent(
       /^Ask the host to save before you leave\.$/,
     );
-    expect(action).toHaveClass('font-semibold');
+    // As large as the status, which says nothing of a save.
+    expect(action).toHaveClass('text-card');
     expect(reason).toHaveTextContent(
-      /^Only the host changes and saves this campaign\. Save status isn’t shared\.$/,
+      /^Only the host changes and saves this campaign\. You can’t see whether they have unsaved changes\.$/,
     );
     expect(reason).not.toHaveClass('font-semibold');
     // Nothing here knows whether or when the host saved, so nothing is green.
@@ -250,13 +251,13 @@ describe('the guest’s shared status', () => {
     expect(panel).not.toHaveTextContent(/up to date|\bsaved\b/i);
   });
 
-  it('puts the status and who saves above the figures and what to propose', () => {
+  it('explains the guest’s part in one go, then gives the figures', () => {
     const panel = showGuest('synced');
     const order = [
       within(panel).getByRole('status'),
       within(panel).getByTestId('guest-save-owner'),
-      within(panel).getByTestId('guest-mirror-sync-summary'),
       within(panel).getByText(/You can propose spending/),
+      within(panel).getByTestId('guest-mirror-sync-summary'),
     ];
     order.slice(1).forEach((part, at) => {
       expect(
@@ -264,6 +265,24 @@ describe('the guest’s shared status', () => {
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
     });
+  });
+
+  it('links the two pages where a guest may propose something', () => {
+    const links = within(showGuest('synced')).getAllByRole('link');
+    expect(
+      links.map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      [
+        'Finances & Loans',
+        expect.stringMatching(/^\/gameplay\/campaigns\/[^/]+\/finances$/),
+      ],
+      [
+        'Mech Bay',
+        expect.stringMatching(/^\/gameplay\/campaigns\/[^/]+\/mech-bay$/),
+      ],
+    ]);
+    cleanup();
+    expect(within(showGuest('paused')).queryByRole('link')).toBeNull();
   });
 
   it.each([
