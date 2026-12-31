@@ -175,7 +175,10 @@ export async function saveCampaignRecordThroughJournal(
     readonly occurredAt: string;
     readonly origin?: 'ordinary-put';
     /** Writes that stand or fall with the row; it throws to undo both. */
-    readonly alongside?: () => void;
+    readonly alongside?: (
+      db: Database.Database,
+      record: SerializedCampaign,
+    ) => void;
     /**
      * The envelope is an earlier save: the snapshot takes what only the
      * journal holds from this revision, except the house rules, and
@@ -288,7 +291,7 @@ export async function saveCampaignRecordThroughJournal(
       const repairOf = input.copy?.before();
       if (!pin)
         campaignRecordRow.write(db, record, input.copy ? 'copy' : 'save');
-      input.alongside?.();
+      input.alongside?.(db, record);
       const appended = append();
       if (appended.kind === 'committed') {
         battles?.writeReceipts(appended.receipt);

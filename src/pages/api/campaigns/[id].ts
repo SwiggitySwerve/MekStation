@@ -22,6 +22,13 @@ import type { NextApiRequest, NextApiResponse, PageConfig } from 'next';
 import type { IDayPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import {
+  acknowledgeCampaignWrite,
+  deliveryRefusal,
+  offerCampaignDelivery,
+  stillCampaignWriter,
+  submittedCampaignWrite,
+} from '@/api-routes/campaignDelivery';
 import { isCampaignEnvelope } from '@/api-routes/campaignEnvelope';
 import {
   refuseCampaignLifecycle,
@@ -57,6 +64,7 @@ import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campa
 import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
 import { lacksSharedLog } from '@/lib/campaign/authority/sharedLogForOldCampaign';
 import { shareCountedBattles } from '@/lib/campaign/battle/countedBattles';
+import { announceCampaignSave } from '@/lib/campaign/delivery/campaignSaveNotices';
 import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
 import { CAMPAIGN_SAVE_BODY_LIMIT } from '@/lib/campaign/persistence/campaignSaveLimit';
@@ -76,6 +84,11 @@ import {
   deleteCampaign,
   readCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
+import {
+  CampaignWriteIdInUse,
+  readCampaignWrite,
+  saveCampaignWrite,
+} from '@/services/campaignPersistence/CampaignWriteReceipts';
 import { CampaignAssignmentError } from '@/services/campaignPersistence/captureAssignedConstructions';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { storedRefitWork } from '@/services/campaignPersistence/storedRefitWork';
@@ -410,11 +423,25 @@ async function handler(
         lacksSharedLog(getSQLiteService().getDatabase(), result.record)
       )
         res.setHeader(NO_SHARED_LOG_HEADER, '1');
+      if (!damage && !isDoorGuest(req)) {
+        const live = getCampaignHostRegistry().liveEntryFor(id);
+        if (
+          !(await deliveryRefusal(req, live)) &&
+          stillCampaignWriter(id, live)
+        )
+          offerCampaignDelivery(req, res, result.record);
+      }
       res.status(200).json(recordFor(req, result.record));
       return;
     }
 
     case 'PUT': {
+      if (isDoorGuest(req)) {
+        res
+          .status(403)
+          .json({ error: 'Only the host can save this campaign.' });
+        return;
+      }
       const body = req.body as unknown;
       if (!isValidPutBody(body)) {
         res.status(400).json({ error: 'missing or invalid request body' });
@@ -478,6 +505,58 @@ async function handler(
         refuseForLiveSession(res, id, live.matchId);
         return;
       }
+      const write = submittedCampaignWrite(req);
+      if (write === 'invalid') {
+        res.status(400).json({ error: 'Invalid campaign save id.' });
+        return;
+      }
+      const db = getSQLiteService().getDatabase();
+      // A retry is already an accepted change. Do not run a second order,
+      // training or day check against the state that change produced.
+      const answerFromStored = (
+        current: SerializedCampaign,
+        conflict: boolean,
+      ): boolean => {
+        const version = write && readCampaignWrite(db, write, current);
+        if (version === 'mismatch') {
+          res.status(422).json({ error: new CampaignWriteIdInUse().message });
+          return true;
+        }
+        if (write && version !== undefined) {
+          if (version === current.version) {
+            offerCampaignDelivery(req, res, current, write);
+            res.status(200).json(current);
+            return true;
+          }
+          acknowledgeCampaignWrite(res, write.id, version);
+        } else if (!conflict) return false;
+        // A later edit is still a stale result, even with proof of this write.
+        res.status(409).json({
+          kind: 'conflict',
+          reason: 'base-state-unavailable',
+          recoveryAction: EXPECTED_HEAD_RESYNC_ACTION,
+          conflictingFields: [],
+          currentVersion: current.version,
+          current,
+        });
+        return true;
+      };
+      const refuseChangedSession = () => {
+        const session = live ?? getCampaignHostRegistry().liveEntryFor(id);
+        if (session)
+          refuseLiveWrite(res, session.matchId, 403, 'live-session-changed');
+        else res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
+      };
+      if (!stillCampaignWriter(id, live)) {
+        refuseChangedSession();
+        return;
+      }
+      if (
+        write &&
+        stored.kind === 'ok' &&
+        answerFromStored(stored.record, false)
+      )
+        return;
       if (live !== null && stored.kind === 'ok') {
         const change = [
           live.matchId,
@@ -576,7 +655,7 @@ async function handler(
             : null;
         // Paid training takes its experience with the save or not at all, and
         // a day gives its pilots what they gained the same way.
-        const writePilots = () => {
+        const alongside = (handle: typeof db, record: SerializedCampaign) => {
           if (stored.kind === 'ok')
             trainSavedPilots(
               stored.record.body,
@@ -584,21 +663,17 @@ async function handler(
               live !== null,
             );
           saveDayPilotRecords(body.envelope.body, body.pilotRecords ?? []);
+          if (write) saveCampaignWrite(handle, write, record);
         };
-        const saveWithTraining = getSQLiteService()
-          .getDatabase()
-          .transaction(() => {
-            const saved = saveOrdinaryCampaign(body.envelope, body.baseVersion);
-            if (saved.kind === 'ok') writePilots();
-            return saved;
-          }).immediate;
+        const saveWithTraining = db.transaction(() => {
+          const saved = saveOrdinaryCampaign(body.envelope, body.baseVersion);
+          if (saved.kind === 'ok') alongside(db, saved.record);
+          return saved;
+        }).immediate;
         const save = async () => {
           // Verification and the writer queue can yield. Recheck at the write
           // boundary; both persistence paths start their SQLite work synchronously.
-          if (
-            live !== null &&
-            getCampaignHostRegistry().liveEntryFor(id) !== live
-          ) {
+          if (!stillCampaignWriter(id, live)) {
             // A returned refusal would still let the adopter fold the journal tail.
             throw sessionChanged;
           }
@@ -610,22 +685,25 @@ async function handler(
             marker.marker.state === 'journal'
               ? 'checkpoint'
               : purpose;
-          return through === null
-            ? saveWithTraining()
-            : saveCampaignRecordThroughJournal(
-                new SQLiteEventJournal(getSQLiteService().getDatabase(), () =>
-                  new Date().toISOString(),
-                ),
-                {
-                  purpose: through,
-                  envelope: body.envelope,
-                  baseVersion: body.baseVersion,
-                  hostInstanceId: getOrCreateHostInstanceId(),
-                  occurredAt: new Date().toISOString(),
-                  origin: 'ordinary-put',
-                  alongside: writePilots,
-                },
-              );
+          const saved =
+            through === null
+              ? saveWithTraining()
+              : await saveCampaignRecordThroughJournal(
+                  new SQLiteEventJournal(getSQLiteService().getDatabase(), () =>
+                    new Date().toISOString(),
+                  ),
+                  {
+                    purpose: through,
+                    envelope: body.envelope,
+                    baseVersion: body.baseVersion,
+                    hostInstanceId: getOrCreateHostInstanceId(),
+                    occurredAt: new Date().toISOString(),
+                    origin: 'ordinary-put',
+                    alongside,
+                  },
+                );
+          if (saved.kind === 'ok') announceCampaignSave(id);
+          return saved;
         };
         // Without a shared log the save cannot carry what a battle brings.
         if (purpose === null && base)
@@ -652,8 +730,8 @@ async function handler(
         }
         if (result.kind === 'conflict') {
           // A solo enrollment can win the race while this PUT awaits its lock.
-          if (findSoloWorkspace(getSQLiteService().getDatabase(), id)) {
-            res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
+          if (!stillCampaignWriter(id, live)) {
+            refuseChangedSession();
             return;
           }
           // A stale save. It carries a whole campaign, so there are no fields
@@ -669,14 +747,7 @@ async function handler(
           ) {
             return;
           }
-          res.status(409).json({
-            kind: 'conflict',
-            reason: 'base-state-unavailable',
-            recoveryAction: EXPECTED_HEAD_RESYNC_ACTION,
-            conflictingFields: [],
-            currentVersion: result.current.version,
-            current: result.current,
-          });
+          answerFromStored(result.current, true);
           return;
         }
         if (result.kind === 'refused' || result.kind === 'failed') {
@@ -687,17 +758,22 @@ async function handler(
           await announceDayWithoutLog(live, base, body.envelope.body);
         if (live !== null && stored.kind === 'ok')
           announceForceDetails(live, stored.record.body, result.record.body);
+        if (stillCampaignWriter(id, live))
+          offerCampaignDelivery(req, res, result.record, write);
         res.status(200).json(result.record);
       } catch (error) {
-        if (error === sessionChanged && live !== null) {
-          refuseLiveWrite(res, live.matchId, 403, 'live-session-changed');
+        if (error === sessionChanged) {
+          refuseChangedSession();
           return;
         }
         if (error instanceof SavedTrainingError) {
           refuseMoney(error.message);
           return;
         }
-        if (error instanceof CampaignAssignmentError) {
+        if (
+          error instanceof CampaignAssignmentError ||
+          error instanceof CampaignWriteIdInUse
+        ) {
           res.status(422).json({ error: error.message });
           return;
         }
@@ -733,6 +809,7 @@ async function handler(
           sendAuthorityRefusal(res, result);
           return;
         }
+        announceCampaignSave(id);
         res.status(204).end();
       } catch (error) {
         sendCampaignError(res, error, 'failed to delete campaign');
