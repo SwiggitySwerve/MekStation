@@ -151,7 +151,17 @@ async function expectBoardRendered(page: Page, label: string): Promise<void> {
 // beside them without bypassing the browser's hit testing.
 async function hoverExposedHex(hex: Locator): Promise<void> {
   const position = await hex.evaluate((cell) => {
+    // Badges and scenery extend past the hex. Probe the actual playable
+    // surface, then express the hit relative to the group Playwright hovers.
     const rect = cell.getBoundingClientRect();
+    const surface = cell.querySelector(
+      ':scope > path[data-terrain][pointer-events="all"]',
+    );
+    if (!surface)
+      throw new Error(
+        'Missing hex surface on ' + cell.getAttribute('data-testid'),
+      );
+    const area = surface.getBoundingClientRect();
     for (const [u, v] of [
       [0.5, 0.5],
       [0.16, 0.5],
@@ -159,12 +169,10 @@ async function hoverExposedHex(hex: Locator): Promise<void> {
       [0.5, 0.16],
       [0.5, 0.84],
     ]) {
-      const x = rect.width * u;
-      const y = rect.height * v;
-      if (
-        cell.contains(document.elementFromPoint(rect.left + x, rect.top + y))
-      ) {
-        return { x, y };
+      const x = area.left + area.width * u;
+      const y = area.top + area.height * v;
+      if (cell.contains(document.elementFromPoint(x, y))) {
+        return { x: x - rect.left, y: y - rect.top };
       }
     }
     throw new Error(
