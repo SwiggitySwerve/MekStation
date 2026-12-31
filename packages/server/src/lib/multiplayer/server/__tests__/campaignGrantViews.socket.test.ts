@@ -11,6 +11,7 @@ import { once } from 'node:events';
 import { WebSocket, WebSocketServer } from 'ws';
 
 import type { CampaignEventScope } from '@/types/campaign/CampaignSync';
+import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import {
   EVENT_TS,
@@ -34,7 +35,12 @@ import {
 } from '@/lib/campaign/delivery/projectCampaignStreamForGrant';
 import { CampaignReplicaSyncClient } from '@/lib/campaign/replica/CampaignReplicaSyncClient';
 import { campaignReplicaStreamId } from '@/lib/campaign/replica/campaignReplicaTypes';
+import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
@@ -56,6 +62,8 @@ const campaignId = 'campaign-views';
 const OBSERVER = 'observer';
 const WIDE: readonly CampaignEventScope[] = ['gm', 'campaign'];
 const NARROW: readonly CampaignEventScope[] = ['campaign'];
+/** Still active on the system clock, which only the production wiring reads. */
+const FAR = '2099-01-01T00:00:00.000Z';
 
 type Signed = Awaited<ReturnType<typeof issueSignedGrant>>;
 
@@ -67,6 +75,8 @@ describe('grants of one player that show different events', () => {
   let sequence: number;
   let nowIso: string;
   let issues: number;
+  /** Binds sockets without a channel, so that the binder opens its own. */
+  let production: boolean;
   const clients: CampaignReplicaSyncClient[] = [];
 
   beforeEach(async () => {
@@ -76,6 +86,7 @@ describe('grants of one player that show different events', () => {
     sequence = 0;
     nowIso = EVENT_TS;
     issues = 0;
+    production = false;
     server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
     server.on('connection', (socket) => {
       void bindCampaignSyncConnection({
@@ -84,7 +95,7 @@ describe('grants of one player that show different events', () => {
         verifiedPlayerId: PARTICIPANT_PLAYER,
         registry: registryForHost(host, MATCH_ID),
         logger: quietLogger,
-        grantChannel: channel(),
+        grantChannel: production ? undefined : channel(),
         grantLiveSource: live,
       });
     });
@@ -92,6 +103,7 @@ describe('grants of one player that show different events', () => {
   });
 
   afterEach(async () => {
+    jest.restoreAllMocks();
     for (const client of clients.splice(0)) client.disconnect();
     for (const socket of server.clients) socket.terminate();
     await new Promise((resolve) => server.close(resolve));
@@ -158,20 +170,24 @@ describe('grants of one player that show different events', () => {
       participantId: grant.participantId,
     });
 
+  function url(): string {
+    const address = server.address();
+    assert.ok(address !== null && typeof address === 'object');
+    return `ws://127.0.0.1:${address.port}`;
+  }
+
   /** Dials the real client over TCP. */
   async function dial({ grant, token }: Signed) {
     const closed: (string | null)[] = [];
-    const address = server.address();
-    assert.ok(address !== null && typeof address === 'object');
     const client = new CampaignReplicaSyncClient({
-      url: `ws://127.0.0.1:${address.port}`,
+      url: url(),
       matchId: MATCH_ID,
       campaignId,
       grantId: grant.grantId,
       playerId: PARTICIPANT_PLAYER,
       token,
       store: createCampaignReplicaStoreFromSqlite(() => EVENT_TS),
-      socketFactory: (url) => new WebSocket(url) as never,
+      socketFactory: (target) => new WebSocket(target) as never,
       nowIso: () => EVENT_TS,
       onClosed: (reason) => closed.push(reason),
     });
@@ -519,5 +535,139 @@ describe('grants of one player that show different events', () => {
     await expect(viewerResolver.resolve(principal, campaignId)).rejects.toThrow(
       /names no grant/,
     );
+  });
+
+  describe('on one connection with the production wiring', () => {
+    /** Two views of one player, the wide one in numbering both once shared. */
+    async function sharedBefore(length: number, reported = false) {
+      production = true;
+      await issue(NARROW, OBSERVER, FAR);
+      const wide = await issue(WIDE, PARTICIPANT_PLAYER, FAR);
+      const narrow = await issue(NARROW, PARTICIPANT_PLAYER, FAR);
+      for (let i = 0; i < length; i += 1)
+        await commit(i % 5 === 1 ? 'gm' : 'campaign');
+      const { epoch } = await page(wide, releasedDeps(), reported);
+      return { wide, narrow, epoch };
+    }
+
+    /** Joins by hand, so that the test decides what is acknowledged. */
+    async function join({ grant, token }: Signed) {
+      const socket = new WebSocket(url());
+      const frames: IServerMessage[] = [];
+      socket.on('message', (data) => frames.push(JSON.parse(String(data))));
+      await once(socket, 'open');
+      const say = (frame: Record<string, unknown>) =>
+        socket.send(
+          JSON.stringify({
+            matchId: MATCH_ID,
+            ts: EVENT_TS,
+            playerId: PARTICIPANT_PLAYER,
+            campaignId,
+            grantId: grant.grantId,
+            ...frame,
+          }),
+        );
+      /** Returns once the server has dealt with the acknowledgement. */
+      const ack = async (deliveryEpochId: string, ackedSequence: number) => {
+        say({ kind: 'CampaignGrantAck', deliveryEpochId, ackedSequence });
+        // Answered in order, and an acknowledgement waits for no timer or I/O.
+        const errors = () => frames.filter(({ kind }) => kind === 'Error');
+        const before = errors().length;
+        socket.send('not json');
+        await drain(() => errors().length > before);
+        expect(errors()).toHaveLength(before + 1);
+        await drain();
+      };
+      say({ kind: 'CampaignGrantJoin', token, cursor: null });
+      await drain(() => frames.length > 0);
+      const [first] = frames;
+      assert.ok(first?.kind === 'CampaignGrantDelivery');
+      return { ack, epoch: first.deliveryEpochId };
+    }
+
+    it.each([20, 520])(
+      'reads none of %i earlier events again for a new one',
+      async (length) => {
+        const { wide, narrow, epoch } = await sharedBefore(length, true);
+        const devices = [await dial(wide), await dial(narrow)];
+        const visible = length - Math.ceil((length - 1) / 5);
+        await commit('campaign');
+        await reaches(wide, length + 1);
+        await reaches(narrow, visible + 1);
+        await drain();
+
+        const old = sequence;
+        const reads = jest.spyOn(SQLiteEventJournal.prototype, 'readStream');
+        for (let i = 1; i <= 3; i += 1) {
+          await commit('gm', 'campaign');
+          await reaches(wide, old + 2 * i);
+          await reaches(narrow, visible + 1 + i);
+        }
+        const read = (
+          await Promise.all(reads.mock.results.map(({ value }) => value))
+        )
+          .flat()
+          .filter(({ streamId }) => streamId === campaignId)
+          .map(({ streamRevision }) => streamRevision);
+
+        expect(read.filter((revision) => revision <= old)).toHaveLength(0);
+        expect(new Set(read).size).toBe(6);
+        expect(cursor(wide)?.deliveryEpochId).toBe(epoch);
+        expect(cursor(narrow)?.deliveryEpochId).not.toBe(epoch);
+        expect((await held(narrow)).join()).not.toContain('gm');
+        expect(devices.map(({ closed }) => closed)).toEqual([[], []]);
+      },
+    );
+
+    it('moves a cursor only in the current epoch of an active grant', async () => {
+      const { wide, narrow, epoch } = await sharedBefore(5);
+      const other = await join(narrow);
+      const device = await join(wide);
+      expect(device.epoch).toBe(epoch);
+      await device.ack(epoch, 1);
+      await device.ack(other.epoch, 2);
+      expect(cursor(wide)?.ackedSequence).toBe(1);
+      await device.ack(epoch, 2);
+      expect(cursor(wide)?.ackedSequence).toBe(2);
+
+      await other.ack(other.epoch, 1);
+      expect(cursor(narrow)?.ackedSequence).toBe(1);
+      harness.grantStore.revokeGrant(narrow.grant.grantId, REVOKED_AT);
+      await other.ack(other.epoch, 2);
+      expect(cursor(narrow)?.ackedSequence).toBe(1);
+      // The revocation also ended the numbering of the grant that stays.
+      await device.ack(epoch, 3);
+      expect(cursor(wide)?.ackedSequence).toBe(2);
+    });
+
+    it('follows the numbering of a campaign that starts over', async () => {
+      const { wide, epoch } = await sharedBefore(5);
+      const device = await join(wide);
+      await device.ack(epoch, 1);
+      const stream = epochRequest(campaignId);
+      channel().projectDeps.deliveryStore.bumpGeneration(
+        campaignId,
+        stream.streamType,
+        stream.streamId,
+      );
+      await device.ack(epoch, 2);
+      expect(cursor(wide)?.ackedSequence).toBe(1);
+    });
+
+    it('uses the database that is open now, also after none was', async () => {
+      const { wide, epoch } = await sharedBefore(5);
+      const device = await join(wide);
+      await device.ack(epoch, 1);
+      resetSQLiteService();
+      await device.ack(epoch, 2);
+      getSQLiteService().initialize();
+      const stored = () =>
+        readParticipantDeliveryCursor(getSQLiteService().getDatabase(), {
+          ...wide.grant,
+        })?.ackedSequence;
+      expect(stored()).toBe(1);
+      await device.ack(epoch, 3);
+      expect(stored()).toBe(3);
+    });
   });
 });

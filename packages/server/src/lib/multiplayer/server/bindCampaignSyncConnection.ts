@@ -32,6 +32,7 @@ import {
 } from '@/lib/multiplayer/server/CampaignProgressionGate';
 import { ServerMatchBroadcaster } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
 import { ServerMatchSocketLifecycle } from '@/lib/multiplayer/server/ServerMatchSocketLifecycle';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import {
   CAMPAIGN_STALE_HEAD,
   INVALID_CAMPAIGN_INTENT,
@@ -262,6 +263,7 @@ export async function bindCampaignSyncConnection({
    */
   const boundGrants = new Map<string, IBoundGrantSession>();
   const pendingGrantJoins = new Map<string, symbol>();
+  const connectionChannel = connectionGrantChannel(grantChannel);
   const cleanup = (): void => {
     cleanupFns.forEach((fn) => fn());
     cleanupFns.clear();
@@ -294,7 +296,7 @@ export async function bindCampaignSyncConnection({
       boundGrants,
       pendingGrantJoins,
       logger,
-      grantChannel,
+      grantChannel: connectionChannel,
       grantLiveSource,
       roomCodeGrantIssuer,
       membership,
@@ -325,7 +327,7 @@ interface IHandleInboundDeps {
   boundGrants: Map<string, IBoundGrantSession>;
   pendingGrantJoins: Map<string, symbol>;
   logger: Pick<Console, 'error' | 'warn' | 'log'>;
-  grantChannel?: ICampaignGrantChannelDeps | null;
+  grantChannel: () => ICampaignGrantChannelDeps | null;
   grantLiveSource?: ICampaignGrantLiveSource;
   roomCodeGrantIssuer?: ICampaignGrantSigner;
   membership?: ICampaignSessionMembershipPort | null;
@@ -571,7 +573,7 @@ async function dispatchCampaignEnvelope({
           matchId,
           verifiedPlayerId,
           cleanupFns,
-          grantChannel: resolveGrantChannel(grantChannel),
+          grantChannel: grantChannel(),
           liveSource: grantLiveSource ?? hostAppendLiveSource(entry),
           send: (message) => send(socket, message),
           closeTyped: (code, reason) =>
@@ -593,7 +595,7 @@ async function dispatchCampaignEnvelope({
       return;
     }
     case 'CampaignGrantAck': {
-      const channel = resolveGrantChannel(grantChannel);
+      const channel = grantChannel();
       const database = channel?.database;
       if (database === undefined) return;
       // Deliberately no reply frame and no close on refusal: a rejected
@@ -1093,7 +1095,7 @@ interface ICampaignJoinRequest {
   verifiedPlayerId: string;
   cleanup: () => void;
   cleanupFns: Set<() => void>;
-  grantChannel?: ICampaignGrantChannelDeps | null;
+  grantChannel: () => ICampaignGrantChannelDeps | null;
   roomCodeGrantIssuer?: ICampaignGrantSigner;
   membership?: ICampaignSessionMembershipPort | null;
 }
@@ -1327,7 +1329,7 @@ async function handleCampaignJoin(join: ICampaignJoinRequest): Promise<void> {
     matchId,
     verifiedPlayerId,
     cleanupFns,
-    grantChannel: resolveGrantChannel(grantChannel),
+    grantChannel: grantChannel(),
     send: deliver,
     protectDelivery: (active) => {
       if (views) views.grantActive = active;
@@ -1784,19 +1786,27 @@ function readKind(value: unknown): unknown {
 }
 
 /**
- * Uses an injected grant channel when present, including explicit null
- * (tests that want store-unavailable without touching process SQLite).
- * Omitted deps try the process database and map failure to null.
+ * The grant channel of one connection. An injected channel is used as given,
+ * including explicit null (tests that want store-unavailable without touching
+ * process SQLite). Otherwise it opens on the process database when first
+ * asked for and is kept while that database stays open, because it remembers
+ * what it learned by comparing the whole history. A failure answers null and
+ * is not kept.
  */
-function resolveGrantChannel(
+function connectionGrantChannel(
   injected: ICampaignGrantChannelDeps | null | undefined,
-): ICampaignGrantChannelDeps | null {
-  if (injected !== undefined) return injected;
-  try {
-    return createCampaignGrantChannelDepsFromSqlite({ clock: nowIso });
-  } catch {
-    return null;
-  }
+): () => ICampaignGrantChannelDeps | null {
+  if (injected !== undefined) return () => injected;
+  let channel: ICampaignGrantChannelDeps | null = null;
+  return () => {
+    try {
+      if (channel?.database?.() !== getSQLiteService().getDatabase())
+        channel = createCampaignGrantChannelDepsFromSqlite({ clock: nowIso });
+      return channel;
+    } catch {
+      return null;
+    }
+  };
 }
 
 /**
