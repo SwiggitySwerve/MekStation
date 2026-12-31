@@ -637,12 +637,17 @@ export class ServerMatchHost {
    * Reload persisted delivery slots and their applied receipts. A store
    * without the delivery port, or a slot load error, leaves the mapping
    * empty so SessionJoin falls back to a full replay. Missing/unreadable
-   * receipts leave only that viewer's restored slots unacked.
+   * receipts leave only that viewer's restored slots unacked. A receipt past
+   * the restored slots shows that the last ones were lost.
    */
   restorePersistedViewerDeliveries = async (): Promise<void> => {
     if (this.startOldBattleAgain()) return;
     if (!hasViewerDeliveryStore(this.store)) return;
     try {
+      // With hidden information the launch ends the storing of numbers, and
+      // the first join after a restart starts them again in any case.
+      const { config } = await this.store.getMatchMeta(this.matchId);
+      if (config?.fogOfWar === true) this.deliveryCursors.loseNumbers(null);
       const rows = await this.store.listViewerDeliveryRecords(this.matchId);
       this.deliveryCursors.loadFromRecords(rows);
       if (!hasViewerDeliveryAcknowledgementStore(this.store)) return;
@@ -663,10 +668,11 @@ export class ServerMatchHost {
             ack.matchId === this.matchId &&
             ack.playerId === playerId &&
             Number.isSafeInteger(ack.deliverySequence) &&
-            ack.deliverySequence >= 0 &&
-            ack.deliverySequence < issued
+            ack.deliverySequence >= 0
           ) {
-            this.deliveryCursors.acknowledge(playerId, ack.deliverySequence);
+            if (ack.deliverySequence < issued)
+              this.deliveryCursors.acknowledge(playerId, ack.deliverySequence);
+            else this.deliveryCursors.loseNumbers(playerId);
           }
         } catch (error) {
           logger.warn(
@@ -680,6 +686,7 @@ export class ServerMatchHost {
         '[ServerMatchHost] viewer delivery restore failed; resume will fall back to a full replay',
         error,
       );
+      this.deliveryCursors.loseNumbers(null);
     }
   };
 
@@ -1792,11 +1799,25 @@ export class ServerMatchHost {
       const heldStream = catchUp ? streamGeneration : heldGeneration;
       // A restart may have lost the best-effort delivery map. The client
       // must then admit a new numbering from zero, even on the same branch.
-      const missingDeliveries =
+      // A number never given out proves it for every tab of this player: the
+      // next one may hold a lower number, which names another event now. Which
+      // tabs have the new numbers already is not known, so all start again.
+      const sameStream =
         view !== undefined &&
         heldStream === view.streamGeneration &&
-        heldCursor !== undefined &&
-        heldCursor > view.deliveryCursor;
+        heldCursor !== undefined;
+      const neverGivenOut = sameStream && heldCursor > view.deliveryCursor;
+      if (neverGivenOut) this.deliveryCursors.loseNumbers(playerId);
+      // The stream of a side or a watcher under hidden information is in the
+      // order of the record: numbered again, it has the same numbers.
+      const stream = this.fogStreamChanges.last(playerId);
+      const renumbersAlike = stream !== undefined && stream !== 'all';
+      const missingDeliveries =
+        neverGivenOut ||
+        (sameStream &&
+          !catchUp &&
+          !renumbersAlike &&
+          this.deliveryCursors.hasLostNumbers(playerId));
       // A cursor from an older host has no generation. Its delivery
       // numbers cannot be interpreted as positions on this branch.
       const unmarkedResume =

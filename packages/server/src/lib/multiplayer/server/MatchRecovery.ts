@@ -418,12 +418,13 @@ export async function recoverActiveMatches(
         // a client's lastSeq still names the superseded stream: mark the
         // seated players so their next join replays the new head (D-2c).
         host.markViewersForResync(await seatedPlayerIds(store, meta.matchId));
-        // Not restorePersistedViewerDeliveries: those rows name the
-        // superseded stream. Next join replays the new head. The mark ends
-        // with a player's first join, but an old battle hides orders until
-        // the phase ends, so the replay numbers them differently and every
-        // tab has to start again.
-        host.startOldBattleAgain();
+        // The mark ends with a player's first join. Another tab goes on from
+        // the number it holds, and a replay may number a secret order
+        // differently than it was sent. So the numbers of this branch are
+        // restored; an old battle starts every tab again instead. After a cut
+        // there are none yet, and every tab holds the earlier stream.
+        if (rewound.cutTail) host.startOldBattleAgain();
+        else await host.restorePersistedViewerDeliveries();
         await host.resumePendingEventPublications();
         hosts.set(meta.matchId, host);
         continue;
