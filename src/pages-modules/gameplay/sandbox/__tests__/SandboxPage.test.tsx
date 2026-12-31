@@ -112,6 +112,12 @@ jest.mock('@/components/gameplay/UnitPicker', () => ({
   ),
 }));
 
+// The start check builds a real battle and has its own tests
+// (`SandboxPage.starts.test.tsx`); the units here are stand-ins.
+jest.mock('../useStartCheck', () => ({
+  useStartCheck: () => ({ checking: false }),
+}));
+
 const fight = () => screen.getByRole('button', { name: 'Fight' });
 const add = (title: string) =>
   fireEvent.click(screen.getByRole('button', { name: `Add to ${title}` }));

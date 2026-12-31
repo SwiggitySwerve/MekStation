@@ -9,7 +9,11 @@ import { boardOf } from '../board';
 import { stepsOn } from '../crossing';
 import { isStart } from '../draft';
 import { uneven } from '../evenness';
-import { generateBattlefield } from '../generate';
+import {
+  battlefieldOf,
+  GENERATOR_VERSION,
+  generateBattlefield,
+} from '../generate';
 import { makeGround } from '../ground';
 import { guaranteeFaults } from '../guarantees';
 import { mainGround } from '../lanes';
@@ -88,6 +92,19 @@ describe.each(SUPPORTED_MAP_RADII)(
 );
 
 // Wheels and tracks may not use ice over water, only over a ford.
+it('makes the map of one recipe object only once', () => {
+  const recipe = {
+    site: TRIAL_SITES.valley!.river!,
+    seed: 7,
+    radius: 5,
+    generatorVersion: GENERATOR_VERSION,
+  } as const;
+  const first = battlefieldOf(recipe);
+  expect(battlefieldOf(recipe)).toBe(first);
+  expect(first).toEqual(generateBattlefield(recipe));
+  expect(battlefieldOf({ ...recipe, seed: 8 })).not.toEqual(first);
+});
+
 it('opens a way over a frozen river', () => {
   const frozen = { ...SITE, water: 'frozen_river', celsius: -20 } as const;
   for (let seed = 1; seed <= 10; seed++) make(seed, 8, frozen);

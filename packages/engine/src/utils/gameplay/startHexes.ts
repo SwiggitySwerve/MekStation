@@ -425,3 +425,24 @@ export function withStartHexes(
     return startHex ? { ...unit, startHex } : unit;
   });
 }
+
+/**
+ * The units of an opening that stand, after placement, where `startNeeds`
+ * refuses them: placement found no hex for them and left them there. Units
+ * aboard another and units that arrive later are not asked about.
+ */
+export function unitsWithoutStart(
+  payload: IGameCreatedPayload,
+): readonly IGameUnit[] {
+  const grid = createGridFromHexTerrain(
+    payload.config.mapRadius,
+    payload.hexTerrain ?? [],
+  );
+  const { placements } = readBattleDeployment(payload);
+  return payload.units.filter((unit, index) => {
+    if (unit.aboard || unit.arrivesOnTurn) return false;
+    const { position, facing } = itemAt(placements, index);
+    const state = createInitialUnitState(unit, position, facing);
+    return !startNeeds(grid, unit, state).allows(position);
+  });
+}

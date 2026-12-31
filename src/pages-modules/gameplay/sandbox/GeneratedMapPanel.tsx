@@ -16,8 +16,9 @@ import { type IMapMark, removeMapMark } from '@/lib/sandbox/mapMarks';
 import { TerrainPreset } from '@/types/encounter';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { asImportedBoard } from '@/utils/gameplay/battlefield/asBoard';
-import { generateBattlefield } from '@/utils/gameplay/battlefield/generate';
+import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
+import { logger } from '@/utils/logger';
 
 import { GeneratedMapForm } from './GeneratedMapForm';
 import { MapReport } from './MapReport';
@@ -60,7 +61,15 @@ export function useBattlefield(choice: IRecipeChoice | undefined): {
   useEffect(() => {
     if (!recipe) return;
     const timer = setTimeout(() => {
-      setMade({ of: recipe, result: generateBattlefield(recipe) });
+      let result: BattlefieldResult;
+      try {
+        result = battlefieldOf(recipe);
+      } catch (error) {
+        // Shown as a map that failed its checks, so nothing waits for ever.
+        logger.error('Map could not be generated:', error);
+        result = { ok: false, recipe, faults: [] };
+      }
+      setMade({ of: recipe, result });
       setDrawn((all) => {
         const last = all.at(-1);
         return last && recipeText(last) === recipeText(recipe)

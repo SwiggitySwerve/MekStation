@@ -10,7 +10,7 @@ import type { IHexGrid } from '@/types/gameplay';
 
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
-import { generateBattlefield } from '@/utils/gameplay/battlefield/generate';
+import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
 import { withForceLeaders } from '@/utils/gameplay/pilotAbilityProjection';
 import { skirmishGameUnit } from '@/utils/gameplay/preBattleSessionBuilder';
 import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
@@ -70,7 +70,7 @@ function sandboxGround(map: SandboxMap): { radius: number; grid: IHexGrid } {
       grid: createEncounterGrid({ radius, terrain, mapNumber }),
     };
   }
-  const made = generateBattlefield(map.recipe);
+  const made = battlefieldOf(map.recipe);
   if (!made.ok)
     throw new Error(
       `Map ${map.recipe.seed} could not be made. Try another map number.`,
