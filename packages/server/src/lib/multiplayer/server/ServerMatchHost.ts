@@ -2391,13 +2391,23 @@ export class ServerMatchHost {
    * Gives the battle to the server, which fights it itself: takes no more
    * orders, sends everybody away with the reason, and answers what the battle
    * is fought on once the order under way has finished.
+   *
+   * Null while a saved order is held: without it the battle would be fought on
+   * from a state its record has left behind. It is first tried to be sent, and
+   * if that fails the battle goes on being served. An order held only after the
+   * stop is in the record from which the next host is built.
    */
   handOver = async (refusal: {
     code: IErrorCode;
     reason: string;
-  }): Promise<IHandedOverBattle> => {
+  }): Promise<IHandedOverBattle | null> => {
+    if (this.pendingJournalCommandId !== undefined) {
+      await this.queueCommand(() => this.retryPendingPublication());
+      if (this.pendingJournalCommandId !== undefined) return null;
+    }
     this.stopServing(refusal);
     await this.whenIdle();
+    if (this.pendingJournalCommandId !== undefined) return null;
     return {
       session: this.session.getSession(),
       playerUnits: this.journalPlayerUnits,

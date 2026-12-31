@@ -53,6 +53,9 @@ const PIECE_EVENTS = 15;
 const PLAYED_ON =
   'Orders have already been given in this battle, so it has to be played to its end.';
 
+const STILL_SAVING =
+  'The last order of this battle is still being saved. Try again in a moment.';
+
 /** Some events of the battle, and the digest of its state after them. */
 interface IPiece {
   readonly events: readonly IGameEvent[];
@@ -198,9 +201,10 @@ export async function settleCoopBattle(
     turnLimit: meta.config.turnLimit,
   } as const;
   registry.settlements.set(matchId, { ...running, step: 'fighting', turn: 1 });
-  let battle: IHandedOverBattle;
+  let battle: IHandedOverBattle | null;
   try {
     battle = await host.handOver(SETTLING_REFUSAL);
+    if (!battle) throw new SettlementRefusal(STILL_SAVING);
     // An order may have come in before the battle was taken away.
     if (!(await settlementOfOpenBattle(store, matchId)))
       throw new SettlementRefusal(PLAYED_ON);
@@ -213,14 +217,15 @@ export async function settleCoopBattle(
     matchId,
     meta.coopMission?.requestFingerprint ?? null,
   ]);
+  const taken = battle;
   const finish = async (): Promise<void> => {
     let turn = 1;
-    const pieces = await fightToTheEnd(battle, seed, (now) => {
+    const pieces = await fightToTheEnd(taken, seed, (now) => {
       turn = now;
       registry.settlements.set(matchId, { ...running, step: 'fighting', turn });
     });
     registry.settlements.set(matchId, { ...running, step: 'saving', turn });
-    await savePieces(store, matchId, pieces, battle.servedBranchId);
+    await savePieces(store, matchId, pieces, taken.servedBranchId);
     await markMatchCompleted(store, matchId, await store.getEvents(matchId));
     registry.settlements.delete(matchId);
   };
