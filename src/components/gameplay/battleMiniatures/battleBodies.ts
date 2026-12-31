@@ -83,9 +83,12 @@ export async function loadFittedBody(
   onModelUnavailable?: () => void,
 ): Promise<IBattleMiniature['parts'] | undefined> {
   try {
-    const [fitBody, loadout] = await Promise.all([loadFitter(), mounts()]);
+    const [fitBody, loadout] = await Promise.all([
+      loadFitter(asset.id),
+      mounts(),
+    ]);
     if (signal.aborted || !loadout) return;
-    const fit = fitBody(asset.id, loadout, tonnage, shapes);
+    const fit = fitBody(loadout, tonnage, shapes);
     const loaded = await loadFitted(asset, fit, 'board', signal);
     if (signal.aborted || !loaded) return;
     const sectionCuts = unarmedBodyCuts(asset.id);

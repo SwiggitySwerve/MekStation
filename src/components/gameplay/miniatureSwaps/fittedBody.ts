@@ -12,7 +12,7 @@ import { stockModel } from '../miniatureAssets/catalog';
 import armedBodies from './armedBodies.json';
 
 /** The bodies with connection points. Only their names are here: the points
- * themselves load with `fitter.ts`. A test compares the two. */
+ * themselves load with `fitter.ts`. A test compares the lists. */
 const ARMED: ReadonlySet<string> = new Set(armedBodies);
 
 export interface IFittedBody {
