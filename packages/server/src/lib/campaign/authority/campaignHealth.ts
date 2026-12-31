@@ -32,6 +32,13 @@ export class CampaignNotOpenedError extends Error {
   override readonly name = 'CampaignNotOpenedError';
 }
 
+/** The shared registry and its API or socket caller can load different copies. */
+export function isCampaignNotOpened(
+  error: unknown,
+): error is CampaignNotOpenedError {
+  return error instanceof Error && error.name === 'CampaignNotOpenedError';
+}
+
 /** One synchronous decision for the routes and the writers inside SQLite transactions. */
 export function checkCampaign(
   campaignId: string,

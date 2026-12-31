@@ -731,6 +731,30 @@ describe('an old co-op session opened again', () => {
   });
 
   describe('around a session that stays closed', () => {
+    // The API and socket runtime load independent copies of the error
+    // classes but use the same registry, whichever ran first.
+    function consumers(separate: boolean) {
+      const registry = getCampaignHostRegistry();
+      if (!separate) return { shareCountedBattles, bindCampaignSyncConnection };
+      let share!: typeof shareCountedBattles;
+      let bind!: typeof bindCampaignSyncConnection;
+      jest.isolateModules(() => {
+        const other = jest.requireActual<
+          typeof import('@/lib/multiplayer/server/CampaignHostRegistry')
+        >('@/lib/multiplayer/server/CampaignHostRegistry');
+        expect(other.getCampaignHostRegistry()).toBe(registry);
+        share = jest.requireActual<
+          typeof import('@/lib/campaign/battle/countedBattles')
+        >('@/lib/campaign/battle/countedBattles').shareCountedBattles;
+        bind = jest.requireActual<
+          typeof import('@/lib/multiplayer/server/bindCampaignSyncConnection')
+        >(
+          '@/lib/multiplayer/server/bindCampaignSyncConnection',
+        ).bindCampaignSyncConnection;
+      });
+      return { shareCountedBattles: share, bindCampaignSyncConnection: bind };
+    }
+
     beforeEach(async () => {
       await hostThenUpgrade(true);
       await hostedUnmarked(SPEND);
@@ -749,108 +773,120 @@ describe('an old co-op session opened again', () => {
       expect(stored()).toEqual(before);
       await order();
     });
-    it('D2 a save that counts a battle is not refused for it, and is for any other failure', async () => {
-      const { body } = row();
-      const battle = { matchId: 'battle-1' };
-      const next = {
-        ...row(),
-        body: {
-          ...body,
-          processedBattleIds: ['battle-1'],
-          recentlyAppliedOutcomes: [battle],
-        },
-      };
-      const { newlyCountedBattles } =
-        await import('@/lib/campaign/battle/battleCorrection');
-      expect(newlyCountedBattles(body, next.body as never)).toEqual([
-        'battle-1',
-      ]);
-      await expect(
-        shareCountedBattles(getCampaignHostRegistry(), body, next as never),
-      ).resolves.toBeUndefined();
-      const failing = {
-        get: () => null,
-        releaseUnattended: () => undefined,
-        getOrCreate: () => Promise.reject(new Error('disk')),
-      };
-      await expect(
-        shareCountedBattles(failing as never, body, next as never),
-      ).rejects.toThrow('disk');
-    });
-    it('D3 the page tells the host why and does not try again', async () => {
-      jest.useFakeTimers({
-        doNotFake: ['Date', 'queueMicrotask', 'nextTick', 'setImmediate'],
-      });
-      let opened = 0;
-      class Wire {
-        readyState = 0;
-        onopen: ((e: unknown) => void) | null = null;
-        onmessage: ((e: { data: unknown }) => void) | null = null;
-        onerror = null;
-        onclose: ((e: unknown) => void) | null = null;
-        private readonly server = new MockWireSocket();
-        constructor() {
-          opened += 1;
-          this.server.send = (data: string) => this.onmessage?.({ data });
-          this.server.close = () => this.close();
-          setTimeout(() => {
-            this.readyState = 1;
-            this.onopen?.({});
-            void bindCampaignSyncConnection({
-              socket: this.server,
-              matchId: MATCH,
-              verifiedPlayerId: gm.playerId,
-              logger: quietLogger,
-              grantChannel: null,
-              membership: createCampaignSessionMembershipPort(),
-            });
-          }, 1);
+    it.each([false, true])(
+      'D2 a refusal allows a save that counts a battle and other failures propagate (separate runtime %s)',
+      async (separate) => {
+        const { shareCountedBattles: share } = consumers(separate);
+        const { body } = row();
+        const battle = { matchId: 'battle-1' };
+        const next = {
+          ...row(),
+          body: {
+            ...body,
+            processedBattleIds: ['battle-1'],
+            recentlyAppliedOutcomes: [battle],
+          },
+        };
+        const { newlyCountedBattles } =
+          await import('@/lib/campaign/battle/battleCorrection');
+        expect(newlyCountedBattles(body, next.body as never)).toEqual([
+          'battle-1',
+        ]);
+        await expect(
+          share(getCampaignHostRegistry(), body, next as never),
+        ).resolves.toBeUndefined();
+        const failing = {
+          get: () => null,
+          releaseUnattended: () => undefined,
+          getOrCreate: () => Promise.reject(new Error('disk')),
+        };
+        await expect(
+          share(failing as never, body, next as never),
+        ).rejects.toThrow('disk');
+      },
+    );
+    it.each([false, true])(
+      'D3 the page tells the host why and does not try again (separate runtime %s)',
+      async (separate) => {
+        const { bindCampaignSyncConnection: bind } = consumers(separate);
+        jest.useFakeTimers({
+          doNotFake: ['Date', 'queueMicrotask', 'nextTick', 'setImmediate'],
+        });
+        let opened = 0;
+        class Wire {
+          readyState = 0;
+          onopen: ((e: unknown) => void) | null = null;
+          onmessage: ((e: { data: unknown }) => void) | null = null;
+          onerror = null;
+          onclose: ((e: unknown) => void) | null = null;
+          private readonly server = new MockWireSocket();
+          constructor() {
+            opened += 1;
+            this.server.send = (data: string) => this.onmessage?.({ data });
+            this.server.close = () => this.close();
+            setTimeout(() => {
+              this.readyState = 1;
+              this.onopen?.({});
+              void bind({
+                socket: this.server,
+                matchId: MATCH,
+                verifiedPlayerId: gm.playerId,
+                logger: quietLogger,
+                grantChannel: null,
+                membership: createCampaignSessionMembershipPort(),
+              });
+            }, 1);
+          }
+          send(data: string) {
+            this.server.inbound(JSON.parse(data));
+          }
+          close() {
+            if (this.readyState === 3) return;
+            this.readyState = 3;
+            this.onclose?.({});
+          }
         }
-        send(data: string) {
-          this.server.inbound(JSON.parse(data));
-        }
-        close() {
-          if (this.readyState === 3) return;
-          this.readyState = 3;
-          this.onclose?.({});
-        }
-      }
-      const original = Object.getOwnPropertyDescriptor(globalThis, 'WebSocket');
-      stops.push(() => {
-        if (original) Object.defineProperty(globalThis, 'WebSocket', original);
-        else Reflect.deleteProperty(globalThis, 'WebSocket');
-      });
-      Object.defineProperty(globalThis, 'WebSocket', {
-        configurable: true,
-        writable: true,
-        value: Wire,
-      });
-      const page = render(
-        createElement(CampaignCoopRouteSurfaceConnected, {
-          campaign: live(),
-          routeId: 'dashboard' as never,
-          dashboardMount: true,
-        }),
-      );
-      await act(async () => {
-        await jest.advanceTimersByTimeAsync(10);
-        await quiet();
-      });
-      expect(
-        screen.getByText(/missing earlier orders/).getAttribute('role'),
-      ).toBe('status');
-      await act(async () => {
-        await jest.advanceTimersByTimeAsync(2 * QUIET_WINDOW_MS);
-      });
-      expect(opened).toBe(1);
-      expect(p().dirty).toBe(false);
-      page.rerender(
-        createElement(CampaignCoopRouteSurfaceConnected, {
-          campaign: { ...live(), id: 'another', coopSession: undefined },
-          routeId: 'dashboard' as never,
-        }),
-      );
-      expect(screen.queryByText(/missing earlier orders/)).toBeNull();
-    });
+        const original = Object.getOwnPropertyDescriptor(
+          globalThis,
+          'WebSocket',
+        );
+        stops.push(() => {
+          if (original)
+            Object.defineProperty(globalThis, 'WebSocket', original);
+          else Reflect.deleteProperty(globalThis, 'WebSocket');
+        });
+        Object.defineProperty(globalThis, 'WebSocket', {
+          configurable: true,
+          writable: true,
+          value: Wire,
+        });
+        const page = render(
+          createElement(CampaignCoopRouteSurfaceConnected, {
+            campaign: live(),
+            routeId: 'dashboard' as never,
+            dashboardMount: true,
+          }),
+        );
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(10);
+          await quiet();
+        });
+        expect(
+          screen.getByText(/missing earlier orders/).getAttribute('role'),
+        ).toBe('status');
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(2 * QUIET_WINDOW_MS);
+        });
+        expect(opened).toBe(1);
+        expect(p().dirty).toBe(false);
+        page.rerender(
+          createElement(CampaignCoopRouteSurfaceConnected, {
+            campaign: { ...live(), id: 'another', coopSession: undefined },
+            routeId: 'dashboard' as never,
+          }),
+        );
+        expect(screen.queryByText(/missing earlier orders/)).toBeNull();
+      },
+    );
   });
 });

@@ -33,7 +33,7 @@ import { getCoopMatchId } from '@/types/campaign/CoopSession';
 
 import type { CampaignHostRegistry } from '../../multiplayer/server/CampaignHostRegistry';
 
-import { CampaignNotOpenedError } from '../authority/campaignHealth';
+import { isCampaignNotOpened } from '../authority/campaignHealth';
 import {
   readCombatOutcomeReceipt,
   writeCombatOutcomeReceipt,
@@ -168,7 +168,7 @@ export async function shareCountedBattles(
   } catch (error) {
     // A session that stays closed has nobody to share with either, and its
     // game master can still save the campaign.
-    if (!(error instanceof CampaignNotOpenedError)) throw error;
+    if (!isCampaignNotOpened(error)) throw error;
   } finally {
     if (!wasOpen) registry.releaseUnattended(sessionId);
   }

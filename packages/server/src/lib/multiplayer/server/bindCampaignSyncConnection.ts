@@ -16,7 +16,7 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
-import { CampaignNotOpenedError } from '@/lib/campaign/authority/campaignHealth';
+import { isCampaignNotOpened } from '@/lib/campaign/authority/campaignHealth';
 import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
 import { reconcileCoopBattle } from '@/lib/campaign/coop/reconcileCoopBattle';
 import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
@@ -250,7 +250,7 @@ export async function bindCampaignSyncConnection({
     // Retry once. A second closed host cannot notify this socket of its end.
     if (entry?.host.isClosed()) entry = await find();
   } catch (error) {
-    if (!(error instanceof CampaignNotOpenedError)) throw error;
+    if (!isCampaignNotOpened(error)) throw error;
     closeWithTypedError({
       socket,
       matchId,
