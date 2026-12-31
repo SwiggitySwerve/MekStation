@@ -448,6 +448,35 @@ describe('an HTTP command on a live campaign', () => {
     });
   });
 
+  it('keeps the retired host frozen when its replacement writes during admission', async () => {
+    const { entry, heard } = await hosted();
+    const before = entry.host.getState();
+    const log = entry.host.getEventLog();
+    const read = log.nextSequence.bind(log);
+    jest.spyOn(log, 'nextSequence').mockImplementationOnce(async () => {
+      const next = await read();
+      entry.host.close();
+      getCampaignHostRegistry().dispose(MATCH);
+      const replacement = await getCampaignHostRegistry().register(MATCH, {
+        campaignId: ID,
+        hostPlayerId: gm.playerId,
+        roomCode: 'ABC234',
+        state: before,
+      });
+      const applied = await replacement.host.applyHostIntent(spend(500, 'new'));
+      expect(applied.ok).toBe(true);
+      return next;
+    });
+
+    expect(await post('old', spend(1_000, 'old'))).toMatchObject({
+      status: 409,
+      json: { kind: 'blocked', reason: 'live-session-changed' },
+    });
+    expect(storedRow(ID).balance).toBe(before.balance - 500);
+    expect(entry.host.getState()).toBe(before);
+    expect(heard).toEqual([]);
+  });
+
   it('is read from the log by a host that opens afterwards', async () => {
     const { register } = await stored();
     const answer = await post('cmd', spend(1_000, 'spend'));

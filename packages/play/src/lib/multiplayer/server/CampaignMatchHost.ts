@@ -250,7 +250,9 @@ export class CampaignMatchHost {
   }
 
   private async rereadState(): Promise<void> {
-    this.state = await this.log.reconstructState();
+    const state = await this.log.reconstructState();
+    if (this.closed) return;
+    this.state = state;
     this.stateIsStale = false;
   }
 
@@ -431,14 +433,21 @@ export class CampaignMatchHost {
       let settled: { saved: T; appended: readonly ICampaignEvent[] };
       try {
         const saved = await save();
+        // A replacement host can already be writing to the same log.
+        // Its events never belong to the closed session's frozen mirror.
+        if (this.closed) return saved;
         const appended = await this.log.getCampaignEvents(before);
+        if (this.closed) return saved;
         this.state = appended.reduce(applyCampaignEvent, this.state);
         if (landed(saved)) {
           this.savedThrough.noteSaved(foldSequence, await this.headRevision());
         }
         settled = { saved, appended };
       } catch (error) {
-        if ((await this.log.nextSequence().catch(() => null)) !== before) {
+        if (
+          !this.closed &&
+          (await this.log.nextSequence().catch(() => null)) !== before
+        ) {
           this.divergenceDetected = true;
           this.stateIsStale = true;
           // Failing here too leaves the state stale for the next door.
