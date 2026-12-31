@@ -75,6 +75,9 @@ type RosterModule = typeof import('../useCampaignRosterStore');
 type WiringModule = typeof import('../campaignPersistenceWiring');
 type ForceModule = typeof import('../campaignForceActions');
 type SessionModule = typeof import('../coopSessionActions');
+type TradeModule = typeof import('../saveTrade');
+type CommandModule = typeof import('../campaignCommandActions');
+type CopiesModule = typeof import('../campaignWindowCopies');
 
 /** A fresh document: new stores, hydrated from whatever storage holds now. */
 export function openWindow() {
@@ -86,6 +89,9 @@ export function openWindow() {
     WiringModule,
     ForceModule,
     SessionModule,
+    TradeModule,
+    CommandModule,
+    CopiesModule,
   ];
   jest.isolateModules(() => {
     ({ toast } = jest.requireMock('@/components/shared/Toast'));
@@ -96,9 +102,22 @@ export function openWindow() {
       jest.requireActual('../campaignPersistenceWiring'),
       jest.requireActual('../campaignForceActions'),
       jest.requireActual('../coopSessionActions'),
+      jest.requireActual('../saveTrade'),
+      jest.requireActual('../campaignCommandActions'),
+      jest.requireActual('../campaignWindowCopies'),
     ];
   });
-  const [store, persistence, roster, wiring, forces, session] = modules;
+  const [
+    store,
+    persistence,
+    roster,
+    wiring,
+    forces,
+    session,
+    trade,
+    command,
+    copies,
+  ] = modules;
   const campaign = store.useCampaignStore();
   const save = persistence.useCampaignPersistenceStore;
   wiring.installCampaignPersistenceWiring();
@@ -108,6 +127,9 @@ export function openWindow() {
     roster: roster.useCampaignRosterStore,
     forces,
     session,
+    trade,
+    command,
+    copies,
     toast,
     async open(id: string) {
       await save.getState().loadCampaign(id);
@@ -121,7 +143,9 @@ export function openWindow() {
 
 export async function newCampaign(name: string): Promise<string> {
   const w = openWindow();
-  const id = w.campaign.getState().createCampaign(name, 'davion') as string;
+  const id = w.campaign
+    .getState()
+    .createCampaign(name, 'davion', { startingFunds: 1_000_000 }) as string;
   w.roster.getState().initRoster(id);
   await w.save();
   expect(rows.get(id)?.version).toBe(1);

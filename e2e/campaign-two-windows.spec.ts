@@ -142,14 +142,19 @@ test('a save in one window shows in the other, and unsaved work is kept', async 
   await expect.poll(() => campaignDateText(first)).toBe(theirs);
 });
 
-/** Opens a campaign from the list, without loading the page again. */
-async function switchCampaign(page: Page, campaignId: string): Promise<void> {
+/** Goes to the campaign list, without loading the page again. */
+async function openCampaignList(page: Page): Promise<void> {
   await page
     .getByRole('navigation')
     .getByText('Gameplay', { exact: true })
     .first()
     .click();
   await page.locator('a[href="/gameplay/campaigns"]:visible').first().click();
+}
+
+/** Opens a campaign from the list, without loading the page again. */
+async function switchCampaign(page: Page, campaignId: string): Promise<void> {
+  await openCampaignList(page);
   await page
     .getByTestId(`campaign-card-${campaignId}`)
     .getByRole('heading')
@@ -182,6 +187,36 @@ test('a campaign opened while another one is being saved keeps its changes', asy
 
   await switchCampaign(page, firstId);
   await expect.poll(() => campaignDateText(page)).toBe(firstDay);
+  await expectSaved(page);
+});
+
+test('a campaign only this browser has is kept when another one is opened', async ({
+  page,
+  request,
+}) => {
+  const otherId = await seedSavedCampaign(page, 'On The Server');
+  const onlyHereId = await seedSavedCampaign(page, 'Only Here');
+  const day = await campaignDateText(page);
+  expect((await request.delete(`/api/campaigns/${onlyHereId}`)).ok()).toBe(
+    true,
+  );
+  await page.reload();
+  await expect(page.getByTestId('campaign-save-status-card')).toBeVisible({
+    timeout: 20_000,
+  });
+
+  await switchCampaign(page, otherId);
+  await page.reload();
+  await openCampaignList(page);
+  const adopt = page.getByTestId(`campaign-adopt-${onlyHereId}`);
+  await expect(adopt).toBeVisible();
+  await adopt.click();
+  await expect(adopt).toHaveCount(0);
+  expect((await request.get(`/api/campaigns/${onlyHereId}`)).status()).toBe(
+    200,
+  );
+  await switchCampaign(page, onlyHereId);
+  await expect.poll(() => campaignDateText(page)).toBe(day);
   await expectSaved(page);
 });
 

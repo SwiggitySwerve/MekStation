@@ -206,6 +206,28 @@ it('counts a corrected battle again after the copies older versions left are gon
   expect(salvageOf(campaign)).toEqual(light);
 });
 
+it('opens the campaign over no other one the player went to meanwhile', async () => {
+  const { store, id } = await countedBattle();
+  const { version } = await loadCorrectableBattles(id);
+  const answered = global.fetch;
+  let other = '';
+  global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
+    const response = await answered(String(url), init);
+    if (String(url).endsWith('/battle-corrections'))
+      other = store.getState().createCampaign('Other', 'davion') as string;
+    return response;
+  }) as unknown as typeof fetch;
+  await expect(
+    correctCountedBattle(id, {
+      matchId: BATTLE,
+      baseVersion: version,
+      reason: 'The objective was theirs.',
+      correction: { winner: 'draw' },
+    }),
+  ).resolves.toMatch(/could not load it/);
+  expect(store.getState().campaign!.id).toBe(other);
+});
+
 it('says the campaign may have gone back when the answer is lost', async () => {
   const { id } = await countedBattle();
   const { version } = await loadCorrectableBattles(id);

@@ -25,6 +25,7 @@ import { readCampaignListOmissionsFromResponse } from '@/lib/campaign/persistenc
 import { soloOperationsPath } from '@/lib/campaign/soloRoutes';
 import { CampaignCoopEntryPanel } from '@/pages-modules/gameplay/campaigns/CampaignCoopEntryPanel';
 import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
+import { keptCampaigns } from '@/stores/campaign/campaignWindowCopies';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -241,13 +242,15 @@ export default function CampaignsListPage(): React.ReactElement {
   const [campaignListOmissions, setCampaignListOmissions] = useState<
     readonly ICampaignListOmission[]
   >([]);
+  // Left while the server did not have them; read together with its list.
+  const [kept, setKept] = useState<ReturnType<typeof keptCampaigns>>([]);
   const [isClient, setIsClient] = useState(false);
   const [listRetryToken, setListRetryToken] = useState(0);
   const summaryEntries = (campaignSummaries ?? []).map(summaryToEntry);
-  const hasStoreOnlyCampaign =
-    campaign &&
-    !campaignSummaries?.some((summary) => summary.id === campaign.id) &&
-    !campaignListOmissions.some(({ id }) => id === campaign.id);
+  const listed = new Set(
+    [...summaryEntries, ...campaignListOmissions].map(({ id }) => id),
+  );
+  const hasStoreOnlyCampaign = campaign !== null && !listed.has(campaign.id);
   // The D8 offer surface: a campaign the browser rehydrated from storage
   // that the server's list does not contain. A campaign created this
   // session is also store-only for a moment, but it is new rather than
@@ -256,12 +259,15 @@ export default function CampaignsListPage(): React.ReactElement {
     campaignSummaries !== null &&
     !campaignListError &&
     !blocked &&
-    hasStoreOnlyCampaign === true &&
-    campaign !== null &&
+    hasStoreOnlyCampaign &&
     rehydratedCampaignId === campaign.id;
-  const campaigns = hasStoreOnlyCampaign
-    ? [...summaryEntries, campaignToEntry(campaign, storeOnlyIsLegacy)]
-    : summaryEntries;
+  const campaigns = [
+    ...summaryEntries,
+    ...(hasStoreOnlyCampaign ? [campaign] : []).map((only) =>
+      campaignToEntry(only, storeOnlyIsLegacy),
+    ),
+    ...kept.filter(({ id }) => id !== campaign?.id && !listed.has(id)),
+  ];
 
   // Hydration fix: flip to client AFTER mount so SSR + first client
   // render both see the loading state.
@@ -282,6 +288,7 @@ export default function CampaignsListPage(): React.ReactElement {
         const omitted = readCampaignListOmissionsFromResponse(response);
         if (!cancelled) {
           setCampaignSummaries(summaries);
+          setKept(keptCampaigns());
           setCampaignListOmissions(omitted);
           setCampaignListError(null);
         }
@@ -419,9 +426,11 @@ export default function CampaignsListPage(): React.ReactElement {
                       void (async () => {
                         // Re-read the list afterwards: the server is what says
                         // whether the campaign is now held, not this click.
-                        await useCampaignPersistenceStore
-                          .getState()
-                          .adoptLegacyCampaign();
+                        const { id } = campaign;
+                        const saves = useCampaignPersistenceStore.getState();
+                        const openId = () => store.getState().campaign?.id;
+                        if (openId() !== id) await saves.loadCampaign(id);
+                        if (openId() === id) await saves.adoptLegacyCampaign();
                         loadListAgain();
                       })();
                     }}

@@ -143,12 +143,16 @@ export type CampaignSaveEvent =
       /** The server's answer that failed a load. */
       failedLoad?: IFailedLoadAnswer;
     }
-  | { type: 'record-missing'; adoptable: boolean }
+  | {
+      type: 'record-missing';
+      campaignId: string;
+      /** The page has the campaign's only copy. */
+      adoptable: boolean;
+    }
   | ({
       type: 'record-loaded';
       campaignId: string;
-      /** A commit refresh read the row the client already holds (2.3.61), or
-       * the player edited the campaign after it was installed. */
+      /** A commit refresh read the row the client already holds (2.3.61). */
       keepsUnsaved?: boolean;
     } & IRecordAdoption)
   | ({ type: 'conflict-record-taken' } & IRecordAdoption)

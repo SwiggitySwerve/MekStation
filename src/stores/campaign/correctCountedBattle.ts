@@ -18,7 +18,8 @@ import { usePilotStore } from '@/stores/usePilotStore';
 import { pilotAwardsSaved } from '@/stores/usePilotStore.api';
 
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
-import { saveBeforeTrade } from './saveBeforeTrade';
+import { whileOpen } from './campaignVisit';
+import { saveFirst } from './saveBeforeTrade';
 import { settleQueuedBattles } from './settleQueuedBattles';
 import {
   coopRecordAuthHeaders,
@@ -68,7 +69,7 @@ async function request<T>(
 export async function loadCorrectableBattles(
   campaignId: string,
 ): Promise<ICorrectableBattlesResponse> {
-  const unsaved = await saveBeforeTrade();
+  const unsaved = await saveFirst();
   if (unsaved) throw new Error(unsaved);
   return request(campaignId, 'battle-corrections');
 }
@@ -108,12 +109,17 @@ async function goBack(
   route: 'battle-corrections' | 'shared-log',
   body: unknown,
 ): Promise<boolean> {
+  const isOpen = whileOpen();
   // What the pilots got from the lost battles must not arrive after going back.
   await usePilotStore.getState().loadPilots();
   if (!(await syncCampaignPilotRecords()) || !(await pilotAwardsSaved()))
     throw new Error("The pilots' records could not be saved. Try again.");
   await request(campaignId, route, body);
-  if (!(await useCampaignPersistenceStore.getState().loadCampaign(campaignId)))
+  // Not over a campaign opened meanwhile: this one is read when it is opened.
+  if (
+    !isOpen() ||
+    !(await useCampaignPersistenceStore.getState().loadCampaign(campaignId))
+  )
     return false;
   forgetLostDays();
   await usePilotStore.getState().loadPilots();
@@ -124,7 +130,7 @@ async function goBack(
 export async function loadCampaignBackup(
   campaignId: string,
 ): Promise<ICampaignBackupInfo | null> {
-  const unsaved = await saveBeforeTrade();
+  const unsaved = await saveFirst();
   if (unsaved) throw new Error(unsaved);
   return (await request<ICampaignBackupResponse>(campaignId, 'shared-log'))
     .backup;

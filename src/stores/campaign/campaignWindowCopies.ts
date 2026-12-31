@@ -5,12 +5,12 @@
  * key (`campaign-store`), and its roster under another. A window that writes
  * after another one had unsaved edits there would erase them. So each write
  * names its writer, and a window about to replace a copy it did not write or
- * read, and that still owes the server edits, first puts that copy aside
+ * read, and that holds what the server does not, first puts that copy aside
  * under its campaign's own key. Opening that campaign brings it back, and the
  * unsaved-edit marker in it then decides as after any reload.
  *
  * The same holds inside one window that opens another campaign while edits of
- * the last one are unsaved.
+ * the last one are unsaved, or while the server does not have it at all.
  */
 import type { PersistStorage, StateStorage } from 'zustand/middleware';
 
@@ -42,8 +42,10 @@ interface IWriter {
   /** New with every campaign write, so a reader can tell its copy is current. */
   readonly stamp: string;
   readonly campaignId: string | null;
-  /** The copy holds edits the server has not taken. */
+  /** The copy holds what the server has not: edits, or the whole campaign. */
   readonly unsaved: boolean;
+  /** The server refused those edits, so only their own window keeps them. */
+  readonly refused?: boolean;
   /** The window that wrote the roster key last. */
   readonly rosterWindow: string;
 }
@@ -56,7 +58,12 @@ interface IUnsavedCopy {
 
 /** The parts of the persisted campaign state this module reads. */
 interface IPersistedCampaign {
-  readonly campaign?: { readonly id: string } | null;
+  readonly campaign?: {
+    readonly id: string;
+    readonly coopSession?: { readonly mode: string };
+  } | null;
+  /** The server's record this copy started from; none when it has none. */
+  readonly cachedCampaignKey?: object | null;
   readonly pendingWrite?: Pick<
     IPendingWrite,
     'campaignId' | 'baseVersion' | 'editSeq'
@@ -100,8 +107,10 @@ const unsavedKey = (campaignId: string): string =>
  */
 function keepUnsavedCopy(nextCampaignId: string | null): void {
   const writer = read<IWriter>(WRITER_KEY);
-  if (!writer?.unsaved || writer.campaignId === null) return;
-  if (isOwn(writer) && writer.campaignId === nextCampaignId) return;
+  if (!writer || writer.campaignId === null) return;
+  const own = isOwn(writer);
+  if (!writer.unsaved && !(writer.refused && own)) return;
+  if (own && writer.campaignId === nextCampaignId) return;
   const campaign = lifecycleAwareStorage.getItem(CAMPAIGN_STORE_PERSIST_NAME) as
     | string
     | null;
@@ -115,7 +124,7 @@ function keepUnsavedCopy(nextCampaignId: string | null): void {
   };
   try {
     write(unsavedKey(writer.campaignId), copy);
-    write(WRITER_KEY, { ...writer, unsaved: false });
+    write(WRITER_KEY, { ...writer, unsaved: false, refused: false });
   } catch (error) {
     // Storage is full: the write that follows matters more than the old copy.
     logger.warn('An unsaved campaign copy could not be kept', error);
@@ -126,8 +135,12 @@ function keepUnsavedCopy(nextCampaignId: string | null): void {
 function noteCampaignWrite(state: IPersistedCampaign): void {
   const last = read<IWriter>(WRITER_KEY);
   const campaignId = state.campaign?.id ?? null;
+  // A guest's copy is only a view of what the host has.
+  const onlyHere =
+    !state.cachedCampaignKey && state.campaign?.coopSession?.mode !== 'guest';
   const unsaved =
-    campaignId !== null && state.pendingWrite?.campaignId === campaignId;
+    campaignId !== null &&
+    (onlyHere || state.pendingWrite?.campaignId === campaignId);
   write(WRITER_KEY, {
     window: thisWindow,
     stamp: newId(),
@@ -286,6 +299,47 @@ export function holdsForeignEdits(campaignId: string): boolean {
   );
 }
 
+/** What the campaign list shows of a campaign put aside that is not on it. */
+export interface IKeptCampaign {
+  readonly id: string;
+  readonly name: string;
+  readonly factionId: string;
+  readonly currentDate: Date;
+  readonly legacyUnadopted: true;
+}
+
+/** The campaigns whose copies are put aside in this browser. */
+export function keptCampaigns(): readonly IKeptCampaign[] {
+  if (typeof window === 'undefined') return [];
+  return Object.keys(window.localStorage)
+    .filter((key) => key.startsWith(UNSAVED_COPY_PREFIX))
+    .flatMap((key) => {
+      try {
+        const { campaign } = read<IUnsavedCopy>(key)!;
+        const { state } = JSON.parse(campaign) as {
+          state: {
+            campaign: Omit<IKeptCampaign, 'currentDate'> & {
+              currentDate: string;
+            };
+          };
+        };
+        const { id, name, factionId, currentDate } = state.campaign;
+        return [
+          {
+            id,
+            name,
+            factionId,
+            currentDate: new Date(currentDate),
+            legacyUnadopted: true,
+          },
+        ];
+      } catch {
+        // One that cannot be read must not hide the others.
+        return [];
+      }
+    });
+}
+
 /** Deletes the copy put aside for a campaign. */
 export function forgetUnsavedCopy(campaignId: string): void {
   clientSafeStorage.removeItem(unsavedKey(campaignId));
@@ -314,12 +368,13 @@ export function noteEditsSaved(
 
 /**
  * The server refused this window's edits and the window says so. They can no
- * longer be saved, so no other window needs to keep them.
+ * longer be saved, so no other window needs to keep them. This one still does
+ * when it opens another campaign: its player has not decided yet.
  */
 export function noteEditsRefused(campaignId: string): void {
   const writer = read<IWriter>(WRITER_KEY);
   if (writer?.unsaved && isOwn(writer) && writer.campaignId === campaignId) {
-    write(WRITER_KEY, { ...writer, unsaved: false });
+    write(WRITER_KEY, { ...writer, unsaved: false, refused: true });
   }
   dropOwnUnsavedCopy(campaignId);
 }

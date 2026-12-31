@@ -398,6 +398,9 @@ describe('CampaignsListPage — co-op entry points', () => {
           retriedConflict: false,
         });
       }
+      // Going back to the campaign before puts the new one aside.
+      const copyAside = 'unsaved-campaign-campaign-host-1';
+      window.localStorage.setItem(copyAside, '{}');
       const fetchSpy = jest.fn(async (url: string, init?: RequestInit) => {
         if (url === '/api/multiplayer/auth/token') {
           return {
@@ -448,6 +451,7 @@ describe('CampaignsListPage — co-op entry points', () => {
       expect(deletions.map(([url]) => url)).toEqual(
         failure === 'room-refused' ? ['/api/campaigns/campaign-host-1'] : [],
       );
+      expect(window.localStorage.getItem(copyAside)).toBeNull();
       expect(mockPersistenceReset).toHaveBeenCalledTimes(1);
       expect(mockCampaignSetState).toHaveBeenCalledTimes(1);
       expect(mockPersistenceSetState).toHaveBeenCalledTimes(1);

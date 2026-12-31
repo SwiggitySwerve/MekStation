@@ -217,11 +217,27 @@ function acknowledgedClean(
   extra: Partial<ICampaignSaveContext> = {},
 ): CampaignSaveSnapshot {
   return {
-    ...contextOf(state),
+    ...contextFor(state, event.record.campaignId),
     ...recordEvidence(event.record, event.campaign),
-    campaignId: event.record.campaignId,
     ...extra,
     ...savedPosture(),
+  };
+}
+
+/**
+ * What is known of `campaignId`, the campaign a load has just put on the page.
+ * Nothing known of the one before it is about this one: not its version, its
+ * refusals or its marks. The edit counter goes on, so no two edits share one.
+ */
+function contextFor(
+  state: CampaignSaveSnapshot,
+  campaignId: string,
+): ICampaignSaveContext {
+  const known = state.campaignId === null || state.campaignId === campaignId;
+  return {
+    ...contextOf(known ? state : INITIAL_CAMPAIGN_SAVE_STATE),
+    campaignId,
+    editSeq: state.editSeq,
   };
 }
 
@@ -279,7 +295,7 @@ export function reduceCampaignSaveState(
     case 'record-missing':
       return event.adoptable
         ? {
-            ...contextOf(state),
+            ...contextFor(state, event.campaignId),
             legacyUnadopted: true,
             ...idlePosture(),
           }
@@ -320,9 +336,8 @@ export function reduceCampaignSaveState(
       // The local copy is kept and is newer than the row it was built on; the
       // row's evidence is adopted so the ordinary save carries the right token.
       return {
-        ...contextOf(state),
+        ...contextFor(state, event.campaignId),
         ...recordEvidence(event.record, event.campaign),
-        campaignId: event.campaignId,
         dirty: true,
         editSeq: Math.max(state.editSeq, event.editSeq),
         recoveredPendingWrite: true,
@@ -331,17 +346,8 @@ export function reduceCampaignSaveState(
     case 'pending-write-conflicted':
       // No push, no replace: the local copy stays dirty and visible. The token
       // is deliberately NOT adopted, so a stray save cannot match the row.
-      // What is known of the campaign that was open before is not about this one:
-      // its version would overwrite the marker that keeps these edits.
       return {
-        ...(state.campaignId === null ||
-        state.campaignId === event.record.campaignId
-          ? contextOf(state)
-          : {
-              ...contextOf(INITIAL_CAMPAIGN_SAVE_STATE),
-              campaignId: event.record.campaignId,
-              editSeq: state.editSeq,
-            }),
+        ...contextFor(state, event.record.campaignId),
         dirty: true,
         ...conflictPosture(event.record, {
           reason: PENDING_WRITE_CONFLICT_REASON,

@@ -28,6 +28,7 @@ import {
   hydrateCampaignBattleState,
   mergeBattleOutcomeState,
 } from './campaignBattleOutcomeState';
+import { whileOpen } from './campaignVisit';
 import {
   CAMPAIGN_BLOCKED,
   hasUnsettledCampaignPersistence,
@@ -153,6 +154,9 @@ function createCampaignAction(
       ),
       forcesStore,
       missionsStore,
+      // What the campaign before it said of its copy is not about this one.
+      cachedCampaignKey: null,
+      pendingWrite: null,
     });
     return campaign.id;
   };
@@ -204,6 +208,8 @@ function createGuestMirrorCampaignAction(
       ),
       forcesStore,
       missionsStore,
+      cachedCampaignKey: null,
+      pendingWrite: null,
     });
     return localId;
   };
@@ -319,9 +325,17 @@ function updateCampaignAction(
     });
     const nextCampaign = get().campaign;
     if (nextCampaign?.coopSession) {
+      const isOpen = whileOpen();
+      const persistence = useCampaignPersistenceStore;
+      const { baseVersion } = persistence.getState();
       return Promise.resolve(get().saveCampaign()).then((result) => {
-        // Not over another campaign the player opened meanwhile.
-        if (!result.committed && get().campaign?.id === campaign.id) {
+        // Taken back only where the change still is: the campaign can have been
+        // left, or read again at a newer version, which a conflict also does.
+        if (
+          !result.committed &&
+          isOpen() &&
+          persistence.getState().baseVersion === baseVersion
+        ) {
           set({ campaign });
         }
         return result;

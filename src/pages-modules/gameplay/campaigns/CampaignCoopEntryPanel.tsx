@@ -18,6 +18,7 @@ import {
 } from '@/lib/campaign/coop/localSeatCredentialStore';
 import { applyPreset } from '@/lib/campaign/presetService';
 import { parseRoomCode } from '@/lib/p2p/roomCodes';
+import { forgetUnsavedCopy } from '@/stores/campaign/campaignWindowCopies';
 import { signInToCoop } from '@/stores/campaign/coopSessionActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -141,6 +142,8 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
             .getState()
             .restoreAfterFailedCreation(previousPersistenceState);
         }
+        // Taken back, not left: no copy of it is to come back.
+        forgetUnsavedCopy(campaignId);
       };
       const createdCampaign = store.getState().getCampaign();
       if (!createdCampaign) {

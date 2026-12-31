@@ -58,19 +58,29 @@ version, journal revision, or replay fence.
   `older-save-acknowledged`. The obsolete record payload is ignored. This is
   a payload no-op, not a whole-transition no-op: the current dirty value still
   settles status to idle/saved and errorMessage is cleared.
-- **An answer for a campaign that was left:** `whileOpen` is the one check. A
-  save, an adoption, a flush read or a command refresh that is answered after
-  another campaign was opened dispatches nothing, writes no campaign and arms
-  no timer; only its caller gets the result. The same holds when the campaign
-  was left and opened again, because it was read again then. A stored save
-  drops the copy put aside unless that holds a later edit; after any other
-  answer the copy stays and is sent, or shown as a conflict, when the campaign
-  is opened. A co-op change is never put aside: its player gets a toast. A save
-  still queued when its campaign was left is not sent.
-- **A load overtaken by the load of another campaign** installs nothing.
-- **A campaign opened from another one as a pending-write conflict** drops the
-  version and metadata of the one before. Kept, they would make the marker look
-  like another campaign's and erase it.
+- **One visit:** `whileOpen` in [campaignVisit.ts](campaignVisit.ts) is the one
+  check. A visit ends when another campaign, or none, takes the place of the
+  open one; a campaign that is opened again was read again, so that is a new
+  visit. Whatever is used after a wait belongs to the visit it was asked in:
+  take `whileOpen()` before the wait and ask it after.
+- **An answer for a campaign that was left** dispatches nothing, writes no
+  campaign and arms no timer; only its caller gets the result. This holds for a
+  save, an adoption, a flush read, a command refresh and a trade that waited for
+  a save. After a stored save the other windows are told, and the copy put aside
+  goes unless it holds a later edit. After any other answer the copy stays and
+  is sent, or shown as a conflict, when the campaign is opened. A co-op change
+  is never put aside: its player gets a toast. A save still queued when its
+  campaign was left is not sent. A trade or a hosting that was left is not
+  carried out, and a toast says so (`tellCampaignLeft`).
+- **One step:** a load puts the campaign, its version, the key of its copy and
+  its save state on the page without a wait in between. What was known of the
+  campaign before it (version, refusals, legacy mark, launch conflict) goes at
+  the same moment; only the edit counter runs on. A load that fails, is
+  overtaken by another one, or reads a record it cannot unpack installs nothing.
+- **A campaign the server does not have** (never saved, or not adopted) has no
+  cache key, and its copy is put aside like unsaved edits when another campaign
+  is opened. The campaign list shows it, and opening it offers the adoption. A
+  guest's copy is only a view of the host's and is not put aside.
 - **Stale guarded refresh binding:** a false `context.isCurrent()`, a newer
   load generation, or reset prevents further installs, status/error writes,
   maxima writes, and timer rearming. Existing orchestration guards perform
@@ -115,7 +125,8 @@ version, journal revision, or replay fence.
   writes it whole. [Each write names its writer](campaignWindowCopies.ts). A
   window about to replace a copy with unsaved edits it does not hold puts that
   copy aside under its campaign, and `runLoad` brings it back before it decides
-  the marker. Edits already refused in their own window are not kept. On a clean
+  the marker. Edits already refused in their own window are kept only by that
+  window, which shows the conflict again when their campaign is opened. On a clean
   load whose stored roster another window wrote, the server's roster is taken.
 - **A save in another window.** [A newer row version is announced](campaignWindowSync.ts).
   A window without unsaved edits reads the row again; an edit made meanwhile
@@ -215,8 +226,8 @@ Immediately before `record-loaded`, the persistence effect cancels any timer
 armed earlier. The adoption integration tests check both causes independently.
 
 The player can act as soon as the campaign is installed, while `runLoad` still
-reads the unit limits. An edit made in that time keeps its timer, and
-`record-loaded` leaves it dirty (`keepsUnsaved`): the row does not hold it.
+reads the unit limits. `record-loaded` is dispatched before that wait, so an
+edit made in that time is an ordinary one, with its marker and its timer.
 
 Explicit `saveCampaign()` calls write even when `dirty` is false: creation,
 co-op host commits, Save now and credential renewal rely on that contract.

@@ -187,6 +187,83 @@ describe('campaigns index legacy adoption offer', () => {
     ).not.toBeInTheDocument();
   });
 
+  describe('with a campaign left in this browser before the server had it', () => {
+    beforeEach(() => {
+      const {
+        forces: _forces,
+        missions: _missions,
+        ...copy
+      } = browserCampaign();
+      localStorage.setItem(
+        `unsaved-campaign-${LEGACY_ID}`,
+        JSON.stringify({
+          window: 'one',
+          campaign: JSON.stringify({ state: { campaign: copy } }),
+          roster: null,
+        }),
+      );
+      localStorage.setItem('unsaved-campaign-broken', '{"campaign":"{"}');
+      mockLoadCampaign.mockImplementation(async (id) => {
+        mockCampaignStoreState.campaign = { ...browserCampaign(), id };
+        return false;
+      });
+    });
+    afterEach(() => {
+      localStorage.clear();
+      mockLoadCampaign.mockImplementation(async () => true);
+    });
+
+    it('lists it, and opens it before it is adopted', async () => {
+      await act(async () => {
+        render(<CampaignsListPage />);
+      });
+      expect(
+        await screen.findByTestId(`campaign-card-${LEGACY_ID}`),
+      ).toHaveTextContent('Grey Death Legion');
+
+      fireEvent.click(screen.getByTestId(`campaign-adopt-${LEGACY_ID}`));
+      await waitFor(() =>
+        expect(mockAdoptLegacyCampaign).toHaveBeenCalledTimes(1),
+      );
+      expect(mockLoadCampaign).toHaveBeenCalledWith(LEGACY_ID);
+    });
+
+    it('adopts no other campaign when it cannot be opened', async () => {
+      mockLoadCampaign.mockImplementation(async () => false);
+      await act(async () => {
+        render(<CampaignsListPage />);
+      });
+      fireEvent.click(await screen.findByTestId(`campaign-adopt-${LEGACY_ID}`));
+      await act(async () => undefined);
+      expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
+      expect(mockAdoptLegacyCampaign).not.toHaveBeenCalled();
+    });
+
+    it('leaves it out once the server lists it', async () => {
+      (globalThis as unknown as { fetch: jest.Mock }).fetch = jest.fn(
+        async () => ({
+          ok: true,
+          json: async () => [
+            {
+              id: LEGACY_ID,
+              name: 'On the server',
+              factionId: 'mercenary',
+              currentDate: '3025-06-01T00:00:00.000Z',
+            },
+          ],
+          headers: { get: () => null },
+        }),
+      );
+      await act(async () => {
+        render(<CampaignsListPage />);
+      });
+      expect(
+        await screen.findByTestId(`campaign-card-${LEGACY_ID}`),
+      ).toHaveTextContent('On the server');
+      expect(screen.queryByText('Grey Death Legion')).toBeNull();
+    });
+  });
+
   it('adopts without also navigating into the campaign', async () => {
     mockCampaignStoreState.campaign = browserCampaign();
     mockCampaignStoreState.rehydratedCampaignId = LEGACY_ID;

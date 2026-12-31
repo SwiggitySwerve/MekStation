@@ -106,6 +106,7 @@ export function CampaignSaveStatusCard({
   readonly onResynced?: () => void;
 } = {}): React.ReactElement {
   const saveState = useCampaignPersistenceStore((s) => s.saveState);
+  const coop = useStore(useCampaignStore(), (s) => !!s.campaign?.coopSession);
   const dirty = useCampaignPersistenceStore((s) => s.dirty);
   const recoveredPendingWrite = useCampaignPersistenceStore(
     (s) => s.recoveredPendingWrite,
@@ -321,7 +322,11 @@ export function CampaignSaveStatusCard({
         {saveState === 'error' && errorMessage && !saveRefusal && (
           <Notice tone="warning">
             {errorMessage}
-            {!readOnly && ' — playing offline; changes are kept locally.'}
+            {!readOnly &&
+              // A co-op change that is not saved is taken back at once.
+              (coop
+                ? ' — playing offline; co-op changes are not kept until they can be saved.'
+                : ' — playing offline; changes are kept locally.')}
             {!readOnly &&
               retriesFailedSave &&
               dirty &&

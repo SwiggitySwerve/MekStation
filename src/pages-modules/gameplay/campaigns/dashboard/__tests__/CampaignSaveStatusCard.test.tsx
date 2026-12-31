@@ -33,6 +33,7 @@ import {
   resetCampaignStore,
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import {
   CombatEndReason,
   COMBAT_OUTCOME_VERSION,
@@ -355,6 +356,8 @@ describe('CampaignSaveStatusCard conflict block', () => {
 
 describe('CampaignSaveStatusCard refusal block (CAMPAIGN-LIVE-WRITE-1)', () => {
   afterEach(() => {
+    resetCampaignStore();
+    localStorage.clear();
     cleanup();
     useCampaignPersistenceStore.getState().reset();
   });
@@ -401,6 +404,25 @@ describe('CampaignSaveStatusCard refusal block (CAMPAIGN-LIVE-WRITE-1)', () => {
 
     expect(screen.getByTestId('campaign-save-refused')).toHaveTextContent(
       /^Step 3 of the 8 in this campaign's history is missing\. New changes cannot be saved\. Your unsaved changes are kept in this window\.$/,
+    );
+  });
+
+  it('does not say that a co-op change which was taken back is kept', () => {
+    useCampaignStore()
+      .getState()
+      .createCampaign('Shared', 'davion', undefined, {
+        coopSession: createHostCoopSession('ROOM01', 'match-1'),
+      });
+    useCampaignPersistenceStore.setState({
+      saveState: 'error',
+      errorMessage: 'network down',
+      saveRefusal: null,
+    });
+
+    render(<CampaignSaveStatusCard />);
+
+    expect(screen.getByText(/network down/)).toHaveTextContent(
+      'network down — playing offline; co-op changes are not kept until they can be saved.',
     );
   });
 
