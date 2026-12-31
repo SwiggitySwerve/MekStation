@@ -214,11 +214,16 @@ describe('adopting a campaign whose log began another way', () => {
 async function put(
   envelope: SerializedCampaign,
   headers: Record<string, string> = {},
+  foldSequence?: number,
 ): Promise<IRouteAnswer> {
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
     method: 'PUT',
     query: { id: ID },
-    body: { envelope, baseVersion: 0 } as unknown as Body,
+    body: {
+      envelope,
+      baseVersion: 0,
+      ...(foldSequence !== undefined && { foldSequence }),
+    } as unknown as Body,
     headers,
   });
   await idHandler(req, res);
@@ -349,6 +354,20 @@ describe('creating a campaign whose log has no marker', () => {
     expect(await balances()).toEqual({ record: 250_000, log: 250_000 });
     expect((await host.applyHostIntent(spend(1_000, 'spend'))).ok).toBe(true);
     expect(await balances()).toEqual({ record: 249_000, log: 249_000 });
+  });
+
+  it('refuses a first save that claims an order beyond the end of the log', async () => {
+    const { host, headers } = await hostWithoutRecord();
+    expect((await host.applyHostIntent(spend(1_000, 'first'))).ok).toBe(true);
+    const before = history();
+    expect(await put(copyAt(100_000), headers, 2)).toMatchObject({
+      status: 409,
+      json: { kind: 'blocked', reason: 'unsettled-log' },
+    });
+    expect(readCampaign(ID).kind).toBe('not_found');
+    expect(history()).toEqual(before);
+    expect((await put(copyAt(99_000), headers, 1)).status).toBe(200);
+    expect(await balances()).toEqual({ record: 99_000, log: 99_000 });
   });
 
   it("stores a live host's own save beside the orders it plays on from", async () => {

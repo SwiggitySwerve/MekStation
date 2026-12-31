@@ -45,7 +45,10 @@ import {
   CAMPAIGN_STREAM_TYPE,
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
-import { dayBetween } from './campaignSourceGenesis';
+import {
+  authoritativeStateFromSerializedCampaign,
+  dayBetween,
+} from './campaignSourceGenesis';
 import { bodyWithSignedContract } from './signedContractBody';
 
 /** Per campaign: the hash of its stored payloads up to a replayed snapshot. */
@@ -267,6 +270,29 @@ function withSignedContracts(
   return (body.contractMarket?.offers ?? [])
     .filter(({ id }) => state.contracts[id] !== undefined && !saved.has(id))
     .reduce(bodyWithSignedContract, body);
+}
+
+/**
+ * `record`, which has the orders of its log up to `sequence`, with what the
+ * later ones did to the money and the date added to its own. They can move
+ * nothing else in it before it is stored: hires, contracts and battles are
+ * judged by the stored record.
+ */
+export function withOrdersSince(
+  db: Database.Database,
+  record: SerializedCampaign,
+  sequence: number,
+  now: ICampaignAuthoritativeState,
+): SerializedCampaign {
+  const own = authoritativeStateFromSerializedCampaign(record);
+  const then = readCampaignJournalState(db, record.campaignId, sequence + 1);
+  return recordAtJournalState(record, record.version, {
+    ...own,
+    balance: own.balance + (now.balance - then.balance),
+    day: own.day + (now.day - then.day),
+    // The record says more about a unit than its state in the log.
+    rosterUnits: {},
+  });
 }
 
 /**

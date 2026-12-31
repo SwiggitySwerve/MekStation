@@ -101,16 +101,28 @@ export function readLogWithoutMarker(
  * `marked` and `stopped-import`: it goes on with that log. `kept`: a marker
  * that names a damaged or missing log, or an imported baseline, and stays.
  * `unsettled`: any other log without a marker. With no saved record, even its
- * snapshots can hold what the arriving copy lacks, so `no-orders` is one too.
+ * snapshots can hold what the arriving copy lacks. The live host of this
+ * very log may continue it from its opening, or from a known order.
  */
 export function logForNewRecord(
   db: Database.Database,
   campaignId: string,
-): 'new' | 'marked' | 'stopped-import' | 'kept' | 'unsettled' {
+  host?: { readonly foldSequence?: number },
+):
+  | 'new'
+  | 'marked'
+  | 'stopped-import'
+  | 'kept'
+  | 'unsettled'
+  | 'host-opening'
+  | 'host-orders' {
   const read = readCampaignMigrationMarker(campaignId, db);
   if (read.kind === 'not_found') {
     const log = readLogWithoutMarker(db, campaignId);
     if (log === 'none') return 'new';
+    if (host && log === 'no-orders') return 'host-opening';
+    if (host?.foldSequence !== undefined && log === 'orders')
+      return 'host-orders';
     return log === 'stopped-import' ? log : 'unsettled';
   }
   if (resolveStoredCampaignAuthority(db, campaignId, read).kind === 'journal')

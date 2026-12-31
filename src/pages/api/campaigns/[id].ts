@@ -820,12 +820,17 @@ async function answer(
                     occurredAt: new Date().toISOString(),
                     origin: 'ordinary-put',
                     writeId: write?.id,
+                    host: live
+                      ? { foldSequence: body.foldSequence }
+                      : undefined,
                     alongside,
                   },
                 );
-          // A live host plays on from the log it opened on, so its own save is
-          // stored beside that log.
-          if (saved.kind !== 'unsettled-log' || live === null) return saved;
+          // A live host plays on from the log it opened on. A save that cannot
+          // join that log is stored beside it: refused, it would leave the
+          // campaign without a saved copy, and the page unable to make one.
+          if (saved.kind !== 'unsettled-log' || !saved.keepSeparate)
+            return saved;
           if (ended?.()) throw roomEnded;
           return saveWithTraining();
         };

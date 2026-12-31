@@ -222,7 +222,11 @@ function startHostCampaignMirror(
     cell.current = folded;
     if (event.type === 'CampaignSnapshotPublished') {
       cell.behind = false;
-      cell.rowFollowsLog = event.payload.rowFollowsLog ?? cell.rowFollowsLog;
+      // A checkpoint saves the row in the same transaction. A reconnect
+      // snapshot has sequence -1 and reports the source's current status.
+      cell.rowFollowsLog =
+        event.sequence >= 0 ||
+        (event.payload.rowFollowsLog ?? cell.rowFollowsLog);
     }
     const committed = kind === 'CampaignEvent';
     const campaign = openCampaign();

@@ -39,6 +39,7 @@ import { logForNewRecord } from './campaignLogWithoutMarker';
 import {
   readCampaignJournalState,
   withJournalHouseRules,
+  withOrdersSince,
 } from './campaignRecordJournalState';
 import { campaignSnapshotCommand, dayBetween } from './campaignSourceGenesis';
 import {
@@ -51,7 +52,7 @@ export type CampaignRecordJournalSaveResult =
   | CampaignSaveResult
   | { readonly kind: 'invalid-campaign-projection'; readonly reason: string }
   /** A create beside a log that may hold what it lacks: nothing is written. */
-  | { readonly kind: 'unsettled-log' };
+  | { readonly kind: 'unsettled-log'; readonly keepSeparate?: true };
 
 /**
  * The campaign stream's root head revision on a borrowed handle, 0 when
@@ -160,10 +161,14 @@ function dayAdvancedEvents(
  * A create asks for a genesis. `logForNewRecord` says, in the transaction,
  * what it finds: over a log that counts, or one of a stopped import, it is a
  * checkpoint instead, and the stopped import gets its marker with it; beside
- * an unsettled one it is refused. A genesis still refused by the revision or
- * command-identity guard stands beside a log its marker does not name, or a
- * marker that cannot be read. The row is kept and the marker stays. Any
- * other failed append rolls back the row, the append and the marker.
+ * an unsettled one it is refused. The live host that plays on from such a log
+ * (`host`) saves a checkpoint with a marker instead, because a later order
+ * could reach only one of the two otherwise. That takes a log in order, and a
+ * save that says which of its orders it includes, if there are any. A genesis
+ * still refused by the revision or command-identity guard stands beside a log
+ * its marker does not name, or a marker that cannot be read. The row is kept
+ * and the marker stays. Any other failed append rolls back the row, the append
+ * and the marker.
  *
  * Only the ordinary item PUT passes `origin: 'ordinary-put'`. Its genesis
  * of an unestablished id carries the pinned v1 default, and SetHouseRules
@@ -185,6 +190,11 @@ export async function saveCampaignRecordThroughJournal(
     readonly origin?: 'ordinary-put' | 'legacy-adoption';
     /** The id of that PUT, kept with the rules of the campaign it creates. */
     readonly writeId?: string;
+    /**
+     * The live host of the campaign sends this. Its copy has the orders of the
+     * log up to `foldSequence`, when it says so.
+     */
+    readonly host?: { readonly foldSequence?: number };
     /** Writes that stand or fall with the row; it throws to undo both. */
     readonly alongside?: (
       db: Database.Database,
@@ -218,7 +228,7 @@ export async function saveCampaignRecordThroughJournal(
       readonly record: SerializedCampaign;
       readonly pin: boolean;
       readonly genesis: boolean;
-      readonly isStopped: boolean;
+      readonly isUnmarked: boolean;
       readonly battles: ICountedBattles | null;
     },
     CampaignRecordJournalSaveResult
@@ -233,11 +243,24 @@ export async function saveCampaignRecordThroughJournal(
       if (plan.kind !== 'ok') return { kind: 'refused', result: plan };
       const found =
         input.purpose === 'genesis' && !input.copy
-          ? logForNewRecord(db, campaignId)
+          ? logForNewRecord(db, campaignId, input.host)
           : null;
-      const isStopped = found === 'stopped-import';
+      const through =
+        found === 'host-orders' ? input.host?.foldSequence : undefined;
+      const isUnmarked =
+        found === 'stopped-import' ||
+        found === 'host-opening' ||
+        found === 'host-orders';
       const genesis =
-        input.purpose === 'genesis' && !isStopped && found !== 'marked';
+        input.purpose === 'genesis' && !isUnmarked && found !== 'marked';
+      const next = genesis ? 0 : campaignRootRevision(db, campaignId);
+      // A host cannot have applied an order the source has yet to record.
+      if (
+        (found === 'host-opening' || found === 'host-orders') &&
+        input.host?.foldSequence !== undefined &&
+        input.host.foldSequence >= next
+      )
+        return { kind: 'refused', result: { kind: 'unsettled-log' } };
       const pin =
         genesis &&
         input.origin === 'ordinary-put' &&
@@ -265,8 +288,12 @@ export async function saveCampaignRecordThroughJournal(
         : latest;
       const record = pin
         ? withNewCampaignRules(plan.record)
-        : withJournalHouseRules(plan.record, journalState);
-      const next = genesis ? 0 : campaignRootRevision(db, campaignId);
+        : withJournalHouseRules(
+            through === undefined
+              ? plan.record
+              : withOrdersSince(db, plan.record, through, latest),
+            journalState,
+          );
       const battles =
         genesis || input.goingBack
           ? null
@@ -288,7 +315,13 @@ export async function saveCampaignRecordThroughJournal(
         return { kind: 'refused', result: snapshot };
       }
       if (found === 'unsettled')
-        return { kind: 'refused', result: { kind: 'unsettled-log' } };
+        return {
+          kind: 'refused',
+          result: {
+            kind: 'unsettled-log',
+            ...(input.host && { keepSeparate: true as const }),
+          },
+        };
       const day =
         genesis || input.goingBack
           ? []
@@ -300,14 +333,14 @@ export async function saveCampaignRecordThroughJournal(
             );
       return {
         kind: 'ready',
-        context: { record, pin, battles, genesis, isStopped },
+        context: { record, pin, battles, genesis, isUnmarked },
         raw: toJournalBatch({
           ...snapshot,
           events: [...results, ...snapshot.events, ...day],
         }),
       };
     },
-    (db, { record, pin, battles, genesis, isStopped }, append) => {
+    (db, { record, pin, battles, genesis, isUnmarked }, append) => {
       input.goingBack?.before();
       const repairOf = input.copy?.before();
       if (!pin)
@@ -324,7 +357,7 @@ export async function saveCampaignRecordThroughJournal(
       const appended = append();
       if (appended.kind === 'committed') {
         battles?.writeReceipts(appended.receipt);
-        if (genesis || isStopped) {
+        if (genesis || isUnmarked) {
           writeCampaignMigrationMarker(
             {
               ...createJournalNativeMarker(campaignId),

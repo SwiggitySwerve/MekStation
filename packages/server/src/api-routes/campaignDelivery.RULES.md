@@ -39,6 +39,15 @@ Ordinary creation and adoption take the campaign's turn after earlier host write
 
 When an older room reopens, use the verified journal if it exists. Before starting one from a local save, make a backup. If there are unmarked orders the save might lack, keep both histories and stop co-op. Report the reason to the affected room and stop both socket and page retries. Another room must never inherit that message.
 
+An old room can open from the browser before the server has a campaign
+record. On the live host's first save, commit the record, checkpoint and
+marker together so the next guest order updates the same balance. Apply
+only changes to money and dates after the last order the save includes
+(`foldSequence`). Refuse a position past the end of the verified log.
+If the log is damaged or has orders but the save names
+no position, keep the first copy separate. Neither history can replace
+the other safely.
+
 A local source window may follow the campaign it can save. During a live match only the verified host may do so. Check the same live entry and any recorded GM seat again before answering a wait. A door guest, a replica and an enrolled solo workspace receive no ordinary write proof or change notice.
 
 Give each distinct PUT a fresh UUID. The server hashes the full plain JSON submission, including the base version, host fold and pilot awards. The accepted row version, digest, campaign, source instance and root force commit together with the row and pilots. Deleting a campaign deletes its receipts. Receipt data stays outside campaign bodies and replay history.
