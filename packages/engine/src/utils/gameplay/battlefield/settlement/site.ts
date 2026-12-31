@@ -38,6 +38,19 @@ export interface ISettlementWork {
   readonly reach: number;
 }
 
+/** Nothing built yet on a draft; whoever builds sets the centre and reach. */
+export const newWork = (
+  draft: IBattlefieldDraft,
+  random: SeededRandom,
+): ISettlementWork => ({
+  draft,
+  random,
+  use: new Uint8Array(draft.board.count).fill(Use.Free),
+  links: [],
+  centre: draft.board.at(0, 0),
+  reach: 0,
+});
+
 /** Whether a hex has water, fords included. */
 export const isWater = ({ draft }: ISettlementWork, i: number): boolean =>
   draft.depth[i] !== DRY;

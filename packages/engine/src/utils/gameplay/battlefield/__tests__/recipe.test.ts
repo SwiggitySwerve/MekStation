@@ -92,10 +92,18 @@ it.each([
 });
 
 it('refuses a settlement the site is not offered with', () => {
-  const site = { ...RECIPE.site, settlement: 'town' };
+  const site = { ...RECIPE.site, settlement: 'village' };
   expect(readRecipe(textOf({ ...RECIPE, site }))).toEqual({
-    error: 'This map code asks for a town, which cannot be made yet.',
+    error: 'This map code asks for a village, which cannot be made yet.',
   });
+});
+
+it('reads the code of a town', () => {
+  const recipe = {
+    ...RECIPE,
+    site: { ...RECIPE.site, settlement: 'town' as const },
+  };
+  expect(readRecipe(recipeText(recipe))).toEqual({ recipe });
 });
 
 it('writes one code for equal recipes, in whatever order their values stand', () => {

@@ -1,13 +1,16 @@
 /** The sites the sandbox offers until a planet can describe its own. */
-import type {
-  ISiteProfile,
-  Landform,
-  SiteWater,
+import {
+  type ISiteProfile,
+  type Landform,
+  type Settlement,
+  type SiteWater,
+  LANDFORMS,
+  SETTLEMENTS,
 } from '@/types/battlefield/SiteProfile';
-
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import { type SiteLevel, withLevels } from './levels';
+import { canMake } from './pairs';
 
 /** What every trial site shares: a temperate place without a settlement. */
 const TEMPERATE = {
@@ -80,16 +83,27 @@ export const TRIAL_SITES: Partial<
   valley: { river: VALLEY },
 };
 
+/** For each landform the settlements it is offered with: all it can have. */
+export const TRIAL_SETTLEMENTS: Partial<
+  Record<Landform, readonly Settlement[]>
+> = Object.fromEntries(
+  LANDFORMS.map((landform) => [
+    landform,
+    SETTLEMENTS.filter((kind) => canMake(landform, undefined, kind)),
+  ]),
+);
+
 /**
  * The site of a landform and water with fewer or more woods and hills
- * (`withLevels`). Throws for a pair that is not offered.
+ * (`withLevels`), and a settlement on it. Throws for a pair that is not offered.
  */
 export function trialSite(
   landform: Landform,
   water: SiteWater,
   levels: { readonly woods: SiteLevel; readonly hills: SiteLevel },
+  settlement: Settlement = 'none',
 ): ISiteProfile {
   const site = TRIAL_SITES[landform]?.[water];
   if (!site) throw new Error(`No ${landform} site with ${water} is offered.`);
-  return withLevels(site, levels);
+  return { ...withLevels(site, levels), settlement };
 }

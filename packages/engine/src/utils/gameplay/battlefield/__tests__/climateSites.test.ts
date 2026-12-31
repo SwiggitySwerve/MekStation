@@ -26,7 +26,8 @@ describe('the pairs that can be made', () => {
       expect(canMake(landform as Landform, water)).toBe(true);
       const site = { ...PLAIN, landform: landform as Landform, water };
       expect(siteRefusal(site)).toBeUndefined();
-      expect(canMake(landform as Landform, water, 'town')).toBe(false);
+      expect(canMake(landform as Landform, water, 'town')).toBe(true);
+      expect(canMake(landform as Landform, water, 'village')).toBe(false);
     }
   });
   // A pair offered without a line in `ground.ts` would have its codes refused.

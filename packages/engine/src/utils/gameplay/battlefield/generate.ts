@@ -24,6 +24,8 @@ import { guaranteeFaults } from './guarantees';
 import { joinRows, openLanes } from './lanes';
 import { mixSeed } from './mixSeed';
 import { canMake } from './pairs';
+import { layOutSettlement } from './settlement';
+import { newWork } from './settlement/site';
 import { waterFaults } from './water';
 
 /** Raised when a change moves any hex of a map that may have been stored. */
@@ -42,6 +44,9 @@ export interface ITry {
 
 /** How many tries a map gets with its site. */
 export const TRIES = 8;
+
+/** The step of `mixSeed` for the stream of a settlement. */
+const SETTLEMENT = 0x5e7;
 
 /** How much a try is to be avoided: ice on a start row before unevenness. */
 const drawbacks = ({ iced, uneven }: ITry): number =>
@@ -88,7 +93,14 @@ function tryOf(
     faults: () => {
       openLanes(draft);
       joinRows(draft);
-      const drivable = convoy && layConvoyRoad(draft, convoy);
+      // Roads and houses draw from their own stream and share one network.
+      const work = newWork(
+        draft,
+        new SeededRandom(mixSeed(mixSeed(seed, k), SETTLEMENT)),
+      );
+      const drivable = convoy && layConvoyRoad(work, convoy);
+      const place = layOutSettlement(work);
+      // Levelling a road can cut a bank below its water, so this comes after.
       const water = Array.from(new Set(waterFaults(draft)), (what) => ({
         guarantee: 'water' as const,
         text: `The water breaks a rule of nature: ${what}.`,
@@ -104,6 +116,7 @@ function tryOf(
             ];
       return [
         ...water,
+        ...place,
         ...guaranteeFaults(hexesOf(draft), radius, draft.board.rows),
         ...road,
       ];

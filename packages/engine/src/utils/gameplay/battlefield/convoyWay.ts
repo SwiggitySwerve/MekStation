@@ -6,11 +6,12 @@ import type { MissionSide } from '@/types/scenario/BattleMission';
 
 import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
 
+import type { ISettlementWork } from './settlement/site';
+
 import { boardOf, type IBattlefieldBoard, nearestTo } from './board';
 import { rowOfSide, stepsOn } from './crossing';
-import { type IBattlefieldDraft, hexesOf, range } from './draft';
+import { hexesOf, range } from './draft';
 import { grade, layRoad, ROAD_LEVEL_PAVED, route } from './settlement/roads';
-import { type ISettlementWork, Use } from './settlement/site';
 
 /** Says whether wheels may take the step from a hex to its neighbour. */
 function wheelsTake(
@@ -59,15 +60,17 @@ export function hasConvoyRoad(
 /**
  * Lays a paved road along the whole row the trucks start on and from its middle
  * to the far edge, with a bridge over every water hex, and grades it. It is the
- * first thing built on the finished ground: other roads and buildings come
- * after it. Returns what says, on the map as it then is, whether wheels can
+ * first thing built on the finished ground: a settlement comes after it and
+ * joins it, so both share one `work`. Returns what says, on the map as it then
+ * is, whether wheels can
  * take every step of the road both ways; false too when no way to the far edge
  * was found.
  */
 export function layConvoyRoad(
-  draft: IBattlefieldDraft,
+  work: ISettlementWork,
   attacker: MissionSide,
 ): () => boolean {
+  const { draft } = work;
   const { board } = draft;
   const row = rowOfSide(board.rows, attacker);
   const onRow = (i: number) => board.r[i] === row;
@@ -75,23 +78,16 @@ export function layConvoyRoad(
     .filter(onRow)
     .toSorted((a, b) => board.q[a]! - board.q[b]!);
   const middle = nearestTo(board, 0, board.v[along[0]!]!, onRow);
-  const work: ISettlementWork = {
-    draft,
-    random: draft.random,
-    use: new Uint8Array(board.count).fill(Use.Free),
-    links: [],
-    centre: middle,
-    reach: 0,
-  };
   layRoad(work, along, ROAD_LEVEL_PAVED);
   const far = -Math.sign(row) * board.radius;
   const way = route(work, middle, (i) => (board.r[i] === far ? 0 : Infinity));
   layRoad(work, way, ROAD_LEVEL_PAVED);
   grade(work);
+  const own = [...work.links];
 
   return () => {
     if (way.length === 0) return false;
     const taken = wheelsTake(hexesOf(draft), board);
-    return work.links.every(([a, b]) => taken(a, b) && taken(b, a));
+    return own.every(([a, b]) => taken(a, b) && taken(b, a));
   };
 }

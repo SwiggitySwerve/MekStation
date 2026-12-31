@@ -1,14 +1,18 @@
-/** The loop's ways out, with the ground made to fail: real towns come later. */
+/** The loop's ways out, with the ground or the town made to fail. */
+import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
+import { DRY } from '../draft';
 import { generateBattlefield, GENERATOR_VERSION } from '../generate';
+import { mixSeed } from '../mixSeed';
+import { KINDS } from '../settlement/kinds';
 import { TRIAL_SITES } from '../trialSites';
 
 /**
- * Which sites get a split building, and so fail the real guarantees; `gap` gives
- * every draft a river with a hole in it instead.
+ * With `all` every map has a split building out of a town's way, and so fails the
+ * real guarantees; `gap` gives every draft a river with a hole in it instead.
  */
-let mockFails: 'towns' | 'all' | 'gap' = 'towns';
+let mockFails: 'none' | 'all' | 'gap' = 'none';
 
 jest.mock('../ground', () => {
   const actual = jest.requireActual<typeof import('../ground')>('../ground');
@@ -19,7 +23,7 @@ jest.mock('../ground', () => {
       const draft = makeGround(...args);
       if (mockFails === 'gap')
         draft.rivers.push([draft.board.at(0, -3), draft.board.at(0, 3)]);
-      else if (mockFails === 'all' || draft.site.settlement !== 'none') {
+      else if (mockFails === 'all') {
         const house = [{ type: 'building', level: 1, buildingId: 'split' }];
         for (const q of [-2, 2])
           draft.built.set(draft.board.at(q, 0), house as never);
@@ -38,22 +42,64 @@ const made = (result: ReturnType<typeof generateBattlefield>) => {
 };
 
 beforeEach(() => {
-  mockFails = 'towns';
+  mockFails = 'none';
 });
+afterEach(() => jest.restoreAllMocks());
 
 it('leaves out a settlement that does not fit, and says so', () => {
-  const town = { ...SITE, settlement: 'village' } as const;
-  const battlefield = made(generateBattlefield({ ...request, site: town }));
+  const text = 'The town has 2 of 9 hexes of buildings.';
+  jest.spyOn(KINDS.town!, 'build').mockReturnValue([text]);
+  const town = { ...SITE, settlement: 'town' } as const;
+  const heard: string[][] = [];
+  const battlefield = made(
+    generateBattlefield({ ...request, site: town }, {}, (faults) =>
+      heard.push(faults.map((fault) => fault.guarantee)),
+    ),
+  );
   const without = made(generateBattlefield(request));
 
   expect(battlefield.settlementDropped).toBe(true);
-  expect(battlefield.recipe.site.settlement).toBe('village');
+  expect(battlefield.recipe.site.settlement).toBe('town');
+  expect(heard.slice(0, 8).map(([first]) => first)).toEqual(
+    Array(8).fill('settlement'),
+  );
   expect(battlefield.tries).toBe(8 + without.tries);
   expect(battlefield.hexes).toEqual(without.hexes);
   expect(without.settlementDropped).toBe(false);
   expect(
     battlefield.hexes.flatMap((hex) => hex.features).map(({ type }) => type),
   ).not.toContain(TerrainType.Building);
+});
+
+it('checks the water again after the town is built', () => {
+  // A town that digs its streets beside the river below the river.
+  jest.spyOn(KINDS.town!, 'build').mockImplementation(({ draft }) => {
+    const { board, depth, level } = draft;
+    for (let i = 0; i < board.count; i++)
+      if (depth[i] === DRY && board.near[i]!.some((n) => depth[n] !== DRY))
+        level[i] = level[i]! - 3;
+    return [];
+  });
+  const town = { ...SITE, settlement: 'town' } as const;
+  const heard: string[][] = [];
+  const battlefield = made(
+    generateBattlefield({ ...request, site: town }, {}, (faults) =>
+      heard.push(faults.map((fault) => fault.guarantee)),
+    ),
+  );
+  expect(heard[0]).toContain('water');
+  expect(battlefield.settlementDropped).toBe(true);
+});
+
+it('gives a town a stream of its own, so that houses never move a river', () => {
+  const draws: number[] = [];
+  jest.spyOn(KINDS.town!, 'build').mockImplementation(({ random }) => {
+    draws.push(random.next());
+    return [];
+  });
+  generateBattlefield({ ...request, site: { ...SITE, settlement: 'town' } });
+  const own = new SeededRandom(mixSeed(mixSeed(request.seed, 0), 0x5e7));
+  expect(draws[0]).toBe(own.next());
 });
 
 it('gives no map, but the recipe and the faults, when every try fails', () => {

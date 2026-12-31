@@ -55,12 +55,13 @@ export interface IBattlefieldRecipe extends IBattlefieldRequest {
 
 /**
  * What a map must have before anybody sees it. In the order they are checked.
- * `ridge` is asked of mountains only.
+ * `ridge` is asked of mountains only, `settlement` of a site with one.
  */
 export const GUARANTEES = [
   'water',
   'ridge',
   'buildings',
+  'settlement',
   'start_room',
   'walker_routes',
   'tracked_route',

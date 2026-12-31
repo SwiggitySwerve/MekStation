@@ -15,7 +15,14 @@ import {
   range,
 } from '../draft';
 import { makeGround } from '../ground';
-import { grade, layRoad, layTrunks, route } from '../settlement/roads';
+import {
+  grade,
+  layRoad,
+  layTrunks,
+  paveGround,
+  roadsReach,
+  route,
+} from '../settlement/roads';
 import {
   type ISettlementWork,
   Use,
@@ -215,20 +222,45 @@ describe('a road over water', () => {
     expect(featuresAt(work, i)).toEqual([water(1), bridge(40)]);
   });
 
-  it('leaves a track on the ice, and bridges it when paved', () => {
-    const ice = { type: TerrainType.Ice, level: 1 };
-    for (const [level, built] of [
-      [3, []],
-      [1, [bridge(100)]],
-    ] as const) {
+  // A truck breaks the ice over anything deeper than a ford.
+  it.each([
+    [0, 3, []],
+    [1, 3, [bridge(40)]],
+    [2, 3, [bridge(40)]],
+    [1, 1, [bridge(100)]],
+  ] as const)(
+    'on ice over depth %i with a road of level %i builds %j',
+    (depth, level, built) => {
+      const ice = { type: TerrainType.Ice, level: 1 };
       const work = open();
       const i = at(work, 0, 0);
-      work.draft.depth[i] = 1;
+      work.draft.depth[i] = depth;
       work.draft.ice[i] = 1;
       layRoad(work, [i], level);
-      expect(featuresAt(work, i)).toEqual([water(1), ice, ...built]);
+      expect(featuresAt(work, i)).toEqual([water(depth), ice, ...built]);
       expect(work.use[i]).toBe(Use.Bridge);
-    }
+    },
+  );
+
+  /** Ice along row -1 that ends `end` hexes east of the way north. */
+  const besideIce = (end: number, track: boolean) => {
+    const work = open();
+    onRow(work, -1, (i) => {
+      if (work.draft.board.q[i]! >= end) return;
+      work.draft.depth[i] = 1;
+      work.draft.ice[i] = 1;
+    });
+    const to = at(work, 0, -4);
+    const way = route(work, at(work, 0, 2), (i) => (i === to ? 0 : Infinity), {
+      track,
+    });
+    return way.filter((i) => work.draft.ice[i]).length;
+  };
+
+  it('leads a track round ice where that is not far, and a paved road over it', () => {
+    expect(besideIce(3, true)).toBe(0);
+    expect(besideIce(9, true)).toBe(1);
+    expect(besideIce(3, false)).toBe(1);
   });
 
   it('lets wheels across deep water', () => {
@@ -405,7 +437,7 @@ describe('what a step of a road costs', () => {
         from,
         (i) =>
           i === priced ? 0 : i === plain ? price - plainCost + off : Infinity,
-        avoidBridge,
+        { avoidBridge },
       );
       expect(way.at(-1)).toBe(chosen);
     }
@@ -665,5 +697,68 @@ describe('the roads of a town in a river valley of radius 12', () => {
     );
     expect(bridges).toBeGreaterThanOrEqual(1);
     expect(bridges).toBeLessThanOrEqual(2.5);
+  });
+});
+
+describe('roads out of a town', () => {
+  /** Road hexes that touch two others that touch each other. */
+  const rings = (work: ISettlementWork) => {
+    const { near, count } = work.draft.board;
+    const road = (i: number) =>
+      work.use[i] === Use.Road || work.use[i] === Use.Bridge;
+    return range(count).filter(
+      (i) =>
+        road(i) &&
+        near[i]!.some(
+          (a) =>
+            road(a) && near[a]!.some((b) => road(b) && near[i]!.includes(b)),
+        ),
+    );
+  };
+  /** Five roads from (q, 0) on flat ground, with an old road down the middle. */
+  const trunks = (q: number, clearForks: boolean, apart: number) =>
+    range(10).map((seed) => {
+      const draft = newDraft(SITE, 12, new SeededRandom(1));
+      const work = {
+        ...placeOn(draft, draft.board.at(q, 0)),
+        random: new SeededRandom(seed),
+      };
+      layRoad(
+        work,
+        range(25).map((k) => at(work, 0, 12 - k)),
+        1,
+      );
+      layTrunks(work, { road: 1, exits: 5, clearForks, apart });
+      return work;
+    });
+
+  it('never have three hexes side by side when their forks are to be clear', () => {
+    expect(trunks(3, true, 0).flatMap(rings)).toEqual([]);
+    expect(trunks(3, false, 0).flatMap(rings).length).toBeGreaterThan(0);
+  });
+
+  it('leave sideways as far from other ends as they are told', () => {
+    for (const work of trunks(0, true, 6)) {
+      const { board } = work.draft;
+      const ends = range(board.count).filter(
+        (i) => board.onEdge[i] && work.use[i] === Use.Road,
+      );
+      expect(ends.length).toBeGreaterThan(2);
+      for (const x of ends)
+        for (const y of ends)
+          if (x !== y) expect(hexGap(board, x, y)).toBeGreaterThanOrEqual(6);
+    }
+  });
+
+  it('tell whether wheels get to both edges and back', () => {
+    const work = open();
+    const way = range(11).map((k) => at(work, 0, 5 - k));
+    layRoad(work, way.slice(0, 9), 1);
+    expect(roadsReach(work, [5])).toBe(true);
+    expect(roadsReach(work, [5, -5])).toBe(false);
+    paveGround(work, way.slice(9));
+    expect(roadsReach(work, [5, -5])).toBe(true);
+    work.draft.level[way[8]!] = 3;
+    expect(roadsReach(work, [5, -5])).toBe(false);
   });
 });

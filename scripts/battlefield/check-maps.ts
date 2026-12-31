@@ -6,7 +6,9 @@
  *     --water lake --radius 8,12 --seeds 1000 --from 1 --rows hidden
  *
  * With `--climate frozen` each seed has its own site of that climate, drawn without a planet, and the waters are
- * those of the climate that can be made of the landform.
+ * those of the climate that can be made of the landform. With `--settlement town`
+ * the maps have a town; the line then says on how many it was left out, and the
+ * count of tries shows why.
  */
 import type {
   BattlefieldRadius,
@@ -15,8 +17,10 @@ import type {
 
 import {
   type Landform,
+  type Settlement,
   type SiteClimate,
   type SiteWater,
+  SETTLEMENTS,
   SITE_CLIMATES,
   SITE_WATERS,
 } from '@/types/battlefield/SiteProfile';
@@ -41,6 +45,7 @@ interface ICheckArgs {
   readonly from: number;
   /** The rows of an ordinary battle, or those of one with hidden forces. */
   readonly rows: 'usual' | 'hidden';
+  readonly settlement: Settlement;
 }
 
 /** The options of the command line, with their defaults. Throws on any other. */
@@ -52,6 +57,7 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
   let seeds = 1000;
   let from = 1;
   let rows: ICheckArgs['rows'] = 'usual';
+  let settlement: Settlement = 'none';
   for (let at = 0; at < argv.length; at += 2) {
     const [name, value = ''] = [argv[at], argv[at + 1]];
     const bad = () => new Error(`Cannot use ${name} ${value}`);
@@ -80,14 +86,23 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
     else if (name === '--rows') {
       if (value !== 'usual' && value !== 'hidden') throw bad();
       rows = value;
+    } else if (name === '--settlement') {
+      const known = SETTLEMENTS.find((kind) => kind === value);
+      if (!known) throw bad();
+      settlement = known;
     } else throw bad();
   }
   // Asked here, as the landform may stand after the water.
   const offered = climate
     ? SITE_WATERS.filter(
-        (w) => CLIMATE_TABLE[climate].waters[w] && canMake(landform, w),
+        (w) =>
+          CLIMATE_TABLE[climate].waters[w] &&
+          CLIMATE_TABLE[climate].settlements.includes(settlement) &&
+          canMake(landform, w, settlement),
       )
-    : (Object.keys(TRIAL_SITES[landform]!) as SiteWater[]);
+    : (Object.keys(TRIAL_SITES[landform]!) as SiteWater[]).filter((w) =>
+        canMake(landform, w, settlement),
+      );
   const waters =
     water === undefined ? offered : offered.filter((w) => w === water);
   if (waters.length === 0) throw new Error(`Cannot use --water ${water}`);
@@ -99,6 +114,7 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
     seeds,
     from,
     rows,
+    settlement,
   };
 }
 
@@ -110,7 +126,7 @@ const byName = (counts: ReadonlyMap<Guarantee, number>): string =>
  * passed.
  */
 function checkRadius(
-  { landform, climate, seeds, from, rows: kind }: ICheckArgs,
+  { landform, climate, seeds, from, rows: kind, settlement }: ICheckArgs,
   water: SiteWater,
   radius: BattlefieldRadius,
 ): boolean {
@@ -120,8 +136,13 @@ function checkRadius(
   );
   const siteOf = (seed: number) =>
     climate
-      ? siteProfile(undefined, seed, { climate, landform, water }, radius)
-      : TRIAL_SITES[landform]![water]!;
+      ? siteProfile(
+          undefined,
+          seed,
+          { climate, landform, water, settlement },
+          radius,
+        )
+      : { ...TRIAL_SITES[landform]![water]!, settlement };
   const times: number[] = [];
   const failedTries = new Map<Guarantee, number>();
   const returned = new Map<Guarantee, number>();
@@ -129,6 +150,7 @@ function checkRadius(
   let maps = 0;
   let noMap = 0;
   let unevenMaps = 0;
+  let dropped = 0;
   let tries = 0;
   let wrong = false;
   const count = (
@@ -157,10 +179,14 @@ function checkRadius(
       problems.push(`${seed} (no map)`);
       continue;
     }
-    const { hexes, uneven } = result.battlefield;
+    const { hexes, uneven, settlementDropped } = result.battlefield;
     maps++;
     tries += result.battlefield.tries;
     if (uneven) unevenMaps++;
+    if (settlementDropped) {
+      dropped++;
+      problems.push(`${seed} (no ${settlement})`);
+    }
     const faults = guaranteeFaults(hexes, radius, rows);
     if (faults.length > 0) {
       wrong = true;
@@ -172,8 +198,9 @@ function checkRadius(
   const at = (share: number) =>
     Math.round(times[Math.floor((times.length - 1) * share)]!);
   console.log(
-    `${climate ? `${climate} ` : ''}${landform} ${water} r${radius} rows ${rows.south} seeds ${from}-${from + seeds - 1}: maps ${maps}, ` +
+    `${climate ? `${climate} ` : ''}${landform} ${water}${settlement === 'none' ? '' : ` ${settlement}`} r${radius} rows ${rows.south} seeds ${from}-${from + seeds - 1}: maps ${maps}, ` +
       `no map ${noMap}, uneven ${unevenMaps}, ` +
+      (settlement === 'none' ? '' : `${settlement}s dropped ${dropped}, `) +
       `average tries ${(tries / Math.max(1, maps)).toFixed(2)}, ` +
       `faults in returned maps: ${byName(returned)}, ` +
       `failed tries: ${byName(failedTries)}, ` +

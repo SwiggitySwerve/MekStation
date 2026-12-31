@@ -68,7 +68,8 @@ function splitsABuilding(
 
 /**
  * The guarantees these hexes break, in the order of GUARANTEES; none of a map
- * that may be played. `water` and `ridge` are asked of a draft, not here.
+ * that may be played. `water`, `ridge` and `settlement` are asked of a draft, not
+ * here.
  */
 export function guaranteeFaults(
   hexes: readonly IHexTerrain[],

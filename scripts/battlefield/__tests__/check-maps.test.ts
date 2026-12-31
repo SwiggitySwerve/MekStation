@@ -10,11 +10,22 @@ it('reads the landforms, radii and seeds', () => {
     seeds: 250,
     from: 751,
     rows: 'usual',
+    settlement: 'none',
   });
 });
 
 it('reads the rows of hidden forces', () => {
   expect(parseArgs(['--rows', 'hidden']).rows).toBe('hidden');
+});
+
+it('reads the settlement, and refuses one that cannot stand there', () => {
+  const args = ['--settlement', 'town', '--landform', 'hills'];
+  expect(parseArgs(args)).toMatchObject({
+    waters: ['none', 'river', 'lake'],
+    settlement: 'town',
+  });
+  for (const kind of ['village', 'castle'])
+    expect(() => parseArgs(['--settlement', kind])).toThrow(Error);
 });
 
 it('has a default for each', () => {
@@ -25,6 +36,7 @@ it('has a default for each', () => {
     seeds: 1000,
     from: 1,
     rows: 'usual',
+    settlement: 'none',
   });
 });
 

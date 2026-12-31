@@ -7,6 +7,7 @@ import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import {
+  TRIAL_SETTLEMENTS,
   TRIAL_SITES,
   trialSite,
 } from '@/utils/gameplay/battlefield/trialSites';
@@ -334,4 +335,51 @@ it('drops the code error once another code is typed', () => {
   expect(screen.getByRole('alert')).toBeInTheDocument();
   choose('Map Code', 'mekmap1-');
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+describe('the settlement', () => {
+  it('is offered as none or a town, and the town goes into the site', () => {
+    render(<Form />);
+    const settlement = screen.getByRole('combobox', { name: 'Settlement' });
+    expect(settlement).toHaveValue('none');
+    expect(
+      Array.from(settlement.querySelectorAll('option'), (o) => o.textContent),
+    ).toEqual(['None', 'Town']);
+    choose('Settlement', 'town');
+    expect(last().site).toEqual({ ...FIRST.site, settlement: 'town' });
+  });
+
+  it('stays a town through other landforms, waters and levels', () => {
+    render(<Form />);
+    choose('Settlement', 'town');
+    choose('Landform', 'plain');
+    choose('Water', 'lake');
+    choose('Woods', 'more');
+    expect(last().site).toEqual(
+      trialSite('plain', 'lake', { woods: 'more', hills: 'usual' }, 'town'),
+    );
+    expect(field('Settlement')).toHaveValue('town');
+    expect(field('Woods')).toHaveDisplayValue('More');
+    expect(field('Hills')).toHaveDisplayValue('Usual');
+  });
+
+  it('is named in the line of a narrow screen', () => {
+    render(<Form />);
+    choose('Settlement', 'town');
+    expect(
+      screen.getByRole('button', { name: 'Valley, River, Town, Small' }),
+    ).toBeInTheDocument();
+  });
+
+  it('says why there is only one where the ground allows no town', () => {
+    const { landform } = FIRST.site;
+    const offered = TRIAL_SETTLEMENTS[landform];
+    TRIAL_SETTLEMENTS[landform] = ['none'];
+    render(<Form />);
+    expect(field('Settlement')).toBeDisabled();
+    expect(field('Settlement')).toHaveAccessibleDescription(
+      'Towns need gentler ground.',
+    );
+    TRIAL_SETTLEMENTS[landform] = offered;
+  });
 });

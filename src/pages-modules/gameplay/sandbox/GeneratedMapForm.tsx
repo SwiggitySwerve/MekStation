@@ -1,5 +1,6 @@
 /**
- * The choices of a generated map: landform, water, size, woods, hills and map
+ * The choices of a generated map: landform, water, settlement, size, woods,
+ * hills and map
  * number, and what `children` adds. On a narrow screen they fold to one line.
  * The recipe is the state; every choice hands on a new one.
  */
@@ -12,6 +13,7 @@ import type {
 import type {
   ISiteProfile,
   Landform,
+  Settlement,
   SiteWater,
 } from '@/types/battlefield/SiteProfile';
 
@@ -32,6 +34,7 @@ import {
 } from '@/utils/gameplay/battlefield/levels';
 import { readRecipe, recipeText } from '@/utils/gameplay/battlefield/recipe';
 import {
+  TRIAL_SETTLEMENTS,
   TRIAL_SITES,
   trialSite,
 } from '@/utils/gameplay/battlefield/trialSites';
@@ -108,7 +111,7 @@ function LevelSelect({
 }
 
 /**
- * The settings in one line, e.g. "Valley, River, Small, More Woods". A usual
+ * The settings in one line, e.g. "Valley, River, Town, Small, More Woods". A usual
  * level is left out.
  */
 function summaryOf(
@@ -128,6 +131,7 @@ function summaryOf(
   return [
     titleWords(site.landform),
     titleWords(site.water),
+    ...(site.settlement === 'none' ? [] : [titleWords(site.settlement)]),
     SIZES.find((size) => size.radius === radius)?.label,
     ...levels,
   ].join(', ');
@@ -227,13 +231,20 @@ export function GeneratedMapForm({
     landform: Landform,
     water: SiteWater,
     levels: ILevels = { woods, hills },
+    settlement: Settlement = site.settlement,
   ) =>
     change({
-      site: trialSite(landform, water, {
-        woods: levels.woods ?? 'usual',
-        hills: levels.hills ?? 'usual',
-      }),
+      site: trialSite(
+        landform,
+        water,
+        {
+          woods: levels.woods ?? 'usual',
+          hills: levels.hills ?? 'usual',
+        },
+        TRIAL_SETTLEMENTS[landform]?.includes(settlement) ? settlement : 'none',
+      ),
     });
+  const settlements = TRIAL_SETTLEMENTS[site.landform] ?? ['none'];
   const waters = Object.keys(TRIAL_SITES[site.landform] ?? {}) as SiteWater[];
   const grows = site.plants !== 'none' || site.vegetation > 0;
 
@@ -303,7 +314,27 @@ export function GeneratedMapForm({
             </dl>
           )}
         </div>
-        <div className="col-span-2">
+        <Select
+          label="Settlement"
+          value={site.settlement}
+          disabled={settlements.length < 2}
+          description={
+            settlements.length < 2 ? 'Towns need gentler ground.' : undefined
+          }
+          onChange={(event) =>
+            place(
+              site.landform,
+              site.water,
+              { woods, hills },
+              event.target.value as Settlement,
+            )
+          }
+          options={settlements.map((settlement) => ({
+            value: settlement,
+            label: titleWords(settlement),
+          }))}
+        />
+        <div>
           <Select
             label="Size"
             value={String(recipe.radius)}
