@@ -148,6 +148,8 @@ export interface HiringPanelProps {
   readonly blockedReason?: string;
   /** Where days are advanced; without it the empty market has no link. */
   readonly campaignHref?: string;
+  /** Nobody applies on a journey, so the empty market says when they will. */
+  readonly isTravelling?: boolean;
 }
 
 /**
@@ -161,6 +163,7 @@ export function HiringPanel({
   hiringOfferId,
   blockedReason,
   campaignHref,
+  isTravelling,
 }: HiringPanelProps): React.ReactElement {
   const options = useStore(
     useCampaignStore(),
@@ -199,8 +202,14 @@ export function HiringPanel({
         title="No Candidates on the Market"
         message={
           <>
-            New recruits arrive as days pass.
-            <HostOnly> Advance the campaign to find them.</HostOnly>
+            {isTravelling
+              ? 'New recruits arrive once the company lands.'
+              : 'New recruits arrive as days pass.'}
+            <HostOnly>
+              {isTravelling
+                ? ' Advance the campaign to get there.'
+                : ' Advance the campaign to find them.'}
+            </HostOnly>
           </>
         }
         action={

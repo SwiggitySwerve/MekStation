@@ -80,6 +80,11 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       },
       { key: 'personnelMarketApplicantMultiplier', ...on.recruitsOffered },
       {
+        key: 'populationLimitsRecruits',
+        whenAbsent: false,
+        ...on.recruitsOffered,
+      },
+      {
         key: 'rankSystemCode',
         // An unknown code uses the mercenary ranks, so they come last.
         choices: [

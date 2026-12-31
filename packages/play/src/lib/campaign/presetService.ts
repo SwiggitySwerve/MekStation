@@ -66,6 +66,7 @@ export function applyPreset(
     reinforcementsArriveLater: true,
     weatherFitsPlanet: true,
     planetAffectsRepairs: true,
+    populationLimitsRecruits: true,
     enemyAirSupport: NEW_CAMPAIGN_AIR_SUPPORT,
     checkMaintenance: true,
     unitMarketMethod: 'atb_monthly',
