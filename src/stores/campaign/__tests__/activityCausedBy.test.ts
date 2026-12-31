@@ -7,6 +7,7 @@ import type { DayReport } from '@/lib/campaign/dayReportTypes';
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
@@ -24,6 +25,9 @@ const campaign = {
   currentDate: DATE,
   campaignStartDate: DATE,
 } as ICampaign;
+
+// A journey's arrival reads the star map, as its preview did.
+beforeAll(loadStarMap);
 
 const event = (type: string, data: Record<string, unknown>): IDayEvent => ({
   type,
@@ -173,6 +177,7 @@ it('links the travel fee to the jump it paid for, and stores both at once', () =
   })) as unknown as CampaignGet;
   journeyAdvance(get, 'sirius', {
     elapsedDays: 7,
+    departureDate: '3025-01-25T00:00:00.000Z',
     generatedAt: '2026-01-01T00:00:00.000Z',
     fromSystem: { id: 'terra', name: 'Terra' },
     destinationSystem: { id: 'sirius', name: 'Sirius' },

@@ -23,6 +23,19 @@ export interface IPlanetFactLine {
 
 const NOT_RECORDED = 'Not Recorded';
 
+/** A count of people in words: 5,700, 7.3 million, 8.9 billion. */
+export const peopleInWords = (count: number): string =>
+  new Intl.NumberFormat(
+    'en-US',
+    count < 1_000_000 ? {} : { notation: 'compact', compactDisplay: 'long' },
+  ).format(count);
+
+/** How many live somewhere; a count nobody recorded is not an empty one. */
+export function peopleLine(count: number | undefined): string {
+  if (count === undefined) return NOT_RECORDED;
+  return count === 0 ? 'None' : peopleInWords(count);
+}
+
 /** The word for a temperature at the equator, in °C. */
 function warmth(celsius: number): string {
   if (celsius < -5) return 'Freezing';

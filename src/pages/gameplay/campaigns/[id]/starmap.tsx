@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useStore } from 'zustand';
 
 import type { IStarmapLegendEntry } from '@/components/campaign/StarmapDisplay.model';
 import type { IStarSystem } from '@/types/starmap/StarSystem';
@@ -18,7 +19,7 @@ import {
 import { StarSystemSearch } from '@/components/campaign/StarSystemSearch';
 import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { useStarMap } from '@/components/campaign/useStarMap';
-import { Button } from '@/components/ui';
+import { Button, Notice } from '@/components/ui';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { type IStarMap } from '@/lib/starmap/starMap';
 import {
@@ -32,6 +33,7 @@ import {
   renderPendingCampaignPage,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { arrivalNewsOf } from '@/stores/campaign/campaignJourney';
 import { plural } from '@/utils/formatting/plural';
 
 type SystemAnnotationTone = 'safe' | 'warn' | 'risk';
@@ -109,6 +111,10 @@ function CampaignStarmap({
   const legend = useMemo(() => legendOf(systems), [systems]);
 
   const selectedIsCurrentSystem = selectedSystemId === currentSystemId;
+  const activityLog = useStore(store, (state) => state.activityLog);
+  const arrivalNews = selectedIsCurrentSystem
+    ? arrivalNewsOf(activityLog, campaign)
+    : undefined;
   const travelPreview = useMemo(
     // The store plans the journey of the campaign it holds, which is this one.
     // There is no journey to the system the company is in.
@@ -287,6 +293,15 @@ function CampaignStarmap({
           }
           data-testid="starmap-lens-panel"
         >
+          {arrivalNews && (
+            <Notice
+              tone="info"
+              className="mb-3"
+              data-testid="starmap-arrival-news"
+            >
+              {arrivalNews}
+            </Notice>
+          )}
           <StarmapLensDetails
             lens={selectedLens}
             isCurrentSystem={selectedIsCurrentSystem}
