@@ -44,7 +44,6 @@
 import {
   expect,
   type APIRequestContext,
-  type Browser,
   type BrowserContext,
   type Page,
   type Request,
@@ -55,6 +54,7 @@ import { isJsonRecord, putBaseVersion } from './helpers/browserWriteComparison';
 import {
   advanceDayInUi,
   campaignDateText,
+  moveServerOn,
   openDashboard,
   recordCampaignPuts,
   seedSavedCampaign,
@@ -295,32 +295,6 @@ async function reloadOverLandedFlush(
   expect(expectedDate).not.toBe(before.body.currentDate);
   expect(landed.body.currentDate).toBe(expectedDate);
   return { editedDate: expectedDate, landed };
-}
-
-/**
- * A second writer that moves the server two days past `fromDate` through the
- * real UI in its own browser context, and returns the date it wrote.
- */
-async function moveServerOn(
-  browser: Browser,
-  baseURL: string | undefined,
-  campaignId: string,
-): Promise<string> {
-  const writerContext = await browser.newContext({
-    baseURL,
-    serviceWorkers: 'block',
-  });
-  try {
-    const writer = await writerContext.newPage();
-    await openDashboard(writer, campaignId);
-    const written = waitForCampaignPut(writer, campaignId);
-    await advanceDayInUi(writer);
-    const writerDate = await advanceDayInUi(writer);
-    expect((await written).status()).toBe(200);
-    return writerDate;
-  } finally {
-    await writerContext.close();
-  }
 }
 
 test('a write the network dropped is pushed by the reloaded document, with no further edit @campaign', async ({

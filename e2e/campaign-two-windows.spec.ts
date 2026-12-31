@@ -16,12 +16,12 @@ import {
   test,
   type APIRequestContext,
   type Page,
-  type Route,
 } from '@playwright/test';
 
 import {
   advanceDayInUi,
   campaignDateText,
+  holdSaves,
   openDashboard,
   seedSavedCampaign,
 } from './helpers/campaignFlow';
@@ -38,30 +38,6 @@ function savedInWindow(page: Page, campaignId: string) {
       response.url().includes(`/api/campaigns/${campaignId}`),
     { timeout: 20_000 },
   );
-}
-
-/** Keeps the window's campaign saves from leaving until `release`. */
-async function holdSaves(page: Page, campaignId: string) {
-  let release = (): void => undefined;
-  const released = new Promise<void>((resolve) => (release = resolve));
-  let arrive = (): void => undefined;
-  const reached = new Promise<void>((resolve) => (arrive = resolve));
-  const url = `**/api/campaigns/${campaignId}`;
-  const hold = async (route: Route): Promise<void> => {
-    if (route.request().method() === 'PUT') {
-      arrive();
-      await released;
-    }
-    await route.fallback();
-  };
-  await page.route(url, hold);
-  return {
-    reached,
-    release: async () => {
-      release();
-      await page.unroute(url, hold);
-    },
-  };
 }
 
 /** The vault identity routes exist only for this run's id. */
