@@ -2729,6 +2729,19 @@ async function runAdoptLegacyCampaign(
       }
     }
     if (!response.ok) {
+      if (response.status === 409) {
+        // A live host can prevent import. The server tells the player why.
+        const body: unknown = await response.json().catch(() => null);
+        if (
+          body &&
+          typeof body === 'object' &&
+          'error' in body &&
+          typeof body.error === 'string' &&
+          body.error.trim()
+        ) {
+          throw new Error(body.error.trim());
+        }
+      }
       throw new Error(`MekStation answered with error ${response.status}`);
     }
     const record = (await response

@@ -117,7 +117,46 @@ describe('legacy campaign adoption', () => {
     // Still legacy, still unshareable, still not silently saving.
     expect(state.legacyUnadopted).toBe(true);
     expect(state.saveState).toBe('error');
+    expect(state.errorMessage).toBe('already held');
   });
+
+  it.each([
+    [
+      'session still running',
+      { error: 'End the live co-op session first.' },
+      'End the live co-op session first.',
+    ],
+    ['no explanation', {}, 'MekStation answered with error 409'],
+    [
+      'a blank explanation',
+      { error: '   ' },
+      'MekStation answered with error 409',
+    ],
+    [
+      'an invalid explanation',
+      { error: { reason: 'other' } },
+      'MekStation answered with error 409',
+    ],
+  ])(
+    'shows the adoption refusal safely for %s',
+    async (_name, body, message) => {
+      seedBrowserCopy(campaign.id);
+      jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValueOnce(jsonResponse(404, {}))
+        .mockResolvedValueOnce(jsonResponse(409, body));
+
+      await useCampaignPersistenceStore.getState().loadCampaign(campaign.id);
+      expect(
+        await useCampaignPersistenceStore.getState().adoptLegacyCampaign(),
+      ).toBe(false);
+      expect(useCampaignPersistenceStore.getState()).toMatchObject({
+        legacyUnadopted: true,
+        saveState: 'error',
+        errorMessage: message,
+      });
+    },
+  );
 
   it.each(['request', 'connection while reading', 'end of the reply'])(
     'says that MekStation did not answer an adoption when the %s is lost',
