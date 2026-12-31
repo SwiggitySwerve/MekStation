@@ -2358,7 +2358,10 @@ describe('a failed host edit after a trade the server has not decided', () => {
         },
       );
 
-      it('refuses an order beside an edit made during the save before it', async () => {
+      it.each([
+        ['refuses an order beside an edit that is stored', true],
+        ['makes an order when an edit does not fit', false],
+      ])('%s during the save before it', async (_, fits) => {
         const id = await campaignWithGoods();
         const { line, saves } = connect({ put: busy, patch: busy });
         await withOthers(id, async (one) => {
@@ -2371,38 +2374,52 @@ describe('a failed host edit after a trade the server has not decided', () => {
             return send();
           };
           const sent = saves.length;
-          const full = noRoom(id);
           const trade = trades.order();
           await asked.promise;
           const { put } = line;
           line.put = busy;
-          // The page's own edit is in the shared copy and may give way to this.
-          await edit(one, 'Window one');
+          let full: ReturnType<typeof noRoom>;
+          if (fits) {
+            await edit(one, 'Window one');
+            full = noRoom(id);
+          } else {
+            full = noRoom(id);
+            await expect(edit(one, 'Window one')).rejects.toThrow(
+              /storage is full/,
+            );
+          }
           line.put = put;
           answer.resolve();
-          expect((await trade).applied).toBe(false);
+          expect((await trade).applied).toBe(!fits);
           full.mockRestore();
-          expect(saves.length - sent).toBe(1);
+          if (fits) expect(saves.length - sent).toBe(1);
           expect(row().body.name).toBe('Mine');
-          expect(onServer().orders).toEqual([]);
+          expect(onServer().orders).toHaveLength(fits ? 0 : 1);
           expect(onPage()).toEqual(onServer());
           expect(localStorage.getItem('campaign-store')).toContain(
-            'Window one',
+            fits ? 'Window one' : 'Mine',
           );
         });
       });
 
-      it('still stores a later edit of this page after a refused trade', async () => {
+      it('stores a later edit of this page after a refused trade once both fit', async () => {
         const id = await campaignWithGoods();
         const { line } = connect({ put: badRequest, patch: busy });
         await withOthers(id, async (one) => {
           expect((await goods.purchase()).applied).toBe(false);
           line.put = busy;
           await edit(one, 'Window one');
+          const before = browser();
           const full = noRoom(id);
-          await rename('Mine');
+          expect(() => rename('Mine')).toThrow(/storage is full/);
           full.mockRestore();
-          expect(localStorage.getItem('campaign-store')).toContain('Mine');
+          expect(browser()).toBe(before);
+          expect(live().name).toBe('Mine');
+          await rename('Mine again');
+          expect(localStorage.getItem('campaign-store')).toContain(
+            'Mine again',
+          );
+          expect(aside(id)).toContain('Window one');
         });
       });
 

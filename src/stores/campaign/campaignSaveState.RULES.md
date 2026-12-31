@@ -264,9 +264,14 @@ version, journal revision, or replay fence.
   newest first; a window replaces only its own. An older window leaving last
   goes under the newer ones. Opening the campaign brings back the newest one
   and leaves the others for the next time, when the player is asked about them
-  as after any other save. A switch is refused only when they do not all fit;
-  an ordinary edit then drops the oldest. A trade still waits beside a copy of
-  a third window. If
+  as after any other save. Once this page's own edits are saved, the save card
+  says that others are left and opens them. A switch is refused only when the
+  copies do not all fit. An ordinary edit has already happened then: it stays on
+  its page, the storage keeps what it had, and the write throws that the storage
+  is full, as for any other lack of room. The player is told once to keep the
+  page open; the save goes to the server as usual. A copy of the very write a
+  page started from is that page's own, so nobody is asked about it again after
+  a reload. A trade still waits beside a copy of a third window. If
   the stored roster belongs to another campaign, take the matching roster
   kept with the unsaved campaign. On a clean load whose stored roster another
   window wrote, the server's roster is taken.

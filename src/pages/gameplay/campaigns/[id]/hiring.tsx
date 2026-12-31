@@ -23,6 +23,7 @@ import {
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { hireFromMarket } from '@/stores/campaign/saveTrade';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { plural } from '@/utils/formatting/plural';
 
 const HIRING_LOADING = {
@@ -53,7 +54,8 @@ export default function HiringPage(): React.ReactElement {
       return;
     const initialized = initializePersonnelMarket(shellCampaign);
     if (initialized === shellCampaign) return;
-    store.getState().updateCampaign(initialized);
+    // It stands on the page without a copy in the browser storage.
+    writeIfRoom(() => store.getState().updateCampaign(initialized));
   }, [isClient, shellCampaign, store, dayAdvanceInFlight]);
 
   const pendingPage = renderPendingCampaignPage(shell, HIRING_LOADING);

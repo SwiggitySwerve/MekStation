@@ -21,6 +21,10 @@ import {
   isPendingWriteConflict,
 } from '@/stores/campaign/campaignSaveState';
 import {
+  holdsForeignEdits,
+  isEditOnlyHere,
+} from '@/stores/campaign/campaignWindowCopies';
+import {
   CAMPAIGN_BLOCKED,
   useCampaignPersistenceStore,
 } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -32,6 +36,12 @@ import {
   ConflictResolution,
   PendingWriteConflictDetail,
 } from './SaveConflictDetail';
+
+/** Other windows write and settle their copies in the browser storage. */
+function subscribeOtherWindows(changed: () => void): () => void {
+  window.addEventListener('storage', changed);
+  return () => window.removeEventListener('storage', changed);
+}
 
 function LocalCampaignName() {
   const name = useStore(useCampaignStore(), (s) => s.campaign?.name);
@@ -58,6 +68,8 @@ export function CampaignSaveStatusCard({
     useCampaignStore(),
     (s) => s.campaign?.coopSession?.mode,
   );
+  const campaignId = useStore(useCampaignStore(), (s) => s.campaign?.id);
+  const loadCampaign = useCampaignPersistenceStore((s) => s.loadCampaign);
   const dirty = useCampaignPersistenceStore((s) => s.dirty);
   const undone = useCampaignPersistenceStore(areChangesUndone) && !readOnly;
   const recoveredPendingWrite = useCampaignPersistenceStore(
@@ -130,6 +142,17 @@ export function CampaignSaveStatusCard({
     readOnly,
   );
   const heldEdits = readOnly ? status.unsentDetail : undefined;
+  // Read with each change of the save state, and when another window writes.
+  const otherEdits = useSyncExternalStore(
+    subscribeOtherWindows,
+    () =>
+      !readOnly &&
+      coop !== 'guest' &&
+      saveState === 'saved' &&
+      !!campaignId &&
+      holdsForeignEdits(campaignId),
+    () => false,
+  );
   const nextSave = !readOnly && pendingSaveAction(coop, { dirty, saveState });
   const hostNeedsSave = nextSave === 'manual';
   const saving = saveState === 'saving';
@@ -281,8 +304,10 @@ export function CampaignSaveStatusCard({
           <Notice tone={coop && !readOnly ? 'error' : 'warning'}>
             {retrySave ? (
               <>
-                {errorMessage.replace(/\.$/, '')}. You’re playing offline.
-                Changes are kept locally.
+                {errorMessage.replace(/\.$/, '')}. You’re playing offline.{' '}
+                {campaignId && isEditOnlyHere(campaignId)
+                  ? 'Keep this page open: this browser has no room for your changes.'
+                  : 'Changes are kept locally.'}
                 {retriesFailedSave && dirty
                   ? ' MekStation will retry automatically.'
                   : ' Reconnect and retry.'}
@@ -290,6 +315,20 @@ export function CampaignSaveStatusCard({
             ) : (
               errorMessage
             )}
+          </Notice>
+        )}
+        {otherEdits && campaignId && (
+          <Notice
+            tone="warning"
+            data-testid="campaign-other-edits"
+            action={
+              <Button onClick={() => void loadCampaign(campaignId)}>
+                Review Changes
+              </Button>
+            }
+          >
+            Unsaved changes from another window are still in this browser. They
+            are not in this save. Reviewing them does not change the save.
           </Notice>
         )}
         {rulesRefusal && (

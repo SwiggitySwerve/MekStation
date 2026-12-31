@@ -38,6 +38,7 @@ import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersis
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { withStarMap } from '@/stores/campaign/withStarMap';
 import { usePilotStore } from '@/stores/usePilotStore';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { plural } from '@/utils/formatting/plural';
 
 const CONTRACT_MARKET_LOADING = {
@@ -101,13 +102,16 @@ export default function ContractMarketPage(): React.ReactElement {
         pilots: buildPilotLookup(usePilotStore.getState().pilots),
       },
     );
-    store.getState().updateCampaign({
-      contractMarket: {
-        offers,
-        declinedOfferIds: [],
-        drawnOn: campaignDay(shellCampaign.currentDate),
-      },
-    } as Partial<ICampaign>);
+    // They stand on the page without a copy in the browser storage.
+    writeIfRoom(() =>
+      store.getState().updateCampaign({
+        contractMarket: {
+          offers,
+          declinedOfferIds: [],
+          drawnOn: campaignDay(shellCampaign.currentDate),
+        },
+      } as Partial<ICampaign>),
+    );
   }, [isClient, shellCampaign, store, dayAdvanceInFlight, map, valuesRead]);
 
   const offers = useMemo(

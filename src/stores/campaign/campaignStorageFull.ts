@@ -27,6 +27,15 @@ export const withRoomAdvice = (message: string): string =>
 export const unsavedCopyStays = (name = 'Another campaign'): string =>
   `${name} has unsaved changes and ${STORAGE_FULL}. Open it and save it first.`;
 
+/** Tell the player that an edit waits on this page for the server alone. */
+export function toastEditOnlyHere(): void {
+  toast({
+    message: `Your latest changes are only on this page: ${STORAGE_FULL}, and it still has unsaved changes from another window. Keep this page open until the campaign is saved.`,
+    variant: 'warning',
+    duration: 0,
+  });
+}
+
 /** Whether a queued battle result is missing from the browser's copy. */
 export function lacksStoredResult({
   campaign,
