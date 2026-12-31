@@ -99,7 +99,12 @@ async function seed(
   // No path creates a finished match: complete it through the store.
   await store.createMatch({ ...meta, status: 'active' });
   await store.closeMatch(meta.matchId);
-  return store.getMatchMeta(meta.matchId);
+  // How the server numbers what it sends is its own matter.
+  const { numbersInLiveOrder, ...readable } = await store.getMatchMeta(
+    meta.matchId,
+  );
+  expect(numbersInLiveOrder).toBe(true);
+  return readable;
 }
 
 function expectDenied(result: { statusCode: number; body: unknown }) {

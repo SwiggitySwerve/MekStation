@@ -15,6 +15,10 @@
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
+import {
+  MAX_VIEWER_UNACKED,
+  type ViewerDeliveryCursors,
+} from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { RECONNECT_MAX_MS } from '@/types/multiplayer/Protocol';
@@ -58,6 +62,21 @@ jest.mock('../fogFrames', () => {
   };
 });
 
+/** Whether a replay numbers what was missed in the order of the record. */
+let mockOlderApp = false;
+let mockLiveOrders = 0;
+jest.mock('../liveOrder', () => {
+  const actual =
+    jest.requireActual<typeof import('../liveOrder')>('../liveOrder');
+  return {
+    ...actual,
+    inLiveOrder: (...given: Parameters<typeof actual.inLiveOrder>) => {
+      mockLiveOrders += 1;
+      return mockOlderApp ? [] : actual.inLiveOrder(...given);
+    },
+  };
+});
+
 /** Run a duel with hidden information. */
 async function withHiddenDuel(
   guestReadsAll: boolean,
@@ -88,6 +107,8 @@ const idsOf = (events: readonly unknown[]): string[] =>
 interface ITab {
   readonly wire: IWarmReconnectWire;
   readonly held: string[];
+  /** The page fails once after it applied this many more events. */
+  failsAfter?: number;
 }
 
 /** Open a tab whose connections do not share names with another tab's. */
@@ -113,18 +134,28 @@ async function openTab(
         : Reflect.get(target, key),
   });
   const wire = await openGuest(own);
+  const tab: ITab = { wire, held: [] };
   // Nobody could listen yet while the first join was applied.
-  const held = replaysIn(wire.latest().reads).flatMap((replay) =>
-    idsOf(replay.events),
+  const { held } = tab;
+  held.push(
+    ...replaysIn(wire.latest().reads).flatMap((replay) => idsOf(replay.events)),
   );
   wire.client.on('streamReplaced', () => {
     held.length = 0;
   });
   // Notices such as a pause come through here too and have no id.
   wire.client.on('event', (event) => {
-    held.push(...idsOf([event]));
+    const ids = idsOf([event]);
+    if (ids.length > 0 && tab.failsAfter !== undefined) {
+      tab.failsAfter -= 1;
+      if (tab.failsAfter < 0) {
+        tab.failsAfter = undefined;
+        throw new Error('The page failed');
+      }
+    }
+    held.push(...ids);
   });
-  return { wire, held };
+  return tab;
 }
 
 const everSent = ({ wire }: ITab): string =>
@@ -137,7 +168,24 @@ interface ICase {
   /** A new tab holds no number that could show a loss. */
   readonly returnsFirst: 'other tab' | 'tab that was away' | 'new tab';
   /** What the restart finds of the guest's stored numbers, if not all. */
-  readonly numbers?: 'one lost' | 'last lost' | 'all lost' | 'unreadable';
+  readonly numbers?:
+    | 'one lost'
+    | 'last lost'
+    | 'last lost, unconfirmed'
+    | 'all lost'
+    | 'unreadable';
+  /** The server restarts once more before the tab that was away returns. */
+  readonly restartsAgain?: boolean;
+  /**
+   * An app from before the live order started the battle, and numbered the end
+   * of the phase for a tab that was behind. The restart then brings this app.
+   */
+  readonly upgrades?: boolean;
+  /**
+   * The tab that was away returns before the restart, applies this many of the
+   * events it missed, fails and is away again.
+   */
+  readonly failsAfter?: number;
 }
 
 async function play(
@@ -192,10 +240,32 @@ async function play(
       .map((row) => row.authoritySequence);
   let sent: number[] = [];
   let kept: number[] = [];
+  let switched = false;
   const restart = async () => {
     await untilHostIdle(host);
     sent = await storedNumbers();
+    const isLate =
+      sent.indexOf(declared.sequence) > sent.indexOf(locked.sequence);
+    // An older app gave the attack the first number that was free.
+    if (given.upgrades)
+      expect(sent.indexOf(declared.sequence)).toBe(
+        sent.indexOf(locked.sequence) + 1,
+      );
+    else if (given.restart === 'after the phase') expect(isLate).toBe(true);
+    mockOlderApp = false;
     const store = files.reopen();
+    if (given.upgrades)
+      store
+        .getDatabase()
+        .prepare(
+          `UPDATE mp_matches
+           SET meta_json = json_remove(meta_json, '$.numbersInLiveOrder')`,
+        )
+        .run();
+    await reopen(store);
+    kept = given.numbers ? sent : await storedNumbers();
+  };
+  const loseNumbers = async (store: ReturnType<typeof files.reopen>) => {
     if (given.numbers === 'unreadable')
       jest
         .spyOn(store, 'listViewerDeliveryRecords')
@@ -204,6 +274,7 @@ async function play(
       const [from, to] = {
         'one lost': [3, 3],
         'last lost': [sent.indexOf(locked.sequence), 999],
+        'last lost, unconfirmed': [sent.indexOf(locked.sequence), 999],
         'all lost': [0, 999],
       }[given.numbers];
       // Tabs confirm what they were sent; here that has to be said for them.
@@ -221,10 +292,13 @@ async function play(
         )
         .run(GUEST, from, to);
     }
+  };
+  const reopen = async (store: ReturnType<typeof files.reopen>) => {
+    if (!switched) await loseNumbers(store);
+    switched = true;
     const { hosts } = await recoverActiveMatches(store);
     const recovered = hosts.get(MATCH_ID);
     if (!recovered) throw new Error('Recovery built no host');
-    kept = given.numbers ? sent : await storedNumbers();
     seatHost(recovered);
     await joinObserver(recovered, MATCH_ID, GM, 'gm-page-again');
     switchable.use(recovered);
@@ -240,11 +314,35 @@ async function play(
     other.wire.drop();
     await restart();
     jest.advanceTimersByTime(RECONNECT_MAX_MS);
+    mockLiveOrders = 0;
     await other.wire.join();
     expectSecret(other);
+    // The history is not gone through for an attack that is still secret.
+    expect(mockLiveOrders).toBe(0);
     await finishPhase();
   } else {
-    await finishPhase();
+    if (given.upgrades) {
+      mockOlderApp = true;
+      // Nothing new is sent to a player who has confirmed too little.
+      const { deliveryCursors } = host as unknown as {
+        deliveryCursors: ViewerDeliveryCursors;
+      };
+      const behind = jest
+        .spyOn(deliveryCursors, 'unacked')
+        .mockReturnValue(MAX_VIEWER_UNACKED);
+      await finishPhase();
+      behind.mockRestore();
+      other.wire.drop();
+      await other.wire.resume();
+    } else await finishPhase();
+    if (given.failsAfter !== undefined) {
+      const before = away.held.length;
+      jest.advanceTimersByTime(RECONNECT_MAX_MS);
+      away.failsAfter = given.failsAfter;
+      await expect(away.wire.join()).rejects.toThrow();
+      expect(away.held).toHaveLength(before + given.failsAfter);
+      away.wire.drop();
+    }
     if (given.away === 'after the phase') away.wire.drop();
     other.wire.drop();
     if (given.restart === 'after the phase') await restart();
@@ -252,9 +350,16 @@ async function play(
     if (given.returnsFirst === 'other tab') await other.wire.join();
     if (given.returnsFirst === 'new tab')
       await joinObserver(switchable.current(), MATCH_ID, GUEST, 'new-tab');
+    if (given.restartsAgain) {
+      await untilHostIdle(switchable.current());
+      other.wire.drop();
+      await reopen(files.reopen());
+      jest.advanceTimersByTime(RECONNECT_MAX_MS);
+    }
   }
   await away.wire.join();
-  if (given.returnsFirst !== 'other tab') await other.wire.join();
+  if (given.returnsFirst !== 'other tab' || given.restartsAgain)
+    await other.wire.join();
 
   const fresh = await joinObserver(
     switchable.current(),
@@ -323,6 +428,37 @@ describe('a second tab after a rewind and a restart', () => {
       { ...REPORTED, rewind: false, numbers: 'all lost' },
     ],
     [
+      'all stored numbers were lost and a new tab comes first',
+      {
+        ...REPORTED,
+        rewind: false,
+        numbers: 'all lost',
+        returnsFirst: 'new tab',
+      },
+    ],
+    [
+      'the last stored numbers were lost, nothing shows it and a new tab comes first',
+      {
+        ...REPORTED,
+        rewind: false,
+        numbers: 'last lost, unconfirmed',
+        returnsFirst: 'new tab',
+      },
+    ],
+    [
+      'stored numbers were lost and the server restarts twice',
+      {
+        ...REPORTED,
+        rewind: false,
+        numbers: 'one lost',
+        restartsAgain: true,
+      },
+    ],
+    [
+      'the same after a rewind',
+      { ...REPORTED, numbers: 'one lost', restartsAgain: true },
+    ],
+    [
       'the stored numbers cannot be read',
       {
         ...REPORTED,
@@ -331,6 +467,58 @@ describe('a second tab after a rewind and a restart', () => {
         returnsFirst: 'new tab',
       },
     ],
+    [
+      'an older app gave the numbers',
+      { ...REPORTED, rewind: false, upgrades: true },
+    ],
+    [
+      'an older app gave the numbers, all were lost and a new tab comes first',
+      {
+        ...REPORTED,
+        rewind: false,
+        upgrades: true,
+        numbers: 'all lost',
+        returnsFirst: 'new tab',
+      },
+    ],
+    ...[1, 2, 3, 4, 5, 6, 7].flatMap((failsAfter): [string, ICase][] => [
+      [
+        `it failed after ${failsAfter} of the missed events`,
+        { ...REPORTED, rewind: false, failsAfter },
+      ],
+      [
+        `it failed after ${failsAfter} of the missed events, all numbers were lost and a new tab comes first`,
+        {
+          ...REPORTED,
+          rewind: false,
+          failsAfter,
+          numbers: 'all lost',
+          returnsFirst: 'new tab',
+        },
+      ],
+      [
+        `an older app gave the numbers, it failed after ${failsAfter} of the missed events, all were lost and a new tab comes first`,
+        {
+          ...REPORTED,
+          rewind: false,
+          upgrades: true,
+          failsAfter,
+          numbers: 'all lost',
+          returnsFirst: 'new tab',
+        },
+      ],
+      [
+        `an older app gave the numbers, it failed after ${failsAfter} of the missed events, one was lost and the server restarts twice`,
+        {
+          ...REPORTED,
+          rewind: false,
+          upgrades: true,
+          failsAfter,
+          numbers: 'one lost',
+          restartsAgain: true,
+        },
+      ],
+    ]),
   ])('holds every event once when %s', async (_name, given) => {
     await withDuel((duel) => play(duel, given));
   });
@@ -351,6 +539,20 @@ describe('a second tab after a rewind and a restart', () => {
       );
     },
   );
+
+  it('starts every tab again if nobody can tell how the battle was numbered', async () => {
+    await withDuel(async ({ files, host }) => {
+      const store = files.store();
+      expect((await store.getMatchMeta(MATCH_ID)).numbersInLiveOrder).toBe(
+        true,
+      );
+      expect(await host.startOldBattleAgain()).toBe(false);
+      jest
+        .spyOn(store, 'getMatchMeta')
+        .mockRejectedValueOnce(new Error('disk failure'));
+      expect(await host.startOldBattleAgain()).toBe(true);
+    });
+  });
 
   it('gets only what it missed of a side with hidden information', async () => {
     await withHiddenDuel(false, async ({ files, host, openGuest }) => {
