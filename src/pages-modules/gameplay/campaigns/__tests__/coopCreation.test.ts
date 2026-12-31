@@ -15,8 +15,8 @@ const STATES: Record<string, CoopCreation> = {
   creating: { step: 'creating', open: true },
   owed: { step: 'cleanup-owed', open: true, problem, cleanup },
   'owed on page': { step: 'cleanup-owed', open: false, problem, cleanup },
-  cleaning: { step: 'cleaning', open: true, cleanup },
-  'cleaning on page': { step: 'cleaning', open: false, cleanup },
+  cleaning: { step: 'cleaning', open: true, problem, cleanup },
+  'cleaning on page': { step: 'cleaning', open: false, problem, cleanup },
   created: { step: 'created', open: true, problem, campaignId: 'c1' },
   'created on page': {
     step: 'created',
@@ -25,6 +25,8 @@ const STATES: Record<string, CoopCreation> = {
     campaignId: 'c1',
   },
 };
+/** Of a later failure. A cleanup that fails again keeps the first reason. */
+const later = { message: 'Failed to fetch', needsIdentity: false };
 const EVENTS: Record<string, CoopCreationEvent> = {
   open: { type: 'open' },
   close: { type: 'close' },
@@ -48,7 +50,7 @@ const ALLOWED: Record<string, Record<string, string>> = {
   owed: { close: 'owed on page', submit: 'cleaning' },
   'owed on page': { submit: 'cleaning on page' },
   cleaning: {
-    settled: 'form',
+    settled: 'form with error',
     failed: 'owed',
     'failed, cleanup owed': 'owed',
     'failed, room exists': 'owed',
@@ -73,3 +75,14 @@ it.each(
   if (to) expect(next).toEqual(STATES[to]);
   else expect(next).toBe(STATES[from]);
 });
+
+it.each(['cleaning', 'cleaning on page'])(
+  '%s: a second failure keeps why the campaign was not created',
+  (from) => {
+    const next = nextCoopCreation(STATES[from], {
+      type: 'failed',
+      problem: later,
+    });
+    expect(next).toEqual(STATES[from === 'cleaning' ? 'owed' : 'owed on page']);
+  },
+);

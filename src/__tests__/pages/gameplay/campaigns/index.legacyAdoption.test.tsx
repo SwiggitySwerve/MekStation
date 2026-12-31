@@ -39,7 +39,18 @@ jest.mock('next/router', () => ({
 }));
 
 jest.mock('@/pages-modules/gameplay/campaigns/CampaignCoopEntryPanel', () => ({
-  CampaignCoopEntryPanel: () => <div data-testid="campaign-coop-entry" />,
+  CampaignCoopEntryPanel: ({
+    onCleanupOwed,
+  }: {
+    onCleanupOwed: (owed: boolean) => void;
+  }) => (
+    <button
+      data-testid="campaign-coop-entry"
+      onClick={() => onCleanupOwed(true)}
+    >
+      Leave an Unfinished Campaign
+    </button>
+  ),
 }));
 
 interface MockCampaign {
@@ -205,7 +216,7 @@ describe('campaigns index legacy adoption offer', () => {
     expect(
       await screen.findByTestId(`campaign-legacy-${LEGACY_ID}`),
     ).toHaveTextContent(
-      /^Only in This BrowserSingle-player\. Clearing this browser's data would delete this copy\.Save to Server$/,
+      /^Only in This BrowserClearing this browser's data would delete this copy\.Save to Server$/,
     );
     expect(
       screen.getByRole('button', { name: 'Save to Server' }),
@@ -234,7 +245,6 @@ describe('campaigns index legacy adoption offer', () => {
       });
       const notice = await screen.findByTestId(`campaign-legacy-${LEGACY_ID}`);
       expect(notice).toHaveTextContent(text);
-      expect(notice).not.toHaveTextContent(/^Only in This BrowserSingle/);
       // The word is never broken at its hyphen, and no room is named by its ID.
       expect(notice).not.toHaveTextContent('match-1');
       const kept = [...notice.querySelectorAll('.whitespace-nowrap')];
@@ -264,7 +274,7 @@ describe('campaigns index legacy adoption offer', () => {
     const INSTANCE = 'original-host';
     const facts = () =>
       screen.getByTestId(`campaign-card-${LEGACY_ID}`).textContent;
-    const allFacts = /5,000,000 C-bills.*0 Personnel.*1 Force.*0 Missions/;
+    const allFacts = /5,000,000 C-bills.*1 Force.*0 Missions.*0 Personnel/;
 
     /** Saves the open campaign; the server then lists it. */
     async function save(): Promise<void> {
@@ -291,8 +301,11 @@ describe('campaigns index legacy adoption offer', () => {
         headers: new Headers(),
       });
       fireEvent.click(button);
-      await screen.findByText('Saved to the Server');
-      expect(screen.getByText('It is single-player.')).toBeVisible();
+      const saved = await screen.findByText('Saved to the Server');
+      // Nothing else about a campaign nobody shares.
+      expect(saved.closest('[role="status"]')).toHaveTextContent(
+        /^Saved to the ServerOpen$/,
+      );
     }
 
     it('stay the same, in the same order, once the campaign is saved', async () => {
@@ -323,7 +336,7 @@ describe('campaigns index legacy adoption offer', () => {
         await save();
         expect(facts()).toContain('5,000,000 C-bills');
         expect(facts()).not.toMatch(/1 Force|0 Missions/);
-        expect(facts()).toContain('Open to see forces and missions');
+        expect(facts()).not.toContain('Open to see');
       },
     );
 
@@ -360,7 +373,7 @@ describe('campaigns index legacy adoption offer', () => {
         return seen.textContent;
       });
 
-    it('name the counts that are not known in one line, never as zero', async () => {
+    it('leave out the counts that are not known, never as zero', async () => {
       mockCampaignStoreState.campaign = browserCampaign();
       global.fetch = jest.fn().mockResolvedValue({
         ok: true,
@@ -381,16 +394,17 @@ describe('campaigns index legacy adoption offer', () => {
         '6/1/3025',
         'Faction: Mercenary',
         '5,000,000 C-bills',
-        '0 Personnel',
         '1 Force',
         '0 Missions',
+        '0 Personnel',
       ]);
+      // Under each other on every card, also where the counts before it miss.
+      expect(screen.getByText('0 Personnel')).toHaveClass('xl:col-start-6');
       // An empty account is a fact; the counts are not known here.
       expect(shown('listed')).toEqual([
         '6/2/3025',
         'Faction: Mercenary',
         '0 C-bills',
-        'Open to see personnel, forces and missions',
       ]);
     });
 
@@ -404,9 +418,9 @@ describe('campaigns index legacy adoption offer', () => {
       });
       expect(shown(LEGACY_ID).slice(2)).toEqual([
         'Funds not shown',
-        '0 Personnel',
         '1 Force',
         '0 Missions',
+        '0 Personnel',
       ]);
     });
   });
@@ -522,6 +536,18 @@ describe('campaigns index legacy adoption offer', () => {
       await press(LEGACY_ID);
       expect(screen.getByTestId('campaign-adopt-z-later')).toBeEnabled();
       expect(filled()).toEqual(['Page: Try Again']);
+      // The panel has the filled button while a campaign is to be removed.
+      fireEvent.click(screen.getByTestId('campaign-coop-entry'));
+      expect(filled()).toEqual([]);
+    });
+
+    it('leaves the page to the removal of an unfinished campaign', async () => {
+      await show();
+      expect(filled()).toEqual(['Grey Death Legion: Save to Server']);
+      fireEvent.click(screen.getByTestId('campaign-coop-entry'));
+      expect(filled()).toEqual([]);
+      expect(screen.getByTestId(`campaign-adopt-${LEGACY_ID}`)).toBeEnabled();
+      expect(screen.getByTestId('create-campaign-btn')).toBeEnabled();
     });
   });
 
@@ -535,10 +561,81 @@ describe('campaigns index legacy adoption offer', () => {
     render(<CampaignsListPage />);
     expect(screen.queryByTestId('campaigns-empty-state')).toBeNull();
     expect(screen.getByText('Loading campaigns…')).toBeVisible();
+    // Only the list waits. What is begun beside it is not lost when it comes.
+    const beside = screen.getByTestId('campaign-coop-entry');
+    fireEvent.click(screen.getByTestId('create-campaign-btn'));
+    expect(mockRouterPush).toHaveBeenCalledWith('/gameplay/campaigns/create');
     await act(async () =>
       finish({ ok: true, json: async () => [], headers: new Headers() }),
     );
     expect(screen.getByTestId('campaigns-empty-state')).toBeVisible();
+    expect(screen.getByTestId('campaign-coop-entry')).toBe(beside);
+    expect(screen.getAllByTestId('create-campaign-btn')).toHaveLength(1);
+    // Nothing to select, and the focus stays where it was.
+    expect(screen.queryByText(/^Select a campaign/)).toBeNull();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('puts a failed list first and leads on from it', async () => {
+    let finish!: (value: Partial<Response>) => void;
+    const answer = () =>
+      new Promise<Partial<Response>>((resolve) => {
+        finish = resolve;
+      });
+    global.fetch = jest
+      .fn()
+      // Cut off or not JSON at all: a browser's own words are not shown.
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => {
+          throw new SyntaxError('Unexpected token <');
+        },
+        headers: new Headers(),
+      })
+      .mockImplementation(answer);
+    render(<CampaignsListPage />);
+    const failure = await screen.findByTestId('campaigns-list-error');
+    expect(failure).toHaveTextContent(
+      /^Campaigns Could Not Be LoadedThe server did not send the list\. Check that MekStation is running, then try again\.This did not change or delete any campaign\./,
+    );
+    expect(screen.queryByText(/^Select a campaign/)).toBeNull();
+    const again = within(failure).getByRole('button', { name: 'Try Again' });
+    const start = () => screen.getByTestId('create-campaign-btn');
+    const follows = (first: Element, second: Element) =>
+      !!(
+        first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING
+      );
+    expect(follows(failure, start())).toBe(true);
+
+    // It shows that it asks, and has the focus again when that failed too.
+    fireEvent.click(again);
+    expect(again).toBeDisabled();
+    await act(async () =>
+      finish({ ok: false, status: 500, json: async () => ({}) }),
+    );
+    expect(again).toBeEnabled();
+    expect(again).toHaveFocus();
+
+    // Once the list is there, the focus is where the list begins.
+    fireEvent.click(again);
+    await act(async () =>
+      finish({
+        ok: true,
+        json: async () => [
+          {
+            id: 'listed',
+            name: 'Listed Company',
+            factionId: 'mercenary',
+            currentDate: '3025-06-02T00:00:00.000Z',
+          },
+        ],
+        headers: new Headers(),
+      }),
+    );
+    expect(start()).toHaveFocus();
+    expect(follows(start(), screen.getByTestId('campaign-card-listed'))).toBe(
+      true,
+    );
   });
 
   it('does not label a campaign created this session as legacy', async () => {

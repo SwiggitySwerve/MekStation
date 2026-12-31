@@ -30,6 +30,7 @@ import { readCampaignListOmissionsFromResponse } from '@/lib/campaign/persistenc
 import { soloOperationsPath } from '@/lib/campaign/soloRoutes';
 import { CampaignAdoptionNotice } from '@/pages-modules/gameplay/campaigns/CampaignAdoptionNotice';
 import { CampaignCoopEntryPanel } from '@/pages-modules/gameplay/campaigns/CampaignCoopEntryPanel';
+import { useNextStepFocus } from '@/pages-modules/gameplay/campaigns/useNextStepFocus';
 import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import { whileOpen } from '@/stores/campaign/campaignVisit';
 import {
@@ -42,7 +43,7 @@ import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { ICampaign } from '@/types/campaign/Campaign';
 import { formatCBills } from '@/types/campaign/Money';
 import { plural } from '@/utils/formatting/plural';
-import { requestOk } from '@/utils/loadJson';
+import { brokenRequest, readJson, sendRequest } from '@/utils/loadJson';
 
 interface CampaignListEntry {
   readonly solo?: ICampaignSummary['solo'];
@@ -75,24 +76,26 @@ const campaignPath = ({ id, solo }: CampaignListEntry): string =>
 /** One fact of a card, in the same place on every card. */
 function CardFact({
   word,
+  className = '',
   children,
 }: {
   /** What the value is, for those who do not see its place or its unit. */
   readonly word?: string;
+  readonly className?: string;
   readonly children: string;
 }): React.ReactElement {
   return (
-    <span title={word} className="min-w-0 [overflow-wrap:anywhere]">
+    <span
+      title={word}
+      className={`min-w-0 [overflow-wrap:anywhere] ${className}`}
+    >
       {word && <span className="sr-only">{word}: </span>}
       {children}
     </span>
   );
 }
 
-/** The rest of the last row, by the number of counts that are not known. */
-const UNKNOWN_SPAN = ['', '', 'col-span-2', 'col-span-2 md:col-span-3'];
-
-/** The counts of a card. Those this page cannot know are named, never zero. */
+/** The counts of a card. One this page cannot know is left out, never zero. */
 function CardCounts({
   personnel,
   forces,
@@ -100,24 +103,15 @@ function CardCounts({
 }: Readonly<
   Record<'personnel' | 'forces' | 'missions', number | undefined>
 >): React.ReactElement {
-  const unknown = Object.entries({ personnel, forces, missions })
-    .filter(([, count]) => count === undefined)
-    .map(([name]) => name);
-  const last = unknown.pop();
   return (
     <>
-      {personnel !== undefined && (
-        <CardFact>{`${personnel} Personnel`}</CardFact>
-      )}
       {forces !== undefined && <CardFact>{plural(forces, 'Force')}</CardFact>}
       {missions !== undefined && (
         <CardFact>{plural(missions, 'Mission')}</CardFact>
       )}
-      {last && (
-        <span className={UNKNOWN_SPAN[unknown.length + 1]}>
-          Open to see {unknown.length > 0 && `${unknown.join(', ')} and `}
-          {last}
-        </span>
+      {/* Last, and in its own column: most cards do not know it. */}
+      {personnel !== undefined && (
+        <CardFact className="xl:col-start-6">{`${personnel} Personnel`}</CardFact>
       )}
     </>
   );
@@ -281,6 +275,9 @@ function CampaignListOmissionsNotice({
   );
 }
 
+/** What a failed read says under its title. */
+const NO_LIST = 'The server did not send the list';
+
 export default function CampaignsListPage(): React.ReactElement {
   const router = useRouter();
   const store = useCampaignStore();
@@ -311,6 +308,9 @@ export default function CampaignsListPage(): React.ReactElement {
     readonly id: string;
     readonly refused: boolean;
   } | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const nextStepRef = useNextStepFocus(`${retrying}`);
+  const [cleanupOwed, setCleanupOwed] = useState(false);
   const selection = useRef(0);
   const saved = useCampaignPersistenceStore((s) =>
     s.dirty ? null : s.lastPersistedCampaign,
@@ -374,11 +374,8 @@ export default function CampaignsListPage(): React.ReactElement {
     let cancelled = false;
     async function loadCampaignSummaries(): Promise<void> {
       try {
-        const response = await requestOk(
-          'The campaigns could not be loaded',
-          '/api/campaigns',
-        );
-        const summaries = (await response.json()) as ICampaignSummary[];
+        const response = await sendRequest(NO_LIST, '/api/campaigns');
+        const summaries = await readJson<ICampaignSummary[]>(NO_LIST, response);
         const omitted = readCampaignListOmissionsFromResponse(response);
         if (!cancelled) {
           setCampaignSummaries(summaries);
@@ -388,11 +385,14 @@ export default function CampaignsListPage(): React.ReactElement {
       } catch (error) {
         if (!cancelled) {
           setCampaignListError(
-            error instanceof Error ? error.message : 'failed to load campaigns',
+            error instanceof Error ? error.message : brokenRequest(NO_LIST),
           );
         }
       } finally {
-        if (!cancelled) setListAnswer(refreshOrder);
+        if (!cancelled) {
+          setListAnswer(refreshOrder);
+          setRetrying(false);
+        }
       }
     }
     void loadCampaignSummaries();
@@ -427,41 +427,35 @@ export default function CampaignsListPage(): React.ReactElement {
     [router, store],
   );
 
-  // SSR and the first client render both wait for the server's list.
-  if (campaignSummaries === null && !campaignListError) {
-    return (
-      <PageLayout
-        title="Campaigns"
-        subtitle="Loading campaigns…"
-        backLink="/gameplay"
-        backLabel="Back to Gameplay"
-      >
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6">
-          <LoadingCards className="" />
-        </div>
-      </PageLayout>
-    );
-  }
-
+  // SSR and the first client render both wait for the server's list. Only the
+  // list waits: a new campaign can be started, or joined, meanwhile.
+  const loading = campaignSummaries === null && !campaignListError;
   // Only a successful read can establish that there are no campaigns.
-  const hasCards = campaigns.length > 0;
+  const hasCards = !loading && campaigns.length > 0;
   const needsAttention = campaignListError || campaignListOmissions.length > 0;
-  const isEmpty = !hasCards && !needsAttention;
-  // One filled button on the page: Save, or Open on the campaign just saved.
-  // The card pressed last keeps it; else the first that can be saved has it.
-  const nextStep = campaignListError
-    ? undefined
-    : (campaigns.find(
-        ({ id, legacyUnadopted }) =>
-          id === lastSave?.id && (legacyUnadopted || listed.has(id)),
-      ) ?? campaigns.find(({ legacyUnadopted }) => legacyUnadopted));
+  const isEmpty = !loading && !hasCards && !needsAttention;
+  // A failed read without cards comes before New Campaign, also on a phone.
+  const listFailed = !!campaignListError && !hasCards;
+  // One filled button on the page: an unfinished co-op campaign to remove, then
+  // Try Again, then Save, or Open on the campaign just saved. The card pressed
+  // last keeps it; else the first that can be saved has it.
+  const nextStep =
+    cleanupOwed || campaignListError
+      ? undefined
+      : (campaigns.find(
+          ({ id, legacyUnadopted }) =>
+            id === lastSave?.id && (legacyUnadopted || listed.has(id)),
+        ) ?? campaigns.find(({ legacyUnadopted }) => legacyUnadopted));
   const nextStepId =
     lastSave?.refused && nextStep?.id === lastSave.id
       ? undefined
       : nextStep?.id;
   const newCampaign = (
     <Button
-      variant={needsAttention || nextStepId ? 'secondary' : 'primary'}
+      ref={campaignListError ? undefined : nextStepRef}
+      variant={
+        cleanupOwed || needsAttention || nextStepId ? 'secondary' : 'primary'
+      }
       onClick={handleCreateCampaign}
       data-testid="create-campaign-btn"
       leftIcon={<AppIcon name="add" size="inline" />}
@@ -473,36 +467,58 @@ export default function CampaignsListPage(): React.ReactElement {
   return (
     <PageLayout
       title="Campaigns"
-      subtitle="Select a campaign to open it, or start a new one."
+      subtitle={
+        loading
+          ? 'Loading campaigns…'
+          : hasCards
+            ? 'Select a campaign to open it, or start a new one.'
+            : undefined
+      }
       backLink="/gameplay"
       backLabel="Back to Gameplay"
-      headerContent={isEmpty ? undefined : newCampaign}
+      headerContent={isEmpty || listFailed ? undefined : newCampaign}
     >
       {/* Beside the list where there is room: a long list never hides it. */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0">
+          {loading && (
+            // As high as a card, so that little moves when the list arrives.
+            <LoadingCards
+              count={2}
+              className="[&>div]:bg-surface-raised [&>div]:h-28 md:[&>div]:h-22"
+            />
+          )}
           {campaignListError && (
             <Notice
               tone={hasCards ? 'warning' : 'error'}
-              title="Server Campaign List"
+              title="Campaigns Could Not Be Loaded"
               className="mb-4"
               data-testid={hasCards ? undefined : 'campaigns-list-error'}
               action={
-                <Button variant="primary" onClick={loadListAgain}>
+                <Button
+                  ref={nextStepRef}
+                  variant={cleanupOwed ? 'secondary' : 'primary'}
+                  isLoading={retrying}
+                  onClick={() => {
+                    setRetrying(true);
+                    loadListAgain();
+                  }}
+                >
                   Try Again
                 </Button>
               }
             >
               <p>{campaignListError}</p>
-              {hasCards && (
-                <p>
-                  {campaignSummaries === null
+              <p>
+                {!hasCards
+                  ? 'This did not change or delete any campaign.'
+                  : campaignSummaries === null
                     ? 'Only the open campaign is shown.'
                     : 'The list below may be out of date.'}
-                </p>
-              )}
+              </p>
             </Notice>
           )}
+          {listFailed && newCampaign}
 
           <CampaignDeletionNotice />
           <CampaignListOmissionsNotice omitted={campaignListOmissions} />
@@ -519,7 +535,7 @@ export default function CampaignsListPage(): React.ReactElement {
                 </div>
               }
               title="No Campaigns Yet"
-              message="Start a new campaign to lead your mercenary company through multi-mission operations"
+              message="Start a new campaign to lead your mercenary company through multi-mission operations."
               action={newCampaign}
               data-testid="campaigns-empty-state"
             />
@@ -544,7 +560,7 @@ export default function CampaignsListPage(): React.ReactElement {
             </ul>
           )}
         </div>
-        <CampaignCoopEntryPanel />
+        <CampaignCoopEntryPanel onCleanupOwed={setCleanupOwed} />
       </div>
     </PageLayout>
   );

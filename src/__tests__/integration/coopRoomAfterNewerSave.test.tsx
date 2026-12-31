@@ -488,7 +488,7 @@ it.each<[string, Intercept, string]>([
     'the server cannot be asked to end it',
     (send, { url, matchId }) =>
       matchId && url.endsWith(`/matches/${matchId}`) ? lost() : send(),
-    'Failed to fetch',
+    'The co-op campaign was created, but its session could not be confirmed.',
   ],
 ])('keeps a refused room when %s', async (_, intercept, message) => {
   const { id, matchId } = await refuseAttachment(intercept);

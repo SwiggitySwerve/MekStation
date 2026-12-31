@@ -15,7 +15,8 @@ export type CoopCreation = {
   /** A failed attempt left its campaign on the server. Nothing else may start. */
   | {
       readonly step: 'cleanup-owed' | 'cleaning';
-      readonly problem?: ICreationProblem;
+      /** Why the attempt failed, kept until its campaign is gone. */
+      readonly problem: ICreationProblem;
       readonly cleanup: () => Promise<void>;
     }
   /** The room exists, but its campaign could not be opened. */
@@ -57,17 +58,19 @@ export function nextCoopCreation(
         ? NO_COOP_CREATION
         : { ...state, open: false };
     case 'submit':
-      if (state.step === 'cleanup-owed')
-        return { step: 'cleaning', open, cleanup: state.cleanup };
+      if (state.step === 'cleanup-owed') return { ...state, step: 'cleaning' };
       return state.step === 'idle' && open ? { step: 'creating', open } : state;
     case 'settled':
-      return running ? { step: 'idle', open } : state;
+      if (!running) return state;
+      // The form is back, with the reason to change something in it.
+      return state.step === 'cleaning' && open
+        ? { step: 'idle', open, problem: state.problem }
+        : { step: 'idle', open };
     case 'failed': {
       if (!running) return state;
       const { problem, cleanup, campaignId } = event;
       // A retry that failed still owes the same cleanup.
-      if (state.step === 'cleaning')
-        return { ...state, step: 'cleanup-owed', problem };
+      if (state.step === 'cleaning') return { ...state, step: 'cleanup-owed' };
       if (campaignId) return { step: 'created', open, problem, campaignId };
       if (cleanup) return { step: 'cleanup-owed', open, problem, cleanup };
       return { step: 'idle', open, problem };

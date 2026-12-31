@@ -432,7 +432,7 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'The campaigns could not be loaded. Check that MekStation is running, then try again.',
+        'The server did not send the list. Check that MekStation is running, then try again.',
       ),
     ).toBeInTheDocument();
     expect(
@@ -462,7 +462,7 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     await screen.findByTestId('campaign-card-campaign-local');
     const notice = screen.getByRole('status');
     expect(notice.textContent?.match(/unavailable/gi)).toHaveLength(1);
-    expect(notice).toHaveTextContent('Server Campaign List');
+    expect(notice).toHaveTextContent('Campaigns Could Not Be Loaded');
     expect(notice).toHaveTextContent('Only the open campaign is shown.');
     expect(
       within(notice).getByRole('button', { name: 'Try Again' }),
@@ -486,7 +486,7 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'The campaigns could not be loaded. Check that MekStation is running, then try again.',
+        'The server did not send the list. Check that MekStation is running, then try again.',
       ),
     ).toBeInTheDocument();
     const asked = (global.fetch as jest.Mock).mock.calls.length;

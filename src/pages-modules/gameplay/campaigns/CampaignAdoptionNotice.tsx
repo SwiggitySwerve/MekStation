@@ -29,22 +29,20 @@ const TITLED_PLACE = `${PLACE} [&>svg]:mt-0.5 [&>svg]:self-start`;
 const BUTTON_PLACE = 'min-w-32 max-md:w-full';
 const RISK = "Clearing this browser's data would delete this copy.";
 
-/** What this copy is, for the open campaign. A copy put aside does not say. */
-type CopyKind = 'single-player' | 'hosted' | 'joined' | undefined;
+/** The co-op copy it is, for the open campaign. A copy put aside does not say. */
+type CopyKind = 'hosted' | 'joined' | undefined;
 
 /**
  * Before the save. The server stores a copy with its session unless that has
  * ended (`api/campaigns/[id]/adopt`), and saving never ends one.
  */
 const OFFERED: Readonly<Record<NonNullable<CopyKind>, string>> = {
-  'single-player': `Single-player. ${RISK}`,
   hosted: `${RISK} Saving keeps an active co-op session. If the session has ended, save again as single-player.`,
   joined: `A co-op campaign you joined. ${RISK}`,
 };
 
 /** After it. A session the server does not know is stored too, so not "open". */
 const SAVED: Partial<Record<NonNullable<CopyKind>, string>> = {
-  'single-player': 'It is single-player.',
   hosted: 'It keeps its co-op session.',
 };
 
@@ -83,8 +81,7 @@ export function CampaignAdoptionNotice({
   const [adopting, setAdopting] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const kind = useStore(store, ({ campaign }): CopyKind => {
-    if (campaign?.id !== id) return undefined;
-    if (!campaign.coopSession) return 'single-player';
+    if (campaign?.id !== id || !campaign.coopSession) return undefined;
     if (campaign.coopSession.mode === 'guest') return 'joined';
     return campaign.coopSession.matchId ? 'hosted' : undefined;
   });

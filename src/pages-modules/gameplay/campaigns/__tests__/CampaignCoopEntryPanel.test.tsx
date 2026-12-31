@@ -219,8 +219,12 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     });
   }
 
-  function submitCreation(): void {
-    render(<CampaignCoopEntryPanel />);
+  /** The one message for a campaign that is still to be removed. */
+  const LEFT_OVER =
+    /^Unfinished Campaign Not RemovedCo-op did not start, and its new campaign may still be on the server\. Check that MekStation is running, then remove it to create another\./;
+
+  function submitCreation(onCleanupOwed?: (owed: boolean) => void): void {
+    render(<CampaignCoopEntryPanel onCleanupOwed={onCleanupOwed} />);
     fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
     fireEvent.change(screen.getByTestId('create-coop-password-input'), {
       target: { value: 'vault-password' },
@@ -240,6 +244,10 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
       status: 500,
       json: async () => ({ error: 'Room creation failed' }),
     }) as Response;
+
+  /** What a crash of the server becomes. */
+  const REFUSED =
+    'The campaign could not be opened for others. Check that MekStation is running, then try again.';
 
   const createdMatch = async (): Promise<Response> =>
     ({
@@ -282,7 +290,7 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     serveCreationRequests(refusedMatch);
     submitCreation();
     const errorNotice = await screen.findByTestId('create-coop-unavailable');
-    expect(errorNotice).toHaveTextContent('did not identify the new campaign');
+    expect(errorNotice).toHaveTextContent('confirmed another campaign');
     expect(deletedCampaignUrls()).toEqual([]);
     expect(
       mockFetch.mock.calls.some(([url]) => url === '/api/multiplayer/matches'),
@@ -300,7 +308,7 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
       method: 'DELETE',
       headers: { 'If-Match': expect.stringMatching(/^"[0-9a-f]{64}"$/) },
     });
-    expect(error).not.toHaveTextContent('Retry cleanup');
+    expect(error).not.toHaveTextContent(/unfinished|remove/i);
     expect(mockCampaignSetState).not.toHaveBeenCalled();
     expect(mockPersistenceReset).not.toHaveBeenCalled();
   });
@@ -387,17 +395,90 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
       .mockResolvedValue({ ok: true, status: 204 });
     serveCreationRequests(refusedMatch, cleanupResponse);
     submitCreation();
-    expect(
-      await screen.findByTestId('create-coop-unavailable'),
-    ).toHaveTextContent('Cleanup failed');
-    expect(screen.getByTestId('create-coop-submit-btn')).toHaveTextContent(
-      'Retry Cleanup',
-    );
+    const failure = await screen.findByTestId('create-coop-unavailable');
+    expect(failure).toHaveTextContent(LEFT_OVER);
+    const submit = screen.getByTestId('create-coop-submit-btn');
+    expect(submit).toHaveTextContent('Remove Unfinished Campaign');
     expect(mockCampaignSetState).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId('create-coop-submit-btn'));
+    fireEvent.click(submit);
     await waitFor(() => expect(mockCampaignSetState).toHaveBeenCalledTimes(1));
     expect(cleanupResponse).toHaveBeenCalledTimes(2);
     expect(mockCreateCampaign).toHaveBeenCalledTimes(1);
+    // Then the form is back, with the reason that was held back.
+    expect(submit).toHaveTextContent('Create Campaign');
+    expect(submit).toBeEnabled();
+    expect(screen.getByTestId('create-coop-unavailable')).toHaveTextContent(
+      REFUSED,
+    );
+    expect(screen.getByLabelText('Start Era')).toBeVisible();
+  });
+
+  it('shows only what is left to do while an unfinished campaign is there', async () => {
+    let answer!: (response: Response) => void;
+    const cleanupResponse = jest
+      .fn<Promise<Response>, []>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+    serveCreationRequests(async () => {
+      // Cleared meanwhile: the date is hidden, so it must not stop the removal.
+      fireEvent.change(screen.getByLabelText('Start Date'), {
+        target: { value: '' },
+      });
+      return refusedMatch();
+    }, cleanupResponse);
+    submitCreation();
+    await screen.findByRole('alert');
+    const dialog = screen.getByTestId('create-coop-dialog');
+    // One message in the words of the app: none of the form or the browser.
+    expect(dialog.querySelectorAll('input, select')).toHaveLength(0);
+    expect(within(dialog).queryByText('Co-op Preview Limits')).toBeNull();
+    expect(dialog).not.toHaveTextContent(
+      /fetch|cleanup|error \d|Room creation/i,
+    );
+    const submit = screen.getByTestId('create-coop-submit-btn');
+    expect(submit).toBeEnabled();
+
+    submit.focus();
+    fireEvent.click(submit);
+    expect(submit).toBeDisabled();
+    expect(submit).toHaveTextContent('Removing…');
+    expect(within(dialog).getByRole('status')).toHaveTextContent(
+      'Removing Unfinished CampaignWaiting for the server…',
+    );
+    // A browser drops the focus of a button that is switched off.
+    submit.blur();
+    await act(async () => answer({ ok: false, status: 500 } as Response));
+    expect(screen.getByRole('alert')).toHaveTextContent(LEFT_OVER);
+    expect(submit).toHaveFocus();
+  });
+
+  it.each([
+    ['a browser error', new TypeError('Failed to fetch')],
+    ['an unreadable answer', new SyntaxError('Unexpected token <')],
+  ])('puts %s in words of its own', async (_what, thrown) => {
+    mockSaveCampaign.mockRejectedValueOnce(thrown);
+    serveCreationRequests(refusedMatch);
+    submitCreation();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The co-op campaign could not be created. Check that MekStation is running, then try again.',
+    );
+  });
+
+  it('says what to do about a save that a later try can get past', async () => {
+    mockSaveCampaign.mockResolvedValueOnce({
+      status: 'error',
+      errorMessage: 'MekStation answered with error 500',
+      temporary: 'busy',
+    } as never);
+    serveCreationRequests(refusedMatch);
+    submitCreation();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The new campaign could not be saved. Check that MekStation is running, then try again.',
+    );
   });
 
   it('preserves an acknowledged room when navigation fails and offers the created campaign', async () => {
@@ -406,7 +487,7 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     submitCreation();
     expect(
       await screen.findByTestId('create-coop-unavailable'),
-    ).toHaveTextContent('Navigation failed');
+    ).toHaveTextContent('was created, but did not open');
     expect(deletedCampaignUrls()).toEqual([]);
     expect(mockCampaignSetState).not.toHaveBeenCalled();
     expect(
@@ -723,19 +804,36 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
         .fn()
         .mockResolvedValueOnce({ ok: false, status: 500 })
         .mockResolvedValue({ ok: true, status: 204 });
+      const owed = jest.fn();
       serveCreationRequests(refusedMatch, cleanup);
-      submitCreation();
-      await screen.findByText(/Cleanup failed/);
+      submitCreation(owed);
+      await screen.findByTestId('create-coop-unavailable');
+      expect(owed).toHaveBeenLastCalledWith(true);
+      // The dialog has its own button for it; the page follows when it closes.
+      expect(screen.queryByTestId('create-coop-cleanup-btn')).toBeNull();
       fireEvent.click(screen.getByTestId('create-coop-cancel-btn'));
       expect(screen.queryByTestId('create-coop-dialog')).toBeNull();
-      expect(screen.getByTestId('create-coop-unavailable')).toHaveTextContent(
-        'Cleanup failed',
-      );
-      expect(choices()[0]).toHaveTextContent('Retry Cleanup');
-      fireEvent.click(choices()[0]);
-      await waitFor(() =>
-        expect(choices()[0]).toHaveTextContent('Create Co-op'),
-      );
+      const failure = screen.getByTestId('create-coop-unavailable');
+      expect(failure).toHaveTextContent(LEFT_OVER);
+      const remove = within(failure).getByRole('button', {
+        name: 'Remove Unfinished Campaign',
+      });
+      expect(remove).toHaveFocus();
+      // It comes before the choices. Create waits and says why; Join does not.
+      const [create, join] = choices();
+      expect(
+        failure.compareDocumentPosition(screen.getByText(warning)) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(create).toHaveTextContent('Create Co-op');
+      expect(create).toBeDisabled();
+      expect(create).toHaveAccessibleDescription(/remove it to create another/);
+      expect(join).toBeEnabled();
+      fireEvent.click(remove);
+      await waitFor(() => expect(create).toBeEnabled());
+      expect(create).toHaveFocus();
+      expect(create).not.toHaveAccessibleDescription();
+      expect(owed).toHaveBeenLastCalledWith(false);
       expect(cleanup).toHaveBeenCalledTimes(2);
       expect(screen.queryByTestId('create-coop-unavailable')).toBeNull();
       expect(mockCreateCampaign).toHaveBeenCalledTimes(1);
@@ -760,7 +858,7 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
       mockRouterPush.mockRejectedValueOnce(new Error('Navigation failed'));
       serveCreationRequests(createdMatch);
       submitCreation();
-      await screen.findByText('Navigation failed');
+      await screen.findByText(/was created, but did not open/);
       fireEvent.click(screen.getByTestId('create-coop-cancel-btn'));
       expect(screen.queryByTestId('create-coop-dialog')).toBeNull();
       expect(

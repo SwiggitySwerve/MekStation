@@ -482,7 +482,7 @@ describe('CampaignsListPage — co-op entry points', () => {
       ).toHaveTextContent(
         failure === 'room-refused'
           ? 'Room unavailable'
-          : 'The save acknowledgement did not identify the new campaign',
+          : 'The server confirmed another campaign instead of the new one.',
       );
       expect(mockRouterPush).not.toHaveBeenCalled();
       const deletions = fetchSpy.mock.calls.filter(
