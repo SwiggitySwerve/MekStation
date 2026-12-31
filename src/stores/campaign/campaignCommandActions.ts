@@ -59,7 +59,7 @@ import { logAction } from './campaignActionLog';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import { hostChoiceRefusal } from './hostChoiceRefusal';
 import { isPromiseLike } from './maybePromise';
-import { addMissionsToStore } from './missionsStoreSync';
+import { addMissionsToStore, takeBackMissions } from './missionsStoreSync';
 import { restoreTradeCampaign } from './restoreTradeCampaign';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
@@ -91,12 +91,19 @@ export function applyCampaignMutation(
   const updates = mutate(campaign);
   if (!updates) return;
 
+  const { missions } = updates;
+  // A save reads the missions from their own store, so that one changes first.
+  if (missions)
+    addMissionsToStore(store.getState().getMissionsStore?.(), missions);
   const saving = store.getState().updateCampaign(updates, options);
-  if (updates.missions instanceof Map) {
-    addMissionsToStore(store.getState().getMissionsStore?.(), updates.missions);
-  }
   useCampaignPersistenceStore.getState().markDirty();
-  return saving;
+  if (!missions || !isPromiseLike(saving)) return saving;
+  return saving.then((saved) => {
+    const { campaign: now, getMissionsStore } = store.getState();
+    if (saved && !saved.committed && now?.id === campaign.id)
+      takeBackMissions(getMissionsStore?.(), missions, now.missions);
+    return saved;
+  });
 }
 
 /** Result of a command action. `applied` is false on a stale/invalid action. */

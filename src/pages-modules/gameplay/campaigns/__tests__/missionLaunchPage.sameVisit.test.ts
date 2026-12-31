@@ -18,7 +18,7 @@ import {
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import { CAMPAIGN_LEFT, whileStaying } from '@/stores/campaign/campaignVisit';
 import {
-  applyHostChoice,
+  saveHostChoice,
   declineContractBattle,
 } from '@/stores/campaign/contractBattleActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -94,7 +94,7 @@ const live = () => store.getState().campaign!;
 const mission = (id = 'war') => live().missions.get(id) as IContract;
 /** As every action of the player changes a mission. */
 const put = (id: string, change: Partial<IContract>) =>
-  void applyHostChoice(({ missions }) => ({
+  void saveHostChoice(({ missions }) => ({
     missions: new Map(missions).set(id, { ...mission(id), ...change }),
   }));
 /** What another window saved: the campaign is read again, in the same visit. */
@@ -191,7 +191,9 @@ describe('what changed while the battle was prepared stays', () => {
       'another battle declined and another contract renamed',
       WEEKLY,
       () => {
-        expect(declineContractBattle('war', 'war-2').applied).toBe(true);
+        expect(declineContractBattle('war', 'war-2')).toMatchObject({
+          applied: true,
+        });
         put('other', { name: 'Renamed' });
       },
     ],
@@ -258,7 +260,10 @@ describe('a battle that no longer fits is taken back', () => {
     [
       'declined',
       WEEKLY,
-      () => expect(declineContractBattle('war', 'war-1').applied).toBe(true),
+      () =>
+        expect(declineContractBattle('war', 'war-1')).toMatchObject({
+          applied: true,
+        }),
     ],
     [
       'settled',
@@ -299,7 +304,7 @@ describe('a battle that no longer fits is taken back', () => {
       'of an own engagement whose last result was taken back',
       undefined,
       () =>
-        void applyHostChoice(() => ({
+        void saveHostChoice(() => ({
           battleCorrections: [
             { lost: { battleIds: ['match-0'] } } as unknown as CampaignGoneBack,
           ],

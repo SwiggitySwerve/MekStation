@@ -69,6 +69,12 @@ const state = () => campaignStore().getState();
 const campaign = () => state().campaign!;
 const prisoners = () => campaign().prisoners ?? [];
 const balance = () => campaign().finances.balance.amount;
+/** Solo answers at once. */
+const answered = (...answer: Parameters<typeof answerPrisonerDecision>) =>
+  answerPrisonerDecision(...answer) as Exclude<
+    ReturnType<typeof answerPrisonerDecision>,
+    Promise<unknown>
+  >;
 
 /** A new campaign that signed a contract on Saturday 1 January 3025. */
 function sign({
@@ -273,10 +279,10 @@ it('releases a prisoner and recruits only a willing one', () => {
     }),
   ]);
   expect(releasePrisoner('prisoner-0')).toEqual({ applied: true });
-  expect(releasePrisoner('prisoner-0').applied).toBe(false);
-  expect(recruitPrisoner('prisoner-1').applied).toBe(false);
+  expect(releasePrisoner('prisoner-0')).toMatchObject({ applied: false });
+  expect(recruitPrisoner('prisoner-1')).toMatchObject({ applied: false });
   expect(recruitPrisoner('willing')).toEqual({ applied: true });
-  expect(recruitPrisoner('willing').applied).toBe(false);
+  expect(recruitPrisoner('willing')).toMatchObject({ applied: false });
   expect(prisoners().map(({ id }) => id)).toEqual(['prisoner-1']);
   expect(useCampaignRosterStore.getState().pilots).toEqual([
     expect.objectContaining({
@@ -293,7 +299,7 @@ it('takes a bondsman into service once their weeks are over', () => {
     ...held(1, { id: 'waiting', faction: 'Wolf', bondsmanFrom: '3025-01-08' }),
     ...held(1, { id: 'bound', faction: 'Wolf', bondsmanFrom: '3025-01-01' }),
   ]);
-  expect(recruitPrisoner('waiting').applied).toBe(false);
+  expect(recruitPrisoner('waiting')).toMatchObject({ applied: false });
   expect(recruitPrisoner('bound')).toEqual({ applied: true });
   expect(prisoners().map(({ id }) => id)).toEqual(['waiting']);
   expect(useCampaignRosterStore.getState().pilots).toEqual([
@@ -407,7 +413,7 @@ it('offers a monthly ransom, pays it once and lets it lapse', () => {
   const { amount, prisonerIds } = offer()!;
   const before = balance();
   expect(ransomPrisoner()).toEqual({ applied: true });
-  expect(ransomPrisoner().applied).toBe(false);
+  expect(ransomPrisoner()).toMatchObject({ applied: false });
   expect(balance() - before).toBe(amount);
   expect(prisoners()).toHaveLength(12 - prisonerIds.length);
   expect(offer()).toBeUndefined();
@@ -588,7 +594,7 @@ it('buys captured people back at the enemy price, once', () => {
   const [pilotId] = offer()!.pilotIds;
   const before = balance();
   expect(ransomCaptives()).toEqual({ applied: true });
-  expect(ransomCaptives().applied).toBe(false);
+  expect(ransomCaptives()).toMatchObject({ applied: false });
   expect(balance() - before).toBe(-250_000);
   expect(captives()).toHaveLength(lost - 1);
   expect(pilots().find((one) => one.pilotId === pilotId)?.status).toBe(
@@ -623,16 +629,18 @@ it('sells captured people back at their plain value after a lost contract', () =
   state().updateCampaign({
     finances: { ...campaign().finances, balance: new Money(30_000) },
   });
-  expect(ransomCaptives(pilotId).applied).toBe(false);
+  expect(ransomCaptives(pilotId)).toMatchObject({ applied: false });
   endContract(MissionStatus.FAILED);
   state().advanceDay();
   expect(captives()).toHaveLength(lost);
   const before = balance();
   expect(ransomCaptives(pilotId)).toEqual({ applied: true });
-  expect(ransomCaptives(pilotId).applied).toBe(false);
+  expect(ransomCaptives(pilotId)).toMatchObject({ applied: false });
   expect(balance() - before).toBe(-25_000);
   // What is left does not pay for a second one.
-  expect(ransomCaptives(captives()[0].pilotId).applied).toBe(false);
+  expect(ransomCaptives(captives()[0].pilotId)).toMatchObject({
+    applied: false,
+  });
   expect(missing()).toHaveLength(lost - 1);
 });
 
@@ -731,14 +739,16 @@ it('frees the drawn prisoners once, and they may give away intelligence', () => 
   const { openedOn, freeIds } = overflow()!;
   const count = prisoners().length;
   const morale = enemyMorale();
-  const result = answerPrisonerDecision(openedOn, 'free');
+  const result = answered(openedOn, 'free');
   expect(result.applied).toBe(true);
   expect(result.note).toContain(`${freeIds.length} prisoners were freed.`);
   expect(prisoners()).toHaveLength(count - freeIds.length);
   expect(prisoners().some(({ id }) => freeIds.includes(id))).toBe(false);
   expect(decision()).toBeUndefined();
   expect(enemyMorale() !== morale).toBe(result.note!.includes('intelligence:'));
-  expect(answerPrisonerDecision(openedOn, 'free').applied).toBe(false);
+  expect(answerPrisonerDecision(openedOn, 'free')).toMatchObject({
+    applied: false,
+  });
   expect(prisoners()).toHaveLength(count - freeIds.length);
 });
 
@@ -786,10 +796,12 @@ it('executes with its backfire, its notice and the lost standing', () => {
         },
       });
     ask();
-    const result = answerPrisonerDecision('3025-01-01', 'execute');
+    const result = answered('3025-01-01', 'execute');
     expect(result.applied).toBe(true);
     expect(prisoners()).toHaveLength(117);
-    expect(answerPrisonerDecision('3025-01-01', 'execute').applied).toBe(false);
+    expect(answerPrisonerDecision('3025-01-01', 'execute')).toMatchObject({
+      applied: false,
+    });
     expect(prisoners()).toHaveLength(117);
     const backfired = result.note!.includes('backfired');
     const noticed = result.note!.includes('Word got out.');
@@ -798,9 +810,7 @@ it('executes with its backfire, its notice and the lost standing', () => {
     seen.add(`${backfired}-${noticed}`);
     // The same matter asked again rolls the same.
     ask();
-    expect(answerPrisonerDecision('3025-01-01', 'execute').note).toBe(
-      result.note,
-    );
+    expect(answered('3025-01-01', 'execute').note).toBe(result.note);
   }
   expect(seen.size).toBe(4);
 });
@@ -809,8 +819,12 @@ it('leaves everyone held when the player does nothing', () => {
   overcrowd();
   const before = prisoners();
   const { openedOn } = overflow()!;
-  expect(answerPrisonerDecision(openedOn, 'wait').applied).toBe(true);
-  expect(answerPrisonerDecision(openedOn, 'free').applied).toBe(false);
+  expect(answerPrisonerDecision(openedOn, 'wait')).toMatchObject({
+    applied: true,
+  });
+  expect(answerPrisonerDecision(openedOn, 'free')).toMatchObject({
+    applied: false,
+  });
   expect(prisoners()).toEqual(before);
   expect(decision()).toBeUndefined();
 });
@@ -846,7 +860,9 @@ it('drops the choice once all can be guarded again', () => {
   overcrowd();
   const { openedOn } = overflow()!;
   hold(held(50));
-  expect(answerPrisonerDecision(openedOn, 'execute').applied).toBe(false);
+  expect(answerPrisonerDecision(openedOn, 'execute')).toMatchObject({
+    applied: false,
+  });
   expect(prisoners()).toHaveLength(50);
   state().advanceDay();
   expect(decision()).toBeUndefined();
@@ -876,12 +892,16 @@ it('pays for an answer once, and refuses one the company cannot pay for', () => 
   askEvent(PrisonerEventType.HOLIDAY);
   const rich = campaign().finances;
   state().updateCampaign({ finances: { ...rich, balance: new Money(999) } });
-  expect(answerPrisonerDecision('3025-01-01', 'celebrate').applied).toBe(false);
+  expect(answerPrisonerDecision('3025-01-01', 'celebrate')).toMatchObject({
+    applied: false,
+  });
   expect(decision()).toBeDefined();
   state().updateCampaign({ finances: { ...rich, balance: new Money(5_000) } });
-  const result = answerPrisonerDecision('3025-01-01', 'celebrate');
+  const result = answered('3025-01-01', 'celebrate');
   expect(result.note).toContain('1,000 C-bills spent.');
-  expect(answerPrisonerDecision('3025-01-01', 'celebrate').applied).toBe(false);
+  expect(answerPrisonerDecision('3025-01-01', 'celebrate')).toMatchObject({
+    applied: false,
+  });
   expect(balance()).toBe(4_000);
   expect(custody()!.capacityPercent).toBe(110);
 });
@@ -893,7 +913,9 @@ it('lets every listed answer be given', () => {
   for (const [eventType, responses] of Array.from(EVENT_RESPONSES))
     for (const { id } of responses) {
       askEvent(eventType);
-      expect(answerPrisonerDecision('3025-01-01', id).applied).toBe(true);
+      expect(answerPrisonerDecision('3025-01-01', id)).toMatchObject({
+        applied: true,
+      });
       expect(decision()).toBeUndefined();
     }
 });
@@ -906,7 +928,9 @@ it('leaves the matters to the co-op host', () => {
       coopSession: createGuestCoopSession('s', 'ROOM'),
     },
   });
-  expect(answerPrisonerDecision('3025-01-01', 'routine').applied).toBe(false);
+  expect(answerPrisonerDecision('3025-01-01', 'routine')).toMatchObject({
+    applied: false,
+  });
   expect(decision()).toBeDefined();
 });
 

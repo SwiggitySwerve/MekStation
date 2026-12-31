@@ -218,7 +218,9 @@ it('lets a declined battle count as lost, once', () => {
   untilBattle();
   const [battle] = openBattles(contract());
   expect(declineContractBattle(CONTRACT, battle.id)).toEqual({ applied: true });
-  expect(declineContractBattle(CONTRACT, battle.id).applied).toBe(false);
+  expect(declineContractBattle(CONTRACT, battle.id)).toMatchObject({
+    applied: false,
+  });
   untilEnd(() =>
     openBattles(contract()).forEach(({ id }) =>
       declineContractBattle(CONTRACT, id),
@@ -268,7 +270,9 @@ it('sends an assigned force only against its own contract', () => {
   });
   for (let day = 0; day < 28; day += 1) state().advanceDay();
   expect(offered()).toEqual([true, true]);
-  expect(assignForceContract(rootId, 'nowhere').applied).toBe(false);
+  expect(assignForceContract(rootId, 'nowhere')).toMatchObject({
+    applied: false,
+  });
 });
 
 it('refuses a battle that is not fought within its week', () => {

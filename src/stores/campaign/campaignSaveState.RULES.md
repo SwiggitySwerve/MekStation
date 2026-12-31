@@ -656,6 +656,13 @@ co-op conflict installed the server record. A host save queued before a
 rollback must report that its edit was lost. It cannot save the replacement
 and claim success for the edit.
 
+A host choice waits for the campaign save before reporting success. Publish
+mission changes to the missions store before that save reads it. If the
+save is refused, take back only missions still holding the refused value.
+A ransom that changes the roster saves the people and the money together
+through the trade owner. The page accepts one press and ignores an answer
+after the player has left the campaign.
+
 A co-op choice can be included in another save before its turn. Answer
 from that saved copy only on the same queue, for the same campaign, when
 the copy was made after the request and no replacement or rollback came

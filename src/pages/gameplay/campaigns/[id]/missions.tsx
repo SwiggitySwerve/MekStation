@@ -395,7 +395,7 @@ export default function MissionsPage(): React.ReactElement {
                   const battleOpen = !!battle && battle.state !== 'no-result';
                   return (
                     <MissionCard
-                      key={mission.id}
+                      key={`${campaign.id}-${mission.id}`}
                       campaignId={campaign.id}
                       mission={mission}
                       campaign={campaign}

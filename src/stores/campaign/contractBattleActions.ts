@@ -30,6 +30,7 @@ import {
   type ICommandActionResult,
   onceSaved,
 } from './campaignCommandActions';
+import { tellCampaignLeft, whileOpen } from './campaignVisit';
 import { hostChoiceRefusal } from './hostChoiceRefusal';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 
@@ -37,20 +38,13 @@ type HostChoice = (
   campaign: ICampaignWithCommand,
 ) => Partial<ICampaign> | string;
 
-/** Runs one change on the loaded campaign and says why it was refused, if it was. */
-export function applyHostChoice(change: HostChoice): ICommandActionResult {
-  return makeHostChoice(change).result;
-}
-
-/** `applyHostChoice` that answers once a co-op campaign has saved the change. */
+/**
+ * Runs one change on the loaded campaign and says why it was refused, if it
+ * was. A co-op campaign saves it first, and a refused save takes it back.
+ */
 export function saveHostChoice(
   change: HostChoice,
 ): MaybePromise<ICommandActionResult> {
-  const { saving, result } = makeHostChoice(change);
-  return onceSaved(saving, result);
-}
-
-function makeHostChoice(change: HostChoice) {
   let result: ICommandActionResult = {
     applied: false,
     reason: 'No campaign loaded',
@@ -64,15 +58,15 @@ function makeHostChoice(change: HostChoice) {
     result = { applied: true };
     return next;
   });
-  return { saving, result };
+  return onceSaved(saving, result);
 }
 
 /** Turns a battle down. A turning point counts as a lost battle. */
 export function declineContractBattle(
   contractId: string,
   battleId: string,
-): ICommandActionResult {
-  return applyHostChoice((campaign) => {
+): MaybePromise<ICommandActionResult> {
+  return saveHostChoice((campaign) => {
     const contract = campaign.missions.get(contractId);
     const battle = openBattles(contract).find(({ id }) => id === battleId);
     if (!contract || !battle) return 'This battle is no longer open.';
@@ -94,8 +88,14 @@ export async function orderConvoyInterdiction(
   contractId: string,
   forceId: string,
 ): Promise<ICommandActionResult> {
-  await loadStarMap();
-  return applyHostChoice((campaign) => {
+  const isHere = whileOpen();
+  try {
+    await loadStarMap();
+  } catch {
+    return { applied: false, reason: 'The star map could not be loaded.' };
+  }
+  if (!isHere()) return { applied: false, reason: tellCampaignLeft() };
+  return saveHostChoice((campaign) => {
     const contract = campaign.missions.get(contractId);
     const force =
       contract &&
@@ -120,8 +120,8 @@ export const DEFAULT_FORCE_ROLE = CombatRole.FRONTLINE;
 function assignForce(
   forceId: string,
   change: Partial<Pick<ICombatTeam, 'role' | 'contractId'>>,
-): ICommandActionResult {
-  return applyHostChoice((campaign) => {
+): MaybePromise<ICommandActionResult> {
+  return saveHostChoice((campaign) => {
     const force = campaign.forces.get(forceId);
     if (!force) return 'That force is no longer in the campaign.';
     if (force.forceType === ForceRole.SECURITY)
@@ -155,10 +155,10 @@ function assignForce(
 export const assignForceRole = (
   forceId: string,
   role: CombatRole,
-): ICommandActionResult => assignForce(forceId, { role });
+): MaybePromise<ICommandActionResult> => assignForce(forceId, { role });
 
 /** Sends a force to one running contract, or without one to all of them. */
 export const assignForceContract = (
   forceId: string,
   contractId: string | undefined,
-): ICommandActionResult => assignForce(forceId, { contractId });
+): MaybePromise<ICommandActionResult> => assignForce(forceId, { contractId });
