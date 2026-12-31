@@ -1,10 +1,12 @@
 import type { NextRouter } from 'next/router';
 
 import Head from 'next/head';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 
+import type { BattleMode } from '@/pages-modules/gameplay/encounters/preBattleLaunchCommit';
 import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
@@ -12,7 +14,13 @@ import type { IForceSummary } from '@/utils/gameplay/forceSummary';
 
 import { ForceComparisonPanel } from '@/components/gameplay/ForceComparisonPanel';
 import { useToast } from '@/components/shared/Toast';
-import { Button, Card, PageLayout, Notice } from '@/components/ui';
+import {
+  Button,
+  buttonClasses,
+  Card,
+  PageLayout,
+  Notice,
+} from '@/components/ui';
 import { useBattleWorkerEarly } from '@/hooks/useBattleWorkerEarly';
 import { encounterAllies } from '@/lib/campaign/contracts/contractBattles';
 import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
@@ -28,6 +36,10 @@ import {
 } from '@/lib/encounters/encounterRouteIdentity';
 import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 import { useSyncRoomSelector } from '@/lib/p2p/useSyncRoomStore';
+import {
+  BATTLE_STARTING,
+  RETRY_FIRST,
+} from '@/pages-modules/gameplay/encounters/battleStartHold';
 import {
   EncounterBattleRules,
   useEncounterBattleRules,
@@ -241,12 +253,17 @@ export default function PreBattlePage(): React.ReactElement {
   const [launchError, setLaunchError] = useState<LaunchToast | null>(null);
   const showLaunchToast = useCallback(
     ({ action, ...toast }: LaunchToast) => {
-      // The page keeps the way out; the toast is soon gone.
+      // An error stays on the page, with its way out; a toast would cover it.
       setLaunchError(toast.variant === 'error' ? { ...toast, action } : null);
-      showToast(toast);
+      if (toast.variant !== 'error') showToast(toast);
     },
     [showToast],
   );
+  const launchErrorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (launchError)
+      launchErrorRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [launchError]);
   const seedOverride = parseSeedOverride(seed);
 
   const encounter: IEncounter | undefined = useEncounterSelector((state) =>
@@ -289,6 +306,7 @@ export default function PreBattlePage(): React.ReactElement {
   );
   const isContractBattle = useIsContractBattle(encounterId);
   const [isResolving, setIsResolving] = useState(false);
+  const [started, setStarted] = useState<ILaunchRetry | null>(null);
   const [unfinished, setUnfinished] = useState<ILaunchRetry | null>(null);
   const retry = unfinished?.encounterId === encounterId ? unfinished : null;
 
@@ -375,6 +393,12 @@ export default function PreBattlePage(): React.ReactElement {
     seedOverride,
   });
 
+  const startBattle = (mode: BattleMode) => {
+    setLaunchError(null);
+    if (encounterId) setStarted({ encounterId, mode });
+    void launchBattle(mode);
+  };
+
   // Does not wait for the rules check: the engine loads while that runs.
   useBattleWorkerEarly(
     Boolean(playerForce && opponentForce) && !retry && !pilotsMissing,
@@ -427,7 +451,17 @@ export default function PreBattlePage(): React.ReactElement {
   const hasBothForces = Boolean(
     encounter.playerForce && encounter.opponentForce,
   );
-  const settingsLocked = isResolving || isSkirmishLaunching || !!retry;
+  const missingForces = [
+    !encounter.playerForce && 'player force',
+    !encounter.opponentForce && 'opponent force',
+  ].filter(Boolean);
+  const lockReason =
+    isResolving || isSkirmishLaunching
+      ? BATTLE_STARTING
+      : retry
+        ? RETRY_FIRST
+        : null;
+  const settingsLocked = lockReason !== null;
   const startSettings = {
     arrivals: edited.mapConfig.arrivals,
     onGround: edited.mapConfig.onGround,
@@ -517,6 +551,7 @@ export default function PreBattlePage(): React.ReactElement {
         <MapConfigEditor
           mapConfig={edited.mapConfig}
           disabled={settingsLocked}
+          lockReason={lockReason}
           showMap={!offersSkirmish}
           soloOperation={encounter.soloOperation}
           mission={mission}
@@ -554,7 +589,8 @@ export default function PreBattlePage(): React.ReactElement {
               Skirmish Setup
             </h2>
             <p className="text-text-theme-muted mb-4 text-sm">
-              Pick two units and two pilots per side, then launch the match.
+              Pick up to two units per side and a pilot for each. They fight
+              instead of the encounter&apos;s own forces.
             </p>
             <SkirmishLauncher
               encounterId={encounter.id}
@@ -573,55 +609,84 @@ export default function PreBattlePage(): React.ReactElement {
               onRemoveOpponentUnit={removeOpponentUnit}
               onAssignOpponentPilot={assignOpponentPilot}
               onLaunch={(config) => {
+                setLaunchError(null);
                 void launchSkirmish(config);
               }}
               isLaunching={isSkirmishLaunching}
               isSaving={isSaving}
-              isLocked={isResolving || !!retry}
+              lockReason={lockReason}
             />
           </div>
         )}
 
-        <Notice
-          className="mb-6"
-          data-testid="pre-battle-launch-error"
-          action={
-            launchError?.action && (
-              <Button onClick={launchError.action.onClick}>
-                {launchError.action.label}
-              </Button>
-            )
-          }
-        >
-          {launchError?.message}
-        </Notice>
+        {/* The margin keeps it clear of the phone's bottom bar. */}
+        <div ref={launchErrorRef} className="scroll-my-24">
+          <Notice
+            className="mb-6"
+            data-testid="pre-battle-launch-error"
+            action={
+              launchError?.action && (
+                <Button onClick={launchError.action.onClick}>
+                  {launchError.action.label}
+                </Button>
+              )
+            }
+          >
+            {launchError?.message}
+          </Notice>
+        </div>
+        {!hasBothForces && (
+          <Notice
+            tone="info"
+            className="mb-6"
+            data-testid="pre-battle-forces-missing"
+            action={
+              <Link
+                href={encounterHref}
+                prefetch={false}
+                className={buttonClasses()}
+              >
+                Choose Forces
+              </Link>
+            }
+          >
+            This encounter has no{' '}
+            {missingForces.length > 1 ? 'forces' : missingForces[0]} yet, so its
+            battle cannot start.
+          </Notice>
+        )}
         {retry && (
-          <div className="mb-6 text-sm">
-            <p>
-              This battle may already have started. Retry to finish opening the
-              same battle with its original settings.
-            </p>
-            <button
-              type="button"
-              className="mt-2 underline"
-              disabled={isResolving}
-              onClick={() => {
-                void launchBattle(retry.mode);
-              }}
-            >
-              Retry battle launch
-            </button>
-          </div>
+          <Notice
+            tone="warning"
+            className="mb-6"
+            action={
+              <Button
+                variant="primary"
+                isLoading={isResolving}
+                onClick={() => startBattle(retry.mode)}
+              >
+                Retry battle launch
+              </Button>
+            }
+          >
+            This battle may already have started. Retry to finish opening the
+            same battle with its original settings.
+          </Notice>
         )}
         {!retry && hasBothForces && rules.ready && !pilotsMissing && (
           <div className="mb-6">
             <ModeSelection
-              onAutoResolve={() => void launchBattle('auto')}
-              onInteractive={() => void launchBattle('interactive')}
-              onSpectate={() => void launchBattle('spectator')}
+              onAutoResolve={() => startBattle('auto')}
+              onInteractive={() => startBattle('interactive')}
+              onSpectate={() => startBattle('spectator')}
               onNetworked1v1={startNetworked1v1}
               networked1v1DisabledReason={networked1v1Error}
               isResolving={isResolving}
+              startingMode={
+                isResolving && started?.encounterId === encounterId
+                  ? started?.mode
+                  : null
+              }
               isSaving={isSaving}
               isLocked={isSkirmishLaunching}
             />

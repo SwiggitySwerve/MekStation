@@ -33,6 +33,8 @@ import {
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 import { logger } from '@/utils/logger';
 
+import { battleFailureMessage } from './openCampaignConflict';
+
 interface UsePreBattleSkirmishOptions {
   encounter: IEncounter | undefined;
   router: NextRouter;
@@ -354,8 +356,7 @@ export function usePreBattleSkirmish({
         logger.error('Skirmish launch failed:', err);
         if (left.aborted) return;
         showToast({
-          message:
-            err instanceof Error ? err.message : 'Failed to launch skirmish',
+          message: battleFailureMessage(err, 'Failed to launch skirmish'),
           variant: 'error',
         });
       } finally {

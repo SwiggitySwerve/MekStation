@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 import type { IMapConfiguration } from '@/types/encounter';
 import type { IPilot } from '@/types/pilot';
@@ -11,12 +11,14 @@ import type {
 import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { PilotPicker } from '@/components/gameplay/PilotPicker';
 import { UnitPicker } from '@/components/gameplay/UnitPicker';
+import { Button } from '@/components/ui';
 import { BV_IMBALANCE_WARNING_THRESHOLD } from '@/utils/gameplay/bvImbalance';
 import {
   computeBvTotals,
   getSkirmishConfigError,
 } from '@/utils/gameplay/preBattleSessionBuilder';
 
+import { CHANGE_BEING_SAVED } from './battleStartHold';
 import { useSkirmishStarts } from './useSkirmishStarts';
 
 /**
@@ -42,8 +44,8 @@ interface SkirmishLauncherProps {
   isLaunching?: boolean;
   /** A setting is still being saved: a battle would start with the old one. */
   isSaving?: boolean;
-  /** The page is already starting a battle another way. */
-  isLocked?: boolean;
+  /** Why no battle can start and no setting change now, in words. */
+  lockReason?: string | null;
   /** Fights on another map of the same terrain. */
   onNewMap: (mapNumber: number) => void;
 }
@@ -72,7 +74,7 @@ export function SkirmishLauncher({
   onLaunch,
   isLaunching = false,
   isSaving = false,
-  isLocked = false,
+  lockReason = null,
   onNewMap,
 }: SkirmishLauncherProps): React.ReactElement {
   const config: ISkirmishLaunchConfig = {
@@ -83,6 +85,7 @@ export function SkirmishLauncher({
     opponent: { units: opponentUnits },
   };
 
+  const reasonId = useId();
   const startsOn = useSkirmishStarts(
     playerUnits,
     opponentUnits,
@@ -90,6 +93,8 @@ export function SkirmishLauncher({
     mapConfig.hiddenInformation,
   );
   const validationError = getSkirmishConfigError(config);
+  const reason =
+    lockReason ?? validationError ?? (isSaving ? CHANGE_BEING_SAVED : null);
   const bv = computeBvTotals(config);
   const showBvWarning =
     bv.imbalanceRatio > BV_IMBALANCE_WARNING_THRESHOLD &&
@@ -148,17 +153,23 @@ export function SkirmishLauncher({
         />
       </div>
 
-      <DeploymentZonePreview
-        radius={mapConfig.radius}
-        preset={mapConfig.terrain}
-        mapNumber={mapConfig.mapNumber}
-        board={mapConfig.board}
-        onNewMap={onNewMap}
-        disabled={isLaunching || isLocked}
-        startsOn={startsOn}
-        hiddenInformation={mapConfig.hiddenInformation}
-        mission={mission}
-      />
+      <fieldset
+        className="min-w-0"
+        disabled={isLaunching || !!lockReason}
+        aria-describedby={lockReason ? reasonId : undefined}
+      >
+        <DeploymentZonePreview
+          radius={mapConfig.radius}
+          preset={mapConfig.terrain}
+          mapNumber={mapConfig.mapNumber}
+          board={mapConfig.board}
+          onNewMap={onNewMap}
+          disabled={isLaunching || !!lockReason}
+          startsOn={startsOn}
+          hiddenInformation={mapConfig.hiddenInformation}
+          mission={mission}
+        />
+      </fieldset>
 
       {showBvWarning && (
         <p
@@ -172,34 +183,32 @@ export function SkirmishLauncher({
         </p>
       )}
 
-      {validationError && (
-        <p
-          className="rounded-control mb-3 border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300"
-          data-testid="skirmish-validation-error"
-        >
-          {validationError}
-        </p>
-      )}
-
-      <div className="flex justify-end">
-        <button
+      <div className="flex items-center justify-end gap-3">
+        {reason && (
+          <p
+            id={reasonId}
+            className="text-text-theme-secondary min-w-0 text-right text-sm"
+            data-testid={
+              reason === validationError
+                ? 'skirmish-validation-error'
+                : 'skirmish-hold-reason'
+            }
+          >
+            {reason}
+          </p>
+        )}
+        <Button
           type="button"
+          variant="primary"
+          className="shrink-0"
+          isLoading={isLaunching}
+          disabled={reason !== null}
+          aria-describedby={reason ? reasonId : undefined}
           onClick={() => onLaunch(config)}
-          disabled={
-            validationError !== null || isLaunching || isSaving || isLocked
-          }
-          title={
-            validationError
-              ? validationError
-              : isLaunching
-                ? 'Launching…'
-                : 'Launch the skirmish'
-          }
-          className="bg-accent text-on-accent hover:bg-accent-hover disabled:bg-surface-raised disabled:text-text-theme-secondary rounded-control px-6 py-3 text-sm font-normal transition-colors disabled:cursor-not-allowed"
           data-testid="launch-skirmish-btn"
         >
           {isLaunching ? 'Launching…' : 'Launch Skirmish'}
-        </button>
+        </Button>
       </div>
     </div>
   );

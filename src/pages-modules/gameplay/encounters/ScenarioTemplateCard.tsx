@@ -75,7 +75,7 @@ export function ScenarioTemplateCard({
           </div>
           <div data-testid="scenario-template-map-default">
             <span className="text-text-theme-muted block text-xs">
-              Battlefield
+              Default Battlefield
             </span>
             <span className="text-text-theme-primary">
               {formatMapDefault(template.defaultMapConfig)}

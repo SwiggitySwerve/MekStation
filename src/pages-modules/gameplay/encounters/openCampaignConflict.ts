@@ -21,6 +21,16 @@ export class OpenCampaignConflict extends Error {
   }
 }
 
+/** How browsers word a request that got no answer; other faults keep theirs. */
+const NO_ANSWER = /failed to fetch|networkerror|load failed/i;
+
+/** Why a battle could not be prepared or started, in words for the player. */
+export function battleFailureMessage(error: unknown, fallback: string): string {
+  if (error instanceof TypeError && NO_ANSWER.test(error.message))
+    return 'MekStation did not answer. Check the connection and try again.';
+  return error instanceof Error ? error.message : fallback;
+}
+
 /** Why a battle could not be prepared, with the way to settle a conflict. */
 export function battleFailureToast(
   error: unknown,
@@ -28,7 +38,7 @@ export function battleFailureToast(
   router: Pick<NextRouter, 'push'>,
 ): Pick<ToastConfig, 'message' | 'action'> & { variant: 'error' } {
   return {
-    message: error instanceof Error ? error.message : fallback,
+    message: battleFailureMessage(error, fallback),
     variant: 'error',
     ...(error instanceof OpenCampaignConflict && {
       action: {

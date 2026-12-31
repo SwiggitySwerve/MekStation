@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 
 import type { IForceReference, IMapConfiguration } from '@/types/encounter';
 import type { IForce } from '@/types/force';
@@ -351,6 +351,8 @@ interface MapConfigEditorProps {
   mapConfig: IMapConfiguration;
   onChange: (next: Partial<IMapConfiguration>) => void;
   disabled?: boolean;
+  /** Why `disabled` is set, in words. */
+  lockReason?: string | null;
   /** Set when no other part of the page draws the map. */
   showMap?: boolean;
   /** Solo operations fight it; they have no hidden information yet. */
@@ -363,10 +365,17 @@ export function MapConfigEditor({
   mapConfig,
   onChange,
   disabled = false,
+  lockReason = null,
   showMap = false,
   soloOperation = false,
   mission,
 }: MapConfigEditorProps): React.ReactElement {
+  const reasonId = useId();
+  const lock = {
+    className: 'min-w-0',
+    disabled,
+    'aria-describedby': lockReason ? reasonId : undefined,
+  };
   const hexCount = (radius: number) => 1 + 3 * radius * (radius + 1);
 
   return (
@@ -410,28 +419,42 @@ export function MapConfigEditor({
           <h4 className="text-text-theme-secondary mb-2 text-sm font-semibold">
             Map Board
           </h4>
-          <MapBoardControl
-            board={mapConfig.board}
-            disabled={disabled}
-            // `null`, not absent: an update keeps every key it does not name.
-            onChange={(board) =>
-              onChange(board ? { board, radius: board.radius } : { board })
-            }
-          />
+          <div className="flex items-center gap-3">
+            <fieldset {...lock}>
+              <MapBoardControl
+                board={mapConfig.board}
+                disabled={disabled}
+                // `null`, not absent: an update keeps every key it does not name.
+                onChange={(board) =>
+                  onChange(board ? { board, radius: board.radius } : { board })
+                }
+              />
+            </fieldset>
+            {lockReason && (
+              <p
+                id={reasonId}
+                className="text-text-theme-secondary min-w-0 text-xs"
+              >
+                {lockReason}
+              </p>
+            )}
+          </div>
           {showMap && (
             <Disclosure title="Map" frame="line" className="mt-3">
-              <DeploymentZonePreview
-                radius={mapConfig.radius}
-                preset={mapConfig.terrain}
-                mapNumber={mapConfig.mapNumber}
-                board={mapConfig.board}
-                mission={mission}
-                hiddenInformation={
-                  soloOperation ? null : mapConfig.hiddenInformation
-                }
-                onNewMap={(mapNumber) => onChange({ mapNumber })}
-                disabled={disabled}
-              />
+              <fieldset {...lock}>
+                <DeploymentZonePreview
+                  radius={mapConfig.radius}
+                  preset={mapConfig.terrain}
+                  mapNumber={mapConfig.mapNumber}
+                  board={mapConfig.board}
+                  mission={mission}
+                  hiddenInformation={
+                    soloOperation ? null : mapConfig.hiddenInformation
+                  }
+                  onNewMap={(mapNumber) => onChange({ mapNumber })}
+                  disabled={disabled}
+                />
+              </fieldset>
             </Disclosure>
           )}
         </div>
