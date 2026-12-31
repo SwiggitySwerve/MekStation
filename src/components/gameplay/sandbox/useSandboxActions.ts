@@ -26,7 +26,7 @@ export interface ISandboxAction {
   readonly run: () => void;
 }
 
-const LOST = 'Everything since the start is lost.';
+export const LOST = 'Everything since the start is lost.';
 
 /**
  * The setup as it stands with another map number (a generated map takes it as
@@ -70,7 +70,7 @@ export function useSandboxActions(
     run: restart,
   };
   const newMap: ISandboxAction = {
-    icon: 'shuffle',
+    icon: 'map-renew',
     label: 'New Map',
     question: 'Fight on a new map?',
     detail: LOST,

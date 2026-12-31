@@ -187,3 +187,8 @@ describe('a sandbox battle opened without a setup', () => {
     ).toBeInTheDocument();
   });
 });
+
+it('keeps Concede, disabled, after any other battle has ended', () => {
+  concede('other');
+  expect(screen.getByTestId('concede-button')).toBeDisabled();
+});

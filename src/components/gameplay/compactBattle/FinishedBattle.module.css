@@ -178,3 +178,14 @@
     font-size: 12px;
   }
 }
+/* A finished sandbox battle names its next steps along the bottom row. Where
+   they reach the middle, the arrows that turn the map stand above them. */
+@container battle (width < 880px) {
+  .battle[data-finished]:has([data-testid='sandbox-finished-actions'])
+    :is(
+      [data-map-toolbar]:has([data-testid='isometric-rotation-controls']),
+      [data-testid='battle-view-3d-heading-controls']
+    ) {
+    translate: 0 -52px;
+  }
+}

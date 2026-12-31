@@ -111,6 +111,7 @@
   min-height: 44px;
 }
 .moveOrders [data-posture-action][aria-pressed='true'],
+.frame .menuButtons > button[data-shows-on][aria-pressed='true'],
 .frame
   .button:is(
     [aria-expanded='true'],

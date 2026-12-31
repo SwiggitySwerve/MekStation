@@ -49,7 +49,12 @@ it('offers the landforms, sizes and levels, starting from the recipe', () => {
   expect(field('Landform')).toHaveValue('valley');
   expect(
     Array.from(field('Size').querySelectorAll('option'), (o) => o.textContent),
-  ).toEqual(['Small', 'Medium', 'Large', 'Tiny']);
+  ).toEqual([
+    'Small, Radius 8',
+    'Medium, Radius 12',
+    'Large, Radius 17',
+    'Tiny, Radius 5',
+  ]);
   expect(field('Woods')).toHaveDisplayValue('Usual');
   expect(field('Hills')).toHaveDisplayValue('Usual');
   expect(field('Map Number')).toHaveValue('1');

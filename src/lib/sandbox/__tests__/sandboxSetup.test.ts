@@ -133,3 +133,16 @@ it('reads nothing where more than the map is wrong', () => {
   expect(readSandboxDraft()).toBeNull();
   expect(savedMapWasReplaced()).toBe(false);
 });
+
+it('gives back the resets, and opens a setup stored without any', () => {
+  saveSandboxSetup(setup);
+  reload();
+  expect(readSandboxSetup()?.resets).toBeUndefined();
+  const resets = {
+    unitLost: 'restart',
+    eachTurn: { damage: true, heat: false, ammo: true },
+  } as const;
+  saveSandboxSetup({ ...setup, resets });
+  reload();
+  expect(readSandboxSetup()?.resets).toEqual(resets);
+});

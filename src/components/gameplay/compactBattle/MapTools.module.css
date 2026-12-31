@@ -673,11 +673,13 @@
   max-width: min(100%, 236px);
 }
 
-/* The concede question and both its answers show whole: the phone menu's
-   height cap would cut them off, so the menu takes its grid area meanwhile. */
+/* The concede question and both its answers, and the sandbox's automatic
+   resets, show whole: the phone menu's height cap would cut them off, so the
+   menu takes its grid area meanwhile. */
 [data-phone-battle]
   [data-battle-window].flyout[data-phone-menu]:has(
-    [data-testid='concede-confirm-text']
+    [data-testid='concede-confirm-text'],
+    [data-sandbox-resets]
   ) {
   max-height: 100%;
 }

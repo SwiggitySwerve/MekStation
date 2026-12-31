@@ -1,7 +1,7 @@
 /**
  * The sandbox setup: units for both sides and a map, then Fight. It opens with
- * the last setup and saves it as it is chosen. The map is a ready-made terrain
- * or a generated one.
+ * the last setup and saves every choice as it is made. The map is a ready-made
+ * terrain or a generated one.
  */
 import { useRouter } from 'next/router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -16,7 +16,10 @@ import {
   TERRAIN_PRESET_OPTIONS,
 } from '@/components/gameplay/generatedEncounterMap';
 import { UnitPicker } from '@/components/gameplay/UnitPicker';
-import { toSelection } from '@/components/gameplay/UnitPicker.catalog';
+import {
+  sideBattleValue,
+  toSelection,
+} from '@/components/gameplay/UnitPicker.catalog';
 import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
 import {
   Button,
@@ -38,6 +41,7 @@ import { fetchBattleValues } from '@/pages-modules/gameplay/forces/detail/ForceD
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { TerrainPreset } from '@/types/encounter';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
+import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
 
 import {
   GeneratedMapPanel,
@@ -70,6 +74,12 @@ function useSide(onChoose: () => void) {
     remove: (unitId: string) => {
       onChoose();
       setUnits((all) => all.filter((unit) => unit.unitId !== unitId));
+    },
+    replace: (unitId: string, next: ISkirmishUnitSelection) => {
+      onChoose();
+      setUnits((all) =>
+        all.map((unit) => (unit.unitId === unitId ? next : unit)),
+      );
     },
   };
 }
@@ -149,6 +159,8 @@ export default function SandboxPage(): React.ReactElement {
       opponent: opponent.units,
       map,
       seed: newMapNumber(),
+      // The battle menu's choice, which this page does not show.
+      resets: readSandboxDraft()?.resets,
     });
   }, [player.units, opponent.units, map]);
 
@@ -165,7 +177,12 @@ export default function SandboxPage(): React.ReactElement {
     setPreset((now) => ({ ...now, ...change }));
   };
 
-  const manned = player.units.length > 0 && opponent.units.length > 0;
+  const mine = sideBattleValue(player.units, battleValues);
+  const theirs = sideBattleValue(opponent.units, battleValues);
+  const manned = hasBothSides({
+    player: player.units,
+    opponent: opponent.units,
+  });
   const reason = !manned
     ? 'Choose at least one unit for each side.'
     : drawing
@@ -180,6 +197,7 @@ export default function SandboxPage(): React.ReactElement {
       opponent: opponent.units,
       map,
       seed: newMapNumber(),
+      resets: readSandboxDraft()?.resets,
     });
     void router.push(SANDBOX_BATTLE_ROUTE);
   };
@@ -200,6 +218,7 @@ export default function SandboxPage(): React.ReactElement {
           selectedUnits={player.units}
           onAdd={player.add}
           onRemove={player.remove}
+          onReplace={player.replace}
         />
         <UnitPicker
           side="opponent"
@@ -210,6 +229,7 @@ export default function SandboxPage(): React.ReactElement {
           selectedUnits={opponent.units}
           onAdd={opponent.add}
           onRemove={opponent.remove}
+          onReplace={opponent.replace}
         />
       </div>
 
@@ -287,6 +307,7 @@ export default function SandboxPage(): React.ReactElement {
                     radius={preset.radius}
                     preset={preset.terrain}
                     mapNumber={preset.mapNumber}
+                    sandbox
                   />
                 </div>
               </>
@@ -295,13 +316,22 @@ export default function SandboxPage(): React.ReactElement {
         </div>
       </Card>
 
-      <MatchActionBar>
+      <MatchActionBar docked>
         {reason && (
           <p
             id="sandbox-fight-reason"
             className="text-text-theme-muted text-sm"
           >
             {reason}
+          </p>
+        )}
+        {mine !== undefined && theirs !== undefined && (
+          <p
+            className="text-text-theme-secondary text-sm"
+            data-testid="sandbox-battle-values"
+          >
+            Battle Value {mine.toLocaleString()} against{' '}
+            {theirs.toLocaleString()}
           </p>
         )}
         <Button

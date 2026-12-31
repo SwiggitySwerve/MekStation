@@ -8,7 +8,7 @@
  * user fills (or empties) two slots per side.
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
 
@@ -16,7 +16,11 @@ import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import { Badge, Button, Card } from '@/components/ui';
 import { formatUnitReference, type UnitFamily } from '@/types/unit/UnitIndex';
 
-import { filterCatalog, type TonnageFilter } from './UnitPicker.catalog';
+import {
+  filterCatalog,
+  sideBattleValue,
+  type TonnageFilter,
+} from './UnitPicker.catalog';
 import { CatalogPicker, useCanonicalUnitCatalog } from './UnitPicker.parts';
 import { SelectedUnitsList } from './UnitPicker.roster';
 import { SkirmishSavedDesigns } from './UnitPicker.saved';
@@ -30,6 +34,8 @@ export interface UnitPickerProps {
   selectedUnits: readonly ISkirmishUnitSelection[];
   onAdd: (selection: ISkirmishUnitSelection) => void;
   onRemove: (unitId: string) => void;
+  /** With it each chosen unit offers Replace: another unit in its place. */
+  onReplace?: (unitId: string, selection: ISkirmishUnitSelection) => void;
   /**
    * The sandbox's look: no pilots to choose, a catalog that folds on a phone
    * and Battle Miniature behind a button.
@@ -46,6 +52,7 @@ export function UnitPicker({
   selectedUnits,
   onAdd,
   onRemove,
+  onReplace,
   sandbox = false,
   battleValues,
 }: UnitPickerProps): React.ReactElement {
@@ -71,10 +78,7 @@ export function UnitPicker({
       )
     : selectedUnits;
   // No total while a unit's value is unknown: it would be too low.
-  const total =
-    sandbox && units.every((unit) => unit.bv)
-      ? units.reduce((sum, unit) => sum + unit.bv, 0)
-      : 0;
+  const total = sandbox ? sideBattleValue(units) : undefined;
   const [searchQuery, setSearchQuery] = useState('');
   const [modelsOnly, setModelsOnly] = useState(false);
   const [page, setPage] = useState(0);
@@ -103,7 +107,20 @@ export function UnitPicker({
   const remainingSlots = maxUnits - selectedUnits.length;
   // Opened for one choice: the next unit folds the catalog again.
   const [openedAt, setOpenedAt] = useState<number>();
+  // The unit whose place the next Add takes.
+  const [replacingId, setReplacingId] = useState<string>();
+  const replacing = selectedUnits.find((unit) => unit.unitId === replacingId);
+  const catalogRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (replacingId) catalogRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [replacingId]);
+  const choose = (selection: ISkirmishUnitSelection) => {
+    if (!replacing) return onAdd(selection);
+    setReplacingId(undefined);
+    onReplace?.(replacing.unitId, selection);
+  };
   const folded =
+    !replacing &&
     sandbox &&
     !isFull &&
     selectedUnits.length > 0 &&
@@ -118,12 +135,12 @@ export function UnitPicker({
         <div className="flex items-center justify-between">
           <h3 className={`font-semibold ${text}`}>{title}</h3>
           <div className="flex items-center gap-2">
-            {total > 0 && (
+            {total !== undefined && (
               <span
                 className="text-text-theme-secondary text-xs whitespace-nowrap"
                 data-testid={`${side}-battle-value`}
               >
-                {total.toLocaleString()} BV
+                Battle Value {total.toLocaleString()}
               </span>
             )}
             <Badge variant={badge}>
@@ -137,7 +154,19 @@ export function UnitPicker({
         <SelectedUnitsList
           side={side}
           selectedUnits={units}
-          onRemove={onRemove}
+          onRemove={(unitId) => {
+            if (unitId === replacingId) setReplacingId(undefined);
+            onRemove(unitId);
+          }}
+          onReplace={
+            onReplace &&
+            ((unitId) => {
+              // Every unit may take the place, not only the last search's.
+              setSearchQuery('');
+              setPage(0);
+              setReplacingId(unitId);
+            })
+          }
           sandbox={sandbox}
         />
         {folded && (
@@ -151,9 +180,28 @@ export function UnitPicker({
           </Button>
         )}
         <div
-          className={folded ? 'max-md:hidden' : undefined}
+          ref={catalogRef}
+          className={folded ? 'max-md:hidden' : 'scroll-mb-24'}
           data-testid={`${side}-catalog`}
         >
+          {replacing && (
+            <div
+              role="status"
+              className="border-accent rounded-control mb-3 flex items-center justify-between gap-2 border px-3 py-1"
+              data-testid={`${side}-replacing`}
+            >
+              <p className="text-text-theme-primary min-w-0 text-sm">
+                Replacing {replacing.designation}
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setReplacingId(undefined)}
+              >
+                Cancel
+              </Button>
+            </div>
+          )}
           <CatalogPicker
             sandbox={sandbox}
             modelsOnly={modelsOnly}
@@ -174,9 +222,10 @@ export function UnitPicker({
             isLoading={isLoading}
             loadError={loadError}
             filteredCatalog={filteredCatalog}
-            remainingSlots={remainingSlots}
-            isFull={isFull}
+            remainingSlots={replacing ? undefined : remainingSlots}
+            isFull={isFull && !replacing}
             maxUnits={maxUnits}
+            replacing={!!replacing}
             setSearchQuery={(value) => {
               setPage(0);
               setSearchQuery(value);
@@ -185,10 +234,13 @@ export function UnitPicker({
               setPage(0);
               setTonnageFilter(value);
             }}
-            onAdd={onAdd}
+            onAdd={choose}
           />
-          {!isFull && (
-            <SkirmishSavedDesigns selectedUnits={selectedUnits} onAdd={onAdd} />
+          {(!isFull || replacing) && (
+            <SkirmishSavedDesigns
+              selectedUnits={selectedUnits}
+              onAdd={choose}
+            />
           )}
         </div>
       </div>

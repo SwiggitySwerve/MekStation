@@ -91,6 +91,11 @@ export interface DeploymentZonePreviewProps {
   beside?: React.ReactNode;
   /** Where the key is under the map, it opens with a button. */
   foldKey?: boolean;
+  /**
+   * The sandbox's: the reader is the player, and the size is chosen beside
+   * the map, so its line says the levels alone.
+   */
+  sandbox?: boolean;
 }
 
 // =============================================================================
@@ -109,8 +114,10 @@ const hexesOf = (side: GameSide, starts: ReturnType<StartsOnMap>) =>
 function startNames(
   exact: boolean,
   compass: boolean,
+  sandbox: boolean,
 ): Record<'player' | 'opponent', string> {
   const word = exact ? 'Start' : 'Start Row';
+  if (sandbox) return { player: `Your ${word}`, opponent: `Enemy ${word}` };
   return compass
     ? { player: `South ${word}`, opponent: `North ${word}` }
     : { player: `Player ${word}`, opponent: `Opponent ${word}` };
@@ -217,6 +224,7 @@ export function DeploymentZonePreview({
   serverStarts,
   beside,
   foldKey = false,
+  sandbox = false,
 }: DeploymentZonePreviewProps): React.ReactElement {
   const [keyOpen, setKeyOpen] = useState(false);
   const folded = foldKey && !keyOpen;
@@ -246,7 +254,7 @@ export function DeploymentZonePreview({
   );
   const picture = useMemo(() => pictureOf(grid), [grid]);
   const zones = useMemo(() => {
-    const names = startNames(!!startsOn, serverStarts === 'compass');
+    const names = startNames(!!startsOn, serverStarts === 'compass', sandbox);
     const starts = startsOn?.(grid, mission);
     if (!starts && serverStarts === 'none') return undefined;
     const hexesFor = (side: GameSide) => {
@@ -268,7 +276,7 @@ export function DeploymentZonePreview({
       player: { hexes: hexesFor(GameSide.Player), name: names.player },
       opponent: { hexes: hexesFor(GameSide.Opponent), name: names.opponent },
     };
-  }, [startsOn, grid, mission, serverStarts, hiddenRow]);
+  }, [startsOn, grid, mission, serverStarts, hiddenRow, sandbox]);
   const zoneColors = useZoneColors();
   const [showLevels, setShowLevels] = useState(false);
   const [pointed, setPointed] = useState<{
@@ -424,9 +432,15 @@ export function DeploymentZonePreview({
                 </p>
               ) : (
                 <span className="text-text-theme-muted" data-testid="map-size">
-                  {/* A phone has one row for this line and the buttons. */}
-                  <span className="hidden @md:inline">{`Radius ${radius} ·`}</span>{' '}
-                  {`${plural(picture.hexes.length, 'Hex', 'Hexes')} · ${levelRange(picture.levels)}`}
+                  {sandbox ? (
+                    levelRange(picture.levels)
+                  ) : (
+                    <>
+                      {/* A phone has one row for this line and the buttons. */}
+                      <span className="hidden @md:inline">{`Radius ${radius} ·`}</span>{' '}
+                      {`${plural(picture.hexes.length, 'Hex', 'Hexes')} · ${levelRange(picture.levels)}`}
+                    </>
+                  )}
                 </span>
               )}
             </div>

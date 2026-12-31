@@ -12,7 +12,10 @@ import { TerrainPreset } from '@/types/encounter';
 import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
 import { siteRefusal } from '@/utils/gameplay/battlefield/recipe';
 import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
-import { sandboxDraftSchema } from '@/utils/gameplay/sandboxSetup';
+import {
+  hasBothSides,
+  sandboxDraftSchema,
+} from '@/utils/gameplay/sandboxSetup';
 import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
 
 export const SANDBOX_ROUTE = '/gameplay/sandbox';
@@ -92,7 +95,7 @@ export function readSandboxDraft(): ISandboxSetup | null {
 /** The setup a battle is made of; null when none is kept or a side is empty. */
 export function readSandboxSetup(): ISandboxSetup | null {
   const draft = readSandboxDraft();
-  return draft?.player.length && draft.opponent.length ? draft : null;
+  return draft && hasBothSides(draft) ? draft : null;
 }
 
 /** Keeps the setup in the tab, and in the browser if it takes it. */

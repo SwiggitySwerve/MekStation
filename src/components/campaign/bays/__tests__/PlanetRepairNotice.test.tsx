@@ -50,7 +50,7 @@ beforeAll(loadStarMap);
 it('says what the planet costs', () => {
   render(<PlanetRepairNotice campaign={company('colmar')} units={units} />);
   expect(line()).toHaveTextContent(
-    'High Gravity on Colmar: each repair hour takes 1.5 hours, and maintenance needs 2 more.',
+    'Repairs on Colmar take 1.5 times as long: high gravity. Maintenance rolls need 2 higher.',
   );
 });
 
@@ -66,7 +66,7 @@ it('leaves maintenance out while nobody checks it', () => {
     />,
   );
   expect(line()).toHaveTextContent(
-    /^High Gravity on Colmar: each repair hour takes 1.5 hours\.$/,
+    /^Repairs on Colmar take 1.5 times as long: high gravity\.$/,
   );
 });
 
@@ -83,9 +83,17 @@ it('says which units each line is for when their places differ', () => {
   Object.assign(mockSites, { atlas: 1, locust: 0 });
   render(<PlanetRepairNotice campaign={company('trelleborg')} units={units} />);
   expect(line()).toHaveTextContent(
-    'High Gravity, Tainted or Toxic Atmosphere, Trace or Very High Pressure Atmosphere, and Extreme Temperature on Trelleborg, for Atlas: each repair hour takes 2.25 hours, and maintenance needs 6 more.',
+    'Repairs for Atlas on Trelleborg take 2.25 times as long: high gravity, toxic air, very high pressure and extreme cold. Maintenance rolls need 6 higher.',
   );
   expect(line()).toHaveTextContent(
-    'High Gravity on Trelleborg, for Locust: each repair hour takes 1.5 hours, and maintenance needs 2 more.',
+    'Repairs for Locust on Trelleborg take 1.5 times as long: high gravity. Maintenance rolls need 2 higher.',
+  );
+});
+
+it('says it once for every unit in the same place', () => {
+  Object.assign(mockSites, { atlas: 1, locust: 1 });
+  render(<PlanetRepairNotice campaign={company('trelleborg')} units={units} />);
+  expect(line()).toHaveTextContent(
+    /^Repairs on Trelleborg take 2.25 times as long: high gravity, toxic air, very high pressure and extreme cold\. Maintenance rolls need 6 higher\.$/,
   );
 });

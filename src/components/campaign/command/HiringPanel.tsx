@@ -11,13 +11,13 @@ import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Badge, Button, buttonClasses, EmptyState } from '@/components/ui';
 import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
 import { hiringPrice } from '@/lib/campaign/markets/offerLifecycle';
+import { isPersonnelMarketEnabled } from '@/lib/campaign/markets/personnelMarket';
 import { supportSkillText } from '@/lib/campaign/personnel/supportSkills';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import {
   CampaignPersonnelRole,
   getRoleCategory,
 } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
 import { titleWords } from '@/utils/formatting/titleWords';
 
@@ -150,6 +150,10 @@ export interface HiringPanelProps {
   readonly campaignHref?: string;
   /** Nobody applies on a journey, so the empty market says when they will. */
   readonly isTravelling?: boolean;
+  /** Few people live here, so days alone bring few recruits. */
+  readonly isRare?: boolean;
+  /** Nobody lives here, so the empty market leads to the star map. */
+  readonly isUninhabited?: boolean;
 }
 
 /**
@@ -164,17 +168,16 @@ export function HiringPanel({
   blockedReason,
   campaignHref,
   isTravelling,
+  isRare,
+  isUninhabited,
 }: HiringPanelProps): React.ReactElement {
-  const options = useStore(
-    useCampaignStore(),
-    (state) => state.campaign?.options,
-  );
+  const campaign = useStore(useCampaignStore(), (state) => state.campaign);
+  const options = campaign?.options;
 
-  const style = options?.personnelMarketStyle ?? PersonnelMarketStyle.DISABLED;
   if (
     candidates.length === 0 &&
     campaignHref &&
-    style === PersonnelMarketStyle.DISABLED
+    !(campaign && isPersonnelMarketEnabled(campaign))
   ) {
     return (
       <EmptyState
@@ -204,11 +207,15 @@ export function HiringPanel({
           <>
             {isTravelling
               ? 'New recruits arrive once the company lands.'
-              : 'New recruits arrive as days pass.'}
+              : isRare
+                ? isUninhabited
+                  ? 'Travel to a bigger world to find more.'
+                  : 'New recruits are rare here.'
+                : 'New recruits arrive as days pass.'}
             <HostOnly>
               {isTravelling
                 ? ' Advance the campaign to get there.'
-                : ' Advance the campaign to find them.'}
+                : !isUninhabited && ' Advance the campaign to find them.'}
             </HostOnly>
           </>
         }
@@ -217,10 +224,10 @@ export function HiringPanel({
             <HostOnly>
               <Link
                 prefetch={false}
-                href={campaignHref}
+                href={isUninhabited ? `${campaignHref}/starmap` : campaignHref}
                 className={buttonClasses('primary')}
               >
-                Go to the Dashboard
+                {isUninhabited ? 'Go to the Starmap' : 'Go to the Dashboard'}
               </Link>
             </HostOnly>
           )

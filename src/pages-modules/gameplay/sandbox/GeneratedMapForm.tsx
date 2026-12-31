@@ -35,7 +35,6 @@ import {
 } from '@/utils/gameplay/battlefield/trialSites';
 
 const SIZES: readonly { radius: BattlefieldRadius; label: string }[] = [
-  // The line over the map says the radius.
   { radius: 8, label: 'Small' },
   { radius: 12, label: 'Medium' },
   { radius: 17, label: 'Large' },
@@ -290,7 +289,7 @@ export function GeneratedMapForm({
             }}
             options={SIZES.map(({ radius, label }) => ({
               value: String(radius),
-              label,
+              label: `${label}, Radius ${radius}`,
             }))}
           />
         </div>

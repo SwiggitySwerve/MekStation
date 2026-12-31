@@ -108,3 +108,14 @@ export function filterCatalog({
     total: matches.length,
   };
 }
+
+/** The Battle Value of a side; undefined while it is empty or one is unknown. */
+export function sideBattleValue(
+  units: readonly ISkirmishUnitSelection[],
+  known: Readonly<Record<string, number>> = {},
+): number | undefined {
+  const values = units.map((unit) => unit.bv || (known[unit.unitId] ?? 0));
+  return values.length && values.every(Boolean)
+    ? values.reduce((sum, value) => sum + value, 0)
+    : undefined;
+}

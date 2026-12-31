@@ -194,6 +194,7 @@ export function GeneratedMapPanel({
         board={board}
         beside={beside}
         foldKey
+        sandbox
       />
     </div>
   );

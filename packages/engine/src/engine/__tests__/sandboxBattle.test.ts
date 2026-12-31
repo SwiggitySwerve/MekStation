@@ -16,7 +16,10 @@ import {
   generateBattlefield,
 } from '@/utils/gameplay/battlefield/generate';
 import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
-import { sandboxSetupSchema } from '@/utils/gameplay/sandboxSetup';
+import {
+  hasBothSides,
+  sandboxSetupSchema,
+} from '@/utils/gameplay/sandboxSetup';
 import {
   createEncounterGrid,
   createGridFromHexTerrain,
@@ -27,6 +30,7 @@ import type { InteractiveSession } from '../GameEngine';
 import { adaptUnit } from '../adapters/CompendiumAdapter';
 import { persistNewInteractiveSessionEvents } from '../InteractiveSession.sessionEvents';
 import { createSandboxBattle } from '../sandboxBattle';
+import { putBack } from '../sandboxResets';
 import { runSpectatorTurn } from '../spectatorTurn';
 
 const mockCatalogFault = new Error('The unit catalog could not be read');
@@ -257,6 +261,15 @@ it('saves nothing', async () => {
   const before = battle.getSession().events.length;
   battle.advancePhase();
   expect(battle.getSession().events.length).toBeGreaterThan(before);
+  // Nor does a reset's correction leave the battle's own log.
+  const moved = battle.getSession().events.length;
+  battle.applyGmCorrection({
+    family: 'heat',
+    unitId: 'player-0-atlas-as7-d',
+    heat: 9,
+  });
+  putBack(battle, { damage: true, heat: true, ammo: true });
+  expect(battle.getSession().events.length).toBe(moved + 2);
   expect(persistNewInteractiveSessionEvents).not.toHaveBeenCalled();
 });
 
@@ -346,4 +359,19 @@ it('accepts only a whole, known setup', () => {
   expect(parses({ ...setup, player: [{ ...atlas, extra: 1 }] })).toBe(false);
   expect(parses({ ...setup, extra: 1 })).toBe(false);
   expect(parses({ ...setup, map: { ...preset, extra: 1 } })).toBe(false);
+});
+
+it('says whether both sides of a setup have a unit', () => {
+  expect(hasBothSides(setup)).toBe(true);
+  expect(hasBothSides({ ...setup, player: [] })).toBe(false);
+  expect(hasBothSides({ ...setup, opponent: [] })).toBe(false);
+  expect(sandboxSetupSchema.safeParse({ ...setup, player: [] }).success).toBe(
+    false,
+  );
+});
+
+it('makes no battle of a setup with an empty side', async () => {
+  await expect(createSandboxBattle({ ...setup, opponent: [] })).rejects.toThrow(
+    'Choose at least one unit for each side.',
+  );
 });

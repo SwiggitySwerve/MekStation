@@ -25,4 +25,18 @@ export interface ISandboxSetup {
   readonly map: SandboxMap;
   /** Dice of the battle. */
   readonly seed: number;
+  /** Absent: nothing happens by itself. */
+  readonly resets?: ISandboxResets;
+}
+
+/** What a sandbox battle does by itself. */
+export interface ISandboxResets {
+  /** What happens when a unit is destroyed or its pilot ejects. */
+  readonly unitLost: 'nothing' | 'restart';
+  /** Put back for every unit on the field at the start of each turn. */
+  readonly eachTurn: {
+    readonly damage: boolean;
+    readonly heat: boolean;
+    readonly ammo: boolean;
+  };
 }
