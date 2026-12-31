@@ -818,8 +818,13 @@ export class CampaignHostRegistry {
     const { settleSessionMissions, hasWaitingMission } =
       await import('./coopBattleSettlement');
     await settleSessionMissions(this.matches(), matchId);
-    // A rebuild can itself need the host's lock for settlement.
-    await this.inFlight.get(matchId)?.catch(() => null);
+    // A rebuild may need the host's lock for settlement. Once none is
+    // pending, reserve the close without yielding to a fresh reconnect.
+    let rebuilding = this.inFlight.get(matchId);
+    while (rebuilding) {
+      await rebuilding.catch(() => null);
+      rebuilding = this.inFlight.get(matchId);
+    }
     const close = async (): Promise<EndCampaignSessionResult> => {
       if (await this.hasActiveBattle(matchId)) return 'battle-in-progress';
       if (hasWaitingMission(this.matches(), matchId))

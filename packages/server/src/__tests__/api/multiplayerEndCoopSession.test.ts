@@ -189,6 +189,41 @@ describe('DELETE /api/multiplayer/matches/:id on a co-op campaign session', () =
     expect(getCampaignHostRegistry().get(second)).not.toBeNull();
   });
 
+  it('leaves no live host when a reconnect arrives just as settlement finishes', async () => {
+    const campaignId = await savedCampaign();
+    const old = await hostSession(campaignId);
+    _resetCampaignHostRegistry();
+    const registry = getCampaignHostRegistry();
+    const store = getDefaultMatchStore();
+    const waiting = gate();
+    const finished =
+      Promise.withResolvers<Awaited<ReturnType<typeof store.listMatches>>>();
+    const spy = jest.spyOn(store, 'listMatches').mockImplementationOnce(() => {
+      waiting.open();
+      return finished.promise;
+    });
+    try {
+      const ending = registry.endSession(old);
+      await waiting.opened;
+      expect(spy).toHaveBeenCalledWith({ status: 'completed' });
+      // No finished battles. Let the settlement read return, then let End
+      // check for a rebuild. Reconnect is next, before any further wait.
+      finished.resolve([]);
+      await finished.promise;
+      await Promise.resolve();
+      const joining = registry.getOrCreate(old);
+      expect(await ending).toBe('ended');
+      const joined = await joining;
+      expect(await registry.hasEnded(old)).toBe(true);
+      expect(registry.liveEntryFor(campaignId)).toBeNull();
+      expect(joined?.host.isClosed() ?? true).toBe(true);
+      expect(await registry.getOrCreate(old)).toBeNull();
+      expect(await hostSession(campaignId)).not.toBe(old);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('carries what the first session did into the next one', async () => {
     const campaignId = await savedCampaign();
     const registry = getCampaignHostRegistry();
