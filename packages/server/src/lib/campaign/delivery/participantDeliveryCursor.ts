@@ -166,10 +166,9 @@ export async function recordParticipantAcknowledgement(
 
   let viewer: IAuthorizedViewer;
   try {
-    viewer = await deps.viewerResolver.resolve(
-      request.principal,
-      grant.campaignId,
-    );
+    viewer = await deps.viewerResolver
+      .forGrant(grant.grantId)
+      .resolve(request.principal, grant.campaignId);
   } catch (error) {
     if (
       error instanceof AuthorizedViewerError &&

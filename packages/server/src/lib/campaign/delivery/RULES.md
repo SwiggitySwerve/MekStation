@@ -3,6 +3,8 @@
 - Each socket joins with its own applied cursor. An empty device starts at the first visible item, even when another device has acknowledged more.
 - Keep one outstanding page per grant on each socket. A validated acknowledgement retires only the prefix this socket reported. Advance the private journal position only after the full page is acknowledged.
 - Coalesce live wakes until acknowledgement or retry. Retry after one second and double the delay up to 30 seconds. Reset it on progress. A retry runs the scoped projector again and checks access before sending.
+- Grants of one player that show different events are numbered apart, because one numbering would leave gaps on each device. Grants with equal scopes, and players with one view, share the numbering of the campaign's grant set. Numbering an earlier version shared between views stays with the one view it still fits (`sharedGrantNumbering.ts`).
+- Bind the resolver to the grant (`depsForGrant`) before you project or acknowledge. A lookup that names no grant fails for a player with several views.
 - After every journal read and before sending its page, check the grant and the delivery epoch again. A page numbered in a replaced epoch is dropped.
 - A caught-up session reads nothing, so check its grant every 15 seconds and close the socket once the grant has expired or been revoked.
 - A replacement join, disconnect, revocation or stale epoch stops the subscription and timer. A stale epoch sends only its new baseline.

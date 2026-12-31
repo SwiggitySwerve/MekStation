@@ -9,6 +9,7 @@ import { mintVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/Au
 import { createCampaignGrantChannelDepsFromSqlite } from '@/lib/multiplayer/server/campaignGrantChannelDeps';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
+import { depsForGrant } from '../buildScopedCampaignSnapshot';
 import { recordParticipantAcknowledgement } from '../participantDeliveryCursor';
 import { projectCampaignStreamForGrant } from '../projectCampaignStreamForGrant';
 
@@ -43,11 +44,10 @@ export async function applyGrantItems(
     clock: () => nowIso,
   });
   const principal = mintVerifiedPrincipal(grant.participantId);
-  const page = await projectCampaignStreamForGrant(projectDeps, {
-    principal,
-    grantId: grant.grantId,
-    cursor: null,
-  });
+  const page = await projectCampaignStreamForGrant(
+    depsForGrant(projectDeps, grant.grantId),
+    { principal, grantId: grant.grantId, cursor: null },
+  );
   assert.ok(page.kind === 'page');
   const last = page.items[(applied ?? page.items.length) - 1];
   assert.ok(last);

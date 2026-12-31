@@ -336,16 +336,16 @@ describe('scoped grant retries', () => {
 
   it('does not retire the replacement join when an earlier ACK finishes validation', async () => {
     const socket = await joined();
-    const resolve = harness.resolver.resolve.bind(harness.resolver);
+    const lookup = harness.membership.lookupMembership.bind(harness.membership);
     let release!: () => void;
     const gate = new Promise<void>((resume) => {
       release = resume;
     });
     jest
-      .spyOn(harness.resolver, 'resolve')
+      .spyOn(harness.membership, 'lookupMembership')
       .mockImplementationOnce(async (...args) => {
         await gate;
-        return resolve(...args);
+        return lookup(...args);
       });
     await ack(socket, 2);
     expect(stored()).toBeNull();
@@ -628,14 +628,14 @@ describe('scoped grant retries', () => {
 
   it('sends no page when its grant is revoked while the epoch is checked again', async () => {
     const socket = await joined();
-    const resolve = harness.resolver.resolve.bind(harness.resolver);
+    const lookup = harness.membership.lookupMembership.bind(harness.membership);
     const spy = jest
-      .spyOn(harness.resolver, 'resolve')
-      .mockImplementationOnce(resolve)
+      .spyOn(harness.membership, 'lookupMembership')
+      .mockImplementationOnce(lookup)
       .mockImplementationOnce(async (...args) => {
-        const viewer = await resolve(...args);
+        const member = await lookup(...args);
         harness.grantStore.revokeGrant(grantId, REVOKED_AT);
-        return viewer;
+        return member;
       });
     await tick(1000);
     expect(spy).toHaveBeenCalledTimes(2);

@@ -32,6 +32,7 @@ import type { IProjectCampaignStreamDeps } from './projectCampaignStreamForGrant
 
 import {
   buildScopedCampaignSnapshot,
+  depsForGrant,
   serveScopedCampaignSnapshot,
 } from './buildScopedCampaignSnapshot';
 import { isCampaignGrantActive } from './CampaignGrantMembershipSource';
@@ -99,7 +100,10 @@ export async function startCampaignGrantChannelSession(
   deps: ICampaignGrantChannelSessionDeps,
   joinCursor: IDeliveryCursor | null,
 ): Promise<void> {
-  const session = new CampaignGrantChannelSession(deps, joinCursor);
+  const session = new CampaignGrantChannelSession(
+    { ...deps, projectDeps: depsForGrant(deps.projectDeps, deps.grantId) },
+    joinCursor,
+  );
   await session.start();
 }
 
