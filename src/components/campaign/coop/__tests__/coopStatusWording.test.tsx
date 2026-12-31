@@ -97,12 +97,10 @@ describe('the host’s co-op panel', () => {
     },
   );
 
-  it('says first what to do with a proposal while there is none', () => {
+  it('says in one line that no proposal waits', () => {
     showHost();
     const empty = screen.getByTestId('host-gm-review-empty');
-    expect(empty).toHaveTextContent(
-      /^No proposals to review\. When a guest sends one, approve or veto it here\.$/,
-    );
+    expect(empty).toHaveTextContent(/^No proposals to approve or veto\.$/);
     expect(
       empty.compareDocumentPosition(screen.getByTestId('gm-lifecycle-state')) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -123,10 +121,10 @@ describe('the host’s co-op panel', () => {
     },
   );
 
-  it('says once, in plain words, that the host sees more', () => {
+  it('says that the host sees more where it lists who sees what, and nowhere else', () => {
     showHost();
     const panel = screen.getByRole('region', { name: 'Guest Proposals' });
-    expect(panel).toHaveTextContent(/As host, you also see private details\./);
+    expect(panel).not.toHaveTextContent(/private/i);
     expect(panel).not.toHaveTextContent(
       /Host GM authority|GM-private|You resolve orders|You change this campaign/,
     );
@@ -141,6 +139,11 @@ describe('the host’s co-op panel', () => {
       /^Who Can See Recent Changes$/,
     );
     expect(within(audit).getByText('GM Only')).toBeInTheDocument();
+    expect(
+      within(audit).getByTestId('host-command-authority-private'),
+    ).toHaveTextContent(
+      /^Only the host sees this list, private changes included\.$/,
+    );
     expect(screen.getAllByRole('region')).toEqual([panel]);
   });
 

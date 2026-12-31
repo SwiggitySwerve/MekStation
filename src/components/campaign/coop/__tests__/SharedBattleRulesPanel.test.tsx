@@ -23,6 +23,8 @@ const SESSION_ID = 'match/7';
 const ROUTE = '/api/campaigns/campaign%207/battle-rules?sessionId=match%2F7';
 const OFFER_ID = '6f1c7a52-6a4e-4d43-9b7a-3c1f0e2d9a11';
 const OTHER_OFFER_ID = '0b9d8a5e-2f7c-4c1d-8e64-5a7b9c3d1e22';
+const SCOPE =
+  'Changes the host saves apply to new battles only. Battles in progress and replays keep their original rules.';
 const V1 = {
   baseId: 'mekstation',
   baseVersion: 1,
@@ -160,11 +162,10 @@ describe('SharedBattleRulesPanelConnected', () => {
         'You and 2 other members have not reviewed these rules yet.',
       ),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'Changes the host saves apply to new battles only. Battles in progress and replays keep their original rules.',
-      ),
-    ).toBeInTheDocument();
+    // Which battles a change reaches belongs to the rules once they are read.
+    expect(screen.queryByText(SCOPE)).toBeNull();
+    await userEvent.click(button('Show All Rules'));
+    expect(screen.getByText(SCOPE)).toBeVisible();
     expect(
       screen.queryByRole('button', { name: 'Edit Battle Rules' }),
     ).not.toBeInTheDocument();
@@ -229,12 +230,58 @@ describe('SharedBattleRulesPanelConnected', () => {
     },
   );
 
-  it('keeps refreshing a named icon on the dashboard, so the review is the button with words', async () => {
+  it('says Refresh in words on the dashboard and names what it refreshes', async () => {
     installServer(ok(view()));
     mount();
     await settle();
-    expect(button('Refresh Rules')).toHaveAttribute('title', 'Refresh Rules');
-    expect(button('Refresh Rules').textContent).toBe('');
+    expect(button('Refresh Rules')).toHaveTextContent(/^Refresh$/);
+  });
+
+  it('gives a guest the review as the host has it: what is missing, then the button', async () => {
+    installServer(ok(view()));
+    mount();
+    await settle();
+    const review = button('I Have Reviewed These Rules');
+    expect(review.previousElementSibling).toHaveTextContent(
+      /^You and 2 other members have not reviewed these rules yet\.$/,
+    );
+    expect(review).toHaveClass('max-sm:w-full');
+  });
+
+  it('tells the host which battles a change reaches while the change is made', async () => {
+    installServer(ok(view({ editHead: GM_HEAD })));
+    mount();
+    await settle();
+    await userEvent.click(button('Show All Rules'));
+    expect(screen.queryByText(SCOPE)).toBeNull();
+    await userEvent.click(button('Edit Battle Rules'));
+    expect(screen.getByText(SCOPE)).toBeVisible();
+    await userEvent.click(button('Cancel Rule Changes'));
+    expect(screen.queryByText(SCOPE)).toBeNull();
+  });
+
+  it('never folds an open draft, also when the review was given in another window', async () => {
+    installServer(
+      ok(view({ editHead: GM_HEAD })),
+      ok(view({ editHead: GM_HEAD, reviewed: true, awaitingCount: 0 })),
+    );
+    const { rerenderWith } = mount();
+    await settle();
+    await userEvent.click(button('Edit Battle Rules'));
+    await userEvent.click(screen.getByRole('radio', { name: 'Stack' }));
+    rerenderWith(1);
+    await settle();
+    const rules = screen
+      .getByTestId('shared-battle-rules')
+      .querySelector('details')!;
+    expect(rules).toHaveAttribute('open');
+    // No line to close it with either.
+    expect(rules).toHaveClass('[&>summary]:hidden');
+    expect(screen.getByRole('radio', { name: 'Stack' })).toBeChecked();
+
+    await userEvent.click(button('Cancel Rule Changes'));
+    expect(rules).toHaveAttribute('open');
+    expect(rules).not.toHaveClass('[&>summary]:hidden');
   });
 
   it.each([
@@ -410,9 +457,12 @@ describe('SharedBattleRulesPanelConnected', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Stack' }));
     await userEvent.click(summary);
     expect(rules).not.toHaveAttribute('open');
+    expect(summary).toHaveTextContent('Unsaved Rule Changes');
     await userEvent.click(summary);
     expect(screen.getByRole('radio', { name: 'Stack' })).toBeChecked();
     expect(button('Review Rule Changes')).toBeEnabled();
+    await userEvent.click(button('Cancel Rule Changes'));
+    expect(summary).not.toHaveTextContent('Unsaved Rule Changes');
   });
 
   it('notices an automatic MekStation v1 pin for an equivalent campaign', async () => {

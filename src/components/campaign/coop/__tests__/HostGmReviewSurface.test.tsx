@@ -74,9 +74,6 @@ describe('HostGmReviewSurface — pending list', () => {
       />,
     );
 
-    expect(
-      screen.getByTestId('host-command-authority-private'),
-    ).toHaveTextContent('As host, you also see private details.');
     // A player the session has no name for reads as words, not as an id.
     expect(screen.getByTestId('pending-proposal-p1')).toHaveTextContent(
       'Guest',
@@ -84,6 +81,26 @@ describe('HostGmReviewSurface — pending list', () => {
     expect(screen.getByTestId('pending-proposal-p1')).not.toHaveTextContent(
       'guest-pl',
     );
+  });
+
+  it('keeps what is for the host only from a view without that right', () => {
+    const projection = buildCoopCampaignAuthorityProjection({
+      routeId: 'dashboard',
+      pendingProposalCount: 0,
+    });
+    const surface = (canViewPrivateGmMetadata: boolean) => (
+      <HostGmReviewSurface
+        pending={[]}
+        onDecide={() => {}}
+        authorityProjection={{ ...projection, canViewPrivateGmMetadata }}
+      >
+        <p>GM Only</p>
+      </HostGmReviewSurface>
+    );
+    const { rerender } = render(surface(true));
+    expect(screen.getByText('GM Only')).toBeInTheDocument();
+    rerender(surface(false));
+    expect(screen.queryByText('GM Only')).toBeNull();
   });
 
   it('lists pending proposals with balance and effect context', () => {

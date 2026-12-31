@@ -116,6 +116,12 @@ export function GmScopeAuditList(
       frame="line"
       className="mt-3"
     >
+      <p
+        data-testid="host-command-authority-private"
+        className="text-text-theme-secondary mb-2 text-sm"
+      >
+        Only the host sees this list, private changes included.
+      </p>
       <ul className="space-y-1">
         {rows.map((event) => auditRow(event, playerName))}
       </ul>

@@ -4,7 +4,7 @@
  * GM. Only the GM, who alone receives an edit head, gets editing controls,
  * and a draft stays in this browser until the GM saves it.
  */
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useState, type ReactElement } from 'react';
 
 import type { SharedRulesView } from '@/types/campaign/SharedBattleRules';
 import type { SetHouseRules } from '@/types/campaign/SoloCampaign';
@@ -15,7 +15,7 @@ import {
   STALE_RULES_NOTICE,
 } from '@/components/gameplay/campaignRules/CampaignRulesChoice';
 import { formatChangeCount } from '@/components/gameplay/campaignRules/ruleDisplay';
-import { Button, IconButton, LoadingState, Notice } from '@/components/ui';
+import { AppIcon, Button, LoadingState, Notice } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import {
   reviewHouseRules,
@@ -88,11 +88,13 @@ export function SharedBattleRulesPanel({
   const error =
     actionError || loadError || (view && !review && UNREADABLE_RULES);
   const phase = rulesPhase(view, error);
+  const [drafting, setDrafting] = useState(false);
   const [held, setHeld] = useState(INITIAL_RULES_FOLD);
   const fold = nextRulesFold(held, {
     kind: 'read',
     phase,
     offerId: view?.offerId ?? null,
+    drafting,
   });
   if (fold !== held) setHeld(fold);
   const onOpenChange = (open: boolean): void =>
@@ -114,6 +116,7 @@ export function SharedBattleRulesPanel({
           busy={busy}
           onSave={onSave}
           onAcknowledge={onAcknowledge}
+          onDraftChange={setDrafting}
           summarized={!!settled}
         />
       ) : (
@@ -139,6 +142,9 @@ export function SharedBattleRulesPanel({
                   Battle Rules · {formatChangeCount(settled.changes.length)}
                 </span>
                 {settledText}
+                {drafting && (
+                  <span className="text-accent">Unsaved Rule Changes</span>
+                )}
               </span>
             ) : (
               'Campaign Battle Rules'
@@ -162,18 +168,21 @@ export function SharedBattleRulesPanel({
       data-testid="shared-battle-rules"
       className="mb-6"
       actions={
-        // The icon ends on the text edge, and its touch area adds no height.
-        <IconButton
-          icon="refresh"
-          label="Refresh Rules"
-          className="-my-2 -mr-3 md:pointer-fine:-mr-2"
+        // The word ends on the text edge, and its touch area adds no height.
+        <Button
+          variant="ghost"
+          aria-label="Refresh Rules"
+          leftIcon={<AppIcon name="refresh" size="inline" />}
+          className="-my-2 -mr-3"
           onClick={onRefresh}
-        />
+        >
+          Refresh
+        </Button>
       }
     >
-      {/* Without the line there is nothing to close while a review is due. */}
+      {/* Without the line nothing can be closed over a due review or a draft. */}
       <Disclosure
-        className={`[&>div]:px-0 [&>div]:pb-0 [&>summary]:px-0 ${settled ? '' : '[&>div]:pt-0 [&>summary]:hidden'}`}
+        className={`[&>div]:px-0 [&>div]:pb-0 [&>summary]:px-0 ${settled && !drafting ? '' : '[&>div]:pt-0 [&>summary]:hidden'}`}
         open={fold.open}
         onOpenChange={onOpenChange}
         title={
@@ -200,6 +209,7 @@ function SharedRules({
   busy,
   onSave,
   onAcknowledge,
+  onDraftChange,
 }: {
   readonly view: SharedRulesView;
   readonly review: IHouseRuleReview;
@@ -207,10 +217,12 @@ function SharedRules({
   readonly busy: boolean;
   readonly onSave: (command: SetHouseRules) => Promise<boolean>;
   readonly onAcknowledge: () => Promise<boolean>;
+  readonly onDraftChange: (drafting: boolean) => void;
 }): ReactElement {
   const acknowledge = !view.reviewed && view.offerId && (
     <Button
       variant="secondary"
+      className="max-sm:w-full"
       disabled={busy}
       onClick={() => void onAcknowledge()}
     >
@@ -233,37 +245,36 @@ function SharedRules({
       waitingNotice="Waiting for the host to confirm the battle rules before the next battle launches."
       reviewStatus={
         !summarized && (
-          <ReviewStatus view={view}>
+          <>
+            <ReviewStatus view={view} />
             {!view.editHead && acknowledge}
-          </ReviewStatus>
+          </>
         )
       }
       savedAction={acknowledge}
       staleNotice={STALE_RULES_NOTICE}
+      onDraftChange={onDraftChange}
       pageRow
     />
   );
 }
 
-/** Whose review is missing, with the viewer's own review button if given. */
+/** Whose review is missing; the viewer's own is a request, so it stands out. */
 function ReviewStatus({
   view,
-  children,
 }: {
   readonly view: SharedRulesView;
-  readonly children: ReactNode;
 }): ReactElement {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-      {view.reviewed && view.awaitingCount > 0 && (
-        <p className="text-text-theme-primary font-normal">{REVIEWED}</p>
-      )}
-      <p className="text-text-theme-secondary">
+    <p
+      className={`text-sm ${view.reviewed ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
+    >
+      {view.reviewed && view.awaitingCount > 0 && <span>{REVIEWED} </span>}
+      <span>
         {view.reviewed
           ? awaitingText(view.awaitingCount)
           : missingReviewText(view.awaitingCount)}
-      </p>
-      {children}
-    </div>
+      </span>
+    </p>
   );
 }

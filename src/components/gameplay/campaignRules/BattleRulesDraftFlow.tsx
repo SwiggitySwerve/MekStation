@@ -3,7 +3,13 @@
  * stays private until the owner confirms the exact comparison; a fresh head
  * invalidates that comparison but preserves the draft.
  */
-import { useId, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import type { SetHouseRules, SoloHead } from '@/types/campaign/SoloCampaign';
 import type { HouseRulesDraft } from '@/types/gameplay/HouseRules';
@@ -33,6 +39,10 @@ export interface IBattleRulesDraftFlowProps {
   readonly staleNotice?: string;
   /** Extra controls beside the edit button while no draft is open. */
   readonly idleActions?: ReactNode;
+  /** Above the editor. */
+  readonly draftNote?: ReactNode;
+  /** Told when a draft opens and when it is saved, cancelled or gone. */
+  readonly onDraftChange?: (drafting: boolean) => void;
 }
 
 export function BattleRulesDraftFlow({
@@ -47,10 +57,18 @@ export function BattleRulesDraftFlow({
   savedMessage,
   staleNotice,
   idleActions,
+  draftNote,
+  onDraftChange,
 }: IBattleRulesDraftFlowProps): ReactElement {
   const [draft, setDraft] = useState<HouseRulesDraft>();
   const [review, setReview] = useState<SetHouseRules>();
   const [message, setMessage] = useState('');
+  const drafting = draft !== undefined;
+  useEffect(() => {
+    if (!drafting) return undefined;
+    onDraftChange?.(true);
+    return () => onDraftChange?.(false);
+  }, [drafting, onDraftChange]);
   const proposed = draft && reviewDraft(draft);
   const changes = proposed?.ok
     ? ruleKeys.filter(
@@ -95,6 +113,7 @@ export function BattleRulesDraftFlow({
         )
       ) : (
         <>
+          {draftNote}
           <BattleRulesEditor value={draft} onChange={edit} disabled={busy} />
           {confirm && proposed?.ok && (
             <CampaignPanel level={3} title={changesTitle} className="text-sm">

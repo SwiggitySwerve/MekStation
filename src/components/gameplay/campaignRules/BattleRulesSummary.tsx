@@ -50,6 +50,8 @@ export interface IBattleRulesSummaryProps {
     onClick: () => void;
   }) => ReactElement;
   readonly heading?: 'h2' | 'h3';
+  /** Above the full list while it is shown. */
+  readonly expandedNote?: ReactNode;
   /** What belongs to these rules: their scope and how to change them. */
   readonly children?: ReactNode;
 }
@@ -62,6 +64,7 @@ export function BattleRulesSummary({
   compactDetail = 'version',
   renderPageToggle: pageToggle,
   heading = 'h3',
+  expandedNote,
   children,
 }: IBattleRulesSummaryProps): ReactElement {
   const parsed =
@@ -123,6 +126,7 @@ export function BattleRulesSummary({
           record={record}
           inlineHeading={compactTitle && headingContent}
           expandedVersion={showChanges && version}
+          expandedNote={expandedNote}
           renderPageToggle={renderPageToggle}
           pageHeading={
             renderPageToggle && (
@@ -143,6 +147,7 @@ export function BattleRulesSummary({
 function RecordedRules({
   inlineHeading,
   expandedVersion,
+  expandedNote,
   pageHeading,
   renderPageToggle,
   record,
@@ -151,6 +156,7 @@ function RecordedRules({
 }: {
   readonly inlineHeading?: ReactNode;
   readonly expandedVersion?: ReactNode;
+  readonly expandedNote?: ReactNode;
   readonly pageHeading?: ReactNode;
   readonly renderPageToggle?: IBattleRulesSummaryProps['renderPageToggle'];
   readonly record: RecordedHouseRules;
@@ -228,6 +234,7 @@ function RecordedRules({
         </>
       )}
       {!inlineHeading && !pageHeading && toggle}
+      {expanded && expandedNote}
       <ul
         id={panelId}
         hidden={!expanded}

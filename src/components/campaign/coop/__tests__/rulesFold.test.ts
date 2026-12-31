@@ -11,8 +11,11 @@ const fold = (
   open: boolean,
   offerId: string | null = 'a',
 ): IRulesFold => ({ phase, open, offerId });
-const read = (phase: RulesPhase, offerId: string | null = 'a') =>
-  ({ kind: 'read', phase, offerId }) as const;
+const read = (
+  phase: RulesPhase,
+  offerId: string | null = 'a',
+  drafting = false,
+) => ({ kind: 'read', phase, offerId, drafting }) as const;
 
 describe('nextRulesFold', () => {
   it.each<[string, IRulesFold, ReturnType<typeof read>, boolean]>([
@@ -30,6 +33,19 @@ describe('nextRulesFold', () => {
     ['a failure while folded', fold('settled', false), read('error'), true],
     // An editor may be open in there.
     ['recovered', fold('error', true), read('settled'), true],
+    // Only an answer to the offer in view folds it.
+    [
+      'answered while a draft is open',
+      fold('review', true),
+      read('settled', 'a', true),
+      true,
+    ],
+    [
+      'an offer saved in place of the one in view',
+      fold('review', true),
+      read('settled', 'b'),
+      true,
+    ],
     ['recovered, closed', fold('error', false), read('settled'), false],
     [
       'new reviewed rules, open',

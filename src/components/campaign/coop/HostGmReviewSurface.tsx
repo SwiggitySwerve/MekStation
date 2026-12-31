@@ -45,6 +45,7 @@ export interface HostGmReviewSurfaceProps {
    * `CampaignGmArbiter.decide(proposalId, decision)`.
    */
   readonly onDecide: (proposalId: string, decision: GmDecision) => void;
+  /** Without the right to private details, `children` stays out. */
   readonly authorityProjection?: ICommandAuthorityProjection;
   /** Names of the session's players, by player id. */
   readonly playerNames?: ReadonlyMap<string, string>;
@@ -216,23 +217,16 @@ export function HostGmReviewSurface({
       tabIndex={-1}
     >
       <CampaignPanel title="Guest Proposals" level={3}>
-        <div className="text-text-theme-secondary flex flex-wrap gap-x-2 gap-y-1 text-sm">
-          {pending.length === 0 && (
-            <p
-              data-testid="host-gm-review-empty"
-              className="text-text-theme-primary"
-            >
-              {live
-                ? 'No proposals to review. When a guest sends one, approve or veto it here.'
-                : 'No proposals in this window.'}
-            </p>
-          )}
-          {authorityProjection?.canViewPrivateGmMetadata && (
-            <p data-testid="host-command-authority-private">
-              As host, you also see private details.
-            </p>
-          )}
-        </div>
+        {pending.length === 0 && (
+          <p
+            data-testid="host-gm-review-empty"
+            className="text-text-theme-primary text-sm"
+          >
+            {live
+              ? 'No proposals to approve or veto.'
+              : 'No proposals in this window.'}
+          </p>
+        )}
 
         {/*
         What the host just did. Separate from the posture
@@ -381,7 +375,7 @@ export function HostGmReviewSurface({
           />
         )}
 
-        {children}
+        {authorityProjection?.canViewPrivateGmMetadata !== false && children}
       </CampaignPanel>
     </div>
   );

@@ -74,8 +74,13 @@ export interface ICampaignRulesChoiceProps {
   readonly savedAction?: ReactNode;
   /** Saved rules only; a pending choice always reports a moved head. */
   readonly staleNotice?: string;
-  /** The rules' title, value and toggle in one row, for a campaign page. */
+  /**
+   * The rules' title, value and toggle in one row, for a campaign page. The
+   * scope note then waits for whoever edits or, without that right, reads on.
+   */
   readonly pageRow?: boolean;
+  /** Told when a draft opens and when it is saved, cancelled or gone. */
+  readonly onDraftChange?: (drafting: boolean) => void;
 }
 
 export function CampaignRulesChoice({
@@ -90,6 +95,7 @@ export function CampaignRulesChoice({
   savedAction,
   staleNotice,
   pageRow,
+  onDraftChange,
 }: ICampaignRulesChoiceProps): ReactElement {
   const head = useHeldHead(currentHead, migration);
   const [confirming, setConfirming] = useState<SetHouseRules>();
@@ -115,6 +121,7 @@ export function CampaignRulesChoice({
       )}
       <BattleRulesSummary
         rules={rules.recorded}
+        expandedNote={pageRow && !head ? scopeNote : undefined}
         renderPageToggle={
           pageRow
             ? ({ label, icon, ...props }) => (
@@ -136,7 +143,7 @@ export function CampaignRulesChoice({
             : 'Saved Rules for Future Battles'
         }
       >
-        {scopeNote}
+        {!pageRow && scopeNote}
         {pending
           ? !head &&
             waitingNotice && (
@@ -176,6 +183,8 @@ export function CampaignRulesChoice({
                 pending ? CONFIRMED : 'Battle rules saved for future battles.'
               }
               staleNotice={pending ? STALE_RULES_NOTICE : staleNotice}
+              draftNote={pageRow ? scopeNote : undefined}
+              onDraftChange={onDraftChange}
               idleActions={
                 pending ? (
                   <Button
