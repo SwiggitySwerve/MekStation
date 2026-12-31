@@ -17,6 +17,7 @@ import {
 } from '@/types/campaign/CoopSession';
 import { createContract } from '@/types/campaign/Mission';
 
+import { noteAskedFor } from '../campaignVisit';
 import { recordCoopMissionOutcome } from '../coopMissionOutcomes';
 import { settleQueuedBattles } from '../settleQueuedBattles';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
@@ -111,28 +112,34 @@ it('records the battle fought after one that was closed without a result', async
   expect(await record()).toBe('nothing-to-record');
 });
 
-it('opens the saved campaign instead of applying a battle the server recorded', async () => {
-  const campaignId = open(createHostCoopSession('ROOM', SESSION));
-  const matchId = coopMissionMatchId(campaignId, SESSION, MISSION);
-  const loadCampaign = jest.fn(async () => true);
-  const original = useCampaignPersistenceStore.getState().loadCampaign;
-  useCampaignPersistenceStore.setState({ loadCampaign });
-  try {
-    expect(
-      await recordCoopMissionOutcome(
-        campaignId,
-        MISSION,
-        answering(200, { outcome: outcomeOf(matchId), onCampaign: true }),
-      ),
-    ).toBe('recorded');
-  } finally {
-    useCampaignPersistenceStore.setState({ loadCampaign: original });
-  }
-  expect(loadCampaign).toHaveBeenCalledWith(campaignId);
-  const { retryOutcomeApplication, saveCampaign } = campaignStore().getState();
-  expect(retryOutcomeApplication).not.toHaveBeenCalled();
-  expect(saveCampaign).not.toHaveBeenCalled();
-});
+it.each([true, false])(
+  'opens the saved campaign instead of applying a battle the server recorded (another one is being opened: %s)',
+  async (another) => {
+    const campaignId = open(createHostCoopSession('ROOM', SESSION));
+    const matchId = coopMissionMatchId(campaignId, SESSION, MISSION);
+    const loadCampaign = jest.fn(async () => true);
+    const original = useCampaignPersistenceStore.getState().loadCampaign;
+    useCampaignPersistenceStore.setState({ loadCampaign });
+    if (another) noteAskedFor('another');
+    try {
+      expect(
+        await recordCoopMissionOutcome(
+          campaignId,
+          MISSION,
+          answering(200, { outcome: outcomeOf(matchId), onCampaign: true }),
+        ),
+      ).toBe('recorded');
+    } finally {
+      noteAskedFor(null);
+      useCampaignPersistenceStore.setState({ loadCampaign: original });
+    }
+    expect(loadCampaign.mock.calls).toEqual(another ? [] : [[campaignId]]);
+    const { retryOutcomeApplication, saveCampaign } =
+      campaignStore().getState();
+    expect(retryOutcomeApplication).not.toHaveBeenCalled();
+    expect(saveCampaign).not.toHaveBeenCalled();
+  },
+);
 
 it('looks for the next battle once a contract already counts one', async () => {
   const campaignId = open(createHostCoopSession('ROOM', SESSION));

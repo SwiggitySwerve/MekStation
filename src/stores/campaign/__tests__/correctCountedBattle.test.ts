@@ -228,6 +228,36 @@ it('opens the campaign over no other one the player went to meanwhile', async ()
   expect(store.getState().campaign!.id).toBe(other);
 });
 
+it('lets another campaign open that was asked for meanwhile', async () => {
+  const { store, id } = await countedBattle();
+  const persistence = useCampaignPersistenceStore.getState();
+  const other = store.getState().createCampaign('Other', 'davion') as string;
+  await persistence.saveCampaign();
+  await persistence.loadCampaign(id);
+  const { version } = await loadCorrectableBattles(id);
+  const answered = global.fetch;
+  let arrive!: () => void;
+  const held = new Promise<void>((resolve) => (arrive = resolve));
+  let opening: Promise<boolean> | undefined;
+  global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
+    if (String(url).endsWith('/battle-corrections'))
+      opening = persistence.loadCampaign(other);
+    if (String(url).endsWith(other)) await held;
+    return answered(String(url), init);
+  }) as unknown as typeof fetch;
+  await expect(
+    correctCountedBattle(id, {
+      matchId: BATTLE,
+      baseVersion: version,
+      reason: 'The objective was theirs.',
+      correction: { winner: 'draw' },
+    }),
+  ).resolves.toMatch(/could not load it/);
+  arrive();
+  expect(await opening).toBe(true);
+  expect(store.getState().campaign!.id).toBe(other);
+});
+
 it('never counts the next campaign’s battle when the pilots arrive after a correction', async () => {
   const { store, id, outcome } = await countedBattle();
   const { version } = await loadCorrectableBattles(id);

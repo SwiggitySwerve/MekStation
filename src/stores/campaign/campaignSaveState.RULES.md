@@ -107,6 +107,8 @@ version, journal revision, or replay fence.
   requested installs nothing, even when both reads name the same campaign.
   The read after a hidden page belongs to the open campaign and never stops
   the opening of the next one.
+  Neither does an action that reads its own campaign again when it is done
+  (`isOpeningAnother`); only a battle result that no storage holds still does.
   A timer armed during a visit cannot start a save on a later visit.
 - **A campaign the server does not have** (never saved, or not adopted) has no
   cache key, and its copy is put aside like unsaved edits when another campaign

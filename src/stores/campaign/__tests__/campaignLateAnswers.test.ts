@@ -424,6 +424,86 @@ describe('other answers that arrive after another campaign was opened', () => {
     },
   );
 
+  it.each([
+    ['is still on its way', undefined],
+    ['failed', () => reply(503, {})],
+  ])(
+    'opens the next one when the page was hidden and the first read %s',
+    async (_what, answer) => {
+      const { a, b } = await twoCampaigns();
+      const w = openWindow();
+      const read = hold(a, 'GET');
+      const first = page(w).loadCampaign(a);
+      await read.reached;
+      w.rename('A changed');
+      if (answer) {
+        await read.release(answer());
+        await first;
+      }
+      const next = hold(b, 'GET');
+      const opening = page(w).loadCampaign(b);
+      await next.reached;
+      page(w).flushPendingMutations();
+      await settle();
+      page(w).reconcileAfterDiscardFlush();
+      await settle();
+      if (!answer) await read.release();
+      // Longer than the autosave of A waits.
+      await pass(2500);
+      await next.release();
+      expect(await opening).toBe(true);
+      await pass(3000);
+      expect(openName(w)).toBe('B');
+      await w.open(a);
+      await pass(3000);
+      expect(row(a).body.name).toBe('A changed');
+      expect(page(w)).toMatchObject({ dirty: false, saveState: 'saved' });
+    },
+  );
+
+  it('shows the late save of one opened again while the page was hidden', async () => {
+    const { a, b, w, save, result } = await leftWhileSaving();
+    const again = hold(a, 'GET', true);
+    const opening = page(w).loadCampaign(a);
+    await again.reached;
+    page(w).flushPendingMutations();
+    await settle();
+    page(w).reconcileAfterDiscardFlush();
+    await settle();
+    await save.release();
+    await result;
+    await again.release();
+    await opening;
+    await pass(3000);
+    expect(openName(w)).toBe('A changed');
+    w.rename('A changed again');
+    await pass(3000);
+    expect(page(w).saveState).toBe('saved');
+    expect(row(a).body.name).toBe('A changed again');
+    expect(row(b).body.name).toBe('B changed');
+  });
+
+  it.each([true, false])(
+    'opens the next one during a resync that saves first (the save answers first: %s)',
+    async (saveFirst) => {
+      const { a, b, w } = await twoCampaigns();
+      w.rename('A changed');
+      const save = hold(a, 'PUT');
+      void page(w).resyncToServer();
+      await save.reached;
+      const next = hold(b, 'GET');
+      const opening = page(w).loadCampaign(b);
+      await next.reached;
+      if (saveFirst) await save.release();
+      await next.release();
+      if (!saveFirst) await save.release();
+      expect(await opening).toBe(true);
+      await pass(3000);
+      expect(openName(w)).toBe('B');
+      expect(row(a).body.name).toBe('A changed');
+    },
+  );
+
   it('ignores the read after a page that was hidden came back', async () => {
     const { a, b, w } = await twoCampaigns();
     w.rename('A changed');

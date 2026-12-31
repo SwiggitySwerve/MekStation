@@ -100,7 +100,12 @@ import {
   ensureCampaignUnitMaxStates,
   prepareCampaignUnitMaxStates,
 } from './campaignUnitMaxStates';
-import { CAMPAIGN_LEFT, whileOpen } from './campaignVisit';
+import {
+  CAMPAIGN_LEFT,
+  isOpeningAnother,
+  noteAskedFor,
+  whileOpen,
+} from './campaignVisit';
 import {
   copyAtSave,
   type ICopyAtSave,
@@ -352,6 +357,7 @@ export function hasUnsettledCampaignPersistence(): boolean {
  * Production code never calls this - the guards live for the page's lifetime.
  */
 export function __resetCampaignPersistenceCoordinationForTests(): void {
+  noteAskedFor(null);
   inFlightLoad = null;
   saveChain = Promise.resolve();
   pendingFlushIssued = () => false;
@@ -1409,9 +1415,11 @@ function startLoad(
   loadGeneration += 1;
   const asked = ++openRequest;
   const wanted = () => openRequest === asked;
+  noteAskedFor(id);
   const load = runLoad(set, get, id, wanted, undefined, false, signal);
   inFlightLoad = load;
   return load.finally(() => {
+    if (wanted()) noteAskedFor(null);
     if (inFlightLoad === load) {
       inFlightLoad = null;
     }
@@ -2025,9 +2033,12 @@ function reconcileAfterDiscardFlushAction(
     // token. Drop it - this reconciliation owns the next write, and it
     // arms one on every path below.
     clearAutoSaveTimer();
+    const running = inFlightLoad;
     const reconciliation = adoptFlushedRevision(set, flushed).then(
-      (adopted) => {
+      async (adopted) => {
         if (flushed.isOpen()) armAutoSaveTimer(set, get);
+        // This read takes the place of a load that is still on its way.
+        await running;
         return adopted;
       },
     );
@@ -2215,7 +2226,7 @@ function resyncToServerAction(
         return false;
       }
       // Still dirty: no save was allowed, or an edit landed during it.
-      if (get().dirty || !isOpen()) {
+      if (get().dirty || !isOpen() || isOpeningAnother(campaignId)) {
         return false;
       }
     }
@@ -2270,6 +2281,7 @@ function createPersistenceActions(
       clearAutoSaveTimer();
       loadGeneration += 1;
       openRequest += 1;
+      noteAskedFor(null);
       inFlightLoad = null;
       saveChain = Promise.resolve();
       pendingFlushIssued = () => false;

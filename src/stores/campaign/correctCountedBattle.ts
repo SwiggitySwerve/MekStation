@@ -18,7 +18,7 @@ import { usePilotStore } from '@/stores/usePilotStore';
 import { pilotAwardsSaved } from '@/stores/usePilotStore.api';
 
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
-import { whileOpen } from './campaignVisit';
+import { isOpeningAnother, whileOpen } from './campaignVisit';
 import { saveFirst } from './saveBeforeTrade';
 import { settleQueuedBattles } from './settleQueuedBattles';
 import {
@@ -119,6 +119,7 @@ async function goBack(
   const isOpen = whileOpen();
   if (
     getCampaignStore().getState().campaign?.id !== campaignId ||
+    isOpeningAnother(campaignId) ||
     !(await useCampaignPersistenceStore.getState().loadCampaign(campaignId)) ||
     !isOpen()
   )

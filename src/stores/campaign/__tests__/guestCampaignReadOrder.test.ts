@@ -120,3 +120,15 @@ it('does not read again for a campaign the player has left', async () => {
   expect(read).toHaveBeenCalledTimes(1);
   expect(shown()).toBe('Own');
 });
+
+it('does not read again while another campaign is being opened', async () => {
+  useCampaignStore().setState({ campaign: base });
+  let release: () => void = () => undefined;
+  hold = new Promise((done) => (release = done));
+  const opening = useCampaignPersistenceStore.getState().loadCampaign('own');
+  await settle();
+  await readGuestCampaignAgain('shared');
+  release();
+  expect(await opening).toBe(true);
+  expect(read.mock.calls.map(([url]) => url)).toEqual(['/api/campaigns/own']);
+});
