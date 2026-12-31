@@ -239,6 +239,28 @@ async function order(): Promise<void> {
 const unconfirmed = (): number =>
   Reflect.get(battle.host, 'deliveryCursors').unacked(VIEWER);
 
+/** The viewer's turn, and an order whose refusal only their own side is told. */
+async function hiddenRefusal(): Promise<() => Promise<void>> {
+  while (
+    battle.activeUnitId === null ||
+    battle.commander(battle.activeUnitId) !== VIEWER
+  )
+    await order();
+  const unitId = battle.activeUnitId;
+  const { position, facing } = battle.state.units[unitId];
+  return async () => {
+    await battle.order(VIEWER, {
+      kind: 'Move',
+      unitId,
+      // Too far.
+      to: { q: position.q - 7, r: position.r },
+      facing,
+      movementType: MovementType.Walk,
+    });
+    await settle();
+  };
+}
+
 /** Hides what stands behind it from the other side of the map. */
 function ridge({ hexes }: IHexGrid): void {
   for (const [key, hex] of Array.from(hexes))
@@ -268,6 +290,14 @@ async function openBattle(authority: boolean, fogOfWar = false): Promise<void> {
 
 const tabOf = (playerId: string): Tab =>
   tabs.find((tab) => tab.playerId === playerId)!;
+
+/** These pages received nothing else since `marks`, whatever happened. */
+const expectOnlyHeartbeats = (pages: Tab[], marks: number[]): void =>
+  pages.forEach((page, index) =>
+    expect(page.toPage.slice(marks[index]).map(({ kind }) => kind)).toEqual(
+      Array(HEARTBEATS).fill('Heartbeat'),
+    ),
+  );
 
 /** The next events meet `fault` on the way to this tab; then all is well. */
 async function during(tab: Tab, fault: Fault, act: () => Promise<void>) {
@@ -490,29 +520,12 @@ describe.each([
     async (fault) => {
       await openBattle(authority, true);
       await battle.untilPhase(GamePhase.Movement);
-      while (
-        battle.activeUnitId === null ||
-        battle.commander(battle.activeUnitId) !== VIEWER
-      )
-        await order();
-      const unitId = battle.activeUnitId;
-      const { position, facing } = battle.state.units[unitId];
+      const refused = await hiddenRefusal();
       // The one page of the player, who has no other to stay present with.
       const ally = tabOf('rival');
       const enemies = ['host', 'ally'].map(tabOf);
       const marks = enemies.map((tab) => tab.toPage.length);
       const before = ally.shown.length;
-      /** Too far: the refusal is told to the unit's own side only. */
-      const refused = async (): Promise<void> => {
-        await battle.order(VIEWER, {
-          kind: 'Move',
-          unitId,
-          to: { q: position.q - 7, r: position.r },
-          facing,
-          movementType: MovementType.Walk,
-        });
-        await settle();
-      };
       if (fault === 'none') await refused();
       else await during(ally, fault, refused);
       await heartbeats();
@@ -520,13 +533,59 @@ describe.each([
       const recorded = await battle.store.getEvents(CREW_MATCH);
       expect(recorded.at(-1)?.type).toBe(GameEventType.MovementInvalid);
       expect(ally.shown).toHaveLength(before + 1);
-      enemies.forEach((tab, index) =>
-        expect(tab.toPage.slice(marks[index]).map(({ kind }) => kind)).toEqual(
-          Array(HEARTBEATS).fill('Heartbeat'),
-        ),
-      );
+      expectOnlyHeartbeats(enemies, marks);
     },
   );
+
+  it.each<Fault | 'none'>([
+    'none',
+    'lost on the way',
+    'failed send',
+    'held back',
+  ])(
+    'leaves an open question about a player when their page is repaired: %s',
+    async (fault) => {
+      await openBattle(authority, true);
+      await battle.untilPhase(GamePhase.Movement);
+      // With their team mate gone, both opponents decide about this player.
+      tabOf('rival').client.close();
+      await settle();
+      await heartbeats(1);
+      const take = { kind: 'TakeOver', slotId: 'bravo-2' } as const;
+      expect(refusals(await battle.order(VIEWER, take))).toEqual([]);
+      const refused = await hiddenRefusal();
+      const page = tabOf(VIEWER);
+      const before = page.shown.length;
+      if (fault === 'none') await refused();
+      else await during(page, fault, refused);
+      const ask = { kind: 'MarkAway', slotId: 'bravo-1' } as const;
+      expect(refusals(await battle.order('host', ask))).toEqual([]);
+      await settle();
+      const votes = async () =>
+        (await battle.store.getMatchMeta(CREW_MATCH)).away?.votes;
+      const asked = await votes();
+      expect(asked).toHaveLength(1);
+      const enemies = ['host', 'ally'].map(tabOf);
+      const marks = enemies.map((tab) => tab.toPage.length);
+      await heartbeats();
+      expect(page.connections).toBe(1);
+      expect(page.shown).toHaveLength(before + 1);
+      expect(await votes()).toEqual(asked);
+      expectOnlyHeartbeats(enemies, marks);
+    },
+  );
+
+  it('does not start a stopped computer again when a page is repaired', async () => {
+    await openBattle(authority, true);
+    await battle.untilPhase(GamePhase.Movement);
+    await during(tabOf('rival'), 'lost on the way', await hiddenRefusal());
+    Reflect.set(battle.host, 'opponentFaulted', true);
+    const enemies = ['host', 'ally'].map(tabOf);
+    const marks = enemies.map((tab) => tab.toPage.length);
+    await heartbeats();
+    expect(tabOf('rival').ids).toEqual(tabOf(VIEWER).ids);
+    expectOnlyHeartbeats(enemies, marks);
+  });
 
   it('counts nothing hidden in a heartbeat, and repairs with what was told', async () => {
     await openBattle(authority, true);

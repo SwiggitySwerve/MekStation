@@ -1879,23 +1879,30 @@ export class ServerMatchHost {
           this.deliveryCursors.resume(playerId);
         this.holdBackLackingTabs(playerId);
         if (socket.readyState !== 1) return;
+        // A replay for a connection that was here changes nothing for the
+        // others: they would learn that this player was sent something they
+        // were not. What a player's return brings about is for one that came.
+        const arrived = this.lifecycle.claimArrival(socket);
         // A player's first socket ends their absence; a second one changes
-        // nothing for the others. Nor does a replay for one that was here:
-        // they would learn that this player was sent something they were not.
+        // nothing for the others.
         const own = this.lifecycle
           .attachedSockets()
           .filter((entry) => entry.playerId === playerId);
-        if (this.lifecycle.claimArrival(socket) && own.length === 1)
+        if (arrived && own.length === 1)
           this.announceLobbyPresence(
             await this.store.getMatchMeta(this.matchId),
             playerId,
           );
-        if (!catchUp) await this.settleReturnedHost(socket, playerId);
-        await this.noteHere(playerId, false);
-        // Fault exit: a seated participant's join retries a faulted
+        if (arrived) {
+          await this.settleReturnedHost(socket, playerId);
+          await this.noteHere(playerId, false);
+        }
+        // Fault exit: a seated participant who comes retries a faulted
         // opponent once. A spectator's join leaves the fault latched.
         const retry =
-          this.opponentFaulted && (await this.isSeatedParticipant(playerId));
+          arrived &&
+          this.opponentFaulted &&
+          (await this.isSeatedParticipant(playerId));
         if (retry) this.opponentFaulted = false;
         await this.settleUnitControl();
         await this.startMissingReconnectTimes();
