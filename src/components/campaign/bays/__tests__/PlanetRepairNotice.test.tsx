@@ -35,7 +35,11 @@ function company(currentSystemId: string, option = true): ICampaign {
     ...base,
     currentDate: new Date('3050-06-15T00:00:00.000Z'),
     currentSystemId,
-    options: { ...base.options, planetAffectsRepairs: option },
+    options: {
+      ...base.options,
+      planetAffectsRepairs: option,
+      checkMaintenance: true,
+    },
   };
 }
 
@@ -47,6 +51,22 @@ it('says what the planet costs', () => {
   render(<PlanetRepairNotice campaign={company('colmar')} units={units} />);
   expect(line()).toHaveTextContent(
     'High Gravity on Colmar: each repair hour takes 1.5 hours, and maintenance needs 2 more.',
+  );
+});
+
+it('leaves maintenance out while nobody checks it', () => {
+  const campaign = company('colmar');
+  render(
+    <PlanetRepairNotice
+      campaign={{
+        ...campaign,
+        options: { ...campaign.options, checkMaintenance: false },
+      }}
+      units={units}
+    />,
+  );
+  expect(line()).toHaveTextContent(
+    /^High Gravity on Colmar: each repair hour takes 1.5 hours\.$/,
   );
 });
 

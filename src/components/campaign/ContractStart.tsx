@@ -1,3 +1,4 @@
+/** How far a contract is and when it starts, on its offer and its card. */
 import Link from 'next/link';
 import React from 'react';
 
@@ -10,7 +11,6 @@ import {
   formatCampaignDate,
 } from '@/lib/campaign/campaignCalendar';
 import { wayToContract } from '@/lib/campaign/contracts/contractArrival';
-/** How far a contract is and when it starts, on its offer and its card. */
 import { isInTransit } from '@/lib/campaign/isInTransit';
 import { plural } from '@/utils/formatting/plural';
 

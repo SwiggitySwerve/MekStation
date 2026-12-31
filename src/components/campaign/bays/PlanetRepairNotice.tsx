@@ -45,7 +45,7 @@ export function PlanetRepairNotice({
     if (modifiers.length === 0) continue;
     const what = LIST.format(modifiers.map(({ name }) => name));
     const more = modifiers.reduce((sum, { modifier }) => sum + modifier, 0);
-    const effect = `each repair hour takes ${timeFactor} hours, and maintenance needs ${more} more.`;
+    const effect = `each repair hour takes ${timeFactor} hours${options.checkMaintenance ? `, and maintenance needs ${more} more` : ''}.`;
     const known = effects.get(`${what}|${effect}`);
     if (known) known.names.push(unitName);
     else effects.set(`${what}|${effect}`, { what, effect, names: [unitName] });

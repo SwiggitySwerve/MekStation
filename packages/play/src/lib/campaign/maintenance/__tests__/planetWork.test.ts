@@ -316,6 +316,32 @@ describe('with the star map', () => {
     );
   });
 
+  it('finishes 32 hours on Colmar in six shifts, not in a seventh', () => {
+    let { campaign } = repair(company('colmar'), 32);
+    for (let day = 2; day <= 5; day++)
+      campaign = repairProgressProcessor.process(campaign, DATE).campaign;
+    const last = repairProgressProcessor.process(campaign, DATE);
+    expect(last.events.map(({ type }) => type)).toEqual(['repair_completed']);
+  });
+
+  it('takes the longer time of a finished job out of the same shift', () => {
+    const { campaign } = repairProgressProcessor.process(
+      {
+        ...company('colmar'),
+        repairQueue: [
+          ticket(4),
+          { ...ticket(4), ticketId: 'second', location: 'LT' },
+        ],
+      },
+      DATE,
+    );
+    // 6 of 8 hours go to the first job; the other 2 do 1.33 of the second.
+    expect(
+      campaign.repairQueue?.find(({ ticketId }) => ticketId === 'second')
+        ?.remainingHours,
+    ).toBeCloseTo(4 - 2 / 1.5, 10);
+  });
+
   it('keeps the hours of a ticket carried from Colmar to Galatea', () => {
     const begun = repair(company('colmar'), 16).campaign;
     expect(begun.repairQueue?.[0].expectedHours).toBe(16);
