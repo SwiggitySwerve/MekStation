@@ -142,20 +142,23 @@ describe('interactive battle beforeunload warning', () => {
   });
 });
 
-describe('a finished battle that is never saved', () => {
-  it('saves nothing and does not redirect on the sandbox route', async () => {
+describe('saving a finished battle', () => {
+  /** What is saved, and where the player is sent, with `id` still open. */
+  async function visit(id: string, routeId: string) {
+    mockFinalize.mockClear();
+    mockPersistEncounter.mockClear();
     const replace = jest.fn();
     const finished = makeSession(GameStatus.Completed);
     const session = {
       ...finished,
-      id: 'sandbox',
+      id,
       config: { ...finished.config, encounterId: 'encounter-1' },
     };
 
-    renderHook(() =>
+    const { unmount } = renderHook(() =>
       useGameSessionLifecycle({
         router: { replace } as unknown as NextRouter,
-        routeId: 'sandbox',
+        routeId,
         matchId: null,
         session,
         interactiveSession: null,
@@ -167,11 +170,33 @@ describe('a finished battle that is never saved', () => {
     );
     // The saves import their modules first, so give them a turn to run.
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    unmount();
+    return {
+      saved: mockFinalize.mock.calls.length,
+      replays: mockPersistEncounter.mock.calls.length,
+      sentTo: replace.mock.calls.flat(),
+    };
+  }
+  const nothing = { saved: 0, replays: 0, sentTo: [] };
 
-    expect(mockFinalize).not.toHaveBeenCalled();
-    expect(mockPersistEncounter).not.toHaveBeenCalled();
-    expect(replace).not.toHaveBeenCalled();
+  it('saves nothing and does not redirect on the sandbox route', async () => {
+    expect(await visit('sandbox', 'sandbox')).toEqual(nothing);
   });
+
+  it('saves the battle of the route and shows its victory', async () => {
+    expect(await visit('sess_1', 'sess_1')).toEqual({
+      saved: 1,
+      replays: 1,
+      sentTo: ['/gameplay/games/sess_1/victory'],
+    });
+  });
+
+  it.each(['sandbox', 'sess_1'])(
+    'leaves the finished %s alone while another battle opens',
+    async (id) => {
+      expect(await visit(id, 'sess_next')).toEqual(nothing);
+    },
+  );
 });
 
 describe('game session route id resolution', () => {

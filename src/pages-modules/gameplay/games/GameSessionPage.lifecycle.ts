@@ -118,9 +118,14 @@ export function useGameSessionLifecycle({
 }: GameSessionLifecycleParams): void {
   const matchLogAttempts = useRef(new Set<string>());
   const encounterReplayAttempts = useRef(new Set<string>());
-  // The route whose completed battle is saved and then shown as a victory.
+  // The route whose completed battle is saved and then shown as a victory. The
+  // battle opened before stays in the store until the route's own is loaded.
   const completedRouteId =
-    isCompletedForRedirect && !isUnsavedBattle(routeId) ? routeId : null;
+    isCompletedForRedirect &&
+    session?.id === routeId &&
+    !isUnsavedBattle(routeId)
+      ? routeId
+      : null;
 
   const redirectReconnectToLobby = useCallback(
     (reconnectMatchId: string, reason: string) => {

@@ -128,6 +128,17 @@ export function siteRefusal({
   return asked && `This map code asks for ${asked}, which cannot be made yet.`;
 }
 
+/** For JSON: the keys of every object in the recipe by name, lists as they are. */
+const keysByName = (key: string, value: unknown): unknown =>
+  key !== '' &&
+  value !== null &&
+  typeof value === 'object' &&
+  !Array.isArray(value)
+    ? Object.fromEntries(
+        Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)),
+      )
+    : value;
+
 /** `mekmap1-` and base64url of the recipe's JSON, its keys in a fixed order. */
 export function recipeText({
   site,
@@ -135,7 +146,10 @@ export function recipeText({
   radius,
   generatorVersion,
 }: IBattlefieldRecipe): string {
-  const json = JSON.stringify({ site, seed, radius, generatorVersion });
+  const json = JSON.stringify(
+    { site, seed, radius, generatorVersion },
+    keysByName,
+  );
   const bytes = String.fromCharCode(...new TextEncoder().encode(json));
   return `${PREFIX}${btoa(bytes).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')}`;
 }

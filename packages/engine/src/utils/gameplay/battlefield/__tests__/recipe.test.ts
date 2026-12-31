@@ -35,7 +35,13 @@ const OTHER = {
 it('writes the four keys in the order of the contract, and reads them back', () => {
   const { site, seed, radius, generatorVersion } = RECIPE;
   const text = recipeText({ generatorVersion, radius, seed, site });
-  expect(text).toBe(textOf({ site, seed, radius, generatorVersion }));
+  const json = Buffer.from(text.slice(8), 'base64url').toString();
+  expect(Object.keys(JSON.parse(json))).toEqual([
+    'site',
+    'seed',
+    'radius',
+    'generatorVersion',
+  ]);
   expect(readRecipe(text)).toEqual({ recipe: RECIPE });
 });
 
@@ -90,4 +96,17 @@ it('refuses a settlement the site is not offered with', () => {
   expect(readRecipe(textOf({ ...RECIPE, site }))).toEqual({
     error: 'This map code asks for a town, which cannot be made yet.',
   });
+});
+
+it('writes one code for equal recipes, in whatever order their values stand', () => {
+  const { landform, ...others } = RECIPE.site;
+  const turned = {
+    ...RECIPE,
+    site: {
+      ...others,
+      landform,
+      sources: { water: 'drawn', climate: 'planet' } as const,
+    },
+  };
+  expect(recipeText(turned)).toBe(recipeText(RECIPE));
 });
