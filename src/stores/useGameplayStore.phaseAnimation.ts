@@ -4,17 +4,17 @@
  *
  * | State   | Event                              | Next                       |
  * | ------- | ---------------------------------- | -------------------------- |
- * | any     | press, nothing holds the phase     | runs now                   |
+ * | any     | press, nothing holds the phase     | idle, runs now             |
  * | idle    | press, an animation holds it       | waiting                    |
- * | waiting | the same press again               | waiting, still once        |
- * | waiting | press for another battle or phase  | waiting for the new press  |
+ * | waiting | press, an animation holds it       | waiting for this one only  |
  * | waiting | the last such animation ends       | idle, runs if still current |
  * | waiting | the queue is reset                 | idle, never runs           |
  *
- * A press is current while the store holds the same battle in the same phase of
- * the same turn. One out of date is dropped: run late, it would end a phase of
- * a battle no longer on the board, or a phase nobody asked to end. Reduced
- * motion never waits.
+ * Whatever ends a wait also ends its subscriptions, so a replaced press never
+ * runs. A press is current while the store holds the same battle in the same
+ * phase of the same turn. One out of date is dropped: run late, it would end a
+ * phase of a battle no longer on the board, or a phase nobody asked to end.
+ * Reduced motion never waits.
  */
 import type { InteractiveSession } from '@/engine/GameEngine';
 import type { GamePhase } from '@/types/gameplay';
@@ -27,21 +27,21 @@ import {
   useAnimationQueue,
 } from './useAnimationQueue';
 
-interface PhasePress {
+interface IPhasePress {
   readonly battle: InteractiveSession;
   readonly turn: number;
   readonly phase: GamePhase;
 }
 
-/** The press that waits, or null while idle. */
-let waiting: PhasePress | null = null;
+/** Ends the wait of the one press that waits, or null while idle. */
+let endWait: (() => void) | null = null;
 
-function pressOn(battle: InteractiveSession): PhasePress {
+function pressOn(battle: InteractiveSession): IPhasePress {
   const { turn, phase } = battle.getSession().currentState;
   return { battle, turn, phase };
 }
 
-function samePress(a: PhasePress, b: PhasePress): boolean {
+function samePress(a: IPhasePress, b: IPhasePress): boolean {
   return a.battle === b.battle && a.turn === b.turn && a.phase === b.phase;
 }
 
@@ -56,17 +56,16 @@ export function afterPhaseAnimations(
 ): void {
   const press = pressOn(battle);
   const holds = hasPhaseHoldingAnimation(useAnimationQueue.getState());
+  endWait?.();
   if (!holds || getPrefersReducedMotion()) {
     advance();
     return;
   }
-  if (waiting && samePress(waiting, press)) return;
-  waiting = press;
 
   const queue = useAnimationQueue.getState();
   const endPause = beginTiming('pause');
   const stop = () => {
-    waiting = null;
+    endWait = null;
     endPause?.();
     unsubscribeComplete();
     unsubscribeReset();
@@ -78,4 +77,5 @@ export function afterPhaseAnimations(
     if (battleOnBoard() === battle && samePress(press, pressOn(battle)))
       advance();
   });
+  endWait = stop;
 }

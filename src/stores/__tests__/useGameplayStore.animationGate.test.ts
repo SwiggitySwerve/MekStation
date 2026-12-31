@@ -417,6 +417,55 @@ describe('useGameplayStore animation gate', () => {
       expect(next.calls.advancePhase).toBe(1);
     });
 
+    it('is gone for good once another press replaced it', () => {
+      const first = openBattle(GamePhase.Heat, GamePhase.Heat);
+      const firstBoard = useGameplayStore.getState();
+      playEffect();
+      store().advanceInteractivePhase();
+      const second = openBattle();
+      store().advanceInteractivePhase();
+      // The very battle of the first press, in the phase it was pressed in.
+      useGameplayStore.setState({
+        interactiveSession: firstBoard.interactiveSession,
+        session: firstBoard.session,
+      });
+      endEffect();
+      expect(first.calls.advancePhase).toBe(0);
+      expect(second.calls.advancePhase).toBe(0);
+
+      playEffect();
+      store().advanceInteractivePhase();
+      endEffect();
+      expect(first.calls.advancePhase).toBe(1);
+    });
+
+    it.each(['advanceInteractivePhase', 'skipPhase'] as const)(
+      '%s without a wait takes the place of one that waits, even if the phase stays',
+      (press) => {
+        const { calls } = openBattle(GamePhase.Heat, GamePhase.Heat);
+        playEffect();
+        store()[press]();
+        setReducedMotion(true);
+        store()[press]();
+        expect(calls.advancePhase).toBe(1);
+        endEffect();
+        expect(calls.advancePhase).toBe(1);
+      },
+    );
+
+    it('keeps one wait at a time, whatever was pressed before', () => {
+      const { calls, change } = openBattle(GamePhase.Heat, GamePhase.Heat);
+      playEffect();
+      store().advanceInteractivePhase();
+      change({ turn: 2 });
+      store().advanceInteractivePhase();
+      change({ turn: 1 });
+      store().skipPhase();
+      store().skipPhase();
+      endEffect();
+      expect(calls.advancePhase).toBe(1);
+    });
+
     it('does not run again after a press that need not wait', () => {
       const { calls } = openBattle();
       playEffect();
