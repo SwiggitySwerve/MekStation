@@ -1475,39 +1475,96 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     ).toEqual(['Notes', 'Last Changed']);
   });
 
+  const LONG = `Rotate the lance. ${'Hold the ridge. '.repeat(20)}`.trim();
+  const noteHere = (description: string) =>
+    act(() =>
+      useCampaignStore().setState({ campaign: { ...server, description } }),
+    );
+  const fullNotesButton = () =>
+    within(screen.getByTestId('campaign-pending-write-local')).getByRole(
+      'button',
+      { name: 'Show Full Notes' },
+    );
+
   it('shortens only a long note, with the button that shows it all in the same copy', () => {
-    const long = `Rotate the lance. ${'Hold the ridge. '.repeat(20)}`.trim();
-    useCampaignStore().setState({
-      campaign: { ...server, description: long },
-    });
+    noteHere(LONG);
     render(<CampaignSaveStatusCard />);
     fireEvent.click(screen.getByText('Compare Save Details'));
     const local = within(screen.getByTestId('campaign-pending-write-local'));
     const remote = within(screen.getByTestId('campaign-pending-write-server'));
-    const note = local.getByText(long);
-    expect(note).toHaveClass('line-clamp-3');
+    const note = local.getByText(LONG);
+    // Cut at a whole line: an ellipsis after a full stop reads as four dots.
+    expect(note).toHaveClass('max-h-[6lh]', 'overflow-hidden');
+    expect(note).not.toHaveClass('line-clamp-3');
     expect(remote.getByText(server.description!)).not.toHaveClass(
-      'line-clamp-3',
+      'overflow-hidden',
     );
     expect(remote.queryByRole('button')).toBeNull();
-    const show = local.getByRole('button', { name: 'Show Full Notes' });
+    const show = fullNotesButton();
     expect(show).toHaveAccessibleDescription('This Browser');
     expect(show).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(show);
     expect(show).toHaveAttribute('aria-expanded', 'true');
-    expect(note).not.toHaveClass('line-clamp-3');
+    expect(note).not.toHaveClass('overflow-hidden');
     fireEvent.click(local.getByRole('button', { name: 'Show Less' }));
-    expect(note).toHaveClass('line-clamp-3');
+    expect(note).toHaveClass('overflow-hidden');
 
     // Notes that fit are never cut, so nothing offers to show the rest.
-    act(() =>
-      useCampaignStore().setState({
-        campaign: { ...server, description: 'Hold the ridge.' },
-      }),
+    noteHere('Hold the ridge.');
+    expect(screen.getByText('Hold the ridge.')).not.toHaveClass(
+      'overflow-hidden',
     );
-    expect(screen.getByText('Hold the ridge.')).not.toHaveClass('line-clamp-3');
     expect(screen.queryByRole('button', { name: /notes|less/i })).toBeNull();
   });
+
+  it('shortens the notes again when the comparison closes', async () => {
+    noteHere(LONG);
+    render(<CampaignSaveStatusCard />);
+    const compare = screen.getByText('Compare Save Details');
+    fireEvent.click(compare);
+    const details = compare.closest('details')!;
+    fireEvent.click(fullNotesButton());
+    // Opening must not undo the click, only closing.
+    fireEvent(details, new Event('toggle'));
+    expect(screen.getByRole('button', { name: 'Show Less' })).toBeVisible();
+    fireEvent.click(compare);
+    expect(details).not.toHaveAttribute('open');
+    fireEvent(details, new Event('toggle'));
+    fireEvent.click(compare);
+    expect(fullNotesButton()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('never opens other notes because the ones before them were open', () => {
+    noteHere(LONG);
+    render(<CampaignSaveStatusCard />);
+    fireEvent.click(screen.getByText('Compare Save Details'));
+    fireEvent.click(fullNotesButton());
+    noteHere(`${LONG} Then withdraw.`);
+    expect(fullNotesButton()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it.each([true, false])(
+    'puts each fact in the same row of both copies (read only: %s)',
+    (readOnly) => {
+      useCampaignStore().setState({
+        campaign: { ...localCampaign, name: 'Renamed Here' },
+      });
+      render(<CampaignSaveStatusCard readOnly={readOnly} />);
+      const rowsOf = (testId: string) =>
+        within(screen.getByTestId(testId))
+          .getAllByText(/^(Name|Campaign Date)$/)
+          .map((term) => [term.textContent, term.parentElement?.style.gridRow]);
+      const remote = rowsOf('campaign-pending-write-server');
+      expect(remote).toEqual([
+        ['Name', expect.stringMatching(/^1\b/)],
+        ['Campaign Date', expect.stringMatching(/^2\b/)],
+      ]);
+      expect(rowsOf('campaign-pending-write-local')).toEqual(
+        // The card names the local campaign itself when it is read only.
+        readOnly ? remote.slice(1) : remote,
+      );
+    },
+  );
 
   it('leaves the notes out of a read-only comparison', () => {
     useCampaignStore().setState({

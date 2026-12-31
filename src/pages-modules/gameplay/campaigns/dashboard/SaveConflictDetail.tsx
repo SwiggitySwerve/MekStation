@@ -8,7 +8,7 @@ import { useStore } from 'zustand';
 
 import type { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
-import { DataTable, Disclosure, Notice } from '@/components/ui';
+import { DataTable, Notice } from '@/components/ui';
 import { battlesOnlyHere } from '@/lib/campaign/battle/battlesOnlyHere';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { mergeBattleOutcomeState } from '@/stores/campaign/campaignBattleOutcomeState';
@@ -16,8 +16,9 @@ import { deserializeCampaignRecord } from '@/stores/campaign/useCampaignPersiste
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { wholeCBills } from '@/types/campaign/Money';
 
-import { CampaignSaveBar, SaveCopy, SaveFact } from './CampaignSaveBar';
+import { CampaignSaveBar } from './CampaignSaveBar';
 import { PendingConflictActions } from './PendingConflictActions';
+import { type ICompareFact, SaveComparison } from './SaveComparison';
 
 type PersistenceState = ReturnType<typeof useCampaignPersistenceStore.getState>;
 type ServerRecord = PersistenceState['conflictServerRecord'];
@@ -180,67 +181,62 @@ export function PendingWriteConflictDetail({
   const sameVersion = !readOnly && base === conflict.currentVersion;
   const sameDate = here === there;
   const sameTime = localTime === serverTime;
-  const details = (
-    <div className="space-y-2 text-sm [overflow-wrap:anywhere] tabular-nums">
-      {(notesDiffer ||
-        differentNames ||
-        !sameVersion ||
-        !sameDate ||
-        !sameTime) && (
-        <div
-          className={`grid gap-x-8 gap-y-3 ${readOnly ? '' : 'min-[640px]:grid-cols-2'}`}
-        >
-          <SaveCopy
-            testId="campaign-pending-write-local"
-            label="This Browser"
-            version={
-              !sameVersion && (
+  const facts: ICompareFact[] = [];
+  if (differentNames)
+    facts.push({
+      label: 'Name',
+      // A read-only card names the local campaign below this block.
+      browser: readOnly ? undefined : local.name,
+      server: server.name,
+    });
+  if (notesDiffer)
+    facts.push({
+      label: 'Notes',
+      browser: local.description || 'None',
+      server: server.description || 'None',
+    });
+  if (!sameDate)
+    facts.push({ label: 'Campaign Date', browser: here, server: there });
+  if (!sameTime)
+    facts.push({
+      label: 'Last Changed',
+      browser: localTime,
+      server: serverTime,
+    });
+  const same: { label: string; value: React.ReactNode }[] = [];
+  if (sameVersion) same.push({ label: 'Save Version', value: base });
+  if (sameDate) same.push({ label: 'Campaign Date', value: here });
+  if (sameTime && localTime)
+    same.push({ label: 'Last Changed', value: localTime });
+  const comparison = (
+    <SaveComparison
+      readOnly={readOnly}
+      versions={
+        sameVersion
+          ? null
+          : {
+              browser: (
                 <>
                   Based on{' '}
                   <strong className="whitespace-nowrap">
                     version {base ?? 'unknown'}
                   </strong>
                 </>
-              )
-            }
-            name={!readOnly && differentNames ? local.name : undefined}
-            notes={notesDiffer ? local.description || 'None' : undefined}
-            date={sameDate ? undefined : here}
-            changed={sameTime ? undefined : localTime}
-          />
-          <SaveCopy
-            testId="campaign-pending-write-server"
-            label="Server Save"
-            version={
-              !sameVersion && (
+              ),
+              server: (
                 <>
                   <strong className="whitespace-nowrap">
                     version {conflict.currentVersion}
                   </strong>
                   {higher && ' · newer'}
                 </>
-              )
+              ),
             }
-            name={differentNames ? server.name : undefined}
-            notes={notesDiffer ? server.description || 'None' : undefined}
-            date={sameDate ? undefined : there}
-            changed={sameTime ? undefined : serverTime}
-          />
-        </div>
-      )}
-      {(sameVersion || sameDate || (sameTime && localTime)) && (
-        <div>
-          <h3 className="mb-0.5 font-semibold">Same in Both Saves</h3>
-          <dl>
-            {sameVersion && <SaveFact label="Save Version">{base}</SaveFact>}
-            {sameDate && <SaveFact label="Campaign Date">{here}</SaveFact>}
-            {sameTime && localTime && (
-              <SaveFact label="Last Changed">{localTime}</SaveFact>
-            )}
-          </dl>
-        </div>
-      )}
-    </div>
+      }
+      notesDiffer={notesDiffer}
+      facts={facts}
+      same={same}
+    />
   );
   return (
     <CampaignSaveBar
@@ -266,7 +262,7 @@ export function PendingWriteConflictDetail({
           <BalanceComparison {...balances} />
         </div>
       )}
-      {readOnly && <div className="max-w-md">{details}</div>}
+      {readOnly && comparison}
       <ConflictResolution
         readOnly={readOnly}
         serverRecord={serverRecord}
@@ -274,24 +270,7 @@ export function PendingWriteConflictDetail({
         comparison={balances && <BalanceComparison {...balances} confirming />}
         notesDiffer={notesDiffer}
       />
-      {!readOnly && (
-        <Disclosure
-          frame="line"
-          className="col-span-full min-w-0 [&>summary]:justify-start"
-          title={
-            <span className="flex items-center gap-3">
-              {notesDiffer && (
-                <strong className="text-text-theme-primary">
-                  Notes Differ
-                </strong>
-              )}
-              <span>Compare Save Details</span>
-            </span>
-          }
-        >
-          {details}
-        </Disclosure>
-      )}
+      {!readOnly && comparison}
     </CampaignSaveBar>
   );
 }
