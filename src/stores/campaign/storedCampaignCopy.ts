@@ -1,8 +1,11 @@
 /** The campaign and roster a browser copy may offer to another window. */
 import type { StateStorage, StorageValue } from 'zustand/middleware';
 
+import type { ICampaignHostBase } from '@/lib/campaign/coop/campaignHostFoldStore';
 import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
+import type { ICoopSession } from '@/types/campaign/CoopSession';
 
+import { campaignHostBase } from '@/lib/campaign/coop/campaignHostFoldStore';
 import {
   evaluateCampaignCache,
   type ICampaignCacheKey,
@@ -37,6 +40,8 @@ export interface IPersistedCampaign extends IPersistedActivity {
    * `pendingTradeBase`, that is an earlier trade under the unconfirmed one.
    */
   readonly keptHostTrade?: true;
+  /** Only in a host's copy: what it was built on. See campaignHostFoldStore. */
+  readonly hostBase?: ICampaignHostBase;
   /** See storedRosterCopy; absent when the stored roster is up to date. */
   readonly rosterLag?: RosterCopyLag;
 }
@@ -111,6 +116,25 @@ function provisionalTrade(
   return !!confirmingTrade()?.isOpen();
 }
 
+/** The last copy with a base: the same parts give the same object again. */
+let based: {
+  readonly state: IPersistedCampaign;
+  readonly copy: IPersistedCampaign;
+} | null = null;
+
+/** Adds what a host's copy was built on. */
+function withHostBase<S extends IPersistedCampaign>(state: S): S {
+  const { campaign } = state;
+  const hostBase =
+    campaign?.coopSession?.mode === 'host'
+      ? campaignHostBase(campaign.id, campaign.coopSession as ICoopSession)
+      : undefined;
+  if (!hostBase) return state;
+  if (based?.state !== state || based.copy.hostBase !== hostBase)
+    based = { state, copy: { ...state, hostBase } };
+  return based.copy as S;
+}
+
 /** Replace the cache key during a trade so the quota check still tests the whole write. */
 export function storedCopy<S extends IPersistedCampaign>(
   state: S,
@@ -118,7 +142,8 @@ export function storedCopy<S extends IPersistedCampaign>(
 ): S {
   // A lag is not a store field. Write it, and the first copy without it.
   const rosterLag = rosterCopyLag();
-  const cached = rosterLag ? { ...state, rosterLag } : state;
+  const copy = withHostBase(state);
+  const cached = rosterLag ? { ...copy, rosterLag } : copy;
   if (staging && staging.campaignId === state.campaign?.id)
     tradeEditSeq = state.pendingWrite?.editSeq;
   if (provisionalTrade(state, previous))

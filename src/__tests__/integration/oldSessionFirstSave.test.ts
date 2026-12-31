@@ -31,6 +31,7 @@ import {
   storeCoopCampaignToken,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { UNIT_MARKET_DESIGNS } from '@/lib/campaign/markets/unitMarketDesigns';
+import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
 import {
   MockWireSocket,
   quietLogger,
@@ -173,9 +174,9 @@ async function connect(
 }
 
 /** A page whose connection the server has not answered yet. */
-function openPage() {
+function openPage(bind = bindHostCampaignMirror) {
   const listeners = new Set<CampaignSyncFrameHandler>();
-  const mirror = bindHostCampaignMirror({
+  const mirror = bind({
     campaignId: id,
     matchId: MATCH,
     transport: {
@@ -191,14 +192,14 @@ function openPage() {
     reused: false,
   });
   stops.push(mirror.release);
-  return listeners;
+  const hear = (message: IServerMessage) => {
+    for (const listener of listeners) listener(message);
+  };
+  return { hear, release: mirror.release };
 }
 
 async function connectPage() {
-  const listeners = openPage();
-  return connect(gm, 'host', (message) => {
-    for (const listener of listeners) listener(message);
-  });
+  return connect(gm, 'host', openPage().hear);
 }
 
 describe('the first save of an old co-op session', () => {
@@ -294,16 +295,10 @@ describe('the first save of an old co-op session', () => {
       (row().body.unitDeliveries?.length ?? 0),
   ];
 
-  /** Today's page opens its own copy, because the server fails to answer. */
-  async function open() {
-    answer = busy;
-    await persistence().loadCampaign(id);
-    answer = (_method, send) => send();
-    const page = await connectPage();
-    const player = await connect(guest, 'guest');
-    expect(readCampaign(id).kind).toBe('not_found');
-    /** A guest asks to spend money, and the host approves. */
-    return async (intentId = 's1') => {
+  /** A guest asks to spend money, and the host approves. */
+  const guestSpends =
+    (page: MockWireSocket, player: MockWireSocket) =>
+    async (intentId = 's1') => {
       const ts = new Date().toISOString();
       const before = session().getState().balance;
       const proposalId = `p-${intentId}`;
@@ -337,6 +332,16 @@ describe('the first save of an old co-op session', () => {
       await settled();
       expect(session().getState().balance).toBe(before - SPENT);
     };
+
+  /** Today's page opens its own copy, because the server fails to answer. */
+  async function open() {
+    answer = busy;
+    await persistence().loadCampaign(id);
+    answer = (_method, send) => send();
+    const page = await connectPage();
+    const player = await connect(guest, 'guest');
+    expect(readCampaign(id).kind).toBe('not_found');
+    return guestSpends(page, player);
   }
 
   async function save(): Promise<void> {
@@ -558,5 +563,290 @@ describe('the first save of an old co-op session', () => {
     await save();
     expect(row().body.finances.balance).toBe(START);
     expect(readCampaignMigrationMarker(id).kind).toBe('not_found');
+  });
+
+  describe('on a page that was reloaded', () => {
+    beforeEach(() => uninstallCampaignPersistenceWiring());
+
+    /** One document: its own modules, over the browser storage of now. */
+    function openDocument() {
+      const load = () => ({
+        store: jest.requireActual<
+          typeof import('@/stores/campaign/useCampaignStore')
+        >('@/stores/campaign/useCampaignStore'),
+        saves: jest.requireActual<
+          typeof import('@/stores/campaign/useCampaignPersistenceStore')
+        >('@/stores/campaign/useCampaignPersistenceStore'),
+        roster: jest.requireActual<
+          typeof import('@/stores/campaign/useCampaignRosterStore')
+        >('@/stores/campaign/useCampaignRosterStore'),
+        wiring: jest.requireActual<
+          typeof import('@/stores/campaign/campaignPersistenceWiring')
+        >('@/stores/campaign/campaignPersistenceWiring'),
+        market: jest.requireActual<
+          typeof import('@/stores/campaign/unitMarketActions')
+        >('@/stores/campaign/unitMarketActions'),
+        mirror: jest.requireActual<
+          typeof import('@/components/campaign/coop/hostCampaignMirror')
+        >('@/components/campaign/coop/hostCampaignMirror'),
+      });
+      let own!: ReturnType<typeof load>;
+      jest.isolateModules(() => {
+        own = load();
+      });
+      const store = own.store.useCampaignStore();
+      own.wiring.installCampaignPersistenceWiring();
+      const saves = () => own.saves.useCampaignPersistenceStore.getState();
+      const campaign = () => store.getState().campaign as ICampaignWithCommand;
+      let release = () => {};
+      const close = () => {
+        release();
+        release = () => {};
+        own.wiring.uninstallCampaignPersistenceWiring();
+      };
+      stops.push(close);
+      return {
+        store,
+        saves,
+        campaign,
+        buy: () => own.market.buyUnit('umo-1'),
+        balance: () => campaign().finances.balance.amount,
+        units: () =>
+          own.roster.useCampaignRosterStore.getState().units.length +
+          (campaign().unitDeliveries?.length ?? 0),
+        connect: () => {
+          const page = openPage(own.mirror.bindHostCampaignMirror);
+          release = page.release;
+          return connect(gm, 'host', page.hear);
+        },
+        reload: () => {
+          window.dispatchEvent(new Event('pagehide'));
+          close();
+          return openDocument();
+        },
+      };
+    }
+    type Page = ReturnType<typeof openDocument>;
+
+    /** The page before the reload, connected, while no save gets through. */
+    async function openFirst(isSaved: boolean) {
+      answer = busy;
+      const page = openDocument();
+      await page.saves().loadCampaign(id);
+      answer = (_method, send) => send();
+      const wire = await page.connect();
+      const order = guestSpends(wire, await connect(guest, 'guest'));
+      const spend = async () => {
+        await order();
+        // The order rewrote a saved row. A page the server answers reads it.
+        if (isSaved && answer !== busy)
+          await waitFor(() =>
+            expect(page.saves().baseVersion).toBe(row().version),
+          );
+      };
+      if (isSaved) {
+        expect((await page.saves().saveCampaign()).status).toBe('saved');
+        await settled();
+      }
+      return { page, spend };
+    }
+
+    /** A failed day keeps the unit bought before it as an unsaved change. */
+    async function buyThenFailDay(page: Page, balance = START) {
+      answer = busy;
+      expect((await page.buy()).applied).toBe(false);
+      return async () => {
+        expect(await page.store.getState().advanceDay()).toBeNull();
+        expect([page.balance(), page.units()]).toEqual([balance - PRICE, 1]);
+      };
+    }
+
+    /** The unit stays or goes. Page, row and log agree on what that costs. */
+    async function expectPaid(page: Page, spent: number, bought?: number) {
+      for (let count = 0; count < 2; count += 1) {
+        expect((await page.saves().saveCampaign()).status).toBe('saved');
+        await settled();
+      }
+      const { finances, rosterProjection, unitDeliveries } = row().body;
+      const units =
+        (rosterProjection?.units.length ?? 0) + (unitDeliveries?.length ?? 0);
+      if (bought !== undefined) expect(units).toBe(bought);
+      expect({
+        units: page.units(),
+        page: page.balance(),
+        row: finances.balance,
+        host: session().getState().balance,
+      }).toEqual({ units, ...all(START - units * PRICE - spent) });
+      expect(page.saves().dirty).toBe(false);
+    }
+
+    it.each([
+      ['a reload', false],
+      ['a reload', true],
+      ['a second tab', false],
+      ['a second tab', true],
+    ])(
+      'keeps a bought unit paid after %s that connects first (guest order: %s)',
+      async (how, isOrdered) => {
+        const { page: first, spend } = await openFirst(false);
+        const failDay = await buyThenFailDay(first);
+        if (isOrdered) await spend();
+        await failDay();
+        const next = how === 'a reload' ? first.reload() : openDocument();
+        await next.saves().loadCampaign(id);
+        await next.connect();
+        expect(next.balance()).toBe(START - PRICE);
+        answer = (_method, send) => send();
+        await expectPaid(next, isOrdered ? SPENT : 0, 1);
+      },
+    );
+
+    it('adds an order that was given while no page was open', async () => {
+      const { page: first, spend } = await openFirst(false);
+      const failDay = await buyThenFailDay(first);
+      await spend();
+      await failDay();
+      const next = first.reload();
+      await spendAway(SPENT);
+      await next.connect();
+      answer = (_method, send) => send();
+      await expectPaid(next, 2 * SPENT, 1);
+    });
+
+    it.each([
+      ['no order', 'none'],
+      ['an order before the purchase', 'before'],
+      ['an order after the purchase', 'after'],
+    ])(
+      'keeps the unit of a saved campaign paid when it connects before the read, with %s',
+      async (_name, order) => {
+        const { page: first, spend } = await openFirst(true);
+        // The order also rewrites the row, which the page then reads.
+        if (order === 'before') await spend();
+        const failDay = await buyThenFailDay(
+          first,
+          order === 'before' ? START - SPENT : START,
+        );
+        if (order === 'after') await spend();
+        await failDay();
+        const next = first.reload();
+        let letThrough = () => {};
+        const gate = new Promise<void>((done) => (letThrough = done));
+        answer = async (_method, send) => {
+          await gate;
+          return send();
+        };
+        const loading = next.saves().loadCampaign(id);
+        await next.connect();
+        expect(next.balance()).toBeLessThan(START - SPENT);
+        letThrough();
+        await loading;
+        await settled();
+        // The row of a later order replaces the page, unit and payment alike.
+        const isReplaced = order === 'after';
+        expect(next.saves().dirty).toBe(!isReplaced);
+        await expectPaid(
+          next,
+          order === 'none' ? 0 : SPENT,
+          isReplaced ? 0 : 1,
+        );
+      },
+    );
+
+    it.each([false, true])(
+      'shows later orders at once where the host changed nothing (saved: %s)',
+      async (isSaved) => {
+        const { page: first, spend } = await openFirst(isSaved);
+        await spend();
+        answer = busy;
+        const next = first.reload();
+        await next.saves().loadCampaign(id);
+        await spendAway(SPENT);
+        const again = guestSpends(
+          await next.connect(),
+          await connect(guest, 'guest'),
+        );
+        expect(next.balance()).toBe(START - 2 * SPENT);
+        await again('s2');
+        expect(next.balance()).toBe(START - 3 * SPENT);
+        answer = (_method, send) => send();
+        await expectPaid(next, 3 * SPENT, 0);
+      },
+    );
+
+    it('names no order once the server was restored and gave its number to another', async () => {
+      const { page: first, spend } = await openFirst(false);
+      const backup = `${getSQLiteService().getConfig().path}.backup`;
+      getSQLiteService().getDatabase().prepare('VACUUM INTO ?').run(backup);
+      const failDay = await buyThenFailDay(first);
+      await spend();
+      await failDay();
+      const next = first.reload();
+      _resetCampaignHostRegistry();
+      resetSQLiteService();
+      getSQLiteService({ path: backup }).initialize();
+      await spendAway(3 * SPENT);
+      await next.connect();
+      expect(next.balance()).toBe(START - PRICE);
+      answer = (_method, send) => send();
+      sent.length = 0;
+      expect((await next.saves().saveCampaign()).status).toBe('saved');
+      expect(sent[0]).toEqual([undefined, START - PRICE]);
+      expect(readCampaignMigrationMarker(id).kind).toBe('not_found');
+    });
+
+    it('names no order for another copy that took the place of the one it knew', async () => {
+      const { page: first } = await openFirst(false);
+      const { coopSession, finances, ...older } = first.campaign();
+      first.store.setState({
+        campaign: {
+          ...older,
+          coopSession: { ...coopSession! },
+          finances: { ...finances, balance: new Money(START - 7) },
+        },
+      });
+      const next = first.reload();
+      await spendAway(SPENT);
+      await next.connect();
+      expect(next.balance()).toBe(START - 7);
+      sent.length = 0;
+      expect((await next.saves().saveCampaign()).status).toBe('saved');
+      expect(sent[0]).toEqual([undefined, START - 7]);
+    });
+
+    const copy = () =>
+      JSON.parse(localStorage.getItem(CAMPAIGN_STORE_PERSIST_NAME)!);
+
+    it('stores what the copy was built on, and nothing else of the log', async () => {
+      const { page, spend } = await openFirst(false);
+      await spend();
+      expect(copy().state.hostBase).toEqual({
+        matchId: MATCH,
+        revision: 1,
+        heard: { lastSequence: 1, digest: expect.any(String) },
+        builtOn: { balance: START - SPENT, factionStanding: {} },
+      });
+      // A change of no saved field still writes nothing.
+      const write = jest.spyOn(Storage.prototype, 'setItem');
+      page.store.setState({ outcomeApplyErrors: {} });
+      expect(
+        write.mock.calls.filter(([key]) => key === CAMPAIGN_STORE_PERSIST_NAME),
+      ).toEqual([]);
+      write.mockRestore();
+    });
+
+    it.each([
+      ['no base', undefined],
+      ['an unreadable base', { matchId: MATCH, builtOn: null }],
+    ])('opens a copy with %s as before', async (_name, hostBase) => {
+      await openFirst(false);
+      const stored = copy();
+      stored.state.hostBase = hostBase;
+      localStorage.setItem(CAMPAIGN_STORE_PERSIST_NAME, JSON.stringify(stored));
+      const next = openDocument();
+      await spendAway(SPENT);
+      await next.connect();
+      expect(next.balance()).toBe(START - SPENT);
+    });
   });
 });

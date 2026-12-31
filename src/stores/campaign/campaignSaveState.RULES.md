@@ -355,6 +355,16 @@ An unchanged host can advance the day without an extra save. Ignore the
 window's own timestamp. Before the host first saves a roster, compare
 against an empty roster and restore it on refusal.
 
+The room can answer before that row is read, and a campaign never saved has
+no row. Nothing is dirty then, so the host's copy says
+[what it was built on](../../../packages/play/src/lib/campaign/coop/campaignHostFoldStore.ts):
+the log revision, a digest of the state heard last, and the shared money and
+standings put on it. Where the campaign shows other money or standings, the
+host changed them: the room's state waits until the row is read or the change
+is saved. Otherwise it goes on at once. The base marks nothing dirty and
+allows no save. A save names its revision only for the copy it was stored
+with, and not once the server gave that revision to another history.
+
 [Pending training](pendingPilotTraining.ts) records the purchase before
 asking the pilot service to spend XP. A retry uses the same purchase ID.
 On reopening, the service checks the receipt against that pilot, campaign

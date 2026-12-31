@@ -4,7 +4,8 @@
  * campaign. The mirror belongs to the connection, so it goes on while no page
  * shows the campaign. A fold that lacks frames takes nothing but a full
  * baseline, and what it holds waits while the campaign is not open or while it
- * would undo a change of the host not saved yet. A saved row that replaces the
+ * would undo a change of the host not saved yet, also one made before a reload.
+ * A saved row that replaces the
  * campaign and lacks events of the log, as one another tab saved can, gets
  * them back.
  */
@@ -13,12 +14,10 @@ import type { ICampaignAuthoritativeFold } from '@/lib/campaign/coop/campaignAut
 import type {
   ICampaignHostFoldBinding,
   ICampaignHostFoldCell,
+  SharedCampaignFunds,
 } from '@/lib/campaign/coop/campaignHostFoldStore';
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type {
-  ICampaignAuthoritativeState,
-  ICampaignEvent,
-} from '@/types/campaign/CampaignSync';
+import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import {
@@ -63,7 +62,7 @@ export interface IHostCampaignPage {
 /** Whether the campaign shows the money and standings of the shared state. */
 function showsShared(
   { finances, factionStandings }: ICampaign,
-  state: ICampaignAuthoritativeState,
+  state: SharedCampaignFunds,
 ): boolean {
   return (
     finances.balance.amount === state.balance &&
@@ -120,9 +119,16 @@ function startHostCampaignMirror(
     const campaign = openCampaign();
     const { state } = cell.current;
     const saves = useCampaignPersistenceStore.getState();
+    // Nothing is dirty after a reload until the saved row was read. The money
+    // the browser's copy was built on tells whether the host changed it since.
+    const isUnread =
+      cell.isStoredCopy === true &&
+      saves.baseVersion === 0 &&
+      campaign !== null &&
+      cell.builtOn !== undefined &&
+      !showsShared(campaign, cell.builtOn);
     return (
-      saves.dirty &&
-      saves.campaignId === campaignId &&
+      (isUnread || (saves.dirty && saves.campaignId === campaignId)) &&
       campaign !== null &&
       state !== null &&
       !showsShared(campaign, state) &&

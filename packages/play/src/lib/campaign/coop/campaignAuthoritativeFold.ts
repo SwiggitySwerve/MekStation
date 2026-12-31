@@ -26,6 +26,7 @@ import type {
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
 import { parseCampaignCoopSnapshot } from '@/types/campaign/campaignCoopSnapshot';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
+import { sha256Sync } from '@/utils/events/hashUtils';
 
 /** A viewer's held authoritative state plus the cursor it holds it at. */
 export interface ICampaignAuthoritativeFold {
@@ -41,17 +42,39 @@ export const EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD: ICampaignAuthoritativeFold = {
   lastSequence: -1,
 };
 
+/** Enough of a fold to tell later whether its history was replaced. */
+export interface ICampaignFoldMark {
+  readonly lastSequence: number;
+  readonly digest: string;
+}
+
+const digests = new WeakMap<ICampaignAuthoritativeState, string>();
+
+function digestOf(state: ICampaignAuthoritativeState): string {
+  const digest = digests.get(state) ?? sha256Sync(JSON.stringify(state));
+  digests.set(state, digest);
+  return digest;
+}
+
+/** The mark of a fold, or none before its first accepted frame. */
+export function markCampaignFold({
+  state,
+  lastSequence,
+}: ICampaignAuthoritativeFold): ICampaignFoldMark | undefined {
+  return state ? { lastSequence, digest: digestOf(state) } : undefined;
+}
+
 /** A snapshot that would undo or change a revision already installed. */
 export function replacesCampaignHistory(
-  current: ICampaignAuthoritativeFold,
+  current: ICampaignAuthoritativeFold | ICampaignFoldMark,
   next: ICampaignAuthoritativeFold,
 ): boolean {
-  return (
-    current.state !== null &&
-    (next.lastSequence < current.lastSequence ||
-      (next.lastSequence === current.lastSequence &&
-        JSON.stringify(current.state) !== JSON.stringify(next.state)))
-  );
+  if ('state' in current && current.state === null) return false;
+  if (next.lastSequence !== current.lastSequence)
+    return next.lastSequence < current.lastSequence;
+  return 'digest' in current
+    ? next.state === null || digestOf(next.state) !== current.digest
+    : JSON.stringify(current.state) !== JSON.stringify(next.state);
 }
 
 /**

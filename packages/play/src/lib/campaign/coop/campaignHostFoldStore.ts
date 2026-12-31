@@ -7,8 +7,9 @@
  * unbound transport, a replacement after a rejoin) starts a fresh cell at
  * EMPTY, which a writer still holding the old cell cannot reach. A new
  * connection of the same match changes nothing in the campaign on the page, so
- * its cell keeps the revision that campaign includes. Cached view state only:
- * never readiness or durable proof.
+ * its cell keeps the revision that campaign includes. The browser's copy of the
+ * campaign carries the same facts to the page after a reload. Cached view state
+ * only: never readiness or durable proof.
  */
 
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
@@ -22,7 +23,15 @@ import {
 import {
   EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD,
   type ICampaignAuthoritativeFold,
+  type ICampaignFoldMark,
+  markCampaignFold,
 } from './campaignAuthoritativeFold';
+
+/** The part of the shared state that an install puts on the campaign. */
+export type SharedCampaignFunds = Pick<
+  ICampaignAuthoritativeState,
+  'balance' | 'factionStanding'
+>;
 
 /** The cell the GM's campaign mirror writes. */
 export interface ICampaignHostFoldCell {
@@ -43,7 +52,11 @@ export interface ICampaignHostFoldCell {
    * What an earlier connection heard last, while `revision` is still the one
    * from there: nothing has been installed on this connection yet.
    */
-  heard?: ICampaignAuthoritativeFold;
+  heard?: ICampaignFoldMark;
+  /** What an earlier connection, or page, put on the campaign last. */
+  builtOn?: SharedCampaignFunds;
+  /** This page took the campaign from the browser, with its unsaved changes. */
+  isStoredCopy?: true;
   /**
    * The fold lacks frames of the stream, so only a full baseline may move it:
    * an event builds on the ones before it.
@@ -67,7 +80,10 @@ export interface ICampaignHostFoldBinding {
   readonly reused: boolean;
 }
 
-interface IHostFoldLineage extends ICampaignHostFoldBinding {
+interface IHostFoldLineage {
+  readonly matchId: string;
+  /** None on a new page that has not connected yet. */
+  readonly transport?: ICampaignSyncTransport;
   readonly cell: ICampaignHostFoldCell;
 }
 
@@ -85,6 +101,92 @@ export function heldCampaignHostFoldRevision(
 ): number | undefined {
   const cell = held.get(campaignId)?.cell;
   return cell?.heard && cell.copy !== copy ? undefined : cell?.revision;
+}
+
+/**
+ * What the browser's copy of a host campaign was built on. The page after a
+ * reload has no other way to tell a change of the host the server never got
+ * from money the server has since moved.
+ */
+export interface ICampaignHostBase {
+  readonly matchId: string;
+  /** None when the copy is not the one that revision was installed on. */
+  readonly revision?: number;
+  readonly heard: ICampaignFoldMark;
+  readonly builtOn: SharedCampaignFunds;
+}
+
+const bases = new WeakMap<ICampaignHostFoldCell, ICampaignHostBase>();
+
+/**
+ * The base to store with the open campaign, whose session is `copy`. The same
+ * object while nothing in it changed, so that an unchanged copy stays unwritten.
+ */
+export function campaignHostBase(
+  campaignId: string,
+  copy: ICoopSession,
+): ICampaignHostBase | undefined {
+  const lineage = held.get(campaignId);
+  if (!lineage) return undefined;
+  const { cell, matchId } = lineage;
+  const { balance, factionStanding } = cell.installed ?? cell.builtOn ?? {};
+  const heard = cell.heard ?? markCampaignFold(cell.current);
+  if (balance === undefined || !factionStanding || !heard) return undefined;
+  const revision = cell.copy === copy ? cell.revision : undefined;
+  const last = bases.get(cell);
+  if (
+    last?.revision === revision &&
+    last?.heard.lastSequence === heard.lastSequence &&
+    last.heard.digest === heard.digest &&
+    last.builtOn.balance === balance &&
+    last.builtOn.factionStanding === factionStanding
+  )
+    return last;
+  const builtOn = { balance, factionStanding };
+  const base = { matchId, revision, heard, builtOn };
+  bases.set(cell, base);
+  return base;
+}
+
+/** An unreadable base counts as none. */
+function isHostBase(value: unknown): value is ICampaignHostBase {
+  const base = value as Partial<ICampaignHostBase> | null | undefined;
+  return (
+    typeof base?.matchId === 'string' &&
+    (base.revision === undefined || Number.isSafeInteger(base.revision)) &&
+    Number.isSafeInteger(base.heard?.lastSequence) &&
+    typeof base.heard?.digest === 'string' &&
+    Number.isFinite(base.builtOn?.balance) &&
+    typeof base.builtOn?.factionStanding === 'object' &&
+    base.builtOn.factionStanding !== null
+  );
+}
+
+/**
+ * A new page took its host campaign, whose session is `copy`, from the browser
+ * with this base. A page that had a connection knows better.
+ */
+export function restoreCampaignHostBase(
+  campaignId: string,
+  copy: ICoopSession | undefined,
+  base: unknown,
+): void {
+  if (copy?.mode !== 'host' || held.has(campaignId) || !isHostBase(base))
+    return;
+  const { matchId, revision, heard, builtOn } = base;
+  const current = EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD;
+  held.set(campaignId, {
+    matchId,
+    cell: {
+      current,
+      behind: false,
+      revision,
+      copy,
+      heard,
+      builtOn,
+      isStoredCopy: true,
+    },
+  });
 }
 
 /** The shared state last put on the open campaign of this host. */
@@ -119,9 +221,11 @@ export function claimCampaignHostFold(binding: ICampaignHostFoldBinding): {
     behind: reused,
     revision: before?.revision,
     copy: before?.copy,
-    heard: before?.current.state ? before.current : before?.heard,
+    heard: (before && markCampaignFold(before.current)) ?? before?.heard,
+    builtOn: before?.installed ?? before?.builtOn,
+    isStoredCopy: before?.isStoredCopy,
   };
   transport.resumeFrom?.(() => (cell.behind ? -1 : cell.current.lastSequence));
-  held.set(campaignId, { ...binding, cell });
+  held.set(campaignId, { matchId, transport, cell });
   return { cell, continued: false };
 }

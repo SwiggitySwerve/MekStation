@@ -16,6 +16,7 @@ import {
   subscribeToCombatOutcome,
   type ICombatOutcomeReadyEvent,
 } from '@/engine/combatOutcomeBus';
+import { restoreCampaignHostBase } from '@/lib/campaign/coop/campaignHostFoldStore';
 import { parsePendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
 import { createWaitingLogPacker } from '@/lib/campaign/persistence/waitingLogs';
@@ -156,6 +157,7 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
             activityLog?: IActivityLogEntry[];
             cachedCampaignKey?: ICampaignCacheKey | null;
             pendingWrite?: unknown;
+            hostBase?: unknown;
           };
           const cachedCampaignKey = readCampaignCacheKey(
             persistedData?.cachedCampaignKey,
@@ -183,6 +185,11 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
           const serialized = persistedData.campaign;
           waitingLogs.noteStored(serialized.pendingBattleOutcomes);
           const campaign = deserializeCampaign(serialized);
+          restoreCampaignHostBase(
+            campaign.id,
+            campaign.coopSession,
+            persistedData.hostBase,
+          );
           return {
             ...current,
             ...hydrateCampaignBattleState(campaign, current),
