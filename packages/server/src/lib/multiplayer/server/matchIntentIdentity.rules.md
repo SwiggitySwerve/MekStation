@@ -34,7 +34,9 @@ Only lobby setup can be retried at replay end. The client never resubmits an una
 
 After a command commits, [the host](ServerMatchHost.ts) keeps both the order and its receipt until it can apply the saved events. An author who receives a retry request repeats the order on each heartbeat. The host waits at most one heartbeat timeout for that repeat. A disconnect, another command or a server order starts the host's own retry sooner. The first retry waits 250 ms. Further waits double up to 10 s.
 
-A computer turn halted by a held order can continue once that order is applied or a rewind removes it. A different computer fault still needs a player to return. On a handover the host releases the pause after adoption or tells players which seats it still awaits. If delivery marking fails, the host retries delivery and the handover still takes effect once.
+An order can reach the live battle on its first try and still fail to reach players. If sending or marking delivery fails, the host retries from the outbox even when the caller handled the error. It sends older events before deciding another order. Only viewers missing a frame receive it on retry.
+
+The computer plays on after its saved order reaches the live battle and delivery succeeds, or a rewind removes the order. A different computer fault still needs a player to return. A handover takes effect once on adoption. The host releases the wait for that commander or tells players which seats it still awaits, even when delivery needs another try.
 
 [Settlement](settleCoopBattle.ts) first tries to apply any held order. If the order still cannot be applied, settlement waits for another request. It never simulates from an earlier state. An order that commits during shutdown also blocks settlement until a host reopens the saved history.
 

@@ -317,29 +317,32 @@ export class ServerMatchHost {
    */
   private isPaused = false;
   private opponentEpoch = 0;
-  /** A halt of the computer's play, and the order that was held just then. */
-  private opponentFault?: { readonly heldOrder: string | undefined };
+  /** An adopted order whose delivery still needs a successful outbox drain. */
+  private unsentOrder?: string;
+  /** A computer fault, recoverable automatically only for a saved order. */
+  private opponentFault?: { readonly order: string | undefined };
 
   /**
-   * Whether the computer has stopped. While an order is held, the server can
-   * decide no other, so that halt lasts only as long as this order is held. Any
-   * other lasts until a player comes back.
+   * A saved order can be waiting for adoption or for delivery. The computer
+   * must not play past either. Other faults wait for a player to return.
    */
   private get opponentFaulted(): boolean {
     if (!this.opponentFault) return false;
-    const { heldOrder } = this.opponentFault;
+    const { order } = this.opponentFault;
     return (
-      heldOrder === undefined || heldOrder === this.pendingJournalCommandId
+      order === undefined ||
+      order === this.pendingJournalCommandId ||
+      order === this.unsentOrder
     );
   }
 
   private set opponentFaulted(faulted: boolean) {
     this.opponentFault = faulted
-      ? { heldOrder: this.pendingJournalCommandId }
+      ? { order: this.pendingJournalCommandId ?? this.unsentOrder }
       : undefined;
   }
 
-  /** True once after the held order behind a halt has gone. */
+  /** True once after the order behind a halt has been sent or removed. */
   private claimEndOfHalt(): boolean {
     if (this.closed || !this.opponentFault || this.opponentFaulted)
       return false;
@@ -1201,7 +1204,9 @@ export class ServerMatchHost {
    */
   private ordersUseJournal(): boolean {
     return (
-      this.journalAuthorityEnabled || this.pendingJournalCommandId !== undefined
+      this.journalAuthorityEnabled ||
+      this.pendingJournalCommandId !== undefined ||
+      this.unsentOrder !== undefined
     );
   }
 
@@ -2020,6 +2025,7 @@ export class ServerMatchHost {
         const retry =
           arrived &&
           this.opponentFaulted &&
+          this.opponentFault?.order === undefined &&
           (await this.isSeatedParticipant(playerId));
         if (retry) this.opponentFaulted = false;
         await this.settleUnitControl();
@@ -2057,7 +2063,8 @@ export class ServerMatchHost {
         // Its sender's repeat or a rewind has ended it, not a retry.
         if (this.claimEndOfHalt()) this.broadcastPauseState();
         const held = this.pendingJournalCommandId;
-        if (held !== undefined)
+        if (this.unsentOrder !== undefined) this.sendUnsentLater();
+        else if (held !== undefined)
           this.sendUnsentLater(
             isRepeated?.(answer, held) ? HEARTBEAT_TIMEOUT_MS : 0,
           );
@@ -2169,6 +2176,14 @@ export class ServerMatchHost {
     await this.retryPendingPublication();
     if (this.pendingJournalCommandId !== undefined)
       throw new Error('A saved order still waits to be sent');
+    await this.finishDelivery();
+    if (this.closed) return;
+    await this.settleUnitControl();
+    await this.driveOpponent();
+  };
+
+  /** An arriving order and the timer both send the older events first. */
+  private finishDelivery = async (): Promise<void> => {
     await this.resumePendingEventPublications();
     await markMatchCompleted(
       this.store,
@@ -2177,9 +2192,9 @@ export class ServerMatchHost {
     );
     if (this.journalAuthorityEnabled) await this.publishDurableCombatOutcome();
     else this.tryPublishOutcome();
-    await this.settleUnitControl();
-    await this.driveOpponent();
+    this.unsentOrder = undefined;
     this.unsentAttempts = 0;
+    if (this.claimEndOfHalt()) this.broadcastPauseState();
   };
 
   private async bindCampaignPause(sessionId: string): Promise<void> {
@@ -2646,6 +2661,13 @@ export class ServerMatchHost {
         internalCommand || this.ordersUseJournal()
           ? {
               pendingCommandId: this.pendingJournalCommandId,
+              beforeDecision:
+                this.unsentOrder === undefined
+                  ? undefined
+                  : this.finishDelivery,
+              deferPublication: (commandId) => {
+                this.unsentOrder ??= commandId;
+              },
               decideDeps: {
                 randomSeed: this.journalRandomSeed,
                 diceSeed: this.journalDiceSeed,

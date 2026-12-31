@@ -1,0 +1,185 @@
+/** A command adopted on its first try can still be waiting for delivery. */
+import type { IGameEvent } from '@/types/gameplay';
+
+import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import { MembershipSourceUnavailableError } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
+import { logger } from '@/utils/logger';
+
+import {
+  CREW_MATCH,
+  CrewBattle,
+  fakeTimeouts,
+} from './coopUnitControl.test-helpers';
+import { retried } from './savedOrderRetry.test-helpers';
+
+const COMPUTER = 'server:coop-opponent';
+const HANDOVER = 'server:coop-control';
+let battle: CrewBattle;
+
+beforeEach(async () => {
+  for (const level of ['warn', 'error'] as const)
+    jest.spyOn(logger, level).mockImplementation(() => undefined);
+  battle = await CrewBattle.open();
+  fakeTimeouts();
+});
+
+afterEach(async () => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+  await battle.dispose();
+});
+
+const pending = () => battle.store.listPendingPublications(CREW_MATCH);
+const stored = () => battle.store.getEvents(CREW_MATCH);
+const ids = (events: readonly IGameEvent[]) => events.map(({ id }) => id);
+const received = (player: string) =>
+  battle.sockets
+    .get(player)!
+    .frames.flatMap((frame) =>
+      frame.kind === 'Event' ? [(frame.event as IGameEvent).id] : [],
+    );
+
+async function pass(ms: number): Promise<void> {
+  jest.advanceTimersByTime(ms);
+  await battle.host.whenIdle();
+}
+
+function interrupt(actor: string, step: 'send' | 'mark', attempts = 1) {
+  const append = battle.store.appendCommandBatch.bind(battle.store);
+  const events: IGameEvent[] = [];
+  const saving = jest
+    .spyOn(battle.store, 'appendCommandBatch')
+    .mockImplementation(async (matchId, batch, ...rest) => {
+      const saved = await append(matchId, batch, ...rest);
+      if (batch.actorId === actor && events.length === 0) {
+        expect(saved.kind).toBe('committed');
+        events.push(...batch.events);
+        if (step === 'mark') {
+          const mark = jest.spyOn(battle.store, 'markPublicationsPublished');
+          for (let i = 0; i < attempts; i += 1)
+            mark.mockRejectedValueOnce(new Error('disk busy'));
+        } else {
+          const read = jest.spyOn(
+            AuthorizedViewerResolver.prototype,
+            'resolve',
+          );
+          for (let i = 0; i < attempts; i += 1)
+            read.mockRejectedValueOnce(
+              new MembershipSourceUnavailableError('busy'),
+            );
+        }
+      }
+      return saved;
+    });
+  return { events, saving };
+}
+
+async function computerOrder(step: 'send' | 'mark', attempts = 1) {
+  const { events, saving } = interrupt(COMPUTER, step, attempts);
+  for (let phase = 0; phase < 4 && events.length === 0; phase += 1)
+    await battle.nextPhase('host').catch((error: unknown) => {
+      // The answer to a player can include a fault in the computer's reply.
+      if (events.length === 0) throw error;
+    });
+  expect(events.length).toBeGreaterThan(0);
+  expect(ids(battle.host.getSessionForTests().events)).toEqual(
+    ids(await stored()),
+  );
+  expect(battle.host.isPausedForReconnect()).toBe(true);
+  return { events, saving };
+}
+
+function expectSent(
+  events: readonly IGameEvent[],
+  players: string[],
+  delivered: boolean,
+) {
+  const wanted = ids(events);
+  for (const player of players)
+    expect(received(player).filter((id) => wanted.includes(id))).toEqual(
+      delivered ? wanted : [],
+    );
+}
+
+describe.each(['send', 'mark'] as const)('when the first %s fails', (step) => {
+  it('delivers the computer order once per player and plays on without a reconnect', async () => {
+    const { events, saving } = await computerOrder(step);
+    expect((await pending()).map(({ event }) => event.id)).toEqual(ids(events));
+    expectSent(events, ['host', 'guest', 'ally'], step === 'mark');
+    await retried(battle);
+    expectSent(events, ['host', 'guest', 'ally'], true);
+    expect(await pending()).toEqual([]);
+    expect(
+      saving.mock.calls.filter(
+        ([, batch]) => batch.events[0].id === events[0].id,
+      ),
+    ).toHaveLength(1);
+    expect(battle.host.isPausedForReconnect()).toBe(false);
+    for (const socket of battle.sockets.values())
+      expect(
+        socket.kinds().filter((kind) => kind === 'MatchResumed'),
+      ).toHaveLength(1);
+    await battle.nextPhase('host');
+    expect(ids(battle.host.getSessionForTests().events)).toEqual(
+      ids(await stored()),
+    );
+  });
+
+  it('delivers a handover even though the change of command already took effect', async () => {
+    const { events, saving } = interrupt(HANDOVER, step);
+    await battle.lose('ally');
+    expect(events.length).toBeGreaterThan(0);
+    expect(battle.commander('unit-ally')).toBe('host');
+    expect((await pending()).map(({ event }) => event.id)).toEqual(ids(events));
+    expectSent(events, ['host', 'guest'], step === 'mark');
+    await retried(battle);
+    expectSent(events, ['host', 'guest'], true);
+    expectSent(events, ['ally'], false);
+    expect(await pending()).toEqual([]);
+    expect(
+      saving.mock.calls.filter(([, batch]) => batch.actorId === HANDOVER),
+    ).toHaveLength(1);
+    expect(battle.host.isPausedForReconnect()).toBe(false);
+    await battle.nextPhase('host');
+  });
+});
+
+it('keeps the computer halted through repeated failures and backs off before the next try', async () => {
+  const { events, saving } = await computerOrder('mark', 3);
+  const writes = saving.mock.calls.length;
+  for (const delay of [250, 500, 1000]) {
+    await pass(delay - 1);
+    expect(await pending()).not.toHaveLength(0);
+    expect(saving).toHaveBeenCalledTimes(writes);
+    expect(battle.host.isPausedForReconnect()).toBe(true);
+    await pass(1);
+  }
+  expect(await pending()).toEqual([]);
+  expect(battle.host.isPausedForReconnect()).toBe(false);
+  expectSent(events, ['host', 'guest', 'ally'], true);
+  expect(jest.getTimerCount()).toBe(0);
+});
+
+it('sends the handover before any later order, even before the retry timer', async () => {
+  const { events } = interrupt(HANDOVER, 'send');
+  await battle.lose('ally');
+  expect(events.length).toBeGreaterThan(0);
+  const from = received('guest').length;
+  expectSent(events, ['host', 'guest'], false);
+  await battle.nextPhase('host');
+  const after = received('guest').slice(from);
+  expect(after.slice(0, events.length)).toEqual(ids(events));
+  expect(after.length).toBeGreaterThan(events.length);
+  await pass(250);
+  expectSent(events, ['host', 'guest'], true);
+  expect(await pending()).toEqual([]);
+});
+
+it('stops the pending retry when the host closes', async () => {
+  const { events } = await computerOrder('send');
+  expect(jest.getTimerCount()).toBe(1);
+  await battle.host.closeMatch();
+  expect(jest.getTimerCount()).toBe(0);
+  await pass(10_000);
+  expectSent(events, ['host', 'guest', 'ally'], false);
+});

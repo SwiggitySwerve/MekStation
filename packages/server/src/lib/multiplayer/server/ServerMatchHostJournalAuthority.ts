@@ -51,6 +51,23 @@ import {
 } from './ServerMatchHostJournalApply';
 import { resumePendingPublications } from './ServerMatchHostPublication';
 
+/**
+ * A failed send cannot undo adoption. Record the debt here, even when the
+ * caller handles the exception and the host queue sees a normal return.
+ */
+async function publishAdopted<T>(
+  journal: IJournalAuthorityHostHandle,
+  commandId: string,
+  publish: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await publish();
+  } catch (error) {
+    journal.deferPublication(commandId);
+    throw error;
+  }
+}
+
 /** Only after request identity has been checked, or for a server command. */
 export async function resumeCommittedCommand(
   ctx: IServerMatchHostIntentContext,
@@ -176,13 +193,18 @@ export async function resumeCommittedCommand(
       });
       if (failure !== null) return failure;
     }
-    resumed = hasPublicationOutbox(ctx.store)
-      ? await resumePendingPublications({
-          matchId: ctx.matchId,
-          publications: ctx.store,
-          broadcastEvent: ctx.broadcastUndeliveredEvent ?? ctx.broadcastEvent,
-        })
-      : [];
+    resumed = await publishAdopted(journal, prior.commandId, async () => {
+      const published = hasPublicationOutbox(ctx.store)
+        ? await resumePendingPublications({
+            matchId: ctx.matchId,
+            publications: ctx.store,
+            broadcastEvent: ctx.broadcastUndeliveredEvent ?? ctx.broadcastEvent,
+          })
+        : [];
+      await markMatchCompleted(ctx.store, ctx.matchId, events);
+      await journal.publishDurableCombatOutcome();
+      return published;
+    });
   } catch (error) {
     if (!(error instanceof UnreadableStoredEventError)) throw error;
     const refusal = errorMessage(
@@ -194,8 +216,6 @@ export async function resumeCommittedCommand(
     ctx.sendRefusal(refusal);
     return finishJournalCommand(journal, [refusal], null);
   }
-  await markMatchCompleted(ctx.store, ctx.matchId, events);
-  await journal.publishDurableCombatOutcome();
   // Returning the resumed publications does not reach the socket when the
   // outbox was drained before the disconnect. A receipt is private even if
   // fog removes every matching event from this viewer's replay.
@@ -259,6 +279,19 @@ export async function commitJournalAuthorityCommand(
       envelope,
       'journal-publication-pending',
     );
+
+  if (journal.beforeDecision) {
+    try {
+      await journal.beforeDecision();
+    } catch {
+      return journalPersistenceFailure(
+        ctx,
+        journal,
+        envelope,
+        'journal-publication-pending',
+      );
+    }
+  }
 
   const rollbackDice = ctx.installFreshCapture();
   // Keep the same trusted source when adopting the committed command or
@@ -395,32 +428,34 @@ export async function commitJournalAuthorityCommand(
   });
   if (failure !== null) return failure;
 
-  await markMatchCompleted(ctx.store, ctx.matchId, events);
-  if (matchJournalAuthority._shouldSkipPublishForTests()) {
-    return finishJournalCommand(journal, [], null);
-  }
+  return publishAdopted(journal, commandId, async () => {
+    await markMatchCompleted(ctx.store, ctx.matchId, events);
+    if (matchJournalAuthority._shouldSkipPublishForTests()) {
+      return finishJournalCommand(journal, [], null);
+    }
 
-  const messages: IServerMessage[] = [];
-  for (const event of events) {
-    const envelopeOut = {
-      kind: 'Event' as const,
-      matchId: ctx.matchId,
-      ts: nowIso(),
-      event,
-    };
-    await ctx.broadcastEvent(envelopeOut);
-    messages.push(envelopeOut);
-  }
-  if (hasPublicationOutbox(ctx.store) && events.length > 0) {
-    await ctx.store.markPublicationsPublished(
-      ctx.matchId,
-      events.map((event) => event.sequence),
-    );
-  }
-  // The journal path never asks the engine-primary publisher to inspect its
-  // constructor session: `replaceSession` above made that session stale.
-  // The durable row is the authority boundary and is the only source for the
-  // notification, both here and after recovery.
-  await journal.publishDurableCombatOutcome();
-  return finishJournalCommand(journal, messages, null);
+    const messages: IServerMessage[] = [];
+    for (const event of events) {
+      const envelopeOut = {
+        kind: 'Event' as const,
+        matchId: ctx.matchId,
+        ts: nowIso(),
+        event,
+      };
+      await ctx.broadcastEvent(envelopeOut);
+      messages.push(envelopeOut);
+    }
+    if (hasPublicationOutbox(ctx.store) && events.length > 0) {
+      await ctx.store.markPublicationsPublished(
+        ctx.matchId,
+        events.map((event) => event.sequence),
+      );
+    }
+    // The journal path never asks the engine-primary publisher to inspect its
+    // constructor session: `replaceSession` above made that session stale.
+    // The durable row is the authority boundary and is the only source for the
+    // notification, both here and after recovery.
+    await journal.publishDurableCombatOutcome();
+    return finishJournalCommand(journal, messages, null);
+  });
 }

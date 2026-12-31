@@ -107,6 +107,10 @@ import { UNIT_CONTROL_INTENT_PREFIX } from './ServerMatchHostUnitControl';
 export interface IJournalAuthorityHostHandle {
   /** A committed batch still awaiting verified adoption and publication. */
   readonly pendingCommandId?: string;
+  /** Finish sending a previous order before deciding a new one. */
+  readonly beforeDecision?: () => Promise<void>;
+  /** The order was adopted, but the server still owes its publication. */
+  deferPublication(commandId: string): void;
   readonly decideDeps: IDecideCommandBatchDeps;
   readonly d6: () => number;
   /** A verified rebuild of the same battle; the held order stays held. */
