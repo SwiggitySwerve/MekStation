@@ -286,6 +286,17 @@ it('explains the blocked action once and keeps the full count separate from the 
   expect(history.getByText('Victory')).toBeInTheDocument();
   expect(history.getByText('Defense')).toBeInTheDocument();
   expect(history.getByText('In Progress')).toBeInTheDocument();
+  // The latest mission first, each with its result in front of its name.
+  const [latest, first] = history.getAllByRole('listitem');
+  expect(latest).toHaveTextContent('Defense #2');
+  expect(first.textContent).toBe('Victory Recovery #1');
+  expect(
+    first
+      .querySelector('[data-icon-name="trophy"]')!
+      .compareDocumentPosition(within(first).getByText('Recovery')),
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  for (const row of [latest, first])
+    expect(row.querySelectorAll('h3 [data-icon-name]')).toHaveLength(1);
   fireEvent.click(button);
   expect(generate).not.toHaveBeenCalled();
 
@@ -493,4 +504,102 @@ it.each([
   const list = screen.getByRole('list', { name: 'Roster units' });
   expect(list).toHaveClass(...has);
   for (const name of lacks) expect(list).not.toHaveClass(name);
+});
+
+it('does not number a mission twice that is named by its number', () => {
+  render(
+    <CampaignOperationsCard
+      {...missions}
+      missions={[
+        { id: 'm3', name: 'Mission 3', missionNumber: 3, result: 'draw' },
+        { id: 'm4', name: 'Mission 3', missionNumber: 4, result: 'draw' },
+      ]}
+    />,
+  );
+  expect(
+    screen.getAllByTestId('mission-history-item').map((row) => row.textContent),
+  ).toEqual(['Draw Mission 3 #4', 'Draw Mission 3']);
+});
+
+it('offers the way to the repairs of a unit once, under its last reason', () => {
+  const unit = {
+    unitId: 'unit-0',
+    unitRef: 'atlas-as7-d',
+    unitName: 'Atlas',
+    chassisVariant: 'AS7-D',
+    readiness: 'Damaged' as const,
+  };
+  const repairs = `${campaignPage}/repair-bay?unit=unit-0`;
+  const reason = (code: string, message: string, actionHref: string) =>
+    ({
+      code,
+      severity: 'warning',
+      subjectId: 'unit-0',
+      message,
+      actionLabel: actionHref === repairs ? 'Review Repair Detail' : 'Heal',
+      actionHref,
+    }) as never;
+  render(
+    <CampaignRosterCard
+      units={[unit]}
+      readinessByUnitId={
+        new Map([
+          [
+            'unit-0',
+            {
+              unit,
+              status: 'risky',
+              reasons: [
+                reason('unit_damaged', 'Unit is damaged.', repairs),
+                reason('pilot_wounded', 'Pilot is wounded.', '/medical'),
+                reason('repair_queued', '3 repair tickets remain.', repairs),
+              ],
+            } as never,
+          ],
+        ])
+      }
+    />,
+  );
+  const card = within(screen.getByTestId('roster-unit-card'));
+  // No reason goes with its button.
+  expect(card.getAllByRole('status').map((line) => line.textContent)).toEqual([
+    'Unit is damaged.',
+    'Pilot is wounded.Heal',
+    '3 repair tickets remain.Review Repair Detail',
+  ]);
+  expect(
+    card.getByRole('link', { name: 'Review Repair Detail' }),
+  ).toHaveAttribute('href', repairs);
+  // The reasons use the width of the card, not of the column beside the state.
+  const wide = card.getByRole('list').parentElement!;
+  expect(wide).toHaveClass('basis-full');
+  expect(wide.parentElement).toBe(screen.getByTestId('roster-unit-card'));
+});
+
+it('says in words and per cent what the bar of a damaged unit shows', () => {
+  const store = useCampaignStore();
+  store.getState().createCampaign('Patrol', 'mercenary');
+  store.getState().updateCampaign({
+    unitCombatStates: {
+      'unit-0': {
+        currentArmorPerLocation: { CT: 9 },
+        currentStructurePerLocation: { CT: 9 },
+        destroyedLocations: [],
+      },
+    },
+    unitMaxStates: {
+      'unit-0': {
+        maxArmorPerLocation: { CT: 10 },
+        maxStructurePerLocation: { CT: 10 },
+      },
+    },
+  } as never);
+  render(rosterOf({ readiness: 'Damaged' }, {}));
+  const [damaged, whole] = screen.getAllByTestId('roster-unit-card');
+  const label = within(damaged).getByText('Armor and Structure Lost');
+  expect(label.parentElement).toHaveTextContent(
+    /^Armor and Structure Lost\s*10%$/,
+  );
+  expect(damaged.querySelector('[style*="%"]')).toHaveStyle({ width: '10%' });
+  expect(within(whole).queryByText(/Lost$/)).toBeNull();
 });

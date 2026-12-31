@@ -16,7 +16,7 @@ const PARTS: readonly {
   readonly icon: AppIconName;
   readonly label: string;
 }[] = [
-  { part: 'start', icon: 'players', label: 'Every Company Starts With' },
+  { part: 'start', icon: 'players', label: 'Starting Score' },
   { part: 'successes', icon: 'trophy', label: 'Contracts Won' },
   { part: 'breaches', icon: 'contract', label: 'Contracts Breached' },
   { part: 'defaults', icon: 'loan', label: 'Collateral Refused' },
@@ -79,7 +79,7 @@ export function ReputationCard(): React.ReactElement | null {
           <p>
             {freeRaises > 0
               ? `Pays for ${plural(freeRaises, 'raise')} on every contract you negotiate.`
-              : 'Above 0 it pays for raises when you negotiate a contract.'}
+              : 'A score above 0 pays for raises when you negotiate a contract.'}
           </p>
         )}
         {Object.values(happened).some((count) => count > 0) && (

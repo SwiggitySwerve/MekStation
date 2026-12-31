@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 
 import type { IDailyCostProjection } from '@/lib/campaign/dailyCostProjection';
 
@@ -26,7 +26,7 @@ function showFinances(
   );
 }
 
-it('names the unit and period of every cost and how long the money lasts', () => {
+it('names the period once over the costs, and the money of each', () => {
   showFinances({
     perDay: [
       { id: 'salaries', label: 'Salaries', amount: 1500 },
@@ -36,11 +36,18 @@ it('names the unit and period of every cost and how long the money lasts', () =>
     runwayDays: 19900,
   });
   expect(screen.getByTestId('finances-daily-salaries')).toHaveTextContent(
-    /^1,500 C-bills\/day$/,
+    /^1,500 C-bills$/,
   );
   expect(screen.getByTestId('finances-daily-total')).toHaveTextContent(
-    /^1,550 C-bills\/day$/,
+    /^1,550 C-bills$/,
   );
+  // The bills of a month are spread over its days: the log names what one day took.
+  const costs = screen.getByRole('group', { name: 'Average Cost per Day' });
+  expect(within(costs).getAllByRole('definition')).toHaveLength(3);
+  expect(costs).not.toContainElement(
+    screen.getByTestId('finances-runway-days'),
+  );
+  expect(screen.queryByText(/\/day/)).toBeNull();
   expect(screen.getByText('Money Lasts')).toBeVisible();
   expect(screen.getByTestId('finances-runway-days')).toHaveTextContent(
     /^19,900 days$/,
@@ -86,7 +93,7 @@ it('shows the longest amounts whole', () => {
   );
   for (const [id, text] of [
     ['balance', '-90,071,992,547,409 C-bills'],
-    ['daily-total', '9,876,543,210 C-bills/day'],
+    ['daily-total', '9,876,543,210 C-bills'],
     ['runway-days', '1,234,567 days'],
   ]) {
     const figure = screen.getByTestId(`finances-${id}`);
@@ -122,6 +129,7 @@ it('says once, in words, that nothing costs money', () => {
   );
   expect(screen.queryByText(/∞/)).toBeNull();
   expect(screen.queryByText('Total Cost')).toBeNull();
+  expect(screen.queryByRole('group')).toBeNull();
 });
 
 it.each([Infinity, 120])(
@@ -138,3 +146,28 @@ it.each([Infinity, 120])(
       );
   },
 );
+
+it('shows how long the money lasts as large as the balance, and sets the sum apart', () => {
+  showFinances({
+    perDay: [
+      { id: 'salaries', label: 'Salaries', amount: 200 },
+      { id: 'maintenance', label: 'Maintenance', amount: 11 },
+    ],
+    total: 211,
+    runwayDays: 1855,
+  });
+  const balance = screen.getByTestId('finances-balance');
+  const lasts = screen.getByTestId('finances-runway-days');
+  expect(lasts.previousElementSibling).toHaveTextContent(/^Money Lasts$/);
+  expect(lasts.className).toBe(balance.className);
+  expect(lasts.closest('dl')!.parentElement).toBe(
+    balance.closest('dl')!.parentElement,
+  );
+  const listOf = (id: string) => screen.getByTestId(id).closest('dl')!;
+  const parts = listOf('finances-daily-salaries');
+  expect(listOf('finances-daily-maintenance')).toBe(parts);
+  const sum = listOf('finances-daily-total');
+  expect(sum).not.toBe(parts);
+  expect(sum).toHaveClass('border-t', 'font-semibold');
+  expect(parts).not.toHaveClass('font-semibold');
+});

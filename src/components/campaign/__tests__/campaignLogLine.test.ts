@@ -35,13 +35,13 @@ describe('campaignLogLine', () => {
       'finances',
       'Daily costs: 5,400 C-bills',
       'moneyOut',
-      '<date Day>5,400 C-bills',
+      '<moneyOut daily costs>5,400 C-bills',
     ],
     [
       'finances',
       'Daily costs: 9 C-bills (salaries 3 C-bills, maintenance 2 C-bills, loans 3 C-bills, other bills 1 C-bills)',
       'moneyOut',
-      '<date Day>9 C-bills (<salary>3 C-bills <maintenance>2 C-bills <loan>3 C-bills <finances other>1 C-bills)',
+      '<moneyOut daily costs>9 C-bills (<salary>3 C-bills <maintenance>2 C-bills <loan>3 C-bills <finances other>1 C-bills)',
     ],
     [
       'finances',
@@ -205,7 +205,11 @@ describe('campaignLogLine', () => {
       'overhead',
       '<date Month ·><overhead>5% of salary: 9 C-bills',
     ],
-    ['Loan disbursement: 9 C-bills', 'moneyIn', '<loan>9 C-bills'],
+    [
+      'Loan disbursement: 9 C-bills',
+      'moneyIn',
+      '<loan Loan received>9 C-bills',
+    ],
     [
       'Acquisition successful: Rent Hired (2x)',
       'bought',

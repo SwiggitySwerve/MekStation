@@ -15,12 +15,10 @@ import {
 import { CampaignSharePanelConnected } from '@/components/campaign/share';
 import { Badge, Button, EmptyState, PageLayout } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { KindSign } from '@/components/ui/LogKind';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { needsHostSignIn } from '@/stores/campaign/coopSessionActions';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
-import { BATTLE_RESULT_LABEL } from '@/types/gameplay/BattleResult';
 
 import type {
   CampaignMissionHistoryItem,
@@ -28,7 +26,6 @@ import type {
 } from './CampaignDashboardPage.types';
 
 import { CoopPreviewLimits } from '../CoopPreviewLimits';
-import { getMissionResultBadge } from './CampaignDashboardPage.utils';
 import {
   dashboardRow,
   dashboardRowAction,
@@ -39,6 +36,7 @@ import {
   unitColumns,
 } from './CampaignDashboardRow';
 import { MissionReason } from './missionReason';
+import { MissionTitle } from './MissionTitle';
 
 /** Without the colour fade, a button never looks off after it is on again. */
 const NO_FADE = '!transition-none';
@@ -315,26 +313,19 @@ export function CampaignOperationsCard({
           aria-label="Mission history"
           className="col-span-full mt-2 space-y-2"
         >
-          {missions.map((mission) => (
+          {/* The latest mission first. */}
+          {[...missions].reverse().map((mission) => (
             <CampaignRow
               key={mission.id}
               data-testid="mission-history-item"
-              title={mission.name}
-              facts={`#${mission.missionNumber}`}
+              inline
+              title={<MissionTitle mission={mission} />}
               actions={
-                <Badge
-                  variant={getMissionResultBadge(mission.result)}
-                  size="sm"
-                >
-                  {mission.result === 'pending' ? (
-                    'In Progress'
-                  ) : (
-                    <KindSign
-                      kind={mission.result}
-                      word={BATTLE_RESULT_LABEL[mission.result]}
-                    />
-                  )}
-                </Badge>
+                mission.result === 'pending' && (
+                  <Badge variant="muted" size="sm">
+                    In Progress
+                  </Badge>
+                )
               }
             />
           ))}
@@ -355,8 +346,8 @@ interface CampaignRosterCardProps {
 
 /**
  * The share of armor and structure this unit has lost, as on its roster card:
- * a bar, or a notice when the unit has a combat record and no maxima to
- * measure it against.
+ * a bar under its words, or a notice when the unit has a combat record and no
+ * maxima to measure it against.
  */
 function DashboardRosterUnitDamageBar({
   unitId,
@@ -386,6 +377,10 @@ function DashboardRosterUnitDamageBar({
   if (percent === 0) return null;
   return (
     <div className="mt-2">
+      <p className="text-text-theme-secondary mb-1 flex justify-between gap-2 text-xs">
+        <span>Armor and Structure Lost</span>{' '}
+        <span className="tabular-nums">{percent}%</span>
+      </p>
       <div className="bg-surface-raised h-1.5 overflow-hidden rounded-full">
         <div
           className="h-full bg-gradient-to-r from-yellow-500 to-red-500"
@@ -443,6 +438,7 @@ export function CampaignRosterCard({
               key={unit.unitId}
               // The state stands on the line of the name, not between the lines.
               inline
+              wide
               className={`items-start! ${unit.readiness === 'Destroyed' ? 'opacity-50' : ''}`}
               data-testid="roster-unit-card"
               title={unit.unitName}

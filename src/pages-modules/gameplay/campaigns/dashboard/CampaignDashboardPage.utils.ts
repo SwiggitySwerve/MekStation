@@ -32,18 +32,3 @@ export function finishedMissionCount(
   });
   return ids.size;
 }
-
-export function getMissionResultBadge(
-  result: CampaignMissionHistoryItem['result'],
-): 'success' | 'red' | 'warning' | 'muted' {
-  switch (result) {
-    case 'victory':
-      return 'success';
-    case 'defeat':
-      return 'red';
-    case 'draw':
-      return 'warning';
-    default:
-      return 'muted';
-  }
-}

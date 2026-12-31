@@ -131,9 +131,21 @@ describe('OperationsQueueCard', () => {
     expect(row.textContent).toBe(
       'Choose a ContractNo active contract. Find battles and earn pay.Browse Contracts',
     );
+    // A sign before the title: an amber tag beside a button looked like one.
+    const repairs = screen.getByTestId(
+      'operations-queue-priority-repair-queue',
+    );
+    expect(repairs).toHaveTextContent('Needs Attention');
     expect(
-      screen.getByTestId('operations-queue-priority-repair-queue'),
-    ).toHaveTextContent('Needs Attention');
+      screen.getByRole('heading', { name: /Repair Queue Active$/ }),
+    ).toContainElement(repairs);
+    expect(screen.getAllByTitle('Needs Attention')).toHaveLength(2);
+    for (const word of screen.getAllByText('Needs Attention:'))
+      expect(word).toHaveClass('sr-only');
+    expect(repairs.querySelector('[data-icon-name]')).toHaveAttribute(
+      'data-icon-name',
+      'warning',
+    );
     expect(
       screen.getByTestId('operations-queue-priority-gm-audit-review'),
     ).toHaveTextContent('Review');
@@ -250,6 +262,7 @@ describe('OperationsQueueCard', () => {
     expect(
       screen.getByTestId('operations-queue-priority-pending-battle-outcomes'),
     ).toHaveTextContent('Critical');
+    expect(screen.getAllByText('Critical')[0]).not.toHaveClass('sr-only');
     expect(
       screen.getByTestId('operations-queue-priority-salvage-review'),
     ).toHaveTextContent('Needs Attention');

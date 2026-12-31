@@ -26,6 +26,8 @@ it.each([
   ['Monthly payment 2 for contract Garrison Duty', 'Month 2 Garrison Duty'],
   ['Monthly overhead (5% of salary)', 'Month · 5% of salary'],
   ['Daily salaries for 5 personnel', 'Day 5'],
+  ['Daily costs: 3,025 C-bills', 'Daily costs 3,025'],
+  ['Loan disbursement: 9 C-bills', 'Loan received 9'],
   [
     'Maintenance check of Atlas AS7-D: rolled 8, needed 6 (tech +1). Passed; quality is now D.',
     'Atlas AS7-D 8 6 (tech +1) quality is now D',
@@ -74,4 +76,22 @@ it('leaves the stored sentence whole around a word that is seen', () => {
   expect(screen.getByTitle('Rook set ready by the GM.').textContent).toContain(
     'Rook set ready by the GM.',
   );
+});
+
+it('starts a battle with its result only where a list asks for it', () => {
+  const entry = {
+    category: 'battle',
+    message: 'Battle recorded for "Raid": victory, 4 pilots, 4 units',
+  } as const;
+  const icons = (list: Element) =>
+    Array.from(list.querySelectorAll('[data-icon-name]'), (icon) =>
+      icon.getAttribute('data-icon-name'),
+    );
+  expect(icons(render(<CampaignLogRow entry={entry} />).container)).toEqual([
+    'swords',
+    'trophy',
+  ]);
+  expect(
+    icons(render(<CampaignLogRow entry={entry} resultFirst />).container),
+  ).toEqual(['trophy']);
 });

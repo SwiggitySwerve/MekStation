@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
+import type { ICampaignActivityDisplayRow } from '@/lib/campaign/activity/campaignActivityDisplay';
+
 import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 import { Tabs } from '@/components/ui/Tabs';
 
@@ -8,7 +10,14 @@ import { FinancesCard } from '../CampaignDashboardSummaryCards';
 
 const HIRED = 'Hired Ari Chen for 5,000 C-bills';
 
-function showLog(): void {
+const HIRE: ICampaignActivityDisplayRow = {
+  id: 'hire-1',
+  campaignDay: 1,
+  category: 'personnel',
+  message: HIRED,
+};
+
+function showLog(rows: readonly ICampaignActivityDisplayRow[] = [HIRE]): void {
   render(
     <ActivityLogCard
       campaignId="campaign-1"
@@ -27,9 +36,7 @@ function showLog(): void {
         ],
         viewerSeat: 'gm',
       }}
-      rows={[
-        { id: 'hire-1', campaignDay: 1, category: 'personnel', message: HIRED },
-      ]}
+      rows={rows}
     />,
   );
 }
@@ -185,4 +192,88 @@ it('draws the link to the whole log like the link to the ledger', () => {
     screen.getByRole('link', { name: 'View Ledger' }).className,
   );
   expect(log.querySelector('svg')).not.toBeNull();
+});
+
+/** Ten battles after an older one, as the campaign log keeps them. */
+const battles = ['defeat', ...Array(8).fill('draw'), 'defeat', 'victory'].map(
+  (result, index): ICampaignActivityDisplayRow => ({
+    id: `battle-${index}`,
+    campaignDay: index,
+    date: `${index + 1} March 3025`,
+    category: 'battle',
+    message: `Battle recorded for "Raid ${index}": ${result}, 4 pilots, 4 units`,
+  }),
+);
+
+it('lists the ten newest entries, the latest one first', () => {
+  showLog(battles);
+  expect(
+    screen
+      .getAllByTestId(/^activity-log-entry-/)
+      .map((row) => row.dataset.testid),
+  ).toEqual(
+    [10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(
+      (n) => `activity-log-entry-battle-${n}`,
+    ),
+  );
+});
+
+it('starts a battle with its result and writes its date without an icon', () => {
+  showLog(battles);
+  const icons = (row: HTMLElement) =>
+    Array.from(row.querySelectorAll('[data-icon-name]'), (icon) =>
+      icon.getAttribute('data-icon-name'),
+    );
+  const won = screen.getByTestId('activity-log-entry-battle-10');
+  expect(icons(won)).toEqual(['trophy']);
+  expect(icons(screen.getByTestId('activity-log-entry-battle-9'))).toEqual([
+    'defeat',
+  ]);
+  // A screen reader still gets the whole sentence.
+  expect(won).toHaveTextContent(
+    'Battle recorded for "Raid 10": victory, 4 pilots, 4 units 11 March 3025',
+  );
+  expect(within(won).getByText('Battle recorded for')).toHaveClass('sr-only');
+  expect(within(won).getByText('victory,')).toHaveClass('sr-only');
+});
+
+it('keeps the crossed swords where a battle has no result', () => {
+  showLog([
+    {
+      ...HIRE,
+      category: 'battle',
+      message: 'Battle recorded for "Hired Guns": 2 pilots, 1 unit',
+    },
+  ]);
+  const row = screen.getByTestId('activity-log-entry-hire-1');
+  expect(row.querySelector('[data-icon-name]')).toHaveAttribute(
+    'data-icon-name',
+    'swords',
+  );
+});
+
+it('calls the number of a day without a date a day', () => {
+  showLog([{ ...HIRE, category: 'battle', campaignDay: 3 }]);
+  expect(screen.getByTestId('activity-log-entry-hire-1')).toHaveTextContent(
+    /Day 3$/,
+  );
+});
+
+it('does not write the cost of a day like a date', () => {
+  showLog([
+    {
+      ...HIRE,
+      category: 'battle',
+      date: '30 May 3025',
+      message:
+        'Daily costs: 3,025 C-bills (maintenance 11 C-bills, loans 3,014 C-bills)',
+    },
+  ]);
+  const row = screen
+    .getByTestId('activity-log-entry-hire-1')
+    .cloneNode(true) as HTMLElement;
+  row.querySelectorAll('.sr-only').forEach((word) => word.remove());
+  expect(row.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    'Daily costs 3,025 ( 11 3,014 ) 30 May 3025',
+  );
 });

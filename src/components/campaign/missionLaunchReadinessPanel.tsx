@@ -121,10 +121,16 @@ export function UnitReadinessReasons({
   const wreck = reasons.some(({ code }) => code === 'unit_destroyed');
   return reasons.length > 0 ? (
     <ul className={dashboard ? 'mt-1 space-y-1' : 'mt-2 space-y-1'}>
-      {reasons.map((reason) => {
+      {reasons.map((reason, index) => {
         const assign = dashboard && reason.code === 'pilot_unassigned';
         const hireHref = assign ? hirePilotHref : undefined;
-        const action = reason.actionHref && (
+        // Two reasons can lead to one place: the last of them has the button.
+        const again =
+          dashboard &&
+          reasons
+            .slice(index + 1)
+            .some(({ actionHref }) => actionHref === reason.actionHref);
+        const action = reason.actionHref && !again && (
           <Link
             prefetch={false}
             href={hireHref ?? reason.actionHref}

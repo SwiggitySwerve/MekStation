@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import React from 'react';
+import React, { useId } from 'react';
 
 import type {
   IActiveContractSummary,
@@ -8,6 +8,7 @@ import type {
 } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
 
 import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
+import { generateContractName } from '@/lib/campaign/contracts/contractSelection';
 import { formatCBills } from '@/types/campaign/Money';
 import { plural } from '@/utils/formatting/plural';
 
@@ -99,6 +100,10 @@ export function ActiveContractCard({
 }: IActiveContractCardProps): React.ReactElement | null {
   if (!summary.contract) return null;
   const { contract } = summary;
+  // A name from the market ends with its employer: "Raid for House Davion".
+  const namesEmployer = contract.name.endsWith(
+    generateContractName('', contract.employer),
+  );
   const completionPct =
     contract.battlesTotal === 0
       ? 0
@@ -118,9 +123,11 @@ export function ActiveContractCard({
     >
       <p className="text-text-theme-primary text-card">{contract.name}</p>
       <p className="text-text-theme-secondary flex flex-wrap gap-x-4 text-xs">
-        <CampaignFact icon="players" word="Employer">
-          {contract.employer}
-        </CampaignFact>
+        {!namesEmployer && (
+          <CampaignFact icon="players" word="Employer">
+            {contract.employer}
+          </CampaignFact>
+        )}
         <CampaignFact
           icon="clock"
           word="Time Left"
@@ -159,21 +166,18 @@ export function FinancesCard({
   campaignId,
   summary,
 }: IFinancesCardProps): React.ReactElement {
+  const costsId = useId();
   const { perDay, total, runwayDays, unknownRunningCosts } = summary.dailyCost;
-  const figures = [
-    ...[...perDay, { id: 'total', label: 'Total Cost', amount: total }].map(
-      ({ id, label, amount }) => ({
-        id: `daily-${id}`,
-        label,
-        text: `${formatCBills(amount)}/day`,
-      }),
+  const endless = runwayDays === Number.POSITIVE_INFINITY;
+  /** One cost as a line of the shared list. */
+  const cost = (id: string, label: string, amount: number) => ({
+    label,
+    value: (
+      <span className="tabular-nums" data-testid={`finances-daily-${id}`}>
+        {formatCBills(amount)}
+      </span>
     ),
-    {
-      id: 'runway-days',
-      label: 'Money Lasts',
-      text: `${runwayDays.toLocaleString('en-US')} ${runwayDays === 1 ? 'day' : 'days'}`,
-    },
-  ];
+  });
   return (
     <CampaignPanel
       level={3}
@@ -187,13 +191,24 @@ export function FinancesCard({
         </CampaignDashboardLink>
       }
     >
-      <CampaignDashboardFigure
-        label="Current Balance"
-        data-testid="finances-balance"
-      >
-        {summary.balanceFormatted}
-      </CampaignDashboardFigure>
-      {runwayDays === Number.POSITIVE_INFINITY ? (
+      <div className="flex flex-wrap gap-x-8 gap-y-2">
+        <CampaignDashboardFigure
+          label="Current Balance"
+          data-testid="finances-balance"
+        >
+          {summary.balanceFormatted}
+        </CampaignDashboardFigure>
+        {!endless && (
+          <CampaignDashboardFigure
+            label="Money Lasts"
+            data-testid="finances-runway-days"
+          >
+            {runwayDays.toLocaleString('en-US')}{' '}
+            {runwayDays === 1 ? 'day' : 'days'}
+          </CampaignDashboardFigure>
+        )}
+      </div>
+      {endless ? (
         <p
           data-testid="finances-runway-days"
           className="text-text-theme-secondary mt-3 text-sm"
@@ -201,18 +216,26 @@ export function FinancesCard({
           {unknownRunningCosts ? 'No known daily costs.' : 'No daily costs.'}
         </p>
       ) : (
-        <CampaignFactList
-          // The shared list is written smaller than the lines around it here.
-          className="mt-3 *:text-sm"
-          facts={figures.map(({ id, label, text }) => ({
-            label,
-            value: (
-              <span className="tabular-nums" data-testid={`finances-${id}`}>
-                {text}
-              </span>
-            ),
-          }))}
-        />
+        // The bills of a week or a month are spread over its days here. The
+        // log names what one day really took.
+        <div role="group" aria-labelledby={costsId} className="mt-3">
+          <p id={costsId} className="text-text-theme-primary mb-1 text-sm">
+            Average Cost per Day
+          </p>
+          {perDay.length > 0 && (
+            <CampaignFactList
+              // The shared list is written smaller than the lines around it here.
+              className="*:text-sm"
+              facts={perDay.map(({ id, label, amount }) =>
+                cost(id, label, amount),
+              )}
+            />
+          )}
+          <CampaignFactList
+            className="border-edge-box mt-1 border-t pt-1 font-semibold *:text-sm"
+            facts={[cost('total', 'Total Cost', total)]}
+          />
+        </div>
       )}
       {unknownRunningCosts > 0 && (
         <p className="text-text-theme-secondary mt-1 text-sm">

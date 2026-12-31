@@ -13,7 +13,6 @@ import type { CampaignActivityFeedState } from '@/lib/campaign/hooks/useCampaign
 import type { ActivityLogCategory } from '@/types/campaign/ActivityLog';
 
 import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
-import { KindSign } from '@/components/ui/LogKind';
 import { useTabKeyboardNavigation } from '@/hooks/useKeyboardNavigation';
 import {
   activityCategoriesFor,
@@ -125,8 +124,13 @@ export function ActivityLogCard({
   const activeCategory = categories.includes(chosen) ? chosen : 'battle';
   const notice = campaignActivityFeedNotice(feed);
   const sourceLabel = feed.source === 'local' ? feed.sourceLabel : undefined;
+  // The ten newest rows of this kind, the latest first.
   const filtered = useMemo(
-    () => rows.filter((entry) => entry.category === activeCategory).slice(-10),
+    () =>
+      rows
+        .filter((entry) => entry.category === activeCategory)
+        .slice(-10)
+        .reverse(),
     [rows, activeCategory],
   );
 
@@ -178,18 +182,14 @@ export function ActivityLogCard({
             ) : (
               // The rows start and end at the edges of the card's other lines
               // and are written in the size of the tabs above them.
-              <div className="-mx-2 mt-2 *:border-l-0 *:text-sm *:leading-5">
+              <div className="-mx-2 mt-2 text-pretty *:border-l-0 *:text-sm *:leading-5">
                 {filtered.map((entry) => (
                   <CampaignLogRow
                     key={entry.id}
                     entry={entry}
+                    resultFirst
                     data-testid={`activity-log-entry-${entry.id}`}
-                    result={
-                      <>
-                        <KindSign kind="date" />{' '}
-                        {entry.date ?? entry.campaignDay}
-                      </>
-                    }
+                    result={entry.date ?? `Day ${entry.campaignDay}`}
                   />
                 ))}
               </div>

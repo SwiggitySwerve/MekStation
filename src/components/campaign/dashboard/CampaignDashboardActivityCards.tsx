@@ -7,6 +7,7 @@ import type {
 } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
 
 import { Badge, buttonClasses } from '@/components/ui';
+import { LogSign } from '@/components/ui/Log';
 import { plural } from '@/utils/formatting/plural';
 
 import { CampaignPanel } from '../CampaignPanel';
@@ -15,18 +16,40 @@ import { CampaignDashboardLink } from './CampaignDashboardLink';
 
 export { ActivityLogCard } from './CampaignDashboardActivityLogCard';
 
-/** A free choice has no tag: its title and its button say all of it. */
+/**
+ * A free choice has no tag: its title and its button say all of it. A warning
+ * has a sign before its title.
+ */
 const OPERATION_PRIORITY: Record<
-  Exclude<CampaignOperationPriority, 'ready'>,
+  Exclude<CampaignOperationPriority, 'ready' | 'warning'>,
   {
     readonly label: string;
-    readonly variant: 'red' | 'warning' | 'muted';
+    readonly variant: 'red' | 'muted';
   }
 > = {
   critical: { label: 'Critical', variant: 'red' },
-  warning: { label: 'Needs Attention', variant: 'warning' },
   routine: { label: 'Review', variant: 'muted' },
 };
+
+/** The title of an operation that needs attention, after an amber sign that says so. */
+function warned({
+  id,
+  title,
+}: ICampaignOperationsSummary['items'][number]): React.ReactElement {
+  return (
+    <>
+      <span data-testid={`operations-queue-priority-${id}`}>
+        <LogSign
+          icon="warning"
+          word="Needs Attention:"
+          title="Needs Attention"
+          className="text-amber-300"
+        />
+      </span>{' '}
+      {title}
+    </>
+  );
+}
 
 export interface IOperationsQueueCardProps {
   readonly summary: ICampaignOperationsSummary;
@@ -105,7 +128,9 @@ export function OperationsQueueCard({
             const waiting = viewOnly && waitsForHost;
             const tag = viewOnly
               ? ({ label: 'View Only', variant: 'slate' } as const)
-              : item.priority !== 'ready' && OPERATION_PRIORITY[item.priority];
+              : item.priority !== 'ready' &&
+                item.priority !== 'warning' &&
+                OPERATION_PRIORITY[item.priority];
             const facts =
               item === choice ? (
                 <span>
@@ -124,7 +149,9 @@ export function OperationsQueueCard({
                     ? 'Waiting for the host to choose a contract.'
                     : viewOnly
                       ? 'Contracts'
-                      : item.title
+                      : item.priority === 'warning'
+                        ? warned(item)
+                        : item.title
                 }
                 facts={!waiting && (viewOnly ? emptyContract : facts)}
                 actions={
