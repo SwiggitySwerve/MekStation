@@ -707,3 +707,195 @@ describe('beside the fault', () => {
     expect(onPage().orders).toEqual([]);
   });
 });
+
+it.each([false, true])(
+  'starts only one of two orders in the same turn (unsaved edit: %s)',
+  async (edited) => {
+    if (edited) change({ name: 'Edited first' });
+    const replies = await Promise.all([order(), order()]);
+    expect(replies.filter(({ applied }) => applied)).toHaveLength(1);
+    expect(onPage().orders).toHaveLength(1);
+    expect(onPage()).toEqual(await onServer());
+    if (edited) expect((await serverBody()).name).toBe('Edited first');
+  },
+);
+
+it('keeps a refused order out of a host save that only refreshes the time', async () => {
+  await hostCampaign();
+  const before = onPage();
+  const { saveCampaign } = campaignStore().getState();
+  let queued: ReturnType<typeof saveCampaign> | undefined;
+  let writes = 0;
+  global.fetch = (async (url: string, init?: RequestInit) => {
+    if (init?.method === 'PUT' && ++writes === 1) {
+      queued = saveCampaign();
+      return reply(400, { error: 'Bad request.' });
+    }
+    return send(url, init);
+  }) as typeof fetch;
+  expect((await order()).applied).toBe(false);
+  expect(await queued).toMatchObject({ committed: true });
+  expect(onPage()).toEqual(before);
+  expect(await onServer()).toEqual(before);
+});
+
+it('leaves another campaign alone when a refused rename checks the first campaign’s order', async () => {
+  await hostCampaign();
+  skipPauses();
+  const original = live().id;
+  const other = await createOtherCampaign();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const { updateCampaign } = campaignStore().getState();
+  let edit: ReturnType<typeof updateCampaign> | undefined;
+  let writes = 0;
+  let reading = false;
+  global.fetch = (async (url: string, init?: RequestInit) => {
+    if (init?.method === 'PUT') {
+      if (++writes === 1) {
+        await send(url, init);
+        edit = updateCampaign({ name: 'Later edit' });
+        throw new TypeError('Failed to fetch');
+      }
+      if (writes === 2) return reply(400, { error: 'Bad request.' });
+    }
+    if (url === '/api/campaigns/' + original) {
+      reading = true;
+      held.resolve();
+      await release.promise;
+    }
+    return send(url, init);
+  }) as typeof fetch;
+  const first = order();
+  await Promise.race([held.promise, first]);
+  try {
+    expect(reading).toBe(true);
+    expect(writes).toBe(2);
+    await persistence().loadCampaign(other.id);
+    expect(live().id).toBe(other.id);
+    change({ name: 'Second campaign' });
+  } finally {
+    release.resolve();
+    await first;
+    await edit;
+  }
+  expect(live().id).toBe(other.id);
+  expect(live().name).toBe('Second campaign');
+  expect(onPage().orders).toEqual([]);
+  expect(onPage().ledger).toEqual([]);
+  expect(persistence().dirty).toBe(true);
+});
+
+it('never runs a deferred save on a campaign opened in the meantime', async () => {
+  const other = await createOtherCampaign();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let saves = 0;
+  global.fetch = (async (url: string, init?: RequestInit) => {
+    if (init?.method === 'PUT' && ++saves === 1) {
+      held.resolve();
+      await release.promise;
+      return reply(400, { error: 'Bad request.' });
+    }
+    return send(url, init);
+  }) as typeof fetch;
+  const first = order();
+  await Promise.race([held.promise, first]);
+  const deferred = persistence().saveCampaign();
+  try {
+    expect(saves).toBe(1);
+    await persistence().loadCampaign(other.id);
+    change({ name: 'Other only' });
+  } finally {
+    release.resolve();
+    await first;
+  }
+  expect((await deferred).status).toBe('error');
+  expect(saves).toBe(1);
+  expect(live().name).toBe('Other only');
+  expect(persistence().dirty).toBe(true);
+});
+
+describe('while a trade is waiting for its save', () => {
+  async function expectNoTrade(before: ReturnType<typeof onPage>) {
+    expect(onPage()).toEqual(before);
+    expect(await onServer()).toEqual(before);
+    expect((await persistence().saveCampaign()).status).toBe('saved');
+    expect(await onServer()).toEqual(before);
+  }
+
+  it.each(['solo', 'host'])(
+    'keeps a refused order out of the queued %s save',
+    async (role) => {
+      if (role === 'host') await hostCampaign();
+      const before = onPage();
+      const { saveCampaign } = persistence();
+      let queued: ReturnType<typeof saveCampaign> | undefined;
+      let writes = 0;
+      global.fetch = (async (url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT' && ++writes === 1) {
+          queued = saveCampaign();
+          return reply(400, { error: 'Bad request.' });
+        }
+        return send(url, init);
+      }) as typeof fetch;
+      const placed = await order();
+      const saved = await queued;
+      expect(placed.applied).toBe(false);
+      expect(saved?.status).toBe('saved');
+      await expectNoTrade(before);
+    },
+  );
+
+  it.each([false, true])(
+    'a hire cannot save a refused order (lost first reply: %s)',
+    async (lost) => {
+      skipPauses();
+      const before = onPage();
+      let hiring: ReturnType<typeof hireFromMarket> | undefined;
+      let writes = 0;
+      global.fetch = (async (url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          writes++;
+          if (lost && writes === 1) throw new TypeError('Failed to fetch');
+          if (writes === (lost ? 2 : 1)) {
+            hiring = hireFromMarket(SAMPLE_CANDIDATES[0].id);
+            return reply(400, { error: 'Bad request.' });
+          }
+        }
+        return send(url, init);
+      }) as typeof fetch;
+      const placed = await order();
+      const hired = await hiring;
+      expect(placed.applied).toBe(false);
+      expect(hired?.applied).toBe(false);
+      await expectNoTrade(before);
+    },
+  );
+
+  it('does not submit a refused order from a second order after rollback', async () => {
+    skipPauses();
+    const before = onPage();
+    const release = Promise.withResolvers<void>();
+    let second: ReturnType<typeof order> | undefined;
+    let writes = 0;
+    global.fetch = (async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        writes++;
+        if (writes === 1) throw new TypeError('Failed to fetch');
+        if (writes === 2) {
+          second = order();
+          return reply(400, { error: 'Bad request.' });
+        }
+        // An unsafe pre-save might already have packed the first order.
+        if (writes === 3) await release.promise;
+      }
+      return send(url, init);
+    }) as typeof fetch;
+    const first = await order().finally(release.resolve);
+    const other = await second;
+    expect(first.applied).toBe(false);
+    expect(other?.applied).toBe(false);
+    await expectNoTrade(before);
+  });
+});

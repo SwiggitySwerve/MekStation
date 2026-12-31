@@ -329,6 +329,14 @@ owns the retry. A missing answer repeats only the save. A later refusal
 does not prove the server rejected the earlier request. Keep the local
 changes until the page can tell which copy the server has.
 
+Until the trade settles, a second trade cannot start. An ordinary save waits
+outside the write queue so the trade can retry and undo a refused order
+before another save reads it. Save Now waits before updating the timestamp.
+A later co-op edit can still submit the whole campaign. If that edit fails
+after a lost trade reply, read the server record before rolling back. Only
+a matching campaign and roster can confirm the trade. A failed read does
+not authorize restoring an older copy over the payment.
+
 A retry can confirm only the copy that placed the trade or the exact
 copy sent to the server. After a rollback or replacement, an older refusal
 must leave the new copy's save status alone.

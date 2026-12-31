@@ -1,5 +1,8 @@
 import { tellCampaignLeft, whileOpen } from './campaignVisit';
-import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
+import {
+  tradeWaiting,
+  useCampaignPersistenceStore,
+} from './useCampaignPersistenceStore';
 
 /**
  * Save what is not saved yet. Returns why the campaign is still unsaved, if the
@@ -22,6 +25,8 @@ export async function saveFirst(): Promise<string | undefined> {
  * campaign meanwhile, which the trade is not for.
  */
 export async function saveBeforeTrade(): Promise<string | undefined> {
+  const waiting = tradeWaiting();
+  if (waiting) return waiting;
   const isOpen = whileOpen();
   const unsaved = await saveFirst();
   if (!isOpen()) return tellCampaignLeft();

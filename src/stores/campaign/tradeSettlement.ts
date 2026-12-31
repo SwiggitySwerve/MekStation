@@ -25,8 +25,24 @@ export async function settleTrade(
   baseVersion: number,
   isOpen: () => boolean,
   unchangedSince: () => boolean,
+  rollback: () => void,
 ): Promise<TradeSettlement> {
-  const confirmTrade = tradeConfirmation();
+  const confirmTrade = tradeConfirmation(isOpen, unchangedSince);
+  try {
+    const outcome = await confirm(campaign, baseVersion, confirmTrade);
+    if (outcome.status === 'refused') rollback();
+    return outcome;
+  } finally {
+    confirmTrade.finish();
+  }
+}
+
+async function confirm(
+  campaign: ICampaign,
+  baseVersion: number,
+  confirmTrade: ReturnType<typeof tradeConfirmation>,
+): Promise<TradeSettlement> {
+  const { isOpen, unchangedSince } = confirmTrade;
   let unanswered = false;
   let result: CampaignPersistenceSaveResult;
   try {

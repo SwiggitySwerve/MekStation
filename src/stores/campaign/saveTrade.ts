@@ -15,7 +15,10 @@ import { isPromiseLike } from './maybePromise';
 import { restoreTradeCampaign } from './restoreTradeCampaign';
 import { saveBeforeTrade } from './saveBeforeTrade';
 import { settleTrade } from './tradeSettlement';
-import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
+import {
+  tradeWaiting,
+  useCampaignPersistenceStore,
+} from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 
@@ -29,7 +32,9 @@ export async function saveTrade<R extends ICommandActionResult>(
   trade: () => R | Promise<R>,
 ): Promise<R | ICommandActionResult> {
   const { legacyUnadopted } = useCampaignPersistenceStore.getState();
-  const unsaved = legacyUnadopted ? null : await saveBeforeTrade();
+  const unsaved = legacyUnadopted
+    ? null
+    : ((await saveBeforeTrade()) ?? tradeWaiting());
   if (unsaved) return { applied: false, reason: unsaved };
   const store = getCampaignStore();
   const { campaign: before } = store.getState();
@@ -58,20 +63,21 @@ export async function saveTrade<R extends ICommandActionResult>(
     () =>
       store.getState().campaign === traded &&
       useCampaignRosterStore.getState().pilots === pilots,
-  );
-  if (saved.status === 'saved') return result;
-
-  if (saved.status === 'refused' && store.getState().campaign === traded) {
-    const roster = useCampaignRosterStore.getState();
-    if (roster.pilots === pilots && pilots !== pilotsBefore)
-      writeIfRoom(() =>
-        roster.replacePilotsForCampaign(before.id, pilotsBefore),
+    () => {
+      if (store.getState().campaign !== traded) return;
+      const roster = useCampaignRosterStore.getState();
+      if (roster.pilots === pilots && pilots !== pilotsBefore)
+        writeIfRoom(() =>
+          roster.replacePilotsForCampaign(before.id, pilotsBefore),
+        );
+      restoreTradeCampaign(before.id, saveBefore, () =>
+        store.setState({ campaign: before }),
       );
-    restoreTradeCampaign(before.id, saveBefore, () =>
-      store.setState({ campaign: before }),
-    );
-  }
-  return { applied: false, reason: saved.reason };
+    },
+  );
+  return saved.status === 'saved'
+    ? result
+    : { applied: false, reason: saved.reason };
 }
 
 /**

@@ -356,19 +356,66 @@ let saveChain: Promise<unknown> = Promise.resolve();
 let installedCopy = 0;
 
 interface ITradeConfirmation {
+  readonly isOpen: () => boolean;
+  readonly unchangedSince: () => boolean;
+  readonly settled: Promise<void>;
+  finish(): void;
+  unanswered: boolean;
+  recovered?: SerializedCampaign;
   noteSent(body: SerializedCampaignBody): void;
   current(): boolean;
 }
 
+let activeTrade: ITradeConfirmation | undefined;
+
+/** Another trade must not have its pre-save send this one's provisional edits. */
+export function tradeWaiting(): string | undefined {
+  if (activeTrade?.current())
+    return 'Wait for the current trade to finish and try again.';
+}
+
+/**
+ * Wait outside the queue so the trade can still retry. A later host edit
+ * carries the trade itself. Save Now on its own must wait before even
+ * stamping a new update time, which would look like another edit.
+ */
+export function tradeBeforeSave(
+  options?: ICampaignSaveOptions,
+): Pick<ITradeConfirmation, 'settled' | 'current'> | undefined {
+  if (options?.confirmTrade || options?.pilotRecords) return;
+  const trade = activeTrade;
+  if (
+    trade?.current() &&
+    (!isCoopCampaign(readLiveCampaign()) || trade.unchangedSince())
+  )
+    return trade;
+}
+
 /** Keep one check across all attempts to confirm the same trade. */
-export function tradeConfirmation(): ITradeConfirmation {
+export function tradeConfirmation(
+  isOpen: () => boolean,
+  unchangedSince: () => boolean,
+): ITradeConfirmation {
   const copy = installedCopy;
   let sent: SerializedCampaignBody | undefined;
-  return {
+  let release!: () => void;
+  const settled = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const trade: ITradeConfirmation = {
+    isOpen,
+    unchangedSince,
+    settled,
+    finish() {
+      if (activeTrade === trade) activeTrade = undefined;
+      release();
+    },
+    unanswered: false,
     noteSent(body: SerializedCampaignBody): void {
       sent = body;
     },
     current(): boolean {
+      if (!isOpen()) return false;
       if (copy === installedCopy) return true;
       // A read after a lost reply can put the same trade back on the page.
       const live = readLiveCampaign();
@@ -379,6 +426,8 @@ export function tradeConfirmation(): ITradeConfirmation {
       );
     },
   };
+  activeTrade = trade;
+  return trade;
 }
 
 /** Read-only creation guard; dirty includes edits newer than the last save ACK. */
@@ -401,6 +450,7 @@ export function hasUnsettledCampaignPersistence(): boolean {
  * Production code never calls this - the guards live for the page's lifetime.
  */
 export function __resetCampaignPersistenceCoordinationForTests(): void {
+  activeTrade?.finish();
   inFlightLoad = null;
   saveChain = Promise.resolve();
   pendingFlushIssued = () => false;
@@ -1007,15 +1057,24 @@ function fetchCampaignRecord(
   });
 }
 
-/** The version of the row the server holds, or null if it cannot be read. */
-export async function readServerVersion(id: string): Promise<number | null> {
+async function readServerCopy(id: string): Promise<SerializedCampaign | null> {
   try {
     const response = await fetchCampaignRecord(id);
     const record = (await response.json()) as SerializedCampaign;
-    return response.ok ? record.version : null;
+    return response.ok &&
+      record.campaignId === id &&
+      record.body?.id === id &&
+      Number.isSafeInteger(record.version)
+      ? record
+      : null;
   } catch {
     return null;
   }
+}
+
+/** The version of the row the server holds, or null if it cannot be read. */
+export async function readServerVersion(id: string): Promise<number | null> {
+  return (await readServerCopy(id))?.version ?? null;
 }
 
 function applySavedRecord(
@@ -1248,6 +1307,13 @@ function performSave(
   options?: ICampaignSaveOptions,
   armedAt = Infinity,
 ): Promise<CampaignPersistenceSaveResult> {
+  const trade = tradeBeforeSave(options);
+  if (trade)
+    return trade.settled.then(() =>
+      trade.current()
+        ? performSave(set, get, options, armedAt)
+        : { status: 'error' as const, errorMessage: CAMPAIGN_LEFT },
+    );
   const asked = readLiveCampaign();
   const isOpen = whileOpen();
   const copyAtRequest = installedCopy;
@@ -1383,6 +1449,8 @@ async function runSave(
   }
   // A rollback or a take-server choice can discard this trade while its save
   // waits in the queue. Never send the replacement as proof of the trade.
+  if (options?.confirmTrade?.recovered)
+    return { status: 'saved', record: options.confirmTrade.recovered };
   if (options?.confirmTrade && !options.confirmTrade.current())
     return { status: 'skipped' };
   const baseVersion = get().baseVersion;
@@ -1505,14 +1573,34 @@ async function runSave(
     const confirming = options?.confirmTrade;
     if (confirming && open && !confirming.current())
       return { status: 'skipped' };
+    if (confirming && error instanceof UnansweredSaveError)
+      confirming.unanswered = true;
     if (!confirming) {
-      if (open && isCoopCampaign(campaign))
+      if (open && isCoopCampaign(campaign)) {
+        // The trade before this host edit may already be in the row.
+        // Its old baseline is no longer safe to restore on a failure.
+        let fallback: SerializedCampaign | undefined;
+        const trade = activeTrade;
+        if (!options?.pilotRecords && trade?.unanswered && trade.current()) {
+          const record = await readServerCopy(campaign.id);
+          if (
+            !isOpen() ||
+            activeTrade !== trade ||
+            readLiveCampaign() !== campaign ||
+            !record ||
+            record.version < get().baseVersion
+          )
+            return { status: 'error', errorMessage: message };
+          fallback = record;
+        }
         rollbackCoopCampaign(
           set,
           get,
-          undefined,
+          fallback,
           options?.pilotRecords !== undefined,
         );
+        if (fallback && trade?.current()) trade.recovered = fallback;
+      }
       tellRolledBack(campaign, message, options);
     }
     // A trade owns its retry. Other co-op changes have already rolled back.

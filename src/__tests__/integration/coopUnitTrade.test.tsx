@@ -410,6 +410,48 @@ describe('co-op unit trade', () => {
     );
   });
 
+  it.each([400, 503])(
+    'keeps a stored order exactly once when its answer is lost and the rename fails with %i',
+    async (status) => {
+      await hostSession();
+      installCampaignPersistenceWiring();
+      skipPauses();
+      const before = row();
+      let edit: ReturnType<typeof rename> | undefined;
+      let code = 0;
+      try {
+        fetchSpy
+          .mockImplementationOnce(async (input, init) => {
+            code = (await routeCampaignFetch(input, init)).status;
+            edit = rename();
+            throw new TypeError('Failed to fetch');
+          })
+          .mockImplementationOnce(async () => ({ ok: false, status }));
+        const ordered = await orderPart();
+        expect(await edit).toMatchObject({ committed: false });
+        expect(code).toBe(200);
+        expect(ordered.applied).toBe(true);
+        expect(row().version).toBe(before.version + 1);
+        expect(rowTransactions()).toHaveLength(1);
+        expect(live().name).toBe(before.body.name);
+        expect(live().shoppingList?.items).toHaveLength(1);
+        expect(live().finances.transactions.map(({ id }) => id)).toEqual(
+          rowTransactions(),
+        );
+        expect(live().finances.balance.amount).toBe(
+          row().body.finances.balance,
+        );
+        expect(useCampaignPersistenceStore.getState().dirty).toBe(false);
+        const stored = row().body;
+        expect((await save()).status).toBe('saved');
+        expect(row().body.finances).toEqual(stored.finances);
+        expect(row().body.shoppingList).toEqual(stored.shoppingList);
+      } finally {
+        uninstallCampaignPersistenceWiring();
+      }
+    },
+  );
+
   it('reports a queued rename lost when the refused purchase installs a server copy', async () => {
     const { memberWire } = await hostSession();
     const version = row().version;

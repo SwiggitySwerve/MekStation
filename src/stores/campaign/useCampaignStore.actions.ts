@@ -28,10 +28,11 @@ import {
   hydrateCampaignBattleState,
   mergeBattleOutcomeState,
 } from './campaignBattleOutcomeState';
-import { whileOpen } from './campaignVisit';
+import { CAMPAIGN_LEFT, whileOpen } from './campaignVisit';
 import {
   CAMPAIGN_BLOCKED,
   hasUnsettledCampaignPersistence,
+  tradeBeforeSave,
   useCampaignPersistenceStore,
   type CampaignPersistenceSaveResult,
 } from './useCampaignPersistenceStore';
@@ -284,6 +285,13 @@ function saveCampaignAction(
     if (!campaign) {
       return { committed: false, reason: 'no campaign loaded' };
     }
+    const trade = tradeBeforeSave(options);
+    if (trade)
+      return trade.settled.then(() =>
+        trade.current()
+          ? get().saveCampaign(options)
+          : { committed: false, reason: CAMPAIGN_LEFT },
+      );
     const { forces, missions } = collectCampaignForcesAndMissions(
       get,
       campaign,

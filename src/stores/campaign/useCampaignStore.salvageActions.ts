@@ -14,7 +14,10 @@ import type {
 import { whileOpen } from './campaignVisit';
 import { restoreTradeCampaign } from './restoreTradeCampaign';
 import { settleTrade } from './tradeSettlement';
-import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
+import {
+  tradeWaiting,
+  useCampaignPersistenceStore,
+} from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 function commitRosterChangeAction(
@@ -22,6 +25,8 @@ function commitRosterChangeAction(
   get: CampaignGet,
 ): CampaignStore['commitRosterChange'] {
   return async (expected, change, updates) => {
+    const waiting = tradeWaiting();
+    if (waiting) return { committed: false, reason: waiting };
     const roster = useCampaignRosterStore.getState();
     const next = change(roster);
     if (
@@ -136,9 +141,9 @@ function commitRosterChangeAction(
         saveBefore.baseVersion,
         isOpen,
         unchangedSince,
+        rollback,
       );
       if (result.status === 'saved') return { committed: true };
-      if (result.status === 'refused') rollback();
       return { committed: false, reason: result.reason };
     } catch (error) {
       try {
