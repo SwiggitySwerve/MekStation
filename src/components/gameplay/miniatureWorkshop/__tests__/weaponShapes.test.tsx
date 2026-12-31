@@ -166,6 +166,62 @@ it('tells two equal weapons in one place apart', () => {
   expect(screen.queryByText(/Not Shown/)).toBeNull();
 });
 
+it('explains a fixed weapon shape without changing its name or position', () => {
+  const [weapon] = fitted(MAD_3R);
+  const fit = {
+    weapons: [{ ...weapon, options: [weapon.shape] }],
+    leftOff: [],
+  };
+  render(<WeaponShapes designId={design} fit={fit} />);
+  const field = screen.getByRole('combobox', { name: 'PPC · Left Arm' });
+  expect(field).toBeDisabled();
+  expect(field).toHaveClass('disabled:bg-none');
+  expect(field).toHaveDisplayValue(/ · Fixed$/);
+  expect(field).toHaveAccessibleDescription(
+    'Only one shape fits each fixed mount.',
+  );
+});
+
+it('summarizes the visible weapons and distinguishes rear mounts', () => {
+  const [weapon] = fitted(MAD_3R);
+  const rear = {
+    ...weapon,
+    mount: { ...weapon.mount, isRearMounted: true },
+    seat: { ...weapon.seat, id: 'rear' },
+  };
+  render(
+    <WeaponShapes
+      designId={design}
+      fit={{ weapons: [weapon, rear], leftOff: [] }}
+    />,
+  );
+  expect(screen.getByText('2 weapons · 1 rear (Left Arm)')).toBeVisible();
+});
+
+it('puts rear weapons by the design selector and preserves the fit and seat choices', async () => {
+  const [left, right] = fitted(MAD_3R).filter(
+    ({ mount }) => mount.name === 'PPC',
+  );
+  const rear = {
+    ...right,
+    mount: { ...right.mount, isRearMounted: true },
+    seat: { ...right.seat, id: 'rear' },
+  };
+  const weapons = Object.freeze([left, rear, right]);
+  render(<WeaponShapes designId={design} fit={{ weapons, leftOff: [] }} />);
+  const fields = screen.getAllByRole('combobox');
+  expect(fields[0]).toHaveAccessibleName('PPC · Right Arm · Rear');
+  expect(fields[1]).toHaveAccessibleName('PPC · Left Arm');
+  expect(fields[2]).toHaveAccessibleName('PPC · Right Arm');
+  const { shapeId } = otherPpc();
+  await act(async () =>
+    fireEvent.change(fields[0], { target: { value: shapeId } }),
+  );
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
+    [design]: { rear: shapeId },
+  });
+});
+
 it('never shows the weapons of the last design while the next one loads', async () => {
   const stock = jest.fn(async (id: string) =>
     id === design ? GUNS : new Promise<never>(() => {}),
@@ -181,6 +237,9 @@ it('never shows the weapons of the last design while the next one loads', async 
   await act(async () => {});
   expect(stock).toHaveBeenCalledWith('marauder-mad-3d');
   expect(model()).toBeNull();
+  expect(screen.queryByText('No 3D Model')).toBeNull();
+  expect(screen.getAllByText('Loading 3D model…')).toHaveLength(1);
+  expect(screen.queryByRole('radiogroup', { name: 'Voxel detail' })).toBeNull();
   expect(screen.queryByRole('group', { name: 'Weapon Shapes' })).toBeNull();
 });
 

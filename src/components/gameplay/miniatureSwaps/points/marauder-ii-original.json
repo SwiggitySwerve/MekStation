@@ -387,6 +387,24 @@
         -0.03676206884008637, -0.08502413863874847, 0.9957004801361381
       ],
       "fits": [159]
+    },
+    {
+      "id": "center-torso-x2",
+      "location": "Center Torso",
+      "reserve": true,
+      "face": "front",
+      "origin": [0.9126, 6.0503, 33.9606],
+      "fits": [112]
+    },
+    {
+      "id": "head-rear-x3",
+      "location": "Head",
+      "reserve": true,
+      "rear": true,
+      "face": "top",
+      "origin": [0, 12.75, 49.2],
+      "normal": [0, 0.22, 0.9754998718605759],
+      "fits": [103]
     }
   ]
 }

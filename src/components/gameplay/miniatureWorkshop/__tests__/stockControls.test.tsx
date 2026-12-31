@@ -133,6 +133,66 @@ describe('workshop stock controls', () => {
   );
   afterEach(() => localStorage.clear());
 
+  it('labels a stock design with no designation by chassis and keeps its id', async () => {
+    const [arcas] = workshopItems(
+      workshopEntries().filter((entry) => entry.id === 'arcas-2'),
+    );
+    const onVariant = jest.fn();
+    render(
+      <ModelComparison
+        item={arcas}
+        onVariant={onVariant}
+        loadStock={async () => []}
+      />,
+    );
+    await act(async () => undefined);
+    const select = screen.getByRole('combobox', { name: 'Stock variant' });
+    expect(select).toBeEnabled();
+    expect(within(select).getByRole('option', { name: 'Arcas 2' })).toHaveValue(
+      'arcas-2',
+    );
+    const base = within(select).getByRole('option', { name: 'Arcas' });
+    expect(base).toHaveValue('arcas-unknown');
+    expect(screen.getByRole('heading', { name: 'Arcas 2' })).toBeVisible();
+    fireEvent.change(select, { target: { value: 'arcas-unknown' } });
+    expect(onVariant).toHaveBeenCalledWith('arcas-unknown');
+    expect(screen.getByRole('heading', { name: 'Arcas' })).toBeVisible();
+    expect(
+      await screen.findByText(`${arcas.tonnage} t · ${arcas.configuration}`),
+    ).toBeInTheDocument();
+  });
+
+  it('steps through the same stock ids in both directions and wraps at the ends', async () => {
+    const onVariant = jest.fn();
+    render(
+      <ModelComparison
+        item={marauder}
+        onVariant={onVariant}
+        loadStock={async (id) => mounts[id] ?? []}
+      />,
+    );
+    await act(async () => undefined);
+    const select = screen.getByRole('combobox', { name: 'Stock variant' });
+    const options = within(select).getAllByRole(
+      'option',
+    ) as HTMLOptionElement[];
+    const first = options[0].value;
+    const last = options[options.length - 1].value;
+    await act(async () =>
+      fireEvent.change(select, { target: { value: first } }),
+    );
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Previous Design' })),
+    );
+    expect(onVariant).toHaveBeenLastCalledWith(last);
+    expect(select).toHaveValue(last);
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Next Design' })),
+    );
+    expect(onVariant).toHaveBeenLastCalledWith(first);
+    expect(select).toHaveValue(first);
+  });
+
   it('lists every stock design of the body by exact id', async () => {
     setup();
     await screen.findByText(/3 stock items/);
@@ -140,6 +200,11 @@ describe('workshop stock controls', () => {
     const options = within(select).getAllByRole(
       'option',
     ) as HTMLOptionElement[];
+    expect(
+      select.compareDocumentPosition(
+        screen.getByRole('combobox', { name: 'Battle Miniature' }),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(options.map((o) => o.value).sort()).toEqual(
       [...marauder.variantIds!].sort(),
     );
@@ -147,6 +212,24 @@ describe('workshop stock controls', () => {
     expect(
       screen.getByRole('heading', { level: 2 }).parentElement,
     ).toHaveTextContent('MAD-3R');
+  });
+
+  it('distinguishes preview rotation and groups appearance choices apart from stock gear', async () => {
+    setup();
+    await screen.findByText(/3 stock items/);
+    expect(
+      screen.getByRole('slider', { name: 'Rotate Models' }),
+    ).not.toHaveClass('accent-tactical-primary');
+    const appearance = screen.getByRole('group', { name: 'Appearance' });
+    expect(
+      within(appearance).getByRole('combobox', { name: 'Battle Miniature' }),
+    ).toBeVisible();
+    expect(
+      within(appearance).getByRole('combobox', { name: 'Force Paint' }),
+    ).toBeVisible();
+    expect(
+      within(appearance).queryByRole('combobox', { name: 'Stock variant' }),
+    ).toBeNull();
   });
 
   it('gives the workshop and map-size samples the same loadout, at 4× by default', async () => {
@@ -252,6 +335,10 @@ describe('workshop stock controls', () => {
     setup(load);
     await act(async () => undefined);
     expect(screen.getByRole('alert')).toHaveTextContent('could not be loaded');
+    expect(screen.getByRole('alert')).toHaveClass('border-warning');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Stock weapons cannot be verified.',
+    );
     expect(ids(loadouts()[0])).toEqual([]);
     await act(async () =>
       fireEvent.click(screen.getByRole('button', { name: 'Retry' })),

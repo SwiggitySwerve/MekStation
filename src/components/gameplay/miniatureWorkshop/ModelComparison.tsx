@@ -41,7 +41,7 @@ import {
   useStockMounts,
   type StockLoader,
 } from './stockLoadout';
-import { workshopVariants } from './stockVariants';
+import { stockDesignName, workshopVariants } from './stockVariants';
 import { WeaponShapes } from './WeaponShapes';
 import { WorkshopView } from './WorkshopView';
 
@@ -71,6 +71,7 @@ export function ModelComparison({
     variants.find((v) => v.id === item.id) ??
     variants[0];
   const { state: stock, retry } = useStockMounts(variant.id, loadStock);
+  const numbered = /^\d+$/.test(variant.name);
   const [detail, setDetail] = useState<VoxelDetail>(DEFAULT_MINIATURE_DETAIL);
   const [showInternals, setShowInternals] = useState(false);
   const [picked, setPicked] = useState<{
@@ -175,19 +176,20 @@ export function ModelComparison({
     fit === null || fit?.weapons.length
       ? [studio, ...(onMap ? [board] : [])].filter((m) => !m.armed)
       : [];
-  const broken = [studio, board, original].filter((m) => m.failed);
+  const models = [studio, board, original];
+  const broken = models.filter((m) => m.failed);
   const fixed = studio.parts;
   const rotate = (value: number) => setAngle(normalizeMiniatureAngle(value));
   const dims = { item, angle, posture, tabletop, side, silhouette, paint };
   const candidate = {
     id: 'candidate',
-    label: fixed
-      ? compareOriginal && active
+    label: !active
+      ? 'No 3D Model'
+      : compareOriginal
         ? active.name
-        : compare
+        : compare || !fixed
           ? 'Studio'
-          : 'Studio · Drag To Rotate'
-      : 'No 3D Model',
+          : 'Studio · Drag To Rotate',
     model: fixed ? (
       <Sculpt {...dims} loadout={loadout} fixed={fixed} />
     ) : (
@@ -195,7 +197,11 @@ export function ModelComparison({
         role="status"
         className="text-tactical-text-secondary flex size-full items-center justify-center p-4 text-center text-xs"
       >
-        {active ? 'Loading 3D model…' : 'No 3D artist model for this chassis'}
+        {!active
+          ? 'No 3D artist model for this chassis'
+          : studio.loading
+            ? 'Loading 3D model…'
+            : 'Preview unavailable'}
       </div>
     ),
   };
@@ -237,10 +243,11 @@ export function ModelComparison({
       <div className="flex flex-wrap items-center justify-between gap-2 p-3 sm:px-4 sm:py-4">
         <div>
           <h2 className="text-tactical-text-strong text-section tracking-tight">
-            {item.chassis}
+            {stockDesignName(item.chassis, numbered ? variant.name : '')}
           </h2>
           <div className="text-tactical-text-secondary text-sm">
-            {variant.name} · {item.tonnage} t · {item.configuration}
+            {!numbered && variant.name && `${variant.name} · `}
+            {item.tonnage} t · {item.configuration}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -302,8 +309,7 @@ export function ModelComparison({
         <input
           type="range"
           className={
-            CONTROL_HEIGHT +
-            ' accent-tactical-primary min-w-0 flex-1 cursor-pointer'
+            CONTROL_HEIGHT + ' min-w-0 flex-1 cursor-pointer accent-cyan-500'
           }
           aria-label="Rotate Models"
           min={0}
@@ -322,18 +328,42 @@ export function ModelComparison({
         />
       </div>
       <div className="space-y-2 p-3 sm:p-4">
-        <ForcePaint />
-        <AppearanceSelect
-          designId={variant.id}
-          onChange={() => {
-            setPreviewing(undefined);
-            setPicked(undefined);
-            setShowInternals(false);
+        <StockControls
+          fixed={!!fixed || (!!active && studio.loading)}
+          chassis={item.chassis}
+          variants={variants}
+          variantId={variant.id}
+          onVariant={(id) => {
+            setOwnVariant(id);
+            onVariant?.(id);
           }}
+          state={stock}
+          retry={retry}
+          detail={detail}
+          onDetail={setDetail}
+          showInternals={showInternals}
+          onInternals={setShowInternals}
+          selectedInstanceId={selectedInstanceId}
+          onSelect={select}
         />
         {fit && studio.armed && (
           <WeaponShapes designId={variant.id} fit={fit} />
         )}
+        <div
+          role="group"
+          aria-label="Appearance"
+          className="border-tactical-border space-y-2 border-t pt-2"
+        >
+          <AppearanceSelect
+            designId={variant.id}
+            onChange={() => {
+              setPreviewing(undefined);
+              setPicked(undefined);
+              setShowInternals(false);
+            }}
+          />
+          <ForcePaint />
+        </div>
         <WorkshopView
           posture={posture}
           setPosture={setPosture}
@@ -355,7 +385,7 @@ export function ModelComparison({
             setPicked(undefined);
           }}
         />
-        {(studio.loading || board.loading || original.loading) && (
+        {fixed && models.some((m) => m.loading) && (
           <p role="status" className="text-tactical-text-secondary text-xs">
             Loading 3D model…
           </p>
@@ -383,23 +413,6 @@ export function ModelComparison({
             </Button>
           </div>
         )}
-        <StockControls
-          fixed={!!fixed}
-          variants={variants}
-          variantId={variant.id}
-          onVariant={(id) => {
-            setOwnVariant(id);
-            onVariant?.(id);
-          }}
-          state={stock}
-          retry={retry}
-          detail={detail}
-          onDetail={setDetail}
-          showInternals={showInternals}
-          onInternals={setShowInternals}
-          selectedInstanceId={selectedInstanceId}
-          onSelect={select}
-        />
         {asset && <ModelSource asset={asset} designId={variant.id} />}
       </div>
     </section>
