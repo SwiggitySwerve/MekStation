@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useReducer, useRef, useState } from 'react';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignStartField } from '@/components/campaign/CampaignStartField';
@@ -11,15 +11,11 @@ import { DeviceName } from '@/components/vault/DeviceName';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { createCoopCampaignMatch } from '@/lib/campaign/coop/createCoopCampaignMatch';
 import {
-  type CoopCredentialChoice,
   type IMintedCoopCredential,
-  LocalSeatRequestError,
-  readCoopCredentialChoice,
   rememberCoopCredential,
 } from '@/lib/campaign/coop/localSeatCredentialStore';
 import { campaignRecordTag } from '@/lib/campaign/persistence/campaignRecordTag';
 import { applyPreset } from '@/lib/campaign/presetService';
-import { parseRoomCode } from '@/lib/p2p/roomCodes';
 import { whileOpen } from '@/stores/campaign/campaignVisit';
 import {
   canUndoCampaignCreation,
@@ -42,7 +38,6 @@ import {
 } from '@/types/campaign/campaignStart';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 
-import { LocalSeatCredentialPanel } from '../../../components/campaign/coop/LocalSeatCredentialPanel';
 import {
   type CoopCreationEvent,
   nextCoopCreation,
@@ -52,13 +47,12 @@ import { CoopPreviewLimits } from './CoopPreviewLimits';
 import {
   DEFAULT_COOP_FACTION_ID,
   defaultCoopCampaignName,
-  joinCoopCampaign,
 } from './joinCoopCampaign';
+import { JoinCoopDialog } from './JoinCoopDialog';
 import { LocalSeatOperatorPanel } from './LocalSeatOperatorPanel';
+import { isVaultIdentityRequired, VaultSetupLink } from './VaultSetupLink';
 
 const DEFAULT_COOP_PRESET = CampaignPreset.STANDARD;
-
-type CoopErrorKind = 'vault-identity' | 'generic';
 
 /** The save succeeded, but the player moved on before the room was attached. */
 function tellCampaignSaved(): void {
@@ -68,29 +62,13 @@ function tellCampaignSaved(): void {
   });
 }
 
-function isVaultIdentityRequired(error: unknown): boolean {
-  return (
-    error instanceof LocalSeatRequestError &&
-    error.code === 'OPERATOR_IDENTITY_REQUIRED'
-  );
-}
-
 export function CampaignCoopEntryPanel(): React.ReactElement {
   const router = useRouter();
   const store = useCampaignStore();
 
   const asksPassword = useAsksPassword() === true;
-  const [joinChoice, setJoinChoice] = useState<CoopCredentialChoice>('primary');
   const [startDate, setStartDate] = useState(DEFAULT_CAMPAIGN_START);
   const [joinOpen, setJoinOpen] = useState(false);
-  const [joinCode, setJoinCode] = useState('');
-  const joinPasswordRef = useRef<HTMLInputElement>(null);
-  const joinCodeRef = useRef<HTMLInputElement>(null);
-  const [joinBusy, setJoinBusy] = useState(false);
-  const [joinError, setJoinError] = useState<string | null>(null);
-  const [joinErrorKind, setJoinErrorKind] = useState<CoopErrorKind | null>(
-    null,
-  );
   const createPasswordRef = useRef<HTMLInputElement>(null);
   const [creation, tellCreation] = useReducer(
     nextCoopCreation,
@@ -102,8 +80,6 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
     creation.step === 'cleanup-owed' || creation.step === 'cleaning';
   const [coopTokenState, setCoopTokenState] =
     useState<IMintedCoopCredential | null>(null);
-  const joinAttempt = useRef<AbortController | null>(null);
-  useEffect(() => () => joinAttempt.current?.abort(), []);
 
   const handleCreateCoopCampaign = useCallback(async () => {
     if (nextCoopCreation(creation, { type: 'submit' }) === creation) return;
@@ -279,85 +255,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
     }
   }, [coopTokenState, creation, router, startDate, store]);
 
-  const handleCloseJoinCoop = useCallback(() => {
-    setJoinOpen(false);
-    setJoinCode('');
-    if (joinPasswordRef.current) joinPasswordRef.current.value = '';
-    setJoinError(null);
-    setJoinErrorKind(null);
-  }, []);
-
   const handleCloseCreateCoop = () => tellCreation({ type: 'close' });
-
-  const handleOpenJoinCoop = useCallback(() => {
-    // Opens on the same empty form that closing leaves behind.
-    handleCloseJoinCoop();
-    setJoinOpen(true);
-  }, [handleCloseJoinCoop]);
-
-  // After the dialog frame has put focus on its first control.
-  useEffect(() => {
-    if (joinOpen) joinCodeRef.current?.focus();
-  }, [joinOpen]);
-
-  const handleSubmitJoinCoop = useCallback(async () => {
-    const password = joinPasswordRef.current?.value ?? '';
-    if (joinPasswordRef.current) joinPasswordRef.current.value = '';
-    const parsed = parseRoomCode(joinCode);
-    if (!parsed) {
-      setJoinError(
-        'Enter a 6-character room code (letters and numbers, no I/O/0/1)',
-      );
-      setJoinErrorKind('generic');
-      return;
-    }
-    setJoinBusy(true);
-    setJoinError(null);
-    setJoinErrorKind(null);
-    const attempt = (joinAttempt.current = new AbortController());
-    const roomCode = parsed;
-    try {
-      const choice = readCoopCredentialChoice();
-      const auth = await signInToCoop(
-        choice,
-        password,
-        'Enter the password for your selected credential to join co-op.',
-      );
-      const id = await joinCoopCampaign({
-        store,
-        roomCode,
-        auth,
-        signal: attempt.signal,
-        onSeated: (matchId) =>
-          rememberCoopCredential(matchId, choice, auth.token.playerId),
-      });
-      // Somebody who left the page meanwhile stays where they went.
-      if (attempt.signal.aborted) return;
-      setJoinOpen(false);
-      router.push(`/gameplay/campaigns/${id}`);
-    } catch (e) {
-      if (attempt.signal.aborted) return;
-      setJoinError(e instanceof Error ? e.message : 'Unknown error');
-      setJoinErrorKind(
-        isVaultIdentityRequired(e) ? 'vault-identity' : 'generic',
-      );
-    } finally {
-      setJoinBusy(false);
-    }
-  }, [joinCode, router, store]);
-
-  const vaultSetupLink = (
-    <>
-      {' '}
-      <Link
-        prefetch={false}
-        href="/settings#vault"
-        className="font-normal underline underline-offset-2"
-      >
-        Set up your vault identity in Settings
-      </Link>
-    </>
-  );
 
   // In the dialog while it is open; what is left to do stays on the page after it.
   const createProblem = 'problem' in creation ? creation.problem : undefined;
@@ -365,7 +263,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
     <>
       <Notice tone="warning" data-testid="create-coop-unavailable">
         {createProblem.message}
-        {createProblem.needsIdentity && vaultSetupLink}
+        {createProblem.needsIdentity && <VaultSetupLink />}
       </Notice>
       {creation.step === 'created' && (
         <Link
@@ -402,7 +300,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
           </Button>
           <Button
             variant="secondary"
-            onClick={handleOpenJoinCoop}
+            onClick={() => setJoinOpen(true)}
             data-testid="join-coop-campaign-btn"
           >
             Join Co-op
@@ -505,77 +403,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         {createOutcome}
       </Dialog>
 
-      <Dialog
-        isOpen={joinOpen}
-        onClose={handleCloseJoinCoop}
-        title="Join Co-op Campaign"
-        preventClose={joinBusy}
-        className="max-w-md"
-        data-testid="join-coop-dialog"
-        footer={
-          <>
-            <Button
-              variant="ghost"
-              onClick={handleCloseJoinCoop}
-              data-testid="join-coop-cancel-btn"
-              disabled={joinBusy}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                void handleSubmitJoinCoop();
-              }}
-              data-testid="join-coop-submit-btn"
-              disabled={joinBusy || joinCode.length === 0}
-              aria-describedby="join-coop-room-code-hint"
-            >
-              {joinBusy ? 'Joining...' : 'Join'}
-            </Button>
-          </>
-        }
-      >
-        <CoopPreviewLimits />
-        <p
-          id="join-coop-room-code-hint"
-          className="text-text-theme-secondary text-sm"
-        >
-          Enter the 6-character room code of a campaign hosted on this computer.
-          For one on a friend’s computer, use Join a Friend at Home on the
-          Multiplayer page.
-        </p>
-        <Input
-          label="Room Code"
-          id="join-coop-room-code"
-          data-testid="join-coop-room-code-input"
-          type="text"
-          ref={joinCodeRef}
-          value={joinCode}
-          onChange={(e) => setJoinCode(e.target.value)}
-          placeholder="ABC-DEF"
-          disabled={joinBusy}
-          className="text-card font-mono tracking-widest uppercase"
-        />
-        <LocalSeatCredentialPanel onChoice={setJoinChoice} />
-        {(asksPassword || joinChoice !== 'primary') && (
-          <Input
-            label="Selected Co-op Credential Password"
-            id="join-coop-password"
-            data-testid="join-coop-password-input"
-            type="password"
-            ref={joinPasswordRef}
-            autoComplete="current-password"
-            disabled={joinBusy}
-          />
-        )}
-        {joinError && (
-          <Notice data-testid="join-coop-error">
-            {joinError}
-            {joinErrorKind === 'vault-identity' && vaultSetupLink}
-          </Notice>
-        )}
-      </Dialog>
+      {joinOpen && <JoinCoopDialog onClose={() => setJoinOpen(false)} />}
     </>
   );
 }

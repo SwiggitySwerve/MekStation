@@ -532,7 +532,7 @@ describe('CampaignsListPage — co-op entry points', () => {
     fireEvent.click(screen.getByTestId('join-coop-submit-btn'));
 
     await waitFor(() => {
-      expect(screen.getByTestId('join-coop-error')).toBeInTheDocument();
+      expect(screen.getByTestId('join-coop-room-code-input')).toBeInvalid();
     });
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(mockCreateGuestMirrorCampaign).not.toHaveBeenCalled();

@@ -29,6 +29,9 @@ export function defaultCoopCampaignName(roomCode: string): string {
   return `Co-op Campaign ${roomCode}`;
 }
 
+/** No campaign answers to this room code: another code has to be typed. */
+export class RoomCodeError extends Error {}
+
 /** G2-BOOT-1: the campaign identity, never match metadata, before any socket. */
 async function resolveInviteIdentity(
   roomCode: string,
@@ -41,7 +44,9 @@ async function resolveInviteIdentity(
     { headers: { Authorization: `Bearer ${wireToken}` }, cache: 'no-store' },
   );
   if (res.status === 404) {
-    throw new Error(`No active co-op campaign with room code ${roomCode}`);
+    throw new RoomCodeError(
+      `No active co-op campaign with room code ${roomCode}`,
+    );
   }
   const data = await readJson<Record<string, unknown>>(failed, res);
   const { matchId, campaignId, status } = data;
@@ -52,7 +57,9 @@ async function resolveInviteIdentity(
     !campaignId ||
     !['lobby', 'active', 'completed'].includes(String(status))
   ) {
-    throw new Error(`Room code ${roomCode} did not identify a co-op campaign`);
+    throw new RoomCodeError(
+      `Room code ${roomCode} did not identify a co-op campaign`,
+    );
   }
   return { matchId, campaignId };
 }
