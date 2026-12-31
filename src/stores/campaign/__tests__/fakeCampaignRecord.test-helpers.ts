@@ -1,4 +1,4 @@
-/** The campaign item route over one versioned record, for the day suites. */
+/** The campaign item route over one versioned record, for campaign tests. */
 
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
@@ -38,4 +38,19 @@ export function answerCampaignRequest(
   }
   server.record = { ...body.envelope, version: current + 1 };
   return jsonResponse(200, server.record);
+}
+
+/** Each request answers on the next turn, including the backup read after a save. */
+export function serveCampaign(): { record: SerializedCampaign | null } {
+  const server: { record: SerializedCampaign | null } = { record: null };
+  jest.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    if (String(url).endsWith('/shared-log'))
+      return jsonResponse(200, { backup: null });
+    return answerCampaignRequest(
+      server,
+      init as { method?: string; body?: string },
+    );
+  });
+  return server;
 }

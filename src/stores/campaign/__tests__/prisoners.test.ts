@@ -18,6 +18,7 @@ import { loadStarMap } from '@/lib/starmap/starMap';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { MissionStatus } from '@/types/campaign/enums';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { PrisonerEventType } from '@/types/campaign/events/randomEventTypes';
@@ -56,6 +57,7 @@ import {
 } from '../useCampaignStore';
 import { battleWithoutUnits } from './battleWithoutUnits.test-helpers';
 import { bothSaves } from './bothSaves.test-helpers';
+import { serveCampaign } from './fakeCampaignRecord.test-helpers';
 import { held } from './heldPrisoners.test-helpers';
 
 // A month start draws contract offers, which need the map.
@@ -78,6 +80,7 @@ function sign({
   resetCampaignStore();
   useCampaignRosterStore.getState().reset();
   useCampaignPersistenceStore.getState().reset();
+  serveCampaign();
   state().createCampaign('Gray Dawn', 'mercenary', {
     ...applyPreset(CampaignPreset.STANDARD, CampaignType.MERCENARY),
     usePrisonerEvents,
@@ -193,9 +196,14 @@ beforeEach(() => {
   sign();
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // The save of a battle is answered here, inside the test that made it.
+  await jest.advanceTimersByTimeAsync(0);
+  const { saveState } = useCampaignPersistenceStore.getState();
   jest.clearAllTimers();
   jest.useRealTimers();
+  jest.restoreAllMocks();
+  expect(['idle', 'saved']).toContain(saveState);
 });
 
 it('takes living enemy pilots prisoner after a won battle, once', () => {
@@ -899,10 +907,11 @@ it('lets every listed answer be given', () => {
 
 it('leaves the matters to the co-op host', () => {
   askEvent(PrisonerEventType.HOLIDAY);
-  state().updateCampaign({
-    coopSession: { mode: 'guest' } as ReturnType<
-      typeof campaign
-    >['coopSession'],
+  campaignStore().setState({
+    campaign: {
+      ...campaign(),
+      coopSession: createGuestCoopSession('s', 'ROOM'),
+    },
   });
   expect(answerPrisonerDecision('3025-01-01', 'routine').applied).toBe(false);
   expect(decision()).toBeDefined();
