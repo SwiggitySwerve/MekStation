@@ -18,7 +18,8 @@ import {
   hexTerrainFromGrid,
 } from '@/utils/gameplay/sessionTerrain';
 
-import { battlefieldOf } from './generate';
+import { rowOfSide } from './crossing';
+import { battlefieldOf, GENERATOR_VERSION } from './generate';
 import { guaranteeFaults, SIDE } from './guarantees';
 
 /** What to say of a recipe the generator has no map for. */
@@ -33,6 +34,10 @@ function generatedHexes(
   if (recipe.radius !== radius)
     throw new Error(
       `A map of radius ${recipe.radius} cannot be used for a battle of radius ${radius}.`,
+    );
+  if (recipe.generatorVersion !== GENERATOR_VERSION)
+    throw new Error(
+      `Map ${recipe.seed} was made by another version of the map generator. Choose a new map.`,
     );
   const made = battlefieldOf(recipe, {
     rows,
@@ -63,8 +68,9 @@ function thinIceFaults(
 
 /**
  * The hexes a battle on this map opens with. A generated map is made for the
- * rows and the convoy of the battle and has no faults. A preset and a loaded
- * board are as `createEncounterGrid` builds them; a loaded board is never
+ * rows and the convoy of the battle and has no faults; a recipe of another
+ * radius or generator version is refused. A preset and a loaded board are as
+ * `createEncounterGrid` builds them; a loaded board is never
  * refused, its faults are returned as warnings.
  */
 export function prepareBattlefield(
@@ -81,9 +87,7 @@ export function prepareBattlefield(
           mission,
           // The road of a convoy runs on the row its trucks start on.
           ...(attacker && {
-            deployRow: Math.abs(
-              rows[attacker === 'player' ? 'south' : 'north'],
-            ),
+            deployRow: Math.abs(rowOfSide(rows, attacker)),
           }),
           ...(map.kind === 'board'
             ? { board: map.board }

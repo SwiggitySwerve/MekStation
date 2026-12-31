@@ -6,6 +6,7 @@
 import type { GroundMove, IStartRows } from '@/types/battlefield/Battlefield';
 import type { IGameUnit, IHexGrid } from '@/types/gameplay';
 import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
+import type { MissionSide } from '@/types/scenario/BattleMission';
 
 import { GROUND_MOVES } from '@/types/battlefield/Battlefield';
 import { Facing, GameSide } from '@/types/gameplay';
@@ -37,6 +38,10 @@ export type StartRows = IStartRows;
 
 /** The rows the sides start on unless a battle says otherwise. */
 export const usualRows = (radius: number): StartRows => boardOf(radius).rows;
+
+/** The start row of a side: the player starts in the south. */
+export const rowOfSide = (rows: StartRows, side: MissionSide): number =>
+  rows[side === 'player' ? 'south' : 'north'];
 
 /**
  * The start rows of a battle that records a deploy row (hidden forces, a

@@ -80,7 +80,7 @@ function sandboxGround(map: SandboxMap): { radius: number; grid: IHexGrid } {
       grid: createEncounterGrid({ radius, terrain, mapNumber }),
     };
   }
-  const made = battlefieldOf(map.recipe);
+  const made = battlefieldOf(map.recipe, undefined);
   if (!made.ok) throw new Error(noMapText(map.recipe));
   const { radius } = map.recipe;
   return {

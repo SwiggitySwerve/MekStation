@@ -34,11 +34,25 @@ import { asImportedBoard } from '../asBoard';
 import { boardOf } from '../board';
 import { layConvoyRoad } from '../convoyWay';
 import { startRowsOf, stepsOn } from '../crossing';
-import { newDraft } from '../draft';
-import { GENERATOR_VERSION, generateBattlefield } from '../generate';
+import { type IBattlefieldDraft, newDraft } from '../draft';
+import {
+  battlefieldOf,
+  GENERATOR_VERSION,
+  generateBattlefield,
+} from '../generate';
 import { prepareBattlefield } from '../prepare';
 import { TRIAL_SITES } from '../trialSites';
 import { ICE, mapOf, water } from './maps';
+
+jest.mock('../convoyWay', () => {
+  const real =
+    jest.requireActual<typeof import('../convoyWay')>('../convoyWay');
+  return { ...real, layConvoyRoad: jest.fn(real.layConvoyRoad) };
+});
+const realRoad =
+  jest.requireActual<typeof import('../convoyWay')>(
+    '../convoyWay',
+  ).layConvoyRoad;
 
 const RIVER = TRIAL_SITES.valley!.river!;
 const FROZEN = { ...RIVER, water: 'frozen_river', celsius: -20 } as const;
@@ -129,6 +143,7 @@ it('starts the trucks of a generated map on its road', () => {
     radius: 12,
     recipe: recipeOf(3, 12),
     mission,
+    deployRow: undefined,
   });
   const { currentState } = createGameSession(
     {
@@ -240,14 +255,22 @@ it.each(CASES)(
       rows: startRowsOf(radius, row),
     };
     const preview = prepareBattlefield(map, needs);
-    const grid = createEncounterGrid({
-      radius,
-      mission,
-      ...(deployRow !== undefined && { deployRow }),
-      ...(map.kind === 'board' && { board: map.board }),
-      ...(map.kind === 'preset' && { terrain: map.terrain }),
-      ...(map.kind === 'generated' && { recipe: map.recipe }),
-    });
+    const grid =
+      map.kind === 'generated'
+        ? createEncounterGrid({
+            radius,
+            mission,
+            recipe: map.recipe,
+            deployRow,
+          })
+        : createEncounterGrid({
+            radius,
+            mission,
+            deployRow,
+            ...(map.kind === 'board'
+              ? { board: map.board }
+              : { terrain: map.terrain }),
+          });
     const session = createGameSession(
       {
         mapRadius: radius,
@@ -329,4 +352,155 @@ it('says when the map of a recipe cannot be made', () => {
       usual(12),
     ),
   ).toThrow('A map of radius 8 cannot be used for a battle of radius 12.');
+});
+
+it('refuses the recipe of another version of the generator', () => {
+  const recipe = {
+    ...recipeOf(5, 8),
+    generatorVersion: GENERATOR_VERSION + 1,
+  };
+  expect(() =>
+    prepareBattlefield({ kind: 'generated', recipe }, usual(8)),
+  ).toThrow(
+    'Map 5 was made by another version of the map generator. Choose a new map.',
+  );
+});
+
+it('remembers the map with a convoy apart from the one without', () => {
+  const recipe = recipeOf(7, 12);
+  const rows = startRowsOf(12, 11);
+  const plain = battlefieldOf(recipe, { rows });
+  const convoy = battlefieldOf(recipe, { rows, convoy: 'player' });
+  expect(convoy).not.toEqual(plain);
+  expect(convoy).toEqual(
+    generateBattlefield(recipe, { rows, convoy: 'player' }),
+  );
+});
+
+/** Puts a cliff into the road where it crosses the middle row. */
+function breakRoad(draft: IBattlefieldDraft): void {
+  for (const i of draft.built.keys())
+    if (draft.board.r[i] === 0) draft.level[i] = draft.level[i]! + 9;
+}
+
+it('sees that a road broken after it was laid cannot be driven', () => {
+  const draft = flat();
+  const drivable = layConvoyRoad(draft, 'player');
+  expect(drivable()).toBe(true);
+  breakRoad(draft);
+  expect(drivable()).toBe(false);
+});
+
+it('refuses a try whose road cannot be driven', () => {
+  jest.mocked(layConvoyRoad).mockImplementationOnce((draft, attacker) => {
+    const drivable = realRoad(draft, attacker);
+    breakRoad(draft);
+    return drivable;
+  });
+  const tries: string[][] = [];
+  generateBattlefield(
+    recipeOf(3, 12),
+    { rows: startRowsOf(12, 11), convoy: 'player' },
+    (faults) => tries.push(faults.map((fault) => fault.text)),
+  );
+  expect(tries[0]).toContain('The convoy cannot drive its road.');
+});
+
+describe.each([5, 8, 12, 17] as const)(
+  'a convoy with hidden forces on a generated map, radius %i',
+  (radius) => {
+    it.each(['player', 'opponent'] as const)(
+      'has the %s’s trucks on its road',
+      (attacker) => {
+        const mission = convoyOf(attacker);
+        const deployRow = hiddenDeployRow(radius);
+        const row = attacker === 'player' ? deployRow : -deployRow;
+        const side =
+          attacker === 'player' ? GameSide.Player : GameSide.Opponent;
+        for (let seed = 1; seed <= 5; seed++) {
+          const grid = createEncounterGrid({
+            radius,
+            recipe: recipeOf(seed, radius),
+            mission,
+            deployRow,
+          });
+          const road = drivenRoad(hexTerrainFromGrid(grid), radius, row);
+          expect(
+            road.onRow.filter((i) => !road.from(i).has(road.middle)),
+          ).toEqual([]);
+          expect(
+            Array.from(road.from(road.middle)).some(
+              (i) => road.at[i]!.coordinate.r === -Math.sign(row) * radius,
+            ),
+          ).toBe(true);
+          const { currentState } = createGameSession(
+            {
+              mapRadius: radius,
+              turnLimit: 0,
+              victoryConditions: [missionVictoryToken(mission)],
+              optionalRules: [],
+              deployRow,
+            },
+            ['a', 'b', 'c', 'd'].map((id) => pilot(id, side)),
+            { hexTerrain: seedHexTerrainFromGrid(grid) },
+          );
+          for (const { position } of Object.values(currentState.units)) {
+            expect(position.r).toBe(row);
+            expect(grid.hexes.get(coordToKey(position))?.terrain).toMatch(
+              /road|bridge/,
+            );
+          }
+        }
+      },
+    );
+  },
+);
+
+it('keeps the trucks of a generated convoy on a bridge when open starts are asked', () => {
+  const mission = convoyOf('opponent');
+  const opened = (seed: number, preferOpenStarts: boolean) => {
+    const grid = createEncounterGrid({
+      radius: 12,
+      recipe: recipeOf(seed, 12),
+      mission,
+      deployRow: undefined,
+    });
+    const { currentState } = createGameSession(
+      {
+        mapRadius: 12,
+        turnLimit: 0,
+        victoryConditions: [missionVictoryToken(mission)],
+        optionalRules: [],
+      },
+      ['a', 'b', 'c', 'd'].map((id) => pilot(id, GameSide.Opponent)),
+      { hexTerrain: seedHexTerrainFromGrid(grid), preferOpenStarts },
+    );
+    const positions = Object.values(currentState.units).map(
+      (unit) => unit.position,
+    );
+    const onBridge = positions.some((position) =>
+      grid.hexes.get(coordToKey(position))?.terrain.includes('bridge'),
+    );
+    return { positions, onBridge };
+  };
+  const seed = Array.from({ length: 200 }, (_, n) => n + 1).find(
+    (each) => opened(each, false).onBridge,
+  )!;
+  expect(seed).toBeDefined();
+  expect(opened(seed, true).positions).toEqual(opened(seed, false).positions);
+});
+
+it('makes the caller say the deploy row of a recipe and the needs of a map', () => {
+  const recipe = recipeOf(1, 8);
+  // Never run: the type check is the test.
+  const calls = () => {
+    // @ts-expect-error A recipe comes with its deploy row, undefined or not.
+    createEncounterGrid({ radius: 8, recipe });
+    createEncounterGrid({ radius: 8, recipe, deployRow: undefined });
+    createEncounterGrid({ radius: 8 });
+    // @ts-expect-error A plain picture is asked for with undefined on purpose.
+    battlefieldOf(recipe);
+    battlefieldOf(recipe, undefined);
+  };
+  expect(calls).toBeDefined();
 });

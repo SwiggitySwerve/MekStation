@@ -1,5 +1,5 @@
-import type { IHexTerrain } from '@/types/gameplay';
 /** A generated battlefield: what asks for it, what it must have and what comes back. */
+import type { IHexTerrain } from '@/types/gameplay';
 import type {
   EncounterMission,
   MissionSide,

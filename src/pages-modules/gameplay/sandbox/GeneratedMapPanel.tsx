@@ -64,7 +64,7 @@ export function useBattlefield(choice: IRecipeChoice | undefined): {
     const timer = setTimeout(() => {
       let result: BattlefieldResult;
       try {
-        result = battlefieldOf(recipe);
+        result = battlefieldOf(recipe, undefined);
       } catch (error) {
         // Shown as a map that failed its checks, so nothing waits for ever.
         logger.error('Map could not be generated:', error);

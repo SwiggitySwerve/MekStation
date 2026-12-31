@@ -181,18 +181,18 @@ export function generateBattlefield(
 const made = new WeakMap<IBattlefieldRecipe, Map<string, BattlefieldResult>>();
 
 /**
- * The map of a recipe object for these needs, made the first time it is asked
- * for: a picture, a check and a battle of one recipe share it. Nobody may
+ * The map of a recipe object for these needs (`undefined` for a plain picture),
+ * made the first time it is asked for: a picture, a check and a battle of one recipe share it. Nobody may
  * change it.
  */
 export function battlefieldOf(
   recipe: IBattlefieldRecipe,
-  needs: IGeneratorNeeds = {},
+  needs: IGeneratorNeeds | undefined,
 ): BattlefieldResult {
   const ofRecipe = made.get(recipe) ?? new Map<string, BattlefieldResult>();
   made.set(recipe, ofRecipe);
-  const { north, south } = needs.rows ?? boardOf(recipe.radius).rows;
-  const key = JSON.stringify([north, south, needs.convoy]);
+  const { north, south } = needs?.rows ?? boardOf(recipe.radius).rows;
+  const key = JSON.stringify([north, south, needs?.convoy]);
   const known = ofRecipe.get(key) ?? generateBattlefield(recipe, needs);
   ofRecipe.set(key, known);
   return known;
