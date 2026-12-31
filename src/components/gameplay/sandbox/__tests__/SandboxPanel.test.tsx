@@ -33,9 +33,14 @@ import type { IBattleFullscreen } from '../../compactBattle/useBattleFullscreen'
 
 import { SandboxMenu } from '../SandboxMenu';
 import { SandboxPanel } from '../SandboxPanel';
+import { useResetsForm } from '../useResetsForm';
 
 jest.mock('next/router', () => ({
-  useRouter: () => ({ push: jest.fn(), pathname: '', query: {} }),
+  useRouter: () => ({
+    push: jest.fn(),
+    pathname: '/gameplay/games/[id]',
+    query: { id: 'sandbox' },
+  }),
 }));
 jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { getById: async () => null },
@@ -116,22 +121,17 @@ beforeEach(() => jest.clearAllMocks());
 afterEach(() => {
   localStorage.clear();
   forgetHeldSandboxSetup();
+  act(() => useResetsForm.setState({ shown: false }));
   act(() => state().reset());
   useSandboxPlacing.setState({ placing: null, removed: new Set() });
 });
 
 it('lists every place of both forces, two of one design by number', async () => {
   await start();
-  expect(rows('You')).toEqual(['Atlas AS7-D3 Spares Left']);
-  expect(rows('Enemy')).toEqual([
-    'Locust LCT-1V 13 Spares Left',
-    'Locust LCT-1V 23 Spares Left',
-  ]);
-  expect(
-    screen.getByText(
-      'To move, turn or repair one unit, open Game Master Tools.',
-    ),
-  ).toBeVisible();
+  // An untouched unit is its name and nothing else.
+  expect(rows('You')).toEqual(['Atlas AS7-D']);
+  expect(rows('Enemy')).toEqual(['Locust LCT-1V 1', 'Locust LCT-1V 2']);
+  expect(screen.queryByText(/Game Master Tools\./)).toBeNull();
   // A unit on the map is not brought back.
   expect(screen.queryByRole('button', { name: /^Respawn/ })).toBeNull();
 });
@@ -142,10 +142,10 @@ it('takes away the one of two that was asked, and brings it back', async () => {
   press('Take Away Locust LCT-1V 2');
   expect(unit(second).hasRetreated).toBe(true);
   expect(unit('opponent-0-locust-lct-1v').hasRetreated).toBeFalsy();
-  expect(rows('Enemy')[1]).toBe('Locust LCT-1V 2Taken Away · 3 Spares Left');
+  expect(rows('Enemy')[0]).toBe('Locust LCT-1V 2Taken Away · 3 Spares Left');
 
   press('Respawn Locust LCT-1V 2');
-  expect(rows('Enemy')[1]).toBe('Locust LCT-1V 22 Spares Left');
+  expect(rows('Enemy')[0]).toBe('Locust LCT-1V 22 Spares Left');
   expect(unit(`${second}-spare-1`).hasRetreated).toBeFalsy();
   expect(useSandboxPlacing.getState().removed.size).toBe(0);
 });
@@ -176,8 +176,13 @@ it('asks for a hex over the map, and places the unit there', async () => {
 it('says why a unit with C3 cannot come back', async () => {
   // A second unit: a side with nobody and no spare left ends the battle.
   await start([pick('crusader-crd-5k', 'Crusader CRD-5K'), ATLAS]);
-  expect(rows('You')[0]).toContain('Linked by C3: start again instead.');
+  expect(rows('You')[0]).toBe(
+    'Crusader CRD-5K0 Spares LeftLinked by C3: start again instead.',
+  );
   press('Take Away Crusader CRD-5K');
+  expect(
+    screen.getByRole('button', { name: 'Automatic Resets' }),
+  ).toHaveFocus();
   expect(
     screen.getByRole('button', { name: 'Respawn Crusader CRD-5K' }),
   ).toBeDisabled();
@@ -193,22 +198,100 @@ it('restores everyone now', async () => {
     changeUnit(battle(), id, () => ({ heat: 9 }));
     state().setSession(battle().getSession());
   });
-  press('More');
+  press('Automatic Resets');
   press('Restore Everyone');
   expect(unit(id).heat).toBe(0);
 });
 
 it('leaves the focus on Reset Battle after Cancel', async () => {
   await start();
-  press('More');
   press('Reset Battle');
   press('Cancel');
   expect(screen.getByRole('button', { name: 'Reset Battle' })).toHaveFocus();
 });
 
+it('takes Escape for the question, which is left first', async () => {
+  await start();
+  press('Reset Battle');
+  const outside = jest.fn();
+  window.addEventListener('keydown', outside);
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), {
+    key: 'Escape',
+  });
+  window.removeEventListener('keydown', outside);
+  expect(outside).not.toHaveBeenCalled();
+  expect(screen.queryByRole('group')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Reset Battle' })).toHaveFocus();
+});
+
+it('has one row of seven tools, and no More', async () => {
+  await start([ATLAS], [LOCUST], { kind: 'generated', recipe });
+  const row = document.querySelector('[data-sandbox-tools]')!;
+  expect(
+    [...row.querySelectorAll('button, a')].map((tool) =>
+      tool.getAttribute('aria-label'),
+    ),
+  ).toEqual([
+    'Automatic Resets',
+    'Reset Battle',
+    'New Map',
+    'Change Setup',
+    'Game Master Tools',
+    'Good',
+    'Bad',
+  ]);
+  const reset = screen.getByRole('button', { name: 'Reset Battle' });
+  expect(reset).not.toHaveAttribute('data-battle-action', 'danger');
+  expect(reset.className).not.toContain('border-red');
+});
+
+it('shows lost units first, and orders them when a unit is lost or it opens', async () => {
+  const view = await start([ATLAS, LOCUST], [ATLAS]);
+  expect(rows('You')).toEqual(['Atlas AS7-D', 'Locust LCT-1V']);
+  press('Take Away Locust LCT-1V');
+  expect(rows('You')[0]).toContain('Locust');
+  // Brought back under the finger, the row stays where it is.
+  press('Respawn Locust LCT-1V');
+  expect(rows('You')[0]).toContain('Locust');
+  view.unmount();
+  render(<SandboxPanel fullscreen={fullscreen} dismiss={dismiss} />);
+  expect(rows('You')[0]).toContain('Atlas');
+});
+
+it('keeps the order while a press is held on the panel', async () => {
+  await start([ATLAS, LOCUST], [ATLAS]);
+  const panel = document.querySelector('[data-sandbox-panel]')!;
+  fireEvent.pointerDown(panel);
+  act(() => {
+    changeUnit(battle(), 'player-1-locust-lct-1v', () => ({ destroyed: true }));
+    state().setSession(battle().getSession());
+  });
+  expect(rows('You')[0]).toContain('Atlas');
+  fireEvent.pointerUp(window);
+  await act(() => new Promise((done) => setTimeout(done)));
+  expect(rows('You')[0]).toContain('Locust');
+});
+
+it('moves the focus to Respawn after taking away, and back after it', async () => {
+  await start([ATLAS, LOCUST], [ATLAS]);
+  press('Take Away Locust LCT-1V');
+  expect(document.activeElement).toHaveAccessibleName(/^Respawn Locust/);
+  fireEvent.click(document.activeElement!);
+  expect(document.activeElement).toHaveAccessibleName(/^Take Away Locust/);
+});
+
+it('draws no delete sign for taking away', async () => {
+  await start();
+  const away = screen.getByRole('button', { name: 'Take Away Atlas AS7-D' });
+  expect(away).not.toHaveAttribute('data-battle-action', 'danger');
+  expect(away.querySelector('[data-icon-name]')).toHaveAttribute(
+    'data-icon-name',
+    'sign-out',
+  );
+});
+
 it('marks the generated map being fought on', async () => {
   await start([ATLAS], [LOCUST], { kind: 'generated', recipe });
-  expect(screen.getByText('Map 773832')).toBeVisible();
   const good = screen.getByRole('button', { name: 'Good' });
   fireEvent.click(good);
   expect(good).toHaveAttribute('aria-pressed', 'true');
@@ -246,9 +329,7 @@ it('lists a unit that rides in another, without a button', async () => {
     putAboard(battle(), 'opponent-1-locust-lct-1v', 'opponent-0-locust-lct-1v');
     state().setSession(battle().getSession());
   });
-  expect(rows('Enemy')[1]).toBe(
-    'Locust LCT-1V 23 Spares LeftAboard another unit.',
-  );
+  expect(rows('Enemy')[1]).toBe('Locust LCT-1V 2Aboard another unit.');
   const row = within(
     screen.getByRole('region', { name: 'Enemy' }),
   ).getAllByRole('listitem')[1]!;

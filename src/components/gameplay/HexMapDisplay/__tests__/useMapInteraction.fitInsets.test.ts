@@ -454,6 +454,23 @@ it('fits floating desktop Match Details for both players, leaving spectator fram
   expect(measureFitInsets(map, viewport)).toEqual([]);
 });
 
+it('moves the map beside the sandbox panel, except on a phone', () => {
+  const battle = document.createElement('div');
+  battle.dataset.battleRoot = 'desktop';
+  battle.dataset.panel = 'sandbox';
+  battle.innerHTML =
+    '<div id="map"></div><section data-battle-panel="sandbox"></section>';
+  const map = battle.querySelector('#map')!;
+  const viewport = { left: 0, top: 0, width: 1440, height: 900 };
+  battle.querySelector('section')!.getBoundingClientRect = () =>
+    new DOMRect(8, 200, 336, 692);
+  expect(measureFitInsets(map, viewport)).toEqual([
+    { x: 8, y: 200, width: 336, height: 692 },
+  ]);
+  battle.dataset.phoneBattle = '';
+  expect(measureFitInsets(map, viewport)).toEqual([]);
+});
+
 it('leaves the two result rows clear even before opening the roster on a short phone', () => {
   const root = document.createElement('div');
   root.innerHTML = '<div data-map-fit-inset data-battle-result></div>';

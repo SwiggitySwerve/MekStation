@@ -64,11 +64,9 @@ async function openSandbox(page: Page): Promise<void> {
   );
 }
 
-/** One of the panel's actions; Reset Battle stands behind More. */
+/** One of the tools of the panel's one row. */
 async function sandboxAction(page: Page, name: string): Promise<void> {
   await openSandbox(page);
-  if (name === 'Reset Battle')
-    await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name, exact: true }).click();
 }
 
@@ -360,6 +358,17 @@ test.describe('on a phone', () => {
       timeout: 30_000,
     });
     await openMenu(page);
+    // Read row by row, the flask is the menu's first entry.
+    const first = await battlePanel(page)
+      .locator('button:visible')
+      .evaluateAll(
+        (entries) =>
+          entries
+            .map((entry) => ({ entry, box: entry.getBoundingClientRect() }))
+            .sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x)[0]!.entry
+            .ariaLabel,
+      );
+    expect(first).toBe('Sandbox');
     // The phone's menu is short: every button must still be in view.
     for (const name of ['Help', 'Sandbox', 'Back to Gameplay', 'Concede Match'])
       await expect(
@@ -377,14 +386,22 @@ test.describe('on a phone', () => {
       .click();
     await answerAndCancel();
     await page.getByRole('button', { name: 'Sandbox', exact: true }).click();
-    await page.getByRole('button', { name: 'More', exact: true }).click();
+    const cross = page.getByTestId('compact-panel-close');
     for (const name of ['Reset Battle', 'New Map', 'Change Setup']) {
       await page.getByRole('button', { name, exact: true }).click();
-      await expect(
-        page.getByRole('button', { name: 'Restore Everyone' }),
-      ).toBeHidden();
+      // The question's Cancel is the one cross: no heading stands over it.
+      await expect(cross).toBeHidden();
       await answerAndCancel();
+      await expect(cross).toBeVisible();
     }
+    // Escape leaves the question, and the panel stays.
+    await page
+      .getByRole('button', { name: 'Reset Battle', exact: true })
+      .click();
+    await page.keyboard.press('Escape');
+    await expect(
+      page.getByRole('button', { name: 'Reset Battle', exact: true }),
+    ).toBeFocused();
   });
 
   test('shows the automatic resets whole, in place of the menu', async ({
@@ -662,7 +679,6 @@ test.describe('on a phone held sideways', () => {
       await answerAndCancel();
     }
     await page.getByRole('button', { name: 'Sandbox', exact: true }).click();
-    await page.getByRole('button', { name: 'More', exact: true }).click();
     for (const name of ['Reset Battle', 'New Map', 'Change Setup']) {
       await page.getByRole('button', { name, exact: true }).click();
       await answerAndCancel();
@@ -711,13 +727,25 @@ test('takes a unit away and brings it back on a chosen hex', async ({
   await page
     .getByRole('button', { name: 'Take Away Locust LCT-1V', exact: true })
     .click();
+  // Where the board stands on the screen, once it has stood still.
+  const board = () => page.getByTestId('hex-grid').boundingBox();
+  let was = await board();
+  await expect
+    .poll(async () => {
+      const last = was;
+      was = await board();
+      return JSON.stringify(was) === JSON.stringify(last);
+    })
+    .toBe(true);
   await page
     .getByRole('button', { name: 'Choose Hex for Locust LCT-1V' })
     .click();
   // The panel is out of the way, and the round bar says what a tap does.
   await expect(battlePanel(page)).toBeHidden();
   await expect(
-    page.getByText('Choose a marked hex for Locust LCT-1V.'),
+    page.getByText(
+      'Choose a hex for Locust LCT-1V. Outlined hexes can take it.',
+    ),
   ).toBeVisible();
   const marks = page.getByTestId(/^arrival-hex--?\d/);
   await expect(marks.first()).toBeAttached();
@@ -727,11 +755,120 @@ test('takes a unit away and brings it back on a chosen hex', async ({
     .replace('arrival-hex-', '')
     .split(',')
     .map(Number);
+  expect(await board()).toEqual(was);
+  // The outlines lie under the names of the units.
+  expect(
+    await page
+      .getByTestId('tabletop-labels')
+      .evaluate(
+        (labels) =>
+          !!(
+            document
+              .querySelector('[data-testid="arrival-hex-layer"]')!
+              .compareDocumentPosition(labels) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+          ),
+      ),
+  ).toBe(true);
   await marked.click({ force: true });
   await expect
     .poll(() => where('opponent-0-locust-lct-1v-spare-1'))
     .toEqual({ q, r, gone: false });
-  await expect(
-    page.getByText('Choose a marked hex for Locust LCT-1V.'),
-  ).toHaveCount(0);
+  await expect(page.getByText(/^Choose a hex for Locust/)).toHaveCount(0);
+});
+
+/** A battle on a generated map, whose panel has all seven tools. */
+async function fightOnGeneratedMap(page: Page): Promise<void> {
+  await page.goto('/gameplay/sandbox');
+  await page.getByRole('tab', { name: 'Generated Maps' }).click();
+  // A phone folds the field away, at this number already.
+  const number = page.getByLabel('Map Number');
+  await expect(number).toHaveValue('1');
+  await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  await expect(page.locator('[data-battle-root]')).toBeVisible({
+    timeout: 30_000,
+  });
+}
+
+const TOOLS = [
+  'Automatic Resets',
+  'Reset Battle',
+  'New Map',
+  'Change Setup',
+  'Game Master Tools',
+  'Good',
+  'Bad',
+];
+
+for (const [width, height] of [
+  [360, 740],
+  [390, 844],
+  [844, 390],
+  [1440, 900],
+]) {
+  test.describe(`the sandbox panel at ${width} x ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: width < 900 });
+
+    test('shows seven whole tools on one row and cuts nothing', async ({
+      page,
+    }) => {
+      await fightOnGeneratedMap(page);
+      await openSandbox(page);
+      const panel = battlePanel(page);
+      await expect(panel.locator('header')).toContainText('SandboxMap 1');
+      const boxes = [];
+      for (const name of TOOLS) {
+        const tool = panel.locator(
+          `[data-sandbox-tools] [aria-label="${name}"]`,
+        );
+        await expect(tool).toBeInViewport({ ratio: 1 });
+        const box = (await tool.boundingBox())!;
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+        boxes.push(box);
+      }
+      expect(new Set(boxes.map((box) => Math.round(box.y))).size).toBe(1);
+      const frame = (await panel.boundingBox())!;
+      expect(boxes[0]!.x).toBeGreaterThanOrEqual(frame.x);
+      expect(boxes.at(-1)!.x + boxes.at(-1)!.width).toBeLessThanOrEqual(
+        frame.x + frame.width + 0.5,
+      );
+      expect(
+        await panel
+          .locator('[data-battle-scroll]')
+          .evaluate((body) => body.scrollWidth <= body.clientWidth),
+      ).toBe(true);
+      // Title, first picture and names share one left edge.
+      const left = async (part: Locator) => (await part.boundingBox())!.x;
+      const edge = await left(panel.locator('header h2'));
+      expect(
+        Math.abs((await left(panel.locator('[data-tool] svg').first())) - edge),
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(
+          (await left(panel.locator('[data-sandbox-place] > span').first())) -
+            edge,
+        ),
+      ).toBeLessThanOrEqual(1);
+      if (width === 1440) {
+        // Below the tools at the left edge.
+        const zoom = (await page
+          .getByRole('button', { name: 'Reset map view' })
+          .boundingBox())!;
+        expect(frame.y).toBeGreaterThanOrEqual(zoom.y + zoom.height);
+      }
+      // With the round bar and the corner buttons, 70% of the map stays clear.
+      if (width === 844)
+        expect(
+          (frame.width * frame.height) / (width * height),
+        ).toBeLessThanOrEqual(0.26);
+    });
+  });
+}
+
+test('opens the game master tools from the sandbox panel', async ({ page }) => {
+  await startSandboxBattle(page);
+  await openSandbox(page);
+  await page.getByRole('link', { name: 'Game Master Tools' }).click();
+  await expect(page).toHaveURL(/mode=gm/);
+  await expect(battlePanel(page)).toHaveAttribute('data-gm-tools', 'true');
 });

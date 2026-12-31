@@ -49,7 +49,8 @@ export function SandboxMenu({
     <>
       <button
         type="button"
-        className={BATTLE_MENU_ITEM}
+        // Before the history, which the menu's sheet also moves to the front.
+        className={`${BATTLE_MENU_ITEM} -order-2`}
         title="Sandbox"
         aria-label="Sandbox"
         onClick={(event) => show('sandbox', event.currentTarget)}
