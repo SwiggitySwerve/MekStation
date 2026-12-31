@@ -216,7 +216,7 @@ describe('campaigns index legacy adoption offer', () => {
     [
       'host',
       { mode: 'host', matchId: 'match-1' },
-      /copy\. Saving does not end its co-op session\. If that is already over, the campaign becomes single-player\.Save/,
+      /copy\. Saving keeps co-op unless the session ended\. Then you play solo\.Save/,
     ],
     ['host without a room', { mode: 'host' }, /^Only in This BrowserClearing/],
     [
