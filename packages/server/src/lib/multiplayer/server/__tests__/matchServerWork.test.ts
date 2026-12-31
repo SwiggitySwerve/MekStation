@@ -254,6 +254,17 @@ it('puts off no battle of a campaign that has another to do first', async () => 
   expect(later()).toEqual([['d', ['d', 's-d', 'e']]]);
 });
 
+it('keeps the battles in stored order after the clock was set back', async () => {
+  await saved(async (store) => {
+    for (const [matchId, createdAt] of [
+      ['a', '2026-01-02T00:00:00.000Z'],
+      ['b', '2026-01-01T00:00:00.000Z'],
+    ])
+      await store.createMatch(meta({ matchId, createdAt, status: 'active' }));
+  });
+  expect(later().map(([matchId]) => matchId)).toEqual(['a', 'b']);
+});
+
 it('puts off nothing in a database it cannot read whole', async () => {
   await saved(async (store) => {
     await store.createMatch(meta({ status: 'active' }));

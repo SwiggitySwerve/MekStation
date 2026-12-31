@@ -23,7 +23,8 @@ import { listUnrecordedMissions } from './unrecordedMissions';
  * Every running match, and whether it may have ended: an ending may be stored
  * although the server stopped before it closed the match. Looks for the ending's
  * name anywhere in an event, which is quicker than reading the event and never
- * misses one.
+ * misses one. In the order they were stored, like the sweep: the clock may have
+ * been set back.
  */
 const RUNNING_SQL = `
   SELECT m.match_id AS matchId, m.meta_json AS meta,
@@ -36,7 +37,7 @@ const RUNNING_SQL = `
     ) AS mayHaveEnded
   FROM mp_matches AS m
   WHERE m.status = 'active'
-  ORDER BY m.created_at
+  ORDER BY m.rowid
 `;
 
 /**
