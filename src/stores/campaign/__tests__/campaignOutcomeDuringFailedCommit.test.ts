@@ -53,7 +53,7 @@ describe('outcomes across failed campaign commits', () => {
   let failPut: (error: Error) => void;
   let putStarted: Promise<void>;
   let signalPutStarted: () => void;
-  let putCount: number;
+  let puts: Array<{ date: string; pending: string[] }>;
 
   function bind(): void {
     registerCampaignStoreAccessor(() => store);
@@ -148,6 +148,21 @@ describe('outcomes across failed campaign commits', () => {
     }
   }
 
+  /**
+   * One failed attempt and one successful retry. The battle that came during
+   * the failure is still unsaved after the reload, so the host saves it once,
+   * on the old date, before the retry (6.2a).
+   */
+  function expectOneRetry(before: string): void {
+    const attempt = { date: puts[0].date, pending: [] };
+    expect(attempt.date).not.toBe(before);
+    expect(puts).toEqual([
+      attempt,
+      { date: before, pending: [first.matchId, late.matchId].sort() },
+      attempt,
+    ]);
+  }
+
   function destination(): string {
     const id = [
       'tharkad',
@@ -176,7 +191,7 @@ describe('outcomes across failed campaign commits', () => {
     _resetDayPipeline();
     getDayPipeline().register(postBattleProcessor);
     holdPut = true;
-    putCount = 0;
+    puts = [];
     failPut = () => {
       throw new Error('No PUT to fail');
     };
@@ -189,7 +204,15 @@ describe('outcomes across failed campaign commits', () => {
     jest.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
       if (init?.method !== 'PUT')
         return { ok: true, status: 200, json: async () => remote } as Response;
-      putCount += 1;
+      const { body: sent } = (
+        JSON.parse(String(init.body)) as { envelope: SerializedCampaign }
+      ).envelope;
+      puts.push({
+        date: sent.currentDate,
+        pending: (sent.pendingBattleOutcomes ?? [])
+          .map((battle) => battle.matchId)
+          .sort(),
+      });
       if (holdPut)
         return new Promise<Response>((_resolve, reject) => {
           failPut = reject;
@@ -224,6 +247,7 @@ describe('outcomes across failed campaign commits', () => {
     'restores the failed day and keeps a late outcome through reload and one retry (duplicate delivery: %s)',
     async (duplicate) => {
       await world(true);
+      const date = remote.body.currentDate;
       const committing = store.getState().advanceDay();
       await putStarted;
       expect(store.getState().processedBattleIds).toContain(first.matchId);
@@ -246,7 +270,7 @@ describe('outcomes across failed campaign commits', () => {
       holdPut = false;
       await expect(store.getState().advanceDay()).resolves.not.toBeNull();
       expectAppliedOnce([first, late]);
-      expect(putCount).toBe(2); // One failed attempt and one successful retry.
+      expectOneRetry(date);
       reload();
       await persistence().loadCampaign(remote.campaignId);
       expectAppliedOnce([first, late]);
@@ -260,6 +284,7 @@ describe('outcomes across failed campaign commits', () => {
     await world(true);
     const target = destination();
     const before = store.getState().campaign;
+    const date = remote.body.currentDate;
     const committing = store.getState().travelToSystem(target);
     await putStarted;
     store.getState().enqueueOutcome(late);
@@ -277,7 +302,7 @@ describe('outcomes across failed campaign commits', () => {
     // The first travel day applies the queued battles, as any day does.
     expectAppliedOnce([first, late]);
     expect(store.getState().campaign?.currentSystemId).toBe(target);
-    expect(putCount).toBe(2);
+    expectOneRetry(date);
     await store.getState().advanceDay();
     expectAppliedOnce([first, late]);
   });
