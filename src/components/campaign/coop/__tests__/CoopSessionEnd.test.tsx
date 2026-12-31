@@ -321,7 +321,6 @@ describe('ending a co-op session', () => {
         onSignedIn={onSignedIn}
       />,
     );
-    expect(screen.getByText(/changes cannot be saved/i)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Sign In as Host' }));
     const submit = (): void => {
       fireEvent.change(screen.getByLabelText('Vault Password'), {
@@ -344,6 +343,41 @@ describe('ending a co-op session', () => {
     expect(readCoopCampaignToken(MATCH_ID)?.wireToken).toBe('fresh-wire');
     // The dialog covers the old page until the campaign is opened again.
     expect(screen.getByTestId('sign-in-coop-session-dialog')).toBeVisible();
+  });
+
+  it('makes signing in the one loud step while signed out, and claims no save', () => {
+    const server = installServer();
+    seed(createHostCoopSession('ABC234', MATCH_ID));
+    const { unmount } = render(<Page />);
+    const controls = screen.getByTestId('coop-session-controls');
+    const signInButton = screen.getByRole('button', {
+      name: 'Sign In as Host',
+    });
+    const end = screen.getByRole('button', { name: 'End Session' });
+
+    expect(controls).toHaveTextContent(
+      'You are not signed in as the host here. Sign in to save changes and receive proposals.',
+    );
+    expect(controls).not.toHaveTextContent(/\bsaved\b|\blost\b/i);
+    expect(signInButton).toHaveClass('bg-accent');
+    expect(end).not.toHaveClass('text-danger');
+    expect(end).toHaveClass('border-transparent');
+    expect(signInButton.nextElementSibling).toBe(end);
+
+    // Quiet, and still a question first.
+    fireEvent.click(end);
+    expect(screen.getByTestId('end-coop-session-dialog')).toBeVisible();
+    expect(server.calls).toEqual([]);
+    unmount();
+
+    signIn();
+    render(<Page />);
+    expect(
+      screen.queryByRole('button', { name: 'Sign In as Host' }),
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: 'End Session' })).toHaveClass(
+      'text-danger',
+    );
   });
 
   it('offers the password field when the server says the sign-in ran out', async () => {

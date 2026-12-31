@@ -90,7 +90,7 @@ export function CoopSessionControls({
       className={`text-text-theme-secondary text-sm ${compact ? 'max-sm:w-full' : ''}`}
     >
       {signedOut
-        ? 'You are not signed in as the host here, so changes cannot be saved.'
+        ? 'You are not signed in as the host here. Sign in to save changes and receive proposals.'
         : hosting
           ? 'Ending the session disconnects everyone. The campaign stays yours.'
           : 'Play this campaign with friends at home or at this computer.'}
@@ -106,22 +106,31 @@ export function CoopSessionControls({
       className={`flex flex-wrap items-center gap-3 focus:outline-none ${layout}`}
     >
       {compact && explanation}
-      {signedOut && (
-        <Button
-          onClick={() => setAction('sign-in')}
-          data-testid="sign-in-coop-session-btn"
-        >
-          Sign In as Host
-        </Button>
-      )}
-      <Button
-        fullWidth={inviteOnly}
-        variant={hosting ? 'danger' : 'secondary'}
-        onClick={() => setAction(hosting ? 'end' : 'host')}
-        data-testid={hosting ? 'end-coop-session-btn' : 'host-coop-session-btn'}
+      {/* One group, so that neither button wraps to a line of its own. */}
+      <div
+        className={`flex flex-wrap items-center gap-2 ${inviteOnly ? 'w-full' : ''}`}
       >
-        {hosting ? 'End Session' : 'Host Co-op Session'}
-      </Button>
+        {signedOut && (
+          <Button
+            variant="primary"
+            onClick={() => setAction('sign-in')}
+            data-testid="sign-in-coop-session-btn"
+          >
+            Sign In as Host
+          </Button>
+        )}
+        <Button
+          fullWidth={inviteOnly}
+          // Signing in is the next step then; ending still asks first.
+          variant={signedOut ? 'ghost' : hosting ? 'danger' : 'secondary'}
+          onClick={() => setAction(hosting ? 'end' : 'host')}
+          data-testid={
+            hosting ? 'end-coop-session-btn' : 'host-coop-session-btn'
+          }
+        >
+          {hosting ? 'End Session' : 'Host Co-op Session'}
+        </Button>
+      </div>
       {!compact && explanation}
       {action && (
         <CoopSessionDialog
