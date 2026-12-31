@@ -72,6 +72,8 @@ let games: IAwayGames;
 let saved: string[];
 /** False while the Replay Library cannot be written. */
 let libraryWorks: boolean;
+/** The library answers once this has settled. */
+let libraryBusy: Promise<void>;
 /** Replaces the host's record answers; null hands them on. */
 let onRecord: IDoorClient['record'] | null;
 /** What the host's app answers for its campaign. */
@@ -129,6 +131,7 @@ const newGames = (
     book: new AwayGameBook(friend.getDatabase()),
     build,
     saveReplay: async (matchId) => {
+      await libraryBusy;
       if (libraryWorks) saved.push(matchId);
       return libraryWorks;
     },
@@ -217,6 +220,7 @@ beforeEach(async () => {
   setBattle('lobby');
   saved = [];
   libraryWorks = true;
+  libraryBusy = Promise.resolve();
   onRecord = null;
   campaign = record();
   games = newGames();
@@ -460,6 +464,7 @@ it.each(['not-joined', 'another game', 'unreachable'] as const)(
     await jest.advanceTimersByTimeAsync(minute);
     expect(ask).toHaveBeenCalledTimes(4);
     expect(games.list()[0]?.state).toBe('needs-code');
+    expect(jest.getTimerCount()).toBe(0);
   },
 );
 
@@ -742,6 +747,209 @@ it('keeps a campaign to read while the friend is away', async () => {
     missions: [{ id: 'm1', name: 'Raid', status: 'Active' }],
   });
   expect(games.campaign(MATCH)).toBeNull();
+});
+
+/** Something that lasts until the test lets it go. */
+function hold() {
+  let letGo = (): void => {};
+  const held = new Promise<void>((resolve) => {
+    letGo = resolve;
+  });
+  return {
+    held,
+    /** Lets it go and waits until everything it held up has run. */
+    release: async (): Promise<void> => {
+      letGo();
+      await new Promise((resolve) => setImmediate(resolve));
+    },
+  };
+}
+
+describe('a round that was left while it waited', () => {
+  it.each([
+    ['first copy', 'stop'],
+    ['replacement', 'stop'],
+    ['replacement', 'rejoin'],
+  ])('drops a delayed %s after %s', async (kind, action) => {
+    if (kind === 'replacement') {
+      keepEarly();
+      goBackTo(rows(leader).length - 2);
+    }
+    const before = rows(friend);
+    const { held, release } = hold();
+    await join();
+    const host = joinedHost();
+    let ready = false;
+    onRecord = async (matchId, from) => {
+      const reply = await host.record(matchId, from);
+      if (
+        !ready &&
+        from === 0 &&
+        reply.kind === 'answer' &&
+        reply.value.kind === 'copy' &&
+        reply.value.finished
+      ) {
+        ready = true;
+        await held;
+      }
+      return reply;
+    };
+    await endBattle();
+    await until(() => ready);
+    if (action === 'stop') {
+      games.stop();
+      await release();
+      expect(rows(friend)).toEqual(before);
+      expect(saved).toEqual([]);
+    } else {
+      // Only the first join's transfer is held. The new one has its own session.
+      onRecord = null;
+      goBackTo(rows(leader).length - 2);
+      setBattle('active', String(guestIds()[0]));
+      await expect(join()).resolves.toMatchObject({ ok: true });
+      await endBattle();
+      await until(() => games.list()[0]?.state === 'finished');
+      expect(rows(friend)).toEqual(rows(leader));
+      await release();
+      expect(rows(friend)).toEqual(rows(leader));
+      expect(saved).toEqual([MATCH]);
+    }
+  });
+
+  it('does not ask for another record if stop happened during the game request', async () => {
+    const { held, release } = hold();
+    let waiting = false;
+    const record = jest.fn();
+    games = newGames((options) => {
+      const client = connect(options);
+      let requests = 0;
+      return {
+        ...client,
+        game: async () => {
+          const info = await client.game();
+          // The first request is the join. Hold the first round after it.
+          if (++requests === 2) {
+            waiting = true;
+            await held;
+          }
+          return info;
+        },
+        record: async () => {
+          record();
+          return HOST_GONE;
+        },
+      };
+    });
+    await join();
+    await until(() => waiting);
+    games.stop();
+    await release();
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  /** Joins a campaign whose first record is on its way until `release`. */
+  async function joinSlowCampaign() {
+    await door.close();
+    await leader.createMatch({ ...warmReconnectMeta, matchId: 'session-1' });
+    await openFor('camp-1');
+    const { held, release } = hold();
+    let asked = 0;
+    games = newGames((options) => {
+      const client = connect(options);
+      return {
+        ...client,
+        campaign: async (campaignId) => {
+          asked += 1;
+          const first = asked === 1;
+          const reply = await client.campaign(campaignId);
+          if (first) await held;
+          return reply;
+        },
+      };
+    });
+    await join();
+    await until(() => asked === 1);
+    return release;
+  }
+  const condition = () => games.campaign('session-1')?.units[0]?.condition;
+
+  it('leaves the newer copy of the campaign after joining again', async () => {
+    const release = await joinSlowCampaign();
+    campaign = record('Damaged');
+    await expect(join()).resolves.toMatchObject({ ok: true });
+    await until(() => condition() === 'Damaged');
+    await release();
+    expect(condition()).toBe('Damaged');
+  });
+
+  it('writes nothing once the server stops', async () => {
+    const release = await joinSlowCampaign();
+    games.stop();
+    await release();
+    expect(games.campaign('session-1')).toBeNull();
+  });
+
+  it('does not end a battle that the host took back and that was joined again', async () => {
+    const { held, release } = hold();
+    const save = jest.fn(() => held);
+    const begun = rows(leader).length;
+    await join();
+    libraryBusy = { then: (...on) => save().then(...on) } as Promise<void>;
+    await endBattle();
+    await until(() => save.mock.calls.length === 1);
+    libraryBusy = Promise.resolve();
+    goBackTo(begun);
+    setBattle('active', String(guestIds()[0]));
+    await expect(join()).resolves.toMatchObject({ ok: true });
+    await answered();
+    await release();
+    expect(games.list()[0]?.state).toBe('following');
+
+    // It is still followed after a restart, to its real end.
+    games.stop();
+    games = newGames();
+    games.resume();
+    await endBattle();
+    await until(() => games.list()[0]?.state === 'finished');
+    expect(rows(friend)).toEqual(rows(leader));
+
+    // The end is written down: the next start knows it without the host.
+    games.stop();
+    games = newGames();
+    expect(games.list()[0]?.state).toBe('finished');
+  });
+});
+
+it('hands a game over to the join after it, and asks only once from then on', async () => {
+  const { held, release } = hold();
+  const asked: number[] = [];
+  games = newGames((options) => {
+    const client = connect(options);
+    const mine = asked.push(0) - 1;
+    return {
+      ...client,
+      // Joining asks once itself, before the first round.
+      game: async () => {
+        asked[mine]! += 1;
+        const nth = asked[mine];
+        const reply = await client.game();
+        if (mine === 0 && nth === 2) await held;
+        return reply;
+      },
+    };
+  });
+  await join();
+  await until(() => asked[0] === 2);
+  await join();
+  await until(() => asked[1]! > 3);
+  await release();
+  const { length } = asked;
+  await until(() => asked[1]! > 6);
+  expect([length, asked[0]]).toEqual([2, 2]);
+  await endBattle();
+  await until(() => games.list()[0]?.state === 'finished');
+  expect(rows(friend)).toEqual(rows(leader));
+  expect(saved).toEqual([MATCH]);
 });
 
 it('sends the browser in once, on a link from another site', async () => {
