@@ -195,7 +195,7 @@ export function CampaignSaveStatusCard({
   ) : status.variant === 'success' ? (
     // Not everyone's progress in a co-op session is in this save.
     coop ? (
-      'This copy is on the server.'
+      'The server has your version.'
     ) : (
       'Synced with the server.'
     )

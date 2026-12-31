@@ -510,7 +510,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
 
         {/* Inviting and who came, before the longer panels. The order never
             depends on who is here: moving a panel would restart it. */}
-        <div className="mb-6 flex flex-wrap gap-6 empty:hidden">
+        <div className="mb-4 flex flex-wrap gap-4 empty:hidden">
           <CampaignHomeDoor coopSession={campaign.coopSession} />
           <CoopPlayersPanel coopSession={campaign.coopSession} />
         </div>

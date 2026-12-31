@@ -126,10 +126,14 @@ export function CampaignHeaderContent({
         </p>
       </div>
       <HostOnly to="advance the day">
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          role="group"
+          aria-label="Advance Time"
+          className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-[repeat(3,max-content)] max-sm:gap-y-1"
+        >
           <span
             aria-hidden="true"
-            className="text-text-theme-secondary text-sm sm:hidden"
+            className="text-text-theme-secondary col-span-full text-sm sm:hidden"
           >
             Advance
           </span>

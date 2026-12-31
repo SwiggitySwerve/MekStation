@@ -4,7 +4,7 @@ import { assertPreviewAccessibility } from './helpers/multiplayerPreviewAccessib
 
 const hosted = 'Hosted matches may stop before the battle ends.';
 const coop =
-  'Co-op missions may fail to launch or record results. Co-op changes can be lost, even after a save or reload.';
+  'Co-op missions may fail to launch or record results. Co-op changes can be lost, even after a save or reload, so check results before advancing the day.';
 const p2p =
   "Peer-to-peer lobbies can't connect because the connection service they use is unavailable. Battles also do not yet stay in sync between two players.";
 

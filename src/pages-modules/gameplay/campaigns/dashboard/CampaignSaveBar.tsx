@@ -54,7 +54,7 @@ export function CampaignSaveBar({
       <PageStatusLink
         watch={heading}
         targetId={CAMPAIGN_SAVE_CARD_ID}
-        label={label}
+        label={label === 'Unsaved Changes' ? 'Unsaved' : label}
         name={saveDetailsLabel(label, status.unsentDetail)}
         icon={icon}
         color={color}

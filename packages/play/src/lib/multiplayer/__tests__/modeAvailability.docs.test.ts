@@ -25,6 +25,7 @@ describe('multiplayer availability owner and documentation contract', () => {
     expect(risks).toHaveLength(2);
     for (const risk of risks) expect(risk).toMatch(/^Co-op /);
     expect(risks[1]).toMatch(/lost, even after a save or reload/);
+    expect(risks[1]).toMatch(/check results before advancing the day/);
   });
 
   it.each(documents)(

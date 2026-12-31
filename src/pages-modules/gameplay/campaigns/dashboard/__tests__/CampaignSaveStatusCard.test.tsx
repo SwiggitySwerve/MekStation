@@ -613,7 +613,7 @@ describe('CampaignSaveStatusCard single derived badge', () => {
     expect(screen.queryByText(/automatically/)).not.toBeInTheDocument();
   });
 
-  it('tells a co-op host only that this copy is on the server', () => {
+  it('confirms the host’s own version without claiming every player is in sync', () => {
     useCampaignPersistenceStore.setState({ saveState: 'saved', dirty: false });
     const { unmount } = render(<CampaignSaveStatusCard />);
     expect(screen.getByRole('status')).toHaveTextContent(
@@ -631,7 +631,7 @@ describe('CampaignSaveStatusCard single derived badge', () => {
     expect(badges()).toEqual(['Saved']);
     // "Synced" would promise the progress of everyone in the session.
     expect(screen.getByRole('status')).toHaveTextContent(
-      /^This copy is on the server\.$/,
+      /^The server has your version\.$/,
     );
   });
 

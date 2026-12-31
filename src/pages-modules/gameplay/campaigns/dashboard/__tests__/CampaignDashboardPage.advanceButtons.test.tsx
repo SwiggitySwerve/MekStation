@@ -408,6 +408,16 @@ describe('CampaignDashboardPage advance buttons', () => {
     },
   );
 
+  it('groups the three time steps under one action', () => {
+    render(<CampaignDashboardPage />);
+    const group = screen.getByRole('group', { name: 'Advance Time' });
+    for (const [id] of HEADER_BUTTONS)
+      expect(group).toContainElement(screen.getByTestId(id));
+    expect(group).not.toContainElement(
+      screen.getByTestId('day-advance-current-date'),
+    );
+  });
+
   it('(B10) all three buttons are disabled while an advance is in flight and come back when it settles', async () => {
     render(<CampaignDashboardPage />);
     for (const [testId] of HEADER_BUTTONS) {
