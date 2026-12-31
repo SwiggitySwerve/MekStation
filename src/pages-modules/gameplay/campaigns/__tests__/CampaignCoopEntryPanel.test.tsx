@@ -605,6 +605,17 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
         screen.getByText(warning).compareDocumentPosition(create) &
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
+      // The preview is named once, and the warning says what it is about.
+      expect(screen.getAllByText('Preview')).toHaveLength(1);
+      expect(screen.getByText('In Co-op Campaigns')).toBeVisible();
+      // The seats are a group of their own under the two choices.
+      const seats = screen.getByRole('region', {
+        name: 'Other Players on This Computer',
+      });
+      expect(
+        within(seats).getByRole('button', { name: 'Manage Local Seats' }),
+      ).toBeVisible();
+      expect(seats).not.toContainElement(join);
       // What only one of them needs is not on the page.
       expect(document.querySelector('input, select')).toBeNull();
       expect(screen.queryByRole('group')).toBeNull();
@@ -615,12 +626,26 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
       fireEvent.click(choices()[0]);
       const dialog = within(screen.getByTestId('create-coop-dialog'));
       expect(dialog.getByText(warning)).toBeInTheDocument();
-      expect(dialog.getByLabelText('Vault Password')).toBeInTheDocument();
+      expect(dialog.getByText('Co-op Preview Limits')).toBeInTheDocument();
+      const password = dialog.getByLabelText('Vault Password');
+      expect(password).toHaveAccessibleDescription(
+        'Signs you in as the host. You set it in Settings.',
+      );
       const era = dialog.getByLabelText('Start Era');
       const date = dialog.getByLabelText('Start Date');
       const eraName = () =>
         (era as HTMLSelectElement).selectedOptions[0].textContent;
       expect(eraName()).toBe('3025 Renaissance');
+      // What the campaign starts with stands with the start, before the password.
+      const start = dialog.getByText(/^Starts with the Mercenary faction/);
+      for (const [first, second] of [
+        [date, start],
+        [start, password],
+      ])
+        expect(
+          first.compareDocumentPosition(second) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
       fireEvent.change(era, { target: { value: '3050-01-01' } });
       expect(date).toHaveValue('3050-01-01');
       fireEvent.change(date, { target: { value: '3051-05-05' } });
@@ -643,6 +668,17 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
       expect(screen.queryByTestId('create-coop-dialog')).toBeNull();
       expect(screen.queryByTestId('create-coop-unavailable')).toBeNull();
     });
+
+    it.each(['create', 'join'])(
+      'can be closed with the cross: %s',
+      (choice) => {
+        render(<CampaignCoopEntryPanel />);
+        fireEvent.click(screen.getByTestId(`${choice}-coop-campaign-btn`));
+        fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+        expect(screen.queryByTestId(`${choice}-coop-dialog`)).toBeNull();
+        expect(mockFetch).not.toHaveBeenCalled();
+      },
+    );
 
     it('stays open while the campaign is being created', async () => {
       serveCreationRequests(() => new Promise<Response>(() => undefined));
@@ -703,8 +739,9 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
         /Mercenary faction, Standard preset, and an empty roster/i,
       ),
     ).toBeInTheDocument();
+    // Neither the faction nor the name can be changed afterwards.
     expect(
-      screen.getByText(/campaign dashboard after creation/i),
+      screen.getByText(/You can change the campaign options later\.$/),
     ).toBeInTheDocument();
   });
 

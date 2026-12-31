@@ -72,30 +72,54 @@ interface CampaignCardProps {
 const campaignPath = ({ id, solo }: CampaignListEntry): string =>
   solo ? soloOperationsPath(id) : `/gameplay/campaigns/${id}`;
 
-/** One fact of a card. Every card has the same six, so they line up down the list. */
+/** One fact of a card, in the same place on every card. */
 function CardFact({
   word,
-  unit = word,
   children,
 }: {
-  /** What the value is, where the value itself does not say it. */
+  /** What the value is, for those who do not see its place or its unit. */
   readonly word?: string;
-  readonly unit?: string;
-  /** `undefined` while this page cannot know it. That is not a zero. */
-  readonly children: string | undefined;
+  readonly children: string;
 }): React.ReactElement {
-  if (children === undefined)
-    return (
-      <span title={`${word ?? unit}: Not Known Here`}>
-        <span aria-hidden="true">— {unit}</span>
-        <span className="sr-only">{word ?? unit}: not known here</span>
-      </span>
-    );
   return (
     <span title={word} className="min-w-0 [overflow-wrap:anywhere]">
       {word && <span className="sr-only">{word}: </span>}
       {children}
     </span>
+  );
+}
+
+/** The rest of the last row, by the number of counts that are not known. */
+const UNKNOWN_SPAN = ['', '', 'col-span-2', 'col-span-2 md:col-span-3'];
+
+/** The counts of a card. Those this page cannot know are named, never zero. */
+function CardCounts({
+  personnel,
+  forces,
+  missions,
+}: Readonly<
+  Record<'personnel' | 'forces' | 'missions', number | undefined>
+>): React.ReactElement {
+  const unknown = Object.entries({ personnel, forces, missions })
+    .filter(([, count]) => count === undefined)
+    .map(([name]) => name);
+  const last = unknown.pop();
+  return (
+    <>
+      {personnel !== undefined && (
+        <CardFact>{`${personnel} Personnel`}</CardFact>
+      )}
+      {forces !== undefined && <CardFact>{plural(forces, 'Force')}</CardFact>}
+      {missions !== undefined && (
+        <CardFact>{plural(missions, 'Mission')}</CardFact>
+      )}
+      {last && (
+        <span className={UNKNOWN_SPAN[unknown.length + 1]}>
+          Open to see {unknown.length > 0 && `${unknown.join(', ')} and `}
+          {last}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -151,27 +175,17 @@ function CampaignCard({
         <CardFact word="Date">
           {formatCampaignDate(campaign.currentDate)}
         </CardFact>
-        <CardFact word="Faction">{factionName(campaign.factionId)}</CardFact>
-        <CardFact word="Balance" unit="C-bills">
+        <CardFact>{`Faction: ${factionName(campaign.factionId)}`}</CardFact>
+        <CardFact word="Balance">
           {typeof campaign.balance === 'number'
             ? formatCBills(campaign.balance)
-            : undefined}
+            : 'Funds not shown'}
         </CardFact>
-        <CardFact unit="Personnel">
-          {personnelCount === undefined
-            ? undefined
-            : `${personnelCount} Personnel`}
-        </CardFact>
-        <CardFact unit="Forces">
-          {campaign.forcesCount === undefined
-            ? undefined
-            : plural(campaign.forcesCount, 'Force')}
-        </CardFact>
-        <CardFact unit="Missions">
-          {campaign.missionsCount === undefined
-            ? undefined
-            : plural(campaign.missionsCount, 'Mission')}
-        </CardFact>
+        <CardCounts
+          personnel={personnelCount}
+          forces={campaign.forcesCount}
+          missions={campaign.missionsCount}
+        />
       </div>
       <CampaignAdoptionNotice
         id={campaign.id}

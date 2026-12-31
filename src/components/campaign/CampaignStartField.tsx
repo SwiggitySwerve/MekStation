@@ -24,6 +24,7 @@ export function CampaignStartField({
   const dateField = (
     <Input
       type="date"
+      variant={asList ? 'compact' : 'default'}
       label="Start Date"
       value={value}
       min={EARLIEST_CAMPAIGN_START}
@@ -36,8 +37,9 @@ export function CampaignStartField({
   if (asList) {
     const common = COMMON_CAMPAIGN_STARTS.some(({ date }) => date === value);
     return (
-      <div className="space-y-3">
+      <div className="space-y-4">
         <Select
+          variant="compact"
           label="Start Era"
           value={common ? value : ''}
           placeholder={common ? undefined : 'Another Date'}

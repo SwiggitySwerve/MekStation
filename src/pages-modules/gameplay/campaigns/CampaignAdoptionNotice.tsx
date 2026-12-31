@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useStore } from 'zustand';
+
+import type { NoticeTone } from '@/components/ui/Notice';
 
 import { Button, Notice } from '@/components/ui';
 import {
@@ -12,7 +15,7 @@ import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersis
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 interface IAdoptionProblem {
-  readonly title?: string;
+  readonly title: string;
   readonly message: string;
   readonly tone: 'error' | 'warning';
   readonly blocked?: boolean;
@@ -24,9 +27,11 @@ const PLACE = 'mt-3 -mr-4';
 const NOTICE_PLACE = `${PLACE} max-md:[&>svg]:mt-0.5 max-md:[&>svg]:self-start`;
 /** With a title the icon stands on its line. */
 const TITLED_PLACE = `${PLACE} [&>svg]:mt-0.5 [&>svg]:self-start`;
+/** Only the icon of a warning is amber, so the button is the one yellow area. */
+const QUIET_FRAME = '!border-edge-box !bg-surface-raised/50';
 /** Open takes the place of Save: a line of its own on a phone, else beside the text. */
 const BUTTON_PLACE = 'min-w-32 max-md:w-full';
-const ENDED_TITLE = 'Co-op Session Ended';
+const RISK = "Clearing this browser's data would delete this copy.";
 
 /** Keep the result beside the campaign, even if the refreshed list reorders it. */
 export function CampaignAdoptionNotice({
@@ -49,6 +54,16 @@ export function CampaignAdoptionNotice({
   const store = useCampaignStore();
   const [adopting, setAdopting] = useState(false);
   const [attempted, setAttempted] = useState(false);
+  // Known of the open campaign only. A copy put aside does not say.
+  const session = useStore(store, ({ campaign }) =>
+    campaign?.id !== id
+      ? undefined
+      : campaign.coopSession
+        ? campaign.coopSession.mode === 'host' && campaign.coopSession.matchId
+          ? 'hosted'
+          : undefined
+        : 'none',
+  );
   // The server took this copy, not just some copy of the same campaign.
   const [saved, setSaved] = useState(false);
   // This card left an ended room, so the campaign is single-player since.
@@ -88,7 +103,7 @@ export function CampaignAdoptionNotice({
         }
       >
         {alone
-          ? 'Open it to play alone.'
+          ? 'Its co-op session has ended. Open it to play alone.'
           : saved
             ? 'Saved to the server.'
             : 'This campaign is on the server.'}
@@ -113,19 +128,20 @@ export function CampaignAdoptionNotice({
       if (!isHere()) {
         setProblem({
           tone: 'error',
+          title: 'Not Saved',
           message: 'Could not open this campaign. Use Save to Server again.',
         });
         return;
       }
       const isOpen = whileOpen();
-      const session = store.getState().campaign?.coopSession;
+      const sessionBefore = store.getState().campaign?.coopSession;
       const adopted = await saves.adoptLegacyCampaign();
       setSaved(adopted);
       if (adopted || !isOpen()) return;
       const { saveRefusal, errorMessage } =
         useCampaignPersistenceStore.getState();
       const matchId = sameHostedRoom(
-        session,
+        sessionBefore,
         store.getState().campaign?.coopSession,
       );
       if (saveRefusal?.code === endedRoomRefusal.code && matchId) {
@@ -135,9 +151,8 @@ export function CampaignAdoptionNotice({
         setEnded(true);
         setProblem({
           tone: 'warning',
-          title: ENDED_TITLE,
-          message:
-            'Now single-player and only in this browser. Save it to keep it safe.',
+          title: 'Co-op Session Ended',
+          message: `Now single-player, still only in this browser. ${RISK}`,
         });
         return;
       }
@@ -145,15 +160,16 @@ export function CampaignAdoptionNotice({
         refused = isLifecycleRefusalCode(saveRefusal.code);
         setProblem({
           tone: 'error',
+          title: 'Not Saved',
           message: saveRefusal.message,
           blocked: refused,
         });
       } else {
-        const why =
-          errorMessage?.replace(/\.$/, '') ?? 'The save was not confirmed';
+        const why = errorMessage ? `${errorMessage.replace(/\.$/, '')}. ` : '';
         setProblem({
           tone: 'warning',
-          message: `${why}. Use Save to Server again.`,
+          title: 'Save Not Confirmed',
+          message: `${why}Use Save to Server again.`,
         });
       }
     } finally {
@@ -164,16 +180,35 @@ export function CampaignAdoptionNotice({
     }
   }
 
-  // The title stays through the next save, so the button does not move.
-  const title = busy ? (ended ? ENDED_TITLE : undefined) : problem?.title;
-  const waiting = adopting
-    ? 'Saving… Waiting for the server.'
-    : 'Checking the server for this campaign…';
+  // There is always a title, so the button does not move while it saves.
+  const {
+    tone,
+    title,
+    message,
+  }: { tone: NoticeTone; title: string; message: string } = adopting
+    ? { tone: 'info', title: 'Saving', message: 'Waiting for the server…' }
+    : busy
+      ? {
+          tone: 'info',
+          title: 'Checking the Server',
+          message: 'Looking for this campaign…',
+        }
+      : (problem ?? {
+          // The only copy is at risk until the server has it.
+          tone: 'warning',
+          title: 'Only in This Browser',
+          message: [
+            session === 'none' && 'Single-player.',
+            RISK,
+            session === 'hosted' && 'Saving also checks its co-op session.',
+          ]
+            .filter(Boolean)
+            .join(' '),
+        });
   return (
     <Notice
-      // The only copy is at risk until the server has it.
-      tone={busy ? 'info' : (problem?.tone ?? 'warning')}
-      className={title ? TITLED_PLACE : NOTICE_PLACE}
+      tone={tone}
+      className={`${TITLED_PLACE} ${tone === 'warning' ? QUIET_FRAME : ''}`}
       data-testid={`campaign-legacy-${id}`}
       action={
         // Keep a second press off the card even while the button is disabled.
@@ -195,14 +230,9 @@ export function CampaignAdoptionNotice({
         </span>
       }
     >
-      {/* In the normal text colour: only the icon, the frame and the button are amber. */}
-      {title && <p className="font-semibold">{title}</p>}
-      <p>
-        {busy
-          ? waiting
-          : (problem?.message ??
-            'Only in this browser. Save it to keep it safe.')}
-      </p>
+      {/* In the normal text colour, unlike the title that Notice draws. */}
+      <p className="font-semibold">{title}</p>
+      <p>{message}</p>
     </Notice>
   );
 }

@@ -205,11 +205,48 @@ describe('campaigns index legacy adoption offer', () => {
     expect(
       await screen.findByTestId(`campaign-legacy-${LEGACY_ID}`),
     ).toHaveTextContent(
-      /^Only in this browser\. Save it to keep it safe\.Save to Server$/,
+      /^Only in This BrowserSingle-player\. Clearing this browser's data would delete this copy\.Save to Server$/,
     );
     expect(
       screen.getByRole('button', { name: 'Save to Server' }),
     ).toBeEnabled();
+  });
+
+  it.each([
+    ['host', { mode: 'host', matchId: 'match-1' }, true],
+    ['host without a room', { mode: 'host' }, false],
+    ['guest', { mode: 'guest', matchId: 'match-1' }, false],
+  ] as const)(
+    'does not call a co-op copy single-player: %s',
+    async (_who, coopSession, checksRoom) => {
+      mockCampaignStoreState.campaign = { ...browserCampaign(), coopSession };
+      mockCampaignStoreState.rehydratedCampaignId = LEGACY_ID;
+      await act(async () => {
+        render(<CampaignsListPage />);
+      });
+      const notice = await screen.findByTestId(`campaign-legacy-${LEGACY_ID}`);
+      expect(notice).toHaveTextContent('Only in This Browser');
+      expect(notice).not.toHaveTextContent(/single-player/i);
+      expect(
+        within(notice).queryByText(/Saving also checks its co-op session\./) !==
+          null,
+      ).toBe(checksRoom);
+    },
+  );
+
+  it('keeps a title above the text while it saves', async () => {
+    mockCampaignStoreState.campaign = browserCampaign();
+    mockCampaignStoreState.rehydratedCampaignId = LEGACY_ID;
+    mockAdoptLegacyCampaign.mockReturnValueOnce(new Promise(() => undefined));
+    await act(async () => {
+      render(<CampaignsListPage />);
+    });
+    const notice = screen.getByTestId(`campaign-legacy-${LEGACY_ID}`);
+    expect(notice).toHaveClass('!bg-surface-raised/50');
+    fireEvent.click(screen.getByTestId(`campaign-adopt-${LEGACY_ID}`));
+    await act(async () => undefined);
+    expect(notice).toHaveTextContent(/^SavingWaiting for the server…/);
+    expect(notice).not.toHaveClass('!bg-surface-raised/50');
   });
 
   describe('the facts on the card', () => {
@@ -275,7 +312,7 @@ describe('campaigns index legacy adoption offer', () => {
         await save();
         expect(facts()).toContain('5,000,000 C-bills');
         expect(facts()).not.toMatch(/1 Force|0 Missions/);
-        expect(facts()).toMatch(/— Forces.*— Missions/);
+        expect(facts()).toContain('Open to see forces and missions');
       },
     );
 
@@ -312,7 +349,7 @@ describe('campaigns index legacy adoption offer', () => {
         return seen.textContent;
       });
 
-    it('are the same six on every card, with a dash for one that is not known', async () => {
+    it('name the counts that are not known in one line, never as zero', async () => {
       mockCampaignStoreState.campaign = browserCampaign();
       global.fetch = jest.fn().mockResolvedValue({
         ok: true,
@@ -331,7 +368,7 @@ describe('campaigns index legacy adoption offer', () => {
       await screen.findByTestId('campaign-card-listed');
       expect(shown(LEGACY_ID)).toEqual([
         '6/1/3025',
-        'Mercenary',
+        'Faction: Mercenary',
         '5,000,000 C-bills',
         '0 Personnel',
         '1 Force',
@@ -340,15 +377,10 @@ describe('campaigns index legacy adoption offer', () => {
       // An empty account is a fact; the counts are not known here.
       expect(shown('listed')).toEqual([
         '6/2/3025',
-        'Mercenary',
+        'Faction: Mercenary',
         '0 C-bills',
-        '— Personnel',
-        '— Forces',
-        '— Missions',
+        'Open to see personnel, forces and missions',
       ]);
-      expect(screen.getByText('Missions: not known here')).toHaveClass(
-        'sr-only',
-      );
     });
 
     it("do not name a balance for a guest's copy", async () => {
@@ -360,7 +392,7 @@ describe('campaigns index legacy adoption offer', () => {
         render(<CampaignsListPage />);
       });
       expect(shown(LEGACY_ID).slice(2)).toEqual([
-        '— C-bills',
+        'Funds not shown',
         '0 Personnel',
         '1 Force',
         '0 Missions',
@@ -448,6 +480,10 @@ describe('campaigns index legacy adoption offer', () => {
       await show();
       expect(filled()).toEqual(['Grey Death Legion: Save to Server']);
       expect(screen.getByTestId('campaign-adopt-z-later')).toBeEnabled();
+      // Only of the open campaign is it known that nobody shares it.
+      expect(
+        screen.getByTestId('campaign-legacy-z-later'),
+      ).not.toHaveTextContent('Single-player');
       serve({ 'z-later': 'Later Company' });
       await press('z-later');
       expect(filled()).toEqual(['Later Company: Open']);

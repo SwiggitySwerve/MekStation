@@ -48,6 +48,7 @@ import {
   nextCoopCreation,
   NO_COOP_CREATION,
 } from './coopCreation';
+import { CoopPreviewLimits } from './CoopPreviewLimits';
 import {
   DEFAULT_COOP_FACTION_ID,
   defaultCoopCampaignName,
@@ -380,10 +381,14 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
 
   return (
     <>
-      <CampaignPanel title="Play Together">
-        <ModeAvailabilityNotice mode="coop" />
+      <CampaignPanel
+        title="Play Together"
+        actions={<ModeAvailabilityNotice mode="coop" compact />}
+      >
+        {/* Named for what it is about: the list beside it has other campaigns. */}
+        <CoopPreviewLimits title="In Co-op Campaigns" />
         {/* Two choices of one size. What each needs is in its dialog. */}
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:max-w-80">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:max-w-80">
           <Button
             variant="secondary"
             onClick={() => {
@@ -421,7 +426,6 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         onClose={handleCloseCreateCoop}
         title="Create Co-op Campaign"
         preventClose={createCoopBusy}
-        hideCloseButton
         className="max-w-md"
         data-testid="create-coop-dialog"
         footer={
@@ -456,11 +460,23 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
           </>
         }
       >
-        <ModeAvailabilityNotice mode="coop" />
-        <CampaignStartField value={startDate} onChange={setStartDate} asList />
+        <CoopPreviewLimits />
+        <div className="space-y-2">
+          <CampaignStartField
+            value={startDate}
+            onChange={setStartDate}
+            asList
+          />
+          <p className="text-text-theme-secondary text-sm">
+            Starts with the Mercenary faction, Standard preset, and an empty
+            roster. You can change the campaign options later.
+          </p>
+        </div>
         {asksPassword && !coopTokenState && (
           <Input
             label="Vault Password"
+            description="Signs you in as the host. You set it in Settings."
+            variant="compact"
             id="create-coop-password"
             data-testid="create-coop-password-input"
             type="password"
@@ -469,11 +485,6 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
             disabled={createCoopBusy}
           />
         )}
-        <p className="text-text-theme-secondary text-sm">
-          Starts with the Mercenary faction, Standard preset, and an empty
-          roster. Change these or the name on the campaign dashboard after
-          creation.
-        </p>
         {createOutcome}
       </Dialog>
 
@@ -482,7 +493,6 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         onClose={handleCloseJoinCoop}
         title="Join Co-op Campaign"
         preventClose={joinBusy}
-        hideCloseButton
         className="max-w-md"
         data-testid="join-coop-dialog"
         footer={
@@ -509,7 +519,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
           </>
         }
       >
-        <ModeAvailabilityNotice mode="coop" />
+        <CoopPreviewLimits />
         <p
           id="join-coop-room-code-hint"
           className="text-text-theme-secondary text-sm"
