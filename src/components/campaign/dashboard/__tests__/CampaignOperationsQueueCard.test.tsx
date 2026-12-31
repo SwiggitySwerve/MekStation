@@ -67,6 +67,45 @@ describe('OperationsQueueCard', () => {
     ctaLabel: 'Browse Contracts',
   } as const;
 
+  it('puts the empty contract status beside the action that resolves it', () => {
+    render(
+      <OperationsQueueCard
+        summary={{
+          unresolvedCount: 0,
+          statusLabel: 'No blockers',
+          items: [CHOOSE_CONTRACT],
+        }}
+      />,
+    );
+    const row = screen.getByTestId('operations-queue-item-choose-contract');
+    expect(row).toContainElement(screen.getByTestId('active-contract-empty'));
+    expect(row).toHaveTextContent('No active contract');
+    expect(row).toContainElement(
+      screen.getByRole('link', { name: 'Browse Contracts' }),
+    );
+    expect(screen.getByTestId('dashboard-card-operations-queue')).toHaveClass(
+      'lg:col-span-2',
+    );
+  });
+
+  it('keeps the contract status when four more urgent actions fill the queue', () => {
+    render(
+      <OperationsQueueCard
+        summary={{
+          ...ATTENTION_SUMMARY,
+          items: [...ATTENTION_SUMMARY.items, CHOOSE_CONTRACT],
+        }}
+      />,
+    );
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+    expect(screen.getByTestId('active-contract-empty')).toHaveTextContent(
+      'No active contract',
+    );
+    expect(screen.getByTestId('operations-queue-status')).toHaveTextContent(
+      '4 attention items',
+    );
+  });
+
   it('tells a guest once that the host chooses, beside a link to read the offers', () => {
     render(
       <OperationsQueueCard

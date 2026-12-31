@@ -95,23 +95,8 @@ export interface IActiveContractCardProps {
 export function ActiveContractCard({
   campaignId,
   summary,
-}: IActiveContractCardProps): React.ReactElement {
-  if (!summary.contract) {
-    return (
-      <CampaignPanel
-        level={3}
-        title="Active Contract"
-        data-testid="dashboard-card-active-contract"
-      >
-        <p
-          data-testid="active-contract-empty"
-          className="text-text-theme-secondary text-sm"
-        >
-          No active contract.
-        </p>
-      </CampaignPanel>
-    );
-  }
+}: IActiveContractCardProps): React.ReactElement | null {
+  if (!summary.contract) return null;
   const { contract } = summary;
   const completionPct =
     contract.battlesTotal === 0

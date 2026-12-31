@@ -46,6 +46,8 @@ afterEach(() => {
 it('waits for the host in the campaign of a guest', () => {
   showDashboard('guest', false);
   expect(screen.getByRole('heading', { name: WAITING })).toBeVisible();
+  expect(screen.queryByRole('heading', { name: 'Active Contract' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Browse Contracts' })).toBeVisible();
   expect(screen.queryByText('View Only')).toBeNull();
 });
 

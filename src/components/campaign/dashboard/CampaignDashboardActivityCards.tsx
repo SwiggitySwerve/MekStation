@@ -48,11 +48,19 @@ export function OperationsQueueCard({
   const visibleItems = summary.items
     .filter((item) => item !== pending)
     .slice(0, 4);
+  // A contract in progress has its own panel. Otherwise the choice belongs
+  // with the work to do, including when four more urgent items take its place.
+  const choice = summary.items.find((item) => item.id === 'choose-contract');
+  const emptyContract = (
+    <span data-testid="active-contract-empty">No active contract.</span>
+  );
+  const choiceBelowQueue = choice && !visibleItems.includes(choice);
 
   return (
     <CampaignPanel
       level={3}
       title="Operations Queue"
+      className={choice && 'lg:col-span-2'}
       data-testid="dashboard-card-operations-queue"
       footer={
         pending?.href && (
@@ -66,12 +74,17 @@ export function OperationsQueueCard({
         )
       }
       note={
-        remaining > 0 && (
-          <span data-testid="operations-queue-status">
-            {pending
-              ? plural(remaining, 'attention item')
-              : summary.statusLabel}
-          </span>
+        (remaining > 0 || choiceBelowQueue) && (
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {remaining > 0 && (
+              <span data-testid="operations-queue-status">
+                {pending
+                  ? plural(remaining, 'attention item')
+                  : summary.statusLabel}
+              </span>
+            )}
+            {choiceBelowQueue && emptyContract}
+          </div>
         )
       }
     >
@@ -87,9 +100,10 @@ export function OperationsQueueCard({
       ) : (
         <ul className="space-y-2">
           {visibleItems.map((item) => {
-            const viewOnly = readOnly && item.id === 'choose-contract';
+            const viewOnly = readOnly && item === choice;
             const waiting = viewOnly && waitsForHost;
             const priority = OPERATION_PRIORITY[item.priority];
+            const title = item === choice ? emptyContract : item.title;
             return (
               <CampaignRow
                 key={item.id}
@@ -100,9 +114,9 @@ export function OperationsQueueCard({
                     ? 'Waiting for the host to choose a contract.'
                     : viewOnly
                       ? 'Contracts'
-                      : item.title
+                      : title
                 }
-                facts={!waiting && item.detail}
+                facts={!waiting && (viewOnly ? emptyContract : item.detail)}
                 actions={
                   <>
                     {!waiting && (
