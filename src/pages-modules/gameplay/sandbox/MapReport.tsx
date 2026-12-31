@@ -81,7 +81,7 @@ function warningText(
   const read = (of: number, places: number) => (of * scale).toFixed(places);
   let places = digits;
   while (places < 6 && read(value, places) === read(limit, places)) places++;
-  return `${says(`${read(value, places)}${unit}`, side)} Warning from ${read(limit, places)}${unit}.`;
+  return `${says(`${read(value, places)}${unit}`, side)} Limit ${read(limit, places)}${unit}.`;
 }
 
 /** What was found on a playable map that the player should know. */
@@ -109,34 +109,50 @@ function warningsOf({
 /** The result of the checks as one state: a line and what it warns of. */
 function Checks({
   result,
+  drawing,
 }: {
   readonly result: BattlefieldResult;
+  readonly drawing?: number;
 }): React.ReactElement {
   const warnings = result.ok ? warningsOf(result.battlefield) : [];
   const fine = result.ok && warnings.length === 0;
   const title = !result.ok
-    ? undefined
+    ? 'Not Playable'
     : fine
       ? 'Playable: both sides can reach each other on foot, on wheels, on tracks and by hovercraft.'
       : `Playable, ${plural(warnings.length, 'Warning')}`;
   const details = result.ok ? warnings : result.faults.map(({ text }) => text);
+  const [icon, colour] = !result.ok
+    ? (['error', 'text-red-400'] as const)
+    : fine
+      ? (['check-circle', 'text-green-400'] as const)
+      : (['warning', 'text-amber-400'] as const);
   return (
-    // Three lines are kept, so the buttons stay put from map to map.
+    // Room for a two-line result is kept, more lines on a phone, so the
+    // buttons stay put from map to map.
     <div
       data-testid="map-checks"
-      className="text-text-theme-secondary flex min-h-[3.75rem] items-start gap-2 text-sm"
+      className="text-text-theme-secondary grid min-h-20 text-sm md:min-h-[3.75rem]"
     >
-      <AppIcon
-        name={fine ? 'check-circle' : 'warning'}
-        size="inline"
-        className={`mt-1 ${fine ? 'text-green-400' : 'text-amber-400'}`}
-      />
-      <div>
-        {title && <p className="text-text-theme-primary">{title}</p>}
-        {details.map((text) => (
-          <p key={text}>{text}</p>
-        ))}
+      {/* While the next map is drawn the old result only holds its room. */}
+      <div
+        className={`col-start-1 row-start-1 flex items-start gap-2 ${drawing === undefined ? '' : 'invisible'}`}
+      >
+        <AppIcon name={icon} size="inline" className={`mt-1 ${colour}`} />
+        <div>
+          <p className={result.ok ? 'text-text-theme-primary' : colour}>
+            {title}
+          </p>
+          {details.map((text) => (
+            <p key={text}>{text}</p>
+          ))}
+        </div>
       </div>
+      {drawing !== undefined && (
+        <p role="status" className="col-start-1 row-start-1">
+          {`Drawing Map ${drawing}...`}
+        </p>
+      )}
     </div>
   );
 }
@@ -192,7 +208,7 @@ const keptOf = (recipe: string) => {
 
 export function MapReport({
   result,
-  drawing = false,
+  drawing,
   onNewMap,
   onPrevious,
   onRated,
@@ -200,8 +216,11 @@ export function MapReport({
   onUndo,
 }: {
   readonly result: BattlefieldResult;
-  /** The next map is being made: the one shown takes no mark. */
-  readonly drawing?: boolean;
+  /**
+   * The number of the map being made. The one shown then takes no mark, and
+   * its result, mark and note are not shown.
+   */
+  readonly drawing?: number;
   readonly onNewMap: () => void;
   /** Absent: there is no earlier map. */
   readonly onPrevious?: () => void;
@@ -220,6 +239,7 @@ export function MapReport({
   if (kept !== state) setState(kept);
   const { mark, note } = kept;
   const rated = countMapMarks();
+  const busy = drawing !== undefined;
   /** The map whose last mark or note the browser did not take. */
   const [unsaved, setUnsaved] = useState<string>();
   const stored = (taken: boolean): boolean => {
@@ -246,7 +266,7 @@ export function MapReport({
   const keep = (next: IMapMark['mark'], text: string) =>
     saveMapMark({ recipe, mark: next, ...(text && { note: text }) });
   const rate = (next: IMapMark['mark']) => {
-    if (drawing) return;
+    if (busy) return;
     if (mark === next) {
       if (stored(removeMapMark(recipe)))
         setState({ recipe, mark: undefined, note });
@@ -264,7 +284,7 @@ export function MapReport({
 
   return (
     <div className="flex flex-col gap-2">
-      <Checks result={result} />
+      <Checks result={result} drawing={drawing} />
       {/* The last two go under the first where all four do not fit. */}
       <div className="flex flex-wrap items-center gap-2">
         {RATINGS.map((rating) => (
@@ -274,7 +294,8 @@ export function MapReport({
             variant="secondary"
             title={`${rating.label} (${rating.key})`}
             aria-keyshortcuts={rating.key}
-            aria-pressed={mark === rating.mark}
+            aria-pressed={!busy && mark === rating.mark}
+            disabled={busy}
             // No transition: the state shows the moment it is pressed.
             // Narrower on a phone, so the four buttons fit inside the card.
             className={`inline-flex items-center gap-2 transition-none max-md:px-2 ${rating.on}`}
@@ -287,7 +308,7 @@ export function MapReport({
         <div className="ml-auto flex items-center gap-2">
           {onPrevious && (
             <IconButton
-              icon="step-back"
+              icon="arrow-left"
               label="Previous Map"
               className="border-edge-press border"
               onClick={onPrevious}
@@ -312,7 +333,8 @@ export function MapReport({
         autoComplete="off"
         maxLength={NOTE_LENGTH}
         description={mark ? '\u00a0' : 'Kept once you rate the map.'}
-        value={note}
+        value={busy ? '' : note}
+        disabled={busy}
         onChange={(event) => {
           setState({ recipe, mark, note: event.target.value });
           if (mark) stored(keep(mark, event.target.value));
@@ -326,22 +348,22 @@ export function MapReport({
       {saved && (
         <p className="text-text-theme-primary flex items-center gap-2 text-sm">
           {`Map ${saved.seed} saved as ${saved.mark === 'good' ? 'Good' : 'Bad'}.`}
-          <Button type="button" variant="ghost" onClick={onUndo}>
+          <Button
+            type="button"
+            variant="ghost"
+            // Over the ghost button's dimmed text.
+            className="text-text-theme-primary!"
+            onClick={onUndo}
+          >
             Undo
           </Button>
         </p>
       )}
-      <p className="text-text-theme-secondary text-sm">
-        <span className="text-text-theme-primary font-semibold">
-          Your Rating
-        </span>
-        {rated > 0 && (
-          <>
-            {' · '}
-            <span>{`Saved, ${plural(rated, 'map')} rated on this device`}</span>
-          </>
-        )}
-      </p>
+      {rated > 0 && (
+        <p className="text-text-theme-secondary text-sm">
+          {`Saved, ${plural(rated, 'map')} rated on this device`}
+        </p>
+      )}
     </div>
   );
 }

@@ -111,7 +111,13 @@ it('gives the faults of a map that cannot be fought on', () => {
   );
   expect(checks()).toHaveTextContent('Tracks have no way across.');
   expect(checks()).toHaveTextContent('The north side has no room.');
-  expect(checks()).not.toHaveTextContent('Playable');
+  // First line, in its own colour and with its own icon.
+  expect(checks()).toHaveTextContent(/^Not Playable/);
+  expect(screen.getByText('Not Playable')).toHaveClass('text-red-400');
+  expect(checks().querySelector('[data-icon-name="error"]')).toHaveClass(
+    'text-red-400',
+  );
+  expect(checks().querySelector('[data-icon-name="warning"]')).toBeNull();
 });
 
 it('is one state, with its warnings counted and no line of reach', () => {
@@ -140,7 +146,7 @@ it('does not warn for a figure on the warning limit', () => {
       })}
     />,
   );
-  expect(checks()).not.toHaveTextContent('Warning from');
+  expect(checks()).not.toHaveTextContent('Limit');
 });
 
 const warned = {
@@ -152,13 +158,13 @@ const warned = {
 it('names your side where it is worse off', () => {
   render(<Report result={made(warned)} />);
   expect(checks()).toHaveTextContent(
-    "Your side has the longer walk to the middle: the enemy's is 54% shorter. Warning from 50%.",
+    "Your side has the longer walk to the middle: the enemy's is 54% shorter. Limit 50%.",
   );
   expect(checks()).toHaveTextContent(
-    'Your side has 41 points less cover. Warning from 35 points.',
+    'Your side has 41 points less cover. Limit 35 points.',
   );
   expect(checks()).toHaveTextContent(
-    'Your half is 1.7 levels lower on average. Warning from 1.5 levels.',
+    'Your half is 1.7 levels lower on average. Limit 1.5 levels.',
   );
 });
 
@@ -188,12 +194,12 @@ it('never lets a value and its limit read the same', () => {
       })}
     />,
   );
-  expect(checks()).toHaveTextContent('50.04% shorter. Warning from 50.00%.');
+  expect(checks()).toHaveTextContent('50.04% shorter. Limit 50.00%.');
   expect(checks()).toHaveTextContent(
-    '35.03 points less cover. Warning from 35.00 points.',
+    '35.03 points less cover. Limit 35.00 points.',
   );
   expect(checks()).toHaveTextContent(
-    '1.53 levels lower on average. Warning from 1.50 levels.',
+    '1.53 levels lower on average. Limit 1.50 levels.',
   );
 });
 
@@ -248,9 +254,10 @@ it('fills Good green and Bad red, at once', () => {
 
 it('says how many maps are rated on this device', () => {
   const view = render(<Report result={made()} />);
-  expect(screen.queryByText(/maps? rated/)).toBeNull();
+  expect(screen.queryByText(/maps? rated|Your Rating/)).toBeNull();
   press('Good');
   expect(screen.getByText('Saved, 1 map rated on this device')).toBeVisible();
+  expect(screen.queryByText(/Your Rating/)).toBeNull();
   view.rerender(<Report result={next} />);
   press('Bad');
   expect(screen.getByText('Saved, 2 maps rated on this device')).toBeVisible();
@@ -265,7 +272,20 @@ it('tells of a mark only when one is given', () => {
 
 it('takes no mark for the old picture while the next is drawn', () => {
   wide(true);
-  render(<Report result={made()} drawing />);
+  const view = render(<Report result={made()} />);
+  press('Good');
+  write('old');
+  view.rerender(<Report result={made()} drawing={27} />);
+  expect(pressed('Good')).toBe(false);
+  expect(note()).toHaveValue('');
+  removeMapMark(recipeText(recipe));
+  onRated.mockReset();
+  expect(screen.getByText('Drawing Map 27...')).toBeVisible();
+  // The old result keeps its room but cannot be seen.
+  expect(screen.getByText(/^Playable:/).closest('.invisible')).not.toBeNull();
+  expect(button('Good')).toBeDisabled();
+  expect(button('Bad')).toBeDisabled();
+  expect(note()).toBeDisabled();
   press('Good');
   fireEvent.keyDown(document.body, { key: 'b' });
   expect(stored()).toBeUndefined();
@@ -278,6 +298,9 @@ it('has New Map last, and Previous Map only with a map to go back to', () => {
   press('New Map');
   expect(onNewMap).toHaveBeenCalledTimes(1);
   view.rerender(<Report result={made()} onPrevious={onPrevious} />);
+  expect(
+    button('Previous Map').querySelector('[data-icon-name="arrow-left"]'),
+  ).not.toBeNull();
   press('Previous Map');
   expect(onPrevious).toHaveBeenCalledTimes(1);
   expect(
@@ -324,6 +347,7 @@ it('shows what was saved with a way back', () => {
     />,
   );
   expect(screen.getByText('Map 12 saved as Bad.')).toBeVisible();
+  expect(button('Undo')).toHaveClass('text-text-theme-primary!');
   press('Undo');
   expect(onUndo).toHaveBeenCalledTimes(1);
 });

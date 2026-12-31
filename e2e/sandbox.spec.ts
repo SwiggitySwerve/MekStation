@@ -230,12 +230,21 @@ for (const [width, height, hasTouch] of [
       await page.getByRole('tab', { name: 'Generated Maps' }).click();
       if (hasTouch)
         await page.getByRole('button', { name: /^Valley, River/ }).click();
+      const good = page.getByRole('button', { name: 'Good', exact: true });
+      await expect(good).toBeEnabled();
+      // Where Good stands under the map, on a map without a warning.
+      const under = async () =>
+        (await good.boundingBox())!.y -
+        (await page.getByTestId('map-column').boundingBox())!.y;
+      const before = await under();
       await page.getByLabel('Woods').selectOption('more');
       await page.getByLabel('Hills').selectOption('more');
       await page.getByLabel('Map Number').fill('27');
       await expect(page.getByTestId('map-checks')).toContainText(
         'Playable, 1 Warning',
       );
+      // A warning moves no button.
+      expect(Math.abs((await under()) - before)).toBeLessThan(1);
       await page
         .getByTestId('map-column')
         .evaluate((column) => column.scrollIntoView());

@@ -38,7 +38,7 @@ export type Guarantee = (typeof GUARANTEES)[number];
 
 export interface IGuaranteeFault {
   readonly guarantee: Guarantee;
-  /** For a person, e.g. "The south side has 9 of 12 start hexes for wheels." */
+  /** For a person, e.g. "Your side has 9 of 12 start hexes for wheels." */
   readonly text: string;
 }
 

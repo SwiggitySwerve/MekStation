@@ -144,7 +144,7 @@ export function GeneratedMapPanel({
       {result && (
         <MapReport
           result={result}
-          drawing={drawing}
+          drawing={drawing ? recipe.seed : undefined}
           onNewMap={newMap}
           onPrevious={previous && (() => goBackTo(previous))}
           onRated={(mark) => {
@@ -195,6 +195,7 @@ export function GeneratedMapPanel({
         beside={beside}
         foldKey
         sandbox
+        stale={drawing}
       />
     </div>
   );
