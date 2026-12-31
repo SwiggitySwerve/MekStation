@@ -22,9 +22,9 @@ import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaig
 import type { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
 
 import {
-  CampaignGrantDeliverySchema,
-  type ICampaignGrantDelivery,
-} from '@/types/multiplayer/CampaignGrantProtocol';
+  ServerMessageSchema,
+  type IServerMessage,
+} from '@/types/multiplayer/Protocol';
 
 /** Minimal socket surface, so any ws implementation can drive this. */
 export interface IReplicaSyncSocket {
@@ -69,29 +69,31 @@ export interface ICampaignReplicaSyncOptions {
   readonly onClosed?: (reason: string | null) => void;
 }
 
-/**
- * Parses a server frame without trusting it. Anything that is not a
- * delivery for this campaign is ignored rather than throwing: the
- * channel legitimately carries control frames too.
- */
-function asDelivery(
+/** Validate the full delivery identity before touching this grant's local stream. */
+function replicaFrame(
   data: unknown,
-  campaignId: string,
-): ICampaignGrantDelivery | null {
-  const raw = typeof data === 'string' ? data : String(data);
+  options: ICampaignReplicaSyncOptions,
+): Extract<
+  IServerMessage,
+  { kind: 'CampaignGrantDelivery' | 'Heartbeat' }
+> | null {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw);
+    parsed = JSON.parse(String(data));
   } catch {
     return null;
   }
-  // Validate with the wire schema rather than casting a raw parse. The
-  // channel legitimately carries control frames, and a frame that does
-  // not match is ignored rather than thrown on.
-  const result = CampaignGrantDeliverySchema.safeParse(parsed);
-  if (!result.success) return null;
-  if (result.data.campaignId !== campaignId) return null;
-  return result.data;
+  const result = ServerMessageSchema.safeParse(parsed);
+  if (!result.success || result.data.matchId !== options.matchId) return null;
+  const frame = result.data;
+  if (frame.kind === 'Heartbeat') return frame;
+  if (
+    frame.kind !== 'CampaignGrantDelivery' ||
+    frame.campaignId !== options.campaignId ||
+    frame.grantId !== options.grantId
+  )
+    return null;
+  return frame;
 }
 
 export class CampaignReplicaSyncClient {
@@ -179,9 +181,24 @@ export class CampaignReplicaSyncClient {
       })();
     });
 
+    // Process retries and heartbeats in wire order. A duplicate arriving during
+    // a slow append must observe its committed prefix before planning its ingest.
+    let pending = Promise.resolve();
     socket.on('message', (data) => {
       if (!this.isCurrentSocket(socket, generation)) return;
-      void this.handleFrame(data, socket, generation);
+      pending = pending
+        .then(async () => {
+          if (!this.isCurrentSocket(socket, generation)) return;
+          await this.handleFrame(data, socket, generation);
+        })
+        .catch(() => {
+          if (this.isCurrentSocket(socket, generation)) {
+            this.closeActiveConnection({
+              notify: true,
+              reason: 'replica-ingest-failed',
+            });
+          }
+        });
     });
 
     socket.on('close', () => {
@@ -211,8 +228,17 @@ export class CampaignReplicaSyncClient {
     socket: IReplicaSyncSocket,
     generation: number,
   ): Promise<void> {
-    const delivery = asDelivery(data, this.options.campaignId);
+    const delivery = replicaFrame(data, this.options);
     if (delivery === null) return;
+    if (delivery.kind === 'Heartbeat') {
+      // Echo the server's timestamp only after all earlier work has settled.
+      try {
+        socket.send(JSON.stringify(delivery));
+      } catch {
+        // The socket's close/error handlers own connection loss.
+      }
+      return;
+    }
     if (delivery.items.length === 0) return;
 
     const result = await this.options.store.ingest(

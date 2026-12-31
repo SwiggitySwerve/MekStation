@@ -9,7 +9,6 @@
 
 import type {
   CampaignGrantNullCursorBackfill,
-  CampaignGrantProjectionPosition,
   ICampaignGrantDeliveryItem,
 } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 import type { IScopedCampaignSnapshot } from '@/lib/campaign/delivery/campaignGrantSnapshotTypes';
@@ -34,7 +33,15 @@ import {
   buildScopedCampaignSnapshot,
   serveScopedCampaignSnapshot,
 } from './buildScopedCampaignSnapshot';
-import { projectCampaignStreamForGrant } from './projectCampaignStreamForGrant';
+import { isCampaignGrantActive } from './CampaignGrantMembershipSource';
+import {
+  CampaignGrantProgress,
+  type ICampaignGrantDeliveryControl,
+} from './campaignGrantProgress';
+import {
+  loadGrant,
+  projectCampaignStreamForGrant,
+} from './projectCampaignStreamForGrant';
 
 /**
  * Wakeup source for live delivery. The listener takes no event so a
@@ -55,6 +62,9 @@ export interface ICampaignGrantChannelSessionDeps {
   readonly liveSource: ICampaignGrantLiveSource;
   readonly cleanupFns: Set<() => void>;
   readonly nowIso: () => string;
+  /** Present when the binder can persist acknowledgements from this socket. */
+  readonly onSession?: (control: ICampaignGrantDeliveryControl) => void;
+  readonly membershipRevoked?: () => boolean;
   /**
    * Null-cursor backfill policy. Required so snapshot-plus-tail cannot
    * silently replace the full-stream join proven by task 3.3.
@@ -86,14 +96,7 @@ export async function startCampaignGrantChannelSession(
 }
 
 class CampaignGrantChannelSession {
-  private cursor: IDeliveryCursor | null;
-  /**
-   * Where the last page's projection stopped reading, so the next wake
-   * reads only the rows after it. Replaced only by a returned page (with
-   * the cursor); null in a new session, which therefore reads the stream
-   * from its start, and ignored by a projection in another epoch.
-   */
-  private position: CampaignGrantProjectionPosition | null = null;
+  private readonly progress: CampaignGrantProgress;
   private sentJoinDelivery = false;
   private active = true;
   /** A drain loop is running; further wakes join it rather than racing. */
@@ -104,16 +107,14 @@ class CampaignGrantChannelSession {
   private liveReleased = false;
   private detachLive: (() => void) | null = null;
 
-  /**
-   * Binds wire callbacks, projection deps, and the starting cursor.
-   * Cursor is replaced after each non-empty page; it is never a
-   * journal position.
-   */
   public constructor(
     private readonly deps: ICampaignGrantChannelSessionDeps,
     joinCursor: IDeliveryCursor | null,
   ) {
-    this.cursor = joinCursor;
+    this.progress = new CampaignGrantProgress(
+      joinCursor,
+      deps.onSession ? () => this.requestPump() : undefined,
+    );
   }
 
   public async start(): Promise<void> {
@@ -121,8 +122,17 @@ class CampaignGrantChannelSession {
     // replay can be missed by BOTH the replay and the live path. Wakeups
     // that arrive now are held, not acted on.
     this.attachLiveSubscription();
+    this.deps.onSession?.({
+      acceptsAck: (cursor) => this.active && this.progress.acceptsAck(cursor),
+      acknowledge: (cursor) => {
+        if (!this.active) return;
+        this.progress.acknowledge(cursor);
+        if (this.liveReleased && this.pendingWake) void this.drainLive();
+      },
+      stop: () => this.releaseLiveSubscription(),
+    });
     const first =
-      this.cursor === null &&
+      this.progress.cursor === null &&
       this.deps.nullCursorBackfill === 'snapshot-plus-tail'
         ? await this.deliverSnapshotJoin()
         : await this.projectCurrentCursor();
@@ -148,7 +158,9 @@ class CampaignGrantChannelSession {
       this.requestPump();
     });
     const stop = (): void => {
+      if (!this.active) return;
       this.active = false;
+      this.progress.stop();
       unsubscribe();
     };
     this.detachLive = stop;
@@ -183,12 +195,13 @@ class CampaignGrantChannelSession {
    * return immediately: the running loop picks up the flag they set.
    */
   private async drainLive(): Promise<void> {
-    if (this.draining) return;
+    if (this.draining || this.progress.waiting) return;
     this.draining = true;
     try {
       let iterations = 0;
       while (
         this.active &&
+        !this.progress.waiting &&
         this.pendingWake &&
         iterations < MAX_DRAIN_ITERATIONS
       ) {
@@ -196,7 +209,7 @@ class CampaignGrantChannelSession {
         iterations += 1;
         const result = await this.projectCurrentCursor();
         if (result === 'stale' || result === 'closed') {
-          this.active = false;
+          this.releaseLiveSubscription();
           return;
         }
       }
@@ -207,7 +220,7 @@ class CampaignGrantChannelSession {
     }
     // Hit the bound with work still owed: continue on a later turn so a
     // storm yields the event loop instead of being silently truncated.
-    if (this.active && this.pendingWake) {
+    if (this.active && !this.progress.waiting && this.pendingWake) {
       void Promise.resolve().then(() => this.drainLive());
     }
   }
@@ -230,7 +243,8 @@ class CampaignGrantChannelSession {
       return 'closed';
     }
 
-    if (built.kind === 'refused') {
+    if (!this.active) return 'closed';
+    if (built.kind === 'refused' || !this.stillAuthorized()) {
       const frame = grantDeliveryRefusedFrame();
       this.deps.closeTyped(frame.code, frame.reason);
       return 'closed';
@@ -254,20 +268,15 @@ class CampaignGrantChannelSession {
       return 'closed';
     }
 
+    this.progress.sent(built.page);
     this.sendSnapshot(served.snapshot);
-    this.cursor = {
-      deliveryEpochId: served.snapshot.deliveryEpochId,
-      afterSequence: served.snapshot.asOfDeliverySequence,
-    };
+    if (!this.active) return 'closed';
     this.sendDelivery(
       built.page.deliveryEpochId,
       built.page.baseline,
       built.tail,
     );
     this.sentJoinDelivery = true;
-    if (built.tail.length > 0) {
-      this.advanceCursor(built.page.deliveryEpochId, built.tail);
-    }
     return 'page';
   }
 
@@ -303,15 +312,16 @@ class CampaignGrantChannelSession {
       projected = await projectCampaignStreamForGrant(this.deps.projectDeps, {
         principal: this.deps.principal,
         grantId: this.deps.grantId,
-        cursor: this.cursor,
-        from: this.position,
+        cursor: this.progress.cursor,
+        from: this.progress.position,
       });
     } catch (error) {
       this.failInternal(error);
       return 'closed';
     }
 
-    if (projected.kind === 'refused') {
+    if (!this.active) return 'closed';
+    if (projected.kind === 'refused' || !this.stillAuthorized()) {
       const frame = grantDeliveryRefusedFrame();
       this.deps.closeTyped(frame.code, frame.reason);
       return 'closed';
@@ -322,35 +332,32 @@ class CampaignGrantChannelSession {
       return 'stale';
     }
 
-    this.advanceCursor(projected.deliveryEpochId, projected.items);
-    this.position = projected.position;
-    if (!this.sentJoinDelivery || projected.items.length > 0) {
-      this.sendDelivery(
-        projected.deliveryEpochId,
-        projected.baseline,
-        projected.items,
-      );
+    // An ACK may have arrived while the journal read was suspended.
+    const applied = this.progress.cursor?.afterSequence ?? 0;
+    const items =
+      projected.items[0] && projected.items[0].deliverySequence <= applied
+        ? projected.items.filter((item) => item.deliverySequence > applied)
+        : projected.items;
+    this.progress.sent(projected);
+    if (!this.sentJoinDelivery || items.length > 0) {
+      this.sendDelivery(projected.deliveryEpochId, projected.baseline, items);
       this.sentJoinDelivery = true;
     }
     return 'page';
   }
 
-  /** Advance to the last item. Only an empty first page initializes zero. */
-  private advanceCursor(
-    deliveryEpochId: string,
-    items: readonly ICampaignGrantDeliveryItem[],
-  ): void {
-    const last = items[items.length - 1];
-    if (last !== undefined) {
-      this.cursor = {
-        deliveryEpochId,
-        afterSequence: last.deliverySequence,
-      };
-      return;
-    }
-    if (this.cursor === null) {
-      this.cursor = { deliveryEpochId, afterSequence: 0 };
-    }
+  /** A revoked or expired grant must not escape through an already-started read. */
+  private stillAuthorized(): boolean {
+    const { projectDeps, campaignId, grantId, principal, membershipRevoked } =
+      this.deps;
+    const grant = loadGrant(projectDeps.grantStore, grantId);
+    return (
+      grant !== null &&
+      grant.campaignId === campaignId &&
+      grant.participantId === principal.principalId &&
+      isCampaignGrantActive(grant, projectDeps.clock()) &&
+      !membershipRevoked?.()
+    );
   }
 
   /**
@@ -403,7 +410,8 @@ class CampaignGrantChannelSession {
    * Closes as infrastructure. A store throw must not become AUTH_REJECTED.
    */
   private failInternal(error: unknown): void {
-    this.active = false;
+    if (!this.active) return;
+    this.releaseLiveSubscription();
     logger.error(
       `[campaign-grant] channel closed campaignId=${this.deps.campaignId} grantId=${this.deps.grantId}`,
       error,

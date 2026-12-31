@@ -148,6 +148,49 @@ describe('CampaignReplicaSyncClient', () => {
     expect(state.lastDeliverySequence).toBe(0);
   });
 
+  it.each(['matchId', 'grantId'])(
+    'ignores a delivery for another %s without acknowledging it',
+    async (key) => {
+      const socket = new ControllableSocket();
+      const client = makeClient(socket);
+      await client.connect();
+      socket.emit('open');
+      await settle();
+      socket.emit(
+        'message',
+        JSON.stringify({
+          ...JSON.parse(deliveryFrame(1, 1)),
+          [key]: 'foreign',
+        }),
+      );
+      await settle();
+      expect(await harness.store.lastCursor(CAMPAIGN_ID, GRANT_ID)).toBeNull();
+      expect(socket.sent).toHaveLength(1);
+      expect(client.status()).toBe('connected');
+    },
+  );
+
+  it('echoes only its match heartbeat, after processing earlier deliveries', async () => {
+    const socket = new ControllableSocket();
+    const client = makeClient(socket);
+    await client.connect();
+    socket.emit('open');
+    await settle();
+    const heartbeat = {
+      kind: 'Heartbeat',
+      matchId: 'match-1',
+      ts: '2026-08-23T01:02:03.000Z',
+    };
+    socket.emit('message', JSON.stringify({ ...heartbeat, matchId: 'other' }));
+    socket.emit('message', deliveryFrame(1, 2));
+    socket.emit('message', JSON.stringify(heartbeat));
+    await settle();
+    expect(socket.sent.slice(1).map((s) => JSON.parse(s))).toEqual([
+      expect.objectContaining({ kind: 'CampaignGrantAck', ackedSequence: 2 }),
+      heartbeat,
+    ]);
+  });
+
   it('ignores frames that are not deliveries for this campaign', async () => {
     const socket = new ControllableSocket();
     const client = makeClient(socket);

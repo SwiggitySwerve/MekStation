@@ -287,6 +287,26 @@ export async function joinedByGrant(
   });
   const token = await signCampaignGrantToken(grant, HOST_IDENTITY);
   const socket = new RowSocket();
+  // This recorder consumes each grant page when it captures it. Acknowledge
+  // that prefix through the same binder as a replica so the next wake can flow.
+  const capture = socket.send.bind(socket);
+  socket.send = (data) => {
+    capture(data);
+    const frame = socket.sent.at(-1)?.frame;
+    if (frame?.kind !== 'CampaignGrantDelivery') return;
+    const last = frame.items.at(-1);
+    if (!last) return;
+    socket.inbound({
+      kind: 'CampaignGrantAck',
+      matchId: MATCH_ID,
+      ts: nowIso(),
+      playerId: GRANTEE,
+      campaignId,
+      grantId: grant.grantId,
+      deliveryEpochId: frame.deliveryEpochId,
+      ackedSequence: last.deliverySequence,
+    });
+  };
   await bindCampaignSyncConnection({
     socket,
     matchId: MATCH_ID,

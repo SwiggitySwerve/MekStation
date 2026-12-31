@@ -248,10 +248,12 @@ export async function bindCampaignSyncConnection({
    * another participant's place in the stream by naming their grant.
    */
   const boundGrants = new Map<string, IBoundGrantSession>();
+  const pendingGrantJoins = new Map<string, symbol>();
   const cleanup = (): void => {
     cleanupFns.forEach((fn) => fn());
     cleanupFns.clear();
     boundGrants.clear();
+    pendingGrantJoins.clear();
     const sockets = socketsByMatch.get(matchId);
     sockets?.delete(socket);
     if (sockets?.size === 0) socketsByMatch.delete(matchId);
@@ -277,6 +279,7 @@ export async function bindCampaignSyncConnection({
       cleanup,
       cleanupFns,
       boundGrants,
+      pendingGrantJoins,
       logger,
       grantChannel,
       grantLiveSource,
@@ -307,6 +310,7 @@ interface IHandleInboundDeps {
   cleanup: () => void;
   cleanupFns: Set<() => void>;
   boundGrants: Map<string, IBoundGrantSession>;
+  pendingGrantJoins: Map<string, symbol>;
   logger: Pick<Console, 'error' | 'warn' | 'log'>;
   grantChannel?: ICampaignGrantChannelDeps | null;
   grantLiveSource?: ICampaignGrantLiveSource;
@@ -325,6 +329,7 @@ async function handleInbound({
   cleanup,
   cleanupFns,
   boundGrants,
+  pendingGrantJoins,
   logger,
   grantChannel,
   grantLiveSource,
@@ -451,6 +456,7 @@ async function handleInbound({
       cleanup,
       cleanupFns,
       boundGrants,
+      pendingGrantJoins,
       logger,
       grantChannel,
       grantLiveSource,
@@ -486,6 +492,7 @@ async function dispatchCampaignEnvelope({
   cleanup,
   cleanupFns,
   boundGrants,
+  pendingGrantJoins,
   logger,
   grantChannel,
   grantLiveSource,
@@ -517,27 +524,45 @@ async function dispatchCampaignEnvelope({
         membership,
       });
       return;
-    case 'CampaignGrantJoin':
-      await handleCampaignGrantJoin({
-        envelope,
-        entry,
-        matchId,
-        verifiedPlayerId,
-        cleanupFns,
-        grantChannel: resolveGrantChannel(grantChannel),
-        liveSource: grantLiveSource ?? hostAppendLiveSource(entry),
-        send: (message) => send(socket, message),
-        closeTyped: (code, reason) =>
-          closeWithTypedError({
-            socket,
-            matchId,
-            cleanup,
-            code,
-            reason,
-          }),
-        onBound: (grantId, session) => boundGrants.set(grantId, session),
-      });
+    case 'CampaignGrantJoin': {
+      const join = Symbol();
+      pendingGrantJoins.set(envelope.grantId, join);
+      const isCurrent = () => pendingGrantJoins.get(envelope.grantId) === join;
+      try {
+        await handleCampaignGrantJoin({
+          isCurrent,
+          membershipRevoked: () =>
+            membership?.isRevoked(
+              entry.campaignId,
+              matchId,
+              verifiedPlayerId,
+            ) ?? false,
+          envelope,
+          entry,
+          matchId,
+          verifiedPlayerId,
+          cleanupFns,
+          grantChannel: resolveGrantChannel(grantChannel),
+          liveSource: grantLiveSource ?? hostAppendLiveSource(entry),
+          send: (message) => send(socket, message),
+          closeTyped: (code, reason) =>
+            closeWithTypedError({
+              socket,
+              matchId,
+              cleanup,
+              code,
+              reason,
+            }),
+          onBound: (grantId, session) => {
+            boundGrants.get(grantId)?.delivery.stop();
+            boundGrants.set(grantId, session);
+          },
+        });
+      } finally {
+        if (isCurrent()) pendingGrantJoins.delete(envelope.grantId);
+      }
       return;
+    }
     case 'CampaignGrantAck': {
       const channel = resolveGrantChannel(grantChannel);
       const database = channel?.database;

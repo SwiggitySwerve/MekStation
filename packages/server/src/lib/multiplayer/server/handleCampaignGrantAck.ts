@@ -2,8 +2,8 @@
  * CampaignGrantAck handler.
  *
  * A participant reports the highest delivery sequence it has applied and
- * the server records it durably, so a later join can resume from where
- * that participant actually got to rather than re-reading the stream.
+ * the server records it durably. The joining device supplies its own cursor.
+ * A second device may have applied a different prefix.
  *
  * The socket's own bound grants are the first gate: a connection may
  * only acknowledge a grant IT joined with, verified through the token at
@@ -18,6 +18,7 @@
 
 import type { Database } from 'better-sqlite3';
 
+import type { ICampaignGrantDeliveryControl } from '@/lib/campaign/delivery/campaignGrantProgress';
 import type { IProjectCampaignStreamDeps } from '@/lib/campaign/delivery/projectCampaignStreamForGrant';
 import type { ParticipantAckResult } from '@/lib/events/storeCapabilityPorts';
 import type { ICampaignClientMessage } from '@/types/multiplayer/Protocol';
@@ -29,6 +30,7 @@ import { mintVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/Au
 export interface IBoundGrantSession {
   readonly campaignId: string;
   readonly participantId: string;
+  readonly delivery: ICampaignGrantDeliveryControl;
 }
 
 export interface IHandleCampaignGrantAckDeps {
@@ -65,8 +67,15 @@ export async function handleCampaignGrantAck(
     return unauthorized;
   }
 
+  const cursor = {
+    deliveryEpochId: deps.envelope.deliveryEpochId,
+    afterSequence: deps.envelope.ackedSequence,
+  };
+  // Another socket can have assigned later sequences for the same grant.
+  if (!bound.delivery.acceptsAck(cursor)) return unauthorized;
+
   try {
-    return await recordParticipantAcknowledgement(
+    const result = await recordParticipantAcknowledgement(
       deps.database(),
       deps.projectDeps,
       {
@@ -77,6 +86,15 @@ export async function handleCampaignGrantAck(
       },
       deps.nowIso(),
     );
+    if (
+      (result.kind === 'applied' || result.kind === 'stale') &&
+      deps.boundGrants.get(deps.envelope.grantId) === bound
+    ) {
+      // A stale durable result can reflect another device. This socket is
+      // caught up only through its own validated acknowledgement.
+      bound.delivery.acknowledge(cursor);
+    }
+    return result;
   } catch (error) {
     // An unavailable store is infrastructure, never a verdict about the
     // holder. The cursor simply does not move; the socket stays up.
