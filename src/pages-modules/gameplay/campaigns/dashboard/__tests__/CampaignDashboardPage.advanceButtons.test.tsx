@@ -109,7 +109,9 @@ jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => {
     clearLaunchConflict: () => undefined,
   };
   return {
+    ...jest.requireActual('@/stores/campaign/useCampaignPersistenceStore'),
     coopRecordAuthHeaders: () => ({}),
+    stopOpeningAnother: jest.fn(),
     hasUnsettledCampaignPersistence: () => false,
     useCampaignPersistenceStore: Object.assign(
       (selector: (state: typeof persistenceState) => unknown) =>
@@ -223,6 +225,58 @@ describe('CampaignDashboardPage advance buttons', () => {
     expect(screen.queryByTestId('delete-campaign-btn')).toBeNull();
   });
 
+  it('keeps one delete request in flight and shows a refusal inside the confirmation', async () => {
+    render(<CampaignDashboardPage />);
+    await userEvent.click(screen.getByTestId('delete-campaign-btn'));
+    let refuse!: (reply: Partial<Response>) => void;
+    const request = new Promise<Partial<Response>>((resolve) => {
+      refuse = resolve;
+    });
+    (global.fetch as jest.Mock).mockReturnValueOnce(request);
+    const confirm = screen.getByTestId('confirm-delete-btn');
+    await userEvent.click(confirm);
+    await userEvent.click(confirm);
+    expect(
+      (global.fetch as jest.Mock).mock.calls.filter(
+        ([, options]) => options?.method === 'DELETE',
+      ),
+    ).toHaveLength(1);
+    expect(confirm).toBeDisabled();
+    expect(screen.getByTestId('cancel-delete-btn')).toBeDisabled();
+    await act(async () =>
+      refuse({ ok: false, status: 503, json: async () => ({}) }),
+    );
+    expect(screen.getByTestId('delete-confirm-dialog')).toHaveTextContent(
+      /Campaign could not be deleted: .*503/,
+    );
+    expect(confirm).toBeEnabled();
+    expect(mockCampaignStore.getState().campaign?.name).toBe('Alpha Lance');
+    await userEvent.click(screen.getByTestId('cancel-delete-btn'));
+    await userEvent.click(screen.getByTestId('delete-campaign-btn'));
+    expect(screen.queryByText(/Campaign could not be deleted/)).toBeNull();
+    await userEvent.click(screen.getByTestId('confirm-delete-btn'));
+    expect(mockCampaignStore.getState().campaign).toBeNull();
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith('/gameplay/campaigns');
+  });
+
+  it('retires a deleted copy without navigating from a later visit to the same campaign', async () => {
+    const ui = render(<CampaignDashboardPage />);
+    await userEvent.click(screen.getByTestId('delete-campaign-btn'));
+    let finish!: (reply: Partial<Response>) => void;
+    const deleted = new Promise<Partial<Response>>((resolve) => {
+      finish = resolve;
+    });
+    (global.fetch as jest.Mock).mockReturnValueOnce(deleted);
+    await userEvent.click(screen.getByTestId('confirm-delete-btn'));
+    ui.unmount();
+    render(<CampaignDashboardPage />);
+    expect(screen.queryByTestId('delete-confirm-dialog')).toBeNull();
+    await act(async () => finish({ ok: true }));
+    expect(mockCampaignStore.getState().campaign).toBeNull();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   it('does not navigate or clear the next campaign when the previous deletion completes, and keeps no copy of the deleted one', async () => {
     const { id } = mockCampaignStore.getState().campaign!;
     act(() =>
@@ -233,6 +287,10 @@ describe('CampaignDashboardPage advance buttons', () => {
     );
     const ui = render(<CampaignDashboardPage />);
     await userEvent.click(screen.getByTestId('delete-campaign-btn'));
+    const confirmation = screen.getByTestId('delete-confirm-dialog');
+    expect(confirmation).toHaveTextContent('Alpha Lance');
+    expect(confirmation).toHaveTextContent(/server and this browser/i);
+    expect(confirmation).toHaveTextContent(/cannot be undone/i);
     let finish!: (reply: Partial<Response>) => void;
     const deleted = new Promise<Partial<Response>>((resolve) => {
       finish = resolve;

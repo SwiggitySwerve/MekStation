@@ -1111,10 +1111,13 @@ describe('CAMPAIGN-LIVE-WRITE-1 F1 on the dashboard', () => {
     await screen.findByTestId('coop-session-badge', {}, { timeout: 15000 });
     await userEvent.click(screen.getByTestId('delete-campaign-btn'));
     await userEvent.click(screen.getByTestId('confirm-delete-btn'));
-    const message = await screen.findByTestId('delete-campaign-error');
-    expect(message).toHaveTextContent(
-      'end the live co-op session before deleting this campaign',
+    const message = await screen.findByText(
+      /end the live co-op session before deleting this campaign/,
     );
+    expect(screen.getByTestId('delete-confirm-dialog')).toContainElement(
+      message,
+    );
+    expect(screen.getByTestId('confirm-delete-btn')).toBeEnabled();
     expect(requests.filter((r) => r.method === 'DELETE')).toEqual([
       {
         method: 'DELETE',

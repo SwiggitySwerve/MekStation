@@ -6,6 +6,14 @@ cache keys, campaign/roster installation, and notifications. Dispatch stays at
 the original partial-update sites; moving an effect across a dispatch changes
 the observable ordering.
 
+## Delete from the dashboard
+
+The host confirms the campaign by name. While the server decides, the dialog
+accepts neither a second request nor a cancellation. A refusal keeps the
+campaign and returns to confirmation with the reason. Success removes the
+deleted copy from this browser, including after the host has left. Only the
+visit that requested deletion can return the player to the campaign list.
+
 ## States and events
 
 The existing public status labels remain `idle`, `saving`, `saved`, `error`,

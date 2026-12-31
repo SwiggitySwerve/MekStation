@@ -6,10 +6,7 @@ import { useStore } from 'zustand';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
-import {
-  DamagedCampaignPage,
-  forgetDeletedCampaign,
-} from '@/components/campaign/CampaignRepair';
+import { DamagedCampaignPage } from '@/components/campaign/CampaignRepair';
 import { CampaignCoopRouteSurfaceConnected } from '@/components/campaign/coop';
 import { CampaignHomeDoor } from '@/components/campaign/coop/CampaignHomeDoor';
 import { CoopBattleNotice } from '@/components/campaign/coop/CoopBattleNotice';
@@ -19,8 +16,7 @@ import { useCoopBattles } from '@/components/campaign/coop/useCoopBattles';
 import { CampaignDashboard } from '@/components/campaign/dashboard/CampaignDashboard';
 import { ForceCounts } from '@/components/campaign/dashboard/CampaignDashboardCards';
 import { DayReportPanel } from '@/components/campaign/DayReportPanel';
-import { Button, LoadingState, Notice, PageLayout } from '@/components/ui';
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { LoadingState, Notice, PageLayout } from '@/components/ui';
 import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { canUseCampaignGmControls } from '@/lib/campaign/campaignAuthority';
@@ -91,6 +87,7 @@ import {
   dashboardRowReason,
   dashboardRowValue,
 } from './CampaignDashboardRow';
+import { CampaignDeleteButton } from './CampaignDeleteButton';
 import { CampaignSaveStatusCard } from './CampaignSaveStatusCard';
 import { DailyBattleAuditFeed } from './DailyBattleAuditFeed';
 import { LegacyCombatStateFlagsBanner } from './LegacyCombatStateFlagsBanner';
@@ -160,12 +157,9 @@ export default function CampaignDashboardPage(): React.ReactElement {
   });
   const [isGenerating, setIsGenerating] = useState(false);
   const untilLeft = useLeaveSignal(readOnly ? null : campaign?.id);
-  const untilDeleted = useLeaveSignal(readOnly ? null : campaign?.id);
   const [missionGenerationError, setMissionGenerationError] = useState<
     string | null
   >(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   const reportLaunchConflict = useCampaignPersistenceStore(
     (s) => s.reportLaunchConflict,
   );
@@ -370,25 +364,6 @@ export default function CampaignDashboardPage(): React.ReactElement {
       throw new Error(
         refusal?.message ?? `MekStation answered with error ${response.status}`,
       );
-    }
-  };
-
-  const handleDeleteCampaign = async () => {
-    if (!campaign || readOnly || deletingId !== campaign.id) return;
-    const left = untilDeleted();
-    setDeleteError(null);
-    try {
-      await deleteCampaign();
-      const isOpen = store.getState().campaign?.id === campaign.id;
-      forgetDeletedCampaign(campaign.id);
-      if (left.aborted || !isOpen) return;
-      setDeletingId(null);
-      await router.push('/gameplay/campaigns');
-    } catch (error) {
-      if (left.aborted) return;
-      const message =
-        error instanceof Error ? error.message : 'failed to delete campaign';
-      setDeleteError(`Campaign could not be deleted: ${message}`);
     }
   };
 
@@ -628,10 +603,6 @@ export default function CampaignDashboardPage(): React.ReactElement {
 
       {!campaign.coopSession && <CampaignAccessRow {...access} />}
 
-      <Notice className="my-4" data-testid="delete-campaign-error">
-        {deleteError}
-      </Notice>
-
       <footer className={dashboardFooter}>
         <p
           className={`text-text-theme-secondary whitespace-nowrap ${guest ? 'max-sm:col-span-full' : 'sm:col-span-2'}`}
@@ -651,26 +622,13 @@ export default function CampaignDashboardPage(): React.ReactElement {
           </div>
         )}
         <HostOnly>
-          <Button
-            variant="danger"
-            className="justify-self-end border-transparent! px-0! hover:underline"
-            onClick={() => setDeletingId(campaign.id)}
-            data-testid="delete-campaign-btn"
-          >
-            Delete Campaign
-          </Button>
+          <CampaignDeleteButton
+            key={campaign.id}
+            campaign={campaign}
+            remove={deleteCampaign}
+          />
         </HostOnly>
       </footer>
-      <ConfirmDialog
-        isOpen={!readOnly && deletingId === campaign.id}
-        title="Delete Campaign?"
-        confirmLabel="Delete Campaign"
-        onCancel={() => setDeletingId(null)}
-        onConfirm={handleDeleteCampaign}
-      >
-        This will permanently delete &quot;{campaign.name}&quot; and all its
-        progress. This action cannot be undone.
-      </ConfirmDialog>
     </PageLayout>
   );
 }
