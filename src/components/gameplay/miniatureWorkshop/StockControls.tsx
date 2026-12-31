@@ -18,6 +18,7 @@ import type { IWorkshopVariant } from './stockVariants';
 
 import { mountStyle } from './loadout/mountStyle';
 import { MINIATURE_DETAILS as VOXEL_DETAILS } from './loadout/view';
+import { stockDesignName } from './stockVariants';
 
 const control =
   CONTROL_HEIGHT +
@@ -90,8 +91,7 @@ export function StockControls(props: {
             >
               {variants.map((v) => (
                 <option key={v.id} value={v.id}>
-                  {props.chassis}
-                  {v.name && ' ' + v.name}
+                  {stockDesignName(props.chassis, v.name)}
                 </option>
               ))}
             </Select>
@@ -169,10 +169,15 @@ export function StockControls(props: {
       {state.status === 'ready' && (
         <Disclosure
           title={
-            <span>
-              {mounts.length} stock {mounts.length === 1 ? 'item' : 'items'}
-              {internal ? ' · ' + internal + ' internal' : ''}
-            </span>
+            <>
+              <span className="text-text-theme-primary font-semibold">
+                Equipment
+              </span>
+              <span className="flex-1 text-right">
+                {mounts.length} stock {mounts.length === 1 ? 'item' : 'items'}
+                {internal ? ' · ' + internal + ' internal' : ''}
+              </span>
+            </>
           }
         >
           {mounts.length ? (

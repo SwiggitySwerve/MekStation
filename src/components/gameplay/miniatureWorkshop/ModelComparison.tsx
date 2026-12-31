@@ -41,7 +41,7 @@ import {
   useStockMounts,
   type StockLoader,
 } from './stockLoadout';
-import { workshopVariants } from './stockVariants';
+import { stockDesignName, workshopVariants } from './stockVariants';
 import { WeaponShapes } from './WeaponShapes';
 import { WorkshopView } from './WorkshopView';
 
@@ -71,6 +71,7 @@ export function ModelComparison({
     variants.find((v) => v.id === item.id) ??
     variants[0];
   const { state: stock, retry } = useStockMounts(variant.id, loadStock);
+  const numbered = /^\d+$/.test(variant.name);
   const [detail, setDetail] = useState<VoxelDetail>(DEFAULT_MINIATURE_DETAIL);
   const [showInternals, setShowInternals] = useState(false);
   const [picked, setPicked] = useState<{
@@ -242,10 +243,10 @@ export function ModelComparison({
       <div className="flex flex-wrap items-center justify-between gap-2 p-3 sm:px-4 sm:py-4">
         <div>
           <h2 className="text-tactical-text-strong text-section tracking-tight">
-            {item.chassis}
+            {stockDesignName(item.chassis, numbered ? variant.name : '')}
           </h2>
           <div className="text-tactical-text-secondary text-sm">
-            {variant.name && `${variant.name} · `}
+            {!numbered && variant.name && `${variant.name} · `}
             {item.tonnage} t · {item.configuration}
           </div>
         </div>

@@ -21,6 +21,7 @@ import { MountUse } from '@/components/gameplay/miniatureWorkshop/MountUse';
 import {
   matchesWorkshopQuery,
   matchingVariant,
+  stockDesignName,
 } from '@/components/gameplay/miniatureWorkshop/stockVariants';
 import { studyBuilders } from '@/components/gameplay/miniatureWorkshop/voxelStudies/registry';
 import {
@@ -252,7 +253,7 @@ export default function MiniatureWorkshopPage({
           {selected && selectedMount && (
             <MountUse
               designId={selected.id}
-              designName={selected.chassis + ' ' + selected.variant}
+              designName={stockDesignName(selected.chassis, selected.variant)}
               mount={selectedMount}
             />
           )}

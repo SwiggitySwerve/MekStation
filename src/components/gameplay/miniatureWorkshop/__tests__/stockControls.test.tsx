@@ -153,11 +153,10 @@ describe('workshop stock controls', () => {
     );
     const base = within(select).getByRole('option', { name: 'Arcas' });
     expect(base).toHaveValue('arcas-unknown');
-    expect(
-      screen.getByText(`2 · ${arcas.tonnage} t · ${arcas.configuration}`),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Arcas 2' })).toBeVisible();
     fireEvent.change(select, { target: { value: 'arcas-unknown' } });
     expect(onVariant).toHaveBeenCalledWith('arcas-unknown');
+    expect(screen.getByRole('heading', { name: 'Arcas' })).toBeVisible();
     expect(
       await screen.findByText(`${arcas.tonnage} t · ${arcas.configuration}`),
     ).toBeInTheDocument();

@@ -40,6 +40,7 @@ export function WeaponShapes({
   const heading = useRef<HTMLHeadingElement>(null);
   const { weapons, leftOff } = fit;
   if (!weapons.length) return null;
+  const rear = weapons.filter(({ mount }) => mount.isRearMounted).length;
   const labels = weaponLabels(weapons);
   const rows = weapons.map(({ seat, shape, options }, i) => ({
     seat,
@@ -59,6 +60,10 @@ export function WeaponShapes({
         >
           Weapon Shapes
         </h3>
+        <span className="text-text-theme-secondary text-sm tabular-nums">
+          {weapons.length} {weapons.length === 1 ? 'weapon' : 'weapons'}
+          {rear > 0 && ` · ${rear} rear`}
+        </span>
         {rows.some(({ shape, usual }) => shape !== usual) && (
           <Button
             type="button"
@@ -74,7 +79,7 @@ export function WeaponShapes({
       </div>
       {rows.some(({ shapes }) => shapes.length < 2) && (
         <p id={fixedHint} className="text-text-theme-secondary text-sm">
-          Only one shape fits each dimmed mount.
+          Only one shape fits each fixed mount.
         </p>
       )}
       <div className="grid gap-2 sm:grid-cols-2">
@@ -85,10 +90,12 @@ export function WeaponShapes({
             label={label}
             value={shape.id}
             disabled={shapes.length < 2}
+            className="disabled:appearance-none disabled:border-transparent disabled:bg-transparent disabled:pr-2 disabled:opacity-100"
             aria-describedby={shapes.length < 2 ? fixedHint : undefined}
             options={shapes.map(({ id, name }) => ({
               value: id,
-              label: titleCase(name, ' '),
+              label:
+                titleCase(name, ' ') + (shapes.length < 2 ? ' · Fixed' : ''),
             }))}
             onChange={({ currentTarget: { value } }) =>
               setWeaponShape(designId, seat.id, value === usual.id ? '' : value)

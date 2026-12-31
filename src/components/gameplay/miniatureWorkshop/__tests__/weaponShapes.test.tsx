@@ -175,9 +175,27 @@ it('explains a fixed weapon shape without changing its name or position', () => 
   render(<WeaponShapes designId={design} fit={fit} />);
   const field = screen.getByRole('combobox', { name: 'PPC · Left Arm' });
   expect(field).toBeDisabled();
+  expect(field).toHaveClass('disabled:appearance-none');
+  expect(field).toHaveDisplayValue(/ · Fixed$/);
   expect(field).toHaveAccessibleDescription(
-    'Only one shape fits each dimmed mount.',
+    'Only one shape fits each fixed mount.',
   );
+});
+
+it('summarizes the visible weapons and distinguishes rear mounts', () => {
+  const [weapon] = fitted(MAD_3R);
+  const rear = {
+    ...weapon,
+    mount: { ...weapon.mount, isRearMounted: true },
+    seat: { ...weapon.seat, id: 'rear' },
+  };
+  render(
+    <WeaponShapes
+      designId={design}
+      fit={{ weapons: [weapon, rear], leftOff: [] }}
+    />,
+  );
+  expect(screen.getByText('2 weapons · 1 rear')).toBeVisible();
 });
 
 it('never shows the weapons of the last design while the next one loads', async () => {
