@@ -223,7 +223,7 @@
     "[chromium] › compact-battle.spec.ts › a withdrawal ordered after turning the map appears immediately and keeps the units in view @game": 9402,
     "[chromium] › compact-battle.spec.ts › aims a staged weapon from the ranked list, locks its torso and edits split fire on the board @game": 16850,
     "[chromium] › compact-battle.spec.ts › all withdrawal edges are reachable at 320, 1440 without giving the order @game": 8618,
-    "[chromium] › compact-battle.spec.ts › all withdrawal edges are reachable at 390, 568 without giving the order @game": 8564,
+    "[chromium] › compact-battle.spec.ts › all withdrawal edges are reachable at 390, 568 without giving the order @game": 9434,
     "[chromium] › compact-battle.spec.ts › assigns a real volley with touch, rotates and submits it once @game": 18690,
     "[chromium] › compact-battle.spec.ts › browser fullscreen survives wide and narrow layout changes until the player exits @game": 9537,
     "[chromium] › compact-battle.spec.ts › drags the weapon wheel and aims on the map without moving the camera or changing an earlier shot @game": 17012,

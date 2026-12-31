@@ -4877,8 +4877,8 @@ async function startWithdrawal(page: Page) {
   };
 }
 
-// Two sizes a test: every retry records a trace, which more than doubles the
-// time, and four sizes then pass the time limit.
+// Two sizes a test: the first retry records a trace, which more than doubles
+// the time, and four sizes then pass the time limit.
 for (const sizes of [
   [
     [320, 568],
@@ -5078,7 +5078,7 @@ for (const sizes of [
           letters.find((letter) => letter.name === name)!.color,
         );
       }
-      // Keep the original landscape view for the owner guide.
+      // Keep a landscape view for the owner guide.
       await expect(board).toHaveAttribute(heading, step);
       await expectWithdrawalClear(page, actor, viewBox);
       info.annotations.push({ type: `withdrawal-${width}`, description: step });
@@ -5120,7 +5120,8 @@ for (const sizes of [
           expect(question).toBeVisible(),
           expect(page.getByTestId('withdraw-edge-east')).toBeChecked(),
         ]);
-        await expectWithdrawalPad(page, keyed);
+        // Press the keys again: the pad turned while it was open.
+        await expectWithdrawalPad(page);
       }
       await menu.tap();
       await expect(toggle).toBeHidden();
