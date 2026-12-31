@@ -25,6 +25,7 @@ const FIRST: IBattlefieldRecipe = {
 const onChange = jest.fn();
 function Form({ first = FIRST }: { readonly first?: IBattlefieldRecipe }) {
   const [recipe, setRecipe] = useState(first);
+  const [open, setOpen] = useState(false);
   return (
     <GeneratedMapForm
       recipe={recipe}
@@ -32,6 +33,8 @@ function Form({ first = FIRST }: { readonly first?: IBattlefieldRecipe }) {
         onChange(next);
         setRecipe(next);
       }}
+      open={open}
+      onOpen={setOpen}
     >
       <p>more settings</p>
     </GeneratedMapForm>
@@ -301,10 +304,22 @@ it('shows the number of a code, not the one still being typed', () => {
 });
 
 it('shows a number set from outside over a typed one', () => {
-  const view = render(<GeneratedMapForm recipe={FIRST} onChange={onChange} />);
+  const view = render(
+    <GeneratedMapForm
+      recipe={FIRST}
+      onChange={onChange}
+      open
+      onOpen={jest.fn()}
+    />,
+  );
   choose('Map Number', '');
   view.rerender(
-    <GeneratedMapForm recipe={{ ...FIRST, seed: 42 }} onChange={onChange} />,
+    <GeneratedMapForm
+      recipe={{ ...FIRST, seed: 42 }}
+      onChange={onChange}
+      open
+      onOpen={jest.fn()}
+    />,
   );
   expect(field('Map Number')).toHaveValue('42');
 });

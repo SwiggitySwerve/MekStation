@@ -112,3 +112,28 @@ it('calls no applicants rare where the rest of the system is full', () => {
   show('simpson-desert', {}, '3025-06-15');
   expect(warning()).toBeNull();
 });
+
+const FULL = 'Enough people live here, so applicants are not rare.';
+const recruits = () =>
+  screen.queryByTestId('planet-recruits')?.textContent ?? null;
+
+it.each(['galatea', 'andurien'])(
+  'says that %s has people enough to hire from',
+  (systemId) => {
+    show(systemId);
+    expect(recruits()).toBe(FULL);
+  },
+);
+
+it.each(['aalzorg', 'appian', 'alamagordo'])(
+  'does not say it of %s, where applicants are rare',
+  (systemId) => {
+    show(systemId);
+    expect(recruits()).toBeNull();
+  },
+);
+
+it('says nothing of applicants where population does not limit them', () => {
+  show('galatea', { populationLimitsRecruits: false });
+  expect(recruits()).toBeNull();
+});

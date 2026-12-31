@@ -26,6 +26,7 @@ import {
   recruitsAreRare,
   uncountedRecruitsLine,
 } from '@/lib/campaign/markets/recruitShare';
+import { peopleInWords } from '@/lib/starmap/planetFactLines';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
@@ -42,13 +43,6 @@ const HIRING_LOADING = {
   title: 'Personnel & Hiring',
   subtitle: 'Loading hiring market...',
 } as const;
-
-/** A world's people in words: 5,700, 7.3 million, 8.9 billion. */
-const people = (count: number): string =>
-  new Intl.NumberFormat(
-    'en-US',
-    count < 1_000_000 ? {} : { notation: 'compact', compactDisplay: 'long' },
-  ).format(count);
 
 interface IRecruitOrigin {
   readonly text: string;
@@ -80,7 +74,7 @@ function recruitOrigin(
   const population = map.systemPopulationOn(system.id, currentDate);
   if (!recruitsAreRare(population ?? 0, currentDate))
     return {
-      text: `Applicants come from ${name}, ${people(population ?? 0)} people.`,
+      text: `Applicants come from ${name}, ${peopleInWords(population ?? 0)} people.`,
     };
   const isUninhabited = isAbandoned || population === 0;
   const uncounted = uncountedRecruitsLine({ name, population, isAbandoned });
@@ -92,7 +86,7 @@ function recruitOrigin(
       isUninhabited,
     };
   return {
-    text: `Few people live on ${name} (${people(population ?? 0)}), so applicants are rare.`,
+    text: `Few people live on ${name} (${peopleInWords(population ?? 0)}), so applicants are rare.`,
     isRare: true,
   };
 }

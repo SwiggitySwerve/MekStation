@@ -5,6 +5,7 @@ import React from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { SANDBOX_ROUTE } from '@/lib/sandbox/sandboxSetup';
+import { keptSpeed, rememberSpeed } from '@/lib/sandbox/useSandboxResets';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { GameStatus } from '@/types/gameplay';
 import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
@@ -47,7 +48,11 @@ export function SpectatorView({
   } = useSpectatorPlayback({
     interactiveSession: completed ? null : interactiveSession,
     initialPlaying: mode?.playing ?? true,
-    initialSpeed: mode?.speed ?? 1,
+    // A sandbox battle that started again keeps the speed it was watched at.
+    initialSpeed:
+      (session?.id === SANDBOX_BATTLE_ID ? keptSpeed() : undefined) ??
+      mode?.speed ??
+      1,
   });
   if (!session || !interactiveSession)
     return <LoadingState fullPage message="Preparing spectator mode..." />;
@@ -110,7 +115,9 @@ export function SpectatorView({
               const value = speeds.find(
                 (s) => String(s) === event.currentTarget.value,
               );
-              if (value) handleSetSpeed(value);
+              if (!value) return;
+              if (sandbox) rememberSpeed(value);
+              handleSetSpeed(value);
             }}
           >
             {speeds.map((s) => (

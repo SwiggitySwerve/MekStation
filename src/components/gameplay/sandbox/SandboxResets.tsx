@@ -1,17 +1,14 @@
 /**
- * The sandbox menu's button for the automatic resets and the form it opens.
+ * The form of the sandbox's automatic resets.
  * Each change is written to the setup at once and counts from the next round.
  */
 import React, { useEffect, useRef } from 'react';
 
 import type { ISandboxResets } from '@/types/battlefield/SandboxSetup';
 
-import { AppIcon } from '@/components/ui/AppIcon';
-
 import { BattleCheck, BattleSelect } from '../compactBattle/BattleFields';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { BattleAction, BattleSection } from '../compactBattle/BattleWindow';
-import { BATTLE_MENU_ITEM } from '../compactBattle/GmToolsLink';
 import { useResets, useResetsForm } from './useResetsForm';
 
 const PUT_BACK = [
@@ -22,55 +19,29 @@ const PUT_BACK = [
 
 const WHEN_LOST: { value: ISandboxResets['unitLost']; label: string }[] = [
   { value: 'nothing', label: 'Nothing' },
+  { value: 'respawn', label: 'Respawn' },
   { value: 'restart', label: 'Start Again' },
 ];
 
-/** While the form is open it takes the menu over, as a question does. */
-export function SandboxResets({
-  open,
-}: {
-  readonly open: boolean;
-}): React.ReactElement {
-  const { shown, setShown, save } = useResetsForm();
-  const { resets, on } = useResets();
+/** While the form is shown the sandbox panel holds nothing else. */
+export function SandboxResets(): React.ReactElement {
+  const { setShown, save } = useResetsForm();
+  const { resets } = useResets();
   const dismissPanel = useBattleSurface()?.dismissPanel;
   const close = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!open) setShown(false);
-  }, [open, setShown]);
-  // The next battle's menu starts without the form.
-  useEffect(() => () => setShown(false), [setShown]);
-  useEffect(() => {
-    if (shown) close.current?.focus({ preventScroll: true });
-  }, [shown]);
+    close.current?.focus({ preventScroll: true });
+  }, []);
 
-  /** Back to the battle: the form's menu closes with it. */
+  /** Back to the battle: the form's panel closes with it. */
   const dismiss = (): void => {
     setShown(false);
     dismissPanel?.();
   };
-  const label = on ? 'Automatic Resets: On' : 'Automatic Resets';
 
-  if (!shown)
-    return (
-      <button
-        type="button"
-        className={BATTLE_MENU_ITEM}
-        title={label}
-        aria-label={label}
-        onClick={() => setShown(true)}
-      >
-        <AppIcon
-          name="loop"
-          className={`inline-block size-4 ${on ? 'text-accent' : ''}`}
-        />
-      </button>
-    );
   return (
-    // The menu dissolves a group that stands directly in it, so this box holds
-    // the form together.
-    <div className="w-full min-w-0 basis-full" data-sandbox-resets>
+    <div className="w-full min-w-0 px-1" data-sandbox-resets>
       <BattleSection
         role="group"
         aria-label="Automatic Resets"
@@ -96,7 +67,7 @@ export function SandboxResets({
         </div>
         <fieldset className="m-0 min-w-0 border-0 p-0">
           <legend className="text-tactical-text-secondary p-0 text-xs">
-            At the Start of Each Round, Restore for Both Sides
+            Restore Both Sides at the Start of Each Round
           </legend>
           <div className="flex flex-wrap justify-between gap-x-3 [&_label]:gap-1">
             {PUT_BACK.map(([key, name]) => (
@@ -139,8 +110,13 @@ export function SandboxResets({
               if (chosen) save({ ...resets, unitLost: chosen.value });
             }}
           />
+          {resets.unitLost === 'respawn' && (
+            <p className="text-tactical-text-secondary mt-1 mb-0 text-xs">
+              It comes back where it started, next round.
+            </p>
+          )}
           {resets.unitLost === 'restart' && (
-            <p className="text-tactical-text-secondary m-0 text-xs">
+            <p className="text-tactical-text-secondary mt-1 mb-0 text-xs">
               Same map and units, new dice.
             </p>
           )}

@@ -301,6 +301,41 @@ export function worldsChanged(
   };
 }
 
+/** What is said after the name of one world of something that is over. */
+function pastPredicate(what: Change): string {
+  switch (what.kind) {
+    case 'abandoned':
+      return 'was abandoned';
+    case 'independent':
+      return 'became independent';
+    case 'disputed':
+      return what.still
+        ? `stayed disputed, now between ${what.between}`
+        : `became disputed between ${what.between}`;
+    case 'settled':
+      return `was settled by ${what.by}`;
+    case 'passed':
+      return `passed from ${what.from} to ${what.to}`;
+  }
+}
+
+/**
+ * What the company that left on `departed` and reached `systemId` on `arrived`
+ * is told of its owner; nothing where the owner is the same on both days.
+ */
+export function arrivalWarNews(
+  map: IStarMap,
+  systemId: string,
+  departed: Date,
+  arrived: Date,
+): string | undefined {
+  const change = map.ownerChangeBetween(systemId, departed, arrived);
+  return (
+    change &&
+    `While you travelled, ${change.after.name} ${pastPredicate(changeOf(change))}.`
+  );
+}
+
 /**
  * Which worlds changed hands on `date`, as the company hears of it. This news
  * is MekStation's own: MekHQ e7adc2c6f reports only events with a written

@@ -53,6 +53,16 @@ export interface IStarMap extends IJumpGraph, IFactionData {
    * Nothing after `date` is read.
    */
   ownerChangesOn(date: Date): readonly IOwnerChange[];
+  /**
+   * The system `id` as of `from` and as of `to`, where the two have other
+   * owners (same codes, or realms of the same names, are one owner). What
+   * happened between the two days is not read.
+   */
+  ownerChangeBetween(
+    id: string,
+    from: Date,
+    to: Date,
+  ): IOwnerChange | undefined;
   /** The system with this id, retired and undiscovered ones included. */
   findSystem(id: string, date: Date): IStarSystem | undefined;
   /** Whether every faction that holds the system on `date` is a Clan. */
@@ -363,6 +373,13 @@ function createStarMap(file: IStarMapFile): IStarMap {
         const after = systemOf(row, day);
         return isSameOwner(before, after) ? [] : [{ before, after }];
       });
+    },
+    ownerChangeBetween(id, from, to) {
+      const row = rowById.get(id);
+      if (!row) return undefined;
+      const before = systemOf(row, dayOf(from));
+      const after = systemOf(row, dayOf(to));
+      return isSameOwner(before, after) ? undefined : { before, after };
     },
     findSystem(id, date) {
       const row = rowById.get(id);

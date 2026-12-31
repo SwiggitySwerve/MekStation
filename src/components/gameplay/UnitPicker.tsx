@@ -43,6 +43,10 @@ export interface UnitPickerProps {
   sandbox?: boolean;
   /** Battle Values by unit reference, for units that bring none. */
   battleValues?: Readonly<Record<string, number>>;
+  /** The side may hold several of one design. */
+  copies?: boolean;
+  /** Unit references the catalog lists first. */
+  recent?: readonly string[];
 }
 
 export function UnitPicker({
@@ -55,6 +59,8 @@ export function UnitPicker({
   onReplace,
   sandbox = false,
   battleValues,
+  copies,
+  recent,
 }: UnitPickerProps): React.ReactElement {
   const { badge, border, frame, text } = pickerLook(side);
 
@@ -92,6 +98,8 @@ export function UnitPicker({
         tonnageFilter,
         modelsOnly: family === 'battlemechs' && modelsOnly,
         page,
+        copies,
+        recent,
       }),
     [
       catalog,
@@ -101,6 +109,8 @@ export function UnitPicker({
       family,
       modelsOnly,
       page,
+      copies,
+      recent,
     ],
   );
   const isFull = selectedUnits.length >= maxUnits;
@@ -168,6 +178,7 @@ export function UnitPicker({
             })
           }
           sandbox={sandbox}
+          copies={copies}
         />
         {folded && (
           <Button
@@ -238,7 +249,7 @@ export function UnitPicker({
           />
           {(!isFull || replacing) && (
             <SkirmishSavedDesigns
-              selectedUnits={selectedUnits}
+              selectedUnits={copies ? [] : selectedUnits}
               onAdd={choose}
             />
           )}
