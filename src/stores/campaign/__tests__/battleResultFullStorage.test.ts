@@ -225,6 +225,8 @@ beforeEach(() => {
   serve();
 });
 afterEach(() => {
+  // The page also remembers unsaved edits. The next test must not keep them.
+  localStorage.clear();
   reload();
   uninstallCampaignPersistenceWiring();
   jest.restoreAllMocks();
