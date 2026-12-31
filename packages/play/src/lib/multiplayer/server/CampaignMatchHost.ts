@@ -135,6 +135,11 @@ export class CampaignMatchHost {
    */
   private divergenceDetected = false;
   /**
+   * True while the log may hold a commit this state does not. No door works
+   * on such a state: the next one reads the log again first, or fails.
+   */
+  private stateIsStale = false;
+  /**
    * The single-writer lock, as a promise chain.
    *
    * `commitEventsAsBatch` claims the next sequence across an `await`, and
@@ -231,14 +236,22 @@ export class CampaignMatchHost {
   }
 
   private runExclusive<T>(work: () => Promise<T>): Promise<T> {
-    const queued = this.commitChain.then(() => {
+    const run = (): Promise<T> => {
       this.lockDepth += 1;
       return work().finally(() => {
         this.lockDepth -= 1;
       });
-    });
+    };
+    const queued = this.commitChain.then(() =>
+      this.stateIsStale ? this.rereadState().then(run) : run(),
+    );
     this.commitChain = queued.catch(() => undefined);
     return queued;
+  }
+
+  private async rereadState(): Promise<void> {
+    this.state = await this.log.reconstructState();
+    this.stateIsStale = false;
   }
 
   // Lifecycle
@@ -399,7 +412,10 @@ export class CampaignMatchHost {
    * state with its payload) and publishes each to the subscribers, so the
    * guests receive the checkpoint as a snapshot frame and the next command
    * builds on it. A save that appended nothing changes nothing here.
-   * Returns what `save` returned; a throw from `save` propagates.
+   * Returns what `save` returned. A listener that throws keeps no later event
+   * from anybody; its error is thrown at the end. A throw from `save`
+   * propagates: what it appended by then is published to nobody, and the
+   * state is read again from the log.
    *
    * When `landed` says the save was written, the saved row now holds what
    * the host's envelope held: the log through `foldSequence` (2.3.61). A
@@ -412,16 +428,26 @@ export class CampaignMatchHost {
   ): Promise<T> =>
     this.runExclusive(async () => {
       const before = await this.log.nextSequence();
-      const saved = await save();
-      const appended = await this.log.getCampaignEvents(before);
-      for (const event of appended) {
-        this.state = applyCampaignEvent(this.state, event);
-        this.publish(event);
+      let settled: { saved: T; appended: readonly ICampaignEvent[] };
+      try {
+        const saved = await save();
+        const appended = await this.log.getCampaignEvents(before);
+        this.state = appended.reduce(applyCampaignEvent, this.state);
+        if (landed(saved)) {
+          this.savedThrough.noteSaved(foldSequence, await this.headRevision());
+        }
+        settled = { saved, appended };
+      } catch (error) {
+        if ((await this.log.nextSequence().catch(() => null)) !== before) {
+          this.divergenceDetected = true;
+          this.stateIsStale = true;
+          // Failing here too leaves the state stale for the next door.
+          await this.rereadState().catch(() => undefined);
+        }
+        throw error;
       }
-      if (landed(saved)) {
-        this.savedThrough.noteSaved(foldSequence, await this.headRevision());
-      }
-      return saved;
+      this.publishAll(settled.appended);
+      return settled.saved;
     });
 
   /**
@@ -524,14 +550,21 @@ export class CampaignMatchHost {
 
   /** Fan one committed event out to every subscriber; a throw starves none. */
   private publish(event: ICampaignEvent): void {
+    this.publishAll([event]);
+  }
+
+  /** The same for committed events in order; errors are thrown at the end. */
+  private publishAll(events: readonly ICampaignEvent[]): void {
     const errors: unknown[] = [];
-    this.subscribers.forEach((subscriber) => {
-      try {
-        subscriber(event);
-      } catch (error) {
-        errors.push(error);
-      }
-    });
+    for (const event of events) {
+      this.subscribers.forEach((subscriber) => {
+        try {
+          subscriber(event);
+        } catch (error) {
+          errors.push(error);
+        }
+      });
+    }
     if (errors.length > 0) {
       throw errors.length === 1 ? errors[0] : new AggregateError(errors);
     }
@@ -545,10 +578,12 @@ export class CampaignMatchHost {
       readState: () => this.state,
       writeState: (state) => {
         this.state = state;
+        this.stateIsStale = false;
       },
       rebuildState: () => this.log.reconstructState(),
       markDivergence: () => {
         this.divergenceDetected = true;
+        this.stateIsStale = true;
       },
       publish: (event) => this.publish(event),
     };

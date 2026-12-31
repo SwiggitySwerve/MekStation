@@ -25,6 +25,11 @@ const daysMoved = (
     new Date(incoming.currentDate),
   );
 
+export interface ILiveDayRefusal {
+  readonly code: 'CAMPAIGN_NOT_CONVERGED' | 'SYSTEM_CLOSED';
+  readonly reason: string;
+}
+
 /**
  * Why `live` may not move from `stored` to `incoming` now; undefined when it
  * may, and for a save that moves no date.
@@ -33,22 +38,32 @@ export async function liveDayAdvanceRefusal(
   live: ICampaignHostRegistryEntry,
   stored: SerializedCampaignBody,
   incoming: SerializedCampaignBody,
-): Promise<
-  | {
-      readonly code: 'CAMPAIGN_NOT_CONVERGED' | 'SYSTEM_CLOSED';
-      readonly reason: string;
-    }
-  | undefined
-> {
+): Promise<ILiveDayRefusal | undefined> {
   if (!(daysMoved(stored, incoming) > 0)) return undefined;
   const { currentSystemId } = incoming;
-  if (currentSystemId && currentSystemId !== stored.currentSystemId) {
+  return liveDayRefusal(
+    live,
+    currentSystemId === stored.currentSystemId ? undefined : currentSystemId,
+  );
+}
+
+/**
+ * Why `live` may not move its date now, on a journey to `systemId` when one
+ * is given: the system is closed to the company, or a player is behind. A
+ * player whose acknowledgement is under way is waited for, unless `atOnce`.
+ */
+export async function liveDayRefusal(
+  live: ICampaignHostRegistryEntry,
+  systemId?: string | null,
+  atOnce = false,
+): Promise<ILiveDayRefusal | undefined> {
+  if (systemId) {
     await loadStarMap();
     const { journeyClosed } = sourceRowMarketIntentContext(
       live.campaignId,
       () => getSQLiteService().getDatabase(),
     );
-    if (journeyClosed?.(currentSystemId))
+    if (journeyClosed?.(systemId))
       return { code: 'SYSTEM_CLOSED', reason: 'system-closed' };
   }
   const { evaluateProgression, evaluateScenarioLaunch } = live.syncSession;
@@ -58,7 +73,7 @@ export async function liveDayAdvanceRefusal(
       !verdict.ok && verdict.reason === PROGRESSION_BLOCKED_BEHIND
         ? verdict.behind.map((row) => row.participantId)
         : null,
-    false,
+    atOnce,
   );
   return gate.ok
     ? undefined

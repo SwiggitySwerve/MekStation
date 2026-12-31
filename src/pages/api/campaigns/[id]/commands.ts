@@ -28,6 +28,9 @@
  * stranger is refused. A campaign with no co-op session has no seats, so
  * this route refuses every caller on one - which is correct here and is
  * the single-player boundary, not a gap to paper over with a weaker gate.
+ *
+ * While a co-op host holds the campaign the command runs through that host,
+ * under the admission its socket applies: see `runThroughLiveHost`.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -36,6 +39,7 @@ import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampai
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 
 import { refuseCampaignLifecycle } from '@/api-routes/campaignLifecycleGate';
+import { runThroughLiveHost } from '@/api-routes/liveCampaignCommand';
 import {
   initializeApiDatabase as initCampaignDb,
   rejectMissingQueryString as readCampaignId,
@@ -153,11 +157,13 @@ export default async function handler(
     res.status(401).json({ error: `Unauthorized: ${auth.reason}` });
     return;
   }
-  if (!isActiveCampaignSeat(id, auth.playerId)) {
+  const refuseSeat = (): void =>
     res.status(403).json({
       error: 'cannot command this campaign',
       reason: 'not-campaign-participant',
     });
+  if (!isActiveCampaignSeat(id, auth.playerId)) {
+    refuseSeat();
     return;
   }
   // After identity and the seat, before any complaint about the body: the
@@ -206,21 +212,29 @@ export default async function handler(
       return;
     }
 
-    const result = await executeCampaignCommand(
-      { journal, authority: { kind: hasLog ? 'journal' : 'snapshot' } },
-      {
-        campaignId: id,
-        intent,
-        authorPlayerId: auth.playerId,
-        commandId: body.commandId,
-        ts: new Date().toISOString(),
-        // Passed through unchanged, undefined included: the pipeline
-        // reads an absent claim as "at head".
-        expectedRevision: body.expectedRevision,
-      },
+    const result = await runThroughLiveHost(
+      { campaignId: id, actor: auth.playerId, intent },
+      async () => (await journal.getCommandReceipt(body.commandId)) !== null,
+      () =>
+        executeCampaignCommand(
+          { journal, authority: { kind: hasLog ? 'journal' : 'snapshot' } },
+          {
+            campaignId: id,
+            intent,
+            authorPlayerId: auth.playerId,
+            commandId: body.commandId,
+            ts: new Date().toISOString(),
+            // Passed through unchanged, undefined included: the pipeline
+            // reads an absent claim as "at head".
+            expectedRevision: body.expectedRevision,
+          },
+        ),
     );
 
     switch (result.kind) {
+      case 'not-seated':
+        refuseSeat();
+        return;
       case 'committed':
         res.status(200).json({
           kind: 'committed',
