@@ -15,6 +15,7 @@ import {
   uninstallCampaignPersistenceWiring,
 } from '@/stores/campaign/campaignPersistenceWiring';
 import {
+  isResultOnServer,
   RESULT_ROOM,
   resultBeingSent,
   whyResultHasNoPlace,
@@ -576,8 +577,56 @@ describe('another campaign is opened while a result is on its way', () => {
     expect(sent).toEqual([id]);
     const sending = resultBeingSent(MATCH);
     expect(sending).toBeDefined();
-    return { id, other, sent, release, sending };
+    const releaseLatest = (lost: boolean) => release(lost);
+    return { id, other, sent, release, releaseLatest, sending };
   }
+
+  it('counts a server receipt only for the campaign that sent the result', async () => {
+    const { other, release, sending } = await sendWhileFull();
+    release(false);
+    expect(await sending).toBeNull();
+    expect(isResultOnServer(MATCH)).toBe(true);
+
+    expect(await persistence().loadCampaign(other)).toBe(true);
+    expect(campaignStore().campaign?.id).toBe(other);
+    expect(isResultOnServer(MATCH)).toBe(false);
+  });
+
+  it('shares one answer across offers until the server has the result', async () => {
+    const { sent, release, sending } = await sendWhileFull();
+    expect(publish()).toBe(false);
+    expect(resultBeingSent(MATCH)).toBe(sending);
+    expect(isResultOnServer(MATCH)).toBe(false);
+    release(false);
+    expect(await sending).toBeNull();
+    expect(resultBeingSent(MATCH)).toBeUndefined();
+    expect(sent).toHaveLength(1);
+    expect(publish()).toBe(true);
+  });
+
+  it('keeps the new attempt when the earlier page gets a late refusal', async () => {
+    const { id, sent, release, releaseLatest, sending } = await sendWhileFull();
+    reload();
+    expect(await persistence().loadCampaign(id)).toBe(true);
+    expect(publish()).toBe(false);
+    await until(() => sent.length === 2);
+    const retry = resultBeingSent(MATCH);
+    expect(retry).toBeDefined();
+    expect(retry).not.toBe(sending);
+
+    release(true);
+    await sending;
+    const current = resultBeingSent(MATCH);
+    const warnings = messages();
+    releaseLatest(false);
+    expect(await retry).toBeNull();
+    expect(current).toBe(retry);
+    expect(warnings).not.toContainEqual(
+      expect.stringMatching(/not stored yet/),
+    );
+    expect(onServer()).toEqual([MATCH]);
+    expect(publish()).toBe(true);
+  });
 
   it('keeps the only result on this page until the server takes it', async () => {
     const { id, other, sent, release, sending } = await sendWhileFull();

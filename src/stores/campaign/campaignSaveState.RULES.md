@@ -70,6 +70,14 @@ version, journal revision, or replay fence.
   take `whileOpen()` before the wait and ask it after. An action that first
   opens its campaign uses `whileOpen(id)` for that read. It can enter that
   campaign directly, but visiting any other campaign ends the action.
+- **Battle result with no room in the browser.** During one visit,
+  [campaignResultKeeping.ts](campaignResultKeeping.ts) tracks each match as
+  sending, refused or confirmed. Repeated offers share the pending answer.
+  A refusal allows another attempt. Only the campaign's own server record
+  containing the waiting or processed match confirms it. Leaving the campaign
+  or resetting the store ends the visit. An old answer can still tell its
+  caller what happened, but it cannot queue the result again, clear another
+  attempt or confirm a result in the next visit.
 - **An answer for a campaign that was left** dispatches nothing, writes no
   campaign and arms no timer; only its caller gets the result. This holds for a
   save, an adoption, a flush read, a command refresh and a trade that waited for
