@@ -653,7 +653,7 @@ describe('a clean-up that waits for a silent server', () => {
 
 it('leaves no force behind when the server refuses a unit', async () => {
   await expect(launch(server(), 'nobody')).rejects.toThrow('Pilot not found');
-  expect(requests).toEqual(['POST /api/forces']);
+  expect(requests).toEqual(['POST /api/forces', 'DELETE /api/forces']);
   expect(stored()).toEqual([]);
 });
 

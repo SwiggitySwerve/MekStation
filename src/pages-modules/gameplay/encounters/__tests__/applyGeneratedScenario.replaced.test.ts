@@ -259,10 +259,10 @@ it('keeps an opponent that Generate Scenario did not mark', async () => {
   expect(forces().getForceById(forceId)).not.toBeNull();
 });
 
-const recordAgain = (id: string, forceId: string, replacesForceId?: string) =>
+const recordAgain = (id: string, forceId: string) =>
   fetch(`/api/encounters/${id}/opponent-force`, {
     method: 'PUT',
-    body: JSON.stringify({ forceId, generated: { replacesForceId } }),
+    body: JSON.stringify({ forceId, generated: {} }),
   });
 
 it('keeps the first mark and deletes nothing more on a repeated request', async () => {
@@ -276,25 +276,25 @@ it('keeps the first mark and deletes nothing more on a repeated request', async 
 
   const id = newEncounter();
   await generate(id);
-  const old = opponent(id);
   await generate(id);
   const after = counts();
-  const repeated = await recordAgain(id, opponent(id).forceId, old.forceId);
+  const repeated = await recordAgain(id, opponent(id).forceId);
   expect(repeated.status).toBe(200);
   expect(counts()).toEqual(after);
 });
 
 it('leaves the old opponent in place when applying fails halfway', async () => {
+  skipPauses();
   const id = newEncounter();
   await generate(id);
   const old = opponent(id);
   const working = global.fetch;
   global.fetch = (async (input: string, init?: RequestInit) => {
-    if (init?.method === 'PATCH') throw new Error('offline');
+    if (init?.method === 'PUT') throw new Error('offline');
     return working(input, init);
   }) as typeof fetch;
   try {
-    await expect(generate(id)).rejects.toThrow('offline');
+    await expect(generate(id)).rejects.toThrow('The connection was lost');
   } finally {
     global.fetch = working;
   }
@@ -320,7 +320,7 @@ it('refuses a malformed generated-opponent request', async () => {
     method: 'PUT',
     body: JSON.stringify({
       forceId: otherForce(),
-      generated: { replacesForceId: 7 },
+      generated: 7,
     }),
   });
   expect(response.status).toBe(400);
@@ -357,7 +357,6 @@ it('saves the opponent with one request for its pilots and one for its force', a
   expect(sent).toEqual([
     'POST /api/pilots',
     'POST /api/forces',
-    `PATCH /api/encounters/${id}`,
     `PUT /api/encounters/${id}/opponent-force`,
   ]);
   const { slots, pilotIds } = opponent(id);
@@ -443,7 +442,7 @@ async function eventually(check: () => void): Promise<void> {
 it.each<[string, string, boolean, boolean]>([
   ['the pilots wait', 'POST /api/pilots', true, true],
   ['the force waits', 'POST /api/forces', true, true],
-  ['the encounter waits', 'PATCH /api/encounters/', false, false],
+  ['the encounter waits', 'PUT /api/encounters/', false, true],
 ])(
   'leaves nothing behind when the player leaves while %s for the server',
   async (_what, lost, works, leaves) => {
@@ -542,47 +541,84 @@ it.each<[string, (pilotId: string) => unknown]>([
 );
 
 it.each([
-  ['cannot say whether the encounter was saved', true],
-  ['says that the encounter was not saved', false],
+  ['the player leaves', true],
+  ['the server says that it has none', false],
 ])(
-  'keeps the player’s own opponent when the save arrives after the clean-up and the server %s',
-  async (_answer, silent) => {
+  'refuses a save that arrives after the clean-up when %s',
+  async (_why, leaves) => {
+    skipPauses();
     const id = newEncounter();
-    const own = otherForce();
-    getEncounterService().setOpponentForce(id, own);
+    getEncounterService().setOpponentForce(id, otherForce());
     const before = counts();
+    const left = new AbortController();
     let late: (() => Promise<Response>) | undefined;
     await sentDuring(
-      () => expect(generate(id)).rejects.toThrow('Failed to fetch'),
+      () =>
+        expect(
+          applyGeneratedScenario(encounter(id), SCENARIO, {
+            onSilent: jest.fn(),
+            left: left.signal,
+          }),
+        ).rejects.toThrow(),
       async (request, send) => {
-        if (request.startsWith('PATCH ')) late = send;
-        else if (!silent || request !== `GET /api/encounters/${id}`)
-          return send();
+        if (!request.startsWith('PUT ')) return send();
+        late = send;
+        if (leaves) left.abort();
         throw new TypeError('Failed to fetch');
       },
     );
     expect(counts()).toEqual(before);
+    // The player has chosen another opponent by then.
+    const own = otherForce();
+    getEncounterService().setOpponentForce(id, own);
     expect((await late?.())?.status).toBe(400);
     expect(opponent(id).forceId).toBe(own);
   },
 );
 
-it('deletes nothing while the server cannot say whether the encounter was saved', async () => {
-  const id = newEncounter();
-  const before = counts();
-  await expect(
-    sentDuring(
-      () => generate(id),
+it.each([
+  ['a fresh page', true, false],
+  ['a fresh page, over an earlier one', true, true],
+  ['the page they left it on', false, true],
+])(
+  'keeps one opponent when the save worked, the player left, and they try again from %s',
+  async (_from, fresh, earlier) => {
+    skipPauses();
+    const id = newEncounter();
+    const before = counts();
+    if (earlier) await generate(id);
+    const page = encounter(id);
+    const left = new AbortController();
+    await sentDuring(
+      () =>
+        expect(
+          applyGeneratedScenario(page, SCENARIO, {
+            onSilent: jest.fn(),
+            left: left.signal,
+          }),
+        ).rejects.toThrow(),
       async (request, send) => {
-        if (!request.endsWith(`/api/encounters/${id}`)) return send();
-        if (request.startsWith('PATCH')) await send();
+        if (request.startsWith('DELETE ')) return send();
+        if (request.startsWith('PUT ')) {
+          await send();
+          left.abort();
+        }
+        if (!left.signal.aborted) return send();
         throw new TypeError('Failed to fetch');
       },
-    ),
-  ).rejects.toThrow('Failed to fetch');
-  expect(exists(opponent(id))).toEqual(KEPT);
-  expect(counts()).toEqual([before[0] + 1, before[1] + 2]);
-});
+    );
+    expect(exists(opponent(id))).toEqual(KEPT);
+    expect(counts()).toEqual([before[0] + 1, before[1] + 2]);
+
+    await applyGeneratedScenario(
+      fresh ? encounter(id) : page,
+      SCENARIO,
+      waiting(),
+    );
+    expect(exists(opponent(id))).toEqual(KEPT);
+    expect(counts()).toEqual([before[0] + 1, before[1] + 2]);
+  },
+);
 
 it('leaves nothing behind when the server refuses one pilot', async () => {
   const id = newEncounter();
@@ -608,16 +644,18 @@ it.each([
   ['the save worked', true],
   ['the save never arrived', false],
 ])('keeps an opponent when the answer is lost and %s', async (_case, works) => {
+  skipPauses();
   const id = newEncounter();
   await generate(id);
   const old = opponent(id);
   await sentDuring(
     async () => {
       if (works) await generate(id);
-      else await expect(generate(id)).rejects.toThrow('Failed to fetch');
+      else
+        await expect(generate(id)).rejects.toThrow('The connection was lost');
     },
     async (request, send) => {
-      if (!request.startsWith('PATCH ')) return send();
+      if (!request.startsWith('PUT ')) return send();
       if (works) await send();
       throw new TypeError('Failed to fetch');
     },

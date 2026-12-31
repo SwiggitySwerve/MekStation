@@ -63,29 +63,22 @@ export function assertOperationSuccess(
   }
 }
 
+/** What hears that the server is silent, and when the player has left. */
+interface IWaiting {
+  readonly onSilent: OnSilent;
+  readonly left?: AbortSignal;
+}
+
 /**
- * Creates records under ids the page chose, in one request that is never sent
- * twice. When its answer is lost, the last of `ids`, read at `path`, tells
- * whether they were stored, asked until the server answers or `left` is
- * aborted: the player who waits for it has gone to another page. `created` gets
- * the ids, unless the server refused the request.
+ * Sends a change once and gives its answer, or fails when it was refused. When
+ * the answer is lost, `readBack` is asked until the server answers or `left`
+ * is aborted: the player who waits for it has gone to another page.
  */
-export async function createOnce<T extends object>(
-  path: string,
-  body: object,
-  ids: readonly string[],
+export async function changeOnce<T extends object>(
+  send: () => Promise<Response>,
+  readBack: () => Promise<ApiFailurePayload>,
   fallback: string,
-  {
-    fetchImpl,
-    onSilent,
-    left,
-    created = [],
-  }: {
-    readonly fetchImpl: FetchImpl;
-    readonly onSilent: OnSilent;
-    readonly left?: AbortSignal;
-    readonly created?: string[];
-  },
+  { onSilent, left }: IWaiting,
 ): Promise<T> {
   let said: string | null = null;
   const say = (sentence: string | null) => {
@@ -93,33 +86,15 @@ export async function createOnce<T extends object>(
   };
   const answered = () => say(null);
   left?.addEventListener('abort', answered);
-  created.push(...ids);
   const { ok, payload } = await sendOnce<{
     readonly ok: boolean;
     readonly payload: ApiFailurePayload;
   }>(
     async () => {
-      const response = await fetchImpl(path, {
-        method: 'POST',
-        headers: apiJsonHeaders(),
-        body: JSON.stringify({ ...body, provisional: true }),
-      });
-      const payload: ApiFailurePayload = await response.json();
-      if (!response.ok || payload.success === false)
-        created.splice(-ids.length);
-      return { ok: response.ok, payload };
+      const response = await send();
+      return { ok: response.ok, payload: await response.json() };
     },
-    async () => {
-      const response = await fetchImpl(`${path}/${ids[ids.length - 1]}`).catch(
-        () => {
-          throw new NoAnswerError(fallback);
-        },
-      );
-      if (response.status === 404)
-        return { ok: true, payload: answerFrom(false) };
-      const record = await readJson<object>(fallback, response);
-      return { ok: true, payload: { ...answerFrom(true), ...record } };
-    },
+    async () => ({ ok: true, payload: await readBack() }),
     (sentence, tryingAgain) => {
       logger.warn(sentence);
       say(tryingAgain);
@@ -129,6 +104,49 @@ export async function createOnce<T extends object>(
   if (!ok) throw new Error(messageFromPayload(payload, fallback));
   assertOperationSuccess(payload, fallback);
   return payload as T;
+}
+
+/**
+ * Creates records under ids the page chose, in one request that is never sent
+ * twice. When its answer is lost, the last of `ids`, read at `path`, tells
+ * whether they were stored. `created` gets the ids: the server may store them
+ * even after it said that it has none.
+ */
+export function createOnce<T extends object>(
+  path: string,
+  body: object,
+  ids: readonly string[],
+  fallback: string,
+  {
+    fetchImpl,
+    created = [],
+    ...waiting
+  }: IWaiting & {
+    readonly fetchImpl: FetchImpl;
+    readonly created?: string[];
+  },
+): Promise<T> {
+  created.push(...ids);
+  return changeOnce<T>(
+    () =>
+      fetchImpl(path, {
+        method: 'POST',
+        headers: apiJsonHeaders(),
+        body: JSON.stringify({ ...body, provisional: true }),
+      }),
+    async () => {
+      const response = await fetchImpl(`${path}/${ids[ids.length - 1]}`).catch(
+        () => {
+          throw new NoAnswerError(fallback);
+        },
+      );
+      if (response.status === 404) return answerFrom(false);
+      const record = await readJson<object>(fallback, response);
+      return { ...answerFrom(true), ...record };
+    },
+    fallback,
+    waiting,
+  );
 }
 
 /** How often the server is asked to take back what a failed launch stored: about two minutes. */

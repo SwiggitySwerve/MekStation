@@ -200,7 +200,7 @@ describe('while the server is silent', () => {
 it.each([
   ['the pilots', 'POST /api/pilots', 1],
   ['the force', 'POST /api/forces', 1],
-  ['the encounter', 'PATCH /api/encounters/', 1],
+  ['the encounter', 'PUT /api/encounters/', 1],
 ])(
   'leaves no force or pilot behind when saving %s fails',
   async (_what, route, failingCall) => {
@@ -323,7 +323,7 @@ it('keeps the saved opponent when only the lists cannot be refreshed', async () 
   global.fetch = (async (input: string, init?: RequestInit) => {
     if (saved && !init?.method) throw new Error('offline');
     const response = await working(input, init);
-    saved ||= init?.method === 'PATCH';
+    saved ||= init?.method === 'PUT';
     return response;
   }) as typeof fetch;
   try {

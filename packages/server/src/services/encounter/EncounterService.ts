@@ -135,11 +135,14 @@ export class EncounterService {
     return this.updateEncounter(encounterId, { playerForceId: forceId });
   };
 
+  /** Sets the force together with `settings`, or neither. */
   setOpponentForce = (
     encounterId: string,
     forceId: string,
+    settings: Pick<IUpdateEncounterInput, 'mapConfig'> = {},
   ): IEncounterOperationResult => {
     return this.updateEncounter(encounterId, {
+      ...settings,
       opponentForceId: forceId,
       opForConfig: null, // Clear OpFor config when setting explicit force
     });

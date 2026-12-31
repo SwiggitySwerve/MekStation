@@ -17,20 +17,19 @@ import type { Era } from '@/types/temporal/Era';
 import { generatedEncounterMap } from '@/components/gameplay/generatedEncounterMap';
 import { enemyFactionName } from '@/constants/scenario/rats';
 import {
-  type ApiFailurePayload,
   apiJsonHeaders,
-  assertOperationSuccess,
+  changeOnce,
   createOnce,
   discardCreated,
   type OnSilent,
-  readApiJson,
 } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.api';
 import { createAssignedForceWithUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.rest';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 import { ForceType, getDefaultSlotCount } from '@/types/force';
 import { type ICreatePilotOptions, PilotType } from '@/types/pilot';
 import { itemAt } from '@/utils/indexed';
-import { logger } from '@/utils/logger';
+import { loadJson } from '@/utils/loadJson';
+import { answerFrom } from '@/utils/lostAnswer';
 import { newRecordId } from '@/utils/uuid';
 
 /** Smallest first; the opponent takes the first one with a slot per unit. */
@@ -41,23 +40,6 @@ const FORCE_SIZES = [
   ForceType.Company,
   ForceType.Battalion,
 ];
-
-async function send(
-  method: 'PUT' | 'PATCH',
-  path: string,
-  failure: string,
-  body: object,
-): Promise<void> {
-  const response = await fetch(path, {
-    method,
-    headers: apiJsonHeaders(),
-    body: JSON.stringify(body),
-  });
-  assertOperationSuccess(
-    await readApiJson<ApiFailurePayload>(response, failure),
-    failure,
-  );
-}
 
 /** What hears that the server is silent, and when the player has left. */
 interface IWaiting {
@@ -87,27 +69,42 @@ async function savePilots(
   return ids;
 }
 
-/** Whether the server has `forceId` as the encounter's opponent. */
-async function isOpponent(
+/** Puts the new opponent and its map on the encounter, or neither. */
+async function saveOpponent(
   encounterId: string,
   forceId: string,
-): Promise<boolean> {
-  const { encounter } = await readApiJson<{ readonly encounter: IEncounter }>(
-    await fetch(encounterPath(encounterId)),
-    'Could not read the encounter.',
+  mapConfig: ReturnType<typeof generatedEncounterMap>,
+  waiting: IWaiting,
+): Promise<void> {
+  const path = encounterPath(encounterId);
+  const failed = 'Could not update the encounter';
+  await changeOnce(
+    () =>
+      fetch(`${path}/opponent-force`, {
+        method: 'PUT',
+        headers: apiJsonHeaders(),
+        body: JSON.stringify({ forceId, generated: { mapConfig } }),
+      }),
+    async () => {
+      const { encounter } = await loadJson<{ readonly encounter: IEncounter }>(
+        failed,
+        path,
+      );
+      return answerFrom(encounter.opponentForce?.forceId === forceId);
+    },
+    failed,
+    waiting,
   );
-  return encounter.opponentForce?.forceId === forceId;
 }
 
 /**
  * If saving the scenario fails, has the server take back the pilots and force
- * this call created. A save whose answer was lost may have worked: the server
- * is asked, and it never takes back an opponent that the encounter holds.
- * Failing to clear the replaced opponent does not fail the call. A player who
- * leaves while the server is silent makes it fail.
+ * this call created. It never takes back an opponent that the encounter holds,
+ * and refuses a save that arrives after that. A player who leaves while the
+ * server is silent makes it fail.
  */
 export async function applyGeneratedScenario(
-  encounter: Pick<IEncounter, 'id' | 'name' | 'opponentForce'>,
+  encounter: Pick<IEncounter, 'id' | 'name'>,
   { opFor, mapPreset }: IGeneratedScenario,
   waiting: IWaiting,
 ): Promise<void> {
@@ -115,7 +112,6 @@ export async function applyGeneratedScenario(
   const factionName = enemyFactionName(faction, era as Era);
 
   const created: string[] = [];
-  let opponentForceId = '';
   try {
     const pilotRefs = await savePilots(
       opFor.units.map(({ pilot }) => ({
@@ -130,7 +126,7 @@ export async function applyGeneratedScenario(
       pilotRef: itemAt(pilotRefs, index),
     }));
 
-    ({ forceId: opponentForceId } = await createAssignedForceWithUnits({
+    const { forceId } = await createAssignedForceWithUnits({
       name: `${factionName} - ${encounter.name}`,
       forceType: FORCE_SIZES.find(
         (type) => getDefaultSlotCount(type) >= units.length,
@@ -139,31 +135,15 @@ export async function applyGeneratedScenario(
       fetchImpl: fetch,
       ...waiting,
       created,
-    }));
-    await send(
-      'PATCH',
-      encounterPath(encounter.id),
-      'Could not update the encounter.',
-      { opponentForceId, mapConfig: generatedEncounterMap(mapPreset) },
+    });
+    await saveOpponent(
+      encounter.id,
+      forceId,
+      generatedEncounterMap(mapPreset),
+      waiting,
     );
   } catch (cause) {
-    const saved =
-      opponentForceId !== '' &&
-      (await isOpponent(encounter.id, opponentForceId).catch(() => false));
-    if (!saved) {
-      await discardCreated(created, fetch);
-      throw cause;
-    }
+    await discardCreated(created, fetch);
+    throw cause;
   }
-  await send(
-    'PUT',
-    `${encounterPath(encounter.id)}/opponent-force`,
-    'Could not clear the replaced opponent.',
-    {
-      forceId: opponentForceId,
-      generated: { replacesForceId: encounter.opponentForce?.forceId },
-    },
-  ).catch((error) =>
-    logger.warn('Could not clear the replaced opponent:', error),
-  );
 }
