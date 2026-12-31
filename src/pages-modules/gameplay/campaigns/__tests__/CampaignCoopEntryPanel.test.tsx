@@ -59,6 +59,7 @@ const mockPersistenceRestore = jest.fn((snapshot: unknown) => {
   mockPersistenceSetState(snapshot);
 });
 let mockPreviousCampaign: { id: string } | null = null;
+let mockEditSeq = 0;
 
 jest.mock('@/stores/campaign/useCampaignStore', () => ({
   useCampaignStore: () => ({
@@ -86,6 +87,7 @@ jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => ({
     setState: (...args: unknown[]) => mockPersistenceSetState(...args),
     getState: () => ({
       campaignId: 'campaign-host',
+      editSeq: mockEditSeq,
       saveCampaign: mockSaveCampaign,
       loadCampaign: mockLoadCampaign,
       reset: mockPersistenceReset,
@@ -174,6 +176,7 @@ beforeEach(protectIdentity);
 describe('CampaignCoopEntryPanel onboarding affordances', () => {
   beforeEach(() => {
     mockPreviousCampaign = null;
+    mockEditSeq = 0;
     mockRouterPush.mockReset();
     mockFetch.mockReset();
     mockCreateCampaign.mockClear();
@@ -274,6 +277,57 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     expect(
       mockFetch.mock.calls.some(([url]) => url === '/api/multiplayer/matches'),
     ).toBe(false);
+  });
+
+  it('leaves the later save in place when the server reports the campaign changed', async () => {
+    serveCreationRequests(
+      refusedMatch,
+      async () => ({ ok: false, status: 412 }) as Response,
+    );
+    submitCreation();
+    const error = await screen.findByTestId('create-coop-unavailable');
+    expect(mockFetch).toHaveBeenCalledWith('/api/campaigns/campaign-host', {
+      method: 'DELETE',
+      headers: { 'If-Match': expect.stringMatching(/^"[0-9a-f]{64}"$/) },
+    });
+    expect(error).not.toHaveTextContent('Retry cleanup');
+    expect(mockCampaignSetState).not.toHaveBeenCalled();
+    expect(mockPersistenceReset).not.toHaveBeenCalled();
+  });
+
+  it('keeps an edit in the new campaign made while the room was opening', async () => {
+    serveCreationRequests(async () => {
+      mockEditSeq += 1;
+      return refusedMatch();
+    });
+    submitCreation();
+    await screen.findByTestId('create-coop-unavailable');
+    expect(deletedCampaignUrls()).toEqual([]);
+    expect(mockCampaignSetState).not.toHaveBeenCalled();
+  });
+
+  it('leaves the campaign alone after a different window wrote the browser copy', async () => {
+    const key = 'open-campaign-writer';
+    serveCreationRequests(async () => {
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          window: 'other',
+          stamp: 'another-write',
+          campaignId: 'campaign-b',
+          unsaved: false,
+        }),
+      );
+      return refusedMatch();
+    });
+    try {
+      submitCreation();
+      await screen.findByTestId('create-coop-unavailable');
+      expect(deletedCampaignUrls()).toEqual([]);
+      expect(mockCampaignSetState).not.toHaveBeenCalled();
+    } finally {
+      localStorage.removeItem(key);
+    }
   });
 
   it('restores persistence through its named action after reset and campaign restore', async () => {

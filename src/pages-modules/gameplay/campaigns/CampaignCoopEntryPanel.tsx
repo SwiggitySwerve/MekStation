@@ -17,14 +17,16 @@ import {
   readCoopCredentialChoice,
   rememberCoopCredential,
 } from '@/lib/campaign/coop/localSeatCredentialStore';
+import { campaignRecordTag } from '@/lib/campaign/persistence/campaignRecordTag';
 import { applyPreset } from '@/lib/campaign/presetService';
 import { parseRoomCode } from '@/lib/p2p/roomCodes';
 import { whileOpen } from '@/stores/campaign/campaignVisit';
 import {
+  canUndoCampaignCreation,
   forgetUnsavedCopy,
-  holdsForeignEdits,
 } from '@/stores/campaign/campaignWindowCopies';
 import {
+  checkRoomAttachment,
   endUnattachedCoopSession,
   signInToCoop,
 } from '@/stores/campaign/coopSessionActions';
@@ -106,7 +108,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
     setCreateCoopBusy(true);
     let cleanupAttempt: (() => Promise<void>) | null = null;
     let createdCampaignId: string | null = null;
-    let savedCampaignId: string | null = null;
+    let savedTag: string | null = null;
     let roomAcknowledged = false;
     try {
       if (pendingCreateCleanup.current) {
@@ -140,27 +142,30 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
       );
       createdCampaignId = campaignId;
       const isOpen = whileOpen();
+      const { editSeq } = useCampaignPersistenceStore.getState();
       const canUndoCreation = () =>
         isOpen() &&
         store.getState().getCampaign()?.id === campaignId &&
-        !holdsForeignEdits(campaignId);
+        useCampaignPersistenceStore.getState().editSeq === editSeq &&
+        canUndoCampaignCreation(campaignId);
       cleanupAttempt = async () => {
         // A later visit owns its changes, even if it opened this very campaign.
         if (!canUndoCreation()) {
-          if (savedCampaignId !== null) tellCampaignSaved();
+          if (savedTag !== null) tellCampaignSaved();
           return;
         }
-        if (savedCampaignId !== null) {
+        if (savedTag !== null) {
           const response = await fetch(
-            `/api/campaigns/${encodeURIComponent(savedCampaignId)}`,
-            { method: 'DELETE' },
+            `/api/campaigns/${encodeURIComponent(campaignId)}`,
+            { method: 'DELETE', headers: { 'If-Match': savedTag } },
           );
+          if (response.status === 412) return tellCampaignSaved();
           if (!response.ok && response.status !== 404) {
             throw new Error(
               `MekStation answered with error ${response.status}`,
             );
           }
-          savedCampaignId = null;
+          savedTag = null;
           if (!canUndoCreation()) return;
         }
         useCampaignPersistenceStore.getState().reset();
@@ -197,8 +202,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
           'The save acknowledgement did not identify the new campaign',
         );
       }
-      // Only the id acknowledged by this attempt's save is eligible for deletion.
-      savedCampaignId = persisted.record.campaignId;
+      savedTag = campaignRecordTag(JSON.stringify(persisted.record));
       if (!isOpen()) return tellCampaignSaved();
       const roster = useCampaignRosterStore.getState();
       const { matchId, roomCode } = await createCoopCampaignMatch(
@@ -221,12 +225,11 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         displayName: auth.displayName,
       });
       rememberCoopCredential(matchId, 'primary', auth.token.playerId);
-      await Promise.resolve(
-        store.getState().updateCampaign({
-          name: defaultCoopCampaignName(roomCode),
-          coopSession: createHostCoopSession(roomCode, matchId),
-        }),
-      );
+      const attached = await store.getState().updateCampaign({
+        name: defaultCoopCampaignName(roomCode),
+        coopSession: createHostCoopSession(roomCode, matchId),
+      });
+      if (attached?.unconfirmed) await checkRoomAttachment(campaignId, matchId);
       if (!isOpen()) return;
       const navigated = await router.push(`/gameplay/campaigns/${campaignId}`);
       if (navigated === false)

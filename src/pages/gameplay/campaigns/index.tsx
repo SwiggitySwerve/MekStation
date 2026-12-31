@@ -232,8 +232,13 @@ export default function CampaignsListPage(): React.ReactElement {
   >([]);
   // Left while the server did not have them; read together with its list.
   const [kept, setKept] = useState<ReturnType<typeof keptCampaigns>>([]);
-  const [listRetryToken, setListRetryToken] = useState(0);
-  const [listAnswer, setListAnswer] = useState(0);
+  // A newly adopted campaign can lead the server list. Keep its confirmation
+  // in place by remembering the order on screen when each refresh starts.
+  const [refreshOrder, setRefreshOrder] = useState<ReadonlyMap<
+    string,
+    number
+  > | null>(null);
+  const [listAnswer, setListAnswer] = useState(refreshOrder);
   const selection = useRef(0);
   const summaryEntries = (campaignSummaries ?? []).map(summaryToEntry);
   const listed = new Set(
@@ -257,6 +262,11 @@ export default function CampaignsListPage(): React.ReactElement {
     ),
     ...kept.filter(({ id }) => id !== campaign?.id && !listed.has(id)),
   ];
+  if (refreshOrder) {
+    const position = ({ id }: CampaignListEntry) =>
+      refreshOrder.get(id) ?? refreshOrder.size;
+    campaigns.sort((a, b) => position(a) - position(b));
+  }
 
   // A read can finish after another card was chosen or the list was left.
   useEffect(
@@ -289,16 +299,17 @@ export default function CampaignsListPage(): React.ReactElement {
           );
         }
       } finally {
-        if (!cancelled) setListAnswer(listRetryToken);
+        if (!cancelled) setListAnswer(refreshOrder);
       }
     }
     void loadCampaignSummaries();
     return () => {
       cancelled = true;
     };
-  }, [listRetryToken]);
+  }, [refreshOrder]);
 
-  const loadListAgain = () => setListRetryToken((token) => token + 1);
+  const loadListAgain = () =>
+    setRefreshOrder(new Map(campaigns.map(({ id }, index) => [id, index])));
 
   const handleCreateCampaign = useCallback(() => {
     selection.current++;
@@ -335,17 +346,13 @@ export default function CampaignsListPage(): React.ReactElement {
     );
   }
 
-  const isEmpty =
-    campaigns.length === 0 &&
-    campaignListOmissions.length === 0 &&
-    !campaignListError;
+  // Only a successful read can establish that there are no campaigns.
+  const hasCards = campaigns.length > 0;
+  const needsAttention = campaignListError || campaignListOmissions.length > 0;
+  const isEmpty = !hasCards && !needsAttention;
   const newCampaign = (
     <Button
-      variant={
-        campaignListError || campaignListOmissions.length
-          ? 'secondary'
-          : 'primary'
-      }
+      variant={needsAttention ? 'secondary' : 'primary'}
       onClick={handleCreateCampaign}
       data-testid="create-campaign-btn"
       leftIcon={<AppIcon name="add" size="inline" />}
@@ -365,40 +372,33 @@ export default function CampaignsListPage(): React.ReactElement {
       {/* Beside the list where there is room: a long list never hides it. */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0">
-          {campaignListError && campaigns.length > 0 && (
+          {campaignListError && (
             <Notice
-              tone="warning"
-              title="Server Campaigns Unavailable"
+              tone={hasCards ? 'warning' : 'error'}
+              title="Server Campaign List"
               className="mb-4"
+              data-testid={hasCards ? undefined : 'campaigns-list-error'}
               action={
                 <Button variant="primary" onClick={loadListAgain}>
                   Try Again
                 </Button>
               }
             >
-              {campaignListError}
+              <p>{campaignListError}</p>
+              {hasCards && (
+                <p>
+                  {campaignSummaries === null
+                    ? 'Only the open campaign is shown.'
+                    : 'The list below may be out of date.'}
+                </p>
+              )}
             </Notice>
           )}
 
           <CampaignDeletionNotice />
           <CampaignListOmissionsNotice omitted={campaignListOmissions} />
 
-          {campaignListError && campaigns.length === 0 ? (
-            // Per campaign-authority, "no campaigns" is a server-list claim the
-            // client cannot make when the list request failed - a failed fetch
-            // with an empty store must surface the failure, never the empty state.
-            <Notice
-              title="Campaign List Unavailable"
-              action={
-                <Button variant="primary" onClick={loadListAgain}>
-                  Try Again
-                </Button>
-              }
-              data-testid="campaigns-list-error"
-            >
-              {campaignListError}
-            </Notice>
-          ) : isEmpty ? (
+          {isEmpty && (
             <EmptyState
               icon={
                 <div className="bg-surface-raised/50 mx-auto flex h-16 w-16 items-center justify-center rounded-full">
@@ -414,14 +414,15 @@ export default function CampaignsListPage(): React.ReactElement {
               action={newCampaign}
               data-testid="campaigns-empty-state"
             />
-          ) : (
+          )}
+          {hasCards && (
             <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {campaigns.map((campaign) => (
                 <li key={campaign.id}>
                   <CampaignCard
                     campaign={campaign}
                     listed={listed.has(campaign.id)}
-                    checking={listAnswer !== listRetryToken}
+                    checking={listAnswer !== refreshOrder}
                     onClick={() => handleCampaignClick(campaign)}
                     onAdoptSettled={loadListAgain}
                   />

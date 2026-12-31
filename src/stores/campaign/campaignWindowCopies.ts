@@ -80,11 +80,19 @@ const newId = (): string => Math.random().toString(36).slice(2);
 /** This document. A reload is a new one, which takes over the copy it reads. */
 const thisWindow = newId();
 
-function read<T>(key: string): T | null {
+function parseCopy<T>(raw: string | null): T | null {
   try {
-    const raw = clientSafeStorage.getItem(key) as string | null;
     return raw === null ? null : (JSON.parse(raw) as T);
   } catch {
+    return null;
+  }
+}
+
+function read<T>(key: string): T | null {
+  try {
+    return parseCopy<T>(clientSafeStorage.getItem(key));
+  } catch {
+    // The browser can refuse even a read of local storage.
     return null;
   }
 }
@@ -232,9 +240,10 @@ const isOwnCopy = (copy: IUnsavedCopy | null): copy is IUnsavedCopy =>
   copy !== null &&
   (copy.window === thisWindow || copy.window === inherited?.window);
 
-/** Deletes the copy put aside for a campaign if this window's edits are in it. */
+/** A previous writer can still be editing in its own window. Only a copy
+ * we actually took over belongs to us now. */
 function dropOwnUnsavedCopy(campaignId: string): void {
-  if (isOwnCopy(read<IUnsavedCopy>(unsavedKey(campaignId))))
+  if (read<IUnsavedCopy>(unsavedKey(campaignId))?.window === thisWindow)
     forgetUnsavedCopy(campaignId);
 }
 
@@ -392,6 +401,16 @@ export function holdsForeignEdits(campaignId: string): boolean {
   );
 }
 
+/** After another window takes over, a failed creation cannot restore the
+ * previous campaign over that window's copy, even if it saved its edits. */
+export function canUndoCampaignCreation(campaignId: string): boolean {
+  const writer = read<IWriter>(WRITER_KEY);
+  return (
+    (!writer || (writer.campaignId === campaignId && isOwn(writer))) &&
+    clientSafeStorage.getItem(unsavedKey(campaignId)) === null
+  );
+}
+
 /** What the campaign list shows of a campaign put aside that is not on it. */
 export interface IKeptCampaign {
   readonly id: string;
@@ -483,9 +502,8 @@ export function noteEditsSaved(
 ): void {
   const copy = read<IUnsavedCopy>(unsavedKey(campaignId));
   if (!isOwnCopy(copy)) return;
-  const stored = JSON.parse(copy.campaign) as {
-    readonly state: IPersistedCampaign;
-  };
+  const stored = parseCopy<StorageValue<IPersistedCampaign>>(copy.campaign);
+  if (stored?.state?.campaign?.id !== campaignId) return;
   const marker = stored.state.pendingWrite;
   if (!marker && later && copy.window === thisWindow) {
     const state = {
@@ -504,8 +522,9 @@ export function noteEditsSaved(
     sent.campaign?.id === campaignId &&
     sent.roster === copy.roster &&
     JSON.stringify(sent.campaign) === JSON.stringify(stored.state.campaign)
-  )
+  ) {
     forgetUnsavedCopy(campaignId);
+  }
 }
 
 /**

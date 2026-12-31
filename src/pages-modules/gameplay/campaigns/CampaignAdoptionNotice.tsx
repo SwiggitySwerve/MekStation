@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Button, Notice } from '@/components/ui';
 import { isLifecycleRefusalCode } from '@/lib/campaign/persistence/lifecycleReaderGate';
@@ -31,6 +31,20 @@ export function CampaignAdoptionNotice({
   const [attempted, setAttempted] = useState(false);
   const [problem, setProblem] = useState<IAdoptionProblem | null>(null);
   const busy = adopting || (attempted && checking);
+
+  // The list can be the first page after a reload. A server record missing
+  // here is no longer backing the browser copy, even before a dashboard GET.
+  useEffect(() => {
+    if (!offered) return;
+    const current = store.getState();
+    if (
+      current.campaign?.id === id &&
+      current.rehydratedCampaignId === id &&
+      current.cachedCampaignKey &&
+      !current.pendingWrite
+    )
+      current.setCachedCampaignKey(null);
+  }, [id, offered, store]);
 
   if (!offered) {
     return attempted && listed ? (
@@ -98,7 +112,7 @@ export function CampaignAdoptionNotice({
         >
           <Button
             variant="secondary"
-            className="min-w-16"
+            className="min-w-16 [&_svg]:text-sky-400"
             data-testid={`campaign-adopt-${id}`}
             isLoading={busy}
             disabled={problem?.blocked}
@@ -114,8 +128,7 @@ export function CampaignAdoptionNotice({
         ? adopting
           ? 'Adopting… Waiting for the server.'
           : 'Checking the server for this campaign…'
-        : (problem?.message ??
-          'Only in this browser. Adopt to share it on this server.')}
+        : (problem?.message ?? 'Only in this browser. Adopt to share.')}
     </Notice>
   );
 }

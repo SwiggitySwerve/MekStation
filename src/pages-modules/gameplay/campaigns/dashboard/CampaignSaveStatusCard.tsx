@@ -264,7 +264,9 @@ export function CampaignSaveStatusCard({
                       ? 'Saving…'
                       : retrySave
                         ? 'Retry Save'
-                        : 'Save Now'}
+                        : coopFailure
+                          ? 'Save As Is'
+                          : 'Save Now'}
                   </Button>
                 )}
               </div>
@@ -308,7 +310,7 @@ export function CampaignSaveStatusCard({
           <Notice tone={coopFailure ? 'error' : 'warning'}>
             {errorMessage.replace(/\.$/, '')}.
             {coopFailure &&
-              ' Unsaved co-op changes are undone here. Reconnect and check before repeating them.'}
+              ' Unsaved co-op changes are undone here. Reconnect and check the shared campaign before repeating them.'}
             {retrySave && ' You’re playing offline. Changes are kept locally.'}
             {retrySave &&
               (retriesFailedSave && dirty

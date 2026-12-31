@@ -406,8 +406,20 @@ describe('campaigns index legacy adoption offer', () => {
     mockCampaignStoreState.rehydratedCampaignId = LEGACY_ID;
     mockAdoptLegacyCampaign.mockResolvedValueOnce(false);
     mockSaveFailure.errorMessage = 'MekStation did not answer';
+    const other = { ...browserCampaign(), id: 'other', name: 'Other Company' };
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [other],
+      headers: new Headers(),
+    });
     render(<CampaignsListPage />);
     const adopt = await screen.findByTestId(`campaign-adopt-${LEGACY_ID}`);
+    const names = () =>
+      screen.getAllByRole('link').map((link) => link.textContent);
+    const before = names();
+    expect(before).toEqual(
+      expect.arrayContaining([other.name, browserCampaign().name]),
+    );
     let finish!: (value: Partial<Response>) => void;
     global.fetch = jest.fn().mockReturnValue(
       new Promise<Partial<Response>>((resolve) => {
@@ -424,7 +436,7 @@ describe('campaigns index legacy adoption offer', () => {
     await act(async () =>
       finish({
         ok: true,
-        json: async () => [browserCampaign()],
+        json: async () => [browserCampaign(), other],
         headers: new Headers(),
       }),
     );
@@ -432,6 +444,7 @@ describe('campaigns index legacy adoption offer', () => {
     expect(
       await within(card).findByText('Available on this server.'),
     ).toBeVisible();
+    expect(names()).toEqual(before);
     expect(adopt).not.toBeInTheDocument();
     expect(card).not.toHaveTextContent('Try Adopt again');
     expect(mockToast).not.toHaveBeenCalled();

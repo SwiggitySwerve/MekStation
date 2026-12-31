@@ -422,8 +422,9 @@ describe('CampaignSaveStatusCard refusal block (CAMPAIGN-LIVE-WRITE-1)', () => {
     render(<CampaignSaveStatusCard />);
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'network down. Unsaved co-op changes are undone here. Reconnect and check before repeating them.',
+      'network down. Unsaved co-op changes are undone here. Reconnect and check the shared campaign before repeating them.',
     );
+    expect(screen.getByRole('button', { name: 'Save As Is' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Retry Save' })).toBeNull();
   });
 

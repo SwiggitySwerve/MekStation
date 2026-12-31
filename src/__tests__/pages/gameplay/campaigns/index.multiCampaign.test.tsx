@@ -83,6 +83,17 @@ import {
 /** D2: the list projection surfaces the stored authority fact. */
 const TEST_HOST_INSTANCE_ID = 'host-instance-test';
 
+function localCampaign(): MockCampaign {
+  return {
+    id: 'campaign-local',
+    name: 'Local Command',
+    factionId: 'kurita',
+    currentDate: new Date('3025-03-01T00:00:00.000Z'),
+    forces: new Map(),
+    missions: new Map(),
+  };
+}
+
 /** Two source campaigns on this server, Alpha Lance and Bravo Lance. */
 function summaryPair(): ICampaignSummary[] {
   return [
@@ -282,14 +293,7 @@ describe('CampaignsListPage multi-campaign backend list', () => {
 
   it('merges non-empty server summaries with a store-only campaign', async () => {
     const campaigns = summaryPair();
-    mockCampaignStoreState.campaign = {
-      id: 'campaign-local',
-      name: 'Local Command',
-      factionId: 'kurita',
-      currentDate: new Date('3025-03-01T00:00:00.000Z'),
-      forces: new Map(),
-      missions: new Map(),
-    };
+    mockCampaignStoreState.campaign = localCampaign();
     (globalThis as unknown as { fetch: jest.Mock }).fetch = jest.fn(
       async () => ({
         ok: true,
@@ -406,15 +410,26 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('explains which campaign remains available if the server list is unavailable', async () => {
+    mockCampaignStoreState.campaign = localCampaign();
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: async () => ({ error: 'Unavailable' }),
+    });
+    render(<CampaignsListPage />);
+    await screen.findByTestId('campaign-card-campaign-local');
+    const notice = screen.getByRole('status');
+    expect(notice.textContent?.match(/unavailable/gi)).toHaveLength(1);
+    expect(notice).toHaveTextContent('Server Campaign List');
+    expect(notice).toHaveTextContent('Only the open campaign is shown.');
+    expect(
+      within(notice).getByRole('button', { name: 'Try Again' }),
+    ).toBeEnabled();
+  });
+
   it('keeps the store campaign card with the refresh warning when the list fetch fails', async () => {
-    mockCampaignStoreState.campaign = {
-      id: 'campaign-local',
-      name: 'Local Command',
-      factionId: 'kurita',
-      currentDate: new Date('3025-03-01T00:00:00.000Z'),
-      forces: new Map(),
-      missions: new Map(),
-    };
+    mockCampaignStoreState.campaign = localCampaign();
     (globalThis as unknown as { fetch: jest.Mock }).fetch = jest.fn(
       async () => {
         throw new Error('network down');

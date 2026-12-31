@@ -174,7 +174,8 @@ export type CampaignPersistenceSaveResult =
       /**
        * A later save can get past this error, and stores the change at most
        * once. `unanswered`: the server may have stored the save. `busy`: it
-       * answered, but not for good. Absent in co-op, which is rolled back.
+       * answered, but not for good. An unconfirmed room attachment after a
+       * switch also reports 'unanswered' so the host can check that room.
        */
       readonly temporary?: 'unanswered' | 'busy';
     };
@@ -313,9 +314,6 @@ const openFlush = (): IIssuedCampaignFlush | null =>
  * version the server has already moved past, so every write waits here first.
  */
 let inFlightLoad: Promise<boolean> | null = null;
-
-/** The campaign asked for last, new each time another one was asked for before. */
-let opening: { readonly id: string } | null = null;
 
 /** The edit counter of the last edit made on this page in each campaign. */
 const lastEdits = new Map<string, number>();
@@ -915,15 +913,27 @@ function fetchCampaignRecord(
   });
 }
 
-/** The version of the row the server holds, or null if it cannot be read. */
-export async function readServerVersion(id: string): Promise<number | null> {
+/** Verify a save without installing its campaign over the open one. */
+export async function readServerCopy(
+  id: string,
+): Promise<SerializedCampaign | null> {
   try {
     const response = await fetchCampaignRecord(id);
     const record = (await response.json()) as SerializedCampaign;
-    return response.ok ? record.version : null;
+    return response.ok &&
+      record.campaignId === id &&
+      record.body?.id === id &&
+      Number.isSafeInteger(record.version)
+      ? record
+      : null;
   } catch {
     return null;
   }
+}
+
+/** The version of the row the server holds, or null if it cannot be read. */
+export async function readServerVersion(id: string): Promise<number | null> {
+  return (await readServerCopy(id))?.version ?? null;
 }
 
 function applySavedRecord(
@@ -1332,6 +1342,19 @@ async function runSave(
   } catch (error) {
     const message = error instanceof Error ? error.message : 'save failed';
     const open = isOpen();
+    // A new host room may already belong to the campaign we left. Its
+    // creator checks the actual room before saying it failed or closing it.
+    if (
+      !open &&
+      error instanceof UnansweredSaveError &&
+      campaign.coopSession?.mode === 'host' &&
+      !held.lastPersistedCampaign?.coopSession
+    )
+      return {
+        status: 'error',
+        errorMessage: message,
+        temporary: 'unanswered',
+      };
     if (open && isCoopCampaign(campaign)) rollbackCoopCampaign(set, get);
     tellRolledBack(campaign, message, options);
     // A co-op change was just rolled back, so it has nothing left to send.
@@ -1378,10 +1401,9 @@ function startLoad(
   id: string,
   signal?: AbortSignal,
 ): Promise<boolean> {
-  loadGeneration += 1;
-  if (opening?.id !== id) opening = { id };
-  const asked = opening;
-  const wanted = () => opening === asked;
+  // Even two requests for the same campaign can read different revisions.
+  const asked = ++loadGeneration;
+  const wanted = () => loadGeneration === asked;
   const load = runLoad(set, get, id, wanted, undefined, false, signal);
   inFlightLoad = load;
   return load.finally(() => {
@@ -1410,11 +1432,28 @@ class FailedLoad extends Error {
 }
 
 /** Puts the copy kept aside for `id`, if there is one, back on the page. */
-function openUnsavedCopy(id: string): void {
-  restoreUnsavedCopy(id, () => {
+function openUnsavedCopy(id: string, record?: SerializedCampaign): void {
+  const restored = restoreUnsavedCopy(id, () => {
     void useCampaignRosterStore.persist.rehydrate();
     rehydrateStoredCampaign();
   });
+  // A browser-only copy can be put aside before or after another window
+  // adopts its own copy. A different body has no proven server version.
+  // Keep both for the player to decide, even on the next reload.
+  if (!restored || !record || readPendingWrite() || readCachedCampaignKey())
+    return;
+  const live = readLiveCampaign();
+  if (
+    live?.id === id &&
+    !isCoopCampaign(live) &&
+    !matchesFlushedCopy(live, readLiveRosterSnapshot(id), record.body)
+  ) {
+    getCampaignStoreForRoster()?.getState().setPendingWrite?.({
+      campaignId: id,
+      baseVersion: 0,
+      editSeq: 0,
+    });
+  }
 }
 
 /**
@@ -1496,7 +1535,7 @@ async function runLoad(
     // Unsaved edits of this campaign that another window, or this one when
     // it opened another campaign, wrote over in browser storage.
     if (!guard && !refresh && readPendingWrite()?.campaignId !== id)
-      openUnsavedCopy(id);
+      openUnsavedCopy(id, migrated);
     takeReadableLogs(migrated);
     // The roster stored beside the campaign can be older than the server's.
     if (!guard && rosterCopyLag() === 'server')
@@ -1790,9 +1829,10 @@ function armAutoSaveTimer(set: PersistenceSet, get: PersistenceGet): void {
     return;
   }
   autoSaveArmedAt = saveOrder += 1;
+  const isOpen = whileOpen();
   autoSaveTimer = setTimeout(() => {
     autoSaveTimer = null;
-    if (get().saveState === 'conflict') {
+    if (!isOpen() || get().saveState === 'conflict') {
       return;
     }
     void performSave(set, get, undefined, autoSaveArmedAt);

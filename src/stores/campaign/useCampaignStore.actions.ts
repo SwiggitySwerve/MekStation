@@ -50,6 +50,7 @@ function commitResultFromPersistence(
     return {
       committed: false,
       reason: result.errorMessage,
+      ...(result.temporary === 'unanswered' && { unconfirmed: true }),
       ...(result.refusal
         ? {
             // The player can do nothing that lets a blocked campaign save.
