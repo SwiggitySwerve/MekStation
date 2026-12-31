@@ -16,6 +16,7 @@ import type {
 
 import { usePilotStore } from '@/stores/usePilotStore';
 import { pilotAwardsSaved } from '@/stores/usePilotStore.api';
+import { activityBelongsTo } from '@/types/campaign/ActivityLog';
 
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { whileOpen } from './campaignVisit';
@@ -155,7 +156,7 @@ function forgetLostDays(): void {
   store.setState({
     activityLog: activityLog.filter(
       (entry) =>
-        (entry.campaignId ?? campaign.id) !== campaign.id ||
+        !activityBelongsTo(entry, campaign.id) ||
         !entry.campaignDate ||
         entry.campaignDate <= today,
     ),

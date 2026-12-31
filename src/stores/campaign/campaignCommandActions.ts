@@ -322,6 +322,7 @@ export function hireCandidate(
     };
   }
   log({
+    campaign,
     id: `act-hired-${offerId}`,
     category: 'personnel',
     message: hiredMessage(hired.name, cost.amount),
@@ -374,6 +375,7 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
 
     result = { applied: true };
     logAction({
+      campaign,
       id: `act-contract-accepted-${contractId}`,
       category: 'finances',
       message: acceptedContractMessage(offer.name, offer.employerId),

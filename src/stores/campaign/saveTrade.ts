@@ -86,10 +86,10 @@ export async function hireFromMarket(
   const result = await saveTrade(() =>
     hireCandidate(offerId, (entry) => entries.push(entry)),
   );
-  if (result.applied && isOpen()) {
+  if (result.applied) {
+    // The log is shared by all campaigns. Pilot records belong to this visit.
     entries.forEach(logAction);
-    // A mission launch tries again if it fails.
-    void syncCampaignPilotRecords();
+    if (isOpen()) void syncCampaignPilotRecords();
   }
   return result;
 }

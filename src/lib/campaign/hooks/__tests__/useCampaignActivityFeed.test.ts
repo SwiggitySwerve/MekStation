@@ -136,6 +136,37 @@ describe('useCampaignActivityFeed', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('keeps late trades on their own campaign and unlabelled legacy entries visible', () => {
+    loadSoloWithFifo();
+    const a = {
+      ...FIFO_ENTRY,
+      id: 'trade',
+      campaignId: 'a',
+      message: 'Sold in A',
+    };
+    const b = {
+      ...FIFO_ENTRY,
+      id: 'trade',
+      campaignId: 'b',
+      message: 'Sold in B',
+    };
+    useCampaignStore().setState({ activityLog: [FIFO_ENTRY, b, a] });
+    const { result, rerender } = renderHook(
+      (id: string) => useCampaignActivityFeed(id),
+      { initialProps: 'b' },
+    );
+    expect(result.current).toMatchObject({
+      source: 'local',
+      entries: [FIFO_ENTRY, b],
+    });
+    rerender('a');
+    expect(result.current).toMatchObject({
+      source: 'local',
+      entries: [FIFO_ENTRY, a],
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('needs-identity does not request the activity route', () => {
     act(() => {
       useCampaignStore().setState({

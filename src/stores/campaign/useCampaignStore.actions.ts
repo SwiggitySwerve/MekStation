@@ -3,7 +3,10 @@ import { applyAuthoritativeStateToGuestCampaign } from '@/lib/campaign/coop/camp
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
 import { reconcileMissionCopy } from '@/lib/campaign/missionStatusMachine';
 import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
-import { ACTIVITY_LOG_MAX_ENTRIES } from '@/types/campaign/ActivityLog';
+import {
+  ACTIVITY_LOG_MAX_ENTRIES,
+  activityBelongsTo,
+} from '@/types/campaign/ActivityLog';
 import {
   ICampaign,
   createCampaign as createCampaignEntity,
@@ -357,10 +360,12 @@ function appendActivityLogEntryAction(
     const { campaign } = get();
     let { activityLog } = get();
     for (const entry of entries) {
-      const isOpenCampaign =
-        campaign && (entry.campaignId ?? campaign.id) === campaign.id;
+      const campaignId = entry.campaignId ?? campaign?.id;
+      const isOpenCampaign = campaign && campaignId === campaign.id;
       activityLog = [
-        ...activityLog.filter((e) => e.id !== entry.id),
+        ...activityLog.filter(
+          (e) => e.id !== entry.id || !activityBelongsTo(e, campaignId),
+        ),
         isOpenCampaign
           ? {
               campaignId: campaign.id,

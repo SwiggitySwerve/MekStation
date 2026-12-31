@@ -596,7 +596,8 @@ it.each(['refusal', 'follow-up read'])(
   },
 );
 
-it('does not log a late hire on another campaign', async () => {
+it('logs a confirmed late hire only on the original campaign', async () => {
+  const original = live().id;
   const other = await createOtherCampaign();
   const sent = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
@@ -621,7 +622,7 @@ it('does not log a late hire on another campaign', async () => {
     campaignStore()
       .getState()
       .activityLog.filter((entry) => entry.category === 'personnel'),
-  ).toEqual([]);
+  ).toMatchObject([{ campaignId: original, payload: { event: 'hired' } }]);
   expect(onPage().pilots).toEqual([]);
 });
 

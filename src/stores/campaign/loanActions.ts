@@ -104,6 +104,7 @@ export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
 
     result = { applied: true };
     logAction({
+      campaign,
       id: `act-${loan.id}`,
       category: 'finances',
       message: transaction.description,

@@ -6,8 +6,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from 'zustand';
 
-import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
-
 import {
   activityDateOf,
   withLatestWaitingRepairs,
@@ -17,6 +15,10 @@ import {
   getEventStore,
 } from '@/lib/events/EventStoreService';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import {
+  activityBelongsTo,
+  type IActivityLogEntry,
+} from '@/types/campaign/ActivityLog';
 import { EventCategory, type IBaseEvent } from '@/types/events';
 
 const CATEGORY: Partial<Record<IActivityLogEntry['category'], EventCategory>> =
@@ -91,9 +93,7 @@ export function useCampaignEventStore(): ICampaignEventStore {
     // without a campaign cannot be told apart, so it is shown.
     const saved = campaignId
       ? withLatestWaitingRepairs(
-          activityLog.filter(
-            (entry) => (entry.campaignId ?? campaignId) === campaignId,
-          ),
+          activityLog.filter((entry) => activityBelongsTo(entry, campaignId)),
         )
           .filter((entry) => !ids.has(entry.id))
           .map((entry) => toEvent(entry, campaignId, startDate))

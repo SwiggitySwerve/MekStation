@@ -4,16 +4,19 @@
  * is an echo of the seat the server already resolved.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useStore } from 'zustand';
 
 import type { ICampaignActivityEntry } from '@/lib/campaign/activity/campaignActivityProjection';
 import type { CampaignSeat } from '@/lib/events/storeCapabilityPorts';
-import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { getActiveCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import {
+  activityBelongsTo,
+  type IActivityLogEntry,
+} from '@/types/campaign/ActivityLog';
 
 import { useCampaignViewerIdentity } from './useCampaignViewerIdentity';
 
@@ -305,7 +308,16 @@ export function useCampaignActivityFeed(
     };
   }, [campaignId, identity.kind, sessionId, participantId, viewerKey]);
 
-  if (identity.kind === 'none') return localFeed(activityLog);
+  const local = useMemo(
+    () =>
+      identity.kind === 'none'
+        ? localFeed(
+            activityLog.filter((entry) => activityBelongsTo(entry, campaignId)),
+          )
+        : null,
+    [activityLog, campaignId, identity.kind],
+  );
+  if (local) return local;
   if (identity.kind === 'needs-identity') return needsIdentityFeed();
   return authoritative?.key === viewerKey
     ? authoritative.outcome
