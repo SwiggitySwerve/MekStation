@@ -14,6 +14,7 @@ import {
   useGameSessionLifecycle,
   useInteractiveBattleBeforeUnloadWarning,
 } from './GameSessionPage.lifecycle';
+import { gameSessionRouteContext } from './GameSessionPage.route';
 
 const mockFinalize = jest.fn().mockResolvedValue(undefined);
 jest.mock('@/lib/combat/combatResolution', () => ({
@@ -174,6 +175,19 @@ describe('a finished battle that is never saved', () => {
 });
 
 describe('game session route id resolution', () => {
+  it('gives the reconnect no match for a battle that is never saved', () => {
+    const matchId = (id: string) =>
+      gameSessionRouteContext({
+        query: { id },
+        asPath: `/gameplay/games/${id}`,
+      } as unknown as NextRouter).matchId;
+    expect(['demo', 'sandbox', 'sess_1'].map(matchId)).toEqual([
+      null,
+      null,
+      'sess_1',
+    ]);
+  });
+
   it('uses concrete router query values first', () => {
     expect(
       resolveGameSessionRouteId('sess-active', '/gameplay/games/[id]'),

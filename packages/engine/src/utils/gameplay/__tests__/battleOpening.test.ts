@@ -301,6 +301,8 @@ it('never publishes the sandbox battle, by match id or by event', () => {
   }));
   expect(isPublishedBattleHistory(match.id, match.events)).toBe(true);
   expect(isPublishedBattleHistory('sandbox', sandbox)).toBe(false);
+  // The match id alone is enough, whatever its events are called.
+  expect(isPublishedBattleHistory('sandbox', [match.events[1]])).toBe(false);
   expect(isPublishedBattleHistory(match.id, [match.events[1]])).toBe(true);
   expect(isPublishedBattleHistory(match.id, [sandbox[1]])).toBe(false);
 });
