@@ -83,6 +83,15 @@ const SYNC_INPUTS: Readonly<
     appliedSequence: 3,
     joinCompleted: true,
   },
+  unconfirmed: {
+    connection: 'connected',
+    refusedReason: null,
+    awaitingRebaseline: false,
+    deliveredSequence: 3,
+    appliedSequence: 3,
+    joinCompleted: true,
+    unconfirmed: true,
+  },
   live: {
     connection: 'connected',
     refusedReason: null,
@@ -159,6 +168,7 @@ describe('guest lifecycle derivation', () => {
       'paused',
       'syncing',
       'behind',
+      'behind',
       'live',
     ]);
   });
@@ -169,7 +179,9 @@ describe('guest lifecycle derivation', () => {
     for (const state of SYNC_STATES) {
       const posture = toCampaignLifecyclePosture(sync(state), facts());
       expect(posture.state).toBe(state);
-      expect(posture.commandsEnabled).toBe(state === 'live');
+      expect(posture.commandsEnabled).toBe(
+        state === 'live' || state === 'unconfirmed',
+      );
     }
   });
 

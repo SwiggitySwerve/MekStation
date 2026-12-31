@@ -311,11 +311,19 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
     const status = (): HTMLElement => screen.getByTestId('campaign-sync-state');
     const say = (frame: unknown): void =>
       act(() => mockSockets.at(-1)?.inject(frame));
+    /** A frame of the current server, which asks for a receipt. */
+    const view = async (
+      viewId: string,
+      ...frame: Parameters<typeof legacyFrame>
+    ): Promise<void> => {
+      say({ ...legacyFrame(...frame), viewId });
+      await settled();
+    };
     const follow = async () => {
       const page = mount('guest', true);
       await settled();
       expect(status()).toHaveAttribute('data-sync-state', 'catching-up');
-      say(legacyFrame(0, 'CampaignSnapshotPublished'));
+      await view('opening', -1, 'CampaignSnapshotPublished');
       expect(status()).toHaveAttribute('data-sync-state', 'live');
       return page;
     };
@@ -339,8 +347,8 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
       mount('guest', true);
       await settled();
       expect(mockSockets).toHaveLength(2);
-      expect(status()).toHaveAttribute('data-sync-state', 'catching-up');
-      say(legacyFrame(1, 'CampaignDayAdvanced'));
+      expect(status()).toHaveAttribute('data-sync-state', 'behind');
+      await view('again', -1, 'CampaignSnapshotPublished');
       expect(status()).toHaveAttribute('data-sync-state', 'live');
     });
 
@@ -388,7 +396,11 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
       async (reason) => {
         const page = mount('guest', true);
         await settled();
-        say(legacyFrame(0, 'CampaignSnapshotPublished'));
+        say({
+          ...legacyFrame(-1, 'CampaignSnapshotPublished'),
+          viewId: 'opening',
+        });
+        await settled();
         expect(status()).toHaveTextContent('Up to date');
         expect(screen.getByTestId('guest-mirror-balance')).toBeVisible();
 
@@ -404,7 +416,17 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
         expect(status()).toHaveTextContent(ENDED);
         await settled();
         expect(mockSockets).toHaveLength(2);
-        say(legacyFrame(1, 'CampaignDayAdvanced'));
+        const again = {
+          ...legacyFrame(-1, 'CampaignSnapshotPublished'),
+          viewId: 'again',
+        };
+        say(again);
+        await settled();
+        // Not installed while the page still held that access had ended; the
+        // server hands a view over again until it is.
+        expect(status()).not.toHaveTextContent('Up to date');
+        say(again);
+        await settled();
         expect(status()).toHaveTextContent('Up to date');
       },
     );
@@ -455,9 +477,11 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
       mount('guest', true, next);
       await settled();
       say({
-        ...legacyFrame(0, 'CampaignSnapshotPublished'),
+        ...legacyFrame(-1, 'CampaignSnapshotPublished'),
         matchId: next,
+        viewId: 'opening',
       });
+      await settled();
       say({ kind: 'MatchResumed', matchId: next, ts: TS });
       expect(status()).toHaveTextContent('Up to date');
       expect(screen.getByTestId('guest-mirror-balance')).toBeVisible();

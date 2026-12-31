@@ -198,6 +198,8 @@ export interface CampaignCoopRouteSurfaceProps {
   readonly guestMirrorSummary?: {
     readonly status:
       | 'connecting'
+      | 'behind'
+      | 'unconfirmed'
       | 'synced'
       | 'missing-token'
       | 'closed'

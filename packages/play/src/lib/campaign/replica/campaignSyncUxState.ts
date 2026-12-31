@@ -9,11 +9,12 @@
  * Strict precedence, because more than one can be true and only the most
  * severe is worth acting on:
  *
- *   access-ended > blocked > resyncing > retrying > paused > catching-up > behind > live
+ *   access-ended > blocked > resyncing > retrying > paused > catching-up > behind > unconfirmed > live
  *
- * Commands are enabled in exactly ONE of them. Anything else is a claim
- * that the local view is authoritative when the code already knows it is
- * not.
+ * Commands are enabled in `live`, and in `unconfirmed`: an older server never
+ * proves what arrived, and withholding there would shut its players out for
+ * good. Anywhere else the code already knows that the local view is not
+ * authoritative.
  */
 
 /** The degraded postures plus the converged one. */
@@ -25,6 +26,7 @@ export type CampaignSyncUxState =
   | 'paused'
   | 'catching-up'
   | 'behind'
+  | 'unconfirmed'
   | 'live';
 
 export interface ICampaignSyncUxInput {
@@ -48,13 +50,17 @@ export interface ICampaignSyncUxInput {
   readonly appliedSequence: number;
   /** False until the join handshake's first delivery frame lands. */
   readonly joinCompleted: boolean;
+  /** The source still owes a view, or handed over one not installed yet. */
+  readonly viewOwed?: boolean;
+  /** The source asks for no receipts, so nothing shows that a view is lost. */
+  readonly unconfirmed?: boolean;
 }
 
 export interface ICampaignSyncUxPosture {
   readonly state: CampaignSyncUxState;
   /**
-   * Whether campaign command affordances may be offered. True in `live`
-   * and nowhere else - see the module note.
+   * Whether campaign command affordances may be offered - see the module
+   * note.
    */
   readonly commandsEnabled: boolean;
   /** One sentence a player can act on, never a status code. */
@@ -72,6 +78,8 @@ const MESSAGES: Readonly<Record<CampaignSyncUxState, string>> = {
   paused: 'The game master is away. Proposals wait until they are back.',
   'catching-up': 'Loading the shared campaign…',
   behind: 'Catching up on recent campaign activity…',
+  unconfirmed:
+    'Connected to the session. The latest changes may be missing here.',
   live: 'Up to date with the campaign owner.',
 };
 
@@ -88,7 +96,7 @@ export function deriveCampaignSyncUxPosture(
     state,
     // The single place command availability is decided. A caller cannot
     // enable commands by reading a state name it happens to like.
-    commandsEnabled: state === 'live',
+    commandsEnabled: state === 'live' || state === 'unconfirmed',
     message: MESSAGES[state],
   };
 }
@@ -115,17 +123,17 @@ function deriveState(input: ICampaignSyncUxInput): CampaignSyncUxState {
   if (!input.joinCompleted) return 'catching-up';
   // Connected and joined, but the replica has not applied everything it
   // was sent. Acting here proposes against a view known to be short.
-  if (input.appliedSequence < input.deliveredSequence) return 'behind';
+  if (input.viewOwed || input.appliedSequence < input.deliveredSequence)
+    return 'behind';
+  if (input.unconfirmed) return 'unconfirmed';
   return 'live';
 }
 
 /**
  * Bridges the co-op guest mirror's status to a posture.
  *
- * The mirror reports one coarse status and ONE sequence number, so this
- * mapper cannot produce `behind` - that state needs both a delivered and
- * an applied position, which the D6 replica dialler tracks but the guest
- * mirror does not carry today. Rather than synthesise it from a single
+ * `behind` comes from the connection, which knows that a view is owed. The
+ * mirror carries no delivered position to compare its applied one with.
  *
  * `missing-token` is `blocked` rather than a retry posture on purpose:
  * no amount of waiting produces a credential, and telling a player
@@ -136,6 +144,8 @@ function deriveState(input: ICampaignSyncUxInput): CampaignSyncUxState {
 export function campaignSyncPostureFromMirrorStatus(
   status:
     | 'connecting'
+    | 'behind'
+    | 'unconfirmed'
     | 'synced'
     | 'missing-token'
     | 'closed'
@@ -143,14 +153,15 @@ export function campaignSyncPostureFromMirrorStatus(
     | 'paused'
     | 'access-ended',
 ): ICampaignSyncUxPosture {
+  const joined =
+    status === 'synced' || status === 'behind' || status === 'unconfirmed';
   return deriveCampaignSyncUxPosture({
     accessEnded: status === 'access-ended',
-    connection:
-      status === 'synced'
-        ? 'connected'
-        : status === 'reconnecting'
-          ? 'disconnected'
-          : 'connecting',
+    connection: joined
+      ? 'connected'
+      : status === 'reconnecting'
+        ? 'disconnected'
+        : 'connecting',
     gmAway: status === 'paused',
     refusedReason:
       status === 'missing-token'
@@ -161,6 +172,8 @@ export function campaignSyncPostureFromMirrorStatus(
     awaitingRebaseline: false,
     deliveredSequence: 0,
     appliedSequence: 0,
-    joinCompleted: status === 'synced',
+    joinCompleted: joined,
+    viewOwed: status === 'behind',
+    unconfirmed: status === 'unconfirmed',
   });
 }

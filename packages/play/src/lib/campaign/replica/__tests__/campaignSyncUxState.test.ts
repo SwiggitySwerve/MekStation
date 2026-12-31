@@ -83,6 +83,17 @@ describe('campaign sync posture', () => {
 });
 
 describe('mirror status bridge', () => {
+  it('withholds proposals while a view is owed, and never from an older server', () => {
+    expect(campaignSyncPostureFromMirrorStatus('behind')).toMatchObject({
+      state: 'behind',
+      commandsEnabled: false,
+    });
+    expect(campaignSyncPostureFromMirrorStatus('unconfirmed')).toMatchObject({
+      state: 'unconfirmed',
+      commandsEnabled: true,
+    });
+  });
+
   it('treats a missing credential as blocked, not as retrying', () => {
     expect(campaignSyncPostureFromMirrorStatus('closed')).toEqual(
       campaignSyncPostureFromMirrorStatus('missing-token'),

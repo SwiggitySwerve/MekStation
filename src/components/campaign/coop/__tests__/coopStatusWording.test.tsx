@@ -204,6 +204,18 @@ describe('the guest’s shared status', () => {
     );
   });
 
+  it('tells the guest of an older server that changes may be missing, and what to propose', () => {
+    const panel = showGuest('unconfirmed');
+    const line = within(panel).getByRole('status');
+    expect(line).toHaveTextContent(
+      /^Connected to the session\. The latest changes may be missing here\.$/,
+    );
+    expect(line).toHaveClass('border');
+    expect(panel.innerHTML).not.toMatch(/emerald/);
+    expect(panel).toHaveTextContent(/You can propose/);
+    expect(panel).not.toHaveTextContent(/up to date|\bsaved\b/i);
+  });
+
   it('puts the status and who saves above the figures and what to propose', () => {
     const panel = showGuest('synced');
     const order = [
@@ -226,6 +238,7 @@ describe('the guest’s shared status', () => {
     ['paused', 'paused'],
     ['missing-token', 'blocked'],
     ['closed', 'blocked'],
+    ['behind', 'behind'],
   ] as const)(
     'does not call a %s view up to date or open to proposals, and still says who saves',
     (status, state) => {

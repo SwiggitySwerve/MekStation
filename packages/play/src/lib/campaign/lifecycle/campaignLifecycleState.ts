@@ -349,7 +349,9 @@ function lifecycleFromSyncState(state: CampaignSyncUxState): LifecycleState {
       return 'reconnecting';
     case 'paused':
       return 'paused';
+    // Not `live`: that claims to know that nothing is missing.
     case 'behind':
+    case 'unconfirmed':
       return 'behind';
     case 'live':
       return 'live';
@@ -381,7 +383,9 @@ export function toCampaignLifecyclePosture(
     commandsEnabled: sync.commandsEnabled && facts.refusal === null,
     message:
       facts.refusal === null
-        ? GUEST_MESSAGES[lifecycleState]
+        ? sync.state === 'unconfirmed'
+          ? sync.message
+          : GUEST_MESSAGES[lifecycleState]
         : REFUSAL_MESSAGES[facts.refusal.code],
     recovery: facts.refusal === null ? null : resolveRecovery(facts.refusal),
   };

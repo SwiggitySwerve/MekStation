@@ -185,6 +185,100 @@ describe('campaign transport reconnect', () => {
     expect(h.transport.lastSeq()).toBe(7);
   });
 
+  describe('what the connection says about the guest’s campaign', () => {
+    const refresh = (viewId: string) => ({
+      kind: 'CampaignForcesChanged',
+      matchId: 'm1',
+      ts,
+      viewId,
+    });
+    const setup = (apply = jest.fn().mockResolvedValue(true)) => {
+      const h = harness();
+      h.transport.installGuestViewApplier?.(apply);
+      const told: string[] = [];
+      h.transport.onGuestDelivery?.((delivery) => told.push(delivery));
+      h.open();
+      const say = async (message: unknown) => {
+        h.inject(message);
+        await jest.advanceTimersByTimeAsync(0);
+        return h.transport.guestDelivery?.();
+      };
+      const reopen = () => {
+        h.drop();
+        jest.advanceTimersByTime(RECONNECT_MAX_MS);
+        h.open();
+        return h.transport.guestDelivery?.();
+      };
+      return { ...h, apply, told, say, reopen };
+    };
+    const heartbeat = { kind: 'Heartbeat', matchId: 'm1', ts };
+    const back = { kind: 'MatchResumed', matchId: 'm1', ts };
+
+    it('is current once the opening baseline is installed, and after a rejoin only with the refresh behind what it missed', async () => {
+      const h = setup();
+      expect(await h.say({ ...snapshot(4), viewId: 'a' })).toBe('current');
+      expect(h.reopen()).toBe('waiting');
+      expect(await h.say({ ...snapshot(80), viewId: 'b' })).toBe('waiting');
+      expect(await h.say({ ...dayEvent(81), viewId: 'c' })).toBe('waiting');
+      expect(await h.say(refresh('d'))).toBe('current');
+      expect(h.told).toEqual(['waiting', 'current', 'waiting', 'current']);
+    });
+
+    it('waits from the arrival of a view until its installation, however often that fails', async () => {
+      const h = setup();
+      await h.say({ ...snapshot(4), viewId: 'a' });
+      h.apply.mockResolvedValue(false);
+      const next = { ...dayEvent(5), viewId: 'b' };
+      expect(await h.say(next)).toBe('waiting');
+      expect(await h.say(next)).toBe('waiting');
+      // A sign of life of the server, or of its game master, installs nothing.
+      expect(await h.say(heartbeat)).toBe('waiting');
+      expect(await h.say(back)).toBe('waiting');
+      h.apply.mockResolvedValue(true);
+      expect(await h.say(next)).toBe('current');
+    });
+
+    it('is not connected to the session by the beats of a server that refused the join', async () => {
+      const h = setup();
+      await h.say({
+        kind: 'Error',
+        code: 'UNKNOWN_MATCH',
+        reason: 'unknown-room-code',
+        matchId: 'm1',
+        ts,
+      });
+      expect(await h.say(heartbeat)).toBe('waiting');
+    });
+
+    it('is not told of a view that a replaced connection installs late', async () => {
+      const held = Promise.withResolvers<boolean>();
+      const h = setup();
+      await h.say({ ...snapshot(4), viewId: 'a' });
+      h.apply.mockReturnValue(held.promise);
+      await h.say(refresh('late'));
+      expect(h.reopen()).toBe('waiting');
+      held.resolve(true);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(h.transport.guestDelivery?.()).toBe('waiting');
+    });
+
+    it.each([
+      ['says that its game master is there', back],
+      ['only beats', heartbeat],
+      ['sends an event', dayEvent(5)],
+    ])(
+      'never waits for a receipt of an older server that %s',
+      async (_name, sign) => {
+        const h = setup();
+        expect(h.transport.guestDelivery?.()).toBe('waiting');
+        expect(await h.say(snapshot(4))).toBe('unconfirmed');
+        expect(h.reopen()).toBe('waiting');
+        expect(await h.say(sign)).toBe('unconfirmed');
+        expect(h.apply).not.toHaveBeenCalled();
+      },
+    );
+  });
+
   it('never advances the cursor from a repeated receipt identifier', async () => {
     const h = harness();
     const install = jest.fn().mockResolvedValue(true);

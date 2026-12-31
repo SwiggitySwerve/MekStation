@@ -37,7 +37,6 @@ function renderGuest(
         },
         hasToken: true,
         accessEnded: false,
-        awaitingCampaign: false,
         ...facts,
       })}
     />,

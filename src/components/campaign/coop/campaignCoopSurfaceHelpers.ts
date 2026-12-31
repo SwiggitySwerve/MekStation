@@ -4,6 +4,7 @@
  * creator binding. None of them imports the surface.
  */
 
+import type { GuestDelivery } from '@/lib/campaign/coop/campaignGuestViewReceiver';
 import type { ICampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
 import type { GmConnectionGap } from '@/lib/campaign/lifecycle/campaignLifecycleState';
 import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbiter';
@@ -125,6 +126,12 @@ export function removePendingProposal(
   return current.filter((entry) => entry.proposal.proposalId !== proposalId);
 }
 
+const DELIVERED = {
+  waiting: 'behind',
+  unconfirmed: 'unconfirmed',
+  current: 'synced',
+} as const satisfies Record<GuestDelivery, string>;
+
 /** What the guest panel shows about its mirror. */
 export function guestMirrorSummaryOf(input: {
   /** The host removed this player or withdrew their access. */
@@ -132,8 +139,8 @@ export function guestMirrorSummaryOf(input: {
   readonly mirrorCampaign: ICampaignAuthoritativeState | null;
   /** Why this window hears nothing from the server; undefined if it does. */
   readonly connectionGap?: GmConnectionGap;
-  /** This connection has not sent the campaign; the mirror is an older one. */
-  readonly awaitingCampaign: boolean;
+  /** Whether what the connection was sent is installed; none, undefined. */
+  readonly delivery?: GuestDelivery;
   /** The server said the game master is not connected. */
   readonly gmAway: boolean;
   readonly hasToken: boolean;
@@ -149,9 +156,9 @@ export function guestMirrorSummaryOf(input: {
           ? connectionGap
           : input.gmAway
             ? 'paused'
-            : mirrorCampaign && !input.awaitingCampaign
-              ? 'synced'
-              : hasToken || mirrorCampaign
+            : mirrorCampaign
+              ? DELIVERED[input.delivery ?? 'current']
+              : hasToken
                 ? 'connecting'
                 : 'missing-token',
     balance: mirrorCampaign?.balance,

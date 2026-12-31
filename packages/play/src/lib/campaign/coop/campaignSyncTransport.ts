@@ -41,6 +41,7 @@ import { trackCampaignGmAway } from './campaignGmAway';
 import {
   CampaignGuestViewReceiver,
   type ApplyGuestView,
+  type GuestDelivery,
 } from './campaignGuestViewReceiver';
 import { markCoopSessionEnded, setCoopAccessEnded } from './coopSessionEnded';
 
@@ -71,6 +72,10 @@ export interface ICampaignSyncTransport {
   installGuestViewApplier?(handler: ApplyGuestView): void;
   /** A page may bind after its opening view arrived during join. */
   hasGuestView?(): boolean;
+  /** Whether what this connection was sent is installed. */
+  guestDelivery?(): GuestDelivery;
+  /** Tells `handler` the present answer and every change. */
+  onGuestDelivery?(handler: (delivery: GuestDelivery) => void): () => void;
   /**
    * A rejoin names what `held` says the page has installed, not the last frame
    * heard. Below 0 it names nothing, and is sent a full baseline.
@@ -207,6 +212,16 @@ export function connectCampaignSyncTransport(
   // Set between a drop and the first frame the server answers a rejoin with.
   let rejoining = false;
   let refusedForGood = false;
+  const guestDelivery = (): GuestDelivery =>
+    receiver?.delivery() ?? 'unconfirmed';
+  const deliveryListeners = new Set<(delivery: GuestDelivery) => void>();
+  let toldDelivery: GuestDelivery | undefined;
+  const tellDelivery = (): void => {
+    const next = guestDelivery();
+    if (next === toldDelivery) return;
+    toldDelivery = next;
+    [...deliveryListeners].forEach((listener) => listener(next));
+  };
   const reconnectListeners = new Set<(reconnecting: boolean) => void>();
   const setReconnecting = (next: boolean): void => {
     if (reconnecting === next) return;
@@ -335,6 +350,14 @@ export function connectCampaignSyncTransport(
       });
     },
     hasGuestView: () => receiver?.hasView() ?? false,
+    guestDelivery,
+    onGuestDelivery: (handler) => {
+      deliveryListeners.add(handler);
+      handler(guestDelivery());
+      return () => {
+        deliveryListeners.delete(handler);
+      };
+    },
     installGuestViewApplier: (handler) => {
       // The seat owns this handler across route changes and socket replacements.
       // Another page can ask it to retry an outstanding view of the same seat.
@@ -416,10 +439,12 @@ export function connectCampaignSyncTransport(
                   playerId: options.playerId,
                   ts: nowIso(),
                 });
+              tellDelivery();
             },
           )
         : undefined;
     receiver = guestViews;
+    tellDelivery();
     // What the end of this socket does: it closed, went silent or, `unsent`,
     // never opened, so that everything still waits to be sent on the next one.
     const lost = (unsent = false): void => {
@@ -459,6 +484,7 @@ export function connectCampaignSyncTransport(
       setReconnecting(false);
       startHeartbeat();
       const resume = installed?.() ?? resumeAfter;
+      guestViews?.joined(resume >= 0);
       sendEnvelope({
         kind: 'CampaignJoin',
         matchId: options.matchId,
@@ -528,13 +554,17 @@ export function connectCampaignSyncTransport(
         if (
           message.matchId !== options.matchId ||
           (message.kind !== 'CampaignForcesChanged' &&
-            event?.campaignId !== campaignId) ||
-          !guestViews?.receive(message)
+            event?.campaignId !== campaignId)
         )
           return;
+        const first = guestViews?.receive(message);
+        tellDelivery();
+        if (!first) return;
       } else {
         // Older servers do not wait for application receipts.
         advanceResume(message);
+        guestViews?.heard(message);
+        tellDelivery();
       }
       if (event) {
         if (!('viewId' in message && message.viewId))
