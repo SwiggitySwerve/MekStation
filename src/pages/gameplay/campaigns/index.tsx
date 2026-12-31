@@ -62,8 +62,9 @@ interface CampaignCardProps {
   campaign: CampaignListEntry;
   listed: boolean;
   checking: boolean;
+  nextStep: boolean;
   onClick: () => void;
-  onAdoptSettled: () => void;
+  onAdoptSettled: (refused: boolean) => void;
 }
 
 const campaignPath = ({ id, solo }: CampaignListEntry): string =>
@@ -73,6 +74,7 @@ function CampaignCard({
   campaign,
   listed,
   checking,
+  nextStep,
   onClick,
   onAdoptSettled,
 }: CampaignCardProps): React.ReactElement {
@@ -91,7 +93,7 @@ function CampaignCard({
     <Card
       variant="interactive"
       // The arrow stays on the title's line, whatever stands below it.
-      className="flex h-full flex-col [&>svg]:top-7"
+      className="[&>svg]:top-7"
       onClick={onClick}
       data-testid={`campaign-card-${campaign.id}`}
     >
@@ -116,24 +118,38 @@ function CampaignCard({
         {campaign.solo && <Badge variant="amber">Solo Campaign Battles</Badge>}
       </div>
 
-      <div className="text-text-theme-secondary flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        <CampaignFact icon="calendar" word="Date">
+      {/* A fact has its own column on every card. One that is not known leaves
+          its place empty. */}
+      <div className="text-text-theme-secondary grid grid-cols-2 gap-x-4 gap-y-1 text-sm md:grid-cols-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_minmax(0,3fr)_repeat(3,minmax(0,2fr))]">
+        <CampaignFact icon="calendar" word="Date" className="col-start-1">
           {formatCampaignDate(campaign.currentDate)}
         </CampaignFact>
-        <span>Faction: {factionName(campaign.factionId)}</span>
+        <span className="col-start-2">
+          Faction: {factionName(campaign.factionId)}
+        </span>
         {typeof campaign.balance === 'number' && (
-          <CampaignFact icon="c-bills" word="Balance">
+          <CampaignFact
+            icon="c-bills"
+            word="Balance"
+            className="col-start-1 md:col-start-3"
+          >
             {formatCBills(campaign.balance)}
           </CampaignFact>
         )}
         {personnelCount !== undefined && (
-          <span>{personnelCount} Personnel</span>
+          <span className="col-start-2 md:col-start-1 xl:col-start-4">
+            {personnelCount} Personnel
+          </span>
         )}
         {campaign.forcesCount !== undefined && (
-          <span>{plural(campaign.forcesCount, 'Force')}</span>
+          <span className="col-start-1 md:col-start-2 xl:col-start-5">
+            {plural(campaign.forcesCount, 'Force')}
+          </span>
         )}
         {campaign.missionsCount !== undefined && (
-          <span>{plural(campaign.missionsCount, 'Mission')}</span>
+          <span className="col-start-2 md:col-start-3 xl:col-start-6">
+            {plural(campaign.missionsCount, 'Mission')}
+          </span>
         )}
       </div>
       <CampaignAdoptionNotice
@@ -141,6 +157,7 @@ function CampaignCard({
         offered={!!campaign.legacyUnadopted}
         listed={listed}
         checking={checking}
+        primary={nextStep}
         onSettled={onAdoptSettled}
       />
     </Card>
@@ -255,6 +272,10 @@ export default function CampaignsListPage(): React.ReactElement {
     number
   > | null>(null);
   const [listAnswer, setListAnswer] = useState(refreshOrder);
+  const [lastSave, setLastSave] = useState<{
+    readonly id: string;
+    readonly refused: boolean;
+  } | null>(null);
   const selection = useRef(0);
   const saved = useCampaignPersistenceStore((s) =>
     s.dirty ? null : s.lastPersistedCampaign,
@@ -377,7 +398,7 @@ export default function CampaignsListPage(): React.ReactElement {
         backLabel="Back to Gameplay"
       >
         <div className="grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6">
-          <LoadingCards />
+          <LoadingCards className="" />
         </div>
       </PageLayout>
     );
@@ -387,9 +408,21 @@ export default function CampaignsListPage(): React.ReactElement {
   const hasCards = campaigns.length > 0;
   const needsAttention = campaignListError || campaignListOmissions.length > 0;
   const isEmpty = !hasCards && !needsAttention;
+  // One filled button on the page: Save, or Open on the campaign just saved.
+  // The card pressed last keeps it; else the first that can be saved has it.
+  const nextStep = campaignListError
+    ? undefined
+    : (campaigns.find(
+        ({ id, legacyUnadopted }) =>
+          id === lastSave?.id && (legacyUnadopted || listed.has(id)),
+      ) ?? campaigns.find(({ legacyUnadopted }) => legacyUnadopted));
+  const nextStepId =
+    lastSave?.refused && nextStep?.id === lastSave.id
+      ? undefined
+      : nextStep?.id;
   const newCampaign = (
     <Button
-      variant={needsAttention ? 'secondary' : 'primary'}
+      variant={needsAttention || nextStepId ? 'secondary' : 'primary'}
       onClick={handleCreateCampaign}
       data-testid="create-campaign-btn"
       leftIcon={<AppIcon name="add" size="inline" />}
@@ -453,15 +486,19 @@ export default function CampaignsListPage(): React.ReactElement {
             />
           )}
           {hasCards && (
-            <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-4">
               {campaigns.map((campaign) => (
                 <li key={campaign.id}>
                   <CampaignCard
                     campaign={campaign}
                     listed={listed.has(campaign.id)}
                     checking={listAnswer !== refreshOrder}
+                    nextStep={campaign.id === nextStepId}
                     onClick={() => handleCampaignClick(campaign)}
-                    onAdoptSettled={loadListAgain}
+                    onAdoptSettled={(refused) => {
+                      setLastSave({ id: campaign.id, refused });
+                      loadListAgain();
+                    }}
                   />
                 </li>
               ))}

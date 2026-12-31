@@ -298,6 +298,38 @@ describe('campaigns index legacy adoption offer', () => {
       expect(facts()).toContain('2 Forces');
     });
 
+    it('keep their columns when one of them is not known', async () => {
+      /** The column of a fact on a phone, a tablet and a wide screen. */
+      const column = (text: string) => {
+        const names = screen
+          .getByText(text)
+          .closest('[class*="col-start-"]')!.className;
+        const at = (prefix: string) =>
+          names.match(`(?:^| )${prefix}col-start-(\\d)`)?.[1];
+        const phone = at('');
+        const tablet = at('md:') ?? phone;
+        return [phone, tablet, at('xl:') ?? tablet].join('');
+      };
+      mockCampaignStoreState.campaign = browserCampaign();
+      const known = render(<CampaignsListPage />);
+      await screen.findByText('0 Missions');
+      const texts = ['0 Personnel', '1 Force', '0 Missions'];
+      const columns = texts.map(column);
+      expect([
+        ...['6/1/3025', 'Faction: Mercenary', '5,000,000 C-bills'].map(column),
+        ...columns,
+      ]).toEqual(['111', '222', '133', '214', '125', '236']);
+      known.unmount();
+      mockCampaignStoreState.campaign = {
+        ...browserCampaign(),
+        coopSession: { mode: 'guest' },
+      };
+      render(<CampaignsListPage />);
+      await screen.findByText('0 Missions');
+      expect(facts()).not.toMatch(/C-bills|Unknown|—/);
+      expect(texts.map(column)).toEqual(columns);
+    });
+
     it("do not name a balance for a guest's copy", async () => {
       mockCampaignStoreState.campaign = {
         ...browserCampaign(),
@@ -308,6 +340,116 @@ describe('campaigns index legacy adoption offer', () => {
       });
       expect(facts()).toContain('1 Force');
       expect(facts()).not.toContain('C-bills');
+    });
+  });
+
+  describe('the one filled button', () => {
+    const filled = () =>
+      [...document.querySelectorAll('button.bg-accent')].map(
+        (button) =>
+          `${button.closest('[data-testid^="campaign-card-"]')?.querySelector('h2')?.textContent ?? 'Page'}: ${button.textContent}`,
+      );
+    /** The server's list from now on: these campaigns by name. */
+    const serve = (names: Record<string, string>, ok = true) => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok,
+        json: async () =>
+          Object.entries(names).map(([id, name]) => ({
+            id,
+            name,
+            factionId: 'mercenary',
+            currentDate: '3025-06-01T00:00:00.000Z',
+          })),
+        headers: new Headers(),
+      });
+    };
+    const putAside = (id: string, name: string) =>
+      localStorage.setItem(
+        `unsaved-campaign-${id}`,
+        JSON.stringify({
+          window: 'one',
+          campaign: JSON.stringify({
+            state: {
+              campaign: { ...browserCampaign(), id, name, forces: [] },
+            },
+          }),
+          roster: null,
+        }),
+      );
+    const show = async () => {
+      await act(async () => {
+        render(<CampaignsListPage />);
+      });
+    };
+    const press = async (id: string) => {
+      fireEvent.click(screen.getByTestId(`campaign-adopt-${id}`));
+      await act(async () => undefined);
+    };
+    beforeEach(() => {
+      mockCampaignStoreState.campaign = browserCampaign();
+      mockCampaignStoreState.rehydratedCampaignId = LEGACY_ID;
+    });
+    afterEach(() => {
+      localStorage.clear();
+      mockLoadCampaign.mockImplementation(async () => true);
+    });
+
+    it('is New Campaign while there is nothing to save', async () => {
+      mockCampaignStoreState.campaign = null;
+      serve({ other: 'Other Company' });
+      await show();
+      expect(filled()).toEqual(['Page: New Campaign']);
+    });
+
+    it('is the save, then Open in its place', async () => {
+      await show();
+      expect(filled()).toEqual(['Grey Death Legion: Save to Server']);
+      // Both take the whole line on a phone and the same width beside text.
+      const place = ['min-w-32', 'max-md:w-full'];
+      expect(screen.getByTestId(`campaign-adopt-${LEGACY_ID}`)).toHaveClass(
+        ...place,
+      );
+      serve({ [LEGACY_ID]: 'Grey Death Legion' });
+      await press(LEGACY_ID);
+      expect(filled()).toEqual(['Grey Death Legion: Open']);
+      expect(screen.getByRole('button', { name: 'Open' })).toHaveClass(
+        ...place,
+      );
+      expect(screen.getByTestId('create-campaign-btn')).toBeEnabled();
+    });
+
+    it('is on one card only, and stays with the campaign just saved', async () => {
+      putAside('z-later', 'Later Company');
+      await show();
+      expect(filled()).toEqual(['Grey Death Legion: Save to Server']);
+      expect(screen.getByTestId('campaign-adopt-z-later')).toBeEnabled();
+      serve({ 'z-later': 'Later Company' });
+      await press('z-later');
+      expect(filled()).toEqual(['Later Company: Open']);
+      expect(screen.getByTestId(`campaign-adopt-${LEGACY_ID}`)).toBeEnabled();
+    });
+
+    it('is New Campaign again once the server refused the save for good', async () => {
+      await show();
+      mockSaveFailure.saveRefusal = {
+        code: 'CAMPAIGN_LIFECYCLE_RULES_UNREADABLE',
+        message: 'Update MekStation to continue.',
+      };
+      mockAdoptLegacyCampaign.mockResolvedValueOnce(false);
+      await press(LEGACY_ID);
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Update MekStation to continue.',
+      );
+      expect(filled()).toEqual(['Page: New Campaign']);
+    });
+
+    it('is Try Again while the list could not be read', async () => {
+      putAside('z-later', 'Later Company');
+      await show();
+      serve({}, false);
+      await press(LEGACY_ID);
+      expect(screen.getByTestId('campaign-adopt-z-later')).toBeEnabled();
+      expect(filled()).toEqual(['Page: Try Again']);
     });
   });
 

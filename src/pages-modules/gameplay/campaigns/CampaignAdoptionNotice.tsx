@@ -20,6 +20,12 @@ interface IAdoptionProblem {
 
 /** Under the facts, as wide as the card: its arrow is on the title's line. */
 const NOTICE_PLACE = 'mt-3 -mr-4';
+/** With a title the icon stands on its line. */
+const TITLED_PLACE = `${NOTICE_PLACE} [&>svg]:mt-0.5 [&>svg]:self-start`;
+/** Open takes the place of Save: a line of its own on a phone, else beside the text. */
+const BUTTON_PLACE = 'min-w-32 max-md:w-full';
+const ENDED_TITLE = 'Co-op Session Ended';
+const ENDED_FACT = 'Your campaign is now single-player.';
 
 /** Keep the result beside the campaign, even if the refreshed list reorders it. */
 export function CampaignAdoptionNotice({
@@ -27,19 +33,25 @@ export function CampaignAdoptionNotice({
   offered,
   listed,
   checking,
+  primary = true,
   onSettled,
 }: {
   readonly id: string;
   readonly offered: boolean;
   readonly listed: boolean;
   readonly checking: boolean;
-  readonly onSettled: () => void;
+  /** Whether its button is the page's next step. */
+  readonly primary?: boolean;
+  /** `refused`: pressing Save again cannot help. */
+  readonly onSettled: (refused: boolean) => void;
 }): React.ReactElement | null {
   const store = useCampaignStore();
   const [adopting, setAdopting] = useState(false);
   const [attempted, setAttempted] = useState(false);
   // The server took this copy, not just some copy of the same campaign.
   const [saved, setSaved] = useState(false);
+  // This card left an ended room, so the campaign is single-player since.
+  const [ended, setEnded] = useState(false);
   const [problem, setProblem] = useState<IAdoptionProblem | null>(null);
   const busy = adopting || (attempted && checking);
 
@@ -57,25 +69,37 @@ export function CampaignAdoptionNotice({
       current.setCachedCampaignKey(null);
   }, [id, offered, store]);
 
+  const variant = primary ? 'primary' : 'secondary';
+
   if (!offered) {
-    return attempted && listed ? (
+    if (!attempted || !listed) return null;
+    const alone = saved && ended;
+    return (
       <Notice
         tone="success"
-        className={NOTICE_PLACE}
+        title={alone ? 'Saved to the Server' : undefined}
+        className={alone ? TITLED_PLACE : NOTICE_PLACE}
         action={
           // The press goes on to the card, which opens the campaign.
-          <Button className="relative z-10">Open</Button>
+          <Button variant={variant} className={`relative z-10 ${BUTTON_PLACE}`}>
+            Open
+          </Button>
         }
       >
-        {saved ? 'Saved to the server.' : 'This campaign is on the server.'}
+        {alone
+          ? `${ENDED_FACT} Open it to play alone.`
+          : saved
+            ? 'Saved to the server.'
+            : 'This campaign is on the server.'}
       </Notice>
-    ) : null;
+    );
   }
 
   async function adopt(): Promise<void> {
     setProblem(null);
     setSaved(false);
     setAdopting(true);
+    let refused = false;
     const saves = useCampaignPersistenceStore.getState();
     const isHere = () => store.getState().campaign?.id === id;
     try {
@@ -107,19 +131,20 @@ export function CampaignAdoptionNotice({
         // The refusal marked the copy as unadopted, so leaving does not save it.
         await leaveEndedCoopSession(matchId);
         if (!isOpen()) return;
+        setEnded(true);
         setProblem({
           tone: 'warning',
-          title: 'Co-op Session Ended',
-          message:
-            'Your campaign is now single-player. It’s still only in this browser.',
+          title: ENDED_TITLE,
+          message: `${ENDED_FACT} It’s still only in this browser.`,
         });
         return;
       }
       if (saveRefusal) {
+        refused = isLifecycleRefusalCode(saveRefusal.code);
         setProblem({
           tone: 'error',
           message: saveRefusal.message,
-          blocked: isLifecycleRefusalCode(saveRefusal.code),
+          blocked: refused,
         });
       } else {
         const why =
@@ -132,26 +157,31 @@ export function CampaignAdoptionNotice({
     } finally {
       // A lost reply can still mean the campaign is now on the server.
       setAttempted(true);
-      onSettled();
+      onSettled(refused);
       setAdopting(false);
     }
   }
 
+  // The title stays through the next save, so the button does not move.
+  const title = busy ? (ended ? ENDED_TITLE : undefined) : problem?.title;
+  const waiting = adopting
+    ? 'Saving… Waiting for the server.'
+    : 'Checking the server for this campaign…';
   return (
     <Notice
       tone={busy ? 'info' : (problem?.tone ?? 'info')}
-      title={busy ? undefined : problem?.title}
-      className={NOTICE_PLACE}
+      title={title}
+      className={title ? TITLED_PLACE : NOTICE_PLACE}
       data-testid={`campaign-legacy-${id}`}
       action={
         // Keep a second press off the card even while the button is disabled.
         <span
-          className="relative z-10"
+          className="relative z-10 max-md:w-full"
           onClick={(event) => event.stopPropagation()}
         >
           <Button
-            variant="primary"
-            className="min-w-32"
+            variant={variant}
+            className={BUTTON_PLACE}
             data-testid={`campaign-adopt-${id}`}
             isLoading={busy}
             disabled={problem?.blocked}
@@ -164,9 +194,9 @@ export function CampaignAdoptionNotice({
       }
     >
       {busy
-        ? adopting
-          ? 'Saving… Waiting for the server.'
-          : 'Checking the server for this campaign…'
+        ? ended
+          ? `${ENDED_FACT} ${waiting}`
+          : waiting
         : (problem?.message ?? 'Only in this browser.')}
     </Notice>
   );

@@ -583,15 +583,16 @@ describe('a save that names a room which has ended', () => {
       expect(before.rehydratedCampaignId).toBe(campaignId);
       expect(session()?.matchId).toBe(matchId);
 
-      render(
+      const notice = (onServer: boolean) => (
         <CampaignAdoptionNotice
           id={campaignId}
-          offered
-          listed={false}
+          offered={!onServer}
+          listed={onServer}
           checking={false}
           onSettled={() => undefined}
-        />,
+        />
       );
+      const { rerender } = render(notice(false));
       const button = () => screen.getByTestId(`campaign-adopt-${campaignId}`);
       fireEvent.click(button());
       expect(await screen.findByText('Co-op Session Ended')).toBeVisible();
@@ -617,6 +618,11 @@ describe('a save that names a room which has ended', () => {
       await waitFor(() => expect(page().legacyUnadopted).toBe(false));
       expect(stored().body.coopSession).toBeUndefined();
       expect(stored().body.pendingBattleOutcomes).toHaveLength(1);
+      await waitFor(() => expect(button()).toBeEnabled());
+      rerender(notice(true));
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Saved to the ServerYour campaign is now single-player. Open it to play alone.',
+      );
     });
 
     describe('when something changes before the refusal arrives', () => {
