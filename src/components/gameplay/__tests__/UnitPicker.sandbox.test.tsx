@@ -230,7 +230,9 @@ it('opens the folded list for Replace and says whose place is taken', async () =
 
 it('replaces a unit of a full side', async () => {
   const { onReplace } = swap([atlas, { ...atlas, unitId: 'second' }]);
-  expect(screen.getByTestId('player-roster-full-msg')).toBeInTheDocument();
+  expect(screen.getByTestId('player-roster-full-msg')).toHaveTextContent(
+    'All 2 places are taken. Replace or remove a unit.',
+  );
   fireEvent.click(
     screen.getAllByRole('button', { name: 'Replace Atlas AS7-D' })[0]!,
   );

@@ -135,7 +135,9 @@ export function CatalogPicker({
 }): React.ReactElement {
   const { family, side, title, sandbox } = controls;
   if (isFull) {
-    return <RosterFullMessage side={side} maxUnits={maxUnits} />;
+    return (
+      <RosterFullMessage side={side} maxUnits={maxUnits} sandbox={sandbox} />
+    );
   }
 
   return (
@@ -438,16 +440,21 @@ function CatalogUnitRow({
 function RosterFullMessage({
   side,
   maxUnits,
+  sandbox,
 }: {
   readonly side: 'player' | 'opponent';
   readonly maxUnits: number;
+  readonly sandbox?: boolean;
 }): React.ReactElement {
   return (
     <p
       className="text-text-theme-muted mt-2 text-xs"
       data-testid={`${side}-roster-full-msg`}
     >
-      Roster full ({maxUnits} of {maxUnits}). Remove a unit to swap.
+      {/* Only the sandbox can replace a unit in its place. */}
+      {sandbox
+        ? `All ${maxUnits} places are taken. Replace or remove a unit.`
+        : `Roster full (${maxUnits} of ${maxUnits}). Remove a unit to swap.`}
     </p>
   );
 }
