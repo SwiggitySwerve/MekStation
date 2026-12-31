@@ -46,6 +46,8 @@ jest.mock('@/services/units/CanonicalUnitService', () => ({
       const data = [
         require('../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json'),
         require('../../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json'),
+        require('../../../../../public/data/units/battlemechs/2-star-league/standard/Hunchback HBK-4G.json'),
+        require('../../../../../public/data/units/battlemechs/3-succession-wars/standard/Centurion CN9-A.json'),
       ].find((unit) => unit.id === id);
       return data ? { ...data, variant: data.model } : null;
     },
@@ -351,4 +353,47 @@ it('makes no battle of a setup with an empty side', async () => {
   await expect(createSandboxBattle({ ...setup, opponent: [] })).rejects.toThrow(
     'Choose at least one unit for each side.',
   );
+});
+
+/** The hexes of the battle's units that hold water or woods. */
+const wetOrWooded = (battle: InteractiveSession) => {
+  const { events, currentState } = battle.getSession();
+  const ground = opening(events).hexTerrain ?? [];
+  return Object.values(currentState.units).filter(({ position }) =>
+    ground
+      .find(
+        ({ coordinate }) =>
+          coordinate.q === position.q && coordinate.r === position.r,
+      )
+      ?.features.some(({ type }) => /water|woods/.test(type)),
+  );
+};
+
+it('starts the first pair on dry, open ground of the first generated map', async () => {
+  const battle = await createSandboxBattle({
+    ...setup,
+    player: [pick('hunchback-hbk-4g', 'Hunchback HBK-4G')],
+    opponent: [pick('centurion-cn9-a', 'Centurion CN9-A')],
+    map: {
+      kind: 'generated',
+      recipe: {
+        site: trialSite('valley', 'river', { woods: 'usual', hills: 'usual' }),
+        seed: 1,
+        radius: 8,
+        generatorVersion: GENERATOR_VERSION,
+      },
+    },
+  });
+  expect(wetOrWooded(battle)).toEqual([]);
+});
+
+it('leaves units in the woods of a preset map', async () => {
+  const battle = await createSandboxBattle({
+    ...setup,
+    player: [atlas, locust, atlas, locust],
+    opponent: [atlas, locust, atlas, locust],
+  });
+  expect(wetOrWooded(battle).length).toBeGreaterThan(0);
+  for (const unit of opening(battle.getSession().events).units)
+    expect(unit).not.toHaveProperty('startHex');
 });

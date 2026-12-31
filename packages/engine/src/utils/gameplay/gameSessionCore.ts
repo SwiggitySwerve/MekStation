@@ -104,6 +104,8 @@ export interface ICreateGameSessionOptions {
   readonly minefields?: IGameCreatedPayload['minefields'];
   readonly objectives?: IGameCreatedPayload['objectives'];
   readonly mission?: IGameCreatedPayload['mission'];
+  /** Start units on dry, open ground (`startHexes.ts`). Not recorded. */
+  readonly preferOpenStarts?: boolean;
 }
 
 export function createGameSession(
@@ -133,6 +135,7 @@ export function createGameSession(
       minefields: options.minefields,
       objectives: options.objectives,
       mission: options.mission,
+      preferOpenStarts: options.preferOpenStarts,
     }),
     options.quickMeta?.bvTotal,
   );
