@@ -34,6 +34,7 @@ import {
   decideMissionForce,
   missionForcesOf,
 } from '@/lib/campaign/coop/missionForces';
+import { SourceCommandPrefix } from '@/lib/events/journal/SourceCommandIds';
 import {
   CampaignIntentIdentityConflictError,
   INTENT_IDENTITY_CONFLICT,
@@ -320,7 +321,7 @@ export async function announceMissionLaunchedLocked(
       },
     ],
     {
-      commandId: `campaign-mission-launched:${host.campaignId}:${meta.matchId}`,
+      commandId: `${SourceCommandPrefix.Launch}${host.campaignId}:${meta.matchId}`,
       intentFingerprint: receipt.requestFingerprint,
     },
   );

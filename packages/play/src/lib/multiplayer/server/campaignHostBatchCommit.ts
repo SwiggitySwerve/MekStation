@@ -35,6 +35,7 @@ import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import { CampaignProjectionDivergenceError } from '@/lib/campaign/sync/ICampaignEventStore';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
+import { SourceCommandPrefix } from '@/lib/events/journal/SourceCommandIds';
 import { CampaignIntentIdentityConflictError } from '@/lib/multiplayer/server/campaignIntentIdentity';
 import { campaignStaleHeadRefusal } from '@/types/campaign/CampaignSync';
 
@@ -157,7 +158,8 @@ export async function commitCampaignEventBatch(
   // an intent id; it never dedupes by design because no retry identity was
   // offered.
   const commandId =
-    identity?.commandId ?? `campaign-cmd:${host.campaignId}:${base}`;
+    identity?.commandId ??
+    `${SourceCommandPrefix.HostBatch}${host.campaignId}:${base}`;
   const append = appendCommandBatch(host.campaignId, {
     commandId,
     intentFingerprint: identity?.intentFingerprint,

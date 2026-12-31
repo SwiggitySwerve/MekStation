@@ -14,6 +14,7 @@ import {
   type ICampaignEventStore,
   type ICampaignOutcomeVersionConflict,
 } from '@/lib/campaign/sync/ICampaignEventStore';
+import { SourceCommandPrefix } from '@/lib/events/journal/SourceCommandIds';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
@@ -43,7 +44,7 @@ export async function commitCampaignOutcomeConsequences(
   }
 
   const outcomeVersion = consequences.outcomeVersion ?? 1;
-  const commandId = `campaign-outcome:${host.campaignId}:${consequences.matchId}:${outcomeVersion}`;
+  const commandId = `${SourceCommandPrefix.Outcome}${host.campaignId}:${consequences.matchId}:${outcomeVersion}`;
   // A redelivery is answered from the log: its debit is already in the
   // balance, so judging it again could refuse it as unaffordable.
   const accepted = await host.eventStore.getCommandReceipt?.(
