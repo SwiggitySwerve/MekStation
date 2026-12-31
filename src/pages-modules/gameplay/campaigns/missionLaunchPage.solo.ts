@@ -44,6 +44,7 @@ import type { ILaunchMissionInput } from './missionLaunchPage.launch';
 import { syncLaunchedMission } from './missionLaunchPage.checkpoint';
 import {
   requirePilotRecords,
+  requireReadyUnits,
   requireVisit,
   surfacePageLaunchFailure,
 } from './missionLaunchPage.guards';
@@ -316,6 +317,7 @@ export async function prepareSoloMissionEncounter({
     withdraw: result.withdraw,
     change: (open) => {
       const mission = missionAsLaunched(launch, battle, open);
+      requireReadyUnits(rosterUnits, open, launchHead.readinessAuthority);
       return withLaunchedEncounter(
         battle
           ? keepReinforcements(

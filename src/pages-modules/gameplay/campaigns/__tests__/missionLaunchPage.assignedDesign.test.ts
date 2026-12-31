@@ -7,6 +7,7 @@
 
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { AssignedDesignResult } from '@/types/campaign/AssignedDesign';
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
@@ -17,7 +18,9 @@ import {
   launchMissionFromPage,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign, type ICampaign } from '@/types/campaign/Campaign';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 
@@ -154,6 +157,15 @@ describe('single-player launch with assigned designs', () => {
       reused: false,
       missionScenarioIds: [],
     });
+    useCampaignRosterStore.setState({
+      units: [deleted],
+      pilots: [
+        {
+          pilotId: 'pilot-1',
+          status: CampaignPilotStatus.Active,
+        } as ICampaignRosterEntry,
+      ],
+    });
     useCampaignPersistenceStore.getState().reset();
     useCampaignPersistenceStore.setState({
       saveCampaign: jest.fn(async () => ({
@@ -173,6 +185,7 @@ describe('single-player launch with assigned designs', () => {
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
+    useCampaignRosterStore.setState({ units: [], pilots: [] });
   });
 
   it('re-reads the copy at launch and hands the verified verdict to materialization', async () => {

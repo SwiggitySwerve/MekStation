@@ -68,6 +68,11 @@ jest.mock(
   '@/lib/campaign/encounter/materializeCampaignMissionEncounter',
   () => ({ materializeCampaignMissionEncounter: jest.fn() }),
 );
+// How fast the designs are is not what these tests are about.
+jest.mock('@/lib/campaign/encounter/missionArrivals', () => ({
+  ...jest.requireActual<object>('@/lib/campaign/encounter/missionArrivals'),
+  readArrivalSpeeds: jest.fn(async () => new Map()),
+}));
 const materialize = jest.mocked(materializeCampaignMissionEncounter);
 
 const lance = (id: string, name: string): IForce => ({
@@ -159,7 +164,11 @@ function openCampaign(
       readinessProjection: {
         canLaunch: true,
         selectedRosterUnitIds: sent,
-        selectedUnits: sent.map((unitId) => ({ unit: { unitId } })),
+        selectedUnits: sent.map((unitId) => ({
+          unit: useCampaignRosterStore
+            .getState()
+            .units.find((unit) => unit.unitId === unitId),
+        })),
         units: ['near-1', 'far-1'].map((unitId) => ({
           unit: { unitId },
           status: blocked.includes(unitId) ? 'blocked' : 'eligible',
@@ -217,6 +226,29 @@ function openCampaign(
 }
 
 beforeEach(() => {
+  useCampaignRosterStore.setState({
+    units: ['near', 'far'].map(
+      (id) =>
+        ({
+          unitId: `${id}-1`,
+          unitName: `${id} 'Mech`,
+          unitRef: 'atlas-as7-d',
+          pilotId: `${id}-pilot`,
+          readiness: 'Ready',
+        }) as IRosterUnitProjection,
+    ),
+    pilots: ['near', 'far'].map(
+      (id) =>
+        ({
+          pilotId: `${id}-pilot`,
+          pilotName: id,
+          rankIndex: 0,
+          status: CampaignPilotStatus.Active,
+          wounds: 0,
+          recoveryTime: 0,
+        }) as ICampaignRosterEntry,
+    ),
+  });
   materialize.mockReset();
   materialize.mockResolvedValue({
     encounterId: 'encounter-1',
@@ -224,6 +256,8 @@ beforeEach(() => {
     missionScenarioIds: ['encounter-1'],
   });
 });
+
+afterEach(() => useCampaignRosterStore.setState({ units: [], pilots: [] }));
 
 it('saves the roll and waits before it opens the battle', async () => {
   const page = openCampaign();
@@ -276,32 +310,6 @@ function battleWhere(wanted: (roll: ReinforcementRoll) => boolean): string {
 }
 
 describe('a force the enemy caught', () => {
-  beforeEach(() => {
-    useCampaignRosterStore.setState({
-      units: ['near', 'far'].map(
-        (id) =>
-          ({
-            unitId: `${id}-1`,
-            unitName: `${id} 'Mech`,
-            unitRef: 'atlas-as7-d',
-            pilotId: `${id}-pilot`,
-            readiness: 'Ready',
-          }) as IRosterUnitProjection,
-      ),
-      pilots: ['near', 'far'].map(
-        (id) =>
-          ({
-            pilotId: `${id}-pilot`,
-            pilotName: id,
-            rankIndex: 0,
-            status: CampaignPilotStatus.Active,
-            wounds: 0,
-            recoveryTime: 0,
-          }) as ICampaignRosterEntry,
-      ),
-    });
-  });
-  afterEach(() => useCampaignRosterStore.setState({ units: [], pilots: [] }));
   const fatigueOf = (pilotId: string) =>
     useCampaignRosterStore
       .getState()
@@ -404,6 +412,23 @@ describe('a force the enemy caught', () => {
     expect(mission.router.push).toHaveBeenCalledTimes(1);
   });
 
+  it('tires them once when the save of the roll fails and is tried again', async () => {
+    const mission = openCampaign(
+      battleWhere(({ evaded }) => evaded === true),
+      { useFatigue: true },
+    );
+    jest
+      .mocked(useCampaignPersistenceStore.getState().saveCampaign)
+      .mockResolvedValueOnce({ status: 'error', errorMessage: 'no answer' });
+    await mission.launch(['near-1', 'far-1']);
+    expect(mission.setLaunchError).toHaveBeenLastCalledWith(
+      expect.stringContaining('no answer'),
+    );
+    await mission.launch(['near-1', 'far-1']);
+    expect(mission.router.push).toHaveBeenCalledTimes(1);
+    expect(fatigueOf('far-pilot')).toBe(1);
+  });
+
   it('goes on without a crew whose escape sent it on leave', async () => {
     const mission = openCampaign(
       battleWhere(({ evaded }) => evaded === true),
@@ -461,7 +486,7 @@ it.each([
     await mission.launch(['far-1'], blocked);
     await mission.launch(['far-1'], blocked);
     const { rosterUnits, ownLance } = materialize.mock.calls[0][0];
-    expect(rosterUnits).toEqual([{ unitId: 'far-1' }]);
+    expect(rosterUnits).toMatchObject([{ unitId: 'far-1' }]);
     expect(ownLance).toEqual(measured.map((unitId) => ({ unitId })));
   },
 );
@@ -477,7 +502,7 @@ describe('a force that was turned back', () => {
     expect(left).toEqual(['near-1']);
     await mission.launch(left);
     expect(materialize).toHaveBeenCalledTimes(1);
-    expect(materialize.mock.calls[0][0].rosterUnits).toEqual([
+    expect(materialize.mock.calls[0][0].rosterUnits).toMatchObject([
       { unitId: 'near-1' },
     ]);
   });

@@ -21,9 +21,11 @@ import type {
   IContractBattle,
   IReinforcementResult,
 } from '@/types/campaign/ContractBattle';
+import type { IForce } from '@/types/campaign/Force';
 import type { IContract } from '@/types/campaign/Mission';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 
 import { ToastProvider } from '@/components/shared/Toast';
 import { MAX_WOUNDS } from '@/constants/PilotConstants';
@@ -37,7 +39,11 @@ import { lifecycleRulesRequestHeaders } from '@/lib/campaign/persistence/lifecyc
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { ContractBattleList } from '@/pages-modules/gameplay/campaigns/ContractBattleList';
 import { CampaignSaveStatusCard } from '@/pages-modules/gameplay/campaigns/dashboard/CampaignSaveStatusCard';
-import { prepareContractBattleSettlement } from '@/pages-modules/gameplay/campaigns/settleContractBattle';
+import {
+  prepareContractBattleSettlement,
+  type SettlementLaunch,
+} from '@/pages-modules/gameplay/campaigns/settleContractBattle';
+import { prepareEncounterBattle } from '@/pages-modules/gameplay/encounters/prepareEncounterBattle';
 import { launchPreBattle } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import { persistEncounterFromSession } from '@/pages-modules/gameplay/games/persistEncounterFromSession';
 import { findUnfinishedBattles } from '@/pages-modules/gameplay/games/unfinishedBattles';
@@ -62,7 +68,9 @@ import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { useEncounterStore } from '@/stores/useEncounterStore';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { usePilotStore } from '@/stores/usePilotStore';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
+import { ForceRole } from '@/types/campaign/enums';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import { GameSide } from '@/types/gameplay';
 import { PilotType } from '@/types/pilot';
@@ -536,6 +544,19 @@ async function prepareSeededBattle() {
     left: new AbortController().signal,
   });
   return { campaignId, contract, started };
+}
+
+/** The player's units as the prepared battle would open with them now. */
+async function opening(started: SettlementLaunch) {
+  const { prepared } = await prepareEncounterBattle({
+    playerForce: started.playerForce!,
+    opponentForce: started.opponentForce!,
+    pilots: started.pilots,
+    resolved: { campaignId: started.linkage!.campaignId!, conflict: false },
+    mapConfig: started.mapConfig,
+    reviewedRules: () => ({}) as RecordedHouseRules,
+  });
+  return prepared.gameUnits.filter(({ side }) => side === 'player');
 }
 
 it('fights a contract battle with hidden information to a result that counts', async () => {
@@ -1252,13 +1273,16 @@ describe('a settlement whose campaign another window saves meanwhile', () => {
   /** The other window saves, and this one reads the campaign again. */
   async function savedElsewhere(
     id: string,
-    change: (missions: Map<string, IContract>) => void,
+    change: (
+      missions: Map<string, IContract>,
+      body: SerializedCampaign['body'],
+    ) => Partial<SerializedCampaign['body']> | void,
   ) {
     // This window's own changes are saved by then: it reads nothing over them.
     await useCampaignPersistenceStore.getState().saveCampaign();
     const stored = await onServer(id);
     const missions = new Map(stored.body.missions as [string, IContract][]);
-    change(missions);
+    const changed = change(missions, stored.body);
     const answer = await fetch(url(id), {
       method: 'PUT',
       headers,
@@ -1268,7 +1292,11 @@ describe('a settlement whose campaign another window saves meanwhile', () => {
           ...stored,
           version: stored.version + 1,
           originDeviceId: 'another-window',
-          body: { ...stored.body, missions: Array.from(missions) },
+          body: {
+            ...stored.body,
+            missions: Array.from(missions),
+            ...changed,
+          },
         },
       }),
     });
@@ -1351,6 +1379,145 @@ describe('a settlement whose campaign another window saves meanwhile', () => {
     expect(refused()).toHaveLength(1);
     expect(mockPush).not.toHaveBeenCalled();
     expect(useCampaignStore().getState().pendingBattleOutcomes).toEqual([]);
+  }, 60_000);
+
+  type Body = SerializedCampaign['body'];
+  const UNIT = 'ff-roster-unit-1';
+  const roster = (
+    { rosterProjection }: Body,
+    change: Partial<NonNullable<Body['rosterProjection']>>,
+  ): Partial<Body> => ({
+    rosterProjection: { ...rosterProjection!, ...change },
+  });
+  const pilotNow = (body: Body, status: CampaignPilotStatus) =>
+    roster(body, {
+      pilots: body.rosterProjection!.pilots.map((pilot, index) =>
+        index === 0 ? { ...pilot, status } : pilot,
+      ),
+    });
+  it.each<[string, RegExp, (body: Body) => Partial<Body>]>([
+    [
+      'sends its pilot on leave',
+      /Fixture Pilot 1 is on leave and cannot deploy/,
+      (body) => pilotNow(body, CampaignPilotStatus.OnLeave),
+    ],
+    [
+      'retires its pilot',
+      /Fixture Pilot 1 has retired and cannot deploy/,
+      (body) => pilotNow(body, CampaignPilotStatus.Retired),
+    ],
+    [
+      'swaps two pilots',
+      /or its pilot changed while the battle was being prepared/,
+      (body) => {
+        const [one, two, ...rest] = body.rosterProjection!.units;
+        return roster(body, {
+          units: [
+            { ...one, pilotId: two.pilotId },
+            { ...two, pilotId: one.pilotId },
+            ...rest,
+          ],
+        });
+      },
+    ],
+    [
+      'sells the unit',
+      /or its pilot changed while the battle was being prepared/,
+      (body) =>
+        roster(body, {
+          units: body.rosterProjection!.units.filter(
+            ({ unitId }) => unitId !== UNIT,
+          ),
+        }),
+    ],
+    [
+      'puts the unit into refit',
+      /being refit and cannot deploy/,
+      () => ({
+        refitOrders: [
+          { id: 'refit', unitId: UNIT, status: 'in-progress' },
+        ] as unknown as Body['refitOrders'],
+      }),
+    ],
+    [
+      'puts the unit on guard duty',
+      /on guard duty/,
+      (body) => ({
+        forces: (body.forces as [string, IForce][]).map(([id, force]) => [
+          id,
+          force.unitIds.includes(UNIT)
+            ? { ...force, forceType: ForceRole.SECURITY }
+            : force,
+        ]) as Body['forces'],
+      }),
+    ],
+  ])(
+    'fights nothing and takes its encounter back when that window %s',
+    async (_name, words, change) => {
+      const { campaignId, contract } = seedCampaign();
+      await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+      renderCard(campaignId, contract);
+      await openSettle();
+      const held = holdRequest(/^\/api\/encounters$/, 'POST');
+      fireEvent.click(confirmButton());
+      await held.asked;
+      await savedElsewhere(campaignId, (_missions, body) => change(body));
+      const theirs = (await missionsOf(campaignId)).get(contract.id);
+      held.letGo();
+      await waitFor(
+        () =>
+          expect(
+            screen.queryAllByText(words).length + mockPush.mock.calls.length,
+          ).toBeGreaterThan(0),
+        { timeout: 60_000 },
+      );
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(useCampaignStore().getState().pendingBattleOutcomes).toEqual([]);
+      expect((await missionsOf(campaignId)).get(contract.id)).toEqual(theirs);
+      const { encounters } = await (await fetch('/api/encounters')).json();
+      const { forces } = await (await fetch('/api/forces')).json();
+      expect([encounters, forces]).toEqual([[], []]);
+    },
+    60_000,
+  );
+
+  it('fights with the damage that window saved when the unit can still go', async () => {
+    const { campaignId, contract, started } = await prepareSeededBattle();
+    const [design] = await opening(started);
+    const { armor, structure, ammo } = design.campaignCondition!;
+    renderCard(campaignId, contract);
+    await openSettle();
+    const held = holdRequest(new RegExp(`/${started.linkage!.encounterId!}$`));
+    fireEvent.click(confirmButton());
+    await held.asked;
+    await savedElsewhere(campaignId, () => ({
+      unitCombatStates: {
+        [UNIT]: {
+          unitId: UNIT,
+          currentArmorPerLocation: { ...armor, center_torso: 11 },
+          currentStructurePerLocation: structure,
+          destroyedLocations: [],
+          destroyedComponents: [],
+          ammoRemaining: ammo,
+          heatEnd: 0,
+          combatReady: true,
+          lastCombatOutcomeId: null,
+          lastUpdated: '3025-06-13T00:00:00.000Z',
+        },
+      },
+    }));
+    held.letGo();
+    await waitFor(() => expect(mockPush).toHaveBeenCalled(), {
+      timeout: 60_000,
+    });
+    const own = useGameplayStore
+      .getState()
+      .session!.units.find(({ side }) => side === 'player')!;
+    expect(armor.center_torso).toBeGreaterThan(11);
+    expect(own.campaignCondition?.armor).toEqual({
+      ...armor,
+      center_torso: 11,
+    });
   }, 60_000);
 });
 

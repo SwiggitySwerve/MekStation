@@ -25,6 +25,10 @@ jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
   fetchAssignedDesign: jest.fn(async () => ({ kind: 'unbound' })),
 }));
 
+jest.mock('@/lib/campaign/readiness/useReadinessAuthority', () => ({
+  useReadinessAuthority: () => ({ kind: 'snapshot' }),
+}));
+
 jest.mock('next/router', () => ({
   useRouter: () => ({
     push: mockRouterPush,
@@ -180,8 +184,8 @@ jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => {
 });
 
 const mockRosterState = {
-  units: [],
-  pilots: [],
+  units: [] as typeof mockSelectedRosterUnits,
+  pilots: [] as { pilotId: string; pilotName: string; status: string }[],
   missionCount: 0,
   createMission: mockRosterCreateMission,
   getMissionHistory: () => [],
@@ -235,6 +239,10 @@ function selectReadyLocust(): void {
       readiness: 'Ready',
     },
   ];
+  mockRosterState.units = mockSelectedRosterUnits;
+  mockRosterState.pilots = [
+    { pilotId: 'pilot-alpha', pilotName: 'Ada', status: 'active' },
+  ];
 }
 
 describe('CampaignDashboardPage reactivity', () => {
@@ -253,6 +261,8 @@ describe('CampaignDashboardPage reactivity', () => {
     mockResetPersistence.mockReset();
     mockReadinessCanLaunch = false;
     mockSelectedRosterUnits = [];
+    mockRosterState.units = [];
+    mockRosterState.pilots = [];
     global.fetch = jest.fn(async (input: RequestInfo | URL) => {
       if (!String(input).startsWith('/api/units')) {
         throw new Error(`unexpected fetch ${String(input)}`);
@@ -602,6 +612,33 @@ describe('CampaignDashboardPage reactivity', () => {
       ]);
     },
   );
+
+  it('records no generated mission for a pilot who left meanwhile', async () => {
+    mockReadinessCanLaunch = true;
+    selectReadyLocust();
+    const withdraw = jest.fn();
+    mockMaterializeCampaignMissionEncounter.mockImplementation(async () => {
+      // The days the player let pass while the server was slow.
+      mockRosterState.pilots = mockRosterState.pilots.map((pilot) => ({
+        ...pilot,
+        status: 'on-leave',
+      }));
+      return { encounterId: 'encounter-ready', withdraw };
+    });
+    render(<CampaignDashboardPage />);
+    await waitForLaunchReady();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Generate Mission' }),
+    );
+    expect(
+      await screen.findByText(/Ada is on leave and cannot deploy/),
+    ).toBeInTheDocument();
+    expect(withdraw).toHaveBeenCalledTimes(1);
+    expect(mockCampaignStore.getState().campaign?.missions.size).toBe(0);
+    expect(mockRosterCreateMission).not.toHaveBeenCalled();
+    expect(mockPersistCampaign).not.toHaveBeenCalled();
+    expect(mockRouterPush).not.toHaveBeenCalled();
+  });
 
   it('records no generated mission when a listener opens another campaign', async () => {
     mockReadinessCanLaunch = true;

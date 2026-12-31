@@ -44,6 +44,7 @@ import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuth
 import { buildEncounterPreBattleHref } from '@/lib/encounters/encounterRouteIdentity';
 import { CampaignLoadFailurePage } from '@/pages-modules/gameplay/campaigns/CampaignLoadFailure';
 import { useCampaignRouteLoader } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { requireReadyUnits } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.guards';
 import { withLaunchedEncounter } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.helpers';
 import { syncLaunchedMission } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
@@ -315,7 +316,10 @@ export default function CampaignDashboardPage(): React.ReactElement {
         store,
         isHere,
         withdraw: result.withdraw,
-        change: () => withLaunchedEncounter(mission, result.encounterId),
+        change: (open) => {
+          requireReadyUnits(deployableUnits, open, readinessAuthority);
+          return withLaunchedEncounter(mission, result.encounterId);
+        },
         changeRoster: () =>
           rosterStore
             .getState()
