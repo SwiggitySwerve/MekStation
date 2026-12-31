@@ -361,3 +361,10 @@ ledger references and existing synchronous rollback behavior are preserved.
 and retains dirty when an independent result still needs saving. No persisted
 fields or locks are added. Ordinary single-player failures stay synchronous and
 restore references.
+
+A full browser store cannot undo a confirmed trade. Keep its activity in
+memory. On the next write or restore, apply only this window's changes
+since its last successful write to the latest shared log. Preserve new
+entries from other windows without reviving deleted or expired entries.
+Closing the tab while the entry still does not fit can lose that log
+entry. The trade stays on the server.

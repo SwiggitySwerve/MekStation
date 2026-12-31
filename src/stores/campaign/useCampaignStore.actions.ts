@@ -4,10 +4,6 @@ import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarke
 import { reconcileMissionCopy } from '@/lib/campaign/missionStatusMachine';
 import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import {
-  ACTIVITY_LOG_MAX_ENTRIES,
-  activityBelongsTo,
-} from '@/types/campaign/ActivityLog';
-import {
   ICampaign,
   createCampaign as createCampaignEntity,
 } from '@/types/campaign/Campaign';
@@ -27,6 +23,7 @@ import type {
   IGuestMirrorSnapshot,
 } from './useCampaignStore.types';
 
+import { appendActivity } from './campaignActivityEntries';
 import {
   hydrateCampaignBattleState,
   mergeBattleOutcomeState,
@@ -362,10 +359,8 @@ function appendActivityLogEntryAction(
     for (const entry of entries) {
       const campaignId = entry.campaignId ?? campaign?.id;
       const isOpenCampaign = campaign && campaignId === campaign.id;
-      activityLog = [
-        ...activityLog.filter(
-          (e) => e.id !== entry.id || !activityBelongsTo(e, campaignId),
-        ),
+      activityLog = appendActivity(
+        activityLog,
         isOpenCampaign
           ? {
               campaignId: campaign.id,
@@ -373,7 +368,8 @@ function appendActivityLogEntryAction(
               ...entry,
             }
           : entry,
-      ].slice(-ACTIVITY_LOG_MAX_ENTRIES);
+        campaignId,
+      );
     }
     set({ activityLog });
   };

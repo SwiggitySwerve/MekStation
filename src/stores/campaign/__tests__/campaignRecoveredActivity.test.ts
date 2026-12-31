@@ -1,6 +1,7 @@
 /** Restoring one campaign must not rewind this browser's separate activity log. */
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 
+import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
 import { ACTIVITY_LOG_MAX_ENTRIES } from '@/types/campaign/ActivityLog';
 
 import {
@@ -105,4 +106,106 @@ it('uses the latest log from another window without bringing back entries that a
   page.close();
   expect(log(page).length).toBe(ACTIVITY_LOG_MAX_ENTRIES);
   expect(log(page)).toEqual(expected);
+});
+
+function reloadedLog() {
+  const page = openWindow();
+  try {
+    return log(page);
+  } finally {
+    page.close();
+  }
+}
+
+it('keeps another window’s new entries and deletions through a save and late append', async () => {
+  const { a, b, page } = await switchCampaign(false);
+  const other = openWindow();
+  await other.open(a);
+  other.campaign.setState({ activityLog: [] });
+  other.campaign.getState().appendActivityLogEntry(entry('trade'));
+  other.close();
+
+  // Saving changes to B can write the whole store before a trade is logged.
+  page.rename('B changed');
+  expect((await page.save()).status).toBe('saved');
+  page.campaign.getState().appendActivityLogEntry(entry('trade'));
+  page.close();
+  expect(reloadedLog()).toEqual([
+    [a, 'trade'],
+    [b, 'trade'],
+  ]);
+});
+
+function appendWhileFull(page: Page) {
+  const { setItem } = Storage.prototype;
+  const full = jest
+    .spyOn(Storage.prototype, 'setItem')
+    .mockImplementation(function (this: Storage, key, value) {
+      if (key === CAMPAIGN_STORE_PERSIST_NAME)
+        throw new DOMException('Storage full', 'QuotaExceededError');
+      setItem.call(this, key, value);
+    });
+  try {
+    expect(() =>
+      page.campaign.getState().appendActivityLogEntry(entry('pending')),
+    ).toThrow(/storage is full/);
+  } finally {
+    full.mockRestore();
+  }
+}
+
+it('retries an uncached entry without restoring older ones that expired in another window', async () => {
+  const { a, b, page } = await switchCampaign(false);
+  const other = openWindow();
+  appendWhileFull(page);
+  expect(log(page)).toEqual([
+    [a, 'first'],
+    [b, 'pending'],
+  ]);
+  const recent = Array.from({ length: ACTIVITY_LOG_MAX_ENTRIES }, (_, n) =>
+    entry('b-' + n),
+  );
+  other.campaign.getState().appendActivityLogEntry(...recent);
+  other.close();
+  page.campaign.getState().appendActivityLogEntry(entry('later'));
+  page.close();
+  expect(reloadedLog()).toEqual([
+    ...recent.slice(2).map(({ id }) => [b, id]),
+    [b, 'pending'],
+    [b, 'later'],
+  ]);
+});
+
+it('keeps an uncached entry when the next write restores a campaign put aside', async () => {
+  const { a, b, page } = await switchCampaign(true);
+  const other = openWindow();
+  appendWhileFull(page);
+  other.campaign.getState().appendActivityLogEntry(entry('other'));
+  other.close();
+
+  await page.open(a);
+  page.close();
+  expect(page.campaign.getState().campaign?.name).toBe('A changed');
+  const expected = [
+    [a, 'first'],
+    [b, 'other'],
+    [b, 'pending'],
+  ];
+  expect(log(page)).toEqual(expected);
+  expect(reloadedLog()).toEqual(expected);
+});
+
+it('keeps a new version of a removed entry from another window', async () => {
+  const { a, page } = await switchCampaign(false);
+  page.campaign.getState().appendActivityLogEntry(entry('remove'));
+  const other = openWindow();
+  await other.open(a);
+  other.campaign
+    .getState()
+    .appendActivityLogEntry({ ...entry('first'), message: 'Corrected payout' });
+  other.close();
+
+  page.campaign.setState({ activityLog: [] });
+  page.close();
+  expect(reloadedLog()).toEqual([[a, 'first']]);
 });

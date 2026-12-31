@@ -32,6 +32,11 @@ import { lifecycleAwareStorage } from '@/stores/utils/lifecycleAwareStorage';
 import { logger } from '@/utils/logger';
 
 import {
+  createActivityWriter,
+  restoreActivity,
+  type IPersistedActivity,
+} from './campaignActivityEntries';
+import {
   noteReadRosterLag,
   noteRosterWrite,
   rosterCopyLag,
@@ -60,7 +65,7 @@ interface IUnsavedCopy {
 }
 
 /** The parts of the persisted campaign state this module reads. */
-interface IPersistedCampaign {
+interface IPersistedCampaign extends IPersistedActivity {
   readonly campaign?: {
     readonly id: string;
     readonly coopSession?: { readonly mode: string };
@@ -181,8 +186,10 @@ function storedRoster(
  * - the stored copy, if another window wrote unsaved edits there. That is the
  *   newer one when both are of the same campaign.
  */
-function keepUnsavedCopies(nextCampaignId: string | null): void {
-  const writer = read<IWriter>(WRITER_KEY);
+function keepUnsavedCopies(
+  nextCampaignId: string | null,
+  writer = read<IWriter>(WRITER_KEY),
+): void {
   const left = held?.value.state.campaign?.id;
   if (held && left && left !== nextCampaignId) {
     const { value, window } = held;
@@ -260,6 +267,7 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
   | PersistStorage<S>
   | undefined {
   const storage = changedStateStorage<S>();
+  const activity = createActivityWriter<S>();
   return (
     storage && {
       ...storage,
@@ -267,6 +275,7 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
         const stored = storage.getItem(name);
         if (!(stored instanceof Promise)) {
           noteReadRosterLag(stored?.state.rosterLag);
+          activity.read(stored?.state);
           held = stored && {
             value: stored,
             window: read<IWriter>(WRITER_KEY)?.window ?? thisWindow,
@@ -276,15 +285,23 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
       },
       setItem: (name, value) => {
         if (typeof window === 'undefined') return;
-        keepUnsavedCopies(value.state.campaign?.id ?? null);
+        const writer = read<IWriter>(WRITER_KEY);
+        keepUnsavedCopies(value.state.campaign?.id ?? null, writer);
+        const foreign = writer && !isOwn(writer);
+        const state = activity.prepare(
+          value.state,
+          foreign ? sharedLog : undefined,
+        );
         // The lag is no store field. The new object it makes is always written,
         // and so is the first one without it.
         const rosterLag = rosterCopyLag();
-        const copy = rosterLag
-          ? { ...value, state: { ...value.state, rosterLag } }
-          : value;
+        const copy = {
+          ...value,
+          state: rosterLag ? { ...state, rosterLag } : state,
+        };
         held = { value: copy, window: thisWindow };
         void storage.setItem(name, copy);
+        activity.written(value.state, state);
         noteCampaignWrite(value.state);
       },
     }
@@ -324,28 +341,12 @@ export function startedWithForeignRoster(): boolean {
   return inherited !== null && inherited.rosterWindow !== inherited.window;
 }
 
-/**
- * The browser shares one activity log across all campaigns. Keep the current
- * list, including changes or removals since this copy was put aside. Normal
- * rehydration validates each entry.
- */
-function withCurrentActivityLog(id: string, campaign: string): string | null {
-  const current = read<{ state?: { activityLog?: unknown } }>(
+/** The browser shares one activity log across all campaigns. */
+const sharedLog = () =>
+  read<StorageValue<IPersistedActivity>>(
     CAMPAIGN_STORE_PERSIST_NAME,
     lifecycleAwareStorage,
-  );
-  try {
-    const copy = JSON.parse(campaign) as { state: IPersistedCampaign };
-    if (copy?.state?.campaign?.id !== id) return null;
-    const activityLog = current?.state?.activityLog;
-    return Array.isArray(activityLog)
-      ? JSON.stringify({ ...copy, state: { ...copy.state, activityLog } })
-      : campaign;
-  } catch {
-    // An unreadable copy must not replace the open campaign or its log.
-    return null;
-  }
-}
+  )?.state?.activityLog;
 
 /**
  * Makes the copy put aside for `campaignId` the stored one again and runs
@@ -361,7 +362,7 @@ export function restoreUnsavedCopy(
   keepUnsavedCopies(null);
   const copy = read<IUnsavedCopy>(unsavedKey(campaignId));
   if (copy === null) return false;
-  const campaign = withCurrentActivityLog(campaignId, copy.campaign);
+  const campaign = restoreActivity(campaignId, copy.campaign, sharedLog);
   if (campaign === null) return false;
   lifecycleAwareStorage.setItem(CAMPAIGN_STORE_PERSIST_NAME, campaign);
   if (copy.roster !== null) {
