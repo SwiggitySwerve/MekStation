@@ -18,7 +18,10 @@ import type {
   ICoopLaunchMissionInput,
 } from './missionLaunchPage.launch';
 
-import { surfacePageLaunchFailure } from './missionLaunchPage.guards';
+import {
+  requireVisit,
+  surfacePageLaunchFailure,
+} from './missionLaunchPage.guards';
 import { buildLaunchEncounter } from './missionLaunchPage.helpers';
 
 export function coopDestination(
@@ -99,11 +102,13 @@ export async function joinRecordedCoopMission(
 
 export async function prepareCoopMission(
   input: ICoopLaunchMissionInput,
+  isHere: () => boolean,
 ): Promise<CoopMissionLaunchOperation> {
   const { campaign, missionKey, matchId, store, contributions } = input;
   const { launchCoopMission, prepareCoopMissionLaunch } =
     await import('@/lib/campaign/coop/launchCoopMission');
-  useCampaignPersistenceStore.getState().clearLaunchConflict();
+  // The roster read next is the one of the open campaign.
+  requireVisit(isHere);
   // The browser's co-op session knows no design references; the roster does.
   const roster = useCampaignRosterStore.getState();
   return prepareCoopMissionLaunch({

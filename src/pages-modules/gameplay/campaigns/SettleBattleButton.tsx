@@ -25,6 +25,7 @@ import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { waitingResult } from '@/lib/campaign/contracts/contractBattles';
 import { whyResultHasNoPlace } from '@/stores/campaign/campaignResultKeeping';
 import { whileStaying } from '@/stores/campaign/campaignVisit';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import type {
@@ -114,6 +115,9 @@ export function SettleBattleButton({
     setError(null);
     const left = untilLeft();
     const isHere = whileStaying(campaign.id);
+    // Now, not after a wait: the refusal shown by then is another launch's.
+    if (!pending.current)
+      useCampaignPersistenceStore.getState().clearLaunchConflict();
     try {
       // Loaded on demand: both bring the battle engine.
       const [{ prepareContractBattleSettlement }, { launchPreBattle }] =

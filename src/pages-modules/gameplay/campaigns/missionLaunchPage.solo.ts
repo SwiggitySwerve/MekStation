@@ -82,6 +82,8 @@ export async function launchSinglePlayerMissionFromPage({
       return;
     }
 
+    // Now, not after a wait: the refusal shown by then is another launch's.
+    useCampaignPersistenceStore.getState().clearLaunchConflict();
     const rolled = await rollReinforcements({
       campaign,
       missionKey,
@@ -269,8 +271,6 @@ export async function prepareSoloMissionEncounter({
     campaign.id,
     rosterUnits,
   );
-  requireVisit(isHere);
-  useCampaignPersistenceStore.getState().clearLaunchConflict();
   const launchHead = await readCampaignLaunchHead(campaign.id);
   const ownedForces = await resolveLaunchForces({
     campaignId: campaign.id,

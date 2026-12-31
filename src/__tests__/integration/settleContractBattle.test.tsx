@@ -5,6 +5,7 @@
 import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -35,6 +36,7 @@ import {
 import { lifecycleRulesRequestHeaders } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { ContractBattleList } from '@/pages-modules/gameplay/campaigns/ContractBattleList';
+import { CampaignSaveStatusCard } from '@/pages-modules/gameplay/campaigns/dashboard/CampaignSaveStatusCard';
 import { prepareContractBattleSettlement } from '@/pages-modules/gameplay/campaigns/settleContractBattle';
 import { launchPreBattle } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import { persistEncounterFromSession } from '@/pages-modules/gameplay/games/persistEncounterFromSession';
@@ -1347,6 +1349,36 @@ describe('a settlement whose campaign another window saves meanwhile', () => {
   }, 60_000);
 });
 
+it('shows a launch refused while a battle is settled, not the one before', async () => {
+  const { campaignId, contract } = seedCampaign();
+  await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+  const refuse = (revision: number) =>
+    act(() =>
+      useCampaignPersistenceStore.getState().reportLaunchConflict({
+        code: 'STALE_REVISION',
+        reason: 'moved on',
+        activeHead: { branchId: 'root', revision, effectiveGeneration: 1 },
+        resyncAction: 'resync-to-active-head',
+      }),
+    );
+  refuse(3);
+  renderCard(campaignId, contract);
+  render(<CampaignSaveStatusCard />);
+  const shown = () => screen.queryByTestId('campaign-launch-conflict');
+  expect(shown()).toHaveTextContent('moved on to revision 3');
+  await openSettle();
+  const held = holdRequest(/^\/api\/pilots$/);
+  fireEvent.click(confirmButton());
+  await held.asked;
+  expect(shown()).toBeNull();
+  refuse(9);
+  held.letGo();
+  await waitFor(() => expect(mockPush).toHaveBeenCalled(), {
+    timeout: 60_000,
+  });
+  expect(shown()).toHaveTextContent('moved on to revision 9');
+}, 60_000);
+
 it('keeps the units of a started battle when it is tried again', async () => {
   const { campaignId, contract } = seedCampaign(2);
   await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
@@ -1372,12 +1404,22 @@ it('keeps the units of a started battle when it is tried again', async () => {
     screen.getByText(/The battle has started with these units\./),
   ).toBeInTheDocument();
 
+  // To finish it is no new launch, which would clear this.
+  act(() =>
+    useCampaignPersistenceStore.getState().reportLaunchConflict({
+      code: 'STALE_REVISION',
+      reason: 'moved on',
+      activeHead: { branchId: 'root', revision: 9, effectiveGeneration: 1 },
+      resyncAction: 'resync-to-active-head',
+    }),
+  );
   fireEvent.click(confirmButton());
   await waitFor(() => expect(mockPush).toHaveBeenCalled(), {
     timeout: 60_000,
   });
   expect(useCampaignStore().getState().pendingBattleOutcomes).toHaveLength(1);
   expect(playerRefs()).toEqual(['marauder-mad-3r']);
+  expect(useCampaignPersistenceStore.getState().launchConflict).not.toBeNull();
 }, 120_000);
 
 it('leaves a guest only Review Result while a result waits', () => {

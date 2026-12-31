@@ -128,6 +128,34 @@ describe('CampaignSaveStatusCard launch resync', () => {
     ).not.toBeNull();
   }
 
+  it('keeps a refusal that is shown while the resync still runs', async () => {
+    let respond: (response: Response) => void = () => undefined;
+    jest.spyOn(globalThis, 'fetch').mockReturnValue(
+      new Promise((resolve) => {
+        respond = resolve;
+      }),
+    );
+    render(<CampaignSaveStatusCard />);
+    await clickResync();
+    act(() =>
+      useCampaignPersistenceStore.getState().reportLaunchConflict({
+        code: 'STALE_REVISION',
+        reason: 'The campaign moved on',
+        activeHead: { branchId: 'main', revision: 9, effectiveGeneration: 1 },
+        resyncAction: 'resync-to-active-head',
+      }),
+    );
+    await act(async () => respond(answer(200, newerOnServer)));
+    await waitFor(() =>
+      expect(useCampaignStore().getState().campaign?.currentDate).toEqual(
+        serverDate,
+      ),
+    );
+    expect(screen.getByTestId('campaign-launch-conflict')).toHaveTextContent(
+      'moved on to revision 9',
+    );
+  });
+
   it('reloads the server record for a launch-only conflict and clears the banner', async () => {
     let respond: (response: Response) => void = () => undefined;
     const fetchMock = jest.spyOn(globalThis, 'fetch').mockReturnValue(

@@ -109,7 +109,12 @@ export function CampaignSaveStatusCard({
           setFailedFor(launchConflict);
           return;
         }
-        clearLaunchConflict();
+        // A refusal shown since is of another launch, perhaps in another campaign.
+        if (
+          useCampaignPersistenceStore.getState().launchConflict ===
+          launchConflict
+        )
+          clearLaunchConflict();
         onResynced?.();
       })
       .finally(() => setResyncing(false));

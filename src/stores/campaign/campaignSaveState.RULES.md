@@ -152,6 +152,7 @@ version, journal revision, or replay fence.
   battle that was fought, declined or launched elsewhere by then is refused and
   its new encounter taken back; so is one that is ready while a day advances.
   A refused launch is reported to the open campaign only during its own visit.
+  A launch clears the refusal shown before it at the click, never after a wait.
   A timer armed during a visit cannot start a save on a later visit.
 - **Restoring a campaign** keeps the browser's current activity log, which
   covers several campaigns. A copy put aside earlier must not replace it or

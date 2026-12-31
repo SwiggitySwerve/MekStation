@@ -165,6 +165,8 @@ async function launchCoopMissionFromPage(
   // An answer for a visit that ended changes and opens nothing. The attempt
   // keeps the battle, and launching again goes on from there.
   const isHere = whileStaying(campaign.id);
+  // Now, not after a wait: the refusal shown by then is another launch's.
+  useCampaignPersistenceStore.getState().clearLaunchConflict();
   // A contract holds several battles. The last one must be on it before the
   // next launch, which would otherwise reopen the finished battle.
   if (isStagedContract(campaign.missions.get(missionKey))) {
@@ -202,7 +204,7 @@ async function launchCoopMissionFromPage(
       // The server starts each unit from its saved record.
       await recordFinishedCoopMissions(missionKey);
       await requirePilotRecords();
-      const launch = await prepareCoopMission(latest);
+      const launch = await prepareCoopMission(latest, isHere);
       if (!isHere()) throw new Error(CAMPAIGN_LEFT);
       return launch;
     },
