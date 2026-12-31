@@ -54,7 +54,7 @@ export const sandboxDraftSchema: z.ZodType<ISandboxSetup> = z.strictObject({
   seed: battleSeedSchema,
   resets: z
     .strictObject({
-      unitLost: z.enum(['nothing', 'restart']),
+      unitLost: z.enum(['nothing', 'respawn', 'restart']),
       eachTurn: z.strictObject({
         damage: z.boolean(),
         heat: z.boolean(),
@@ -62,6 +62,8 @@ export const sandboxDraftSchema: z.ZodType<ISandboxSetup> = z.strictObject({
       }),
     })
     .optional(),
+  finishCrippled: z.boolean().optional(),
+  recent: z.array(z.string().min(1)).max(8).optional(),
 });
 /** A setup a battle can be made of. */
 export const sandboxSetupSchema = sandboxDraftSchema.refine(hasBothSides);

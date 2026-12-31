@@ -11,16 +11,20 @@
  * not, though MegaMek seems to mean it: PhysicalCalculator.java:299 asks about
  * the attacker instead of the target, so the answer is always no. We play what
  * it does. Do not repair that here before MegaMek does.
+ *
+ * A battle whose opening names `AI_FINISHES_CRIPPLED` spares nobody.
  */
 import type {
   GameSide,
   IAttackDeclaredPayload,
+  IGameCreatedPayload,
   IGameEvent,
   IGameState,
   IUnitDestroyedPayload,
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
+import { AI_FINISHES_CRIPPLED } from '@/utils/gameplay/aiFinishesCrippledId';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 
 import { leavesFromTurn } from './aiHoldFire';
@@ -63,6 +67,16 @@ function isDishonored(
   });
 }
 
+/** Whether the battle opened with the rule that its computers spare nobody. */
+function finishes({ events }: IHonorBattle): boolean {
+  const opening = events.find(({ type }) => type === GameEventType.GameCreated);
+  return Boolean(
+    (
+      opening?.payload as IGameCreatedPayload | undefined
+    )?.config.optionalRules.includes(AI_FINISHES_CRIPPLED),
+  );
+}
+
 /** The units the computer of `side` neither fires at nor weighs as it moves. */
 export function sparedBy(
   battle: IHonorBattle,
@@ -74,7 +88,8 @@ export function sparedBy(
       !unit.destroyed &&
       (unit.crippledInTurn !== undefined || isUnitCrippled(unit)),
   );
-  if (side === undefined || crippled.length === 0) return new Set();
+  if (side === undefined || crippled.length === 0 || finishes(battle))
+    return new Set();
   const dishonored = new Set(
     [...new Set(crippled.map((unit) => unit.side))].filter((enemy) =>
       isDishonored(battle, side, enemy),

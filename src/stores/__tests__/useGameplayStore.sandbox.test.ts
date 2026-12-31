@@ -71,10 +71,12 @@ it('opens the chosen units, and a second opening starts at turn 1', async () => 
   store();
   await load('sandbox');
   expect(state().error).toBeNull();
-  expect(state().session?.units.map((unit) => unit.unitRef)).toEqual([
-    'atlas-as7-d',
-    'locust-lct-1v',
-  ]);
+  // Spares open as reinforcements, so they are not units on the field.
+  expect(
+    state()
+      .session?.units.filter((unit) => !unit.arrivesOnTurn)
+      .map((unit) => unit.unitRef),
+  ).toEqual(['atlas-as7-d', 'locust-lct-1v']);
   const opened = state().session!.events.length;
   state().interactiveSession!.concede(GameSide.Player);
   state().checkGameOver();

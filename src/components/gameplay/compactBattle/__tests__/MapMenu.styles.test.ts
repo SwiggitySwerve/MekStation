@@ -40,8 +40,13 @@ it('keeps keyboard focus on the battle menu distinct from a gold order', () => {
   const focus = css.match(
     /\.menuTrigger button:focus-visible\s*\{([^}]+)\}/,
   )?.[1];
-  expect(focus).toContain('outline: 2px solid currentColor');
   expect(focus).toContain('color: var(--tactical-text-strong)');
+  // The frame is the open state's size, not the taller 44px tap.
+  const frame = css.match(
+    /\.menuTrigger button:focus-visible::after\s*\{([^}]+)\}/,
+  )?.[1];
+  expect(frame).toContain('outline: 2px solid currentColor');
+  expect(frame).toContain('height: var(--round-face, 28px)');
 });
 
 it('draws the open rim inside the round bar while the tap is still 44px', () => {

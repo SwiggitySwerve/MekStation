@@ -273,7 +273,7 @@ export function BattleMenuPanel({
       <div className={mapStyles.danger} ref={panels.setMenu} />
       {/* Last, so that its row stands under the rest: a phone's menu has
           room for three rows. */}
-      <SandboxMenu open={panel === 'menu'} fullscreen={fullscreen} />
+      <SandboxMenu panel={panel} show={panels.show} />
     </div>
   );
 }

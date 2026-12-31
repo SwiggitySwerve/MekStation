@@ -3,6 +3,7 @@ import React from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { GameStatus } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
+import { isSpare } from '@/utils/gameplay/spareUnits';
 
 import type { BattlePanelHost } from './useBattlePanels';
 
@@ -218,7 +219,7 @@ export function RoundRoster({
       {isComputerBattle(view) &&
         view.session.units.map((unit) => {
           const due = currentState.reinforcements?.[unit.id];
-          return due ? (
+          return due && !isSpare(due) ? (
             <BattleRow key={unit.id}>
               <AppIcon name="clock" size="inline" />
               <span>{unit.name}</span>Arrives Round {due.turn}

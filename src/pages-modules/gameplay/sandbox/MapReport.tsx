@@ -13,9 +13,9 @@ import {
   type IMapMark,
   NOTE_LENGTH,
   readMapMark,
-  removeMapMark,
   saveMapMark,
 } from '@/lib/sandbox/mapMarks';
+import { rateMap, RATINGS } from '@/lib/sandbox/mapRating';
 import {
   type BattlefieldResult,
   FIGURE_WARNINGS,
@@ -157,22 +157,11 @@ function Checks({
   );
 }
 
-const RATINGS = [
-  {
-    mark: 'good',
-    label: 'Good',
-    key: 'G',
-    icon: 'thumb-up',
-    on: 'aria-pressed:border-green-700 aria-pressed:bg-green-700 aria-pressed:hover:bg-green-700 aria-pressed:text-white',
-  },
-  {
-    mark: 'bad',
-    label: 'Bad',
-    key: 'B',
-    icon: 'thumb-down',
-    on: 'aria-pressed:border-red-600 aria-pressed:bg-red-600 aria-pressed:hover:bg-red-600 aria-pressed:text-white',
-  },
-] as const;
+/** The colour of a rating that is given. */
+const PRESSED = {
+  good: 'aria-pressed:border-green-700 aria-pressed:bg-green-700 aria-pressed:hover:bg-green-700 aria-pressed:text-white',
+  bad: 'aria-pressed:border-red-600 aria-pressed:bg-red-600 aria-pressed:hover:bg-red-600 aria-pressed:text-white',
+} as const;
 
 /**
  * Calls `act` for G, B or N on a wide screen, unless a field, dialog or menu
@@ -263,18 +252,12 @@ export function MapReport({
     return () => window.removeEventListener('focus', reread);
   }, []);
 
-  const keep = (next: IMapMark['mark'], text: string) =>
-    saveMapMark({ recipe, mark: next, ...(text && { note: text }) });
   const rate = (next: IMapMark['mark']) => {
     if (busy) return;
-    if (mark === next) {
-      if (stored(removeMapMark(recipe)))
-        setState({ recipe, mark: undefined, note });
-      return;
-    }
-    if (!stored(keep(next, note))) return;
-    setState({ recipe, mark: next, note });
-    onRated(next);
+    const written = rateMap(recipe, mark, next, note);
+    if (!stored(written !== undefined) || !written) return;
+    setState({ recipe, mark: written.mark, note });
+    if (written.mark) onRated(written.mark);
   };
   useMarkingKeys((key) => {
     const rating = RATINGS.find((one) => one.key === key);
@@ -298,7 +281,7 @@ export function MapReport({
             disabled={busy}
             // No transition: the state shows the moment it is pressed.
             // Narrower on a phone, so the four buttons fit inside the card.
-            className={`inline-flex items-center gap-2 transition-none max-md:px-2 ${rating.on}`}
+            className={`inline-flex items-center gap-2 transition-none max-md:px-2 ${PRESSED[rating.mark]}`}
             onClick={() => rate(rating.mark)}
           >
             <AppIcon name={rating.icon} size="inline" />
@@ -337,7 +320,14 @@ export function MapReport({
         disabled={busy}
         onChange={(event) => {
           setState({ recipe, mark, note: event.target.value });
-          if (mark) stored(keep(mark, event.target.value));
+          if (mark)
+            stored(
+              saveMapMark({
+                recipe,
+                mark,
+                ...(event.target.value && { note: event.target.value }),
+              }),
+            );
         }}
       />
       {unsaved === recipe && (

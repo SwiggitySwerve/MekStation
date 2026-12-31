@@ -35,8 +35,11 @@ export function SelectedUnitsList({
   onRemove,
   onReplace,
   sandbox = false,
+  copies = false,
 }: {
   readonly sandbox?: boolean;
+  /** Two rows may hold the same design. */
+  readonly copies?: boolean;
   readonly onReplace?: (unitId: string) => void;
   readonly side: 'player' | 'opponent';
   readonly selectedUnits: readonly ISkirmishUnitSelection[];
@@ -55,9 +58,9 @@ export function SelectedUnitsList({
 
   return (
     <ul className="mb-4 space-y-2" data-testid={`${side}-selected-units`}>
-      {selectedUnits.map((unit) => (
+      {selectedUnits.map((unit, index) => (
         <SelectedUnitRow
-          key={unit.unitId}
+          key={copies ? `${index} ${unit.unitId}` : unit.unitId}
           side={side}
           unit={unit}
           onRemove={onRemove}
