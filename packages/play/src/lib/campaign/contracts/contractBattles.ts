@@ -130,6 +130,11 @@ export function orderBattle(
       // force that comes again gets the same dice, against the target of that day.
       {
         ...battle,
+        // Another version of the app may draw another site, with other heat.
+        ...(before?.site && {
+          site: before.site,
+          conditions: before.conditions,
+        }),
         ...(before?.encounterId && { encounterId: before.encounterId }),
         ...(before?.forceId !== battle.forceId
           ? before && { reinforcements: {} }

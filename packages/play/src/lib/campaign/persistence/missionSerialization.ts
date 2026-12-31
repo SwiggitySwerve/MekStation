@@ -1,4 +1,5 @@
 import type { ICampaignContractMarket } from '@/types/campaign/CampaignCommandExtensions';
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IContract, IMission } from '@/types/campaign/Mission';
 import type { IPaymentTerms } from '@/types/campaign/PaymentTerms';
 
@@ -13,6 +14,7 @@ import {
 import { isContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
+import { battleSiteSchema } from '@/utils/gameplay/battlefield/siteSchema';
 import { logger } from '@/utils/logger';
 
 type SerializedMoneyLike =
@@ -65,6 +67,20 @@ function loadedStatus(mission: IMission): MissionStatus {
   return MissionStatus.PENDING;
 }
 
+/** A stored battle, without a site that cannot be read. */
+function loadedBattle(battle: IContractBattle): IContractBattle {
+  if (
+    battle.site === undefined ||
+    battleSiteSchema.safeParse(battle.site).success
+  )
+    return battle;
+  logger.warn(
+    `[missionSerialization] The site of battle "${battle.id}" cannot be read; it is offered without one.`,
+  );
+  const { site: _unreadable, ...rest } = battle;
+  return rest;
+}
+
 export function rehydrateCampaignMission(stored: IMission): IMission {
   const status = loadedStatus(stored);
   const mission = status === stored.status ? stored : { ...stored, status };
@@ -77,6 +93,7 @@ export function rehydrateCampaignMission(stored: IMission): IMission {
 
   const rehydrated: IContract = {
     ...mission,
+    ...(mission.battles && { battles: mission.battles.map(loadedBattle) }),
     paymentTerms: rehydratePaymentTerms(mission.paymentTerms),
   };
   return rehydrated;

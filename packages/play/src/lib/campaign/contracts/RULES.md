@@ -135,6 +135,16 @@ CampaignNewDayManager.java:2230-2258).
   limit, calling it off costs nothing, and ordering it again on the same day
   brings the same battle. MekHQ e7adc2c starts it only by the player's order too
   (`StratConRulesManager.startInterdictionScenario`).
+- **The site** (`../scenario/battleSite.ts`, option Planet Maps): every battle that
+  is offered keeps the place of its planet it is fought at, a map number and the
+  version of the map generator. They come from a stream of the battle's own, so
+  the option moves no other draw. The site's heat replaces the planet's in the
+  battle's conditions and in the limits of its weather; air and gravity stay the
+  planet's. A site is never drawn again: ordering a convoy again keeps it, also
+  after an update. A force caught on its way fights in hills of the same climate,
+  latitude and heat. A stored site that cannot be read is dropped with a line in
+  the log (`missionSerialization.ts`), and the battle has the ground of a preset,
+  as over an asteroid belt.
 - **Enemy morale** is checked on the 1st of the month
   (`contractMoraleProcessor.ts`). A rout ends the contract the next day with the
   whole payment. On garrison work the contract stays and the enemy returns after
