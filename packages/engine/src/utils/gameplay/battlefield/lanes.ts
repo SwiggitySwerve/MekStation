@@ -61,7 +61,7 @@ export function openingPrice(draft: IBattlefieldDraft, steps: StepCosts) {
       Math.max(0, depth[to]!) * 4 +
       (depth[to] !== DRY && rise > 1 ? 40 : 0) +
       (depth[to] !== DRY && still ? STILL_WATER : 0) +
-      (rise > 1 && site.landform === 'canyon' ? CANYON_WALL : 0)
+      (rise > 1 && draft.walls ? CANYON_WALL : 0)
     );
   };
 }

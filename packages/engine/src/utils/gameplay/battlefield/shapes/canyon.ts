@@ -1,5 +1,5 @@
 /** The shape of a canyon. */
-import { noiseField, spreadFrom } from '../board';
+import { hexGap, noiseField, spreadFrom } from '../board';
 import { type IBattlefieldDraft, clamp, parts, pick } from '../draft';
 import { ACROSS_THE_FIELD, SIDE_TO_SIDE, course } from './shapeTools';
 
@@ -31,6 +31,7 @@ const DRAWS = 20;
  * again until each bank has two.
  */
 export function canyon(draft: IBattlefieldDraft): void {
+  draft.walls = true;
   for (let n = 1; !draw(draft) && n < DRAWS; n++);
 }
 
@@ -75,8 +76,9 @@ function draw(draft: IBattlefieldDraft): boolean {
 /**
  * Cuts 2 ravines into each bank on boards of radius 8 and below, 3 up to 12 and
  * 5 above, one in each stretch of the course where it can, else wherever one
- * still fits. Ravines do not touch each other. Returns how many the bank with
- * the fewest got.
+ * still fits. Ravines do not touch each other, and their mouths on one bank
+ * stand apart where there is room, so that the wall is not cut like a comb.
+ * Returns how many the bank with the fewest got.
  */
 function ravines(draft: IBattlefieldDraft, walls: IWalls): number {
   const { board, random } = draft;
@@ -84,6 +86,9 @@ function ravines(draft: IBattlefieldDraft, walls: IWalls): number {
   const onLine = new Set(line);
   const wanted = board.radius <= 8 ? 2 : board.radius <= 12 ? 3 : 5;
   const wander = noiseField(board, random, 3);
+  // Least hexes between two mouths of one bank.
+  const spacing =
+    board.radius <= 5 ? 3 : board.radius <= 8 ? 5 : board.radius <= 12 ? 6 : 7;
   const banks = parts(board, (i) => !onLine.has(i))
     .toSorted((x, y) => y.length - x.length)
     .slice(0, 2);
@@ -91,6 +96,7 @@ function ravines(draft: IBattlefieldDraft, walls: IWalls): number {
   for (const bank of banks) {
     /** Hexes of ravines already cut and those beside them. */
     const taken = new Set<number>();
+    const used: number[] = [];
     const mouths = bank
       .filter(
         (i) => walls.wall[i] && board.near[i]!.some((n) => !walls.wall[n]),
@@ -99,13 +105,22 @@ function ravines(draft: IBattlefieldDraft, walls: IWalls): number {
     const open = new Set(bank);
     let cut = 0;
     const stretches = Array.from({ length: wanted }, (_, n) => n);
-    // A second round without stretches, for those that held no ravine.
-    for (const stretch of [...stretches, ...stretches]) {
+    // A second round without stretches or spacing, for those that held no
+    // ravine.
+    const rounds = [spacing, 0].flatMap((apart) =>
+      stretches.map((stretch) => ({ apart, stretch })),
+    );
+    for (const { apart, stretch } of rounds) {
       if (cut === wanted) break;
       const inStretch = (i: number) =>
         Math.floor((walls.owner[i]! / line.length) * wanted) === stretch;
       for (const mouth of mouths) {
-        if (taken.has(mouth) || (cut <= stretch && !inStretch(mouth))) continue;
+        if (
+          taken.has(mouth) ||
+          (cut <= stretch && !inStretch(mouth)) ||
+          used.some((other) => hexGap(board, mouth, other) < apart)
+        )
+          continue;
         const way = climb(
           draft,
           walls,
@@ -123,6 +138,7 @@ function ravines(draft: IBattlefieldDraft, walls: IWalls): number {
           for (const n of board.near[i]!)
             if (!way.includes(n) && draft.height[n] === walls.ledge)
               draft.height[n] = walls.rim;
+        used.push(mouth);
         cut++;
         break;
       }

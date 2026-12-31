@@ -64,7 +64,7 @@ export function cover(draft: IBattlefieldDraft): void {
       Math.max(0, slope[i]! - 1) * 0.3;
     // The start row of a tiny canyon is six hexes and the river takes some:
     // trees there too often leave wheels no room, so they grow elsewhere.
-    const tiny = site.landform === 'canyon' && board.radius <= 5;
+    const tiny = draft.walls && board.radius <= 5;
     // No trees on a field of rough the shape laid.
     const soil = land.filter(
       (i) => draft.ground[i] === undefined && !(tiny && isStart(board, i)),

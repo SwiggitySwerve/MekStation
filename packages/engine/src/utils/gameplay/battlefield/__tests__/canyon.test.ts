@@ -217,6 +217,20 @@ it('is offered dry first, then with a river', () => {
   expect(Object.keys(TRIAL_SITES.canyon!)).toEqual(WATERS);
 });
 
+// The first canyon drawn for seed 237 leaves a bank without its two ravines.
+it('draws a canyon anew for a bank without room for its ravines', () => {
+  const draft = makeGround(siteOf('river'), 5, new SeededRandom(237));
+  openLanes(draft);
+  joinRows(draft);
+  expect(Math.min(...ravines(draft))).toBeGreaterThanOrEqual(2);
+});
+
+// With trees on its start rows, no try of this one leaves wheels their room.
+it('keeps trees off the start rows of the smallest board', () => {
+  const site = siteOf('river');
+  expect(generateBattlefield({ site, seed: 537, radius: 5 }).ok).toBe(true);
+});
+
 type Limits = readonly [number, number];
 
 /*
@@ -280,7 +294,7 @@ describe('on average, at radius 12', () => {
 const FLOOR_SHARE: Limits = [0.21, 0.26];
 /** Share of the hexes on the plateau; 0.67 to 0.69. */
 const PLATEAU_SHARE: Limits = [0.64, 0.71];
-/** Pairs of neighbours 3 levels or more apart; 187 to 193. */
+/** Pairs of neighbours 3 levels or more apart; 186 to 193. */
 const CLIFF_PAIRS: Limits = [170, 205];
 /** Hexes of the dry bed for each hex of its course; 1.85 to 1.95. */
 const BED_WIDTH: Limits = [1.6, 2.1];
@@ -290,10 +304,10 @@ const BED_ROUGH: Limits = [0.12, 0.26];
 // Until step 28 is merged nobody has stored a generated map, so a step that
 // changes maps on purpose updates these hashes and says why.
 it.each([
-  ['dry_bed', 8, [1961875847, 925642797]],
-  ['dry_bed', 12, [480493919, 496645997]],
-  ['river', 8, [2457113012, 1286430874]],
-  ['river', 12, [2683852771, 125548733]],
+  ['dry_bed', 8, [3032475094, 925642797]],
+  ['dry_bed', 12, [3587689298, 2693698799]],
+  ['river', 8, [148549547, 1286430874]],
+  ['river', 12, [4250512941, 4094852312]],
 ] as const)('makes the pinned maps: %s, radius %i', (water, radius, hashes) => {
   expect(
     [1, 2].map((seed) => {

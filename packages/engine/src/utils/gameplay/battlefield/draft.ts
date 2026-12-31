@@ -48,6 +48,8 @@ export interface IBattlefieldDraft {
   readonly lanes: number[][];
   /** Set by the mountains only. */
   ridge?: IRidge;
+  /** Set by the canyon only: the ground has cliffs that are to stay. */
+  walls?: boolean;
   /** Roads and buildings, laid after the ground is finished. */
   readonly built: Map<number, readonly IBuiltFeature[]>;
 }

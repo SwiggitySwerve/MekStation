@@ -268,8 +268,9 @@ function sideStream(draft: IBattlefieldDraft, river: readonly number[]): void {
 
 /**
  * Cuts the river whose course the shape laid, or one found along low ground,
- * maybe with a side stream (none into a frozen river), and lays fords where there is water. The floor of a
- * course the shape laid falls along the river, except in a canyon.
+ * maybe with a side stream (none into a frozen river), and lays fords where
+ * there is water. The floor of a course the shape laid falls along the river,
+ * except on ground with walls.
  */
 export function rivers(draft: IBattlefieldDraft): void {
   const { board, random, site } = draft;
@@ -288,13 +289,13 @@ export function rivers(draft: IBattlefieldDraft): void {
   // which would break the ravines into steps no unit climbs.
   const surface = !flatFloor
     ? undefined
-    : site.landform === 'canyon'
+    : draft.walls
       ? main.map(() => 0)
       : fallAlong(draft, main);
   cutRiver(draft, main, broad, surface);
   if (
     board.radius > 8 &&
-    site.landform !== 'canyon' &&
+    !draft.walls &&
     site.landform !== 'mountains' &&
     !isFrozen(site) &&
     random.next() < 0.65
