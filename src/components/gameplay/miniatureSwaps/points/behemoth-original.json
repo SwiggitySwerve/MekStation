@@ -464,6 +464,22 @@
         153, 151, 154, 163, 178, 164, 168, 167, 165, 166, 169, 170, 171, 172,
         174, 173, 176, 175
       ]
+    },
+    {
+      "id": "center-torso-x2",
+      "location": "Center Torso",
+      "reserve": true,
+      "face": "top",
+      "origin": [0, -2.1401, 53.676],
+      "fits": [157, 53, 52]
+    },
+    {
+      "id": "right-arm-x5",
+      "location": "Right Arm",
+      "reserve": true,
+      "face": "front",
+      "origin": [23.0528, 6.8796, 43.1146],
+      "fits": [159, 112, 113]
     }
   ]
 }

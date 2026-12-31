@@ -207,6 +207,14 @@
       "face": "front",
       "origin": [15.5, 9.5, 27.5],
       "fits": [158, 159]
+    },
+    {
+      "id": "right-arm-x4",
+      "location": "Right Arm",
+      "reserve": true,
+      "face": "front",
+      "origin": [18, 7, 29],
+      "fits": [37, 159, 92, 93, 115, 138, 139]
     }
   ]
 }
