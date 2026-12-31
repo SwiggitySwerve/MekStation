@@ -8,6 +8,7 @@ import { noiseField, spreadFrom } from './board';
 import {
   type IBattlefieldDraft,
   DRY,
+  grows,
   isStart,
   parts,
   pick,
@@ -33,10 +34,11 @@ function take(
 const HEAVY_SHARE = 0.38;
 
 /**
- * Lays trees on the site's share of the dry land, thins large woods with
- * clearings, and lays the ground cover and ice. On the start rows it then takes
- * away jungle, turns heavy woods into light, removes rough, rubble and swamp,
- * and thins deep snow.
+ * Lays trees on the site's share of the dry land, first in the grove the shape
+ * asked for and never on ground it laid, thins large woods with clearings, and
+ * lays the ground cover and ice. Islands get trees or rough. On the start rows
+ * it then takes away jungle, turns heavy woods into light, removes rough, rubble
+ * and swamp, and thins deep snow.
  */
 export function cover(draft: IBattlefieldDraft): void {
   const { board, random, site } = draft;
@@ -52,14 +54,17 @@ export function cover(draft: IBattlefieldDraft): void {
   const slope = range(board.count).map((i) => steepest(draft, i));
   const top = Math.max(1, ...draft.level);
 
-  if (!site.airless && site.plants !== 'none' && site.vegetation > 0) {
+  if (grows(site)) {
     const groves = noiseField(board, random, 4);
     const score = (i: number) =>
+      (draft.grove.has(i) ? 10 : 0) +
       groves[i]! +
       nearWater(i) * (1 - site.moisture) -
       Math.max(0, draft.level[i]! - 4) * 0.35 -
       Math.max(0, slope[i]! - 1) * 0.3;
-    take(land, score, land.length * site.vegetation).forEach((i, rank, all) => {
+    // No trees on a field of rough the shape laid.
+    const soil = land.filter((i) => draft.ground[i] === undefined);
+    take(soil, score, land.length * site.vegetation).forEach((i, rank, all) => {
       draft.woods[i] = rank < all.length * HEAVY_SHARE ? 2 : 1;
     });
     // A clearing in every large wood.
@@ -116,6 +121,13 @@ export function cover(draft: IBattlefieldDraft): void {
         stones[i]! > 0.35 ? TerrainType.Rough : TerrainType.Sand;
 
   if (site.water.startsWith('frozen_')) for (const i of wet) draft.ice[i] = 1;
+  // An island stands out by what is on it.
+  for (const i of draft.islands) {
+    const wooded =
+      !site.airless && site.plants !== 'none' && random.next() < 0.7;
+    draft.woods[i] = wooded ? 1 + random.nextInt(2) : 0;
+    draft.ground[i] = wooded ? undefined : TerrainType.Rough;
+  }
   // Nobody chose their start hex: no jungle, heavy woods, rough, rubble, swamp
   // or deep snow there. Light woods, mud, water and ice stay.
   for (let i = 0; i < board.count; i++) {

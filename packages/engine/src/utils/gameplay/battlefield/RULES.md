@@ -12,5 +12,6 @@ The same site, seed and radius give the same hexes on every machine.
 - `prepare.ts` owns the grid of a battle from its map and needs; `createEncounterGrid` calls it for a recipe. A loaded board is never refused: its faults are returned as warnings.
 - On the edge rows of hidden forces radius 8 has 19 hexes a side for 12 start hexes: 2 of 1,000 valley seeds found no map (31 December 2026).
 - `generate.ts` is the only way to make a map: it never returns one that lacks a guarantee. `lanes.ts` opens the ways for wheels in a try, priced by `crossing.ts`. A change that moves hexes of a stored map raises `GENERATOR_VERSION`.
+- `opening.ts` measures a battle's opening, the chosen units where they stand, and is only shown: it takes no part in choosing or refusing a map.
 - What is built lies on top of the ground. `settlement/roads.ts` lays roads, bridges and fords on a finished one and levels the roads; `settlement/site.ts` holds what the builders share.
 - `scripts/battlefield/check-maps.ts` makes many maps and checks them; a step that changes the generator runs it.

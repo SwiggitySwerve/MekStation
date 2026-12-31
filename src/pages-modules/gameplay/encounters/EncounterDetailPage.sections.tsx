@@ -28,6 +28,7 @@ import { victoryDecidedByNote } from '@/types/encounter';
 import { encounterForceName } from '@/utils/encounterForceName';
 import { plural } from '@/utils/formatting/plural';
 import { titleWords } from '@/utils/formatting/titleWords';
+import { mapGroundWords } from '@/utils/gameplay/terrainSummary';
 
 export function EncounterDetailLoadingState(): React.ReactElement {
   return (
@@ -253,11 +254,14 @@ export function EncounterForcesCard({
 interface EncounterBattleSettingsCardProps {
   encounter: IEncounter;
   template: IScenarioTemplate | null;
+  /** The page where the map is changed. */
+  preBattleHref: string;
 }
 
 export function EncounterBattleSettingsCard({
   encounter,
   template,
+  preBattleHref,
 }: EncounterBattleSettingsCardProps): React.ReactElement {
   return (
     <Card data-testid="battle-settings-card">
@@ -284,11 +288,18 @@ export function EncounterBattleSettingsCard({
           className="text-text-theme-muted text-sm"
           data-testid="map-terrain"
         >
-          Terrain:{' '}
-          {encounter.mapConfig.board
-            ? `MegaMek board ${encounter.mapConfig.board.name}`
-            : titleWords(encounter.mapConfig.terrain)}
+          Terrain: {mapGroundWords(encounter.mapConfig)}
         </div>
+        <Notice
+          className="my-2"
+          action={
+            <Link href={preBattleHref} className="font-semibold underline">
+              Change the Map
+            </Link>
+          }
+        >
+          {encounter.mapConfig.boardError}
+        </Notice>
         <div
           className="text-text-theme-muted text-sm"
           data-testid="map-conditions"

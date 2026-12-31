@@ -25,21 +25,24 @@ import {
 } from '@/types/battlefield/Battlefield';
 import { plural } from '@/utils/formatting/plural';
 import { TRIES } from '@/utils/gameplay/battlefield/generate';
+import {
+  type IOpeningFigures,
+  OPENING_HEIGHT_LIMIT,
+} from '@/utils/gameplay/battlefield/opening';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 
 /**
- * How each warned figure reads: its scale, unit and digits, and the sentence
- * for the side it leaves worse off. `south` is the player.
+ * How a warned figure reads: its scale, unit and digits, and the sentence for
+ * the side it leaves worse off. `south` is the player.
  */
-const WARNINGS: Record<
-  FigureWarning,
-  {
-    scale: number;
-    unit: string;
-    digits: number;
-    says: (value: string, side: MapSide) => string;
-  }
-> = {
+interface IWording {
+  readonly scale: number;
+  readonly unit: string;
+  readonly digits: number;
+  readonly says: (value: string, side: MapSide) => string;
+}
+
+const WARNINGS: Record<FigureWarning, IWording> = {
   walkDifference: {
     scale: 100,
     unit: '%',
@@ -67,20 +70,33 @@ const WARNINGS: Record<
   },
 };
 
+/** The height gap between the units, warned about from the limit up. */
+const START_HEIGHT: IWording = {
+  scale: 1,
+  unit: ' levels',
+  digits: 1,
+  says: (value, side) =>
+    `${side === 'south' ? 'Your' : "The enemy's"} units start ${value} lower on average.`,
+};
+
 /**
  * A warned figure and its limit, both rounded alike, with as many more digits
- * as it takes for the two to read differently.
+ * as it takes for two different values to read differently.
  */
 function warningText(
-  name: FigureWarning,
+  { scale, unit, digits, says }: IWording,
   value: number,
+  limit: number,
   side: MapSide,
 ): string {
-  const { scale, unit, digits, says } = WARNINGS[name];
-  const limit = FIGURE_WARNINGS[name];
   const read = (of: number, places: number) => (of * scale).toFixed(places);
   let places = digits;
-  while (places < 6 && read(value, places) === read(limit, places)) places++;
+  while (
+    places < 6 &&
+    value !== limit &&
+    read(value, places) === read(limit, places)
+  )
+    places++;
   return `${says(`${read(value, places)}${unit}`, side)} Limit ${read(limit, places)}${unit}.`;
 }
 
@@ -101,20 +117,45 @@ function warningsOf({
       ? ['The town did not fit, so there are no buildings.']
       : []),
     ...warnings.map((name) =>
-      warningText(name, figures[name], figures.behind[name]),
+      warningText(
+        WARNINGS[name],
+        figures[name],
+        FIGURE_WARNINGS[name],
+        figures.behind[name],
+      ),
     ),
   ];
 }
 
-/** The result of the checks as one state: a line and what it warns of. */
+/** The warning for units that start lower than the enemy's, if it is due. */
+function heightWarningOf(opening?: IOpeningFigures): readonly string[] {
+  if (!opening?.lower || opening.heightGap < OPENING_HEIGHT_LIMIT) return [];
+  const { heightGap, lower } = opening;
+  return [warningText(START_HEIGHT, heightGap, OPENING_HEIGHT_LIMIT, lower)];
+}
+
+/** How much of the two sides is in sight of the other: told, not warned. */
+function sightText({ seen, pairs }: IOpeningFigures): string {
+  if (seen === 0) return 'No unit sees an enemy at the start.';
+  return `At the start ${seen} of ${plural(pairs, 'pair')} of units ${seen === 1 ? 'sees' : 'see'} each other.`;
+}
+
+/**
+ * The result of the checks as one state: a line, what it warns of, and how
+ * much the sides see of each other.
+ */
 function Checks({
   result,
+  opening,
   drawing,
 }: {
   readonly result: BattlefieldResult;
+  readonly opening?: IOpeningFigures;
   readonly drawing?: number;
 }): React.ReactElement {
-  const warnings = result.ok ? warningsOf(result.battlefield) : [];
+  const warnings = result.ok
+    ? [...warningsOf(result.battlefield), ...heightWarningOf(opening)]
+    : [];
   const fine = result.ok && warnings.length === 0;
   const title = !result.ok
     ? 'Not Playable'
@@ -128,11 +169,12 @@ function Checks({
       ? (['check-circle', 'text-green-400'] as const)
       : (['warning', 'text-amber-400'] as const);
   return (
-    // Room for a two-line result is kept, more lines on a phone, so the
-    // buttons stay put from map to map.
+    // Room for a result with a height warning and the sight line is kept, more
+    // lines on a phone, so the buttons stay put when the opening is told and
+    // from map to map.
     <div
       data-testid="map-checks"
-      className="text-text-theme-secondary grid min-h-20 text-sm md:min-h-[3.75rem]"
+      className="text-text-theme-secondary grid min-h-[6.25rem] text-sm md:min-h-20"
     >
       {/* While the next map is drawn the old result only holds its room. */}
       <div
@@ -146,6 +188,7 @@ function Checks({
           {details.map((text) => (
             <p key={text}>{text}</p>
           ))}
+          {result.ok && opening && <p>{sightText(opening)}</p>}
         </div>
       </div>
       {drawing !== undefined && (
@@ -197,6 +240,7 @@ const keptOf = (recipe: string) => {
 
 export function MapReport({
   result,
+  opening,
   drawing,
   onNewMap,
   onPrevious,
@@ -205,6 +249,8 @@ export function MapReport({
   onUndo,
 }: {
   readonly result: BattlefieldResult;
+  /** The figures of the units chosen on this map; absent while checked. */
+  readonly opening?: IOpeningFigures;
   /**
    * The number of the map being made. The one shown then takes no mark, and
    * its result, mark and note are not shown.
@@ -267,7 +313,7 @@ export function MapReport({
 
   return (
     <div className="flex flex-col gap-2">
-      <Checks result={result} drawing={drawing} />
+      <Checks result={result} opening={opening} drawing={drawing} />
       {/* The last two go under the first where all four do not fit. */}
       <div className="flex flex-wrap items-center gap-2">
         {RATINGS.map((rating) => (

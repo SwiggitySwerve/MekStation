@@ -814,3 +814,35 @@ it('calls the world of an offer by the name it has that day', async () => {
   );
   expect(reviewed.body.desk.operation.offer.system).toBe('Trip');
 });
+
+it('words the refusal of a launch on a map it cannot read', async () => {
+  const credential = await create();
+  const desk = (await call(undefined, credential)).body.desk;
+  const input = reviewInput(desk);
+  const prepared = await call({ kind: 'Prepare', input }, credential);
+  const { operation } = prepared.body.desk;
+  // A board with a key this version does not know.
+  soloDatabase()
+    .prepare(
+      "UPDATE encounters SET map_config_json=json_set(map_config_json,'$.board',json('{\"later\":1}'))",
+    )
+    .run();
+  expect(
+    await call({ kind: 'Launch', request: operation.request }, credential),
+  ).toMatchObject({
+    status: 422,
+    body: {
+      code: 'DEPLOYMENT_REFUSED',
+      error:
+        "This version of MekStation cannot read this encounter's map. Choose another terrain or load another board.",
+    },
+  });
+  // The desk says the same, not "reload or cancel".
+  expect((await call(undefined, credential)).body.desk.operation).toMatchObject(
+    {
+      kind: 'unavailable',
+      reason:
+        "This version of MekStation cannot read this encounter's map. Choose another terrain or load another board.",
+    },
+  );
+});

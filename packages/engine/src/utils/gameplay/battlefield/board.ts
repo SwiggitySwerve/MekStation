@@ -244,3 +244,35 @@ export function withoutLoops(
   }
   return out;
 }
+
+/**
+ * The longest stretch of a line that reads as straight: the greatest distance
+ * between two of its hexes where none between them lies more than three
+ * quarters of a hex off the direct line.
+ */
+export function straightest(
+  board: IBattlefieldBoard,
+  line: readonly number[],
+): number {
+  const { u, v } = board;
+  let most = 0;
+  for (let a = 0; a < line.length; a++)
+    for (let b = a + 1; b < line.length; b++) {
+      const du = u[line[b]!]! - u[line[a]!]!;
+      const dv = v[line[b]!]! - v[line[a]!]!;
+      const long = Math.sqrt(du * du + dv * dv);
+      if (long <= most) continue;
+      let k = a + 1;
+      while (
+        k < b &&
+        Math.abs(
+          (u[line[k]!]! - u[line[a]!]!) * dv -
+            (v[line[k]!]! - v[line[a]!]!) * du,
+        ) <=
+          0.75 * long
+      )
+        k++;
+      if (k === b) most = long;
+    }
+  return most;
+}

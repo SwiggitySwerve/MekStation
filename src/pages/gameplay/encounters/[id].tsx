@@ -47,7 +47,10 @@ import { encounterEditsStored } from '@/pages-modules/gameplay/encounters/useEnc
 import { useIsContractBattle } from '@/pages-modules/gameplay/encounters/useIsContractBattle';
 import { useQuickResolveEncounterPrep } from '@/pages-modules/gameplay/encounters/useQuickResolveEncounterPrep';
 import { useRunningBattles } from '@/pages-modules/gameplay/games/useUnfinishedBattles';
-import { useEncounterSelector } from '@/stores/useEncounterStore';
+import {
+  useEncounterSelector,
+  useEncounterStore,
+} from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import { EncounterStatus } from '@/types/encounter';
@@ -181,8 +184,12 @@ export default function EncounterDetailPage(): React.ReactElement {
         `${encounter.name} Copy`,
       );
       if (!copyId) {
+        const reason = useEncounterStore.getState().error;
         if (!inBattle)
-          showToast({ message: 'Failed to copy encounter', variant: 'error' });
+          showToast({
+            message: `Failed to copy encounter${reason ? `: ${reason}` : ''}`,
+            variant: 'error',
+          });
         return false;
       }
       setQuickResolveResult(null);
@@ -279,6 +286,10 @@ export default function EncounterDetailPage(): React.ReactElement {
             routeIdentity,
           )}
           quickSimHref={buildEncounterQuickSimHref(encounterId, routeIdentity)}
+          preBattleHref={buildEncounterPreBattleHref(
+            encounterId,
+            routeIdentity,
+          )}
           validation={validation}
           template={template}
           error={error}

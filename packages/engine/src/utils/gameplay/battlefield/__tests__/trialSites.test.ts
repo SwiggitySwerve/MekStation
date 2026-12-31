@@ -26,8 +26,9 @@ it('lowers or raises the hills by 0.2', () => {
 const standIn = (change: Partial<ISiteProfile>) => {
   TRIAL_SITES.plain = { none: { ...usual, landform: 'plain', ...change } };
 };
+const offered = TRIAL_SITES.plain;
 afterEach(() => {
-  delete TRIAL_SITES.plain;
+  TRIAL_SITES.plain = offered;
 });
 
 it('keeps the hills and the woods between 0 and 1', () => {

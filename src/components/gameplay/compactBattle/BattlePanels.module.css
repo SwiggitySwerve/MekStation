@@ -53,12 +53,24 @@
     max-height: min(50cqh, 100%);
   }
 }
+/* A question and the resets form take the whole sandbox panel, heading and
+   cross with it: each has its own way out. */
+.panel[data-battle-panel='sandbox']:has([data-takes-over]) > .header {
+  display: none;
+}
 /* A phone keeps about 70% of the map clear beside the sandbox's list, which
    ends on a whole row. Its form is shown whole. */
 @container battle (width < 480px) and (orientation: portrait) {
   .battle
     > .panel[data-battle-panel='sandbox']:not(:has([data-sandbox-resets])) {
     max-height: calc(min(100%, 30cqh) - var(--row-trim, 0px));
+  }
+}
+/* A phone on its side keeps the same, with the battle's own controls. */
+@container battle (orientation: landscape) and (height < 400px) {
+  .battle
+    > .panel[data-battle-panel='sandbox']:not(:has([data-sandbox-resets])) {
+    max-height: calc(min(100%, 64cqh) - var(--row-trim, 0px));
   }
 }
 /* Match information grows above the unit row. Let the map fill the

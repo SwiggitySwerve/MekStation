@@ -33,9 +33,14 @@ import type { IBattleFullscreen } from '../../compactBattle/useBattleFullscreen'
 
 import { SandboxMenu } from '../SandboxMenu';
 import { SandboxPanel } from '../SandboxPanel';
+import { useResetsForm } from '../useResetsForm';
 
 jest.mock('next/router', () => ({
-  useRouter: () => ({ push: jest.fn(), pathname: '', query: {} }),
+  useRouter: () => ({
+    push: jest.fn(),
+    pathname: '/gameplay/games/[id]',
+    query: { id: 'sandbox' },
+  }),
 }));
 jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { getById: async () => null },
@@ -107,31 +112,38 @@ async function start(
 
 const press = (name: string) =>
   fireEvent.click(screen.getByRole('button', { name }));
-const rows = (side: 'You' | 'Enemy') =>
-  within(screen.getByRole('region', { name: side }))
-    .getAllByRole('listitem')
+type Group = 'Lost' | 'You' | 'Enemy';
+const rows = (group: Group) =>
+  within(screen.getByRole('region', { name: group }))
+    .queryAllByRole('listitem')
     .map((row) => row.textContent);
+/** Takes the unit of a place away and brings it back until no spare waits. */
+const useUp = (name: string) => {
+  for (let n = 0; n < 3; n++) {
+    press(`Take Away ${name}`);
+    press(`Respawn ${name}`);
+  }
+};
+const reopen = (view: ReturnType<typeof render>) => {
+  view.unmount();
+  return render(<SandboxPanel fullscreen={fullscreen} dismiss={dismiss} />);
+};
 
 beforeEach(() => jest.clearAllMocks());
 afterEach(() => {
   localStorage.clear();
   forgetHeldSandboxSetup();
+  act(() => useResetsForm.setState({ shown: false }));
   act(() => state().reset());
   useSandboxPlacing.setState({ placing: null, removed: new Set() });
 });
 
 it('lists every place of both forces, two of one design by number', async () => {
   await start();
-  expect(rows('You')).toEqual(['Atlas AS7-D3 Spares Left']);
-  expect(rows('Enemy')).toEqual([
-    'Locust LCT-1V 13 Spares Left',
-    'Locust LCT-1V 23 Spares Left',
-  ]);
-  expect(
-    screen.getByText(
-      'To move, turn or repair one unit, open Game Master Tools.',
-    ),
-  ).toBeVisible();
+  // An untouched unit is its name and nothing else.
+  expect(rows('You')).toEqual(['Atlas AS7-D']);
+  expect(rows('Enemy')).toEqual(['Locust LCT-1V 1', 'Locust LCT-1V 2']);
+  expect(screen.queryByText(/Game Master Tools\./)).toBeNull();
   // A unit on the map is not brought back.
   expect(screen.queryByRole('button', { name: /^Respawn/ })).toBeNull();
 });
@@ -142,10 +154,11 @@ it('takes away the one of two that was asked, and brings it back', async () => {
   press('Take Away Locust LCT-1V 2');
   expect(unit(second).hasRetreated).toBe(true);
   expect(unit('opponent-0-locust-lct-1v').hasRetreated).toBeFalsy();
-  expect(rows('Enemy')[1]).toBe('Locust LCT-1V 2Taken Away · 3 Spares Left');
+  expect(rows('Lost')).toEqual(['Locust LCT-1V 2Taken Away · 3 Spares Left']);
+  expect(rows('Enemy')).toEqual(['Locust LCT-1V 1']);
 
   press('Respawn Locust LCT-1V 2');
-  expect(rows('Enemy')[1]).toBe('Locust LCT-1V 22 Spares Left');
+  expect(rows('Lost')).toEqual(['Locust LCT-1V 22 Spares Left']);
   expect(unit(`${second}-spare-1`).hasRetreated).toBeFalsy();
   expect(useSandboxPlacing.getState().removed.size).toBe(0);
 });
@@ -170,20 +183,86 @@ it('asks for a hex over the map, and places the unit there', async () => {
   act(() => again.place(hex));
   expect(unit(again.unitId).position).toEqual(hex);
   expect(useSandboxPlacing.getState().placing).toBeNull();
-  expect(rows('You')).toEqual(['Atlas AS7-D2 Spares Left']);
+  expect(rows('Lost')).toEqual(['Atlas AS7-D2 Spares Left']);
 });
 
-it('says why a unit with C3 cannot come back', async () => {
+it('asks before taking away a unit with C3, and says what helps', async () => {
   // A second unit: a side with nobody and no spare left ends the battle.
   await start([pick('crusader-crd-5k', 'Crusader CRD-5K'), ATLAS]);
-  expect(rows('You')[0]).toContain('Linked by C3: start again instead.');
+  const linked = 'Linked by C3, no spares. Use Reset Battle.';
+  expect(rows('You')[0]).toBe(`Crusader CRD-5K${linked}`);
   press('Take Away Crusader CRD-5K');
+  const question = screen.getByRole('group', {
+    name: 'Take away Crusader CRD-5K?',
+  });
+  expect(question).toHaveTextContent('It cannot come back in this battle.');
+  press('Cancel');
+  expect(
+    screen.getByRole('button', { name: 'Take Away Crusader CRD-5K' }),
+  ).toHaveFocus();
+  press('Take Away Crusader CRD-5K');
+  press('Take Away');
+  expect(unit('player-0-crusader-crd-5k').hasRetreated).toBe(true);
+  expect(rows('Lost')).toEqual([`Crusader CRD-5KTaken Away${linked}`]);
   expect(
     screen.getByRole('button', { name: 'Respawn Crusader CRD-5K' }),
   ).toBeDisabled();
+});
+
+it('asks before taking away the last of a unit, and words it once', async () => {
+  await start([ATLAS, LOCUST], [ATLAS]);
+  useUp('Locust LCT-1V');
+  expect(rows('Lost')).toEqual(['Locust LCT-1VNo Spares Left']);
+  press('Take Away Locust LCT-1V');
   expect(
-    screen.getByRole('button', { name: 'Choose Hex for Crusader CRD-5K' }),
-  ).toBeDisabled();
+    screen.getByRole('group', { name: 'Take away Locust LCT-1V?' }),
+  ).toBeVisible();
+  press('Take Away');
+  expect(rows('Lost')).toEqual(['Locust LCT-1VTaken Away · No Spares Left']);
+});
+
+it('keeps each button in its column, also where one is missing', async () => {
+  await start([ATLAS, LOCUST], [ATLAS]);
+  press('Take Away Locust LCT-1V');
+  for (const row of screen.getAllByRole('listitem')) {
+    const cells = [...row.querySelector('[data-place-actions]')!.children];
+    expect(cells).toHaveLength(3);
+    cells.forEach((cell, column) => {
+      const name = cell.getAttribute('aria-label');
+      if (name)
+        expect(name.startsWith(['Respawn', 'Choose', 'Take'][column]!)).toBe(
+          true,
+        );
+    });
+  }
+});
+
+it('puts the lost units of both sides in one group on top', async () => {
+  await start([ATLAS, LOCUST], [ATLAS, LOCUST]);
+  expect(screen.queryByRole('region', { name: 'Lost' })).toBeNull();
+  fireEvent.click(
+    within(screen.getByRole('region', { name: 'You' })).getByRole('button', {
+      name: 'Take Away Locust LCT-1V',
+    }),
+  );
+  act(() => {
+    changeUnit(battle(), 'opponent-0-atlas-as7-d', () => ({ destroyed: true }));
+    state().setSession(battle().getSession());
+  });
+  expect(
+    screen.getAllByRole('region').map((region) => region.ariaLabel),
+  ).toEqual(['Lost', 'You', 'Enemy']);
+  expect(rows('Lost')).toEqual([
+    'Locust LCT-1VTaken Away · 3 Spares Left',
+    'Atlas AS7-DDestroyed · 3 Spares Left',
+  ]);
+  expect(rows('You')).toEqual(['Atlas AS7-D']);
+  expect(rows('Enemy')).toEqual(['Locust LCT-1V']);
+  // Each row of the group says whose it is.
+  const lost = within(screen.getByRole('region', { name: 'Lost' }));
+  expect(
+    lost.getAllByRole('listitem').map((row) => row.dataset.sandboxSide),
+  ).toEqual(['player', 'opponent']);
 });
 
 it('restores everyone now', async () => {
@@ -193,22 +272,97 @@ it('restores everyone now', async () => {
     changeUnit(battle(), id, () => ({ heat: 9 }));
     state().setSession(battle().getSession());
   });
-  press('More');
-  press('Restore Everyone');
+  press('Automatic Resets');
+  press('Restore Everyone Now');
   expect(unit(id).heat).toBe(0);
 });
 
 it('leaves the focus on Reset Battle after Cancel', async () => {
   await start();
-  press('More');
   press('Reset Battle');
   press('Cancel');
   expect(screen.getByRole('button', { name: 'Reset Battle' })).toHaveFocus();
 });
 
+it('takes Escape for the question, which is left first', async () => {
+  await start();
+  press('Reset Battle');
+  const outside = jest.fn();
+  window.addEventListener('keydown', outside);
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), {
+    key: 'Escape',
+  });
+  window.removeEventListener('keydown', outside);
+  expect(outside).not.toHaveBeenCalled();
+  expect(screen.queryByRole('group')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Reset Battle' })).toHaveFocus();
+});
+
+it('has one row of seven tools, and no More', async () => {
+  await start([ATLAS], [LOCUST], { kind: 'generated', recipe });
+  const row = document.querySelector('[data-sandbox-tools]')!;
+  expect(
+    [...row.querySelectorAll('button, a')].map((tool) =>
+      tool.getAttribute('aria-label'),
+    ),
+  ).toEqual([
+    'Automatic Resets',
+    'Reset Battle',
+    'New Map',
+    'Change Setup',
+    'Game Master Tools',
+    'Good',
+    'Bad',
+  ]);
+  const reset = screen.getByRole('button', { name: 'Reset Battle' });
+  expect(reset).not.toHaveAttribute('data-battle-action', 'danger');
+  expect(reset.className).not.toContain('border-red');
+});
+
+it('leaves a respawned unit in the lost group until it opens again', async () => {
+  const view = await start([ATLAS, LOCUST], [ATLAS]);
+  press('Take Away Locust LCT-1V');
+  press('Respawn Locust LCT-1V');
+  expect(rows('Lost')).toEqual(['Locust LCT-1V2 Spares Left']);
+  reopen(view);
+  expect(screen.queryByRole('region', { name: 'Lost' })).toBeNull();
+  expect(rows('You')).toEqual(['Atlas AS7-D', 'Locust LCT-1V2 Spares Left']);
+});
+
+it('keeps the order while a press is held on the panel', async () => {
+  await start([ATLAS, LOCUST], [ATLAS]);
+  const panel = document.querySelector('[data-sandbox-panel]')!;
+  fireEvent.pointerDown(panel);
+  act(() => {
+    changeUnit(battle(), 'player-1-locust-lct-1v', () => ({ destroyed: true }));
+    state().setSession(battle().getSession());
+  });
+  expect(screen.queryByRole('region', { name: 'Lost' })).toBeNull();
+  fireEvent.pointerUp(window);
+  await act(() => new Promise((done) => setTimeout(done)));
+  expect(rows('Lost')[0]).toContain('Locust');
+});
+
+it('moves the focus to Respawn after taking away, and back after it', async () => {
+  await start([ATLAS, LOCUST], [ATLAS]);
+  press('Take Away Locust LCT-1V');
+  expect(document.activeElement).toHaveAccessibleName(/^Respawn Locust/);
+  fireEvent.click(document.activeElement!);
+  expect(document.activeElement).toHaveAccessibleName(/^Take Away Locust/);
+});
+
+it('draws no delete sign for taking away', async () => {
+  await start();
+  const away = screen.getByRole('button', { name: 'Take Away Atlas AS7-D' });
+  expect(away).not.toHaveAttribute('data-battle-action', 'danger');
+  expect(away.querySelector('[data-icon-name]')).toHaveAttribute(
+    'data-icon-name',
+    'sign-out',
+  );
+});
+
 it('marks the generated map being fought on', async () => {
   await start([ATLAS], [LOCUST], { kind: 'generated', recipe });
-  expect(screen.getByText('Map 773832')).toBeVisible();
   const good = screen.getByRole('button', { name: 'Good' });
   fireEvent.click(good);
   expect(good).toHaveAttribute('aria-pressed', 'true');
@@ -246,9 +400,7 @@ it('lists a unit that rides in another, without a button', async () => {
     putAboard(battle(), 'opponent-1-locust-lct-1v', 'opponent-0-locust-lct-1v');
     state().setSession(battle().getSession());
   });
-  expect(rows('Enemy')[1]).toBe(
-    'Locust LCT-1V 23 Spares LeftAboard another unit.',
-  );
+  expect(rows('Enemy')[1]).toBe('Locust LCT-1V 2Aboard another unit.');
   const row = within(
     screen.getByRole('region', { name: 'Enemy' }),
   ).getAllByRole('listitem')[1]!;

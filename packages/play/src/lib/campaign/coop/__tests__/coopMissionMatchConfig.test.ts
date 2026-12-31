@@ -123,3 +123,13 @@ it.each<[string, ICoopMissionMatchConfig]>([
     coopMissionMatchConfig(coopMissionEncounterSettings(config, PAGE)),
   ).toEqual(config);
 });
+
+it('gives no settings for an encounter whose stored board cannot be used', () => {
+  const boardError = 'The board cannot be used (test).';
+  expect(() =>
+    coopMissionMatchConfig({
+      ...PAGE,
+      mapConfig: { ...PAGE.mapConfig, boardError },
+    }),
+  ).toThrow(boardError);
+});

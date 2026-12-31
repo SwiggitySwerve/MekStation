@@ -2711,6 +2711,7 @@
   "packages/engine/src/utils/gameplay/battlefield/__tests__/generate.test.ts": 18000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/needs.test.ts": 110000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/prepare.test.ts": 18000,
+  "packages/engine/src/utils/gameplay/battlefield/__tests__/plainHillsLakes.test.ts": 76000,
   "packages/engine/src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.test.ts": 3980,
   "packages/engine/src/utils/gameplay/__tests__/c3Network.test.ts": 770,
   "packages/engine/src/utils/gameplay/__tests__/campaignCondition.test.ts": 710,

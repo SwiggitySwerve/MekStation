@@ -40,6 +40,10 @@ export interface IBattlefieldDraft {
   /** Each from spring or edge to mouth or edge. The main one is first. */
   readonly rivers: number[][];
   readonly fords: Set<number>;
+  /** Dry hexes in a lake, which get trees or rough. */
+  readonly islands: Set<number>;
+  /** Where trees are wanted before anywhere else. */
+  readonly grove: Set<number>;
   /** Ways between the start rows that were opened for wheels. */
   readonly lanes: number[][];
   /** Set by the mountains only. */
@@ -88,10 +92,16 @@ export function newDraft(
     bed: new Uint8Array(board.count),
     rivers: [],
     fords: new Set(),
+    islands: new Set(),
+    grove: new Set(),
     lanes: [],
     built: new Map(),
   };
 }
+
+/** Whether trees grow on the site. */
+export const grows = ({ airless, plants, vegetation }: ISiteProfile): boolean =>
+  !airless && plants !== 'none' && vegetation > 0;
 
 /** `x`, held between `low` and `high`. */
 export const clamp = (x: number, low: number, high: number): number =>

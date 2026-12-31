@@ -2,6 +2,7 @@
  * Encounter System Interfaces
  * Type definitions for encounter configuration and game setup.
  */
+import type { IBattlefieldOrigin } from '@/types/battlefield/Battlefield';
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 import type { FogDetail } from '@/types/gameplay/FogView';
 import type { IHexTerrain } from '@/types/gameplay/TerrainTypeDefinitions';
@@ -190,6 +191,16 @@ export interface IMapConfiguration {
    * radius. `null` only appears in an update, to take a stored board away.
    */
   readonly board?: IImportedBoard | null;
+  /**
+   * Where the board's hexes came from. Stored only with a board; `originOf`
+   * says whether it still counts. `null` only appears in an update.
+   */
+  readonly origin?: IBattlefieldOrigin | null;
+  /**
+   * Why the stored board cannot be used. Set when an encounter is read, never
+   * stored; no battle is launched while it is set.
+   */
+  readonly boardError?: string;
 }
 
 /**

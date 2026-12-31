@@ -9,6 +9,7 @@ import type {
   BattlefieldResult,
   IBattlefieldRecipe,
 } from '@/types/battlefield/Battlefield';
+import type { IOpeningFigures } from '@/utils/gameplay/battlefield/opening';
 
 import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { LoadingState, Switch } from '@/components/ui';
@@ -118,10 +119,13 @@ function useNextAfterRating(): readonly [boolean, (on: boolean) => void] {
 export function GeneratedMapPanel({
   recipe,
   battlefield: { result, drawing, previous, rewind },
+  opening,
   onChange,
 }: {
   readonly recipe: IBattlefieldRecipe;
   readonly battlefield: ReturnType<typeof useBattlefield>;
+  /** The figures of the battle's opening on this map, once checked. */
+  readonly opening?: IOpeningFigures;
   readonly onChange: (choice: IRecipeChoice) => void;
 }): React.ReactElement {
   const [next, setNext] = useNextAfterRating();
@@ -154,6 +158,7 @@ export function GeneratedMapPanel({
       {result && (
         <MapReport
           result={result}
+          opening={opening}
           drawing={drawing ? recipe.seed : undefined}
           onNewMap={newMap}
           onPrevious={previous && (() => goBackTo(previous))}

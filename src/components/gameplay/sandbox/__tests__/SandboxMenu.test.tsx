@@ -79,8 +79,6 @@ const menu = (panel: BattlePanel | null = 'sandbox') => (
 const button = (name: string) => screen.getByRole('button', { name });
 const press = (name: string) => fireEvent.click(button(name));
 const NAMES = ['Reset Battle', 'New Map', 'Change Setup'];
-/** Reset Battle stands behind More. */
-const more = () => press('More');
 
 beforeEach(() => {
   mockPush.mockReset().mockResolvedValue(true);
@@ -113,14 +111,12 @@ it('opens the sandbox panel from one button in the menu', () => {
 it('offers the three in the sandbox, each with a tooltip', () => {
   open('sandbox');
   render(menu());
-  more();
   for (const name of NAMES) expect(button(name)).toHaveAttribute('title', name);
 });
 
 it('resets only at the second press, and Cancel changes nothing', () => {
   open('sandbox');
   render(menu());
-  more();
   const before = readSandboxSetup();
   press('Reset Battle');
   expect(
@@ -146,7 +142,6 @@ it('resets only at the second press, and Cancel changes nothing', () => {
 it.each(['Escape', 'closing the menu'])('takes %s as Cancel', (how) => {
   open('sandbox');
   const view = render(menu());
-  more();
   press('Reset Battle');
   if (how === 'Escape') {
     fireEvent.keyDown(button('Cancel'), { key: 'Escape' });
@@ -210,7 +205,6 @@ it('offers no new map for open ground, which has one map', () => {
   open('sandbox');
   render(menu());
   expect(screen.queryByRole('button', { name: 'New Map' })).toBeNull();
-  more();
   expect(button('Reset Battle')).toBeInTheDocument();
 });
 
@@ -266,7 +260,6 @@ it('offers no new map for a loaded board, which is one map', () => {
   open('sandbox');
   render(menu());
   expect(screen.queryByRole('button', { name: 'New Map' })).toBeNull();
-  more();
   expect(button('Reset Battle')).toBeInTheDocument();
 });
 
@@ -286,21 +279,14 @@ it('leaves full screen before Change Setup goes to the setup', async () => {
   exit.mockRestore();
 });
 
-it('keeps Reset Battle apart, behind More, with a red outline', () => {
+it('keeps Reset Battle in the one row, without a red frame', () => {
   open('sandbox');
   render(menu());
-  expect(screen.queryByRole('button', { name: 'Reset Battle' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Restore Everyone' })).toBeNull();
-  more();
-  expect(button('More')).toHaveAttribute('aria-expanded', 'true');
-  expect(button('Reset Battle')).toHaveAttribute(
-    'data-battle-action',
-    'danger',
-  );
-  expect(button('Reset Battle')).toHaveClass('border-red-600');
-  expect(button('Restore Everyone').nextElementSibling).toBe(
-    button('Reset Battle'),
-  );
+  expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Restore Everyone Now' }),
+  ).toBeNull();
+  expect(button('Reset Battle').className).not.toContain('border-red');
   expect(button('New Map').querySelector('[data-icon-name]')).toHaveAttribute(
     'data-icon-name',
     'map-renew',
@@ -318,7 +304,6 @@ it.each([
 ])('asks %s with the one layout that takes the menu over', (name, title) => {
   open('sandbox');
   render(menu());
-  if (name === 'Reset Battle') more();
   press(name);
   const question = screen.getByRole('group', { name: title });
   expect(question).toHaveAttribute('data-takes-over');
@@ -337,7 +322,7 @@ describe('after the end', () => {
   // The three stand on the screen then.
   it('keeps no Sandbox button and no panel', () => {
     ended();
-    for (const name of [...NAMES, 'Sandbox', 'More'])
+    for (const name of [...NAMES, 'Sandbox'])
       expect(screen.queryByRole('button', { name })).toBeNull();
   });
 

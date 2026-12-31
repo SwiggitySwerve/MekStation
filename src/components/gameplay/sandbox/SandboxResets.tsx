@@ -6,6 +6,10 @@ import React, { useEffect, useRef } from 'react';
 
 import type { ISandboxResets } from '@/types/battlefield/SandboxSetup';
 
+import { FOCUS_RING } from '@/components/gameplay/AttackIntentComposer/composer.theme';
+import { AppIcon } from '@/components/ui/AppIcon';
+import { useSandboxUnits } from '@/lib/sandbox/useSandboxUnits';
+
 import { BattleCheck, BattleSelect } from '../compactBattle/BattleFields';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { BattleAction, BattleSection } from '../compactBattle/BattleWindow';
@@ -27,6 +31,7 @@ const WHEN_LOST: { value: ISandboxResets['unitLost']; label: string }[] = [
 export function SandboxResets(): React.ReactElement {
   const { setShown, save } = useResetsForm();
   const { resets } = useResets();
+  const units = useSandboxUnits();
   const dismissPanel = useBattleSurface()?.dismissPanel;
   const close = useRef<HTMLButtonElement>(null);
 
@@ -90,7 +95,15 @@ export function SandboxResets(): React.ReactElement {
             </p>
           )}
         </fieldset>
-        <div className="border-edge-box mt-2 border-t pt-2">
+        <button
+          type="button"
+          className={`text-tactical-text rounded-control flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 p-0 ${FOCUS_RING}`}
+          onClick={() => units?.restoreEveryone()}
+        >
+          Restore Everyone Now
+          <AppIcon name="repair" className="size-5" />
+        </button>
+        <div className="border-edge-box border-t pt-2">
           <div
             aria-hidden="true"
             className="text-tactical-text-secondary mb-1 text-xs"
