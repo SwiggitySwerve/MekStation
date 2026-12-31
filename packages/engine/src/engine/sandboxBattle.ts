@@ -100,6 +100,8 @@ export async function createSandboxBattle(
     mapRadius: radius,
     turnLimit: 0,
     grid,
+    // A generated map has water and woods on its start rows as anywhere else.
+    preferOpenStarts: setup.map.kind === 'generated',
   });
   // Both sides loaded in setup order, so the players' designs come first.
   return engine.createInteractiveSession(
