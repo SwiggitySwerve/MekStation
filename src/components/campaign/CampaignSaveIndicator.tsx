@@ -4,7 +4,11 @@ import { AppIcon, Badge } from '@/components/ui';
 import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
-import { campaignSaveHref, describeSaveState } from './campaignSaveStatus';
+import {
+  campaignSaveHref,
+  describeSaveState,
+  saveDetailsLabel,
+} from './campaignSaveStatus';
 import { HostOnly } from './coop/HostOnly';
 
 function useSaveIndicator(campaignId: string) {
@@ -77,7 +81,7 @@ export function CampaignSaveIndicator({
           prefetch={false}
           href={campaignSaveHref(campaignId)}
           className={`text-text-theme-secondary focus-visible:ring-accent rounded-control flex items-center gap-2 text-sm focus-visible:ring-2 focus-visible:outline-none ${className}`}
-          aria-label={`Campaign save: ${status.label}. ${status.unsentDetail ?? ''} View save details.`}
+          aria-label={saveDetailsLabel(status.label, status.unsentDetail)}
         >
           {readOnly && status.unsentDetail ? (
             <>

@@ -24,6 +24,7 @@ export function PendingConflictActions({
 }): React.ReactElement {
   const downloadNote = useId();
   const replaceNote = useId();
+  const dialogNote = useId();
   const record = useCampaignPersistenceStore((s) => s.conflictServerRecord);
   const editSeq = useCampaignPersistenceStore((s) => s.editSeq);
   const [error, setError] = useState<
@@ -53,6 +54,24 @@ export function PendingConflictActions({
     }
   }
 
+  const asking =
+    choice !== null && choice.record === record && choice.editSeq === editSeq;
+  const downloadFailed = error === 'download' || error === 'unavailable';
+  const downloadLabel = downloadFailed ? 'Retry Download' : 'Download Copy';
+  // Nothing is lost by a failed download, so red is not for it.
+  const problem = error && (
+    <Notice
+      className="col-span-full"
+      tone={downloadFailed ? 'warning' : 'error'}
+    >
+      {error === 'download'
+        ? 'Download failed. Keep this tab open and allow downloads for this site.'
+        : error === 'unavailable'
+          ? 'The local copy is unavailable. Check which campaign is open.'
+          : 'Could not open the server save. Check the campaign and try again.'}
+    </Notice>
+  );
+
   async function takeServer(): Promise<void> {
     const current = useCampaignPersistenceStore.getState();
     setChoice(null);
@@ -72,17 +91,9 @@ export function PendingConflictActions({
   return (
     <>
       <div
-        className={`grid min-w-0 grid-cols-2 items-start gap-x-2 gap-y-3 min-[1200px]:col-span-1 min-[1200px]:col-start-3 min-[1200px]:row-span-2 min-[1200px]:row-start-1 ${comparison ? 'min-[640px]:col-start-2 min-[640px]:row-start-2' : 'max-w-[560px] min-[640px]:col-span-full'}`}
+        className={`grid min-w-0 grid-cols-2 items-start gap-x-2 gap-y-3 min-[1200px]:col-span-1 min-[1200px]:col-start-3 min-[1200px]:row-start-1 ${comparison ? 'min-[640px]:col-start-2 min-[640px]:row-start-2' : 'max-w-[560px] min-[640px]:col-span-full'}`}
       >
-        {error && (
-          <Notice className="col-span-full">
-            {error === 'download'
-              ? 'Download failed. Keep this tab open and allow downloads for this site.'
-              : error === 'unavailable'
-                ? 'The local copy is unavailable. Check which campaign is open.'
-                : 'Could not open the server save. Check the campaign and try again.'}
-          </Notice>
-        )}
+        {!asking && problem}
         <div>
           <Button
             fullWidth
@@ -98,8 +109,10 @@ export function PendingConflictActions({
             className="text-text-theme-secondary mt-2 text-pretty"
             id={replaceNote}
           >
-            The only way to resume saving. Discards {kept > 0 && 'other '}local
-            edits.
+            <span className="block">Only way to resume saving.</span>{' '}
+            <span className="block">
+              Discards {kept > 0 && 'other '}local edits.
+            </span>
           </p>
         </div>
         <div>
@@ -111,24 +124,19 @@ export function PendingConflictActions({
             onClick={downloadLocalCopy}
             data-testid="campaign-conflict-download-btn"
           >
-            {error === 'download' || error === 'unavailable'
-              ? 'Retry Download'
-              : 'Download Copy'}
+            {downloadLabel}
           </Button>
           <p
             className="text-text-theme-secondary mt-2 text-pretty"
             id={downloadNote}
           >
-            Keep a record first. Reference only, can’t be imported.
+            <span className="block">Optional first step.</span>{' '}
+            <span className="block">A record you can’t import.</span>
           </p>
         </div>
       </div>
       <ConfirmDialog
-        isOpen={
-          choice !== null &&
-          choice.record === record &&
-          choice.editSeq === editSeq
-        }
+        isOpen={asking}
         title="Use Server Version?"
         confirmLabel="Discard My Edits"
         confirmTestId="campaign-conflict-confirm-server-btn"
@@ -141,11 +149,24 @@ export function PendingConflictActions({
           {kept > 0 &&
             ` You’ll keep ${plural(kept, 'battle result')} for review.`}
           {lost > 0 && ` You’ll lose ${plural(lost, 'battle result')}.`} This
-          cannot be undone. You can download a copy first, for reference only.
+          cannot be undone.
         </p>
         {comparison && (
           <div className="text-text-theme-primary mt-3">{comparison}</div>
         )}
+        <div className="mt-3 flex items-center gap-3">
+          <Button
+            type="button"
+            className="shrink-0"
+            aria-describedby={dialogNote}
+            onClick={downloadLocalCopy}
+            data-testid="campaign-conflict-dialog-download-btn"
+          >
+            {downloadLabel}
+          </Button>
+          <p id={dialogNote}>For reference only, can’t be imported.</p>
+        </div>
+        {problem && <div className="mt-3">{problem}</div>}
       </ConfirmDialog>
     </>
   );

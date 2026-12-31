@@ -200,6 +200,7 @@ const TopBar: React.FC = () => {
 
           {/* Right: Actions */}
           <div className="ml-auto flex flex-shrink-0 items-center gap-1">
+            <div id="page-status" className="empty:hidden" />
             {/* Desktop/Tablet: Settings and GitHub */}
             <div className="hidden items-center gap-1 md:flex">
               <Link

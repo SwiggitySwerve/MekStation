@@ -138,9 +138,7 @@ export function CampaignSaveStatusCard({
       variant={
         hostNeedsSave || (retrySave && !retriesFailedSave)
           ? 'primary'
-          : status.variant === 'success'
-            ? 'ghost'
-            : 'secondary'
+          : 'secondary'
       }
       type="button"
       fullWidth
@@ -195,7 +193,12 @@ export function CampaignSaveStatusCard({
   ) : restored ? (
     'Server save loaded.'
   ) : status.variant === 'success' ? (
-    'Synced with the server.'
+    // Not everyone's progress in a co-op session is in this save.
+    coop ? (
+      'This copy is on the server.'
+    ) : (
+      'Synced with the server.'
+    )
   ) : null;
 
   return (
@@ -225,7 +228,7 @@ export function CampaignSaveStatusCard({
             failed={failed}
           />
           {!readOnly && (
-            <div className="grid w-full max-w-[184px] gap-2 justify-self-end max-[640px]:col-start-2 max-[640px]:row-start-1">
+            <div className="grid w-full max-w-[184px] gap-2 justify-self-end max-[640px]:col-start-2 max-[640px]:row-start-1 md:pointer-fine:-mt-1">
               {launchConflict && (
                 <Button
                   onClick={handleResyncLaunch}

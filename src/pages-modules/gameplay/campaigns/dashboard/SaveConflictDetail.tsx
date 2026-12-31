@@ -3,12 +3,12 @@
  * conflict: what each holds, which one changed last, and which one has the
  * results of battles the other lacks.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { useStore } from 'zustand';
 
 import type { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
-import { Button, DataTable, Disclosure, Notice } from '@/components/ui';
+import { DataTable, Disclosure, Notice } from '@/components/ui';
 import { battlesOnlyHere } from '@/lib/campaign/battle/battlesOnlyHere';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { mergeBattleOutcomeState } from '@/stores/campaign/campaignBattleOutcomeState';
@@ -21,9 +21,6 @@ import { PendingConflictActions } from './PendingConflictActions';
 
 type PersistenceState = ReturnType<typeof useCampaignPersistenceStore.getState>;
 type ServerRecord = PersistenceState['conflictServerRecord'];
-
-/** Notes longer than this are cut to three lines, except on a wide screen. */
-const LONG_NOTES = 180;
 
 /** The date the dashboard header shows, for the same instant. */
 function campaignDateText(value: Date | string | null | undefined): string {
@@ -65,7 +62,7 @@ function BalanceComparison({
   return (
     <DataTable
       label="C-bill records by save"
-      className="[&_td]:text-card table-fixed [overflow-wrap:anywhere] [&_tbody_th]:font-normal [&_td]:font-semibold [&_th]:text-sm [&_thead]:bg-transparent [&_tr_>:first-child]:pl-0 [&_tr_>:last-child]:pr-0"
+      className="[&_td]:text-card [overflow-wrap:anywhere] [&_tbody_th]:font-normal [&_td]:font-semibold [&_th]:text-sm [&_thead]:bg-transparent [&_tr_>:first-child]:pl-0 [&_tr_>:last-child]:pr-0"
       rows={rows}
       rowKey={(row) => row.version}
       columns={[
@@ -73,7 +70,7 @@ function BalanceComparison({
           key: 'version',
           header: confirming ? 'Outcome' : 'Version',
           rowHeader: true,
-          className: 'w-[40%]',
+          className: 'whitespace-nowrap',
           cell: (row) =>
             !confirming ? (
               row.version
@@ -91,12 +88,12 @@ function BalanceComparison({
           key: 'balance',
           header: 'C-bills',
           numeric: true,
-          className: 'w-[37%]',
+          className: 'whitespace-nowrap',
           cell: (row) => wholeCBills(row.balance),
         },
         {
           key: 'entries',
-          header: 'Entries',
+          header: 'Ledger Entries',
           numeric: true,
           cell: (row) => row.entries,
         },
@@ -119,7 +116,6 @@ export function PendingWriteConflictDetail({
   onServerLoaded: () => void;
 }): React.ReactElement {
   const local = useStore(useCampaignStore(), (s) => s.campaign);
-  const [fullNotes, setFullNotes] = useState(false);
   const server = serverRecord?.body;
   const readOnlyNote = readOnly ? (
     <>
@@ -184,12 +180,6 @@ export function PendingWriteConflictDetail({
   const sameVersion = !readOnly && base === conflict.currentVersion;
   const sameDate = here === there;
   const sameTime = localTime === serverTime;
-  const longNotes =
-    notesDiffer &&
-    [local.description, server.description].some(
-      (notes) => (notes?.length ?? 0) > LONG_NOTES,
-    );
-  const clampNotes = longNotes && !fullNotes;
   const details = (
     <div className="space-y-2 text-sm [overflow-wrap:anywhere] tabular-nums">
       {(notesDiffer ||
@@ -198,7 +188,7 @@ export function PendingWriteConflictDetail({
         !sameDate ||
         !sameTime) && (
         <div
-          className={`grid gap-x-8 gap-y-3 ${readOnly ? '' : 'min-[640px]:grid-cols-2 min-[1200px]:grid-cols-1'}`}
+          className={`grid gap-x-8 gap-y-3 ${readOnly ? '' : 'min-[640px]:grid-cols-2'}`}
         >
           <SaveCopy
             testId="campaign-pending-write-local"
@@ -215,7 +205,6 @@ export function PendingWriteConflictDetail({
             }
             name={!readOnly && differentNames ? local.name : undefined}
             notes={notesDiffer ? local.description || 'None' : undefined}
-            clampNotes={clampNotes}
             date={sameDate ? undefined : here}
             changed={sameTime ? undefined : localTime}
           />
@@ -234,21 +223,10 @@ export function PendingWriteConflictDetail({
             }
             name={differentNames ? server.name : undefined}
             notes={notesDiffer ? server.description || 'None' : undefined}
-            clampNotes={clampNotes}
             date={sameDate ? undefined : there}
             changed={sameTime ? undefined : serverTime}
           />
         </div>
-      )}
-      {longNotes && (
-        <Button
-          type="button"
-          className="min-[1200px]:hidden"
-          aria-expanded={fullNotes}
-          onClick={() => setFullNotes(!fullNotes)}
-        >
-          {fullNotes ? 'Show Less' : 'Show Full Notes'}
-        </Button>
       )}
       {(sameVersion || sameDate || (sameTime && localTime)) && (
         <div>
@@ -299,9 +277,9 @@ export function PendingWriteConflictDetail({
       {!readOnly && (
         <Disclosure
           frame="line"
-          className="min-w-0 min-[640px]:col-span-full min-[1200px]:col-span-1 min-[1200px]:col-start-2 min-[1200px]:max-w-[560px]"
+          className="col-span-full min-w-0 [&>summary]:justify-start"
           title={
-            <span className="flex flex-1 items-center justify-between gap-2">
+            <span className="flex items-center gap-3">
               {notesDiffer && (
                 <strong className="text-text-theme-primary">
                   Notes Differ

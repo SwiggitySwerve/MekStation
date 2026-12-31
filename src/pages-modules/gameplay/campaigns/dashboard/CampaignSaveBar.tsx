@@ -1,13 +1,14 @@
-import React from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import {
   CAMPAIGN_SAVE_CARD_ID,
   type describeSaveState,
+  saveDetailsLabel,
 } from '@/components/campaign/campaignSaveStatus';
-import { AppIcon } from '@/components/ui';
+import { AppIcon, Button } from '@/components/ui';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { formatCBills } from '@/types/campaign/Money';
-import { plural } from '@/utils/formatting/plural';
 
 type SaveStatus = ReturnType<typeof describeSaveState>;
 
@@ -18,6 +19,29 @@ const tones = {
   info: ['border-sky-400', 'clock', 'text-sky-400'],
   muted: ['border-edge-box', 'clock', 'text-text-theme-secondary'],
 } as const;
+
+/** Share the bar's state in the app header after the player scrolls past it. */
+function useSaveLink() {
+  const bar = useRef<HTMLDivElement>(null);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const target = document.getElementById('page-status');
+    if (!bar.current || !target || typeof IntersectionObserver === 'undefined')
+      return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const above =
+          !entry.isIntersecting &&
+          entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0);
+        setSlot(above ? target : null);
+      },
+      { root: bar.current.closest('main') },
+    );
+    observer.observe(bar.current);
+    return () => observer.disconnect();
+  }, []);
+  return { bar, slot };
+}
 
 /** Status, evidence and action share the dashboard's three columns on desktop. */
 export function CampaignSaveBar({
@@ -36,21 +60,38 @@ export function CampaignSaveBar({
   children?: React.ReactNode;
 }): React.ReactElement {
   const [border, icon, color] = tones[status.variant];
+  const { bar, slot } = useSaveLink();
+  const label = title ?? status.label;
   const columns =
     layout === 'pair'
-      ? 'grid-cols-1 min-[640px]:grid-cols-[minmax(0,1fr)_344px] min-[1200px]:grid-cols-[280px_minmax(0,1fr)_376px]'
+      ? 'grid-cols-1 min-[640px]:grid-cols-[minmax(0,1fr)_360px] min-[1200px]:grid-cols-[280px_minmax(0,1fr)_376px]'
       : layout === 'single'
         ? 'grid-cols-[minmax(0,1fr)_112px] min-[640px]:grid-cols-[minmax(180px,2fr)_minmax(0,3fr)_168px] min-[1200px]:grid-cols-[280px_minmax(0,1fr)_376px]'
         : 'grid-cols-1';
   return (
     <div
+      ref={bar}
       className={`grid min-w-0 items-start gap-3 border-t-2 pt-3 pb-4 text-sm min-[640px]:gap-x-8 min-[1200px]:gap-y-2 ${border} ${columns}`}
       data-testid={testId}
     >
+      {slot &&
+        createPortal(
+          <a
+            href={`#${CAMPAIGN_SAVE_CARD_ID}`}
+            aria-label={saveDetailsLabel(label, status.unsentDetail)}
+            className="focus-visible:outline-accent rounded-control text-text-theme-primary hover:bg-surface-raised flex min-h-11 min-w-11 items-center justify-center gap-1.5 text-sm focus-visible:outline-2"
+          >
+            <AppIcon name={icon} size="inline" className={color} />
+            <span className="max-w-32 text-balance max-[380px]:sr-only">
+              {label}
+            </span>
+          </a>,
+          slot,
+        )}
       <div
         className={
           layout === 'pair'
-            ? 'min-[640px]:col-span-full min-[1200px]:col-span-1 min-[1200px]:row-span-2'
+            ? 'min-[640px]:col-span-full min-[1200px]:col-span-1'
             : ''
         }
       >
@@ -99,6 +140,9 @@ export function SaveFact({
   );
 }
 
+/** Notes longer than this are cut to three lines, except on a wide screen. */
+const LONG_NOTES = 180;
+
 /** One copy of the campaign: its label and version, then the facts passed in. */
 export function SaveCopy({
   testId,
@@ -106,7 +150,6 @@ export function SaveCopy({
   version,
   name,
   notes,
-  clampNotes = false,
   date,
   changed,
 }: {
@@ -115,14 +158,18 @@ export function SaveCopy({
   version: React.ReactNode;
   name?: string;
   notes?: string;
-  clampNotes?: boolean;
   date?: string;
   changed?: string;
 }): React.ReactElement {
+  const labelId = useId();
+  const [fullNotes, setFullNotes] = useState(false);
+  const longNotes = (notes?.length ?? 0) > LONG_NOTES;
   return (
     <div data-testid={testId}>
       <div className="mb-0.5 flex items-baseline justify-between gap-4">
-        <h3 className="font-semibold">{label}</h3>
+        <h3 id={labelId} className="font-semibold">
+          {label}
+        </h3>
         <span className="text-right">{version}</span>
       </div>
       <dl>
@@ -132,13 +179,25 @@ export function SaveCopy({
             <dt className="text-text-theme-secondary">Notes</dt>
             <dd
               className={
-                clampNotes
+                longNotes && !fullNotes
                   ? 'line-clamp-3 min-[1200px]:line-clamp-none'
                   : undefined
               }
             >
               {notes}
             </dd>
+            {longNotes && (
+              <dd className="mt-1 min-[1200px]:hidden">
+                <Button
+                  type="button"
+                  aria-expanded={fullNotes}
+                  aria-describedby={labelId}
+                  onClick={() => setFullNotes(!fullNotes)}
+                >
+                  {fullNotes ? 'Show Less' : 'Show Full Notes'}
+                </Button>
+              </dd>
+            )}
           </div>
         )}
         {date && <SaveFact label="Campaign Date">{date}</SaveFact>}
@@ -188,12 +247,14 @@ export function LastSaved({
         )}
       </SaveFact>
       {funds && (
-        <SaveFact label="Server Balance">
-          {formatCBills(funds.balance.amount)} ·{' '}
-          <span className="whitespace-nowrap">
-            {plural(funds.transactions.length, 'entry', 'entries')}
-          </span>
-        </SaveFact>
+        <>
+          <SaveFact label="Server Balance">
+            {formatCBills(funds.balance.amount)}
+          </SaveFact>
+          <SaveFact label="Ledger Entries">
+            {funds.transactions.length}
+          </SaveFact>
+        </>
       )}
     </dl>
   );
