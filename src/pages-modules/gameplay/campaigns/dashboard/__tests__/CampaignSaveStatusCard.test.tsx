@@ -1112,7 +1112,9 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     expect(
       table.getByRole('row', { name: 'This Browser 500,000 1' }),
     ).toBeVisible();
-    expect(table.getByRole('row', { name: 'Server 380,000 2' })).toBeVisible();
+    expect(
+      table.getByRole('row', { name: 'Server Save 380,000 2' }),
+    ).toBeVisible();
     expect(screen.getByText('Notes Differ')).toBeVisible();
     expect(screen.getByText(/Unsaved deployment notes/)).not.toBeVisible();
     fireEvent.click(screen.getByText('Compare Save Details'));
@@ -1257,12 +1259,17 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     expect(download.parentElement?.parentElement).toHaveClass('grid-cols-2');
     const actions = download.parentElement?.parentElement;
     fireEvent.click(download);
-    expect(screen.getByText(/download failed/i)).toBeVisible();
-    // The message has its own row, so the button to press again stays put.
+    const message = screen.getByText(/download failed/i);
+    expect(message).toBeVisible();
+    // In the block of the two buttons, on a row of its own below both notes:
+    // it is near the button to press again, and neither button moves.
     expect(actions).toContainElement(
       screen.getByRole('button', { name: 'Retry Download' }),
     );
-    expect(actions).not.toHaveTextContent(/download failed/i);
+    expect(actions).toContainElement(message);
+    expect(actions?.lastElementChild).toContainElement(message);
+    expect(actions?.lastElementChild).toHaveClass('col-span-full');
+    expect(actions?.lastElementChild).not.toHaveTextContent(/resume saving/i);
     // Nothing was lost: red stays with the button that discards the edits.
     expect(screen.queryByRole('alert')).toBeNull();
     expect(
@@ -1280,6 +1287,32 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
       screen.queryByText(/download failed|downloaded|download complete/i),
     ).toBeNull();
     expect(screen.getByRole('button', { name: 'Download Copy' })).toBeEnabled();
+  });
+
+  it('uses one name for each save in the table and in the details', () => {
+    const conflict = useCampaignPersistenceStore.getState().saveConflict!;
+    useCampaignPersistenceStore.setState({
+      saveConflict: {
+        ...conflict,
+        conflictingFields: ['finances.transactions'],
+      },
+    });
+    useCampaignStore().setState({
+      campaign: {
+        ...localCampaign,
+        finances: { ...localCampaign.finances, balance: new Money(500000) },
+      },
+    });
+    render(<CampaignSaveStatusCard />);
+    fireEvent.click(screen.getByText('Compare Save Details'));
+    const names = within(
+      screen.getByRole('table', { name: 'C-bill records by save' }),
+    )
+      .getAllByRole('rowheader')
+      .map((cell) => cell.textContent);
+    expect(names).toEqual(['This Browser', 'Server Save']);
+    for (const name of names)
+      expect(screen.getByRole('heading', { name: name! })).toBeVisible();
   });
 
   it('offers the download inside the question, and answers a failed one there', () => {
@@ -1327,7 +1360,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
       );
     choose();
     expect(
-      screen.getByRole('dialog', { name: 'Use Server Version?' }),
+      screen.getByRole('dialog', { name: 'Discard My Edits?' }),
     ).toHaveTextContent(/in this browser\. This cannot be undone/i);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -1372,6 +1405,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
   });
 
   it('reports an error if opening the server copy fails and lets the player try again', async () => {
+    const held = useCampaignStore().getState().campaign;
     jest
       .spyOn(
         useCampaignPersistenceStore.getState(),
@@ -1380,15 +1414,62 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
       .mockRejectedValueOnce(new Error('Could not load record'));
     render(<CampaignSaveStatusCard />);
     fireEvent.click(screen.getByRole('button', { name: 'Use Server Version' }));
+    // The question asks for what its button does.
+    expect(
+      screen.getByRole('dialog', { name: 'Discard My Edits?' }),
+    ).toBeVisible();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Discard My Edits' }));
     });
-    expect(screen.getByText(/could not open the server save/i)).toBeVisible();
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/could not open the server save/i);
     expect(useCampaignPersistenceStore.getState().saveState).toBe('conflict');
-    expect(
-      screen.getByRole('button', { name: 'Use Server Version' }),
-    ).toBeEnabled();
+    expect(useCampaignStore().getState().campaign).toBe(held);
+    const replace = screen.getByRole('button', { name: 'Use Server Version' });
+    expect(replace).toBeEnabled();
+    expect(replace.parentElement?.parentElement).toContainElement(alert);
   });
+
+  it.each([
+    {
+      kind: 'an edit',
+      change: () => useCampaignPersistenceStore.getState().markDirty(),
+    },
+    {
+      kind: 'another server record',
+      change: () =>
+        useCampaignPersistenceStore.setState({
+          conflictServerRecord: buildSerializedCampaign(server, 'device', 10),
+        }),
+    },
+  ])(
+    'discards nothing when $kind arrives just before the player confirms',
+    async ({ change }) => {
+      const held = useCampaignStore().getState().campaign;
+      render(<CampaignSaveStatusCard />);
+      const ask = () =>
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Use Server Version' }),
+        );
+      const confirm = () =>
+        screen.getByRole('button', { name: 'Discard My Edits' }).click();
+      ask();
+      // Both in one step: the question is still on the screen at the click.
+      await act(async () => {
+        change();
+        confirm();
+      });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(useCampaignStore().getState().campaign).toBe(held);
+      expect(useCampaignPersistenceStore.getState().saveState).toBe('conflict');
+
+      ask();
+      await act(async () => confirm());
+      expect(useCampaignStore().getState().campaign?.currentDate).toEqual(
+        server.currentDate,
+      );
+    },
+  );
 
   it('closes the question if the copy the player was considering changes', () => {
     render(<CampaignSaveStatusCard />);

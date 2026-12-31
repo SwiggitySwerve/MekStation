@@ -135,11 +135,12 @@ export function PendingConflictActions({
             </span>
           </p>
         </div>
+        {/* Below both notes: neither button moves when a message comes. */}
+        {!asking && problem}
       </div>
-      {!asking && problem}
       <ConfirmDialog
         isOpen={asking}
-        title="Use Server Version?"
+        title="Discard My Edits?"
         confirmLabel="Discard My Edits"
         confirmTestId="campaign-conflict-confirm-server-btn"
         onCancel={() => setChoice(null)}

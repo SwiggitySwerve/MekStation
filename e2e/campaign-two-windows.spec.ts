@@ -286,7 +286,7 @@ test('a host reviews what another window left and discards it only on purpose', 
     expect(await serverNotes()).toBe('Notes of this window');
 
     const discard = review.getByTestId('campaign-conflict-take-server-btn');
-    const question = first.getByRole('dialog', { name: 'Use Server Version?' });
+    const question = first.getByRole('dialog', { name: 'Discard My Edits?' });
     await discard.click();
     await expect(question).toContainText('This cannot be undone.');
     await question.getByRole('button', { name: 'Cancel' }).click();

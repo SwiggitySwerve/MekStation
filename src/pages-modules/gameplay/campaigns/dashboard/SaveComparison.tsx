@@ -128,8 +128,8 @@ export function SaveComparison({
   return (
     <Disclosure
       frame="line"
-      // The focus ring gets room on every side; the text stays on the page edge.
-      className="col-span-full min-w-0 [&>div]:pt-3 [&>summary]:-mx-2 [&>summary]:mt-1 [&>summary]:w-fit [&>summary]:px-2"
+      // All of the line opens it; the focus ring is round the link only.
+      className="col-span-full min-w-0 [&>div]:pt-3 [&>summary]:-mx-2 [&>summary]:mt-1 [&>summary]:w-fit [&>summary]:px-2 [&>summary]:focus-visible:ring-0"
       onOpenChange={(open) => {
         if (!open) setOpened(NOTHING_OPENED);
       }}
@@ -143,7 +143,9 @@ export function SaveComparison({
               {newer === 'server' && 'Server Save Changed Last'}
             </span>
           )}
-          <span className="text-sky-400">Compare Save Details</span>
+          <span className="rounded-control ring-accent -mx-1 px-1 text-sky-400 [summary:focus-visible_&]:ring-2">
+            Compare Save Details
+          </span>
         </span>
       }
     >

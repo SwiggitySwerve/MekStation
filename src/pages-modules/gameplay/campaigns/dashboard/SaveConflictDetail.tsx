@@ -70,7 +70,8 @@ function BalanceComparison({
   return (
     <DataTable
       label="C-bill records by save"
-      className="[&_td]:text-card [overflow-wrap:anywhere] [&_tbody_th]:font-normal [&_td]:font-semibold [&_th]:text-sm [&_thead]:bg-transparent [&_tr_>:first-child]:pl-0 [&_tr_>:last-child]:pr-0"
+      // Nothing in a row can be pressed, so a touch screen needs no tall rows.
+      className="[&_td]:text-card [overflow-wrap:anywhere] [&_tbody_th]:font-normal [&_tbody_tr]:h-7 [&_td]:font-semibold [&_th]:text-sm [&_thead]:bg-transparent [&_tr_>:first-child]:pl-0 [&_tr_>:last-child]:pr-0"
       rows={rows}
       rowKey={(row) => row.version}
       columns={[
@@ -169,7 +170,7 @@ export function PendingWriteConflictDetail({
             entries: local.finances.transactions.length,
           },
           server: {
-            version: 'Server',
+            version: 'Server Save',
             balance: server.finances.balance,
             entries: server.finances.transactions.length,
           },
@@ -269,7 +270,7 @@ export function PendingWriteConflictDetail({
       }
     >
       {!readOnly && balances && (
-        <div className="max-w-[560px] min-w-0 min-[640px]:col-start-1 min-[640px]:row-start-2 min-[1200px]:col-start-2 min-[1200px]:row-start-1">
+        <div className="w-full max-w-[560px] min-w-0 min-[640px]:col-start-1 min-[640px]:row-start-2 min-[1200px]:col-start-2 min-[1200px]:row-start-1 min-[1200px]:justify-self-end">
           <BalanceComparison {...balances} />
         </div>
       )}
