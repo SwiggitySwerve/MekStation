@@ -19,10 +19,7 @@ import { makeMap } from '@/lib/sandbox/makeMap';
 import { readMapMark, saveMapMark } from '@/lib/sandbox/mapMarks';
 import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
-import {
-  TRIAL_SITES,
-  trialSite,
-} from '@/utils/gameplay/battlefield/trialSites';
+import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 
 import { ManyMaps } from '../ManyMaps';
 import { MapReport } from '../MapReport';
@@ -149,7 +146,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  delete TRIAL_SITES.plain;
   jest.useRealTimers();
 });
 
@@ -188,7 +184,9 @@ it('lists the worst first once all are made, and sums them up', () => {
   );
   expect(numbers().slice(0, 2)).toEqual(['Map 20', 'Map 9']);
   expect(
-    screen.getByText('24 maps, 1 with warnings, 1 without a map, 40 ms each.'),
+    screen.getByText(
+      '24 maps, worst first. 1 with warnings, 1 without a map, 40 ms each.',
+    ),
   ).toBeInTheDocument();
 });
 
@@ -242,12 +240,46 @@ it('keeps what is there on Stop, and makes the following seeds on Next 24', () =
   fireEvent.click(button('Stop'));
   expect(run().stopped).toBe(true);
   expect(numbers()).toEqual(['Map 1', 'Map 2']);
+  expect(screen.getByTestId('sheet-sum')).toHaveTextContent(
+    '2 maps, worst first. 0 with warnings, 0 without a map, 40 ms each.',
+  );
   expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
   fireEvent.click(button('Next 24'));
   start();
   expect(run().seeds[0]).toBe(25);
   expect(run().seeds).toHaveLength(24);
   expect(tiles()).toHaveLength(0);
+});
+
+it('claims no order for one map or none', () => {
+  render(<Sheet />);
+  start();
+  send(answer(1));
+  fireEvent.click(button('Stop'));
+  expect(screen.getByTestId('sheet-sum').textContent).toBe(
+    '1 map. 0 with warnings, 0 without a map, 40 ms each.',
+  );
+  fireEvent.click(button('Next 24'));
+  start();
+  fireEvent.click(button('Stop'));
+  expect(screen.getByTestId('sheet-sum').textContent).toBe('No maps made.');
+});
+
+it('draws a tile with no words for each hex, and leaves it undrawn out of view', () => {
+  render(<Sheet />);
+  start();
+  send(answer(1));
+  const picture = within(tile(1)).getByTestId('deployment-zone-svg-container');
+  expect(picture.querySelector('title')).toBeNull();
+  expect(picture.querySelector('[data-testid^="hex-"]')).toBeNull();
+  // One shape for each fill colour holds every hex of that colour.
+  const shapes = Array.from(picture.querySelectorAll('svg > path'));
+  const fills = shapes.map((shape) => shape.getAttribute('fill'));
+  expect(new Set(fills).size).toBe(fills.length);
+  const drawn = shapes.map((shape) => shape.getAttribute('d')).join('');
+  expect(drawn.match(/M/g)).toHaveLength(battlefield.hexes.length);
+  expect(picture.querySelectorAll('svg > polygon')).toHaveLength(0);
+  expect(picture).toHaveClass('[content-visibility:auto]');
 });
 
 it('takes a mark on a map, keeps it in this browser and counts it', () => {
@@ -322,37 +354,39 @@ it('offers no Fight of its own on a tile', () => {
   expect(screen.queryByRole('button', { name: /Fight/ })).toBeNull();
 });
 
-/**
- * Marks maps of two landforms and opens the list of marked maps. This build
- * offers valleys alone, so a plain is offered for the test.
- */
-function marked() {
-  TRIAL_SITES.plain = { none: { ...site, landform: 'plain', water: 'none' } };
-  const plain = {
-    ...recipe,
-    site: TRIAL_SITES.plain.none!,
-  };
-  const codes = [
-    recipeText(plain),
-    recipeText({ ...recipe, seed: 1 }),
-    recipeText({ ...recipe, seed: 2 }),
-  ];
-  saveMapMark({ recipe: codes[0]!, mark: 'good' });
-  saveMapMark({ recipe: codes[1]!, mark: 'good', note: 'wide ford' });
-  saveMapMark({ recipe: codes[2]!, mark: 'bad' });
-  saveMapMark({ recipe: 'mekmap1-unreadable', mark: 'good' });
-  const view = render(<Sheet />);
+const openMarked = () => {
   const list = screen.getByTestId('marked-maps');
   act(() => {
     (list as HTMLDetailsElement).open = true;
     fireEvent(list, new Event('toggle'));
   });
-  return { view, list, codes };
+  return list;
+};
+/** Marks maps of three landforms and opens the list of marked maps. */
+function marked() {
+  const of = (landform: 'plain' | 'hills') =>
+    recipeText({
+      ...recipe,
+      site: trialSite(landform, 'none', { woods: 'usual', hills: 'usual' }),
+    });
+  const codes = [
+    of('plain'),
+    recipeText({ ...recipe, seed: 1 }),
+    recipeText({ ...recipe, seed: 2 }),
+  ];
+  saveMapMark({ recipe: of('hills'), mark: 'bad' });
+  saveMapMark({ recipe: codes[0]!, mark: 'good' });
+  saveMapMark({ recipe: codes[1]!, mark: 'good', note: 'wide ford' });
+  saveMapMark({ recipe: codes[2]!, mark: 'bad' });
+  saveMapMark({ recipe: 'mekmap1-unreadable', mark: 'good' });
+  const view = render(<Sheet />);
+  return { view, list: openMarked(), codes };
 }
 const compared = () => screen.queryAllByTestId('compared-map');
 
 it('totals Good and Bad for each landform', () => {
   const { list } = marked();
+  expect(list).toHaveTextContent('Hills: 0 good, 1 bad');
   expect(list).toHaveTextContent('Plain: 1 good, 0 bad');
   expect(list).toHaveTextContent('Valley: 1 good, 1 bad');
 });
@@ -400,6 +434,48 @@ it('totals the marks as they change in the sheet', () => {
   expect(screen.queryByTestId('marked-maps')).toBeNull();
   fireEvent.click(button('Good, Map 1'));
   expect(screen.getByTestId('marked-maps')).toHaveTextContent('Marked Maps');
+});
+
+/** Marks the maps of these seeds on the sheet and opens the comparison. */
+function markedOnSheet(...seeds: number[]) {
+  render(<Sheet />);
+  start();
+  send(...all());
+  seeds.forEach((seed) => fireEvent.click(button(`Good, Map ${seed}`)));
+  openMarked();
+}
+const code = (seed: number) => recipeText({ ...recipe, seed });
+const sides = () =>
+  ['First Map', 'Second Map'].map(
+    (name) =>
+      (screen.queryByLabelText(name) as HTMLSelectElement | null)?.value,
+  );
+
+it('follows in the open comparison a mark changed on the sheet', () => {
+  markedOnSheet(1, 2);
+  expect(sides()).toEqual([code(2), code(1)]);
+  fireEvent.click(button('Bad, Map 1'));
+  // The maps keep their places.
+  expect(sides()).toEqual([code(2), code(1)]);
+  expect(compared()[1]).toHaveTextContent('Bad');
+  expect(compared()[1]).not.toHaveTextContent('Good');
+});
+
+it('drops from the open comparison a map whose mark is taken back', () => {
+  markedOnSheet(1, 2, 3);
+  fireEvent.change(screen.getByLabelText('First Map'), {
+    target: { value: code(1) },
+  });
+  fireEvent.change(screen.getByLabelText('Second Map'), {
+    target: { value: code(3) },
+  });
+  expect(sides()).toEqual([code(1), code(3)]);
+  fireEvent.click(button('Good, Map 1'));
+  // Never the same map on both sides.
+  expect(sides()).toEqual([code(2), code(3)]);
+  fireEvent.click(button('Good, Map 2'));
+  expect(sides()).toEqual([code(3), undefined]);
+  expect(compared()).toHaveLength(1);
 });
 
 // The type keeps the answers above of the generator's own shape.

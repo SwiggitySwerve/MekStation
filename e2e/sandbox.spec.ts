@@ -1015,8 +1015,24 @@ for (const [width, height, hasTouch, inARow] of [
       await expect(
         page.getByText('Open one map to fight on it.'),
       ).toBeVisible();
+      // On a phone the bar under the sheet is the reason and Fight, one row.
+      const values = page.getByTestId('sandbox-battle-values');
+      const line = page.getByRole('button', { name: 'No automatic resets.' });
+      if (hasTouch) {
+        await expect(values).toBeHidden();
+        await expect(line).toBeHidden();
+        const reason = (await page
+          .getByText('Open one map to fight on it.')
+          .boundingBox())!;
+        const button = (await fight.boundingBox())!;
+        expect(reason.y).toBeLessThan(button.y + button.height);
+        expect(button.y).toBeLessThan(reason.y + reason.height);
+      } else {
+        await expect(values).toBeVisible();
+        await expect(line).toBeVisible();
+      }
       await expect(page.getByTestId('sheet-sum')).toHaveText(
-        /^24 maps, \d+ with warnings, \d+ without a map, \d+ ms each\.$/,
+        /^24 maps, worst first\. \d+ with warnings, \d+ without a map, \d+ ms each\.$/,
         { timeout: 30_000 },
       );
       const pictures = page.getByTestId('map-tile');
@@ -1057,29 +1073,19 @@ for (const [width, height, hasTouch, inARow] of [
         page.getByRole('button', { name: 'Bad', exact: true }),
       ).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByTestId('map-column')).toBeInViewport();
+      await expect(values).toBeVisible();
+      await expect(line).toBeVisible();
       await fight.click();
       await expect(page.locator('[data-battle-root]')).toBeVisible({
         timeout: 30_000,
       });
     });
 
-    test('folds both catalogues and says the resets beside Fight', async ({
+    test('folds both catalogues and sets the resets beside Fight', async ({
       page,
     }) => {
       await page.goto('/gameplay/sandbox');
       const fight = page.getByRole('button', { name: 'Fight', exact: true });
-      await expect(fight).toBeEnabled();
-      // The first visit's setup is stored: turn two resets on in it.
-      await page.evaluate(() => {
-        const key = 'mekstation.sandbox.setup';
-        const setup = JSON.parse(localStorage.getItem(key)!);
-        setup.resets = {
-          unitLost: 'restart',
-          eachTurn: { damage: true, heat: false, ammo: false },
-        };
-        localStorage.setItem(key, JSON.stringify(setup));
-      });
-      await page.reload();
       await expect(fight).toBeEnabled();
       for (const side of ['player', 'opponent'])
         await expect(page.getByTestId(`${side}-catalog`)).toBeHidden();
@@ -1088,19 +1094,42 @@ for (const [width, height, hasTouch, inARow] of [
           await expect(page.getByRole('tab', { name: tab })).toBeInViewport({
             ratio: 1,
           });
+      const none = page.getByRole('button', { name: 'No automatic resets.' });
+      await expect(none).toBeInViewport({ ratio: 1 });
+      await expect(fight).toBeInViewport({ ratio: 1 });
+
+      // The line opens the form here and starts nothing.
+      await none.click();
+      const dialog = page.getByRole('dialog', { name: 'Automatic Resets' });
+      await dialog.getByRole('checkbox', { name: 'Damage' }).check();
+      await dialog
+        .getByLabel('When Any Unit Is Destroyed or Ejects')
+        .selectOption('restart');
+      await dialog.getByRole('button', { name: 'Close dialog' }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page).toHaveURL(/\/gameplay\/sandbox$/);
       const line = page.getByRole('button', {
         name: 'Damage restored each round. Starts again after a loss.',
       });
+      await page.reload();
       await expect(line).toBeInViewport({ ratio: 1 });
-      await expect(fight).toBeInViewport({ ratio: 1 });
-      await line.click();
+
+      // The battle has them, and the setup page shows what it changes there.
+      await fight.click();
+      await page.getByTestId('sandbox-resets-sign').click({ timeout: 30_000 });
       const form = battlePanel(page).getByRole('group', {
         name: 'Automatic Resets',
       });
-      await expect(form).toBeVisible({ timeout: 30_000 });
       await expect(
         form.getByRole('checkbox', { name: 'Damage' }),
       ).toBeChecked();
+      await form.getByRole('checkbox', { name: 'Heat' }).check();
+      await page.goto('/gameplay/sandbox');
+      await expect(
+        page.getByRole('button', {
+          name: 'Damage and heat restored each round. Starts again after a loss.',
+        }),
+      ).toBeVisible();
     });
   });
 }

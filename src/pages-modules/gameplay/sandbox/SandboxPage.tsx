@@ -8,6 +8,7 @@ import { useRouter } from 'next/router';
 import React, {
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -16,7 +17,7 @@ import React, {
 
 import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 import type {
-  ISandboxResets,
+  ISandboxSetup,
   SandboxMap,
 } from '@/types/battlefield/SandboxSetup';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
@@ -27,7 +28,6 @@ import {
   MAP_RADIUS_SELECT_OPTIONS,
   TERRAIN_PRESET_OPTIONS,
 } from '@/components/gameplay/generatedEncounterMap';
-import { useResetsForm } from '@/components/gameplay/sandbox/useResetsForm';
 import { UnitPicker } from '@/components/gameplay/UnitPicker';
 import {
   sideBattleValue,
@@ -44,7 +44,6 @@ import {
   TabPanel,
   Tabs,
 } from '@/components/ui';
-import { resetsLine } from '@/lib/sandbox/resetWords';
 import {
   FIRST_PRESET,
   FIRST_RECIPE,
@@ -67,6 +66,7 @@ import {
   useBattlefield,
 } from './GeneratedMapPanel';
 import { type MapView, MapViewSwitch } from './MapViewSwitch';
+import { ResetsLine } from './ResetsLine';
 import { useStartCheck } from './useStartCheck';
 
 const ManyMaps = lazy(() =>
@@ -141,7 +141,6 @@ export default function SandboxPage(): React.ReactElement {
   /** The sheet a map was opened from, to show it again. */
   const [opened, setOpened] = useState<{ code: string; first: number }>();
   const mapHeading = useRef<HTMLHeadingElement>(null);
-  const [resets, setResets] = useState<ISandboxResets>();
   const battlefield = useBattlefield(
     kind === 'generated' && !many ? generated : undefined,
   );
@@ -184,7 +183,6 @@ export default function SandboxPage(): React.ReactElement {
     setOpponent(last.opponent);
     setFinishCrippled(last.finishCrippled !== false);
     setRecent(last.recent);
-    setResets(last.resets);
     if (last.map.kind === 'preset') setPreset(last.map);
     if (last.map.kind === 'generated') {
       setKind('generated');
@@ -192,22 +190,29 @@ export default function SandboxPage(): React.ReactElement {
     }
   }, [setPlayer, setOpponent]);
 
+  /** The setup as chosen here, on `on`, with what others keep in it. */
+  const setupOn = useCallback(
+    (on: SandboxMap): ISandboxSetup => {
+      const kept = readSandboxDraft();
+      return {
+        version: 1,
+        player: player.units,
+        opponent: opponent.units,
+        map: on,
+        seed: newMapNumber(),
+        finishCrippled,
+        // Kept by the resets form and by Fight.
+        resets: kept?.resets,
+        recent: kept?.recent,
+      };
+    },
+    [player.units, opponent.units, finishCrippled],
+  );
+
   // As chosen, so that a reload keeps it.
   useEffect(() => {
-    if (!chosen.current) return;
-    const kept = readSandboxDraft();
-    saveSandboxSetup({
-      version: 1,
-      player: player.units,
-      opponent: opponent.units,
-      map,
-      seed: newMapNumber(),
-      finishCrippled,
-      // Kept by others: the battle's panel and Fight.
-      resets: kept?.resets,
-      recent: kept?.recent,
-    });
-  }, [player.units, opponent.units, map, finishCrippled]);
+    if (chosen.current) saveSandboxSetup(setupOn(map));
+  }, [setupOn, map]);
 
   // Without an answer no value is shown.
   useEffect(() => {
@@ -248,27 +253,15 @@ export default function SandboxPage(): React.ReactElement {
   const reason = !manned
     ? UNMANNED
     : (mapReason ?? (starts.checking ? CHECKING_STARTS : starts.reason));
-  const resetsSaid = resetsLine(resets);
-  /** Starts the battle on `on`; `changeResets` opens their form in it. */
-  const fight = (on: SandboxMap, changeResets = false) => {
-    useResetsForm.setState({ asked: changeResets });
-    const kept = readSandboxDraft();
+  const fight = (on: SandboxMap) => {
+    const setup = setupOn(on);
     const used = [
       ...new Set([
         ...[...player.units, ...opponent.units].map((unit) => unit.unitId),
-        ...(kept?.recent ?? []),
+        ...(setup.recent ?? []),
       ]),
     ].slice(0, RECENT_KEPT);
-    saveSandboxSetup({
-      version: 1,
-      player: player.units,
-      opponent: opponent.units,
-      map: on,
-      seed: newMapNumber(),
-      finishCrippled,
-      resets: kept?.resets,
-      recent: used,
-    });
+    saveSandboxSetup({ ...setup, recent: used });
     setRecent(used);
     void router.push(SANDBOX_BATTLE_ROUTE);
   };
@@ -454,32 +447,25 @@ export default function SandboxPage(): React.ReactElement {
         {reason && (
           <p
             id="sandbox-fight-reason"
-            className="text-text-theme-muted text-sm"
+            // On a phone the sheet keeps the bar to the reason and Fight.
+            className={`text-text-theme-muted text-sm ${many ? 'max-md:min-w-0 max-md:flex-1' : ''}`}
           >
             {reason}
           </p>
         )}
         {mine !== undefined && theirs !== undefined && (
           <p
-            className="text-text-theme-secondary text-sm"
+            className={`text-text-theme-secondary text-sm ${many ? 'max-md:hidden' : ''}`}
             data-testid="sandbox-battle-values"
           >
             Battle Value {mine.toLocaleString()} against{' '}
             {theirs.toLocaleString()}
           </p>
         )}
-        {resetsSaid && (
-          <button
-            type="button"
-            title="Change Them in the Battle"
-            aria-describedby={reason ? 'sandbox-fight-reason' : undefined}
-            className="text-text-theme-secondary hover:text-text-theme-primary focus-visible:ring-accent rounded-control min-h-8 min-w-0 flex-1 basis-40 p-0 text-left text-sm underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-none disabled:no-underline md:flex-none md:basis-auto pointer-coarse:min-h-11"
-            disabled={!!reason}
-            onClick={() => fight(map, true)}
-          >
-            {resetsSaid}
-          </button>
-        )}
+        <ResetsLine
+          setup={() => setupOn(map)}
+          className={many ? 'max-md:hidden' : ''}
+        />
         <Button
           variant="primary"
           className="ml-auto"

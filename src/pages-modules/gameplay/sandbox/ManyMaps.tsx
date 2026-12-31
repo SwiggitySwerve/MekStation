@@ -3,7 +3,13 @@
  * the other and listed worst first, each to be rated Good or Bad. A press on a
  * picture opens that map alone.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  startTransition,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 
@@ -57,11 +63,10 @@ function MapTile({
   const name = `Map ${seed}`;
   return (
     <li data-testid="map-tile" className="flex min-w-0 flex-col gap-1">
-      {/* The button lies over the picture, which may not be inside one. No
-          picture keeps a layer of its own: nothing is drawn over it. */}
-      <div className="relative [&_svg]:will-change-auto">
+      {/* The button lies over the picture, which may not be inside one. */}
+      <div className="relative">
         {picture ? (
-          <BattlefieldPicture picture={picture} label={name} />
+          <BattlefieldPicture picture={picture} label={name} still />
         ) : (
           <div className="bg-surface-raised border-edge-box rounded-tag flex aspect-[7/8] flex-col items-center justify-center gap-1 border p-2 text-center text-xs">
             <AppIcon name="error" className="size-4 text-red-400" />
@@ -115,7 +120,10 @@ function MapTile({
   );
 }
 
-/** One line over the sheet: how many maps, how many are not right, the time. */
+/**
+ * One line over the finished or stopped sheet, which is sorted: how many maps,
+ * how many are not right, the time.
+ */
 function sumOf(maps: readonly Tile[]): string {
   if (maps.length === 0) return 'No maps made.';
   const warned = maps.filter(
@@ -123,7 +131,8 @@ function sumOf(maps: readonly Tile[]): string {
   ).length;
   const failed = maps.filter(({ result }) => !result.ok).length;
   const each = maps.reduce((sum, { ms }) => sum + ms, 0) / maps.length;
-  return `${plural(maps.length, 'map')}, ${warned} with warnings, ${failed} without a map, ${Math.round(each)} ms each.`;
+  const order = maps.length > 1 ? ', worst first' : '';
+  return `${plural(maps.length, 'map')}${order}. ${warned} with warnings, ${failed} without a map, ${Math.round(each)} ms each.`;
 }
 
 /** Puts every mark on the clipboard, or shows the lines to copy by hand. */
@@ -218,9 +227,12 @@ export function ManyMaps({
       );
       end = makeMaps(site, radius, seeds, (map) => {
         const tile = tileOf(map);
+        // A transition, so that a press is answered while a picture is drawn.
         // A late answer of an earlier choice is not of this sheet.
-        setSheet((now) =>
-          now.run === run ? { ...now, maps: [...now.maps, tile] } : now,
+        startTransition(() =>
+          setSheet((now) =>
+            now.run === run ? { ...now, maps: [...now.maps, tile] } : now,
+          ),
         );
       });
     }, delay);

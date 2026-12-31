@@ -111,7 +111,7 @@ export function MarkedMaps({
   readonly onFightOn: (recipe: IBattlefieldRecipe) => void;
 }): React.ReactElement | null {
   const [open, setOpen] = useState(false);
-  /** The two chosen; a side not chosen takes the newest free one. */
+  /** The maps of the two sides, the newest two when the list is opened. */
   const [chosen, setChosen] = useState<readonly (string | undefined)[]>([]);
   // The newest first. A map of another version cannot be drawn.
   const marked = useMemo(
@@ -126,17 +126,26 @@ export function MarkedMaps({
   const landforms = Array.from(
     new Set(marked.map(({ of }) => of.site.landform)),
   ).sort();
-  const two = [0, 1].flatMap((side) => {
-    const found =
-      marked.find(({ recipe }) => recipe === chosen[side]) ?? marked[side];
-    return found ? [found] : [];
+  // Each side keeps its map while that one is marked; a side without takes the
+  // newest that the other does not hold.
+  const held = [0, 1].map((side) =>
+    marked.find(({ recipe }) => recipe === chosen[side]),
+  );
+  const free = marked.filter((one) => !held.includes(one));
+  const two = held.flatMap((one) => {
+    const shown = one ?? free.shift();
+    return shown ? [shown] : [];
   });
 
   return (
     <Disclosure
       title={`Marked Maps (${marked.length})`}
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        setOpen(next);
+        // Kept from the start, so that a mark changed later moves neither.
+        if (next) setChosen(two.map((one) => one.recipe));
+      }}
       data-testid="marked-maps"
     >
       <ul className="text-text-theme-primary mb-3 flex flex-wrap gap-x-4 text-sm tabular-nums">
@@ -158,13 +167,11 @@ export function MarkedMaps({
                 label={side === 0 ? 'First Map' : 'Second Map'}
                 value={one.recipe}
                 onChange={(event) =>
-                  setChosen((now) => {
-                    const next = [...now];
-                    // Both are kept, so that a new mark moves neither.
-                    two.forEach((shown, at) => (next[at] = shown.recipe));
-                    next[side] = event.target.value;
-                    return next;
-                  })
+                  setChosen(
+                    two.map((shown, at) =>
+                      at === side ? event.target.value : shown.recipe,
+                    ),
+                  )
                 }
                 options={marked.map((option) => ({
                   value: option.recipe,

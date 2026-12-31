@@ -21,7 +21,7 @@ it('says the resets that are on in one line', () => {
   );
 });
 
-it('says nothing where none is on', () => {
-  expect(resetsLine(resets('nothing'))).toBeUndefined();
-  expect(resetsLine(undefined)).toBeUndefined();
+it('says that there is none where none is on', () => {
+  expect(resetsLine(resets('nothing'))).toBe('No automatic resets.');
+  expect(resetsLine(undefined)).toBe('No automatic resets.');
 });
