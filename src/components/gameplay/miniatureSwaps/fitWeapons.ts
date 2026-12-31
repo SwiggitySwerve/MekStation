@@ -133,6 +133,14 @@ interface IRequest {
   }[];
 }
 
+function sameLocation(
+  mount: IMiniatureMount,
+  location: IMiniatureMount['location'],
+  rear?: boolean,
+): boolean {
+  return mount.location === location && !!mount.isRearMounted === !!rear;
+}
+
 /** The points which can take this weapon, the closest match first. */
 function openSeats(
   { mount, style }: Omit<IRequest, 'seats'>,
@@ -143,11 +151,7 @@ function openSeats(
 ): IRequest['seats'] {
   const scale = gunFactors(style, { tonnage }).across;
   return seats
-    .filter(
-      (seat) =>
-        seat.location === mount.location &&
-        !!seat.rear === !!mount.isRearMounted,
-    )
+    .filter((seat) => sameLocation(mount, seat.location, seat.rear))
     .flatMap((seat) => {
       const options = seat.fits.flatMap((i) => {
         const shape = shapes[i];
@@ -194,7 +198,8 @@ export function fitWeapons(
 
   const bulk = ({ style }: IRequest) => faces.get(style) ?? 0;
   const bySize = [...requests].sort((a, b) => bulk(b) - bulk(a));
-  const placed = shaped(placeWeapons(bySize), choices);
+  const layout = initialLayout(bySize);
+  const placed = shaped(fillGaps(bySize, layout), choices);
   return {
     weapons: order.flatMap((mount) => placed.get(mount) ?? []),
     leftOff: order.filter((mount) => !placed.has(mount)),
@@ -219,7 +224,7 @@ function bestLayout(bySize: readonly IRequest[]) {
 /** A new compact housing can make a narrow point look available to a pulse
  * laser and displace another weapon. Keep a complete full-size layout. Only
  * count compact ports in the search when they put more guns on the body. */
-function placeWeapons(bySize: readonly IRequest[]) {
+function initialLayout(bySize: readonly IRequest[]) {
   if (!bySize.some((r) => r.style === 'pulse.s1')) return bestLayout(bySize);
   const regular = bySize.map((request) => {
     if (request.style !== 'pulse.s1') return request;
@@ -234,17 +239,91 @@ function placeWeapons(bySize: readonly IRequest[]) {
   });
   const usual = bestLayout(regular);
   if (usual.size === bySize.length) return usual;
-  const compact = bestLayout(bySize);
-  return compact.size > usual.size ? compact : usual;
+  // Try the compact housings at free points before moving another weapon.
+  return seatAll(
+    bySize.filter((r) => !usual.has(r.mount)),
+    usual,
+  );
+}
+
+/** Keep a companion on its previous point if the other weapons allow it. */
+function previousPointFirst(
+  request: IRequest,
+  layout: ReadonlyMap<IMiniatureMount, IPlaced>,
+): IRequest {
+  const old = layout.get(request.mount);
+  if (!old) return request;
+  const seats = [...request.seats].sort(
+    (a, b) => Number(b.seat === old.seat) - Number(a.seat === old.seat),
+  );
+  return { ...request, seats };
+}
+
+/** Hold one gun at a different point or in a different housing for a retry.
+ * Keep its full list of options for the player's subsequent choice. */
+function* alternatives(gun: IRequest, prior: IPlaced): Generator<IRequest> {
+  for (const at of gun.seats) {
+    for (const usual of at.defaults) {
+      if (usual !== prior.usual)
+        yield { ...gun, seats: [{ ...at, defaults: [usual] }] };
+    }
+  }
+}
+
+/** A bulky weapon may occupy the only clear space for several small ones.
+ * Retry in that location only. Never give up an already visible weapon. */
+function fillGaps(
+  bySize: readonly IRequest[],
+  layout: ReadonlyMap<IMiniatureMount, IPlaced>,
+): ReadonlyMap<IMiniatureMount, IPlaced> {
+  if (layout.size === bySize.length) return layout;
+  let best = layout;
+  // Bound the work per preview, even when a custom loadout cannot fit.
+  let remaining = 64;
+  for (const { mount, seats, style } of bySize) {
+    if (best.has(mount) || !seats.length) continue;
+    const local = bySize.filter(
+      (r) =>
+        sameLocation(mount, r.mount.location, r.mount.isRearMounted) &&
+        best.get(r.mount)?.seat.style !== r.style,
+    );
+    // Leave a bank of identical weapons in its usual housings.
+    if (local.every((r) => r.style === style)) continue;
+    const fixed = new Map(best);
+    for (const r of local) fixed.delete(r.mount);
+    for (const gun of local) {
+      const prior = best.get(gun.mount);
+      if (!prior) continue;
+      const others = local
+        .filter((r) => r !== gun)
+        .map((r) => previousPointFirst(r, best));
+      for (const first of alternatives(gun, prior)) {
+        if (remaining === 0) return best;
+        remaining--;
+        const next = seatAll([first, ...others], fixed);
+        if (next.size <= best.size) continue;
+        if (local.some((r) => best.has(r.mount) && !next.has(r.mount)))
+          continue;
+        best = next;
+        if (best.size === bySize.length) return best;
+      }
+    }
+  }
+  return best;
 }
 
 /** Every weapon on its point in its usual shape. */
 function seatAll(
   requests: readonly IRequest[],
+  fixed?: ReadonlyMap<IMiniatureMount, IPlaced>,
 ): ReadonlyMap<IMiniatureMount, IPlaced> {
-  const placed = new Map<IMiniatureMount, IPlaced>();
+  const placed = new Map(fixed);
   const used = new Set<IWeaponSeat>();
   const boxes: Box[] = [];
+  for (const { seat, usual } of placed.values()) {
+    used.add(seat);
+    boxes.push(usual.box);
+  }
   const place = (
     { mount }: IRequest,
     { seat, options }: IRequest['seats'][number],
@@ -257,9 +336,13 @@ function seatAll(
 
   // A stock weapon keeps its own point whatever the order of the list. Those
   // points were checked together, so their boxes need no comparing.
-  for (const request of requests) {
-    const own = request.seats.find((s) => !s.cost && !used.has(s.seat));
-    if (own) place(request, own, own.defaults[0]);
+  // A retry keeps the original stock pairings. Every added gun has to
+  // clear everything already on the model, even on a point of its own type.
+  if (!fixed) {
+    for (const request of requests) {
+      const own = request.seats.find((s) => !s.cost && !used.has(s.seat));
+      if (own) place(request, own, own.defaults[0]);
+    }
   }
   // A shape which would run into a neighbor is passed over: no weapon hides
   // another.
