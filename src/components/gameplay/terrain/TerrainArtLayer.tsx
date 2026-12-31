@@ -25,8 +25,17 @@ import {
 } from '@/utils/terrain/contourEdges';
 import { shadingFor } from '@/utils/terrain/elevationShading';
 
-import { hexPath, hexToPixel } from '../HexMapDisplay/renderHelpers';
-import { tabletopDirectionForEdge } from '../tabletop/TabletopTile.model';
+import { isometricFacingSides } from '../HexMapDisplay/HexMapDisplay.isometricMaterial';
+import {
+  formatSvgCoordinate,
+  hexPath,
+  hexToPixel,
+} from '../HexMapDisplay/renderHelpers';
+import { IsometricHeading } from '../HexMapDisplay/TabletopContext';
+import {
+  tabletopDirectionForEdge,
+  tabletopHexVertex,
+} from '../tabletop/TabletopTile.model';
 import { surfaceKindFor } from '../tabletop/TabletopTile.surface';
 import { GroundTexture } from './GroundTexture';
 import {
@@ -57,6 +66,53 @@ export interface TerrainArtLayerProps {
    * derive contour edges against neighbors.
    */
   readonly terrainLookup: ReadonlyMap<string, IHexTerrain>;
+}
+
+/** The nearer tile covers the outer wall because both tops share a plane.
+ * Keep a narrow bevel on the high side of the joint, under roads, scenery,
+ * unit markers and orders. The open edge already has a visible wall. */
+function IsometricSteps({
+  hex,
+  terrainLookup,
+}: Pick<
+  TerrainArtLayerProps,
+  'hex' | 'terrainLookup'
+>): React.ReactElement | null {
+  const heading = React.useContext(IsometricHeading);
+  if (heading === null) return null;
+  const center = hexToPixel(hex);
+  const point = (index: number, scale: number) => {
+    const v = tabletopHexVertex(index);
+    return `${formatSvgCoordinate(center.x + v.x * scale)},${formatSvgCoordinate(center.y + v.y * scale)}`;
+  };
+  return (
+    <>
+      {isometricFacingSides(hex, terrainLookup, heading).map(
+        ({ face, fill, interiorDrop }) => {
+          if (!interiorDrop) return null;
+          const { edgeStartIndex: a, edgeEndIndex: b } = face;
+          // Even the steepest bank stops short of the inset Cover mark.
+          const upper = 1 - Math.min(0.14, 0.07 + interiorDrop * 0.035);
+          return (
+            <polygon
+              key={face.id}
+              data-isometric-step={face.id}
+              points={[
+                point(a, 1),
+                point(b, 1),
+                point(b, upper),
+                point(a, upper),
+              ].join(' ')}
+              fill={fill}
+              fillOpacity={0.93}
+              pointerEvents="none"
+              aria-hidden="true"
+            />
+          );
+        },
+      )}
+    </>
+  );
 }
 
 export const TerrainArtLayer = React.memo(function TerrainArtLayer({
@@ -118,6 +174,7 @@ export const TerrainArtLayer = React.memo(function TerrainArtLayer({
         terrainLookup={terrainLookup}
         kind={ground.kind}
       />
+      <IsometricSteps hex={hex} terrainLookup={terrainLookup} />
       {roadDirections && (
         <TerrainRoadNetwork
           hex={hex}
