@@ -43,35 +43,42 @@ let hostBearer: Awaited<ReturnType<typeof bearerOf>>;
 
 const db = () => getSQLiteService().getDatabase();
 
-/** `record` after `days` days that cost COST each, as the host's page saves it. */
-function dayOf(record: SerializedCampaign, days = 1): SerializedCampaign {
+/** Upkeep moves the clock. A supply purchase on the same date is separate. */
+function afterExpense(
+  record: SerializedCampaign,
+  description: 'Upkeep' | 'Supplies',
+  days = 1,
+): SerializedCampaign {
   const { body } = record;
   return {
     ...record,
     version: record.version + 1,
     body: {
       ...body,
-      currentDate: addCampaignDays(
-        new Date(body.currentDate),
-        days,
-      ).toISOString(),
+      currentDate:
+        description === 'Upkeep'
+          ? addCampaignDays(new Date(body.currentDate), days).toISOString()
+          : body.currentDate,
       finances: {
         ...body.finances,
         balance: body.finances.balance - days * COST,
         transactions: [
           ...body.finances.transactions,
           {
-            id: `upkeep-${body.currentDate}`,
+            id: `${description.toLowerCase()}-${body.currentDate}`,
             type: 'expense',
             amount: days * COST,
             date: body.currentDate,
-            description: 'Upkeep',
+            description,
           },
         ],
       },
     },
   };
 }
+
+const dayOf = (record: SerializedCampaign, days = 1) =>
+  afterExpense(record, 'Upkeep', days);
 
 const put = (
   record: SerializedCampaign,
@@ -252,15 +259,20 @@ describe('a co-op day advance is one save', () => {
     expect(eventTypes(id)).toEqual(before);
     expect(storedRow(id)).toEqual(row);
     // A save that moves no date is never held back.
-    const { currentDate } = next.body;
-    const edit = await put(next, {
-      ...dayOf(next),
-      body: { ...dayOf(next).body, currentDate },
-    });
+    const edit = await put(next, afterExpense(next, 'Supplies'));
     expect(edit.status).toBe(200);
     await catchUp();
     const edited = edit.json as unknown as SerializedCampaign;
-    expect((await put(edited, dayOf(edited))).status).toBe(200);
+    const resumed = await put(edited, dayOf(edited));
+    expect(resumed.status).toBe(200);
+    const advanced = resumed.json as unknown as SerializedCampaign;
+    expect(advanced.body.finances.transactions.slice(-2)).toMatchObject([
+      { id: `supplies-${next.body.currentDate}`, amount: COST },
+      { id: `upkeep-${next.body.currentDate}`, amount: COST },
+    ]);
+    expect(advanced.body.finances.balance).toBe(
+      next.body.finances.balance - 2 * COST,
+    );
     expect(entry.host.getState().day).toBe((await replayed(id)).day);
   });
 
@@ -352,12 +364,9 @@ describe('a co-op day advance is one save', () => {
     it('holds back no save without a later date', async () => {
       const id = 'day-late-edit';
       const { record, entry } = await hosted(id);
-      const { currentDate } = record.body;
-      const day = dayOf(record);
-
       const saved = await behind(
         entry,
-        () => put(record, { ...day, body: { ...day.body, currentDate } }),
+        () => put(record, afterExpense(record, 'Supplies')),
         () => entry.syncSession.retainHydratedParticipant(GUEST, -1),
       );
 
