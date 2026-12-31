@@ -1,4 +1,5 @@
 /** The player's pilot assignments on the live campaign roster. */
+import { dayAdvanceRefusal } from '@/lib/campaign/dayAdvanceRefusal';
 import { crewTradeRefusal } from '@/lib/campaign/personnel/crewTrade';
 import { crewOf, isCrewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
@@ -18,9 +19,7 @@ export function rosterRefusal(): string | undefined {
     return 'The roster belongs to another campaign.';
   if (campaign.coopSession?.mode === 'guest')
     return 'Only the campaign host may change the roster.';
-  if (dayAdvanceInFlight)
-    return 'Wait for the campaign clock to finish advancing.';
-  return undefined;
+  return dayAdvanceRefusal(dayAdvanceInFlight);
 }
 
 /**
