@@ -32,7 +32,10 @@ import {
   getActiveCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
 import { projectStateOntoCampaignStore } from '@/stores/campaign/coopCampaignProjection';
-import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import {
+  hostChangedOnlyRoster,
+  useCampaignPersistenceStore,
+} from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import {
@@ -110,7 +113,9 @@ function startHostCampaignMirror(
 
   // The host changed money or standings since the last install, and the change
   // is not saved: installing now would undo it. Anything else the host edits
-  // stays, because an install does not write it.
+  // stays, because an install does not write it. Money and standings that a saved
+  // row put there under changes of the host are not a change of the host.
+  let fromRow: ICampaign | undefined;
   const wouldUndoUnsaved = (): boolean => {
     const campaign = openCampaign();
     const { state } = cell.current;
@@ -121,7 +126,11 @@ function startHostCampaignMirror(
       campaign !== null &&
       state !== null &&
       !showsShared(campaign, state) &&
-      !(cell.installed && showsShared(campaign, cell.installed))
+      !(cell.installed && showsShared(campaign, cell.installed)) &&
+      !(
+        campaign.finances === fromRow?.finances &&
+        campaign.factionStandings === fromRow.factionStandings
+      )
     );
   };
   const mustWait = (): boolean => !openCampaign() || wouldUndoUnsaved();
@@ -175,7 +184,18 @@ function startHostCampaignMirror(
       dispose();
       return;
     }
-    if (before.dirty && !state.dirty && state.campaignId === campaignId)
+    // A row can also replace the campaign under roster changes that stay unsaved.
+    const isUnderEdits =
+      state.dirty &&
+      state.baseVersion !== before.baseVersion &&
+      state.lastPersistedCampaign !== null &&
+      openCampaign()?.finances === state.lastPersistedCampaign.finances;
+    if (isUnderEdits) fromRow = openCampaign() ?? undefined;
+    if (
+      before.dirty &&
+      (!state.dirty || isUnderEdits) &&
+      state.campaignId === campaignId
+    )
       settleUnsaved();
     if (cell.waiting)
       queueMicrotask(() => {
@@ -239,8 +259,13 @@ function startHostCampaignMirror(
   };
   const readOwed = (): void => {
     const { dirty, editSeq } = useCampaignPersistenceStore.getState();
-    // The read would replace an edit made since: its own save goes first.
-    if (owedSince === undefined || (dirty && editSeq !== owedSince)) return;
+    // The read would replace an edit made since: its own save goes first. One
+    // of the roster alone outlasts the read.
+    if (
+      owedSince === undefined ||
+      (dirty && editSeq !== owedSince && !hostChangedOnlyRoster(campaignId))
+    )
+      return;
     void readRecord();
   };
 

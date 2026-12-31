@@ -220,6 +220,15 @@ version, journal revision, or replay fence.
   stops that read. One with unsaved edits saves them at once; the player is told
   only when the server refuses that save. A co-op host's window waits until its
   own change is answered, then looks again.
+- **A co-op command under unsaved roster edits.** The command rewrites the row,
+  and the host's page reads it again. Edits of the host in the roster alone go
+  back on top [in the same step](hostRosterEdits.ts), with the readiness the row
+  gives each unit, and stay unsaved: the page never says saved in between.
+  Only while the campaign, its units and their designs are still those of the
+  last row, apart from the shared log, on the same server and in the same room.
+  Otherwise an edit can have another half (a trade, a refit, a correction), or
+  another window changed the roster: the row stands and the host is told. A day
+  or a trade still being settled answers for the roster itself.
 - **A refused save of the very same change.** When the row named in the 409
   holds the content that was sent ([time stamps and house rules apart](campaignFlushedCopy.ts)),
   the row is adopted as this save's answer. Nothing is merged otherwise.

@@ -23,7 +23,10 @@ import { isElectron } from '@/components/settings/useElectron';
 import { toast } from '@/components/shared/Toast';
 import { evaluateCampaignAdoptionOffer } from '@/lib/campaign/authority/campaignAdoptionOffer';
 import { withBattlesOnlyHere } from '@/lib/campaign/battle/battlesOnlyHere';
-import { heldCampaignHostFoldRevision } from '@/lib/campaign/coop/campaignHostFoldStore';
+import {
+  heldCampaignHostFoldRevision,
+  heldCampaignHostState,
+} from '@/lib/campaign/coop/campaignHostFoldStore';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { preservesSavedLedger } from '@/lib/campaign/finances/savedLedger';
@@ -59,6 +62,7 @@ import { CAMPAIGN_DAMAGED_HEADER } from '@/types/campaign/CampaignRepair';
 import { sha256Sync, toCanonicalJson } from '@/utils/events/hashUtils';
 
 import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState';
+import type { CampaignRosterState } from './campaignRosterStore.types';
 import type {
   CampaignSaveEvent,
   CampaignSaveSnapshot,
@@ -144,6 +148,11 @@ import {
   noteTradeCarrier,
   putCampaignWithReceipt,
 } from './campaignWriteReceipt';
+import {
+  changedOnlyRoster,
+  isSameRoster,
+  withReadinessOf,
+} from './hostRosterEdits';
 import {
   noteTrainingSaved,
   recoverPilotTraining,
@@ -639,10 +648,14 @@ function syncPendingWrite(
 function writeLiveCampaign(
   record: ICampaign,
   pendingSource?: CampaignPendingOutcomeSource,
+  /** All edits stay on top, so a save that waits still has what it was for. */
+  keepsEdits = false,
 ): void {
   const campaign = preserveGuestCoopSession(record, readLiveCampaign());
-  forgetHostTrade(campaign.id);
-  installedCopy += 1;
+  if (!keepsEdits) {
+    forgetHostTrade(campaign.id);
+    installedCopy += 1;
+  }
   if (pendingSource === 'server' || pendingSource === 'server-only') {
     installServerCampaign(campaign, pendingSource);
     return;
@@ -755,7 +768,18 @@ function restoreRosterProjection(
     return;
   }
 
-  const roster = {
+  const roster = rosterOf(campaignId, rosterProjection, units);
+  noteServerRoster();
+  writeIfRoom(() => useCampaignRosterStore.setState(roster));
+}
+
+/** The roster the page shows for a saved one. */
+function rosterOf(
+  campaignId: string,
+  rosterProjection: SerializedCampaignRosterState,
+  units?: IRosterUnitProjection[],
+): CampaignRosterState {
+  return {
     campaignId,
     units: units ?? rosterUnitsOf(campaignId, rosterProjection),
     pilots: rosterProjection.pilots.map((entry) =>
@@ -768,8 +792,73 @@ function restoreRosterProjection(
     activeMissionId: rosterProjection.activeMissionId,
     missionCount: rosterProjection.missionCount,
   };
-  noteServerRoster();
-  writeIfRoom(() => useCampaignRosterStore.setState(roster));
+}
+
+/**
+ * The row behind a campaign a load put or left on the page. A copy that stands
+ * can hold edits the row lacks, so by itself it does not prove what is saved.
+ */
+const rowsOfLoaded = new WeakMap<ICampaign, ICampaign>();
+
+/** The open co-op campaign of this host differs from its row only in the roster. */
+export function hostChangedOnlyRoster(campaignId: string): boolean {
+  const { lastPersistedCampaign, lastPersistedRoster } =
+    useCampaignPersistenceStore.getState();
+  const campaign = readLiveCampaign();
+  const roster = useCampaignRosterStore.getState();
+  if (
+    campaign?.id !== campaignId ||
+    campaign.coopSession?.mode !== 'host' ||
+    roster.campaignId !== campaignId ||
+    lastPersistedCampaign?.id !== campaignId
+  )
+    return false;
+  return changedOnlyRoster(
+    { campaign, roster },
+    {
+      campaign:
+        rowsOfLoaded.get(lastPersistedCampaign) ?? lastPersistedCampaign,
+      roster: rosterOf(
+        campaignId,
+        savedRosterOrEmpty(campaignId, lastPersistedRoster),
+      ),
+    },
+    heldCampaignHostState(campaignId),
+  );
+}
+
+/**
+ * What a read of `row` leaves of the unsaved roster of a co-op host: null when
+ * there is nothing of the host to keep, `replaced` when the row must win. A day
+ * or a trade that is still being settled answers for the roster itself.
+ */
+function hostRosterOver(
+  row: SerializedCampaign,
+  { coopSession }: ICampaign,
+  { dirty, baseVersion, metadata, lastPersistedRoster }: CampaignSaveSnapshot,
+): ReturnType<typeof withReadinessOf> | 'replaced' | null {
+  const id = row.campaignId;
+  const live = readLiveCampaign();
+  const mine = useCampaignRosterStore.getState();
+  if (
+    !dirty ||
+    live?.id !== id ||
+    live.coopSession?.mode !== 'host' ||
+    mine.campaignId !== id ||
+    getCampaignStoreForRoster()?.getState().dayAdvanceInFlight ||
+    reopenedHostTrade(id) ||
+    carriedTrades(baseVersion).length > 0
+  )
+    return null;
+  const before = rosterOf(id, savedRosterOrEmpty(id, lastPersistedRoster));
+  const read = rosterOf(id, savedRosterOrEmpty(id, row.body.rosterProjection));
+  if (isSameRoster(mine, before) || isSameRoster(mine, read)) return null;
+  return isSameRoster(before, read) &&
+    metadata.instanceId === row.instanceId &&
+    getCoopMatchId(live.coopSession) === getCoopMatchId(coopSession) &&
+    hostChangedOnlyRoster(id)
+    ? withReadinessOf(read, mine)
+    : 'replaced';
 }
 
 /**
@@ -2182,6 +2271,11 @@ async function runLoad(
         useCampaignRosterStore.getState().campaignId === id) &&
       liveCampaign.coopSession?.mode !== 'guest';
     let loadedCampaign = cacheStands ? liveCampaign : serverCampaign;
+    const hostRoster =
+      refresh && !guard && !cacheStands
+        ? hostRosterOver(migrated, serverCampaign, get())
+        : null;
+    const keepsRoster = hostRoster !== null && hostRoster !== 'replaced';
     if (cacheStands) {
       if (!guard && !refresh && !get().dirty && startedWithForeignRoster()) {
         restoreRosterProjection(id, migrated.body.rosterProjection);
@@ -2208,8 +2302,10 @@ async function runLoad(
       if (!current()) return false;
       restoreRosterProjection(id, projection, [...units]);
     } else {
-      writeLiveCampaign(loadedCampaign, 'server');
-      restoreRosterProjection(id, migrated.body.rosterProjection);
+      writeLiveCampaign(loadedCampaign, 'server', keepsRoster);
+      if (keepsRoster)
+        writeIfRoom(() => useCampaignRosterStore.setState(hostRoster));
+      else restoreRosterProjection(id, migrated.body.rosterProjection);
     }
     if (!current()) return false;
     writeCachedCampaignKey(migrated);
@@ -2241,13 +2337,22 @@ async function runLoad(
     // snapshot-authority row, which a co-op command does not move)
     // adopted nothing, so a fold the row lacks is still unsaved (2.3.61).
     noteCampaignChangesSupport(migrated, response);
+    rowsOfLoaded.set(loadedCampaign, serverCampaign);
     dispatchSaveEvent(set, {
       type: 'record-loaded',
       campaignId: id,
       record: migrated,
       campaign: hostHasEdits ? serverCampaign : loadedCampaign,
-      keepsUnsaved: hostHasEdits || (refresh && cacheStands && get().dirty),
+      keepsUnsaved:
+        hostHasEdits || keepsRoster || (refresh && cacheStands && get().dirty),
     });
+    if (hostRoster === 'replaced')
+      toast({
+        message:
+          'The saved campaign was changed too, so your unsaved roster changes were replaced. Check the roster and make them again.',
+        variant: 'warning',
+        duration: 7000,
+      });
     // Another campaign asked for from here on can still fail to open, so what
     // follows is for as long as this one is open.
     const isOpen = whileOpen();
@@ -2646,7 +2751,8 @@ function reconcileAfterDiscardFlushAction(
  * row tells its version, and a failed read leaves `baseVersion` alone. Unsaved
  * edits are replaced by the read record on purpose (`runLoad` replaces the
  * campaign on a diverged cache key): skipping the refresh while dirty would
- * trade the lost edit for an unexplained conflict on the next save.
+ * trade the lost edit for an unexplained conflict on the next save. Edits of a
+ * co-op host in the roster alone stay on top of it, unsaved (`hostRosterOver`).
  */
 function refreshAfterCommittedCommandAction(
   set: PersistenceSet,

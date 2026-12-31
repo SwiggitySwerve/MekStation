@@ -68,6 +68,13 @@ export function heldCampaignHostFoldRevision(
   return held.get(campaignId)?.cell.revision;
 }
 
+/** The shared state last put on the open campaign of this host. */
+export function heldCampaignHostState(
+  campaignId: string,
+): ICampaignAuthoritativeState | undefined {
+  return held.get(campaignId)?.cell.installed;
+}
+
 /**
  * The fold cell for one host binding: the held cell when the binding is to the
  * same campaign and match on the same registered transport, otherwise a fresh
