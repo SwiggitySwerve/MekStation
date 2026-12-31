@@ -11,6 +11,11 @@ import {
   type IGameEvent,
 } from '@/types/gameplay';
 import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
+import {
+  GENERATOR_VERSION,
+  generateBattlefield,
+} from '@/utils/gameplay/battlefield/generate';
+import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 import { sandboxSetupSchema } from '@/utils/gameplay/sandboxSetup';
 import {
   createEncounterGrid,
@@ -111,6 +116,67 @@ it('fights the chosen units on the chosen ground', async () => {
   expect(
     createGridFromHexTerrain(8, opening(session.events).hexTerrain ?? []).hexes,
   ).toEqual(expected.hexes);
+});
+
+const recipe = {
+  site: trialSite('valley', 'river', { woods: 'usual', hills: 'usual' }),
+  seed: 1234,
+  radius: 8 as const,
+  generatorVersion: GENERATOR_VERSION,
+};
+const generated: ISandboxSetup = {
+  ...setup,
+  map: { kind: 'generated', recipe },
+};
+const groundOf = (battle: InteractiveSession) =>
+  createGridFromHexTerrain(
+    8,
+    opening(battle.getSession().events).hexTerrain ?? [],
+  ).hexes;
+
+it('fights on the map of the recipe', async () => {
+  const made = generateBattlefield(recipe);
+  if (!made.ok) throw new Error('seed 1234 must make a map');
+
+  const battle = await createSandboxBattle(generated);
+
+  expect(battle.getSession().config.mapRadius).toBe(8);
+  expect(groundOf(battle)).toEqual(
+    createGridFromHexTerrain(8, made.battlefield.hexes).hexes,
+  );
+});
+
+it('gives the same ground again after a reset', async () => {
+  const first = await createSandboxBattle(generated);
+  const second = await createSandboxBattle(generated);
+
+  expect(groundOf(second)).toEqual(groundOf(first));
+});
+
+it('keeps a generated map only with a whole recipe', () => {
+  const parses = (map: unknown) =>
+    sandboxSetupSchema.safeParse({ ...setup, map }).success;
+
+  expect(parses(generated.map)).toBe(true);
+  expect(parses({ kind: 'generated' })).toBe(false);
+  expect(
+    parses({ kind: 'generated', recipe: { ...recipe, generatorVersion: 0 } }),
+  ).toBe(false);
+});
+
+it('says which map could not be made', async () => {
+  // A canyon cannot be made yet, so no map of it comes.
+  const canyon = {
+    ...recipe,
+    site: { ...recipe.site, landform: 'canyon' as const },
+  };
+
+  await expect(
+    createSandboxBattle({
+      ...setup,
+      map: { kind: 'generated', recipe: canyon },
+    }),
+  ).rejects.toThrow('Map 1234 could not be made. Try another map number.');
 });
 
 it('fights on a loaded board', async () => {

@@ -28,13 +28,20 @@ export interface ISandboxAction {
 
 const LOST = 'Everything since the start is lost.';
 
-/** The setup as it stands on another map of its terrain, with other dice. */
+/**
+ * The setup as it stands with another map number (a generated map takes it as
+ * its seed) and other dice. A loaded board is one map and stays.
+ */
 function onNewMap(): void {
   const setup = readSandboxSetup();
-  if (setup?.map.kind !== 'preset') return;
+  const map = setup?.map;
+  if (!setup || !map || map.kind === 'board') return;
   saveSandboxSetup({
     ...setup,
-    map: { ...setup.map, mapNumber: newMapNumber() },
+    map:
+      map.kind === 'generated'
+        ? { ...map, recipe: { ...map.recipe, seed: newMapNumber() } }
+        : { ...map, mapNumber: newMapNumber() },
     seed: newMapNumber(),
   });
 }
@@ -51,7 +58,8 @@ export function useSandboxActions(
   const map = readSandboxSetup()?.map;
   // Open ground and a loaded board have one map only.
   const otherMaps =
-    map?.kind === 'preset' && map.terrain !== TerrainPreset.Clear;
+    map?.kind === 'generated' ||
+    (map?.kind === 'preset' && map.terrain !== TerrainPreset.Clear);
   const restart = () => void loadSession(SANDBOX_BATTLE_ID);
   const reset: ISandboxAction = {
     icon: 'restart',

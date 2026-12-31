@@ -1,9 +1,10 @@
 /**
  * The sandbox setup: units for both sides and a map, then Fight. It opens with
- * the last setup and saves only when a battle is started.
+ * the last setup and saves it as it is chosen. The map is a ready-made terrain
+ * or a generated one.
  */
 import { useRouter } from 'next/router';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { SandboxMap } from '@/types/battlefield/SandboxSetup';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
@@ -17,7 +18,14 @@ import {
 import { UnitPicker } from '@/components/gameplay/UnitPicker';
 import { toSelection } from '@/components/gameplay/UnitPicker.catalog';
 import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
-import { Button, Card, PageLayout, Select } from '@/components/ui';
+import {
+  Button,
+  Card,
+  PageLayout,
+  Select,
+  TabPanel,
+  Tabs,
+} from '@/components/ui';
 import {
   readSandboxDraft,
   SANDBOX_BATTLE_ROUTE,
@@ -27,6 +35,14 @@ import { fetchBattleValues } from '@/pages-modules/gameplay/forces/detail/ForceD
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { TerrainPreset } from '@/types/encounter';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
+import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
+import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
+
+import {
+  GeneratedMapPanel,
+  type IRecipeChoice,
+  useBattlefield,
+} from './GeneratedMapPanel';
 
 type PresetMap = Extract<SandboxMap, { kind: 'preset' }>;
 
@@ -36,6 +52,22 @@ const FIRST_MAP: PresetMap = {
   terrain: TerrainPreset.LightWoods,
   radius: 8,
 };
+
+/** The same first map for everybody who opens the sandbox. */
+const FIRST_RECIPE: IRecipeChoice = {
+  recipe: {
+    site: trialSite('valley', 'river', { woods: 'usual', hills: 'usual' }),
+    seed: 1,
+    radius: 8,
+    generatorVersion: GENERATOR_VERSION,
+  },
+};
+
+const MAP_KINDS = [
+  { id: 'preset', label: 'Preset Maps' },
+  { id: 'generated', label: 'Generated Maps' },
+] as const;
+type MapKind = (typeof MAP_KINDS)[number]['id'];
 
 /** A first visit can fight at once: these two, yours and the enemy's. */
 const FIRST_PAIR = ['hunchback-hbk-4g', 'centurion-cn9-a'] as const;
@@ -68,7 +100,20 @@ export default function SandboxPage(): React.ReactElement {
   const opponent = useSide(choose);
   const [battleValues, setBattleValues] =
     useState<Readonly<Record<string, number>>>();
-  const [map, setMap] = useState<PresetMap>(FIRST_MAP);
+  // Each kind keeps its own map while the other is shown.
+  const [kind, setKind] = useState<MapKind>('preset');
+  const [preset, setPreset] = useState<PresetMap>(FIRST_MAP);
+  const [generated, setGenerated] = useState<IRecipeChoice>(FIRST_RECIPE);
+  const { result, drawing } = useBattlefield(
+    kind === 'generated' ? generated : undefined,
+  );
+  const map: SandboxMap = useMemo(
+    () =>
+      kind === 'preset'
+        ? preset
+        : { kind: 'generated', recipe: generated.recipe },
+    [kind, preset, generated.recipe],
+  );
   const { setUnits: setPlayer } = player;
   const { setUnits: setOpponent } = opponent;
 
@@ -97,7 +142,11 @@ export default function SandboxPage(): React.ReactElement {
     }
     setPlayer(last.player);
     setOpponent(last.opponent);
-    if (last.map.kind === 'preset') setMap(last.map);
+    if (last.map.kind === 'preset') setPreset(last.map);
+    if (last.map.kind === 'generated') {
+      setKind('generated');
+      setGenerated({ recipe: last.map.recipe });
+    }
   }, [setPlayer, setOpponent]);
 
   // As chosen, so that a reload keeps it.
@@ -121,10 +170,17 @@ export default function SandboxPage(): React.ReactElement {
 
   const changeMap = (change: Partial<PresetMap>) => {
     choose();
-    setMap((now) => ({ ...now, ...change }));
+    setPreset((now) => ({ ...now, ...change }));
   };
 
-  const ready = player.units.length > 0 && opponent.units.length > 0;
+  const manned = player.units.length > 0 && opponent.units.length > 0;
+  const reason = !manned
+    ? 'Choose at least one unit for each side.'
+    : drawing
+      ? 'Waiting for the map'
+      : kind === 'generated' && !result?.ok
+        ? 'This map cannot be fought on.'
+        : undefined;
   const fight = () => {
     saveSandboxSetup({
       version: 1,
@@ -168,65 +224,91 @@ export default function SandboxPage(): React.ReactElement {
       <Card className="mb-6">
         <div className="p-4">
           <h2 className="text-text-theme-primary mb-3 font-semibold">Map</h2>
-          <div className="mb-4 flex max-w-xl flex-wrap items-end gap-4 [&>*:not(button)]:min-w-40 [&>*:not(button)]:flex-1">
-            <Select
-              label="Terrain"
-              id="sandbox-terrain"
-              value={map.terrain}
-              onChange={(event) => {
-                const terrain = Object.values(TerrainPreset).find(
-                  (preset) => preset === event.target.value,
-                );
-                if (terrain) changeMap({ terrain });
-              }}
-              options={TERRAIN_PRESET_OPTIONS}
-            />
-            <Select
-              label="Size"
-              id="sandbox-size"
-              value={String(map.radius)}
-              onChange={(event) => {
-                const radius = MAP_RADIUS_OPTIONS.find(
-                  (size) => String(size) === event.target.value,
-                );
-                if (radius) changeMap({ radius });
-              }}
-              options={MAP_RADIUS_SELECT_OPTIONS}
-            />
-            {map.terrain !== TerrainPreset.Clear && (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => changeMap({ mapNumber: newMapNumber() })}
-              >
-                New Map
-              </Button>
+          <Tabs
+            idBase="sandbox-map"
+            label="Kind of map"
+            className="mb-4"
+            tabs={MAP_KINDS}
+            active={kind}
+            onChange={(next) => {
+              choose();
+              setKind(next);
+            }}
+          />
+          <TabPanel idBase="sandbox-map" active={kind}>
+            {kind === 'generated' ? (
+              <GeneratedMapPanel
+                recipe={generated.recipe}
+                result={result}
+                onChange={(next) => {
+                  choose();
+                  setGenerated(next);
+                }}
+              />
+            ) : (
+              <>
+                <div className="mb-4 flex max-w-xl flex-wrap items-end gap-4 [&>*:not(button)]:min-w-40 [&>*:not(button)]:flex-1">
+                  <Select
+                    label="Terrain"
+                    id="sandbox-terrain"
+                    value={preset.terrain}
+                    onChange={(event) => {
+                      const terrain = Object.values(TerrainPreset).find(
+                        (preset) => preset === event.target.value,
+                      );
+                      if (terrain) changeMap({ terrain });
+                    }}
+                    options={TERRAIN_PRESET_OPTIONS}
+                  />
+                  <Select
+                    label="Size"
+                    id="sandbox-size"
+                    value={String(preset.radius)}
+                    onChange={(event) => {
+                      const radius = MAP_RADIUS_OPTIONS.find(
+                        (size) => String(size) === event.target.value,
+                      );
+                      if (radius) changeMap({ radius });
+                    }}
+                    options={MAP_RADIUS_SELECT_OPTIONS}
+                  />
+                  {preset.terrain !== TerrainPreset.Clear && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => changeMap({ mapNumber: newMapNumber() })}
+                    >
+                      New Map
+                    </Button>
+                  )}
+                </div>
+                <div className="max-w-4xl">
+                  <DeploymentZonePreview
+                    radius={preset.radius}
+                    preset={preset.terrain}
+                    mapNumber={preset.mapNumber}
+                  />
+                </div>
+              </>
             )}
-          </div>
-          <div className="max-w-4xl">
-            <DeploymentZonePreview
-              radius={map.radius}
-              preset={map.terrain}
-              mapNumber={map.mapNumber}
-            />
-          </div>
+          </TabPanel>
         </div>
       </Card>
 
       <MatchActionBar>
-        {!ready && (
+        {reason && (
           <p
             id="sandbox-fight-reason"
             className="text-text-theme-muted text-sm"
           >
-            Choose at least one unit for each side.
+            {reason}
           </p>
         )}
         <Button
           variant="primary"
           className="ml-auto"
-          disabled={!ready}
-          aria-describedby={ready ? undefined : 'sandbox-fight-reason'}
+          disabled={!!reason}
+          aria-describedby={reason ? 'sandbox-fight-reason' : undefined}
           onClick={fight}
         >
           Fight
