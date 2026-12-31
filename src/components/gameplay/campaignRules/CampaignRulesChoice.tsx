@@ -12,7 +12,7 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import type { SetHouseRules, SoloHead } from '@/types/campaign/SoloCampaign';
 import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
 
-import { Button } from '@/components/ui';
+import { AppIcon, Button } from '@/components/ui';
 import { sameCampaignHead } from '@/lib/campaign/authority/campaignHeadEquality';
 
 import { BattleRulesDraftFlow } from './BattleRulesDraftFlow';
@@ -112,7 +112,21 @@ export function CampaignRulesChoice({
       )}
       <BattleRulesSummary
         rules={rules.recorded}
-        pageRow={pageRow}
+        renderPageToggle={
+          pageRow
+            ? ({ label, icon, ...props }) => (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="-mx-3"
+                  rightIcon={<AppIcon name={icon} size="inline" />}
+                  {...props}
+                >
+                  {label}
+                </Button>
+              )
+            : undefined
+        }
         title={
           pending
             ? 'Proposed Rules for Future Battles'

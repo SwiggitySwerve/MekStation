@@ -12,7 +12,6 @@ import {
   BattleSection,
 } from '@/components/gameplay/compactBattle/BattleWindow';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { Button } from '@/components/ui/Button';
 import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import {
   recordedHouseRulesSchema,
@@ -42,8 +41,14 @@ export interface IBattleRulesSummaryProps {
   readonly compactTitle?: string;
   /** Campaign maps show the change count first and keep the version in the disclosure. */
   readonly compactDetail?: 'version' | 'changes';
-  /** On a page: title, change count, version and a worded toggle in one row. */
-  readonly pageRow?: boolean;
+  /** The campaign page supplies its own control. The map uses BattleAction. */
+  readonly renderPageToggle?: (props: {
+    label: string;
+    icon: 'chevron-up' | 'chevron-down';
+    'aria-expanded': boolean;
+    'aria-controls': string;
+    onClick: () => void;
+  }) => ReactElement;
   readonly heading?: 'h2' | 'h3';
   /** What belongs to these rules: their scope and how to change them. */
   readonly children?: ReactNode;
@@ -55,7 +60,7 @@ export function BattleRulesSummary({
   title = 'Battle Rules',
   compactTitle,
   compactDetail = 'version',
-  pageRow = false,
+  renderPageToggle: pageToggle,
   heading = 'h3',
   children,
 }: IBattleRulesSummaryProps): ReactElement {
@@ -71,6 +76,7 @@ export function BattleRulesSummary({
     : undefined;
 
   const Heading = heading;
+  const renderPageToggle = compactTitle ? undefined : pageToggle;
   const showChanges = compactTitle && compactDetail === 'changes';
   const version = record && (
     <span className="text-xs">
@@ -102,7 +108,7 @@ export function BattleRulesSummary({
       aria-label={title}
       data-testid="battle-rules-summary"
     >
-      {((!compactTitle && !pageRow) || !review?.ok) && (
+      {((!compactTitle && !renderPageToggle) || !review?.ok) && (
         <BattleRow>{headingContent}</BattleRow>
       )}
       {rules === undefined ? (
@@ -117,8 +123,9 @@ export function BattleRulesSummary({
           record={record}
           inlineHeading={compactTitle && headingContent}
           expandedVersion={showChanges && version}
+          renderPageToggle={renderPageToggle}
           pageHeading={
-            pageRow && (
+            renderPageToggle && (
               <Heading className="text-text-theme-primary text-sm font-semibold">
                 {title}
               </Heading>
@@ -137,6 +144,7 @@ function RecordedRules({
   inlineHeading,
   expandedVersion,
   pageHeading,
+  renderPageToggle,
   record,
   changes,
   chosen,
@@ -144,6 +152,7 @@ function RecordedRules({
   readonly inlineHeading?: ReactNode;
   readonly expandedVersion?: ReactNode;
   readonly pageHeading?: ReactNode;
+  readonly renderPageToggle?: IBattleRulesSummaryProps['renderPageToggle'];
   readonly record: RecordedHouseRules;
   readonly changes: IHouseRuleReview['changes'];
   /** The names of the other rules this battle changes. */
@@ -160,7 +169,9 @@ function RecordedRules({
     'aria-controls': panelId,
     onClick: () => setExpanded((open) => !open),
   };
-  const toggle = !pageHeading && (
+  const toggle = renderPageToggle ? (
+    renderPageToggle({ label: toggleLabel, icon: chevron, ...toggleProps })
+  ) : (
     <BattleAction icon={chevron} label={toggleLabel} {...toggleProps} />
   );
   const changeCount =
@@ -177,16 +188,7 @@ function RecordedRules({
               {`${changeCount} · ${formatBaseName(record.baseId, record.baseVersion)}`}
             </p>
           </div>
-          {/* The quiet button has no edge, so its words line up with the row. */}
-          <Button
-            type="button"
-            variant="ghost"
-            className="-mx-3"
-            rightIcon={<AppIcon name={chevron} size="inline" />}
-            {...toggleProps}
-          >
-            {toggleLabel}
-          </Button>
+          {toggle}
         </div>
       )}
       {inlineHeading && (
@@ -225,7 +227,7 @@ function RecordedRules({
           )}
         </>
       )}
-      {!inlineHeading && toggle}
+      {!inlineHeading && !pageHeading && toggle}
       <ul
         id={panelId}
         hidden={!expanded}
