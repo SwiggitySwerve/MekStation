@@ -1234,6 +1234,44 @@ it.each([320, 1440])(
   },
 );
 
+// The browser restyles all that stands after an element that joins or leaves
+// the battle's frame. After the map that is nothing. Before it, every hex.
+it.each([390, 1440])(
+  'leaves the map alone when melee begins and ends at %i px',
+  (width) => {
+    size(width, 844);
+    const shooting = solo(reach(GamePhase.WeaponAttack));
+    const { rerender } = render(<SoloBattleBoard {...shooting} />);
+    const map = screen.getByTestId('hex-grid');
+    const frame = map.closest('[data-battle-root]')!;
+    const changes = new MutationObserver(() => undefined);
+    changes.observe(frame, { childList: true });
+    const field = [...frame.children].find((part) => part.contains(map))!;
+    const besideMap = () =>
+      changes
+        .takeRecords()
+        .flatMap(({ addedNodes, removedNodes, nextSibling }) =>
+          nextSibling &&
+          (nextSibling === field ||
+            nextSibling.compareDocumentPosition(field) &
+              Node.DOCUMENT_POSITION_FOLLOWING)
+            ? [...addedNodes, ...removedNodes].map(
+                (node) => (node as Element).outerHTML,
+              )
+            : [],
+        );
+
+    rerender(<SoloBattleBoard {...solo(reach(GamePhase.PhysicalAttack))} />);
+    expect(screen.getByTestId('hex-grid')).toBe(map);
+    expect(frame.querySelector(':scope > [data-melee-frame]')).not.toBeNull();
+    expect(besideMap()).toEqual([]);
+
+    rerender(<SoloBattleBoard {...shooting} />);
+    expect(frame.querySelector(':scope > [data-melee-frame]')).toBeNull();
+    expect(besideMap()).toEqual([]);
+  },
+);
+
 it.each(['solo', 'host'])(
   'uses the skirmish melee target and action rows for %s',
   (mode) => {

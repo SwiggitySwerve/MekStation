@@ -297,13 +297,6 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
           data-orbit={controls.view3d.active || undefined}
         >
           <MapMenuProvider view={view} show={show}>
-            {surface.melee && !finished && (
-              <span
-                className={styles.panel}
-                data-melee-frame=""
-                aria-hidden="true"
-              />
-            )}
             <div className={styles.field}>
               {board}
               <div className={styles.automaticSteps}>
@@ -338,6 +331,14 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
             />
           )}
           <BattleControlHint />
+          {/* After the map and all that stays, for the same reason. */}
+          {surface.melee && !finished && (
+            <span
+              className={styles.panel}
+              data-melee-frame=""
+              aria-hidden="true"
+            />
+          )}
           <BattleRefusals root={root} />
           <HotkeyHelpOverlay
             open={controls.helpOpen}
