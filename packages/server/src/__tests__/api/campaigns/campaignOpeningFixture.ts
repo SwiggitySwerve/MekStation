@@ -12,6 +12,7 @@ import { CampaignEventLog } from '@/lib/campaign/sync/campaignEventLog';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 import { intentOf } from './campaignJournalEffectsFixture';
 
@@ -137,3 +138,20 @@ export async function whileHostFinishes<T>(
 
 /** What `whileHostFinishes` finds when the write waited for the host. */
 export const WAITED = { early: false, finished: true };
+
+/** Keep a repairable save before making the current campaign unreadable. */
+export async function backUpThenDamage(campaignId: string, madeAt: string) {
+  const db = getSQLiteService().getDatabase();
+  const stored = readCampaign(campaignId);
+  if (stored.kind !== 'ok') throw Error(stored.kind);
+  const { writeCampaignBackup } =
+    await import('@/lib/campaign/authority/campaignBackupFiles');
+  const { campaignSaveNow } =
+    await import('@/services/campaignPersistence/CampaignBattleSaves');
+  writeCampaignBackup(db, {
+    ...campaignSaveNow(db, campaignId)!,
+    madeAt,
+  });
+  db.prepare("update campaigns set payload='{' where id=?").run(campaignId);
+  return { source: 'backup', version: stored.record.version };
+}

@@ -316,6 +316,19 @@ describe('a new session after the server started again', () => {
     return post(fixture.vessel, fixture.host);
   };
 
+  const end = async () => {
+    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+      method: 'DELETE',
+      query: { id: fixture.entry.matchId },
+      headers: {
+        host: '127.0.0.1:3639',
+        authorization: `Bearer ${fixture.host.wireToken}`,
+      },
+    });
+    await matchRoute(req, res);
+    return { status: res.statusCode, body: res._getJSONData() as unknown };
+  };
+
   it('counts the battle that waits, then ends the old session', async () => {
     await finishCutShort('campaigns');
     const created = await startAgain();
@@ -360,18 +373,6 @@ describe('a new session after the server started again', () => {
 
   it('refuses to end the session while its last result still needs saving', async () => {
     await cannotSave();
-    const end = async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'DELETE',
-        query: { id: fixture.entry.matchId },
-        headers: {
-          host: '127.0.0.1:3639',
-          authorization: `Bearer ${fixture.host.wireToken}`,
-        },
-      });
-      await matchRoute(req, res);
-      return { status: res.statusCode, body: res._getJSONData() as unknown };
-    };
     const refused = await end();
     canSave();
     expect(refused).toMatchObject({

@@ -53,7 +53,7 @@ import {
   replayed,
   storedRow,
 } from './campaigns/campaignJournalEffectsFixture';
-import { gate } from './campaigns/campaignOpeningFixture';
+import { backUpThenDamage, gate } from './campaigns/campaignOpeningFixture';
 import { coopCreateBody } from './multiplayerCoopHosting.test-helpers';
 
 jest.mock('@/lib/multiplayer/server/auth', () => ({
@@ -122,22 +122,6 @@ async function savedCampaign(): Promise<string> {
   );
   expect(genesis.kind).toBe('genesis-appended');
   return campaign.id;
-}
-
-async function backUpThenDamage(campaignId: string) {
-  const db = getSQLiteService().getDatabase();
-  const stored = readCampaign(campaignId);
-  if (stored.kind !== 'ok') throw Error(stored.kind);
-  const { writeCampaignBackup } =
-    await import('@/lib/campaign/authority/campaignBackupFiles');
-  const { campaignSaveNow } =
-    await import('@/services/campaignPersistence/CampaignBattleSaves');
-  writeCampaignBackup(db, {
-    ...campaignSaveNow(db, campaignId)!,
-    madeAt: AT,
-  });
-  db.prepare("update campaigns set payload='{' where id=?").run(campaignId);
-  return { source: 'backup', version: stored.record.version };
 }
 
 async function hostSession(campaignId: string): Promise<string> {
@@ -358,7 +342,7 @@ describe('DELETE /api/multiplayer/matches/:id on a co-op campaign session', () =
     async (phase) => {
       const campaignId = await savedCampaign();
       const old = await hostSession(campaignId);
-      const body = await backUpThenDamage(campaignId);
+      const body = await backUpThenDamage(campaignId, AT);
       _resetCampaignHostRegistry();
       const store = getDefaultMatchStore();
       const list = store.listMatches.bind(store);
@@ -585,7 +569,7 @@ describe('DELETE /api/multiplayer/matches/:id on a co-op campaign session', () =
         .get(campaignId);
       const repair = await call(repairHandler, 'POST', {
         id: campaignId,
-        body: await backUpThenDamage(campaignId),
+        body: await backUpThenDamage(campaignId, AT),
       });
       db.prepare('UPDATE campaigns SET payload=? WHERE id=?').run(
         payload,
