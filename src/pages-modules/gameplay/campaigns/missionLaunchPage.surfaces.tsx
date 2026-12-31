@@ -299,7 +299,10 @@ export function CoopMissionLaunchSurface({
   const { allChosen, canLaunch, noDeploy, tooManyDeploy } = readiness;
   const sessionId = getCoopMatchId(loadedCampaign.coopSession);
   const guest = loadedCampaign.coopSession.mode === 'guest';
-  const ownGround = titleWords(missionMap(battle).terrain);
+  const ownGround =
+    (battle && battleFacts(battle, loadedCampaign))?.find(
+      ({ label }) => label === 'Ground',
+    )?.value ?? titleWords(missionMap(battle).terrain);
   const chosenGround = guest ? hostGround : ground && groundWords(ground);
   const groundText =
     chosenGround ??
@@ -487,6 +490,7 @@ export function CoopMissionLaunchSurface({
                 )?.mission
               }
               hidden={hidden}
+              atSite={!!battle?.site}
               units={unitsOnMap(battle, playerUnits)}
               disabled={isLaunching}
               onChange={onGroundChange}

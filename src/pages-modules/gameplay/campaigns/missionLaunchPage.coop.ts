@@ -3,6 +3,7 @@ import type {
   CoopMissionLaunchOperation,
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 
+import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
 import { readRecordedCoopEncounter } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
@@ -10,14 +11,18 @@ import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersis
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds } from '@/types/campaign/Mission';
-import { hiddenInformationOf } from '@/utils/gameplay/hiddenInformation';
+import {
+  hiddenInformationOf,
+  hidesInformation,
+} from '@/utils/gameplay/hiddenInformation';
 
 import type {
   ILaunchMissionInput,
   ICoopLaunchMissionInput,
 } from './missionLaunchPage.launch';
 
-import { buildLaunchEncounter } from './missionLaunchPage.helpers';
+import { buildLaunchEncounter, unitsOnMap } from './missionLaunchPage.helpers';
+import { launchOnItsSite } from './missionLaunchPage.site';
 
 export function coopDestination(
   campaignId: string,
@@ -99,6 +104,13 @@ export async function prepareCoopMission(
   useCampaignPersistenceStore.getState().clearLaunchConflict();
   // The browser's co-op session knows no design references; the roster does.
   const roster = useCampaignRosterStore.getState();
+  const units = contributions
+    .filter(({ participation }) => participation === 'deploy')
+    .reduce((sum, { force }) => sum + force.unitIds.length, 0);
+  const battle = battleToFight(
+    campaign.missions.get(missionKey),
+    input.battleKey,
+  );
   return prepareCoopMissionLaunch({
     campaign,
     missionKey,
@@ -108,14 +120,20 @@ export async function prepareCoopMission(
       missionKey,
       input.battleKey,
       input.ground,
-      contributions
-        .filter(({ participation }) => participation === 'deploy')
-        .reduce((sum, { force }) => sum + force.unitIds.length, 0),
+      units,
     ),
     contributions,
     selectedUnits: roster.units,
     roster,
-    launch: launchCoopMission,
+    launch:
+      battle?.site && !input.ground
+        ? launchOnItsSite(
+            launchCoopMission,
+            battle,
+            unitsOnMap(battle, units),
+            { hidden: hidesInformation({ hiddenInformation: input.hidden }) },
+          )
+        : launchCoopMission,
     forcesArriveLater: input.forcesArriveLater,
     ...(input.hidden && { hidden: hiddenInformationOf(input.hidden) }),
     beforeLaunch: () => {
