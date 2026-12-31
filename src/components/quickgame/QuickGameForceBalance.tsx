@@ -1,10 +1,9 @@
 /**
- * Asked-for against actual Battle Value, both sides' pilots, why the enemy
- * roster missed its target, and a redraw that keeps everything else.
+ * How the enemy's Battle Value compares with what was asked for and with the
+ * player's, why it differs, and a redraw that keeps everything else. Each
+ * force's own figures stand on its card (`ForceDisplay`).
  */
 import { useId } from 'react';
-
-import type { IQuickGameForce } from '@/types/quickgame';
 
 import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import { Button, Card } from '@/components/ui';
@@ -14,6 +13,8 @@ import {
 } from '@/lib/quick-game/quickGameOpponent';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { plural } from '@/utils/formatting/plural';
+
+import { QuickGameError } from './QuickGameError';
 
 const FIT: Readonly<Record<OpponentFit, { label: string; style: string }>> = {
   close: {
@@ -26,16 +27,6 @@ const FIT: Readonly<Record<OpponentFit, { label: string; style: string }>> = {
     style: 'bg-red-500/20 text-red-300',
   },
 };
-
-function range(values: readonly number[]): string {
-  const low = Math.min(...values);
-  const high = Math.max(...values);
-  return low === high ? `${low}` : `${low}–${high}`;
-}
-
-function skills({ units }: IQuickGameForce): string {
-  return `Gunnery ${range(units.map((unit) => unit.gunnery))}, Piloting ${range(units.map((unit) => unit.piloting))}`;
-}
 
 function Fact({
   term,
@@ -63,15 +54,24 @@ function Fact({
   );
 }
 
-export function QuickGameForceBalance(): React.ReactElement | null {
+interface QuickGameForceBalanceProps {
+  /** Why no other opponent can be drawn now. */
+  readonly busy?: string;
+  /** The last press here failed. */
+  readonly failed: boolean;
+  readonly onDraw: () => void;
+}
+
+export function QuickGameForceBalance({
+  busy,
+  failed,
+  onDraw,
+}: QuickGameForceBalanceProps): React.ReactElement | null {
   const playerLook = pickerLook('player');
   const opponentLook = pickerLook('opponent');
   const headingId = useId();
+  const hintId = useId();
   const game = useQuickGameSelector((state) => state.game);
-  const isLoading = useQuickGameSelector((state) => state.isLoading);
-  const drawAnotherOpponent = useQuickGameSelector(
-    (state) => state.drawAnotherOpponent,
-  );
   if (!game?.scenario || !game.opponentForce) return null;
   const { playerForce, opponentForce, scenarioConfig } = game;
   const { asked, askedFrom, actual, fit, reasons } = describeOpponentBalance(
@@ -83,13 +83,10 @@ export function QuickGameForceBalance(): React.ReactElement | null {
     of > 0 ? `${Math.round((value / of) * 100)}%` : '0%';
 
   return (
-    <Card className="bg-surface-base/50 mb-6">
-      <section aria-labelledby={headingId} className="p-4">
+    <Card className="mb-4">
+      <section aria-labelledby={headingId}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3
-            id={headingId}
-            className="text-text-theme-secondary text-sm font-semibold"
-          >
+          <h3 id={headingId} className="text-text-theme-primary font-semibold">
             Force Balance
           </h3>
           <span
@@ -107,25 +104,16 @@ export function QuickGameForceBalance(): React.ReactElement | null {
             }}
           />
         </div>
-        <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3">
-          <Fact term="Your Force" tone={playerLook.text}>
-            {playerForce.totalBV.toLocaleString()} BV
-          </Fact>
+        <dl className="mt-3 grid grid-cols-2 gap-3">
           <Fact term="Asked For" detail={askedFrom}>
             {asked.toLocaleString()} BV
           </Fact>
           <Fact
-            term="Actual"
+            term="Enemy Strength"
             tone={opponentLook.text}
-            detail={`${share(actual, asked)} of asked, ${share(actual, playerForce.totalBV)} of your force`}
+            detail={`${share(actual, playerForce.totalBV)} of your force`}
           >
-            {actual.toLocaleString()} BV
-          </Fact>
-          <Fact term="Your Pilots" tone={playerLook.text}>
-            {skills(playerForce)}
-          </Fact>
-          <Fact term="Enemy Pilots" tone={opponentLook.text}>
-            {scenarioConfig.aiTier ?? 'Regular'} · {skills(opponentForce)}
+            {share(actual, asked)} of asked
           </Fact>
         </dl>
         {reasons.length > 0 && (
@@ -140,17 +128,19 @@ export function QuickGameForceBalance(): React.ReactElement | null {
             </ul>
           </div>
         )}
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        {failed && <QuickGameError className="mt-3" />}
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
           <Button
             variant="secondary"
-            onClick={drawAnotherOpponent}
-            disabled={isLoading}
+            onClick={onDraw}
+            disabled={busy !== undefined}
+            aria-describedby={hintId}
             data-testid="another-opponent-btn"
           >
             Another Opponent
           </Button>
-          <p className="text-text-theme-muted text-xs">
-            Keeps your force, the map and the scenario.
+          <p id={hintId} className="text-text-theme-muted text-xs">
+            {busy ?? 'Keeps your force, the map and the scenario.'}
           </p>
         </div>
         <p role="status" className="sr-only">

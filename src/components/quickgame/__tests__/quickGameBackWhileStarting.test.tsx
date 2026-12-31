@@ -1,6 +1,12 @@
 /** Back while a battle starts gives it up, until it is being stored. */
 import '@testing-library/jest-dom';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 
 import { atlasQuickGameUnit } from '@/stores/__tests__/quickGameUnit.test-helpers';
 import { useQuickGameStore } from '@/stores/useQuickGameStore';
@@ -46,6 +52,11 @@ const settle = () =>
   act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 const back = () =>
   screen.getByRole('button', { name: 'Back to Configuration' });
+const another = () => screen.getByRole('button', { name: 'Another Opponent' });
+const starts = () =>
+  ['watch-ai-battle-btn', 'interactive-skirmish-btn', 'start-game-btn'].map(
+    (id) => screen.getByTestId(id),
+  );
 
 beforeEach(async () => {
   mockPrepared.length = 0;
@@ -62,6 +73,12 @@ beforeEach(async () => {
     game: { ...store().game!, step: QuickGameStep.Review },
   });
   render(<QuickGameReview />);
+});
+
+// A battle left being stored would refuse the next test's start.
+afterEach(async () => {
+  mockStored.forEach(({ resolve }) => resolve());
+  await settle();
 });
 
 describe.each([
@@ -94,6 +111,42 @@ describe.each([
     expect(mockOpened).not.toHaveBeenCalled();
     expect(store().game).toBe(edited);
     expect(edited).toMatchObject({ step: QuickGameStep.ConfigureScenario });
+  });
+
+  it('says beside every locked button what the player can do', async () => {
+    for (const button of [back(), ...starts()])
+      expect(button).not.toHaveAccessibleDescription();
+
+    await start();
+    const starting = 'Starting the battle. Back to Configuration stops it.';
+    expect(screen.getByText(starting)).toHaveAttribute('role', 'status');
+    for (const button of starts())
+      expect(button).toHaveAccessibleDescription(starting);
+    expect(back()).not.toHaveAccessibleDescription();
+    expect(another()).toHaveAccessibleDescription(
+      'Not while a battle is starting.',
+    );
+
+    await finishLoading();
+    for (const button of [back(), ...starts()])
+      expect(button).toHaveAccessibleDescription(
+        'Saving the battle. It opens once it is saved.',
+      );
+    expect(another()).toBeDisabled();
+    expect(another()).toHaveAccessibleDescription(
+      'Not while a battle is starting.',
+    );
+  });
+
+  it('says it is being stored to a player who left and came back', async () => {
+    await start();
+    await finishLoading();
+    cleanup();
+    act(() => store().stopBattle());
+    render(<QuickGameReview />);
+    expect(back()).toHaveAccessibleDescription(
+      'Saving the battle. It opens once it is saved.',
+    );
   });
 
   it('cannot be left by Back once it is being stored, and then opens', async () => {
@@ -171,12 +224,34 @@ describe.each([
     expect(store()).toMatchObject({ error: 'no room', isLoading: false });
     expect(store().game).toBe(game);
     expect(back()).toBeEnabled();
+    // The reason stands with the buttons that try again, not in the balance.
+    const reason = screen.getByRole('alert');
+    expect(reason).toHaveTextContent('no room');
+    expect(
+      screen.getByRole('region', { name: 'Force Balance' }),
+    ).not.toContainElement(reason);
+    for (const button of starts())
+      expect(button).not.toHaveAccessibleDescription();
 
     await start();
     await finishLoading();
     mockStored[1]!.resolve();
     await settle();
     expect(store().game).toMatchObject(linked);
+  });
+
+  it('brings a failure into view for a player who comes back to it', async () => {
+    cleanup();
+    act(() => useQuickGameStore.setState({ error: 'no room' }));
+    const scrolled = jest.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    render(<QuickGameReview />);
+    expect(scrolled.mock.calls).toEqual([[{ block: 'nearest' }]]);
+    expect(scrolled.mock.contexts[0]).toContainElement(
+      screen.getByRole('alert'),
+    );
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    act(() => store().clearError());
   });
 
   it('leaves a game that replaced it alone', async () => {

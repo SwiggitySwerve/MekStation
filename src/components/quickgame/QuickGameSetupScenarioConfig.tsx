@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 import type {
   IQuickGameInstance,
@@ -26,6 +26,7 @@ import { BiomeType } from '@/types/scenario';
 import { plural } from '@/utils/formatting/plural';
 
 import { EnemyControls } from './QuickGameEnemyControls';
+import { QuickGameError } from './QuickGameError';
 
 type ScenarioConfigUpdate = Partial<IQuickGameScenarioConfig>;
 type SetScenarioConfig = (config: ScenarioConfigUpdate) => void;
@@ -263,8 +264,8 @@ function ScenarioControlsCard({
   setScenarioConfig,
 }: ScenarioControlProps): React.ReactElement {
   return (
-    <Card className="mb-6">
-      <div className="space-y-6 p-4">
+    <Card className="mb-4">
+      <div className="space-y-6">
         <DifficultyControl
           config={config}
           setScenarioConfig={setScenarioConfig}
@@ -310,30 +311,28 @@ function ForceSummaryCard({
   readonly game: IQuickGameInstance | null;
 }): React.ReactElement {
   return (
-    <Card className="bg-surface-base/50 mb-6">
-      <div className="p-4">
-        <h3 className="text-text-theme-secondary mb-2 text-sm font-semibold">
-          Force Summary
-        </h3>
-        <div className="grid grid-cols-2 gap-4 text-sm">
-          <div>
-            <p className="text-text-theme-muted">Your Force</p>
-            <p className="text-text-theme-primary">
-              {plural(game?.playerForce.units.length ?? 0, 'unit')},{' '}
-              {game?.playerForce.totalBV.toLocaleString()} BV
-            </p>
-          </div>
-          <div>
-            <p className="text-text-theme-muted">Expected Opposition</p>
-            <p className="text-text-theme-primary">
-              ~
-              {expectedOpponentBV(
-                game?.playerForce.totalBV ?? 0,
-                game?.scenarioConfig,
-              ).toLocaleString()}{' '}
-              BV
-            </p>
-          </div>
+    <Card className="mb-4">
+      <h3 className="text-text-theme-primary mb-2 text-sm font-semibold">
+        Force Summary
+      </h3>
+      <div className="grid grid-cols-2 gap-4 text-sm">
+        <div>
+          <p className="text-text-theme-muted">Your Force</p>
+          <p className="text-text-theme-primary">
+            {plural(game?.playerForce.units.length ?? 0, 'unit')},{' '}
+            {game?.playerForce.totalBV.toLocaleString()} BV
+          </p>
+        </div>
+        <div>
+          <p className="text-text-theme-muted">Expected Opposition</p>
+          <p className="text-text-theme-primary">
+            ~
+            {expectedOpponentBV(
+              game?.playerForce.totalBV ?? 0,
+              game?.scenarioConfig,
+            ).toLocaleString()}{' '}
+            BV
+          </p>
         </div>
       </div>
     </Card>
@@ -353,6 +352,7 @@ export function ScenarioConfigStep(): React.ReactElement {
   const isLoading = useQuickGameSelector((state) => state.isLoading);
   const error = useQuickGameSelector((state) => state.error);
   const wasLoadingRef = useRef(false);
+  const statusId = useId();
 
   useEffect(() => {
     if (wasLoadingRef.current && !isLoading && !error && game?.scenario) {
@@ -385,14 +385,23 @@ export function ScenarioConfigStep(): React.ReactElement {
 
       <ForceSummaryCard game={game} />
 
-      <div className="flex justify-between">
-        <Button variant="secondary" onClick={previousStep}>
+      <QuickGameError className="mb-4" />
+      <div className="flex items-center gap-3">
+        <Button variant="ghost" onClick={previousStep}>
           Back
         </Button>
+        <p
+          id={statusId}
+          role="status"
+          className="text-text-theme-secondary flex-1 text-right text-xs"
+        >
+          {isLoading && 'Drawing an opponent. Back stops it.'}
+        </p>
         <Button
           variant="primary"
           onClick={generateScenario}
           disabled={isLoading}
+          aria-describedby={isLoading ? statusId : undefined}
           data-testid="generate-scenario-btn"
         >
           {isLoading ? 'Generating...' : 'Generate Scenario'}

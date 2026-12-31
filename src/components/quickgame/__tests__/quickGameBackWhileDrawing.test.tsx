@@ -1,6 +1,13 @@
 /** Back while an enemy force is drawn: the late answer changes nothing. */
 import '@testing-library/jest-dom';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 
 import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import { atlasQuickGameUnit } from '@/stores/__tests__/quickGameUnit.test-helpers';
@@ -103,4 +110,59 @@ it('waits for the new draw, not the one left behind', async () => {
   expect(step()).toBe(QuickGameStep.Review);
   expect(store().isLoading).toBe(false);
   expect(store().game!.opponentForce!.units[0]!.gunnery).toBe(2);
+});
+
+it('says while the first opponent is drawn that Back stops it', async () => {
+  const generate = () => screen.getByTestId('generate-scenario-btn');
+  expect(generate()).not.toHaveAccessibleDescription();
+  click('Generate Scenario');
+  await asked();
+  expect(generate()).toBeDisabled();
+  expect(generate()).toHaveAccessibleDescription(
+    'Drawing an opponent. Back stops it.',
+  );
+
+  await answer(0, new Error('offline'));
+  expect(screen.getByRole('alert')).toHaveTextContent('offline');
+  expect(generate()).toBeEnabled();
+  expect(generate()).not.toHaveAccessibleDescription();
+  click('Dismiss error');
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('locks the starts while another opponent is drawn, and says why it failed beside it', async () => {
+  await review();
+  const another = () =>
+    screen.getByRole('button', { name: 'Another Opponent' });
+  const kept = 'Keeps your force, the map and the scenario.';
+  expect(another()).toHaveAccessibleDescription(kept);
+  click('Another Opponent');
+  await asked();
+  expect(another()).toHaveAccessibleDescription('Drawing a new opponent.');
+  expect(screen.getByTestId('start-game-btn')).toHaveAccessibleDescription(
+    'Ready to start once the new opponent is drawn.',
+  );
+
+  await answer(1, new Error('offline'));
+  expect(
+    within(screen.getByRole('region', { name: 'Force Balance' })).getByRole(
+      'alert',
+    ),
+  ).toHaveTextContent('offline');
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+  expect(another()).toHaveAccessibleDescription(kept);
+  expect(screen.getByTestId('start-game-btn')).toBeEnabled();
+});
+
+it('still says an opponent is drawn to a player who left and came back', async () => {
+  await review();
+  click('Another Opponent');
+  await asked();
+  cleanup();
+  render(<Screens />);
+  expect(
+    screen.getByRole('button', { name: 'Another Opponent' }),
+  ).toHaveAccessibleDescription('Drawing a new opponent.');
+  await answer(1);
+  expect(screen.getByTestId('start-game-btn')).toBeEnabled();
 });

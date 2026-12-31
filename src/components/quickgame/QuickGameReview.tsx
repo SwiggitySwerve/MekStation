@@ -3,6 +3,8 @@
  * Displays scenario summary and allows starting the game.
  */
 
+import { useId, useState } from 'react';
+
 import { Button, Card } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
@@ -27,6 +29,7 @@ import {
 import { missionGoal } from '@/utils/gameplay/objectives/battleMissionText';
 import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
+import { QuickGameError } from './QuickGameError';
 import { QuickGameForceBalance } from './QuickGameForceBalance';
 import { ForceDisplay } from './QuickGameForceDisplay';
 
@@ -79,6 +82,9 @@ function quickGameVictoryConditions(
   ];
 }
 
+const cardTitle =
+  'border-edge-box text-text-theme-primary mb-3 border-b pb-3 font-semibold';
+
 function ModifierDisplay(): React.ReactElement {
   const game = useQuickGameSelector((state) => state.game);
   const modifiers = getAppliedModifiers(
@@ -88,22 +94,16 @@ function ModifierDisplay(): React.ReactElement {
 
   if (modifiers.length === 0) {
     return (
-      <Card className="bg-surface-base/50">
-        <div className="text-text-theme-muted p-4 text-center text-sm">
-          No battle modifiers active
-        </div>
+      <Card className="text-text-theme-muted mb-4 text-sm">
+        No battle modifiers active
       </Card>
     );
   }
 
   return (
-    <Card>
-      <div className="border-edge-box border-b p-4">
-        <h3 className="text-text-theme-primary font-semibold">
-          Battle Modifiers
-        </h3>
-      </div>
-      <div className="space-y-2 p-4">
+    <Card className="mb-4">
+      <h3 className={cardTitle}>Battle Modifiers</h3>
+      <div className="space-y-2">
         {modifiers.map((modifier) => (
           <div
             key={modifier.id}
@@ -149,6 +149,27 @@ function ModifierDisplay(): React.ReactElement {
   );
 }
 
+function Fact({
+  term,
+  value,
+  children,
+}: {
+  readonly term: string;
+  readonly value: string;
+  /** Smaller lines about the value, each a `dd`. */
+  readonly children?: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <div>
+      <dt className="text-text-theme-muted text-xs">{term}</dt>
+      <dd className="text-text-theme-primary text-sm">{value}</dd>
+      {children}
+    </div>
+  );
+}
+
+const factDetail = 'text-text-theme-muted text-xs';
+
 // =============================================================================
 // Main Review Component
 // =============================================================================
@@ -169,10 +190,27 @@ export function QuickGameReview(): React.ReactElement {
     (state) => state.isStoringBattle,
   );
 
+  const drawAnotherOpponent = useQuickGameSelector(
+    (state) => state.drawAnotherOpponent,
+  );
+  const statusId = useId();
+  // The store says that something is under way, not what the player pressed.
+  // Leaving the page ends a start that is not stored yet, so without a press
+  // here it is a draw.
+  const [pressed, setPressed] = useState<'draw' | 'start'>();
+  const drawing = isLoading && !isStoringBattle && pressed !== 'start';
+  const waiting = isStoringBattle
+    ? 'Saving the battle. It opens once it is saved.'
+    : drawing
+      ? 'Ready to start once the new opponent is drawn.'
+      : isLoading
+        ? 'Starting the battle. Back to Configuration stops it.'
+        : undefined;
+  const reason = waiting && statusId;
+
   const handleAutoResolve = () => {
-    if (startGame()) {
-      void startBattle();
-    }
+    setPressed('start');
+    if (startGame()) void startBattle();
   };
 
   if (!game || !game.scenario || !game.opponentForce) {
@@ -202,74 +240,50 @@ export function QuickGameReview(): React.ReactElement {
 
   return (
     <div className="mx-auto max-w-4xl p-4">
-      <div className="mb-6">
+      <div className="mb-4">
         <h2 className="text-text-theme-primary text-section mb-2">
           Review Scenario
         </h2>
         <p className="text-text-theme-muted text-sm">
-          Review the generated battle scenario before starting.
+          Check both forces, then choose how to play the battle.
         </p>
       </div>
 
       {/* Scenario overview */}
-      <Card className="mb-6 border-cyan-500/30 bg-gradient-to-r from-cyan-900/20 to-purple-900/20">
-        <div className="p-6">
-          <div className="mb-4 flex items-start justify-between">
-            <div>
-              <h3 className="text-text-theme-primary text-card">
-                {scenario.template.name}
-              </h3>
-            </div>
-            <div className="text-right">
-              <p className="text-text-theme-muted text-xs">Turn Limit</p>
-              <p className="text-text-theme-primary font-normal">
-                {scenario.turnLimit === 0
-                  ? 'Unlimited'
-                  : plural(scenario.turnLimit, 'turn')}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-4 text-sm">
-            <div>
-              <p className="text-text-theme-muted">Map</p>
-              <p className="text-text-theme-primary">
-                {scenario.mapPreset.name}
-              </p>
-              <p className="text-text-theme-muted text-xs capitalize">
-                {scenario.mapPreset.biome}
-              </p>
-              <p
-                className="text-text-theme-muted text-xs"
-                data-testid="quick-game-conditions"
-              >
-                {describeBattleConditions(quickGameConditions(game))}
-              </p>
-            </div>
-            <div>
-              <p className="text-text-theme-muted">Objective</p>
-              <p className="text-text-theme-primary">
-                {objectiveTitle(played)}
-              </p>
-              {rules.length > 0 && (
-                <p className="text-text-theme-muted text-xs">
-                  {rules.join(', ')}
-                </p>
-              )}
-            </div>
-            <div>
-              <p className="text-text-theme-muted">Enemy Faction</p>
-              <p className="text-text-theme-primary">
-                {enemyFactionName(faction, era)}
-              </p>
-              <p className="text-text-theme-muted text-xs">{era}</p>
-            </div>
-          </div>
-        </div>
+      <Card className="mb-4 border-cyan-500/30 bg-gradient-to-r from-cyan-900/20 to-purple-900/20">
+        <h3 className="text-text-theme-primary text-card mb-3">
+          {scenario.template.name}
+        </h3>
+        <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Fact term="Map" value={scenario.mapPreset.name}>
+            <dd className={`${factDetail} capitalize`}>
+              {scenario.mapPreset.biome}
+            </dd>
+            <dd className={factDetail} data-testid="quick-game-conditions">
+              {describeBattleConditions(quickGameConditions(game))}
+            </dd>
+          </Fact>
+          <Fact term="Objective" value={objectiveTitle(played)}>
+            {rules.length > 0 && (
+              <dd className={factDetail}>{rules.join(', ')}</dd>
+            )}
+          </Fact>
+          <Fact term="Enemy Faction" value={enemyFactionName(faction, era)}>
+            <dd className={factDetail}>{era}</dd>
+          </Fact>
+          <Fact
+            term="Turn Limit"
+            value={
+              scenario.turnLimit === 0
+                ? 'Unlimited'
+                : plural(scenario.turnLimit, 'turn')
+            }
+          />
+        </dl>
       </Card>
 
       {/* Forces comparison */}
-      <div className="mb-6 grid gap-4 md:grid-cols-2">
+      <div className="mb-4 grid gap-4 md:grid-cols-2">
         <ForceDisplay
           title="Your Force"
           force={game.playerForce}
@@ -280,82 +294,106 @@ export function QuickGameReview(): React.ReactElement {
           title="Opposition"
           force={game.opponentForce}
           isOpponent
+          pilotTier={game.scenarioConfig.aiTier ?? 'Regular'}
           hasConvoy={convoySide === 'opponent'}
           reinforcements={quickGameReinforcements(scenario, 'opponent')}
         />
       </div>
 
-      <QuickGameForceBalance />
+      <QuickGameForceBalance
+        busy={
+          drawing
+            ? 'Drawing a new opponent.'
+            : isLoading
+              ? 'Not while a battle is starting.'
+              : undefined
+        }
+        failed={pressed === 'draw'}
+        onDraw={() => {
+          setPressed('draw');
+          drawAnotherOpponent();
+        }}
+      />
 
       {/* Modifiers */}
-      <div className="mb-6">
-        <ModifierDisplay />
-      </div>
+      <ModifierDisplay />
 
       {/* Victory conditions */}
-      <Card className="mb-6">
-        <div className="border-edge-box border-b p-4">
-          <h3 className="text-text-theme-primary font-semibold">
-            Victory Conditions
-          </h3>
-        </div>
-        <div className="p-4">
-          <ul className="space-y-2">
-            {quickGameVictoryConditions(
-              played,
-              scenario.turnLimit,
-              game.scenarioConfig.optionalRules?.includes(
-                TURN_LIMIT_BY_DAMAGE,
-              ) ?? false,
-            ).map((condition) => (
-              <li key={condition} className="flex items-start gap-2 text-sm">
-                <AppIcon
-                  name="check-circle"
-                  size="inline"
-                  className="mt-0.5 text-emerald-400"
-                />
-                <span className="text-text-theme-secondary">{condition}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+      <Card className="mb-4">
+        <h3 className={cardTitle}>Victory Conditions</h3>
+        <ul className="space-y-2">
+          {quickGameVictoryConditions(
+            played,
+            scenario.turnLimit,
+            game.scenarioConfig.optionalRules?.includes(TURN_LIMIT_BY_DAMAGE) ??
+              false,
+          ).map((condition) => (
+            <li key={condition} className="flex items-start gap-2 text-sm">
+              <AppIcon
+                name="check-circle"
+                size="inline"
+                className="mt-0.5 text-emerald-400"
+              />
+              <span className="text-text-theme-secondary">{condition}</span>
+            </li>
+          ))}
+        </ul>
       </Card>
 
-      {/* Navigation */}
-      <div className="flex flex-wrap justify-between gap-3">
+      {pressed !== 'draw' && <QuickGameError className="mb-2" />}
+      {/* Its line is kept free, so the buttons do not move under a finger. */}
+      <p
+        id={statusId}
+        role="status"
+        className="text-text-theme-secondary mb-2 min-h-4 text-xs sm:text-right"
+      >
+        {waiting}
+      </p>
+      {/* On a phone: two ways to play, then Back and the main one. */}
+      <div className="grid grid-cols-2 gap-2 sm:flex">
         <Button
-          variant="secondary"
+          variant="ghost"
           onClick={previousStep}
           disabled={isStoringBattle}
+          aria-describedby={isStoringBattle ? reason : undefined}
+          className="order-1 sm:order-none sm:mr-auto"
         >
           Back to Configuration
         </Button>
-        <div className="flex flex-wrap gap-3">
-          <Button
-            variant="secondary"
-            onClick={() => void startSpectatorMode()}
-            disabled={isLoading}
-            data-testid="watch-ai-battle-btn"
-          >
-            Watch AI Battle
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => void startInteractiveSkirmish()}
-            disabled={isLoading}
-            data-testid="interactive-skirmish-btn"
-          >
-            Interactive Skirmish
-          </Button>
-          <Button
-            variant="primary"
-            onClick={handleAutoResolve}
-            disabled={isLoading}
-            data-testid="start-game-btn"
-          >
-            Auto-Resolve
-          </Button>
-        </div>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setPressed('start');
+            void startSpectatorMode();
+          }}
+          disabled={isLoading}
+          aria-describedby={reason}
+          data-testid="watch-ai-battle-btn"
+        >
+          Watch AI Battle
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setPressed('start');
+            void startInteractiveSkirmish();
+          }}
+          disabled={isLoading}
+          aria-describedby={reason}
+          data-testid="interactive-skirmish-btn"
+        >
+          Interactive Skirmish
+        </Button>
+        <Button
+          variant="primary"
+          onClick={handleAutoResolve}
+          disabled={isLoading}
+          aria-describedby={reason}
+          className="order-1 sm:order-none"
+          data-testid="start-game-btn"
+        >
+          Auto-Resolve
+        </Button>
       </div>
     </div>
   );

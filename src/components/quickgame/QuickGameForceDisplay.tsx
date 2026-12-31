@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 import type { IQuickGameUnit } from '@/types/quickgame';
 
 import { pickerLook } from '@/components/gameplay/forcePickerLook';
@@ -22,10 +24,18 @@ interface ForceDisplayProps {
     totalTonnage: number;
   };
   isOpponent?: boolean;
+  /** How good the pilots were asked to be, before their skills. */
+  pilotTier?: string;
   /** This side also brings the trucks the launch adds. */
   hasConvoy?: boolean;
   /** Units that join this side during the battle. */
   reinforcements: readonly IQuickGameUnit[];
+}
+
+function range(values: readonly number[]): string {
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  return low === high ? `${low}` : `${low}–${high}`;
 }
 
 /** What the launch adds to the force, outside its balance. */
@@ -39,40 +49,48 @@ function LaterArrival({
   readonly children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className="bg-surface-base rounded-control p-2" data-testid={testId}>
+    <li className="bg-surface-base rounded-control p-2" data-testid={testId}>
       <p className="text-text-theme-primary text-sm">{name}</p>
       <p className="text-text-theme-muted text-xs">{children}</p>
-    </div>
+    </li>
   );
 }
 
-/** One side of the review: its units, and what joins it later. */
+/** One side of the review: its value, weight, pilots and units, and what joins it later. */
 export function ForceDisplay({
   title,
   force,
   isOpponent,
+  pilotTier,
   hasConvoy,
   reinforcements,
 }: ForceDisplayProps): React.ReactElement {
   const look = pickerLook(isOpponent ? 'opponent' : 'player');
+  const headingId = useId();
+  const skills = `Gunnery ${range(force.units.map((unit) => unit.gunnery))}, Piloting ${range(force.units.map((unit) => unit.piloting))}`;
   return (
     <Card className={look.border}>
-      <div className="border-edge-box border-b p-4">
-        <div className="flex items-center justify-between">
-          <h3 className={`font-semibold ${look.text}`}>{title}</h3>
-          <div className="text-text-theme-muted text-sm">
-            <span className={`font-normal ${look.text}`}>
-              {force.totalBV.toLocaleString()}
-            </span>{' '}
-            BV / {force.totalTonnage} tons
+      <section aria-labelledby={headingId}>
+        <div className="border-edge-box mb-3 border-b pb-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <h3 id={headingId} className={`font-semibold ${look.text}`}>
+              {title}
+            </h3>
+            <p className="text-text-theme-muted text-sm">
+              <span className={look.text}>
+                {force.totalBV.toLocaleString()}
+              </span>{' '}
+              BV / {force.totalTonnage} tons
+            </p>
           </div>
+          <p className={`text-sm ${look.text}`}>
+            {pilotTier ? `${pilotTier} · ${skills}` : skills}
+          </p>
         </div>
-      </div>
 
-      <div className="p-4">
-        <div className="space-y-2">
+        <ul className="space-y-2">
           {force.units.map((unit) => (
-            <div
+            <li
               key={unit.instanceId}
               className="bg-surface-base rounded-control flex items-center justify-between p-2"
             >
@@ -87,7 +105,7 @@ export function ForceDisplay({
                 <p>{unit.tonnage}t</p>
                 <p>{unit.bv.toLocaleString()} BV</p>
               </div>
-            </div>
+            </li>
           ))}
           {reinforcements.map((unit) => (
             <LaterArrival
@@ -104,8 +122,8 @@ export function ForceDisplay({
               Flatbed Truck, 4/5. Not counted in Battle Value.
             </LaterArrival>
           )}
-        </div>
-      </div>
+        </ul>
+      </section>
     </Card>
   );
 }
