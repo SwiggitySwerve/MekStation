@@ -11,6 +11,8 @@ import { resetCampaignStore, useCampaignStore } from '../useCampaignStore';
 const usual = global.fetch;
 const calls: string[] = [];
 let saveStatus = 200;
+let saveAnswer: Promise<void> | undefined;
+let thirdAnswer: Promise<void> | undefined;
 
 // Every answer is about the same campaign, so they share its root force.
 const saved = buildPopulatedCampaign();
@@ -27,10 +29,14 @@ const record = (id: string) =>
 
 beforeEach(async () => {
   saveStatus = 200;
+  saveAnswer = undefined;
+  thirdAnswer = undefined;
   global.fetch = jest.fn(async (url: string, init?: RequestInit) => {
     const id = String(url).split('/').at(-1) ?? '';
     const method = init?.method ?? 'GET';
     calls.push(`${method} ${id}`);
+    if (method === 'PUT') await saveAnswer;
+    if (id === 'third') await thirdAnswer;
     const status = method === 'PUT' ? saveStatus : 200;
     return {
       ok: status === 200,
@@ -108,4 +114,62 @@ it('keeps the open campaign when its unsaved work was changed elsewhere', async 
     expect(store.getState().campaign?.name).toBe('Changed here');
     expect(useCampaignPersistenceStore.getState().saveState).toBe('conflict');
   }
+});
+
+describe('a battle that waits for the save of the open campaign', () => {
+  /** Asks for a battle of `second`; `first` is saved when `answer` is called. */
+  async function waitingBattle() {
+    let answer!: () => void;
+    saveAnswer = new Promise((resolve) => (answer = resolve));
+    useCampaignPersistenceStore.getState().markDirty();
+    const battle = openCampaignForBattle('second');
+    while (!calls.includes('PUT first')) await Promise.resolve();
+    return { answer, battle };
+  }
+  const load = (id: string) =>
+    useCampaignPersistenceStore.getState().loadCampaign(id);
+
+  it.each(['opened', 'still being read'])(
+    'leaves the campaign the player went to, %s when the save answers',
+    async (when) => {
+      const { answer, battle } = await waitingBattle();
+      let read!: () => void;
+      thirdAnswer = new Promise((resolve) => (read = resolve));
+      const third = load('third');
+      if (when === 'opened') {
+        read();
+        await third;
+      }
+      answer();
+      expect(await battle).toBe(false);
+      read();
+      expect(await third).toBe(true);
+      expect(openId()).toBe('third');
+      expect(calls).not.toContain('GET second');
+    },
+  );
+
+  it('leaves the open campaign to a battle of its own asked for later', async () => {
+    const { answer, battle } = await waitingBattle();
+    expect(await openCampaignForBattle('first')).toBe(true);
+    answer();
+    expect(await battle).toBe(false);
+    expect(openId()).toBe('first');
+  });
+
+  it('opens only the last of two battles', async () => {
+    const { answer, battle } = await waitingBattle();
+    const last = openCampaignForBattle('third');
+    answer();
+    expect(await Promise.all([battle, last])).toEqual([false, true]);
+    expect(openId()).toBe('third');
+    expect(calls).not.toContain('GET second');
+  });
+
+  it('opens after a campaign that was being read before', async () => {
+    const third = load('third');
+    expect(await openCampaignForBattle('second')).toBe(true);
+    expect(await third).toBe(true);
+    expect(openId()).toBe('second');
+  });
 });

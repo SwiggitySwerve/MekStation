@@ -182,6 +182,11 @@ async function launchCoopMissionFromPage(
     latest.campaign.missions.get(missionKey),
     input.battleKey,
   );
+  // An answer can arrive after the player opened another campaign, which stays.
+  const hasLeft = (): boolean => {
+    const open = store.getState().campaign;
+    return isOpeningAnother(campaign.id) || (!!open && open.id !== campaign.id);
+  };
   const outcome = await runCoopMissionLaunch({
     owner: store,
     key: [
@@ -207,7 +212,7 @@ async function launchCoopMissionFromPage(
       if (!receipt.encounterId)
         throw new Error('Mission launch returned no encounter id.');
       if (
-        isOpeningAnother(campaign.id) ||
+        hasLeft() ||
         !(await useCampaignPersistenceStore
           .getState()
           .loadCampaign(campaign.id))
@@ -247,14 +252,17 @@ async function launchCoopMissionFromPage(
       }
     },
     navigate: async (receipt) => {
-      if (!input.settle)
+      if (!input.settle) {
+        if (hasLeft()) return;
         return router.push(
           // The host is the game master: from command HQ they watch the battle.
           coopDestination(campaign.id, missionKey, true, receipt),
         );
+      }
       if (!receipt.missionMatchId)
         throw new Error('Mission launch returned no match id.');
       await requestCoopSettlement(matchId, receipt.missionMatchId);
+      if (hasLeft()) return;
       // The mission's card shows how far the server is.
       return router.push(
         `/gameplay/campaigns/${encodeURIComponent(campaign.id)}/missions`,
@@ -264,7 +272,7 @@ async function launchCoopMissionFromPage(
   if (outcome.kind === 'failed') {
     if (outcome.error instanceof CoopReinforcementsRolled) {
       if (
-        !isOpeningAnother(campaign.id) &&
+        !hasLeft() &&
         (await useCampaignPersistenceStore.getState().loadCampaign(campaign.id))
       )
         input.onReinforcementsRolled?.(outcome.error.forces);

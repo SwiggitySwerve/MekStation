@@ -544,6 +544,51 @@ describe('launchMissionFromPage', () => {
     expect(input.router.push).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['launch', () => okCoopLaunch()],
+    [
+      'reinforcement roll',
+      () => ({
+        ok: false as const,
+        retryable: true,
+        error: 'rolled',
+        rolled: ['Fire Lance'],
+      }),
+    ],
+  ])(
+    'leaves the campaign opened before the %s was answered',
+    async (_answer, reply) => {
+      answerLaunchAuthority();
+      const input = coopInput();
+      const { loadCampaign } = useCampaignPersistenceStore.getState();
+      const own = input.state.campaign;
+      launchCoopMissionMock.mockImplementationOnce(async () => {
+        input.state.campaign = { ...own, id: 'another' };
+        return reply() as LaunchCoopMissionResult;
+      });
+      await launchMissionFromPage(input);
+      expect(loadCampaign).not.toHaveBeenCalled();
+      expect(input.state.saveCampaign).not.toHaveBeenCalled();
+      expect(input.router.push).not.toHaveBeenCalled();
+      // Back in its own campaign the launch goes on.
+      input.state.campaign = own;
+      await launchMissionFromPage(input);
+      expect(input.router.push).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('does not take the player out of the campaign opened during the checkpoint', async () => {
+    answerLaunchAuthority();
+    const input = coopInput();
+    input.state.saveCampaign = jest.fn(async () => {
+      input.state.campaign = { ...input.state.campaign, id: 'another' };
+      return { committed: true as const };
+    });
+    await launchMissionFromPage(input);
+    expect(input.state.saveCampaign).toHaveBeenCalledTimes(1);
+    expect(input.router.push).not.toHaveBeenCalled();
+  });
+
   it('a guest refreshes and joins the recorded encounter without launch or save', async () => {
     globalThis.fetch = fetchAnswering(() => ({
       status: 200,

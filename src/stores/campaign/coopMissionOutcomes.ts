@@ -18,7 +18,7 @@ import { contractBattleIds } from '@/types/campaign/Mission';
 import { assertCombatOutcomeCurrent } from '@/types/combat/CombatOutcome';
 
 import { isOutcomeApplied } from './campaignBattleOutcomeState';
-import { isOpeningAnother } from './campaignVisit';
+import { CAMPAIGN_LEFT, isOpeningAnother } from './campaignVisit';
 import { settleQueuedBattles } from './settleQueuedBattles';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
@@ -109,8 +109,9 @@ export async function recordCoopMissionOutcome(
   // The player may have opened another campaign while the server answered.
   if (!hosted()) return 'nothing-to-record';
   if (onCampaign) {
+    // Without that read the battle is not on this page's campaign.
+    if (isOpeningAnother(campaignId)) throw new Error(CAMPAIGN_LEFT);
     if (
-      !isOpeningAnother(campaignId) &&
       !(await useCampaignPersistenceStore.getState().loadCampaign(campaignId))
     )
       throw new Error('The updated campaign could not be opened.');
@@ -118,6 +119,7 @@ export async function recordCoopMissionOutcome(
   }
   store.getState().enqueueOutcome(withRosterUnits(outcome));
   await settleQueuedBattles();
+  if (!hosted()) throw new Error(CAMPAIGN_LEFT);
   // The next launch reads the campaign the server holds, not this browser's.
   const saved = await store.getState().saveCampaign();
   if (!saved.committed)

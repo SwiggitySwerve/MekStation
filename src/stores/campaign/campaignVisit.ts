@@ -51,6 +51,18 @@ export function noteAskedFor(id: string | null): void {
 export const isOpeningAnother = (id: string): boolean =>
   askedFor !== null && askedFor !== id;
 
+/**
+ * Whether nothing else was asked for since this call. The read under way then
+ * may still arrive, and the open campaign may be read again.
+ */
+export function whileLastAsked(): () => boolean {
+  const reading = askedFor;
+  const isHere = whileOpen(reading ?? undefined);
+  return () =>
+    isHere() &&
+    (askedFor === null || askedFor === reading || askedFor === openedId);
+}
+
 /** Why something asked for in a campaign was not done after it was left. */
 export const CAMPAIGN_LEFT =
   'Another campaign was opened before this was finished.';

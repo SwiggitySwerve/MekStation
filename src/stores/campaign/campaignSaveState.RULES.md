@@ -120,7 +120,9 @@ version, journal revision, or replay fence.
   the opening of the next one.
   Neither does an action that reads its own campaign again when it is done
   (`isOpeningAnother`). A battle result that no storage holds still does, and
-  so does entering a battle, which has to open the campaign it belongs to.
+  so does entering a battle, which has to open the campaign it belongs to. A
+  battle that first waits for the save of the open campaign opens nothing once
+  the player asked for something else (`whileLastAsked`).
   A timer armed during a visit cannot start a save on a later visit.
 - **Restoring a campaign** keeps the browser's current activity log, which
   covers several campaigns. A copy put aside earlier must not replace it or
