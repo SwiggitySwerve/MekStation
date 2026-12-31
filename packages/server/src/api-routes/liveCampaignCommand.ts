@@ -13,12 +13,10 @@ import type { ICampaignHostRegistryEntry } from '@/lib/multiplayer/server/Campai
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
-import {
-  activeCampaignSessionMembership,
-  isActiveCampaignSeat,
-} from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import { activeCampaignSessionMembership } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { logger } from '@/utils/logger';
 
+import { refusalWithoutHost } from './absentHostCommand';
 import { liveDayRefusal } from './liveDayAdvance';
 
 interface ILiveCommand {
@@ -77,10 +75,12 @@ export async function runThroughLiveHost(
   const found =
     registry.liveEntryFor(campaignId) ??
     (await registry.inTurn(campaignId, async () => {
-      // A host can have opened, or the seat can have gone, before this turn.
+      // A host can have opened before this turn. None opens during it.
       const opened = registry.liveEntryFor(campaignId);
       if (opened) return opened;
-      return isActiveCampaignSeat(campaignId, actor) ? execute() : NOT_SEATED;
+      return (
+        (await refusalWithoutHost(campaignId, actor, isRepeated)) ?? execute()
+      );
     }));
   return 'host' in found
     ? runOnHost(found, command, isRepeated, execute)

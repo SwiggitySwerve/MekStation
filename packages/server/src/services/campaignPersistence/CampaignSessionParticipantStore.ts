@@ -267,6 +267,20 @@ export function listActiveCampaignSessionParticipants(
   ).map(toMembership);
 }
 
+/** Every seat given on a campaign in any of its sessions, revoked too. */
+export function listCampaignSeats(
+  campaignId: string,
+): readonly ICampaignSessionMembership[] {
+  return (
+    getSQLiteService()
+      .getDatabase()
+      .prepare(
+        `SELECT * FROM campaign_session_participant WHERE campaign_id = ?`,
+      )
+      .all(campaignId) as IRow[]
+  ).map(toMembership);
+}
+
 /** Every player seat this participant was given on a campaign, revoked too. */
 export function listCampaignPlayerSeats(
   campaignId: string,
