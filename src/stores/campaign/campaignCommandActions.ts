@@ -49,11 +49,16 @@ import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionType
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
-import type { ICampaignUpdateOptions } from './useCampaignStore.types';
+import type {
+  CampaignCommitResult,
+  ICampaignUpdateOptions,
+  MaybePromise,
+} from './useCampaignStore.types';
 
 import { logAction } from './campaignActionLog';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import { hostChoiceRefusal } from './hostChoiceRefusal';
+import { isPromiseLike } from './maybePromise';
 import { addMissionsToStore } from './missionsStoreSync';
 import { restoreTradeCampaign } from './restoreTradeCampaign';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
@@ -71,26 +76,27 @@ type CampaignMutation = (
 
 /**
  * Apply an update to the live campaign and mark it for saving. A `null` from
- * `mutate` writes nothing.
+ * `mutate` writes nothing. Answers what `updateCampaign` does: a co-op campaign
+ * is saved at once, and a refused save takes the update back (`onceSaved`).
  */
 export function applyCampaignMutation(
   mutate: CampaignMutation,
   options?: ICampaignUpdateOptions,
-): boolean {
+): MaybePromise<CampaignCommitResult | void> {
   const store = getCampaignStoreForRoster();
-  if (!store) return false;
+  if (!store) return;
   const campaign = store.getState().campaign as ICampaignWithCommand | null;
-  if (!campaign) return false;
+  if (!campaign) return;
 
   const updates = mutate(campaign);
-  if (!updates) return false;
+  if (!updates) return;
 
-  store.getState().updateCampaign(updates, options);
+  const saving = store.getState().updateCampaign(updates, options);
   if (updates.missions instanceof Map) {
     addMissionsToStore(store.getState().getMissionsStore?.(), updates.missions);
   }
   useCampaignPersistenceStore.getState().markDirty();
-  return true;
+  return saving;
 }
 
 /** Result of a command action. `applied` is false on a stale/invalid action. */
@@ -99,6 +105,33 @@ export interface ICommandActionResult {
   readonly applied: boolean;
   /** Human-readable failure reason when `applied` is false. */
   readonly reason?: string;
+}
+
+/**
+ * `result`, or why the save did not store the action. Known at once unless a
+ * co-op campaign is `saving`.
+ */
+export function onceSaved(
+  saving: MaybePromise<CampaignCommitResult | void>,
+  result: ICommandActionResult,
+): MaybePromise<ICommandActionResult> {
+  if (!isPromiseLike(saving)) return result;
+  return saving.then((saved) => {
+    if (!saved || saved.committed) return result;
+    const { isConflict, recoverable, reason: why } = saved;
+    const reason = why ?? 'The campaign could not be saved.';
+    return {
+      applied: false,
+      // The server's copy is open now. It can hold this very change, from a
+      // save whose answer was lost.
+      reason: isConflict
+        ? 'The server has a newer copy of this campaign, and it is open now. Check it before you try again.'
+        : // A later edit can have kept the change, to be saved with it.
+          recoverable
+          ? `${reason.replace(/\.?$/, '.')} Check the save status before you try again.`
+          : reason,
+    };
+  });
 }
 
 // =============================================================================

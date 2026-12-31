@@ -28,7 +28,7 @@ import { declineIsFinal } from '@/lib/campaign/salvage/salvageRepayment';
 
 import type { MaybePromise } from './useCampaignStore.types';
 
-import { applyCampaignMutation } from './campaignCommandActions';
+import { applyCampaignMutation, onceSaved } from './campaignCommandActions';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import { hostChoiceRefusal } from './hostChoiceRefusal';
 import {
@@ -53,8 +53,8 @@ import { useCampaignRosterStore } from './useCampaignRosterStore';
  */
 function applyBayMutation(
   mutate: (campaign: ICampaign) => Partial<ICampaign>,
-): void {
-  applyCampaignMutation((campaign) => {
+): ReturnType<typeof applyCampaignMutation> {
+  return applyCampaignMutation((campaign) => {
     const updates = mutate(campaign);
     return {
       ...updates,
@@ -90,19 +90,20 @@ export interface IReorderResult {
  * its place as `priority`; ticket content is untouched.
  *
  * Marks the campaign dirty so the persistence store auto-saves
- * (design D6 — the reorder mutates the live `ICampaign`).
+ * (design D6 — the reorder mutates the live `ICampaign`). A co-op campaign
+ * answers once that save has.
  *
  * @param orderedTicketIds - ticket ids in their new work order
  */
 export function reorderRepairTicketPriority(
   orderedTicketIds: readonly string[],
-): IReorderResult {
+): MaybePromise<IReorderResult> {
   const open = getCampaignStoreForRoster()?.getState().campaign;
   const reason = open && hostChoiceRefusal(open);
   if (reason) return { applied: false, reason };
   let applied = false;
 
-  applyBayMutation((campaign) => {
+  const saving = applyBayMutation((campaign) => {
     const queue = campaign.repairQueue ?? [];
     const order = inWorkOrder(queue.filter(isActiveRepairTicket)).map(
       ({ ticketId }) => ticketId,
@@ -124,7 +125,7 @@ export function reorderRepairTicketPriority(
     return { repairQueue: nextQueue } as Partial<ICampaign>;
   });
 
-  return { applied };
+  return applied ? onceSaved(saving, { applied }) : { applied };
 }
 
 // =============================================================================
@@ -275,7 +276,5 @@ export function setSalvageItemStatus(
     pendingSalvageDecisions.set(key, result);
     return result;
   }
-  applyBayMutation(mutate);
-
-  return { applied: true };
+  return onceSaved(applyBayMutation(mutate), { applied: true });
 }

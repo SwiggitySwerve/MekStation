@@ -14,9 +14,11 @@ import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
 import type { ICommandActionResult } from './campaignCommandActions';
+import type { MaybePromise } from './useCampaignStore.types';
 
 import { logAction } from './campaignActionLog';
-import { applyHostChoice } from './contractBattleActions';
+import { saveHostChoice } from './contractBattleActions';
+import { isPromiseLike } from './maybePromise';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 /** Inputs for taking a loan. */
@@ -33,9 +35,11 @@ export interface ITakeLoanParams {
 
 /**
  * Take a loan. A nonsensical one is refused; with Loan Limits on, so is what
- * lenders refuse.
+ * lenders refuse. It is logged once a co-op campaign has saved it.
  */
-export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
+export function takeLoan(
+  params: ITakeLoanParams,
+): MaybePromise<ICommandActionResult> {
   // Validate inputs before touching the campaign — a bad loan request
   // fails gracefully rather than appending a corrupt loan record.
   if (params.principal <= 0) {
@@ -48,7 +52,8 @@ export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
     return { applied: false, reason: 'Term must be at least one day' };
   }
 
-  return applyHostChoice((campaign) => {
+  let entry: Parameters<typeof logAction>[0] | undefined;
+  const answer = saveHostChoice((campaign) => {
     if (!campaign.options.useLoanSystem)
       return 'Loans are off in this campaign.';
     const limits = params.withoutLimits
@@ -91,7 +96,7 @@ export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
       loan,
     ];
 
-    logAction({
+    entry = {
       campaign,
       id: `act-${loan.id}`,
       category: 'finances',
@@ -101,10 +106,15 @@ export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
         amount: principal.amount,
         currency: 'C-bills',
       },
-    });
+    };
     return {
       finances,
       loans: nextLoans,
     } as Partial<ICampaign>;
   });
+  const logged = (result: ICommandActionResult): ICommandActionResult => {
+    if (result.applied && entry) logAction(entry);
+    return result;
+  };
+  return isPromiseLike(answer) ? answer.then(logged) : logged(answer);
 }

@@ -20,6 +20,7 @@ import {
 } from '@/lib/campaign/repair/partsNeeded';
 import * as CampaignShell from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { reorderRepairTicketPriority } from '@/stores/campaign/campaignBayActions';
+import { whileOpen } from '@/stores/campaign/campaignVisit';
 import { orderUnitParts } from '@/stores/campaign/unitPartsOrderActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
@@ -69,8 +70,11 @@ export default function RepairBayPage(): React.ReactElement {
       setOrderError(result.reason ?? 'The parts were not ordered.');
   };
 
-  const handleReorder = (ticketIds: readonly string[]): void => {
-    const { applied, reason } = reorderRepairTicketPriority(ticketIds);
+  const handleReorder = async (ticketIds: readonly string[]): Promise<void> => {
+    const isHere = whileOpen();
+    const { applied, reason } = await reorderRepairTicketPriority(ticketIds);
+    // This page may show another campaign by now.
+    if (!isHere()) return;
     setOrderError(
       applied ? null : (reason ?? 'The repair order was not changed.'),
     );
@@ -106,7 +110,7 @@ export default function RepairBayPage(): React.ReactElement {
           onOrderParts={(unitId) => void handleOrder(unitId)}
           isOrdering={isOrdering}
           funds={campaign.finances.balance.amount}
-          onReorder={handleReorder}
+          onReorder={(ticketIds) => void handleReorder(ticketIds)}
           campaignId={campaign.id}
           focusUnitId={focusUnitId}
         />

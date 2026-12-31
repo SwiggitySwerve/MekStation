@@ -1,6 +1,7 @@
 /**
- * What the player asks for while a co-op day is being saved. Such a save can
- * take back everything done since the day began, so the choice has to wait.
+ * What the player asks for in a co-op campaign. While a day is being saved the
+ * choice has to wait, because that save can take back everything done since the
+ * day began. Otherwise it is answered once its own save is.
  */
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
@@ -31,6 +32,7 @@ import {
   buildDayWorld,
   resetDayWorld,
 } from './campaignDayWorld.test-helpers';
+import { jsonResponse } from './stubCampaignStore.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -294,3 +296,164 @@ it.each(CHOICES)(
     expect(state()).toEqual({ ...before, ...changes });
   },
 );
+
+/** What the activity log holds of this. The log is shared by all campaigns. */
+const logged = () =>
+  campaignStore()
+    .getState()
+    .activityLog.map(({ campaignId, message }) => ({ campaignId, message }));
+
+const REFUSED = {
+  applied: false,
+  reason: 'MekStation answered with error 500',
+};
+
+/** A salvaged unit joins the roster too, so it is saved as a trade. */
+const SAVED_ALONE = CHOICES.filter(
+  ({ changes }) => !('rosterUnits' in changes),
+);
+
+describe.each(SAVED_ALONE)(
+  '$choice, by its own save',
+  ({ choose, changes }) => {
+    const isLoan = 'loans' in changes;
+    const entries = (campaignId: string) =>
+      isLoan
+        ? [{ campaignId, message: 'Loan disbursement: 100,000 C-bills' }]
+        : [];
+
+    /** The choice made, with its save on the way to the server. */
+    async function chosen(world: Awaited<ReturnType<typeof hostWorld>>) {
+      const answer = Promise.resolve(choose());
+      while (world.server.heldPuts.length === 0)
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      return async (mode: 'ok' | 'fail') => {
+        world.server.holdPuts = false;
+        world.server.heldPuts[0](mode);
+        return answer;
+      };
+    }
+
+    it('says no when the save is refused, and yes when it is tried again', async () => {
+      const world = await hostWorld();
+      const before = state();
+      const { id } = live();
+      const log = logged();
+      expect(await (await chosen(world))('fail')).toEqual(REFUSED);
+      expect(state()).toEqual(before);
+      expect(logged()).toEqual(log);
+
+      expect(await choose()).toEqual({ applied: true });
+      expect(state()).toEqual({ ...before, ...changes });
+      expect(logged()).toEqual([...entries(id), ...log]);
+    });
+
+    it('happens once when the answer is lost and it is tried again', async () => {
+      const world = await hostWorld();
+      world.server.holdPuts = false;
+      const before = state();
+      const answer = global.fetch;
+      let lost = false;
+      global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
+        const response = await answer(url as string, init);
+        if (lost || init?.method !== 'PUT') return response;
+        lost = true;
+        throw new TypeError('Failed to fetch');
+      }) as unknown as typeof fetch;
+      expect(await choose()).toEqual({
+        applied: false,
+        reason: 'MekStation did not answer',
+      });
+      expect(state()).toEqual(before);
+      // The server knows the same change again, but not a part stored a moment
+      // later: it opens the copy that has the first one.
+      expect(await choose()).toEqual(
+        'stores' in changes
+          ? {
+              applied: false,
+              reason: expect.stringContaining('Check it before'),
+            }
+          : { applied: true },
+      );
+      expect(state()).toEqual({ ...before, ...changes });
+      expect(world.server.record?.body.loans ?? []).toHaveLength(
+        isLoan ? 1 : 0,
+      );
+    });
+
+    it.each(['ok', 'fail'] as const)(
+      'belongs to its campaign when another one is open at the answer (%s)',
+      async (mode) => {
+        const world = await hostWorld();
+        const { id } = live();
+        const end = await chosen(world);
+        world.store.getState().switchCampaign({ ...live(), id: 'another' });
+        const other = live();
+        expect(await end(mode)).toEqual(
+          mode === 'ok' ? { applied: true } : REFUSED,
+        );
+        expect(live()).toBe(other);
+        expect(logged()).toEqual(mode === 'ok' ? entries(id) : []);
+      },
+    );
+
+    it('is lost with the day that was started on it', async () => {
+      const world = await hostWorld();
+      const before = state();
+      const { currentDate } = live();
+      const end = await chosen(world);
+      const day = world.store.getState().advanceDay();
+      expect((await end('fail')).applied).toBe(false);
+      expect(await day).toBeNull();
+      expect(state()).toEqual(before);
+      expect(live().currentDate).toEqual(currentDate);
+    });
+
+    it('is not for a guest', async () => {
+      const world = await hostWorld();
+      world.store.setState({
+        campaign: {
+          ...live(),
+          coopSession: { ...live().coopSession!, mode: 'guest' },
+        },
+      });
+      const before = live();
+      expect(await choose()).toMatchObject({ applied: false });
+      expect(live()).toBe(before);
+      expect(world.server.heldPuts).toEqual([]);
+    });
+  },
+);
+
+it('has the player check a loan while the host has to sign in again', async () => {
+  const world = await hostWorld();
+  world.server.holdPuts = false;
+  const before = state();
+  const answer = global.fetch;
+  global.fetch = jest.fn(async (url: unknown, init?: RequestInit) =>
+    init?.method === 'PUT'
+      ? jsonResponse(401, {
+          error: 'refused',
+          kind: 'refused',
+          code: 'HOST_SESSION_EXPIRED',
+          reason: 'expired',
+          matchId: 'match-choices',
+        })
+      : answer(url as string, init),
+  ) as unknown as typeof fetch;
+  const no = {
+    applied: false,
+    reason: 'refused. Check the save status before you try again.',
+  };
+  expect(await CHOICES[0].choose()).toEqual(no);
+  expect(state()).toEqual(before);
+  expect(logged()).toEqual([]);
+
+  // A second edit meanwhile keeps the loan, unsaved. Another one would be a
+  // second loan.
+  const loan = CHOICES[0].choose();
+  expect(await CHOICES[1].choose()).toEqual(no);
+  expect(await loan).toEqual(no);
+  expect(state().loans).toBe(1);
+  expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
+});

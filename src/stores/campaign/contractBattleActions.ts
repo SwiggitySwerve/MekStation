@@ -23,22 +23,39 @@ import {
   type ICombatTeam,
 } from '@/types/campaign/scenario/scenarioTypes';
 
+import type { MaybePromise } from './useCampaignStore.types';
+
 import {
   applyCampaignMutation,
   type ICommandActionResult,
+  onceSaved,
 } from './campaignCommandActions';
 import { hostChoiceRefusal } from './hostChoiceRefusal';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 
+type HostChoice = (
+  campaign: ICampaignWithCommand,
+) => Partial<ICampaign> | string;
+
 /** Runs one change on the loaded campaign and says why it was refused, if it was. */
-export function applyHostChoice(
-  change: (campaign: ICampaignWithCommand) => Partial<ICampaign> | string,
-): ICommandActionResult {
+export function applyHostChoice(change: HostChoice): ICommandActionResult {
+  return makeHostChoice(change).result;
+}
+
+/** `applyHostChoice` that answers once a co-op campaign has saved the change. */
+export function saveHostChoice(
+  change: HostChoice,
+): MaybePromise<ICommandActionResult> {
+  const { saving, result } = makeHostChoice(change);
+  return onceSaved(saving, result);
+}
+
+function makeHostChoice(change: HostChoice) {
   let result: ICommandActionResult = {
     applied: false,
     reason: 'No campaign loaded',
   };
-  applyCampaignMutation((campaign) => {
+  const saving = applyCampaignMutation((campaign) => {
     const next = hostChoiceRefusal(campaign) ?? change(campaign);
     if (typeof next === 'string') {
       result = { applied: false, reason: next };
@@ -47,7 +64,7 @@ export function applyHostChoice(
     result = { applied: true };
     return next;
   });
-  return result;
+  return { saving, result };
 }
 
 /** Turns a battle down. A turning point counts as a lost battle. */

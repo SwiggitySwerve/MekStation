@@ -109,6 +109,7 @@ import {
 } from '@/lib/scenarioPacks/packSchemas';
 import { reorderRepairTicketPriority } from '@/stores/campaign/campaignBayActions';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
+import { isPromiseLike } from '@/stores/campaign/maybePromise';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
@@ -501,10 +502,11 @@ async function runMaintenanceFastForward(): Promise<EconomyMintResult> {
     const [raised] = reordered.splice(index, 1);
     if (!raised) return false;
     reordered.splice(index - 1, 0, raised);
-    if (
-      !reorderRepairTicketPriority(reordered.map((ticket) => ticket.ticketId))
-        .applied
-    ) {
+    const answer = reorderRepairTicketPriority(
+      reordered.map((ticket) => ticket.ticketId),
+    );
+    // A solo campaign answers at once.
+    if (isPromiseLike(answer) || !answer.applied) {
       throw new Error('The maintenance repair priority request was refused');
     }
     if (leavesPartialWork()) return true;

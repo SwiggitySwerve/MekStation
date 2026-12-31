@@ -1,6 +1,6 @@
 /**
- * A choice made while the campaign day is being saved is refused, and the page
- * the player made it on says why.
+ * A choice made while the campaign day is being saved is refused, as is one the
+ * server does not save, and the page the player made it on says why.
  */
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -95,28 +95,70 @@ beforeEach(() => {
 });
 afterEach(() => resetCampaignStore());
 
-it.each([
+const PAGES = [
   ['Finances', FinancesPage, /^take loan$/i],
   ['Repair Bay', RepairBayPage, /^lower .* priority$/i],
   ['Salvage', SalvagePage, /^accept/i],
-])(
+] as const;
+
+/** Presses the first button of that name that can be pressed. */
+async function press(name: RegExp): Promise<void> {
+  const [first] = screen
+    .getAllByRole('button', { name })
+    .filter((one) => !one.hasAttribute('disabled'));
+  await userEvent.click(first);
+}
+
+it.each(PAGES)(
   'the %s page says why nothing changed, until it does',
   async (_name, Page, button) => {
     const before = live();
     render(<Page />);
-    const press = async () => {
-      const [first] = screen
-        .getAllByRole('button', { name: button })
-        .filter((one) => !one.hasAttribute('disabled'));
-      await userEvent.click(first);
-    };
-    await press();
+    await press(button);
     expect(await screen.findByText(WAIT)).toBeInTheDocument();
     expect(live()).toBe(before);
 
     act(() => campaignStore().setState({ dayAdvanceInFlight: false }));
-    await press();
+    await press(button);
     expect(live()).not.toBe(before);
     expect(screen.queryByText(WAIT)).not.toBeInTheDocument();
+  },
+);
+
+describe.each(PAGES)(
+  'the %s page, when the save fails',
+  (_name, Page, button) => {
+    const REFUSAL = 'MekStation answered with error 500';
+    /** The choice pressed, and how its save ends. */
+    async function pressed() {
+      let fail = () => {};
+      campaignStore().setState({
+        dayAdvanceInFlight: false,
+        updateCampaign: () =>
+          new Promise((resolve) => {
+            fail = () => resolve({ committed: false, reason: REFUSAL });
+          }),
+      });
+      render(<Page />);
+      await press(button);
+      return () => act(async () => fail());
+    }
+
+    it('says why', async () => {
+      const fail = await pressed();
+      expect(screen.queryByText(REFUSAL)).not.toBeInTheDocument();
+      await fail();
+      expect(screen.getByText(REFUSAL)).toBeInTheDocument();
+    });
+
+    it('does not say it about another campaign', async () => {
+      const fail = await pressed();
+      act(() => {
+        const { campaign } = campaignStore().getState();
+        campaignStore().setState({ campaign: { ...campaign!, id: 'another' } });
+      });
+      await fail();
+      expect(screen.queryByText(REFUSAL)).not.toBeInTheDocument();
+    });
   },
 );

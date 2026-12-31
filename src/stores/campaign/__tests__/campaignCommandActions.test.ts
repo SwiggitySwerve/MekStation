@@ -505,9 +505,9 @@ describe('campaignCommandActions', () => {
       expect(lent.collateral).toBe(1_525_000);
     });
 
-    it('rejects a non-positive principal', () => {
+    it('rejects a non-positive principal', async () => {
       seedCampaign();
-      const result = takeLoan({
+      const result = await takeLoan({
         principal: 0,
         interestRate: 0.1,
         termDays: 100,
@@ -515,9 +515,9 @@ describe('campaignCommandActions', () => {
       expect(result.applied).toBe(false);
     });
 
-    it('rejects a non-positive term', () => {
+    it('rejects a non-positive term', async () => {
       seedCampaign();
-      const result = takeLoan({
+      const result = await takeLoan({
         principal: 100_000,
         interestRate: 0.1,
         termDays: 0,
