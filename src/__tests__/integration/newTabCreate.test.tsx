@@ -1,4 +1,8 @@
 /**
+ * @jest-environment-options {"storageQuota":500000}
+ */
+/**
+ * A smaller storage quota exercises real quota failures without packing a multi-megabyte log in every case.
  * A browser can hold unsaved changes of a campaign when another document
  * creates one. The page is the real create route, in its own module registry.
  */
@@ -250,7 +254,7 @@ describe('with a battle result that fits in the browser only once', () => {
   }
 
   /** A page fought a battle of A, and closed before the server had the result. */
-  async function resultOnlyHere(size = 3_100_000, beforeEdits?: () => void) {
+  async function resultOnlyHere(size = 310_000, beforeEdits?: () => void) {
     const { id, one } = await editedWindow(beforeEdits);
     one.campaign.getState().enqueueOutcome(resultOf(size));
     one.close();
@@ -346,7 +350,7 @@ describe('with a battle result that fits in the browser only once', () => {
   });
 
   it('creates the campaign when both copies fit', async () => {
-    const id = await resultOnlyHere(1_000_000);
+    const id = await resultOnlyHere(100_000);
     const page = createPage();
     await page.submit();
     created();
