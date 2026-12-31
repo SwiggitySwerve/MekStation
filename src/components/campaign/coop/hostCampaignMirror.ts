@@ -111,9 +111,10 @@ function startHostCampaignMirror(
   };
 
   // The host changed money or standings since the last install, and the change
-  // is not saved: installing now would undo it. Anything else the host edits
-  // stays, because an install does not write it. Money and standings that a saved
-  // row put there under changes of the host are not a change of the host.
+  // is not saved: installing now would undo it, even where the amounts are the
+  // same, because an order can cost what the host paid. Anything else the host
+  // edits stays, because an install does not write it. Money and standings that a
+  // saved row put there under changes of the host are not a change of the host.
   let fromRow: ICampaign | undefined;
   /** The page has the browser's copy, and no row was read or saved yet. */
   const isUnread = (): boolean =>
@@ -134,7 +135,6 @@ function startHostCampaignMirror(
       (isUnreadChange || (saves.dirty && saves.campaignId === campaignId)) &&
       campaign !== null &&
       state !== null &&
-      !showsShared(campaign, state) &&
       !(cell.installed && showsShared(campaign, cell.installed)) &&
       !(
         campaign.finances === fromRow?.finances &&
@@ -142,8 +142,14 @@ function startHostCampaignMirror(
       )
     );
   };
+  // An answer to a read or a save can overtake the frames of what it includes.
+  const isOvertaken = (): boolean =>
+    (cell.logHead ?? 0) > cell.current.lastSequence;
   const mustWait = (): boolean =>
-    !openCampaign() || cell.isApart === true || wouldUndoUnsaved();
+    !openCampaign() ||
+    cell.isApart === true ||
+    isOvertaken() ||
+    wouldUndoUnsaved();
   // `serverState`: a baseline or checkpoint, or the remount re-projection,
   // installs without marking dirty. A committed event's fold stays an
   // edit: a snapshot-authority row does not move on a co-op command, so

@@ -66,3 +66,7 @@ A window asks for changes after its last applied row version. Each wait subscrib
 The source row writer wakes waiting windows after the outer SQLite transaction commits. This includes co-op checkpoints, commands that update the saved row and deletion. Rolled-back work and replaying an unchanged record stay quiet. On shutdown the server ends idle waits with 503 so they can resume from the same cursor. It still waits for active commands to finish.
 
 [Receipt tests](../__tests__/api/campaigns/campaignWriteReceipts.test.ts) cover lost answers, races, waiting copies, deletion, rollback and reopen. [Change tests](../__tests__/api/campaigns/campaignChanges.test.ts) cover wakeups, quiet reads, access and disconnects. [Writer tests](../__tests__/api/campaigns/campaignRecordNotices.test.ts) and [server tests](../__tests__/api/campaigns/campaignChangesServer.test.ts) cover other writers and shutdown.
+
+While a room is open, an answer to its game master with a record names the last
+number of the log (`x-mekstation-campaign-log-head`), read after the record.
+Nobody else is told: a guest may not know of every event.

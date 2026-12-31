@@ -740,7 +740,7 @@ export class CampaignMatchHost {
   }
 
   /** The highest committed sequence (0 for an empty log). */
-  private async headRevision(): Promise<number> {
+  async headRevision(): Promise<number> {
     return Math.max(0, (await this.log.nextSequence()) - 1);
   }
 

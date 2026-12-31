@@ -62,6 +62,11 @@ export interface ICampaignHostFoldCell {
    * so that a save can tell whether the campaign took anything since.
    */
   builtOn?: SharedCampaignFunds;
+  /**
+   * How far the log was when the server last answered a read or a save. Before
+   * `current` is there, it can be older than the saved row.
+   */
+  logHead?: number;
   /** This page took the campaign from the browser, with its unsaved changes. */
   isStoredCopy?: true;
   /**
@@ -180,6 +185,13 @@ const fundsOf = (
     Object.entries(standings).map(([id, { regard }]) => [id, regard]),
   ),
 });
+
+/** The server answered with a record while the log stood at `head`. */
+export function noteCampaignLogHead(campaignId: string, head: number): void {
+  const cell = held.get(campaignId)?.cell;
+  if (cell && Number.isSafeInteger(head))
+    cell.logHead = Math.max(cell.logHead ?? 0, head);
+}
 
 /** What the open campaign of this host was built on last, if known. */
 export const heldCampaignHostFunds = (

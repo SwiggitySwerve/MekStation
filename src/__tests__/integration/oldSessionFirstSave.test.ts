@@ -631,6 +631,9 @@ describe('the first save of an old co-op session', () => {
         mute: () => {
           isMuted = true;
         },
+        unmute: () => {
+          isMuted = false;
+        },
         close,
         reload: () => {
           window.dispatchEvent(new Event('pagehide'));
@@ -1412,6 +1415,176 @@ describe('the first save of an old co-op session', () => {
         });
         await expectPaid(page, SPENT, 1);
         expect([wire.closes, player.closes]).toEqual([[], []]);
+      });
+    });
+
+    describe('with an order and a purchase that the first save carries', () => {
+      const MOMENTS = [
+        'before the save',
+        'before the commit',
+        'before the answer',
+        'after the answer',
+      ] as const;
+      const SILENCES = [
+        'never',
+        'before the order',
+        'after the order',
+      ] as const;
+      const OPENINGS = ['no reload', 'room first', 'row first'] as const;
+      interface IOrdering {
+        readonly moment: (typeof MOMENTS)[number];
+        /** When the connection stops telling the page anything. */
+        readonly silent: (typeof SILENCES)[number];
+        readonly isLost: boolean;
+        readonly opening: (typeof OPENINGS)[number];
+      }
+      const every: IOrdering[] = MOMENTS.flatMap((moment) =>
+        SILENCES.flatMap((silent) =>
+          [false, true].flatMap((isLost) =>
+            OPENINGS.map((opening) => ({ moment, silent, isLost, opening })),
+          ),
+        ),
+      );
+
+      /** Both happen once, in this order, and the page is saved again after. */
+      async function expectBothOnce(
+        { moment, silent, isLost, opening }: IOrdering,
+        cost: number,
+        hasDay = false,
+      ) {
+        const { page: first } = await openFirst(false);
+        await (
+          await buyThenFailDay(first)
+        )();
+        const day = String(first.campaign().currentDate.toISOString());
+        const order = async () => {
+          if (silent === 'before the order') first.mute();
+          await spendAway(cost);
+          if (hasDay)
+            expect(
+              await session().applyHostIntent({
+                kind: 'AdvanceDay',
+                campaignId: id,
+                intentId: 'day',
+                payload: {},
+              }),
+            ).toMatchObject({ ok: true });
+          await settled();
+          if (silent === 'after the order') first.mute();
+        };
+        if (moment === 'before the save') await order();
+        let isFirst = true;
+        answer = async (method, send) => {
+          if (method !== 'PUT' || !isFirst) return send();
+          isFirst = false;
+          if (moment === 'before the commit') await order();
+          const response = await send();
+          if (moment === 'before the answer') await order();
+          return isLost ? busy() : response;
+        };
+        expect((await first.saves().saveCampaign()).status).toBe(
+          isLost ? 'error' : 'saved',
+        );
+        await settled();
+        if (moment === 'after the answer') await order();
+
+        let page = first;
+        if (opening !== 'no reload') page = first.reload();
+        else if (silent !== 'never') first.unmute();
+        if (opening === 'row first') await page.saves().loadCampaign(id);
+        if (opening !== 'no reload' || silent !== 'never') await page.connect();
+        // Where the page heard of a newer row, it reads that by itself.
+        if (opening !== 'row first') await page.saves().loadCampaign(id);
+        await settled();
+        await expectPaid(page, cost, 1);
+        const after = new Date(day);
+        if (hasDay) after.setUTCDate(after.getUTCDate() + 1);
+        expect(page.campaign().currentDate).toEqual(after);
+        expect(new Date(row().body.currentDate)).toEqual(after);
+      }
+
+      // The order costs what the host paid, so no amount tells them apart.
+      it.each(every)(
+        'charges both once: order $moment, silent $silent, answer lost $isLost, $opening',
+        (ordering) => expectBothOnce(ordering, PRICE),
+      );
+
+      // Another price, where the page heard the order and not what followed.
+      it.each(
+        every.filter(
+          ({ moment, silent }) =>
+            silent === 'after the order' &&
+            (moment === 'before the save' || moment === 'before the commit'),
+        ),
+      )(
+        'puts no older room state over the saved row: order $moment, answer lost $isLost, $opening',
+        (ordering) => expectBothOnce(ordering, SPENT),
+      );
+
+      it.each(every.filter(({ silent }) => silent !== 'never'))(
+        'adds a shared day once: order $moment, silent $silent, answer lost $isLost, $opening',
+        (ordering) => expectBothOnce(ordering, PRICE, true),
+      );
+
+      it('names no order of the same price before the page has it', async () => {
+        const { page: first } = await openFirst(false);
+        await (
+          await buyThenFailDay(first)
+        )();
+        await spendAway(PRICE);
+        expect(session().getState().balance).toBe(first.balance());
+        answer = (_method, send) => send();
+        sent.length = 0;
+        expect((await first.saves().saveCampaign()).status).toBe('saved');
+        expect(sent).toEqual([[0, START - PRICE]]);
+      });
+
+      it.each(['no reload', 'room first', 'row first'])(
+        'keeps unit and payment together on a saved campaign: %s',
+        async (opening) => {
+          const { page: first } = await openFirst(true);
+          await (
+            await buyThenFailDay(first)
+          )();
+          await spendAway(PRICE);
+          await settled();
+          answer = (_method, send) => send();
+          let page = first;
+          if (opening !== 'no reload') page = first.reload();
+          if (opening === 'room first') await page.connect();
+          await page.saves().loadCampaign(id);
+          if (opening === 'row first') await page.connect();
+          await settled();
+          await expectPaid(page, PRICE);
+        },
+      );
+
+      it('keeps a stored save saved when the log cannot be read after it', async () => {
+        const { page } = await openFirst(true);
+        const read = jest
+          .spyOn(session(), 'headRevision')
+          .mockRejectedValue(new Error('disk'));
+        expect((await page.saves().saveCampaign()).status).toBe('saved');
+        expect(read).toHaveBeenCalled();
+      });
+
+      it('tells only the game master how far the log is', async () => {
+        const { page } = await openFirst(true);
+        await spendAway(SPENT);
+        const head = async (token?: string) => {
+          const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+            method: 'GET',
+            query: { id },
+            headers: token ? { authorization: `Bearer ${token}` } : {},
+          });
+          await campaignHandler(req, res);
+          expect(res._getStatusCode()).toBe(200);
+          return res.getHeader('x-mekstation-campaign-log-head');
+        };
+        expect(page.campaign().id).toBe(id);
+        expect(await head(gm.wire)).toBe('2');
+        expect(await head(guest.wire)).toBeUndefined();
+        expect(await head()).toBeUndefined();
       });
     });
   });

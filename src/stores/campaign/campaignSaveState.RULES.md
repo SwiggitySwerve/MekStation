@@ -379,6 +379,13 @@ would undo them. It does not when it took a state of the room while the save
 was on its way, which can hold the same orders. If the first read failed, the
 next order opens the row again.
 
+Equal amounts prove nothing: an order can cost what the host just paid. So a
+change of the host waits for its save or the row even where the room shows the
+same money. An answer to a read or a save also says how far the log was, as
+[campaignDelivery](../../../packages/server/src/api-routes/campaignDelivery.RULES.md)
+describes. Room state from before that can be older than the row, and waits for
+the frames that are still to come or for a new connection.
+
 [Pending training](pendingPilotTraining.ts) records the purchase before
 asking the pilot service to spend XP. A retry uses the same purchase ID.
 On reopening, the service checks the receipt against that pilot, campaign

@@ -29,6 +29,7 @@ import {
   keepCampaignHostApart,
   heldCampaignHostState,
   noteCampaignHostRow,
+  noteCampaignLogHead,
 } from '@/lib/campaign/coop/campaignHostFoldStore';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
@@ -48,6 +49,7 @@ import {
   campaignCacheKeyOf,
   evaluateCampaignCache,
 } from '@/lib/campaign/persistence/campaignCacheKey';
+import { CAMPAIGN_LOG_HEAD_HEADER } from '@/lib/campaign/persistence/campaignDelivery';
 import {
   decidePendingWrite,
   derivePendingWrite,
@@ -1158,6 +1160,7 @@ async function putLiveCampaign(
   );
   if (result.kind === 'answer') return result.answer;
   noteCampaignLog(result.record, result.response);
+  if (result.kind === 'receipt') noteLogHead(campaignId, result.response);
   return {
     status: 'saved',
     record: result.record,
@@ -1174,6 +1177,7 @@ async function readCampaignSaveAnswer(
 ): Promise<SaveAttemptResult> {
   // Also on a conflict: the row can be an earlier save whose answer was lost.
   noteCampaignLog(sent.envelope, response);
+  noteLogHead(sent.envelope.campaignId, response);
   if (response.status === 409) {
     const body: unknown = await response.json();
     const blocked = readBlockedSave(body);
@@ -1221,6 +1225,12 @@ async function readCampaignSaveAnswer(
   }
 }
 
+/** Room state from before this answer is not newer than its record. */
+function noteLogHead(campaignId: string, response: Response): void {
+  const head = response.headers?.get?.(CAMPAIGN_LOG_HEAD_HEADER);
+  if (head) noteCampaignLogHead(campaignId, Number(head));
+}
+
 /**
  * The one client read of a campaign record.
  *
@@ -1228,12 +1238,12 @@ async function readCampaignSaveAnswer(
  * path a load uses - same route, same no-store policy - instead of
  * opening a second read surface that could drift from it.
  */
-export function fetchCampaignRecord(
+export async function fetchCampaignRecord(
   id: string,
   signal?: AbortSignal,
 ): Promise<Response> {
   const live = readLiveCampaign();
-  return fetch(`/api/campaigns/${encodeURIComponent(id)}`, {
+  const response = await fetch(`/api/campaigns/${encodeURIComponent(id)}`, {
     cache: 'no-store',
     headers: {
       ...lifecycleRulesRequestHeaders(),
@@ -1243,6 +1253,8 @@ export function fetchCampaignRecord(
     },
     signal,
   });
+  noteLogHead(id, response);
+  return response;
 }
 
 /** Verify a save without installing its campaign over the open one. */

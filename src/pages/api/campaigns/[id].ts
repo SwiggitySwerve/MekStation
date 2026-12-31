@@ -87,6 +87,7 @@ import { shareCountedBattles } from '@/lib/campaign/battle/countedBattles';
 import { endedRoomRefusal } from '@/lib/campaign/coop/coopParticipants';
 import { claimCampaignSave } from '@/lib/campaign/delivery/campaignSavesInFlight';
 import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
+import { CAMPAIGN_LOG_HEAD_HEADER } from '@/lib/campaign/persistence/campaignDelivery';
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
 import { CAMPAIGN_SAVE_BODY_LIMIT } from '@/lib/campaign/persistence/campaignSaveLimit';
 import { canLoadCampaignRecord } from '@/lib/campaign/persistence/serializeCampaign';
@@ -374,6 +375,20 @@ function sendAuthorityRefusal(
  */
 export const config: PageConfig = { api: { bodyParser: false } };
 
+/**
+ * Tell the game master how far the log is, once the record to answer with was
+ * read: the page then knows which frames it is still to hear. Only right before
+ * an answer: a save must not wait between its checks and its write. A log that
+ * cannot be read says nothing, and does not make a stored save fail.
+ */
+async function sayLogHead(
+  res: NextApiResponse,
+  live: ReturnType<ReturnType<typeof getCampaignHostRegistry>['liveEntryFor']>,
+): Promise<void> {
+  const head = await live?.host.headRevision().catch(() => undefined);
+  if (head !== undefined) res.setHeader(CAMPAIGN_LOG_HEAD_HEADER, String(head));
+}
+
 export default acceptPackedBody(CAMPAIGN_SAVE_BODY_LIMIT, handler);
 
 type ItemResponse = NextApiResponse<
@@ -493,8 +508,10 @@ async function answer(
         if (
           !(await deliveryRefusal(req, live)) &&
           stillCampaignWriter(id, live)
-        )
+        ) {
           offerCampaignDelivery(req, res, result.record);
+          await sayLogHead(res, live);
+        }
       }
       res.status(200).json(recordFor(req, result.record));
       return;
@@ -627,9 +644,12 @@ async function answer(
       if (
         write &&
         stored.kind === 'ok' &&
-        answerFromStored(stored.record, false)
-      )
+        readCampaignWrite(db, write, stored.record) !== undefined
+      ) {
+        await sayLogHead(res, live);
+        answerFromStored(stored.record, false);
         return;
+      }
       if (
         turn.known?.live === live &&
         isDeepStrictEqual(turn.known.stored, stored)
@@ -916,6 +936,7 @@ async function answer(
           ) {
             return;
           }
+          await sayLogHead(res, live);
           answerFromStored(result.current, true);
           return;
         }
@@ -930,6 +951,7 @@ async function answer(
         tellLog(result.record);
         if (stillCampaignWriter(id, host))
           offerCampaignDelivery(req, res, result.record, write);
+        await sayLogHead(res, host);
         res.status(200).json(result.record);
       } catch (error) {
         if (lateDayRefusal) {
