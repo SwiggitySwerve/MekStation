@@ -218,13 +218,38 @@ describe('campaigns index legacy adoption offer', () => {
       );
       localStorage.setItem('unsaved-campaign-broken', '{"campaign":"{"}');
       mockLoadCampaign.mockImplementation(async (id) => {
+        const previous = mockCampaignStoreState.campaign;
         mockCampaignStoreState.campaign = { ...browserCampaign(), id };
+        noteOpenCampaign(mockCampaignStoreState, { campaign: previous });
         return false;
       });
     });
     afterEach(() => {
       localStorage.clear();
       mockLoadCampaign.mockImplementation(async () => true);
+    });
+
+    it('keeps the list usable when another browser copy has an unreadable name', async () => {
+      const key = 'unsaved-campaign-damaged';
+      const campaign = {
+        ...browserCampaign(),
+        id: 'damaged',
+        name: { old: 'Name' },
+      };
+      const copy = JSON.stringify({
+        window: 'one',
+        campaign: JSON.stringify({ state: { campaign } }),
+        roster: null,
+      });
+      localStorage.setItem(key, copy);
+      await act(async () => {
+        render(<CampaignsListPage />);
+      });
+      expect(
+        await screen.findByTestId(`campaign-adopt-${LEGACY_ID}`),
+      ).toBeEnabled();
+      expect(screen.queryByTestId('campaign-adopt-damaged')).toBeNull();
+      expect(localStorage.getItem(key)).toBe(copy);
     });
 
     it('lists it, and opens it before it is adopted', async () => {
@@ -241,6 +266,33 @@ describe('campaigns index legacy adoption offer', () => {
       );
       expect(mockLoadCampaign).toHaveBeenCalledWith(LEGACY_ID);
     });
+
+    it.each([false, true])(
+      'ignores the old Adopt read after a different campaign opened (came back: %s)',
+      async (cameBack) => {
+        let finish!: (loaded: boolean) => void;
+        mockLoadCampaign.mockReturnValueOnce(
+          new Promise<boolean>((resolve) => {
+            finish = resolve;
+          }),
+        );
+        render(<CampaignsListPage />);
+        fireEvent.click(
+          await screen.findByTestId(`campaign-adopt-${LEGACY_ID}`),
+        );
+        expect(mockLoadCampaign).toHaveBeenCalledWith(LEGACY_ID);
+        const other = { ...browserCampaign(), id: 'other' };
+        mockCampaignStoreState.campaign = other;
+        noteOpenCampaign({ campaign: other }, { campaign: null });
+        if (cameBack) {
+          mockCampaignStoreState.campaign = browserCampaign();
+          noteOpenCampaign(mockCampaignStoreState, { campaign: other });
+        }
+        await act(async () => finish(false));
+        expect(mockAdoptLegacyCampaign).not.toHaveBeenCalled();
+        expect(mockToast).not.toHaveBeenCalled();
+      },
+    );
 
     it('adopts no other campaign when it cannot be opened', async () => {
       mockLoadCampaign.mockImplementation(async () => false);

@@ -26,7 +26,10 @@ export function CampaignAdoptionNotice({
     try {
       // A read can find that the server already has the campaign. A missing
       // record opens the browser copy and returns false, as does a failed read.
-      if (!isHere() && (await saves.loadCampaign(id))) return;
+      if (!isHere()) {
+        const wanted = whileOpen(id);
+        if ((await saves.loadCampaign(id)) || !wanted()) return;
+      }
       if (!isHere()) {
         toast({
           variant: 'error',

@@ -228,6 +228,38 @@ it('opens the campaign over no other one the player went to meanwhile', async ()
   expect(store.getState().campaign!.id).toBe(other);
 });
 
+it('never counts the next campaign’s battle when the pilots arrive after a correction', async () => {
+  const { store, id, outcome } = await countedBattle();
+  const { version } = await loadCorrectableBattles(id);
+  const answered = global.fetch;
+  const apply = jest.fn(() => true);
+  let other = '';
+  global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
+    const response = await answered(String(url), init);
+    if (
+      String(url) === '/api/pilots' &&
+      store.getState().campaign?.battleCorrections?.length
+    ) {
+      other = store.getState().createCampaign('Other', 'davion') as string;
+      store.setState({
+        pendingBattleOutcomes: [{ ...outcome, matchId: 'another-battle' }],
+        retryOutcomeApplication: apply,
+      });
+    }
+    return response;
+  }) as unknown as typeof fetch;
+  const result = await correctCountedBattle(id, {
+    matchId: BATTLE,
+    baseVersion: version,
+    reason: 'The objective was theirs.',
+    correction: { winner: 'draw' },
+  });
+  expect(other).not.toBe('');
+  expect(store.getState().campaign!.id).toBe(other);
+  expect(apply).not.toHaveBeenCalled();
+  expect(result).toMatch(/could not load it/);
+});
+
 it.each(['before', 'after'])(
   'loads the campaign again when it was left and opened again %s the server went back',
   async (when) => {

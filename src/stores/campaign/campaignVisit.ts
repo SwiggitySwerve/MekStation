@@ -13,19 +13,27 @@ interface IOpenCampaign {
 }
 
 let visit = 0;
+let openedId: string | undefined;
 
 /** The campaign store calls this for every change of its state. */
 export function noteOpenCampaign(
   next: IOpenCampaign,
   previous: IOpenCampaign,
 ): void {
-  if (next.campaign?.id !== previous.campaign?.id) visit += 1;
+  if (next.campaign?.id === previous.campaign?.id) return;
+  openedId = next.campaign?.id;
+  visit += 1;
 }
 
-/** True for as long as the page stays on the visit it is on now. */
-export function whileOpen(): () => boolean {
+/**
+ * Stay on this visit. An action that first has to open a campaign may
+ * enter that one directly, but never by way of another campaign.
+ */
+export function whileOpen(opening?: string): () => boolean {
   const started = visit;
-  return () => started === visit;
+  return () =>
+    started === visit ||
+    (opening !== undefined && visit === started + 1 && openedId === opening);
 }
 
 /** Why something asked for in a campaign was not done after it was left. */

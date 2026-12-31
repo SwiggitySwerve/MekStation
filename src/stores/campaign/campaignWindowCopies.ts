@@ -143,6 +143,35 @@ const rosterOwner = (text: string): string | null | undefined =>
     ?.campaignId;
 
 /**
+ * A window can change A's name after another window opened B. Then A's
+ * campaign is the latest write, but its roster is still beside the copy
+ * put aside when B was opened. Never take B's roster along with A.
+ */
+function storedRoster(
+  writer: IWriter | null,
+  name = CAMPAIGN_ROSTER_STORE_NAME,
+): string | null {
+  const roster = clientSafeStorage.getItem(name);
+  if (
+    !writer?.unsaved ||
+    !writer.campaignId ||
+    writer.rosterWindow === writer.window
+  )
+    return roster;
+  const belongs = (text?: string | null): text is string => {
+    try {
+      return !!text && rosterOwner(text) === writer.campaignId;
+    } catch {
+      // An unreadable shared roster must not hide a usable one put aside.
+      return false;
+    }
+  };
+  if (belongs(roster)) return roster;
+  const kept = read<IUnsavedCopy>(unsavedKey(writer.campaignId))?.roster;
+  return belongs(kept) ? kept : null;
+}
+
+/**
  * Puts aside, before a write for `nextCampaignId`, what that write would lose:
  * - what this window has of the campaign it leaves, from its own memory. Edits
  *   the server refused count too: the player has not decided about them yet;
@@ -150,26 +179,30 @@ const rosterOwner = (text: string): string | null | undefined =>
  *   newer one when both are of the same campaign.
  */
 function keepUnsavedCopies(nextCampaignId: string | null): void {
+  const writer = read<IWriter>(WRITER_KEY);
   const left = held?.value.state.campaign?.id;
   if (held && left && left !== nextCampaignId) {
     const { value, window } = held;
     held = null;
-    if (isUnsaved(value.state))
+    // A later writer may already have left this campaign too. Its copy
+    // wins over an older window's memory.
+    const current = writer?.campaignId === left && isOwn(writer);
+    if (
+      isUnsaved(value.state) &&
+      (current || clientSafeStorage.getItem(unsavedKey(left)) === null)
+    )
       putAside(left, {
         window,
         campaign: JSON.stringify(value),
         roster: heldRoster,
       });
   }
-  const writer = read<IWriter>(WRITER_KEY);
   if (!writer?.unsaved || writer.campaignId === null || isOwn(writer)) return;
   const campaign = lifecycleAwareStorage.getItem(CAMPAIGN_STORE_PERSIST_NAME) as
     | string
     | null;
   if (campaign === null) return;
-  const roster = clientSafeStorage.getItem(CAMPAIGN_ROSTER_STORE_NAME) as
-    | string
-    | null;
+  const roster = storedRoster(writer);
   if (putAside(writer.campaignId, { window: writer.window, campaign, roster }))
     write(WRITER_KEY, { ...writer, unsaved: false });
 }
@@ -259,7 +292,7 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
 export const rosterWindowStorage: StateStorage = {
   ...clientSafeStorage,
   getItem: (name) => {
-    heldRoster = clientSafeStorage.getItem(name) as string | null;
+    heldRoster = storedRoster(read<IWriter>(WRITER_KEY), name);
     return heldRoster;
   },
   setItem: (name, value) => {
@@ -384,6 +417,15 @@ export function keptCampaigns(): readonly IKeptCampaign[] {
           };
         };
         const { id, name, factionId, currentDate } = state.campaign;
+        if (
+          typeof id !== 'string' ||
+          !id ||
+          key !== unsavedKey(id) ||
+          typeof name !== 'string' ||
+          typeof factionId !== 'string' ||
+          typeof currentDate !== 'string'
+        )
+          return [];
         return [
           {
             id,

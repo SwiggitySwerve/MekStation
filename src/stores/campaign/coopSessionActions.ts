@@ -152,6 +152,21 @@ function requestEnd(
   });
 }
 
+/** The room was created, but no campaign took it over. End only that room. */
+export async function endUnattachedCoopSession(
+  matchId: string,
+  wireToken: string,
+): Promise<void> {
+  const response = await requestEnd(matchId, {
+    Authorization: `Bearer ${wireToken}`,
+  });
+  if (!response.ok && response.status !== 404)
+    throw new Error(
+      `The new co-op room could not be closed (error ${response.status}).`,
+    );
+  clearCoopCampaignToken(matchId);
+}
+
 /**
  * Let go of `matchId` in this browser once the server says it ended. The
  * host keeps the campaign, now without a session; a guest's copy was only a
@@ -212,8 +227,7 @@ export async function hostOpenCampaign(password: string): Promise<void> {
     });
   // updateCampaign takes the session back off when its save is refused.
   if (getCoopMatchId(store.getState().campaign?.coopSession) !== matchId) {
-    await requestEnd(matchId, { Authorization: `Bearer ${auth.wireToken}` });
-    clearCoopCampaignToken(matchId);
+    await endUnattachedCoopSession(matchId, auth.wireToken);
     throw new Error(
       isOpen()
         ? 'The campaign could not be saved with its new session.'
