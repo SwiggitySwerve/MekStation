@@ -107,7 +107,7 @@ it('shows the status in the header only while the block’s own title is not rea
   scrollTo!(74);
   expect(link()).toBeNull();
   scrollTo!(73);
-  expect(link()).toHaveTextContent(/^Live View$/);
+  expect(link()).toHaveTextContent(/^Live with Host$/);
   scrollTo!(300);
   expect(link()).toBeNull();
 });
@@ -116,10 +116,10 @@ it('leads back to the shared status and offers no save', () => {
   render(page({}));
   scrollTo!(0);
   expect(link()).toHaveAccessibleName(
-    'Shared status: Live View. View sharing details.',
+    'Shared status: Live with Host. View sharing details.',
   );
   // The link lands on a title that says the same as the link.
-  const heading = screen.getByRole('heading', { name: 'Live View' });
+  const heading = screen.getByRole('heading', { name: 'Live with Host' });
   expect(link()).toHaveAttribute('href', `#${heading.id}`);
   expect(heading).toHaveAttribute('tabindex', '-1');
   expect(slot().innerHTML).not.toMatch(/save|5,000,000|C-bill/i);
@@ -132,7 +132,7 @@ it('says live only once the shared view is applied, in no color of a save', () =
   const steps: [Facts, string, string][] = [
     [{ mirrorCampaign: null }, 'Loading…', 'text-amber-400'],
     [{ delivery: 'waiting' }, 'Catching Up', 'text-sky-400'],
-    [{ delivery: 'current' }, 'Live View', 'text-text-theme-secondary'],
+    [{ delivery: 'current' }, 'Live with Host', 'text-text-theme-secondary'],
     [{ delivery: 'unconfirmed' }, 'May Be Behind', 'text-sky-400'],
     [{ connectionGap: 'reconnecting' }, 'Connection Lost', 'text-amber-400'],
     [{ connectionGap: 'closed' }, 'Not Connected', 'text-red-400'],

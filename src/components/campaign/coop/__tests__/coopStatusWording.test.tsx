@@ -188,7 +188,7 @@ describe('the guest’s shared status', () => {
   it('names the live status, then what to ask of the one who saves, and offers no save', () => {
     const panel = showGuest('synced');
     const title = within(panel).getByRole('heading');
-    expect(title).toHaveTextContent(/^Live View$/);
+    expect(title).toHaveTextContent(/^Live with Host$/);
     expect(title).toHaveClass('text-card');
     const line = within(panel).getByRole('status');
     expect(line).toHaveTextContent(
@@ -235,7 +235,7 @@ describe('the guest’s shared status', () => {
     );
     expect(within(panel).getByRole('status')).toHaveClass('border');
     expect(panel).toHaveClass('border-red-500');
-    expect(panel).not.toHaveTextContent(/You can propose|Live View/);
+    expect(panel).not.toHaveTextContent(/You can propose|Live with Host/);
   });
 
   it('tells the guest of an older server that changes may be missing, and what to propose', () => {

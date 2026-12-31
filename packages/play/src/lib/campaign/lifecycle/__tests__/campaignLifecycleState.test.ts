@@ -268,7 +268,7 @@ describe('the guest’s connection in a few words', () => {
       ['catching-up', { label: 'Loading…', state: 'syncing' }],
       ['behind', { label: 'Catching Up', state: 'behind' }],
       ['unconfirmed', { label: 'May Be Behind', state: 'behind' }],
-      ['live', { label: 'Live View', state: 'live' }],
+      ['live', { label: 'Live with Host', state: 'live' }],
     ]);
   });
 
