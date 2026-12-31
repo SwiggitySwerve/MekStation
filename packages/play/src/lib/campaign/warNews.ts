@@ -12,8 +12,8 @@ import { factionInSentence } from './contracts/contractSelection';
 /** How near the company a world is named, in light-years, and how many. */
 const NEAR_LY = 120;
 const NEAR_WORLDS = 5;
-/** Lines for the worlds that are not named. */
-const GROUP_LINES = 5;
+/** Lines for the worlds far away. */
+const FAR_LINES = 5;
 
 /** Owners that are many people, by faction code, and what they are called. */
 const PEOPLE: Readonly<Record<string, string>> = {
@@ -24,6 +24,14 @@ const PEOPLE: Readonly<Record<string, string>> = {
 };
 /** Nobody: a world these hold has no owner. */
 const NOBODY: readonly string[] = ['ABN', 'UND'];
+
+/** "A", "A and B", "A, B and C". */
+function listed(words: readonly string[]): string {
+  const last = words.at(-1) ?? '';
+  return words.length > 1
+    ? `${words.slice(0, -1).join(', ')} and ${last}`
+    : last;
+}
 
 interface IRealm {
   readonly code: string;
@@ -44,106 +52,98 @@ function realmsOf(system: IStarSystem): readonly IRealm[] {
   });
 }
 
-/** "A", "A and B", "A, B and C", always in the same order. */
-function listed(realms: readonly IRealm[]): string {
-  const names = realms.map(({ name }) => name).sort();
-  const last = names.pop() ?? '';
-  return names.length ? `${names.join(', ')} and ${last}` : last;
-}
-
-/** `realm` at the start of a sentence, without "the", and its verb. */
-function taking({ code, name }: IRealm): string {
-  const subject = name.replace(/^the /, '');
-  const plural = code in PEOPLE || code === 'FWLR';
-  return `${subject.charAt(0).toUpperCase()}${subject.slice(1)} ${plural ? 'take' : 'takes'}`;
-}
+/** The realms' names, always in the same order. */
+const namesOf = (realms: readonly IRealm[]): string =>
+  listed(realms.map(({ name }) => name).sort());
 
 /** What happened to a world, as news. */
 type Change =
   | { readonly kind: 'abandoned' | 'independent' }
   | { readonly kind: 'disputed'; readonly between: string }
   | { readonly kind: 'settled'; readonly by: string }
-  /** `from` is empty where the world was independent. */
-  | { readonly kind: 'taken'; readonly taker: IRealm; readonly from: string };
+  | { readonly kind: 'passed'; readonly from: string; readonly to: string };
 
 function changeOf({ before, after }: IOwnerChange): Change {
   const now = realmsOf(after);
   const then = realmsOf(before);
-  const [taker] = now;
-  if (!taker) return { kind: 'abandoned' };
-  if (now.length > 1) return { kind: 'disputed', between: listed(now) };
-  if (taker.code === 'IND') return { kind: 'independent' };
-  if (!then.length) return { kind: 'settled', by: taker.name };
-  const from = then.every(({ code }) => code === 'IND')
-    ? ''
-    : listed(then.filter(({ code }) => code !== taker.code));
-  return { kind: 'taken', taker, from };
+  const [owner] = now;
+  if (!owner) return { kind: 'abandoned' };
+  if (now.length > 1) return { kind: 'disputed', between: namesOf(now) };
+  if (owner.code === 'IND') return { kind: 'independent' };
+  if (!then.length) return { kind: 'settled', by: owner.name };
+  // A realm that held a disputed world does not pass it to itself.
+  const from = namesOf(then.filter(({ code }) => code !== owner.code));
+  return { kind: 'passed', from, to: owner.name };
 }
 
-/** The line of a world that is named. */
-function worldLine(change: IOwnerChange): string {
-  const { name } = change.after;
-  const what = changeOf(change);
+/** What is said after the name, or names, of `count` worlds. */
+function predicate(what: Change, count: number): string {
+  const one = count === 1;
   switch (what.kind) {
     case 'abandoned':
-      return `${name} is abandoned.`;
+      return `${one ? 'is' : 'are'} abandoned`;
     case 'independent':
-      return `${name} becomes independent.`;
+      return `${one ? 'becomes' : 'become'} independent`;
     case 'disputed':
-      return `${name} is disputed between ${what.between}.`;
+      return `${one ? 'is' : 'are'} disputed between ${what.between}`;
     case 'settled':
-      return `${name} is settled by ${what.by}.`;
-    case 'taken':
-      return what.from
-        ? `${name}: ${taking(what.taker)} it from ${what.from}.`
-        : `${taking(what.taker)} independent ${name}.`;
+      return `${one ? 'is' : 'are'} settled by ${what.by}`;
+    case 'passed':
+      return `${one ? 'passes' : 'pass'} from ${what.from} to ${what.to}`;
   }
 }
 
-const worlds = (count: number): string =>
-  count === 1 ? '1 world' : `${count} worlds`;
-
-/** The line that stands for `count` worlds with the same change. */
-function groupLine(what: Change, count: number): string {
-  const is = count === 1 ? 'is' : 'are';
-  switch (what.kind) {
-    case 'abandoned':
-    case 'disputed':
-    case 'settled':
-      return `${worlds(count)} ${is} ${what.kind}.`;
-    case 'independent':
-      return `${worlds(count)} ${count === 1 ? 'becomes' : 'become'} independent.`;
-    case 'taken':
-      return what.from
-        ? `${taking(what.taker)} ${worlds(count)} from ${what.from}.`
-        : `${taking(what.taker)} ${count} independent ${count === 1 ? 'world' : 'worlds'}.`;
-  }
-}
-
-/** One line for each kind of change, largest first, then the rest in one. */
-function groupLines(changes: readonly IOwnerChange[]): readonly string[] {
-  const groups = new Map<string, { what: Change; count: number }>();
+/** The changes that `key` puts together, in the order of their first. */
+function grouped(
+  changes: readonly IOwnerChange[],
+  key: (what: Change) => string,
+): readonly { what: Change; systems: IStarSystem[] }[] {
+  const groups = new Map<string, { what: Change; systems: IStarSystem[] }>();
   for (const change of changes) {
     const what = changeOf(change);
-    const key =
-      what.kind === 'taken' ? `${what.taker.name}<${what.from}` : what.kind;
-    const group = groups.get(key) ?? { what, count: 0 };
-    groups.set(key, group);
-    group.count += 1;
+    const at = key(what);
+    const group = groups.get(at) ?? { what, systems: [] };
+    groups.set(at, group);
+    group.systems.push(change.after);
   }
-  const lines = Array.from(groups.values(), ({ what, count }) => ({
-    count,
-    line: groupLine(what, count),
-  })).sort((a, b) => b.count - a.count || a.line.localeCompare(b.line));
-  const rest = lines
-    .slice(GROUP_LINES)
-    .reduce((sum, { count }) => sum + count, 0);
-  return [
-    ...lines.slice(0, GROUP_LINES).map(({ line }) => line),
-    ...(rest
-      ? [`And ${rest} more ${rest === 1 ? 'world' : 'worlds'} elsewhere.`]
-      : []),
-  ];
+  return Array.from(groups.values());
+}
+
+/** One line for the near worlds with the same change. */
+const nearLines = (changes: readonly IOwnerChange[]): readonly string[] =>
+  grouped(changes, (what) => predicate(what, 1)).map(
+    ({ what, systems }) =>
+      `Nearby, ${listed(systems.map(({ name }) => name))} ${predicate(what, systems.length)}.`,
+  );
+
+/**
+ * One line for each pair of owners and each other kind of change, largest
+ * first. A change of a single world gets a line only where none has more. The
+ * worlds without a line are counted in the last.
+ */
+function farLines(changes: readonly IOwnerChange[]): readonly string[] {
+  const groups = grouped(changes, (what) =>
+    what.kind === 'passed' ? predicate(what, 1) : what.kind,
+  )
+    .map(({ what, systems }) => {
+      const count = systems.length;
+      const many = count === 1 ? '1 world' : `${count} worlds`;
+      // Far worlds are not listed by who disputes or settles them.
+      const said =
+        what.kind === 'disputed' || what.kind === 'settled'
+          ? `${count === 1 ? 'is' : 'are'} ${what.kind}`
+          : predicate(what, count);
+      return { count, line: `Elsewhere, ${many} ${said}.` };
+    })
+    .sort((a, b) => b.count - a.count || a.line.localeCompare(b.line));
+  const isAnyShared = groups.some(({ count }) => count > 1);
+  const shown = groups
+    .filter(({ count }) => !isAnyShared || count > 1)
+    .slice(0, FAR_LINES);
+  const rest =
+    changes.length - shown.reduce((sum, { count }) => sum + count, 0);
+  const last = `And ${rest} more ${rest === 1 ? 'world changes' : 'worlds change'} hands elsewhere.`;
+  return [...shown.map(({ line }) => line), ...(rest ? [last] : [])];
 }
 
 /**
@@ -151,9 +151,9 @@ function groupLines(changes: readonly IOwnerChange[]): readonly string[] {
  * is MekStation's own: MekHQ e7adc2c6f reports only events with a written
  * message (Systems.java:243-261), never a change of owner.
  *
- * The worlds of open contracts and the company's own come first, then up to
- * five more within 120 light-years, nearest first. The others are counted: a
- * line for each pair of realms or kind of change, five at most.
+ * The worlds of open contracts and the company's own come first, a line each.
+ * Up to five more within 120 light-years follow, nearest first, one line for
+ * each change they share. The others are counted (farLines).
  */
 export function warNews(
   map: IStarMap,
@@ -188,7 +188,10 @@ export function warNews(
     .sort((a, b) => away(a) - away(b) || a.after.id.localeCompare(b.after.id))
     .slice(0, NEAR_WORLDS);
   return [
-    ...[...own, ...near].map(worldLine),
-    ...groupLines(others.filter((change) => !near.includes(change))),
+    ...own.map(
+      (change) => `${change.after.name} ${predicate(changeOf(change), 1)}.`,
+    ),
+    ...nearLines(near),
+    ...farLines(others.filter((change) => !near.includes(change))),
   ];
 }

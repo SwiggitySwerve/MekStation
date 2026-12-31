@@ -31,8 +31,9 @@ jest.mock('@/lib/starmap/starMap', () => {
   };
 });
 
-const SKYE =
-  'Skye: Federated Commonwealth Alliance takes it from the Lyran Commonwealth.';
+const NEARBY =
+  'Nearby, Syrma, Summer, Mizar, Zebebelgenubi and Skye pass from the Lyran Commonwealth to the Federated Commonwealth Alliance.';
+const BELOW = 'War news is listed under each day.';
 
 function createReport(
   date: string,
@@ -240,7 +241,8 @@ describe('war news', () => {
 
   it('adds the news of the day once the map is there', async () => {
     render(<DayReportPanel reports={[war()]} onDismiss={jest.fn()} />);
-    expect(await screen.findByText(SKYE)).toBeInTheDocument();
+    expect(await screen.findByText(NEARBY)).toBeInTheDocument();
+    expect(screen.queryByText(BELOW)).toBeNull();
   });
 
   it('leaves a quiet day with nothing to tell', async () => {
@@ -253,30 +255,31 @@ describe('war news', () => {
   it('gives each day of several its own news', async () => {
     const later = createReport('3059-09-30T00:00:00.000Z');
     render(<DayReportPanel reports={[war(), later]} onDismiss={jest.fn()} />);
-    await screen.findAllByText(SKYE);
+    await screen.findByText(NEARBY);
     const [first, second] = screen.getAllByRole('group');
-    expect(within(first).getByText(SKYE)).toBeInTheDocument();
-    expect(within(second).queryByText(SKYE)).toBeNull();
-    expect(second).toHaveTextContent('Clan Smoke Jaguar takes');
+    expect(within(first).getByText(NEARBY)).toBeInTheDocument();
+    expect(within(second).queryByText(NEARBY)).toBeNull();
+    expect(second).toHaveTextContent('to Clan Smoke Jaguar');
   });
 
-  it('keeps a month in the war readable: its news stays with the days', async () => {
-    const later = createReport('3067-04-20T00:00:00.000Z');
+  it('never puts the war news of several days in their total', async () => {
     const { container } = render(
-      <DayReportPanel reports={[war(), later]} onDismiss={jest.fn()} />,
+      <DayReportPanel reports={[war(), quiet()]} onDismiss={jest.fn()} />,
     );
-    await screen.findAllByText(SKYE);
-    const [summary] = container.textContent?.split('Per-day breakdown') ?? [];
-    expect(summary).not.toContain(SKYE);
-    expect(summary).toContain('War news is listed under each day.');
-    expect(summary).not.toContain('Nothing notable happened.');
+    // Once, under its own day.
+    expect(await screen.findByText(NEARBY)).toBeInTheDocument();
+    const [total] = container.textContent?.split('Per-day breakdown') ?? [];
+    expect(total).not.toContain('pass');
+    expect(total).toContain(BELOW);
+    expect(total).not.toContain('Nothing notable happened.');
   });
 
-  it('keeps short war news in the summary', async () => {
-    render(<DayReportPanel reports={[war(), quiet()]} onDismiss={jest.fn()} />);
-    // Once in the summary and once in that day's own row.
-    await waitFor(() => expect(screen.getAllByText(SKYE)).toHaveLength(2));
-    expect(screen.queryByText('War news is listed under each day.')).toBeNull();
+  it('says nothing about war news over quiet days', async () => {
+    const next = createReport('3028-08-21T00:00:00.000Z');
+    render(<DayReportPanel reports={[quiet(), next]} onDismiss={jest.fn()} />);
+    await renderedWithMap();
+    expect(screen.queryByText(BELOW)).toBeNull();
+    expect(screen.getByText('Nothing notable happened.')).toBeInTheDocument();
   });
 
   it('shows the report of a day advanced without the map', async () => {
@@ -301,7 +304,7 @@ describe('war news', () => {
     expect(
       screen.getByRole('button', { name: 'Dismiss report' }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(SKYE)).toBeNull();
+    expect(screen.queryByText(NEARBY)).toBeNull();
     isOffline = false;
   });
 });

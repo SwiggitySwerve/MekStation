@@ -33,50 +33,58 @@ const news = (date: string, campaign = company('galatea')) =>
 /** How many worlds the lines tell of. */
 function worldsIn(lines: readonly string[]): number {
   return lines.reduce((sum, line) => {
-    const counted = /(\d+)(?: more| independent)? worlds?\b/.exec(line);
-    return sum + (counted ? Number(counted[1]) : 1);
+    const counted = /^(?:Elsewhere,|And) (\d+) /.exec(line);
+    if (counted) return sum + Number(counted[1]);
+    const nearby = /^Nearby, (.*?) (?:pass|is|are|becomes?) /.exec(line)?.[1];
+    return sum + (nearby ? nearby.split(/, | and /).length : 1);
   }, 0);
 }
 
+const LYRAN_TO_FC =
+  'from the Lyran Commonwealth to the Federated Commonwealth Alliance';
+
 beforeAll(loadStarMap);
 
-it('tells the near worlds first and groups the rest by pair of realms', () => {
+it('tells the own world, then the near ones together, then the far ones', () => {
   expect(news('3040-01-19')).toEqual([
-    'Galatea: Federated Commonwealth Alliance takes it from the Lyran Commonwealth.',
-    'Syrma: Federated Commonwealth Alliance takes it from the Lyran Commonwealth.',
-    'Summer: Federated Commonwealth Alliance takes it from the Lyran Commonwealth.',
-    'Mizar: Federated Commonwealth Alliance takes it from the Lyran Commonwealth.',
-    'Zebebelgenubi: Federated Commonwealth Alliance takes it from the Lyran Commonwealth.',
-    'Skye: Federated Commonwealth Alliance takes it from the Lyran Commonwealth.',
-    'Federated Commonwealth Alliance takes 520 worlds from the Lyran Commonwealth.',
-    'Federated Commonwealth Alliance takes 506 worlds from the Federated Suns.',
-    'Federated Commonwealth Alliance takes 9 worlds from the Draconis Combine.',
-    'Federated Commonwealth Alliance takes 1 world from the Federated Suns and the Free Worlds League.',
-    'Federated Commonwealth Alliance takes 1 world from the Federated Suns and the Lyran Commonwealth.',
+    `Galatea passes ${LYRAN_TO_FC}.`,
+    `Nearby, Syrma, Summer, Mizar, Zebebelgenubi and Skye pass ${LYRAN_TO_FC}.`,
+    `Elsewhere, 520 worlds pass ${LYRAN_TO_FC}.`,
+    'Elsewhere, 506 worlds pass from the Federated Suns to the Federated Commonwealth Alliance.',
+    'Elsewhere, 9 worlds pass from the Draconis Combine to the Federated Commonwealth Alliance.',
+    'And 2 more worlds change hands elsewhere.',
   ]);
 });
 
-it('gives a company with no change near it the pairs alone', () => {
+it('gives a company with no change near it the far lines alone', () => {
   const lines = news('3040-01-19', company('luthien'));
-  expect(lines).toHaveLength(5);
-  expect(
-    lines.every((line) =>
-      line.startsWith('Federated Commonwealth Alliance takes '),
-    ),
-  ).toBe(true);
+  expect(lines).toHaveLength(4);
+  expect(lines.every((line) => !line.startsWith('Nearby'))).toBe(true);
 });
 
-it.each(['galatea', 'luthien'])('counts every world once, from %s', (home) => {
-  expect(worldsIn(news('3040-01-19', company(home)))).toBe(1043);
-});
+/** The days on which the most worlds change hands. */
+const BUSY_DAYS = [
+  '3015-03-15',
+  '3034-03-13',
+  '3040-01-19',
+  '3050-09-30',
+  '3057-09-18',
+  '3057-11-01',
+  '3067-04-20',
+  '3072-02-01',
+  '3103-03-13',
+  '3135-10-01',
+  '3152-06-01',
+];
 
-it('names at most five pairs and counts the worlds left', () => {
-  const lines = news('3067-04-20');
-  expect(lines.at(-1)).toMatch(/^And \d+ more worlds? elsewhere\.$/);
-  expect(worldsIn(lines)).toBe(
-    starMap().ownerChangesOn(on('3067-04-20')).length,
-  );
-  expect(lines.length).toBeLessThanOrEqual(12);
+it.each(BUSY_DAYS)('counts every world of %s once', (date) => {
+  const changes = starMap().ownerChangesOn(on(date)).length;
+  expect(changes).toBeGreaterThan(20);
+  for (const home of ['galatea', 'terra', 'luthien']) {
+    expect(worldsIn(news(date, company(home, 'biloela', 'skye')))).toBe(
+      changes,
+    );
+  }
 });
 
 it('says nothing of the yearly list of 31 December', () => {
@@ -91,12 +99,10 @@ it('says nothing of an entry that only restates the owner', () => {
   expect(changed.length).toBeGreaterThan(0);
 });
 
-it('puts the near worlds in order of distance', () => {
-  expect(
-    news('3059-09-30', company('luthien'))
-      .slice(0, 3)
-      .map((line) => line.split(':')[0]),
-  ).toEqual(['Jeronimo', 'Albiero', 'Savinsville']);
+it('names the near worlds in order of distance', () => {
+  expect(news('3059-09-30', company('luthien'))).toContain(
+    'Nearby, Jeronimo, Albiero and Savinsville pass from the Draconis Combine to Clan Smoke Jaguar.',
+  );
 });
 
 it('has nothing to tell of a quiet day', () => {
@@ -105,14 +111,15 @@ it('has nothing to tell of a quiet day', () => {
 
 it('puts a contract world far away before the near ones', () => {
   const lines = news('3040-01-19', company('galatea', 'biloela'));
-  expect(lines[0]).toMatch(/^Biloela: /);
-  expect(lines[1]).toMatch(/^Galatea: /);
+  expect(lines[0]).toMatch(/^Biloela passes /);
+  expect(lines[1]).toMatch(/^Galatea passes /);
+  expect(lines[2]).toMatch(/^Nearby, /);
   expect(worldsIn(lines)).toBe(1043);
 });
 
 it('finds a contract world by the name a contract saves', () => {
   expect(news('3040-01-19', company('galatea', 'Biloela'))[0]).toMatch(
-    /^Biloela: /,
+    /^Biloela passes /,
   );
 });
 
@@ -130,17 +137,17 @@ it.each([
   [
     '3059-09-30',
     'jeronimo',
-    'Jeronimo: Clan Smoke Jaguar takes it from the Draconis Combine.',
-  ], // prettier-ignore
+    'Jeronimo passes from the Draconis Combine to Clan Smoke Jaguar.',
+  ],
   ['3075-09-15', 'aea', 'Aea is abandoned.'],
   ['3049-08-17', 'trelleborg', 'Trelleborg is settled by Clan Ghost Bear.'],
   [
     '3059-09-15',
     'albiero',
     'Albiero is disputed between Clan Smoke Jaguar and the Draconis Combine.',
-  ], // prettier-ignore
+  ],
   ['3081-11-30', 'aconcagua', 'Aconcagua becomes independent.'],
-  ['3049-08-17', 'Erin', 'Clan Jade Falcon takes independent Erin.'],
+  ['3049-08-17', 'Erin', 'Erin passes from independents to Clan Jade Falcon.'],
 ])('words the news of %s at %s', (date, home, line) => {
   expect(news(date, company(home))[0]).toBe(line);
 });
@@ -171,37 +178,86 @@ function mapOf(
   } as unknown as IStarMap;
 }
 
+/** The news of hand-made changes, the company at the centre. */
+const made = (...changes: Parameters<typeof mapOf>[0]) =>
+  warNews(mapOf(changes), on('3040-01-01'), company('home'));
+
 it('counts a world 120 light-years away as near', () => {
-  const map = mapOf([
-    ['Edge', 120, ['DC'], ['FS']],
-    ['Past', 120.1, ['DC'], ['FS']],
-  ]);
-  expect(warNews(map, on('3040-01-01'), company('home'))).toEqual([
-    'Edge: FS takes it from the DC.',
-    'FS takes 1 world from the DC.',
+  expect(
+    made(['Edge', 120, ['DC'], ['FS']], ['Past', 120.1, ['DC'], ['FS']]),
+  ).toEqual([
+    'Nearby, Edge passes from the DC to the FS.',
+    'Elsewhere, 1 world passes from the DC to the FS.',
   ]);
 });
 
-it('gives each other kind of far change its own line', () => {
-  const map = mapOf([
-    ['a', 500, ['DC'], ['DC', 'FS']],
-    ['b', 500, ['ABN'], ['FS']],
-    ['c', 500, ['DC'], ['ABN']],
-    ['d', 500, ['DC'], ['ABN']],
-    ['e', 500, ['DC'], ['IND']],
-    ['f', 500, ['IND'], ['FS']],
+it('shares a line between near worlds with the same change only', () => {
+  expect(
+    made(
+      ['a', 1, ['DC'], ['DC', 'FS']],
+      ['b', 2, ['DC'], ['ABN']],
+      ['c', 3, ['DC'], ['DC', 'FS']],
+      ['d', 4, ['ABN'], ['FS']],
+      ['e', 5, ['DC'], ['ABN']],
+    ),
+  ).toEqual([
+    'Nearby, a and c are disputed between the DC and the FS.',
+    'Nearby, b and e are abandoned.',
+    'Nearby, d is settled by the FS.',
   ]);
-  expect(warNews(map, on('3040-01-01'), company('home'))).toEqual([
-    '2 worlds are abandoned.',
-    '1 world becomes independent.',
-    '1 world is disputed.',
-    '1 world is settled.',
-    'FS takes 1 independent world.',
+});
+
+it('gives each other kind of far change one line', () => {
+  expect(
+    made(
+      ['a', 500, ['DC'], ['DC', 'FS']],
+      ['b', 500, ['DC'], ['LA', 'FS']],
+      ['c', 500, ['DC'], ['ABN']],
+      ['d', 500, ['FS'], ['ABN']],
+      ['e', 500, ['DC'], ['IND']],
+      ['f', 500, ['FS'], ['IND']],
+      ['g', 500, ['ABN'], ['FS']],
+      ['h', 500, ['UND'], ['DC']],
+    ),
+  ).toEqual([
+    'Elsewhere, 2 worlds are abandoned.',
+    'Elsewhere, 2 worlds are disputed.',
+    'Elsewhere, 2 worlds are settled.',
+    'Elsewhere, 2 worlds become independent.',
   ]);
+});
+
+it('counts a far world alone in its change with the rest', () => {
+  expect(
+    made(
+      ['a', 500, ['DC'], ['FS']],
+      ['b', 500, ['DC'], ['FS']],
+      ['c', 500, ['LA'], ['FS']],
+    ),
+  ).toEqual([
+    'Elsewhere, 2 worlds pass from the DC to the FS.',
+    'And 1 more world changes hands elsewhere.',
+  ]);
+});
+
+it('gives single worlds their lines where no change has more, five at most', () => {
+  const lines = made(
+    ...['A', 'B', 'C', 'D', 'E', 'F', 'G'].map(
+      (from, index): [string, number, string[], string[]] => [
+        `w${index}`,
+        500,
+        [from],
+        ['FS'],
+      ],
+    ),
+  );
+  expect(lines).toHaveLength(6);
+  expect(lines[0]).toBe('Elsewhere, 1 world passes from the A to the FS.');
+  expect(lines[5]).toBe('And 2 more worlds change hands elsewhere.');
 });
 
 it('gives a realm whose name starts with "The" no second article', () => {
-  expect(news('3130-12-02', company('terra'))).toContain(
-    'Oriente Protectorate takes 1 world from The Protectorate.',
+  expect(news('3130-12-02', company('terra')).join(' ')).toContain(
+    'from The Protectorate to the Oriente Protectorate',
   );
 });
