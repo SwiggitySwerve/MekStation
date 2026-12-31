@@ -150,6 +150,8 @@ export interface HiringPanelProps {
   readonly campaignHref?: string;
   /** Nobody applies on a journey, so the empty market says when they will. */
   readonly isTravelling?: boolean;
+  /** Few people live here, so days alone bring few recruits. */
+  readonly isRare?: boolean;
 }
 
 /**
@@ -164,6 +166,7 @@ export function HiringPanel({
   blockedReason,
   campaignHref,
   isTravelling,
+  isRare,
 }: HiringPanelProps): React.ReactElement {
   const options = useStore(
     useCampaignStore(),
@@ -204,7 +207,9 @@ export function HiringPanel({
           <>
             {isTravelling
               ? 'New recruits arrive once the company lands.'
-              : 'New recruits arrive as days pass.'}
+              : isRare
+                ? 'New recruits are rare here.'
+                : 'New recruits arrive as days pass.'}
             <HostOnly>
               {isTravelling
                 ? ' Advance the campaign to get there.'

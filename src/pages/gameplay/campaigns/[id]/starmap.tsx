@@ -6,7 +6,9 @@ import type { IStarSystem } from '@/types/starmap/StarSystem';
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { HostOnly } from '@/components/campaign/coop/HostOnly';
+import { PlanetTravelWarning } from '@/components/campaign/PlanetTravelWarning';
 import { StarmapDisplay } from '@/components/campaign/StarmapDisplay';
+import { StarMapFailedNotice } from '@/components/campaign/StarMapFailedNotice';
 import {
   formatTravelReason,
   formatArrivalDate,
@@ -16,7 +18,7 @@ import {
 import { StarSystemSearch } from '@/components/campaign/StarSystemSearch';
 import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { useStarMap } from '@/components/campaign/useStarMap';
-import { Button, Notice } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { type IStarMap } from '@/lib/starmap/starMap';
 import {
@@ -74,15 +76,7 @@ export default function CampaignStarmapPage(): React.ReactElement {
       }}
     >
       {typeof map === 'string' ? (
-        <Notice
-          action={
-            <Button variant="primary" onClick={retry}>
-              Try Again
-            </Button>
-          }
-        >
-          The star map could not be loaded. Check the connection and try again.
-        </Notice>
+        <StarMapFailedNotice onRetry={retry} />
       ) : (
         <CampaignStarmap shell={shell} map={map} />
       )}
@@ -298,6 +292,10 @@ function CampaignStarmap({
             isCurrentSystem={selectedIsCurrentSystem}
           />
           <div className="mt-4">
+            <PlanetTravelWarning
+              campaign={campaign}
+              systemId={selectedSystemId}
+            />
             <HostOnly to="move the company">
               <Button
                 variant="primary"

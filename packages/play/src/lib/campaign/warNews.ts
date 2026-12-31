@@ -15,6 +15,15 @@ const NEAR_WORLDS = 5;
 /** Lines for the worlds far away. */
 const FAR_LINES = 5;
 
+/** Whom a line of war news is about: the company, its neighbourhood, or not. */
+export interface IWarNewsLine {
+  readonly text: string;
+  readonly concerns: 'you' | 'near' | 'far';
+}
+
+/** A count of worlds, with thousands separated. */
+const counted = (count: number): string => count.toLocaleString('en-US');
+
 /** Owners that are many people, by faction code, and what they are called. */
 const PEOPLE: Readonly<Record<string, string>> = {
   IND: 'independents',
@@ -116,12 +125,17 @@ function predicate(what: Change, count: number): string {
   }
 }
 
+interface IGroup {
+  readonly what: Change;
+  readonly systems: IStarSystem[];
+}
+
 /** The changes that `key` puts together, in the order of their first. */
 function grouped(
   changes: readonly IOwnerChange[],
   key: (what: Change) => string,
-): readonly { what: Change; systems: IStarSystem[] }[] {
-  const groups = new Map<string, { what: Change; systems: IStarSystem[] }>();
+): readonly IGroup[] {
+  const groups = new Map<string, IGroup>();
   for (const change of changes) {
     const what = changeOf(change);
     const at = key(what);
@@ -139,36 +153,122 @@ const nearLines = (changes: readonly IOwnerChange[]): readonly string[] =>
       `Nearby, ${listed(systems.map(({ name }) => name))} ${predicate(what, systems.length)}.`,
   );
 
+/** One line of the worlds far away, before it is worded. */
+interface IFarGroup {
+  readonly count: number;
+  readonly line: string;
+}
+
+/** The sentence for one group of far worlds. */
+function farGroup({ what, systems }: IGroup): IFarGroup {
+  const count = systems.length;
+  // Many worlds are not listed by who disputes or settles them.
+  let said = predicate(what, count);
+  if (count > 1 && what.kind === 'disputed') said = disputed(what.still, count);
+  if (count > 1 && what.kind === 'settled') said = 'are settled';
+  const who = count > 1 ? `${counted(count)} worlds` : itemAt(systems, 0).name;
+  return { count, line: `Elsewhere, ${who} ${said}.` };
+}
+
 /**
- * One line for each pair of owners and each other kind of change, largest
- * first; a new dispute and one that goes on are two kinds. A change of a single
- * world gets a line only where none has more, and that line names it. The
- * worlds without a line are counted in the last.
+ * The groups of more than one world that pass to the same realm, as one line
+ * saying how many came from whom, the largest source first. Sources that
+ * contain "and" are set apart by semicolons. A group alone keeps its sentence.
+ */
+function byReceiver(groups: readonly IGroup[]): readonly IFarGroup[] {
+  const receivers = new Map<string, IGroup[]>();
+  const others: IGroup[] = [];
+  for (const group of groups) {
+    const { what, systems } = group;
+    if (what.kind !== 'passed' || systems.length === 1) others.push(group);
+    else receivers.set(what.to, [...(receivers.get(what.to) ?? []), group]);
+  }
+  const merged = Array.from(receivers, ([to, sources]): IFarGroup => {
+    if (sources.length === 1) return farGroup(itemAt(sources, 0));
+    const count = sources.reduce((sum, one) => sum + one.systems.length, 0);
+    const from = sources
+      .map(({ what, systems }) => ({
+        n: systems.length,
+        name: what.kind === 'passed' ? what.from : '',
+      }))
+      .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name))
+      .map(({ n, name }) => `${counted(n)} from ${name}`);
+    const said = sources.some(
+      ({ what }) => what.kind === 'passed' && what.from.includes(' and '),
+    )
+      ? from.join('; ')
+      : listed(from);
+    return {
+      count,
+      line: `Elsewhere, ${counted(count)} worlds pass to ${to}: ${said}.`,
+    };
+  });
+  return [...others.map(farGroup), ...merged];
+}
+
+/**
+ * The lines for the worlds far away, largest first: one for each realm that
+ * gains worlds (byReceiver) and one for each other kind of change; a new
+ * dispute and one that goes on are two kinds. A change of a single world gets a
+ * line only where none has more, and that line names it. The worlds without a
+ * line are counted in the last.
  */
 function farLines(changes: readonly IOwnerChange[]): readonly string[] {
-  const groups = grouped(changes, (what) => {
-    if (what.kind === 'passed') return predicate(what, 1);
-    return what.kind === 'disputed' ? disputed(what.still, 1) : what.kind;
-  })
-    .map(({ what, systems }) => {
-      const count = systems.length;
-      // Many worlds are not listed by who disputes or settles them.
-      let said = predicate(what, count);
-      if (count > 1 && what.kind === 'disputed')
-        said = disputed(what.still, count);
-      if (count > 1 && what.kind === 'settled') said = 'are settled';
-      const who = count > 1 ? `${count} worlds` : itemAt(systems, 0).name;
-      return { count, line: `Elsewhere, ${who} ${said}.` };
-    })
-    .sort((a, b) => b.count - a.count || a.line.localeCompare(b.line));
+  const groups = [
+    ...byReceiver(
+      grouped(changes, (what) => {
+        if (what.kind === 'passed') return predicate(what, 1);
+        return what.kind === 'disputed' ? disputed(what.still, 1) : what.kind;
+      }),
+    ),
+  ].sort((a, b) => b.count - a.count || a.line.localeCompare(b.line));
   const isAnyShared = groups.some(({ count }) => count > 1);
   const shown = groups
     .filter(({ count }) => !isAnyShared || count > 1)
     .slice(0, FAR_LINES);
   const rest =
     changes.length - shown.reduce((sum, { count }) => sum + count, 0);
-  const last = `And ${rest} more ${rest === 1 ? 'world changes' : 'worlds change'} hands elsewhere.`;
+  const last = `And ${counted(rest)} more ${rest === 1 ? 'world changes' : 'worlds change'} hands elsewhere.`;
   return [...shown.map(({ line }) => line), ...(rest ? [last] : [])];
+}
+
+/** The company's system, Terra when none is recorded. */
+const homeOf = (
+  map: IStarMap,
+  campaign: Pick<ICampaign, 'currentSystemId'>,
+): string => map.resolveId(campaign.currentSystemId ?? 'terra') ?? 'terra';
+
+/** How far, in light-years, the changed world is from system `homeId`. */
+function distancesFrom(
+  map: IStarMap,
+  date: Date,
+  homeId: string,
+): (change: IOwnerChange) => number {
+  const home = map.findSystem(homeId, date);
+  return ({ after }) =>
+    home
+      ? Math.hypot(
+          after.position.x - home.position.x,
+          after.position.y - home.position.y,
+        )
+      : Infinity;
+}
+
+/**
+ * How many worlds change hands on `date`: all of them, and those within 120
+ * light-years of the company, its own world included.
+ */
+export function worldsChanged(
+  map: IStarMap,
+  date: Date,
+  campaign: Pick<ICampaign, 'currentSystemId'>,
+): { readonly all: number; readonly near: number } {
+  const changes = map.ownerChangesOn(date);
+  const away = distancesFrom(map, date, homeOf(map, campaign));
+  return {
+    all: changes.length,
+    near: changes.filter((change) => away(change) <= NEAR_LY).length,
+  };
 }
 
 /**
@@ -176,18 +276,19 @@ function farLines(changes: readonly IOwnerChange[]): readonly string[] {
  * is MekStation's own: MekHQ e7adc2c6f reports only events with a written
  * message (Systems.java:243-261), never a change of owner.
  *
- * The worlds of open contracts and the company's own come first, a line each.
- * Up to five more within 120 light-years follow, nearest first, one line for
- * each change they share. The others are counted (farLines).
+ * The worlds of open contracts and the company's own come first, a line each,
+ * said to be its own. Up to five more within 120 light-years follow, nearest
+ * first, one line for each change they share. The others are counted
+ * (farLines).
  */
 export function warNews(
   map: IStarMap,
   date: Date,
   campaign: Pick<ICampaign, 'currentSystemId' | 'missions'>,
-): readonly string[] {
+): readonly IWarNewsLine[] {
   const changes = map.ownerChangesOn(date);
   if (!changes.length) return [];
-  const homeId = map.resolveId(campaign.currentSystemId ?? 'terra') ?? 'terra';
+  const homeId = homeOf(map, campaign);
   const byId = new Map(changes.map((change) => [change.after.id, change]));
   const contracted = Array.from(campaign.missions.values()).flatMap((mission) =>
     isContract(mission) &&
@@ -199,24 +300,26 @@ export function warNews(
   const own = [...new Set([...contracted, homeId])].flatMap(
     (id) => byId.get(id) ?? [],
   );
-  const home = map.findSystem(homeId, date);
-  const away = ({ after }: IOwnerChange): number =>
-    home
-      ? Math.hypot(
-          after.position.x - home.position.x,
-          after.position.y - home.position.y,
-        )
-      : Infinity;
+  const away = distancesFrom(map, date, homeId);
   const others = changes.filter((change) => !own.includes(change));
   const near = others
     .filter((change) => away(change) <= NEAR_LY)
     .sort((a, b) => away(a) - away(b) || a.after.id.localeCompare(b.after.id))
     .slice(0, NEAR_WORLDS);
+  const said =
+    (concerns: IWarNewsLine['concerns']) =>
+    (text: string): IWarNewsLine => ({ text, concerns });
   return [
-    ...own.map(
-      (change) => `${change.after.name} ${predicate(changeOf(change), 1)}.`,
+    ...own
+      .map((change) => {
+        const { id, name } = change.after;
+        const whose = id === homeId ? 'location' : 'contract world';
+        return `Your ${whose}, ${name}, ${predicate(changeOf(change), 1)}.`;
+      })
+      .map(said('you')),
+    ...nearLines(near).map(said('near')),
+    ...farLines(others.filter((change) => !near.includes(change))).map(
+      said('far'),
     ),
-    ...nearLines(near),
-    ...farLines(others.filter((change) => !near.includes(change))),
   ];
 }

@@ -1,15 +1,25 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
+
+import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
 
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { buildStarmapSystemLens } from '@/lib/starmap/starmapTravelLenses';
 import { createCampaign } from '@/types/campaign/Campaign';
 
-import { StarmapLensDetails } from '../StarmapTravelDetails';
+import {
+  StarmapLensDetails,
+  StarmapPreviewDetails,
+} from '../StarmapTravelDetails';
 
-const RING = 'No published source';
-const RING_LINE = 'Values marked with a ring have no published source.';
-const PLANET_ROWS = ['Gravity', 'Air', 'Temperature', 'Water', 'Life'];
+const NOTE = "† No book gives this value; it is MegaMek's own.";
+const PLANET_ROWS = [
+  'Gravity',
+  'Atmosphere',
+  'Temperature',
+  'Water',
+  'Highest Life',
+];
 
 beforeAll(loadStarMap);
 
@@ -28,62 +38,81 @@ function show(systemId: string, year: number): HTMLElement {
 
 const row = (label: string): HTMLElement =>
   screen.getByText(label, { selector: 'dt' }).parentElement!;
-const textOf = (label: string): string =>
-  row(label)
-    .querySelector('dd')!
-    .textContent!.replace(/\u00a0/g, ' ');
-const ringed = (): string[] =>
-  PLANET_ROWS.filter((label) =>
-    within(row(label)).queryByRole('img', { name: RING }),
-  );
+/** What a reader sees, the mark included. */
+const textOf = (label: string): string => {
+  const shown = row(label).querySelector('dd')!.cloneNode(true) as HTMLElement;
+  shown.querySelectorAll('.sr-only').forEach((hidden) => hidden.remove());
+  return shown.textContent!.replace(/\u00a0/g, ' ').replace('†', '');
+};
+const marked = (): string[] =>
+  PLANET_ROWS.filter((label) => row(label).textContent!.includes('†'));
 
-it('shows a published world without any ring', () => {
+it('shows a published world without any mark', () => {
   const panel = show('galatea', 3025);
   expect(PLANET_ROWS.map(textOf)).toEqual([
     '1 G',
     'Breathable',
     'Hot, 55 °C at the equator',
-    '35% water',
-    'Up to mammals',
+    '35%',
+    'Mammals',
   ]);
-  expect(ringed()).toEqual([]);
-  expect(panel).not.toHaveTextContent(RING_LINE);
+  expect(marked()).toEqual([]);
+  expect(panel).not.toHaveTextContent(NOTE);
   expect(screen.queryByText('Abandoned Since')).toBeNull();
   expect(screen.queryByText('Planet', { selector: 'dt' })).toBeNull();
 });
 
-it('rings every unpublished value and explains the ring once', () => {
-  show('aalzorg', 3025);
+it('puts the planet under its own heading in one column', () => {
+  show('galatea', 3025);
+  const heading = screen.getByRole('heading', { name: 'Planet' });
+  const list = heading.nextElementSibling!;
+  expect(list.tagName).toBe('DL');
+  expect(list.className).not.toMatch(/grid-cols/);
+  expect(
+    Array.from(list.querySelectorAll('dt'), (term) => term.textContent),
+  ).toEqual(PLANET_ROWS);
+});
+
+it('marks every unpublished value with a dagger and explains it once', () => {
+  const panel = show('aalzorg', 3025);
   expect(PLANET_ROWS.map(textOf)).toEqual([
     '1.02 G',
     'Thin Air',
     'Warm, 31 °C at the equator',
-    '37% water',
-    'Up to birds',
+    '37%',
+    'Birds',
   ]);
-  expect(ringed()).toEqual(PLANET_ROWS);
-  expect(screen.getAllByText(RING_LINE)).toHaveLength(1);
+  expect(marked()).toEqual(PLANET_ROWS);
+  expect(panel.textContent!.split(NOTE)).toHaveLength(2);
+  // Read out as words, not as the sign.
+  expect(within(row('Water')).getByText('†')).toHaveAttribute(
+    'aria-hidden',
+    'true',
+  );
+  expect(within(row('Water')).getByText('no published source')).toHaveClass(
+    'sr-only',
+  );
+  expect(within(panel).queryByRole('img')).toBeNull();
   expect(textOf('Abandoned Since')).toBe('2794');
 });
 
-it('says what nobody recorded instead of the battle default', () => {
+it('says how battles play a temperature nobody recorded', () => {
   const panel = show('trelleborg', 3050);
   expect(PLANET_ROWS.map(textOf)).toEqual([
     '1.32 G',
     'Very High Pressure, Poisonous Toxic Air',
-    'Not Recorded',
+    'Not Recorded, Plays as Extreme Cold',
     'Not Recorded',
     'Not Recorded',
   ]);
-  expect(ringed()).toEqual(['Gravity', 'Air']);
+  expect(marked()).toEqual(['Gravity', 'Atmosphere']);
   expect(panel).not.toHaveTextContent('-100');
-  expect(panel).not.toHaveTextContent('Extreme Cold');
 });
 
-it('rings breathable air whose taint no book gives', () => {
+it('marks breathable air whose taint no book gives', () => {
   show('albiero', 3025);
-  expect(textOf('Air')).toBe('Breathable');
-  expect(ringed()).toEqual(['Air']);
+  expect(textOf('Atmosphere')).toBe('Breathable');
+  expect(marked()).toEqual(['Atmosphere']);
 });
 
 it('keeps 0 °C and says when gravity is not recorded', () => {
@@ -95,4 +124,45 @@ it('keeps 0 °C and says when gravity is not recorded', () => {
 it('says Salonika has no recorded gravity', () => {
   show('salonika', 3055);
   expect(textOf('Gravity')).toBe('Not Recorded');
+});
+
+/** A journey of `jumps` jumps, with only what the route list reads. */
+const journey = (jumps: number): IStarmapTravelPreview =>
+  ({
+    distanceLy: jumps * 30,
+    routeLegs: Array.from({ length: jumps }, (_, index) => ({
+      index: index + 1,
+      toLabel: `Stop ${index + 1}`,
+      distanceLy: 30,
+    })),
+    routeContracts: [],
+    deadlineWarnings: [],
+    progressSummary: {
+      repairProgressUnits: 0,
+      repairCompletedEvents: 0,
+      repairBlockedUnits: 0,
+      medicalSummary: 'none',
+    },
+  }) as unknown as IStarmapTravelPreview;
+
+const stops = (): (string | undefined)[] =>
+  screen
+    .getAllByTestId('starmap-route-leg')
+    .map((item) => /Stop \d+/.exec(item.textContent!)?.[0]);
+
+it('shows the first three stops and the last of a long route', () => {
+  render(<StarmapPreviewDetails preview={journey(29)} />);
+  expect(stops()).toEqual(['Stop 1', 'Stop 2', 'Stop 3', 'Stop 29']);
+  expect(screen.getByTestId('starmap-route').className).not.toMatch(
+    /overflow|max-h/,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Show All 29 Jumps' }));
+  expect(stops()).toHaveLength(29);
+  expect(screen.queryByRole('button', { name: /Show All/ })).toBeNull();
+});
+
+it('shows five stops at once', () => {
+  render(<StarmapPreviewDetails preview={journey(5)} />);
+  expect(stops()).toHaveLength(5);
+  expect(screen.queryByRole('button', { name: /Show All/ })).toBeNull();
 });

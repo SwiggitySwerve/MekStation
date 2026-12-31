@@ -19,6 +19,7 @@ import type { IUnitPartsOrder } from '@/lib/campaign/acquisition/unitPartsOrder'
 import type { IRepairBayItem } from '@/types/campaign/CampaignInventory';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
+import { PlanetHours } from '@/components/campaign/bays/PlanetHours';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import {
   repairStatusDisplayLabel,
@@ -115,6 +116,8 @@ const arrivalDay = (iso: string): string => formatCampaignDate(new Date(iso));
 interface RepairTicketRowProps {
   /** The repair-bay line item. */
   readonly ticket: IRepairBayItem;
+  /** An hour of the work takes this many of a shift on this world. */
+  readonly timeFactor: number;
   readonly onOrder?: OnOrder;
   /** True when the campaign's stores can fill this ticket's parts. */
   readonly inStores: boolean;
@@ -134,6 +137,7 @@ interface RepairTicketRowProps {
  */
 function RepairTicketRow({
   ticket,
+  timeFactor,
   onOrder,
   inStores,
   isFirst,
@@ -176,7 +180,7 @@ function RepairTicketRow({
             word="Time"
             data-testid={`repair-ticket-hours-${ticket.ticketId}`}
           >
-            {formatTechHours(ticket.expectedHours)}h
+            <PlanetHours hours={ticket.expectedHours} factor={timeFactor} />
           </CampaignFact>
           {!badgeSaysParts && (
             <span
@@ -233,6 +237,8 @@ function RepairTicketRow({
 interface RepairUnitGroupProps {
   /** The unit this group belongs to. */
   readonly unitId: string;
+  /** An hour of work on the unit takes this many of a shift on this world. */
+  readonly timeFactor: number;
   /** The unit's name, while the unit is on the roster. */
   readonly unitName?: string;
   /** The tickets for this unit, in current work order. */
@@ -265,6 +271,7 @@ interface RepairUnitGroupProps {
  */
 function RepairUnitGroup({
   unitId,
+  timeFactor,
   unitName,
   tickets,
   inStores,
@@ -309,7 +316,7 @@ function RepairUnitGroup({
             {plural(tickets.length, 'ticket')}
           </span>
           <span className="text-text-theme-muted text-xs font-normal">
-            {formatTechHours(hours)}h left
+            <PlanetHours hours={hours} factor={timeFactor} left />
           </span>
           {missing > 0 && (
             <span className="text-xs font-normal text-red-400">
@@ -375,6 +382,7 @@ function RepairUnitGroup({
                 <RepairTicketRow
                   key={ticket.ticketId}
                   ticket={ticket}
+                  timeFactor={timeFactor}
                   onOrder={onOrder}
                   inStores={inStores?.has(ticket.ticketId) ?? false}
                   isFirst={index === 0}
@@ -403,6 +411,8 @@ export interface RepairBayProps {
   readonly repairBay: readonly IRepairBayItem[];
   /** The campaign's roster, for each unit's name. */
   readonly units: readonly Pick<IRosterUnitProjection, 'unitId' | 'unitName'>[];
+  /** How many hours of a shift one hour of work takes; 1 when not given. */
+  readonly timeFactorOf?: (unitId: string) => number;
   /** Ids of the tickets the campaign's stores can fill. */
   readonly inStores?: ReadonlySet<string>;
   readonly onOrder?: OnOrder;
@@ -437,6 +447,7 @@ export interface RepairBayProps {
 export function RepairBay({
   repairBay,
   units,
+  timeFactorOf,
   inStores,
   onOrder,
   hoursLeft,
@@ -498,6 +509,7 @@ export function RepairBay({
         <RepairUnitGroup
           key={unitId}
           unitId={unitId}
+          timeFactor={timeFactorOf?.(unitId) ?? 1}
           unitName={units.find((unit) => unit.unitId === unitId)?.unitName}
           tickets={grouped.get(unitId) ?? []}
           inStores={inStores}

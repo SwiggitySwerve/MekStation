@@ -1,8 +1,11 @@
+import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
 import { HiringPanel } from '@/components/campaign/command/HiringPanel';
+import { StarMapFailedNotice } from '@/components/campaign/StarMapFailedNotice';
 import { useStarMap } from '@/components/campaign/useStarMap';
 import { Notice } from '@/components/ui';
 import { selectPersonnelMarket } from '@/lib/campaign/campaignCommandSelectors';
@@ -17,7 +20,7 @@ import {
   localMarketRefusal,
 } from '@/lib/campaign/markets/offerLifecycle';
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
-import { FULL_RECRUITMENT_POPULATION } from '@/lib/campaign/markets/recruitShare';
+import { recruitsAreRare } from '@/lib/campaign/markets/recruitShare';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
@@ -43,32 +46,50 @@ const people = (count: number): string =>
     count < 1_000_000 ? {} : { notation: 'compact', compactDisplay: 'long' },
   ).format(count);
 
+/** Whether the campaign has a hiring market at all. */
+const isHiringOn = ({ options }: ICampaign): boolean =>
+  (options.personnelMarketStyle ?? PersonnelMarketStyle.DISABLED) !==
+  PersonnelMarketStyle.DISABLED;
+
+interface IRecruitOrigin {
+  readonly text: string;
+  /** Fewer than half of the applicants stay, so a bigger world helps. */
+  readonly isRare?: boolean;
+}
+
 /**
- * The line that says where applicants come from, when the campaign limits them
- * by population. Nothing with the option or the market off, or until the star
- * map is there; a journey needs no map.
+ * Where applicants come from, when the campaign limits them by population.
+ * Nothing with the option or the market off, or until the star map is there; a
+ * journey needs no map.
  */
-function useRecruitOrigin(campaign: ICampaign | null): string | undefined {
-  const isLimited =
-    !!campaign?.options.populationLimitsRecruits &&
-    (campaign.options.personnelMarketStyle ?? PersonnelMarketStyle.DISABLED) !==
-      PersonnelMarketStyle.DISABLED;
-  const isTravelling =
-    !!campaign && isInTransit(campaign.arrivesOn, campaign.currentDate);
-  const { map } = useStarMap(isLimited && !isTravelling);
-  if (!campaign || !isLimited) return undefined;
-  if (isTravelling) return 'Nobody applies while the company travels.';
+function recruitOrigin(
+  campaign: ICampaign,
+  map: ReturnType<typeof useStarMap>['map'],
+): IRecruitOrigin | undefined {
+  const { options, arrivesOn, currentDate, currentSystemId } = campaign;
+  if (!options.populationLimitsRecruits || !isHiringOn(campaign))
+    return undefined;
+  if (isInTransit(arrivesOn, currentDate))
+    return { text: 'No new applicants while the company travels.' };
   if (typeof map === 'string') return undefined;
-  const system = map.findSystem(
-    campaign.currentSystemId ?? 'terra',
-    campaign.currentDate,
-  );
+  const system = map.findSystem(currentSystemId ?? 'terra', currentDate);
   if (!system) return undefined;
-  const { name, population = 0 } = system;
-  if (population >= FULL_RECRUITMENT_POPULATION)
-    return `Applicants come from ${name}, ${people(population)} people.`;
-  const count = population > 0 ? ` (${people(population)})` : '';
-  return `Few people live on ${name}${count}, so applicants are rare.`;
+  const { name, population, isAbandoned } = system;
+  if (!recruitsAreRare(population ?? 0, currentDate))
+    return {
+      text: `Applicants come from ${name}, ${people(population ?? 0)} people.`,
+    };
+  // A held world with no count on file is not said to be empty.
+  if (population === 0 || (population === undefined && isAbandoned))
+    return {
+      text: `Nobody lives on ${name}, so hardly anyone applies.`,
+      isRare: true,
+    };
+  const count = population ? ` (${people(population)})` : '';
+  return {
+    text: `Few people live on ${name}${count}, so applicants are rare.`,
+    isRare: true,
+  };
 }
 
 export default function HiringPage(): React.ReactElement {
@@ -83,13 +104,13 @@ export default function HiringPage(): React.ReactElement {
   const [hiringOfferId, setHiringOfferId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const origin = useRecruitOrigin(shellCampaign);
-  // A market opened on a recorded system counts its people, from the star map.
-  const needsMap =
+  const isLanded =
     !!shellCampaign?.options.populationLimitsRecruits &&
-    !!shellCampaign.currentSystemId &&
     !isInTransit(shellCampaign.arrivesOn, shellCampaign.currentDate);
-  const { map } = useStarMap(needsMap);
+  // A market opened on a recorded system counts its people, from the star map.
+  const needsMap = isLanded && !!shellCampaign?.currentSystemId;
+  // The line about where applicants come from reads it for Terra too.
+  const { map, retry } = useStarMap(isLanded);
   const isWaiting = needsMap && typeof map === 'string';
 
   // Local old saves may predate creation-time initialization. Co-op
@@ -112,6 +133,13 @@ export default function HiringPage(): React.ReactElement {
 
   const campaign = getLoadedCampaign(shell);
   const candidates = selectPersonnelMarket(campaign);
+  const origin = recruitOrigin(campaign, map);
+  // Without the map a market never opened stays closed, which is not empty.
+  const isUnopened =
+    needsMap &&
+    map === 'failed' &&
+    isHiringOn(campaign) &&
+    (campaign as ICampaignWithCommand).personnelMarket === undefined;
   const frame = {
     title: 'Personnel & Hiring',
     subtitle: `${plural(candidates.length, 'candidate')}. Funds: ${campaign.finances.balance.format()}`,
@@ -173,16 +201,43 @@ export default function HiringPage(): React.ReactElement {
         onClearActionError={() => setActionError(null)}
       >
         {origin && (
-          <p className="text-text-theme-secondary mb-3 text-sm">{origin}</p>
+          <p
+            // 20 px to the first group: 8 padding and 12 margin.
+            className="text-text-theme-secondary mb-3 pb-2 text-sm"
+            data-testid="recruit-origin"
+          >
+            {origin.text}
+            {origin.isRare && (
+              <>
+                {' '}
+                <Link
+                  prefetch={false}
+                  href={`/gameplay/campaigns/${campaign.id}/starmap`}
+                  className="text-accent underline pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+                >
+                  Travel to a bigger world to find more.
+                </Link>
+              </>
+            )}
+          </p>
         )}
-        <HiringPanel
-          candidates={candidates}
-          onHire={(offerId) => void handleHire(offerId)}
-          hiringOfferId={hiringOfferId}
-          blockedReason={blockedReason}
-          campaignHref={`/gameplay/campaigns/${campaign.id}`}
-          isTravelling={isInTransit(campaign.arrivesOn, campaign.currentDate)}
-        />
+        {isUnopened ? (
+          <StarMapFailedNotice onRetry={retry} />
+        ) : (
+          <HiringPanel
+            candidates={candidates}
+            onHire={(offerId) => void handleHire(offerId)}
+            hiringOfferId={hiringOfferId}
+            blockedReason={blockedReason}
+            campaignHref={`/gameplay/campaigns/${campaign.id}`}
+            // With the option off a journey does not stop applicants.
+            isTravelling={
+              !!campaign.options.populationLimitsRecruits &&
+              isInTransit(campaign.arrivesOn, campaign.currentDate)
+            }
+            isRare={origin?.isRare}
+          />
+        )}
       </CampaignCommandBody>
     </CampaignPageFrameFromShell>
   );

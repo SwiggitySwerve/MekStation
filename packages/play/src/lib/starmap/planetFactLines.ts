@@ -9,6 +9,8 @@ import type {
 } from '@/types/starmap/StarSystem';
 
 import { describePlanetConditions } from '@/constants/scenario/battleConditions';
+import { extremeTemperature } from '@/types/gameplay/EnvironmentalConditions';
+import { titleWords } from '@/utils/formatting/titleWords';
 
 import type { PlanetConditions } from '../campaign/contracts/contractPlanet';
 
@@ -30,6 +32,16 @@ function warmth(celsius: number): string {
 }
 
 /**
+ * What the row says where no temperature is on record: the battle's extreme,
+ * when the world has one anyway (MekHQ plays such a world at -100 °C).
+ */
+function unrecordedWarmth(celsius: number | undefined): string {
+  const heat = extremeTemperature(celsius);
+  if (heat === 'normal') return NOT_RECORDED;
+  return `${NOT_RECORDED}, Plays as Extreme ${heat === 'extreme_heat' ? 'Heat' : 'Cold'}`;
+}
+
+/**
  * One row for each of gravity, air, temperature, water and life. `air` is the
  * air a battle on this planet has (`contractPlanet`); a number and its unit are
  * kept on one line by a no-break space.
@@ -42,7 +54,7 @@ export function planetFactLines(
     taintKind,
   }: Pick<PlanetConditions, 'atmosphere' | 'taint' | 'taintKind'>,
 ): readonly IPlanetFactLine[] {
-  const { gravity, pressure, celsius, water, life } = facts;
+  const { gravity, pressure, temperature, celsius, water, life } = facts;
   const unpublished = (...named: PlanetPublishable[]): boolean =>
     named.some((fact) => facts.unpublished?.includes(fact));
   const words = describePlanetConditions({ atmosphere, taint, taintKind });
@@ -62,7 +74,7 @@ export function planetFactLines(
       'gravity',
     ),
     line(
-      'Air',
+      'Atmosphere',
       // Battles count very high pressure as high; the panel says which it is.
       // Without a planet on file nobody knows; the battle's air is a guess.
       facts.kind === undefined
@@ -76,19 +88,11 @@ export function planetFactLines(
     line(
       'Temperature',
       celsius === undefined
-        ? undefined
+        ? unrecordedWarmth(temperature)
         : `${warmth(celsius)}, ${celsius}\u00a0°C at the equator`,
       'celsius',
     ),
-    line('Water', water === undefined ? undefined : `${water}% water`, 'water'),
-    line(
-      'Life',
-      life === undefined
-        ? undefined
-        : life === 'none'
-          ? 'No life'
-          : `Up to ${life}`,
-      'life',
-    ),
+    line('Water', water === undefined ? undefined : `${water}%`, 'water'),
+    line('Highest Life', life && titleWords(life), 'life'),
   ];
 }

@@ -22,16 +22,27 @@ describe('the words for a planet', () => {
     );
   });
 
+  it.each([
+    [-100, 'Not Recorded, Plays as Extreme Cold'],
+    [60, 'Not Recorded, Plays as Extreme Heat'],
+  ])('says how battles play %i °C nobody recorded', (temperature, text) => {
+    expect(line('Temperature', { temperature })).toBe(text);
+    expect(line('Temperature', { temperature, celsius: temperature })).not.toBe(
+      text,
+    );
+  });
+
   it('keeps a value of 0 and says what is missing', () => {
     expect(line('Temperature', { celsius: 0 })).toBe(
       'Cold, 0\u00a0°C at the equator',
     );
-    expect(line('Water', { water: 0 })).toBe('0% water');
+    expect(line('Water', { water: 0 })).toBe('0%');
     expect(line('Gravity', {})).toBe('Not Recorded');
     expect(line('Temperature', {})).toBe('Not Recorded');
     expect(line('Water', {})).toBe('Not Recorded');
-    expect(line('Life', {})).toBe('Not Recorded');
-    expect(line('Life', { life: 'none' })).toBe('No life');
+    expect(line('Highest Life', {})).toBe('Not Recorded');
+    expect(line('Highest Life', { life: 'none' })).toBe('None');
+    expect(line('Highest Life', { life: 'birds' })).toBe('Birds');
   });
 });
 
@@ -50,7 +61,7 @@ describe('worlds of the star map', () => {
   };
 
   it('knows no air where the file has no planet', () => {
-    expect(row('EC821-387D', 'Air')).toMatchObject({
+    expect(row('EC821-387D', 'Atmosphere')).toMatchObject({
       text: 'Not Recorded',
       unpublished: false,
     });
@@ -60,7 +71,7 @@ describe('worlds of the star map', () => {
     expect(starMap().planetOn('coromodir', new Date()).unpublished).toEqual(
       expect.not.arrayContaining(['taint']),
     );
-    expect(row('Coromodir', 'Air')?.unpublished).toBe(true);
+    expect(row('Coromodir', 'Atmosphere')?.unpublished).toBe(true);
   });
 
   it('marks temperature and water each by their own source', () => {

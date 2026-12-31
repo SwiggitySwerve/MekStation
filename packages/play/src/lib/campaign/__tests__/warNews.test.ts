@@ -5,7 +5,7 @@ import { loadStarMap, starMap, type IStarMap } from '@/lib/starmap/starMap';
 import { MissionStatus } from '@/types/campaign/enums';
 import { createContract } from '@/types/campaign/Mission';
 
-import { warNews } from '../warNews';
+import { warNews, worldsChanged } from '../warNews';
 
 const on = (date: string): Date => new Date(`${date}T00:00:00.000Z`);
 
@@ -28,13 +28,14 @@ function company(system?: string, ...contracts: string[]) {
 }
 
 const news = (date: string, campaign = company('galatea')) =>
-  warNews(starMap(), on(date), campaign);
+  warNews(starMap(), on(date), campaign).map(({ text }) => text);
 
 /** How many worlds the lines tell of. */
 function worldsIn(lines: readonly string[]): number {
   return lines.reduce((sum, line) => {
-    const counted = /^(?:Elsewhere,|And) (\d+) /.exec(line);
-    if (counted) return sum + Number(counted[1]);
+    const counted = /^(?:Elsewhere,|And) ([\d,]+) /.exec(line);
+    if (counted) return sum + Number(counted[1]?.replace(/,/g, ''));
+    if (line.startsWith('Your ')) return sum + 1;
     const nearby = /^Nearby, (.*?) (?:pass|is|are|becomes?) /.exec(line)?.[1];
     return sum + (nearby ? nearby.split(/, | and /).length : 1);
   }, 0);
@@ -47,18 +48,16 @@ beforeAll(loadStarMap);
 
 it('tells the own world, then the near ones together, then the far ones', () => {
   expect(news('3040-01-19')).toEqual([
-    `Galatea passes ${LYRAN_TO_FC}.`,
+    `Your location, Galatea, passes ${LYRAN_TO_FC}.`,
     `Nearby, Syrma, Summer, Mizar, Zebebelgenubi and Skye pass ${LYRAN_TO_FC}.`,
-    `Elsewhere, 520 worlds pass ${LYRAN_TO_FC}.`,
-    'Elsewhere, 506 worlds pass from the Federated Suns to the Federated Commonwealth Alliance.',
-    'Elsewhere, 9 worlds pass from the Draconis Combine to the Federated Commonwealth Alliance.',
+    'Elsewhere, 1,035 worlds pass to the Federated Commonwealth Alliance: 520 from the Lyran Commonwealth, 506 from the Federated Suns and 9 from the Draconis Combine.',
     'And 2 more worlds change hands elsewhere.',
   ]);
 });
 
 it('gives a company with no change near it the far lines alone', () => {
   const lines = news('3040-01-19', company('luthien'));
-  expect(lines).toHaveLength(4);
+  expect(lines).toHaveLength(2);
   expect(lines.every((line) => !line.startsWith('Nearby'))).toBe(true);
 });
 
@@ -111,15 +110,15 @@ it('has nothing to tell of a quiet day', () => {
 
 it('puts a contract world far away before the near ones', () => {
   const lines = news('3040-01-19', company('galatea', 'biloela'));
-  expect(lines[0]).toMatch(/^Biloela passes /);
-  expect(lines[1]).toMatch(/^Galatea passes /);
+  expect(lines[0]).toMatch(/^Your contract world, Biloela, passes /);
+  expect(lines[1]).toMatch(/^Your location, Galatea, passes /);
   expect(lines[2]).toMatch(/^Nearby, /);
   expect(worldsIn(lines)).toBe(1043);
 });
 
 it('finds a contract world by the name a contract saves', () => {
   expect(news('3040-01-19', company('galatea', 'Biloela'))[0]).toMatch(
-    /^Biloela passes /,
+    /^Your contract world, Biloela, passes /,
   );
 });
 
@@ -137,17 +136,25 @@ it.each([
   [
     '3059-09-30',
     'jeronimo',
-    'Jeronimo passes from the Draconis Combine to Clan Smoke Jaguar.',
+    'Your location, Jeronimo, passes from the Draconis Combine to Clan Smoke Jaguar.',
   ],
-  ['3075-09-15', 'aea', 'Aea is abandoned.'],
-  ['3049-08-17', 'trelleborg', 'Trelleborg is settled by Clan Ghost Bear.'],
+  ['3075-09-15', 'aea', 'Your location, Aea, is abandoned.'],
+  [
+    '3049-08-17',
+    'trelleborg',
+    'Your location, Trelleborg, is settled by Clan Ghost Bear.',
+  ],
   [
     '3059-09-15',
     'albiero',
-    'Albiero is disputed between Clan Smoke Jaguar and the Draconis Combine.',
+    'Your location, Albiero, is disputed between Clan Smoke Jaguar and the Draconis Combine.',
   ],
-  ['3081-11-30', 'aconcagua', 'Aconcagua becomes independent.'],
-  ['3049-08-17', 'Erin', 'Erin passes from independence to Clan Jade Falcon.'],
+  ['3081-11-30', 'aconcagua', 'Your location, Aconcagua, becomes independent.'],
+  [
+    '3049-08-17',
+    'Erin',
+    'Your location, Erin, passes from independence to Clan Jade Falcon.',
+  ],
 ])('words the news of %s at %s', (date, home, line) => {
   expect(news(date, company(home))[0]).toBe(line);
 });
@@ -180,7 +187,9 @@ function mapOf(
 
 /** The news of hand-made changes, the company at the centre. */
 const made = (...changes: Parameters<typeof mapOf>[0]) =>
-  warNews(mapOf(changes), on('3040-01-01'), company('home'));
+  warNews(mapOf(changes), on('3040-01-01'), company('home')).map(
+    ({ text }) => text,
+  );
 
 it('counts a world 120 light-years away as near', () => {
   expect(
@@ -333,5 +342,51 @@ it('names realms in the same order however the map lists them', () => {
 it('orders two worlds equally far away by their ids', () => {
   expect(made(['b', 10, ['DC'], ['FS']], ['a', 10, ['DC'], ['FS']])).toEqual([
     'Nearby, a and b pass from the DC to the FS.',
+  ]);
+});
+
+it('says whom each line concerns', () => {
+  const lines = warNews(
+    starMap(),
+    on('3040-01-19'),
+    company('galatea', 'biloela'),
+  );
+  expect(lines.map(({ concerns }) => concerns)).toEqual([
+    'you',
+    'you',
+    'near',
+    'far',
+    'far',
+  ]);
+});
+
+it('counts all the worlds of a day, and those within 120 light-years', () => {
+  const campaign = company('galatea');
+  expect(worldsChanged(starMap(), on('3040-01-19'), campaign)).toEqual({
+    all: 1043,
+    near: 123,
+  });
+  expect(worldsChanged(starMap(), on('3030-01-14'), campaign)).toEqual({
+    all: 1,
+    near: 0,
+  });
+});
+
+it('keeps the single sentence for one source, and counts large numbers', () => {
+  const many = (from: string, count: number) =>
+    Array.from(
+      { length: count },
+      (_, index): [string, number, string[], string[]] => [
+        `${from}${index}`,
+        500,
+        [from],
+        ['FS'],
+      ],
+    );
+  expect(made(...many('DC', 1200))).toEqual([
+    'Elsewhere, 1,200 worlds pass from the DC to the FS.',
+  ]);
+  expect(made(...many('DC', 2), ...many('LA', 3))).toEqual([
+    'Elsewhere, 5 worlds pass to the FS: 3 from the LA and 2 from the DC.',
   ]);
 });

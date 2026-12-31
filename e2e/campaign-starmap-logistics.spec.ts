@@ -209,6 +209,9 @@ test.describe('campaign starmap logistics', () => {
           'ready',
         );
         await expect(page.getByTestId('starmap-jump-count')).toHaveText('14');
+        // A long route shows its first three stops and its last until asked.
+        await expect(page.getByTestId('starmap-route-leg')).toHaveCount(4);
+        await page.getByRole('button', { name: 'Show All 14 Jumps' }).click();
         await expect(page.getByTestId('starmap-route-leg')).toHaveCount(14);
         await expect(
           page.getByTestId('starmap-route-leg').last(),

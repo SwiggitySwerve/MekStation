@@ -1,14 +1,66 @@
 /** What a journey costs and what waits at its end, beside the star map. */
-import React from 'react';
+import React, { useState } from 'react';
 
 import type { IStarmapSystemLens } from '@/lib/starmap/starmapTravelLenses';
 import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
 
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
-import { Notice } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { Button, Notice } from '@/components/ui';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { plural } from '@/utils/formatting/plural';
+
+/** Stops shown before the last, and the longest route that shows them all. */
+const FIRST_STOPS = 3;
+const SHORT_ROUTE = 5;
+
+/**
+ * The stops of a journey. A long route shows its first three and its last until
+ * the player asks for all of them.
+ */
+function RouteStops({
+  legs,
+}: {
+  readonly legs: IStarmapTravelPreview['routeLegs'];
+}): React.ReactElement {
+  const destination = legs.at(-1)?.toLabel;
+  // Kept by destination, so another journey starts short again.
+  const [openFor, setOpenFor] = useState<string>();
+  const isShort = legs.length > SHORT_ROUTE && openFor !== destination;
+  const shown = isShort
+    ? [...legs.slice(0, FIRST_STOPS), ...legs.slice(-1)]
+    : legs;
+  return (
+    <>
+      <ol
+        className="text-text-theme-primary mt-1 flex flex-wrap gap-x-4 gap-y-1 tabular-nums"
+        data-testid="starmap-route"
+      >
+        {shown.map((leg) => (
+          <li key={leg.index} data-testid="starmap-route-leg">
+            {leg.index}. {leg.toLabel}{' '}
+            <span className="text-text-theme-secondary text-xs">
+              {formatDistance(leg.distanceLy)} LY
+              {leg.rechargeHours === undefined
+                ? ''
+                : `, ${formatDays(leg.rechargeHours)} days to recharge${
+                    leg.hasRechargeStation ? ' at a station' : ''
+                  }`}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {isShort && (
+        <Button
+          variant="secondary"
+          className="mt-2"
+          onClick={() => setOpenFor(destination)}
+        >
+          Show All {legs.length} Jumps
+        </Button>
+      )}
+    </>
+  );
+}
 
 /** The journey to the selected system: costs, route and what waits on it. */
 export function StarmapPreviewDetails({
@@ -40,24 +92,7 @@ export function StarmapPreviewDetails({
           <h3 className="text-text-theme-secondary text-xs font-semibold uppercase">
             Route: {formatDistance(preview.distanceLy)} Light-Years
           </h3>
-          <ol
-            className="text-text-theme-primary mt-1 flex max-h-32 flex-wrap gap-x-4 gap-y-1 overflow-y-auto tabular-nums"
-            data-testid="starmap-route"
-          >
-            {preview.routeLegs.map((leg) => (
-              <li key={leg.index} data-testid="starmap-route-leg">
-                {leg.index}. {leg.toLabel}{' '}
-                <span className="text-text-theme-secondary text-xs">
-                  {formatDistance(leg.distanceLy)} LY
-                  {leg.rechargeHours === undefined
-                    ? ''
-                    : `, ${formatDays(leg.rechargeHours)} days to recharge${
-                        leg.hasRechargeStation ? ' at a station' : ''
-                      }`}
-                </span>
-              </li>
-            ))}
-          </ol>
+          <RouteStops legs={preview.routeLegs} />
         </div>
       ) : null}
 
@@ -109,12 +144,17 @@ export function StarmapPreviewDetails({
   );
 }
 
-/** The mark of a value that no published book gives. */
-const RING = 'text-text-theme-secondary mr-1 inline-block scale-75';
+/** After a value that no published book gives; read out in words. */
+const DAGGER = (
+  <>
+    <span aria-hidden="true">†</span>
+    <span className="sr-only"> no published source</span>
+  </>
+);
 
 /**
- * On a phone the first four facts, all short, stand two to a row, so that
- * Approve Travel sits higher; the rest keep the whole width.
+ * On a phone the four facts of the system, all short, stand two to a row, so
+ * that Approve Travel sits higher.
  */
 const PHONE_COLUMNS =
   'max-sm:grid-cols-2 max-sm:[&>div:nth-child(n+5)]:col-span-2';
@@ -171,28 +211,28 @@ export function StarmapLensDetails({
           ...(lens.abandonedSince === undefined
             ? []
             : [{ label: 'Abandoned Since', value: lens.abandonedSince }]),
-          ...lens.planet.map(({ label, text, unpublished }) => ({
+        ]}
+      />
+      <div>
+        <h3 className="text-text-theme-secondary mb-1 text-xs font-semibold uppercase">
+          Planet
+        </h3>
+        <CampaignFactList
+          facts={lens.planet.map(({ label, text, unpublished }) => ({
             label,
             value: (
               <>
-                {unpublished && (
-                  <AppIcon
-                    name="circle"
-                    size="inline"
-                    label="No published source"
-                    className={RING}
-                  />
-                )}
                 {text}
+                {unpublished && DAGGER}
               </>
             ),
-          })),
-        ]}
-      />
+          }))}
+        />
+      </div>
       {lens.planet.some(({ unpublished }) => unpublished) && (
         <p className="text-text-theme-secondary text-xs">
-          <AppIcon name="circle" size="inline" className={RING} /> Values marked
-          with a ring have no published source.
+          <span aria-hidden="true">†</span> No book gives this value; it is
+          MegaMek&apos;s own.
         </p>
       )}
       <p className="text-text-theme-secondary text-xs">
