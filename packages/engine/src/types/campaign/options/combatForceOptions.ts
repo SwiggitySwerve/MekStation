@@ -114,6 +114,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.reinforcementsArriveLater ?? false,
   },
+  weatherFitsPlanet: {
+    key: 'weatherFitsPlanet',
+    label: 'Weather Fits the Planet',
+    description:
+      'Contract battles get no rain, snow or fog in thin air, no snow in heat and no wind in a vacuum.',
+    type: 'boolean',
+    defaultValue: defaults.weatherFitsPlanet ?? false,
+  },
   useAtBScenarios: {
     key: 'useAtBScenarios',
     label: 'Weekly Contract Battles',
