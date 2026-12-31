@@ -83,6 +83,10 @@ test('fights the chosen units, resets and goes back to the setup', async ({
 test('keeps a finished battle on its page and lists none in Games', async ({
   page,
 }) => {
+  // Other tests of the same run may have left battles there.
+  const listed = async () =>
+    (await page.request.get('/api/matches')).json() as Promise<unknown>;
+  const before = await listed();
   await startSandboxBattle(page);
   await openMenu(page);
   await page.getByTestId('concede-button').click();
@@ -111,7 +115,7 @@ test('keeps a finished battle on its page and lists none in Games', async ({
   await expect(page.locator('a[href*="/gameplay/games/sandbox"]')).toHaveCount(
     0,
   );
-  await expect(page.locator('[data-testid^="game-card-"]')).toHaveCount(0);
+  expect(await listed()).toEqual(before);
 });
 
 test('shows Battle Value and keeps a choice over a reload', async ({
