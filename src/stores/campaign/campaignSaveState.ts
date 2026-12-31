@@ -312,9 +312,7 @@ export function reduceCampaignSaveState(
         legacyUnadopted: false,
       });
       // The row is the one already held, so what it lacks stays unsaved.
-      return event.keepsUnsaved && state.dirty
-        ? withPendingEdits(loaded)
-        : loaded;
+      return event.keepsUnsaved ? withPendingEdits(loaded) : loaded;
     }
     case 'conflict-record-taken':
       return acknowledgedClean(state, event);

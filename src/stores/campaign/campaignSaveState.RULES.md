@@ -263,6 +263,25 @@ claim the edit. This does not grant a transient server token: the next read
 still verifies instance and base, adopting or raising a visible conflict.
 Outcomes are not carried over onto a moved row.
 
+## Interrupted host edits and pilot training
+
+A co-op host has no solo pending marker. After a reload with the same
+campaign and cache key, compare the stored campaign and roster with the
+server row. Keep a real change unsaved for the host to confirm with
+**Save Now**. Do not start a timer. A refusal must restore the server row.
+An unchanged host can advance the day without an extra save. Ignore the
+window's own timestamp. Before the host first saves a roster, compare
+against an empty roster and restore it on refusal.
+
+[Pending training](pendingPilotTraining.ts) records the purchase before
+asking the pilot service to spend XP. A retry uses the same purchase ID.
+On reopening, the service checks the receipt against that pilot, campaign
+and training request without charging XP. Apply only a verified step to
+the same campaign and pilot, after any earlier level it requires. Keep
+the receipt until the saved roster includes the gain. Leaving the campaign
+invalidates an outstanding answer. Without a matching purchase record
+the browser cannot reconstruct a charge from an older app.
+
 ## Confirming a trade
 
 A hire, order, refund, refit or change to the unit roster makes one campaign
@@ -297,6 +316,9 @@ A conflict or an explicit rejection discards the day’s awards, even if a later
 refresh finds the same date and timestamp. A request to sign in again keeps the
 day pending until the host can save it.
 A blocked journal requires a healthy read before another save can succeed.
+When a day fails without a newer server row, its own snapshot undoes only
+the day's roster changes. Restoring the whole roster would also undo later
+changes to a pilot's XP or wounds.
 
 `campaignBattleOutcomeState.restoreBattleOutcomeState` owns the three-way
 battle-ledger rollback. Its baseline is the snapshot, its attempted pending

@@ -112,6 +112,7 @@ import {
   restoreUnsavedCopy,
   startedWithForeignRoster,
 } from './campaignWindowCopies';
+import { recoverPilotTraining } from './pendingPilotTraining';
 import {
   noteCampaignOnServer,
   noteServerRoster,
@@ -652,8 +653,10 @@ function rosterUnitsOf(
 async function updateLoadedCampaign(
   id: string,
   response: Response,
+  record: SerializedCampaign,
 ): Promise<void> {
   if (isCampaignBlocked(id)) return;
+  recoverPilotTraining(id, useCampaignPersistenceStore.getState, record);
   let traded = false;
   if (!writeIfRoom(() => (traded = updateSeatTrades())) || traded)
     useCampaignPersistenceStore.getState().markDirty();
@@ -1685,7 +1688,7 @@ async function runLoad(
       if (!current()) return false;
       // The local edit stays pending. Only a writable base allows a save.
       armAutoSaveTimer(set, get);
-      await updateLoadedCampaign(id, response);
+      await updateLoadedCampaign(id, response, migrated);
       return true;
     }
     // A copy with the same cache key is the server's record and stays;
@@ -1762,6 +1765,22 @@ async function runLoad(
     // The bridge excludes server installs. A timer from an earlier edit
     // must also be disarmed before record-loaded acknowledges this row.
     clearAutoSaveTimer();
+    // Hosts do not write a solo pending marker. The cache key proves the
+    // base, but a closed tab may have kept edits the server never received.
+    // Keep those edits for an explicit save and roll back only to the row.
+    const hostHasEdits =
+      cacheStands &&
+      reloadedHere &&
+      liveCampaign.coopSession?.mode === 'host' &&
+      !matchesFlushedCopy(
+        // Each window stamps its own time. Only game changes need saving.
+        { ...liveCampaign, updatedAt: migrated.body.updatedAt },
+        readLiveRosterSnapshot(id),
+        {
+          ...migrated.body,
+          rosterProjection: savedHostRoster(id, migrated.body.rosterProjection),
+        },
+      );
     // A commit refresh that read the row this client already holds (a
     // snapshot-authority row, which a co-op command does not move)
     // adopted nothing, so a fold the row lacks is still unsaved (2.3.61).
@@ -1769,8 +1788,8 @@ async function runLoad(
       type: 'record-loaded',
       campaignId: id,
       record: migrated,
-      campaign: loadedCampaign,
-      keepsUnsaved: refresh && cacheStands,
+      campaign: hostHasEdits ? serverCampaign : loadedCampaign,
+      keepsUnsaved: hostHasEdits || (refresh && cacheStands && get().dirty),
     });
     // Another campaign asked for from here on can still fail to open, so what
     // follows is for as long as this one is open.
@@ -1788,7 +1807,7 @@ async function runLoad(
       );
     }
     if (!isOpen()) return false;
-    if (guard?.() ?? true) await updateLoadedCampaign(id, response);
+    if (guard?.() ?? true) await updateLoadedCampaign(id, response, migrated);
     return true;
   } catch (error) {
     const message = error instanceof Error ? error.message : 'load failed';

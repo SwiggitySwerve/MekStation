@@ -2,7 +2,7 @@
 import type { IPilot } from '@/types/pilot';
 
 import { withPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
-import { generateUUID } from '@/utils/uuid';
+import { generateUUID, isValidUUID } from '@/utils/uuid';
 
 /** A request in flight whose answer holds pilots as the server had them. */
 export interface IPilotRead {
@@ -80,7 +80,14 @@ export function pilotPurchase(
 ): IPilotChange {
   const path = `/api/pilots/${id}/${route}`;
   const purchase = `${path} ${JSON.stringify(request)}`;
-  const purchaseId = unansweredPurchases.get(purchase) ?? generateUUID();
+  // Roster training reserves its id in browser storage before paying, so
+  // another page can still ask the server what happened to that purchase.
+  const purchaseId =
+    'purchaseId' in request &&
+    typeof request.purchaseId === 'string' &&
+    isValidUUID(request.purchaseId)
+      ? request.purchaseId
+      : (unansweredPurchases.get(purchase) ?? generateUUID());
   unansweredPurchases.set(purchase, purchaseId);
   const init = jsonRequest('POST', { ...request, purchaseId });
   return { id, path, init, purchase };

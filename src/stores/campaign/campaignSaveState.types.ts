@@ -155,7 +155,7 @@ export type CampaignSaveEvent =
   | ({
       type: 'record-loaded';
       campaignId: string;
-      /** A commit refresh read the row the client already holds (2.3.61). */
+      /** A reloaded host edit or a local fold (2.3.61) is absent from this row. */
       keepsUnsaved?: boolean;
     } & IRecordAdoption)
   | ({ type: 'conflict-record-taken' } & IRecordAdoption)
