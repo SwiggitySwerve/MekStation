@@ -3,7 +3,8 @@
  * battle. It is the order of the record, except for an order that is secret at
  * first: that is sent when it opens. Delivery numbers follow this order in a
  * replay too. So numbers given again after a loss are the ones given before,
- * and a tab that still counts by those misses nothing.
+ * and a tab that still counts by those misses nothing. The known exceptions are
+ * in docs/OPEN-WORK.md, "After delivery numbers were lost".
  */
 import type { IMatchCommandReceipt } from '@/lib/multiplayer/server/matchCommandBatchTypes';
 
