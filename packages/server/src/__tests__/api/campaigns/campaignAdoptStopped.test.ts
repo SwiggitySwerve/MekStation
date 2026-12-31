@@ -370,15 +370,20 @@ describe('creating a campaign whose log has no marker', () => {
     expect(await balances()).toEqual({ record: 99_000, log: 99_000 });
   });
 
-  it("stores a live host's own save beside the orders it plays on from", async () => {
+  it("stores a live host's own save beside orders it does not name, and stops the room", async () => {
     const { host, headers } = await hostWithoutRecord();
     expect((await host.applyHostIntent(spend(1_000, 'first'))).ok).toBe(true);
     const before = history();
     expect((await put(copyAt(99_000), headers)).status).toBe(200);
     expect(storedRow(ID).balance).toBe(99_000);
     expect(history()).toEqual(before);
-    expect((await host.applyHostIntent(spend(1_000, 'second'))).ok).toBe(true);
-    expect(host.getState().balance).toBe(98_000);
+    // Another order would reach only the log.
+    expect(await host.applyHostIntent(spend(1_000, 'second'))).toMatchObject({
+      ok: false,
+      reason: 'session-closed',
+    });
+    expect(history()).toEqual(before);
+    expect(getCampaignHostRegistry().liveEntryFor(ID)).toBeNull();
   });
 });
 

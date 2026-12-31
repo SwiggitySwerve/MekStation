@@ -46,7 +46,10 @@ only changes to money and dates after the last order the save includes
 (`foldSequence`). Refuse a position past the end of the verified log.
 If the log is damaged or has orders but the save names
 no position, keep the first copy separate. Neither history can replace
-the other safely.
+the other safely, so close the room in the same turn, with the reason, before
+an order can follow. Do not mark it as ended: reopening is refused as above.
+Every answer about such a row says that it has no shared log, and the host's
+page then puts nothing from that room on the campaign, however late it arrives.
 
 A local source window may follow the campaign it can save. During a live match only the verified host may do so. Check the same live entry and any recorded GM seat again before answering a wait. A door guest, a replica and an enrolled solo workspace receive no ordinary write proof or change notice.
 

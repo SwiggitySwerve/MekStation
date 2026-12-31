@@ -101,6 +101,18 @@ const NOT_OPENED = {
 } as const;
 
 /**
+ * Why a campaign without a marker cannot go on from its log beside a save that
+ * does not say what it includes. Throws when the log could not be read.
+ */
+export function unsettledLogRefusal(campaignId: string): string {
+  const log = readLogWithoutMarker(
+    getSQLiteService().getDatabase(),
+    campaignId,
+  );
+  return NOT_OPENED[log === 'damaged' ? log : 'orders'];
+}
+
+/**
  * Backs the campaign up and adds its log. Null when there was nothing to do:
  * it has a log, cannot get one, or `isHosted` by now. Throws when the backup
  * or the log could not be written; the campaign is unchanged then.

@@ -31,6 +31,7 @@ import {
   storeCoopCampaignToken,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { UNIT_MARKET_DESIGNS } from '@/lib/campaign/markets/unitMarketDesigns';
+import { CAMPAIGN_WRITE_ID_HEADER } from '@/lib/campaign/persistence/campaignDelivery';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
 import {
   MockWireSocket,
@@ -66,6 +67,7 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { NO_SHARED_LOG_HEADER } from '@/types/campaign/CampaignBackup';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import {
   UnitMarketRarity,
@@ -615,17 +617,21 @@ describe('the first save of an old co-op session', () => {
         units: () =>
           own.roster.useCampaignRosterStore.getState().units.length +
           (campaign().unitDeliveries?.length ?? 0),
-        connect: () => {
+        connect: (
+          through = (hear: (message: IServerMessage) => void) => hear,
+        ) => {
           const page = openPage(own.mirror.bindHostCampaignMirror);
           release = page.release;
+          const hear = through(page.hear);
           return connect(gm, 'host', (message) => {
-            if (!isMuted) page.hear(message);
+            if (!isMuted) hear(message);
           });
         },
         /** The connection says nothing more, while requests still work. */
         mute: () => {
           isMuted = true;
         },
+        close,
         reload: () => {
           window.dispatchEvent(new Event('pagehide'));
           close();
@@ -1111,6 +1117,301 @@ describe('the first save of an old co-op session', () => {
         await order('s2');
         await waitFor(() => expect(next.balance()).toBe(START - 2 * SPENT));
         await expectPaid(next, 2 * SPENT, 0);
+      });
+    });
+
+    describe('whose first save cannot join the log', () => {
+      const PAUSED = {
+        code: 'MATCH_QUARANTINED',
+        reason: expect.stringContaining('missing earlier orders'),
+      };
+      const inLog = () =>
+        readCampaignJournalState(getSQLiteService().getDatabase(), id).balance;
+      const events = () =>
+        getSQLiteService()
+          .getDatabase()
+          .prepare(
+            'SELECT * FROM event_journal_events WHERE stream_id = ? ORDER BY stream_revision',
+          )
+          .all(id);
+
+      /** An older page took an order; this one buys before it connects. */
+      async function fromOlderCopy() {
+        const { page: first, spend } = await openFirst(false);
+        await spend();
+        first.reload().close();
+        withoutBase();
+        answer = busy;
+        const page = openDocument();
+        await page.saves().loadCampaign(id);
+        await (
+          await buyThenFailDay(page, START - SPENT)
+        )();
+        return { page: page.reload(), paid: START - SPENT - PRICE };
+      }
+
+      /** The server went back to a copy from before an order this page has. */
+      async function afterRestore() {
+        const { page: first, spend } = await openFirst(false);
+        const backup = `${getSQLiteService().getConfig().path}.backup`;
+        getSQLiteService().getDatabase().prepare('VACUUM INTO ?').run(backup);
+        const failDay = await buyThenFailDay(first);
+        await spend();
+        await failDay();
+        const page = first.reload();
+        _resetCampaignHostRegistry();
+        resetSQLiteService();
+        getSQLiteService({ path: backup }).initialize();
+        await spendAway(3 * SPENT);
+        return { page, paid: START - PRICE };
+      }
+
+      /** A change of money the host makes on the page. */
+      const spendHere = (page: Page, amount: number) => {
+        const { finances, ...rest } = page.campaign();
+        page.store.setState({
+          campaign: {
+            ...rest,
+            finances: {
+              ...finances,
+              balance: new Money(finances.balance.amount - amount),
+            },
+          },
+        });
+      };
+
+      /** Frames that wait on the way to the page. */
+      function slowLine() {
+        const waiting: (() => void)[] = [];
+        let isSlow = false;
+        return {
+          slow: () => (isSlow = true),
+          arrive: () => waiting.splice(0).forEach((frame) => frame()),
+          through:
+            (hear: (message: IServerMessage) => void) =>
+            (message: IServerMessage) => {
+              if (isSlow) waiting.push(() => hear(message));
+              else hear(message);
+            },
+        };
+      }
+
+      const starts = [
+        ['an older copy', fromOlderCopy],
+        ['a restored server', afterRestore],
+      ] as const;
+      const ways = [
+        'the answer first',
+        'the end of the room first',
+        'an older order after the answer',
+        'its answer lost',
+        'its answer lost and the row read instead',
+      ] as const;
+
+      describe.each(starts)('from %s', (_start, begin) => {
+        it.each(ways)(
+          'stays paid through the second save, with %s',
+          async (way) => {
+            const { page, paid } = await begin();
+            const line = slowLine();
+            const wire = await page.connect(line.through);
+            const player = await connect(guest, 'guest');
+            expect([page.balance(), page.units()]).toEqual([paid, 1]);
+            if (way !== 'the end of the room first') line.slow();
+            if (way === 'an older order after the answer')
+              await guestSpends(wire, player)('late');
+            const before = events();
+            const shared = inLog();
+
+            let lost = 0;
+            answer = async (method, send) => {
+              const answered = await send();
+              if (!way.startsWith('its answer lost') || method !== 'PUT')
+                return answered;
+              lost += 1;
+              if (lost > 1) return answered;
+              if (way.endsWith('instead')) throw new TypeError('lost');
+              return busy();
+            };
+            sent.length = 0;
+            const { status } = await page.saves().saveCampaign();
+            await settled();
+            if (status !== 'saved')
+              expect((await page.saves().saveCampaign()).status).toBe('saved');
+            expect(sent[0]).toEqual([undefined, paid]);
+            line.arrive();
+            await settled();
+            expect([page.balance(), page.units()]).toEqual([paid, 1]);
+            expect(row().body.finances.balance).toBe(paid);
+
+            for (let count = 0; count < 2; count += 1) {
+              expect((await page.saves().saveCampaign()).status).toBe('saved');
+              await settled();
+              expect([page.balance(), page.units()]).toEqual([paid, 1]);
+              expect(row().body.finances.balance).toBe(paid);
+              expect(row().body.rosterProjection?.units).toHaveLength(1);
+            }
+            expect(page.saves().dirty).toBe(false);
+            // Both histories stay as they were, and nothing says they are one.
+            expect(events()).toEqual(before);
+            expect(inLog()).toBe(shared);
+            expect(readCampaignMigrationMarker(id).kind).toBe('not_found');
+            // Everybody in the room is told, and no one can go on in it.
+            for (const socket of [wire, player]) {
+              expect(socket.closes).toHaveLength(1);
+              expect(socket.sent).toContainEqual(
+                expect.objectContaining({ kind: 'Error', ...PAUSED }),
+              );
+            }
+            expect(getCampaignHostRegistry().liveEntryFor(id)).toBeNull();
+          },
+        );
+
+        it('opens the room no more, also after a restart, and does not end it', async () => {
+          const { page, paid } = await begin();
+          await page.connect();
+          answer = (_method, send) => send();
+          expect((await page.saves().saveCampaign()).status).toBe('saved');
+          for (let count = 0; count < 2; count += 1) {
+            const next = page.reload();
+            expect(await next.saves().loadCampaign(id)).toBe(true);
+            const again = await next.connect();
+            expect(again.sent).toContainEqual(
+              expect.objectContaining({ kind: 'Error', ...PAUSED }),
+            );
+            expect((await next.saves().saveCampaign()).status).toBe('saved');
+            expect([next.balance(), row().body.finances.balance]).toEqual([
+              paid,
+              paid,
+            ]);
+            _resetCampaignHostRegistry();
+          }
+          expect(await getCampaignHostRegistry().hasEnded(MATCH)).toBe(false);
+        });
+
+        it('keeps what the host changes during and after the first save', async () => {
+          const { page, paid } = await begin();
+          await page.connect();
+          let isFirst = true;
+          answer = async (method, send) => {
+            const answered = await send();
+            if (method === 'PUT' && isFirst) {
+              isFirst = false;
+              spendHere(page, 7);
+            }
+            return answered;
+          };
+          expect((await page.saves().saveCampaign()).status).toBe('saved');
+          await settled();
+          expect(page.balance()).toBe(paid - 7);
+          expect(page.saves().dirty).toBe(true);
+          expect((await page.saves().saveCampaign()).status).toBe('saved');
+          spendHere(page, 5);
+          expect((await page.saves().saveCampaign()).status).toBe('saved');
+          expect([page.balance(), row().body.finances.balance]).toEqual([
+            paid - 12,
+            paid - 12,
+          ]);
+          expect(page.saves().dirty).toBe(false);
+        });
+      });
+
+      it.each([false, true])(
+        'charges once when the first save is stored but fails for the page (changed since: %s)',
+        async (isChanged) => {
+          const { page, paid } = await fromOlderCopy();
+          await page.connect();
+          let isDown = true;
+          answer = async (_method, send) => {
+            const answered = await send();
+            return isDown ? busy() : answered;
+          };
+          expect((await page.saves().saveCampaign()).status).toBe('error');
+          expect(row().body.finances.balance).toBe(paid);
+          expect(page.balance()).toBe(paid);
+          if (isChanged) spendHere(page, 7);
+          isDown = false;
+          for (let count = 0; count < 3; count += 1) {
+            // As on every shared campaign, a change made since is refused whole
+            // by the row it did not know, and the player is told.
+            expect((await page.saves().saveCampaign()).status).toBe(
+              isChanged && count === 0 ? 'conflict' : 'saved',
+            );
+            await settled();
+            expect([page.balance(), page.units()]).toEqual([paid, 1]);
+            expect(row().body.finances.balance).toBe(paid);
+          }
+        },
+      );
+
+      it('tells the page of the log when the same first save is sent again', async () => {
+        const { page, paid } = await fromOlderCopy();
+        await page.connect();
+        answer = (_method, send) => send();
+        expect((await page.saves().saveCampaign()).status).toBe('saved');
+        const [url, init] = jest
+          .mocked(fetch)
+          .mock.calls.findLast(
+            ([, options]) =>
+              options?.method === 'PUT' &&
+              JSON.parse(String(options.body)).baseVersion === 0,
+          )!;
+        const other = new Headers(init!.headers);
+        other.set(CAMPAIGN_WRITE_ID_HEADER, crypto.randomUUID());
+        for (const [headers, status] of [
+          [init!.headers, 200],
+          [other, 409],
+        ] as const) {
+          const again = await route(url, { ...init, headers });
+          expect(again.status).toBe(status);
+          expect(again.headers.get(NO_SHARED_LOG_HEADER)).toBe('1');
+        }
+        expect(row()).toMatchObject({
+          version: 1,
+          body: { finances: { balance: paid } },
+        });
+      });
+
+      it('leaves a room open whose first save joined, also after a stale one', async () => {
+        const { page: first } = await openFirst(false);
+        await (
+          await buyThenFailDay(first)
+        )();
+        const page = first.reload();
+        const wire = await page.connect();
+        const player = await connect(guest, 'guest');
+        answer = (_method, send) => send();
+        expect((await page.saves().saveCampaign()).status).toBe('saved');
+        await settled();
+        expect(readCampaignMigrationMarker(id)).toMatchObject({
+          marker: { state: 'journal' },
+        });
+        // The same first save under another id: an ordinary stale save.
+        const [url, init] = jest
+          .mocked(fetch)
+          .mock.calls.find(
+            ([, options]) =>
+              options?.method === 'PUT' &&
+              String(options.body).includes(String(START - PRICE)),
+          )!;
+        const headers = new Headers(init!.headers);
+        headers.set(CAMPAIGN_WRITE_ID_HEADER, crypto.randomUUID());
+        const stale = await route(url, { ...init, headers });
+        expect(stale.status).toBe(409);
+        expect(await stale.json()).toMatchObject({
+          kind: 'conflict',
+          current: { body: { finances: { balance: START - PRICE } } },
+        });
+        expect(stale.headers.get(NO_SHARED_LOG_HEADER)).toBeNull();
+        await guestSpends(wire, player)();
+        // The order also rewrote the row, which the page then reads.
+        await waitFor(() => {
+          expect(page.balance()).toBe(START - PRICE - SPENT);
+          expect(page.saves().baseVersion).toBe(row().version);
+          expect(page.saves().saveState).not.toBe('saving');
+        });
+        await expectPaid(page, SPENT, 1);
+        expect([wire.closes, player.closes]).toEqual([[], []]);
       });
     });
   });

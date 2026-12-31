@@ -169,8 +169,11 @@ export interface ICampaignHostRegistryEntry {
    * session is let go IDLE_SESSION_MS after the last one left.
    */
   readonly connect: () => () => void;
-  /** Hear that the host ended this session, before its host closes. */
-  readonly subscribeEnded: (listener: () => void) => () => void;
+  /**
+   * Hear that the host ended this session, before its host closes, or with a
+   * `refusal` that the campaign takes no co-op for now; see `stopUnsettled`.
+   */
+  readonly subscribeEnded: (listener: (refusal?: string) => void) => () => void;
   readonly close: () => void;
 }
 
@@ -189,7 +192,7 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
   private currentActiveBranch: string | null;
   private readonly hostChoices = new Map<string, MissionHostChoices>();
   private readonly reconciledBattleIds = new Set<string>();
-  private readonly endedListeners = new Set<() => void>();
+  private readonly endedListeners = new Set<(refusal?: string) => void>();
   private connections = 0;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly onIdle: () => void;
@@ -322,15 +325,15 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     };
   };
 
-  subscribeEnded = (listener: () => void): (() => void) => {
+  subscribeEnded = (listener: (refusal?: string) => void): (() => void) => {
     this.endedListeners.add(listener);
     return () => {
       this.endedListeners.delete(listener);
     };
   };
 
-  announceEnded = (): void => {
-    Array.from(this.endedListeners).forEach((listener) => listener());
+  announceEnded = (refusal?: string): void => {
+    Array.from(this.endedListeners).forEach((listener) => listener(refusal));
   };
 
   isUnattended = (): boolean => this.connections === 0;
@@ -896,6 +899,18 @@ export class CampaignHostRegistry {
     this.entries.get(matchId)?.announceEnded();
     this.dispose(matchId);
     return 'ended';
+  };
+
+  /**
+   * Close the open host of a campaign whose save now stands beside a log it
+   * could not join, and tell everybody connected why. The session is not
+   * ended: opening it again is refused for the same reason, as after a
+   * restart. Under the host's lock, so that no order comes between the save
+   * and this.
+   */
+  stopUnsettled = (matchId: string, refusal: string): void => {
+    this.entries.get(matchId)?.announceEnded(refusal);
+    this.dispose(matchId);
   };
 
   /**

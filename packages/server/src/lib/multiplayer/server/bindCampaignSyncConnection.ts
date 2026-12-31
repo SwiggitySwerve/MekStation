@@ -297,8 +297,15 @@ export async function bindCampaignSyncConnection({
   cleanupFns.add(() => lifecycle.detach(socket));
   cleanupFns.add(entry.connect());
   cleanupFns.add(
-    entry.subscribeEnded(() =>
-      closeWithTypedError({ socket, matchId, cleanup, ...SESSION_ENDED }),
+    entry.subscribeEnded((refusal) =>
+      closeWithTypedError({
+        socket,
+        matchId,
+        cleanup,
+        ...(refusal
+          ? { code: 'MATCH_QUARANTINED', reason: refusal }
+          : SESSION_ENDED),
+      }),
     ),
   );
 

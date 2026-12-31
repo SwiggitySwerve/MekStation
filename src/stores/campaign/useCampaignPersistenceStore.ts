@@ -26,6 +26,7 @@ import { withBattlesOnlyHere } from '@/lib/campaign/battle/battlesOnlyHere';
 import {
   heldCampaignHostFoldRevision,
   heldCampaignHostFunds,
+  keepCampaignHostApart,
   heldCampaignHostState,
   noteCampaignHostRow,
 } from '@/lib/campaign/coop/campaignHostFoldStore';
@@ -65,6 +66,7 @@ import { withReadableLogs } from '@/lib/campaign/persistence/waitingLogs';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
 import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
+import { NO_SHARED_LOG_HEADER } from '@/types/campaign/CampaignBackup';
 import { CAMPAIGN_DAMAGED_HEADER } from '@/types/campaign/CampaignRepair';
 import { Money } from '@/types/campaign/Money';
 import { sha256Sync, toCanonicalJson } from '@/utils/events/hashUtils';
@@ -612,6 +614,24 @@ function writeCachedCampaignKey(
   store?.getState().setCachedCampaignKey?.(campaignCacheKeyOf(record));
 }
 
+/** A row beside a log it could not join takes nothing more from its room. */
+function noteCampaignLog(
+  { campaignId }: SerializedCampaign,
+  response: Pick<Response, 'headers'>,
+): void {
+  if (response.headers?.get?.(NO_SHARED_LOG_HEADER))
+    keepCampaignHostApart(campaignId);
+}
+
+/** What the answer a record came with says about the campaign on the server. */
+function noteCampaignAnswer(
+  record: SerializedCampaign,
+  response: Pick<Response, 'headers'>,
+): void {
+  noteCampaignLog(record, response);
+  noteCampaignChangesSupport(record, response);
+}
+
 /** The unsaved-edit marker the persisted copy carries, or `null`. */
 function readPendingWrite(): IPendingWrite | null {
   const store = getCampaignStoreForRoster();
@@ -1136,14 +1156,14 @@ async function putLiveCampaign(
         readCampaignSaveAnswer(sent, response, writeId),
     },
   );
-  return result.kind === 'answer'
-    ? result.answer
-    : {
-        status: 'saved',
-        record: result.record,
-        superseded: result.record.version > result.writeVersion,
-        response: result.response,
-      };
+  if (result.kind === 'answer') return result.answer;
+  noteCampaignLog(result.record, result.response);
+  return {
+    status: 'saved',
+    record: result.record,
+    superseded: result.record.version > result.writeVersion,
+    response: result.response,
+  };
 }
 
 /** Read the whole answer before the race settles. A late answer has no effects. */
@@ -1152,6 +1172,8 @@ async function readCampaignSaveAnswer(
   response: Response,
   writeId: string | undefined,
 ): Promise<SaveAttemptResult> {
+  // Also on a conflict: the row can be an earlier save whose answer was lost.
+  noteCampaignLog(sent.envelope, response);
   if (response.status === 409) {
     const body: unknown = await response.json();
     const blocked = readBlockedSave(body);
@@ -2292,7 +2314,7 @@ async function runLoad(
       if (!current()) return false;
       writeCachedCampaignKey(migrated);
       if (!current()) return false;
-      noteCampaignChangesSupport(migrated, response);
+      noteCampaignAnswer(migrated, response);
       dispatchSaveEvent(set, {
         type: 'pending-write-adopted',
         campaignId: id,
@@ -2413,7 +2435,7 @@ async function runLoad(
     // A commit refresh that read the row this client already holds (a
     // snapshot-authority row, which a co-op command does not move)
     // adopted nothing, so a fold the row lacks is still unsaved (2.3.61).
-    noteCampaignChangesSupport(migrated, response);
+    noteCampaignAnswer(migrated, response);
     rowsOfLoaded.set(loadedCampaign, serverCampaign);
     dispatchSaveEvent(set, {
       type: 'record-loaded',

@@ -73,6 +73,8 @@ export interface ICampaignHostFoldCell {
   installed?: ICampaignAuthoritativeState;
   /** The campaign shows events that no save of the host has carried yet. */
   unsaved?: boolean;
+  /** The saved row stands beside the log, so neither goes on the other. */
+  isApart?: true;
   /** The last baseline said whether each event also rewrites the saved row. */
   rowFollowsLog?: boolean;
   /** What `current` holds beyond the host's campaign, not installed there yet. */
@@ -208,6 +210,15 @@ export function noteCampaignHostRow(
       cell: { current, behind: false, builtOn },
     });
   }
+}
+
+/**
+ * The server stored the campaign beside the log of its room, which it closed.
+ * What this page heard of that log, or still hears, stays off the campaign.
+ */
+export function keepCampaignHostApart(campaignId: string): void {
+  const cell = held.get(campaignId)?.cell;
+  if (cell) cell.isApart = true;
 }
 
 /**

@@ -142,7 +142,8 @@ function startHostCampaignMirror(
       )
     );
   };
-  const mustWait = (): boolean => !openCampaign() || wouldUndoUnsaved();
+  const mustWait = (): boolean =>
+    !openCampaign() || cell.isApart === true || wouldUndoUnsaved();
   // `serverState`: a baseline or checkpoint, or the remount re-projection,
   // installs without marking dirty. A committed event's fold stays an
   // edit: a snapshot-authority row does not move on a co-op command, so

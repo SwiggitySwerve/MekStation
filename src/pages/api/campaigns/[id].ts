@@ -79,7 +79,10 @@ import {
   saveOrdinaryCampaign,
   wasCreatedByWrite,
 } from '@/lib/campaign/authority/newCampaignRules';
-import { lacksSharedLog } from '@/lib/campaign/authority/sharedLogForOldCampaign';
+import {
+  lacksSharedLog,
+  unsettledLogRefusal,
+} from '@/lib/campaign/authority/sharedLogForOldCampaign';
 import { shareCountedBattles } from '@/lib/campaign/battle/countedBattles';
 import { endedRoomRefusal } from '@/lib/campaign/coop/coopParticipants';
 import { claimCampaignSave } from '@/lib/campaign/delivery/campaignSavesInFlight';
@@ -573,6 +576,12 @@ async function answer(
         return;
       }
       const db = getSQLiteService().getDatabase();
+      // The page may not put what a room shared on a row that stands beside
+      // the log, however it learns that the row was stored.
+      const tellLog = (record: SerializedCampaign): void => {
+        if (lacksSharedLog(db, record))
+          res.setHeader(NO_SHARED_LOG_HEADER, '1');
+      };
       // A retry is already an accepted change. Do not run a second order,
       // training or day check against the state that change produced.
       const answerFromStored = (
@@ -586,12 +595,14 @@ async function answer(
         }
         if (write && version !== undefined) {
           if (version === current.version) {
+            tellLog(current);
             offerCampaignDelivery(req, res, current, write);
             res.status(200).json(current);
             return true;
           }
           acknowledgeCampaignWrite(res, write.id, version);
         } else if (!conflict) return false;
+        tellLog(current);
         // A later edit is still a stale result, even with proof of this write.
         res.status(409).json({
           kind: 'conflict',
@@ -747,6 +758,8 @@ async function answer(
       const sessionChanged = new Error('live-session-changed');
       const campaignDeleted = new Error('campaign-deleted');
       const roomEnded = new Error('coop-session-ended');
+      // Whose campaign it is once the save is answered.
+      let host = live;
       try {
         // Journal-native: checkpoint; a create under journal authority:
         // genesis, unless it finds a log; both with the row in the writer's one transaction.
@@ -827,10 +840,17 @@ async function answer(
           // A live host plays on from the log it opened on. A save that cannot
           // join that log is stored beside it: refused, it would leave the
           // campaign without a saved copy, and the page unable to make one.
-          if (saved.kind !== 'unsettled-log' || !saved.keepSeparate)
+          // Neither may replace the other from then on, so co-op stops with it.
+          if (saved.kind !== 'unsettled-log' || !saved.keepSeparate || !live)
             return saved;
           if (ended?.()) throw roomEnded;
-          return saveWithTraining();
+          const refusal = unsettledLogRefusal(id);
+          const apart = saveWithTraining();
+          if (apart.kind === 'ok') {
+            getCampaignHostRegistry().stopUnsettled(live.matchId, refusal);
+            host = null;
+          }
+          return apart;
         };
         const save = () => {
           // A delayed save must not attach a room the page has since closed.
@@ -907,7 +927,8 @@ async function answer(
           await announceDayWithoutLog(live, base, body.envelope.body);
         if (live !== null && stored.kind === 'ok')
           announceForceDetails(live, stored.record.body, result.record.body);
-        if (stillCampaignWriter(id, live))
+        tellLog(result.record);
+        if (stillCampaignWriter(id, host))
           offerCampaignDelivery(req, res, result.record, write);
         res.status(200).json(result.record);
       } catch (error) {
