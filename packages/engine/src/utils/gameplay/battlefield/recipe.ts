@@ -16,8 +16,19 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 import { GENERATOR_VERSION } from './generate';
+import { canMake } from './ground';
 
 const share = z.number().min(0).max(1);
+
+/** The terrain a code may ask to be laid on the ground. */
+const COVER_TERRAIN = [
+  TerrainType.Rough,
+  TerrainType.Rubble,
+  TerrainType.Sand,
+  TerrainType.Mud,
+  TerrainType.Snow,
+  TerrainType.Swamp,
+] as const;
 
 const siteValues = {
   climate: z.enum(SITE_CLIMATES),
@@ -29,13 +40,15 @@ const siteValues = {
   moisture: share,
   plants: z.enum(['none', 'woods', 'jungle']),
   vegetation: share,
-  groundCover: z.array(
-    z.strictObject({
-      terrain: z.enum(TerrainType),
-      share,
-      level: z.literal([1, 2]).optional(),
-    }),
-  ),
+  groundCover: z
+    .array(
+      z.strictObject({
+        terrain: z.enum(COVER_TERRAIN),
+        share,
+        level: z.literal([1, 2]).optional(),
+      }),
+    )
+    .max(20),
   settlement: z.enum(SETTLEMENTS),
   style: z.enum(BUILDING_STYLES),
   airless: z.boolean(),
@@ -58,6 +71,7 @@ export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> =
 
 const PREFIX = 'mekmap1-';
 const NOT_A_CODE = 'This is not a map code.';
+const NOT_YET = 'This map code asks for a landform that cannot be made yet.';
 const OTHER_VERSION =
   'This map code was made by another version of the map generator. It cannot be drawn here.';
 
@@ -100,5 +114,7 @@ export function readRecipe(
   if (typeof version === 'number' && version !== GENERATOR_VERSION)
     return { error: OTHER_VERSION };
   const parsed = battlefieldRecipeSchema.safeParse(value);
-  return parsed.success ? { recipe: parsed.data } : { error: NOT_A_CODE };
+  if (!parsed.success) return { error: NOT_A_CODE };
+  if (!canMake(parsed.data.site.landform)) return { error: NOT_YET };
+  return { recipe: parsed.data };
 }

@@ -16,7 +16,7 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { type IBattlefieldDraft, DRY, hexesOf } from './draft';
 import { uneven } from './evenness';
 import { battlefieldFigures, figureWarnings } from './figures';
-import { makeGround } from './ground';
+import { canMake, makeGround } from './ground';
 import { guaranteeFaults } from './guarantees';
 import { joinRows, openLanes } from './lanes';
 import { mixSeed } from './mixSeed';
@@ -106,6 +106,17 @@ export function generateBattlefield(
     radius,
     generatorVersion: GENERATOR_VERSION,
   };
+  if (!canMake(site.landform))
+    return {
+      ok: false,
+      recipe,
+      faults: [
+        {
+          guarantee: 'board_format',
+          text: `No ${site.landform} map can be made yet.`,
+        },
+      ],
+    };
   const triesOf = (of: ISiteProfile) =>
     pickTry((k) => {
       const attempt = tryOf(of, request, k);

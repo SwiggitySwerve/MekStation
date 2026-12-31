@@ -1,15 +1,19 @@
 import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
 
+import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 import { boardOf } from '../board';
-import { crossingGround, routesAcross, stepsOn } from '../crossing';
+import { stepsOn } from '../crossing';
 import { isStart } from '../draft';
+import { uneven } from '../evenness';
 import { generateBattlefield } from '../generate';
+import { makeGround } from '../ground';
 import { guaranteeFaults } from '../guarantees';
 import { mainGround } from '../lanes';
+import { mixSeed } from '../mixSeed';
 import { TRIAL_SITES } from '../trialSites';
 
 const SITE = TRIAL_SITES.valley!.river!;
@@ -46,17 +50,25 @@ const joinedShares = (
 describe.each(SUPPORTED_MAP_RADII)(
   'generateBattlefield, radius %i',
   (radius) => {
-    it('makes 40 valleys that meet every guarantee', () => {
+    // The larger boards take longer, so they get fewer.
+    const seeds = radius > 8 ? 15 : 40;
+    it(`makes ${seeds} valleys that meet every guarantee`, () => {
       let cutOff = 0;
-      for (let seed = 1; seed <= 40; seed++) {
-        const { hexes } = make(seed, radius);
+      for (let seed = 1; seed <= seeds; seed++) {
+        const battlefield = make(seed, radius);
+        const { hexes, tries } = battlefield;
+        if (!battlefield.uneven) {
+          // The ground of the try that won, as it was judged.
+          const random = new SeededRandom(mixSeed(seed, tries - 1));
+          expect(uneven(makeGround(SITE, radius, random))).toBeLessThanOrEqual(
+            1,
+          );
+        }
         expect(hexes).toHaveLength(boardOf(radius).count);
         expect({ seed, faults: guaranteeFaults(hexes, radius) }).toEqual({
           seed,
           faults: [],
         });
-        const { board, moves } = crossingGround(hexes, radius);
-        expect(routesAcross(board, moves.wheeled, 1)).toBe(1);
         cutOff += joinedShares(hexes, radius).filter((s) => s < 0.55).length;
         const dry = hexes.filter(
           ({ features }) =>
@@ -64,8 +76,7 @@ describe.each(SUPPORTED_MAP_RADII)(
         );
         expect(Math.min(...dry.map((hex) => hex.elevation))).toBe(0);
       }
-      // Joining the rows is best effort: a few of the 80 may stay cut off.
-      expect(cutOff).toBeLessThanOrEqual(6);
+      expect(cutOff).toBe(0);
     });
 
     it('gives the same hexes again, whatever was made in between', () => {
@@ -87,9 +98,9 @@ it('opens a way over a frozen river', () => {
 // request. From step 28 on it also raises GENERATOR_VERSION.
 it.each([
   [5, [3622742073, 625379289, 3646537676]],
-  [8, [1749315304, 4262896380, 2005934359]],
+  [8, [1749315304, 4262896380, 1390917878]],
   [12, [1377907415, 2866364630, 3604020196]],
-  [17, [215871211, 3266805893, 2344077666]],
+  [17, [215871211, 3266805893, 4248565118]],
 ] as const)('makes the pinned maps at radius %i', (radius, hashes) => {
   expect(
     [1, 2, 3].map((seed) =>

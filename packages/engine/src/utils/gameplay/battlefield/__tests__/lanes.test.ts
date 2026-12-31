@@ -1,7 +1,7 @@
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
-import { crossingGround, routesAcross } from '../crossing';
+import { crossingGround, routesAcross, stepsOn } from '../crossing';
 import {
   type IBattlefieldDraft,
   DRY,
@@ -11,7 +11,7 @@ import {
   range,
 } from '../draft';
 import { uneven } from '../evenness';
-import { joinRows, openLanes } from '../lanes';
+import { joinRows, openingPrice, openLanes } from '../lanes';
 import { TRIAL_SITES } from '../trialSites';
 
 /** Flat ground on which cliffs may stand, so that only a lane takes them down. */
@@ -122,6 +122,34 @@ describe('openLanes', () => {
   });
 });
 
+describe('the ends of a lane', () => {
+  it.each([
+    ['north', -5],
+    ['south', 5],
+  ])('are never on a %s start row under water or on a crest', (_, row) => {
+    const deep = flat(8);
+    onRow(deep, row, (i) => (deep.depth[i] = 2));
+    openLanes(deep);
+    expect(deep.lanes).toEqual([]);
+
+    const high = flat(8);
+    const crest = new Set<number>();
+    onRow(high, row, (i) => crest.add(i));
+    high.ridge = { crest, passes: new Set(), foot: [] };
+    openLanes(high);
+    expect(high.lanes).toEqual([]);
+  });
+
+  it('pay 4 more for a step onto the edge of the board', () => {
+    const draft = flat(5);
+    const steps = stepsOn(hexesOf(draft), 5, 'wheeled');
+    const price = openingPrice(draft, steps);
+    const from = draft.board.at(2, -4);
+    const inner = price(from, draft.board.at(2, -3));
+    expect(price(from, draft.board.at(2, -5))).toBe(inner + 4);
+  });
+});
+
 describe('joinRows', () => {
   it('joins a shut-in start row to the ground across the field', () => {
     const draft = flat(8);
@@ -149,15 +177,20 @@ describe('uneven', () => {
     expect(uneven(flat(8))).toBe(0);
   });
 
-  it.each([
-    ['height', 1.2, (d: IBattlefieldDraft, i: number) => (d.level[i] = 3)],
-    ['trees', 0.16, (d: IBattlefieldDraft, i: number) => (d.woods[i] = 1)],
-    ['water', 0.16, (d: IBattlefieldDraft, i: number) => (d.depth[i] = 1)],
-  ])('is over 1 when one side has all the %s', (_, __, give) => {
-    const draft = flat(8);
-    for (let i = 0; i < draft.board.count; i++)
-      if (draft.board.r[i]! > 0) give(draft, i);
-    expect(uneven(draft)).toBeGreaterThan(1);
+  describe.each([
+    ['south', 1],
+    ['north', -1],
+  ])('with everything on the %s side', (_, side) => {
+    it.each([
+      ['height', (d: IBattlefieldDraft, i: number) => (d.level[i] = 3)],
+      ['trees', (d: IBattlefieldDraft, i: number) => (d.woods[i] = 1)],
+      ['water', (d: IBattlefieldDraft, i: number) => (d.depth[i] = 1)],
+    ])('is over 1 by %s', (_, give) => {
+      const draft = flat(8);
+      for (let i = 0; i < draft.board.count; i++)
+        if (draft.board.r[i]! * side > 0) give(draft, i);
+      expect(uneven(draft)).toBeGreaterThan(1);
+    });
   });
 
   it('counts a difference of 0.6 levels as half', () => {

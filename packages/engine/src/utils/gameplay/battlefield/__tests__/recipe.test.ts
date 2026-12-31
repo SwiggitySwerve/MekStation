@@ -16,6 +16,14 @@ const RECIPE: IBattlefieldRecipe = {
 const textOf = (value: unknown) =>
   `mekmap1-${Buffer.from(JSON.stringify(value)).toString('base64url')}`;
 
+const withCover = (count: number, terrain: string) => ({
+  ...RECIPE,
+  site: {
+    ...RECIPE.site,
+    groundCover: Array.from({ length: count }, () => ({ terrain, share: 0 })),
+  },
+});
+
 const BROKEN = { error: 'This is not a map code.' };
 const OTHER = {
   error:
@@ -44,6 +52,10 @@ it.each([
   ['a missing site field', textOf({ ...RECIPE, site: {} })],
   ['a radius not offered', textOf({ ...RECIPE, radius: 9 })],
   ['a seed too large', textOf({ ...RECIPE, seed: 4294967296 })],
+  ['too much ground cover', textOf(withCover(21, 'rough'))],
+  ['water as ground cover', textOf(withCover(1, 'water'))],
+  ['a building as ground cover', textOf(withCover(1, 'building'))],
+  ['a bridge as ground cover', textOf(withCover(1, 'bridge'))],
 ])('refuses %s', (_, text) => {
   expect(readRecipe(text)).toEqual(BROKEN);
 });
@@ -54,3 +66,17 @@ it('says when another version of the generator made the code', () => {
     OTHER,
   );
 });
+
+it('reads 20 entries of ground cover', () => {
+  expect(readRecipe(textOf(withCover(20, 'rough')))).toHaveProperty('recipe');
+});
+
+it.each(['coast', 'mountains'])(
+  'says that %s cannot be made yet',
+  (landform) => {
+    const site = { ...RECIPE.site, landform };
+    expect(readRecipe(textOf({ ...RECIPE, site }))).toEqual({
+      error: 'This map code asks for a landform that cannot be made yet.',
+    });
+  },
+);
