@@ -4,7 +4,17 @@ import { battleOverlayScope } from '../HexMapDisplay/useMapInteraction.fitInsets
 import { rectsOverlap } from '../tabletop/labelReserve';
 import { rectInside } from '../tabletop/labelSlots';
 import { useBattleSurface } from './BattleSurface';
-import { observeMapDock, visibleMapRects } from './observeMapDock';
+import {
+  MAP_TOKENS,
+  MAP_TOKENS_AND_NAMES,
+  observeMapDock,
+  visibleMapRects,
+} from './observeMapDock';
+
+interface IMenuOffset {
+  readonly dx: number;
+  readonly dy: number;
+}
 
 /** Keep the question under the round bar if either side is clear. On a
  * narrow phone the next opening can be below the unit instead. */
@@ -14,7 +24,8 @@ export function withdrawalMenuOffset(
   keep: readonly DOMRect[],
   prices: readonly DOMRect[],
   figures: readonly DOMRect[] = [],
-): { dx: number; dy: number } | undefined {
+  preferred?: IMenuOffset,
+): IMenuOffset | undefined {
   const anchor = { dx: 0, dy: 0 };
   const sides = [...keep, ...prices, ...figures].flatMap((r) => [
     { dx: Math.floor(r.left - area.right - 4), dy: 0 },
@@ -26,6 +37,7 @@ export function withdrawalMenuOffset(
     dy: Math.ceil(r.bottom - area.top + 24),
   }));
   const offsets = [
+    ...(preferred ? [preferred] : []),
     anchor,
     ...sides.sort((a, b) => Math.abs(a.dx) - Math.abs(b.dx)),
     ...below.sort((a, b) => a.dy - b.dy),
@@ -54,18 +66,20 @@ export function withdrawalMenuOffset(
       keep.some((r) => rectsOverlap(moved, r))
     )
       continue;
-    nearest ??= offset;
     const covered = prices.filter((r) => rectsOverlap(moved, r, -1));
-    if (!covered.length) {
-      if (!figures.some((r) => rectsOverlap(moved, r))) return offset;
-      overFigure ??= offset;
-    } else if (covered.every((r) => rectInside(r, moved, -1))) whole ??= offset;
+    if (!covered.length && !figures.some((r) => rectsOverlap(moved, r)))
+      return offset;
+    // A blocked opener must not outrank any of the question's own options.
+    if (offset === preferred) continue;
+    nearest ??= offset;
+    if (!covered.length) overFigure ??= offset;
+    else if (covered.every((r) => rectInside(r, moved, -1))) whole ??= offset;
   }
   return overFigure ?? whole ?? nearest;
 }
 
-/** Dock the visible panel at its own size. A gap beside a column of
- * costs can fit the compass even when the full menu must go elsewhere. */
+/** Keep the opener's offset while the compass fits there. Otherwise,
+ * a narrower gap between movement costs can fit the question alone. */
 export function useWithdrawalMenuDock(
   wrapper: RefObject<HTMLDivElement | null>,
   unitId: string | null,
@@ -91,6 +105,7 @@ export function useWithdrawalMenuDock(
         '[data-testid="battle-view-3d"] svg[data-unit-id]',
       ),
     ].filter((tag) => units.includes(tag.dataset.unitId!));
+    let menuOffset: IMenuOffset | undefined;
     const stop = observeMapDock(board, menu, units, names, (keep, figures) => {
       const box = menu.getBoundingClientRect();
       const style = getComputedStyle(menu);
@@ -112,20 +127,27 @@ export function useWithdrawalMenuDock(
       const prices = visibleMapRects(
         board.querySelectorAll('[data-movement-badge-mp-cost] > rect'),
       );
-      // The shorter question can clear a token while still cutting its
-      // name. Prefer a sideways gap that also leaves the name visible.
+      // Tabletop names move around the full menu. Only the smaller
+      // question needs to dodge the names already placed beside it.
+      const asking = !!menu.querySelector('[data-withdraw-options]');
       const pieces = visibleMapRects(
-        board.querySelectorAll(
-          '[data-token-map-position], [data-testid="tabletop-label"]',
-        ),
+        board.querySelectorAll(asking ? MAP_TOKENS_AND_NAMES : MAP_TOKENS),
       );
+      // Reserve all three tool rows for the menu, even when its actions
+      // wrap into two. The compass alone can use a narrower, shorter gap.
+      const height = asking
+        ? box.height
+        : Math.max(box.height, px('--three-tool-rows'));
       const offset = withdrawalMenuOffset(
-        new DOMRect(x, y, box.width, box.height),
+        new DOMRect(x, y, box.width, height),
         bounds,
         keep,
         prices,
         [...pieces, ...figures],
+        asking ? menuOffset : undefined,
       );
+      // Keep a second tap at the opener over the same part of the board.
+      if (!asking) menuOffset = offset;
       const left = offset?.dx ? offset.dx + 'px' : '';
       const top = offset?.dy ? offset.dy + 'px' : '';
       if (menu.style.left !== left) menu.style.left = left;

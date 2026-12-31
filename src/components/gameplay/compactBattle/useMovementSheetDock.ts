@@ -5,7 +5,11 @@ import {
   sameFitInsets,
 } from '../HexMapDisplay/useMapInteraction.fitInsets';
 import { rectsOverlap } from '../tabletop/labelReserve';
-import { observeMapDock, visibleMapRects } from './observeMapDock';
+import {
+  MAP_TOKENS_AND_NAMES,
+  observeMapDock,
+  visibleMapRects,
+} from './observeMapDock';
 
 const gap = 4;
 const minimum = 2 * 44; // Header and one touch row.
@@ -89,11 +93,7 @@ export function useMovementSheetDock(
       // Only measure the pieces drawn on this board, never movement prices.
       const map =
         board.querySelector('[data-testid="battle-view-3d"]') ?? board;
-      const units = visibleMapRects(
-        map.querySelectorAll(
-          '[data-token-map-position], [data-testid="tabletop-label"]',
-        ),
-      );
+      const units = visibleMapRects(map.querySelectorAll(MAP_TOKENS_AND_NAMES));
       units.push(...figures);
       // Marching dashes redraw a stationary route. Resetting the sheet's
       // height on those frames can also reset a player's scroll position.

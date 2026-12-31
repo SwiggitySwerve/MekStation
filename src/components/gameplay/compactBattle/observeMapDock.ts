@@ -1,5 +1,8 @@
 import { orbitMapBounds } from '../overlays/orbitMapBounds';
 
+export const MAP_TOKENS = '[data-token-map-position]';
+export const MAP_TOKENS_AND_NAMES = `${MAP_TOKENS}, [data-testid="tabletop-label"]`;
+
 /** A hidden SVG group still has a layout box. */
 export function visibleMapRects(nodes: Iterable<Element | null>): DOMRect[] {
   const rects: DOMRect[] = [];
@@ -27,7 +30,7 @@ export function observeMapDock(
   sections: readonly (Element | null)[] = [],
 ): () => void {
   const pieces = [
-    ...board.querySelectorAll<SVGGraphicsElement>('[data-token-map-position]'),
+    ...board.querySelectorAll<SVGGraphicsElement>(MAP_TOKENS),
   ].filter(({ dataset }) =>
     units.some((id) => id && dataset.testid === 'unit-token-' + id),
   );

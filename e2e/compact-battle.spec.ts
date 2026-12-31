@@ -4730,12 +4730,14 @@ async function expectWithdrawalPad(page: Page) {
           x: x + width / 2 - pad.left,
           y: y + height / 2 - pad.top,
           side: [face.width, face.height],
+          corner: face.borderRadius,
           angle: Math.round((Math.atan2(matrix.b, matrix.a) * 180) / Math.PI),
           upright,
         };
       });
       expect(box, name).toMatchObject({
         side: ['28px', '28px'],
+        corner: '4px',
         angle: 45,
         upright: true,
       });
@@ -4754,7 +4756,7 @@ async function expectWithdrawalPad(page: Page) {
   const misses = await picker.evaluate((pad) => {
     const box = pad.getBoundingClientRect();
     const misses = [];
-    for (const radius of [2, 18, 32, 46]) {
+    for (const radius of [2, 18, 32, 47]) {
       for (const offset of [1 - radius, 0, radius - 1]) {
         for (const [arm, dx, dy] of [
           ['up', offset, -radius],
@@ -4762,12 +4764,11 @@ async function expectWithdrawalPad(page: Page) {
           ['left', -radius, offset],
           ['right', radius, offset],
         ] as const) {
-          const hits = document
-            .elementsFromPoint(box.left + 44 + dx, box.top + 44 + dy)
-            .filter((el) => el.matches('[role="radio"]'))
-            .map((el) => el.getAttribute('data-arm'));
-          if (hits.length !== 1 || hits[0] !== arm)
-            misses.push({ arm, dx, dy, hits });
+          const hit = document
+            .elementFromPoint(box.left + 44 + dx, box.top + 44 + dy)
+            ?.closest('[role="radio"]')
+            ?.getAttribute('data-arm');
+          if (hit !== arm) misses.push({ arm, dx, dy, hit });
         }
       }
     }
@@ -4867,7 +4868,7 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
     await expect(pad.getByRole('radio', { checked: true })).toHaveCount(0);
     expect(await panel(page).boundingBox()).toMatchObject({
       width: 180,
-      height: 94,
+      height: 96,
     });
     expect(await pad.boundingBox()).toMatchObject({ width: 88, height: 88 });
     await expect(page.getByTestId('withdraw-disclosure')).toHaveAccessibleName(
@@ -4878,7 +4879,7 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
     );
     await expect(
       page.getByText('Pick an exit edge', { exact: true }),
-    ).toHaveCSS('font-size', '13px');
+    ).toHaveCSS('font-size', '12px');
     await expect(page.getByTestId('withdraw-irreversible-note')).toHaveCSS(
       'font-size',
       '12px',
@@ -4923,8 +4924,8 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
     expect(answer!.x - cancelBox!.x - cancelBox!.width).toBe(8);
     const hitAreas = await panel(page).evaluate((menu) => {
       const box = menu.getBoundingClientRect();
-      return [26, 47, 68].map((y) =>
-        [98, 137, 139, 178].map((x) =>
+      return [27, 48, 69].map((y) =>
+        [97, 139, 141, 179].map((x) =>
           document
             .elementFromPoint(box.left + x, box.top + y)
             ?.closest('button')
@@ -4984,7 +4985,7 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
       );
       for (const letter of letters) {
         expect(letter.rim).toBe(letter.name === name);
-        expect(letter.size).toBe(letter.name === name ? '17px' : '14px');
+        expect(letter.size).toBe(letter.name === name ? '16px' : '14px');
         expect(letter.weight).toBe(letter.name === name ? '600' : '400');
       }
       const prompt = page.getByText(`Withdraw ${edge}?`, { exact: true });
@@ -4996,6 +4997,12 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
         prompt,
         page.getByTestId('withdraw-irreversible-note'),
       ]) {
+        const lineBox = (await line.boundingBox())!;
+        const compass = (await pad.boundingBox())!;
+        // A rotated 28px square reaches 14 sqrt(2) from its centre.
+        expect(lineBox.x - (compass.x + compass.width / 2)).toBeGreaterThan(
+          14 * Math.SQRT2,
+        );
         const fits = await line.evaluate((text) => {
           const range = document.createRange();
           range.selectNodeContents(text);

@@ -84,6 +84,7 @@
 }
 /* Open at the parent tool, in one pane with a single scroll area. */
 [data-battle-window].flyout[data-battle-panel] {
+  --three-tool-rows: 140px;
   pointer-events: auto;
   grid-area: rail-start / between-start / foot / between-end;
   place-self: start end;
@@ -283,13 +284,13 @@
 /* The two lines extend into the compass's empty right corners. */
 .withdrawDecision[data-battle-row] {
   display: grid;
-  grid-template-columns: 88px 35px 32px;
+  grid-template-columns: 88px 36px 32px;
   grid-template-rows: 28px 32px 28px;
   gap: 0 8px;
-  padding: 3px 6px 3px 3px;
+  padding: 4px;
   justify-items: end;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 16px;
 }
 .withdrawDecision button[data-battle-action] {
@@ -306,17 +307,10 @@
 .withdrawDecision > button[data-battle-action]::before {
   content: '';
   position: absolute;
-  inset: -6px -4px -6px -6px;
+  inset: -6px -4px;
 }
-.withdrawDecision > button:last-child::before {
-  inset-inline: -4px -6px;
-}
-.withdrawDecision > button:disabled::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: #ffffff1c;
+.withdrawDecision > button:first-of-type::before {
+  left: -8px;
 }
 /* AppIcon sets its standard 20px size inline. */
 .withdrawDecision > button > svg {
@@ -331,11 +325,9 @@
   place-content: center;
   width: 88px;
   height: 88px;
-  --diamond-rim: var(--selected-rim);
 }
 .withdrawCompass button[data-arm] {
   position: static;
-  --selected-rim: none;
   font-size: 14px;
   font-weight: 400;
   pointer-events: none;
@@ -356,12 +348,12 @@
   grid-area: 3 / 2;
   --sector: 0 100%, 100% 100%, 50% 50%;
 }
-/* All four hit regions share the same origin, including the 3px inset.
+/* All four hit regions share the same origin, including the 4px inset.
    Rotate only the rim so the letter stays upright. */
 .withdrawCompass button[data-arm]::before {
   content: '';
   position: absolute;
-  inset: -3px;
+  inset: -4px;
   clip-path: polygon(var(--sector));
   pointer-events: auto;
 }
@@ -371,7 +363,7 @@
   width: 28px;
   height: 28px;
   border: 1px solid color-mix(in srgb, var(--tactical-text) 24%, transparent);
-  border-radius: 5px;
+  border-radius: 4px;
   transform: rotate(45deg);
 }
 .withdrawCompass button[data-arm]:focus-visible {
@@ -381,13 +373,15 @@
   outline: 2px solid var(--tactical-text-strong);
   outline-offset: 1px;
 }
-.withdrawCompass button[aria-checked='true'] {
-  font-size: 17px;
+/* Put the shared selection rim on the diamond alone. */
+.withdrawDecision .withdrawCompass button[data-arm][aria-checked='true'] {
+  box-shadow: none;
+  font-size: 16px;
   font-weight: 600;
 }
 .withdrawCompass button[aria-checked='true']::after {
   border: 0;
-  box-shadow: var(--diamond-rim);
+  box-shadow: var(--selected-rim);
 }
 @media (prefers-reduced-motion: no-preference) {
   .flyout .tools button,
@@ -467,7 +461,7 @@
 }
 @container battle (width < 640px) or (height < 400px) {
   [data-phone-battle] [data-battle-window].flyout[data-phone-menu] {
-    max-height: min(140px, 100cqh - 112px);
+    max-height: min(var(--three-tool-rows), 100cqh - 112px);
   }
 }
 /* The selected target stays in view when replacing its weapon stack
@@ -639,7 +633,7 @@
 
 [data-battle-window].flyout[data-battle-panel='menu'] {
   --withdraw-width: 180px;
-  --withdraw-height: 94px;
+  --withdraw-height: 96px;
 }
 [data-battle-root]
   [data-battle-window].flyout[data-battle-panel='menu']:has(
