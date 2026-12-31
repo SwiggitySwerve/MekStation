@@ -64,11 +64,24 @@ describe.each(ACTIONS)('storing the %s of a battle', (what, write, failed) => {
     expect(error).not.toBeInstanceOf(EncounterSessionRefused);
   });
 
-  it('says that the record is too large, which no retry changes', async () => {
-    const error = await store('Body exceeded 16mb limit', 413);
-    expect(error?.message).toBe(`${failed}, because its record is too large.`);
-    expect(error).not.toBeInstanceOf(NoAnswerError);
-    expect(error).not.toBeInstanceOf(EncounterSessionRefused);
+  it.each(['Body exceeded 16mb limit', '<html>Too Large</html>', ''])(
+    'says that the record is too large when 413 answers %j',
+    async (body) => {
+      const error = await store(body, 413);
+      expect(error?.message).toBe(
+        `${failed}, because its record is too large.`,
+      );
+      expect(error).not.toBeInstanceOf(NoAnswerError);
+      // The start was never stored. A result belongs to a battle that was.
+      expect(error instanceof EncounterSessionRefused).toBe(what === 'start');
+    },
+  );
+
+  it.each([408, 429])('keeps the battle when %i answers', async (status) => {
+    for (const body of ['Try later', '{"success":false,"error":"Try later"}'])
+      expect(await store(body, status)).not.toBeInstanceOf(
+        EncounterSessionRefused,
+      );
   });
 
   it("keeps the server's own words", async () => {

@@ -66,10 +66,10 @@ async function writeEncounterSession(
       said === undefined
         ? unexplained(method, response.status)
         : new Error(said);
-    // Only an answer that can be read is a refusal. After any other the battle
-    // may have been stored, so the caller may not give it up.
+    // A 413 can come from the body limit before the route sees a start.
+    // Keep the battle for retry after other unreadable answers.
     if (
-      result !== null &&
+      (result !== null || response.status === 413) &&
       method === 'POST' &&
       response.status >= 400 &&
       response.status < 500 &&
@@ -78,7 +78,8 @@ async function writeEncounterSession(
     )
       throw new EncounterSessionRefused(
         failure.message,
-        typeof result === 'object' &&
+        result !== null &&
+          typeof result === 'object' &&
           'errorCode' in result &&
           result.errorCode === EncounterErrorCode.NotFound,
       );
