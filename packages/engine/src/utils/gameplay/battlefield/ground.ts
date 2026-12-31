@@ -7,12 +7,16 @@ import type { ISiteProfile, Landform } from '@/types/battlefield/SiteProfile';
 
 import { cover } from './cover';
 import { type IBattlefieldDraft, newDraft } from './draft';
+import { hills } from './shapes/hills';
+import { plain } from './shapes/plain';
 import { valley } from './shapes/valley';
 import { settle } from './slopes';
-import { isRiver, rivers } from './water';
+import { isRiver, lake, rivers } from './water';
 
 /** The landforms that can be made. */
 const SHAPES: Partial<Record<Landform, (draft: IBattlefieldDraft) => void>> = {
+  plain,
+  hills,
   valley,
 };
 
@@ -39,6 +43,7 @@ export function makeGround(
   const lowest = Math.min(...draft.height);
   for (let i = 0; i < draft.board.count; i++)
     draft.height[i]! -= Math.min(0, lowest);
+  if (site.water === 'lake' || site.water === 'frozen_lake') lake(draft);
   if (isRiver(site)) rivers(draft);
   else draft.rivers.length = 0;
   settle(draft);

@@ -1,6 +1,6 @@
 /**
- * The rivers of a map: their course cut into the ground, a side stream and
- * fords, and the check that water obeys nature.
+ * The water of a map: the rivers, with their course cut into the ground, a side
+ * stream and fords, the lake, and the check that water obeys nature.
  */
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
@@ -16,14 +16,50 @@ import {
   type IBattlefieldDraft,
   DRY,
   between,
+  clamp,
   isStart,
+  parts,
   pick,
   range,
 } from './draft';
+import { ACROSS_THE_FIELD, SIDE_TO_SIDE } from './shapes/shapeTools';
 
 /** Whether the site has a river: flowing, frozen or a dry bed. */
 export const isRiver = ({ water }: ISiteProfile): boolean =>
   water === 'river' || water === 'frozen_river' || water === 'dry_bed';
+
+/**
+ * The course of a river the shape did not lay: from edge to edge through a hex
+ * near the middle, along low ground, keeping off the edge and the start rows.
+ */
+function findRiver(draft: IBattlefieldDraft): void {
+  const { board, random } = draft;
+  const wander = noiseField(board, random, 4);
+  const low = (_: number, to: number) =>
+    1 +
+    Math.max(0, draft.height[to]!) * 1.5 +
+    (1 + wander[to]!) * 1.5 +
+    (board.onEdge[to] ? 6 : 0) +
+    (isStart(board, to) ? 2 : 0);
+  const [du, dv] = pick(random, [...ACROSS_THE_FIELD, ...SIDE_TO_SIDE]);
+  const reach = board.radius * 1.2;
+  const end = (way: 1 | -1) =>
+    nearestTo(
+      board,
+      way * du * reach,
+      way * dv * reach,
+      (i) => board.onEdge[i]!,
+    );
+  const finish = end(-1);
+  const middle = nearestTo(
+    board,
+    between(random, -2, 2),
+    between(random, -2, 2),
+  );
+  const first = cheapestWay(board, [end(1)], (i) => i === middle, low)!;
+  const second = cheapestWay(board, [middle], (i) => i === finish, low)!;
+  draft.rivers.push(withoutLoops(board, [...first, ...second.slice(1)]));
+}
 
 /**
  * Lets the floor along `line` fall in one or two steps, raising the ground of
@@ -162,15 +198,15 @@ function sideStream(draft: IBattlefieldDraft, river: readonly number[]): void {
 }
 
 /**
- * Cuts the river whose course the draft already holds, maybe with a side
- * stream, and lays fords where there is water. Nothing without a course. The
- * floor of a course the shape laid falls along the river.
+ * Cuts the river whose course the shape laid, or one found along low ground,
+ * maybe with a side stream, and lays fords where there is water. The floor of a
+ * course the shape laid falls along the river.
  */
 export function rivers(draft: IBattlefieldDraft): void {
   const { board, random, site } = draft;
   const flatFloor = draft.rivers.length > 0;
-  const main = draft.rivers[0];
-  if (!main) return;
+  if (!flatFloor) findRiver(draft);
+  const main = draft.rivers[0]!;
   const broad =
     site.landform === 'mountains'
       ? -0.4
@@ -189,6 +225,45 @@ export function rivers(draft: IBattlefieldDraft): void {
     sideStream(draft, main);
   if (site.water !== 'dry_bed')
     for (const line of draft.rivers) addFords(draft, line);
+}
+
+/**
+ * A lake to one side of the middle. All of it has one level, a level under the
+ * lower quarter of the ground it covers and not below 0. It is 1 deep at the
+ * shore and deeper away from it, up to 3.
+ */
+export function lake(draft: IBattlefieldDraft): void {
+  const { board, random } = draft;
+  const R = board.radius;
+  const u = (random.next() < 0.5 ? 1 : -1) * between(random, 0.25, 0.55) * R;
+  const v = between(random, -0.12, 0.12) * R;
+  const size = Math.min(5.5, R * between(random, 0.28, 0.38));
+  const shore = noiseField(board, random, 4);
+  const inOval = (i: number) => {
+    const x = board.u[i]! - u;
+    const y = board.v[i]! - v;
+    return (x * x * 0.7 + y * y) / (size * size) + shore[i]! * 0.45 < 1;
+  };
+  // The noise may tear pieces off: only the largest is the lake.
+  const [body = []] = parts(board, inOval).toSorted(
+    (x, y) => y.length - x.length,
+  );
+  if (body.length === 0) return;
+  const heights = body.map((i) => draft.height[i]!).toSorted((x, y) => x - y);
+  const level = Math.max(
+    0,
+    Math.round(heights[Math.floor(heights.length / 4)]!) - 1,
+  );
+  const inside = new Set(body);
+  const { gap } = spreadFrom(
+    board,
+    range(board.count).filter((i) => !inside.has(i)),
+  );
+  for (const i of body) {
+    draft.height[i] = level;
+    draft.limit[i] = 1;
+    draft.depth[i] = clamp(gap[i]!, 1, 3);
+  }
 }
 
 /** Water that breaks a rule of nature. Empty when all is well. */
