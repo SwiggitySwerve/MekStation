@@ -280,6 +280,40 @@ describe('with a battle result that fits in the browser only once', () => {
   }
   const whole = { name: 'A changed', units: ['edit-1'], results: ['battle'] };
 
+  it('keeps an opened result until it can be saved before switching campaigns', async () => {
+    const other = await newCampaign('B');
+    localStorage.clear();
+    const id = await resultOnlyHere();
+    const page = openWindow();
+    await page.open(id);
+    expect(page.campaign.getState().pendingBattleOutcomes).toHaveLength(1);
+    const before = stored();
+
+    await page.open(other);
+    expect(page.persistence.getState().errorMessage).toMatch(
+      /A changed.*storage is full/,
+    );
+    expect(page.campaign.getState().campaign?.id).toBe(id);
+    expect(stored()).toEqual(before);
+    expect((await page.save()).status).toBe('saved');
+    await page.open(other);
+    expect(page.campaign.getState().campaign?.id).toBe(other);
+    page.close();
+    expect(await reopenResult(id)).toEqual(whole);
+  });
+
+  it('puts an opened result aside when both copies fit', async () => {
+    const other = await newCampaign('B');
+    localStorage.clear();
+    const id = await resultOnlyHere(100_000);
+    const page = openWindow();
+    await page.open(id);
+    await page.open(other);
+    expect(page.campaign.getState().campaign?.id).toBe(other);
+    page.close();
+    expect(await reopenResult(id)).toEqual(whole);
+  });
+
   it('protects a result written after the create page opened', async () => {
     let page!: ReturnType<typeof createPage>;
     const id = await resultOnlyHere(undefined, () => {

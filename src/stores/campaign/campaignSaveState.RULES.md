@@ -170,9 +170,9 @@ version, journal revision, or replay fence.
   pending-write events are the only ways that decision reaches this reducer.
   Starting another campaign before reading the stored one leaves that solo
   copy's marker intact so its edits and roster can be put aside together.
-  When they do not fit, no campaign is created, or opened over a copy this
-  page has not read. The stored copy stays, and the player is told to open
-  and save it first.
+  When they do not fit, creating or opening another campaign stops, even
+  after this page has opened the unsaved result. The stored copy stays and
+  the player can save it before switching.
 - **Reload after an earlier flush.** A document that cannot read the row can
   persist another edit while the marker still describes the first flush.
   The server's matching write proves the next base version. Only matching
