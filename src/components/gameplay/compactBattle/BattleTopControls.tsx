@@ -9,6 +9,7 @@ import type { IBattlePanelControls } from './useBattlePanels';
 import { ArrivalPickPrompt } from '../ArrivalOrders';
 import { isComputerBattle, viewerSideOf } from '../GameplayLayout.types';
 import { boardResult } from '../post-battle/battleResultBanner';
+import { SandboxResetsSign } from '../sandbox/SandboxResetsSign';
 import { PhaseAdvanceControl } from '../TacticalTurnRail/TacticalTurnRail.advance';
 import { pendingUnitIds } from '../TacticalTurnRail/TacticalTurnRail.status';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
@@ -62,6 +63,7 @@ function BattleMenuTrigger({ view, panel, show }: IBattlePanelControls) {
       aria-label="Battle tools"
       data-minimap-avoid
     >
+      <SandboxResetsSign panel={panel} show={show} />
       <button
         type="button"
         ref={menu}

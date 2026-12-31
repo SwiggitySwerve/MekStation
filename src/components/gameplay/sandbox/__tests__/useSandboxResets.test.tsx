@@ -238,8 +238,11 @@ it('does nothing in an ordinary battle', async () => {
 });
 
 it.each([
-  [{ destroyed: true }, 'Started again: Atlas AS7-D was destroyed.'],
-  [{ hasEjected: true }, 'Started again: Atlas AS7-D’s pilot ejected.'],
+  [{ destroyed: true }, 'Battle 1: your Atlas AS7-D was destroyed in round 1.'],
+  [
+    { hasEjected: true },
+    'Battle 1: your Atlas AS7-D’s pilot ejected in round 1.',
+  ],
 ])(
   'starts again at the next turn and names the unit lost (%o)',
   async (change, sentence) => {
@@ -276,7 +279,7 @@ it('drops the message at the next turn', async () => {
   await playTo(2);
   await act(async () => {});
   expect(hook.result.current.message).toBe(
-    'Started again: Locust LCT-1V was destroyed.',
+    'Battle 1: enemy Locust LCT-1V was destroyed in round 1.',
   );
   await playTo(2);
   expect(hook.result.current.message).toBeUndefined();
@@ -328,4 +331,36 @@ it('does not start again for a unit lost before Start Again was chosen', async (
   await playTo(3);
   await act(async () => {});
   expect(battle()).toBe(first);
+});
+
+/** Loses these units and plays into the next round, which starts again. */
+async function loseAndRestart(...ids: string[]) {
+  for (const id of ids) lose(id);
+  await playTo(session().currentState.turn + 1);
+  await act(async () => {});
+}
+
+it('counts the battles and names the round, until the player starts afresh', async () => {
+  const hook = await start(RESTART);
+  await loseAndRestart(THEIRS);
+  await playTo(3);
+  await loseAndRestart(THEIRS);
+  expect(hook.result.current.message).toBe(
+    'Battle 2: enemy Locust LCT-1V was destroyed in round 3.',
+  );
+  // What Fight, Reset Battle, New Map and Change Setup all do.
+  await act(() => state().loadSession('sandbox'));
+  expect(hook.result.current.message).toBeUndefined();
+  await loseAndRestart(THEIRS);
+  expect(hook.result.current.message).toBe(
+    'Battle 1: enemy Locust LCT-1V was destroyed in round 1.',
+  );
+});
+
+it('says that more than one unit was lost', async () => {
+  const hook = await start(RESTART);
+  await loseAndRestart(MINE, THEIRS);
+  expect(hook.result.current.message).toBe(
+    'Battle 1: your Atlas AS7-D and 1 more were lost in round 1.',
+  );
 });

@@ -254,7 +254,9 @@ test.describe('on a phone', () => {
       form.getByRole('checkbox', { name: 'Damage' }),
       form.getByRole('checkbox', { name: 'Heat' }),
       form.getByRole('checkbox', { name: 'Ammo' }),
-      form.getByRole('combobox', { name: 'When a Unit Is Lost' }),
+      form.getByRole('combobox', {
+        name: 'When Any Unit Is Destroyed or Ejects',
+      }),
     ])
       await expect(control).toBeInViewport({ ratio: 1 });
     await expect(
@@ -267,16 +269,67 @@ test.describe('on a phone', () => {
         labels.map((label) => label.getBoundingClientRect().top),
       );
     expect(new Set(tops).size).toBe(1);
-    // The choice has a line to itself, so that its words are not cut off.
-    const choice = await form
-      .getByRole('combobox', { name: 'When a Unit Is Lost' })
-      .boundingBox();
-    expect(choice!.width).toBeGreaterThan(180);
+    // Clearly more room between two boxes than from a box to its word.
+    const spans = await form
+      .locator('label:has(input[type="checkbox"])')
+      .evaluateAll((labels) =>
+        labels.map((label) => {
+          const box = label.querySelector('input')!.getBoundingClientRect();
+          const word = label.querySelector('span')!.getBoundingClientRect();
+          return {
+            left: box.left,
+            right: word.right,
+            gap: word.left - box.right,
+          };
+        }),
+      );
+    for (const [index, span] of spans.slice(1).entries())
+      expect(span.left - spans[index]!.right).toBeGreaterThanOrEqual(
+        span.gap * 2,
+      );
+    // The choice stands left, on a line to itself, and the X on the right edge
+    // of the boxes and of the field.
+    const choice = form.getByRole('combobox', {
+      name: 'When Any Unit Is Destroyed or Ejects',
+    });
+    await expect(choice).toHaveCSS('text-align', /left|start/);
+    const field = (await choice.boundingBox())!;
+    expect(field.width).toBeGreaterThan(180);
+    const cross = (await form
+      .getByRole('button', { name: 'Close Automatic Resets' })
+      .locator('svg')
+      .boundingBox())!;
+    expect(
+      Math.abs(cross.x + cross.width - (field.x + field.width)),
+    ).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(spans.at(-1)!.right - (field.x + field.width)),
+    ).toBeLessThanOrEqual(2);
 
     await form.getByRole('checkbox', { name: 'Damage' }).check();
     await form.getByRole('button', { name: 'Close Automatic Resets' }).click();
-    await expect(
-      page.getByRole('button', { name: 'Automatic Resets, On' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    // Back in the battle, where the bar now says that resets are on.
+    await expect(battlePanel(page)).toBeHidden();
+    const sign = page.getByTestId('sandbox-resets-sign');
+    await expect(sign).toHaveAccessibleName('Automatic Resets: On');
+    await sign.click();
+    await expect(form).toBeVisible();
+    await form.getByRole('button', { name: 'Close Automatic Resets' }).click();
+
+    // The narrowest phone: the bar with the sign stays on the screen.
+    await page.setViewportSize({ width: 320, height: 640 });
+    for (const control of [
+      sign,
+      page.getByTestId('compact-menu'),
+      page.getByTestId('compact-status'),
+    ])
+      await expect(control).toBeInViewport({ ratio: 1 });
+    const target = (await sign.boundingBox())!;
+    expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
   });
 });

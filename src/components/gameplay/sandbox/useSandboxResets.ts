@@ -9,7 +9,7 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 import { lostUnit, putBack } from '@/engine/sandboxResets';
 import { readSandboxSetup, saveSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { GameStatus, type IGameSession } from '@/types/gameplay';
+import { GameSide, GameStatus, type IGameSession } from '@/types/gameplay';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { getUnitExitReason } from '@/utils/gameplay/unitOperability';
 import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
@@ -21,37 +21,48 @@ interface IWatched {
   /** Whether the end of the battle has been handled. */
   over: boolean;
   readonly lost: Set<string>;
+  /** Which battle this is since the player last started one, from 1. */
+  readonly number: number;
   /** Why this battle was started again, until it is closed or a turn passes. */
   message?: string;
 }
 
 const watched = new WeakMap<InteractiveSession, IWatched>();
-/** Carries the reason over to the battle that a restart loads. */
-let reason: string | undefined;
+/** What a restart carries over to the battle that it loads. */
+let carried: { readonly number: number; readonly message: string } | undefined;
 
-/** Adds every unit now lost to `known` and returns the first of them. */
-function noteLost(
-  session: IGameSession,
-  known: Set<string>,
-): string | undefined {
-  let first: string | undefined;
+/** Adds every unit now lost to `known` and returns those added. */
+function noteLost(session: IGameSession, known: Set<string>): string[] {
+  const added: string[] = [];
   let next: string | undefined;
   while ((next = lostUnit(session, known))) {
     known.add(next);
-    first ??= next;
+    added.push(next);
   }
-  return first;
+  return added;
 }
 
-/** One sentence naming the unit and how it was lost. */
-function whyStartedAgain(session: IGameSession, unitId: string): string {
-  const name =
-    session.units.find((unit) => unit.id === unitId)?.name ?? 'A unit';
+/**
+ * One sentence naming the battle, the first unit lost, whose it was and the
+ * round, and how many more were lost with it.
+ */
+function whyStartedAgain(
+  session: IGameSession,
+  [first, ...more]: readonly string[],
+  battle: number,
+  round: number,
+): string {
+  const unit = session.units.find(({ id }) => id === first);
+  const side = unit?.side === GameSide.Opponent ? 'enemy' : 'your';
+  const who = `${side} ${unit?.name ?? 'unit'}`;
   const ejected =
-    getUnitExitReason(session.currentState.units[unitId]) === 'ejected';
-  return ejected
-    ? `Started again: ${name}’s pilot ejected.`
-    : `Started again: ${name} was destroyed.`;
+    getUnitExitReason(session.currentState.units[first!]) === 'ejected';
+  const what = more.length
+    ? `${who} and ${more.length} more were lost`
+    : ejected
+      ? `${who}’s pilot ejected`
+      : `${who} was destroyed`;
+  return `Battle ${battle}: ${what} in round ${round}.`;
 }
 
 /**
@@ -68,15 +79,18 @@ function follow(battle: InteractiveSession): string | undefined {
       turn,
       over,
       lost: new Set(),
-      message: reason,
+      number: carried?.number ?? 1,
+      message: carried?.message,
     };
-    reason = undefined;
+    carried = undefined;
     noteLost(session, first.lost);
     watched.set(battle, first);
     return first.message;
   }
   const newTurn = turn > seen.turn;
   if (!newTurn && !(over && !seen.over)) return seen.message;
+  // The round that was played since the last look.
+  const round = seen.turn;
   seen.turn = turn;
   seen.over = over;
   seen.message = undefined;
@@ -84,8 +98,11 @@ function follow(battle: InteractiveSession): string | undefined {
   const setup = readSandboxSetup();
   const resets = setup?.resets;
   const lost = noteLost(session, seen.lost);
-  if (lost && setup && resets?.unitLost === 'restart') {
-    reason = whyStartedAgain(session, lost);
+  if (lost.length && setup && resets?.unitLost === 'restart') {
+    carried = {
+      number: seen.number + 1,
+      message: whyStartedAgain(session, lost, seen.number, round),
+    };
     // Other dice, or two computer players would fight the same battle for ever.
     // Reset Battle keeps the dice.
     saveSandboxSetup({ ...setup, seed: newMapNumber() });

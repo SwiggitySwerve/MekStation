@@ -1,22 +1,18 @@
 /**
  * The sandbox menu's button for the automatic resets and the form it opens.
- * Each change is written to the setup at once and counts from the next turn.
+ * Each change is written to the setup at once and counts from the next round.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 
 import type { ISandboxResets } from '@/types/battlefield/SandboxSetup';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { readSandboxSetup, saveSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 
 import { BattleCheck, BattleSelect } from '../compactBattle/BattleFields';
+import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { BattleAction, BattleSection } from '../compactBattle/BattleWindow';
 import { BATTLE_MENU_ITEM } from '../compactBattle/GmToolsLink';
-
-const OFF: ISandboxResets = {
-  unitLost: 'nothing',
-  eachTurn: { damage: false, heat: false, ammo: false },
-};
+import { useResets, useResetsForm } from './useResetsForm';
 
 const PUT_BACK = [
   ['damage', 'Damage'],
@@ -35,52 +31,40 @@ export function SandboxResets({
 }: {
   readonly open: boolean;
 }): React.ReactElement {
-  const [shown, setShown] = useState(false);
-  const [resets, setResets] = useState(() => readSandboxSetup()?.resets ?? OFF);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const { shown, setShown, save } = useResetsForm();
+  const { resets, on } = useResets();
+  const dismissPanel = useBattleSurface()?.dismissPanel;
   const close = useRef<HTMLButtonElement>(null);
-  const closed = useRef(false);
 
   useEffect(() => {
     if (!open) setShown(false);
-  }, [open]);
+  }, [open, setShown]);
+  // The next battle's menu starts without the form.
+  useEffect(() => () => setShown(false), [setShown]);
   useEffect(() => {
-    if (shown) {
-      close.current?.focus({ preventScroll: true });
-    } else if (closed.current) {
-      closed.current = false;
-      trigger.current?.focus();
-    }
+    if (shown) close.current?.focus({ preventScroll: true });
   }, [shown]);
 
-  const change = (next: ISandboxResets): void => {
-    setResets(next);
-    const setup = readSandboxSetup();
-    if (setup) saveSandboxSetup({ ...setup, resets: next });
-  };
+  /** Back to the battle: the form's menu closes with it. */
   const dismiss = (): void => {
-    closed.current = true;
     setShown(false);
+    dismissPanel?.();
   };
-
-  const on =
-    resets.unitLost !== 'nothing' ||
-    Object.values(resets.eachTurn).some(Boolean);
-  const label = on ? 'Automatic Resets, On' : 'Automatic Resets';
+  const label = on ? 'Automatic Resets: On' : 'Automatic Resets';
 
   if (!shown)
     return (
       <button
-        ref={trigger}
         type="button"
         className={BATTLE_MENU_ITEM}
         title={label}
         aria-label={label}
-        aria-pressed={on}
-        data-shows-on
         onClick={() => setShown(true)}
       >
-        <AppIcon name="refresh" className="inline-block size-4" />
+        <AppIcon
+          name="loop"
+          className={`inline-block size-4 ${on ? 'text-accent' : ''}`}
+        />
       </button>
     );
   return (
@@ -105,21 +89,23 @@ export function SandboxResets({
             ref={close}
             icon="close"
             label="Close Automatic Resets"
+            // The picture, not the target around it, meets the right edge.
+            className="-mr-2.5"
             onClick={dismiss}
           />
         </div>
         <fieldset className="m-0 min-w-0 border-0 p-0">
           <legend className="text-tactical-text-secondary p-0 text-xs">
-            Each Turn, Put Back
+            At the Start of Each Round, Restore for Both Sides
           </legend>
-          <div className="flex flex-wrap justify-between gap-x-2">
+          <div className="flex flex-wrap justify-between gap-x-3 [&_label]:gap-1">
             {PUT_BACK.map(([key, name]) => (
               <BattleCheck
                 key={key}
                 label={name}
                 checked={resets.eachTurn[key]}
                 onChange={(value) =>
-                  change({
+                  save({
                     ...resets,
                     eachTurn: { ...resets.eachTurn, [key]: value },
                   })
@@ -127,29 +113,38 @@ export function SandboxResets({
               />
             ))}
           </div>
-          <p className="text-tactical-text-secondary m-0 text-xs">
-            Some damage stays: a lost torso, and hits that made the unit fall.
-          </p>
+          {resets.eachTurn.damage && (
+            <p className="text-tactical-text-secondary m-0 text-xs">
+              A lost torso stays lost, and so does its arm. A gyro or leg hit
+              stays if the unit fell after it.
+            </p>
+          )}
         </fieldset>
         <div className="border-edge-box mt-2 border-t pt-2">
           <div
             aria-hidden="true"
-            className="text-tactical-text-secondary text-xs"
+            className="text-tactical-text-secondary mb-1 text-xs"
           >
-            When a Unit Is Lost
+            When Any Unit Is Destroyed or Ejects
           </div>
           <BattleSelect
             hideLabel
-            label="When a Unit Is Lost"
+            label="When Any Unit Is Destroyed or Ejects"
+            className="min-h-11 min-w-0 flex-1 truncate bg-transparent"
             options={WHEN_LOST}
             value={resets.unitLost}
             onChange={(event) => {
               const chosen = WHEN_LOST.find(
                 ({ value }) => value === event.target.value,
               );
-              if (chosen) change({ ...resets, unitLost: chosen.value });
+              if (chosen) save({ ...resets, unitLost: chosen.value });
             }}
           />
+          {resets.unitLost === 'restart' && (
+            <p className="text-tactical-text-secondary m-0 text-xs">
+              Same map and units, new dice.
+            </p>
+          )}
         </div>
       </BattleSection>
     </div>
