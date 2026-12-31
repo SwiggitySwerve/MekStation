@@ -10,11 +10,13 @@ import {
 } from '@/types/gameplay';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 
+import { projectMapPoint } from '../../HexMapDisplay/projection';
 import {
   generateHexesInRadius,
   hexPath,
   hexToPixel,
 } from '../../HexMapDisplay/renderHelpers';
+import { IsometricHeading } from '../../HexMapDisplay/TabletopContext';
 import { createTabletopProjection } from '../../HexMapDisplay/tabletopProjection';
 import { TabletopTile } from '../../tabletop/TabletopTile';
 import { tabletopHexVertex } from '../../tabletop/TabletopTile.model';
@@ -53,7 +55,12 @@ function edgesOf(
   const { kind } = surfaceKindFor(rows.get(coordToKey(hex))!.features);
   const { container } = render(
     <svg>
-      <GroundTexture hex={hex} terrainLookup={rows} kind={kind} local={local} />
+      <GroundTexture
+        hex={hex}
+        terrainLookup={rows}
+        kind={kind}
+        tabletopHeading={local ? 0 : undefined}
+      />
     </svg>,
   );
   return Array.from(container.querySelectorAll('path')).slice(1);
@@ -230,6 +237,65 @@ describe('ground transitions', () => {
       ),
     };
   };
+
+  it.each(['isometric2d', 'tabletop'] as const)(
+    'keeps the reeds upright and inside the bank through every %s turn',
+    (mode) => {
+      const ring = hexNeighbors(HERE).map((next) => cell(next, LAKE));
+      const rows = lookup(cell(HERE, GRASS), ...ring);
+      const headings = [0, 1, 2, 3, 4, 5] as const;
+      const projected = headings.map((step) => {
+        const { container } = render(
+          <svg>
+            {mode === 'tabletop' ? (
+              <TabletopTile
+                hex={HERE}
+                terrain={rows.get(coordToKey(HERE))}
+                terrainLookup={rows}
+                projection={createTabletopProjection(
+                  generateHexesInRadius(3),
+                  rows,
+                  step,
+                )}
+                occupied={false}
+              />
+            ) : (
+              <IsometricHeading.Provider value={step}>
+                <GroundTexture hex={HERE} terrainLookup={rows} kind="grass" />
+              </IsometricHeading.Provider>
+            )}
+          </svg>,
+        );
+        const path = container.querySelector('[data-ground-edge="reeds"]')!;
+        const corner = tabletopHexVertex(0).x;
+        const apothem = tabletopHexVertex(1).y;
+        for (const { x, y } of pointsOf(path)) {
+          expect(Math.abs(y)).toBeLessThan(apothem);
+          expect(
+            Math.abs(x) / corner + Math.abs(y) / (2 * apothem),
+          ).toBeLessThan(1);
+        }
+        // A stem is two quadratic curves. Seed heads use straight segments.
+        const stems = path
+          .getAttribute('d')!
+          .split('M')
+          .filter((d) => d.includes('Q'));
+        expect(stems.length).toBeGreaterThan(5);
+        return stems.map((stem) => {
+          const [x, y, , , tipX, tipY] = stem.match(/-?[\d.]+/g)!.map(Number);
+          return projectMapPoint({ x: tipX - x, y: tipY - y }, mode, step);
+        });
+      });
+      for (const view of projected) {
+        expect(view).toHaveLength(projected[0].length);
+        view.forEach(({ x, y }, i) => {
+          expect(y).toBeLessThan(0);
+          expect(x).toBeCloseTo(projected[0][i].x, 1);
+          expect(y).toBeCloseTo(projected[0][i].y, 1);
+        });
+      }
+    },
+  );
 
   it('grows reeds on soft banks, inside their own hex, in one path', () => {
     for (const own of [GRASS, WOODS, MUD]) {

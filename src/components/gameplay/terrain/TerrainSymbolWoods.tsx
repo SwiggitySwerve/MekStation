@@ -9,6 +9,7 @@
 import React from 'react';
 
 import {
+  groundFromScreen,
   mapDirections,
   type IBoardDirections,
 } from '../HexMapDisplay/projection';
@@ -163,14 +164,10 @@ function standingTransform(
   [species, x, y, size]: Plant,
   view: IBoardDirections,
 ): string {
-  const right = view.project({ x: 1, y: 0 });
-  const down = view.project({ x: 0, y: 1 });
-  const scale = right.x * down.y - down.x * right.y;
   // Board steps that move one unit right, and one unit down, on screen.
-  const a = down.y / scale;
-  const b = -right.y / scale;
-  const c = -down.x / scale;
-  const d = right.x / scale;
+  const unproject = groundFromScreen(view);
+  const { x: a, y: b } = unproject({ x: 1, y: 0 });
+  const { x: c, y: d } = unproject({ x: 0, y: 1 });
   const [halfWidth, halfHeight] = EXTENT[species].map((share) => share * size);
   const outline = [
     [0, -halfHeight],

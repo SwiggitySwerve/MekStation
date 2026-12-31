@@ -70,6 +70,23 @@ function boundsOf({ x, y, shape }: IMark) {
   };
 }
 
+/** Blade tips from the root of a mark: where each blade's first curve ends. */
+function tipsOf({ shape }: IMark): [number, number][] {
+  const tips: [number, number][] = [];
+  let [x, y] = [0, 0];
+  for (const [, move, curve] of Array.from(
+    shape.matchAll(/(?:m([^a-z]*))?q([^a-z]*)q[^a-z]*z/g),
+  )) {
+    const numbers = (text = '') =>
+      (text.match(/-?(?:\d+\.?\d*|\.\d+)/g) ?? []).map(Number);
+    const [dx = 0, dy = 0] = numbers(move);
+    [x, y] = [x + dx, y + dy];
+    const [, , tx, ty] = numbers(curve);
+    tips.push([x + tx, y + ty]);
+  }
+  return tips;
+}
+
 function plate(kind: string): Element {
   const { container } = render(
     <svg>
@@ -159,6 +176,46 @@ describe('natural ground plates', () => {
     // Some patches stay plain grass, so the clumps never become a grid.
     const open = countsIn(48, 56).filter((n) => n === 0).length;
     expect(open).toBeGreaterThanOrEqual(3);
+  });
+
+  it('spreads each clump outward, so the board can turn to any angle', () => {
+    const pattern = plate('grass');
+    const { light, dark } = terrainInk.grass;
+    const clumps = marksOf(
+      pattern.querySelector('[data-ground-mark="clumps"]')!,
+    );
+    const pathsIn = (ink: string) =>
+      Array.from(pattern.querySelectorAll(`path[fill="${ink}"]`));
+    // Clumps are painted last, so their marks close each shared layer.
+    const lastOf = (path: Element) => marksOf(path).slice(-clumps.length);
+    const highlights = lastOf(pathsIn(light).at(-1)!);
+    const feet = lastOf(pathsIn(dark)[0]);
+    const places = (marks: IMark[]) => marks.map(({ x, y }) => [x, y]);
+    expect(places(highlights)).toEqual(places(clumps));
+    expect(places(feet)).toEqual(places(clumps));
+
+    // Blades leave no side bare: a fan pointing one way has a wide gap.
+    for (const [marks, widest] of [
+      [clumps, 120],
+      [highlights, 175],
+    ] as const) {
+      for (const mark of marks) {
+        const headings = tipsOf(mark)
+          .map(([x, y]) => (Math.atan2(y, x) * 180) / Math.PI)
+          .sort((a, b) => a - b);
+        const gaps = headings.map(
+          (heading, i) => (headings[i + 1] ?? headings[0] + 360) - heading,
+        );
+        expect(Math.max(...gaps)).toBeLessThan(widest);
+      }
+    }
+    // The shade under a clump is round, not flattened toward one viewer.
+    for (const foot of feet) {
+      const { left, right, top, bottom } = boundsOf(foot);
+      const ratio = (right - left) / (bottom - top);
+      expect(ratio).toBeGreaterThan(0.6);
+      expect(ratio).toBeLessThan(1.6);
+    }
   });
 
   it.each(NATURAL)('keeps %s in its pigments and a fixed few paths', (kind) => {

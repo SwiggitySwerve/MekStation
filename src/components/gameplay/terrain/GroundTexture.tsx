@@ -7,15 +7,22 @@ import React from 'react';
 import {
   type IHexCoordinate,
   type IHexTerrain,
+  type MapIsometricRotationStep,
   TerrainType,
 } from '@/types/gameplay';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import {
+  groundFromScreen,
+  mapDirections,
+  type IBoardDirections,
+} from '../HexMapDisplay/projection';
+import {
   formatSvgCoordinate,
   hexPath,
   hexToPixel,
 } from '../HexMapDisplay/renderHelpers';
+import { IsometricHeading } from '../HexMapDisplay/TabletopContext';
 import { createSceneryRandom } from '../tabletop/sceneryRandom';
 import {
   tabletopDirectionForEdge,
@@ -36,7 +43,7 @@ interface IGroundTextureProps {
   readonly terrainLookup: ReadonlyMap<string, IHexTerrain>;
   readonly kind: TabletopSurfaceKind;
   /** Tabletop cells translate to their centre before painting the tile. */
-  readonly local?: boolean;
+  readonly tabletopHeading?: MapIsometricRotationStep;
 }
 
 interface ITransition {
@@ -60,7 +67,12 @@ const REED_GROUND: ReadonlySet<TabletopSurfaceKind> = new Set([
 /** Sorts the borders of a dry hex: banks above water, frozen or open, the
  * level ones shallow enough for reeds, and level borders where two loose
  * materials mix, batched by material. */
-function dryEdges({ kind, hex, terrainLookup, local }: IGroundTextureProps): {
+function dryEdges({
+  kind,
+  hex,
+  terrainLookup,
+  tabletopHeading,
+}: IGroundTextureProps): {
   readonly banks: readonly number[];
   readonly reeds: readonly number[];
   readonly transitions: readonly ITransition[];
@@ -96,7 +108,10 @@ function dryEdges({ kind, hex, terrainLookup, local }: IGroundTextureProps): {
           kind: adjacent,
           // Tabletop fills already carry relief. The flat map washes it on
           // after this layer, so there it would count twice.
-          fill: local ? tabletopSurfaceFor(row.coordinate, row).fill : fill,
+          fill:
+            tabletopHeading !== undefined
+              ? tabletopSurfaceFor(row.coordinate, row).fill
+              : fill,
           edges: [edge],
         });
     }
@@ -215,10 +230,15 @@ function hexReach(x: number, y: number): number {
   return Math.max(down, across + down / 2);
 }
 
-/** Stands of reeds along level freshwater banks, with bare gaps between them.
+/** Stands of reeds along level shallow banks, with bare gaps between them.
  * Roots move inland until the tip clears the border, so no stem covers the
  * water hex or suggests that the bank itself is growth. */
-function reedsPath(hex: IHexCoordinate, edges: readonly number[]): string {
+function reedsPath(
+  hex: IHexCoordinate,
+  edges: readonly number[],
+  view: IBoardDirections,
+): string {
+  const unproject = groundFromScreen(view);
   return edges
     .map((edge) => {
       const rng = createSceneryRandom(hex.q, hex.r, 70 + edge);
@@ -231,6 +251,7 @@ function reedsPath(hex: IHexCoordinate, edges: readonly number[]): string {
         const t = middle + rng.range(-0.24, 0.24);
         const height = rng.range(5, 12);
         const lean = rng.range(-3, 4);
+        const tip = unproject({ x: lean, y: -height });
         let inset = rng.range(0.07, 0.17);
         let x = 0;
         let y = 0;
@@ -238,12 +259,14 @@ function reedsPath(hex: IHexCoordinate, edges: readonly number[]): string {
           x = (a.x + (b.x - a.x) * t) * (1 - inset);
           y = (a.y + (b.y - a.y) * t) * (1 - inset);
           inset += 0.02;
-        } while (hexReach(x + lean, y - height) > 0.94);
-        const text = (dx: number, dy: number) =>
-          `${formatSvgCoordinate(x + dx)},${formatSvgCoordinate(y + dy)}`;
+        } while (hexReach(x + tip.x, y + tip.y) > 0.94);
+        const text = (dx: number, dy: number) => {
+          const offset = unproject({ x: dx, y: dy });
+          return `${formatSvgCoordinate(x + offset.x)},${formatSvgCoordinate(y + offset.y)}`;
+        };
         const bend = text(lean * 0.2, -height * 0.6);
         d += `M${text(-0.55, 0)}Q${bend} ${text(lean, -height)}Q${bend} ${text(0.65, 0)}Z`;
-        // Some stems carry a brown head just below the tip.
+        // Some stems carry a seed head just below the tip.
         if (height > 8.5 && rng.next() < 0.55)
           d +=
             `M${text(lean * 0.72 - 0.5, -height * 0.76)}L${text(lean - 0.5, -height * 0.98)}` +
@@ -254,8 +277,44 @@ function reedsPath(hex: IHexCoordinate, edges: readonly number[]): string {
     .join('');
 }
 
+/** Only reeds follow camera turns. The rest of the ink stays on the board. */
+function BankReeds({
+  hex,
+  edges,
+  fill,
+  tabletopHeading,
+}: {
+  readonly hex: IHexCoordinate;
+  readonly edges: readonly number[];
+  readonly fill: string;
+  readonly tabletopHeading?: MapIsometricRotationStep;
+}): React.ReactElement | null {
+  const heading = React.useContext(IsometricHeading);
+  const view =
+    tabletopHeading !== undefined
+      ? mapDirections('tabletop', tabletopHeading)
+      : heading !== null
+        ? mapDirections('isometric2d', heading)
+        : mapDirections('topDown');
+  const stands = reedsPath(hex, edges, view);
+  if (!stands) return null;
+  const { x, y } = hexToPixel(hex);
+  return (
+    <path
+      data-ground-edge="reeds"
+      d={stands}
+      transform={
+        tabletopHeading !== undefined ? undefined : `translate(${x} ${y})`
+      }
+      fill={fill}
+      opacity={0.62}
+    />
+  );
+}
+
 export function GroundTexture(props: IGroundTextureProps): React.ReactElement {
-  const { hex, kind, terrainLookup, local } = props;
+  const { hex, kind, terrainLookup, tabletopHeading } = props;
+  const local = tabletopHeading !== undefined;
   const { x, y } = hexToPixel(hex);
   const wet = kind === 'shallowWater' || kind === 'deepWater';
   const { banks, reeds, transitions } = wet
@@ -265,7 +324,6 @@ export function GroundTexture(props: IGroundTextureProps): React.ReactElement {
         transitions: [],
       }
     : dryEdges(props);
-  const stands = reedsPath(hex, reeds);
   const ink = terrainInk[kind];
   return (
     <g pointerEvents="none" aria-hidden="true">
@@ -288,13 +346,12 @@ export function GroundTexture(props: IGroundTextureProps): React.ReactElement {
           opacity={wet ? 0.45 : 0.16}
         />
       )}
-      {stands && (
-        <path
-          data-ground-edge="reeds"
-          d={stands}
-          transform={local ? undefined : `translate(${x} ${y})`}
+      {reeds.length > 0 && (
+        <BankReeds
+          hex={hex}
+          edges={reeds}
           fill={ink.dark}
-          opacity={0.62}
+          tabletopHeading={tabletopHeading}
         />
       )}
     </g>

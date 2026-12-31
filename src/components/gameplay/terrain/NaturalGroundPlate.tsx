@@ -121,6 +121,35 @@ function meadow(plate: Plate): void {
   clumps(plate);
 }
 
+/** Tall grass seen from above: long blades arch out of one crown all the way
+ * round with short ones between, so the plant looks right from every side. */
+function crown(rng: ISceneryRandom, reach: number, blades: number): string {
+  const start = rng.range(0, TURN);
+  let d = '';
+  let [px, py] = [0, 0];
+  const arch = (angle: number, long: number, bend: number, wide: number) => {
+    const [ux, uy] = [Math.cos(angle), Math.sin(angle)];
+    // A step along the blade and across it, in plate directions.
+    const step = (along: number, across: number) =>
+      pair(ux * along - uy * across, uy * along + ux * across);
+    const [rx, ry] = [ux * 0.5, uy * 0.5];
+    d +=
+      `m${pair(rx - px, ry - py)}` +
+      `q${step(long * 0.4, bend + wide)} ${step(long, 0)}` +
+      `q${step(-long * 0.6, bend - wide)} ${step(-long, 0)}z`;
+    [px, py] = [rx, ry];
+  };
+  for (let i = 0; i < blades; i++) {
+    const angle = start + ((i + rng.range(-0.3, 0.3)) / blades) * TURN;
+    const long = reach * rng.range(0.75, 1.2);
+    const wide = rng.range(0.45, 0.75);
+    const bend = rng.range(-0.34, 0.34) * long;
+    arch(angle, long, bend, wide);
+    arch(angle + (0.45 / blades) * TURN, long * 0.68, -bend * 0.6, wide);
+  }
+  return d;
+}
+
 /** Loose families of tall grass: a full clump with smaller ones beside it,
  * close together where the meadow is thick and absent from the open. */
 function clumps(plate: Plate): void {
@@ -135,10 +164,10 @@ function clumps(plate: Plate): void {
       const py = (y + (i ? rng.int(-7, 7) : 0) + HEIGHT) % HEIGHT;
       const size = i ? rng.range(7, 9) : rng.range(9, 11.5);
       const put = (d: string) => wrapGroundBrush(px, py, d, 18);
-      plate.clumps += put(tuft(rng, size, rng.int(5, 8)));
-      plate.light += put(`m1.2 .2${tuft(rng, size * 0.75, 3)}`);
-      // The foot of the clump sits in its own small shade.
-      plate.stain += put(blob(rng, size * 0.8, size * 0.3));
+      plate.clumps += put(crown(rng, size * 0.62, rng.int(5, 8)));
+      plate.light += put(crown(rng, size * 0.46, 3));
+      // The foot of the clump sits in its own small, round shade.
+      plate.stain += put(blob(rng, size * 0.49, size * 0.49));
     }
   }
 }
