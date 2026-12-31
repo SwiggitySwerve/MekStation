@@ -5,8 +5,9 @@
 
 import { useId, useState } from 'react';
 
-import { Button, Card } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
+import { Badge, Button, Card } from '@/components/ui';
+import { Disclosure } from '@/components/ui/Disclosure';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import { getAppliedModifiers } from '@/constants/scenario/modifiers';
@@ -21,6 +22,7 @@ import {
 } from '@/lib/quick-game/quickGameScenarios';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { type IQuickGameInstance } from '@/types/quickgame';
+import { type IBattleModifier } from '@/types/scenario';
 import { plural } from '@/utils/formatting/plural';
 import {
   hiddenInformationOf,
@@ -32,10 +34,6 @@ import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 import { QuickGameError } from './QuickGameError';
 import { QuickGameForceBalance } from './QuickGameForceBalance';
 import { ForceDisplay } from './QuickGameForceDisplay';
-
-// =============================================================================
-// Modifier Display
-// =============================================================================
 
 /** The mission's goal as the player has it. */
 function objectiveTitle({ mission }: IQuickGameScenario): string {
@@ -59,31 +57,28 @@ function chosenRules(
   );
 }
 
-/**
- * What ends a Quick Game: its mission where it has one, which also decides the
- * last turn, otherwise destroyed forces and the turn limit.
- */
-function quickGameVictoryConditions(
-  { summary, wipeOut }: IQuickGameScenario,
-  turnLimit: number,
-  byDamage: boolean,
-): readonly string[] {
-  if (wipeOut)
-    return [summary, wipeOut, `The battle lasts ${plural(turnLimit, 'turn')}.`];
-  return [
-    'Destroy every enemy unit or force it off the map.',
-    ...(turnLimit > 0
-      ? [
-          byDamage
-            ? `After turn ${turnLimit} the side that dealt more damage wins.`
-            : `After turn ${turnLimit} the battle is a draw if both sides still stand.`,
-        ]
-      : []),
-  ];
+/** What the turn limit does without a mission, which decides that itself. */
+function turnLimitResult(turnLimit: number, byDamage: boolean): string {
+  return byDamage
+    ? `After turn ${turnLimit} the side that dealt more damage wins.`
+    : `After turn ${turnLimit} the battle is a draw if both sides still stand.`;
 }
 
-const cardTitle =
-  'border-edge-box text-text-theme-primary mb-3 border-b pb-3 font-semibold';
+const SIDES = {
+  both: { label: 'Both Sides', badge: 'slate' },
+  player: { label: 'For You', badge: 'cyan' },
+  opponent: { label: 'Against You', badge: 'red' },
+} as const;
+
+/** Whom a modifier helps. Weather, mines and the turn limit meet both sides. */
+function modifierSide({ effect, implementation }: IBattleModifier) {
+  const shared =
+    implementation.conditions !== undefined ||
+    implementation.minefields !== undefined ||
+    implementation.type === 'objective_modifier';
+  if (shared || effect === 'neutral') return SIDES.both;
+  return effect === 'positive' ? SIDES.player : SIDES.opponent;
+}
 
 function ModifierDisplay(): React.ReactElement {
   const game = useQuickGameSelector((state) => state.game);
@@ -102,49 +97,31 @@ function ModifierDisplay(): React.ReactElement {
 
   return (
     <Card className="mb-4">
-      <h3 className={cardTitle}>Battle Modifiers</h3>
-      <div className="space-y-2">
-        {modifiers.map((modifier) => (
-          <div
+      <h3 className="text-text-theme-primary mb-3 font-semibold">
+        Battle Modifiers
+      </h3>
+      {modifiers.map((modifier) => {
+        const side = modifierSide(modifier);
+        return (
+          <Disclosure
             key={modifier.id}
-            className={`rounded-control p-3 ${
-              modifier.effect === 'positive'
-                ? 'border border-emerald-700/50 bg-emerald-900/30'
-                : modifier.effect === 'negative'
-                  ? 'border border-red-700/50 bg-red-900/30'
-                  : 'border-edge-box bg-surface-base border'
-            }`}
-          >
-            <div className="flex items-start gap-2">
-              <div
-                className={`rounded-tag mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center ${
-                  modifier.effect === 'positive'
-                    ? 'bg-emerald-500/20 text-emerald-400'
-                    : modifier.effect === 'negative'
-                      ? 'bg-red-500/20 text-red-400'
-                      : 'bg-surface-raised text-text-theme-muted'
-                }`}
-              >
-                {modifier.effect === 'positive' ? (
-                  <AppIcon name="check" size="inline" />
-                ) : modifier.effect === 'negative' ? (
-                  <AppIcon name="close" size="inline" />
-                ) : (
-                  <AppIcon name="remove" size="inline" />
-                )}
-              </div>
-              <div>
-                <p className="text-text-theme-primary text-sm font-normal">
+            title={
+              <>
+                <span className="text-text-theme-primary mr-auto">
                   {modifier.name}
-                </p>
-                <p className="text-text-theme-muted mt-0.5 text-xs">
-                  {modifier.description}
-                </p>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
+                </span>
+                <Badge variant={side.badge} size="sm">
+                  {side.label}
+                </Badge>
+              </>
+            }
+          >
+            <p className="text-text-theme-secondary text-sm">
+              {modifier.description}
+            </p>
+          </Disclosure>
+        );
+      })}
     </Card>
   );
 }
@@ -170,6 +147,14 @@ function Fact({
 
 const factDetail = 'text-text-theme-muted text-xs';
 
+/** The ways to fight, as their buttons and the waiting text name them. */
+const STARTS = {
+  watch: 'Watch AI Battle',
+  auto: 'Auto-Resolve',
+  play: 'Interactive Skirmish',
+} as const;
+type Start = keyof typeof STARTS;
+
 // =============================================================================
 // Main Review Component
 // =============================================================================
@@ -193,24 +178,48 @@ export function QuickGameReview(): React.ReactElement {
   const drawAnotherOpponent = useQuickGameSelector(
     (state) => state.drawAnotherOpponent,
   );
+  const stopDrawing = useQuickGameSelector((state) => state.stopDrawing);
   const statusId = useId();
+  const victoryId = useId();
   // The store says that something is under way, not what the player pressed.
   // Leaving the page ends a start that is not stored yet, so without a press
   // here it is a draw.
-  const [pressed, setPressed] = useState<'draw' | 'start'>();
-  const drawing = isLoading && !isStoringBattle && pressed !== 'start';
+  const [pressed, setPressed] = useState<'draw' | Start>();
+  const start = pressed === 'draw' ? undefined : pressed;
+  const drawing = isLoading && !isStoringBattle && !start;
   const waiting = isStoringBattle
     ? 'Saving the battle. It opens once it is saved.'
     : drawing
-      ? 'Ready to start once the new opponent is drawn.'
-      : isLoading
-        ? 'Starting the battle. Back to Configuration stops it.'
+      ? 'Drawing a new opponent. This one stays until it is ready.'
+      : isLoading && start
+        ? `Starting ${STARTS[start]}. Back to Configuration stops it.`
         : undefined;
   const reason = waiting && statusId;
 
-  const handleAutoResolve = () => {
-    setPressed('start');
-    if (startGame()) void startBattle();
+  /** One of the starts: only the pressed one shows that it is under way. */
+  const startButton = (
+    mode: Start,
+    begin: () => void,
+    props: Pick<
+      React.ComponentProps<typeof Button>,
+      'variant' | 'className'
+    > & { readonly 'data-testid': string },
+  ) => {
+    const running = isLoading && start === mode;
+    return (
+      <Button
+        {...props}
+        onClick={() => {
+          setPressed(mode);
+          begin();
+        }}
+        isLoading={running}
+        disabled={isLoading}
+        aria-describedby={reason}
+      >
+        {running ? (isStoringBattle ? 'Saving…' : 'Starting…') : STARTS[mode]}
+      </Button>
+    );
   };
 
   if (!game || !game.scenario || !game.opponentForce) {
@@ -239,18 +248,13 @@ export function QuickGameReview(): React.ReactElement {
   const convoySide = quickGameConvoySide(game.scenarioConfig);
 
   return (
-    <div className="mx-auto max-w-4xl p-4">
-      <div className="mb-4">
-        <h2 className="text-text-theme-primary text-section mb-2">
-          Review Scenario
-        </h2>
-        <p className="text-text-theme-muted text-sm">
-          Check both forces, then choose how to play the battle.
-        </p>
-      </div>
+    <div className="mx-auto max-w-4xl p-4 sm:max-md:px-6 md:pb-6 [&_:is(button,summary,input,select)]:md:scroll-mb-40">
+      <h2 className="text-text-theme-primary text-section mb-4">
+        Review Scenario
+      </h2>
 
       {/* Scenario overview */}
-      <Card className="mb-4 border-cyan-500/30 bg-gradient-to-r from-cyan-900/20 to-purple-900/20">
+      <Card className="mb-4">
         <h3 className="text-text-theme-primary text-card mb-3">
           {scenario.template.name}
         </h3>
@@ -264,6 +268,9 @@ export function QuickGameReview(): React.ReactElement {
             </dd>
           </Fact>
           <Fact term="Objective" value={objectiveTitle(played)}>
+            {!played.mission && (
+              <dd className={factDetail}>Destroyed or forced off the map</dd>
+            )}
             {rules.length > 0 && (
               <dd className={factDetail}>{rules.join(', ')}</dd>
             )}
@@ -278,9 +285,46 @@ export function QuickGameReview(): React.ReactElement {
                 ? 'Unlimited'
                 : plural(scenario.turnLimit, 'turn')
             }
-          />
+          >
+            {scenario.turnLimit > 0 && !played.mission && (
+              <dd className={factDetail}>
+                {turnLimitResult(
+                  scenario.turnLimit,
+                  game.scenarioConfig.optionalRules?.includes(
+                    TURN_LIMIT_BY_DAMAGE,
+                  ) ?? false,
+                )}
+              </dd>
+            )}
+          </Fact>
         </dl>
+        {/* Without a mission the facts above say all of it. */}
+        {played.mission && (
+          <section aria-labelledby={victoryId} className="mt-4">
+            <h4
+              id={victoryId}
+              className="text-text-theme-primary text-sm font-semibold"
+            >
+              Victory Conditions
+            </h4>
+            <ul className="text-text-theme-secondary mt-1 list-disc pl-4 text-sm">
+              <li>{played.summary}</li>
+              {played.wipeOut && <li>{played.wipeOut}</li>}
+            </ul>
+          </section>
+        )}
       </Card>
+
+      <QuickGameForceBalance
+        drawing={drawing}
+        lockedBy={reason}
+        failed={pressed === 'draw'}
+        onDraw={() => {
+          setPressed('draw');
+          drawAnotherOpponent();
+        }}
+        onStop={stopDrawing}
+      />
 
       {/* Forces comparison */}
       <div className="mb-4 grid gap-4 md:grid-cols-2">
@@ -294,107 +338,56 @@ export function QuickGameReview(): React.ReactElement {
           title="Opposition"
           force={game.opponentForce}
           isOpponent
+          replacing={drawing}
           pilotTier={game.scenarioConfig.aiTier ?? 'Regular'}
           hasConvoy={convoySide === 'opponent'}
           reinforcements={quickGameReinforcements(scenario, 'opponent')}
         />
       </div>
 
-      <QuickGameForceBalance
-        busy={
-          drawing
-            ? 'Drawing a new opponent.'
-            : isLoading
-              ? 'Not while a battle is starting.'
-              : undefined
-        }
-        failed={pressed === 'draw'}
-        onDraw={() => {
-          setPressed('draw');
-          drawAnotherOpponent();
-        }}
-      />
-
-      {/* Modifiers */}
       <ModifierDisplay />
 
-      {/* Victory conditions */}
-      <Card className="mb-4">
-        <h3 className={cardTitle}>Victory Conditions</h3>
-        <ul className="space-y-2">
-          {quickGameVictoryConditions(
-            played,
-            scenario.turnLimit,
-            game.scenarioConfig.optionalRules?.includes(TURN_LIMIT_BY_DAMAGE) ??
-              false,
-          ).map((condition) => (
-            <li key={condition} className="flex items-start gap-2 text-sm">
-              <AppIcon
-                name="check-circle"
-                size="inline"
-                className="mt-0.5 text-emerald-400"
-              />
-              <span className="text-text-theme-secondary">{condition}</span>
-            </li>
-          ))}
-        </ul>
-      </Card>
-
-      {pressed !== 'draw' && <QuickGameError className="mb-2" />}
-      {/* Its line is kept free, so the buttons do not move under a finger. */}
-      <p
-        id={statusId}
-        role="status"
-        className="text-text-theme-secondary mb-2 min-h-4 text-xs sm:text-right"
-      >
-        {waiting}
-      </p>
-      {/* Move Back to the second row only if focus can follow the grid. */}
-      <div className="grid grid-cols-2 gap-2 max-sm:[reading-flow:grid-rows] sm:flex">
-        <Button
-          variant="ghost"
-          onClick={previousStep}
-          disabled={isStoringBattle}
-          aria-describedby={isStoringBattle ? reason : undefined}
-          className="supports-[reading-flow:grid-rows]:max-sm:order-1 sm:mr-auto"
-        >
-          Back to Configuration
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setPressed('start');
-            void startSpectatorMode();
-          }}
-          disabled={isLoading}
-          aria-describedby={reason}
-          data-testid="watch-ai-battle-btn"
-        >
-          Watch AI Battle
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setPressed('start');
-            void startInteractiveSkirmish();
-          }}
-          disabled={isLoading}
-          aria-describedby={reason}
-          data-testid="interactive-skirmish-btn"
-        >
-          Interactive Skirmish
-        </Button>
-        <Button
-          variant="primary"
-          onClick={handleAutoResolve}
-          disabled={isLoading}
-          aria-describedby={reason}
-          className="supports-[reading-flow:grid-rows]:max-sm:order-1"
-          data-testid="start-game-btn"
-        >
-          Auto-Resolve
-        </Button>
-      </div>
+      <MatchActionBar data-testid="quick-game-actions">
+        <div className="w-full min-w-0 space-y-2">
+          {pressed !== 'draw' && (
+            <QuickGameError title={start && `${STARTS[start]} did not start`} />
+          )}
+          <p
+            id={statusId}
+            role="status"
+            className="text-text-theme-secondary text-sm"
+          >
+            {waiting ?? 'Watch it, skip to the result, or play it yourself.'}
+          </p>
+          {/* Move Back to the second row only if focus can follow the grid. */}
+          <div className="grid grid-cols-2 gap-2 max-sm:[reading-flow:grid-rows] sm:flex">
+            <Button
+              variant="ghost"
+              onClick={previousStep}
+              disabled={isStoringBattle}
+              aria-describedby={isStoringBattle ? reason : undefined}
+              className="supports-[reading-flow:grid-rows]:max-sm:order-1 sm:mr-auto"
+            >
+              Back to Configuration
+            </Button>
+            {startButton('watch', () => void startSpectatorMode(), {
+              'data-testid': 'watch-ai-battle-btn',
+            })}
+            {startButton(
+              'auto',
+              () => {
+                if (startGame()) void startBattle();
+              },
+              { 'data-testid': 'start-game-btn' },
+            )}
+            {startButton('play', () => void startInteractiveSkirmish(), {
+              variant: 'primary',
+              className: 'supports-[reading-flow:grid-rows]:max-sm:order-1',
+              'data-testid': 'interactive-skirmish-btn',
+            })}
+          </div>
+        </div>
+      </MatchActionBar>
     </div>
   );
 }

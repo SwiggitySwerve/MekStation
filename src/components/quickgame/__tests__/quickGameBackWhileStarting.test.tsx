@@ -82,9 +82,9 @@ afterEach(async () => {
 });
 
 describe.each([
-  ['interactive-skirmish-btn', 'interactive'],
-  ['watch-ai-battle-btn', 'spectator'],
-] as const)('%s', (button, mode) => {
+  ['interactive-skirmish-btn', 'interactive', 'Interactive Skirmish'],
+  ['watch-ai-battle-btn', 'spectator', 'Watch AI Battle'],
+] as const)('%s', (button, mode, name) => {
   const start = async () => {
     fireEvent.click(screen.getByTestId(button));
     await settle();
@@ -118,24 +118,36 @@ describe.each([
       expect(button).not.toHaveAccessibleDescription();
 
     await start();
-    const starting = 'Starting the battle. Back to Configuration stops it.';
+    const starting = `Starting ${name}. Back to Configuration stops it.`;
     expect(screen.getByText(starting)).toHaveAttribute('role', 'status');
     for (const button of starts())
       expect(button).toHaveAccessibleDescription(starting);
     expect(back()).not.toHaveAccessibleDescription();
-    expect(another()).toHaveAccessibleDescription(
-      'Not while a battle is starting.',
-    );
+    expect(another()).toHaveAccessibleDescription(starting);
+    expect(screen.queryByRole('button', { name: 'Stop Drawing' })).toBeNull();
 
     await finishLoading();
-    for (const button of [back(), ...starts()])
+    for (const button of [back(), another(), ...starts()]) {
+      expect(button).toBeDisabled();
       expect(button).toHaveAccessibleDescription(
         'Saving the battle. It opens once it is saved.',
       );
-    expect(another()).toBeDisabled();
-    expect(another()).toHaveAccessibleDescription(
-      'Not while a battle is starting.',
-    );
+    }
+  });
+
+  it('shows only on the pressed button that it is under way', async () => {
+    const names = () => starts().map((start) => start.textContent);
+    const idle = ['Watch AI Battle', 'Interactive Skirmish', 'Auto-Resolve'];
+    const having = (text: string) =>
+      idle.map((label) => (label === name ? text : label));
+    expect(names()).toEqual(idle);
+    await start();
+    expect(names()).toEqual(having('Starting…'));
+    await finishLoading();
+    expect(names()).toEqual(having('Saving…'));
+    mockStored[0]!.reject(new Error('no room'));
+    await settle();
+    expect(names()).toEqual(idle);
   });
 
   it('says it is being stored to a player who left and came back', async () => {
@@ -226,7 +238,8 @@ describe.each([
     expect(back()).toBeEnabled();
     // The reason stands with the buttons that try again, not in the balance.
     const reason = screen.getByRole('alert');
-    expect(reason).toHaveTextContent('no room');
+    expect(reason).toHaveTextContent(`${name} did not startno room`);
+    expect(reason.closest('[data-action-bar]')).toContainElement(starts()[0]!);
     expect(
       screen.getByRole('region', { name: 'Force Balance' }),
     ).not.toContainElement(reason);

@@ -54,7 +54,7 @@ beforeEach(() => {
 });
 
 async function review() {
-  click('Generate Scenario');
+  click('Draw Opponent');
   await asked();
   await answer(0);
   expect(step()).toBe(QuickGameStep.Review);
@@ -75,7 +75,7 @@ it('stays on the configuration when another opponent arrives late', async () => 
 });
 
 it('stays on the unit list when the first scenario arrives late', async () => {
-  click('Generate Scenario');
+  click('Draw Opponent');
   await asked();
   click('Back');
   await answer(0);
@@ -99,7 +99,7 @@ it('waits for the new draw, not the one left behind', async () => {
   await asked();
   click('Back to Configuration');
   act(() => store().setScenarioConfig({ aiTier: 'Elite' }));
-  click('Generate Scenario');
+  click('Draw Opponent');
   await asked();
 
   await answer(1);
@@ -115,15 +115,18 @@ it('waits for the new draw, not the one left behind', async () => {
 it('says while the first opponent is drawn that Back stops it', async () => {
   const generate = () => screen.getByTestId('generate-scenario-btn');
   expect(generate()).not.toHaveAccessibleDescription();
-  click('Generate Scenario');
+  click('Draw Opponent');
   await asked();
   expect(generate()).toBeDisabled();
+  expect(generate()).toHaveTextContent('Drawing…');
   expect(generate()).toHaveAccessibleDescription(
     'Drawing an opponent. Back stops it.',
   );
 
   await answer(0, new Error('offline'));
-  expect(screen.getByRole('alert')).toHaveTextContent('offline');
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'No opponent drawnoffline',
+  );
   expect(generate()).toBeEnabled();
   // Enabled text must not fade from the disabled colour during the retry.
   expect(generate()).toHaveClass('!transition-none');
@@ -140,20 +143,62 @@ it('locks the starts while another opponent is drawn, and says why it failed bes
   expect(another()).toHaveAccessibleDescription(kept);
   click('Another Opponent');
   await asked();
-  expect(another()).toHaveAccessibleDescription('Drawing a new opponent.');
-  expect(screen.getByTestId('start-game-btn')).toHaveAccessibleDescription(
-    'Ready to start once the new opponent is drawn.',
-  );
+  const drawing = 'Drawing a new opponent. This one stays until it is ready.';
+  expect(screen.getByText(drawing)).toHaveAttribute('role', 'status');
+  for (const button of [another(), screen.getByTestId('start-game-btn')]) {
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription(drawing);
+  }
+  const opposition = screen.getByRole('region', { name: 'Opposition' });
+  expect(opposition).toHaveAttribute('aria-busy', 'true');
+  expect(
+    screen.getByRole('region', { name: 'Your Force' }),
+  ).not.toHaveAttribute('aria-busy');
+  // None of the starts was pressed, so none claims to be starting.
+  expect(screen.queryByText('Starting…')).toBeNull();
 
   await answer(1, new Error('offline'));
   expect(
     within(screen.getByRole('region', { name: 'Force Balance' })).getByRole(
       'alert',
     ),
-  ).toHaveTextContent('offline');
+  ).toHaveTextContent(
+    'No new opponent drawn. You can still fight this one.offline',
+  );
+  expect(opposition).not.toHaveAttribute('aria-busy');
   expect(screen.getAllByRole('alert')).toHaveLength(1);
   expect(another()).toHaveAccessibleDescription(kept);
   expect(screen.getByTestId('start-game-btn')).toBeEnabled();
+});
+
+it('stops drawing another opponent on the spot and keeps the current one', async () => {
+  await review();
+  const { opponentForce } = store().game!;
+  const stop = () => screen.queryByRole('button', { name: 'Stop Drawing' });
+  expect(stop()).toBeNull();
+  click('Another Opponent');
+  await asked();
+  click('Stop Drawing');
+  expect(step()).toBe(QuickGameStep.Review);
+  expect(stop()).toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Another Opponent' }),
+  ).toHaveFocus();
+  expect(screen.getByTestId('interactive-skirmish-btn')).toBeEnabled();
+
+  await answer(1);
+  expect(store().game!.opponentForce).toBe(opponentForce);
+  expect(store()).toMatchObject({ isLoading: false, error: null });
+});
+
+it('does not take the focus when a draw ends by itself', async () => {
+  await review();
+  click('Another Opponent');
+  await asked();
+  const back = screen.getByRole('button', { name: 'Back to Configuration' });
+  back.focus();
+  await answer(1);
+  expect(back).toHaveFocus();
 });
 
 it('still says an opponent is drawn to a player who left and came back', async () => {
@@ -164,7 +209,9 @@ it('still says an opponent is drawn to a player who left and came back', async (
   render(<Screens />);
   expect(
     screen.getByRole('button', { name: 'Another Opponent' }),
-  ).toHaveAccessibleDescription('Drawing a new opponent.');
+  ).toHaveAccessibleDescription(
+    'Drawing a new opponent. This one stays until it is ready.',
+  );
   await answer(1);
   expect(screen.getByTestId('start-game-btn')).toBeEnabled();
 });

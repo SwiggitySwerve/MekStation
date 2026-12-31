@@ -9,8 +9,11 @@ import { useQuickGameSelector } from '@/stores/useQuickGameStore';
  */
 export function QuickGameError({
   className,
+  title,
 }: {
   readonly className?: string;
+  /** What did not happen, and what the player still has. */
+  readonly title?: string;
 }): React.ReactElement | null {
   const error = useQuickGameSelector((state) => state.error);
   const clearError = useQuickGameSelector((state) => state.clearError);
@@ -22,6 +25,7 @@ export function QuickGameError({
   return (
     <div ref={place} className={className}>
       <Notice
+        title={title}
         action={
           <IconButton icon="close" label="Dismiss error" onClick={clearError} />
         }
