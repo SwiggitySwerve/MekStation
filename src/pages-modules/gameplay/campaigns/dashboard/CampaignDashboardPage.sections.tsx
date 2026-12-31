@@ -19,7 +19,6 @@ import { KindSign } from '@/components/ui/LogKind';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { needsHostSignIn } from '@/stores/campaign/coopSessionActions';
-import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { BATTLE_RESULT_LABEL } from '@/types/gameplay/BattleResult';
 
@@ -29,10 +28,7 @@ import type {
 } from './CampaignDashboardPage.types';
 
 import { CoopPreviewLimits } from '../CoopPreviewLimits';
-import {
-  getMissionResultBadge,
-  isAdvanceDayNext,
-} from './CampaignDashboardPage.utils';
+import { getMissionResultBadge } from './CampaignDashboardPage.utils';
 import {
   dashboardRow,
   dashboardRowAction,
@@ -84,7 +80,7 @@ interface CampaignHeaderContentProps {
   isAdvancing?: boolean;
 }
 
-/** Phones share a visible verb, while each button keeps its full name. */
+/** Below 1024 px one verb stands over the buttons; each keeps its full name. */
 function AdvanceLabel({
   by,
 }: {
@@ -92,7 +88,7 @@ function AdvanceLabel({
 }): React.ReactElement {
   return (
     <span>
-      <span className="max-sm:sr-only">Advance </span>
+      <span className="max-lg:sr-only">Advance </span>
       {by}
     </span>
   );
@@ -105,20 +101,13 @@ export function CampaignHeaderContent({
   onAdvanceMonth,
   isAdvancing = false,
 }: CampaignHeaderContentProps): React.ReactElement {
-  const mode = useStore(
-    useCampaignStore(),
-    (s) => s.campaign?.coopSession?.mode,
-  );
-  const dayIsNext = useCampaignPersistenceStore((s) =>
-    isAdvanceDayNext(mode, s),
-  );
-  // On a row of its own the date stays left and the actions right. On a phone
+  // On a row of its own the date stays left and the actions right. Below 1024 px
   // the two labels share a line, and the date is level with the buttons.
   return (
-    <div className="flex grow flex-wrap items-center justify-between gap-4 max-sm:w-full max-sm:items-stretch max-sm:gap-2">
-      <div className="max-sm:flex max-sm:flex-col max-sm:gap-1">
+    <div className="flex grow flex-wrap items-center justify-between gap-4 max-lg:items-stretch max-sm:w-full max-sm:gap-2">
+      <div className="max-lg:flex max-lg:flex-col max-lg:gap-1">
         <p className="text-text-theme-secondary text-sm">Current Date</p>
-        <p className="text-text-theme-primary text-card max-sm:flex max-sm:grow max-sm:items-center">
+        <p className="text-text-theme-primary text-card max-lg:flex max-lg:grow max-lg:items-center">
           <time
             dateTime={currentDate.toISOString().slice(0, 10)}
             data-testid="day-advance-current-date"
@@ -131,11 +120,11 @@ export function CampaignHeaderContent({
         <div
           role="group"
           aria-label="Advance Time"
-          className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-[repeat(3,max-content)] max-sm:gap-y-1"
+          className="flex flex-wrap items-center gap-2 max-lg:grid max-lg:grid-cols-[repeat(3,max-content)] max-lg:gap-y-1"
         >
           <span
             aria-hidden="true"
-            className="text-text-theme-secondary col-span-full text-sm sm:hidden"
+            className="text-text-theme-secondary col-span-full text-sm lg:hidden"
           >
             Advance
           </span>
@@ -159,7 +148,7 @@ export function CampaignHeaderContent({
           </Button>
           <Button
             className={NO_FADE}
-            variant={dayIsNext ? 'primary' : 'secondary'}
+            variant="secondary"
             onClick={onAdvanceDay}
             disabled={isAdvancing}
             data-testid="advance-day-btn"

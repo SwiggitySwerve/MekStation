@@ -33,8 +33,8 @@ interface PageLayoutProps {
   /**
    * For a page whose own state stands right under the header. On a phone the
    * title takes two lines until it is opened, with less space below. Header
-   * content that gets a row of its own fills it; from 1280 px the title makes
-   * room for it instead.
+   * content that gets a row of its own fills it; from 768 px the title makes
+   * room for it instead, and a long title is one size smaller below 1280 px.
    */
   compact?: boolean;
   'data-testid'?: string;
@@ -67,11 +67,21 @@ export function PageFrame({
   );
 }
 
+/** More characters than this rarely fit two lines of a phone at page size. */
+const LONG_TITLE = 40;
+
 /**
  * A title of two lines on a phone. While words are cut, the heading is a
  * button that opens the whole title. Other widths always show all of it.
  */
-function CompactTitle({ title }: { title: string }): React.ReactElement {
+function CompactTitle({
+  title,
+  type,
+}: {
+  title: string;
+  /** The type of the heading, which a button does not take over. */
+  type: string;
+}): React.ReactElement {
   const words = useRef<HTMLSpanElement>(null);
   // The same width as the `max-sm:` classes.
   const phone = useMediaQuery('(width < 40rem)');
@@ -112,13 +122,13 @@ function CompactTitle({ title }: { title: string }): React.ReactElement {
       type="button"
       aria-expanded={open}
       onClick={() => setOpen(!open)}
-      className="focus-visible:ring-accent rounded-control flex w-full items-end gap-2 text-left focus-visible:ring-2 focus-visible:outline-none"
+      className={`${type} focus-visible:ring-accent focus-visible:ring-offset-surface-deep rounded-control flex w-full items-end gap-2 p-0 text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none`}
     >
       {text}
       <AppIcon
         name={open ? 'chevron-up' : 'chevron-down'}
         size="inline"
-        className="text-text-theme-secondary mb-2 shrink-0"
+        className="text-text-theme-secondary mb-1 shrink-0"
       />
     </button>
   );
@@ -150,6 +160,10 @@ export function PageLayout({
   );
 
   const showBackLink = !breadcrumbs && (normalizedBackLink || onBack);
+  const titleType =
+    compact && title.length > LONG_TITLE
+      ? 'text-page max-xl:text-section'
+      : 'text-page';
 
   return (
     <PageFrame
@@ -195,13 +209,17 @@ export function PageLayout({
           className={`flex flex-wrap items-start justify-between gap-4${compact ? ' max-sm:gap-y-3' : ''}`}
         >
           <div
-            className={compact ? 'min-w-0 grow-[999] xl:basis-96' : 'min-w-0'}
+            className={compact ? 'min-w-0 grow-[999] md:basis-80' : 'min-w-0'}
           >
             <h1
-              className="text-text-theme-primary text-page mb-1 [overflow-wrap:anywhere]"
+              className={`text-text-theme-primary ${titleType} mb-1 [overflow-wrap:anywhere]`}
               data-testid="page-title"
             >
-              {compact ? <CompactTitle key={title} title={title} /> : title}
+              {compact ? (
+                <CompactTitle key={title} title={title} type={titleType} />
+              ) : (
+                title
+              )}
             </h1>
             {subtitle && (
               <p className="text-text-theme-secondary">{subtitle}</p>

@@ -6,30 +6,13 @@ import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 
 import type { CampaignMissionHistoryItem } from './CampaignDashboardPage.types';
 
-/** The header and save card agree on when a host needs to save by hand. */
+/** Who saves the edits that wait: a host by hand, solo play by itself. */
 export function pendingSaveAction(
   mode: CoopSessionMode | undefined,
   { dirty, saveState }: Pick<CampaignSaveSnapshot, 'dirty' | 'saveState'>,
 ): 'manual' | 'automatic' | null {
   if (!dirty || saveState !== 'idle' || mode === 'guest') return null;
   return mode === 'host' ? 'manual' : 'automatic';
-}
-
-/**
- * Whether Advance Day is the next step. It is not while saving is held by a
- * conflict, after a failed save that is not tried again by itself, or while a
- * host has edits to save by hand. The day can still be advanced then.
- */
-export function isAdvanceDayNext(
-  mode: CoopSessionMode | undefined,
-  state: Pick<
-    CampaignSaveSnapshot,
-    'dirty' | 'saveState' | 'retriesFailedSave'
-  >,
-): boolean {
-  if (state.saveState === 'conflict') return false;
-  if (state.saveState === 'error') return state.retriesFailedSave;
-  return pendingSaveAction(mode, state) !== 'manual';
 }
 
 /**

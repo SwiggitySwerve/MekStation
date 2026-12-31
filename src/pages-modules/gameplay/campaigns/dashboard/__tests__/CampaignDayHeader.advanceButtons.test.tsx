@@ -31,7 +31,7 @@ describe('campaign day header', () => {
     clientSafeStorage.removeItem('campaign-store');
   });
 
-  it('makes Save Now the single primary action only while a host edit awaits saving', () => {
+  it('makes Save Now the only primary action, while a host edit awaits saving', () => {
     const store = useCampaignStore();
     const campaign = createCampaign('Shared', 'mercenary');
     store.setState({ campaign });
@@ -44,7 +44,7 @@ describe('campaign day header', () => {
     );
     const day = screen.getByTestId('advance-day-btn');
     const save = () => screen.getByTestId('campaign-save-now-btn');
-    expect(day).toHaveClass('bg-accent');
+    expect(day).not.toHaveClass('bg-accent');
     expect(save()).not.toHaveClass('bg-accent');
 
     act(() =>
@@ -67,14 +67,14 @@ describe('campaign day header', () => {
     );
     expect(save()).toBeDisabled();
     expect(save()).not.toHaveClass('bg-accent');
-    expect(day).toHaveClass('bg-accent');
+    expect(day).not.toHaveClass('bg-accent');
     act(() =>
       useCampaignPersistenceStore.setState({
         saveState: 'saved',
         dirty: false,
       }),
     );
-    expect(day).toHaveClass('bg-accent');
+    expect(day).not.toHaveClass('bg-accent');
     expect(save()).not.toHaveClass('bg-accent');
   });
 
@@ -82,34 +82,35 @@ describe('campaign day header', () => {
     ReturnType<typeof useCampaignPersistenceStore.getState>
   >;
   const refusal = { code: 'NO', reason: 'no', message: 'No.' };
-  it.each<[string, SaveState, boolean]>([
-    ['a conflict holds saving', { saveState: 'conflict' }, false],
+  it.each<[string, SaveState]>([
+    ['a conflict holds saving', { saveState: 'conflict' }],
     [
       'a failed save waits for the player',
       { saveState: 'error', retriesFailedSave: false },
-      false,
     ],
     [
       'the server refused the save',
       { saveState: 'error', saveRefusal: refusal },
-      false,
     ],
     [
       'a failed save is tried again by itself',
       { saveState: 'error', retriesFailedSave: true },
-      true,
     ],
-    ['the campaign is saved', { saveState: 'saved', dirty: false }, true],
-  ])('when %s, says whether the day is next', (_when, state, isNext) => {
+    ['the campaign is saved', { saveState: 'saved', dirty: false }],
+  ])('when %s, the day never looks louder than the save', (_when, state) => {
     useCampaignStore().setState({
       campaign: createCampaign('Paused', 'mercenary'),
     });
     useCampaignPersistenceStore.setState({ dirty: true });
     useCampaignPersistenceStore.setState(state);
     render(<DayHeader />);
-    const day = screen.getByTestId('advance-day-btn');
-    expect(day.classList.contains('bg-accent')).toBe(isNext);
-    // Only the look changes: play goes on.
+    const [month, week, day] = ['Month', 'Week', 'Day'].map((by) =>
+      screen.getByRole('button', { name: `Advance ${by}` }),
+    );
+    expect(day.className).toBe(month.className);
+    expect(day.className).toBe(week.className);
+    expect(day).not.toHaveClass('bg-accent');
+    // Play goes on.
     expect(day).toBeEnabled();
   });
 

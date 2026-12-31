@@ -181,6 +181,36 @@ describe('PageLayout Components', () => {
       expect(screen.getByText(NAME)).toHaveClass('max-sm:line-clamp-2');
     });
 
+    /** The type classes of a title, which a button does not take over. */
+    const typeOf = (element: HTMLElement) =>
+      [...element.classList]
+        .filter((name) => /(^|:)text-(page|section|card|sm|xs)$/.test(name))
+        .sort();
+
+    it('keeps the type and the left edge of the title on its button', () => {
+      show();
+      const heading = screen.getByRole('heading', { name: NAME });
+      expect(typeOf(heading)).toEqual(['max-xl:text-section', 'text-page']);
+      expect(typeOf(opener()!)).toEqual(typeOf(heading));
+      expect(opener()).toHaveClass('p-0');
+    });
+
+    it('keeps the page size for a title of ordinary length, also when it is cut', () => {
+      const name = 'Seventh Reconnaissance Company of Galatea';
+      expect(name.length).toBeGreaterThan(40);
+      const ordinary = name.slice(0, 40);
+      show(ordinary);
+      const heading = screen.getByRole('heading', { level: 1 });
+      expect(typeOf(heading)).toEqual(['text-page']);
+      expect(typeOf(screen.getByRole('button', { name: ordinary }))).toEqual([
+        'text-page',
+      ]);
+      show(name);
+      expect(typeOf(screen.getByRole('heading', { name }))).toContain(
+        'max-xl:text-section',
+      );
+    });
+
     it('is a plain heading while the whole title shows', () => {
       words = 72;
       show();
@@ -216,6 +246,7 @@ describe('PageLayout Components', () => {
       render(<PageLayout title={NAME}>Content</PageLayout>);
       const heading = screen.getByRole('heading', { name: NAME });
       expect(heading.childElementCount).toBe(0);
+      expect(typeOf(heading)).toEqual(['text-page']);
       expect(heading.parentElement).toHaveAttribute('class', 'min-w-0');
       expect(heading.parentElement?.parentElement).toHaveAttribute(
         'class',
