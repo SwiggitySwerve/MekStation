@@ -21,9 +21,10 @@ import { downloadTextFile } from '@/utils/downloadTextFile';
 import { logger } from '@/utils/logger';
 import { listenToTiming, type TimingPart } from '@/utils/timing';
 
-import { actionName, addressKind, errorKind } from './actionNames';
+import { actionName, errorKind } from './actionNames';
 import { divide, type ActionPart, type ISpan } from './actionParts';
 import { readBrowserReports } from './browserReports';
+import { observeRequests } from './observeRequests';
 import { SHARED_SCREEN_ID } from './timingSwitch';
 
 export interface IActionError {
@@ -71,8 +72,8 @@ declare global {
 
 interface IAction {
   readonly name?: string;
-  /** A message from the server began it, not the player. */
-  readonly fromServer: boolean;
+  /** A press can start a page load or send a multiplayer order. */
+  source: 'press' | 'page' | 'order' | 'update';
   readonly page: string;
   readonly start: number;
   /** Parts that are still running keep the action open. */
@@ -166,8 +167,7 @@ export function startRecorder(): void {
   });
 
   /** Starts a part of the open action; without one it records nothing. */
-  function begin(part: ActionPart | 'battle'): () => void {
-    const owner = action;
+  function begin(part: ActionPart | 'battle', owner = action): () => void {
     if (!owner) return () => {};
     // divide clips an open span to the end of an interrupted action.
     // 'battle' only keeps the action open while other parts do the work.
@@ -190,7 +190,7 @@ export function startRecorder(): void {
   function open(
     name: string | undefined,
     start: number,
-    fromServer = false,
+    source: IAction['source'] = 'press',
   ): void {
     if (action) cut(action);
     // Skip the whole shared board, including keyboard and portal interactions.
@@ -198,7 +198,7 @@ export function startRecorder(): void {
     if (document.getElementById(SHARED_SCREEN_ID)) return;
     const opened: IAction = {
       name,
-      fromServer,
+      source,
       page: currentPage(),
       start,
       running: 0,
@@ -271,7 +271,8 @@ export function startRecorder(): void {
     changes.disconnect();
     const { name, page, start, shown, painted, errors } = closed;
     // Keep even an unnamed press if a request can still fail after it.
-    const brought = closed.fromServer ? closed.newContent : name || shown;
+    const brought =
+      closed.source === 'update' ? closed.newContent : name || shown;
     if (
       !brought &&
       errors.length === 0 &&
@@ -364,46 +365,31 @@ export function startRecorder(): void {
     report('rejection', reason);
   });
 
-  // The caller gets the request's own promise, so nothing runs later than it
-  // would without the records.
-  const request = window.fetch.bind(window);
-  window.fetch = (input, init) => {
+  observeRequests((download) => {
     const owner = action;
-    const what = addressKind(input);
-    // The board is there and takes orders before its models are.
-    const download = what.startsWith('/miniature');
-    const endWait = download ? undefined : begin('server');
-    if (download && owner) owner.downloads++;
-    const end = () => {
-      if (download && owner) owner.downloads--;
-      endWait?.();
+    return {
+      begin: () => {
+        if (!download) return begin('server', owner);
+        // The board takes orders before its models finish downloading.
+        if (owner) owner.downloads++;
+        return () => {
+          if (owner) owner.downloads--;
+        };
+      },
+      fail: (error) => fail(error, owner),
     };
-    const answer = request(input, init);
-    answer.then(
-      ({ status }) => {
-        end();
-        if (status >= 400)
-          fail({ kind: 'request', what: `${status} ${what}` }, owner);
-      },
-      (error: unknown) => {
-        end();
-        fail(
-          {
-            kind: errorKind(error) === 'AbortError' ? 'broken off' : 'request',
-            what,
-          },
-          owner,
-        );
-      },
-    );
-    return answer;
-  };
+  });
 
   listenToTiming((part: TimingPart) => {
     if (part === 'update') {
-      if (!action) open('Update from Server', performance.now(), true);
+      if (!action || action.source === 'press')
+        open('Update from Server', performance.now(), 'update');
       return begin('screen');
     }
+    // The acknowledgement can precede the visible reply. Keep the connection
+    // to the sending press even after its server wait ends.
+    if (part === 'server' && action?.source === 'press')
+      action.source = 'order';
     if (action && part !== 'server') action.order = true;
     return begin(part);
   });
@@ -411,6 +397,7 @@ export function startRecorder(): void {
   let turnPage: (() => void) | undefined;
   Router.events.on('routeChangeStart', () => {
     turnPage?.();
+    if (action?.source === 'press') action.source = 'page';
     turnPage = begin('battle');
   });
   const turned = () => turnPage?.();
@@ -469,7 +456,7 @@ export function startRecorder(): void {
   };
 
   // The page that is loading right now is an action too: its cover goes last.
-  open('Open Page', 0);
+  open('Open Page', 0, 'page');
   const uncover = begin('battle');
   const covered = () => {
     const cover = document.getElementById('__splash');

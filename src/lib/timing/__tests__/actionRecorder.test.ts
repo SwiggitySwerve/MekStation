@@ -5,7 +5,7 @@ import {
   enableDiagnosticCapture,
   getCapturedDiagnostics,
 } from '@/utils/logger';
-import { listenToTiming, timed } from '@/utils/timing';
+import { beginTiming, listenToTiming, timed } from '@/utils/timing';
 
 import type { IActionRecord } from '../actionRecorder';
 
@@ -44,6 +44,7 @@ describe('the records of a page', () => {
   const request = jest.fn((_input: RequestInfo | URL) => answer);
   let returned: Promise<Response>;
   let records: readonly IActionRecord[];
+  let keydown: EventListener;
 
   beforeAll(async () => {
     Object.assign(globalThis, {
@@ -53,8 +54,14 @@ describe('the records of a page', () => {
     performance.measure ??= jest.fn();
     window.fetch = request as unknown as typeof fetch;
     localStorage.setItem(TIMING_SWITCH, 'on');
+    const added = jest.spyOn(window, 'addEventListener');
     startTimingsIfOn();
     await until(() => window.mekstationTimings !== undefined);
+    // jsdom will not dispatch a trusted key. Exercise the registered listener.
+    keydown = added.mock.calls.find(
+      ([type, , capture]) => type === 'keydown' && capture === true,
+    )![1] as EventListener;
+    added.mockRestore();
 
     returned = window.fetch('/api/units/hidden-atlas/record?name=Natasha');
     timed('rules', () => {
@@ -181,6 +188,82 @@ describe('the records of a page', () => {
       { kind: 'request', what: 'resource' },
     ]);
   });
+
+  it.each(['unrelated', 'pending', 'acknowledged'])(
+    'keeps the arrival time of an update after a key press (%s)',
+    async (order) => {
+      window.mekstationTimings!.clear();
+      keydown({
+        isTrusted: true,
+        key: 'Shift',
+        repeat: false,
+        timeStamp: performance.now() - 100,
+        target: document.body,
+      } as unknown as KeyboardEvent);
+      const answerOrder =
+        order === 'unrelated' ? undefined : beginTiming('server');
+      if (order === 'acknowledged') answerOrder?.();
+      const receivedAt = Math.round(performance.timeOrigin + performance.now());
+      timed('update', () => document.body.append('new position'));
+      if (order === 'pending') answerOrder?.();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      window.dispatchEvent(new Event('pagehide'));
+
+      const seen = window.mekstationTimings!.records();
+      expect(seen.map(({ action }) => action)).toEqual(
+        order === 'unrelated'
+          ? ['Key Press', 'Update from Server']
+          : ['Key Press'],
+      );
+      expect(seen[0].at).toBeLessThan(receivedAt);
+      if (order === 'unrelated')
+        expect(seen[1].at).toBeGreaterThanOrEqual(receivedAt);
+      else expect(seen[0].unfinished).toBeUndefined();
+    },
+  );
+
+  it.each([
+    { group: '/miniatures', method: 'arrayBuffer', kind: 'broken off' },
+    { group: '/api/replay-library', method: 'json', kind: 'request' },
+  ] as const)(
+    'keeps a failed $method read with its request after headers arrived',
+    async ({ group, method, kind }) => {
+      window.mekstationTimings!.clear();
+      const body = Promise.withResolvers<unknown>();
+      const read = jest.fn(() => body.promise);
+      const response = { status: 200, [method]: read } as unknown as Response;
+      request.mockResolvedValueOnce(response);
+      const received = await timed('update', () =>
+        window.fetch(`${group}/hidden-atlas`),
+      );
+      expect(received).toBe(response);
+      expect(read).not.toHaveBeenCalled();
+      const reading = received[method]();
+      expect(reading).toBe(body.promise);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      window.dispatchEvent(new Event('pagehide'));
+
+      timed('update', () => document.body.append('next update'));
+      const error =
+        kind === 'broken off'
+          ? new DOMException('Hidden Atlas', 'AbortError')
+          : new TypeError('Hidden Atlas truncated');
+      body.reject(error);
+      await expect(reading).rejects.toBe(error);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      window.dispatchEvent(new Event('pagehide'));
+
+      const kept = JSON.parse(
+        sessionStorage.getItem('mekstation-timing-records')!,
+      ) as IActionRecord[];
+      expect(kept.map(({ errors }) => errors)).toEqual([
+        [{ kind, what: group }],
+        [],
+      ]);
+      if (group === '/miniatures') expect(kept[0].parts.server).toBe(0);
+      else expect(kept[0].parts.server).toBeGreaterThanOrEqual(80);
+    },
+  );
 
   it('discards a content-free update after its background download succeeds', async () => {
     window.mekstationTimings!.clear();
