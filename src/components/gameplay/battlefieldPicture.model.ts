@@ -94,7 +94,7 @@ const MARKED_GROUND: ReadonlySet<TerrainType> = new Set([
 ]);
 
 const EDGE_LABELS: Readonly<Record<EdgeStep, string>> = {
-  1: '1 Level: Everyone',
+  1: '1 Level: Everyone Can Cross',
   // Walking limits: maxElevationChangeForMovementType (vehicles and infantry
   // 1, 'Mechs and ProtoMechs 2); jumping and flying have none.
   2: "2 Levels: 'Mechs Only",

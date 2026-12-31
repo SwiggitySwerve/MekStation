@@ -17,6 +17,7 @@ import {
   frameOf,
   HEX_SIZE,
   hexPoints,
+  lowerThirdPoints,
 } from './battlefieldPicture.geometry';
 import { FordDots, GroundMark, StartMark } from './battlefieldPicture.marks';
 import {
@@ -44,6 +45,8 @@ export interface BattlefieldPictureProps {
     >
   >;
   showLevels?: boolean;
+  /** The hexes are laid out small, so the start marks are drawn larger. */
+  smallHexes?: boolean;
   /** What the picture is called. */
   label: string;
   /** The pointer entered a hex (its side and what it is) or left it. */
@@ -69,8 +72,11 @@ const EDGE_LINES: Readonly<
 const TICKS_AT = [0.3, 0.7] as const;
 const TICK_LENGTH = 3.2;
 const START_OUTLINE_WIDTH = 2.8;
+/** The white under a start outline, which shows as a thin line either side. */
+const START_CASING_WIDTH = START_OUTLINE_WIDTH + 2;
 
-const ICE_EDGE = '#1d4ed8';
+/** The deep water seen through the lower part of ice over water. */
+const UNDER_ICE = '#1e3a8a';
 /** Magenta: no ground, step or side is drawn in it. */
 const INSPECTED = '#d500f9';
 
@@ -119,17 +125,18 @@ export function KeySample({
         strokeWidth={0.8}
       />
       {swatch.kind === 'iceWater' && (
-        <polygon
-          points={hexPoints(0, 0, HEX_SIZE - 2)}
-          fill="none"
-          stroke={ICE_EDGE}
-          strokeWidth={2.4}
-        />
+        <polygon points={lowerThirdPoints(0, 0)} fill={UNDER_ICE} />
       )}
       {swatch.kind === 'start' && (
         <>
           <polygon
-            points={hexPoints(0, 0, HEX_SIZE - 0.5)}
+            points={hexPoints(0, 0, HEX_SIZE - 1)}
+            fill="none"
+            stroke="#fff"
+            strokeWidth={START_CASING_WIDTH}
+          />
+          <polygon
+            points={hexPoints(0, 0, HEX_SIZE - 1)}
             fill="none"
             stroke={swatch.outline}
             strokeWidth={START_OUTLINE_WIDTH}
@@ -173,6 +180,7 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
   picture,
   zones,
   showLevels,
+  smallHexes,
   label,
   onHoverZone,
 }: BattlefieldPictureProps): React.ReactElement {
@@ -232,7 +240,9 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
         viewBox={viewBox}
         role="img"
         aria-label={label}
-        className="h-full w-full"
+        // A layer of its own: without it, drawing the inspected outline over
+        // the map paints every hex again.
+        className="h-full w-full will-change-transform"
         data-testid="deployment-zone-svg"
       >
         {placed.map(({ hex, x, y }) => {
@@ -258,11 +268,9 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
               </polygon>
               {hex.frozen && hex.depth !== undefined && (
                 <polygon
-                  data-testid="ice-outline"
-                  points={hexPoints(x, y, HEX_SIZE - 2)}
-                  fill="none"
-                  stroke={ICE_EDGE}
-                  strokeWidth={1.6}
+                  data-testid="ice-water"
+                  points={lowerThirdPoints(x, y)}
+                  fill={UNDER_ICE}
                   pointerEvents="none"
                 />
               )}
@@ -271,6 +279,26 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
         })}
         {/* Over all the hexes, so that no later hex covers a line or a mark. */}
         <g pointerEvents="none">
+          {/* Under the steps, so that no start hides one. */}
+          {zones &&
+            (['player', 'opponent'] as const).map((zone) => (
+              <g key={zone} strokeLinecap="round">
+                <g
+                  data-testid={`start-casing-${zone}`}
+                  stroke="#fff"
+                  strokeWidth={START_CASING_WIDTH}
+                >
+                  {outlineOf(zone)}
+                </g>
+                <g
+                  data-testid={`start-outline-${zone}`}
+                  stroke={zoneColors[zone].outline}
+                  strokeWidth={START_OUTLINE_WIDTH}
+                >
+                  {outlineOf(zone)}
+                </g>
+              </g>
+            ))}
           {placed.map(({ hex, x, y }) =>
             hex.drops.map((drop, edge) => {
               if (!drop) return null;
@@ -328,21 +356,10 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
                   mark={hex.mark}
                   x={x}
                   y={y}
+                  level={hex.level}
                 />
               ),
           )}
-          {zones &&
-            (['player', 'opponent'] as const).map((zone) => (
-              <g
-                key={zone}
-                data-testid={`start-outline-${zone}`}
-                stroke={zoneColors[zone].outline}
-                strokeWidth={START_OUTLINE_WIDTH}
-                strokeLinecap="round"
-              >
-                {outlineOf(zone)}
-              </g>
-            ))}
           {placed.map(({ hex, x, y }) => {
             const zone = zoneOf(hex);
             const numbered = showLevels && hex.level !== 0;
@@ -355,6 +372,7 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
                     x={x}
                     y={y}
                     color={zoneColors[zone].outline}
+                    large={smallHexes}
                   />
                 )}
                 {hex.ford && !numbered && <FordDots x={x} y={y} />}

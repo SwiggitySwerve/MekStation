@@ -15,6 +15,8 @@ const FORD_DOT_EDGE = '#1e3a5f';
 const MARK_GREY = '#374151';
 /** Rough and broken ground cover much of a map, so their marks stand back. */
 const QUIET_GREY = '#6b7280';
+/** On shaded ground the quiet grey is lost, so a mark there is nearly black. */
+const DARK_GREY = '#111827';
 const QUIET: ReadonlySet<TerrainType> = new Set([
   TerrainType.Rough,
   TerrainType.Rubble,
@@ -51,21 +53,28 @@ const MARKS: Partial<
   [TerrainType.Ice]: { d: 'M-8 5l4-3 1-3 4 1 2-4 5-1M1 0l2 4' },
 };
 
-/** The mark of a ground: grey in a white casing; a crack in ice is white. */
+/**
+ * The mark of a ground: grey in a white casing; a crack in ice is white.
+ * Rough and rubble are nearly black from level 1 up and from -2 down.
+ */
 export function GroundMark({
   mark,
   x,
   y,
+  level = 0,
 }: {
   mark: TerrainType;
   x: number;
   y: number;
+  level?: number;
 }): React.ReactElement | null {
   const drawing = MARKS[mark];
   if (!drawing) return null;
   const crack = mark === TerrainType.Ice;
   const quiet = QUIET.has(mark);
-  const ink = crack ? '#fff' : quiet ? QUIET_GREY : MARK_GREY;
+  const shaded = level >= 1 || level <= -2;
+  const grey = quiet ? (shaded ? DARK_GREY : QUIET_GREY) : MARK_GREY;
+  const ink = crack ? '#fff' : grey;
   return (
     <g
       data-testid={`mark-${mark}`}
@@ -113,23 +122,33 @@ export function FordDots({
   );
 }
 
-/** A solid diamond at the foot of a start hex, under any level number. */
+/** A diamond's top below the middle of its hex, half width and half height. */
+const DIAMOND = { top: 4.4, half: 4, high: 3 };
+const LARGE_DIAMOND = { top: 4.2, half: 6, high: 3.7 };
+
+/**
+ * A solid diamond at the foot of a start hex, under any level number; a
+ * larger one where the hexes are drawn small.
+ */
 export function StartMark({
   x,
   y,
   color,
+  large,
   ...data
 }: {
   x: number;
   y: number;
   color: string;
+  large?: boolean;
   'data-testid'?: string;
   'data-row'?: number;
 }): React.ReactElement {
+  const { top, half, high } = large ? LARGE_DIAMOND : DIAMOND;
   return (
     <path
       {...data}
-      d={`M${x} ${y + 4.4}l4 3-4 3-4-3z`}
+      d={`M${x} ${y + top}l${half} ${high}-${half} ${high}-${half}-${high}z`}
       fill={color}
       stroke="#fff"
       strokeWidth={0.9}

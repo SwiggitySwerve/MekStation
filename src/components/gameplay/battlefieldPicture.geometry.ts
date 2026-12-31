@@ -29,6 +29,23 @@ export function hexPoints(cx: number, cy: number, size = HEX_SIZE): string {
   }).join(' ');
 }
 
+/** The lower third of a flat-top hex, as SVG `points`. */
+export function lowerThirdPoints(cx: number, cy: number): string {
+  // The bottom edge, and the height of a third of the way up to the top.
+  const bottom = corner(cx, cy, HEX_SIZE, 1).y;
+  const top = cy + (bottom - cy) / 3;
+  // The side slopes from half a hex at the foot to a whole one at the middle.
+  const half = HEX_SIZE - HEX_SIZE / 6;
+  return [
+    [cx - half, top],
+    [cx + half, top],
+    [cx + HEX_SIZE / 2, bottom],
+    [cx - HEX_SIZE / 2, bottom],
+  ]
+    .map(([x, y]) => `${x!.toFixed(2)},${y!.toFixed(2)}`)
+    .join(' ');
+}
+
 /** The hexes with their centres, and the viewport round them. */
 export interface IPictureFrame<T> {
   readonly placed: readonly { hex: T; x: number; y: number }[];

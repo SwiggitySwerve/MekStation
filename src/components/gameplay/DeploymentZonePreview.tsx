@@ -48,7 +48,7 @@ import {
   type SampleSwatch,
 } from './BattlefieldPicture';
 import { frameOf } from './battlefieldPicture.geometry';
-import { pictureOf } from './battlefieldPicture.model';
+import { pictureOf, type IKeyEntry } from './battlefieldPicture.model';
 
 // =============================================================================
 // Public Props
@@ -110,7 +110,7 @@ function startNames(
 }
 
 /** A level number in digits smaller than this, in pixels, is not readable. */
-const SMALLEST_DIGITS = 6;
+const SMALLEST_DIGITS = 8;
 /** The size of a level number in the units of the picture. */
 const NUMBER_SIZE = 12;
 
@@ -133,25 +133,42 @@ function useLaidOutSize(ref: React.RefObject<HTMLElement | null>) {
 function levelRange(levels: readonly { readonly level: number }[]): string {
   const lowest = levels[0]?.level ?? 0;
   const highest = levels.at(-1)?.level ?? 0;
-  return lowest === highest
-    ? `Level ${lowest}`
-    : `Levels ${lowest} to ${highest}`;
+  if (lowest !== highest) return `Levels ${lowest} to ${highest}`;
+  return lowest === 0 ? 'All Level 0' : `Level ${lowest}`;
+}
+
+/** The entries of one kind of ground: the woods, or the water by depth. */
+function familiesOf(entries: readonly IKeyEntry[]): IKeyEntry[][] {
+  const families = new Map<string, IKeyEntry[]>();
+  for (const entry of entries) {
+    const family =
+      entry.id === 'ford' || entry.id.startsWith('terrain-water')
+        ? 'water'
+        : entry.id.endsWith('_woods')
+          ? 'woods'
+          : entry.id;
+    families.set(family, [...(families.get(family) ?? []), entry]);
+  }
+  return Array.from(families.values());
 }
 
 /** One titled part of the key. */
 function KeyGroup({
   id,
   title,
-  className,
+  className = '',
   children,
 }: {
   id: 'ground' | 'steps' | 'starts';
   title: string;
-  className: string;
+  className?: string;
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className={`mb-3 ${className}`} data-testid={`key-group-${id}`}>
+    <div
+      className={`mb-2 @md:mb-3 ${className}`}
+      data-testid={`key-group-${id}`}
+    >
       <p className="text-text-theme-primary mb-1 font-semibold">{title}</p>
       {children}
     </div>
@@ -243,18 +260,19 @@ export function DeploymentZonePreview({
   }, [startsOn, grid, mission, serverStarts, hiddenRow]);
   const zoneColors = useZoneColors();
   const [showLevels, setShowLevels] = useState(false);
-  const [pointed, setPointed] = useState<IInspectedHex | null>(null);
-  // One function for good, so the memoised picture is not drawn again.
+  const [pointed, setPointed] = useState<{
+    on: typeof picture;
+    hex: IInspectedHex;
+  } | null>(null);
+  // The same function for as long as the map is, so that a hover does not
+  // draw the memoised picture again.
   const inspect = useCallback(
-    (_: unknown, hex: IInspectedHex | null) => setPointed(hex),
-    [],
+    (_: unknown, hex: IInspectedHex | null) =>
+      setPointed(hex && { on: picture, hex }),
+    [picture],
   );
-  // A hex of the map before this one is not under the pointer.
-  const inspected = useMemo(
-    () =>
-      pointed && grid.hexes.has(coordToKey(pointed)) ? pointed : undefined,
-    [grid, pointed],
-  );
+  // A hex of another map, an earlier one too, is not under the pointer.
+  const inspected = pointed?.on === picture ? pointed.hex : undefined;
   const mapRef = useRef<HTMLDivElement>(null);
   const size = useLaidOutSize(mapRef);
   const frame = useMemo(() => frameOf(picture.hexes), [picture]);
@@ -262,11 +280,11 @@ export function DeploymentZonePreview({
   const grounds = picture.key.filter((entry) => entry.swatch.kind !== 'edge');
   const steps = picture.key.filter((entry) => entry.swatch.kind === 'edge');
   const flat = picture.levels.every(({ level }) => level === 0);
-  const tooSmall =
-    !!size?.width &&
-    NUMBER_SIZE *
-      Math.min(size.width / frame.width, size.height / frame.height) <
-      SMALLEST_DIGITS;
+  /** Pixels for each unit of the picture; undefined until measured. */
+  const scale = size?.width
+    ? Math.min(size.width / frame.width, size.height / frame.height)
+    : undefined;
+  const tooSmall = scale !== undefined && NUMBER_SIZE * scale < SMALLEST_DIGITS;
   /** Why the Levels button cannot be used. */
   const noNumbers = flat
     ? 'All Level 0'
@@ -275,19 +293,21 @@ export function DeploymentZonePreview({
       : undefined;
   const numbered = showLevels && !noNumbers;
   const flatId = useId();
+  const smallId = useId();
+  const reasonId = flat ? flatId : tooSmall ? smallId : undefined;
 
   const preview = (
     <>
       {/* Alone, the map stands in a section that already names it. */}
       {startsOn && <CardSection title="Deployment Preview" className="mb-1" />}
       {/* The key stands beside the map only where the map stays large. */}
-      <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-[1fr_auto]">
+      <div className="grid grid-cols-1 gap-2 @md:gap-4 @2xl:grid-cols-[1fr_auto]">
         <div className="min-w-0" data-testid="map-column">
           {/* The buttons go under the size line where both do not fit. The
               text keeps one width, so a hovered hex never moves them. */}
           <div className="mb-2 flex flex-wrap items-center gap-2">
             {/* The hex under the pointer takes the place of the map's size. */}
-            <div className="flex min-h-8 min-w-[14.5rem] flex-1 items-center text-xs">
+            <div className="flex min-h-8 min-w-[9.5rem] flex-1 items-center text-xs @md:min-w-[14.5rem]">
               {inspected ? (
                 <p
                   className="text-text-theme-primary line-clamp-2"
@@ -296,8 +316,10 @@ export function DeploymentZonePreview({
                   {inspected.words}
                 </p>
               ) : (
-                <span className="text-text-theme-muted">
-                  {`Radius ${radius} · ${plural(picture.hexes.length, 'Hex', 'Hexes')} · ${levelRange(picture.levels)}`}
+                <span className="text-text-theme-muted" data-testid="map-size">
+                  {/* A phone has one row for this line and the buttons. */}
+                  <span className="hidden @md:inline">{`Radius ${radius} ·`}</span>{' '}
+                  {`${plural(picture.hexes.length, 'Hex', 'Hexes')} · ${levelRange(picture.levels)}`}
                 </span>
               )}
             </div>
@@ -306,7 +328,7 @@ export function DeploymentZonePreview({
                 icon="contours"
                 label={noNumbers ? `Levels: ${noNumbers}` : 'Levels'}
                 aria-pressed={numbered}
-                aria-describedby={flat ? flatId : undefined}
+                aria-describedby={reasonId}
                 disabled={!!noNumbers}
                 className={`border-edge-press border disabled:opacity-50 ${pressedTint}`}
                 onClick={() => setShowLevels((shown) => !shown)}
@@ -323,12 +345,23 @@ export function DeploymentZonePreview({
                 </Button>
               )}
             </div>
+            {/* A flat map says so in the size line; a small one needs words. */}
+            {tooSmall && !flat && (
+              <p
+                id={smallId}
+                className="text-text-theme-muted w-full text-right text-xs"
+                data-testid="levels-off"
+              >
+                Hexes Too Small for Numbers
+              </p>
+            )}
           </div>
           <div className="relative" ref={mapRef}>
             <BattlefieldPicture
               picture={picture}
               zones={zones}
               showLevels={numbered}
+              smallHexes={scale !== undefined && scale < 1}
               label={startsOn ? 'Deployment zone preview' : 'Map preview'}
               onHoverZone={inspect}
             />
@@ -342,14 +375,15 @@ export function DeploymentZonePreview({
           className="text-text-theme-secondary text-xs"
           data-testid="deployment-zone-legend"
         >
-          <p className="text-text-theme-primary mb-2 text-sm font-semibold">
+          <p className="text-text-theme-primary text-sm font-semibold @md:mb-2">
             Key
           </p>
-          {/* Starts first where the key is under the map. */}
+          {/* Starts first at every width. */}
           <div className="grid grid-cols-1 gap-x-4 @md:grid-cols-2 @2xl:flex @2xl:w-64 @2xl:flex-col">
             {zones && (
-              <KeyGroup id="starts" title="Starts" className="@2xl:order-3">
-                <ul className="space-y-1">
+              <KeyGroup id="starts" title="Starts">
+                {/* Side by side on a phone, so the steps stay on screen. */}
+                <ul className="grid grid-cols-2 gap-x-2 gap-y-1 @md:grid-cols-1">
                   {(['player', 'opponent'] as const).map((side) => (
                     <KeyLine
                       key={side}
@@ -368,7 +402,7 @@ export function DeploymentZonePreview({
                 )}
               </KeyGroup>
             )}
-            <KeyGroup id="steps" title="Height Steps" className="@2xl:order-2">
+            <KeyGroup id="steps" title="Height Steps">
               <ul className="space-y-1">
                 {steps.map((entry) => (
                   <KeyLine key={entry.id} {...entry} />
@@ -386,7 +420,7 @@ export function DeploymentZonePreview({
                     {picture.levels.map(({ level, fill }) => (
                       <span
                         key={level}
-                        className={`w-6 text-center font-semibold ${level <= -3 ? 'text-white' : 'text-gray-950'}`}
+                        className={`w-[22px] text-center font-semibold ${level <= -3 ? 'text-white' : 'text-gray-950'}`}
                         style={{ backgroundColor: fill }}
                       >
                         {level}
@@ -397,16 +431,19 @@ export function DeploymentZonePreview({
                 </div>
               )}
             </KeyGroup>
-            <KeyGroup
-              id="ground"
-              title="Ground"
-              className="@md:col-span-2 @2xl:order-1"
-            >
+            <KeyGroup id="ground" title="Ground" className="@md:col-span-2">
+              {/* Down the columns, with the woods and the waters unbroken. */}
               <ul
-                className={`grid grid-cols-2 gap-x-3 gap-y-1 @md:grid-cols-3 ${grounds.length > 6 ? '@2xl:grid-cols-2' : '@2xl:grid-cols-1'}`}
+                className={`columns-2 gap-x-3 @md:columns-3 ${grounds.length > 6 ? '@2xl:columns-2' : '@2xl:columns-1'}`}
               >
-                {grounds.map((entry) => (
-                  <KeyLine key={entry.id} {...entry} />
+                {familiesOf(grounds).map((family) => (
+                  <li key={family[0]!.id} className="mb-1 break-inside-avoid">
+                    <ul className="space-y-1">
+                      {family.map((entry) => (
+                        <KeyLine key={entry.id} {...entry} />
+                      ))}
+                    </ul>
+                  </li>
                 ))}
               </ul>
             </KeyGroup>

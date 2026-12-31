@@ -28,7 +28,7 @@ export function MissionGroundControl({
   map,
   mission,
   hidden,
-  playerUnits,
+  units,
   disabled,
   onChange,
 }: {
@@ -41,8 +41,8 @@ export function MissionGroundControl({
   readonly mission?: EncounterMission;
   /** The Hidden Information chosen for the mission; empty for off. */
   readonly hidden?: string;
-  /** Units the players send, 0 until all have picked. */
-  readonly playerUnits: number;
+  /** `unitsOnMap`; only the employer's until all players have picked. */
+  readonly units: number;
   readonly disabled: boolean;
   /** `null` returns to the mission's own ground. */
   readonly onChange: (ground: MissionGround | null) => void;
@@ -99,9 +99,9 @@ export function MissionGroundControl({
           />
         </div>
       </Disclosure>
-      {board && isCrowded(board.radius, playerUnits) && (
+      {board && isCrowded(board.radius, units) && (
         <Notice tone="warning" className="max-w-xl">
-          This board is small for the {plural(playerUnits, 'unit')} you send.
+          This board is small for the {plural(units, 'unit')} on your side.
         </Notice>
       )}
     </>

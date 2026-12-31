@@ -57,7 +57,7 @@ describe('pictureOf heights', () => {
     const low = picture(tile(0, 0, 2), tile(1, 0, 1));
     expect(labels(low)).toEqual([
       'Clear',
-      '1 Level: Everyone',
+      '1 Level: Everyone Can Cross',
       "2 Levels: 'Mechs Only",
     ]);
     expect(low.levels.map(({ level }) => level)).toEqual([0, 1, 2]);

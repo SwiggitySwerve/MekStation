@@ -71,12 +71,16 @@ describe('task 10.2 — radius change recalculates hex count', () => {
     const { rerender } = render(
       <DeploymentZonePreview radius={8} preset={TerrainPreset.Clear} />,
     );
-    expect(screen.getByText(/^Radius 8 /)).toHaveTextContent('217 Hexes');
+    expect(screen.getByTestId('map-size')).toHaveTextContent(
+      'Radius 8 · 217 Hexes',
+    );
 
     rerender(
       <DeploymentZonePreview radius={12} preset={TerrainPreset.Clear} />,
     );
-    expect(screen.getByText(/^Radius 12 /)).toHaveTextContent('469 Hexes');
+    expect(screen.getByTestId('map-size')).toHaveTextContent(
+      'Radius 12 · 469 Hexes',
+    );
   });
 });
 
@@ -153,7 +157,9 @@ describe('preview of the map alone', () => {
       screen.getByRole('img', { name: 'Map preview' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('heading')).toBeNull();
-    expect(screen.getByText(/^Radius 5 /)).toHaveTextContent('91 Hexes');
+    expect(screen.getByTestId('map-size')).toHaveTextContent(
+      'Radius 5 · 91 Hexes',
+    );
     expect(screen.queryByText(/Deployment Preview/)).toBeNull();
   });
 });

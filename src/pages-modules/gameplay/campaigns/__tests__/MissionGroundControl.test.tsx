@@ -21,7 +21,7 @@ function show(
       map={missionMap(undefined, ground, playerUnits)}
       mission={mission}
       hidden={hidden}
-      playerUnits={playerUnits}
+      units={playerUnits}
       disabled={false}
       onChange={onChange}
     />,

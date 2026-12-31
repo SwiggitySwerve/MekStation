@@ -81,14 +81,21 @@ export type MissionGround =
   | { readonly board: IImportedBoard };
 
 /** The map of a mission: the battle's own, with the host's ground if chosen. */
+/** The units on the players' side of the map: theirs and the employer's. */
+export function unitsOnMap(
+  battle: IContractBattle | undefined,
+  playerUnits: number,
+): number {
+  return playerUnits + (battle?.allies?.length ?? 0);
+}
+
 export function missionMap(
   battle: IContractBattle | undefined,
   ground?: MissionGround | null,
   /** Units the players send; a large force gets a larger map. */
   playerUnits = 0,
 ): IMapConfiguration {
-  // The employer's units stand on the map too.
-  const units = playerUnits + (battle?.allies?.length ?? 0);
+  const units = unitsOnMap(battle, playerUnits);
   return {
     ...(battle ? battleSetup(battle, units).mapConfig : clearMissionMap(units)),
     ...ground,

@@ -33,7 +33,11 @@ import { ArrivalNotes, arrivalSummary, chanceFacts } from './ArrivalNotes';
 import { battleFacts } from './missionContractDisplay';
 import { groundWords, MissionGroundControl } from './MissionGroundControl';
 import { MissionHiddenControl } from './MissionHiddenControl';
-import { type MissionGround, missionMap } from './missionLaunchPage.helpers';
+import {
+  type MissionGround,
+  missionMap,
+  unitsOnMap,
+} from './missionLaunchPage.helpers';
 import { MissionRefitReturnStatus } from './MissionRefitReturnStatus';
 
 interface ISinglePlayerMissionLaunchSurfaceProps {
@@ -483,7 +487,7 @@ export function CoopMissionLaunchSurface({
                 )?.mission
               }
               hidden={hidden}
-              playerUnits={playerUnits}
+              units={unitsOnMap(battle, playerUnits)}
               disabled={isLaunching}
               onChange={onGroundChange}
             />
