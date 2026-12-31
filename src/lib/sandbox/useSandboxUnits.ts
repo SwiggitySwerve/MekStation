@@ -31,7 +31,9 @@ export interface ISandboxPlace {
   readonly state?: 'Destroyed' | 'Retreated' | 'Taken Away';
   /** How many spares wait. */
   readonly left: number;
-  /** Why a button of this place cannot work. */
+  /** A unit with C3 opens without a spare. */
+  readonly linked: boolean;
+  /** Why a button of this place cannot work, where the spares do not say. */
   readonly reason?: string;
   readonly canComeBack: boolean;
   readonly canTakeAway: boolean;
@@ -109,12 +111,10 @@ export function useSandboxUnits(): ISandboxUnits | null {
     const reason = aboard
       ? 'Aboard another unit.'
       : alone
-        ? 'Linked by C3: start again instead.'
-        : slot.spares.length === 0
-          ? 'No spares left.'
-          : noHex
-            ? 'No free hex.'
-            : undefined;
+        ? 'Linked by C3, no spares. Use Reset Battle.'
+        : noHex
+          ? 'No free hex.'
+          : undefined;
     return {
       slot: slot.slot,
       side: slot.side,
@@ -122,7 +122,8 @@ export function useSandboxUnits(): ISandboxUnits | null {
       ...(state && { state }),
       left: slot.spares.length,
       ...(reason && { reason }),
-      canComeBack: gone && !reason,
+      linked: alone,
+      canComeBack: gone && !reason && slot.spares.length > 0,
       // A destroyed unit taken away is one that does not come back by itself.
       canTakeAway: slot.wanted && !aboard && (!gone || state === 'Destroyed'),
     };

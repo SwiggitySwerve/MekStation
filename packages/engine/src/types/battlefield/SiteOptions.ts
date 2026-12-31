@@ -5,6 +5,35 @@ import type {
   PlanetPressure,
   PlanetPublishable,
 } from '../starmap/StarSystem';
+import type {
+  ISiteProfile,
+  Landform,
+  Settlement,
+  SiteClimate,
+  SiteWater,
+} from './SiteProfile';
+
+/** What the player may fix by hand. Everything else follows from these. */
+export type SiteChoices = Partial<
+  Pick<
+    ISiteProfile,
+    'climate' | 'latitude' | 'landform' | 'water' | 'settlement'
+  >
+>;
+
+/** One entry of a list in the form. With a `reason` it cannot be chosen. */
+export interface ISiteOption<T extends string> {
+  readonly value: T;
+  /** One sentence, e.g. "Lakes freeze below 0 °C." */
+  readonly reason?: string;
+}
+
+export interface ISiteOptions {
+  readonly climate: readonly ISiteOption<SiteClimate>[];
+  readonly landform: readonly ISiteOption<Landform>[];
+  readonly water: readonly ISiteOption<SiteWater>[];
+  readonly settlement: readonly ISiteOption<Settlement>[];
+}
 
 /**
  * The facts of a planet that decide its sites. The engine may not import the

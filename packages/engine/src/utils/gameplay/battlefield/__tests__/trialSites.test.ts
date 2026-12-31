@@ -56,3 +56,34 @@ it('has no site for a water the landform is not offered with', () => {
     trialSite('valley', 'lake', { woods: 'usual', hills: 'usual' }),
   ).toThrow('No valley site with lake is offered.');
 });
+
+// Vegetation and relief of every offered site at every choice, as
+// `trialSite` gave them before the change moved to `climate.ts`.
+it('gives every offered site the same woods and hills as before', () => {
+  const levels = ['less', 'usual', 'more'] as const;
+  const of = (
+    landform: 'plain' | 'hills' | 'valley',
+    water: 'none' | 'river' | 'lake',
+  ) =>
+    levels
+      .map((woods) =>
+        levels
+          .map((hills) => {
+            const site = trialSite(landform, water, { woods, hills });
+            return `${site.vegetation.toFixed(2)}/${site.relief.toFixed(2)}`;
+          })
+          .join(' '),
+      )
+      .join(' | ');
+  const flat =
+    '0.07/0.00 0.07/0.12 0.07/0.32 | 0.15/0.00 0.15/0.12 0.15/0.32 | 0.24/0.00 0.24/0.12 0.24/0.32';
+  const hilly =
+    '0.15/0.22 0.15/0.42 0.15/0.62 | 0.30/0.22 0.30/0.42 0.30/0.62 | 0.48/0.22 0.48/0.42 0.48/0.62';
+  for (const water of ['none', 'river', 'lake'] as const) {
+    expect(of('plain', water)).toBe(flat);
+    expect(of('hills', water)).toBe(hilly);
+  }
+  expect(of('valley', 'river')).toBe(
+    '0.15/0.25 0.15/0.45 0.15/0.65 | 0.30/0.25 0.30/0.45 0.30/0.65 | 0.48/0.25 0.48/0.45 0.48/0.65',
+  );
+});
