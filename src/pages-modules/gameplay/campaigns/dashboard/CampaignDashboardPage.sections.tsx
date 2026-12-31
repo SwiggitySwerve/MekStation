@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { useId, useState } from 'react';
 import { useStore } from 'zustand';
 
 import type { IMissionReadinessUnitProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
@@ -20,6 +20,7 @@ import { KindSign } from '@/components/ui/LogKind';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
+import { needsHostSignIn } from '@/stores/campaign/coopSessionActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { BATTLE_RESULT_LABEL } from '@/types/gameplay/BattleResult';
@@ -181,9 +182,18 @@ export function CampaignAccessRow({
   readonly children?: React.ReactNode;
 }): React.ReactElement | null {
   const headingId = useId();
+  // Read once: moving the controls later would close their open dialog.
+  const [controlsLast] = useState(
+    () =>
+      window.matchMedia?.('(max-width: 639.98px)').matches === true &&
+      !needsHostSignIn(getCoopMatchId(coopSession)),
+  );
   if (children && !coopSession) return <>{children}</>;
   if (!coopSession && readOnly) return null;
   const notice = coopSession && getModeNotice('coop');
+  const hostControls = coopSession && hostsSession && (
+    <CoopSessionControls compact coopSession={coopSession} />
+  );
   const row = (
     <div className={dashboardRow}>
       <h2 id={headingId} className="text-text-theme-primary text-card">
@@ -197,9 +207,9 @@ export function CampaignAccessRow({
           </div>
         </>
       )}
-      {coopSession && hostsSession && (
+      {hostControls && !controlsLast && (
         <div className="col-span-full min-w-0 sm:col-span-2 sm:col-start-2 sm:row-start-1">
-          <CoopSessionControls compact coopSession={coopSession} />
+          {hostControls}
         </div>
       )}
     </div>
@@ -218,6 +228,9 @@ export function CampaignAccessRow({
         </CampaignSharePanelConnected>
       )}
       {children}
+      {hostControls && controlsLast && (
+        <div className="mt-6">{hostControls}</div>
+      )}
       {notice && (
         <div
           data-testid="coop-preview-limits"

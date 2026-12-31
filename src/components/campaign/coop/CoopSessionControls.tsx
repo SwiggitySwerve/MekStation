@@ -85,6 +85,17 @@ export function CoopSessionControls({
   const layout = compact ? 'sm:justify-end' : hosting ? 'my-6' : 'mt-3';
   const matchId = getCoopMatchId(coopSession);
   const signedOut = hosting && needsHostSignIn(matchId);
+  const explanation = !inviteOnly && (
+    <p
+      className={`text-text-theme-secondary text-sm ${compact ? 'max-sm:w-full' : ''}`}
+    >
+      {signedOut
+        ? 'You are not signed in as the host here, so changes cannot be saved.'
+        : hosting
+          ? 'Ending the session disconnects everyone. The campaign stays yours.'
+          : 'Play this campaign with friends at home or at this computer.'}
+    </p>
+  );
 
   return (
     <section
@@ -94,6 +105,7 @@ export function CoopSessionControls({
       data-testid="coop-session-controls"
       className={`flex flex-wrap items-center gap-3 focus:outline-none ${layout}`}
     >
+      {compact && explanation}
       {signedOut && (
         <Button
           onClick={() => setAction('sign-in')}
@@ -110,17 +122,7 @@ export function CoopSessionControls({
       >
         {hosting ? 'End Session' : 'Host Co-op Session'}
       </Button>
-      {!inviteOnly && (
-        <p
-          className={`text-text-theme-secondary text-sm ${compact ? 'sm:order-first' : ''}`}
-        >
-          {signedOut
-            ? 'You are not signed in as the host here, so changes cannot be saved.'
-            : hosting
-              ? 'Ending the session disconnects everyone. The campaign stays yours.'
-              : 'Play this campaign with friends at home or at this computer.'}
-        </p>
-      )}
+      {!compact && explanation}
       {action && (
         <CoopSessionDialog
           action={action}

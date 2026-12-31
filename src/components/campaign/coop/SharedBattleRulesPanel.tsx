@@ -4,7 +4,7 @@
  * GM. Only the GM, who alone receives an edit head, gets editing controls,
  * and a draft stays in this browser until the GM saves it.
  */
-import { type ReactElement } from 'react';
+import { type ReactElement, type ReactNode } from 'react';
 
 import type { SharedRulesView } from '@/types/campaign/SharedBattleRules';
 import type { SetHouseRules } from '@/types/campaign/SoloCampaign';
@@ -166,6 +166,15 @@ function SharedRules({
   readonly onSave: (command: SetHouseRules) => Promise<boolean>;
   readonly onAcknowledge: () => Promise<boolean>;
 }): ReactElement {
+  const acknowledge = !view.reviewed && view.offerId && (
+    <Button
+      variant="secondary"
+      disabled={busy}
+      onClick={() => void onAcknowledge()}
+    >
+      I Have Reviewed These Rules
+    </Button>
+  );
   return (
     <CampaignRulesChoice
       rules={review}
@@ -182,23 +191,25 @@ function SharedRules({
       waitingNotice="Waiting for the host to confirm the battle rules before the next battle launches."
       reviewStatus={
         !summarized && (
-          <ReviewStatus view={view} busy={busy} onAcknowledge={onAcknowledge} />
+          <ReviewStatus view={view}>
+            {!view.editHead && acknowledge}
+          </ReviewStatus>
         )
       }
+      savedAction={acknowledge}
       staleNotice={STALE_RULES_NOTICE}
       pageRow
     />
   );
 }
 
+/** Whose review is missing, with the viewer's own review button if given. */
 function ReviewStatus({
   view,
-  busy,
-  onAcknowledge,
+  children,
 }: {
   readonly view: SharedRulesView;
-  readonly busy: boolean;
-  readonly onAcknowledge: () => Promise<boolean>;
+  readonly children: ReactNode;
 }): ReactElement {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
@@ -210,15 +221,7 @@ function ReviewStatus({
           ? awaitingText(view.awaitingCount)
           : missingReviewText(view.awaitingCount)}
       </p>
-      {!view.reviewed && view.offerId && (
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={() => void onAcknowledge()}
-        >
-          I Have Reviewed These Rules
-        </Button>
-      )}
+      {children}
     </div>
   );
 }

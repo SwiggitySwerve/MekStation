@@ -41,6 +41,11 @@ export interface LifecycleStateBannerProps {
    * its coloured box.
    */
   readonly plainWhenLive?: boolean;
+  /**
+   * The strip is the panel's main fact: larger text, and a green icon on the
+   * plain live line. Not beside a save bar, where green reads as "saved".
+   */
+  readonly prominent?: boolean;
 }
 
 /** The always-on posture strip. */
@@ -50,6 +55,7 @@ export function LifecycleStateBanner({
   testId,
   extraDataAttributes,
   plainWhenLive = false,
+  prominent = false,
 }: LifecycleStateBannerProps): React.ReactElement {
   const plain = plainWhenLive && state === 'live';
   return (
@@ -76,15 +82,15 @@ export function LifecycleStateBanner({
       aria-atomic="true"
       className={
         plain
-          ? 'text-text-theme-primary mb-2 flex items-start gap-2 text-sm'
-          : `rounded-control mb-3 border px-3 py-2 text-xs ${LIFECYCLE_TONE[state]}`
+          ? `text-text-theme-primary mb-2 flex items-start gap-2 ${prominent ? 'text-card' : 'text-sm'}`
+          : `rounded-control mb-3 border px-3 py-2 ${prominent ? 'text-sm' : 'text-xs'} ${LIFECYCLE_TONE[state]}`
       }
     >
       {plain && (
         <AppIcon
           name="network"
           size="inline"
-          className="text-text-theme-secondary mt-0.5 shrink-0"
+          className={`shrink-0 ${prominent ? 'mt-1 text-emerald-400' : 'text-text-theme-secondary mt-0.5'}`}
         />
       )}
       {message}

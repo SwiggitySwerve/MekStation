@@ -247,6 +247,20 @@ describe('SharedBattleRulesPanelConnected', () => {
     expect(classList.contains('mb-6')).toBe(!launch);
   });
 
+  it('puts the two actions of the host side by side, under what is missing', async () => {
+    installServer(ok(view({ editHead: GM_HEAD, awaitingCount: 1 })));
+    mount();
+    await settle();
+    const edit = button('Edit Battle Rules');
+    const review = button('I Have Reviewed These Rules');
+    expect(edit.nextElementSibling).toBe(review);
+    expect(
+      screen
+        .getByText('You have not reviewed these rules yet.')
+        .compareDocumentPosition(edit),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('acknowledges only when the member confirms, with the offer and the digest of the shown rules', async () => {
     const calls = installServer(
       ok(view()),

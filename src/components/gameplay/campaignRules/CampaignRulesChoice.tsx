@@ -70,6 +70,8 @@ export interface ICampaignRulesChoiceProps {
   readonly waitingNotice?: string;
   /** Shown once the rules are saved. */
   readonly reviewStatus?: ReactNode;
+  /** Beside the edit button of saved rules, while no draft is open. */
+  readonly savedAction?: ReactNode;
   /** Saved rules only; a pending choice always reports a moved head. */
   readonly staleNotice?: string;
   /** The rules' title, value and toggle in one row, for a campaign page. */
@@ -85,6 +87,7 @@ export function CampaignRulesChoice({
   scopeNote,
   waitingNotice,
   reviewStatus,
+  savedAction,
   staleNotice,
   pageRow,
 }: ICampaignRulesChoiceProps): ReactElement {
@@ -174,7 +177,7 @@ export function CampaignRulesChoice({
               }
               staleNotice={pending ? STALE_RULES_NOTICE : staleNotice}
               idleActions={
-                pending && (
+                pending ? (
                   <Button
                     variant="primary"
                     disabled={busy}
@@ -190,6 +193,8 @@ export function CampaignRulesChoice({
                   >
                     Confirm Proposed Rules
                   </Button>
+                ) : (
+                  savedAction
                 )
               }
             />

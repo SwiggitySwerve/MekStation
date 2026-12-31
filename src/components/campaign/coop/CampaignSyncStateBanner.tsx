@@ -28,11 +28,14 @@ import { LifecycleStateBanner } from '@/components/common/LifecycleStateBanner';
 
 export interface CampaignSyncStateBannerProps {
   readonly posture: ICampaignLifecyclePosture;
+  /** The strip is the main fact of its panel. */
+  readonly prominent?: boolean;
 }
 
 /** The always-on posture strip. */
 export function CampaignSyncStateBanner({
   posture,
+  prominent,
 }: CampaignSyncStateBannerProps): React.ReactElement {
   return (
     <LifecycleStateBanner
@@ -40,6 +43,7 @@ export function CampaignSyncStateBanner({
       state={posture.lifecycleState}
       message={posture.message}
       plainWhenLive
+      prominent={prominent}
       extraDataAttributes={{ 'data-sync-state': posture.state }}
     />
   );

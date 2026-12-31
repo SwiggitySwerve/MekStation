@@ -75,7 +75,7 @@ describe('the host’s co-op panel', () => {
     );
     // Green beside "Unsaved Changes" reads as saved.
     expect(status).not.toHaveClass('border');
-    expect(status.className).not.toMatch(/emerald/);
+    expect(status.outerHTML).not.toMatch(/emerald/);
     expect(
       screen.getByTestId('campaign-coop-route-surface-host'),
     ).not.toHaveTextContent(SAVE_CLAIM);
@@ -194,6 +194,14 @@ describe('the guest’s shared status', () => {
     expect(panel).not.toHaveTextContent(/\bsaved\b/i);
     expect(within(panel).queryByRole('button')).toBeNull();
     expect(panel).not.toHaveTextContent(/campaign owner/);
+    // Green is the connection, on the one large line; the save is not known.
+    expect(within(panel).getByRole('status').querySelector('svg')).toHaveClass(
+      'text-emerald-400',
+    );
+    expect(within(panel).getByRole('status')).toHaveClass('text-card');
+    expect(within(panel).getByTestId('guest-save-owner').innerHTML).not.toMatch(
+      /emerald|font-semibold/,
+    );
   });
 
   it('puts the status and who saves above the figures and what to propose', () => {
@@ -217,8 +225,9 @@ describe('the guest’s shared status', () => {
     ['reconnecting', 'reconnecting'],
     ['paused', 'paused'],
     ['missing-token', 'blocked'],
+    ['closed', 'blocked'],
   ] as const)(
-    'does not call a %s view up to date, and still says who saves',
+    'does not call a %s view up to date or open to proposals, and still says who saves',
     (status, state) => {
       const panel = showGuest(status);
       const line = within(panel).getByRole('status');
@@ -226,6 +235,9 @@ describe('the guest’s shared status', () => {
       expect(line).toHaveClass('border');
       expect(line).not.toHaveTextContent(/up to date|campaign owner/i);
       expect(panel).toHaveTextContent(/Only the host changes and saves/);
+      expect(panel.innerHTML).not.toMatch(/emerald/);
+      expect(panel).not.toHaveTextContent(/You can propose/);
+      expect(panel).toHaveTextContent(/private and not shown to you/);
     },
   );
 

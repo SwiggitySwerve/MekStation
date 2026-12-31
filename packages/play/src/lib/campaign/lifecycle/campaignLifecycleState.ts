@@ -157,7 +157,8 @@ const GUEST_MESSAGES: Readonly<Record<LifecycleState, string>> = {
   reconnecting: 'Reconnecting to the host…',
   paused: 'The game master is away. Proposals wait until they are back.',
   behind: 'Catching up on recent campaign activity…',
-  blocked: 'This shared campaign is not accepting commands right now.',
+  blocked:
+    'This window is not connected to the session. Changes may be missing here.',
   rewound: 'The campaign projection was rewound to an authoritative branch.',
   rebuilding: 'Rebuilding the campaign projection from authoritative history…',
   live: 'Up to date with the host’s shared updates.',

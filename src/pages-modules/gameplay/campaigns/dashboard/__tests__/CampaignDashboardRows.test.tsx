@@ -1,9 +1,16 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import React from 'react';
 
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { ForceCounts } from '@/components/campaign/dashboard/CampaignDashboardSummaryCards';
+import { rememberHostedCoopMatch } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import {
   resetCampaignStore,
@@ -15,6 +22,7 @@ import {
 } from '@/types/campaign/CoopSession';
 
 import {
+  CampaignAccessRow,
   CampaignOperationsCard,
   CampaignRosterCard,
 } from '../CampaignDashboardPage.sections';
@@ -51,6 +59,74 @@ function rosterOf(...units: Partial<IRosterUnitProjection>[]) {
     />
   );
 }
+
+describe('Shared Access', () => {
+  const real = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = real;
+  });
+
+  /** The parts in reading order, on a window of this width. */
+  function showAccess(width: number, matchId?: string): string[] {
+    window.matchMedia = ((query: string) => ({
+      matches: width <= Number(/max-width: ([\d.]+)px/.exec(query)?.[1]),
+    })) as typeof window.matchMedia;
+    if (matchId) rememberHostedCoopMatch(matchId, 'pid_host');
+    render(
+      <CampaignAccessRow
+        campaignId="patrol"
+        coopSession={createHostCoopSession('ABC234', matchId)}
+        hostsSession
+        readOnly
+      >
+        <p>Home Network</p>
+      </CampaignAccessRow>,
+    );
+    const texts = screen.getByRole('region', {
+      name: 'Shared Access',
+    }).textContent!;
+    return [
+      'Shared Access',
+      'Ending the session',
+      'You are not signed in',
+      'Sign In as Host',
+      'End Session',
+      'Home Network',
+      'Co-op Preview Limits',
+    ]
+      .filter((part) => texts.includes(part))
+      .sort((a, b) => texts.indexOf(a) - texts.indexOf(b));
+  }
+
+  it('explains End Session before the button, last on a phone and beside the title elsewhere', () => {
+    expect(showAccess(390)).toEqual([
+      'Shared Access',
+      'Home Network',
+      'Ending the session',
+      'End Session',
+      'Co-op Preview Limits',
+    ]);
+    cleanup();
+    expect(showAccess(768)).toEqual([
+      'Shared Access',
+      'Ending the session',
+      'End Session',
+      'Home Network',
+      'Co-op Preview Limits',
+    ]);
+  });
+
+  it('keeps a missing sign-in at the top on a phone, because nothing can be saved', () => {
+    expect(showAccess(390, 'match-1')).toEqual([
+      'Shared Access',
+      'You are not signed in',
+      'Sign In as Host',
+      'End Session',
+      'Home Network',
+      'Co-op Preview Limits',
+    ]);
+  });
+});
 
 const missions = {
   finishedCount: 0,

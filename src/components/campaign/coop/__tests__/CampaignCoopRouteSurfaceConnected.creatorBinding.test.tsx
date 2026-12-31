@@ -306,6 +306,65 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
     expect(socket.readyState).toBe(1);
   });
 
+  describe('a guest’s connection', () => {
+    beforeEach(() => storeToken('guest-player'));
+    const status = (): HTMLElement => screen.getByTestId('campaign-sync-state');
+    const say = (frame: unknown): void =>
+      act(() => mockSockets.at(-1)?.inject(frame));
+    const follow = async () => {
+      const page = mount('guest', true);
+      await settled();
+      expect(status()).toHaveAttribute('data-sync-state', 'catching-up');
+      say(legacyFrame(0, 'CampaignSnapshotPublished'));
+      expect(status()).toHaveAttribute('data-sync-state', 'live');
+      return page;
+    };
+    const NOT_CONNECTED = /This window is not connected to the session\./;
+
+    it('is up to date only until it closes for good', async () => {
+      await follow();
+      act(() => mockSockets[0].close());
+      expect(status()).toHaveAttribute('data-sync-state', 'retrying');
+      act(() => getActiveCampaignSyncTransport(MATCH_ID)?.close());
+      expect(status()).toHaveAttribute('data-sync-state', 'blocked');
+      expect(status()).toHaveTextContent(NOT_CONNECTED);
+      // What was shared stays readable.
+      expect(screen.getByTestId('guest-mirror-balance')).toBeVisible();
+    });
+
+    it('is not up to date from a kept copy while a new one still waits', async () => {
+      const page = await follow();
+      page.unmount();
+      act(() => getActiveCampaignSyncTransport(MATCH_ID)?.close());
+      mount('guest', true);
+      await settled();
+      expect(mockSockets).toHaveLength(2);
+      expect(status()).toHaveAttribute('data-sync-state', 'catching-up');
+      say(legacyFrame(1, 'CampaignDayAdvanced'));
+      expect(status()).toHaveAttribute('data-sync-state', 'live');
+    });
+
+    it('is not up to date from a kept copy without a sign-in', async () => {
+      const page = await follow();
+      page.unmount();
+      act(() => getActiveCampaignSyncTransport(MATCH_ID)?.close());
+      window.sessionStorage.clear();
+      mount('guest', true);
+      await settled();
+      expect(mockSockets).toHaveLength(1);
+      expect(status()).toHaveTextContent(NOT_CONNECTED);
+    });
+
+    it('stays up to date on the next page while it is open', async () => {
+      const page = await follow();
+      page.unmount();
+      mount('guest', true);
+      await settled();
+      expect(mockSockets).toHaveLength(1);
+      expect(status()).toHaveAttribute('data-sync-state', 'live');
+    });
+  });
+
   describe('a guest whose access the host ended', () => {
     beforeEach(() => {
       _resetEndedCoopSessionsForTest();

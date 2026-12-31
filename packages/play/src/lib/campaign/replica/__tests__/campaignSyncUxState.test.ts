@@ -84,6 +84,9 @@ describe('campaign sync posture', () => {
 
 describe('mirror status bridge', () => {
   it('treats a missing credential as blocked, not as retrying', () => {
+    expect(campaignSyncPostureFromMirrorStatus('closed')).toEqual(
+      campaignSyncPostureFromMirrorStatus('missing-token'),
+    );
     const posture = campaignSyncPostureFromMirrorStatus('missing-token');
 
     // No amount of waiting produces a credential. "Reconnecting..." here

@@ -5,6 +5,7 @@
  */
 
 import type { ICampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
+import type { GmConnectionGap } from '@/lib/campaign/lifecycle/campaignLifecycleState';
 import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbiter';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
@@ -129,26 +130,30 @@ export function guestMirrorSummaryOf(input: {
   /** The host removed this player or withdrew their access. */
   readonly accessEnded: boolean;
   readonly mirrorCampaign: ICampaignAuthoritativeState | null;
-  /** This window's own connection is being restored. */
-  readonly reconnecting: boolean;
+  /** Why this window hears nothing from the server; undefined if it does. */
+  readonly connectionGap?: GmConnectionGap;
+  /** This connection has not sent the campaign; the mirror is an older one. */
+  readonly awaitingCampaign: boolean;
   /** The server said the game master is not connected. */
   readonly gmAway: boolean;
   readonly hasToken: boolean;
 }): NonNullable<CampaignCoopRouteSurfaceProps['guestMirrorSummary']> {
-  const { mirrorCampaign, hasToken } = input;
+  const { mirrorCampaign, connectionGap, hasToken } = input;
   return {
     // Without a connection of its own the guest cannot know about the GM.
     status: input.accessEnded
       ? 'access-ended'
-      : input.reconnecting
-        ? 'reconnecting'
-        : input.gmAway
-          ? 'paused'
-          : mirrorCampaign
-            ? 'synced'
-            : hasToken
-              ? 'connecting'
-              : 'missing-token',
+      : connectionGap === 'signed-out'
+        ? 'missing-token'
+        : connectionGap
+          ? connectionGap
+          : input.gmAway
+            ? 'paused'
+            : mirrorCampaign && !input.awaitingCampaign
+              ? 'synced'
+              : hasToken || mirrorCampaign
+                ? 'connecting'
+                : 'missing-token',
     balance: mirrorCampaign?.balance,
     salvagePool: mirrorCampaign?.salvagePool,
     // Every unit of the company, destroyed ones included.

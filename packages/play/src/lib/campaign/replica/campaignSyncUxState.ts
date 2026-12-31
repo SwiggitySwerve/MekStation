@@ -131,12 +131,14 @@ function deriveState(input: ICampaignSyncUxInput): CampaignSyncUxState {
  * no amount of waiting produces a credential, and telling a player
  * "reconnecting..." while nothing can reconnect is the kind of hopeful
  * status that makes people sit and wait for a thing that will not happen.
+ * `closed`, a connection that has given up, is `blocked` for the same reason.
  */
 export function campaignSyncPostureFromMirrorStatus(
   status:
     | 'connecting'
     | 'synced'
     | 'missing-token'
+    | 'closed'
     | 'reconnecting'
     | 'paused'
     | 'access-ended',
@@ -150,7 +152,12 @@ export function campaignSyncPostureFromMirrorStatus(
           ? 'disconnected'
           : 'connecting',
     gmAway: status === 'paused',
-    refusedReason: status === 'missing-token' ? 'missing-grant-token' : null,
+    refusedReason:
+      status === 'missing-token'
+        ? 'missing-grant-token'
+        : status === 'closed'
+          ? 'connection-closed'
+          : null,
     awaitingRebaseline: false,
     deliveredSequence: 0,
     appliedSequence: 0,

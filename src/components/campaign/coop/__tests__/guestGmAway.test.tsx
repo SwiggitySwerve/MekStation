@@ -20,7 +20,7 @@ const AWAY = 'The game master is away. Proposals wait until they are back.';
 
 function renderGuest(
   routeId: CampaignCoopRouteId,
-  facts: { reconnecting: boolean; gmAway: boolean },
+  facts: { connectionGap?: 'reconnecting'; gmAway: boolean },
 ): HTMLElement {
   render(
     <CampaignCoopRouteSurface
@@ -37,6 +37,7 @@ function renderGuest(
         },
         hasToken: true,
         accessEnded: false,
+        awaitingCampaign: false,
         ...facts,
       })}
     />,
@@ -49,7 +50,6 @@ describe('a guest whose game master is away', () => {
     'says so on the %s page',
     (routeId) => {
       const banner = renderGuest(routeId, {
-        reconnecting: false,
         gmAway: true,
       });
       expect(banner).toHaveTextContent(AWAY);
@@ -57,7 +57,7 @@ describe('a guest whose game master is away', () => {
   );
 
   it('withholds a proposal and gives the reason', () => {
-    renderGuest('finances', { reconnecting: false, gmAway: true });
+    renderGuest('finances', { gmAway: true });
     expect(
       screen.getByTestId('guest-action-SpendFunds'),
     ).toHaveAccessibleDescription(AWAY);
@@ -66,7 +66,7 @@ describe('a guest whose game master is away', () => {
 
   it('reads only about its own connection while that is lost', () => {
     const banner = renderGuest('dashboard', {
-      reconnecting: true,
+      connectionGap: 'reconnecting',
       gmAway: true,
     });
     expect(banner).toHaveTextContent('Reconnecting to the host…');

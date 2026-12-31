@@ -200,6 +200,7 @@ export interface CampaignCoopRouteSurfaceProps {
       | 'connecting'
       | 'synced'
       | 'missing-token'
+      | 'closed'
       | 'reconnecting'
       | 'paused'
       | 'access-ended';
@@ -353,6 +354,10 @@ export function CampaignCoopRouteSurface(
     if (dashboardMount) {
       // What a guest can see and do here no longer holds then.
       const accessEnded = guestMirrorSummary?.status === 'access-ended';
+      // Nothing arrived, and nothing is on its way.
+      const nothingComes =
+        guestLifecycle?.state === 'blocked' &&
+        guestMirrorSummary?.balance === undefined;
       return (
         <CampaignPanel
           title="Shared Status"
@@ -361,15 +366,7 @@ export function CampaignCoopRouteSurface(
           className="mb-6"
         >
           {guestLifecycle && (
-            <div
-              className={
-                guestLifecycle.lifecycleState === 'live'
-                  ? 'font-semibold'
-                  : undefined
-              }
-            >
-              <CampaignSyncStateBanner posture={guestLifecycle} />
-            </div>
+            <CampaignSyncStateBanner posture={guestLifecycle} prominent />
           )}
           {/* Nothing a guest is sent tells of the host's unsaved edits, so
               this says so and whom to ask. Up to date is not saved. */}
@@ -384,14 +381,15 @@ export function CampaignCoopRouteSurface(
                 className="text-text-theme-secondary mt-0.5 shrink-0"
               />
               <span>
-                <span className="font-semibold">
-                  Only the host changes and saves this campaign.
-                </span>{' '}
-                Save status isn’t shared. Ask the host to save before you leave.
+                Only the host changes and saves this campaign. Save status isn’t
+                shared.{' '}
+                <span className="block">
+                  Ask the host to save before you leave.
+                </span>
               </span>
             </p>
           )}
-          {guestMirrorSummary && !accessEnded ? (
+          {guestMirrorSummary && !accessEnded && !nothingComes ? (
             <dl
               className="mt-3 grid grid-cols-3 gap-x-4 text-sm tabular-nums"
               data-testid="guest-mirror-sync-summary"
@@ -415,11 +413,13 @@ export function CampaignCoopRouteSurface(
               <div>
                 <dt className="text-text-theme-secondary">Units</dt>
                 <dd data-testid="guest-mirror-unit-count">
-                  {unitCountText(
-                    guestMirrorSummary.rosterUnitCount ?? 0,
-                    guestMirrorSummary.destroyedUnitCount ?? 0,
-                    true,
-                  )}
+                  {guestMirrorSummary.balance === undefined
+                    ? 'Loading'
+                    : unitCountText(
+                        guestMirrorSummary.rosterUnitCount ?? 0,
+                        guestMirrorSummary.destroyedUnitCount ?? 0,
+                        true,
+                      )}
                 </dd>
               </div>
             </dl>
@@ -435,8 +435,8 @@ export function CampaignCoopRouteSurface(
           */}
           {!accessEnded && (
             <p className="text-text-theme-secondary mt-3 text-sm">
-              You can propose spending under Finances & Loans and salvage in the
-              Mech Bay.{' '}
+              {guestLifecycle?.commandsEnabled &&
+                'You can propose spending under Finances & Loans and salvage in the Mech Bay. '}
               <span data-testid="guest-scoped-perspective-label">
                 Some of what the host does is private and not shown to you.
               </span>

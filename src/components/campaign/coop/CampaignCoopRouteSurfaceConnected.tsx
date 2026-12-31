@@ -23,6 +23,7 @@ import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthToken
 import {
   decideGuestProposal,
   getCoopMatchId,
+  getCoopRuntimeSessionByMatch,
   openCoopRuntimeSession,
   submitGuestProposalToHost,
   subscribeCoopPendingProposals,
@@ -110,6 +111,12 @@ export function CampaignCoopRouteSurfaceConnected({
   const [gmAway, setGmAway] = useState(false);
   // True once the campaign transport has given up for good.
   const [closed, setClosed] = useState(false);
+  // Guest: true until a connection opened here sends its first campaign event.
+  const [awaitingCampaign, setAwaitingCampaign] = useState(
+    () =>
+      readCoopCampaignToken(matchId) !== null &&
+      getActiveCampaignSyncTransport(matchId) === null,
+  );
   const [savedFrames, setSavedFrames] = useState(0);
   // Host: counts the connections closed to be sent a baseline again.
   const [baselinesAsked, setBaselinesAsked] = useState(0);
@@ -274,6 +281,7 @@ export function CampaignCoopRouteSurfaceConnected({
     const sameSeat =
       mirror.campaign?.campaignId === campaignId &&
       mirror.localPeerId === token.playerId;
+    const live = getActiveCampaignSyncTransport(matchId);
     const transport = connectStoredCampaignSyncTransport({
       expectedCampaignId: campaignId,
       matchId,
@@ -284,7 +292,9 @@ export function CampaignCoopRouteSurfaceConnected({
       lastSeq: -1,
     });
     if (!transport) return () => undefined;
+    setAwaitingCampaign(transport !== live);
     const offReconnect = transport.onReconnecting?.(setReconnecting);
+    const offClose = transport.onClose?.(() => setClosed(true));
     const offGmAway = subscribeCampaignGmAway(transport, setGmAway);
 
     const watch = watchTransport({ transport, campaignId });
@@ -298,6 +308,7 @@ export function CampaignCoopRouteSurfaceConnected({
       // is precisely what reads as permission.
       applyRefusal(message);
       passOnNews(message);
+      if (campaignEventFromMessage(message)) setAwaitingCampaign(false);
       // Tagged views already have a single consumer, shared with the forces page.
       if ('viewId' in message && message.viewId) return;
       void applyGuestCampaignMessage(campaignId, token.playerId, message);
@@ -305,7 +316,9 @@ export function CampaignCoopRouteSurfaceConnected({
     return () => {
       offFrame();
       offReconnect?.();
+      offClose?.();
       offGmAway();
+      setClosed(false);
       setGmAway(false);
       setReconnecting(false);
       watch.dispose();
@@ -369,11 +382,13 @@ export function CampaignCoopRouteSurfaceConnected({
   }, [campaign?.coopSession, matchId]);
 
   // Read on every render, like the controls that offer the sign-in. A
-  // connection outlives a sign-in that was dropped, and still brings news.
+  // connection outlives a sign-in that was dropped, and still brings news. A
+  // guest in the window that runs the session needs neither.
   const connectionGap = !matchId
     ? undefined
     : readCoopCampaignToken(matchId) === null &&
-        getActiveCampaignSyncTransport(matchId) === null
+        getActiveCampaignSyncTransport(matchId) === null &&
+        !(coopMode === 'guest' && getCoopRuntimeSessionByMatch(matchId))
       ? 'signed-out'
       : closed
         ? 'closed'
@@ -388,18 +403,20 @@ export function CampaignCoopRouteSurfaceConnected({
       // The tab's one mirror may be that of a campaign it is not showing.
       mirrorCampaign:
         mirrorCampaign?.campaignId === campaignId ? mirrorCampaign : null,
-      reconnecting,
+      connectionGap,
+      awaitingCampaign,
       gmAway,
       hasToken: readCoopCampaignToken(matchId) !== null,
     });
   }, [
     accessEnded,
+    awaitingCampaign,
     campaign?.coopSession?.mode,
     campaignId,
+    connectionGap,
     gmAway,
     matchId,
     mirrorCampaign,
-    reconnecting,
   ]);
 
   const surface = (
