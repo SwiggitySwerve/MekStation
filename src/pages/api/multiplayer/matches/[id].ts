@@ -11,7 +11,7 @@
  * verifies the Ed25519 bearer token, then asserts the verified
  * `playerId === meta.hostPlayerId`. On a co-op campaign match it ends the
  * session: everybody connected is told, and the campaign can be hosted
- * again. Answers 409 while a battle launched from it is being fought.
+ * again. Answers 409 while a battle is being fought or still needs recording.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -22,7 +22,10 @@ import { sendMatchLoadError } from '@/api-routes/multiplayerMatchReplies';
 import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
 import { rejectMissingQueryString } from '@/api-routes/routeHelpers';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
-import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import {
+  BATTLE_NOT_RECORDED,
+  getCampaignHostRegistry,
+} from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { settleCoopMission } from '@/lib/multiplayer/server/coopBattleSettlement';
 import { readCoopMissionOutcome } from '@/lib/multiplayer/server/coopMissionOutcome';
 import { matchMetaFor } from '@/lib/multiplayer/server/fogMatchMeta';
@@ -131,15 +134,17 @@ async function handler(
     try {
       if (!meta.coopCampaign) {
         await getMatchHostRegistry().closeMatch(id);
-      } else if (
-        (await getCampaignHostRegistry().endSession(id)) ===
-        'battle-in-progress'
-      ) {
-        res.status(409).json({
-          error:
-            'A battle from this session is still being fought. Finish it, then end the session.',
-        });
-        return;
+      } else {
+        const ended = await getCampaignHostRegistry().endSession(id);
+        if (ended !== 'ended') {
+          res.status(409).json({
+            error:
+              ended === 'battle-not-recorded'
+                ? BATTLE_NOT_RECORDED
+                : 'A battle from this session is still being fought. Finish it, then end the session.',
+          });
+          return;
+        }
       }
     } catch (e) {
       res.status(500).json({

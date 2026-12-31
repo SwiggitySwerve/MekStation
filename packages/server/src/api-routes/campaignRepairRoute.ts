@@ -50,7 +50,7 @@ const RUNNING_SESSION =
 async function endSessionsOf(campaignId: string): Promise<string | null> {
   const registry = getCampaignHostRegistry();
   const matches = await getDefaultMatchStore().listMatches();
-  if (registry.liveEntryFor(campaignId)) return RUNNING_SESSION;
+  if (registry.hasOpeningOrLiveSession(campaignId)) return RUNNING_SESSION;
   for (const { matchId, coopCampaign, coopSessionEndedAt } of matches) {
     if (coopCampaign?.campaignId !== campaignId || coopSessionEndedAt) continue;
     const ended = await registry.endIdleSession(matchId, campaignId);
@@ -100,7 +100,9 @@ export default async function handler(
       // and recheck for a host that was still opening during the first check.
       const registry = getCampaignHostRegistry();
       const result = await registry.inTurnAfterHosts(id, async () =>
-        registry.liveEntryFor(id) ? null : repairCampaign(id, body.data),
+        registry.hasOpeningOrLiveSession(id)
+          ? null
+          : repairCampaign(id, body.data),
       );
       if (!result) {
         res.status(409).json({ error: RUNNING_SESSION });

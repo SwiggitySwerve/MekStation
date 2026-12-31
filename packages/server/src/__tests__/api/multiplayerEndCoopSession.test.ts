@@ -112,6 +112,22 @@ async function savedCampaign(): Promise<string> {
   return campaign.id;
 }
 
+async function backUpThenDamage(campaignId: string) {
+  const db = getSQLiteService().getDatabase();
+  const stored = readCampaign(campaignId);
+  if (stored.kind !== 'ok') throw Error(stored.kind);
+  const { writeCampaignBackup } =
+    await import('@/lib/campaign/authority/campaignBackupFiles');
+  const { campaignSaveNow } =
+    await import('@/services/campaignPersistence/CampaignBattleSaves');
+  writeCampaignBackup(db, {
+    ...campaignSaveNow(db, campaignId)!,
+    madeAt: AT,
+  });
+  db.prepare("update campaigns set payload='{' where id=?").run(campaignId);
+  return { source: 'backup', version: stored.record.version };
+}
+
 async function hostSession(campaignId: string): Promise<string> {
   const created = await call(createHandler, 'POST', {
     body: coopCreateBody(campaignId),
@@ -295,18 +311,7 @@ describe('DELETE /api/multiplayer/matches/:id on a co-op campaign session', () =
     async (phase) => {
       const campaignId = await savedCampaign();
       const old = await hostSession(campaignId);
-      const db = getSQLiteService().getDatabase();
-      const stored = readCampaign(campaignId);
-      if (stored.kind !== 'ok') throw Error(stored.kind);
-      const { writeCampaignBackup } =
-        await import('@/lib/campaign/authority/campaignBackupFiles');
-      const { campaignSaveNow } =
-        await import('@/services/campaignPersistence/CampaignBattleSaves');
-      writeCampaignBackup(db, {
-        ...campaignSaveNow(db, campaignId)!,
-        madeAt: AT,
-      });
-      db.prepare("update campaigns set payload='{' where id=?").run(campaignId);
+      const body = await backUpThenDamage(campaignId);
       _resetCampaignHostRegistry();
       const store = getDefaultMatchStore();
       const list = store.listMatches.bind(store);
@@ -323,7 +328,7 @@ describe('DELETE /api/multiplayer/matches/:id on a co-op campaign session', () =
       });
       const result = await call(repairHandler, 'POST', {
         id: campaignId,
-        body: { source: 'backup', version: stored.record.version },
+        body,
       });
       expect([
         wasLive,
@@ -520,6 +525,36 @@ describe('DELETE /api/multiplayer/matches/:id on a co-op campaign session', () =
         expect(isActiveCampaignGm(campaignId, 'pid_other')).toBe(false);
       },
     );
+
+    it('keeps repair from ending a session between its checkpoint and its host', async () => {
+      const campaignId = await savedCampaign();
+      const held = hold(registry(), 'register');
+      const creating = create(campaignId);
+      await held.reached;
+      const db = getSQLiteService().getDatabase();
+      const payload = db
+        .prepare('SELECT payload FROM campaigns WHERE id=?')
+        .pluck()
+        .get(campaignId);
+      const repair = await call(repairHandler, 'POST', {
+        id: campaignId,
+        body: await backUpThenDamage(campaignId),
+      });
+      db.prepare('UPDATE campaigns SET payload=? WHERE id=?').run(
+        payload,
+        campaignId,
+      );
+      held.release();
+      const created = await creating;
+      expect(created.status).toBe(201);
+      const id = String(created.json.matchId);
+      expect([repair.status, await registry().hasEnded(id)]).toEqual([
+        409,
+        false,
+      ]);
+      _resetCampaignHostRegistry();
+      expect((await registry().getOrCreate(id))?.campaignId).toBe(campaignId);
+    });
 
     it('starts again after a start that failed', async () => {
       const campaignId = await savedCampaign();

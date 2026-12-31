@@ -96,6 +96,7 @@ jest.mock('@/lib/multiplayer/server/CampaignHostRegistry', () => {
   return {
     getCampaignHostRegistry: () => ({
       liveEntryFor: mockLive,
+      hasOpeningOrLiveSession: (id: string) => !!mockLive(id),
       endIdleSession: mockEnd,
       getOrCreate: async () => null,
       inTurn,

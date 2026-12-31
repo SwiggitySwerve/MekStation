@@ -23,6 +23,7 @@ const CLOSED_MISSIONS_SQL = `
     ON s.match_id = json_extract(m.meta_json, '$.coopMission.sessionId')
   WHERE m.status = 'completed'
     AND json_extract(s.meta_json, '$.coopSessionEndedAt') IS NULL
+    AND (@sessionId IS NULL OR s.match_id = @sessionId)
 `;
 
 const HAS_ENDING_SQL = `
@@ -49,8 +50,12 @@ export interface IUnrecordedMission {
 export function listUnrecordedMissions(
   matches: Database.Database,
   main: Database.Database,
+  sessionId: string | null = null,
 ): readonly IUnrecordedMission[] {
-  const missions = matches.prepare(CLOSED_MISSIONS_SQL).all() as readonly {
+  // A session may close even when another campaign's save is unreadable.
+  const missions = matches
+    .prepare(CLOSED_MISSIONS_SQL)
+    .all({ sessionId }) as readonly {
     readonly matchId: string;
     readonly campaignId: string;
     readonly sessionId: string;

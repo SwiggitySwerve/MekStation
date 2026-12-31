@@ -142,12 +142,17 @@ export async function settleSessionMissions(
 /** The missions campaigns wait for. Only the durable store keeps any. */
 function waitingMissions(
   store: IMatchStore,
+  sessionId?: string,
 ): ReturnType<typeof listUnrecordedMissions> {
   const matches = (
     store as Partial<Pick<DurableMatchStore, 'getDatabase'>>
   ).getDatabase?.();
   return matches && getSQLiteService().isInitialized()
-    ? listUnrecordedMissions(matches, getSQLiteService().getDatabase())
+    ? listUnrecordedMissions(
+        matches,
+        getSQLiteService().getDatabase(),
+        sessionId,
+      )
     : [];
 }
 
@@ -156,9 +161,7 @@ export function hasWaitingMission(
   store: IMatchStore,
   sessionId: string,
 ): boolean {
-  return waitingMissions(store).some(
-    (mission) => mission.sessionId === sessionId,
-  );
+  return waitingMissions(store, sessionId).length > 0;
 }
 
 /**

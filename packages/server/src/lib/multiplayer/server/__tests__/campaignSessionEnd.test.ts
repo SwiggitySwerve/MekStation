@@ -10,6 +10,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { setImmediate as microtasksDone } from 'node:timers/promises';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
@@ -187,6 +188,27 @@ describe('the host ends a co-op campaign session', () => {
 
     expect(await registry.endSession(MATCH_ID)).toBe('battle-in-progress');
     expect((await store.getMatchMeta(MATCH_ID)).status).toBe('lobby');
+  });
+
+  it('waits for a launch already admitted to the host before checking for battles', async () => {
+    const { registry, entry, store } = await openSession();
+    const held = Promise.withResolvers<void>();
+    const admitted = Promise.withResolvers<void>();
+    const launching = entry.host.runBatchExclusive(async () => {
+      admitted.resolve();
+      await held.promise;
+      await store.createMatch(battleMeta('active'));
+    });
+    await admitted.promise;
+    const ending = registry.endSession(MATCH_ID);
+    await microtasksDone();
+    held.resolve();
+    await launching;
+    expect(await ending).toBe('battle-in-progress');
+    expect(entry.host.isClosed()).toBe(false);
+    expect(
+      (await store.getMatchMeta(MATCH_ID)).coopSessionEndedAt,
+    ).toBeUndefined();
   });
 
   it('still reopens a session whose match was closed for age, not ended', async () => {

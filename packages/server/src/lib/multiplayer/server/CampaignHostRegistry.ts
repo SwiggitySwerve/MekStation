@@ -59,14 +59,20 @@ class CampaignDeletedError extends Error {
 /** How long a session with nobody connected stays in memory. */
 export const IDLE_SESSION_MS = 30 * 60 * 1000;
 
-/** `battle-in-progress`: a battle launched from the session is unfinished. */
-export type EndCampaignSessionResult = 'ended' | 'battle-in-progress';
+export type EndCampaignSessionResult =
+  | 'ended'
+  | 'battle-in-progress'
+  | 'battle-not-recorded';
+
+export const BATTLE_NOT_RECORDED =
+  'The last battle could not be recorded on this campaign. Check that the campaign can be saved, then try again.';
 
 const HOSTED = {
   CAMPAIGN_ALREADY_HOSTED:
     'This campaign is already open for other players. Go on in that session, or end it first.',
   CAMPAIGN_BATTLE_IN_PROGRESS:
     'A battle from an earlier session of this campaign is still being fought. Finish it first.',
+  CAMPAIGN_BATTLE_NOT_RECORDED: BATTLE_NOT_RECORDED,
 } as const;
 
 /** Another session of the campaign keeps this one from opening. */
@@ -544,6 +550,10 @@ export class CampaignHostRegistry {
     return live ?? null;
   };
 
+  /** A start owns its slot even before it has written the session. */
+  hasOpeningOrLiveSession = (campaignId: string): boolean =>
+    this.starting.has(campaignId) || this.liveEntryFor(campaignId) !== null;
+
   getOrCreate = (
     matchId: string | undefined,
   ): Promise<ICampaignHostRegistryEntry | null> => {
@@ -615,17 +625,27 @@ export class CampaignHostRegistry {
    * session across the asynchronous metadata write. No battle settlement
    * may write to the damaged campaign here.
    */
-  endIdleSession = async (
+  endIdleSession = (matchId: string, campaignId: string) =>
+    this.endStoredSession(matchId, campaignId, 'repair');
+
+  private endStoredSession = async (
     matchId: string,
     campaignId: string,
+    reason: 'repair' | 'replace',
   ): Promise<EndCampaignSessionResult | 'live'> => {
+    const { hasWaitingMission } = await import('./coopBattleSettlement');
     if (await this.hasActiveBattle(matchId)) return 'battle-in-progress';
     if (
+      (reason === 'repair' && this.starting.has(campaignId)) ||
       this.liveEntryFor(campaignId) ||
       this.inFlight.has(matchId) ||
       this.endingIdle.has(matchId)
     )
       return 'live';
+    // Repair reads a damaged save using its own recovery rules. A new host
+    // must not fight the same mission again before its first result counts.
+    if (reason === 'replace' && hasWaitingMission(this.matches(), matchId))
+      return 'battle-not-recorded';
     this.endingIdle.add(matchId);
     try {
       await this.markEnded(matchId);
@@ -670,28 +690,40 @@ export class CampaignHostRegistry {
     campaignId: string,
     hostPlayerId: string,
   ): Promise<void> => {
-    const stored = (await this.matches().listMatches()).filter(
+    const { hasWaitingMission, settleSessionMissions } =
+      await import('./coopBattleSettlement');
+    const matches = await this.matches().listMatches();
+    const fighting = new Set(
+      matches.flatMap((meta) =>
+        meta.status === 'active' && meta.coopMission
+          ? [meta.coopMission.sessionId]
+          : [],
+      ),
+    );
+    const stored = matches.filter(
       (meta) =>
         meta.coopCampaign?.campaignId === campaignId &&
-        meta.status !== 'completed' &&
-        !meta.coopSessionEndedAt,
+        !meta.coopSessionEndedAt &&
+        // A closed invite can still have a battle in progress or waiting.
+        (meta.status !== 'completed' ||
+          fighting.has(meta.matchId) ||
+          hasWaitingMission(this.matches(), meta.matchId)),
     );
     if (
       this.liveEntryFor(campaignId) ||
       stored.some((meta) => meta.hostPlayerId !== hostPlayerId)
     )
       throw new CampaignHostedError('CAMPAIGN_ALREADY_HOSTED');
-    const { hasWaitingMission, settleSessionMissions } =
-      await import('./coopBattleSettlement');
     for (const { matchId } of stored) {
       // Settling opens the session's host, which is let go again. No turn is
       // held here, so the host can take the ones it needs.
       await settleSessionMissions(this.matches(), matchId);
       await this.entries.get(matchId)?.host.whenIdle();
       this.releaseUnattended(matchId);
-      if (hasWaitingMission(this.matches(), matchId)) continue;
-      const ended = await this.endIdleSession(matchId, campaignId);
+      const ended = await this.endStoredSession(matchId, campaignId, 'replace');
       if (ended === 'ended') continue;
+      if (ended === 'battle-not-recorded')
+        throw new CampaignHostedError('CAMPAIGN_BATTLE_NOT_RECORDED');
       throw new CampaignHostedError(
         ended === 'live'
           ? 'CAMPAIGN_ALREADY_HOSTED'
@@ -718,16 +750,30 @@ export class CampaignHostRegistry {
    */
   endSession = async (matchId: string): Promise<EndCampaignSessionResult> => {
     // An ended session is not opened again, so a battle that waits goes first.
-    const { settleSessionMissions } = await import('./coopBattleSettlement');
+    const { settleSessionMissions, hasWaitingMission } =
+      await import('./coopBattleSettlement');
     await settleSessionMissions(this.matches(), matchId);
-    // Last before the write: a mission can be launched while that settles.
-    if (await this.hasActiveBattle(matchId)) return 'battle-in-progress';
-    await this.markEnded(matchId);
-    // A rebuild that read the match before the write above still registers.
+    // A rebuild can itself need the host's lock for settlement.
     await this.inFlight.get(matchId)?.catch(() => null);
-    this.entries.get(matchId)?.announceEnded();
-    this.dispose(matchId);
-    return 'ended';
+    const close = async (): Promise<EndCampaignSessionResult> => {
+      if (await this.hasActiveBattle(matchId)) return 'battle-in-progress';
+      if (hasWaitingMission(this.matches(), matchId))
+        return 'battle-not-recorded';
+      await this.markEnded(matchId);
+      this.entries.get(matchId)?.announceEnded();
+      this.dispose(matchId);
+      return 'ended';
+    };
+    // Serialize the final read and close with mission admission. Without
+    // a host, prevent a rebuild until the close has finished.
+    const entry = this.entries.get(matchId);
+    if (entry) return entry.host.runBatchExclusive(close);
+    this.endingIdle.add(matchId);
+    try {
+      return await close();
+    } finally {
+      this.endingIdle.delete(matchId);
+    }
   };
 
   /** Whether the host ended this session; false for a match nobody knows. */
@@ -755,20 +801,24 @@ export class CampaignHostRegistry {
       (await this.hasActiveBattle(entry.matchId).catch(() => true));
     if (this.entries.get(entry.matchId) !== entry) return;
     // An order under way can need this very session, as a launch does.
-    if (keep || !entry.isUnattended() || entry.host.isWorking()) {
+    if (keep || !this.canRelease(entry)) {
       entry.startIdleTimer();
       return;
     }
     this.dispose(entry.matchId);
   };
 
-  /**
-   * Let go of a session opened for a moment, unless somebody has joined it or
-   * it has an order under way; its idle timer then does so later.
-   */
+  // A rebuilding host can ask for itself to count the last battle. Disposing
+  // it first would leave that lookup waiting on its own unfinished promise.
+  private canRelease = (entry: CampaignHostRegistryEntry): boolean =>
+    !this.inFlight.has(entry.matchId) &&
+    entry.isUnattended() &&
+    !entry.host.isWorking();
+
+  /** Release a temporary host once nobody is joining or using it. */
   releaseUnattended = (matchId: string): void => {
     const entry = this.entries.get(matchId);
-    if (entry?.isUnattended() && !entry.host.isWorking()) this.dispose(matchId);
+    if (entry && this.canRelease(entry)) this.dispose(matchId);
   };
 
   private hasActiveBattle = async (sessionId: string): Promise<boolean> =>

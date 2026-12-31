@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 
 import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
 import campaignRoute from '@/pages/api/campaigns/[id]';
+import matchRoute from '@/pages/api/multiplayer/matches/[id]';
 import {
   deleteCampaign,
   readCampaign,
@@ -23,6 +24,7 @@ import {
   _resetCampaignHostRegistry,
   getCampaignHostRegistry,
 } from '../CampaignHostRegistry';
+import { hasWaitingMission } from '../coopBattleSettlement';
 import { readCoopMissionOutcome } from '../coopMissionOutcome';
 import {
   _resetMatchHostRegistry,
@@ -302,6 +304,12 @@ it('counts a battle that waits before its session is ended', async () => {
 
 describe('a new session after the server started again', () => {
   const session = () => fixture.store.getMatchMeta(fixture.entry.matchId);
+  const cannotSave = async () => {
+    await finishCutShort('campaigns');
+    main().exec(`CREATE TRIGGER full BEFORE UPDATE ON campaigns
+      BEGIN SELECT RAISE(ABORT, 'the disk is full'); END;`);
+  };
+  const canSave = () => main().exec('DROP TRIGGER full');
   const startAgain = async () => {
     _resetCampaignHostRegistry();
     _resetMatchHostRegistry();
@@ -318,18 +326,116 @@ describe('a new session after the server started again', () => {
     expect(getCampaignHostRegistry().size()).toBe(1);
   });
 
-  it('keeps the old session for a battle that cannot be counted yet', async () => {
-    await finishCutShort('campaigns');
-    main().exec(`CREATE TRIGGER full BEFORE UPDATE ON campaigns
-      BEGIN SELECT RAISE(ABORT, 'the disk is full'); END;`);
-    const created = await startAgain();
-    main().exec('DROP TRIGGER full');
+  it.each(['open', 'expired'])(
+    'refuses a second session until the first battle counts, then awards experience once (%s)',
+    async (state) => {
+      await cannotSave();
+      if (state === 'expired')
+        await fixture.store.closeMatch(fixture.entry.matchId);
+      const before = fixture.census().matches;
+      const refused = await startAgain();
+      canSave();
 
-    expect(created.status).toBe(201);
-    expect(counted()).toEqual([]);
+      expect(refused).toMatchObject({
+        status: 409,
+        body: { code: 'CAMPAIGN_BATTLE_NOT_RECORDED' },
+      });
+      expect(fixture.census().matches).toBe(before);
+      expect(counted()).toEqual([]);
+      expect((await session()).coopSessionEndedAt).toBeUndefined();
+      expect(getCampaignHostRegistry().size()).toBe(0);
+      const created = await post(fixture.vessel, fixture.host);
+      expect(created.status).toBe(201);
+      expect((await session()).coopSessionEndedAt).toEqual(expect.any(String));
+      expect(getCampaignHostRegistry().size()).toBe(1);
+      expect(counted()).toEqual([missionMatch]);
+      const xp = earned();
+      expect(xp).toBeGreaterThan(0);
+      expect(vaultXp()).toBe(xp);
+      await restart();
+      expect(counted()).toEqual([missionMatch]);
+      expect([earned(), vaultXp()]).toEqual([xp, xp]);
+    },
+  );
+
+  it('refuses to end the session while its last result still needs saving', async () => {
+    await cannotSave();
+    const end = async () => {
+      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+        method: 'DELETE',
+        query: { id: fixture.entry.matchId },
+        headers: {
+          host: '127.0.0.1:3639',
+          authorization: `Bearer ${fixture.host.wireToken}`,
+        },
+      });
+      await matchRoute(req, res);
+      return { status: res.statusCode, body: res._getJSONData() as unknown };
+    };
+    const refused = await end();
+    canSave();
+    expect(refused).toMatchObject({
+      status: 409,
+      body: { error: expect.stringMatching(/battle.*record/i) },
+    });
     expect((await session()).coopSessionEndedAt).toBeUndefined();
-    expect(getCampaignHostRegistry().size()).toBe(1);
-    await restart();
+    expect(getCampaignHostRegistry().get(fixture.entry.matchId)).toBe(
+      fixture.entry,
+    );
+    expect(counted()).toEqual([]);
+    expect((await end()).status).toBe(200);
     expect(counted()).toEqual([missionMatch]);
+    expect(vaultXp()).toBe(earned());
+  });
+
+  it('leaves a guest rebuilding the host attached while a second start settles the same battle', async () => {
+    await cannotSave();
+    const old = fixture.entry.matchId;
+    const list = fixture.store.listMatches.bind(fixture.store);
+    const pause = () => ({
+      entered: Promise.withResolvers<void>(),
+      resume: Promise.withResolvers<void>(),
+    });
+    const start = pause();
+    const join = pause();
+    const waiting = [start, join];
+    jest
+      .spyOn(fixture.store, 'listMatches')
+      .mockImplementation(async (filter) => {
+        const next = filter?.status === 'completed' && waiting.shift();
+        if (next) {
+          next.entered.resolve();
+          await next.resume.promise;
+        }
+        return list(filter);
+      });
+    const starting = startAgain();
+    await start.entered.promise;
+    const registry = getCampaignHostRegistry();
+    const guest = registry.getOrCreate(old);
+    await join.entered.promise;
+    const rebuilding = registry.get(old);
+    start.resume.resolve();
+    const refused = await starting;
+    const kept = registry.get(old);
+    join.resume.resolve();
+    expect(rebuilding).not.toBeNull();
+    expect(kept).toBe(rebuilding);
+    expect(refused.status).toBe(409);
+    expect(await guest).toBe(rebuilding);
+    expect(await registry.getOrCreate(old)).toBe(rebuilding);
+    expect((await session()).coopSessionEndedAt).toBeUndefined();
+    canSave();
+    expect(await registry.endSession(old)).toBe('ended');
+    expect(counted()).toEqual([missionMatch]);
+  });
+
+  it('checks only the requested session for a waiting battle', async () => {
+    await finishCutShort('campaigns');
+    expect(hasWaitingMission(fixture.store, fixture.entry.matchId)).toBe(true);
+    main()
+      .prepare("UPDATE campaigns SET payload='{' WHERE id=?")
+      .run(fixture.entry.campaignId);
+    expect(hasWaitingMission(fixture.store, 'other-session')).toBe(false);
   });
 });

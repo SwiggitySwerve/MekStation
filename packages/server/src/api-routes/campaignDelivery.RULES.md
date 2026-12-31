@@ -1,5 +1,13 @@
 # Ordinary campaign saves and change notices
 
+Only one session may host a campaign. Repair waits for any start or active
+session to finish. Replacing a stored session gives a reconnect already
+rebuilding it priority. The host serializes closing with mission launch.
+Keep the session while a battle is running or its result still needs recording,
+even if its invitation expired. A retry counts the result and pilot experience
+once before allowing a replacement. Repair uses the last readable save and
+never tries to write battle results to a damaged campaign.
+
 Ordinary creation and adoption take the campaign's turn after earlier host writes finish. With journal authority enabled, the source records the row, the opening snapshot and its marker together. An interrupted import with only its original opening entry can continue from a new checkpoint. Keep the original entry.
 
 When an older room reopens, use the verified journal if it exists. Before starting one from a local save, make a backup. If there are unmarked orders the save might lack, keep both histories and stop co-op. Report the reason to the affected room and stop both socket and page retries. Another room must never inherit that message.
