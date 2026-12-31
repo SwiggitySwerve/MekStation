@@ -3,6 +3,7 @@
  * lower ground at every heading, the real board edge gets a dark-and-gold
  * rim, water gets a shore, roads connect, all art except walls ignores
  * the pointer, and the shared defs mount once.
+ * @spec docs/features/playing-a-battle.md
  */
 
 import { render } from '@testing-library/react';
@@ -14,8 +15,14 @@ import type {
   MapIsometricRotationStep,
 } from '@/types/gameplay';
 
-import { generateHexesInRadius } from '@/components/gameplay/HexMapDisplay/renderHelpers';
+import {
+  generateHexesInRadius,
+  hexPath,
+  hexToPixel,
+} from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { createTabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import { TerrainArtLayer } from '@/components/gameplay/terrain/TerrainArtLayer';
+import { TerrainSymbolDefs } from '@/components/gameplay/terrain/TerrainSymbolDefs';
 import { TerrainType } from '@/types/gameplay';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 
@@ -186,19 +193,113 @@ describe('TabletopTile', () => {
     );
   });
 
-  it('mounts one shared clip and every texture variant pattern', () => {
+  it('shares each seamless material across both views, with no per-tile pattern transforms', () => {
     const { container } = render(
       <svg>
         <defs>
           <TabletopTileDefs />
+          <TerrainSymbolDefs />
         </defs>
       </svg>,
     );
-    expect(container.querySelectorAll('clipPath')).toHaveLength(1);
-    expect(container.querySelectorAll('pattern')).toHaveLength(20);
-    expect(container.querySelector('#tabletop-tile-grain-3')).toHaveAttribute(
-      'href',
-      '#tabletop-tile-grain-0',
+    expect(container.querySelectorAll('#tabletop-tile-clip')).toHaveLength(1);
+    for (const kind of [
+      'grass',
+      'woods',
+      'rough',
+      'rubble',
+      'pavement',
+      'shallowWater',
+      'deepWater',
+      'sand',
+      'mud',
+      'snow',
+      'ice',
+      'swamp',
+      'field',
+      'industrial',
+    ]) {
+      const [pattern] = container.querySelectorAll(`pattern#ground-${kind}`);
+      expect(pattern).toHaveAttribute('patternUnits', 'userSpaceOnUse');
+      expect(pattern.querySelectorAll('path').length).toBeGreaterThan(1);
+      expect(container.querySelectorAll(`#ground-${kind}`)).toHaveLength(1);
+    }
+  });
+
+  it.each(steps)(
+    'locks the same material to board coordinates at heading %d',
+    (step) => {
+      const hex = hexNeighbors(origin)[step];
+      const { x, y } = hexToPixel(hex);
+      const tile = terrain(hex.q, hex.r, 2, {
+        type: TerrainType.PlantedField,
+        level: 1,
+      });
+      const rows = lookup(tile);
+      const { container } = render(
+        <svg>
+          <TabletopTile
+            hex={hex}
+            terrain={tile}
+            terrainLookup={rows}
+            projection={createTabletopProjection(hexes, rows, step)}
+            occupied={false}
+          />
+          <TerrainArtLayer hex={hex} terrain={tile} terrainLookup={rows} />
+        </svg>,
+      );
+      const paths = container.querySelectorAll(
+        'path[fill="url(#ground-field)"]',
+      );
+      expect(paths).toHaveLength(2);
+      for (const path of Array.from(paths)) {
+        expect(path).toHaveAttribute('d', hexPath(x, y));
+        expect(path.closest('[pointer-events="none"]')).not.toBeNull();
+      }
+      expect(paths[0].closest('[transform]')).toHaveAttribute(
+        'transform',
+        `translate(${-x} ${-y})`,
+      );
+      expect(paths[1].closest('[transform]')).toBeNull();
+      expect(container.querySelector('pattern')).toBeNull();
+    },
+  );
+
+  it('follows dry banks without outlining a water-depth change', () => {
+    const water = (hex: IHexCoordinate, level: number) =>
+      terrain(hex.q, hex.r, 0, { type: TerrainType.Water, level });
+    const ring = hexNeighbors(origin).map((hex, i) => water(hex, 1 + (i % 2)));
+    const pond = water(origin, 2);
+    const deep = renderTile(origin, lookup(pond, ...ring), 0);
+    expect(
+      deep.container.querySelector('[data-ground-edge="shore"]'),
+    ).toBeNull();
+    deep.unmount();
+    const dry = terrain(ring[2].coordinate.q, ring[2].coordinate.r, 0);
+    const bank = renderTile(origin, lookup(pond, ...ring, dry), 0);
+    const shore = bank.container.querySelector('[data-ground-edge="shore"]');
+    expect(shore?.getAttribute('d')?.match(/M/g)).toHaveLength(1);
+    const curve = shore?.getAttribute('d');
+    bank.unmount();
+    const turned = renderTile(origin, lookup(pond, ...ring, dry), 4);
+    expect(
+      turned.container.querySelector('[data-ground-edge="shore"]'),
+    ).toHaveAttribute('d', curve);
+  });
+
+  it('adds a soft fringe against woods, leaving homogeneous grass seamless', () => {
+    const plain = terrain(0, 0, 0);
+    const rows = lookup(
+      plain,
+      terrain(1, 0, 0, { type: TerrainType.HeavyWoods, level: 1 }),
+      terrain(-1, 0, 0),
     );
+    const { container } = renderTile(origin, rows, 0);
+    expect(
+      container
+        .querySelector('[data-ground-edge="fringe"]')
+        ?.getAttribute('d')
+        ?.match(/M/g),
+    ).toHaveLength(1);
   });
 });

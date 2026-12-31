@@ -18,6 +18,8 @@ import {
   TERRAIN_VISUAL_KEYS,
 } from '@/utils/terrain/terrainVisualMap';
 
+import { hexPath, hexToPixel } from '../../HexMapDisplay/renderHelpers';
+import { surfaceKindFor } from '../../tabletop/TabletopTile.surface';
 import { TerrainArtLayer } from '../TerrainArtLayer';
 import {
   roadLinkDirections,
@@ -179,6 +181,93 @@ describe('drawn textures for terrain without a visual key', () => {
     expect(
       queryByTestId(`terrain-feature-0-0-${TerrainType.Mines}`),
     ).toBeNull();
+  });
+});
+
+/** Fills covering the whole hex, in paint order, with symbols followed. */
+function fullHexFills(terrain: IHexTerrain): string[] {
+  const { container, unmount } = renderLayer(terrain);
+  const { q, r } = terrain.coordinate;
+  const { x, y } = hexToPixel(terrain.coordinate);
+  const outline = hexPath(x, y);
+  const layer = container.querySelector(
+    `[data-testid="terrain-art-${q}-${r}"]`,
+  );
+  const fills = Array.from(layer?.querySelectorAll('path, use') ?? []).flatMap(
+    (node) => {
+      if (node.getAttribute('data-testid') === `terrain-shading-${q}-${r}`)
+        return [];
+      if (node.tagName === 'path')
+        return node.getAttribute('d') === outline
+          ? [node.getAttribute('fill') ?? '']
+          : [];
+      const symbol = container.querySelector(
+        `symbol${node.getAttribute('href')}`,
+      );
+      expect(symbol).not.toBeNull();
+      return Array.from(
+        symbol?.querySelectorAll('rect[width="200"][height="200"]') ?? [],
+      ).map((rect) => rect.getAttribute('fill') ?? '');
+    },
+  );
+  unmount();
+  return fills;
+}
+
+describe('one shared ground colour under the natural texture', () => {
+  const road = { type: TerrainType.Road, level: 0 };
+  const sand = { type: TerrainType.Sand, level: 1 };
+
+  it.each<[string, IHexTerrain['features']]>([
+    ['bare ground', []],
+    ['clear', [{ type: TerrainType.Clear, level: 0 }]],
+    ['light woods', [{ type: TerrainType.LightWoods, level: 1 }]],
+    ['heavy woods', [{ type: TerrainType.HeavyWoods, level: 2 }]],
+    ['woods on sand', [sand, { type: TerrainType.LightWoods, level: 1 }]],
+    ['road through woods', [road, { type: TerrainType.HeavyWoods, level: 2 }]],
+    ['road past a building', [road, { type: TerrainType.Building, level: 2 }]],
+    ['light building', [{ type: TerrainType.Building, level: 1 }]],
+    ['heavy building', [{ type: TerrainType.Building, level: 3 }]],
+    ['hardened building', [{ type: TerrainType.Building, level: 4 }]],
+    ['rubble', [{ type: TerrainType.Rubble, level: 0 }]],
+    ['rough', [{ type: TerrainType.Rough, level: 0 }]],
+    ['pavement', [{ type: TerrainType.Pavement, level: 0 }]],
+    ['shallow water', [{ type: TerrainType.Water, level: 1 }]],
+    ['deep water', [{ type: TerrainType.Water, level: 2 }]],
+    ['sand', [sand]],
+    [
+      'swamp at the edge of a lake',
+      [
+        { type: TerrainType.Water, level: 2 },
+        { type: TerrainType.Swamp, level: 1 },
+      ],
+    ],
+    [
+      'a frozen lake',
+      [
+        { type: TerrainType.Water, level: 2 },
+        { type: TerrainType.Ice, level: 1 },
+      ],
+    ],
+    ['smoke', [{ type: TerrainType.Smoke, level: 1 }]],
+  ])(
+    'paints %s once and leaves its texture and road clear',
+    (_name, features) => {
+      // Six hexes reach every rooftop variant.
+      for (const q of [0, 1, 2, 3, 4, 5]) {
+        const fills = fullHexFills(mk(q, 0, features));
+        const { kind, fill } = surfaceKindFor(features);
+        const texture = fills.indexOf(`url(#ground-${kind})`);
+        expect(texture).toBeGreaterThan(0);
+        expect(fills.slice(0, texture)).toEqual([fill]);
+        expect(fills.slice(texture + 1)).toEqual([]);
+      }
+    },
+  );
+
+  it('paints a mined hex exactly like the same hex without mines', () => {
+    const mines = { type: TerrainType.Mines, level: 1 };
+    expect(fullHexFills(mk(0, 0, [mines]))).toEqual(fullHexFills(mk(0, 0, [])));
   });
 });
 

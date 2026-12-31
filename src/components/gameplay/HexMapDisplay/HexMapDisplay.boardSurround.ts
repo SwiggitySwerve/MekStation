@@ -13,16 +13,13 @@ import type {
   IHexTerrain,
   ITerrainFeature,
 } from '@/types/gameplay';
+import type { TerrainVisualKey } from '@/utils/terrain/terrainVisualMap';
 
 import { HEX_HEIGHT, HEX_SIZE, pixelToHex } from '@/constants/hexMap';
-import { TERRAIN_COLORS } from '@/constants/terrain';
 import { TerrainType } from '@/types/gameplay';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
-import {
-  TERRAIN_ART_BASE_FILLS,
-  type TerrainVisualKey,
-} from '@/utils/terrain/terrainVisualMap';
 
+import { surfaceKindFor } from '../tabletop/TabletopTile.surface';
 import { resolveTerrainStack } from '../terrain/TerrainArtLayer.model';
 import { projectMapPoint } from './projection';
 import { hexToPixel } from './renderHelpers';
@@ -53,7 +50,7 @@ export interface IBoardSurroundArt {
   readonly y: number;
   readonly base: TerrainVisualKey | null;
   readonly secondary: TerrainVisualKey | null;
-  /** Ground colour under the art (the board's base fill for the stack). */
+  /** Ground colour under the art, the same one the board paints. */
   readonly fill: string;
   /** 0-3: seeded mirror/tone variant so repeats do not read as copies. */
   readonly variant: number;
@@ -107,7 +104,7 @@ export function hash01(q: number, r: number, salt: number): number {
 const CLEAR_ART: IStackArt = {
   base: 'clear',
   secondary: null,
-  fill: TERRAIN_ART_BASE_FILLS.clear,
+  fill: surfaceKindFor([]).fill,
 };
 
 function continuingFeatures(
@@ -121,11 +118,10 @@ function continuingFeatures(
 export function stackArtFor(terrain: IHexTerrain | undefined): IStackArt {
   const features = continuingFeatures(terrain);
   if (features.length === 0) return CLEAR_ART;
-  const stack = resolveTerrainStack(features);
-  if (stack.base) {
-    return { ...stack, fill: TERRAIN_ART_BASE_FILLS[stack.base] };
-  }
-  return { ...stack, fill: TERRAIN_COLORS[features[0].type] };
+  return {
+    ...resolveTerrainStack(features),
+    fill: surfaceKindFor(features).fill,
+  };
 }
 
 function stackSignature(art: IStackArt): string {

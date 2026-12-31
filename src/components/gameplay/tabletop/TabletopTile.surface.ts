@@ -1,11 +1,12 @@
-/** Ground materials and relief tints. */
+/** Ground materials and relief tints shared by the battle maps.
+ * @spec docs/features/playing-a-battle.md
+ */
 import type {
   IHexCoordinate,
   IHexTerrain,
   ITerrainFeature,
 } from '@/types/gameplay';
 
-import { TERRAIN_COLORS } from '@/constants/terrain';
 import { TerrainType } from '@/types/gameplay';
 import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 
@@ -35,26 +36,13 @@ export type TabletopSurfaceKind =
   | 'field'
   | 'industrial';
 
-/** Texture pattern family drawn over the base fill. */
-export type TabletopTextureKind =
-  | 'grain'
-  | 'water'
-  | 'slab'
-  | 'furrow'
-  | 'pebble';
-
 export interface ITabletopSurface {
   readonly kind: TabletopSurfaceKind;
   readonly fill: string;
-  readonly texture: TabletopTextureKind;
-  /** 0-3: seeded texture variant. */
-  readonly variant: number;
   readonly water: boolean;
   readonly road: boolean;
   readonly bridge: boolean;
 }
-
-export const TABLETOP_TEXTURE_VARIANTS = 4;
 
 /** Serene ground the muted board fills are pulled toward. */
 const SAGE_GROUND = '#53845a';
@@ -62,41 +50,24 @@ const SAGE_GROUND = '#53845a';
 const PAVING_STONE = '#788687';
 const COOL_WATER = '#277c95';
 
-const FEATURE_SURFACE_KINDS: Readonly<
-  Partial<Record<TerrainType, TabletopSurfaceKind>>
-> = {
-  [TerrainType.Sand]: 'sand',
-  [TerrainType.Mud]: 'mud',
-  [TerrainType.Snow]: 'snow',
-  [TerrainType.Ice]: 'ice',
-  [TerrainType.Swamp]: 'swamp',
-  [TerrainType.PlantedField]: 'field',
-  [TerrainType.HeavyIndustrial]: 'industrial',
+type Ground = Pick<ITabletopSurface, 'kind' | 'fill'>;
+
+// Local material colours before relief. Snow and ice stay cool even beside
+// grass, while mud, worked fields and sand each have their own soil tone.
+const FEATURE_GROUND: Readonly<Partial<Record<TerrainType, Ground>>> = {
+  [TerrainType.Sand]: { kind: 'sand', fill: '#ceb179' },
+  [TerrainType.Mud]: { kind: 'mud', fill: '#927259' },
+  [TerrainType.Snow]: { kind: 'snow', fill: '#d5e2e9' },
+  [TerrainType.Ice]: { kind: 'ice', fill: '#9fc5d2' },
+  [TerrainType.Swamp]: { kind: 'swamp', fill: '#718956' },
+  [TerrainType.PlantedField]: { kind: 'field', fill: '#acaa5e' },
+  [TerrainType.HeavyIndustrial]: { kind: 'industrial', fill: '#7a858a' },
 };
 
-const TEXTURE_FOR_KIND: Readonly<
-  Record<TabletopSurfaceKind, TabletopTextureKind>
-> = {
-  grass: 'grain',
-  woods: 'grain',
-  rough: 'pebble',
-  rubble: 'pebble',
-  pavement: 'slab',
-  shallowWater: 'water',
-  deepWater: 'water',
-  sand: 'grain',
-  mud: 'grain',
-  snow: 'grain',
-  ice: 'water',
-  swamp: 'grain',
-  field: 'furrow',
-  industrial: 'slab',
-};
-
-function surfaceKindFor(features: readonly ITerrainFeature[]): {
-  kind: TabletopSurfaceKind;
-  fill: string;
-} {
+export function surfaceKindFor(features: readonly ITerrainFeature[]): Ground {
+  if (features.some((feature) => feature.type === TerrainType.Ice)) {
+    return FEATURE_GROUND[TerrainType.Ice]!;
+  }
   const water = features.find((feature) => feature.type === TerrainType.Water);
   if (water) {
     const deep = water.level >= 2;
@@ -107,13 +78,8 @@ function surfaceKindFor(features: readonly ITerrainFeature[]): {
     };
   }
   const [textured] = featureTextureTypes(features);
-  const featureKind = textured ? FEATURE_SURFACE_KINDS[textured] : undefined;
-  if (textured && featureKind) {
-    return {
-      kind: featureKind,
-      fill: mixTabletopColor(TERRAIN_COLORS[textured], SAGE_GROUND, 0.6),
-    };
-  }
+  const ground = textured ? FEATURE_GROUND[textured] : undefined;
+  if (ground) return ground;
   const stack = resolveBoardTerrainStack(features);
   if (stack.secondary === 'light-woods' || stack.secondary === 'heavy-woods') {
     return { kind: 'woods', fill: TERRAIN_ART_BASE_FILLS[stack.secondary] };
@@ -140,6 +106,20 @@ function surfaceKindFor(features: readonly ITerrainFeature[]): {
   };
 }
 
+/** Masonry ends in a clean line. Loose ground neither covers it nor
+ * takes its colour. */
+export function isHardBlock(
+  kind: TabletopSurfaceKind,
+  terrain: IHexTerrain | undefined,
+): boolean {
+  return (
+    kind === 'pavement' ||
+    kind === 'industrial' ||
+    (terrain?.features.some(({ type }) => type === TerrainType.Building) ??
+      false)
+  );
+}
+
 /**
  * Muted top surface of a tile. Raised ground lightens toward warm light,
  * sunken ground cools (the shared `reliefFor` wash), and a seeded tone
@@ -163,11 +143,6 @@ export function tabletopSurfaceFor(
   return {
     kind,
     fill: shadeTabletopColor(relieved, tone),
-    texture: TEXTURE_FOR_KIND[kind],
-    variant: terrainVariantIndex(
-      { q: hex.q + 5, r: hex.r - 3 },
-      TABLETOP_TEXTURE_VARIANTS,
-    ),
     water: kind === 'shallowWater' || kind === 'deepWater',
     road: hasRoadSurface(features),
     bridge: hasBridge(features),
