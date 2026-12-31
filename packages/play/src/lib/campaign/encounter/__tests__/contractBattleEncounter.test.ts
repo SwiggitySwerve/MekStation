@@ -457,7 +457,16 @@ it('keeps the goal of a base attack offered before missions', () => {
   ).toEqual({ type: 'cripple', threshold: 50 });
 });
 
-it.each([
+it.each<
+  [
+    name: string,
+    held: readonly (string | undefined)[],
+    unitId: string,
+    reused: boolean,
+    turn?: number,
+    pilotId?: string | null,
+  ]
+>([
   ['the same units', ['u1'], 'marauder-mad-3r', true, undefined],
   ['fewer units', ['u1', 'u2'], 'marauder-mad-3r', false, undefined],
   ['other units', ['u2'], 'marauder-mad-3r', false, undefined],
@@ -470,9 +479,25 @@ it.each([
     undefined,
   ],
   ['a unit that then came later', ['u1'], 'marauder-mad-3r', false, 5],
+  [
+    'a unit with another pilot',
+    ['u1'],
+    'marauder-mad-3r',
+    false,
+    undefined,
+    'p2',
+  ],
+  [
+    'a unit without its pilot',
+    ['u1'],
+    'marauder-mad-3r',
+    false,
+    undefined,
+    null,
+  ],
 ])(
   'opened again for %s: the unfought encounter is kept only when it fields them',
-  async (_name, held, unitId, reused, turn) => {
+  async (_name, held, unitId, reused, turn, pilotId = 'p1') => {
     const opened = { ...BATTLE, encounterId: 'enc-old' };
     const contract = createContract({
       id: 'contract-1',
@@ -502,6 +527,7 @@ it.each([
                 id: `old-${index}`,
                 rosterUnitId,
                 unitId,
+                pilotId,
               })),
             },
           };

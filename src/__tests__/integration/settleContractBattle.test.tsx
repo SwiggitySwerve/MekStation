@@ -60,6 +60,7 @@ import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
 } from '@/stores/campaign/campaignPersistenceWiring';
+import { assignCampaignPilot } from '@/stores/campaign/campaignPilotAssignment';
 import { readSavedCampaignAgain } from '@/stores/campaign/campaignWindowSync';
 import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -1520,6 +1521,35 @@ describe('a settlement whose campaign another window saves meanwhile', () => {
     });
   }, 60_000);
 });
+
+it.each([
+  ['the same pilot', 0, 'the same encounter'],
+  ['another pilot', 1, 'a new encounter'],
+])(
+  'launched again with %s, it is fought by the pilot in the seat',
+  async (_who, seat, encounter) => {
+    const { campaignId, contract, started } = await prepareSeededBattle();
+    const pilot = useCampaignRosterStore.getState().pilots[seat].pilotId;
+    expect(assignCampaignPilot('ff-roster-unit-1', pilot).applied).toBe(true);
+    renderCard(campaignId, contract);
+    await openSettle();
+    fireEvent.click(confirmButton());
+    await waitFor(() => expect(mockPush).toHaveBeenCalled(), {
+      timeout: 60_000,
+    });
+    const own = useGameplayStore
+      .getState()
+      .session!.units.filter(({ side }) => side === 'player');
+    expect(own.map(({ pilotRef }) => pilotRef)).toEqual([pilot]);
+    const war = useCampaignStore()
+      .getState()
+      .campaign!.missions.get(contract.id) as IContract;
+    expect(war.battles![0].encounterId === started.linkage!.encounterId).toBe(
+      encounter === 'the same encounter',
+    );
+  },
+  60_000,
+);
 
 it('shows a launch refused while a battle is settled, not the one before', async () => {
   const { campaignId, contract } = seedCampaign();
