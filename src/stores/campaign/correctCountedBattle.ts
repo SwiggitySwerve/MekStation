@@ -19,7 +19,6 @@ import { pilotAwardsSaved } from '@/stores/usePilotStore.api';
 import { activityBelongsTo } from '@/types/campaign/ActivityLog';
 
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
-import { whileOpen } from './campaignVisit';
 import { saveFirst } from './saveBeforeTrade';
 import { settleQueuedBattles } from './settleQueuedBattles';
 import {
@@ -110,15 +109,15 @@ async function goBack(
   route: 'battle-corrections' | 'shared-log',
   body: unknown,
 ): Promise<boolean> {
-  const isOpen = whileOpen();
   // What the pilots got from the lost battles must not arrive after going back.
   await usePilotStore.getState().loadPilots();
   if (!(await syncCampaignPilotRecords()) || !(await pilotAwardsSaved()))
     throw new Error("The pilots' records could not be saved. Try again.");
   await request(campaignId, route, body);
-  // Not over a campaign opened meanwhile: this one is read when it is opened.
+  // Not over another campaign opened meanwhile: this one is read when it is
+  // opened. If it was left and opened again, that read can have come too early.
   if (
-    !isOpen() ||
+    getCampaignStore().getState().campaign?.id !== campaignId ||
     !(await useCampaignPersistenceStore.getState().loadCampaign(campaignId))
   )
     return false;

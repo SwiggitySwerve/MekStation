@@ -25,6 +25,7 @@ import {
   CAMPAIGN_LIST_OMISSIONS_HEADER,
   encodeCampaignListOmissions,
 } from '@/lib/campaign/persistence';
+import { noteOpenCampaign } from '@/stores/campaign/campaignVisit';
 
 const mockRouterPush = jest.fn();
 jest.mock('next/router', () => ({
@@ -79,6 +80,15 @@ jest.mock('@/stores/campaign/useCampaignRosterStore', () => ({
   ),
 }));
 
+const mockToast = jest.fn();
+jest.mock('@/components/shared/Toast', () => ({
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
+
+const mockSaveFailure: {
+  errorMessage: string | null;
+  saveRefusal: { message: string } | null;
+} = { errorMessage: null, saveRefusal: null };
 const mockLoadCampaign = jest.fn<Promise<boolean>, [string]>(async () => true);
 const mockAdoptLegacyCampaign = jest.fn<Promise<boolean>, []>(async () => true);
 jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => ({
@@ -87,6 +97,7 @@ jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => ({
     getState: () => ({
       loadCampaign: mockLoadCampaign,
       adoptLegacyCampaign: mockAdoptLegacyCampaign,
+      ...mockSaveFailure,
     }),
   },
 }));
@@ -120,6 +131,9 @@ describe('campaigns index legacy adoption offer', () => {
     mockRouterPush.mockReset();
     mockLoadCampaign.mockClear();
     mockAdoptLegacyCampaign.mockClear();
+    mockToast.mockClear();
+    mockSaveFailure.errorMessage = null;
+    mockSaveFailure.saveRefusal = null;
     mockCampaignStoreState.campaign = null;
     mockCampaignStoreState.rehydratedCampaignId = null;
     emptyServerList();
@@ -230,6 +244,7 @@ describe('campaigns index legacy adoption offer', () => {
 
     it('adopts no other campaign when it cannot be opened', async () => {
       mockLoadCampaign.mockImplementation(async () => false);
+      mockSaveFailure.errorMessage = 'Failed to fetch';
       await act(async () => {
         render(<CampaignsListPage />);
       });
@@ -237,6 +252,23 @@ describe('campaigns index legacy adoption offer', () => {
       await act(async () => undefined);
       expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
       expect(mockAdoptLegacyCampaign).not.toHaveBeenCalled();
+      expect(mockToast).toHaveBeenCalledWith({
+        variant: 'error',
+        message: 'Could not open Grey Death Legion. Try Adopt again.',
+      });
+    });
+
+    it('does not try to adopt a campaign that the read found on the server', async () => {
+      mockLoadCampaign.mockImplementation(async () => {
+        mockCampaignStoreState.campaign = browserCampaign();
+        return true;
+      });
+      render(<CampaignsListPage />);
+      fireEvent.click(await screen.findByTestId(`campaign-adopt-${LEGACY_ID}`));
+      await act(async () => undefined);
+      expect(mockLoadCampaign).toHaveBeenCalledWith(LEGACY_ID);
+      expect(mockAdoptLegacyCampaign).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('leaves it out once the server lists it', async () => {
@@ -262,6 +294,63 @@ describe('campaigns index legacy adoption offer', () => {
       ).toHaveTextContent('On the server');
       expect(screen.queryByText('Grey Death Legion')).toBeNull();
     });
+  });
+
+  it('distinguishes a missing answer from a refusal, and says nothing on success', async () => {
+    mockCampaignStoreState.campaign = browserCampaign();
+    mockCampaignStoreState.rehydratedCampaignId = LEGACY_ID;
+    mockSaveFailure.errorMessage = 'MekStation did not answer';
+    await act(async () => {
+      render(<CampaignsListPage />);
+    });
+    const adopt = async () => {
+      fireEvent.click(await screen.findByTestId(`campaign-adopt-${LEGACY_ID}`));
+      await act(async () => undefined);
+    };
+    await adopt();
+    expect(mockToast).not.toHaveBeenCalled();
+    mockAdoptLegacyCampaign.mockResolvedValueOnce(false);
+    await adopt();
+    expect(mockToast).toHaveBeenCalledWith({
+      variant: 'warning',
+      message:
+        'MekStation did not answer. If Grey Death Legion still shows Adopt, try again.',
+    });
+    mockSaveFailure.saveRefusal = { message: 'Update MekStation to continue.' };
+    mockAdoptLegacyCampaign.mockResolvedValueOnce(false);
+    await adopt();
+    expect(mockToast).toHaveBeenLastCalledWith({
+      variant: 'error',
+      message:
+        'Grey Death Legion could not be adopted. Update MekStation to continue.',
+    });
+  });
+
+  it('waits for one adoption and never reports an error from a later visit', async () => {
+    const original = browserCampaign();
+    mockCampaignStoreState.campaign = original;
+    mockCampaignStoreState.rehydratedCampaignId = LEGACY_ID;
+    let finish!: (adopted: boolean) => void;
+    mockAdoptLegacyCampaign.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(<CampaignsListPage />);
+    const button = await screen.findByTestId(`campaign-adopt-${LEGACY_ID}`);
+    fireEvent.click(button);
+    expect(button).toBeDisabled();
+    expect(button).toHaveTextContent('Adopting');
+    fireEvent.click(button);
+    expect(mockAdoptLegacyCampaign).toHaveBeenCalledTimes(1);
+    expect(mockRouterPush).not.toHaveBeenCalled();
+    const other = { id: 'another-campaign' };
+    noteOpenCampaign({ campaign: other }, { campaign: original });
+    noteOpenCampaign({ campaign: original }, { campaign: other });
+    mockSaveFailure.errorMessage = 'An error from a different visit';
+    await act(async () => finish(false));
+    expect(button).toBeEnabled();
+    expect(mockToast).not.toHaveBeenCalled();
   });
 
   it('adopts without also navigating into the campaign', async () => {

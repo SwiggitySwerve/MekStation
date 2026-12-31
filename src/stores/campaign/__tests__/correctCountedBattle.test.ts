@@ -228,6 +228,44 @@ it('opens the campaign over no other one the player went to meanwhile', async ()
   expect(store.getState().campaign!.id).toBe(other);
 });
 
+it.each(['before', 'after'])(
+  'loads the campaign again when it was left and opened again %s the server went back',
+  async (when) => {
+    const { store, id, held, save } = await countedBattle();
+    const persistence = useCampaignPersistenceStore.getState();
+    const other = store.getState().createCampaign('Other', 'davion') as string;
+    await persistence.saveCampaign();
+    await persistence.loadCampaign(id);
+    const { version } = await loadCorrectableBattles(id);
+    const answered = global.fetch;
+    global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
+      const corrects = String(url).endsWith('/battle-corrections');
+      const comeBack = async () => {
+        await persistence.loadCampaign(other);
+        await persistence.loadCampaign(id);
+      };
+      if (corrects && when === 'before') await comeBack();
+      const response = await answered(String(url), init);
+      if (corrects && when === 'after') await comeBack();
+      return response;
+    }) as unknown as typeof fetch;
+    await expect(
+      correctCountedBattle(id, {
+        matchId: BATTLE,
+        baseVersion: version,
+        reason: 'The objective was theirs.',
+        correction: { winner: 'draw' },
+      }),
+    ).resolves.toBeNull();
+    await drain(held);
+    expect(store.getState().campaign).toMatchObject({ id });
+    expect(store.getState().campaign!.battleCorrections).toHaveLength(1);
+    // The next change is saved: the page is at the version the server has.
+    await store.getState().updateCampaign({ description: 'and on' });
+    await save();
+  },
+);
+
 it('says the campaign may have gone back when the answer is lost', async () => {
   const { id } = await countedBattle();
   const { version } = await loadCorrectableBattles(id);

@@ -332,8 +332,11 @@ const openFlush = (): IIssuedCampaignFlush | null =>
  */
 let inFlightLoad: Promise<boolean> | null = null;
 
-/** The campaign the latest load was asked for. */
-let openingId: string | null = null;
+/** The campaign asked for last, new each time another one was asked for before. */
+let opening: { readonly id: string } | null = null;
+
+/** The edit counter of the last edit made on this page in each campaign. */
+const lastEdits = new Map<string, number>();
 
 /** Bumped by every load and reset; a guarded refresh started under an older one is stale. */
 let loadGeneration = 0;
@@ -754,7 +757,10 @@ class RetryableSaveError extends Error {}
 /** No answer, or only a part of one: the server may have stored the save. */
 class UnansweredSaveError extends RetryableSaveError {}
 
+/** A dropped connection or truncated JSON gives each browser's own wording. */
 function saveUnanswered(error: unknown): never {
+  if (error instanceof TypeError || error instanceof SyntaxError)
+    throw new UnansweredSaveError('MekStation did not answer');
   throw new UnansweredSaveError(
     error instanceof Error ? error.message : 'save failed',
   );
@@ -1157,19 +1163,46 @@ function adoptOwnRefusingRow(
  * of it, the copy put aside for it owes nothing more, and a page that has
  * opened it again reads the record, which can be newer than what it read then.
  * An unsaved edit there is saved as usual, and that save knows this one by the
- * pending-write marker.
+ * pending-write marker. A copy the server did not have before has no marker:
+ * an edit made in it after the save was sent goes on from the new record.
  */
 async function settleLeftSave(
+  set: PersistenceSet,
   get: PersistenceGet,
-  { campaignId, version }: SerializedCampaign,
+  record: SerializedCampaign,
   sent: Pick<IPendingWrite, 'baseVersion' | 'editSeq'>,
 ): Promise<void> {
+  const { campaignId, version } = record;
   announceCampaignSave({ campaignId, version });
   // A load on its way may have read the row before this save. It then needs the
   // copy put aside, and takes it.
   await inFlightLoad;
-  noteEditsSaved(campaignId, sent);
+  const editSeq = lastEdits.get(campaignId) ?? 0;
+  const later =
+    sent.baseVersion === 0 && editSeq > sent.editSeq
+      ? { campaignId, baseVersion: version, editSeq }
+      : null;
+  noteEditsSaved(campaignId, sent, campaignCacheKeyOf(record), later);
   const { dirty, baseVersion, refreshAfterCommittedCommand } = get();
+  const live = readLiveCampaign();
+  if (
+    later &&
+    baseVersion === 0 &&
+    live?.id === campaignId &&
+    !isCoopCampaign(live)
+  ) {
+    writeCachedCampaignKey(record);
+    dispatchSaveEvent(set, { type: 'legacy-adopted' });
+    dispatchSaveEvent(set, {
+      type: 'pending-write-adopted',
+      campaignId,
+      editSeq,
+      record,
+      campaign: deserializeCampaignRecord(record),
+    });
+    armAutoSaveTimer(set, get);
+    return;
+  }
   if (dirty || baseVersion >= version) return;
   void refreshAfterCommittedCommand(
     { kind: 'committed', state: { campaignId } },
@@ -1391,7 +1424,7 @@ async function runSave(
     }
     if (attempt.status === 'saved') {
       if (!isOpen()) {
-        void settleLeftSave(get, attempt.record, {
+        void settleLeftSave(set, get, attempt.record, {
           baseVersion,
           editSeq: savedEditSeq,
         });
@@ -1523,8 +1556,9 @@ function startLoad(
   signal?: AbortSignal,
 ): Promise<boolean> {
   loadGeneration += 1;
-  openingId = id;
-  const wanted = () => openingId === id;
+  if (opening?.id !== id) opening = { id };
+  const asked = opening;
+  const wanted = () => opening === asked;
   const load = runLoad(set, get, id, wanted, undefined, false, signal);
   inFlightLoad = load;
   return load.finally(() => {
@@ -1864,7 +1898,7 @@ async function runAdoptLegacyCampaign(
         },
         body: JSON.stringify({ envelope }),
       },
-    );
+    ).catch(saveUnanswered);
     if (response.status === 426 || response.status === 422) {
       const refusal = readSaveRefusal(await response.json().catch(() => null));
       if (refusal) {
@@ -1875,9 +1909,11 @@ async function runAdoptLegacyCampaign(
     if (!response.ok) {
       throw new Error(`MekStation answered with error ${response.status}`);
     }
-    const record = (await response.json()) as SerializedCampaign;
+    const record = (await response
+      .json()
+      .catch(saveUnanswered)) as SerializedCampaign;
     if (!isOpen()) {
-      void settleLeftSave(get, record, { baseVersion: 0, editSeq });
+      void settleLeftSave(set, get, record, { baseVersion: 0, editSeq });
       return true;
     }
     applySavedRecord(set, record);
@@ -2239,6 +2275,7 @@ function markDirtyAction(
     // Genuinely new pending work: a later discard may flush again.
     pendingFlushIssued = () => false;
     dispatchSaveEvent(set, { type: 'edited', liveCampaignId: liveId });
+    if (liveId) lastEdits.set(liveId, get().editSeq);
     clearAutoSaveTimer();
     retryCount = 0;
     if (isCoopCampaign(live)) {

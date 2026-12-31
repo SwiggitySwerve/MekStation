@@ -23,6 +23,7 @@ import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { factionName } from '@/lib/campaign/factionName';
 import { readCampaignListOmissionsFromResponse } from '@/lib/campaign/persistence';
 import { soloOperationsPath } from '@/lib/campaign/soloRoutes';
+import { CampaignAdoptionNotice } from '@/pages-modules/gameplay/campaigns/CampaignAdoptionNotice';
 import { CampaignCoopEntryPanel } from '@/pages-modules/gameplay/campaigns/CampaignCoopEntryPanel';
 import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import { keptCampaigns } from '@/stores/campaign/campaignWindowCopies';
@@ -53,7 +54,7 @@ interface CampaignListEntry {
 interface CampaignCardProps {
   campaign: CampaignListEntry;
   onClick: () => void;
-  onAdopt?: () => void;
+  onAdoptSettled: () => void;
 }
 
 const campaignPath = ({ id, solo }: CampaignListEntry): string =>
@@ -62,7 +63,7 @@ const campaignPath = ({ id, solo }: CampaignListEntry): string =>
 function CampaignCard({
   campaign,
   onClick,
-  onAdopt,
+  onAdoptSettled,
 }: CampaignCardProps): React.ReactElement {
   const readOnly = useCampaignDamageStore(
     ({ damaged }) => !!damaged[campaign.id],
@@ -104,28 +105,11 @@ function CampaignCard({
       </div>
 
       {campaign.legacyUnadopted && (
-        <Notice
-          tone="warning"
-          className="mb-3"
-          data-testid={`campaign-legacy-${campaign.id}`}
-          action={
-            <Button
-              variant="secondary"
-              className="relative z-10"
-              data-testid={`campaign-adopt-${campaign.id}`}
-              onClick={(event) => {
-                // The card itself navigates; adopting is a different intent.
-                event.stopPropagation();
-                onAdopt?.();
-              }}
-            >
-              Adopt
-            </Button>
-          }
-        >
-          Stored only in this browser. Adopt it onto this server to share it
-          with other players.
-        </Notice>
+        <CampaignAdoptionNotice
+          id={campaign.id}
+          name={campaign.name}
+          onSettled={onAdoptSettled}
+        />
       )}
 
       <div className="text-text-theme-secondary mt-auto flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -422,18 +406,7 @@ export default function CampaignsListPage(): React.ReactElement {
                   <CampaignCard
                     campaign={campaign}
                     onClick={() => handleCampaignClick(campaign)}
-                    onAdopt={() => {
-                      void (async () => {
-                        // Re-read the list afterwards: the server is what says
-                        // whether the campaign is now held, not this click.
-                        const { id } = campaign;
-                        const saves = useCampaignPersistenceStore.getState();
-                        const openId = () => store.getState().campaign?.id;
-                        if (openId() !== id) await saves.loadCampaign(id);
-                        if (openId() === id) await saves.adoptLegacyCampaign();
-                        loadListAgain();
-                      })();
-                    }}
+                    onAdoptSettled={loadListAgain}
                   />
                 </li>
               ))}

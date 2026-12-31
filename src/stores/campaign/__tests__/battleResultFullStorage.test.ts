@@ -300,7 +300,7 @@ describe('a battle result offered while the browser storage is full', () => {
     await settled();
     expect(messages().filter((one) => /^The result/.test(one))).toEqual([
       expect.stringMatching(
-        /not stored yet.*storage is full.*network down.*leave this page.*make room/,
+        /not stored yet.*storage is full.*MekStation did not answer.*leave this page.*make room/,
       ),
     ]);
 
@@ -388,7 +388,7 @@ describe('battles of twelve units, whose results take 3.1 million characters', (
 
     server.down = true;
     expect(await whyResultHasNoPlace()).toMatch(
-      /was not fought.*network down.*First apply the battle results that wait for review/,
+      /was not fought.*MekStation did not answer.*First apply the battle results that wait for review/,
     );
 
     server.down = false;
@@ -522,7 +522,7 @@ describe('applying a waiting result while the browser storage is full', () => {
 
       const state = campaignStore();
       expect(state.outcomeApplyErrors[MATCH]).toMatch(
-        /outcome was not applied.*storage is full.*network down.*Nothing was changed/,
+        /outcome was not applied.*storage is full.*MekStation did not answer.*Nothing was changed/,
       );
       expect(state.processedBattleIds).toEqual([]);
       expect(state.campaign?.processedBattleIds ?? []).toEqual([]);

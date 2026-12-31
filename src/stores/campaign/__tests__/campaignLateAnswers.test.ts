@@ -1046,3 +1046,159 @@ it.each(failures)(
     expect(row(a).body.name).toBe('A changed');
   },
 );
+
+describe('copies of one campaign in two windows', () => {
+  it.each(['only this browser has', 'has unsaved changes'])(
+    'brings back the newest one of a campaign that %s',
+    async (what) => {
+      const { a, b } = await twoCampaigns();
+      if (what === 'only this browser has') rows.delete(a);
+      const w = openWindow();
+      await w.open(a);
+      const save = async (name: string) => {
+        w.rename(name);
+        if (!rows.has(a)) return;
+        server.down = true;
+        await w.save();
+        server.down = false;
+      };
+      await save('A day 1');
+      const other = openWindow();
+      await other.open(b);
+      await save('A day 30');
+
+      await other.open(a);
+      expect(openName(other)).toBe('A day 30');
+    },
+  );
+
+  it.each(['saves it again', 'opens another one'])(
+    'keeps a refused change when the other window %s before this one leaves',
+    async (what) => {
+      const { a, b, w } = await twoCampaigns();
+      const other = openWindow();
+      await other.open(a);
+      other.rename('A by the other');
+      await other.save();
+      w.rename('A by this one');
+      await w.save();
+      expect(page(w).saveState).toBe('conflict');
+      if (what === 'saves it again') {
+        other.rename('A by the other again');
+        await other.save();
+      } else await other.open(b);
+
+      await w.open(b);
+      await w.open(a);
+      expect(openName(w)).toBe('A by this one');
+      expect(page(w).saveState).toBe('conflict');
+    },
+  );
+
+  it('does not bring back a change that was given up two reloads later', async () => {
+    const { a, b, w } = await twoCampaigns();
+    w.rename('A changed');
+    const save = hold(a, 'PUT');
+    const saved = w.save();
+    await save.reached;
+    await save.release(conflictWith(a, 'From elsewhere'));
+    await saved;
+    await openWindow().open(b);
+    w.rename('A changed more');
+    const reloaded = openWindow();
+    await reloaded.open(a);
+    reloaded.rename('A changed most');
+    const again = openWindow();
+    await again.open(a);
+    expect(page(again).saveState).toBe('conflict');
+    await page(again).resolveConflictTakeServer();
+
+    await again.open(b);
+    await again.open(a);
+    expect(openName(again)).toBe('From elsewhere');
+    expect(page(again).saveState).toBe('saved');
+  });
+});
+
+describe('a campaign that was left while the server took it over', () => {
+  const aside = (id: string) => localStorage.getItem(`unsaved-campaign-${id}`);
+
+  /** A, which only this browser has, is adopted or saved for the first time. */
+  async function takenOver(how: 'adoption' | 'first save') {
+    const { a, b } = await twoCampaigns();
+    const old = row(a);
+    if (how === 'first save') {
+      const w = openWindow();
+      await w.open(b);
+      const id = w.campaign.getState().createCampaign('A', 'davion') as string;
+      w.roster.getState().initRoster(id);
+      const save = hold(id, 'PUT');
+      void w.save();
+      await save.reached;
+      return { a: id, b, w, answer: () => save.release() };
+    }
+    rows.delete(a);
+    const w = openWindow();
+    await w.open(a);
+    const adopt = hold(`${a}/adopt`, 'POST');
+    void page(w).adoptLegacyCampaign();
+    await adopt.reached;
+    const answer = async () => {
+      rows.set(a, old);
+      await adopt.release(reply(201, old));
+    };
+    return { a, b, w, answer };
+  }
+
+  it.each(['adoption', 'first save'] as const)(
+    'leaves no copy of it behind after the %s',
+    async (how) => {
+      const { a, b, w, answer } = await takenOver(how);
+      await w.open(b);
+      expect(aside(a)).not.toBeNull();
+      await answer();
+      await pass(2000);
+      expect(aside(a)).toBeNull();
+    },
+  );
+
+  it.each([
+    ['adoption', false],
+    ['adoption', true],
+    ['first save', false],
+    ['first save', true],
+  ] as const)(
+    'saves a change made during the %s (opened again before the answer: %s)',
+    async (how, before) => {
+      const { a, b, w, answer } = await takenOver(how);
+      w.rename('A changed');
+      await w.open(b);
+      if (before) await w.open(a);
+      await answer();
+      if (!before) await w.open(a);
+      expect(openName(w)).toBe('A changed');
+      await pass(3000);
+      expect(page(w)).toMatchObject({ campaignId: a, saveState: 'saved' });
+      expect(row(a).body.name).toBe('A changed');
+      expect(aside(a)).toBeNull();
+    },
+  );
+});
+
+it('installs no record read before another campaign was opened in between', async () => {
+  const { a, b, w } = await twoCampaigns();
+  await w.open(b);
+  const slow = hold(a, 'GET', true);
+  void w.open(a);
+  await slow.reached;
+  await w.open(b);
+  await w.open(a);
+  w.rename('A changed');
+  await w.save();
+  await slow.release();
+  expect(page(w)).toMatchObject({ campaignId: a, baseVersion: 2 });
+  w.rename('A changed again');
+  await pass(3000);
+  expect(page(w).saveState).toBe('saved');
+  expect(row(a).body.name).toBe('A changed again');
+});
