@@ -466,3 +466,50 @@ describe('every unanswered write against the base', () => {
     expect(parsePendingWrite({ ...marker, earlier })).toStrictEqual(expected);
   });
 });
+
+describe('edits made before the first server answer', () => {
+  const first = { baseVersion: 0, editSeq: 2, digest: FLUSH_DIGEST };
+  const pending = { ...marker, baseVersion: 0, save: first };
+  const opening = { marker: pending, cachedInstanceId: null, version: 1 };
+
+  it('can recover only the exact first save, without a prior server key', () => {
+    expect(decide(opening).decision).toEqual({
+      kind: 'keep-local',
+      viaFlush: true,
+    });
+  });
+
+  it.each([
+    { digestOf: () => 'not-this-write' },
+    { version: 2 },
+    { instanceId: null },
+    { version: 0 },
+    { cachedInstanceId: 'other-host' },
+    { marker: { ...pending, save: undefined } },
+    { marker: { ...pending, baseVersion: 7 } },
+  ])('holds the copy when a first save cannot be proved (%#)', (change) => {
+    expect(decide({ ...opening, ...change }).decision).toMatchObject({
+      kind: 'conflict',
+    });
+  });
+
+  it('keeps the first request beside further edits and requests at base zero', () => {
+    const unsaved = { ...source, baseVersion: 0 };
+    const claim = derivePendingWrite(unsaved, null, { save: first });
+    expect(claim).toEqual(pending);
+    const again = { ...first, editSeq: 4, digest: 'later' };
+    expect(
+      derivePendingWrite({ ...unsaved, editSeq: 4 }, claim!, { save: again }),
+    ).toEqual({ ...pending, editSeq: 4, save: again, earlier: [first] });
+  });
+
+  it('does not reclassify the first edit on a cached campaign as a new creation', () => {
+    expect(
+      derivePendingWrite(
+        { ...source, baseVersion: 0, cachedBaseVersion: 7 },
+        null,
+        { save: first },
+      ),
+    ).toEqual(marker);
+  });
+});

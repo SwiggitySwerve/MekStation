@@ -119,8 +119,15 @@ version, journal revision, or replay fence.
   version past the base with the digest of any of them is this browser's own
   write and never a conflict: `runLoad` keeps the local copy at that row, and
   a save refused by it adopts the row the same way (`pending-write-adopted`)
-  and writes once more. The evidence is dropped when the base moves. A write
-  made while the copy was clean leaves no evidence.
+  and writes once more. The evidence is dropped when the base moves.
+- **Save Now on a clean copy.** Keep the request in this visit until an
+  acknowledgement or the first edit. That edit records the request with the
+  pending copy. A clean request alone creates no stored claim or extra save.
+- **The first save.** Only a request sent to create a row can establish a base
+  of zero. A later edit keeps its evidence across reloads and campaign switches.
+  With no earlier server key, only a version-one record with a server identity
+  and the exact request digest proves the first save arrived. Any other row
+  stays in conflict. A missing row still requires explicit adoption after a reload.
 - **Several windows of one browser.** They share the stored copy, and each
   writes it whole. [Each write names its writer](campaignWindowCopies.ts). A
   window about to replace a copy with unsaved edits it does not hold puts that

@@ -42,6 +42,7 @@ import {
   derivePendingWrite,
   pendingWritesEqual,
   type IPendingWrite,
+  withWriteEvidence,
 } from '@/lib/campaign/persistence/campaignPendingWrite';
 import {
   lifecycleRefusalMessageFor,
@@ -300,6 +301,18 @@ interface IIssuedCampaignFlush {
 
 let issuedFlush: IIssuedCampaignFlush | null = null;
 
+/**
+ * Save Now and creation can start with a clean copy. Remember what was sent
+ * for this visit, without marking the campaign dirty or writing to storage.
+ * The first subsequent edit needs the proof if the answer is late or lost.
+ */
+let cleanSave: {
+  readonly campaignId: string;
+  readonly baseVersion: number;
+  readonly isOpen: () => boolean;
+  readonly evidence: () => IPendingWrite;
+} | null = null;
+
 /** The last closing save, if it was one of the open campaign. */
 const openFlush = (): IIssuedCampaignFlush | null =>
   issuedFlush?.isOpen() ? issuedFlush : null;
@@ -350,6 +363,7 @@ export function __resetCampaignPersistenceCoordinationForTests(): void {
   saveChain = Promise.resolve();
   pendingFlushIssued = () => false;
   issuedFlush = null;
+  cleanSave = null;
   retryCount = 0;
   announcedFailureFor = null;
 }
@@ -497,6 +511,17 @@ function syncPendingWrite(
   if (!store) return;
   const live = readLiveCampaign();
   const previous = readPendingWrite();
+  let history = previous;
+  if (state.dirty && cleanSave) {
+    const clean = cleanSave;
+    cleanSave = null;
+    if (
+      clean.isOpen() &&
+      clean.campaignId === live?.id &&
+      clean.baseVersion === state.baseVersion
+    )
+      history = clean.evidence();
+  }
   const next = derivePendingWrite(
     {
       dirty: state.dirty,
@@ -508,7 +533,7 @@ function syncPendingWrite(
       liveCampaignId: live?.id ?? null,
       liveIsCoop: isCoopCampaign(live),
     },
-    previous,
+    history,
     sent,
   );
   if (next === undefined || pendingWritesEqual(previous, next)) return;
@@ -813,14 +838,28 @@ async function putLiveCampaign(
     state.sourceReplayFence,
   );
   // Before the request leaves: the document may close before the answer.
-  if (state.dirty) {
-    syncPendingWrite(state, {
-      save: {
-        baseVersion,
-        editSeq: state.editSeq,
-        digest: sentEnvelopeDigest(envelope),
-      },
+  if (!isCoopCampaign(campaign)) {
+    const editSeq = state.editSeq;
+    const evidence = () => ({
+      baseVersion,
+      editSeq,
+      digest: sentEnvelopeDigest(envelope),
     });
+    if (state.dirty) syncPendingWrite(state, { save: evidence() });
+    else {
+      // A second attempt can also lose its reply. Keep only the older
+      // digests, not the complete envelopes of earlier attempts.
+      const previous = cleanSave?.isOpen() ? cleanSave.evidence() : null;
+      cleanSave = {
+        campaignId,
+        baseVersion,
+        isOpen: whileOpen(),
+        evidence: () =>
+          withWriteEvidence({ campaignId, baseVersion, editSeq }, previous, {
+            save: evidence(),
+          }),
+      };
+    }
   }
   const response = await putCampaignSave(
     `/api/campaigns/${encodeURIComponent(campaignId)}`,
@@ -931,6 +970,7 @@ function applySavedRecord(
   // have written: there is nothing left for a later visible transition to
   // reconcile against.
   issuedFlush = null;
+  cleanSave = null;
   const persistedCampaign = deserializeCampaignRecord(record);
   writeCachedCampaignKey(record);
   dispatchSaveEvent(set, {
@@ -2184,6 +2224,7 @@ function createPersistenceActions(
       saveChain = Promise.resolve();
       pendingFlushIssued = () => false;
       issuedFlush = null;
+      cleanSave = null;
       retryCount = 0;
       announcedFailureFor = null;
       dispatchSaveEvent(set, { type: 'reset' });

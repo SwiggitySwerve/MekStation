@@ -178,19 +178,52 @@ export function derivePendingWrite(
   ) {
     return null;
   }
-  // Preserve an existing claim until load decides it. With no old claim, a
-  // pre-load edit can claim the persisted copy's base, never the unread row.
-  if (source.baseVersion <= 0 && previous !== null) return undefined;
+  // An unread copy keeps its known base. Only an actual request to create
+  // a new row can establish a base of zero, never a pre-load edit alone.
+  const held = previous?.campaignId === campaignId ? previous : null;
+  const creating =
+    source.baseVersion === 0 &&
+    source.cachedBaseVersion === undefined &&
+    (!previous || held?.baseVersion === 0) &&
+    (sent.save?.baseVersion === 0 ||
+      sent.flush?.baseVersion === 0 ||
+      held?.save?.baseVersion === 0 ||
+      held?.flush?.baseVersion === 0);
+  if (source.baseVersion <= 0 && previous !== null && !creating)
+    return undefined;
   const baseVersion =
-    source.baseVersion > 0 ? source.baseVersion : source.cachedBaseVersion;
-  if (baseVersion === undefined || baseVersion <= 0) return undefined;
+    source.baseVersion > 0 || creating
+      ? source.baseVersion
+      : source.cachedBaseVersion;
+  if (baseVersion === undefined || (baseVersion <= 0 && !creating))
+    return undefined;
+  return withWriteEvidence(
+    { campaignId, baseVersion, editSeq: source.editSeq },
+    held,
+    sent,
+  );
+}
+
+/** The same bounded history serves explicit saves, edits and closing flushes. */
+export function withWriteEvidence(
+  {
+    campaignId,
+    baseVersion,
+    editSeq,
+  }: Pick<IPendingWrite, 'campaignId' | 'baseVersion' | 'editSeq'>,
+  previous: IPendingWrite | null,
+  sent: Pick<IPendingWrite, 'save' | 'flush'>,
+): IPendingWrite {
   const held = previous?.campaignId === campaignId ? previous : null;
   const atBase = (write?: ISentWrite) =>
     write?.baseVersion === baseVersion ? write : undefined;
-  const flush = sent.flush ?? atBase(held?.flush);
-  const save = sent.save ?? atBase(held?.save);
+  const flush = atBase(sent.flush) ?? atBase(held?.flush);
+  const save = atBase(sent.save) ?? atBase(held?.save);
   const replaced = (['flush', 'save'] as const)
-    .filter((kind) => sent[kind] && !sentWritesEqual(sent[kind], held?.[kind]))
+    .filter(
+      (kind) =>
+        atBase(sent[kind]) && !sentWritesEqual(sent[kind], held?.[kind]),
+    )
     .map((kind) => held?.[kind]);
   let earlier = [...(held?.earlier ?? []), ...replaced].filter(
     (write): write is ISentWrite => write?.baseVersion === baseVersion,
@@ -202,7 +235,7 @@ export function derivePendingWrite(
   return {
     campaignId,
     baseVersion,
-    editSeq: source.editSeq,
+    editSeq,
     ...(flush ? { flush } : {}),
     ...(save ? { save } : {}),
     ...(earlier.length > 0 ? { earlier } : {}),
@@ -266,11 +299,18 @@ export function decidePendingWrite(
   ) {
     return { kind: 'none' };
   }
-  // The version comparison means nothing across hosts: two servers are both
-  // at revision 7 and are not the same campaign.
+  // A creation has no server key yet. Only the first row with the exact
+  // request digest below can establish that key. All other writes must
+  // prove the same instance before their versions mean anything.
+  const firstRow =
+    marker.baseVersion === 0 &&
+    input.cachedInstanceId === null &&
+    !!record.instanceId &&
+    record.version === 1;
   if (
-    input.cachedInstanceId === null ||
-    input.cachedInstanceId !== (record.instanceId ?? null)
+    !firstRow &&
+    (input.cachedInstanceId === null ||
+      input.cachedInstanceId !== (record.instanceId ?? null))
   ) {
     return {
       kind: 'conflict',

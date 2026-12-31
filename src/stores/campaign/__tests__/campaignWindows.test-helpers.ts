@@ -145,6 +145,7 @@ export function openWindow() {
     command,
     copies,
     toast,
+    close: wiring.uninstallCampaignPersistenceWiring,
     async open(id: string) {
       await save.getState().loadCampaign(id);
     },
