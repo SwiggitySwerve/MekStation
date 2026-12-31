@@ -14,6 +14,11 @@
  * - Ingest failure is FATAL to the connection, not silently skipped. A
  *   gap or collision means the local copy no longer matches the source,
  *   and continuing to append onto a diverged stream would bury that.
+ * - Connected means the source ANSWERED. A join is repeated until it is,
+ *   a bounded number of times, and heartbeats are echoed only after it: an
+ *   echo is what keeps the source from reaping a socket it serves nothing.
+ * - A replaced delivery epoch is not bridged. The stored stream keeps one
+ *   epoch, so a replica that holds items ends; an empty one joins anew.
  * - The socket factory is injected, so the client is testable without a
  *   real server and usable with any ws implementation.
  */
@@ -69,13 +74,20 @@ export interface ICampaignReplicaSyncOptions {
   readonly onClosed?: (reason: string | null) => void;
 }
 
+/**
+ * Waits after each join of one connection; after the last it gives up. The
+ * source sends a lost first page again after one second, so the first wait is
+ * longer: joining at the same moment would only fetch that page twice.
+ */
+const JOIN_RETRY_MS = [2000, 4000, 8000, 16_000, 30_000] as const;
+
 /** Validate the full delivery identity before touching this grant's local stream. */
 function replicaFrame(
   data: unknown,
   options: ICampaignReplicaSyncOptions,
 ): Extract<
   IServerMessage,
-  { kind: 'CampaignGrantDelivery' | 'Heartbeat' }
+  { kind: 'CampaignGrantDelivery' | 'CampaignGrantRebaseline' | 'Heartbeat' }
 > | null {
   let parsed: unknown;
   try {
@@ -88,7 +100,8 @@ function replicaFrame(
   const frame = result.data;
   if (frame.kind === 'Heartbeat') return frame;
   if (
-    frame.kind !== 'CampaignGrantDelivery' ||
+    (frame.kind !== 'CampaignGrantDelivery' &&
+      frame.kind !== 'CampaignGrantRebaseline') ||
     frame.campaignId !== options.campaignId ||
     frame.grantId !== options.grantId
   )
@@ -99,6 +112,8 @@ function replicaFrame(
 export class CampaignReplicaSyncClient {
   private connection: ReplicaConnectionState = { status: 'disconnected' };
   private generationCounter = 0;
+  /** Set while the source has not answered this connection's join. */
+  private unansweredJoin: ReturnType<typeof setTimeout> | null = null;
 
   public constructor(private readonly options: ICampaignReplicaSyncOptions) {}
 
@@ -126,6 +141,7 @@ export class CampaignReplicaSyncClient {
     const previous = this.connection;
     if (previous.status === 'disconnected') return;
     this.connection = { status: 'disconnected' };
+    this.joinAnswered();
     try {
       previous.socket.close();
     } catch {
@@ -158,27 +174,7 @@ export class CampaignReplicaSyncClient {
         return;
       }
       this.connection = { status: 'connected', socket, generation };
-      void (async () => {
-        const cursor = await options.store.lastCursor(
-          options.campaignId,
-          options.grantId,
-        );
-        if (!this.isCurrentSocket(socket, generation)) return;
-        socket.send(
-          JSON.stringify({
-            kind: 'CampaignGrantJoin',
-            matchId: options.matchId,
-            ts: options.nowIso(),
-            playerId: options.playerId,
-            campaignId: options.campaignId,
-            grantId: options.grantId,
-            token: options.token,
-            // Resume: a restart continues where it left off, which is also
-            // what lets the source enforce exactly-once against us.
-            cursor,
-          }),
-        );
-      })();
+      void this.join(socket, generation, 0);
     });
 
     // Process retries and heartbeats in wire order. A duplicate arriving during
@@ -212,6 +208,84 @@ export class CampaignReplicaSyncClient {
     });
   }
 
+  /**
+   * Sends one join and schedules the next, which only an answer cancels. The
+   * source reads no frame that arrives before it has bound the socket.
+   */
+  private async join(
+    socket: IReplicaSyncSocket,
+    generation: number,
+    attempt: number,
+  ): Promise<void> {
+    const { options } = this;
+    const wait = JOIN_RETRY_MS[attempt];
+    if (wait === undefined) {
+      this.closeActiveConnection({
+        notify: true,
+        reason: 'grant-join-unanswered',
+      });
+      return;
+    }
+    const owed = this.joinAfter(wait, socket, generation, attempt + 1);
+    let cursor: Awaited<ReturnType<typeof options.store.lastCursor>>;
+    try {
+      cursor = await options.store.lastCursor(
+        options.campaignId,
+        options.grantId,
+      );
+    } catch {
+      if (this.isCurrentSocket(socket, generation)) {
+        this.closeActiveConnection({
+          notify: true,
+          reason: 'replica-read-failed',
+        });
+      }
+      return;
+    }
+    // Answered, replaced or disconnected while the cursor was being read.
+    if (this.unansweredJoin !== owed) return;
+    try {
+      socket.send(
+        JSON.stringify({
+          kind: 'CampaignGrantJoin',
+          matchId: options.matchId,
+          ts: options.nowIso(),
+          playerId: options.playerId,
+          campaignId: options.campaignId,
+          grantId: options.grantId,
+          token: options.token,
+          // Resume: a restart continues where it left off, which is also
+          // what lets the source enforce exactly-once against us.
+          cursor,
+        }),
+      );
+    } catch {
+      // The scheduled join makes up for it.
+    }
+  }
+
+  /** Marks the join unanswered and sends it again after `ms`. */
+  private joinAfter(
+    ms: number,
+    socket: IReplicaSyncSocket,
+    generation: number,
+    attempt: number,
+  ): ReturnType<typeof setTimeout> {
+    const timer = setTimeout(
+      () => void this.join(socket, generation, attempt),
+      ms,
+    );
+    timer.unref?.();
+    this.unansweredJoin = timer;
+    return timer;
+  }
+
+  /** Cancels the scheduled join. */
+  private joinAnswered(): void {
+    if (this.unansweredJoin !== null) clearTimeout(this.unansweredJoin);
+    this.unansweredJoin = null;
+  }
+
   /** Stops consuming. The source is unaffected either way. */
   public disconnect(): void {
     this.closeActiveConnection({ notify: false });
@@ -231,6 +305,7 @@ export class CampaignReplicaSyncClient {
     const delivery = replicaFrame(data, this.options);
     if (delivery === null) return;
     if (delivery.kind === 'Heartbeat') {
+      if (this.unansweredJoin !== null) return;
       // Echo the server's timestamp only after all earlier work has settled.
       try {
         socket.send(JSON.stringify(delivery));
@@ -239,6 +314,24 @@ export class CampaignReplicaSyncClient {
       }
       return;
     }
+    if (delivery.kind === 'CampaignGrantRebaseline') {
+      const held = await this.options.store.lastCursor(
+        this.options.campaignId,
+        this.options.grantId,
+      );
+      if (!this.isCurrentSocket(socket, generation)) return;
+      if (held !== null) {
+        this.closeActiveConnection({
+          notify: true,
+          reason: 'delivery-foreign-epoch',
+        });
+      } else if (this.unansweredJoin === null) {
+        // Waits first, so a source that rebaselines every join is not flooded.
+        this.joinAfter(JOIN_RETRY_MS[0], socket, generation, 0);
+      }
+      return;
+    }
+    this.joinAnswered();
     if (delivery.items.length === 0) return;
 
     const result = await this.options.store.ingest(

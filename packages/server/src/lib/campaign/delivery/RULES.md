@@ -3,5 +3,9 @@
 - Each socket joins with its own applied cursor. An empty device starts at the first visible item, even when another device has acknowledged more.
 - Keep one outstanding page per grant on each socket. A validated acknowledgement retires only the prefix this socket reported. Advance the private journal position only after the full page is acknowledged.
 - Coalesce live wakes until acknowledgement or retry. Retry after one second and double the delay up to 30 seconds. Reset it on progress. A retry runs the scoped projector again and checks access before sending.
+- After every journal read and before sending its page, check the grant and the delivery epoch again. A page numbered in a replaced epoch is dropped.
+- A caught-up session reads nothing, so check its grant every 15 seconds and close the socket once the grant has expired or been revoked.
 - A replacement join, disconnect, revocation or stale epoch stops the subscription and timer. A stale epoch sends only its new baseline.
 - The replica accepts only its match, campaign and grant. Apply pages in order, acknowledge successful or duplicate ingests, and echo the server heartbeat after earlier frames finish.
+- The replica repeats an unanswered join after 2, 4, 8 and 16 seconds and gives up 30 seconds after the last one. The first wait is longer than the first page retry, so a lost page is not fetched twice. It echoes no heartbeat until a delivery answers the join.
+- On a new baseline a replica that holds items ends with `delivery-foreign-epoch`, because its stored stream keeps one epoch. An empty replica joins again from the start.

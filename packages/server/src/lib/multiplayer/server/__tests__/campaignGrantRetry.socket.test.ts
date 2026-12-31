@@ -9,6 +9,7 @@ import {
   appendCampaignEvent,
   closeCampaignDeliveryHarness,
   fundsEvent,
+  issueTestGrant,
   openCampaignDeliveryHarness,
 } from '@/lib/campaign/delivery/__tests__/grantProjectionHarness';
 import { readParticipantDeliveryCursor } from '@/lib/campaign/delivery/participantDeliveryCursor';
@@ -434,4 +435,235 @@ describe('scoped grant retries', () => {
     expect(deliveries(socket)).toHaveLength(2);
     expect(leakScan(socket.sent, ['private-gm'])).toEqual([]);
   });
+
+  /** Runs the real replica client against the bound source; `lose` drops frames it sends. */
+  async function bridge(
+    source: MockWireSocket,
+    lose: (kind: string) => boolean = () => false,
+  ) {
+    const replica = new ControllableSocket();
+    const closed: (string | null)[] = [];
+    const client = new CampaignReplicaSyncClient({
+      url: 'ws://source.invalid/socket',
+      matchId: MATCH_ID,
+      campaignId,
+      grantId,
+      playerId,
+      token: issued.token,
+      store: new SQLiteCampaignReplicaStore(harness.db, () => EVENT_TS),
+      socketFactory: () => replica,
+      nowIso: () => EVENT_TS,
+      onClosed: (reason) => closed.push(reason),
+    });
+    const toReplica = source.send.bind(source);
+    source.send = (data) => {
+      toReplica(data);
+      replica.emit('message', data);
+    };
+    source.on('close', () => replica.emit('close'));
+    const record = replica.send.bind(replica);
+    replica.send = (data) => {
+      record(data);
+      if (!lose(JSON.parse(data).kind)) source.inbound(data);
+    };
+    const sentKinds = (kind: string) =>
+      replica.sent.filter((data) => JSON.parse(data).kind === kind).length;
+    await client.connect();
+    replica.emit('open');
+    await tick();
+    return { client, closed, sentKinds };
+  }
+
+  /** Any other grant on the campaign changes every participant's delivery epoch. */
+  const issueOtherGrant = () =>
+    issueTestGrant(harness, {
+      campaignId,
+      participantId: 'second-player',
+      scopes: ['campaign'],
+    });
+
+  it('joins again when the first join arrived before the source was listening', async () => {
+    const source = new MockWireSocket();
+    sockets.push(source);
+    const entry = registryForHost(host, MATCH_ID).get(MATCH_ID);
+    let release!: () => void;
+    const gate = new Promise<void>((resume) => {
+      release = resume;
+    });
+    const binding = bindCampaignSyncConnection({
+      socket: source,
+      matchId: MATCH_ID,
+      verifiedPlayerId: playerId,
+      logger: quietLogger,
+      registry: {
+        get: () => entry,
+        getOrCreate: async () => {
+          await gate;
+          return entry;
+        },
+      },
+      grantChannel: {
+        ...harnessGrantChannel(harness),
+        database: () => harness.db,
+      },
+      grantLiveSource: live,
+    });
+    const { client, sentKinds } = await bridge(source);
+    expect(sentKinds('CampaignGrantJoin')).toBe(1);
+    release();
+    await binding;
+    await tick(2000);
+    expect(sentKinds('CampaignGrantJoin')).toBe(2);
+    await settleJoin();
+    expect(countReplicaRows(campaignId, grantId)).toBe(2);
+    await tick(120_000);
+    expect(client.status()).toBe('connected');
+    expect(sentKinds('CampaignGrantJoin')).toBe(2);
+    expect(deliveries(source)).toEqual([[1, 2]]);
+    client.disconnect();
+  });
+
+  it('gives up after a bounded number of unanswered joins without echoing heartbeats', async () => {
+    const source = await bind();
+    const { client, closed, sentKinds } = await bridge(
+      source,
+      (kind) => kind === 'CampaignGrantJoin',
+    );
+    await tick(30_000);
+    expect(client.status()).toBe('connected');
+    await tick(150_000);
+    expect(client.status()).toBe('disconnected');
+    expect(closed).toEqual(['grant-join-unanswered']);
+    expect(sentKinds('CampaignGrantJoin')).toBe(5);
+    expect(sentKinds('Heartbeat')).toBe(0);
+    source.close();
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('ends a replica that holds items when its epoch is replaced, and keeps them unchanged', async () => {
+    const source = await bind();
+    const { client, closed, sentKinds } = await bridge(source);
+    await settleJoin();
+    expect(stored()?.ackedSequence).toBe(2);
+    issueOtherGrant();
+    await appendCampaignEvent(
+      harness,
+      fundsEvent(campaignId, 3, 'campaign', 'three'),
+    );
+    live.wake();
+    await tick(180_000);
+    expect(client.status()).toBe('disconnected');
+    expect(closed).toEqual(['delivery-foreign-epoch']);
+    expect(countReplicaRows(campaignId, grantId)).toBe(2);
+    expect(sentKinds('CampaignGrantJoin')).toBe(1);
+    expect(sentKinds('Heartbeat')).toBe(0);
+    expect(framesOf(source, 'CampaignGrantRebaseline')).toHaveLength(1);
+    expect(live.listenerCount).toBe(0);
+  });
+
+  it('joins the new epoch once when the replica still holds nothing', async () => {
+    issued = await issueSignedGrant(harness, {
+      campaignId,
+      participantId: playerId,
+      scopes: ['player:' + playerId],
+    });
+    grantId = issued.grant.grantId;
+    const source = await bind();
+    const { client, sentKinds } = await bridge(source);
+    await settleJoin();
+    expect(deliveries(source)).toEqual([[]]);
+    issueOtherGrant();
+    await appendCampaignEvent(
+      harness,
+      fundsEvent(campaignId, 3, `player:${playerId}`, 'mine'),
+    );
+    live.wake();
+    await tick(2000);
+    await settleJoin();
+    await tick(60_000);
+    expect(client.status()).toBe('connected');
+    expect(countReplicaRows(campaignId, grantId)).toBe(1);
+    expect(sentKinds('CampaignGrantJoin')).toBe(2);
+    expect(framesOf(source, 'CampaignGrantRebaseline')).toHaveLength(1);
+    expect(live.listenerCount).toBe(1);
+    client.disconnect();
+  });
+
+  it.each(['retry', 'live', 'join', 'snapshot'] as const)(
+    'sends no page of an epoch replaced during a %s read',
+    async (kind) => {
+      const socket = await bind(kind === 'snapshot');
+      if (kind === 'retry' || kind === 'live') {
+        join(socket);
+        await settleJoin();
+      }
+      if (kind === 'live') {
+        await ack(socket, 2);
+        await appendCampaignEvent(
+          harness,
+          fundsEvent(campaignId, 3, 'campaign', 'three'),
+        );
+      }
+      const before = deliveries(socket);
+      const read = harness.journal.readStream.bind(harness.journal);
+      const spy = jest
+        .spyOn(harness.journal, 'readStream')
+        .mockImplementationOnce(async (request) => {
+          const page = await read(request);
+          issueOtherGrant();
+          return page;
+        });
+      if (kind === 'retry') await tick(1000);
+      else if (kind === 'live') live.wake();
+      else join(socket);
+      if (kind === 'join' || kind === 'snapshot') await settleJoin();
+      await tick(5000);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(deliveries(socket)).toEqual(before);
+      expect(framesOf(socket, 'CampaignGrantSnapshot')).toHaveLength(0);
+      expect(framesOf(socket, 'CampaignGrantRebaseline')).toHaveLength(1);
+      expect(live.listenerCount).toBe(0);
+    },
+  );
+
+  it('sends no page when its grant is revoked while the epoch is checked again', async () => {
+    const socket = await joined();
+    const resolve = harness.resolver.resolve.bind(harness.resolver);
+    const spy = jest
+      .spyOn(harness.resolver, 'resolve')
+      .mockImplementationOnce(resolve)
+      .mockImplementationOnce(async (...args) => {
+        const viewer = await resolve(...args);
+        harness.grantStore.revokeGrant(grantId, REVOKED_AT);
+        return viewer;
+      });
+    await tick(1000);
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(deliveries(socket)).toEqual([[1, 2]]);
+    expect(socket.closes).toHaveLength(1);
+    expect(live.listenerCount).toBe(0);
+  });
+
+  it.each(['expired', 'revoked', 'unseated'] as const)(
+    'closes a caught-up socket whose grant is %s without waiting for a wake',
+    async (loss) => {
+      const source = await bind();
+      const { client } = await bridge(source);
+      await settleJoin();
+      expect(stored()?.ackedSequence).toBe(2);
+      const reads = jest.spyOn(harness.journal, 'readStream');
+      await tick(60_000);
+      expect(client.status()).toBe('connected');
+      if (loss === 'expired') harness.clock.iso = issued.grant.expiresAt;
+      if (loss === 'revoked')
+        harness.grantStore.revokeGrant(grantId, REVOKED_AT);
+      if (loss === 'unseated') seatRevoked = true;
+      await tick(15_000);
+      expect(client.status()).toBe('disconnected');
+      expect(source.closes).toHaveLength(1);
+      expect(live.listenerCount).toBe(0);
+      expect(reads).not.toHaveBeenCalled();
+      expect(jest.getTimerCount()).toBe(0);
+    },
+  );
 });

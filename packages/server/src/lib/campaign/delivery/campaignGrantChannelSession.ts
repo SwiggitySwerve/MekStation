@@ -14,6 +14,7 @@ import type {
 import type { IScopedCampaignSnapshot } from '@/lib/campaign/delivery/campaignGrantSnapshotTypes';
 import type { IVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import type {
+  DeliveryCursorValidation,
   IDeliveryCursor,
   IDeliveryEpochBaseline,
 } from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
@@ -39,6 +40,7 @@ import {
   type ICampaignGrantDeliveryControl,
 } from './campaignGrantProgress';
 import {
+  epochRequest,
   loadGrant,
   projectCampaignStreamForGrant,
 } from './projectCampaignStreamForGrant';
@@ -79,6 +81,12 @@ export interface ICampaignGrantChannelSessionDeps {
  * carried into the next turn rather than dropped.
  */
 const MAX_DRAIN_ITERATIONS = 8;
+
+/**
+ * How often a live session asks whether its grant still holds. A caught-up
+ * session projects nothing, and neither an expiry nor a revocation wakes it.
+ */
+const GRANT_CHECK_MS = 15_000;
 
 /**
  * Runs the replay/live handshake for one grant socket. The live
@@ -150,16 +158,19 @@ class CampaignGrantChannelSession {
   }
 
   /**
-   * Registers a wakeup on the live source and drops it through the
-   * binder's cleanupFns set so disconnect cannot leak the listener.
+   * Registers a wakeup on the live source and starts the grant check. Both
+   * end through the binder's cleanupFns set, so disconnect leaks neither.
    */
   private attachLiveSubscription(): void {
     const unsubscribe = this.deps.liveSource.subscribe(() => {
       this.requestPump();
     });
+    const grantCheck = setInterval(() => this.checkGrant(), GRANT_CHECK_MS);
+    grantCheck.unref?.();
     const stop = (): void => {
       if (!this.active) return;
       this.active = false;
+      clearInterval(grantCheck);
       this.progress.stop();
       unsubscribe();
     };
@@ -244,11 +255,8 @@ class CampaignGrantChannelSession {
     }
 
     if (!this.active) return 'closed';
-    if (built.kind === 'refused' || !this.stillAuthorized()) {
-      const frame = grantDeliveryRefusedFrame();
-      this.deps.closeTyped(frame.code, frame.reason);
-      return 'closed';
-    }
+    if (built.kind === 'refused' || !this.stillAuthorized())
+      return this.refuse();
     if (built.kind === 'stale-epoch') {
       this.sendRebaseline(built.newBaseline);
       return 'stale';
@@ -268,6 +276,8 @@ class CampaignGrantChannelSession {
       return 'closed';
     }
 
+    const confirmed = await this.confirmPage(built.page.deliveryEpochId);
+    if (confirmed !== 'page') return confirmed;
     this.progress.sent(built.page);
     this.sendSnapshot(served.snapshot);
     if (!this.active) return 'closed';
@@ -321,18 +331,20 @@ class CampaignGrantChannelSession {
     }
 
     if (!this.active) return 'closed';
-    if (projected.kind === 'refused' || !this.stillAuthorized()) {
-      const frame = grantDeliveryRefusedFrame();
-      this.deps.closeTyped(frame.code, frame.reason);
-      return 'closed';
-    }
+    if (projected.kind === 'refused' || !this.stillAuthorized())
+      return this.refuse();
 
     if (projected.kind === 'stale-epoch') {
       this.sendRebaseline(projected.newBaseline);
       return 'stale';
     }
 
-    // An ACK may have arrived while the journal read was suspended.
+    if (!this.sentJoinDelivery || projected.items.length > 0) {
+      const confirmed = await this.confirmPage(projected.deliveryEpochId);
+      if (confirmed !== 'page') return confirmed;
+    }
+
+    // An ACK may have arrived while the reads above were suspended.
     const applied = this.progress.cursor?.afterSequence ?? 0;
     const items =
       projected.items[0] && projected.items[0].deliverySequence <= applied
@@ -344,6 +356,59 @@ class CampaignGrantChannelSession {
       this.sentJoinDelivery = true;
     }
     return 'page';
+  }
+
+  /**
+   * Asks again, once the journal read is over, whether its page may go out.
+   * Another grant's issue, revocation or expiry replaces the epoch meanwhile;
+   * the page is then dropped and only the new baseline is sent.
+   */
+  private async confirmPage(
+    deliveryEpochId: string,
+  ): Promise<'page' | 'stale' | 'closed'> {
+    const { projectDeps, principal, campaignId } = this.deps;
+    let epoch: DeliveryCursorValidation | null = null;
+    try {
+      const viewer = await projectDeps.viewerResolver.resolve(
+        principal,
+        campaignId,
+      );
+      epoch = projectDeps.deliveryStore.validateCursor(
+        viewer,
+        epochRequest(campaignId),
+        { deliveryEpochId, afterSequence: 0 },
+      );
+    } catch (error) {
+      // A lost membership rejects too: that is a refusal, not a fault.
+      if (this.stillAuthorized()) {
+        this.failInternal(error);
+        return 'closed';
+      }
+    }
+    if (!this.active) return 'closed';
+    if (epoch === null || !this.stillAuthorized()) return this.refuse();
+    if (epoch.kind === 'stale-epoch') {
+      this.sendRebaseline(epoch.newBaseline);
+      return 'stale';
+    }
+    return 'page';
+  }
+
+  /** Closes a socket whose grant ended while nothing was being sent to it. */
+  private checkGrant(): void {
+    try {
+      if (!this.stillAuthorized()) this.refuse();
+    } catch (error) {
+      this.failInternal(error);
+    }
+  }
+
+  /** Ends the session and closes its socket with the constant refusal. */
+  private refuse(): 'closed' {
+    this.releaseLiveSubscription();
+    const frame = grantDeliveryRefusedFrame();
+    this.deps.closeTyped(frame.code, frame.reason);
+    return 'closed';
   }
 
   /** A revoked or expired grant must not escape through an already-started read. */

@@ -191,6 +191,52 @@ describe('CampaignReplicaSyncClient', () => {
     ]);
   });
 
+  it('sends no join when it was disconnected while reading its cursor', async () => {
+    const socket = new ControllableSocket();
+    const client = makeClient(socket);
+    await client.connect();
+    socket.emit('open');
+    client.disconnect();
+    await settle();
+    expect(socket.sent).toEqual([]);
+  });
+
+  it('ends the connection when its own cursor cannot be read', async () => {
+    jest
+      .spyOn(harness.store, 'lastCursor')
+      .mockRejectedValueOnce(new Error('store down'));
+    const socket = new ControllableSocket();
+    const closes: (string | null)[] = [];
+    const client = makeClient(socket, (reason) => closes.push(reason));
+    await client.connect();
+    socket.emit('open');
+    await settle();
+    expect(closes).toEqual(['replica-read-failed']);
+    expect(socket.sent).toEqual([]);
+    expect(client.status()).toBe('disconnected');
+  });
+
+  it('joins again after a join that could not be sent', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    try {
+      const socket = new ControllableSocket();
+      jest.spyOn(socket, 'send').mockImplementationOnce(() => {
+        throw new Error('not writable');
+      });
+      const client = makeClient(socket);
+      await client.connect();
+      socket.emit('open');
+      await jest.advanceTimersByTimeAsync(1999);
+      expect(socket.sent).toEqual([]);
+      await jest.advanceTimersByTimeAsync(1);
+      expect(socket.sent).toHaveLength(1);
+      client.disconnect();
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('ignores frames that are not deliveries for this campaign', async () => {
     const socket = new ControllableSocket();
     const client = makeClient(socket);
