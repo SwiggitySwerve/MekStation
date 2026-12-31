@@ -121,6 +121,34 @@ it('says nothing any more once the other window has settled them', async () => {
   expect(waiting()).toBeNull();
 });
 
+it.each([
+  [
+    'a solo page saves by itself',
+    false,
+    'Reviewing them saves them unless this save is newer.',
+    'Other window',
+  ],
+  [
+    'a host saves on purpose',
+    true,
+    'Reviewing them does not change the save.',
+    'A',
+  ],
+])(
+  'says what a review does to a save with nothing newer: %s',
+  async (_what, isHost, told, saved) => {
+    const id = await editedElsewhere('', isHost);
+    render(<CampaignSaveStatusCard />);
+    expect(waiting()).toHaveTextContent(told);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Review Changes' }));
+      await jest.advanceTimersByTimeAsync(10_000);
+    });
+    expect(useCampaignStore().getState().campaign?.name).toBe('Other window');
+    expect(rows.get(id)?.body.name).toBe(saved);
+  },
+);
+
 it('does not name a copy that cannot be read', async () => {
   const id = await editedElsewhere();
   rename('This page');

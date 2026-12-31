@@ -115,8 +115,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
   const isAdvancing = useDayAdvanceInFlight();
 
   const isClient = useClientReady();
-  const [resyncs, setResyncs] = useState(0);
-  const launchHead = useCampaignLaunchHead(liveCampaign?.id, resyncs);
+  const launchHead = useCampaignLaunchHead(liveCampaign?.id);
   const rehydratedCampaignId = useStore(
     store,
     (state) => state.rehydratedCampaignId,
@@ -517,10 +516,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         saveStatusInPage={!readOnly}
       />
       <HostOnly evenDamaged>
-        <CampaignSaveStatusCard
-          readOnly={readOnly}
-          onResynced={() => setResyncs((count) => count + 1)}
-        />
+        <CampaignSaveStatusCard readOnly={readOnly} />
       </HostOnly>
       <CampaignAccessRow {...access}>
         {battles

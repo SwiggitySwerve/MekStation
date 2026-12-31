@@ -53,13 +53,10 @@ function LocalCampaignName() {
 export function CampaignSaveStatusCard({
   readOnly = false,
   reloadPage = () => window.location.reload(),
-  onResynced,
 }: {
   readonly readOnly?: boolean;
   /** Reloads the page to pick up a newer build; injectable for tests. */
   readonly reloadPage?: () => void;
-  /** Runs once a resync loaded the server's campaign. */
-  readonly onResynced?: () => void;
 } = {}): React.ReactElement {
   const saveState = useCampaignPersistenceStore((s) => s.saveState);
   const coop = useStore(
@@ -129,10 +126,9 @@ export function CampaignSaveStatusCard({
           launchConflict
         )
           clearLaunchConflict();
-        onResynced?.();
       })
       .finally(() => setResyncing(false));
-  }, [clearLaunchConflict, launchConflict, onResynced, resyncToServer]);
+  }, [clearLaunchConflict, launchConflict, resyncToServer]);
 
   const status = describeSaveState(
     {
@@ -333,7 +329,10 @@ export function CampaignSaveStatusCard({
             }
           >
             Unsaved changes from another window are still in this browser. They
-            are not in this save. Reviewing them does not change the save.
+            are not in this save.{' '}
+            {coop
+              ? 'Reviewing them does not change the save.'
+              : 'Reviewing them saves them unless this save is newer.'}
           </Notice>
         )}
         {rulesRefusal && (
