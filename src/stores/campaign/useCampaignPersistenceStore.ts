@@ -44,6 +44,7 @@ import {
 import {
   decidePendingWrite,
   derivePendingWrite,
+  lastEditSeq,
   pendingWritesEqual,
   type IPendingWrite,
   withWriteEvidence,
@@ -1419,7 +1420,7 @@ function adoptOwnRefusingRow(
   dispatchSaveEvent(set, {
     type: 'pending-write-adopted',
     campaignId,
-    editSeq: marker.editSeq,
+    editSeq: lastEditSeq(marker),
     record,
     campaign: deserializeCampaignRecord(record),
   });
@@ -2222,7 +2223,7 @@ async function runLoad(
       dispatchSaveEvent(set, {
         type: 'pending-write-adopted',
         campaignId: id,
-        editSeq: marker.editSeq,
+        editSeq: lastEditSeq(marker),
         record: migrated,
         campaign: serverCampaign,
       });

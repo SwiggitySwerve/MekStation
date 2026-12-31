@@ -35,7 +35,7 @@ export interface IPendingWrite {
   readonly campaignId: string;
   /** The server row version the local edits were built on. */
   readonly baseVersion: number;
-  /** The local edit counter; compared only against `flush.editSeq`. */
+  /** The edit counter of this copy, which can precede a later attempted trade. */
   readonly editSeq: number;
   /** The last discard-time flush. */
   readonly flush?: ISentWrite;
@@ -290,6 +290,21 @@ export interface IPendingWriteDecisionInput {
   readonly localLedgerMatches: () => boolean;
 }
 
+function sentWrites(marker: IPendingWrite): ISentWrite[] {
+  return [marker.flush, marker.save, ...(marker.earlier ?? [])].filter(
+    (sent): sent is ISentWrite => sent !== undefined,
+  );
+}
+
+/** A restored copy can predate a delivery that is still on its way to the
+ * server. New edits must follow even that delivery's last attempt. */
+export function lastEditSeq(marker: IPendingWrite): number {
+  return sentWrites(marker).reduce(
+    (last, sent) => Math.max(last, sent.editSeq),
+    marker.editSeq,
+  );
+}
+
 /** The write of ours that a server row at `version` is. Digests it only once. */
 export function landedWrite(
   marker: IPendingWrite,
@@ -297,13 +312,8 @@ export function landedWrite(
   digestOf: () => string,
 ): ISentWrite | undefined {
   // Only a write one version behind the row can be it.
-  const possible = [
-    marker.flush,
-    marker.save,
-    ...(marker.earlier ?? []),
-  ].filter(
-    (sent): sent is ISentWrite =>
-      sent !== undefined && version === sent.baseVersion + 1,
+  const possible = sentWrites(marker).filter(
+    (sent) => version === sent.baseVersion + 1,
   );
   const digest = possible.length > 0 ? digestOf() : undefined;
   return possible.find((sent) => sent.digest === digest);

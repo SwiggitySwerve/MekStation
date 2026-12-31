@@ -9,6 +9,7 @@
 import {
   decidePendingWrite,
   derivePendingWrite,
+  lastEditSeq,
   parsePendingWrite,
   pendingWritesEqual,
   type IPendingWrite,
@@ -58,6 +59,22 @@ function decide(
   });
   return { decision, digestOf };
 }
+
+describe('lastEditSeq', () => {
+  it('continues after every delivery attempt recorded over an older copy', () => {
+    const write = (editSeq: number) => ({ ...flushed.flush!, editSeq });
+    expect(lastEditSeq(marker)).toBe(3);
+    expect(lastEditSeq({ ...marker, flush: write(4) })).toBe(4);
+    expect(lastEditSeq({ ...flushed, save: write(6) })).toBe(6);
+    expect(
+      lastEditSeq({
+        ...flushed,
+        save: write(5),
+        earlier: [write(8), write(4)],
+      }),
+    ).toBe(8);
+  });
+});
 
 describe('decidePendingWrite', () => {
   describe('nothing owed: existing behaviour', () => {

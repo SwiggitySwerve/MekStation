@@ -1746,6 +1746,88 @@ describe('a failed host edit after a trade the server has not decided', () => {
       },
     );
 
+    it.each(['shared', 'aside'])(
+      'leaves a unit due while another window needs the %s copy',
+      async (where) => {
+        await campaignWithDueUnit(false);
+        const { id } = live();
+        const { line, saves } = connect({ put: busy, patch: busy });
+        crash();
+        await reopened(id, async (first) => {
+          await reopened(id, async (second) => {
+            const edit = (page: typeof first, name: string) =>
+              page.campaign.getState().updateCampaign({ name });
+            if (where === 'shared') await edit(first, 'Window one');
+            await edit(second, 'Window two');
+            if (where === 'aside') await edit(first, 'Window one');
+          });
+          const copies = () => [
+            aside(id),
+            localStorage.getItem('campaign-store'),
+          ];
+          expect(copies().join()).toContain('Window two');
+          expect(copies().join()).toContain('Window one');
+          const sent = saves.length;
+          line.put = line.patch = (send) => send();
+          await deliverDueUnits(first.campaign.getState);
+          expect(copies().join()).toContain('Window two');
+          expect(copies().join()).toContain('Window one');
+          expect(saves).toHaveLength(sent);
+          expect(onServer().units).toEqual([]);
+          expect(onPage(first).units).toEqual([]);
+          expect(first.campaign.getState().campaign).toMatchObject({
+            unitDeliveries: [{ unitId: 'due-1' }],
+          });
+          expect(status(first).dirty).toBe(true);
+          expect((await first.save()).status).toBe('saved');
+          expect(row().body.name).toBe('Window one');
+        });
+        await reopened(id, async (other) => {
+          expect(other.campaign.getState().campaign?.name).toBe('Window two');
+          expect(status(other)).toMatchObject({
+            dirty: true,
+            saveState: 'conflict',
+          });
+          await other.persistence.getState().resolveConflictTakeServer();
+          await deliverDueUnits(other.campaign.getState);
+          expect(onServer().units).toEqual(['due-1']);
+          expect(row().body.name).toBe('Window one');
+        });
+      },
+    );
+
+    it.each([1, 2])(
+      'keeps a new edit if an older page saves after %i interrupted deliveries',
+      async (attempts) => {
+        const { line, saves, id, page: order } = await keptOrder();
+        line.put = line.patch = busy;
+        for (let i = 0; i < attempts; i++)
+          await deliverDueUnits(campaignStore().getState);
+        const old = saves.at(-1)!;
+        crash();
+        await reopened(id, async (second) => {
+          await second.campaign
+            .getState()
+            .updateCampaign({ name: 'Second page work' });
+          await deliverDueUnits(second.campaign.getState);
+        });
+        expect((await old.send()).status).toBe(200);
+        expect(onServer()).toEqual({ ...order, units: ['due-1'] });
+        await reopened(id, async (third) => {
+          expect(third.campaign.getState().campaign?.name).toBe(
+            'Second page work',
+          );
+          expect(status(third).dirty).toBe(true);
+          expect(onPage(third)).toEqual(order);
+          line.put = line.patch = (send) => send();
+          await deliverDueUnits(third.campaign.getState);
+          expect(status(third).dirty).toBe(false);
+          expect(onServer()).toEqual({ ...order, units: ['due-1'] });
+          expect(row().body.name).toBe('Second page work');
+        });
+      },
+    );
+
     it('keeps the order when an unreadable list of older saves proves nothing', async () => {
       const { line, id, page: order } = await keptOrder();
       const finish = await startDelivery(line);

@@ -229,7 +229,10 @@ function storedRoster(
  * Throws when it does not fit, which refuses the new trade: what was kept
  * before it has no other copy.
  */
-function keepEarlierTrade(campaignId: string | null, own: boolean): void {
+function keepEarlierTrade(
+  campaignId: string | null,
+  writer: IWriter | null,
+): void {
   if (!held || !campaignId || !stagingTrade(campaignId)) return;
   const { state } = held.value;
   const solo =
@@ -241,6 +244,18 @@ function keepEarlierTrade(campaignId: string | null, own: boolean): void {
     state.pendingTradeBase !== undefined
   )
     return;
+  const same = writer?.campaignId === campaignId;
+  const own = same && isOwn(writer);
+  if (solo) {
+    // The spare slot must hold this copy throughout the trade. Another
+    // window may already need it, or need it when we replace the shared copy.
+    const kept = read<IUnsavedCopy>(unsavedKey(campaignId));
+    if (
+      (kept && kept.window !== thisWindow) ||
+      (same && !own && writer.unsaved)
+    )
+      throw new Error('Another window has unsaved changes to this campaign.');
+  }
   // As when a campaign is left: a later writer's copy wins over this memory.
   if (own || clientSafeStorage.getItem(unsavedKey(campaignId)) === null)
     write(unsavedKey(campaignId), {
@@ -324,10 +339,7 @@ function keepUnsavedCopies(
   nextCampaignId: string | null,
   writer = read<IWriter>(WRITER_KEY),
 ): void {
-  keepEarlierTrade(
-    nextCampaignId,
-    writer?.campaignId === nextCampaignId && isOwn(writer),
-  );
+  keepEarlierTrade(nextCampaignId, writer);
   const left = held?.value.state.campaign?.id;
   if (held && left && left !== nextCampaignId) {
     const { window } = held;
