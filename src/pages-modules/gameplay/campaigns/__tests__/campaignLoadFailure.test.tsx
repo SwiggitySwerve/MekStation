@@ -13,6 +13,13 @@ import {
 
 import FinancesPage from '@/pages/gameplay/campaigns/[id]/finances';
 import ForcesPage from '@/pages/gameplay/campaigns/[id]/forces';
+import {
+  fakeServer,
+  newCampaign,
+  openWindow,
+  reply,
+  rows,
+} from '@/stores/campaign/__tests__/campaignWindows.test-helpers';
 import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import {
@@ -32,6 +39,10 @@ const mockRouter = {
   events: { on: jest.fn(), off: jest.fn() },
 };
 jest.mock('next/router', () => ({ useRouter: () => mockRouter }));
+jest.mock('@/components/shared/Toast', () => ({
+  ...jest.requireActual<object>('@/components/shared/Toast'),
+  toast: jest.fn(),
+}));
 
 const REFUSAL = 'This campaign uses contract rules newer than this copy reads.';
 
@@ -309,5 +320,207 @@ describe.each([
     expect(screen.queryByText('Campaign Not Found')).toBeNull();
     await settle(20_000);
     expect(reads).toBe(1);
+  });
+});
+
+describe('a campaign that the full storage of the browser keeps closed', () => {
+  const realFetch = global.fetch;
+  let other: string;
+  let refused: string | null;
+
+  /** The next page is the one of this campaign. */
+  function goTo(id: string) {
+    mockRouter.query = { id };
+    mockRouter.asPath = `/gameplay/campaigns/${id}`;
+  }
+
+  beforeEach(async () => {
+    localStorage.clear();
+    rows.clear();
+    refused = null;
+    reads = 0;
+    global.fetch = jest.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (!String(input).startsWith('/api/campaigns/')) return reply(404, {});
+        if (String(input).endsWith(other) && !init?.method) reads += 1;
+        return fakeServer(input, init);
+      },
+    ) as typeof fetch;
+    other = await newCampaign('Other Company');
+    localStorage.clear();
+    useCampaignPersistenceStore.getState().reset();
+    goTo(other);
+    const setItem = Storage.prototype.setItem;
+    jest
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (this: Storage, key, value) {
+        if (refused !== null && key.startsWith(refused))
+          throw new DOMException('full', 'QuotaExceededError');
+        setItem.call(this, key, value);
+      });
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    cleanup();
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+    global.fetch = realFetch;
+    goTo('c-1');
+  });
+
+  /** This page came back with a campaign that only the browser has. */
+  function unsentHere(): string {
+    const store = useCampaignStore();
+    const id = store.getState().createCampaign('Unsent Company', 'mercenary');
+    store.setState({ rehydratedCampaignId: id });
+    useCampaignPersistenceStore.getState().reset();
+    refused = 'unsaved-campaign-';
+    return id;
+  }
+
+  const says = (text: string) =>
+    expect(screen.getByRole('status')).toHaveTextContent(text);
+
+  function expectNoServerFault() {
+    expect(
+      screen.getByRole('heading', { name: 'Could Not Load the Campaign' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/read the save from the server/)).toBeNull();
+    expect(screen.queryByText(/Trying again/)).toBeNull();
+    expect(screen.queryByText('Error Details')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Back to Campaigns' }),
+    ).toHaveAttribute('href', '/gameplay/campaigns');
+  }
+
+  it.each([
+    ['dashboard', CampaignDashboardPage],
+    ['forces', ForcesPage],
+    ['finances', FinancesPage],
+  ])(
+    'leads from the %s page to the unsaved campaign and does not ask again',
+    async (_name, Page) => {
+      const unsent = unsentHere();
+      const before = { ...localStorage };
+      render(<Page />);
+      await settle();
+
+      says(
+        "Unsent Company has unsaved changes and this browser's storage is full. Open it and save it first.",
+      );
+      expectNoServerFault();
+      expect(
+        screen.getByRole('link', { name: 'Open Unsent Company' }),
+      ).toHaveAttribute('href', `/gameplay/campaigns/${unsent}`);
+      expect(screen.queryByRole('button', { name: 'Try Again' })).toBeNull();
+      await settle(20_000);
+      expect(reads).toBe(1);
+      expect({ ...localStorage }).toEqual(before);
+    },
+  );
+
+  it('opens the unsaved campaign from there, and the other one once there is room', async () => {
+    goTo(other);
+    const unsent = unsentHere();
+    const ui = render(<CampaignDashboardPage />);
+    await settle();
+    expectNoServerFault();
+
+    goTo(unsent);
+    ui.rerender(<CampaignDashboardPage />);
+    await settle();
+    expect(
+      screen.getByRole('heading', { name: 'Unsent Company' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Could Not Load the Campaign')).toBeNull();
+
+    refused = null;
+    goTo(other);
+    ui.rerender(<CampaignDashboardPage />);
+    await settle();
+    expect(
+      screen.getByRole('heading', { name: 'Other Company' }),
+    ).toBeInTheDocument();
+    expect(reads).toBe(2);
+  });
+
+  /** Another window wrote it after this page had read the browser storage. */
+  function unsentElsewhere() {
+    const elsewhere = openWindow();
+    elsewhere.campaign.getState().createCampaign('Unsent Company', 'mercenary');
+    elsewhere.close();
+  }
+
+  it('starts the page again on Try Again when it does not have the unsaved campaign', async () => {
+    // This page came back with a campaign of its own that is saved.
+    const own = await newCampaign('Own Company');
+    await useCampaignPersistenceStore.getState().loadCampaign(own);
+    useCampaignPersistenceStore.getState().reset();
+    unsentElsewhere();
+    refused = 'unsaved-campaign-';
+    render(<CampaignDashboardPage />);
+    await settle();
+
+    says('Unsent Company has unsaved changes');
+    expectNoServerFault();
+    expect(screen.queryByRole('link', { name: /^Open/ })).toBeNull();
+    await settle(20_000);
+    expect(reads).toBe(1);
+
+    // jsdom cannot reload. It reports the attempt and stays.
+    const { _virtualConsole: jsdom } = window as unknown as {
+      _virtualConsole: NodeJS.EventEmitter;
+    };
+    const listeners = jsdom.listeners('jsdomError') as (() => void)[];
+    const reported = jest.fn();
+    jsdom.removeAllListeners('jsdomError').on('jsdomError', reported);
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    jsdom.removeAllListeners('jsdomError');
+    listeners.forEach((listener) => jsdom.on('jsdomError', listener));
+    expect(reported).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringMatching(/Not implemented: navigation/),
+      }),
+    );
+    expect(reads).toBe(1);
+  });
+
+  it('does not lead to its own older copy of a campaign that another window changed', async () => {
+    unsentHere();
+    refused = null;
+    const elsewhere = openWindow();
+    elsewhere.rename('Unsent Company');
+    elsewhere.close();
+    refused = 'unsaved-campaign-';
+    render(<CampaignDashboardPage />);
+    await settle();
+
+    says('Unsent Company has unsaved changes');
+    expect(screen.queryByRole('link', { name: /^Open/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Try Again' })).toBeEnabled();
+  });
+
+  it('says how to make room when no campaign is in the way, and asks again only on Try Again', async () => {
+    unsentElsewhere();
+    // The copy fits. The note that it was put aside does not.
+    refused = 'open-campaign-writer';
+    render(<CampaignDashboardPage />);
+    await settle();
+
+    says(
+      "Couldn’t open the campaign: this browser's storage is full. Keep this page open and make room: in the Customizer, close units you no longer need and discard their changes. Then try again.",
+    );
+    expectNoServerFault();
+    await settle(20_000);
+    expect(reads).toBe(1);
+
+    refused = null;
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    await settle();
+    expect(reads).toBe(2);
+    expect(
+      screen.getByRole('heading', { name: 'Other Company' }),
+    ).toBeInTheDocument();
   });
 });

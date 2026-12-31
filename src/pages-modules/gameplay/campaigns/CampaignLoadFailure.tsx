@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import React, { useEffect, useState } from 'react';
 
@@ -7,6 +8,7 @@ import { DamagedCampaignPage } from '@/components/campaign/CampaignRepair';
 import { isElectron } from '@/components/settings/useElectron';
 import {
   Button,
+  buttonClasses,
   Disclosure,
   LoadingCards,
   Notice,
@@ -19,7 +21,14 @@ import {
 } from '@/lib/campaign/soloRoutes';
 import { noteCampaignBlocked } from '@/stores/campaign/campaignRepair';
 import { CAMPAIGN_NOT_FOUND } from '@/stores/campaign/campaignSaveState';
+import {
+  unsavedCopyStays,
+  withRoomAdvice,
+} from '@/stores/campaign/campaignStorageFull';
+import { holdsForeignEdits } from '@/stores/campaign/campaignWindowCopies';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { isStorageFull, STORAGE_FULL } from '@/stores/utils/clientSafeStorage';
 import { CAMPAIGN_DAMAGED_CODE } from '@/types/campaign/CampaignRepair';
 
 export interface CampaignLoadFailure {
@@ -30,6 +39,8 @@ export interface CampaignLoadFailure {
   readonly details?: string;
   /** Absent when asking again cannot help. */
   readonly onRetry?: () => void;
+  /** The unsaved campaign to open and save before this one. */
+  readonly openFirst?: { readonly id: string; readonly name: string };
   /** Where this campaign is shown instead. */
   readonly leadsTo?: string;
   /** The campaign whose stored record is damaged. */
@@ -41,6 +52,38 @@ export function useFailedLoad(): IFailedLoadAnswer | undefined {
   return useCampaignPersistenceStore((state) =>
     state.saveState === 'error' ? state.failedLoad : undefined,
   );
+}
+
+/**
+ * Why the full browser storage refused the last load or save, or null. The
+ * server is not the reason, and asking it again makes no room.
+ */
+export function useStorageRefusal(): string | null {
+  return useCampaignPersistenceStore((state) =>
+    state.saveState === 'error' && isStorageFull(state.errorMessage)
+      ? state.errorMessage
+      : null,
+  );
+}
+
+/** What is said about a full storage, and the one step that helps. */
+function storageFailure(
+  refusal: string,
+  askAgain: () => void,
+): Pick<CampaignLoadFailure, 'message' | 'openFirst' | 'onRetry'> {
+  if (refusal === STORAGE_FULL)
+    return {
+      message: `Couldn’t open the campaign: ${withRoomAdvice(refusal)}`,
+      onRetry: askAgain,
+    };
+  const live = getCampaignStore().getState().campaign;
+  return live &&
+    refusal === unsavedCopyStays(live.name) &&
+    !holdsForeignEdits(live.id)
+    ? { message: refusal, openFirst: { id: live.id, name: live.name } }
+    : // Another window wrote the unsaved copy after this page had read the
+      // storage. Only a page that starts again has it, and can open it.
+      { message: refusal, onRetry: () => window.location.reload() };
 }
 
 /**
@@ -76,6 +119,7 @@ export function useCampaignLoadFailure(
   );
   const saveRefusal = useCampaignPersistenceStore((state) => state.saveRefusal);
   const failedLoad = useFailedLoad();
+  const storageRefusal = useStorageRefusal();
   const [failure, setFailure] = useState<
     (CampaignLoadFailure & { readonly campaignId: string }) | null
   >(null);
@@ -90,6 +134,18 @@ export function useCampaignLoadFailure(
         message: errorMessage ?? '',
         // The desktop shell serves the same embedded build on reload.
         onRetry: isElectron() ? undefined : () => window.location.reload(),
+      });
+      return;
+    }
+    const askAgain = () => {
+      setFailure(null);
+      load(campaignId);
+    };
+    if (storageRefusal) {
+      setFailure({
+        campaignId,
+        missing,
+        ...storageFailure(storageRefusal, askAgain),
       });
       return;
     }
@@ -121,10 +177,7 @@ export function useCampaignLoadFailure(
       missing,
       message: `${reason} Trying again every few seconds.`,
       details: failedLoad ? undefined : (errorMessage ?? undefined),
-      onRetry: () => {
-        setFailure(null);
-        load(campaignId);
-      },
+      onRetry: askAgain,
     });
   }, [
     campaignId,
@@ -134,6 +187,7 @@ export function useCampaignLoadFailure(
     requested,
     saveRefusal,
     saveState,
+    storageRefusal,
   ]);
 
   return failure?.campaignId === campaignId ? failure : null;
@@ -145,7 +199,7 @@ export function CampaignLoadFailurePage({
   readonly failure: CampaignLoadFailure;
 }): React.ReactElement {
   const router = useRouter();
-  const { leadsTo } = failure;
+  const { leadsTo, onRetry, openFirst } = failure;
 
   useEffect(() => {
     if (leadsTo) void router.replace(leadsTo);
@@ -168,12 +222,22 @@ export function CampaignLoadFailurePage({
     >
       <div className="max-w-2xl space-y-2">
         <Notice
-          tone={failure.onRetry ? 'warning' : 'error'}
+          tone={onRetry || openFirst ? 'warning' : 'error'}
           action={
-            failure.onRetry && (
-              <Button variant="primary" onClick={failure.onRetry}>
-                Try Again
-              </Button>
+            openFirst ? (
+              <Link
+                prefetch={false}
+                href={`/gameplay/campaigns/${encodeURIComponent(openFirst.id)}`}
+                className={buttonClasses('primary')}
+              >
+                Open {openFirst.name}
+              </Link>
+            ) : (
+              onRetry && (
+                <Button variant="primary" onClick={onRetry}>
+                  Try Again
+                </Button>
+              )
             )
           }
         >

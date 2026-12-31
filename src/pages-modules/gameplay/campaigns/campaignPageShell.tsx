@@ -44,6 +44,7 @@ import {
   isFinalAnswer,
   useCampaignLoadFailure,
   useFailedLoad,
+  useStorageRefusal,
 } from './CampaignLoadFailure';
 import { campaignRouteIdFromRouter } from './campaignRouteIdentity';
 import { useGuestRecordRefresh } from './useGuestRecordRefresh';
@@ -199,6 +200,7 @@ export function useCampaignRouteLoader({
   const dirty = useCampaignPersistenceStore((state) => state.dirty);
   const saveRefusal = useCampaignPersistenceStore((state) => state.saveRefusal);
   const failedLoad = useFailedLoad();
+  const storageRefusal = useStorageRefusal();
   const finalRefusal =
     isFinalAnswer(failedLoad) || isLifecycleRefusalCode(saveRefusal?.code);
   const [requestedCampaignId, setRequestedCampaignId] = useState<string | null>(
@@ -261,10 +263,13 @@ export function useCampaignRouteLoader({
       return;
     }
     // A reader-gate refusal (S1b) is final for this build: only a reload into
-    // a newer one clears it, so asking again would loop without end.
+    // a newer one clears it, so asking again would loop without end. A full
+    // storage keeps this campaign closed until the player makes room.
     if (
       requestedCampaignId === routeCampaignId &&
-      (saveState !== 'error' || finalRefusal)
+      (saveState !== 'error' ||
+        finalRefusal ||
+        (storageRefusal && !routeMatches))
     ) {
       return;
     }
@@ -286,6 +291,7 @@ export function useCampaignRouteLoader({
     requestedCampaignId,
     routeCampaignId,
     saveState,
+    storageRefusal,
   ]);
 
   // A server refusal for this route takes precedence over a matching cache.
