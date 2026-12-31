@@ -29,6 +29,7 @@ export type CampaignOutcomeConsequenceResult =
 type OutcomeInboxHost = ICampaignBatchCommitHost & {
   readonly hostPlayerId: string;
   readonly eventStore: ICampaignEventStore;
+  readonly isClosed: () => boolean;
 };
 
 export async function commitCampaignOutcomeConsequences(
@@ -53,6 +54,9 @@ export async function commitCampaignOutcomeConsequences(
     commandId,
   );
   if (accepted) return { kind: 'duplicate', events: [] };
+  // Closing the session prevents a new debit. An existing receipt still
+  // answers a retry, including one that waited for the previous result.
+  if (host.isClosed()) return { kind: 'rejected', reason: 'session-closed' };
   if (refused?.()) return { kind: 'rejected', reason: 'refused-in-turn' };
 
   const derived = deriveCombatOutcomeConsequences(host, consequences);

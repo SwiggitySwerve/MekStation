@@ -500,18 +500,18 @@ export class CampaignMatchHost {
     // the serializer already covers. It is reachable only on an
     // inbox-capable store, which is why no row caught it until one was
     // written against a real journal store.
-    this.runExclusive(async (): Promise<CampaignOutcomeConsequenceResult> => {
-      if (this.closed) return { kind: 'rejected', reason: 'session-closed' };
-      return commitCampaignOutcomeConsequences(
+    this.runExclusive(() =>
+      commitCampaignOutcomeConsequences(
         {
           ...this.batchHost(),
           hostPlayerId: this.hostPlayerId,
           eventStore: this.eventStore,
+          isClosed: this.isClosed,
         },
         consequences,
         refused,
-      );
-    });
+      ),
+    );
 
   /** Server-only producer: consume a persisted receipt after releasing the create lock. */
   announceMissionLaunched = (

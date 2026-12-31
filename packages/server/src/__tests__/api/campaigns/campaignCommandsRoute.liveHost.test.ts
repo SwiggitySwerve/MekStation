@@ -829,6 +829,12 @@ describe('an HTTP command on a live campaign', () => {
       expect(
         (await next.host.commitCombatOutcomeConsequences(charge)).kind,
       ).toBe('duplicate');
+      // A lost answer can reach the closed connection after the new host
+      // committed. The receipt stays valid and must not incur a second debit.
+      expect(await old.host.commitCombatOutcomeConsequences(charge)).toEqual({
+        kind: 'duplicate',
+        events: [],
+      });
       expect((await next.host.applyHostIntent(spend(1, 'own'))).ok).toBe(true);
       expect((await replayed(ID)).balance).toBe(start - 501);
       expect(storedRow(ID).balance).toBe(start - 501);
