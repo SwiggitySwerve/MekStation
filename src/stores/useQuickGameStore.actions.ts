@@ -34,40 +34,49 @@ export function createScenarioActions(
 ): {
   generateScenario: () => void;
   drawAnotherOpponent: () => void;
+  stopDrawing: () => void;
 } {
-  let latest = 0;
+  let drawing: symbol | undefined;
 
   /**
    * Waits for the enemy unit lists, then stores what `draw` makes of the game
    * as it is by then, so edits made meanwhile are kept. A game that was closed
-   * or replaced is left alone.
+   * or replaced is left alone, and so is one whose player went back.
    */
   const drawFor = async (
     gameId: string,
     draw: (game: IQuickGameInstance) => Partial<QuickGameStore>,
     failure: string,
   ): Promise<void> => {
-    const request = ++latest;
+    const request = Symbol('draw');
+    drawing = request;
     set({ isLoading: true, error: null });
     let result: Partial<QuickGameStore>;
     try {
       // The loading state is shown before the draw holds the thread.
       await new Promise((resolve) => setTimeout(resolve, 0));
       await loadEnemyForces();
-      if (request !== latest) return;
+      if (request !== drawing) return;
       const game = get().game;
       result = game?.id === gameId ? draw(game) : {};
     } catch (error) {
-      if (request !== latest) return;
+      if (request !== drawing) return;
       result =
         get().game?.id === gameId
           ? { error: error instanceof Error ? error.message : failure }
           : {};
     }
+    drawing = undefined;
     set({ ...result, isLoading: false });
   };
 
   return {
+    stopDrawing: (): void => {
+      if (!drawing) return;
+      drawing = undefined;
+      set({ isLoading: false });
+    },
+
     generateScenario: (): void => {
       const { game } = get();
       if (!game) {

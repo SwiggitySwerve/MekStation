@@ -265,6 +265,8 @@ export interface IQuickGameActions {
   generateScenario: () => void;
   /** Draw a new enemy force; keep the player's force, map and scenario */
   drawAnotherOpponent: () => void;
+  /** Give up the opponent being drawn; a late answer changes nothing */
+  stopDrawing: () => void;
   /** Advance to next setup step */
   nextStep: () => void;
   /** Go back to previous step */

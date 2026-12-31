@@ -208,11 +208,12 @@ export const useQuickGameStore = create<QuickGameStore>()(
       },
 
       previousStep: () => {
-        const { game } = get();
+        const { game, stopDrawing } = get();
         if (!game) return;
 
         const currentIndex = STEP_ORDER.indexOf(game.step);
         if (currentIndex > 0) {
+          stopDrawing();
           set({
             game: { ...game, step: STEP_ORDER[currentIndex - 1] },
             error: null,
