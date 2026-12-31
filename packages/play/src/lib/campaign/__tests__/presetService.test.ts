@@ -65,7 +65,7 @@ describe('presetService', () => {
         CampaignType.MERCENARY,
       );
       // Hiring, weekly contract battles, maintenance, the unit market, late arrivals and enemy fighters are on in
-      // every new campaign, as are weather that fits the planet and repairs the planet affects; a save without the settings reads the defaults, which are off.
+      // every new campaign, as are weather that fits the planet, repairs the planet affects and recruits its population limits; a save without the settings reads the defaults, which are off.
       expect(options).toEqual({
         ...createDefaultCampaignOptions(),
         personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
@@ -75,6 +75,7 @@ describe('presetService', () => {
         reinforcementsArriveLater: true,
         weatherFitsPlanet: true,
         planetAffectsRepairs: true,
+        populationLimitsRecruits: true,
         enemyAirSupport: 10,
       });
     });
