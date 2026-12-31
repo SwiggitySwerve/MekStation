@@ -7,7 +7,14 @@
  * `BattlefieldPicture` draws the hexes.
  */
 
-import { useCallback, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
@@ -34,10 +41,13 @@ import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 
 import {
   BattlefieldPicture,
+  InspectedHex,
   KeySample,
   useZoneColors,
+  type IInspectedHex,
   type SampleSwatch,
 } from './BattlefieldPicture';
+import { frameOf } from './battlefieldPicture.geometry';
 import { pictureOf } from './battlefieldPicture.model';
 
 // =============================================================================
@@ -99,18 +109,49 @@ function startNames(
     : { player: `Player ${word}`, opponent: `Opponent ${word}` };
 }
 
+/** A level number in digits smaller than this, in pixels, is not readable. */
+const SMALLEST_DIGITS = 6;
+/** The size of a level number in the units of the picture. */
+const NUMBER_SIZE = 12;
+
+/** The size `ref` is laid out at; undefined until it has been measured. */
+function useLaidOutSize(ref: React.RefObject<HTMLElement | null>) {
+  const [size, setSize] = useState<{ width: number; height: number }>();
+  useEffect(() => {
+    if (!ref.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry!.contentRect;
+      setSize({ width, height });
+    });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [ref]);
+  return size;
+}
+
+/** What the levels of the map are, after its size. */
+function levelRange(levels: readonly { readonly level: number }[]): string {
+  const lowest = levels[0]?.level ?? 0;
+  const highest = levels.at(-1)?.level ?? 0;
+  return lowest === highest
+    ? `Level ${lowest}`
+    : `Levels ${lowest} to ${highest}`;
+}
+
 /** One titled part of the key. */
 function KeyGroup({
   id,
   title,
+  className,
   children,
 }: {
   id: 'ground' | 'steps' | 'starts';
   title: string;
+  className: string;
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className="mb-3 break-inside-avoid" data-testid={`key-group-${id}`}>
+    <div className={`mb-3 ${className}`} data-testid={`key-group-${id}`}>
       <p className="text-text-theme-primary mb-1 font-semibold">{title}</p>
       {children}
     </div>
@@ -130,7 +171,7 @@ function KeyLine({
   return (
     <li className="flex items-center gap-2" data-testid={`legend-${id}`}>
       <KeySample swatch={swatch} />
-      <span>{label}</span>
+      <span className="whitespace-nowrap">{label}</span>
     </li>
   );
 }
@@ -202,70 +243,99 @@ export function DeploymentZonePreview({
   }, [startsOn, grid, mission, serverStarts, hiddenRow]);
   const zoneColors = useZoneColors();
   const [showLevels, setShowLevels] = useState(false);
-  /** The words of the hex under the pointer. */
-  const [inspected, setInspected] = useState<string | null>(null);
+  const [pointed, setPointed] = useState<IInspectedHex | null>(null);
   // One function for good, so the memoised picture is not drawn again.
   const inspect = useCallback(
-    (_: unknown, hex: string | null) => setInspected(hex),
+    (_: unknown, hex: IInspectedHex | null) => setPointed(hex),
     [],
   );
+  // A hex of the map before this one is not under the pointer.
+  const inspected = useMemo(
+    () =>
+      pointed && grid.hexes.has(coordToKey(pointed)) ? pointed : undefined,
+    [grid, pointed],
+  );
+  const mapRef = useRef<HTMLDivElement>(null);
+  const size = useLaidOutSize(mapRef);
+  const frame = useMemo(() => frameOf(picture.hexes), [picture]);
 
   const grounds = picture.key.filter((entry) => entry.swatch.kind !== 'edge');
   const steps = picture.key.filter((entry) => entry.swatch.kind === 'edge');
   const flat = picture.levels.every(({ level }) => level === 0);
+  const tooSmall =
+    !!size?.width &&
+    NUMBER_SIZE *
+      Math.min(size.width / frame.width, size.height / frame.height) <
+      SMALLEST_DIGITS;
+  /** Why the Levels button cannot be used. */
+  const noNumbers = flat
+    ? 'All Level 0'
+    : tooSmall
+      ? 'Hexes Too Small for Numbers'
+      : undefined;
+  const numbered = showLevels && !noNumbers;
+  const flatId = useId();
 
   const preview = (
     <>
       {/* Alone, the map stands in a section that already names it. */}
       {startsOn && <CardSection title="Deployment Preview" className="mb-1" />}
-      <div className="mb-2 flex items-center justify-between gap-2">
-        {/* The hex under the pointer takes the place of the map's size. */}
-        <div className="flex min-h-8 min-w-0 flex-1 items-center text-xs">
-          {inspected ? (
-            <p
-              className="text-text-theme-primary line-clamp-2"
-              data-testid="deployment-zone-tooltip"
-            >
-              {inspected}
-            </p>
-          ) : (
-            <span className="text-text-theme-muted">
-              Radius {radius} · {plural(picture.hexes.length, 'Hex', 'Hexes')}
-            </span>
-          )}
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <IconButton
-            icon="contours"
-            label="Levels"
-            aria-pressed={showLevels}
-            className={`border-edge-press border ${pressedTint}`}
-            onClick={() => setShowLevels((shown) => !shown)}
-          />
-          {onNewMap && !board && preset !== TerrainPreset.Clear && (
-            <Button
-              type="button"
-              variant="secondary"
-              className="whitespace-nowrap"
-              disabled={disabled}
-              onClick={() => onNewMap(newMapNumber())}
-            >
-              New Map
-            </Button>
-          )}
-        </div>
-      </div>
-
       {/* The key stands beside the map only where the map stays large. */}
       <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-[1fr_auto]">
-        <div className="min-w-0">
-          <BattlefieldPicture
-            picture={picture}
-            zones={zones}
-            showLevels={showLevels}
-            label={startsOn ? 'Deployment zone preview' : 'Map preview'}
-            onHoverZone={inspect}
-          />
+        <div className="min-w-0" data-testid="map-column">
+          {/* The buttons go under the size line where both do not fit. The
+              text keeps one width, so a hovered hex never moves them. */}
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            {/* The hex under the pointer takes the place of the map's size. */}
+            <div className="flex min-h-8 min-w-[14.5rem] flex-1 items-center text-xs">
+              {inspected ? (
+                <p
+                  className="text-text-theme-primary line-clamp-2"
+                  data-testid="deployment-zone-tooltip"
+                >
+                  {inspected.words}
+                </p>
+              ) : (
+                <span className="text-text-theme-muted">
+                  {`Radius ${radius} · ${plural(picture.hexes.length, 'Hex', 'Hexes')} · ${levelRange(picture.levels)}`}
+                </span>
+              )}
+            </div>
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <IconButton
+                icon="contours"
+                label={noNumbers ? `Levels: ${noNumbers}` : 'Levels'}
+                aria-pressed={numbered}
+                aria-describedby={flat ? flatId : undefined}
+                disabled={!!noNumbers}
+                className={`border-edge-press border disabled:opacity-50 ${pressedTint}`}
+                onClick={() => setShowLevels((shown) => !shown)}
+              />
+              {onNewMap && !board && preset !== TerrainPreset.Clear && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="whitespace-nowrap"
+                  disabled={disabled}
+                  onClick={() => onNewMap(newMapNumber())}
+                >
+                  New Map
+                </Button>
+              )}
+            </div>
+          </div>
+          <div className="relative" ref={mapRef}>
+            <BattlefieldPicture
+              picture={picture}
+              zones={zones}
+              showLevels={numbered}
+              label={startsOn ? 'Deployment zone preview' : 'Map preview'}
+              onHoverZone={inspect}
+            />
+            {inspected && (
+              <InspectedHex picture={picture} q={inspected.q} r={inspected.r} />
+            )}
+          </div>
         </div>
 
         <aside
@@ -275,45 +345,10 @@ export function DeploymentZonePreview({
           <p className="text-text-theme-primary mb-2 text-sm font-semibold">
             Key
           </p>
-          <div className="columns-2 gap-x-3 @lg:columns-3 @2xl:columns-1">
-            <KeyGroup id="ground" title="Ground">
-              <ul className="space-y-1">
-                {grounds.map((entry) => (
-                  <KeyLine key={entry.id} {...entry} />
-                ))}
-              </ul>
-            </KeyGroup>
-            <KeyGroup id="steps" title="Height Steps">
-              <ul className="space-y-1">
-                {steps.map((entry) => (
-                  <KeyLine key={entry.id} {...entry} />
-                ))}
-              </ul>
-              {flat ? (
-                <p>All Level 0</p>
-              ) : (
-                <div
-                  className="mt-1 flex items-center gap-1"
-                  data-testid="legend-levels"
-                >
-                  <span>Low</span>
-                  <span className="flex min-w-0">
-                    {picture.levels.map(({ level, fill }) => (
-                      <span
-                        key={level}
-                        className={`w-4 text-center font-semibold text-gray-950`}
-                        style={{ backgroundColor: fill }}
-                      >
-                        {level}
-                      </span>
-                    ))}
-                  </span>
-                  <span>High</span>
-                </div>
-              )}
-            </KeyGroup>
+          {/* Starts first where the key is under the map. */}
+          <div className="grid grid-cols-1 gap-x-4 @md:grid-cols-2 @2xl:flex @2xl:w-64 @2xl:flex-col">
             {zones && (
-              <KeyGroup id="starts" title="Starts">
+              <KeyGroup id="starts" title="Starts" className="@2xl:order-3">
                 <ul className="space-y-1">
                   {(['player', 'opponent'] as const).map((side) => (
                     <KeyLine
@@ -324,17 +359,74 @@ export function DeploymentZonePreview({
                     />
                   ))}
                 </ul>
+                {!startsOn && (
+                  <p className="mt-1">
+                    {hiddenRow === undefined
+                      ? 'Units start side by side on or near this row.'
+                      : 'Hidden Information starts both sides near the edge.'}
+                  </p>
+                )}
               </KeyGroup>
             )}
+            <KeyGroup id="steps" title="Height Steps" className="@2xl:order-2">
+              <ul className="space-y-1">
+                {steps.map((entry) => (
+                  <KeyLine key={entry.id} {...entry} />
+                ))}
+              </ul>
+              {flat ? (
+                <p id={flatId}>All Level 0</p>
+              ) : (
+                <div
+                  className="mt-1 flex items-center gap-1"
+                  data-testid="legend-levels"
+                >
+                  <span>Low</span>
+                  <span className="flex min-w-0 gap-0.5">
+                    {picture.levels.map(({ level, fill }) => (
+                      <span
+                        key={level}
+                        className={`w-6 text-center font-semibold ${level <= -3 ? 'text-white' : 'text-gray-950'}`}
+                        style={{ backgroundColor: fill }}
+                      >
+                        {level}
+                      </span>
+                    ))}
+                  </span>
+                  <span>High</span>
+                </div>
+              )}
+            </KeyGroup>
+            <KeyGroup
+              id="ground"
+              title="Ground"
+              className="@md:col-span-2 @2xl:order-1"
+            >
+              <ul
+                className={`grid grid-cols-2 gap-x-3 gap-y-1 @md:grid-cols-3 ${grounds.length > 6 ? '@2xl:grid-cols-2' : '@2xl:grid-cols-1'}`}
+              >
+                {grounds.map((entry) => (
+                  <KeyLine key={entry.id} {...entry} />
+                ))}
+              </ul>
+            </KeyGroup>
           </div>
         </aside>
       </div>
     </>
   );
   return startsOn ? (
-    <Card className="mb-6" data-testid="deployment-zone-preview">
-      <div className="@container p-4">{preview}</div>
-    </Card>
+    // No wider than the map at the window's height and the key beside it.
+    <div
+      className="mx-auto mb-6"
+      style={{
+        maxWidth: `max(44rem, calc((100dvh - 14rem) * ${(frame.width / frame.height).toFixed(3)} + 22rem))`,
+      }}
+    >
+      <Card data-testid="deployment-zone-preview">
+        <div className="@container p-4">{preview}</div>
+      </Card>
+    </div>
   ) : (
     <div className="@container">{preview}</div>
   );

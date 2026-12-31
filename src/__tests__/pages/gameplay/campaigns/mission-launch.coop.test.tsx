@@ -2,6 +2,7 @@ import {
   act,
   fireEvent,
   render,
+  within,
   screen,
   waitFor,
 } from '@testing-library/react';
@@ -907,7 +908,16 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     expect(picker).not.toHaveTextContent(/custom objective/i);
     expect(picker).toHaveTextContent(/the rules decide the result/i);
     expect(deploy.querySelector('[data-icon-name="check"]')).toBeVisible();
+    const startRows = () =>
+      new Set(
+        within(screen.getByTestId('coop-mission-ground'))
+          .getAllByTestId('start-mark-player')
+          .map((mark) => mark.dataset.row),
+      );
+    const openRows = startRows();
     fireEvent.change(setting, { target: { value: 'identified' } });
+    // Hidden information moves the sides apart, and the map shows it.
+    expect(startRows()).not.toEqual(openRows);
     expect(picker).not.toHaveTextContent(/custom objective/i);
     expect(picker).toHaveTextContent(/the rules decide the result/i);
     expect(deploy).toHaveTextContent(/the app referees/i);

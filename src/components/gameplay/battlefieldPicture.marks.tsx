@@ -13,6 +13,12 @@ const FORD_DOTS = [
 ] as const;
 const FORD_DOT_EDGE = '#1e3a5f';
 const MARK_GREY = '#374151';
+/** Rough and broken ground cover much of a map, so their marks stand back. */
+const QUIET_GREY = '#6b7280';
+const QUIET: ReadonlySet<TerrainType> = new Set([
+  TerrainType.Rough,
+  TerrainType.Rubble,
+]);
 
 /** A drawing about 12 units wide for each marked ground: filled, or lines. */
 const MARKS: Partial<
@@ -50,22 +56,20 @@ export function GroundMark({
   mark,
   x,
   y,
-  raised,
 }: {
   mark: TerrainType;
   x: number;
   y: number;
-  /** Smaller and higher, to leave the middle to a level number. */
-  raised?: boolean;
 }): React.ReactElement | null {
   const drawing = MARKS[mark];
   if (!drawing) return null;
   const crack = mark === TerrainType.Ice;
-  const ink = crack ? '#fff' : MARK_GREY;
+  const quiet = QUIET.has(mark);
+  const ink = crack ? '#fff' : quiet ? QUIET_GREY : MARK_GREY;
   return (
     <g
       data-testid={`mark-${mark}`}
-      transform={`translate(${x} ${raised ? y - 8 : y})${raised ? ' scale(0.6)' : ''}`}
+      transform={`translate(${x} ${y})${quiet ? ' scale(0.8)' : ''}`}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -73,7 +77,7 @@ export function GroundMark({
         d={drawing.d}
         fill="none"
         stroke={crack ? '#5b7f99' : '#fff'}
-        strokeWidth={crack ? 2.8 : 3}
+        strokeWidth={crack ? 2.8 : quiet ? 2 : 3}
       />
       <path
         d={drawing.d}
@@ -99,17 +103,17 @@ export function FordDots({
           key={`${dx},${dy}`}
           cx={x + dx}
           cy={y + dy}
-          r={2}
+          r={2.6}
           fill="#fff"
           stroke={FORD_DOT_EDGE}
-          strokeWidth={0.6}
+          strokeWidth={1.3}
         />
       ))}
     </g>
   );
 }
 
-/** A solid diamond low in a start hex, in the side's colour. */
+/** A solid diamond at the foot of a start hex, under any level number. */
 export function StartMark({
   x,
   y,
@@ -125,7 +129,7 @@ export function StartMark({
   return (
     <path
       {...data}
-      d={`M${x} ${y + 4}l4 4-4 4-4-4z`}
+      d={`M${x} ${y + 4.4}l4 3-4 3-4-3z`}
       fill={color}
       stroke="#fff"
       strokeWidth={0.9}

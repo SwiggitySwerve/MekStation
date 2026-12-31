@@ -87,10 +87,10 @@ export function missionMap(
   /** Units the players send; a large force gets a larger map. */
   playerUnits = 0,
 ): IMapConfiguration {
+  // The employer's units stand on the map too.
+  const units = playerUnits + (battle?.allies?.length ?? 0);
   return {
-    ...(battle
-      ? battleSetup(battle, playerUnits).mapConfig
-      : clearMissionMap(playerUnits)),
+    ...(battle ? battleSetup(battle, units).mapConfig : clearMissionMap(units)),
     ...ground,
     ...(ground && 'board' in ground && { radius: ground.board.radius }),
   };
@@ -105,11 +105,7 @@ export function buildLaunchEncounter(
 ): IEncounter {
   const mission = campaign.missions.get(missionId);
   const battle = battleToFight(mission, battleId);
-  const mapConfig = missionMap(
-    battle,
-    ground,
-    playerUnits + (battle?.allies?.length ?? 0),
-  );
+  const mapConfig = missionMap(battle, ground, playerUnits);
   return {
     id: `enc-${missionId}`,
     name: mission?.name ?? `Mission ${missionId}`,

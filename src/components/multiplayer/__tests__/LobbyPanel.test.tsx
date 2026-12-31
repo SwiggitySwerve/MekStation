@@ -688,6 +688,15 @@ describe('the match everybody is about to play', () => {
     expect(screen.getByText('North Start Row')).toBeInTheDocument();
   });
 
+  it('marks no start rows where more than two sides start', () => {
+    renderLobby('host', defaultSeats('ffa-4'), {
+      ...match,
+      terrain: TerrainPreset.HeavyWoods,
+    });
+    expect(screen.getAllByTestId(/^hex-/).length).toBeGreaterThan(0);
+    expect(screen.queryAllByTestId(/^start-mark-/)).toHaveLength(0);
+  });
+
   it('shows open ground only where a convoy has a road on it', () => {
     renderLobby('guest', seats, match);
     expect(screen.queryAllByTestId(/^hex-/)).toHaveLength(0);

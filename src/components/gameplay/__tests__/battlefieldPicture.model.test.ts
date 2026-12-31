@@ -39,7 +39,7 @@ describe('pictureOf heights', () => {
     expect(hexAt(hill, -1, 0).drops[3]).toBe(0);
   });
 
-  it('shades high ground warm and low ground cool, at most 40%', () => {
+  it('shades high ground warm and low ground cool, up to level 4', () => {
     const drawn = picture(tile(0, 0, 2), tile(1, 0, -2), tile(0, 1, 9));
     const flat = hexAt(drawn, -1, 0).fill;
     const channels = (fill: string) =>
@@ -49,13 +49,17 @@ describe('pictureOf heights', () => {
     expect(red).toBeGreaterThan(blue);
     const [lowRed, , lowBlue] = channels(hexAt(drawn, 1, 0).fill);
     expect(lowBlue).toBeGreaterThan(lowRed);
-    // 40% of the way from #f0fdf4 to the brown #7a4a1c.
-    expect(hexAt(drawn, 0, 1).fill).toBe('#c1b59e');
+    // 85% of the way from #f0fdf4 to the brown #8a6a38, as level 4 is.
+    expect(hexAt(drawn, 0, 1).fill).toBe('#998054');
   });
 
   it('keys only the edges and levels this map has', () => {
     const low = picture(tile(0, 0, 2), tile(1, 0, 1));
-    expect(labels(low)).toEqual(['Clear', '1 Level', "2 Levels: 'Mechs Only"]);
+    expect(labels(low)).toEqual([
+      'Clear',
+      '1 Level: Everyone',
+      "2 Levels: 'Mechs Only",
+    ]);
     expect(low.levels.map(({ level }) => level)).toEqual([0, 1, 2]);
     expect(labels(picture(tile(0, 0, 4)))).toContain('3+ Levels: Jump or Fly');
     expect(labels(picture())).toEqual(['Clear']);
@@ -82,6 +86,33 @@ describe('pictureOf marks and hollows', () => {
     for (const fill of [at(1, 0), at(0, 1), at(-1, 0)]) {
       const [red, , blue] = channels(fill);
       expect(blue - red).toBeLessThan(30);
+    }
+  });
+
+  it('sets neighbouring levels apart without any line between them', () => {
+    const levels = [-3, -2, -1, 0, 1, 2, 3, 4];
+    // Radius 4 holds all eight hexes of the row.
+    const drawn = pictureOf(
+      createGridFromHexTerrain(
+        4,
+        levels.map((level, q) => tile(q - 4, 0, level)),
+      ),
+    );
+    // WCAG relative luminance of a `#rrggbb` colour.
+    const luminance = (fill: string) => {
+      const [r, g, b] = channels(fill).map((part) => {
+        const v = part / 255;
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05;
+    };
+    const fills = drawn.levels
+      .filter(({ level }) => levels.includes(level))
+      .map(({ fill }) => luminance(fill));
+    expect(fills).toHaveLength(levels.length);
+    for (let i = 1; i < fills.length; i++) {
+      const [dark, pale] = [fills[i - 1]!, fills[i]!].sort((a, b) => a - b);
+      expect(pale! / dark!).toBeGreaterThanOrEqual(1.3);
     }
   });
 

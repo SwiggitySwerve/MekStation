@@ -64,13 +64,19 @@ export interface IMapPicture {
   }[];
 }
 
-const HIGH_GROUND = '#7a4a1c';
+const HIGH_GROUND = '#8a6a38';
+/**
+ * How far toward `HIGH_GROUND` clear ground lies at levels 1, 2, 3 and 4 or
+ * higher: each step is at least 1.3 times as dark as the one below it.
+ */
+const HIGH_SHADES = [0.25, 0.45, 0.65, 0.85] as const;
 /** A dark grey with little blue in it, so a hollow is not taken for water. */
 const LOW_GROUND = '#454a50';
+/** Woods and other coloured ground are shaded less, to stay their own colour. */
 const SHADE_PER_LEVEL = 0.1;
 const MOST_SHADE = 0.4;
 /** How far toward `LOW_GROUND` levels -1, -2 and -3 or lower lie. */
-const LOW_SHADES = [0.34, 0.54, 0.7] as const;
+const LOW_SHADES = [0.48, 0.66, 0.8] as const;
 
 /** Ground whose own grey, brown or white would read as a height. */
 const MARKED_GROUND: ReadonlySet<TerrainType> = new Set([
@@ -88,7 +94,7 @@ const MARKED_GROUND: ReadonlySet<TerrainType> = new Set([
 ]);
 
 const EDGE_LABELS: Readonly<Record<EdgeStep, string>> = {
-  1: '1 Level',
+  1: '1 Level: Everyone',
   // Walking limits: maxElevationChangeForMovementType (vehicles and infantry
   // 1, 'Mechs and ProtoMechs 2); jumping and flying have none.
   2: "2 Levels: 'Mechs Only",
@@ -102,11 +108,14 @@ export const edgeStep = (drop: number): EdgeStep =>
 /** `color` as it looks at `level`: browner above level 0, dark grey below. */
 function shaded(color: string, level: number): string {
   if (level === 0) return color;
+  const clear = color === TERRAIN_COLORS[TerrainType.Clear];
   return level > 0
     ? mixTabletopColor(
         color,
         HIGH_GROUND,
-        Math.min(level * SHADE_PER_LEVEL, MOST_SHADE),
+        clear
+          ? HIGH_SHADES[Math.min(level, HIGH_SHADES.length) - 1]!
+          : Math.min(level * SHADE_PER_LEVEL, MOST_SHADE),
       )
     : mixTabletopColor(
         color,
