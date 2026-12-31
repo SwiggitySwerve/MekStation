@@ -75,17 +75,8 @@ describe('HostGmReviewSurface — pending list', () => {
     );
 
     expect(
-      screen.getByTestId('host-command-authority-projection'),
-    ).toBeInTheDocument();
-    expect(
       screen.getByTestId('host-command-authority-private'),
-    ).toHaveTextContent('You also see private details.');
-    expect(screen.getByTestId('host-command-authority-path')).toHaveTextContent(
-      'You change this campaign.',
-    );
-    expect(
-      screen.getByTestId('host-command-authority-path'),
-    ).not.toHaveTextContent('host-authoritative');
+    ).toHaveTextContent('As host, you also see private details.');
     // A player the session has no name for reads as words, not as an id.
     expect(screen.getByTestId('pending-proposal-p1')).toHaveTextContent(
       'Guest',

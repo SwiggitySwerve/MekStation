@@ -69,6 +69,8 @@ export interface IHomeDoorPanelProps {
   readonly auth: Pick<IHomeDoorControlProps['auth'], 'wireToken'>;
   /** Nothing while the door is shut and nobody is away. */
   readonly inBattle?: boolean;
+  /** A box of a campaign's Shared Access, beside Players. */
+  readonly inCampaign?: boolean;
   readonly seatsFull?: boolean;
   readonly friendAway?: boolean;
   readonly completed?: boolean;

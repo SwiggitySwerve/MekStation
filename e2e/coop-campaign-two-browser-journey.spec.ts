@@ -286,6 +286,8 @@ async function reviewSharedRules(host: Page, guest: Page): Promise<void> {
   await expect(hostPanel).toContainText(
     'Every member has reviewed these rules.',
   );
+  // Reviewed rules are folded into one line.
+  await hostPanel.locator('summary').click();
   await hostPanel.getByRole('button', edit).click();
   await hostPanel.getByRole('radio', { name: 'Stack', exact: true }).check();
   await hostPanel.getByRole('button', { name: 'Review Rule Changes' }).click();

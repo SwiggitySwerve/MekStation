@@ -491,6 +491,28 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
 
     expect(await screen.findByText('Sam')).toBeInTheDocument();
     expect(screen.getByTestId('coop-players')).toBeInTheDocument();
+    // An empty host invites first and sees who came; the rules are the longest.
+    const access = within(
+      screen.getByRole('region', { name: 'Shared Access' }),
+    );
+    const blocks = await Promise.all(
+      [
+        'Home Network',
+        'Players',
+        'Guest Proposals',
+        'Campaign Battle Rules',
+        'Co-op Preview Limits',
+      ].map((name) => access.findByRole('heading', { name, level: 3 })),
+    );
+    blocks.slice(1).forEach((block, i) => {
+      expect(blocks[i].compareDocumentPosition(block)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+    // Both stand in one row where there is room for two.
+    expect(screen.getByTestId('home-door-control').parentElement).toBe(
+      screen.getByTestId('coop-players').parentElement,
+    );
     window.sessionStorage.clear();
   });
 

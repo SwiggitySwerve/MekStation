@@ -67,15 +67,15 @@ const fundsChanged = {
 } as unknown as ICampaignEvent;
 
 describe('the host’s co-op panel', () => {
-  it('says what this window receives and nothing about saving', () => {
+  it('reads out what this window receives, shows only trouble and says nothing about saving', () => {
     showHost();
     const status = screen.getByTestId('gm-lifecycle-state');
     expect(status).toHaveTextContent(
       /^This window receives guest proposals and shared updates\.$/,
     );
-    // Green beside "Unsaved Changes" reads as saved.
+    // Players says who is connected. Here only trouble is worth a line.
+    expect(status).toHaveClass('sr-only');
     expect(status).not.toHaveClass('border');
-    expect(status.outerHTML).not.toMatch(/emerald/);
     expect(
       screen.getByTestId('campaign-coop-route-surface-host'),
     ).not.toHaveTextContent(SAVE_CLAIM);
@@ -93,6 +93,7 @@ describe('the host’s co-op panel', () => {
       expect(status).toHaveAttribute('data-state', state);
       expect(status).toHaveTextContent(words);
       expect(status).toHaveClass('border');
+      expect(status).not.toHaveClass('sr-only');
     },
   );
 
@@ -122,14 +123,12 @@ describe('the host’s co-op panel', () => {
     },
   );
 
-  it('says the host’s part in plain words, once', () => {
+  it('says once, in plain words, that the host sees more', () => {
     showHost();
     const panel = screen.getByRole('region', { name: 'Guest Proposals' });
-    expect(panel).toHaveTextContent(
-      /You change this campaign\. You also see private details\./,
-    );
+    expect(panel).toHaveTextContent(/As host, you also see private details\./);
     expect(panel).not.toHaveTextContent(
-      /Host GM authority|GM-private|You resolve orders/,
+      /Host GM authority|GM-private|You resolve orders|You change this campaign/,
     );
   });
 

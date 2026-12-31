@@ -215,11 +215,9 @@ export function HostGmReviewSurface({
       // control it came from no longer exists. Never in the tab order.
       tabIndex={-1}
     >
-      <CampaignPanel
-        title="Guest Proposals"
-        level={3}
-        note={
-          pending.length === 0 && (
+      <CampaignPanel title="Guest Proposals" level={3}>
+        <div className="text-text-theme-secondary flex flex-wrap gap-x-2 gap-y-1 text-sm">
+          {pending.length === 0 && (
             <p
               data-testid="host-gm-review-empty"
               className="text-text-theme-primary"
@@ -228,9 +226,14 @@ export function HostGmReviewSurface({
                 ? 'No proposals to review. When a guest sends one, approve or veto it here.'
                 : 'No proposals in this window.'}
             </p>
-          )
-        }
-      >
+          )}
+          {authorityProjection?.canViewPrivateGmMetadata && (
+            <p data-testid="host-command-authority-private">
+              As host, you also see private details.
+            </p>
+          )}
+        </div>
+
         {/*
         What the host just did. Separate from the posture
         strip above: the posture says whether the server will take a
@@ -248,14 +251,16 @@ export function HostGmReviewSurface({
           {decisionAnnouncement}
         </p>
 
-        {/* The always-on posture strip, so "the server will take my
-          decision" is a fact the host can read rather than assume. */}
+        {/* Whether the server will take a decision. Trouble is shown in its
+          box; the good state is only read out, because Players shows that
+          this window is connected. */}
         {lifecycle && (
           <LifecycleStateBanner
             testId="gm-lifecycle-state"
             state={lifecycle.state}
             message={lifecycle.message}
-            plainWhenLive
+            quietWhenLive
+            className="mt-3"
           />
         )}
 
@@ -282,23 +287,6 @@ export function HostGmReviewSurface({
             buttonRef={recoveryRef}
             onClear={onClearLifecycleRefusal}
           />
-        )}
-
-        {authorityProjection && (
-          <p
-            data-testid="host-command-authority-projection"
-            className="text-text-theme-secondary text-sm"
-          >
-            <span data-testid="host-command-authority-path">
-              You change this campaign.
-            </span>
-            {authorityProjection.canViewPrivateGmMetadata && (
-              <span data-testid="host-command-authority-private">
-                {' '}
-                You also see private details.
-              </span>
-            )}
-          </p>
         )}
 
         {pending.length > 0 && (

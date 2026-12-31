@@ -140,7 +140,12 @@ function HostPlayers({
   };
 
   return (
-    <CampaignPanel title="Players" data-testid="coop-players" className="mb-6">
+    <CampaignPanel
+      title="Players"
+      level={3}
+      data-testid="coop-players"
+      className="flex-1 basis-80"
+    >
       <ul className="space-y-2">
         {list.participants.map((member) => {
           const own = member.participantId === ownId;
@@ -149,6 +154,8 @@ function HostPlayers({
           return (
             <CampaignRow
               key={member.participantId}
+              level={4}
+              inline
               title={
                 own && member.displayName
                   ? `${member.displayName} (You)`

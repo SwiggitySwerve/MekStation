@@ -528,14 +528,18 @@ export default function CampaignDashboardPage(): React.ReactElement {
             />
           ))}
 
+        {/* Inviting and who came, before the longer panels. The order never
+            depends on who is here: moving a panel would restart it. */}
+        <div className="mb-6 flex flex-wrap gap-6 empty:hidden">
+          <CampaignHomeDoor coopSession={campaign.coopSession} />
+          <CoopPlayersPanel coopSession={campaign.coopSession} />
+        </div>
         <CampaignCoopRouteSurfaceConnected
           campaign={campaign}
           routeId="dashboard"
           dashboardMount
           onBattleNews={readBattles}
         />
-        <CoopPlayersPanel coopSession={campaign.coopSession} />
-        <CampaignHomeDoor coopSession={campaign.coopSession} />
       </CampaignAccessRow>
 
       {!readOnly && dayWarningDialog}

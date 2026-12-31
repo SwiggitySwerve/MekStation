@@ -86,7 +86,7 @@ export function BattleRulesDraftFlow({
     <>
       {!draft ? (
         idleActions ? (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 max-sm:flex-col">
             {editButton}
             {idleActions}
           </div>

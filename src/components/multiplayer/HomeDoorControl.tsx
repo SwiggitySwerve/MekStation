@@ -61,9 +61,16 @@ function LobbyHomeDoor(props: IHomeDoorPanelProps): React.ReactElement | null {
     forgotten,
     post,
   } = door;
-  const seatsFull = props.seatsFull;
+  const { seatsFull, inCampaign } = props;
   const folded = seatsFull && !status.open && !error;
   const title = 'Home Network';
+  // Shut or open, it looks like the campaign panels around it.
+  const Heading = inCampaign ? 'h3' : 'h2';
+  const box = folded
+    ? 'bg-surface-deep rounded-control max-w-full shrink-0'
+    : inCampaign
+      ? 'bg-surface-base/50 rounded-box min-w-0 flex-1 basis-80 p-4'
+      : 'bg-surface-deep rounded-box w-full shrink-0 p-4';
   const stop = (
     <Button variant="secondary" className="shrink-0" onClick={door.stop}>
       Turn Off
@@ -84,7 +91,7 @@ function LobbyHomeDoor(props: IHomeDoorPanelProps): React.ReactElement | null {
           Forgot a device for {forgotten.name}. It must ask again or use a code.
         </Notice>
       )}
-      <p className="mb-1">
+      <p className={inCampaign ? 'mt-1 mb-3' : 'mb-1'}>
         {open && open.requests
           ? 'Guests on this network can ask to join or use a code.'
           : 'Only people on your home network can join.'}
@@ -145,6 +152,7 @@ function LobbyHomeDoor(props: IHomeDoorPanelProps): React.ReactElement | null {
           />
           <Button
             variant="secondary"
+            className={inCampaign ? 'max-sm:w-full' : ''}
             disabled={address === ''}
             aria-describedby={!address ? reasonId : undefined}
             onClick={() => void post({ address })}
@@ -163,11 +171,15 @@ function LobbyHomeDoor(props: IHomeDoorPanelProps): React.ReactElement | null {
       ref={panel}
       data-testid="home-door-control"
       aria-label={title}
-      className={`border-edge-box bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${folded ? 'rounded-control max-w-full' : 'rounded-box w-full p-4'}`}
+      className={`border-edge-box text-text-theme-secondary border text-sm ${box}`}
     >
       <div className="min-w-0">
         {!folded && (
-          <h2 className="text-text-theme-primary font-semibold">{title}</h2>
+          <Heading
+            className={`text-text-theme-primary ${inCampaign ? 'text-card' : 'font-semibold'}`}
+          >
+            {title}
+          </Heading>
         )}
         {folded ? (
           <Disclosure

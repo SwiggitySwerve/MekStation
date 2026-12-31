@@ -22,6 +22,7 @@ const CAMPAIGN_ID = 'campaign 7';
 const SESSION_ID = 'match/7';
 const ROUTE = '/api/campaigns/campaign%207/battle-rules?sessionId=match%2F7';
 const OFFER_ID = '6f1c7a52-6a4e-4d43-9b7a-3c1f0e2d9a11';
+const OTHER_OFFER_ID = '0b9d8a5e-2f7c-4c1d-8e64-5a7b9c3d1e22';
 const V1 = {
   baseId: 'mekstation',
   baseVersion: 1,
@@ -339,6 +340,60 @@ describe('SharedBattleRulesPanelConnected', () => {
     expect(
       kinds(calls).filter((kind) => kind === 'AcknowledgeHouseRules'),
     ).toHaveLength(1);
+  });
+
+  it('folds reviewed rules on the dashboard into one line and opens them again for a changed offer', async () => {
+    installServer(
+      ok(view({ editHead: GM_HEAD, awaitingCount: 1 })),
+      ok(view({ editHead: GM_HEAD, reviewed: true, awaitingCount: 0 })),
+      ok(
+        view({ editHead: GM_HEAD, offerId: OTHER_OFFER_ID, awaitingCount: 2 }),
+      ),
+    );
+    const { rerenderWith } = mount();
+    await settle();
+    const panel = screen.getByRole('region', { name: 'Campaign Battle Rules' });
+    const rules = panel.querySelector('details')!;
+    const summary = rules.querySelector('summary')!;
+    // Nothing to close while a review is missing.
+    expect(rules).toHaveAttribute('open');
+    expect(rules).toHaveClass('[&>summary]:hidden');
+    expect(button('I Have Reviewed These Rules')).toBeVisible();
+
+    await userEvent.click(button('I Have Reviewed These Rules'));
+    await settle();
+    expect(rules).not.toHaveAttribute('open');
+    expect(rules).not.toHaveClass('[&>summary]:hidden');
+    expect(summary).toHaveTextContent(
+      /^Using defaults\s*Every member has reviewed these rules\.$/,
+    );
+    expect(button('Refresh Rules')).toBeVisible();
+    await userEvent.click(summary);
+    expect(button('Edit Battle Rules')).toBeVisible();
+    await userEvent.click(summary);
+
+    rerenderWith(1);
+    await settle();
+    expect(button('I Have Reviewed These Rules')).toBeVisible();
+  });
+
+  it('puts a second changed offer back in view before a mission, though the first was closed', async () => {
+    installServer(
+      ok(view()),
+      ok(view()),
+      ok(view({ offerId: OTHER_OFFER_ID })),
+    );
+    const { rerenderWith } = mount(0, true);
+    await settle();
+    const rules = screen.getByTestId<HTMLDetailsElement>('shared-battle-rules');
+    rules.open = false;
+    fireEvent(rules, new Event('toggle'));
+    rerenderWith(1);
+    await settle();
+    expect(rules).not.toHaveAttribute('open');
+    rerenderWith(2);
+    await settle();
+    expect(rules).toHaveAttribute('open');
   });
 
   it('keeps the host draft when launch rules are closed and reopened', async () => {

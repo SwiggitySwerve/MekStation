@@ -10,7 +10,7 @@ import {
 
 import { HOME_DOOR_LINGER_MINUTES } from '@/lib/multiplayer/homeDoorStatus';
 
-import { HomeDoorControl } from '../HomeDoorControl';
+import { HomeDoorControl, HomeDoorPanel } from '../HomeDoorControl';
 import { HomeNetworkSelect } from '../HomeNetworkSelect';
 import { MatchPauseOverlay } from '../NetworkedGameSurface.overlays';
 
@@ -1208,3 +1208,29 @@ it('calls a marked guest away even while their old page is connected', async () 
   expect(await screen.findByText('Robin is away.')).toBeVisible();
   expect(screen.queryByText('Robin (connected)')).toBeNull();
 });
+
+it.each([
+  [true, 3, 'text-card'],
+  [undefined, 2, 'font-semibold'],
+])(
+  'has the heading of its place, in a campaign: %s',
+  async (inCampaign, level, look) => {
+    render(
+      <HomeDoorPanel
+        matchId="match-1"
+        auth={{ wireToken: 'wire' }}
+        inCampaign={inCampaign}
+      />,
+    );
+    const title = await screen.findByRole('heading', {
+      name: 'Home Network',
+      level,
+    });
+    expect(title).toHaveClass(look);
+    expect(
+      screen.getByText('Only people on your home network can join.'),
+    ).toBeVisible();
+    const join = screen.getByRole('button', { name: 'Let a Friend Join' });
+    expect(join.classList.contains('max-sm:w-full')).toBe(!!inCampaign);
+  },
+);

@@ -42,6 +42,13 @@ export interface LifecycleStateBannerProps {
    */
   readonly plainWhenLive?: boolean;
   /**
+   * Only reads `live` out, for a panel beside one that already shows the
+   * connection. Every other state keeps its coloured box.
+   */
+  readonly quietWhenLive?: boolean;
+  /** Space around the strip where it is shown. */
+  readonly className?: string;
+  /**
    * The strip is the panel's main fact: larger text, and a green icon on the
    * plain live line. Not beside a save bar, where green reads as "saved".
    */
@@ -55,8 +62,11 @@ export function LifecycleStateBanner({
   testId,
   extraDataAttributes,
   plainWhenLive = false,
+  quietWhenLive = false,
+  className = '',
   prominent = false,
 }: LifecycleStateBannerProps): React.ReactElement {
+  const quiet = quietWhenLive && state === 'live';
   const plain = plainWhenLive && state === 'live';
   return (
     <p
@@ -81,9 +91,11 @@ export function LifecycleStateBanner({
       // date" into a fragment that means nothing on its own.
       aria-atomic="true"
       className={
-        plain
-          ? `text-text-theme-primary mb-2 flex items-start gap-2 ${prominent ? 'text-card' : 'text-sm'}`
-          : `rounded-control mb-3 border px-3 py-2 ${prominent ? 'text-sm' : 'text-xs'} ${LIFECYCLE_TONE[state]}`
+        quiet
+          ? 'sr-only'
+          : plain
+            ? `text-text-theme-primary mb-2 flex items-start gap-2 ${prominent ? 'text-card' : 'text-sm'} ${className}`
+            : `rounded-control mb-3 border px-3 py-2 ${prominent ? 'text-sm' : 'text-xs'} ${LIFECYCLE_TONE[state]} ${className}`
       }
     >
       {plain && (

@@ -4,7 +4,7 @@
  * GM. Only the GM, who alone receives an edit head, gets editing controls,
  * and a draft stays in this browser until the GM saves it.
  */
-import { type ReactElement, type ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 
 import type { SharedRulesView } from '@/types/campaign/SharedBattleRules';
 import type { SetHouseRules } from '@/types/campaign/SoloCampaign';
@@ -22,6 +22,11 @@ import {
   type IHouseRuleReview,
 } from '@/utils/gameplay/houseRules';
 
+import {
+  INITIAL_RULES_FOLD,
+  nextRulesFold,
+  type RulesPhase,
+} from './rulesFold';
 import { UNREADABLE_RULES } from './sharedBattleRulesClient';
 
 export interface ISharedBattleRulesPanelProps {
@@ -59,6 +64,16 @@ function reviewOf(view: SharedRulesView): IHouseRuleReview | undefined {
   }
 }
 
+/** Active rules this player has reviewed ask nothing more of them. */
+function rulesPhase(
+  view: SharedRulesView | undefined,
+  error: string | boolean | undefined,
+): RulesPhase {
+  if (error) return 'error';
+  if (!view) return 'loading';
+  return view.status === 'active' && view.reviewed ? 'settled' : 'review';
+}
+
 export function SharedBattleRulesPanel({
   missionLaunch,
   view,
@@ -72,12 +87,23 @@ export function SharedBattleRulesPanel({
   const review = view && reviewOf(view);
   const error =
     actionError || loadError || (view && !review && UNREADABLE_RULES);
-  const summarized =
-    missionLaunch &&
-    !error &&
-    view?.status === 'active' &&
-    view.reviewed &&
-    review;
+  const phase = rulesPhase(view, error);
+  const [held, setHeld] = useState(INITIAL_RULES_FOLD);
+  const fold = nextRulesFold(held, {
+    kind: 'read',
+    phase,
+    offerId: view?.offerId ?? null,
+  });
+  if (fold !== held) setHeld(fold);
+  const onOpenChange = (open: boolean): void =>
+    setHeld((now) => nextRulesFold(now, { kind: 'toggled', open }));
+  const settled = phase === 'settled' && view && review;
+  const settledText = settled && (
+    <span>
+      {view.awaitingCount > 0 && <span>{REVIEWED} </span>}
+      {awaitingText(view.awaitingCount)}
+    </span>
+  );
   const content = (
     <div className="space-y-3">
       {!missionLaunch && <Notice>{error}</Notice>}
@@ -88,7 +114,7 @@ export function SharedBattleRulesPanel({
           busy={busy}
           onSave={onSave}
           onAcknowledge={onAcknowledge}
-          summarized={!!summarized}
+          summarized={!!settled}
         />
       ) : (
         !error && <LoadingState message="Loading battle rules…" />
@@ -97,24 +123,22 @@ export function SharedBattleRulesPanel({
   );
 
   // Keep the editor mounted when the player opens the rules or a new offer
-  // arrives. A different offer must always put review back in view.
+  // arrives. `rulesFold` decides when they stand open.
   if (missionLaunch) {
     return (
       <>
         <Notice className="mb-2">{error}</Notice>
         <Disclosure
           data-testid="shared-battle-rules"
-          open={!summarized}
+          open={fold.open}
+          onOpenChange={onOpenChange}
           title={
-            summarized ? (
+            settled ? (
               <span className="flex flex-wrap items-baseline gap-x-3 text-left">
                 <span className="text-text-theme-primary font-semibold">
-                  Battle Rules · {formatChangeCount(summarized.changes.length)}
+                  Battle Rules · {formatChangeCount(settled.changes.length)}
                 </span>
-                <span>
-                  {view.awaitingCount > 0 && <span>{REVIEWED} </span>}
-                  {awaitingText(view.awaitingCount)}
-                </span>
+                {settledText}
               </span>
             ) : (
               'Campaign Battle Rules'
@@ -134,6 +158,7 @@ export function SharedBattleRulesPanel({
   return (
     <CampaignPanel
       title="Campaign Battle Rules"
+      level={3}
       data-testid="shared-battle-rules"
       className="mb-6"
       actions={
@@ -146,7 +171,24 @@ export function SharedBattleRulesPanel({
         />
       }
     >
-      {content}
+      {/* Without the line there is nothing to close while a review is due. */}
+      <Disclosure
+        className={`[&>div]:px-0 [&>div]:pb-0 [&>summary]:px-0 ${settled ? '' : '[&>div]:pt-0 [&>summary]:hidden'}`}
+        open={fold.open}
+        onOpenChange={onOpenChange}
+        title={
+          settled && (
+            <span className="flex flex-wrap items-baseline gap-x-3 text-left">
+              <span className="text-text-theme-primary font-semibold">
+                {formatChangeCount(settled.changes.length)}
+              </span>
+              {settledText}
+            </span>
+          )
+        }
+      >
+        {content}
+      </Disclosure>
     </CampaignPanel>
   );
 }
