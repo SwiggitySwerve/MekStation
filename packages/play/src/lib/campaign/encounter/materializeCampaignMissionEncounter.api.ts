@@ -70,9 +70,9 @@ interface IWaiting {
 }
 
 /**
- * Sends a change once and gives its answer, or fails when it was refused. When
- * the answer is lost, `readBack` is asked until the server answers or `left`
- * is aborted: the player who waits for it has gone to another page.
+ * Sends a change once and gives its answer, or fails when it was refused.
+ * A lost answer or a server error can follow a commit. Ask `readBack` what
+ * was stored until the server answers or the player leaves.
  */
 export async function changeOnce<T extends object>(
   send: () => Promise<Response>,
@@ -80,11 +80,14 @@ export async function changeOnce<T extends object>(
   fallback: string,
   { onSilent, left }: IWaiting,
 ): Promise<T> {
+  // An earlier step can finish after the player chose another opponent.
+  left?.throwIfAborted();
   let said: string | null = null;
   const say = (sentence: string | null) => {
     if (sentence !== said) onSilent((said = sentence));
   };
   const answered = () => say(null);
+  const check = async () => ({ ok: true, payload: await readBack() });
   left?.addEventListener('abort', answered);
   const { ok, payload } = await sendOnce<{
     readonly ok: boolean;
@@ -92,9 +95,15 @@ export async function changeOnce<T extends object>(
   }>(
     async () => {
       const response = await send();
-      return { ok: response.ok, payload: await response.json() };
+      const payload = await response.json();
+      if (response.status >= 500 && !left?.aborted) {
+        const stored = await check();
+        if (stored.payload.success) return stored;
+        // The write failed. Keep the server's explanation.
+      }
+      return { ok: response.ok, payload };
     },
-    async () => ({ ok: true, payload: await readBack() }),
+    check,
     (sentence, tryingAgain) => {
       logger.warn(sentence);
       say(tryingAgain);

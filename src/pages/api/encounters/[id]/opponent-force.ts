@@ -11,7 +11,6 @@ import type { IUpdateEncounterInput } from '@/types/encounter';
 
 import { encounterForceRoute } from '@/api-routes/encounterForceRoute';
 import { replaceGeneratedOpponent } from '@/services/encounter/generatedOpponent';
-import { logger } from '@/utils/logger';
 
 interface IGeneratedOpponentBody {
   readonly generated?: Pick<IUpdateEncounterInput, 'mapConfig'>;
@@ -28,19 +27,9 @@ export default encounterForceRoute({
   },
   set: (service, id, forceId, body) => {
     const { generated } = body as IGeneratedOpponentBody;
-    if (!generated) return service.setOpponentForce(id, forceId);
-    const replaced = service.getEncounter(id)?.opponentForce?.forceId;
-    const { mapConfig } = generated;
-    const result = service.setOpponentForce(id, forceId, { mapConfig });
-    if (result.success) {
-      // The new opponent is saved; a failed clean-up only leaves the old one.
-      try {
-        replaceGeneratedOpponent(id, forceId, replaced);
-      } catch (error) {
-        logger.error('Could not clear the replaced opponent:', error);
-      }
-    }
-    return result;
+    return generated
+      ? replaceGeneratedOpponent(service, id, forceId, generated.mapConfig)
+      : service.setOpponentForce(id, forceId);
   },
   clear: (service, id) => service.clearOpponentForce(id),
 });

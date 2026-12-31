@@ -28,7 +28,7 @@ import { encounterPath } from '@/services/encounter/encounterApiPath';
 import { ForceType, getDefaultSlotCount } from '@/types/force';
 import { type ICreatePilotOptions, PilotType } from '@/types/pilot';
 import { itemAt } from '@/utils/indexed';
-import { loadJson } from '@/utils/loadJson';
+import { NoAnswerError, readJson, sendRequest } from '@/utils/loadJson';
 import { answerFrom } from '@/utils/lostAnswer';
 import { newRecordId } from '@/utils/uuid';
 
@@ -84,11 +84,18 @@ async function saveOpponent(
         method: 'PUT',
         headers: apiJsonHeaders(),
         body: JSON.stringify({ forceId, generated: { mapConfig } }),
+        signal: waiting.left,
       }),
     async () => {
-      const { encounter } = await loadJson<{ readonly encounter: IEncounter }>(
+      const response = await sendRequest(failed, path);
+      // A failed read still tells us nothing about the PUT.
+      if (response.status >= 500) {
+        await response.json().catch(() => null);
+        throw new NoAnswerError(failed);
+      }
+      const { encounter } = await readJson<{ readonly encounter: IEncounter }>(
         failed,
-        path,
+        response,
       );
       return answerFrom(encounter.opponentForce?.forceId === forceId);
     },

@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import type { IGeneratedScenario } from '@/types/scenario';
 
 import { skipPauses } from '@/__tests__/integration/storeApi.test-helpers';
+import { jsonResponse } from '@/lib/campaign/encounter/__tests__/materializeCampaignMissionEncounter.test-helpers';
 import {
   createInProcessApiFetch,
   initializeInProcessApiDatabase,
@@ -107,7 +108,10 @@ const generate = (id: string) =>
 
 /** The encounter's opponent: its force id, filled slots and pilot ids. */
 function opponent(id: string) {
-  const forceId = encounter(id).opponentForce?.forceId ?? '';
+  return forceWithPilots(encounter(id).opponentForce?.forceId ?? '');
+}
+
+function forceWithPilots(forceId: string) {
   const slots = forces().getForceById(forceId)?.assignments ?? [];
   const pilotIds = slots.flatMap((slot) =>
     slot.pilotId ? [slot.pilotId] : [],
@@ -263,7 +267,7 @@ it('keeps an opponent that Generate Scenario did not mark', async () => {
 const recordAgain = (id: string, forceId: string) =>
   fetch(`/api/encounters/${id}/opponent-force`, {
     method: 'PUT',
-    body: JSON.stringify({ forceId, generated: {} }),
+    body: JSON.stringify({ forceId, generated: { mapConfig: { radius: 8 } } }),
   });
 
 it('keeps the first mark and deletes nothing more on a repeated request', async () => {
@@ -271,7 +275,10 @@ it('keeps the first mark and deletes nothing more on a repeated request', async 
   await expect(
     regenerateAfter(async (old, id) => {
       forces().updateForce(old.forceId, { name: 'Edited' });
-      await recordAgain(id, old.forceId);
+      getEncounterService().updateEncounter(id, { mapConfig: { radius: 12 } });
+      const edited = encounter(id);
+      expect((await recordAgain(id, old.forceId)).status).toBe(200);
+      expect(encounter(id)).toEqual(edited);
     }),
   ).resolves.toEqual(KEPT);
 
@@ -303,17 +310,62 @@ it('leaves the old opponent in place when applying fails halfway', async () => {
   expect(exists(old)).toEqual(KEPT);
 });
 
-it('keeps the new scenario, and all of the old one, when deleting fails', async () => {
-  const fail = jest
-    .spyOn(pilots(), 'delete')
-    .mockReturnValue({ success: false, error: 'disk full' });
-  try {
-    await expect(regenerateAfter(() => undefined)).resolves.toEqual(KEPT);
-    expect(fail).toHaveBeenCalled();
-  } finally {
-    fail.mockRestore();
-  }
-});
+it.each<[string, string, string | RegExp]>([
+  [
+    'inserting the mark fails',
+    "BEFORE INSERT ON generated_opponents BEGIN SELECT RAISE(ABORT, 'mark refused'); END",
+    /mark refused|Failed to set opponent force/,
+  ],
+  [
+    'the mark is skipped',
+    'BEFORE INSERT ON generated_opponents BEGIN SELECT RAISE(IGNORE); END',
+    'Cannot mark the generated opponent',
+  ],
+  [
+    'deleting an old pilot fails',
+    "BEFORE DELETE ON pilots BEGIN SELECT RAISE(ABORT, 'delete refused'); END",
+    'Cannot delete a replaced opponent pilot',
+  ],
+])(
+  'rolls back the entire replacement when %s',
+  async (_failure, trigger, error) => {
+    skipPauses();
+    const id = newEncounter();
+    await generate(id);
+    const old = opponent(id);
+    getEncounterService().updateEncounter(id, { mapConfig: { radius: 12 } });
+    const before = encounter(id);
+    const totals = counts();
+    await sentDuring(
+      () => expect(generate(id)).rejects.toThrow(error),
+      async (request, send) => {
+        if (!request.startsWith('PUT ')) return send();
+        db().exec(`CREATE TEMP TRIGGER refuse_replacement ${trigger}`);
+        try {
+          return await send();
+        } finally {
+          db().exec('DROP TRIGGER refuse_replacement');
+        }
+      },
+    );
+    expect(encounter(id)).toEqual(before);
+    expect(exists(old)).toEqual(KEPT);
+    expect(counts()).toEqual(totals);
+    expect(
+      db()
+        .prepare(
+          'SELECT force_id FROM generated_opponents WHERE encounter_id = ?',
+        )
+        .pluck()
+        .all(id),
+    ).toEqual([old.forceId]);
+
+    await generate(id);
+    expect(exists(old)).toEqual(CLEARED);
+    expect(exists(opponent(id))).toEqual(KEPT);
+    expect(counts()).toEqual(totals);
+  },
+);
 
 it.each<[string, (id: string, forceId: string) => [string, string, object]]>([
   [
@@ -407,6 +459,7 @@ async function sentDuring(
   answer: (
     request: string,
     send: () => Promise<Response>,
+    signal: RequestInit['signal'],
   ) => Promise<Response> = (_request, send) => send(),
 ): Promise<string[]> {
   const sent: string[] = [];
@@ -414,7 +467,7 @@ async function sentDuring(
   global.fetch = (async (input: string, init?: RequestInit) => {
     const request = `${init?.method ?? 'GET'} ${input}`;
     sent.push(request);
-    return answer(request, () => api(input, init));
+    return answer(request, () => api(input, init), init?.signal);
   }) as typeof fetch;
   try {
     await run();
@@ -424,6 +477,145 @@ async function sentDuring(
   return sent;
 }
 const counts = () => [forces().getAllForces().length, pilots().list().length];
+
+it.each<[string, (forceId: string, pilotId: string) => unknown]>([
+  [
+    'the force was renamed',
+    (id) => forces().updateForce(id, { name: 'Mine now' }),
+  ],
+  ['a pilot was renamed', (_, id) => pilots().update(id, { name: 'Kai' })],
+  [
+    'the force has no creation mark',
+    (id) =>
+      db().prepare('DELETE FROM provisional_records WHERE id = ?').run(id),
+  ],
+  [
+    'a pilot has no creation mark',
+    (_, id) =>
+      db().prepare('DELETE FROM provisional_records WHERE id = ?').run(id),
+  ],
+  [
+    'a pilot has an empty digest',
+    (_, id) =>
+      db()
+        .prepare("UPDATE provisional_records SET digest = '' WHERE id = ?")
+        .run(id),
+  ],
+  [
+    'a pilot has the wrong kind of mark',
+    (_, id) =>
+      db()
+        .prepare("UPDATE provisional_records SET kind = 'force' WHERE id = ?")
+        .run(id),
+  ],
+])(
+  'keeps the opponent when %s before the force POST answered',
+  async (_what, edit) => {
+    skipPauses();
+    const id = newEncounter();
+    const sent = await sentDuring(
+      () => generate(id),
+      async (request, send) => {
+        const response = await send();
+        if (request !== 'POST /api/forces') return response;
+        const { id: forceId } = (await response.json()) as { id: string };
+        // The marker reads in id order. Checking the first pilot alone would miss this one.
+        const [, pilotId] = forceWithPilots(forceId).pilotIds.sort();
+        if (!pilotId) throw new Error('Missing second pilot');
+        edit(forceId, pilotId);
+        return jsonResponse({ error: 'Could not build force answer' }, 500);
+      },
+    );
+    const old = opponent(id);
+    expect(sent).toContain(`GET /api/forces/${old.forceId}`);
+    expect(exists(old)).toEqual(KEPT);
+    await generate(id);
+    expect(opponent(id).forceId).not.toBe(old.forceId);
+    expect(exists(old)).toEqual(KEPT);
+  },
+);
+
+it.each([0, 2])(
+  'reads the saved opponent when building the PUT answer fails after commit and %i reads fail',
+  async (failures) => {
+    skipPauses();
+    const id = newEncounter();
+    await generate(id);
+    const old = opponent(id);
+    const totals = counts();
+    const service = getEncounterService();
+    const read = service.getEncounter;
+    let status: number | undefined;
+    let reads = 0;
+    const sent = await sentDuring(
+      () => generate(id),
+      async (request, send) => {
+        if (request.startsWith('GET ') && ++reads <= failures)
+          return jsonResponse({ error: 'Database busy' }, 500);
+        if (!request.startsWith('PUT ')) return send();
+        const failAnswer = jest
+          .spyOn(service, 'getEncounter')
+          .mockImplementation((key) => {
+            const saved = read(key);
+            if (
+              !db().inTransaction &&
+              saved?.opponentForce?.forceId !== old.forceId
+            )
+              throw new Error('Could not build the answer');
+            return saved;
+          });
+        try {
+          const response = await send();
+          status = response.status;
+          return response;
+        } finally {
+          failAnswer.mockRestore();
+        }
+      },
+    );
+    expect(status).toBe(500);
+    expect(sent).toEqual([
+      'POST /api/pilots',
+      'POST /api/forces',
+      `PUT /api/encounters/${id}/opponent-force`,
+      ...Array(failures + 1).fill(`GET /api/encounters/${id}`),
+    ]);
+    expect(exists(old)).toEqual(CLEARED);
+    expect(exists(opponent(id))).toEqual(KEPT);
+    expect(counts()).toEqual(totals);
+  },
+);
+
+it('keeps later edits when building the PUT answer fails and the player has chosen another opponent', async () => {
+  skipPauses();
+  const id = newEncounter();
+  const chosen = otherForce();
+  let edited: Opponent | undefined;
+  const sent = await sentDuring(
+    () => expect(generate(id)).rejects.toThrow('Could not build the answer'),
+    async (request, send) => {
+      if (!request.startsWith('PUT ')) return send();
+      await send();
+      edited = opponent(id);
+      forces().updateForce(edited.forceId, { name: 'Mine now' });
+      getEncounterService().setOpponentForce(id, chosen, {
+        mapConfig: { radius: 12 },
+      });
+      return jsonResponse({ error: 'Could not build the answer' }, 500);
+    },
+  );
+  expect(sent.slice(2)).toEqual([
+    `PUT /api/encounters/${id}/opponent-force`,
+    `GET /api/encounters/${id}`,
+    'DELETE /api/forces',
+  ]);
+  expect(encounter(id)).toMatchObject({
+    opponentForce: { forceId: chosen },
+    mapConfig: { radius: 12 },
+  });
+  expect(edited && exists(edited)).toEqual(KEPT);
+  expect(forces().getForceById(edited?.forceId ?? '')?.name).toBe('Mine now');
+});
 
 it('saves the opponent with one request for its pilots and one for its force', async () => {
   const id = newEncounter();
@@ -614,6 +806,41 @@ it.each<[string, (pilotId: string) => unknown]>([
   },
 );
 
+it.each(['POST /api/pilots', 'POST /api/forces'])(
+  'does not replace a newer opponent and map when %s answers after leaving',
+  async (late) => {
+    const id = newEncounter();
+    const page = encounter(id);
+    await generate(id);
+    const newer = opponent(id);
+    const before = counts();
+    const left = new AbortController();
+    const sent = await sentDuring(
+      () =>
+        expect(
+          applyGeneratedScenario(page, SCENARIO, {
+            onSilent: jest.fn(),
+            left: left.signal,
+          }),
+        ).rejects.toThrow(),
+      async (request, send) => {
+        const response = await send();
+        if (request === late) {
+          left.abort();
+          getEncounterService().updateEncounter(id, {
+            mapConfig: { radius: 12 },
+          });
+        }
+        return response;
+      },
+    );
+    expect(sent).not.toContain(`PUT /api/encounters/${id}/opponent-force`);
+    expect(opponent(id)).toEqual(newer);
+    expect(encounter(id).mapConfig.radius).toBe(12);
+    expect(counts()).toEqual(before);
+  },
+);
+
 it.each([
   ['the player leaves', true],
   ['the server says that it has none', false],
@@ -634,10 +861,14 @@ it.each([
             left: left.signal,
           }),
         ).rejects.toThrow(),
-      async (request, send) => {
+      async (request, send, signal) => {
         if (!request.startsWith('PUT ')) return send();
         late = send;
-        if (leaves) left.abort();
+        if (leaves) {
+          left.abort();
+          // A pending fetch still completes unless the page cancelled it.
+          if (!signal?.aborted) return send();
+        }
         throw new TypeError('Failed to fetch');
       },
     );
