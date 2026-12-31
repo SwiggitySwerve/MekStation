@@ -66,14 +66,16 @@ export interface IMapPicture {
 
 const HIGH_GROUND = '#8a6a38';
 /**
- * How far toward `HIGH_GROUND` clear ground lies at levels 1, 2, 3 and 4 or
- * higher: each step is at least 1.3 times as dark as the one below it.
+ * How far toward `HIGH_GROUND` clear ground lies at levels 0 to 4, where each
+ * step is at least 1.3 times as dark as the one below it. A map with higher
+ * ground spreads the same shades over its levels: a darker brown would hide
+ * the edge lines.
  */
-const HIGH_SHADES = [0.25, 0.45, 0.65, 0.85] as const;
+const HIGH_SHADES = [0, 0.25, 0.45, 0.65, 0.85] as const;
+const SHADED_LEVELS = HIGH_SHADES.length - 1;
 /** A dark grey with little blue in it, so a hollow is not taken for water. */
 const LOW_GROUND = '#454a50';
 /** Woods and other coloured ground are shaded less, to stay their own colour. */
-const SHADE_PER_LEVEL = 0.1;
 const MOST_SHADE = 0.4;
 /** How far toward `LOW_GROUND` levels -1, -2 and -3 or lower lie. */
 const LOW_SHADES = [0.48, 0.66, 0.8] as const;
@@ -105,8 +107,19 @@ const EDGE_LABELS: Readonly<Record<EdgeStep, string>> = {
 export const edgeStep = (drop: number): EdgeStep =>
   drop >= 3 ? 3 : drop === 2 ? 2 : 1;
 
-/** `color` as it looks at `level`: browner above level 0, dark grey below. */
-function shaded(color: string, level: number): string {
+/** The share of `HIGH_GROUND` at `level` on a map whose highest is `top`. */
+function highShade(level: number, top: number): number {
+  const at = (level * SHADED_LEVELS) / Math.max(top, SHADED_LEVELS);
+  const below = Math.floor(at);
+  const from = HIGH_SHADES[below]!;
+  return from + ((HIGH_SHADES[below + 1] ?? from) - from) * (at - below);
+}
+
+/**
+ * `color` as it looks at `level`: browner above level 0, darkest at the map's
+ * highest level `top`, and dark grey below.
+ */
+function shaded(color: string, level: number, top: number): string {
   if (level === 0) return color;
   const clear = color === TERRAIN_COLORS[TerrainType.Clear];
   return level > 0
@@ -114,8 +127,8 @@ function shaded(color: string, level: number): string {
         color,
         HIGH_GROUND,
         clear
-          ? HIGH_SHADES[Math.min(level, HIGH_SHADES.length) - 1]!
-          : Math.min(level * SHADE_PER_LEVEL, MOST_SHADE),
+          ? highShade(level, top)
+          : (MOST_SHADE * level) / Math.max(top, SHADED_LEVELS),
       )
     : mixTabletopColor(
         color,
@@ -144,7 +157,7 @@ export function hexName(hex: IPictureHex): string {
 }
 
 /** Terrain, level, water, fill and steps of every hex. */
-function pictureHexes(grid: IHexGrid): IPictureHex[] {
+function pictureHexes(grid: IHexGrid, top: number): IPictureHex[] {
   return Array.from(grid.hexes.values(), (hex) => {
     const features = terrainFeaturesFromString(hex.terrain);
     const terrain =
@@ -173,11 +186,15 @@ function pictureHexes(grid: IHexGrid): IPictureHex[] {
     // marked ground as clear ground.
     const fill = frozen
       ? depth === undefined
-        ? shaded(TERRAIN_COLORS[TerrainType.Ice], level)
+        ? shaded(TERRAIN_COLORS[TerrainType.Ice], level, top)
         : TERRAIN_COLORS[TerrainType.Ice]
       : water
         ? WATER_DEPTH_COLORS[Math.max(0, Math.min(depth ?? 1, 3))]!
-        : shaded(TERRAIN_COLORS[mark ? TerrainType.Clear : terrain], level);
+        : shaded(
+            TERRAIN_COLORS[mark ? TerrainType.Clear : terrain],
+            level,
+            top,
+          );
     return {
       ...hex.coord,
       terrain,
@@ -267,12 +284,14 @@ function keyEntries(hexes: readonly IPictureHex[]): IKeyEntry[] {
 
 /** The hexes of `grid` as they are drawn, with the key and the levels present. */
 export function pictureOf(grid: IHexGrid): IMapPicture {
-  const hexes = pictureHexes(grid);
-  const levels = Array.from(new Set(hexes.map((hex) => hex.level)))
-    .sort((a, b) => a - b)
-    .map((level) => ({
-      level,
-      fill: shaded(TERRAIN_COLORS[TerrainType.Clear], level),
-    }));
+  const present = Array.from(
+    new Set(Array.from(grid.hexes.values(), (hex) => hex.elevation)),
+  ).sort((a, b) => a - b);
+  const top = present.at(-1) ?? 0;
+  const hexes = pictureHexes(grid, top);
+  const levels = present.map((level) => ({
+    level,
+    fill: shaded(TERRAIN_COLORS[TerrainType.Clear], level, top),
+  }));
   return { hexes, key: keyEntries(hexes), levels };
 }

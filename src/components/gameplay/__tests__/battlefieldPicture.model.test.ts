@@ -39,7 +39,7 @@ describe('pictureOf heights', () => {
     expect(hexAt(hill, -1, 0).drops[3]).toBe(0);
   });
 
-  it('shades high ground warm and low ground cool, up to level 4', () => {
+  it('shades high ground warm and low ground cool, as far as level 4 is on a low map', () => {
     const drawn = picture(tile(0, 0, 2), tile(1, 0, -2), tile(0, 1, 9));
     const flat = hexAt(drawn, -1, 0).fill;
     const channels = (fill: string) =>
@@ -51,6 +51,16 @@ describe('pictureOf heights', () => {
     expect(lowBlue).toBeGreaterThan(lowRed);
     // 85% of the way from #f0fdf4 to the brown #8a6a38, as level 4 is.
     expect(hexAt(drawn, 0, 1).fill).toBe('#998054');
+  });
+
+  it('gives every level of a high map a shade of its own', () => {
+    const red = ({ fill }: { fill: string }) => parseInt(fill.slice(1, 3), 16);
+    const shades = (heights: readonly number[]) =>
+      picture(...heights.map((level, q) => tile(q - 2, 0, level))).levels;
+    const high = shades([1, 2, 3, 4, 7]).map(red);
+    high.slice(1).forEach((value, i) => expect(value).toBeLessThan(high[i]!));
+    // A lower map keeps the shade of each level, whatever its highest is.
+    expect(shades([1, 2]).slice(1)).toEqual(shades([1, 2, 3, 4]).slice(1, 3));
   });
 
   it('keys only the edges and levels this map has', () => {
