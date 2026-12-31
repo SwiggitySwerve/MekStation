@@ -8,6 +8,7 @@ import type {
 } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
 
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 import { wholeCBills } from '@/types/campaign/Money';
 import { plural } from '@/utils/formatting/plural';
 
@@ -62,18 +63,22 @@ export function ForceCounts({
     },
   ];
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1">
+    <ul
+      aria-label="Roster totals"
+      className="grid max-w-[560px] grid-cols-4 gap-x-2 text-sm tabular-nums"
+    >
       {counts.map(({ id, page, icon, word, count }) => (
         <li key={id}>
           <Link
             prefetch={false}
             data-testid={`force-snapshot-${id}`}
             href={`/gameplay/campaigns/${campaignId}/${page}`}
-            className="inline-flex items-center gap-2 text-sky-400 hover:text-sky-200 pointer-coarse:min-h-11"
+            className={`${CONTROL_HEIGHT} rounded-control focus-visible:ring-accent group grid grid-cols-[auto_minmax(0,1fr)] flex-wrap items-center gap-x-1 text-sky-400 hover:text-sky-200 focus-visible:ring-2 focus-visible:outline-none min-[1200px]:flex`}
           >
             <AppIcon name={icon} size="inline" />
-            <span>
-              {count} {word}
+            <span className="text-card">{count}</span>{' '}
+            <span className="text-text-theme-secondary group-hover:text-text-theme-primary col-span-full capitalize">
+              {word}
             </span>
           </Link>
         </li>

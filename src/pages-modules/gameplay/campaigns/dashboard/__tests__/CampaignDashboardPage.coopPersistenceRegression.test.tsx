@@ -1,4 +1,10 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
@@ -17,6 +23,7 @@ import {
   openCoopRuntimeSession,
 } from '@/lib/campaign/coop/coopRuntimeSession';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { uninstallCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -172,6 +179,83 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     useCampaignMirrorStore.getState().reset();
     useCampaignPersistenceStore.getState().reset();
     window.localStorage.clear();
+  });
+
+  it('puts the solo save before missions and keeps hosting and deletion in separate rows', async () => {
+    const store = useCampaignStore();
+    store.getState().createCampaign('Patrol', 'mercenary');
+    const campaign = store.getState().campaign!;
+    routeCampaignId = campaign.id;
+    const server = installCampaignServer(campaign, 1);
+    render(
+      <ToastProvider>
+        <CampaignDashboardPage />
+      </ToastProvider>,
+    );
+    const save = await screen.findByTestId('campaign-save-status-card');
+    const access = screen.getByRole('region', { name: 'Shared Access' });
+    const remove = screen.getByTestId('delete-campaign-btn');
+    expect(screen.queryByText(modeAvailability.coop.sentence)).toBeNull();
+    expect(access).toHaveTextContent('Local network or this computer');
+    expect(
+      within(access).getByRole('button', { name: 'Host Co-op Session' }),
+    ).toBeEnabled();
+    expect(screen.queryByTestId('campaign-share-empty')).toBeNull();
+    expect(remove.closest('footer')?.querySelector('time')).toHaveAttribute(
+      'datetime',
+      campaign.createdAt,
+    );
+    const order = [
+      screen.getByRole('navigation', { name: 'Campaign sections' }),
+      save,
+      screen.getByRole('region', { name: 'Missions' }),
+      screen.getByRole('region', { name: 'Roster' }),
+      access,
+      remove,
+    ];
+    order.slice(1).forEach((element, i) => {
+      expect(order[i].compareDocumentPosition(element)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+    await userEvent.click(remove);
+    expect(screen.getByRole('dialog')).toHaveTextContent('Patrol');
+    await userEvent.click(screen.getByTestId('cancel-delete-btn'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      server.fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE'),
+    ).toBe(false);
+  });
+
+  it('keeps one linked co-op warning on the host dashboard, ahead of mission choices', async () => {
+    const campaign = seedHostCampaign();
+    installCampaignServer(campaign, 1);
+    render(
+      <ToastProvider>
+        <CampaignDashboardPage />
+      </ToastProvider>,
+    );
+    const save = await screen.findByTestId('campaign-save-status-card');
+    const sentence = screen.getByText(modeAvailability.coop.sentence);
+    const access = screen.getByRole('region', { name: 'Shared Access' });
+    expect(access).toContainElement(sentence);
+    expect(sentence).toHaveAttribute(
+      'id',
+      `campaign-${campaign.id}-availability`,
+    );
+    expect(
+      screen.getByText('Preview').closest('[aria-describedby]'),
+    ).toHaveAttribute('aria-describedby', sentence.id);
+    expect(screen.queryByTestId('host-coop-session-btn')).toBeNull();
+    expect(screen.getByTestId('end-coop-session-btn')).toBeEnabled();
+    expect(save.compareDocumentPosition(access)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(
+      access.compareDocumentPosition(
+        screen.getByRole('region', { name: 'Missions' }),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('keeps the host dashboard mounted when route-loaded co-op day advance conflicts and rolls back', async () => {
@@ -409,5 +493,11 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
       'datetime',
       '3025-07-10',
     );
+    expect(
+      screen.getByRole('region', { name: 'Shared Access' }),
+    ).toContainElement(screen.getByText(modeAvailability.coop.sentence));
+    expect(screen.queryByTestId('campaign-share-panel')).toBeNull();
+    expect(screen.queryByTestId('campaign-save-status-card')).toBeNull();
+    expect(screen.queryByTestId('delete-campaign-btn')).toBeNull();
   });
 });

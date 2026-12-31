@@ -2,19 +2,24 @@ import React, { useId } from 'react';
 import { useStore } from 'zustand';
 
 import type { IMissionReadinessUnitProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
+import type { ICoopSession } from '@/types/campaign/CoopSession';
 
-import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { campaignAvailabilitySentenceId } from '@/components/campaign/CampaignAvailabilityFooter';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
+import { CoopSessionControls } from '@/components/campaign/coop';
 import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { UnitReadinessReasons } from '@/components/campaign/missionLaunchReadinessPanel';
 import {
   computeDamagePercent,
   UnitStateBadges,
 } from '@/components/campaign/RosterStateCards';
+import { CampaignSharePanelConnected } from '@/components/campaign/share';
 import { Badge, Button, EmptyState, PageLayout } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { KindSign } from '@/components/ui/LogKind';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
+import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { BATTLE_RESULT_LABEL } from '@/types/gameplay/BattleResult';
@@ -28,6 +33,11 @@ import {
   getMissionResultBadge,
   pendingSaveAction,
 } from './CampaignDashboardPage.utils';
+import {
+  dashboardRow,
+  dashboardRowAction,
+  dashboardRowValue,
+} from './CampaignDashboardRow';
 
 interface CampaignNotFoundStateProps {
   onCreateCampaign: () => void;
@@ -145,6 +155,75 @@ export function CampaignHeaderContent({
   );
 }
 
+/** Everyone in a session sees the warning. Only its host may ask for grants. */
+export function CampaignAccessRow({
+  campaignId,
+  coopSession,
+  hostsSession,
+  readOnly,
+}: {
+  readonly campaignId: string;
+  readonly coopSession?: ICoopSession;
+  readonly hostsSession: boolean;
+  readonly readOnly: boolean;
+}): React.ReactElement | null {
+  const headingId = useId();
+  if (!coopSession && readOnly) return null;
+  const notice = coopSession && getModeNotice('coop');
+  const row = (
+    <div className={dashboardRow}>
+      <h2 id={headingId} className="text-text-theme-primary text-card">
+        Shared Access
+      </h2>
+      {coopSession ? (
+        <p
+          className={`${dashboardRowValue} flex items-start gap-2 text-pretty sm:col-end-4`}
+        >
+          {notice && (
+            <AppIcon
+              name="warning"
+              size="inline"
+              className="text-accent mt-1"
+            />
+          )}
+          <span>
+            <strong className="text-text-theme-primary">
+              Co-op session active.
+            </strong>{' '}
+            {notice && (
+              <span id={campaignAvailabilitySentenceId(campaignId)}>
+                {notice.sentence}
+              </span>
+            )}
+          </span>
+        </p>
+      ) : (
+        <>
+          <p className={dashboardRowValue}>Local network or this computer</p>
+          <div className={dashboardRowAction}>
+            <CoopSessionControls compact />
+          </div>
+        </>
+      )}
+    </div>
+  );
+  return (
+    <section aria-labelledby={headingId}>
+      {readOnly || (coopSession && !hostsSession) ? (
+        row
+      ) : (
+        <CampaignSharePanelConnected
+          campaignId={campaignId}
+          coopMode={coopSession?.mode}
+          matchId={getCoopMatchId(coopSession)}
+        >
+          {row}
+        </CampaignSharePanelConnected>
+      )}
+    </section>
+  );
+}
+
 interface CampaignOperationsCardProps {
   finishedCount: number;
   missions: readonly CampaignMissionHistoryItem[];
@@ -163,15 +242,41 @@ export function CampaignOperationsCard({
   readinessSummary,
   onGenerateMission,
 }: CampaignOperationsCardProps): React.ReactElement {
+  const headingId = useId();
   const reasonId = useId();
   return (
-    <CampaignPanel
-      className="mb-6"
-      title="Missions"
-      note={`${finishedCount} mission${finishedCount === 1 ? '' : 's'} completed`}
-      actions={
+    <section className={dashboardRow} aria-labelledby={headingId}>
+      <h2 id={headingId} className="text-text-theme-primary text-card">
+        Missions
+      </h2>
+      <div
+        className={`${dashboardRowValue} flex max-w-[560px] items-center justify-between gap-x-2 sm:grid sm:grid-cols-[minmax(max-content,1fr)_repeat(3,minmax(0,1fr))]`}
+      >
+        <p className="flex items-center gap-x-1 min-[640px]:flex-col min-[640px]:items-start min-[1200px]:flex-row min-[1200px]:items-center">
+          <span className="text-text-theme-primary text-card">
+            {finishedCount}
+          </span>{' '}
+          <span className="sr-only">
+            {finishedCount === 1 ? 'mission' : 'missions'}{' '}
+          </span>
+          <span className="capitalize">completed</span>
+        </p>
+        <HostOnly>
+          {readinessSummary && (
+            <p
+              id={reasonId}
+              className="min-w-0 [overflow-wrap:anywhere] min-[640px]:self-end min-[1200px]:self-center sm:col-span-3"
+              data-testid="campaign-operations-readiness-summary"
+            >
+              {readinessSummary}
+            </p>
+          )}
+        </HostOnly>
+      </div>
+      <div className={dashboardRowAction}>
         <HostOnly to="generate a mission">
           <Button
+            fullWidth
             onClick={onGenerateMission}
             disabled={isGenerateDisabled}
             aria-describedby={readinessSummary ? reasonId : undefined}
@@ -180,21 +285,12 @@ export function CampaignOperationsCard({
             {isGenerating ? 'Generating...' : 'Generate Mission'}
           </Button>
         </HostOnly>
-      }
-    >
-      <HostOnly>
-        {readinessSummary ? (
-          <p
-            id={reasonId}
-            className="text-text-theme-secondary text-sm"
-            data-testid="campaign-operations-readiness-summary"
-          >
-            {readinessSummary}
-          </p>
-        ) : null}
-      </HostOnly>
+      </div>
       {missions.length > 0 && (
-        <ul className="mt-3 space-y-2">
+        <ul
+          aria-label="Mission history"
+          className="col-span-full mt-2 space-y-2"
+        >
           {missions.map((mission) => (
             <CampaignRow
               key={mission.id}
@@ -220,12 +316,12 @@ export function CampaignOperationsCard({
           ))}
         </ul>
       )}
-    </CampaignPanel>
+    </section>
   );
 }
 
 interface CampaignRosterCardProps {
-  /** The force in numbers, under the title. */
+  /** The force in numbers, with links to the roster pages. */
   counts?: React.ReactNode;
   units: CampaignRosterUnit[];
   readinessByUnitId?: ReadonlyMap<string, IMissionReadinessUnitProjection>;
@@ -279,15 +375,21 @@ export function CampaignRosterCard({
   units,
   readinessByUnitId,
 }: CampaignRosterCardProps): React.ReactElement {
+  const headingId = useId();
   return (
-    <CampaignPanel className="mb-6" title="Roster" note={counts}>
-      {units.length === 0 ? (
-        <EmptyState
-          title="No Units in Roster"
-          message="Create a new campaign with units to get started."
-        />
-      ) : (
-        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+    <section className={dashboardRow} aria-labelledby={headingId}>
+      <h2
+        id={headingId}
+        className="text-text-theme-primary text-card max-sm:col-span-full"
+      >
+        Roster
+      </h2>
+      {counts && <div className={dashboardRowValue}>{counts}</div>}
+      {units.length > 0 && (
+        <ul
+          aria-label="Roster units"
+          className="col-span-full mt-2 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3"
+        >
           {units.map((unit) => (
             <CampaignRow
               key={unit.unitId}
@@ -312,6 +414,6 @@ export function CampaignRosterCard({
           ))}
         </ul>
       )}
-    </CampaignPanel>
+    </section>
   );
 }

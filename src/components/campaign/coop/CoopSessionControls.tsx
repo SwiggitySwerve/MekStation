@@ -67,8 +67,11 @@ const DIALOGS: Record<
 export function CoopSessionControls({
   coopSession,
   onSignedIn = reloadPage,
+  compact = false,
 }: {
   readonly coopSession?: ICoopSession;
+  /** The dashboard's solo row already says where friends can join. */
+  readonly compact?: boolean;
   /** Opens the campaign again with the new sign-in; injectable for tests. */
   readonly onSignedIn?: () => void;
 }): React.ReactElement | null {
@@ -78,6 +81,7 @@ export function CoopSessionControls({
   const asksPassword = useAsksPassword() === true;
   if (coopSession && !hostsSession) return null;
   const hosting = coopSession !== undefined;
+  const inRow = compact && !hosting;
   const matchId = getCoopMatchId(coopSession);
   const signedOut = hosting && needsHostSignIn(matchId);
 
@@ -87,7 +91,7 @@ export function CoopSessionControls({
       tabIndex={-1}
       aria-label="Co-op session"
       data-testid="coop-session-controls"
-      className={`flex flex-wrap items-center gap-3 focus:outline-none ${hosting ? 'mb-6' : 'mt-3'}`}
+      className={`flex flex-wrap items-center gap-3 focus:outline-none ${hosting ? 'mb-6' : inRow ? '' : 'mt-3'}`}
     >
       {signedOut && (
         <Button
@@ -98,19 +102,22 @@ export function CoopSessionControls({
         </Button>
       )}
       <Button
+        fullWidth={inRow}
         variant={hosting ? 'danger' : 'secondary'}
         onClick={() => setAction(hosting ? 'end' : 'host')}
         data-testid={hosting ? 'end-coop-session-btn' : 'host-coop-session-btn'}
       >
         {hosting ? 'End Session' : 'Host Co-op Session'}
       </Button>
-      <p className="text-text-theme-secondary text-sm">
-        {signedOut
-          ? 'You are not signed in as the host here, so changes cannot be saved.'
-          : hosting
-            ? 'Ending the session disconnects everyone. The campaign stays yours.'
-            : 'Play this campaign with friends at home or at this computer.'}
-      </p>
+      {!inRow && (
+        <p className="text-text-theme-secondary text-sm">
+          {signedOut
+            ? 'You are not signed in as the host here, so changes cannot be saved.'
+            : hosting
+              ? 'Ending the session disconnects everyone. The campaign stays yours.'
+              : 'Play this campaign with friends at home or at this computer.'}
+        </p>
+      )}
       {action && (
         <CoopSessionDialog
           action={action}

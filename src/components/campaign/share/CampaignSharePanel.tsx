@@ -53,7 +53,7 @@ export interface CampaignSharePanelProps {
    * there is no source instance to hand access to.
    */
   readonly legacyUnadopted?: boolean;
-  /** The control that opens the campaign to other players. */
+  /** The dashboard's access row, kept mounted while the grants arrive. */
   readonly children?: React.ReactNode;
 }
 
@@ -68,7 +68,6 @@ function grantRow(
     <CampaignRow
       key={grant.grantId}
       data-testid={`share-grant-${grant.grantId}`}
-      level={4}
       title={playerName(grant.participantId)}
       actions={
         revoked ? (
@@ -158,9 +157,8 @@ function GrantList({
  * host cannot actually hand out access: a legacy copy has no source to
  * share from, and a replica holds someone else's campaign.
  *
- * One box for every case, with `children` in the same place: the authority
- * arrives after the page is usable, and a box that changed with it would
- * close a dialog the player had already opened.
+ * Keep the dashboard row mounted while the authority loads. Replacing it
+ * would close a dialog the player had already opened.
  */
 export function CampaignSharePanel(
   props: CampaignSharePanelProps,
@@ -177,34 +175,43 @@ export function CampaignSharePanel(
   // Not loaded yet: say nothing about sharing rather than assume it.
   if (authority === null && !legacyUnadopted && !children) return null;
 
+  // A legacy copy has no authority. An empty grant list needs no second
+  // explanation beside the dashboard's access row.
+  const details = legacyUnadopted ? (
+    <Notice tone="warning" data-testid="campaign-share-legacy-notice">
+      This campaign is a legacy copy stored only in this browser. Adopt it onto
+      this server to share it with other players.
+    </Notice>
+  ) : authority?.role === 'replica' ? (
+    <Notice tone="info" data-testid="campaign-share-replica-notice">
+      This is a shared copy of a campaign hosted elsewhere. Sharing and revoking
+      are done by the campaign owner.
+    </Notice>
+  ) : (
+    authority &&
+    (grants.length > 0 || !children) && (
+      <GrantList
+        grants={grants}
+        onRevoke={onRevoke}
+        playersInSession={playersInSession}
+      />
+    )
+  );
+  if (children) {
+    return (
+      <div data-testid="campaign-share-panel">
+        {children}
+        {details && <div className="mb-3">{details}</div>}
+      </div>
+    );
+  }
   return (
     <CampaignPanel
       title="Shared Access"
-      level={3}
       data-testid="campaign-share-panel"
       className="mt-4"
     >
-      {/* Checked before authority, because a legacy copy has none. */}
-      {legacyUnadopted ? (
-        <Notice tone="warning" data-testid="campaign-share-legacy-notice">
-          This campaign is a legacy copy stored only in this browser. Adopt it
-          onto this server to share it with other players.
-        </Notice>
-      ) : authority?.role === 'replica' ? (
-        <Notice tone="info" data-testid="campaign-share-replica-notice">
-          This is a shared copy of a campaign hosted elsewhere. Sharing and
-          revoking are done by the campaign owner.
-        </Notice>
-      ) : (
-        authority && (
-          <GrantList
-            grants={grants}
-            onRevoke={onRevoke}
-            playersInSession={playersInSession}
-          />
-        )
-      )}
-      {children}
+      {details}
     </CampaignPanel>
   );
 }

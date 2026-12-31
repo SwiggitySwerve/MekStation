@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 
-import { AppIcon, Button, ConfirmDialog, Notice } from '@/components/ui';
+import { Button, ConfirmDialog, Notice } from '@/components/ui';
 import {
   getLocalConflictBackup,
   useCampaignPersistenceStore,
@@ -13,11 +13,15 @@ export function PendingConflictActions({
   kept,
   lost,
   onServerLoaded,
+  comparison,
 }: {
   kept: number;
   lost: number;
   onServerLoaded: () => void;
+  comparison?: React.ReactNode;
 }): React.ReactElement {
+  const downloadNote = useId();
+  const replaceNote = useId();
   const record = useCampaignPersistenceStore((s) => s.conflictServerRecord);
   const editSeq = useCampaignPersistenceStore((s) => s.editSeq);
   const [error, setError] = useState<
@@ -65,46 +69,53 @@ export function PendingConflictActions({
 
   return (
     <>
-      <p className="text-text-theme-primary flex items-start gap-2 text-sm">
-        <AppIcon
-          name="warning"
-          size="inline"
-          className="mt-0.5 shrink-0 text-amber-400"
-        />
-        <span className="text-balance">
-          Use Server Version resumes saving and discards your{' '}
-          {kept > 0 && 'other '}unsaved changes.
-        </span>
-      </p>
-      <p className="text-text-theme-secondary text-sm">
-        Download a copy for reference. MekStation can’t reopen this file.
-      </p>
-      {error && (
-        <Notice>
-          {error === 'download'
-            ? 'Could not download the local copy. Keep this tab open and allow downloads for this site.'
-            : error === 'unavailable'
-              ? 'The local copy is unavailable. Check which campaign is open.'
-              : 'Could not open the server save. Check the campaign and try again.'}
-        </Notice>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          className="w-41 max-w-full"
-          onClick={downloadLocalCopy}
-          data-testid="campaign-conflict-download-btn"
-        >
-          {error === 'download' || error === 'unavailable'
-            ? 'Retry Download'
-            : 'Download Local Copy'}
-        </Button>
-        <Button
-          variant="danger"
-          onClick={() => setChoice({ record, editSeq })}
-          data-testid="campaign-conflict-take-server-btn"
-        >
-          Use Server Version
-        </Button>
+      <div className="grid min-w-0 grid-cols-2 items-start gap-x-2 gap-y-3 min-[640px]:col-start-2 min-[640px]:row-span-2 min-[640px]:row-start-2 min-[1200px]:col-start-3 min-[1200px]:row-start-1">
+        {error && (
+          <Notice className="col-span-full">
+            {error === 'download'
+              ? 'Download failed. Keep this tab open and allow downloads for this site.'
+              : error === 'unavailable'
+                ? 'The local copy is unavailable. Check which campaign is open.'
+                : 'Could not open the server save. Check the campaign and try again.'}
+          </Notice>
+        )}
+        <div>
+          <Button
+            fullWidth
+            type="button"
+            aria-describedby={downloadNote}
+            onClick={downloadLocalCopy}
+            data-testid="campaign-conflict-download-btn"
+          >
+            {error === 'download' || error === 'unavailable'
+              ? 'Retry Download'
+              : 'Download Copy'}
+          </Button>
+          <p
+            className="text-text-theme-secondary mt-1.5 text-pretty"
+            id={downloadNote}
+          >
+            For reference only. Can’t be imported.
+          </p>
+        </div>
+        <div>
+          <Button
+            fullWidth
+            type="button"
+            variant="danger"
+            aria-describedby={replaceNote}
+            onClick={() => setChoice({ record, editSeq })}
+            data-testid="campaign-conflict-take-server-btn"
+          >
+            Use Server Version
+          </Button>
+          <p
+            className="text-text-theme-secondary mt-1.5 text-pretty"
+            id={replaceNote}
+          >
+            Discards {kept > 0 && 'other '}local edits. Resumes saving.
+          </p>
+        </div>
       </div>
       <ConfirmDialog
         isOpen={
@@ -112,17 +123,22 @@ export function PendingConflictActions({
           choice.record === record &&
           choice.editSeq === editSeq
         }
-        title="Replace Local Changes?"
-        confirmLabel="Replace Local Changes"
+        title="Use Server Version?"
+        confirmLabel="Discard My Edits"
         confirmTestId="campaign-conflict-confirm-server-btn"
         onCancel={() => setChoice(null)}
         onConfirm={() => void takeServer()}
       >
-        The server save will replace your unsaved changes in this browser.
-        {kept > 0 &&
-          ` You’ll keep ${plural(kept, 'battle result')} for review.`}
-        {lost > 0 && ` You’ll lose ${plural(lost, 'battle result')}.`} This
-        cannot be undone.
+        <p>
+          The server save will replace your unsaved changes in this browser.
+          {kept > 0 &&
+            ` You’ll keep ${plural(kept, 'battle result')} for review.`}
+          {lost > 0 && ` You’ll lose ${plural(lost, 'battle result')}.`} This
+          cannot be undone.
+        </p>
+        {comparison && (
+          <div className="text-text-theme-primary mt-3">{comparison}</div>
+        )}
       </ConfirmDialog>
     </>
   );

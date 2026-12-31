@@ -8,15 +8,21 @@ import { useStore } from 'zustand';
 
 import type { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
-import { Disclosure, Notice, StatList, StatRow } from '@/components/ui';
+import {
+  DataTable,
+  Disclosure,
+  Notice,
+  StatList,
+  StatRow,
+} from '@/components/ui';
 import { battlesOnlyHere } from '@/lib/campaign/battle/battlesOnlyHere';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { mergeBattleOutcomeState } from '@/stores/campaign/campaignBattleOutcomeState';
 import { deserializeCampaignRecord } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
-import { formatCBills } from '@/types/campaign/Money';
-import { plural } from '@/utils/formatting/plural';
+import { wholeCBills } from '@/types/campaign/Money';
 
+import { CampaignSaveBar, SaveFact } from './CampaignSaveBar';
 import { PendingConflictActions } from './PendingConflictActions';
 
 type PersistenceState = ReturnType<typeof useCampaignPersistenceStore.getState>;
@@ -37,57 +43,146 @@ function lastChangedText(own?: string, other?: string): string {
   return `${new Date(time).toLocaleString()}${newer}`;
 }
 
-function paymentTotals(balance: number, entries: number): React.ReactElement {
+interface ISaveBalance {
+  version: string;
+  balance: number;
+  entries: number;
+}
+
+/** A comparison of totals cannot prove that both transaction histories match. */
+function BalanceComparison({
+  browser,
+  server,
+  confirming = false,
+}: {
+  browser: ISaveBalance;
+  server: ISaveBalance;
+  confirming?: boolean;
+}) {
+  const sameTotals =
+    browser.balance === server.balance && browser.entries === server.entries;
+  const rows =
+    sameTotals && !confirming
+      ? [{ ...server, version: 'Both Copies' }]
+      : [browser, server];
   return (
-    <span className="grid grid-cols-[minmax(0,1fr)_5rem] items-baseline gap-3 text-right">
-      <strong>{formatCBills(balance)}</strong>
-      <span className="text-text-theme-secondary">
-        {plural(entries, 'entry', 'entries')}
-      </span>
-    </span>
+    <DataTable
+      label="C-bill records by save"
+      className="table-fixed [overflow-wrap:anywhere] [&_tbody_th]:font-normal [&_td]:text-base [&_td]:font-semibold [&_th]:text-sm [&_thead]:bg-transparent [&_tr_>:first-child]:pl-0 [&_tr_>:last-child]:pr-0"
+      rows={rows}
+      rowKey={(row) => row.version}
+      columns={[
+        {
+          key: 'version',
+          header: confirming ? 'Outcome' : 'Version',
+          rowHeader: true,
+          className: 'w-[40%]',
+          cell: (row) => (
+            <>
+              {confirming &&
+                (row === browser ? (
+                  <strong className="text-danger">Discard </strong>
+                ) : (
+                  <strong className="text-emerald-400">Load </strong>
+                ))}
+              {row.version}
+            </>
+          ),
+        },
+        {
+          key: 'balance',
+          header: 'C-bills',
+          numeric: true,
+          className: 'w-[37%]',
+          cell: (row) => wholeCBills(row.balance),
+        },
+        {
+          key: 'entries',
+          header: 'Entries',
+          numeric: true,
+          cell: (row) => row.entries,
+        },
+      ]}
+    />
   );
 }
 
-/**
- * Only the save decision knows whether payments conflict. Display each copy’s
- * stored balance and entry count, even when the two histories total the same.
- */
 export function PendingWriteConflictDetail({
+  status,
   conflict,
   serverRecord,
   readOnly,
+  onServerLoaded,
 }: {
+  status: React.ComponentProps<typeof CampaignSaveBar>['status'];
   readOnly: boolean;
   conflict: NonNullable<PersistenceState['saveConflict']>;
   serverRecord: ServerRecord;
+  onServerLoaded: () => void;
 }): React.ReactElement {
   const local = useStore(useCampaignStore(), (s) => s.campaign);
   const server = serverRecord?.body;
-  const paymentConflict = conflict.conflictingFields.includes(
-    'finances.transactions',
-  );
-  const paymentWarning = 'Your payment history differs from the server save.';
-  const here = campaignDateText(local?.currentDate);
-  const there = campaignDateText(server?.currentDate);
+  const readOnlyNote = readOnly ? (
+    <>
+      {status.unsentDetail} Nothing was replaced. Autosave is off while this
+      campaign is read only.
+    </>
+  ) : null;
+  if (
+    !local ||
+    !serverRecord ||
+    !server ||
+    local.id !== serverRecord.campaignId ||
+    local.id !== server.id
+  ) {
+    return (
+      <CampaignSaveBar
+        testId="campaign-pending-write-conflict"
+        status={status}
+        layout="plain"
+        description={
+          <>
+            {readOnlyNote ?? 'Saving is paused.'} The server save is
+            unavailable. Check which campaign is open.
+          </>
+        }
+      />
+    );
+  }
+
+  // Only the save decision knows whether the two histories disagree.
+  const disputed = conflict.conflictingFields.includes('finances.transactions');
+  const balances =
+    disputed && local.finances && server.finances
+      ? {
+          browser: {
+            version: 'This Browser',
+            balance: local.finances.balance.amount,
+            entries: local.finances.transactions.length,
+          },
+          server: {
+            version: 'Server',
+            balance: server.finances.balance,
+            entries: server.finances.transactions.length,
+          },
+        }
+      : null;
+  const here = campaignDateText(local.currentDate);
+  const there = campaignDateText(server.currentDate);
   const localTime = lastChangedText(
-    local?.updatedAt,
-    readOnly ? undefined : server?.updatedAt,
+    local.updatedAt,
+    readOnly ? undefined : server.updatedAt,
   );
   const serverTime = lastChangedText(
-    server?.updatedAt,
-    readOnly ? undefined : local?.updatedAt,
+    server.updatedAt,
+    readOnly ? undefined : local.updatedAt,
   );
   const sameDates = here === there && localTime === serverTime;
   const base = conflict.localBaseVersion;
   const higher = base !== undefined && conflict.currentVersion > base;
-  const differentNames =
-    !!server && !!local && server.id === local.id && server.name !== local.name;
+  const differentNames = server.name !== local.name;
   const notesDiffer =
-    !readOnly &&
-    !!local &&
-    !!server &&
-    local.id === server.id &&
-    (local.description ?? '') !== (server.description ?? '');
+    !readOnly && (local.description ?? '') !== (server.description ?? '');
   const sameMetadata =
     !readOnly &&
     sameDates &&
@@ -96,15 +191,14 @@ export function PendingWriteConflictDetail({
   const details = (
     <div className="space-y-2 text-sm [overflow-wrap:anywhere] tabular-nums">
       {notesDiffer && (
-        <div className="border-edge-box space-y-2 border-b pb-2">
-          <p>
-            <strong className="block">Browser notes</strong>
-            {local.description || 'None'}
-          </p>
-          <p>
-            <strong className="block">Server notes</strong>
-            {server.description || 'None'}
-          </p>
+        <div className="border-edge-box border-b pb-2">
+          <h3 className="mb-0.5 font-semibold">Notes</h3>
+          <dl>
+            <SaveFact label="This Browser">
+              {local.description || 'None'}
+            </SaveFact>
+            <SaveFact label="Server">{server.description || 'None'}</SaveFact>
+          </dl>
         </div>
       )}
       {!sameMetadata && (
@@ -162,94 +256,67 @@ export function PendingWriteConflictDetail({
         </StatList>
       )}
       {sameDates && (
-        <StatList>
-          <strong className="block">Same in both saves</strong>
-          {sameMetadata && (
-            <StatRow label="Save Version" value={base} mono={false} />
-          )}
-          <StatRow label="Campaign Date" value={here} mono={false} />
-          {localTime && (
-            <StatRow label="Last Changed" value={localTime} mono={false} />
-          )}
-        </StatList>
+        <div>
+          <h3 className="mb-0.5 font-semibold">Same in both saves</h3>
+          <dl>
+            {sameMetadata && <SaveFact label="Save Version">{base}</SaveFact>}
+            <SaveFact label="Campaign Date">{here}</SaveFact>
+            {localTime && <SaveFact label="Last Changed">{localTime}</SaveFact>}
+          </dl>
+        </div>
       )}
     </div>
   );
-  if (readOnly) {
-    return (
-      <div
-        data-testid="campaign-pending-write-conflict"
-        className="border-edge-box max-w-md border-y py-3"
-      >
-        {paymentConflict && <p className="mb-2 text-sm">{paymentWarning}</p>}
-        {details}
-      </div>
-    );
-  }
-
-  const browserFunds = local?.finances;
-  const serverFunds = server?.finances;
   return (
-    <div
-      data-testid="campaign-pending-write-conflict"
-      className="space-y-2 text-sm"
+    <CampaignSaveBar
+      status={status}
+      testId="campaign-pending-write-conflict"
+      layout={readOnly ? 'plain' : 'pair'}
+      title={disputed ? 'Saving Paused' : undefined}
+      description={
+        readOnly ? (
+          <>
+            {disputed && 'C-bill records differ. '}
+            {readOnlyNote}
+          </>
+        ) : disputed ? (
+          'C-bill records differ. Edits stay in this browser.'
+        ) : (
+          'Saving is paused. Your edits are only in this browser.'
+        )
+      }
     >
-      <p role="status">
-        <strong>Saving is paused.</strong>{' '}
-        {paymentConflict
-          ? paymentWarning
-          : 'Your edits are only in this browser.'}
-      </p>
-      {paymentConflict && browserFunds && serverFunds && (
-        <StatList className="tabular-nums">
-          {browserFunds.balance.amount === serverFunds.balance &&
-          browserFunds.transactions.length ===
-            serverFunds.transactions.length ? (
-            <StatRow
-              label="Both Copies"
-              mono={false}
-              value={paymentTotals(
-                serverFunds.balance,
-                serverFunds.transactions.length,
-              )}
-            />
-          ) : (
-            <>
-              <StatRow
-                label="This Browser"
-                mono={false}
-                value={paymentTotals(
-                  browserFunds.balance.amount,
-                  browserFunds.transactions.length,
-                )}
-              />
-              <StatRow
-                label="Server Save"
-                mono={false}
-                value={paymentTotals(
-                  serverFunds.balance,
-                  serverFunds.transactions.length,
-                )}
-              />
-            </>
-          )}
-        </StatList>
+      {!readOnly && balances && (
+        <div className="max-w-[560px] min-w-0 min-[640px]:col-start-1 min-[640px]:row-start-2 min-[1200px]:col-start-2 min-[1200px]:row-start-1">
+          <BalanceComparison {...balances} />
+        </div>
       )}
-      <Disclosure
-        title={
-          <span>
-            Compare Save Details
-            {notesDiffer && (
-              <strong className="text-text-theme-primary ml-3">
-                Notes differ
-              </strong>
-            )}
-          </span>
-        }
-      >
-        {details}
-      </Disclosure>
-    </div>
+      {readOnly && <div className="max-w-md">{details}</div>}
+      <ConflictResolution
+        readOnly={readOnly}
+        serverRecord={serverRecord}
+        onServerLoaded={readOnly ? undefined : onServerLoaded}
+        comparison={balances && <BalanceComparison {...balances} confirming />}
+      />
+      {!readOnly && (
+        <Disclosure
+          frame="line"
+          className="max-w-[560px] min-w-0 min-[640px]:col-start-1 min-[1200px]:col-start-2"
+          title={
+            <span className="flex flex-1 items-center justify-between gap-2">
+              {notesDiffer && (
+                <strong className="text-text-theme-primary">
+                  Notes differ
+                </strong>
+              )}
+              <span>Compare Save Details</span>
+            </span>
+          }
+        >
+          {details}
+        </Disclosure>
+      )}
+    </CampaignSaveBar>
   );
 }
 
@@ -261,12 +328,14 @@ const resultsOf = (count: number): string =>
  * does with the ones only this browser has.
  */
 export function ConflictResolution({
+  comparison,
   serverRecord,
   readOnly,
   onServerLoaded,
 }: {
   readOnly: boolean;
   serverRecord: NonNullable<ServerRecord>;
+  comparison?: React.ReactNode;
   /** Only a writable held conflict offers a download and confirmation. */
   onServerLoaded?: () => void;
 }): React.ReactElement | null {
@@ -278,7 +347,7 @@ export function ConflictResolution({
     () => deserializeCampaignRecord(serverRecord),
     [serverRecord],
   );
-  if (!campaign) return null;
+  if (!campaign || campaign.id !== server.id) return null;
   const here = {
     ...campaign,
     ...mergeBattleOutcomeState(campaign, {
@@ -292,14 +361,21 @@ export function ConflictResolution({
   return (
     <>
       {kept.length > 0 && (
-        <Notice tone="info" data-testid="campaign-conflict-kept-battles">
+        <Notice
+          className="col-span-full"
+          tone="info"
+          data-testid="campaign-conflict-kept-battles"
+        >
           Only this browser has {resultsOf(kept.length)}.
           {!readOnly &&
             ` Use Server Version keeps ${kept.length === 1 ? 'it' : 'them'} for review.`}
         </Notice>
       )}
       {lost.length > 0 && (
-        <Notice data-testid="campaign-conflict-battle-warning">
+        <Notice
+          className="col-span-full"
+          data-testid="campaign-conflict-battle-warning"
+        >
           {readOnly
             ? `Only this browser counts ${resultsOf(lost.length)}`
             : `Use Server Version discards ${resultsOf(lost.length)} that only this browser counts`}
@@ -308,13 +384,18 @@ export function ConflictResolution({
         </Notice>
       )}
       {onlyThere > 0 && (
-        <Notice tone="info" data-testid="campaign-conflict-server-battles">
+        <Notice
+          className="col-span-full"
+          tone="info"
+          data-testid="campaign-conflict-server-battles"
+        >
           Only the server&apos;s version has {resultsOf(onlyThere)}.
           {!readOnly && ' Use Server Version brings them here.'}
         </Notice>
       )}
       {onServerLoaded && (
         <PendingConflictActions
+          comparison={comparison}
           kept={kept.length}
           lost={lost.length}
           onServerLoaded={onServerLoaded}

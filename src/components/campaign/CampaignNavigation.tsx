@@ -55,6 +55,8 @@ interface CampaignNavigationProps {
   belowCurrentPage?: boolean;
   /** Show the complete co-op preview warning before the mission choices. */
   missionLaunch?: boolean;
+  /** Shared Access supplies the warning on the dashboard at every width. */
+  availabilityInPage?: boolean;
   /**
    * Co-op session metadata. When set, the navigation renders the
    * "Co-op session" badge with the local user's role (Host / Guest)
@@ -76,6 +78,7 @@ export function CampaignNavigation({
   deleteOriginal,
   belowCurrentPage = false,
   missionLaunch = false,
+  availabilityInPage = false,
   coopSession,
 }: CampaignNavigationProps): React.ReactElement {
   const hostsSession = useHostsCoopSession(coopSession);
@@ -316,7 +319,9 @@ export function CampaignNavigation({
               </span>
             ) : null}
             {!missionLaunch && (
-              <span className="ml-1 inline-flex sm:hidden">
+              <span
+                className={`ml-1 inline-flex ${availabilityInPage ? '' : 'sm:hidden'}`}
+              >
                 <ModeAvailabilityNotice
                   mode="coop"
                   compact
@@ -328,7 +333,7 @@ export function CampaignNavigation({
           </span>
         ) : null}
       </nav>
-      {coopSession && (
+      {coopSession && !availabilityInPage && (
         <div className={missionLaunch ? undefined : 'hidden sm:block'}>
           <ModeAvailabilityNotice mode="coop" />
         </div>
