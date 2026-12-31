@@ -46,6 +46,16 @@ const setupSchema = (fewest: number): z.ZodType<ISandboxSetup> =>
       }),
     ]),
     seed: battleSeedSchema,
+    resets: z
+      .strictObject({
+        unitLost: z.enum(['nothing', 'restart']),
+        eachTurn: z.strictObject({
+          damage: z.boolean(),
+          heat: z.boolean(),
+          ammo: z.boolean(),
+        }),
+      })
+      .optional(),
   });
 
 /** A setup a battle can be made of: both sides have a unit. */

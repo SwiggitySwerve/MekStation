@@ -207,6 +207,7 @@ test.describe('on a phone', () => {
       'Reset Battle',
       'New Map',
       'Change Setup',
+      'Automatic Resets',
       'Back to Gameplay',
       'Concede Match',
     ])
@@ -232,5 +233,50 @@ test.describe('on a phone', () => {
         page.getByRole('button', { name: 'Help', exact: true }),
       ).toBeVisible();
     }
+  });
+
+  test('shows the automatic resets whole, in place of the menu', async ({
+    page,
+  }) => {
+    await page.goto('/gameplay/sandbox');
+    await page.getByRole('button', { name: 'Fight', exact: true }).click();
+    await expect(page.locator('[data-battle-root]')).toBeVisible({
+      timeout: 30_000,
+    });
+    await openMenu(page);
+    await page.getByRole('button', { name: 'Automatic Resets' }).click();
+    const form = battlePanel(page).getByRole('group', {
+      name: 'Automatic Resets',
+    });
+    // The phone's menu is three rows high; the form must not be cut to that.
+    for (const control of [
+      form.getByRole('button', { name: 'Close Automatic Resets' }),
+      form.getByRole('checkbox', { name: 'Damage' }),
+      form.getByRole('checkbox', { name: 'Heat' }),
+      form.getByRole('checkbox', { name: 'Ammo' }),
+      form.getByRole('combobox', { name: 'When a Unit Is Lost' }),
+    ])
+      await expect(control).toBeInViewport({ ratio: 1 });
+    await expect(
+      page.getByRole('button', { name: 'Help', exact: true }),
+    ).toBeHidden();
+    // The three boxes share one line.
+    const tops = await form
+      .locator('label:has(input[type="checkbox"])')
+      .evaluateAll((labels) =>
+        labels.map((label) => label.getBoundingClientRect().top),
+      );
+    expect(new Set(tops).size).toBe(1);
+    // The choice has a line to itself, so that its words are not cut off.
+    const choice = await form
+      .getByRole('combobox', { name: 'When a Unit Is Lost' })
+      .boundingBox();
+    expect(choice!.width).toBeGreaterThan(180);
+
+    await form.getByRole('checkbox', { name: 'Damage' }).check();
+    await form.getByRole('button', { name: 'Close Automatic Resets' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Automatic Resets, On' }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 });

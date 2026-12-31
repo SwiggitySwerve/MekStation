@@ -1,0 +1,331 @@
+/**
+ * The hook on a real sandbox battle: it acts once at the start of each new
+ * turn, only in the sandbox, and starts again when a unit is lost.
+ */
+import '@testing-library/jest-dom';
+import { act, renderHook } from '@testing-library/react';
+
+import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type { ISandboxResets } from '@/types/battlefield/SandboxSetup';
+
+import { changeUnit } from '@/engine/__tests__/catalogBattle';
+import { putBack } from '@/engine/sandboxResets';
+import {
+  forgetHeldSandboxSetup,
+  readSandboxSetup,
+  saveSandboxSetup,
+} from '@/lib/sandbox/sandboxSetup';
+import { useGameplayStore } from '@/stores/useGameplayStore';
+import { TerrainPreset } from '@/types/encounter';
+import { GameSide } from '@/types/gameplay';
+import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+
+import { useSandboxResets } from '../useSandboxResets';
+
+jest.mock('@/services/units/CustomUnitApiService', () => ({
+  customUnitApiService: { getById: async () => null },
+}));
+jest.mock('@/services/units/CanonicalUnitService', () => ({
+  getCanonicalUnitService: () => ({
+    getById: async (id: string) => {
+      const data = [
+        require('../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json'),
+        require('../../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json'),
+      ].find((unit) => unit.id === id);
+      return data ? { ...data, variant: data.model } : null;
+    },
+  }),
+}));
+jest.mock('@/engine/sandboxResets', () => {
+  const real = jest.requireActual('@/engine/sandboxResets');
+  return { ...real, putBack: jest.fn(real.putBack) };
+});
+
+if (typeof globalThis.structuredClone === 'undefined') {
+  Object.defineProperty(globalThis, 'structuredClone', {
+    value: (value: unknown) => JSON.parse(JSON.stringify(value)),
+    writable: true,
+    configurable: true,
+  });
+}
+
+const MINE = 'player-0-atlas-as7-d';
+const THEIRS = 'opponent-0-locust-lct-1v';
+const OFF: ISandboxResets = {
+  unitLost: 'nothing',
+  eachTurn: { damage: false, heat: false, ammo: false },
+};
+const DAMAGE: ISandboxResets = {
+  ...OFF,
+  eachTurn: { ...OFF.eachTurn, damage: true },
+};
+const RESTART: ISandboxResets = { ...OFF, unitLost: 'restart' };
+
+const pick = (unitId: string, designation: string) => ({
+  unitId,
+  designation,
+  tonnage: 50,
+  bv: 1000,
+  pilot: null,
+});
+const keep = (resets?: ISandboxResets) =>
+  saveSandboxSetup({
+    version: 1,
+    player: [pick('atlas-as7-d', 'Atlas AS7-D')],
+    opponent: [
+      pick('locust-lct-1v', 'Locust LCT-1V'),
+      pick('atlas-as7-d', 'Atlas AS7-D'),
+    ],
+    map: {
+      kind: 'preset',
+      terrain: TerrainPreset.LightWoods,
+      radius: 8,
+      mapNumber: 7,
+    },
+    seed: 987,
+    resets,
+  });
+
+const state = () => useGameplayStore.getState();
+const battle = () => state().interactiveSession!;
+const session = () => battle().getSession();
+const unit = (id: string) => session().currentState.units[id];
+/** Passes the battle's store what the battle holds, as every order does. */
+const sync = () => act(async () => state().setSession(session()));
+
+async function start(resets?: ISandboxResets) {
+  keep(resets);
+  await act(() => state().loadSession('sandbox'));
+  return renderHook(() => useSandboxResets());
+}
+
+/** One step of the battle in which nobody moves far or fires. */
+function passStep() {
+  // Initiative waits for its winner to choose who moves first.
+  if (!canAdvancePhase(session())) {
+    for (const { id } of session().units) {
+      try {
+        battle().passActivation(id);
+        return;
+      } catch {
+        // Not this unit's activation.
+      }
+    }
+  }
+  const winner = pendingInitiativeWinner(session());
+  battle().advancePhase(winner ? GameSide.Player : undefined);
+}
+
+/**
+ * Plays on until the battle's turn is this one, telling the store each step.
+ * Stops when a restart puts another battle in its place.
+ */
+async function playTo(turn: number) {
+  const played = battle();
+  for (
+    let step = 0;
+    battle() === played && session().currentState.turn < turn;
+    step++
+  ) {
+    if (step > 60) throw new Error('The battle did not move on');
+    passStep();
+    await sync();
+  }
+}
+
+const wound = () =>
+  battle().applyGmCorrection({
+    family: 'damage',
+    unitId: MINE,
+    location: 'center_torso',
+    armor: 1,
+    structure: 3,
+  });
+const lose = (id: string, change: object = { destroyed: true }) =>
+  changeUnit(battle(), id, () => change);
+const corrections = () =>
+  session().events.filter((e) => e.type === 'gm_correction_applied').length;
+
+beforeEach(() => {
+  localStorage.clear();
+  forgetHeldSandboxSetup();
+  state().reset();
+  jest.mocked(putBack).mockClear();
+});
+
+it('puts back once at the start of each new turn and never twice', async () => {
+  await start(DAMAGE);
+  const built = unit(MINE).armor.center_torso;
+  wound();
+  await sync();
+  await sync();
+  expect(putBack).not.toHaveBeenCalled();
+
+  await playTo(2);
+  expect(putBack).toHaveBeenCalledTimes(1);
+  expect(unit(MINE).armor.center_torso).toBe(built);
+  expect(state().session!.currentState.units[MINE].armor.center_torso).toBe(
+    built,
+  );
+
+  wound();
+  await sync();
+  await sync();
+  expect(putBack).toHaveBeenCalledTimes(1);
+  expect(unit(MINE).armor.center_torso).toBe(1);
+
+  await playTo(3);
+  expect(putBack).toHaveBeenCalledTimes(2);
+  expect(unit(MINE).armor.center_torso).toBe(built);
+  // Saved nowhere but in the battle's own log.
+  expect(Object.keys(localStorage)).toEqual(['mekstation.sandbox.setup']);
+});
+
+it('does not repeat a turn when the menu is built again', async () => {
+  const first = await start(DAMAGE);
+  await playTo(2);
+  first.unmount();
+  renderHook(() => useSandboxResets());
+  await sync();
+  expect(putBack).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['nothing is chosen', undefined],
+  ['everything is off', OFF],
+])('records nothing when %s', async (_, resets) => {
+  await start(resets);
+  wound();
+  await playTo(2);
+  expect(corrections()).toBe(1);
+  expect(unit(MINE).armor.center_torso).toBe(1);
+});
+
+it('counts a box from the next turn', async () => {
+  await start();
+  wound();
+  keep(DAMAGE);
+  await sync();
+  expect(unit(MINE).armor.center_torso).toBe(1);
+  await playTo(2);
+  expect(unit(MINE).armor.center_torso).toBeGreaterThan(1);
+});
+
+it('does nothing in an ordinary battle', async () => {
+  await start(DAMAGE);
+  let turn = 1;
+  // Another battle, with a session and an engine of its own.
+  const other = {
+    getSession: () => ({
+      ...first,
+      id: 'some-battle',
+      currentState: { ...first.currentState, turn },
+    }),
+  } as unknown as InteractiveSession;
+  const first = session();
+  const show = () =>
+    act(() =>
+      useGameplayStore.setState({
+        interactiveSession: other,
+        session: other.getSession(),
+      }),
+    );
+  show();
+  turn = 2;
+  show();
+  expect(putBack).not.toHaveBeenCalled();
+});
+
+it.each([
+  [{ destroyed: true }, 'Started again: Atlas AS7-D was destroyed.'],
+  [{ hasEjected: true }, 'Started again: Atlas AS7-D’s pilot ejected.'],
+])(
+  'starts again at the next turn and names the unit lost (%o)',
+  async (change, sentence) => {
+    const hook = await start(RESTART);
+    const first = battle();
+    const opened = session().events.length;
+    lose(MINE, change);
+    await sync();
+    expect(battle()).toBe(first);
+
+    await playTo(2);
+    await act(async () => {});
+    expect(battle()).not.toBe(first);
+    expect(session().currentState.turn).toBe(1);
+    expect(session().events).toHaveLength(opened);
+    expect(session().config.mapRadius).toBe(8);
+    expect(unit(MINE).destroyed).toBe(false);
+    expect(hook.result.current.message).toBe(sentence);
+
+    // The battle screen closes while it loads; the next one still says it.
+    hook.unmount();
+    const again = renderHook(() => useSandboxResets());
+    expect(again.result.current.message).toBe(sentence);
+    act(() => again.result.current.dismiss());
+    expect(again.result.current.message).toBeUndefined();
+    await sync();
+    expect(again.result.current.message).toBeUndefined();
+  },
+);
+
+it('drops the message at the next turn', async () => {
+  const hook = await start(RESTART);
+  lose(THEIRS);
+  await playTo(2);
+  await act(async () => {});
+  expect(hook.result.current.message).toBe(
+    'Started again: Locust LCT-1V was destroyed.',
+  );
+  await playTo(2);
+  expect(hook.result.current.message).toBeUndefined();
+});
+
+it('starts again at once when the loss ends the battle', async () => {
+  await start(RESTART);
+  const first = battle();
+  lose(THEIRS);
+  lose('opponent-1-atlas-as7-d');
+  act(() => battle().concede(GameSide.Opponent));
+  await sync();
+  await act(async () => {});
+  expect(battle()).not.toBe(first);
+  expect(session().currentState.turn).toBe(1);
+});
+
+it.each([
+  ['a unit retreated', RESTART, { hasRetreated: true }],
+  ['the choice is Nothing', OFF, { destroyed: true }],
+])('does not start again when %s', async (_, resets, change) => {
+  await start(resets);
+  const first = battle();
+  lose(THEIRS, change);
+  await playTo(3);
+  await act(async () => {});
+  expect(battle()).toBe(first);
+});
+
+it('starts again on the same map with other dice', async () => {
+  await start(RESTART);
+  const before = readSandboxSetup()!;
+  lose(THEIRS);
+  await playTo(2);
+  await act(async () => {});
+  const { seed, ...after } = readSandboxSetup()!;
+  const { seed: seedBefore, ...rest } = before;
+  expect(seed).not.toBe(seedBefore);
+  expect(after).toEqual(rest);
+  expect(session().config.seed).toBe(seed);
+});
+
+it('does not start again for a unit lost before Start Again was chosen', async () => {
+  await start(OFF);
+  const first = battle();
+  lose(THEIRS);
+  await playTo(2);
+  keep(RESTART);
+  await playTo(3);
+  await act(async () => {});
+  expect(battle()).toBe(first);
+});

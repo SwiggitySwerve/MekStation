@@ -158,6 +158,8 @@ export default function SandboxPage(): React.ReactElement {
       opponent: opponent.units,
       map,
       seed: newMapNumber(),
+      // The battle menu's choice, which this page does not show.
+      resets: readSandboxDraft()?.resets,
     });
   }, [player.units, opponent.units, map]);
 
@@ -188,6 +190,7 @@ export default function SandboxPage(): React.ReactElement {
       opponent: opponent.units,
       map,
       seed: newMapNumber(),
+      resets: readSandboxDraft()?.resets,
     });
     void router.push(SANDBOX_BATTLE_ROUTE);
   };

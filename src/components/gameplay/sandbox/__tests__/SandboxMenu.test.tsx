@@ -256,7 +256,10 @@ it('keeps the three in their own row, in order, with one plain look', () => {
   }
   const rows = screen.getByTestId('sandbox-row');
   expect(rows.nextElementSibling).toBe(button('Reset Battle'));
-  expect(button('Change Setup').nextElementSibling).toBeNull();
+  expect(button('Change Setup').nextElementSibling).toBe(
+    button('Automatic Resets'),
+  );
+  expect(button('Automatic Resets').nextElementSibling).toBeNull();
   expect(
     button('Change Setup').querySelector('[data-icon-name]'),
   ).toHaveAttribute('data-icon-name', 'sliders');
@@ -320,4 +323,93 @@ it('still asks before leaving a running ordinary battle', () => {
   ).toBeInTheDocument();
   expect(button('Leave Battle')).toBeInTheDocument();
   expect(mockPush).not.toHaveBeenCalled();
+});
+
+describe('Automatic Resets', () => {
+  const form = () => screen.queryByRole('group', { name: 'Automatic Resets' });
+  const box = (name: string) => screen.getByRole('checkbox', { name });
+  const lost = () =>
+    screen.getByRole('combobox', { name: 'When a Unit Is Lost' });
+
+  it('is not offered in an ordinary battle', () => {
+    open('some-ordinary-battle');
+    render(menu());
+    expect(
+      screen.queryByRole('button', { name: /Automatic Resets/ }),
+    ).toBeNull();
+  });
+
+  it('opens a form that takes the menu over, with everything off', () => {
+    open('sandbox');
+    render(menu());
+    const trigger = button('Automatic Resets');
+    expect(trigger).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(trigger);
+    expect(form()).toHaveAttribute('data-takes-over');
+    expect(screen.getByText('Each Turn, Put Back')).toBeVisible();
+    for (const name of ['Damage', 'Heat', 'Ammo'])
+      expect(box(name)).not.toBeChecked();
+    expect(lost()).toHaveValue('nothing');
+    expect(
+      screen.getByText(
+        'Some damage stays: a lost torso, and hits that made the unit fall.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('writes each change to the setup at once, without a new battle', () => {
+    open('sandbox');
+    render(menu());
+    const before = readSandboxSetup();
+    press('Automatic Resets');
+    fireEvent.click(box('Damage'));
+    fireEvent.click(box('Ammo'));
+    expect(readSandboxSetup()?.resets).toEqual({
+      unitLost: 'nothing',
+      eachTurn: { damage: true, heat: false, ammo: true },
+    });
+    fireEvent.change(lost(), { target: { value: 'restart' } });
+    expect(readSandboxSetup()).toEqual({
+      ...before,
+      resets: {
+        unitLost: 'restart',
+        eachTurn: { damage: true, heat: false, ammo: true },
+      },
+    });
+    expect(loadSession).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Heat', { damage: false, heat: true, ammo: false }, 'nothing'],
+    [undefined, { damage: false, heat: false, ammo: false }, 'restart'],
+  ] as const)(
+    'shows on its button that a reset is on (%s)',
+    (name, _, lose) => {
+      open('sandbox');
+      render(menu());
+      press('Automatic Resets');
+      if (name) fireEvent.click(box(name));
+      else fireEvent.change(lost(), { target: { value: lose } });
+      press('Close Automatic Resets');
+      expect(form()).toBeNull();
+      expect(button('Automatic Resets, On')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect(button('Automatic Resets, On')).toHaveFocus();
+    },
+  );
+
+  it.each(['Escape', 'closing the menu'])('closes on %s', (how) => {
+    open('sandbox');
+    const view = render(menu());
+    press('Automatic Resets');
+    if (how === 'Escape') {
+      fireEvent.keyDown(box('Damage'), { key: 'Escape' });
+    } else {
+      view.rerender(menu(false));
+      view.rerender(menu());
+    }
+    expect(form()).toBeNull();
+  });
 });

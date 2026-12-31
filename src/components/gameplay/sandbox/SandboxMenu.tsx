@@ -10,9 +10,12 @@ import { GameStatus } from '@/types/gameplay';
 
 import type { IBattleFullscreen } from '../compactBattle/useBattleFullscreen';
 
+import { BattleMessage } from '../compactBattle/BattleWindow';
 import { BATTLE_MENU_ITEM } from '../compactBattle/GmToolsLink';
 import { InlineOrderConfirmation } from '../compactBattle/InlineOrderConfirmation';
+import { SandboxResets } from './SandboxResets';
 import { type ISandboxAction, useSandboxActions } from './useSandboxActions';
+import { useSandboxResets } from './useSandboxResets';
 
 /** One action of the menu; its question takes the menu over. */
 function MenuAction({
@@ -86,6 +89,8 @@ export function SandboxMenu({
   const finished = useGameplaySelector(
     (state) => state.session?.currentState.status === GameStatus.Completed,
   );
+  // The menu stays for the whole battle, so the resets are watched from here.
+  const restarted = useSandboxResets();
   if (!actions) return null;
   return (
     <>
@@ -102,6 +107,12 @@ export function SandboxMenu({
           action={action}
         />
       ))}
+      <SandboxResets open={open} />
+      {restarted.message && (
+        <BattleMessage priority="waiting" onDismiss={restarted.dismiss}>
+          <span>{restarted.message}</span>
+        </BattleMessage>
+      )}
     </>
   );
 }
