@@ -132,6 +132,29 @@ export const standalonePrimaryEntries: readonly SweptScreenEntry[] = [
     quarantine: [],
   },
   {
+    id: 'gameplay-sandbox',
+    class: 'standalone',
+    label: 'sandbox setup',
+    manifestPaths: ['/gameplay/sandbox'],
+    goto: '/gameplay/sandbox',
+    // Fight is disabled until units are chosen: the first step is to search.
+    primaryAffordances: [
+      affordance({
+        label: 'your units search',
+        role: 'textbox',
+        name: /Search units for Your Units/,
+      }),
+    ],
+    overlapTargets: [
+      affordance({
+        label: 'your units search',
+        role: 'textbox',
+        name: /Search units for Your Units/,
+      }),
+    ],
+    quarantine: [],
+  },
+  {
     // The lesson loads its own battle and uses the live game's hex map.
     id: 'gameplay-demo',
     class: 'standalone',

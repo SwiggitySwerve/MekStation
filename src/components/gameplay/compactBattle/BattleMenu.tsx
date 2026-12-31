@@ -1,16 +1,21 @@
 /**
- * Compact battle menu: help and a confirmed exit
- * back to Games. Concede, withdraw and closing the menu belong to the shell
+ * Compact battle menu: help, the sandbox's own actions and a confirmed exit
+ * to Games, or to the sandbox from its battle. Concede, withdraw and closing
+ * the menu belong to the shell
  * that hosts it, which also owns the interactive session.
  */
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { SANDBOX_ROUTE } from '@/lib/sandbox/sandboxSetup';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
 
 import type { IBattleControlsProps } from './PlayableBattle';
 import type { IBattleFullscreen } from './useBattleFullscreen';
 
+import { SandboxMenu } from '../sandbox/SandboxMenu';
 import { BattleLayoutToggle } from './BattleLayoutToggle';
 import { BattleAction, BattleRow, useHasFoldedMessages } from './BattleWindow';
 import {
@@ -102,6 +107,7 @@ export function BattleMenu({
       {additionalActions ?? (
         <>
           <GmToolsLink iconOnly />
+          <SandboxMenu open={open} fullscreen={fullscreen} />
           <LeaveLocalBattle fullscreen={fullscreen} open={open} />
         </>
       )}
@@ -115,6 +121,11 @@ function LeaveLocalBattle({
 }: Pick<IBattleMenuProps, 'fullscreen' | 'open'>) {
   const router = useRouter();
   const confirmTitleId = useId();
+  const sandbox =
+    useGameplaySelector((state) => state.session?.id) === SANDBOX_BATTLE_ID;
+  const destination = sandbox ? 'the sandbox' : 'Games';
+  const route = sandbox ? SANDBOX_ROUTE : GAMES_ROUTE;
+  const back = sandbox ? 'Back to Sandbox' : 'Back to Games';
 
   const [confirmingExit, setConfirmingExit] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -151,14 +162,14 @@ function LeaveLocalBattle({
     setRoutingFailed(false);
     await fullscreen.exit();
     try {
-      if (await router.push(GAMES_ROUTE)) return;
+      if (await router.push(route)) return;
     } catch {
       // Next may either reject the transition or resolve it as cancelled.
     }
     setRoutingFailed(true);
     setLeaving(false);
     stayButtonRef.current?.focus();
-  }, [router, fullscreen]);
+  }, [router, fullscreen, route]);
 
   return confirmingExit ? (
     <div
@@ -174,10 +185,12 @@ function LeaveLocalBattle({
         Leave this battle?
       </p>
       <p className="text-tactical-text-secondary text-xs">
-        You will return to Games.
+        You will return to {destination}.
       </p>
       {routingFailed && (
-        <p role="alert">Could not return to Games. Stay here or try again.</p>
+        <p role="alert">
+          Could not return to {destination}. Stay here or try again.
+        </p>
       )}
       <BattleAction
         ref={stayButtonRef}
@@ -197,8 +210,8 @@ function LeaveLocalBattle({
   ) : (
     <button
       ref={backButtonRef}
-      title="Back to Games"
-      aria-label="Back to Games"
+      title={back}
+      aria-label={back}
       type="button"
       className={ITEM}
       onClick={() => setConfirmingExit(true)}

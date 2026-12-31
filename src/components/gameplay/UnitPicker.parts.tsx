@@ -142,7 +142,7 @@ export function CatalogPicker({
       <CatalogControls {...controls} />
       {family === 'battlemechs' && (
         <Checkbox
-          label="3D models only"
+          label="3D Models Only"
           className="mb-2"
           checked={modelsOnly}
           onChange={setModelsOnly}
@@ -386,7 +386,14 @@ function CatalogUnitRow({
               reference={formatUnitReference(entry.id, entry.family)}
               fallback={`${entry.tonnage}T`}
             />
-            {entry.bv ? ` · ${entry.bv.toLocaleString()} BV` : ''}
+            {entry.bv ? (
+              <>
+                {' · '}
+                <span className="whitespace-nowrap">
+                  {entry.bv.toLocaleString()} BV
+                </span>
+              </>
+            ) : null}
           </span>
         </span>
         <span className="text-text-theme-muted flex shrink-0 items-center gap-2 text-xs">

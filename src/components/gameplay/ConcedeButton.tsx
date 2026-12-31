@@ -20,6 +20,7 @@ import type {
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameEventType, GameSide } from '@/types/gameplay';
+import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
 
 import { useBattleSurface } from './compactBattle/BattleSurface';
 import { InlineOrderConfirmation } from './compactBattle/InlineOrderConfirmation';
@@ -97,6 +98,8 @@ export function ConcedeButton({
       if (!current.checkGameOver()) return;
     }
     setHasNavigated(true);
+    // The sandbox battle is saved nowhere: its page shows how it ended.
+    if (sessionId === SANDBOX_BATTLE_ID) return;
     const path = `/gameplay/games/${sessionId}/victory`;
     if (onNavigate) {
       onNavigate(path);

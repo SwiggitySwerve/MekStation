@@ -30,6 +30,8 @@ export interface UnitPickerProps {
   selectedUnits: readonly ISkirmishUnitSelection[];
   onAdd: (selection: ISkirmishUnitSelection) => void;
   onRemove: (unitId: string) => void;
+  /** False where units fight without chosen pilots. */
+  needsPilots?: boolean;
 }
 
 export function UnitPicker({
@@ -39,6 +41,7 @@ export function UnitPicker({
   selectedUnits,
   onAdd,
   onRemove,
+  needsPilots = true,
 }: UnitPickerProps): React.ReactElement {
   const { badge, border, text } = pickerLook(side);
 
@@ -90,6 +93,7 @@ export function UnitPicker({
           side={side}
           selectedUnits={selectedUnits}
           onRemove={onRemove}
+          needsPilots={needsPilots}
         />
         <CatalogPicker
           modelsOnly={modelsOnly}

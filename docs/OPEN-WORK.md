@@ -220,6 +220,21 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 - **Thunder and Swarm LRMs.** Those of one launcher size fire as the standard round, and no launcher fires the loose ones; the customizer says so (`roundBattleNote.ts`). A Thunder salvo is ordered at a hex and lays mines there as strong as the rack is large; a miss drifts by the margin of failure and is 5 weaker (`LRMScatterableHandler.java:68-150`). Swarm missiles that miss attack another unit, friend or foe, in the target's hex or next to it, until none are left (`LRMSwarmHandler.java`, `Compute.java:6568`, `ComputeToHit.java:1303-1400`). _Where:_ `LOOSE_MISSILES` in `ammoTracking/state.ts`, `minefields/scatteredMines.ts` and `hexAttackResolution.ts` in `packages/engine/src/utils/gameplay/`.
 - **Mortars, the rest.** A mortar that sees its target always fires directly (+3); MegaMek lets the player lob it instead. The player cannot choose to lob without a spotter when there is one: the lower penalty is taken, whatever stands between the target and the spotter. In one volley with missile launchers that fire indirectly, a mortar uses their line and their spotter. A pilot with Oblique Attacker needs no spotter in MegaMek for any indirect fire; here only mortars go without. _Where:_ `packages/engine/src/utils/gameplay/indirectFire.ts`, `combatProjection.indirectFire.ts`.
 
+## Battle maps and planets
+
+Waiting until the generated battlefields and the sandbox are built.
+
+- **Other planets of a system.**
+- **Garrisons.**
+- **Lava.**
+- **Contract endings.**
+- **Scenery in battle.**
+- **High bridges.**
+- **3D shapes for buildings.**
+- **Building heights on the tabletop map** that follow the building's levels.
+- **A few MegaMek boards, credited,** for a landform that is still marked Bad after two rounds.
+- **A blind mix of official and generated maps.**
+
 ## Units, sheets and designs
 
 - **Quirks that still do nothing.** Every other quirk works; these need a rule or an order the battle does not have yet, and the unit page says they have no effect. MegaMek itself gives many others no effect. _Where:_ `WITHOUT_EFFECT` in `packages/engine/src/utils/gameplay/quirkModifiers/catalog.ts`.

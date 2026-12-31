@@ -26,6 +26,12 @@ export function getGameplayNavItems(): GameplayHubItem[] {
       description: 'Start a standalone auto-resolve or playable skirmish.',
     },
     {
+      href: '/gameplay/sandbox',
+      area: 'sandbox',
+      label: 'Sandbox',
+      description: 'Try any units on any map. Nothing is saved to your games.',
+    },
+    {
       ...guidedBattleLink,
       area: 'guidedBattle',
       description:

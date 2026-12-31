@@ -2,6 +2,7 @@
  * Tells a player on the map that the game master showed them a unit, in sight
  * or not. It stays until it is answered on this device, also over a reload, so
  * a reveal that came while the player was away is told when they are back.
+ * A battle that is never saved keeps the answer in memory only.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 
@@ -35,7 +36,10 @@ export function RevealNotice({
   tokens,
   locatedUnitIds,
   onShow,
+  remember = true,
 }: {
+  /** False where answers are not written to this device. */
+  readonly remember?: boolean;
   /** The battle, side and player who reads. */
   readonly reader: string;
   /** The log of the side. */
@@ -73,6 +77,7 @@ export function RevealNotice({
   const answer = () => {
     const entry = prefix + key;
     setAnswered((previous) => new Set(previous).add(entry));
+    if (!remember) return;
     try {
       localStorage.setItem(entry, 'yes');
     } catch {

@@ -71,6 +71,17 @@
   border-bottom-right-radius: 0;
 }
 
+/* A menu action that loses the battle so far. An outline, not a shadow: the
+   open menu takes the shadows off its buttons. */
+.menuButtons > [role='group'] > button[data-danger] {
+  color: var(--tactical-danger);
+  outline: 1.5px solid var(--tactical-danger);
+  outline-offset: -4px;
+}
+.menuButtons > [role='group'] > button[data-danger]:focus-visible {
+  outline-color: var(--tactical-text-strong);
+}
+
 /* The corner is round to the eye only. The browser takes no tap in a rounded
    corner of an element, and there it would reach the map, so each button carries
    its whole square, never smaller than a thumb. `taps` gives that to every

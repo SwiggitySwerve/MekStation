@@ -10,7 +10,9 @@ export function SelectedUnitsList({
   side,
   selectedUnits,
   onRemove,
+  needsPilots = true,
 }: {
+  readonly needsPilots?: boolean;
   readonly side: 'player' | 'opponent';
   readonly selectedUnits: readonly ISkirmishUnitSelection[];
   readonly onRemove: (unitId: string) => void;
@@ -34,6 +36,7 @@ export function SelectedUnitsList({
           side={side}
           unit={unit}
           onRemove={onRemove}
+          needsPilots={needsPilots}
         />
       ))}
     </ul>
@@ -44,7 +47,9 @@ function SelectedUnitRow({
   side,
   unit,
   onRemove,
+  needsPilots,
 }: {
+  readonly needsPilots: boolean;
   readonly side: 'player' | 'opponent';
   readonly unit: ISkirmishUnitSelection;
   readonly onRemove: (unitId: string) => void;
@@ -67,8 +72,20 @@ function SelectedUnitRow({
             reference={unit.unitId}
             fallback={`${unit.tonnage}T`}
           />{' '}
-          · {unit.bv.toLocaleString()} BV
-          {unit.pilot ? <PilotSummary unit={unit} /> : <PilotNeeded />}
+          {/* The unit index gives no Battle Value; zero is not one. */}
+          {unit.bv > 0 && (
+            <>
+              {' · '}
+              <span className="whitespace-nowrap">
+                {unit.bv.toLocaleString()} BV
+              </span>
+            </>
+          )}
+          {unit.pilot ? (
+            <PilotSummary unit={unit} />
+          ) : (
+            needsPilots && <PilotNeeded />
+          )}
         </p>
       </div>
       <button
