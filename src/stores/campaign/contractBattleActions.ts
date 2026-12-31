@@ -1,5 +1,6 @@
 /** What the player decides about weekly contract battles. */
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
 import { selectSignedContracts } from '@/lib/campaign/campaignCommandSelectors';
 import {
@@ -31,7 +32,7 @@ import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 
 /** Runs one change on the loaded campaign and says why it was refused, if it was. */
 export function applyHostChoice(
-  change: (campaign: ICampaign) => Partial<ICampaign> | string,
+  change: (campaign: ICampaignWithCommand) => Partial<ICampaign> | string,
 ): ICommandActionResult {
   let result: ICommandActionResult = {
     applied: false,

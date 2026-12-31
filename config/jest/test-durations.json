@@ -2434,6 +2434,7 @@
   "src/stores/campaign/__tests__/campaignStore.lifecycleSeam.test.ts": 830,
   "src/stores/campaign/__tests__/campaignUnappliedDeltaQuarantine.test.ts": 810,
   "src/stores/campaign/__tests__/campaignUnitMaxStates.test.tsx": 900,
+  "src/stores/campaign/__tests__/choicesDuringDay.test.ts": 768,
   "src/stores/campaign/__tests__/contractEnding.test.ts": 1800,
   "src/stores/campaign/__tests__/prisoners.test.ts": 1000,
   "src/stores/campaign/__tests__/readSaveRefusal.desktop.test.ts": 770,

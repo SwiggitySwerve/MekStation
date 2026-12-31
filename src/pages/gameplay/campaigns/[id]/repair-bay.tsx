@@ -69,6 +69,13 @@ export default function RepairBayPage(): React.ReactElement {
       setOrderError(result.reason ?? 'The parts were not ordered.');
   };
 
+  const handleReorder = (ticketIds: readonly string[]): void => {
+    const { applied, reason } = reorderRepairTicketPriority(ticketIds);
+    setOrderError(
+      applied ? null : (reason ?? 'The repair order was not changed.'),
+    );
+  };
+
   return (
     <CampaignShell.CampaignPageFrameFromShell shell={shell} frame={frame}>
       <Notice className="mb-3">{orderError}</Notice>
@@ -99,7 +106,7 @@ export default function RepairBayPage(): React.ReactElement {
           onOrderParts={(unitId) => void handleOrder(unitId)}
           isOrdering={isOrdering}
           funds={campaign.finances.balance.amount}
-          onReorder={reorderRepairTicketPriority}
+          onReorder={handleReorder}
           campaignId={campaign.id}
           focusUnitId={focusUnitId}
         />

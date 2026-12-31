@@ -13,11 +13,10 @@ import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
+import type { ICommandActionResult } from './campaignCommandActions';
+
 import { logAction } from './campaignActionLog';
-import {
-  applyCampaignMutation,
-  type ICommandActionResult,
-} from './campaignCommandActions';
+import { applyHostChoice } from './contractBattleActions';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 /** Inputs for taking a loan. */
@@ -37,11 +36,6 @@ export interface ITakeLoanParams {
  * lenders refuse.
  */
 export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
-  let result: ICommandActionResult = {
-    applied: false,
-    reason: 'No campaign loaded',
-  };
-
   // Validate inputs before touching the campaign — a bad loan request
   // fails gracefully rather than appending a corrupt loan record.
   if (params.principal <= 0) {
@@ -54,11 +48,9 @@ export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
     return { applied: false, reason: 'Term must be at least one day' };
   }
 
-  applyCampaignMutation((campaign) => {
-    if (!campaign.options.useLoanSystem) {
-      result = { applied: false, reason: 'Loans are off in this campaign.' };
-      return null;
-    }
+  return applyHostChoice((campaign) => {
+    if (!campaign.options.useLoanSystem)
+      return 'Loans are off in this campaign.';
     const limits = params.withoutLimits
       ? undefined
       : loanLimits(
@@ -67,10 +59,7 @@ export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
           buildPilotLookup(usePilotStore.getState().pilots),
         );
     const refused = limits && loanRefusal(limits, params);
-    if (refused) {
-      result = { applied: false, reason: refused };
-      return null;
-    }
+    if (refused) return refused;
     const loan: ICampaignLoan = createCampaignLoan({
       id: `loan-${campaign.id}-${campaign.currentDate.getTime()}-${campaign.finances.transactions.length}`,
       principal: params.principal,
@@ -102,7 +91,6 @@ export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
       loan,
     ];
 
-    result = { applied: true };
     logAction({
       campaign,
       id: `act-${loan.id}`,
@@ -119,6 +107,4 @@ export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
       loans: nextLoans,
     } as Partial<ICampaign>;
   });
-
-  return result;
 }

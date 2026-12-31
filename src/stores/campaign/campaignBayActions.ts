@@ -30,6 +30,7 @@ import type { MaybePromise } from './useCampaignStore.types';
 
 import { applyCampaignMutation } from './campaignCommandActions';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
+import { hostChoiceRefusal } from './hostChoiceRefusal';
 import {
   enrollSalvageUnit,
   type ISalvageEnrollmentResult,
@@ -76,6 +77,8 @@ function applyBayMutation(
 export interface IReorderResult {
   /** True when the reorder was applied (campaign loaded, ticket found). */
   readonly applied: boolean;
+  /** Why the campaign cannot change now. */
+  readonly reason?: string;
 }
 
 /**
@@ -94,6 +97,9 @@ export interface IReorderResult {
 export function reorderRepairTicketPriority(
   orderedTicketIds: readonly string[],
 ): IReorderResult {
+  const open = getCampaignStoreForRoster()?.getState().campaign;
+  const reason = open && hostChoiceRefusal(open);
+  if (reason) return { applied: false, reason };
   let applied = false;
 
   applyBayMutation((campaign) => {
@@ -187,11 +193,11 @@ export function setSalvageItemStatus(
 ): MaybePromise<ISalvageEnrollmentResult> {
   const campaign = getCampaignStoreForRoster()?.getState().campaign;
   if (!campaign) return { applied: false, reason: 'No campaign is loaded.' };
-  if (campaign.coopSession?.mode === 'guest')
-    return {
-      applied: false,
-      reason: 'Only the campaign host may decide salvage.',
-    };
+  const refusal = hostChoiceRefusal(
+    campaign,
+    'Only the campaign host may decide salvage.',
+  );
+  if (refusal) return { applied: false, reason: refusal };
   const matches = salvageBayEntries(campaign.salvageAllocations).filter(
     (entry) => entry.itemId === partId,
   );
