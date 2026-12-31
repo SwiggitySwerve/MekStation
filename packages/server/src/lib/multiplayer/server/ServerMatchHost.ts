@@ -1246,15 +1246,29 @@ export class ServerMatchHost {
     return messages;
   };
 
-  /** Whoever decides has given the units of an awaited seat to `standIn`. */
+  /** Open answers are to be counted again with the next settlement. */
+  private recountAnswers = false;
+
+  /**
+   * Whoever decides has given the units of an awaited seat to `standIn`. Null
+   * while a saved order is held, this one or one before it: the answers stand
+   * and are counted again once it is out, so it is no failure.
+   */
   private letPlay = async (
     slotId: string,
     standIn: string,
-  ): Promise<readonly IServerMessage[]> => {
+  ): Promise<readonly IServerMessage[] | null> => {
     // A match that names no unit owners waits by the seat alone.
     for (const { playerId, slotIds } of this.pendingPeers.getAllPending())
       if (slotIds.includes(slotId)) this.pendingPeers.clearPending(playerId);
-    return this.unitControl.handOver(slotId, standIn);
+    const messages = await this.unitControl.handOver(slotId, standIn);
+    if (
+      this.pendingJournalCommandId === undefined ||
+      !messages.some((message) => message.kind === 'Error')
+    )
+      return messages;
+    this.recountAnswers = true;
+    return null;
   };
 
   /** The seats the last pause of a hosted match named. */
@@ -1416,25 +1430,38 @@ export class ServerMatchHost {
   private async presenceChanged(): Promise<void> {
     const waited = this.isPaused;
     await this.settleUnitControl();
+    await this.countAnswers();
+    if (!waited || this.isPaused) return;
+    await this.driveOpponent();
+    await this.settleUnitControl();
+  }
+
+  /** Counts the open answers, tells what that settled and whom it waits for. */
+  private async countAnswers(): Promise<void> {
     const counted = await countVotes(buildLobbyContext(this.internals())).catch(
       (error) => {
         logger.error('[ServerMatchHost] answers not carried out', error);
+        this.recountAnswers = true;
         return null;
       },
     );
     if (counted) this.broadcast(this.lobbyNow(counted.meta));
     if (counted || this.unitControl.waitsWithoutTime())
       await this.refreshWait();
-    if (!waited || this.isPaused) return;
-    await this.driveOpponent();
-    await this.settleUnitControl();
   }
 
-  /** Commit the unit handovers due now and lift a pause they resolve. */
+  /**
+   * Commit the unit handovers due now and lift a pause they resolve. Answers
+   * that could not be settled before are counted again.
+   */
   private async settleUnitControl(): Promise<readonly IServerMessage[]> {
     await this.endQuestions();
     const messages = await this.unitControl.settle();
     if (messages.length > 0) this.maybeResume();
+    if (this.recountAnswers) {
+      this.recountAnswers = false;
+      await this.countAnswers();
+    }
     return messages;
   }
 

@@ -87,7 +87,7 @@ export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureCon
   readonly handOver: (
     slotId: string,
     standIn: string,
-  ) => Promise<readonly IServerMessage[]>;
+  ) => Promise<readonly IServerMessage[] | null>;
   /** Pause or resume after a change of who is away, and tell everybody. */
   readonly refreshWait: () => Promise<void>;
   /** Every seat whose player the battle waits for. */
