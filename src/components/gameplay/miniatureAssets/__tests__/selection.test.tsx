@@ -24,7 +24,13 @@ import {
   setMountSwitch,
   useEffectiveMiniatureChoices,
 } from '../preferences';
-/** A design whose body has no connection points yet, so it shows no guns. */
+/** Every body has connection points now. A new one starts without them, so one
+ * is taken off the list here: its designs show no guns. */
+jest.mock('../../miniatureSwaps/armedBodies.json', () =>
+  jest
+    .requireActual<string[]>('../../miniatureSwaps/armedBodies.json')
+    .filter((body) => body !== 'uziel-original'),
+);
 const [bare] = workshopEntries().flatMap(({ id }) => {
   const model = stockModel(id);
   return model?.id.endsWith('-original') && model.unarmed && !fittedBody(id)
