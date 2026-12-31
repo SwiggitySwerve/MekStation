@@ -145,17 +145,20 @@ export function SkirmishLauncher({
         />
       </div>
 
-      <DeploymentZonePreview
-        radius={mapConfig.radius}
-        preset={mapConfig.terrain}
-        mapNumber={mapConfig.mapNumber}
-        board={mapConfig.board}
-        onNewMap={onNewMap}
-        disabled={isLaunching}
-        startsOn={startsOn}
-        hiddenInformation={mapConfig.hiddenInformation}
-        mission={mission}
-      />
+      {/* No preview of an unreadable board: it would show open ground. */}
+      {!mapConfig.boardError && (
+        <DeploymentZonePreview
+          radius={mapConfig.radius}
+          preset={mapConfig.terrain}
+          mapNumber={mapConfig.mapNumber}
+          board={mapConfig.board}
+          onNewMap={onNewMap}
+          disabled={isLaunching}
+          startsOn={startsOn}
+          hiddenInformation={mapConfig.hiddenInformation}
+          mission={mission}
+        />
+      )}
 
       {showBvWarning && (
         <p

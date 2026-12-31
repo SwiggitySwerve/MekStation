@@ -70,3 +70,26 @@ export function importedBoardError(board: unknown): string | undefined {
     `The board cannot be used (${issue.path.join('.') || 'board'}: ${issue.message}).`
   );
 }
+
+/**
+ * What a player is told of a stored board that cannot be read. The reason
+ * `importedBoardError` gives is for the log.
+ */
+export const UNREADABLE_BOARD =
+  "This version of MekStation cannot read this encounter's map. Choose another terrain or load another board.";
+
+/** A launch refused because the encounter's stored board cannot be used. */
+export class UnusableBoardError extends Error {}
+
+/**
+ * Throws what was said of an unreadable stored board. Every route that starts
+ * a battle from an encounter calls this: without its board the encounter
+ * would be fought on open ground.
+ */
+export function assertUsableBoard({
+  boardError,
+}: {
+  readonly boardError?: string;
+}): void {
+  if (boardError) throw new UnusableBoardError(boardError);
+}

@@ -59,7 +59,12 @@ export {
 
 function operationStatus(
   stage: SavedSoloOperation | undefined,
-  { source, history, plan }: ReturnType<typeof readSoloEncounterSnapshot>,
+  {
+    source,
+    history,
+    plan,
+    unusableBoard,
+  }: ReturnType<typeof readSoloEncounterSnapshot>,
 ): SoloOperationStatus | null {
   if (!stage) return null;
   const launchId = stage.settings.commandId;
@@ -107,7 +112,9 @@ function operationStatus(
     return {
       kind: 'unavailable',
       launchId,
+      // A reload or a cancel does not repair an unreadable map.
       reason:
+        unusableBoard ??
         'The saved deployment could not be verified. Reload the campaign or cancel this deployment.',
     };
   }

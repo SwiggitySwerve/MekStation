@@ -1,5 +1,7 @@
 import { useState, useCallback, useRef } from 'react';
 
+import type { IMapConfiguration } from '@/types/encounter';
+
 import { runBusyErrorOperation } from '@/components/common/runUiOperation';
 import { Card, Button, Select, Notice } from '@/components/ui';
 import {
@@ -30,12 +32,15 @@ export interface ScenarioGeneratorProps {
   playerBV: number;
   playerUnitCount: number;
   onGenerate: (scenario: IGeneratedScenario) => void;
+  /** The map on the encounter now, which the scenario's map replaces. */
+  storedMap?: IMapConfiguration;
 }
 
 export function ScenarioGenerator({
   playerBV,
   playerUnitCount,
   onGenerate,
+  storedMap,
 }: ScenarioGeneratorProps): React.ReactElement {
   const [config, setConfig] = useState<GeneratorConfig>({
     faction: 'PIR',
@@ -194,6 +199,7 @@ export function ScenarioGenerator({
           scenario={preview}
           onAccept={handleAccept}
           onRegenerate={handleGenerate}
+          storedMap={storedMap}
         />
       )}
     </div>

@@ -45,6 +45,7 @@ import {
 } from '@/services/campaignPersistence/SoloCampaignStore';
 import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
 import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
+import { UnusableBoardError } from '@/utils/gameplay/importedBoard';
 import { logger } from '@/utils/logger';
 
 import { initializeApiDatabase, rejectUnexpectedMethod } from './routeHelpers';
@@ -131,6 +132,7 @@ function reportFailure(res: NextApiResponse, error: unknown) {
       .json({ code: 'ENROLLMENT_REFUSED', error: error.message });
   if (
     error instanceof SoloDeploymentCapacityError ||
+    error instanceof UnusableBoardError ||
     error instanceof UnsupportedBattleUnitError
   )
     return res
