@@ -126,9 +126,11 @@ import {
 } from './campaignVisit';
 import {
   copyAtSave,
+  forgetHostTrade,
   type ICopyAtSave,
   noteEditsRefused,
   noteEditsSaved,
+  reopenedHostTrade,
   restoreUnsavedCopy,
   startedWithForeignRoster,
 } from './campaignWindowCopies';
@@ -637,6 +639,7 @@ function writeLiveCampaign(
   pendingSource?: CampaignPendingOutcomeSource,
 ): void {
   const campaign = preserveGuestCoopSession(record, readLiveCampaign());
+  forgetHostTrade(campaign.id);
   installedCopy += 1;
   if (pendingSource === 'server' || pendingSource === 'server-only') {
     installServerCampaign(campaign, pendingSource);
@@ -1147,7 +1150,7 @@ async function readDecidedRow(
   campaign: ICampaign,
   baseVersion: number,
   instanceId: string | null,
-  trade: ITradeConfirmation,
+  trade: ITradeConfirmation | undefined,
 ): Promise<SerializedCampaign | null> {
   const source = {
     campaignId: campaign.id,
@@ -1167,6 +1170,9 @@ async function readDecidedRow(
   };
   const record = await read();
   if (record?.version !== baseVersion) return record;
+  // A reopened browser copy has no complete list of the previous page's
+  // writes. Spending just this page's IDs cannot rule out an earlier save.
+  if (!trade) return null;
   const outcome = await askCampaignWrites(
     source,
     trade,
@@ -1801,11 +1807,12 @@ async function runSave(
       };
     if (!confirming) {
       let effect: CoopSaveEffect | undefined;
+      const reopened = reopenedHostTrade(campaignId);
       if (
         open &&
         isCoopCampaign(campaign) &&
         options?.undoDay &&
-        carried.length > 0
+        (reopened || carried.length > 0)
       ) {
         // The last saved copy lacks the trade this day was computed on, whose
         // save can still land. Take back only the day, before a queued save can
@@ -1821,14 +1828,15 @@ async function runSave(
           : carried.filter(({ unanswered }) => unanswered);
         // Every later save sent the oldest one too, so it knows all their ids.
         const [oldest] = trades;
-        const row = oldest
-          ? await readDecidedRow(
-              campaign,
-              baseVersion,
-              get().metadata.instanceId,
-              oldest,
-            )
-          : undefined;
+        const row =
+          reopened || oldest
+            ? await readDecidedRow(
+                campaign,
+                baseVersion,
+                get().metadata.instanceId,
+                reopened ? undefined : oldest,
+              )
+            : undefined;
         open = isOpen();
         if (
           row === null ||

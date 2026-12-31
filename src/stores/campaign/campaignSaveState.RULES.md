@@ -397,7 +397,11 @@ A check can end without the source's word. The trade then stays on the page
 as an unsaved change and blocks nothing. Its IDs, and those of each later
 save that sends it, are kept until the version moves or the campaign is
 left. A host edit that fails meanwhile takes back only itself. A page that
-closes loses the IDs; the version still prevents a second charge.
+closes loses the IDs. When a later edit keeps the trade in browser storage,
+mark that copy unsaved for the same host, room, root force and record version.
+After reopening, a failed save cannot undo it on the strength of an unchanged
+record. Wait for a confirmed save or a newer record from that source. The
+version prevents a second charge. The marker grants no authority to write.
 
 A trade kept because of a later edit is held the same way, although its own
 save was refused: the save of that edit sends the trade too, and can land after

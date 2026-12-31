@@ -19,6 +19,7 @@ import type {
   StorageValue,
 } from 'zustand/middleware';
 
+import type { ICampaignCacheKey } from '@/lib/campaign/persistence/campaignCacheKey';
 import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
 
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
@@ -42,6 +43,7 @@ import {
   keepLaterTradeEdit,
   leftCopy,
   readableCopy,
+  retainedTradeCopy,
   rosterOwner,
   storedCopy,
 } from './storedCampaignCopy';
@@ -109,7 +111,26 @@ function isOwn(writer: IWriter): boolean {
 let held: {
   readonly value: StorageValue<IPersistedCampaign>;
   readonly window: string;
+  readonly reopenedTrade?: boolean;
 } | null = null;
+
+/** Only a new document or a restored copy lacks the original write IDs. */
+export function reopenedHostTrade(campaignId: string): boolean {
+  return (
+    held?.reopenedTrade === true && held.value.state.campaign?.id === campaignId
+  );
+}
+
+/** An installed replacement no longer carries the old host's unsaved edit. */
+export function forgetHostTrade(campaignId: string): void {
+  if (
+    held?.value.state.campaign?.id !== campaignId ||
+    !held.value.state.keptHostTrade
+  )
+    return;
+  const { keptHostTrade: _, ...state } = held.value.state;
+  held = { window: held.window, value: { ...held.value, state } };
+}
 
 /**
  * A refusal either rolls back or leaves a genuine later edit on this page. A
@@ -128,8 +149,14 @@ export function finishTradeCopy(
     rollback?.();
     return;
   }
-  held = null;
-  if (rollback) return rollback();
+  if (rollback) {
+    held = null;
+    return rollback();
+  }
+  held = {
+    window: held.window,
+    value: { ...held.value, state: retainedTradeCopy(held.value.state) },
+  };
   keepLaterTradeEdit(campaignId, heldRoster, rosterWindowStorage);
 }
 
@@ -282,6 +309,7 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
         activity.read(visible?.state);
         held = visible && {
           value: visible,
+          reopenedTrade: visible.state.keptHostTrade === true,
           window: read<IWriter>(WRITER_KEY)?.window ?? thisWindow,
         };
         return visible;
@@ -296,7 +324,12 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
           foreign ? sharedLog : undefined,
         );
         const copy = { ...value, state: storedCopy(state, held?.value.state) };
-        held = { value: copy, window: thisWindow };
+        held = {
+          value: copy,
+          window: thisWindow,
+          reopenedTrade:
+            held?.reopenedTrade && copy.state.keptHostTrade === true,
+        };
         void storage.setItem(name, copy);
         activity.written(value.state, state);
         noteCampaignWrite(copy.state);
@@ -530,7 +563,7 @@ export function copyAtSave(baseVersion: number, editSeq: number): ICopyAtSave {
 export function noteEditsSaved(
   campaignId: string,
   sent: ICopyAtSave,
-  key: object,
+  key: ICampaignCacheKey,
   later: IPendingWrite | null,
 ): void {
   const copy = read<IUnsavedCopy>(unsavedKey(campaignId));

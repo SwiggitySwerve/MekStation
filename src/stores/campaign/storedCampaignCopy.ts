@@ -3,6 +3,10 @@ import type { StateStorage, StorageValue } from 'zustand/middleware';
 
 import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
 
+import {
+  evaluateCampaignCache,
+  type ICampaignCacheKey,
+} from '@/lib/campaign/persistence/campaignCacheKey';
 import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
 import {
   clientSafeStorage,
@@ -20,16 +24,19 @@ import { rosterCopyLag, type RosterCopyLag } from './storedRosterCopy';
 export interface IPersistedCampaign extends IPersistedActivity {
   readonly campaign?: {
     readonly id: string;
-    readonly coopSession?: { readonly mode: string };
+    readonly rootForceId: string;
+    readonly coopSession?: { readonly mode: string; readonly matchId?: string };
   } | null;
   /** The server's record this copy started from; none when it has none. */
-  readonly cachedCampaignKey?: object | null;
+  readonly cachedCampaignKey?: ICampaignCacheKey | null;
   readonly pendingWrite?: Pick<
     IPendingWrite,
     'campaignId' | 'baseVersion' | 'editSeq'
   > | null;
   /** The base of an unconfirmed trade. It cannot serve as a cache hit. */
-  readonly pendingTradeBase?: object | null;
+  readonly pendingTradeBase?: ICampaignCacheKey | null;
+  /** An unsaved host edit carries a trade whose old writes can still land. */
+  readonly keptHostTrade?: true;
   /** See storedRosterCopy; absent when the stored roster is up to date. */
   readonly rosterLag?: RosterCopyLag;
 }
@@ -45,9 +52,12 @@ export function isUnsaved({
   cachedCampaignKey,
   pendingWrite,
   pendingTradeBase,
+  keptHostTrade,
 }: IPersistedCampaign): boolean | null {
   if (pendingTradeBase !== undefined) return null;
   if (!campaign) return false;
+  if (keptHostTrade === true && campaign.coopSession?.mode === 'host')
+    return true;
   // A guest's copy is only a view of what the host has.
   const onlyHere = !cachedCampaignKey && campaign.coopSession?.mode !== 'guest';
   return onlyHere || pendingWrite?.campaignId === campaign.id;
@@ -107,13 +117,42 @@ export function storedCopy<S extends IPersistedCampaign>(
   const cached = rosterLag ? { ...state, rosterLag } : state;
   if (staging && staging.campaignId === state.campaign?.id)
     tradeEditSeq = state.pendingWrite?.editSeq;
-  return provisionalTrade(state, previous)
-    ? {
-        ...cached,
-        cachedCampaignKey: undefined,
-        pendingTradeBase: state.cachedCampaignKey ?? null,
-      }
-    : cached;
+  if (provisionalTrade(state, previous))
+    return {
+      ...cached,
+      cachedCampaignKey: undefined,
+      pendingTradeBase: state.cachedCampaignKey ?? null,
+    };
+  const host = state.campaign;
+  const base = previous?.pendingTradeBase ?? previous?.cachedCampaignKey;
+  // An edit after the confirmation ended makes the provisional copy visible.
+  // Keep the warning only while the same host still has that exact base.
+  if (
+    host?.coopSession?.mode === 'host' &&
+    previous?.campaign?.id === host.id &&
+    previous.campaign.rootForceId === host.rootForceId &&
+    previous.campaign.coopSession?.mode === 'host' &&
+    previous.campaign.coopSession.matchId === host.coopSession.matchId &&
+    (previous.keptHostTrade === true ||
+      previous.pendingTradeBase !== undefined) &&
+    state.cachedCampaignKey &&
+    base &&
+    evaluateCampaignCache(base, state.cachedCampaignKey).kind === 'usable'
+  )
+    return { ...cached, keptHostTrade: true };
+  return cached;
+}
+
+/** Publish what was kept without granting it a new server version. */
+export function retainedTradeCopy(
+  state: IPersistedCampaign,
+): IPersistedCampaign {
+  const { pendingTradeBase, ...copy } = state;
+  return {
+    ...copy,
+    cachedCampaignKey: pendingTradeBase,
+    ...(copy.campaign?.coopSession?.mode === 'host' && { keptHostTrade: true }),
+  };
 }
 
 /**
@@ -122,14 +161,13 @@ export function storedCopy<S extends IPersistedCampaign>(
  * stays provisional, so that the server's record decides it.
  */
 export function leftCopy(state: IPersistedCampaign): IPersistedCampaign {
-  const { pendingTradeBase, ...copy } = state;
   if (
-    pendingTradeBase === undefined ||
+    state.pendingTradeBase === undefined ||
     !state.pendingWrite ||
     state.pendingWrite.editSeq === tradeEditSeq
   )
     return state;
-  return { ...copy, cachedCampaignKey: pendingTradeBase };
+  return retainedTradeCopy(state);
 }
 
 /** Only the server can answer for a provisional trade. Retain the shared log. */

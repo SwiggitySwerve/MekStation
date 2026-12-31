@@ -41,7 +41,10 @@ import {
   saveCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { reply } from '@/stores/campaign/__tests__/campaignWindows.test-helpers';
+import {
+  openWindow,
+  reply,
+} from '@/stores/campaign/__tests__/campaignWindows.test-helpers';
 import { addAcquisitionRequest } from '@/stores/campaign/campaignCommandActions';
 import {
   installCampaignPersistenceWiring,
@@ -182,12 +185,16 @@ const trades = {
   purchase: () => buyUnit('umo-1'),
 };
 
-const onPage = () => ({
-  balance: live().finances.balance.amount,
-  ledger: live().finances.transactions.map(({ id }) => id),
-  orders: (live().shoppingList?.items ?? []).map(({ id }) => id),
-  units: roster().units.map(({ unitId }) => unitId),
-});
+const onPage = (window?: ReturnType<typeof openWindow>) => {
+  const campaign = window ? window.campaign.getState().campaign! : live();
+  const list = window ? window.roster.getState() : roster();
+  return {
+    balance: campaign.finances.balance.amount,
+    ledger: campaign.finances.transactions.map(({ id }) => id),
+    orders: (campaign.shoppingList?.items ?? []).map(({ id }) => id),
+    units: list.units.map(({ unitId }) => unitId),
+  };
+};
 
 const onServer = () => {
   const { finances, shoppingList, rosterProjection } = row().body;
@@ -1176,6 +1183,134 @@ describe('a failed host edit after a trade the server has not decided', () => {
     expect(new Set(await arrive())).toEqual(new Set([422]));
     expect(onServer().ledger).toEqual([]);
     await expectSettled(onServer());
+  });
+
+  async function reopenWithOrder() {
+    const link = await undecidedOrder(false);
+    const id = live().id;
+    // A later edit leaves the order and its payment in the browser copy.
+    expect(await rename('Edit')).toMatchObject({ committed: false });
+    expect(onPage()).toEqual(link.page);
+    uninstallCampaignPersistenceWiring();
+    const next = openWindow();
+    await next.open(id);
+    expect(onPage(next)).toEqual(link.page);
+    expect(next.persistence.getState().dirty).toBe(true);
+    return { ...link, id, next };
+  }
+
+  it.each(['sent later', 'never sent'])(
+    'keeps a reopened order while its original save is %s and Save Now loses its reply',
+    async (arrival) => {
+      const { line, saves, page, next, spent } = await reopenWithOrder();
+      try {
+        const questions = spent.length;
+        line.put = lost;
+        expect((await next.save()).status).toBe('error');
+        const waiting = onPage(next);
+        const dirty = next.persistence.getState().dirty;
+        if (arrival === 'sent later')
+          expect((await saves[0]!.send()).status).toBe(200);
+        expect(spent).toHaveLength(questions);
+        expect(waiting).toEqual(page);
+        expect(dirty).toBe(true);
+        line.put = (send) => send();
+        const result = await next.save();
+        if (result.status === 'conflict')
+          await next.persistence.getState().resolveConflictTakeServer();
+        expect(onServer()).toEqual(page);
+        expect(onPage(next)).toEqual(waiting);
+        expect(next.persistence.getState().dirty).toBe(false);
+      } finally {
+        next.close();
+      }
+    },
+  );
+
+  it('settles a reopened order from the newer row after a lost answer', async () => {
+    const { line, saves, page, next } = await reopenWithOrder();
+    try {
+      line.put = async () => {
+        expect((await saves[0]!.send()).status).toBe(200);
+        return busy();
+      };
+      expect((await next.save()).status).toBe('error');
+      expect(onPage(next)).toEqual(page);
+      expect(onServer()).toEqual(page);
+      expect(next.persistence.getState()).toMatchObject({
+        dirty: false,
+        baseVersion: row().version,
+      });
+      // A failed ordinary edit after settlement still rolls back.
+      line.put = busy;
+      await next.campaign.getState().updateCampaign({ name: 'Later' });
+      expect(next.campaign.getState().campaign?.name).toBe(row().body.name);
+      expect(next.persistence.getState().dirty).toBe(false);
+    } finally {
+      next.close();
+    }
+  });
+
+  it.each(['instance', 'root force'])(
+    'does not settle a reopened order from another %s at a higher version',
+    async (other) => {
+      const { line, next, page } = await reopenWithOrder();
+      try {
+        line.put = busy;
+        const current = row();
+        const fetch = jest.mocked(global.fetch);
+        const answer = fetch.getMockImplementation()!;
+        let reads = 0;
+        fetch.mockImplementation(async (url, init) => {
+          if (init?.method === 'PUT') return answer(url, init);
+          reads++;
+          return reply(200, {
+            ...current,
+            version: current.version + 1,
+            ...(other === 'instance'
+              ? { instanceId: 'other' }
+              : { body: { ...current.body, rootForceId: 'other' } }),
+          });
+        });
+        expect((await next.save()).status).toBe('error');
+        expect(reads).toBeGreaterThan(0);
+        expect(onPage(next)).toEqual(page);
+        expect(next.persistence.getState()).toMatchObject({
+          dirty: true,
+          baseVersion: current.version,
+        });
+      } finally {
+        next.close();
+      }
+    },
+  );
+
+  it('keeps a reopened order through two page closes without a server answer', async () => {
+    const { line, id, page, next } = await reopenWithOrder();
+    line.put = busy;
+    try {
+      const fetch = jest.mocked(global.fetch);
+      const answer = fetch.getMockImplementation()!;
+      fetch.mockImplementation(async (url, init) =>
+        init?.method === 'PUT' ? answer(url, init) : lost(),
+      );
+      expect((await next.save()).status).toBe('error');
+      fetch.mockImplementation(answer);
+    } finally {
+      next.close();
+    }
+    const again = openWindow();
+    try {
+      await again.open(id);
+      expect((await again.save()).status).toBe('error');
+      expect(onPage(again)).toEqual(page);
+      expect(again.persistence.getState().dirty).toBe(true);
+      line.put = (send) => send();
+      expect((await again.save()).status).toBe('saved');
+      expect(onServer()).toEqual(page);
+    } finally {
+      again.close();
+    }
   });
 
   it('still shows an undecided trade as unsaved after its campaign is read again', async () => {
