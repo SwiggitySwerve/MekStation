@@ -24,6 +24,7 @@ import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthor
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { LIFECYCLE_UNSUPPORTED_CODE } from '@/lib/campaign/persistence/lifecycleReaderGate';
+import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { makeRosterPilot } from '@/lib/campaign/processors/__tests__/rosterPilot.test-helpers';
 import { CAMPAIGN_DAMAGED_HEADER } from '@/types/campaign/CampaignRepair';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
@@ -729,6 +730,61 @@ describe('a reloaded document that owes the server edits', () => {
       );
       expect(store.getState().campaign?.finances).toEqual(remote.finances);
     });
+
+    it.each([false, true])(
+      'takes only the saved pilots after a payment conflict (server roster: %s)',
+      async (hasRoster) => {
+        editInOldDocument();
+        undoLastPayment();
+        const roster = useCampaignRosterStore.getState();
+        roster.initRoster(local.id);
+        roster.addPilot(makeRosterPilot('local-only'));
+        reloadDocument();
+        store.getState().setPendingWrite(null);
+        if (hasRoster) {
+          const base = row(remote, BASE);
+          server.record = {
+            ...base,
+            body: {
+              ...base.body,
+              rosterProjection: {
+                campaignId: local.id,
+                pilots: [serializeRosterEntry(makeRosterPilot('saved'))],
+                units: [],
+                missions: [],
+                activeMissionId: null,
+                missionCount: 0,
+              },
+            },
+          };
+        }
+
+        await expect(persistence().loadCampaign(local.id)).resolves.toBe(false);
+        expect(persistence().saveConflict?.conflictingFields).toEqual([
+          'finances.transactions',
+        ]);
+        expect(
+          getLocalConflictBackup()?.rosterProjection?.pilots,
+        ).toMatchObject([{ pilotId: 'local-only' }]);
+        await expect(persistence().resolveConflictTakeServer()).resolves.toBe(
+          true,
+        );
+        const chosen = useCampaignRosterStore.getState();
+        expect(chosen.campaignId).toBe(local.id);
+        store.getState().updateCampaign({ name: 'After choosing the server' });
+        persistence().markDirty();
+        await expect(persistence().saveCampaign()).resolves.toMatchObject({
+          status: 'saved',
+        });
+        expect(puts()).toHaveLength(1);
+        const sent = putBody(0).envelope.body;
+        const expected = hasRoster ? ['saved'] : [];
+        expect({
+          chosen: chosen.pilots.map(({ pilotId }) => pilotId),
+          sent: sent.rosterProjection?.pilots.map(({ pilotId }) => pilotId),
+        }).toEqual({ chosen: expected, sent: expected });
+      },
+    );
 
     it.each(['same version', 'own write landed'])(
       'holds a copy missing a saved payment until the player chooses (%s)',

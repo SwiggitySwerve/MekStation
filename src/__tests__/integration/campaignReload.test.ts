@@ -7,6 +7,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 
 import { applyPreset } from '@/lib/campaign/presetService';
 import trainCommandSkill from '@/pages/api/pilots/[id]/train-command-skill';
+import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
 import {
@@ -126,7 +127,10 @@ async function reload() {
   return next;
 }
 
-async function reloadHost(interruptEdit: boolean) {
+async function reloadHost(
+  interruptEdit: boolean,
+  rosterKey: 'present' | 'missing' = 'present',
+) {
   await live().updateCampaign({
     coopSession: createHostCoopSession('match-1', 'ROOM01'),
   });
@@ -138,6 +142,12 @@ async function reloadHost(interruptEdit: boolean) {
   }
   expect(rows.get(id)?.body.name).toBe('Saved');
   const version = rows.get(id)!.version;
+  if (rosterKey === 'missing') {
+    expect(rows.get(id)?.body.rosterProjection?.pilots[0]?.pilotId).toBe(
+      pilotId,
+    );
+    localStorage.removeItem(CAMPAIGN_ROSTER_STORE_NAME);
+  }
   const next = await reload();
   expect(next.campaign.getState().campaign?.coopSession?.mode).toBe('host');
   await jest.advanceTimersByTimeAsync(10000);
@@ -159,6 +169,31 @@ it('keeps an interrupted co-op host edit unsaved until the host saves it', async
   expect(rows.get(id)?.body.name).toBe('New name');
   expect(next.persistence.getState().dirty).toBe(false);
 });
+
+it.each([true, false])(
+  'restores a missing host roster without replacing the campaign (interrupted rename: %s)',
+  async (interrupted) => {
+    const next = await reloadHost(interrupted, 'missing');
+    expect(next.campaign.getState().campaign?.name).toBe(
+      interrupted ? 'New name' : 'Saved',
+    );
+    expect(next.roster.getState().pilots.map((p) => p.pilotId)).toEqual([
+      pilotId,
+    ]);
+    expect(next.persistence.getState()).toMatchObject({
+      dirty: interrupted,
+      saveState: interrupted ? 'idle' : 'saved',
+      lastPersistedCampaign: { name: 'Saved' },
+    });
+    if (interrupted) {
+      expect((await next.save()).status).toBe('saved');
+      expect(rows.get(id)?.body.name).toBe('New name');
+      expect(
+        rows.get(id)?.body.rosterProjection?.pilots.map((p) => p.pilotId),
+      ).toEqual([pilotId]);
+    }
+  },
+);
 
 it('rolls a refused host save back to the saved row after reload', async () => {
   const next = await reloadHost(true);

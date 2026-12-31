@@ -193,6 +193,8 @@ version, journal revision, or replay fence.
   same projection. The [pilot serializer](../../../packages/play/src/lib/campaign/persistence/rosterEntry.ts)
   preserves numeric salaries from browser storage, including zero. The roster
   restores each amount as money. Missing and null salaries use the role default.
+  **Use Server Version** replaces the whole roster. When the server has no
+  roster, start empty so a later save cannot send discarded local pilots.
 - **Unresolved pending-write conflict:** `isPendingWriteConflict` owns the
   predicate. Edits keep conflict and dirty, advancing only the local counter.
   The store arms no autosave timer, queued/manual saves return the held conflict
@@ -291,8 +293,9 @@ Outcomes are not carried over onto a moved row.
 ## Interrupted host edits and pilot training
 
 A co-op host has no solo pending marker. After a reload with the same
-campaign and cache key, compare the stored campaign and roster with the
-server row. Keep a real change unsaved for the host to confirm with
+campaign and cache key, restore a missing browser roster from that row
+without replacing the host's campaign. Compare the campaign and roster
+with the server row. Keep a real change unsaved for the host to confirm with
 **Save Now**. Do not start a timer. A refusal must restore the server row.
 An unchanged host can advance the day without an extra save. Ignore the
 window's own timestamp. Before the host first saves a roster, compare

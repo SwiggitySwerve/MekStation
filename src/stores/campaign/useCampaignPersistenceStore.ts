@@ -676,8 +676,8 @@ function ensureRosterOwner(
     restoreRosterProjection(campaignId, projection);
 }
 
-/** Co-op creation can save the campaign before the first roster exists. */
-function savedHostRoster(
+/** A server copy saved before the first roster has no pilots or units. */
+function savedRosterOrEmpty(
   campaignId: string,
   projection: SerializedCampaignRosterState | undefined,
 ): SerializedCampaignRosterState {
@@ -1061,7 +1061,7 @@ function rollbackCoopCampaign(
     if (migrated || !dayOwnsRoster)
       restoreRosterProjection(
         rollbackCampaign.id,
-        savedHostRoster(
+        savedRosterOrEmpty(
           rollbackCampaign.id,
           migrated ? migrated.body.rosterProjection : lastPersistedRoster,
         ),
@@ -1754,13 +1754,16 @@ async function runLoad(
       });
       return false;
     }
+    const reloadedHost =
+      reloadedHere && liveCampaign.coopSession?.mode === 'host';
     // A guest's copy never stands though its key matches: the host changes it.
     const cacheStands =
       verdict.kind === 'usable' &&
       liveCampaign?.id === migrated.campaignId &&
-      // The roster lives under a separate browser key. A cached campaign
-      // alone cannot stand in for a record that also supplies a roster.
+      // The host can have unsaved edits but no solo marker. If only the
+      // separate roster is missing, restore it below from this same row.
       (!migrated.body.rosterProjection ||
+        reloadedHost ||
         useCampaignRosterStore.getState().campaignId === id) &&
       liveCampaign.coopSession?.mode !== 'guest';
     let loadedCampaign = cacheStands ? liveCampaign : serverCampaign;
@@ -1804,15 +1807,17 @@ async function runLoad(
     // Keep those edits for an explicit save and roll back only to the row.
     const hostHasEdits =
       cacheStands &&
-      reloadedHere &&
-      liveCampaign.coopSession?.mode === 'host' &&
+      reloadedHost &&
       !matchesFlushedCopy(
         // Each window stamps its own time. Only game changes need saving.
         { ...liveCampaign, updatedAt: migrated.body.updatedAt },
         readLiveRosterSnapshot(id),
         {
           ...migrated.body,
-          rosterProjection: savedHostRoster(id, migrated.body.rosterProjection),
+          rosterProjection: savedRosterOrEmpty(
+            id,
+            migrated.body.rosterProjection,
+          ),
         },
       );
     // A commit refresh that read the row this client already holds (a
@@ -2359,7 +2364,7 @@ function resolveConflictTakeServerAction(
     writeLiveCampaign(taken, 'server-only');
     restoreRosterProjection(
       migrated.campaignId,
-      migrated.body.rosterProjection,
+      savedRosterOrEmpty(migrated.campaignId, migrated.body.rosterProjection),
     );
     writeCachedCampaignKey(migrated);
     dispatchSaveEvent(set, {
