@@ -70,14 +70,12 @@ interface CampaignMirrorActions {
    * join and on a large-gap resync — the snapshot REPLACES whatever
    * state the mirror held.
    *
-   * Afterwards `applyEvent` takes only events after the adopted cursor:
-   * `resumeSequence` when the caller gives it (a join passes 0, a large-gap
-   * resync the live stream's next sequence minus one), else the
-   * snapshot's own revision or sequence (-1 on the framing baseline).
+   * Afterwards `applyEvent` takes only events after the adopted revision
+   * (`foldCampaignSnapshot`).
    */
   applySnapshot: (
     snapshot: ICampaignEvent,
-    resumeSequence?: number,
+    verifiedOpening?: boolean,
   ) => ICampaignAuthoritativeFold | null;
   /**
    * Apply ONE host-broadcast event on top of the mirror (a snapshot
@@ -105,7 +103,7 @@ export const useCampaignMirrorStore = create<CampaignMirrorStore>()((set) => ({
     set({ ...INITIAL_STATE, peers, localPeerId });
   },
 
-  applySnapshot: (snapshot, resumeSequence) => {
+  applySnapshot: (snapshot, verifiedOpening = false) => {
     let accepted: ICampaignAuthoritativeFold | null = null;
     set((state) => {
       if (state.campaign && state.campaign.campaignId !== snapshot.campaignId)
@@ -113,10 +111,12 @@ export const useCampaignMirrorStore = create<CampaignMirrorStore>()((set) => ({
       // The adoption rules live in `campaignAuthoritativeFold` so the
       // GM/host surface folds its own stream through the SAME reducer
       // (design D9), not a second copy that can drift from this one.
+      // A fresh authenticated join may repair the same revision. Older
+      // snapshots still fail the shared fold's ordering check.
       const next = foldCampaignSnapshot(
         { state: state.campaign, lastSequence: state.lastSequence },
         snapshot,
-        resumeSequence,
+        verifiedOpening,
       );
       if (!next) {
         return {};

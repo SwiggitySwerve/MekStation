@@ -6,6 +6,10 @@
 import { act, renderHook } from '@testing-library/react';
 
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import {
+  deferGuestRecord,
+  useGuestRecordDue,
+} from '@/stores/campaign/guestRecordDue';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { createCampaign } from '@/types/campaign/Campaign';
@@ -14,11 +18,12 @@ import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { useCampaignPageShell } from '../campaignPageShell';
 
 const CAMPAIGN_ID = 'campaign-guest-record';
+let mockRouteId = CAMPAIGN_ID;
 
 jest.mock('next/router', () => ({
   useRouter: () => ({
-    query: { id: 'campaign-guest-record' },
-    asPath: '/gameplay/campaigns/campaign-guest-record/repair-bay',
+    query: { id: mockRouteId },
+    asPath: '/gameplay/campaigns/' + mockRouteId + '/repair-bay',
   }),
 }));
 
@@ -47,7 +52,90 @@ async function hostStateChanges(): Promise<void> {
 }
 
 describe('campaign page shell, co-op guest record', () => {
-  afterEach(() => useCampaignMirrorStore.getState().reset());
+  afterEach(() => {
+    mockRouteId = CAMPAIGN_ID;
+    useGuestRecordDue.setState(null, true);
+    useCampaignMirrorStore.getState().reset();
+  });
+
+  it('waits for the saved record when a hidden guest mirror changed, including another change during that read', async () => {
+    const first = Promise.withResolvers<boolean>();
+    const second = Promise.withResolvers<boolean>();
+    const read = jest
+      .fn()
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    useCampaignPersistenceStore.setState({ loadCampaign: read });
+    useCampaignStore().setState({
+      campaign: {
+        ...createCampaign('Guest', 'mercenary'),
+        id: CAMPAIGN_ID,
+        coopSession: {
+          mode: 'guest',
+          roomCode: 'ABC234',
+          hostMatchId: 'match-record',
+        },
+      },
+    });
+    deferGuestRecord(CAMPAIGN_ID, 'match-record');
+    const { result } = renderHook(() => useCampaignPageShell('Repair Bay'));
+    expect(result.current.campaign).toBeNull();
+    expect(result.current.isLoadingCampaign).toBe(true);
+    await act(async () => {
+      deferGuestRecord(CAMPAIGN_ID, 'match-record');
+      first.resolve(true);
+    });
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(result.current.campaign).toBeNull();
+    await act(async () => second.resolve(true));
+    expect(result.current.campaign?.id).toBe(CAMPAIGN_ID);
+    expect(useGuestRecordDue.getState()).toBeNull();
+  });
+
+  it('refreshes when the same mounted page returns from an already loaded solo campaign', async () => {
+    const read = jest.fn().mockResolvedValue(true);
+    useCampaignPersistenceStore.setState({ loadCampaign: read });
+    const guest = {
+      ...createCampaign('Guest', 'mercenary'),
+      id: CAMPAIGN_ID,
+      coopSession: {
+        mode: 'guest' as const,
+        roomCode: 'ABC234',
+        hostMatchId: 'match-record',
+      },
+    };
+    useCampaignStore().setState({ campaign: guest });
+    const { result } = renderHook(() => useCampaignPageShell('Repair Bay'));
+    await act(async () => undefined);
+    expect(read).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      mockRouteId = 'solo';
+      useCampaignStore().setState({
+        campaign: { ...createCampaign('Solo', 'mercenary'), id: 'solo' },
+      });
+      deferGuestRecord(CAMPAIGN_ID, 'match-record');
+    });
+    expect(result.current.campaign?.id).toBe('solo');
+    await act(async () => {
+      mockRouteId = CAMPAIGN_ID;
+      useCampaignStore().setState({ campaign: guest });
+    });
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(result.current.campaign?.id).toBe(CAMPAIGN_ID);
+    expect(useGuestRecordDue.getState()).toBeNull();
+  });
+
+  it('does not refresh the foreground guest because another campaign mirror changed', async () => {
+    const read = openPage('guest');
+    await act(async () => undefined);
+    const before = read.mock.calls.length;
+    await act(async () => {
+      useCampaignMirrorStore.setState({
+        campaign: createEmptyCampaignState('elsewhere'),
+      });
+    });
+    expect(read).toHaveBeenCalledTimes(before);
+  });
 
   it("re-reads the saved record on each change of the host's state", async () => {
     const loadCampaign = openPage('guest');

@@ -26,12 +26,17 @@ import {
 } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
+import {
+  useGuestRecordDue,
+  installedGuestRecord,
+} from '@/stores/campaign/guestRecordDue';
 import { deliverDueUnits } from '@/stores/campaign/unitDeliveryActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import {
   useCampaignStore,
   useCampaignStore as getCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { getCoopMatchId } from '@/types/campaign/CoopSession';
 
 import {
   type CampaignLoadFailure,
@@ -183,6 +188,7 @@ export function useCampaignRouteLoader({
   rehydratedCampaignId = null,
 }: CampaignRouteLoaderInput): CampaignRouteLoaderState {
   const routeCampaignId = campaignRouteIdFromRouter(router);
+  const guestDue = useGuestRecordDue();
   const loadCampaign = useCampaignPersistenceStore(
     (state) => state.loadCampaign,
   );
@@ -207,11 +213,23 @@ export function useCampaignRouteLoader({
   const load = useCallback(
     (id: string) => {
       // A bought unit whose arrival was not saved joins once the campaign is read.
+      const requested = useGuestRecordDue.getState();
       void Promise.resolve(loadCampaign(id)).then((loaded) => {
         if (!loaded || useCampaignDamageStore.getState().damaged[id]) return;
         const store = getCampaignStore();
-        if (store.getState().campaign?.id === id)
-          return deliverDueUnits(store.getState);
+        const current = store.getState().campaign;
+        if (current?.id === id && current.coopSession?.mode === 'guest') {
+          installedGuestRecord(requested, current);
+          // A new wake came while the old read was still in flight.
+          if (
+            useGuestRecordDue.getState()?.campaignId === id &&
+            requested !== useGuestRecordDue.getState()
+          ) {
+            setRequestedCampaignId(null);
+            return;
+          }
+        }
+        if (current?.id === id) return deliverDueUnits(store.getState);
       });
     },
     [loadCampaign],
@@ -234,6 +252,10 @@ export function useCampaignRouteLoader({
       baseVersion === 0 &&
       rehydratedCampaignId === campaign.id;
     if (routeMatches && !guestNeedsServerRefresh && !cacheNeedsValidation) {
+      // Navigating to a campaign that needs no load still ends the last
+      // request. Returning to a guest on this mounted page must read again.
+      if (requestedCampaignId && requestedCampaignId !== routeCampaignId)
+        setRequestedCampaignId(null);
       return;
     }
     // A reader-gate refusal (S1b) is final for this build: only a reload into
@@ -270,8 +292,13 @@ export function useCampaignRouteLoader({
     requestedCampaignId === routeCampaignId &&
     saveState === 'error' &&
     finalRefusal;
+  const waitingForGuest =
+    campaign?.coopSession?.mode === 'guest' &&
+    guestDue?.campaignId === campaign.id &&
+    guestDue.matchId === getCoopMatchId(campaign.coopSession);
   const routeMatches =
-    !routeCampaignId || (campaign?.id === routeCampaignId && !rejected);
+    !routeCampaignId ||
+    (campaign?.id === routeCampaignId && !rejected && !waitingForGuest);
   const needsRouteLoad = Boolean(isClient && routeCampaignId && !routeMatches);
   const loadFailure = useCampaignLoadFailure(
     routeCampaignId,
@@ -290,7 +317,8 @@ export function useCampaignRouteLoader({
       awaitsHostSession ||
       (needsRouteLoad &&
         !loadFailure &&
-        (requestedCampaignId !== routeCampaignId ||
+        (waitingForGuest ||
+          requestedCampaignId !== routeCampaignId ||
           saveState === 'saving' ||
           saveState === 'error')),
     loadFailure: needsRouteLoad ? loadFailure : null,

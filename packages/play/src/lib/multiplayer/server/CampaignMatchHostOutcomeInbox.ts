@@ -34,6 +34,7 @@ type OutcomeInboxHost = ICampaignBatchCommitHost & {
 export async function commitCampaignOutcomeConsequences(
   host: OutcomeInboxHost,
   consequences: ICoopBattleConsequences,
+  refused?: () => boolean,
 ): Promise<CampaignOutcomeConsequenceResult> {
   const appendCombatOutcomeBatch = host.eventStore.appendCombatOutcomeBatch;
   if (!appendCombatOutcomeBatch) {
@@ -52,6 +53,7 @@ export async function commitCampaignOutcomeConsequences(
     commandId,
   );
   if (accepted) return { kind: 'duplicate', events: [] };
+  if (refused?.()) return { kind: 'rejected', reason: 'refused-in-turn' };
 
   const derived = deriveCombatOutcomeConsequences(host, consequences);
   if (derived.kind === 'rejected') return derived;

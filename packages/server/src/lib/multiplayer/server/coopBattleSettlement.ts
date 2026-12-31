@@ -67,13 +67,15 @@ async function settle(
   outcome: ICombatOutcome,
 ): Promise<boolean> {
   const { campaignId, host } = entry;
-  const invalidated = readDurableCampaignArtifactUse(
-    campaignStreamRef(campaignId),
-    { artifactKind: 'salvage', artifactId: outcome.matchId },
-  );
-  if (invalidated !== null) return false;
+  const isSealed = (): boolean =>
+    readDurableCampaignArtifactUse(campaignStreamRef(campaignId), {
+      artifactKind: 'salvage',
+      artifactId: outcome.matchId,
+    }) !== null;
+  if (isSealed()) return false;
   return host.adoptSavedCheckpoint(
-    () => saveBattle(campaignId, outcome),
+    // Again under the lock: it can be sealed while this waits.
+    async () => !isSealed() && saveBattle(campaignId, outcome),
     undefined,
     (saved) => saved,
   );

@@ -45,16 +45,19 @@ export const EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD: ICampaignAuthoritativeFold = {
  * Adopt a `CampaignSnapshotPublished` baseline. The snapshot REPLACES
  * whatever state the fold held, so it is also the large-gap resync path.
  *
- * `resumeSequence` is the cursor the caller wants the snapshot adopted
- * at — the live stream's next sequence minus one — when the snapshot's
- * own revision is not it. Returns `null` when the frame is not an
- * adoptable baseline: wrong type, unparseable, older than what is held,
- * or a same-revision snapshot that disagrees with the held state.
+ * It is adopted at the log revision it includes, else at its own sequence:
+ * a framing baseline carries `sequence: -1`, so one that names no revision
+ * claims to hold no event. Events up to there are ignored afterwards.
+ *
+ * Returns `null` when the frame is not an adoptable baseline: wrong type,
+ * unparseable, older than what is held, or a same-revision snapshot that
+ * disagrees with the held state, unless `repairs` says it is the opening of
+ * a freshly verified connection.
  */
 export function foldCampaignSnapshot(
   fold: ICampaignAuthoritativeFold,
   snapshot: ICampaignEvent,
-  resumeSequence?: number,
+  repairs = false,
 ): ICampaignAuthoritativeFold | null {
   if (snapshot.type !== 'CampaignSnapshotPublished') {
     return null;
@@ -68,12 +71,12 @@ export function foldCampaignSnapshot(
   if (!parsed.ok) {
     return null;
   }
-  const adopted =
-    resumeSequence ?? snapshot.payload.revision ?? snapshot.sequence;
+  const adopted = snapshot.payload.revision ?? snapshot.sequence;
   if (fold.state !== null && adopted < fold.lastSequence) {
     return null;
   }
   if (
+    !repairs &&
     fold.state !== null &&
     adopted === fold.lastSequence &&
     JSON.stringify(fold.state) !== JSON.stringify(parsed.snapshot.state)
@@ -109,11 +112,8 @@ export function foldCampaignEvent(
 }
 
 /**
- * Fold one frame off the live stream, dispatching on its type exactly as
- * the guest surface does: a baseline is adopted (a framing baseline
- * carries `sequence: -1`, so it is adopted at cursor 0 and the log
- * events that follow all pass the ordering guard), anything else is
- * applied as an event. A rejected frame returns the fold UNCHANGED — by
+ * Fold one frame off the host's stream: a baseline is adopted, anything else
+ * is applied as an event. A rejected frame returns the fold UNCHANGED — by
  * reference — so a caller can cheaply skip re-projecting.
  */
 export function foldCampaignFrame(
@@ -122,7 +122,7 @@ export function foldCampaignFrame(
 ): ICampaignAuthoritativeFold {
   const next =
     event.type === 'CampaignSnapshotPublished'
-      ? foldCampaignSnapshot(fold, event, event.sequence < 0 ? 0 : undefined)
+      ? foldCampaignSnapshot(fold, event)
       : foldCampaignEvent(fold, event);
   return next ?? fold;
 }

@@ -55,6 +55,7 @@ import {
 import { toProposalVetoError } from '@/types/campaign/CoopCampaign';
 import { parseGuestProposal } from '@/types/campaign/coopCampaignSchemas';
 
+import type { ICampaignHostBatchDoors } from './campaignHostDoors';
 import type { CampaignMatchHost } from './CampaignMatchHost';
 
 export { PRODUCTION_PROPOSAL_TIMEOUT_MS } from '@/lib/multiplayer/server/campaignGmArbiterTimeout';
@@ -119,6 +120,12 @@ export type ProposalResolvedListener = (result: GuestProposalResult) => void;
 export interface ICampaignGmArbiterOptions {
   readonly proposalTimeoutMs?: number;
 }
+
+/**
+ * How an approved intent is committed: the host's own door, or the one its
+ * `runBatchExclusive` hands to a caller that already holds the lock.
+ */
+type CommitDoor = ICampaignHostBatchDoors['applyHostIntent'];
 
 export class CampaignGmArbiter {
   private readonly host: CampaignMatchHost;
@@ -265,6 +272,7 @@ export class CampaignGmArbiter {
    */
   submitProposal = async (
     rawProposal: unknown,
+    commit: CommitDoor = this.host.applyHostIntent,
   ): Promise<GuestProposalResult> => {
     // Step 1 — parse the proposal envelope (and its wrapped intent).
     const proposal = parseGuestProposal(rawProposal);
@@ -313,7 +321,7 @@ export class CampaignGmArbiter {
 
     // Step 3 — mode branch.
     if (this.mode === 'auto-approve') {
-      return this.commitProposal(proposal);
+      return this.commitProposal(proposal, commit);
     }
 
     // `host-review` — queue the proposal with the campaign context the
@@ -341,6 +349,7 @@ export class CampaignGmArbiter {
   decide = async (
     proposalId: string,
     decision: GmDecision,
+    commit: CommitDoor = this.host.applyHostIntent,
   ): Promise<GuestProposalResult | null> => {
     const entry = this.pending.get(proposalId);
     if (entry === undefined) {
@@ -365,7 +374,7 @@ export class CampaignGmArbiter {
     // validation against its CURRENT state, so an approval that would
     // break the ledger invariant (the balance moved while the proposal
     // sat in the queue) still resolves as a mechanical rejection.
-    return this.commitProposal(entry.proposal);
+    return this.commitProposal(entry.proposal, commit);
   };
 
   /**
@@ -431,17 +440,15 @@ export class CampaignGmArbiter {
    * approval resolves as `mechanically-rejected` rather than committing
    * a ledger-breaking event.
    *
-   * The commit goes through `applyHostIntent` — the GM is the single
+   * `commit` is the host's `applyHostIntent` — the GM is the single
    * campaign-write authority, so an approved guest intent is
    * committed under the host's authority.
    */
   private async commitProposal(
     proposal: IGuestProposal,
+    commit: CommitDoor,
   ): Promise<GuestProposalResult> {
-    return this.proposalResult(
-      proposal,
-      await this.host.applyHostIntent(proposal.intent),
-    );
+    return this.proposalResult(proposal, await commit(proposal.intent));
   }
 
   private proposalResult(

@@ -52,6 +52,8 @@ export interface IHandleRoomCodeGuestJoinDeps {
   readonly cleanupFns: Set<() => void>;
   readonly grantChannel: ICampaignGrantChannelDeps | null;
   readonly send: (message: IServerMessage) => void;
+  /** Recheck this same grant before retrying a view already admitted to the wire. */
+  readonly protectDelivery?: (active: () => boolean) => void;
   readonly closeTyped: (code: IErrorCode, reason: string) => void;
   readonly issuer?: ICampaignGrantSigner;
   readonly membership?: ICampaignSessionMembershipPort | null;
@@ -149,6 +151,8 @@ export async function handleRoomCodeGuestJoin(
   }
 
   const grant = resolved.grant;
+  const grantActive = () => grantStillActive(deps, channel, grant.grantId);
+  deps.protectDelivery?.(grantActive);
 
   const projectDeps = projectDepsOverHostLog(channel.projectDeps, deps.entry);
   const principal = mintVerifiedPrincipal(grant.participantId);
@@ -191,11 +195,12 @@ export async function handleRoomCodeGuestJoin(
   deps.entry.syncSession.retainHydratedParticipant(
     deps.verifiedPlayerId,
     joinHead,
+    deps.envelope.guestViews,
   );
   const detachLive = deps.entry.syncSession.attachLiveParticipant(function (
     event,
   ) {
-    if (!grantStillActive(deps, channel, grant.grantId)) return;
+    if (!grantActive()) return;
     sendAfterSnapshot(
       campaignEventWireFrame(deps.matchId, event, channel.nowIso()),
     );

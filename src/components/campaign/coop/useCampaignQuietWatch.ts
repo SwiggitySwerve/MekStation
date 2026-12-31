@@ -23,6 +23,8 @@ export const QUIET_WINDOW_MS = HEARTBEAT_TIMEOUT_MS;
 export interface ICampaignQuietWatchBinding {
   readonly transport: ICampaignSyncTransport;
   readonly campaignId: string;
+  /** The page lacks frames this transport had: wait for one in any case. */
+  readonly behind?: boolean;
 }
 
 export interface ICampaignQuietWatch {
@@ -47,13 +49,15 @@ const SYNC_EXHAUSTED =
   'Campaign sync could not connect. Reload this campaign to try again.';
 
 function bindCampaignQuietWatch(
-  { transport, campaignId }: ICampaignQuietWatchBinding,
+  { transport, campaignId, behind }: ICampaignQuietWatchBinding,
   /** A quiet window elapsed and the transport is closed. */
   onQuiet: () => void,
 ): ICampaignQuietWatch {
   const active = transport.campaignId === campaignId;
   const quiet =
-    active && heardAt.get(transport) !== transport.lastSeq()
+    active &&
+    !transport.hasGuestView?.() &&
+    (behind || heardAt.get(transport) !== transport.lastSeq())
       ? setTimeout(() => {
           transport.close();
           onQuiet();
@@ -69,6 +73,7 @@ function bindCampaignQuietWatch(
         !active ||
         (message.kind !== 'MatchPaused' &&
           !hasCoopAccessEnded(transport.matchId) &&
+          !(message.kind === 'CampaignForcesChanged' && message.viewId) &&
           !campaignEventFromMessage(message))
       )
         return;

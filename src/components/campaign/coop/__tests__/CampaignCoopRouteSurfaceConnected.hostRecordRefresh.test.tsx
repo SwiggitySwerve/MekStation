@@ -19,7 +19,10 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 import { describeSaveState } from '@/components/campaign/campaignSaveStatus';
 import { toast } from '@/components/shared/Toast';
 import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthority';
-import { connectStoredCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
+import {
+  connectStoredCampaignSyncTransport,
+  registerCampaignSyncTransport,
+} from '@/lib/campaign/coop/campaignSyncTransport';
 import {
   rememberHostedCoopMatch,
   storeCoopCampaignToken,
@@ -103,6 +106,7 @@ type EmitFrame = (message: IServerMessage) => void;
 function installTransport(role: 'host' | 'guest'): EmitFrame {
   const handlers = new Set<CampaignSyncFrameHandler>();
   const transport: ICampaignSyncTransport = {
+    campaignId: CAMPAIGN_ID,
     matchId: MATCH_ID,
     playerId: role === 'host' ? 'host-player' : 'guest-player',
     role,
@@ -136,6 +140,7 @@ function baselineFrame(
   savedThrough?: number,
   balance = START_BALANCE,
   day = 0,
+  rowFollowsLog?: boolean,
 ): IServerMessage {
   return {
     kind: 'CampaignSnapshot',
@@ -152,6 +157,7 @@ function baselineFrame(
         matchId: MATCH_ID,
         revision,
         ...(savedThrough === undefined ? {} : { savedThrough }),
+        ...(rowFollowsLog === undefined ? {} : { rowFollowsLog }),
         state: {
           ...createEmptyCampaignState(CAMPAIGN_ID),
           balance,
@@ -510,8 +516,10 @@ async function hostStartsRename(
  * server's baseline frame delivered unless `baseline` is off.
  */
 async function mountLoadedHost({ baseline = true } = {}) {
-  const row = installCampaignsRow(loadedRecord(hostCampaign()));
-  await loadAs(hostCampaign());
+  // The row and the page hold the same campaign, root force id included.
+  const campaign = hostCampaign();
+  const row = installCampaignsRow(loadedRecord(campaign));
+  await loadAs(campaign);
   const emit = installTransport('host');
   mountSurface();
   await settle();
@@ -1105,6 +1113,200 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
       committed: true,
       storedBalance: SPENT_BALANCE,
       toasts: [],
+    });
+  });
+
+  describe('a saved row newer than the page is read after a co-op commit', () => {
+    /** Another tab of the host saved `body` over the row. */
+    function otherTabSaves(
+      row: IFakeCampaignsRow,
+      body: Partial<SerializedCampaign['body']>,
+    ): void {
+      row.record = {
+        ...row.record,
+        version: row.record.version + 1,
+        body: { ...row.record.body, ...body },
+      };
+    }
+    async function mountedOn(rowFollowsLog: boolean) {
+      const host = await mountLoadedHost({ baseline: false });
+      await deliver(
+        host.emit,
+        baselineFrame(0, 0, START_BALANCE, 0, rowFollowsLog),
+      );
+      return host;
+    }
+    const saved = (row: IFakeCampaignsRow) => ({
+      version: row.record.version,
+      name: row.record.body.name,
+      balance: row.record.body.finances.balance,
+      date: row.record.body.currentDate,
+    });
+
+    it('(q1) snapshot authority: the row lacks the spend, which stays on the page, unsaved, and is in the next save', async () => {
+      const { row, emit } = await mountedOn(false);
+      otherTabSaves(row, { name: 'Other Tab' });
+      await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+
+      expect(liveBalance()).toBe(SPENT_BALANCE);
+      expect(saveSnapshot()).toEqual({ dirty: true, label: 'Unsaved Changes' });
+      await hostSaves();
+      expect(saved(row)).toEqual({
+        version: LOADED_VERSION + 2,
+        name: 'Other Tab',
+        balance: SPENT_BALANCE,
+        date: START_DATE,
+      });
+      expect(saveSnapshot().dirty).toBe(false);
+    });
+
+    it('(q2) snapshot authority: a save refused because of the newer row takes back the edit, not the spend', async () => {
+      const { row, emit } = await mountedOn(false);
+      await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+      otherTabSaves(row, { name: 'Other Tab' });
+      await hostEdits({ name: 'Refused Edit' });
+      await hostSaves();
+
+      expect(liveBalance()).toBe(SPENT_BALANCE);
+      await hostSaves();
+      expect(saved(row)).toMatchObject({
+        name: 'Other Tab',
+        balance: SPENT_BALANCE,
+      });
+    });
+
+    it('(q3) snapshot authority: a day the row lacks stays on the page', async () => {
+      const { row, emit } = await mountedOn(false);
+      otherTabSaves(row, { name: 'Other Tab' });
+      await deliver(emit, dayAdvancedFrame(1, 1));
+      await hostSaves();
+      expect(saved(row)).toMatchObject({
+        name: 'Other Tab',
+        date: '3025-01-02T00:00:00.000Z',
+      });
+    });
+
+    it('(q4) journal-native: the row holds a later command already, and its balance stays', async () => {
+      const { row, emit } = await mountedOn(true);
+      const later = SPENT_BALANCE - 7_000;
+      commitCoopCommand(row, { balance: SPENT_BALANCE });
+      commitCoopCommand(row, { balance: later });
+      await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+
+      expect(liveBalance()).toBe(later);
+      expect(saveSnapshot().dirty).toBe(false);
+      await deliver(emit, fundsChangedFrame(2, later));
+      expect(liveBalance()).toBe(later);
+    });
+
+    it('(q5) snapshot authority: money the host changed and saved after the spend is not put back', async () => {
+      const { row, emit } = await mountedOn(false);
+      await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+      const own = SPENT_BALANCE - 3_000;
+      const { finances } = useCampaignStore().getState().campaign!;
+      await hostEdits({ finances: { ...finances, balance: new Money(own) } });
+      await hostSaves();
+      otherTabSaves(row, { name: 'Other Tab' });
+      await act(async () => {
+        await useCampaignPersistenceStore
+          .getState()
+          .refreshAfterCommittedCommand({
+            kind: 'committed',
+            state: { campaignId: CAMPAIGN_ID },
+          });
+      });
+      await settle();
+
+      expect(useCampaignStore().getState().campaign?.name).toBe('Other Tab');
+      expect(liveBalance()).toBe(own);
+      expect(saveSnapshot().dirty).toBe(false);
+    });
+
+    it('(q6) snapshot authority: an edit made as soon as the row is read stays with the spend', async () => {
+      const { row, emit } = await mountedOn(false);
+      otherTabSaves(row, { name: 'Other Tab' });
+      const store = useCampaignStore();
+      const off = store.subscribe(({ campaign }) => {
+        if (campaign?.name !== 'Other Tab') return;
+        off();
+        store.setState({ campaign: { ...campaign, name: 'Edited Then' } });
+      });
+      await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+      await hostSaves();
+      expect(saved(row)).toMatchObject({
+        name: 'Edited Then',
+        balance: SPENT_BALANCE,
+      });
+    });
+
+    it('(q8) snapshot authority: a failed save takes back the edit, not the spend', async () => {
+      const { row, emit } = await mountedOn(false);
+      await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+      jest.mocked(globalThis.fetch).mockImplementationOnce(() =>
+        Promise.resolve({
+          ok: false,
+          status: 400,
+          json: async () => ({ error: 'refused' }),
+        } as Response),
+      );
+      await hostEdits({ name: 'Refused Edit' });
+      expect((await hostSaves()).committed).toBe(true);
+      expect(saved(row)).toMatchObject({
+        name: 'GM Campaign',
+        balance: SPENT_BALANCE,
+      });
+    });
+
+    it('(q9) snapshot authority: money another tab changed stays when the page owes the row no event', async () => {
+      const { row } = await mountedOn(false);
+      const store = useCampaignStore();
+      act(() => {
+        const campaign = store.getState().campaign!;
+        store.setState({ campaign: { ...campaign, name: 'Unsaved Name' } });
+      });
+      const { finances } = row.record.body;
+      otherTabSaves(row, { finances: { ...finances, balance: 990_000 } });
+      await act(async () => {
+        await useCampaignPersistenceStore
+          .getState()
+          .refreshAfterCommittedCommand({
+            kind: 'committed',
+            state: { campaignId: CAMPAIGN_ID },
+          });
+      });
+      await settle();
+      expect(liveBalance()).toBe(990_000);
+      expect(saveSnapshot().dirty).toBe(false);
+    });
+
+    it('(q7) snapshot authority: a row read while another page was open does not cost the spend', async () => {
+      const { row, emit } = await mountedOn(false);
+      // The live connection, which a page that comes back continues on.
+      const leave = registerCampaignSyncTransport(
+        connectMock.mock.results.at(-1)!.value as ICampaignSyncTransport,
+      );
+      await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+      cleanup();
+      otherTabSaves(row, { name: 'Other Tab' });
+      await act(async () => {
+        await useCampaignPersistenceStore
+          .getState()
+          .refreshAfterCommittedCommand({
+            kind: 'committed',
+            state: { campaignId: CAMPAIGN_ID },
+          });
+      });
+      expect(liveBalance()).toBe(START_BALANCE);
+      mountSurface();
+      await settle();
+      leave();
+      expect(liveBalance()).toBe(SPENT_BALANCE);
+      expect(saveSnapshot().dirty).toBe(true);
+      await hostSaves();
+      expect(saved(row)).toMatchObject({
+        name: 'Other Tab',
+        balance: SPENT_BALANCE,
+      });
     });
   });
 

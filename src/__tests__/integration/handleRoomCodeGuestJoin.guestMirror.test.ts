@@ -5,7 +5,12 @@
 
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import { campaignEventFromMessage } from '@/lib/campaign/coop/campaignSyncTransport';
+import { mockCampaignSocket } from '@/components/campaign/coop/__tests__/coopSurfaceSocket.test-helpers';
+import {
+  campaignEventFromMessage,
+  connectCampaignSyncTransport,
+} from '@/lib/campaign/coop/campaignSyncTransport';
+import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { campaignJsonEquals } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
 import {
   MockWireSocket,
@@ -16,6 +21,9 @@ import {
   MATCH_ID,
   CAMPAIGN_ID,
   GUEST_ID,
+  ROOM_CODE,
+  bindGuest,
+  advanceDay,
   harness,
   registry,
   openRoomCodeGuestSession,
@@ -24,6 +32,14 @@ import {
   guestSnapshotState,
 } from '@/lib/multiplayer/server/__tests__/handleRoomCodeGuestJoin.test-helpers';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import { bindGuestCampaignViews } from '@/stores/campaign/guestCampaignView';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import {
+  useCampaignStore,
+  resetCampaignStore,
+} from '@/stores/campaign/useCampaignStore';
+import { createCampaign } from '@/types/campaign/Campaign';
+import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 
 describe('room-code guest grant path', () => {
   beforeEach(async () => {
@@ -76,6 +92,109 @@ describe('room-code guest grant path', () => {
         return row.participantId === GUEST_ID && row.revokedAt === null;
       }),
     ).toHaveLength(1);
+  });
+
+  it('installs a lost day before the next purchase, then recovers a lost receipt without another edit', async () => {
+    const server = new MockWireSocket();
+    const client = mockCampaignSocket();
+    const loadCampaign = useCampaignPersistenceStore.getState().loadCampaign;
+    const store = useCampaignStore();
+    store.getState().switchCampaign({
+      ...createCampaign('Guest', 'mercenary'),
+      id: CAMPAIGN_ID,
+      coopSession: createGuestCoopSession(MATCH_ID, ROOM_CODE),
+    });
+    const identity = {
+      matchId: MATCH_ID,
+      playerId: GUEST_ID,
+      wireToken: 'guest-wire',
+    };
+    storeCoopCampaignToken({ ...identity, displayName: 'Guest' });
+    useCampaignPersistenceStore.setState({
+      loadCampaign: jest.fn().mockResolvedValue(true),
+    });
+    jest.useFakeTimers();
+    const transport = connectCampaignSyncTransport({
+      ...identity,
+      role: 'guest',
+      roomCode: ROOM_CODE,
+      expectedCampaignId: CAMPAIGN_ID,
+      socketFactory: () => client,
+    });
+    const release = bindGuestCampaignViews(transport);
+    const heard: string[] = [];
+    transport.onFrame((message) => {
+      const event = campaignEventFromMessage(message);
+      if (event) heard.push(event.type);
+    });
+    const send = server.send.bind(server);
+    let dropDay = true;
+    let loseReceipt = false;
+    server.send = (data) => {
+      send(data);
+      const message = JSON.parse(data) as IServerMessage;
+      if (
+        dropDay &&
+        campaignEventFromMessage(message)?.type === 'CampaignDayAdvanced'
+      ) {
+        dropDay = false;
+        return;
+      }
+      client.inject(message);
+    };
+    client.send = (data) => {
+      if (loseReceipt && JSON.parse(data).kind === 'CampaignViewApplied') {
+        loseReceipt = false;
+        return;
+      }
+      server.inbound(data);
+    };
+    try {
+      await bindGuest(server);
+      client.onopen?.({});
+      await jest.advanceTimersByTimeAsync(0);
+      expect(heard).toEqual(['CampaignSnapshotPublished']);
+      await advanceDay('lost-day');
+      const purchase = await registry.get(MATCH_ID)!.host.applyHostIntent({
+        kind: 'SpendFunds',
+        campaignId: CAMPAIGN_ID,
+        intentId: 'buy-parts',
+        payload: { amount: 10_000, reason: 'Parts' },
+      });
+      expect(purchase.ok).toBe(true);
+      expect(heard).toEqual(['CampaignSnapshotPublished']);
+      loseReceipt = true;
+      await jest.advanceTimersByTimeAsync(1000);
+      expect(useCampaignMirrorStore.getState().campaign).toMatchObject({
+        day: 1,
+        balance: 1_000_000,
+      });
+      await jest.advanceTimersByTimeAsync(2000);
+      expect(useCampaignMirrorStore.getState().campaign).toMatchObject({
+        day: 1,
+        balance: 990_000,
+      });
+      expect(store.getState().campaign?.finances.balance).toMatchObject({
+        amount: 990_000,
+      });
+      expect(heard).toEqual([
+        'CampaignSnapshotPublished',
+        'CampaignDayAdvanced',
+        'FundsChanged',
+      ]);
+      const sent = framesOf(server, 'CampaignEvent');
+      expect(sent.map((frame) => frame.event.sequence)).toEqual([1, 1, 1, 2]);
+      await jest.advanceTimersByTimeAsync(5000);
+      expect(framesOf(server, 'CampaignEvent')).toEqual(sent);
+    } finally {
+      release();
+      transport.close();
+      server.close();
+      jest.useRealTimers();
+      useCampaignPersistenceStore.setState({ loadCampaign });
+      resetCampaignStore();
+      window.sessionStorage.clear();
+    }
   });
 
   it('keeps the applied guest mirror equal to a fresh baseline', async () => {
@@ -143,7 +262,7 @@ function applyOneFrame(
         GUEST_ID,
       );
     }
-    store.applySnapshot(event, 0);
+    store.applySnapshot(event);
     return;
   }
   store.applyEvent(event);

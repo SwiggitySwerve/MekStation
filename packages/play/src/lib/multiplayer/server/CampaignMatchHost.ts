@@ -483,9 +483,11 @@ export class CampaignMatchHost {
    * Commit one terminal combat outcome's campaign consequences through the
    * durable inbox. A duplicate returns its prior receipt path without
    * touching projection or fan-out; a different version is a typed conflict.
+   * `refused` is asked once under the lock about an outcome not accepted yet.
    */
   commitCombatOutcomeConsequences = async (
     consequences: ICoopBattleConsequences,
+    refused?: () => boolean,
   ): Promise<CampaignOutcomeConsequenceResult> =>
     // FINDING #77: this is a writer door like any other. It never goes
     // through `commitEvents`, so the lock-held assert cannot see it, and
@@ -501,6 +503,7 @@ export class CampaignMatchHost {
           eventStore: this.eventStore,
         },
         consequences,
+        refused,
       ),
     );
 

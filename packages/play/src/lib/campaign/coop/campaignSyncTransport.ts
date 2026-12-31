@@ -38,6 +38,10 @@ import {
 import { logger } from '@/utils/logger';
 
 import { trackCampaignGmAway } from './campaignGmAway';
+import {
+  CampaignGuestViewReceiver,
+  type ApplyGuestView,
+} from './campaignGuestViewReceiver';
 import { markCoopSessionEnded, setCoopAccessEnded } from './coopSessionEnded';
 
 export type CampaignSyncFrameHandler = (message: IServerMessage) => void;
@@ -63,6 +67,15 @@ export interface ICampaignSyncTransport {
     } & MissionHostChoices,
   ): void;
   onFrame(handler: CampaignSyncFrameHandler): () => void;
+  /** Only a successfully installed view permits the next one on this socket. */
+  installGuestViewApplier?(handler: ApplyGuestView): void;
+  /** A guest page may bind after its opening view arrived during join. */
+  hasGuestView?(): boolean;
+  /**
+   * A rejoin names what `held` says the page has installed, not the last frame
+   * heard. Below 0 it names nothing, and is sent a full baseline.
+   */
+  resumeFrom?(held: () => number): void;
   onError(handler: (error: unknown) => void): () => void;
   /**
    * Called once when the transport is closed for good; late subscribers are
@@ -94,6 +107,8 @@ export type CampaignSyncSocketFactory = (
 ) => ICampaignSyncWebSocket;
 
 export interface IConnectCampaignSyncOptions {
+  /** The join page loads before the application consumer is mounted. */
+  readonly guestViews?: true;
   readonly expectedCampaignId?: string;
   readonly matchId: string;
   readonly role: 'host' | 'guest';
@@ -113,6 +128,15 @@ export interface IConnectStoredCampaignSyncOptions {
   readonly lastSeq?: number;
   readonly url?: string;
   readonly socketFactory?: CampaignSyncSocketFactory;
+}
+
+// Only the first full baseline on an authenticated socket can repair
+// divergent cached state at the same revision.
+const guestOpenings = new WeakSet<IServerMessage>();
+let joinedGuest: ICampaignSyncTransport | undefined;
+
+export function isGuestOpeningSnapshot(message: IServerMessage): boolean {
+  return guestOpenings.has(message);
 }
 
 const activeTransports = new Map<string, ICampaignSyncTransport>();
@@ -148,12 +172,15 @@ export function connectCampaignSyncTransport(
 ): ICampaignSyncTransport {
   options = { ...options };
   const listeners = new Set<CampaignSyncFrameHandler>();
+  let applyGuestView: ApplyGuestView | undefined;
+  let receiver: CampaignGuestViewReceiver | undefined;
   const errorListeners = new Set<(error: unknown) => void>();
   const closeListeners = new Set<() => void>();
   const pendingOutbound: ICampaignClientMessage[] = [];
   let lastSeq = options.lastSeq ?? -1;
   // Where a rejoin resumes: `lastSeq`, or a baseline's revision if higher.
   let resumeAfter = lastSeq;
+  let installed: (() => number) | undefined;
   let closed = false;
   let reconnecting = false;
   // Set between a drop and the first frame the server answers a rejoin with.
@@ -286,11 +313,21 @@ export function connectCampaignSyncTransport(
         participation,
       });
     },
+    hasGuestView: () => receiver?.hasView() ?? false,
+    installGuestViewApplier: (handler) => {
+      // The seat owns this handler across route changes and socket replacements.
+      // Another page can ask it to retry an outstanding view of the same seat.
+      applyGuestView ??= handler;
+      void receiver?.apply();
+    },
     onFrame: (handler) => {
       listeners.add(handler);
       return () => {
         listeners.delete(handler);
       };
+    },
+    resumeFrom: (held) => {
+      installed = held;
     },
     onError: (handler) => {
       errorListeners.add(handler);
@@ -331,6 +368,41 @@ export function connectCampaignSyncTransport(
     let abandoned = false;
     const stale = (): boolean => abandoned || current !== socket;
     let opened = false;
+    let heardGuestEvent = false;
+    const campaignId = options.expectedCampaignId;
+    const guestViews =
+      options.role === 'guest' && campaignId
+        ? new CampaignGuestViewReceiver(
+            () =>
+              !stale() &&
+              !closed &&
+              !refusedForGood &&
+              current.readyState === 1 &&
+              activeTransports.get(options.matchId) === transport,
+            () => applyGuestView,
+            (view, repeated) => {
+              // Only the frame installed by the consumer can advance a rejoin.
+              if (!repeated) {
+                resumeAfter = Math.max(
+                  resumeAfter,
+                  campaignEventFromMessage(view)?.sequence ?? -1,
+                  baselineRevision(view),
+                );
+                lastSeq = resumeAfter;
+              }
+              if (view.viewId)
+                sendEnvelope({
+                  kind: 'CampaignViewApplied',
+                  viewId: view.viewId,
+                  matchId: options.matchId,
+                  campaignId,
+                  playerId: options.playerId,
+                  ts: nowIso(),
+                });
+            },
+          )
+        : undefined;
+    receiver = guestViews;
     // What the end of this socket does: it closed, went silent or, `unsent`,
     // never opened, so that everything still waits to be sent on the next one.
     const lost = (unsent = false): void => {
@@ -369,6 +441,7 @@ export function connectCampaignSyncTransport(
       expectFrame();
       setReconnecting(false);
       startHeartbeat();
+      const resume = installed?.() ?? resumeAfter;
       sendEnvelope({
         kind: 'CampaignJoin',
         matchId: options.matchId,
@@ -377,7 +450,9 @@ export function connectCampaignSyncTransport(
         role: options.role,
         token: wireToken,
         roomCode: options.roomCode,
-        ...(resumeAfter >= 0 ? { lastSeq: resumeAfter } : {}),
+        ...(guestViews &&
+          (options.guestViews || applyGuestView) && { guestViews: true }),
+        ...(resume >= 0 ? { lastSeq: resume } : {}),
       });
       while (pendingOutbound.length > 0 && socket.readyState === 1) {
         const next = pendingOutbound.shift();
@@ -406,16 +481,58 @@ export function connectCampaignSyncTransport(
         reconnector.stop();
       }
       const event = campaignEventFromMessage(message);
+      if (
+        guestViews &&
+        event &&
+        !heardGuestEvent &&
+        event.campaignId === campaignId &&
+        message.matchId === options.matchId &&
+        activeTransports.get(options.matchId) === transport
+      ) {
+        heardGuestEvent = true;
+        if (
+          message.kind === 'CampaignSnapshot' &&
+          event.type === 'CampaignSnapshotPublished' &&
+          event.sequence < 0 &&
+          event.payload.matchId === options.matchId &&
+          event.payload.state?.campaignId === campaignId &&
+          !refusedForGood &&
+          current.readyState === 1
+        ) {
+          guestOpenings.add(message);
+          // A pending or refused join never displaces the tab's existing seat.
+          const previous = joinedGuest;
+          joinedGuest = transport;
+          if (previous && previous.campaignId !== campaignId) previous.close();
+        }
+      }
+      if ('viewId' in message && message.viewId !== undefined) {
+        if (
+          message.matchId !== options.matchId ||
+          (message.kind !== 'CampaignForcesChanged' &&
+            event?.campaignId !== campaignId) ||
+          !guestViews?.receive(message)
+        )
+          return;
+      } else {
+        // Older servers do not wait for application receipts.
+        resumeAfter = Math.max(
+          resumeAfter,
+          event?.sequence ?? -1,
+          baselineRevision(message),
+        );
+      }
       if (event) {
-        lastSeq = Math.max(lastSeq, event.sequence);
+        if (!('viewId' in message && message.viewId))
+          lastSeq = Math.max(lastSeq, event.sequence);
         // The server serves this player (again).
         setCoopAccessEnded(options.matchId, false);
       }
-      resumeAfter = Math.max(resumeAfter, lastSeq, baselineRevision(message));
       listeners.forEach((handler) => handler(message));
       if (
         (message.kind === 'CampaignEvent' ||
           message.kind === 'CampaignSnapshot') &&
+        !message.viewId &&
         isCampaignWireEvent(message.event)
       ) {
         // Numeric observation, never durable application proof. A
@@ -560,6 +677,7 @@ function setActiveTransport(
 
 /** Only the active object itself may clear its slot (late A never drops B). */
 function releaseActiveTransport(transport: ICampaignSyncTransport): void {
+  if (joinedGuest === transport) joinedGuest = undefined;
   if (activeTransports.get(transport.matchId) === transport)
     setActiveTransport(transport.matchId, null);
 }
@@ -673,4 +791,5 @@ export function _resetCampaignSyncTransportsForTest(): void {
   activeTransports.forEach((transport) => transport.close());
   activeTransports.clear();
   activeObservers.clear();
+  joinedGuest = undefined;
 }

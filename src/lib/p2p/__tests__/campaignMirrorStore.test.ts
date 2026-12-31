@@ -7,7 +7,11 @@ const CAMPAIGN_ID = 'campaign-mirror';
 const HOST_PEER = 'host-peer';
 const GUEST_PEER = 'guest-peer';
 
-function snapshotEvent(sequence: number, balance: number): ICampaignEvent {
+function snapshotEvent(
+  sequence: number,
+  balance: number,
+  revision?: number,
+): ICampaignEvent {
   return {
     type: 'CampaignSnapshotPublished',
     sequence,
@@ -17,6 +21,7 @@ function snapshotEvent(sequence: number, balance: number): ICampaignEvent {
     scope: 'campaign',
     payload: {
       state: { ...createEmptyCampaignState(CAMPAIGN_ID), balance },
+      revision,
     },
   };
 }
@@ -38,9 +43,31 @@ beforeEach(() => {
 });
 
 describe('the fold each apply returns', () => {
+  it('adopts a framing baseline at the revision it includes, over an older fold', () => {
+    const store = useCampaignMirrorStore.getState();
+    store.applySnapshot(snapshotEvent(-1, 20, 14));
+    expect(store.applySnapshot(snapshotEvent(-1, 5, 13))).toBeNull();
+    expect(store.applySnapshot(snapshotEvent(-1, 74, 74))).toMatchObject({
+      state: { balance: 74 },
+      lastSequence: 74,
+    });
+    expect(store.applyEvent(dayEvent(74, 9))).toBeNull();
+    expect(store.applyEvent(dayEvent(75, 9))?.lastSequence).toBe(75);
+  });
+
+  it('replaces a different state of the same revision only for a verified opening, never by an older one', () => {
+    const store = useCampaignMirrorStore.getState();
+    store.applySnapshot(snapshotEvent(-1, 20, 5));
+    expect(store.applySnapshot(snapshotEvent(-1, 30, 5))).toBeNull();
+    expect(store.applySnapshot(snapshotEvent(-1, 30, 4), true)).toBeNull();
+    expect(
+      store.applySnapshot(snapshotEvent(-1, 30, 5), true)?.state?.balance,
+    ).toBe(30);
+  });
+
   it('returns the installed shared fold, including a visible no-op', () => {
     const store = useCampaignMirrorStore.getState();
-    const baseline = store.applySnapshot(snapshotEvent(-1, 20), 0);
+    const baseline = store.applySnapshot(snapshotEvent(-1, 20, 0));
     expect(baseline).toEqual({
       state: useCampaignMirrorStore.getState().campaign,
       lastSequence: 0,
@@ -55,9 +82,9 @@ describe('the fold each apply returns', () => {
 
   it('refuses malformed, stale and foreign frames without changing the accepted state', () => {
     const store = useCampaignMirrorStore.getState();
-    store.applySnapshot(snapshotEvent(5, 20), 5);
+    store.applySnapshot(snapshotEvent(5, 20));
     const before = useCampaignMirrorStore.getState().campaign;
-    expect(store.applySnapshot(snapshotEvent(4, 10), 4)).toBeNull();
+    expect(store.applySnapshot(snapshotEvent(4, 10))).toBeNull();
     expect(
       store.applySnapshot({ ...snapshotEvent(6, 10), campaignId: 'foreign' }),
     ).toBeNull();

@@ -2,6 +2,7 @@
  * A guest's page asks for the saved record at every piece of news, often while
  * an earlier answer is still on its way. It must end with the newest record.
  */
+import { setCoopAccessEnded } from '@/lib/campaign/coop/coopSessionEnded';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { createCampaign, type ICampaign } from '@/types/campaign/Campaign';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
@@ -119,4 +120,54 @@ it('does not read again for a campaign the player has left', async () => {
   await Promise.all([first, later]);
   expect(read).toHaveBeenCalledTimes(1);
   expect(shown()).toBe('Own');
+});
+
+it('reports failure until the guest record has actually been installed', async () => {
+  useCampaignStore().setState({ campaign: base });
+  read.mockRejectedValueOnce(new TypeError('Connection lost'));
+  await expect(readGuestCampaignAgain('shared')).resolves.toBe(false);
+  await expect(readGuestCampaignAgain('shared')).resolves.toBe(true);
+  expect(shown()).toBe('Version 1');
+});
+
+it('cancels a late guest response before it can replace the next campaign', async () => {
+  useCampaignStore().setState({ campaign: base });
+  let release: () => void = () => undefined;
+  hold = new Promise((done) => (release = done));
+  const first = readGuestCampaignAgain('shared');
+  await settle();
+  const signal = read.mock.calls[0][1]?.signal;
+  useCampaignStore().setState({
+    campaign: { ...base, id: 'own', name: 'Own', coopSession: undefined },
+  });
+  release();
+  await expect(first).resolves.toBe(false);
+  expect(signal?.aborted).toBe(true);
+  expect(shown()).toBe('Own');
+});
+
+it('never starts an old guest read on the next campaign', async () => {
+  useCampaignStore().setState({
+    campaign: { ...base, id: 'own', name: 'Own', coopSession: undefined },
+  });
+  await expect(readGuestCampaignAgain('shared')).resolves.toBe(false);
+  expect(read).not.toHaveBeenCalled();
+  expect(shown()).toBe('Own');
+});
+
+it('cancels a pending read when the guest loses access', async () => {
+  useCampaignStore().setState({ campaign: base });
+  const pending = Promise.withResolvers<void>();
+  hold = pending.promise;
+  const first = readGuestCampaignAgain('shared');
+  await settle();
+  try {
+    setCoopAccessEnded('session', true);
+    pending.resolve();
+    await expect(first).resolves.toBe(false);
+    expect(read.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    expect(shown()).toBe('First');
+  } finally {
+    setCoopAccessEnded('session', false);
+  }
 });

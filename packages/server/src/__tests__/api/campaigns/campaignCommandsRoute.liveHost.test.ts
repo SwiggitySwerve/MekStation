@@ -18,6 +18,7 @@ import {
   _resetCampaignHostRegistry,
   getCampaignHostRegistry,
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { removeCampaignPlayer } from '@/lib/multiplayer/server/removeCampaignPlayer';
 import {
   bindCampaignSessionParticipant,
   revokeCampaignSessionParticipant,
@@ -559,6 +560,25 @@ describe('an HTTP command on a live campaign', () => {
       expect((await waiting).status).toBe(403);
       expect(eventTypes(ID)).toEqual(events);
       expect(heard).toEqual([]);
+    });
+
+    it('refuses a player removed just before the command got its turn', async () => {
+      const { entry, heard } = await hosted('auto-approve');
+      let release = (): void => undefined;
+      const held = entry.host.runBatchExclusive(
+        () => new Promise<void>((resolve) => (release = resolve)),
+      );
+      const remove = jest.spyOn(entry.host, 'runBatchExclusive');
+      const adopt = jest.spyOn(entry.host, 'adoptSavedCheckpoint');
+      const removing = removeCampaignPlayer(ID, guest.playerId);
+      await untilCalled(remove);
+      const waiting = post('cmd', spend(1, 'spend'), guest);
+      await untilCalled(adopt);
+      release();
+      await held;
+      expect(await removing).toBe('removed');
+      expect((await waiting).status).toBe(403);
+      expect(heard).toEqual(['ParticipantRemoved']);
     });
 
     it.each(['gm', 'guest'])(

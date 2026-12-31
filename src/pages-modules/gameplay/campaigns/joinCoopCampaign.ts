@@ -18,6 +18,7 @@ import {
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { LocalSeatRequestError } from '@/lib/campaign/coop/localSeatCredentialStore';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import { bindGuestCampaignViews } from '@/stores/campaign/guestCampaignView';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { readJson, sendRequest } from '@/utils/loadJson';
@@ -92,6 +93,7 @@ export async function joinCoopCampaign({
   onSeated?.(matchId);
   const transport = connectCampaignSyncTransport({
     expectedCampaignId: campaignId,
+    guestViews: true,
     matchId,
     role: 'guest',
     playerId,
@@ -101,7 +103,8 @@ export async function joinCoopCampaign({
   try {
     const snapshot = await waitForSeatCampaignSnapshot(seat, signal, 10_000);
     // Re-checked after the await: adopt only through the bound seat.
-    if (!boundCampaignSyncTransport(seat)) {
+    const active = boundCampaignSyncTransport(seat);
+    if (!active) {
       throw new Error('The co-op connection was replaced while joining');
     }
     const mirrorStore = useCampaignMirrorStore.getState();
@@ -109,7 +112,8 @@ export async function joinCoopCampaign({
       { hostPeerId: snapshot.authorPlayerId, guestPeerId: playerId },
       playerId,
     );
-    mirrorStore.applySnapshot(snapshot, 0);
+    if (!mirrorStore.applySnapshot(snapshot))
+      throw new Error('The guest snapshot could not be installed');
     const id = store.getState().createGuestMirrorCampaign(matchId, {
       campaignId,
       campaignName: defaultCoopCampaignName(roomCode),
@@ -119,7 +123,11 @@ export async function joinCoopCampaign({
     });
     // The stream carries neither the name nor the House: read the host's record
     // before a page shows the copy. A failed read is tried again by the page.
-    await useCampaignPersistenceStore.getState().loadCampaign(id);
+    const loaded = await useCampaignPersistenceStore
+      .getState()
+      .loadCampaign(id);
+    if (boundCampaignSyncTransport(seat) === active)
+      bindGuestCampaignViews(active, false, !loaded);
     return id;
   } catch (error) {
     // Closing this transport can never close a replacement.

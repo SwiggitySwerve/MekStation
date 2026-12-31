@@ -1,9 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
-import { projectForceCommand } from '@/lib/campaign/coop/campaignAuthoritativeState';
 import {
   campaignSnapshotFromMessage,
   connectStoredCampaignSyncTransport,
@@ -13,41 +11,10 @@ import { followCampaignSyncSeat } from '@/lib/campaign/coop/campaignSyncTranspor
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { readGuestCampaignAgain } from '@/stores/campaign/coopCampaignProjection';
-
-/** Whether the host's forces, or the units in them, differ from these. */
-function forcesDiffer(
-  forces: ICampaign['forces'],
-  forceUnits: ICampaignAuthoritativeState['forceUnits'],
-): boolean {
-  const told = Object.entries(forceUnits ?? {});
-  // A checkpoint from before forces were shared says nothing about them.
-  if (told.length === 0) return false;
-  return (
-    told.length !== forces.size ||
-    told.some(([id, unitIds]) => {
-      const held = forces.get(id)?.unitIds;
-      return (
-        held?.length !== unitIds.length ||
-        unitIds.some((unitId) => !held.includes(unitId))
-      );
-    })
-  );
-}
-
-/** Whether the host's commanders or companies differ from these. */
-function commandDiffers(
-  forces: ICampaign['forces'],
-  told: ICampaignAuthoritativeState['forceCommand'],
-): boolean {
-  // A state that does not carry command says nothing about it.
-  if (!told) return false;
-  const held = projectForceCommand(forces);
-  return Object.keys({ ...held, ...told }).some(
-    (id) =>
-      held[id]?.commanderId !== told[id]?.commanderId ||
-      held[id]?.parentForceId !== told[id]?.parentForceId,
-  );
-}
+import {
+  bindGuestCampaignViews,
+  guestForcesDiffer,
+} from '@/stores/campaign/guestCampaignView';
 
 /**
  * Keeps a guest's forces with the host's. The host's save arrives as a
@@ -87,11 +54,13 @@ export function useGuestForces(campaign: ICampaign | null): void {
     const stopFollowing = followCampaignSyncSeat(
       { matchId, campaignId, playerId, role: 'guest' },
       (transport) => {
+        bindGuestCampaignViews(transport);
         const readAgain = (): void => void readGuestCampaignAgain(campaignId);
         const offReconnect = transport.onReconnecting?.((reconnecting) => {
           if (!reconnecting) readAgain();
         });
         const offFrame = transport.onFrame((message) => {
+          if ('viewId' in message && message.viewId) return;
           if (message.kind === 'CampaignForcesChanged') {
             readAgain();
             return;
@@ -100,8 +69,7 @@ export function useGuestForces(campaign: ICampaign | null): void {
           if (
             state?.campaignId === campaignId &&
             forces.current &&
-            (forcesDiffer(forces.current, state.forceUnits) ||
-              commandDiffers(forces.current, state.forceCommand))
+            guestForcesDiffer(forces.current, state)
           )
             readAgain();
         });

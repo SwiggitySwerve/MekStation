@@ -196,6 +196,11 @@ export class CampaignSyncSession {
    * that nothing could ever drain.
    */
   private readonly liveByParticipant = new Map<string, Set<() => void>>();
+  /** A current live window may speak for its player, but never for a second player. */
+  private readonly guestApplications = new Map<
+    string,
+    Set<() => number | undefined>
+  >();
   private readonly progressionAckWait = new ProgressionAckWait();
   private readonly progressionReaders: ICampaignProgressionReaders | undefined;
 
@@ -426,9 +431,54 @@ export class CampaignSyncSession {
     // `cleanupFns`, run on disconnect) is the normal way this ends, and
     // without the deregistration every reconnect would leave a dead
     // entry behind for a removal to drain.
+    return this.trackLiveDetach(participantId, unsubscribe);
+  }
+
+  /** A socket owns its installation proof until disconnect or audited removal. */
+  trackGuestApplication(
+    participantId: string,
+    pending: () => number | undefined,
+    stop: () => void,
+  ): () => void {
+    if (!this.isParticipantAttached(participantId)) {
+      stop();
+      return () => undefined;
+    }
+    const windows = this.guestApplications.get(participantId) ?? new Set();
+    windows.add(pending);
+    this.guestApplications.set(participantId, windows);
+    return this.trackLiveDetach(participantId, () => {
+      windows.delete(pending);
+      if (!windows.size) this.guestApplications.delete(participantId);
+      stop();
+    });
+  }
+
+  /** A record-only update can hold up progression even with an unchanged log. */
+  private pendingGuestApplication(participantId: string): number | undefined {
+    let through: number | undefined;
+    for (const pending of this.guestApplications.get(participantId) ?? []) {
+      const position = pending();
+      if (position === undefined) return undefined;
+      through = Math.max(through ?? position, position);
+    }
+    return through;
+  }
+
+  noteGuestViewApplied(participantId: string, revision: number): void {
+    if (revision >= 0)
+      this.noteParticipantAcknowledged(participantId, revision);
+    // The last outstanding read may have no revision of its own.
+    this.progressionAckWait.notify();
+  }
+
+  private trackLiveDetach(
+    participantId: string,
+    unsubscribe: () => void,
+  ): () => void {
     const attached = this.liveByParticipant.get(participantId) ?? new Set();
     const detach = (): void => {
-      attached.delete(detach);
+      if (!attached.delete(detach)) return;
       if (attached.size === 0) this.liveByParticipant.delete(participantId);
       unsubscribe();
       // A waiting progression re-judges now: a participant who left is no
@@ -443,24 +493,26 @@ export class CampaignSyncSession {
   /**
    * Retain a participant whose BASELINE was hydrated outside this
    * session - the grant arm, whose snapshot is the scoped projection
-   * rather than the session baseline. Seeded converged at the revision
-   * their hydration reflects, exactly as `joinMember` seeds its own
-   * members; without this the launch gate never waited on grant-arm
-   * clients at all, so they could be arbitrarily far behind while
-   * progression read as converged.
-   *
-   * Never the GM, for the same reason `joinMember` refuses to retain
-   * them. Plain assignment, for `joinMember`'s rehydration reason.
+   * rather than the session baseline. Legacy guests count as hydrated on
+   * delivery. A guest negotiating application receipts keeps any proved
+   * position until this window has actually installed its opening view.
+   * The GM never waits on the authority's own connection.
    */
   retainHydratedParticipant = (
     participantId: string,
     revision: number,
+    waitForApplication = false,
   ): void => {
     if (participantId === this.host.getHostPlayerId()) return;
+    const previous = waitForApplication
+      ? this.retained.get(participantId)
+      : undefined;
     this.retained.set(participantId, {
-      acknowledged: revision,
-      delivered: revision,
-      sent: revision,
+      acknowledged: waitForApplication
+        ? (previous?.acknowledged ?? -1)
+        : revision,
+      delivered: Math.max(previous?.delivered ?? -1, revision),
+      sent: Math.max(previous?.sent ?? -1, revision),
     });
   };
 
@@ -468,6 +520,7 @@ export class CampaignSyncSession {
     roomCode: string,
     sink: CampaignGuestSink,
     participantId?: string,
+    waitForApplication = false,
   ): Promise<ICampaignJoinResult> => {
     if (
       this.roomCode === null ||
@@ -475,7 +528,7 @@ export class CampaignSyncSession {
     ) {
       return { ok: false, delivered: [], disconnect: () => {} };
     }
-    return this.joinMember(sink, participantId);
+    return this.joinMember(sink, participantId, undefined, waitForApplication);
   };
 
   /**
@@ -502,6 +555,7 @@ export class CampaignSyncSession {
     rawSink: CampaignGuestSink,
     participantId?: string,
     lastSeq?: number,
+    waitForApplication = false,
   ): Promise<ICampaignJoinResult> => {
     // A rejoin from a sequence the log holds, no further back than
     // `RESYNC_SNAPSHOT_GAP`, gets the events after it and no baseline. It
@@ -531,6 +585,10 @@ export class CampaignSyncSession {
         participantId,
         history,
       );
+      if (waitForApplication && participantId !== undefined) {
+        // Keep the real head unconfirmed until this seat installs the baseline.
+        this.retainHydratedParticipant(participantId, revision, true);
+      }
       delivered.push(baseline);
       // Already projected for this viewer and not a log event: the gate
       // does not step on it.
@@ -547,12 +605,9 @@ export class CampaignSyncSession {
       participantId !== undefined &&
       participantId !== this.host.getHostPlayerId()
     ) {
-      // Retained before the tail, so each frame moves its marks.
-      this.retained.set(participantId, {
-        acknowledged: resume,
-        delivered: resume,
-        sent: resume,
-      });
+      // A claimed resume cursor may be from an older window. Its own
+      // scoped refresh must finish before the session can count it.
+      this.retainHydratedParticipant(participantId, resume, waitForApplication);
     }
 
     // The highest revision this join actually handed the participant.
@@ -573,6 +628,7 @@ export class CampaignSyncSession {
 
     if (
       resume === undefined &&
+      !waitForApplication &&
       participantId !== undefined &&
       participantId !== this.host.getHostPlayerId()
     ) {
@@ -712,7 +768,7 @@ export class CampaignSyncSession {
     sent: boolean,
   ): void => {
     const entry = this.retained.get(participantId);
-    if (entry === undefined) return;
+    if (entry === undefined || sequence <= entry.delivered) return;
     const caughtUp = !sent && entry.acknowledged >= entry.sent;
     this.retained.set(participantId, {
       acknowledged: caughtUp ? sequence : entry.acknowledged,
@@ -802,7 +858,11 @@ export class CampaignSyncSession {
       return false;
     }
     const head = await this.currentRevision();
-    return entry.delivered >= head && entry.acknowledged < head;
+    return (
+      entry.delivered >= head &&
+      (entry.acknowledged < head ||
+        this.pendingGuestApplication(participantId) !== undefined)
+    );
   };
 
   /**
@@ -854,11 +914,10 @@ export class CampaignSyncSession {
    * reason is showable rather than a disabled button with no
    * explanation.
    *
-   * What actually blocks is narrower than "reconnecting or behind": a
-   * participant who reconnects through `joinMember` is re-hydrated at
-   * the current head and so converges with no acknowledgement at all.
-   * What blocks is a participant who is ABSENT while the campaign moves
-   * on, or present and short of the head.
+   * A guest using application receipts needs one current live window.
+   * Each stale window still retries its own views. Legacy joins count as
+   * hydrated on delivery. A disconnected participant stays behind when
+   * the campaign moves on, until they rejoin or are removed.
    *
    * Extra clauses (active branch, completed saga, verified replacement
    * artifacts) run first when readers are injected. Convergence stays
@@ -899,10 +958,14 @@ export class CampaignSyncSession {
     if (clauseRefusal !== null) return clauseRefusal;
     const behind: ICampaignParticipantConvergence[] = [];
     this.retained.forEach((entry, participantId) => {
-      if (entry.acknowledged < requiredRevision) {
+      const pending = this.pendingGuestApplication(participantId);
+      if (entry.acknowledged < requiredRevision || pending !== undefined) {
         behind.push({
           participantId,
-          acknowledgedRevision: entry.acknowledged,
+          acknowledgedRevision: Math.min(
+            entry.acknowledged,
+            pending ?? entry.acknowledged,
+          ),
         });
       }
     });
@@ -998,6 +1061,8 @@ export class CampaignSyncSession {
         matchId: this.matchId,
         revision,
         savedThrough: this.host.savedThroughAt(revision),
+        // The row would include the next event as soon as it is committed.
+        rowFollowsLog: this.host.savedThroughAt(revision + 1) > revision,
       },
     });
   }

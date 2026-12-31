@@ -35,6 +35,7 @@ import {
 } from '@/lib/campaign/delivery/__tests__/appliedGrant.test-helpers';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { TACTICAL_SEAT_LIMIT } from '@/lib/events/storeCapabilityPorts';
+import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
 import correctionHandler from '@/pages/api/campaigns/[id]/battle-corrections';
 import launchAuthority from '@/pages/api/campaigns/[id]/launch-authority';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
@@ -79,6 +80,17 @@ jest.mock('@/lib/campaign/contracts/interception', () => {
     typeof import('@/lib/campaign/contracts/interception')
   >('@/lib/campaign/contracts/interception');
   return { ...actual, enemyKeepsField: jest.fn(actual.enemyKeepsField) };
+});
+jest.mock('@/lib/interventions/GmCampaignArtifactUseDurable', () => {
+  const actual = jest.requireActual<
+    typeof import('@/lib/interventions/GmCampaignArtifactUseDurable')
+  >('@/lib/interventions/GmCampaignArtifactUseDurable');
+  return {
+    ...actual,
+    readDurableCampaignArtifactUse: jest.fn(
+      actual.readDurableCampaignArtifactUse,
+    ),
+  };
 });
 jest.mock('../coopMissionOutcome', () => {
   const actual = jest.requireActual<typeof import('../coopMissionOutcome')>(
@@ -332,6 +344,46 @@ it('counts it once however often, and however many at a time, it is asked for', 
 
   expect(record()).toEqual(after);
   expect(await fixture.entry.host.getEventLog().nextSequence()).toBe(sequence);
+});
+
+it('does not count a battle sealed while its result waited, until it no longer is', async () => {
+  jest.spyOn(logger, 'error').mockImplementation(() => undefined);
+  jest
+    .mocked(readCoopMissionOutcome)
+    .mockRejectedValueOnce(new Error('the server stopped here'));
+  await finish();
+  const meta = await fixture.store.getMatchMeta(missionMatch);
+  const before = record();
+  const isSealed = jest.mocked(readDurableCampaignArtifactUse);
+  const readSeal = isSealed.getMockImplementation();
+  isSealed.mockClear();
+  let release = (): void => undefined;
+  const held = fixture.entry.host.runBatchExclusive(
+    () => new Promise<void>((resolve) => (release = resolve)),
+  );
+
+  const settled = settleCoopMission(fixture.store, meta);
+  // The battle was asked about once, and its result is in the queue.
+  while (isSealed.mock.calls.length === 0)
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  isSealed.mockReturnValue({
+    kind: 'invalidated-artifact',
+    artifactKind: 'salvage',
+    artifactId: missionMatch,
+    branchId: 'corrected',
+    revision: 3,
+  });
+  release();
+  await held;
+  const isCounted = await settled;
+  isSealed.mockReset();
+  isSealed.mockImplementation(readSeal);
+
+  expect(isCounted).toBe(false);
+  expect(record()).toEqual(before);
+  expect(await settleCoopMission(fixture.store, meta)).toBe(true);
+  expect(record().body.processedBattleIds).toEqual([missionMatch]);
+  expect(await results()).toHaveLength(1);
 });
 
 it('finishes the job when the session is opened again after the server stopped', async () => {

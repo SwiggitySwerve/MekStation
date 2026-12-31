@@ -142,6 +142,151 @@ describe('campaign transport reconnect', () => {
     expect(getActiveCampaignSyncTransport('m1')).toBe(h.transport);
   });
 
+  it('retries a failed guest view, then repeats only the receipt when its answer is lost', async () => {
+    const h = harness();
+    const held = Promise.withResolvers<boolean>();
+    const apply = jest
+      .fn()
+      .mockResolvedValueOnce(false)
+      .mockReturnValueOnce(held.promise);
+    h.transport.installGuestViewApplier?.(apply);
+    const observe = jest.fn();
+    h.transport.onFrame(observe);
+    h.open();
+    const view = { ...dayEvent(7), viewId: 'view-a' };
+    const applied = () =>
+      h.sent().filter((frame) => frame.kind === 'CampaignViewApplied');
+    h.inject(view);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(
+      h.sent().filter((frame) => frame.kind === 'CampaignAck'),
+    ).toHaveLength(0);
+    expect(h.transport.lastSeq()).toBe(-1);
+    expect(applied()).toEqual([]);
+    h.inject(view);
+    h.inject(view);
+    expect(apply).toHaveBeenCalledTimes(2);
+    expect(applied()).toEqual([]);
+    held.resolve(true);
+    await jest.advanceTimersByTimeAsync(0);
+    h.inject(view);
+    expect(applied()).toEqual(
+      Array(2).fill(
+        expect.objectContaining({
+          campaignId: 'c1',
+          matchId: 'm1',
+          playerId: 'guest',
+          viewId: 'view-a',
+        }),
+      ),
+    );
+    expect(observe).toHaveBeenCalledTimes(1);
+    expect(apply).toHaveBeenCalledTimes(2);
+    expect(h.transport.lastSeq()).toBe(7);
+  });
+
+  it('never advances the cursor from a repeated receipt identifier', async () => {
+    const h = harness();
+    const install = jest.fn().mockResolvedValue(true);
+    h.transport.installGuestViewApplier?.(install);
+    h.open();
+    h.inject({ ...snapshot(14), viewId: 'installed' });
+    await jest.advanceTimersByTimeAsync(0);
+    h.inject({ ...snapshot(74), viewId: 'installed' });
+    expect(install).toHaveBeenCalledTimes(1);
+    expect(h.transport.lastSeq()).toBe(14);
+  });
+
+  it('a lost guest view is missing at rejoin even if observed, and a late result cannot acknowledge it on a new socket', async () => {
+    const h = harness();
+    const held = Promise.withResolvers<boolean>();
+    h.transport.installGuestViewApplier?.(() => held.promise);
+    h.open();
+    h.inject(snapshot(3));
+    h.inject({ ...dayEvent(7), viewId: 'view-7' });
+    h.drop();
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    h.open();
+    expect(h.sent()[0]).toMatchObject({
+      kind: 'CampaignJoin',
+      guestViews: true,
+      lastSeq: 3,
+    });
+    held.resolve(true);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(h.sent()).toHaveLength(1);
+  });
+
+  it('resumes at 14 after a failed gap snapshot, then at 74 only after installing its replacement', async () => {
+    const h = harness();
+    const apply = jest
+      .fn()
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    h.transport.installGuestViewApplier?.(apply);
+    h.open();
+    h.inject({ ...snapshot(14), viewId: 'initial' });
+    await jest.advanceTimersByTimeAsync(0);
+    h.inject({ ...snapshot(74), viewId: 'failed' });
+    await jest.advanceTimersByTimeAsync(0);
+    expect(h.transport.lastSeq()).toBe(14);
+    h.drop();
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    h.open();
+    expect(h.sent()[0]).toMatchObject({
+      kind: 'CampaignJoin',
+      guestViews: true,
+      lastSeq: 14,
+    });
+    h.inject({ ...snapshot(74), viewId: 'replacement' });
+    await jest.advanceTimersByTimeAsync(0);
+    expect(h.transport.lastSeq()).toBe(74);
+    h.drop();
+    jest.advanceTimersByTime(RECONNECT_MAX_MS);
+    expect(h.sockets).toHaveLength(3);
+    h.open();
+    expect(h.sent()[0]).toMatchObject({
+      kind: 'CampaignJoin',
+      guestViews: true,
+      lastSeq: 74,
+    });
+  });
+
+  it('keeps a join baseline pending for the guest page and never confirms after revocation', async () => {
+    const h = harness();
+    h.open();
+    const initial = { ...snapshot(4), viewId: 'join' };
+    h.inject(initial);
+    h.inject(initial);
+    expect(h.sent()).toHaveLength(1);
+    const held = Promise.withResolvers<boolean>();
+    const apply = jest
+      .fn()
+      .mockResolvedValueOnce(true)
+      .mockReturnValueOnce(held.promise);
+    h.transport.installGuestViewApplier?.(apply);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(h.sent().at(-1)).toMatchObject({
+      kind: 'CampaignViewApplied',
+      viewId: 'join',
+    });
+    h.inject({ ...dayEvent(5), viewId: 'unsafe' });
+    h.inject({
+      kind: 'Error',
+      code: 'AUTH_REJECTED',
+      reason: 'membership-revoked',
+      ts,
+      matchId: 'm1',
+    });
+    held.resolve(true);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(apply).toHaveBeenCalledTimes(2);
+    expect(
+      h.sent().filter((message) => message.kind === 'CampaignViewApplied'),
+    ).toHaveLength(1);
+  });
+
   it('rejoins from the baseline revision, then from the last event', () => {
     const h = harness();
     h.open();

@@ -21,6 +21,7 @@ import {
   subscribeCoopParticipation,
 } from '@/lib/campaign/coop/coopRuntimeSession';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
+import { bindGuestCampaignViews } from '@/stores/campaign/guestCampaignView';
 import { ForceRole } from '@/types/campaign/enums';
 
 import {
@@ -188,6 +189,7 @@ export function useMissionForces(
     // late A frame publishes nothing; B is told the current pick once.
     const stopFollowing = seat
       ? followCampaignSyncSeat(seat, (transport) => {
+          if (seat.role === 'guest') bindGuestCampaignViews(transport);
           const sendAskedForOthers = (): void =>
             askedForOthersRef.current.forEach((pick, forPlayerId) =>
               transport.sendParticipation(
