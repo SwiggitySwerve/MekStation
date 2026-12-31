@@ -24,6 +24,40 @@ export function confirmingTrade(): ITradeConfirmation | undefined {
   return activeTrade;
 }
 
+/** Trades whose check ended undecided, and the version they were sent at. */
+let undecided: readonly {
+  readonly trade: ITradeConfirmation;
+  readonly baseVersion: number;
+}[] = [];
+
+/** The check of `trade` ended, but one of its saves can be stored or still land. */
+export function keepUndecidedTrade(
+  trade: ITradeConfirmation,
+  baseVersion: number,
+): void {
+  undecided = [
+    ...undecided.filter(
+      (kept) => kept.baseVersion === baseVersion && kept.trade.current(),
+    ),
+    { trade, baseVersion },
+  ];
+}
+
+/**
+ * The trades a save at `baseVersion` sends along, oldest first: those left
+ * undecided and the one being confirmed. The former block nothing. Once the
+ * version has moved, the source has stored them or can no longer take them.
+ */
+export function carriedTrades(
+  baseVersion: number,
+): readonly ITradeConfirmation[] {
+  const trades = undecided
+    .filter((kept) => kept.baseVersion === baseVersion)
+    .map(({ trade }) => trade);
+  if (activeTrade) trades.push(activeTrade);
+  return trades.filter((trade) => trade.current());
+}
+
 /** Another trade must not have its pre-save send this one's provisional edits. */
 export function tradeWaiting(): string | undefined {
   if (activeTrade?.current())

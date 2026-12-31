@@ -83,6 +83,8 @@ interface ICommandWrites {
   /** The save queue up to the last carrier: it ends with that one's result. */
   carriers?: Promise<unknown>;
   settling: boolean;
+  /** How many of the IDs the server has spent. */
+  spent: number;
 }
 
 /** The writes of a command. They go with the command. */
@@ -91,7 +93,7 @@ const commandWrites = new WeakMap<object, ICommandWrites>();
 function writesOf(command: object): ICommandWrites {
   let writes = commandWrites.get(command);
   if (!writes) {
-    writes = { ids: new Set(), settling: false };
+    writes = { ids: new Set(), settling: false, spent: 0 };
     commandWrites.set(command, writes);
   }
   return writes;
@@ -141,23 +143,37 @@ export function isSettlingWrites(trade: object): boolean {
 }
 
 /**
- * Ask the server whether it stored a write of `command`. If not, it refuses
- * every one of them from now on, also one that is still on its way. `undefined`
- * without its word: no answer, a refusal, or a server that cannot tell. A
- * carrier that still waits for its answer gets it first: spending its ID would
- * refuse the edit it was sent for.
+ * Settle the writes of `command` once no carrier waits for its answer any more:
+ * spending the ID of one would refuse the edit it was sent for.
  */
 export async function settleCampaignWrites(
+  source: IWriteSource,
+  command: object,
+  headers: Readonly<Record<string, string>>,
+): Promise<ICampaignWriteSettlement['outcome'] | undefined> {
+  const writes = commandWrites.get(command);
+  if (!writes) return;
+  writes.settling = true;
+  await writes.carriers;
+  return askCampaignWrites(source, command, headers);
+}
+
+/**
+ * Ask the server whether it stored a write of `command`. If not, it refuses
+ * every one of them from now on, also one that is still on its way. `undefined`
+ * without its word: no answer, a refusal, or a server that cannot tell. Only
+ * for a caller that knows no other save is running.
+ */
+export async function askCampaignWrites(
   { campaignId, instanceId, rootForceId }: IWriteSource,
   command: object,
   headers: Readonly<Record<string, string>>,
 ): Promise<ICampaignWriteSettlement['outcome'] | undefined> {
   const writes = commandWrites.get(command);
   if (!writes || !instanceId) return;
-  writes.settling = true;
-  await writes.carriers;
   const spend = [...writes.ids];
-  return checkCampaignWrite(async (signal) => {
+  if (writes.spent === spend.length) return 'spent';
+  const outcome = await checkCampaignWrite(async (signal) => {
     const response = await fetch(
       `/api/campaigns/${encodeURIComponent(campaignId)}`,
       {
@@ -178,6 +194,8 @@ export async function settleCampaignWrites(
     )
       return outcome;
   });
+  if (outcome === 'spent') writes.spent = spend.length;
+  return outcome;
 }
 
 /** A failed or late read proves neither acceptance nor refusal. */

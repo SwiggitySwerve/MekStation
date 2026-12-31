@@ -4,6 +4,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import { toast } from '@/components/shared/Toast';
 import { NoAnswerError, untilAnswered } from '@/utils/loadJson';
 
+import { keepUndecidedTrade } from './campaignTradeConfirmation';
 import { finishTradeCopy } from './campaignWindowCopies';
 import { settleCampaignWrites } from './campaignWriteReceipt';
 import {
@@ -15,7 +16,12 @@ import {
 
 type TradeSettlement =
   | { readonly status: 'saved' }
-  | { readonly status: 'refused' | 'pending'; readonly reason: string };
+  | {
+      readonly status: 'refused' | 'pending';
+      readonly reason: string;
+      /** The source has not said whether it has the trade, or can still get it. */
+      readonly undecided?: true;
+    };
 
 /**
  * Only retry the save. Repeating the action could create another order.
@@ -51,6 +57,13 @@ export async function settleTrade(
       !unchangedSince()
     )
       finishTradeCopy(campaign.id);
+    // Its saves outlive this check: a later failed edit must settle them too
+    // before it may put an older copy back.
+    if (outcome.status === 'pending' && outcome.undecided)
+      keepUndecidedTrade(
+        confirmTrade,
+        useCampaignPersistenceStore.getState().baseVersion,
+      );
     return outcome;
   } finally {
     window.removeEventListener('pagehide', keepEditOnClose);
@@ -102,7 +115,9 @@ async function confirm(
   }
   if (result.status === 'saved') return { status: 'saved' };
   let mayBeStored = confirmTrade.unanswered && isOpen();
-  if (mayBeStored && result.status === 'error') {
+  // A conflict names a newer row, which no save sent before it can replace. A
+  // skipped retry proves nothing: only the page's copy was replaced.
+  if (mayBeStored && result.status !== 'conflict') {
     const outcome = await settleCampaignWrites(
       {
         campaignId: campaign.id,
@@ -119,6 +134,15 @@ async function confirm(
       if (saved.status === 'saved') return { status: 'saved' };
     }
     mayBeStored = outcome !== 'spent';
+    // The page already has another copy, and no save of the trade can land.
+    if (outcome === 'spent' && isOpen() && !confirmTrade.current())
+      return {
+        status: 'refused',
+        reason:
+          result.status === 'error'
+            ? result.errorMessage
+            : 'The trade was not saved. Check the campaign and try it again.',
+      };
   }
   if (!isOpen())
     return {
@@ -135,6 +159,7 @@ async function confirm(
   if (mayBeStored)
     return {
       status: 'pending',
+      undecided: true,
       reason:
         'The server may already have stored it, so the change was kept. Check the save status before trying again.',
     };

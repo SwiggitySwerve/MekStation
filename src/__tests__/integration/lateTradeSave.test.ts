@@ -35,7 +35,10 @@ import {
   getCampaignHostRegistry,
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import campaignHandler from '@/pages/api/campaigns/[id]';
-import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import {
+  readCampaign,
+  saveCampaign,
+} from '@/services/campaignPersistence/CampaignPersistenceService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { reply } from '@/stores/campaign/__tests__/campaignWindows.test-helpers';
 import { addAcquisitionRequest } from '@/stores/campaign/campaignCommandActions';
@@ -926,4 +929,319 @@ describe('a save that carries the trade under an id of its own', () => {
       record: { body: { name: 'Trades', finances: { transactions: [] } } },
     });
   }, 15_000);
+});
+
+/**
+ * A failed host edit puts the server's record back. The save of the trade the
+ * edit was made on can still be on its way, so its ids are settled first, also
+ * once the check of the trade itself has ended without an answer.
+ */
+describe('a failed host edit after a trade the server has not decided', () => {
+  const lost = (): never => {
+    throw new TypeError('Failed to fetch');
+  };
+  const rename = (name: string) =>
+    Promise.resolve(campaignStore().getState().updateCampaign({ name }));
+
+  beforeEach(() => skipPauses());
+
+  interface ILine {
+    put: (send: () => Promise<Response>) => Response | Promise<Response>;
+    patch: (send: () => Promise<Response>) => Response | Promise<Response>;
+  }
+
+  /** Reads work. `line` answers the rest and can change between two steps. */
+  function connect(line: Partial<ILine>) {
+    const saves: { id: string | null; send: () => Promise<Response> }[] = [];
+    const spent: string[][] = [];
+    jest.mocked(global.fetch).mockImplementation(async (input, init) => {
+      const { signal: _, ...sent } = init ?? {};
+      const send = () => route(input, sent);
+      if (init?.method === 'PATCH') {
+        spent.push(JSON.parse(String(init.body)).spend);
+        return line.patch ? line.patch(send) : send();
+      }
+      if (init?.method !== 'PUT') return send();
+      const id = new Headers(init.headers).get(CAMPAIGN_WRITE_ID_HEADER);
+      saves.push({ id, send });
+      return line.put ? line.put(send) : send();
+    });
+    return {
+      line,
+      saves,
+      spent,
+      arrive: async () => {
+        const statuses = [];
+        for (const { send } of [...saves]) statuses.push((await send()).status);
+        return statuses;
+      },
+    };
+  }
+
+  const busy = () => reply(503, {});
+
+  /** Leaves an order on the page whose save and settlement both got a 503. */
+  async function undecidedOrder(stored: boolean) {
+    await savedCampaign(true);
+    const link = connect({
+      put: async (send) => {
+        if (stored) expect((await send()).status).toBe(200);
+        return busy();
+      },
+      patch: busy,
+    });
+    const placed = await trades.order();
+    expect(placed.applied).toBe(false);
+    expect(placed.reason).toMatch(/may already have stored/i);
+    expect(onPage().orders).toHaveLength(1);
+    link.line.put = busy;
+    return { ...link, page: onPage() };
+  }
+
+  it.each([
+    ['no answer', lost],
+    ['a 503', busy],
+    ['a 408', () => reply(408, {})],
+  ])(
+    'takes the trade back after %s only once neither save can land',
+    async (_name, fail) => {
+      await savedCampaign(true);
+      const before = onServer();
+      let edit: ReturnType<typeof rename> | undefined;
+      const { line, saves, spent, arrive } = connect({
+        put: () => {
+          edit ??= rename('Edit');
+          return fail();
+        },
+      });
+      const placed = await trades.order();
+      expect(await edit).toMatchObject({ committed: false });
+      expect(placed.applied).toBe(false);
+      expect(placed.reason).not.toMatch(/already have stored|different copy/i);
+      expect(saves).toHaveLength(2);
+      expect(spent).toEqual([saves.map(({ id }) => id)]);
+      expect(await arrive()).toEqual([422, 422]);
+      expect({ page: onPage(), server: onServer() }).toEqual({
+        page: before,
+        server: before,
+      });
+      // Trying again, as told, orders once each time.
+      line.put = (send) => send();
+      for (const count of [1, 2]) {
+        expect((await trades.order()).applied).toBe(true);
+        expect(onServer().orders).toHaveLength(count);
+      }
+      await expectSettled(onServer());
+    },
+  );
+
+  it('applies the trade when its save lands after the page read the row', async () => {
+    await savedCampaign(true);
+    let edit: ReturnType<typeof rename> | undefined;
+    const { saves } = connect({
+      put: () => {
+        edit ??= rename('Edit');
+        return lost();
+      },
+      patch: async (send) => {
+        expect((await saves[0]!.send()).status).toBe(200);
+        return send();
+      },
+    });
+    expect((await trades.order()).applied).toBe(true);
+    expect(await edit).toMatchObject({ committed: false });
+    expect(onServer().ledger).toHaveLength(1);
+    expect(live().name).toBe('Trades');
+    await expectSettled(onServer());
+  });
+
+  it('leaves the trade to its own retry when the first question gets no answer', async () => {
+    await savedCampaign(true);
+    let edit: ReturnType<typeof rename> | undefined;
+    const link = connect({
+      put: (send) => {
+        edit ??= rename('Edit');
+        return link.saves.length > 2 ? send() : lost();
+      },
+      patch: lost,
+    });
+    expect((await trades.order()).applied).toBe(true);
+    expect(await edit).toMatchObject({ committed: false });
+    expect(onServer().ledger).toHaveLength(1);
+    // Only the save that was stored is known again.
+    expect(await link.arrive()).toEqual([409, 409, 200]);
+    expect(onServer().ledger).toHaveLength(1);
+    await expectSettled(onServer());
+  });
+
+  it('stays undecided while the server answers neither question', async () => {
+    await savedCampaign(true);
+    let edit: ReturnType<typeof rename> | undefined;
+    const { saves, spent, arrive } = connect({
+      put: () => {
+        edit ??= rename('Edit');
+        return busy();
+      },
+      patch: busy,
+    });
+    expect((await trades.order()).reason).toMatch(/may already have stored/i);
+    expect(await edit).toMatchObject({ committed: false });
+    const ids = saves.map(({ id }) => id);
+    expect(spent).toEqual([ids, ids]);
+    expect(onPage().orders).toHaveLength(1);
+    expect(await arrive()).toEqual([200, 409]);
+    expect(onServer()).toEqual(onPage());
+  });
+
+  it('keeps an undecided trade through failed edits, and stores it once', async () => {
+    const { line, saves, spent, arrive, page } = await undecidedOrder(false);
+    for (const name of ['One', 'Two']) {
+      expect(await rename(name)).toMatchObject({ committed: false });
+      expect(onPage()).toEqual(page);
+      expect(live().name).toBe('Trades');
+      expect(persistence()).toMatchObject({ dirty: true, saveState: 'error' });
+      // Every save so far can still bring the trade.
+      expect(spent.at(-1)).toEqual(saves.map(({ id }) => id));
+    }
+    // Another order needs a saved campaign first, so it is not made.
+    expect((await trades.order()).applied).toBe(false);
+    expect(onPage()).toEqual(page);
+    line.put = (send) => send();
+    expect((await persistence().saveCampaign()).status).toBe('saved');
+    // Only the save that was stored is known again.
+    expect(await arrive()).toEqual([...saves.slice(1).map(() => 409), 200]);
+    // It is stored: the next edit that fails is just taken back.
+    const asked = spent.length;
+    line.put = busy;
+    expect(await rename('Three')).toMatchObject({ committed: false });
+    expect(persistence().dirty).toBe(false);
+    expect(spent).toHaveLength(asked);
+    await expectSettled(page);
+  });
+
+  it.each([
+    ['was stored', true],
+    ['lands before the next edit fails', false],
+  ])(
+    'puts back the row with an undecided trade that %s',
+    async (_n, stored) => {
+      const { saves, page } = await undecidedOrder(stored);
+      if (!stored) expect((await saves[0]!.send()).status).toBe(200);
+      expect(await rename('Edit')).toMatchObject({ committed: false });
+      expect(persistence().dirty).toBe(false);
+      await expectSettled(page);
+    },
+  );
+
+  it('takes an undecided trade back once the server has ruled it out', async () => {
+    const { line, arrive } = await undecidedOrder(false);
+    line.patch = (send) => send();
+    expect(await rename('Edit')).toMatchObject({ committed: false });
+    expect(onPage()).toEqual(onServer());
+    expect(new Set(await arrive())).toEqual(new Set([422]));
+    expect(persistence().dirty).toBe(false);
+    expect(onServer().ledger).toEqual([]);
+    await expectSettled(onServer());
+  });
+
+  it('stores an undecided trade whose settlement was spent without an answer', async () => {
+    const { line, arrive, page } = await undecidedOrder(false);
+    line.patch = async (send) => {
+      expect(await (await send()).json()).toMatchObject({ outcome: 'spent' });
+      return lost();
+    };
+    expect(await rename('Edit')).toMatchObject({ committed: false });
+    expect(onPage()).toEqual(page);
+    expect(await arrive()).toEqual([422, 422]);
+    line.put = (send) => send();
+    expect((await persistence().saveCampaign()).status).toBe('saved');
+    await expectSettled(page);
+  });
+
+  it('settles two undecided trades together', async () => {
+    const { line, saves, spent, arrive } = await undecidedOrder(false);
+    const { campaign, commitRosterChange } = campaignStore().getState();
+    const second = await commitRosterChange(campaign!, (it) => it, {
+      forces: campaign!.forces,
+      name: 'Second',
+    });
+    expect(second.committed).toBe(false);
+    expect(onPage().orders).toHaveLength(1);
+    expect(live().name).toBe('Second');
+    line.patch = (send) => send();
+    expect(await rename('Edit')).toMatchObject({ committed: false });
+    expect(new Set(spent.at(-1))).toEqual(new Set(saves.map(({ id }) => id)));
+    expect(live().name).toBe('Trades');
+    expect(new Set(await arrive())).toEqual(new Set([422]));
+    expect(onServer().ledger).toEqual([]);
+    await expectSettled(onServer());
+  });
+
+  it('still shows an undecided trade as unsaved after its campaign is read again', async () => {
+    const { line, arrive, page } = await undecidedOrder(false);
+    expect(await persistence().loadCampaign(live().id)).toBe(true);
+    expect(onPage()).toEqual(page);
+    expect(persistence().dirty).toBe(true);
+    line.patch = (send) => send();
+    expect(await rename('Edit')).toMatchObject({ committed: false });
+    expect(new Set(await arrive())).toEqual(new Set([422]));
+    expect(onPage().orders).toEqual([]);
+    await expectSettled(onServer());
+  });
+
+  it('gives way to a newer row, which no save of the trade can replace', async () => {
+    const { line, saves, spent, arrive } = await undecidedOrder(false);
+    const other = row();
+    const settled = spent.length;
+    const { body } = other;
+    getSQLiteService()
+      .getDatabase()
+      .transaction(() => {
+        expect(
+          saveCampaign(
+            {
+              ...other,
+              version: other.version + 1,
+              body: { ...body, name: 'Elsewhere' },
+            },
+            other.version,
+          ).kind,
+        ).toBe('ok');
+      })();
+    line.patch = () => {
+      throw new Error('nothing to settle');
+    };
+    expect(await rename('Edit')).toMatchObject({ committed: false });
+    expect(live().name).toBe('Elsewhere');
+    expect(spent).toHaveLength(settled);
+    expect(saves).toHaveLength(2);
+    expect(await arrive()).toEqual([409, 409]);
+    expect(onServer().ledger).toEqual([]);
+    await expectSettled(onServer());
+  });
+
+  it('is no concern of the campaign opened next', async () => {
+    const { line, spent, arrive } = await undecidedOrder(false);
+    const first = live().id;
+    const settled = spent.length;
+    _resetCampaignHostRegistry();
+    resetCampaignStore();
+    persistence().reset();
+    jest.mocked(global.fetch).mockImplementation(route);
+    await savedCampaign(true);
+    const before = onServer();
+    const next = connect({ put: busy });
+    expect(await rename('Edit')).toMatchObject({ committed: false });
+    expect(next.spent).toEqual([]);
+    expect(spent).toHaveLength(settled);
+    expect(live().name).toBe('Trades');
+    await expectSettled(before);
+    // The first one opens as the server has it, whatever arrived since.
+    _resetCampaignHostRegistry();
+    line.put = (send) => send();
+    expect(await arrive()).toHaveLength(1);
+    expect(await persistence().loadCampaign(first)).toBe(true);
+    expect(live().id).toBe(first);
+    expect(onPage()).toEqual(onServer());
+  });
 });

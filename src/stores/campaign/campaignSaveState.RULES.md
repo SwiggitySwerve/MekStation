@@ -352,7 +352,16 @@ before another save reads it. Save Now waits before updating the timestamp.
 A later co-op edit can still submit the whole campaign. If that edit fails
 after a lost trade reply, read the server record before rolling back. Only
 a matching campaign and roster can confirm the trade. A failed read does
-not authorize restoring an older copy over the payment.
+not authorize restoring an older copy over the payment. Neither does a row
+at the version the page already has: a save can still be on its way to it.
+Restore that row only once the source has ruled out every save ID. A newer
+row needs no question, because it refuses each older save by its version.
+
+A check can end without the source's word. The trade then stays on the page
+as an unsaved change and blocks nothing. Its IDs, and those of each later
+save that sends it, are kept until the version moves or the campaign is
+left. A host edit that fails meanwhile takes back only itself. A page that
+closes loses the IDs; the version still prevents a second charge.
 
 A retry can confirm only the copy that placed the trade or the exact
 copy sent to the server. After a rollback or replacement, an older refusal

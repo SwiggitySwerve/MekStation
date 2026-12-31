@@ -109,6 +109,7 @@ import {
 } from './campaignStoreAccessor';
 import {
   beginTradeConfirmation,
+  carriedTrades,
   confirmingTrade,
   tradeBeforeSave,
   type ITradeConfirmation,
@@ -125,6 +126,7 @@ import {
   startedWithForeignRoster,
 } from './campaignWindowCopies';
 import {
+  askCampaignWrites,
   campaignWriteFor,
   checkCampaignWrite,
   isSettlingWrites,
@@ -951,9 +953,9 @@ async function putLiveCampaign(
       }),
   );
   // The queue ends after this save, whose turn it is.
-  const carried = confirmingTrade();
-  if (carried && carried !== options?.confirmTrade && carried.current())
-    noteTradeCarrier(carried, id, saveChain);
+  for (const carried of carriedTrades(baseVersion))
+    if (carried !== options?.confirmTrade)
+      noteTradeCarrier(carried, id, saveChain);
   const envelope = { ...current, savedAt };
   // Before the request leaves: the document may close before the answer.
   if (!isCoopCampaign(campaign)) {
@@ -1111,6 +1113,46 @@ async function readServerCopy(
 /** The version of the row the server holds, or null if it cannot be read. */
 export async function readServerVersion(id: string): Promise<number | null> {
   return (await readServerCopy(id))?.version ?? null;
+}
+
+/**
+ * The server's record once no save that sent `trade` can change it any more,
+ * else null. A row newer than `baseVersion` has stored one of them or refuses
+ * them all by its version. At the same version one can still be on its way, so
+ * the server has to rule them out first. Runs in the save queue: nothing is
+ * sent meanwhile.
+ */
+async function readDecidedRow(
+  campaign: ICampaign,
+  baseVersion: number,
+  instanceId: string | null,
+  trade: ITradeConfirmation,
+): Promise<SerializedCampaign | null> {
+  const source = {
+    campaignId: campaign.id,
+    rootForceId: campaign.rootForceId,
+    instanceId,
+  };
+  const read = async (): Promise<SerializedCampaign | null> => {
+    const record = await checkCampaignWrite((signal) =>
+      readServerCopy(campaign.id, signal),
+    );
+    return record &&
+      matchesCampaignWriteSource(record, source) &&
+      canLoadCampaignRecord(record, campaign.id) &&
+      record.version >= baseVersion
+      ? record
+      : null;
+  };
+  const record = await read();
+  if (record?.version !== baseVersion) return record;
+  const outcome = await askCampaignWrites(
+    source,
+    trade,
+    coopRecordAuthHeaders(campaign),
+  );
+  if (outcome === 'spent') return record;
+  return outcome === 'stored' ? read() : null;
 }
 
 function applySavedRecord(
@@ -1699,7 +1741,7 @@ async function runSave(
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'save failed';
-    const open = isOpen();
+    let open = isOpen();
     const confirming = options?.confirmTrade;
     if (confirming && open && !confirming.current())
       return { status: 'skipped' };
@@ -1711,37 +1753,40 @@ async function runSave(
     if (!confirming) {
       let effect: CoopSaveEffect | undefined;
       if (open && isCoopCampaign(campaign)) {
-        // The trade before this host edit may already be in the row.
-        // Its old baseline is no longer safe to restore on a failure.
-        let fallback: SerializedCampaign | undefined;
-        const trade = confirmingTrade();
-        if (!options?.pilotRecords && trade?.unanswered && trade.current()) {
-          const record = await checkCampaignWrite((signal) =>
-            readServerCopy(campaign.id, signal),
+        // A trade this edit was made on may be in the row, or still reach it.
+        // Its old baseline is only safe to restore once that is decided.
+        const trades = options?.pilotRecords
+          ? []
+          : carriedTrades(baseVersion).filter(({ unanswered }) => unanswered);
+        // Every later save sent the oldest one too, so it knows all their ids.
+        const [oldest] = trades;
+        const row = oldest
+          ? await readDecidedRow(
+              campaign,
+              baseVersion,
+              get().metadata.instanceId,
+              oldest,
+            )
+          : undefined;
+        open = isOpen();
+        if (
+          row === null ||
+          (row &&
+            (readLiveCampaign() !== campaign ||
+              !trades.every((trade) => trade.current())))
+        ) {
+          if (open) effect = 'unsaved';
+        } else {
+          effect = rollbackCoopCampaign(
+            set,
+            get,
+            row,
+            options?.pilotRecords !== undefined,
           );
-          if (
-            !isOpen() ||
-            confirmingTrade() !== trade ||
-            readLiveCampaign() !== campaign ||
-            !record ||
-            !matchesCampaignWriteSource(record, {
-              campaignId: campaign.id,
-              rootForceId: campaign.rootForceId,
-              instanceId: get().metadata.instanceId,
-            }) ||
-            !canLoadCampaignRecord(record, campaign.id) ||
-            record.version < get().baseVersion
-          )
-            return { status: 'error', errorMessage: message };
-          fallback = record;
+          const trade = confirmingTrade();
+          if (row && trade && trades.includes(trade) && trade.current())
+            trade.recovered = row;
         }
-        effect = rollbackCoopCampaign(
-          set,
-          get,
-          fallback,
-          options?.pilotRecords !== undefined,
-        );
-        if (fallback && trade?.current()) trade.recovered = fallback;
       }
       tellCoopSaveFailure(campaign, message, options, effect);
     }
@@ -2077,9 +2122,11 @@ async function runLoad(
     // Hosts do not write a solo pending marker. The cache key proves the
     // base, but a closed tab may have kept edits the server never received.
     // Keep those edits for an explicit save and roll back only to the row.
+    // The same goes for a trade whose save is still undecided.
     const hostHasEdits =
       cacheStands &&
-      reloadedHost &&
+      liveCampaign.coopSession?.mode === 'host' &&
+      (reloadedHost || carriedTrades(migrated.version).length > 0) &&
       !matchesFlushedCopy(
         // Each window stamps its own time. Only game changes need saving.
         { ...liveCampaign, updatedAt: migrated.body.updatedAt },
