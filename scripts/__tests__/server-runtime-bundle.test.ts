@@ -116,7 +116,7 @@ function writeStandaloneLayout(imageDir: string): void {
   fs.mkdirSync(bundles);
   fs.writeFileSync(
     path.join(bundles, 'same-host-guard.cjs'),
-    "exports.SAME_HOST_REFUSAL_ERROR = 'refused'; exports.evaluateEntryRequest = () => ({ ok: true });",
+    "exports.SAME_HOST_REFUSAL_ERROR = 'refused'; exports.evaluateEntryRequest = () => ({ ok: true }); exports.isApiRequestTarget = () => false;",
   );
   fs.writeFileSync(
     path.join(bundles, 'multiplayer-runtime.cjs'),
@@ -134,6 +134,7 @@ function writeStandaloneLayout(imageDir: string): void {
     [
       "exports.startWithoutMatchServer = async () => process.env.SHARED_GAME_WAITS !== '1';",
       'exports.attachLateHomeDoor = (load) => { globalThis.loadMatchServer = load; };',
+      'exports.battlesPutOff = exports.battlesBeforeApiRequest = () => [];',
     ].join('\n'),
   );
   // Next is not under test: a stub that prepares at once and answers 200, after
@@ -338,6 +339,9 @@ describe('prebuilt standalone server runtime', () => {
     });
     expect(exportTypes(written[1])).toEqual({
       attachLateHomeDoor: 'function',
+      battlesBeforeApiRequest: 'function',
+      battlesNamed: 'function',
+      battlesPutOff: 'function',
       startWithoutMatchServer: 'function',
     });
     // What it is there to leave out: the match store brings the engine along.
@@ -352,7 +356,9 @@ describe('prebuilt standalone server runtime', () => {
       clearStaleE2EFaultSentinels: 'function',
       createCampaignSessionMembershipPort: 'function',
       finishHostedWork: 'function',
+      finishPutOffBattles: 'function',
       getSQLiteService: 'function',
+      recoverPutOffBattle: 'function',
     });
   }, 180_000);
 });

@@ -724,3 +724,99 @@ for (const [width, height] of [
     expect((await readDraft(page)).equipment).toEqual([]);
   });
 }
+
+test('the longest unit names fit the Add Unit window without sideways scrolling, and each unit keeps its facts @customizer', async ({
+  page,
+}, info) => {
+  // Only the longest names of each family and one well-known unit. The other
+  // thousands of rows fit wherever these do.
+  await page.route('**/data/units/*/index.json*', async (route) => {
+    const response = await route.fetch();
+    const catalog: { units: { id: string; chassis: string; model: string }[] } =
+      await response.json();
+    const lengths: ((unit: (typeof catalog.units)[number]) => number)[] = [
+      ({ chassis }) => chassis.length,
+      ({ model }) => model.length,
+      ({ chassis, model }) =>
+        Math.max(
+          ...`${chassis} ${model}`.split(/\s/).map((word) => word.length),
+        ),
+    ];
+    const longest = lengths.flatMap((length) =>
+      catalog.units.toSorted((a, b) => length(b) - length(a)).slice(0, 5),
+    );
+    const units = catalog.units.filter(
+      (unit) => longest.includes(unit) || unit.model === 'AS7-D-DC',
+    );
+    await route.fulfill({
+      response,
+      json: { ...catalog, units, totalUnits: units.length },
+    });
+  });
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto('/customizer');
+  await page
+    .getByRole('button', { name: 'Load from Library', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Add Unit', exact: true });
+  const table = dialog.getByRole('table', { name: 'Available units' });
+  await expect(table).toBeVisible();
+  // Rows are built near the visible part of the list. Pass all of them, so
+  // every name is there to be measured.
+  await expect
+    .poll(
+      () =>
+        table.evaluate((element) => {
+          const waiting = element.querySelector('tr[data-row-group]');
+          waiting?.scrollIntoView();
+          return waiting === null;
+        }),
+      { intervals: [50] },
+    )
+    .toBe(true);
+  const built = table.locator('tbody > tr[aria-rowindex]');
+  expect(await built.count()).toBe(
+    Number(await table.getAttribute('aria-rowcount')) - 1,
+  );
+
+  for (const [width, height] of [
+    [320, 480],
+    [390, 844],
+    [639, 900],
+    [640, 900],
+    [768, 1024],
+    [820, 1180],
+    [1023, 768],
+    [1024, 768],
+    [1024, 1366],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const sideways = await dialog.evaluate((element) =>
+      [element, ...element.querySelectorAll('*')]
+        .filter((part) => /auto|scroll/.test(getComputedStyle(part).overflowX))
+        .map((part) => part.scrollWidth - part.clientWidth),
+    );
+    expect
+      .soft(Math.max(...sideways), `sideways scroll at ${width}x${height}`)
+      .toBe(0);
+    const row = table.getByRole('row').filter({ hasText: 'AS7-D-DC' }).first();
+    await row.scrollIntoViewIfNeeded();
+    for (const fact of [
+      'Atlas',
+      'AS7-D-DC',
+      '100 t',
+      'BattleMech',
+      'IS',
+      'Juggernaut',
+      '2776',
+      'Star League',
+    ])
+      expect
+        .soft(await row.innerText(), `${fact} at ${width}x${height}`)
+        .toContain(fact);
+    await page.screenshot({
+      path: info.outputPath(`add-unit-${width}x${height}.png`),
+    });
+  }
+});

@@ -115,6 +115,8 @@ export interface IMatchRecoveryOptions {
    * the next boot recovers through the earlier row or a full replay.
    */
   readonly deferCheckpointWrites?: boolean;
+  /** Boot only. Running matches that are recovered after it, one by one. */
+  readonly putOff?: Pick<ReadonlySet<string>, 'has'>;
 }
 
 /** One queued checkpoint write (see `deferCheckpointWrites`). */
@@ -348,7 +350,9 @@ export async function recoverActiveMatches(
 
   let active: readonly IMatchMeta[];
   try {
-    active = await matchesToRecover(store, matchId);
+    active = (await matchesToRecover(store, matchId)).filter(
+      (meta) => !options.putOff?.has(meta.matchId),
+    );
   } catch (e) {
     logger.warn('[MatchRecovery] failed to enumerate active matches', e);
     if (matchId !== undefined) failed.push(matchId);

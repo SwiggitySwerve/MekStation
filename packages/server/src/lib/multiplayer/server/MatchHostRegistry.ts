@@ -74,6 +74,12 @@ export function isUnreadableRecord(error: unknown): boolean {
   );
 }
 
+/** Whether the start put this battle off and it is not recovered yet. */
+function isPutOff(matchId: string): boolean {
+  const battle = matchHostRegistrySlot().putOff.get(matchId);
+  return battle !== undefined && !battle.settled;
+}
+
 /** How long a battle stays in memory with nobody connected to it. */
 export const IDLE_BATTLE_MS = 30 * 60 * 1000;
 
@@ -162,6 +168,12 @@ export class MatchHostRegistry {
 
     // Refused recovery must not fall through to a fresh empty host.
     if (this.isQuarantined(matchId)) return null;
+
+    // A second recovery beside the start's would make a second host.
+    if (isPutOff(matchId)) {
+      await this.recoverPutOff(matchId);
+      return this.getOrCreate(matchId, options);
+    }
 
     const pending = this.inFlight.get(matchId);
     if (pending) return pending;
@@ -296,6 +308,37 @@ export class MatchHostRegistry {
       blocked: this.blocked,
       ...deferred,
     };
+  };
+
+  /**
+   * Recover one battle the start put off, once. Never rejects: like the
+   * start-up sweep it logs a failure, and the battle is then as unrecovered as
+   * after a sweep that failed on it.
+   */
+  recoverPutOff = async (
+    matchId: string,
+  ): Promise<{ readonly recovered: number; readonly failed: number }> => {
+    const slot = matchHostRegistrySlot();
+    const battle = slot.putOff.get(matchId);
+    if (!battle) return { recovered: 0, failed: 0 };
+    battle.recovery ??= this.recoverActiveMatches(matchId, {
+      deferCheckpointWrites: true,
+    })
+      .then((result) => {
+        slot.deferredCheckpointWrites.push(
+          ...(result.deferredCheckpointWrites ?? []),
+        );
+        // Only the counts are kept: the queued writes hold whole battles.
+        return { recovered: result.recovered, failed: result.failed };
+      })
+      .catch((error: unknown) => {
+        logger.error(`[mp-boot] recovery of ${matchId} failed`, error);
+        return { recovered: 0, failed: 1 };
+      })
+      .finally(() => {
+        battle.settled = true;
+      });
+    return battle.recovery;
   };
 
   /** Boot repair of hosted encounters whose completion failed after close. */
@@ -450,10 +493,10 @@ export async function bootstrapMultiplayerServer(
   slot.recoveryRan = true;
   await restorePlayerNames();
   removeStaleLobbiesAtBoot();
-  const result = await getMatchHostRegistry().recoverActiveMatches(
-    undefined,
-    options,
-  );
+  const result = await getMatchHostRegistry().recoverActiveMatches(undefined, {
+    ...options,
+    putOff: slot.putOff,
+  });
   slot.deferredCheckpointWrites.push(
     ...(result.deferredCheckpointWrites ?? []),
   );
@@ -463,12 +506,7 @@ export async function bootstrapMultiplayerServer(
   await getMatchHostRegistry().settleUnrecordedMissions();
   // After all: an ended match is closed and its encounter link settled.
   await getMatchHostRegistry().retryUnsavedReplays();
-  if (result.recovered > 0 || result.failed > 0) {
-    logger.info(
-      `[mp-boot] recovered ${result.recovered} active match(es)` +
-        (result.failed > 0 ? `, ${result.failed} failed` : ''),
-    );
-  }
+  reportRecovered(result);
   return {
     recovered: result.recovered,
     failed: result.failed,
@@ -476,6 +514,41 @@ export async function bootstrapMultiplayerServer(
       ? { writeDeferredCheckpoints: writeDeferredRecoveryCheckpoints }
       : {}),
   };
+}
+
+function reportRecovered({
+  recovered,
+  failed,
+}: {
+  readonly recovered: number;
+  readonly failed: number;
+}): void {
+  if (recovered === 0 && failed === 0) return;
+  logger.info(
+    `[mp-boot] recovered ${recovered} active match(es)` +
+      (failed > 0 ? `, ${failed} failed` : ''),
+  );
+}
+
+/** Recover one battle the start put off; see `recoverPutOff`. */
+export const recoverPutOffBattle = (matchId: string): Promise<unknown> =>
+  getMatchHostRegistry().recoverPutOff(matchId);
+
+/**
+ * Report on the battles the start put off, once all are recovered, and write
+ * their checkpoints. The checkpoints come last because they are a cache.
+ */
+export async function finishPutOffBattles(): Promise<void> {
+  const total = { recovered: 0, failed: 0 };
+  for (const { recovery } of Array.from(
+    matchHostRegistrySlot().putOff.values(),
+  )) {
+    const result = await recovery;
+    total.recovered += result?.recovered ?? 0;
+    total.failed += result?.failed ?? 0;
+  }
+  reportRecovered(total);
+  await writeDeferredRecoveryCheckpoints();
 }
 
 /** The error's string `code`, if it carries one. */
