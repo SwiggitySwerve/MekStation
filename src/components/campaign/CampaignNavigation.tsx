@@ -57,6 +57,8 @@ interface CampaignNavigationProps {
   missionLaunch?: boolean;
   /** Shared Access supplies the warning on the dashboard at every width. */
   availabilityInPage?: boolean;
+  /** The page's save bar stands right below and shows the save state. */
+  saveStatusInPage?: boolean;
   /**
    * Co-op session metadata. When set, the navigation renders the
    * "Co-op session" badge with the local user's role (Host / Guest)
@@ -79,6 +81,7 @@ export function CampaignNavigation({
   belowCurrentPage = false,
   missionLaunch = false,
   availabilityInPage = false,
+  saveStatusInPage = false,
   coopSession,
 }: CampaignNavigationProps): React.ReactElement {
   const hostsSession = useHostsCoopSession(coopSession);
@@ -210,7 +213,7 @@ export function CampaignNavigation({
 
   return (
     <div
-      className={`border-edge-box relative border-b max-sm:border-0 ${missionLaunch ? 'mb-3' : 'mb-6 max-sm:mb-4'} ${savesHere && !missionLaunch ? 'pt-4 md:pointer-fine:pt-0' : ''}`}
+      className={`border-edge-box relative border-b max-sm:border-0 ${missionLaunch ? 'mb-3' : 'mb-6 max-sm:mb-4'} ${savesHere && !missionLaunch && !saveStatusInPage ? 'pt-4 md:pointer-fine:pt-0' : ''}`}
     >
       {savesHere && (
         // The launch page reserves space only while a save needs attention.
@@ -222,6 +225,7 @@ export function CampaignNavigation({
         >
           <CampaignSaveIndicator
             withRecoveryNotice
+            announceOnly={saveStatusInPage}
             campaignId={campaignId}
             className="min-h-[44px] md:pointer-fine:min-h-6"
           />

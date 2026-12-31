@@ -172,7 +172,7 @@ function liveCampaign(
   });
 }
 
-/** Both states intentionally appear in navigation; Saved and Idle do not. */
+/** The dashboard's save bar shows the state once; navigation only announces it. */
 async function expectSaveLabelAgreement(
   page: Page,
   label: 'Save Failed' | 'Conflict',
@@ -180,14 +180,12 @@ async function expectSaveLabelAgreement(
   const cardLabel = page
     .getByTestId('campaign-save-status-card')
     .getByText(label, { exact: true });
-  const navigation = page.getByRole('link', { name: /^Campaign save:/ });
   await expect(cardLabel).toBeVisible();
-  await expect(navigation).toBeVisible();
-  await expect(navigation).toHaveAccessibleName(
-    new RegExp(`^Campaign save: ${label}[.] .*View save details[.]$`),
-  );
-  await expect(navigation.getByText(label, { exact: true })).toHaveText(
-    await cardLabel.innerText(),
+  await expect(
+    page.getByRole('status', { name: 'Campaign save status' }),
+  ).toHaveText(new RegExp(`^${label}(?:[.]|$)`));
+  await expect(page.getByRole('link', { name: /^Campaign save:/ })).toHaveCount(
+    0,
   );
 }
 

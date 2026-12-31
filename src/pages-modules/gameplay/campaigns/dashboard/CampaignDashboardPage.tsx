@@ -501,6 +501,8 @@ export default function CampaignDashboardPage(): React.ReactElement {
         currentPage="dashboard"
         coopSession={campaign.coopSession}
         availabilityInPage
+        // The repair notice of a damaged campaign pushes the save bar down.
+        saveStatusInPage={!readOnly}
       />
       <HostOnly evenDamaged>
         <CampaignSaveStatusCard

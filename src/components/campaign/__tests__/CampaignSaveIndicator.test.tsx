@@ -70,6 +70,80 @@ describe('CampaignSaveIndicator in shared campaign navigation', () => {
     },
   );
 
+  it('announces every state without a second badge when the page shows the save bar', () => {
+    render(
+      <CampaignNavigation
+        campaignId={campaign.id}
+        currentPage="dashboard"
+        saveStatusInPage
+      />,
+    );
+    const region = screen.getByRole('status', { name: 'Campaign save status' });
+    expect(region).toHaveAttribute('aria-live', 'polite');
+    expect(region).toBeEmptyDOMElement();
+    for (const [patch, label] of [
+      [{ saveState: 'idle', dirty: true }, 'Unsaved Changes'],
+      [{ saveState: 'saving', dirty: true }, 'Saving…'],
+      [{ saveState: 'error', dirty: true }, 'Save Failed'],
+      [{ saveState: 'conflict', dirty: true }, 'Conflict'],
+    ] as const) {
+      act(() => useCampaignPersistenceStore.setState({ ...patch }));
+      // The same region has to change, or a screen reader stays silent.
+      expect(screen.getByRole('status', { name: 'Campaign save status' })).toBe(
+        region,
+      );
+      expect(region).toHaveTextContent(label);
+      expect(screen.getByText(label)).toHaveClass('sr-only');
+      expect(screen.queryByRole('link', { name: /Campaign save:/ })).toBeNull();
+    }
+    act(() =>
+      useCampaignPersistenceStore.setState({
+        saveState: 'saved',
+        dirty: false,
+      }),
+    );
+    expect(region).toBeEmptyDOMElement();
+  });
+
+  it('announces that edits are unsent when the page shows the save bar', () => {
+    useCampaignPersistenceStore.setState({
+      saveState: 'conflict',
+      dirty: true,
+      saveConflict: {
+        reason: 'local-edits-predate-server',
+        recoveryAction: 'resync-to-active-head',
+        conflictingFields: [],
+        currentVersion: 9,
+        localBaseVersion: 7,
+      },
+    });
+    render(
+      <CampaignNavigation
+        campaignId={campaign.id}
+        currentPage="dashboard"
+        saveStatusInPage
+      />,
+    );
+    expect(
+      screen.getByRole('status', { name: 'Campaign save status' }),
+    ).toHaveTextContent(/^Conflict\. Changes stay local and unsent\./);
+  });
+
+  it('keeps the badge on a page below the dashboard that has no save bar', () => {
+    useCampaignPersistenceStore.setState({ saveState: 'idle', dirty: true });
+    render(
+      <CampaignNavigation
+        campaignId={campaign.id}
+        currentPage="dashboard"
+        belowCurrentPage
+      />,
+    );
+    expect(screen.getByText('Unsaved Changes')).not.toHaveClass('sr-only');
+    expect(
+      screen.getByRole('link', { name: /Campaign save: Unsaved Changes/ }),
+    ).toBeVisible();
+  });
+
   it.each([
     ['guest', 0],
     ['host', 1],

@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -26,6 +27,10 @@ import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnve
 import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { uninstallCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
+import {
+  noteCampaignBlocked,
+  useCampaignDamageStore,
+} from '@/stores/campaign/campaignRepair';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import {
   resetCampaignStore,
@@ -172,6 +177,7 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
 
   afterEach(() => {
     cleanup();
+    useCampaignDamageStore.setState({ damaged: {} });
     jest.restoreAllMocks();
     uninstallCampaignPersistenceWiring();
     resetCampaignStore();
@@ -225,6 +231,47 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     expect(
       server.fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE'),
     ).toBe(false);
+  });
+
+  it('shows the save state once, in the save bar, until a damaged campaign puts repair above it', async () => {
+    const campaign = seedHostCampaign();
+    installCampaignServer(campaign, 1);
+    render(
+      <ToastProvider>
+        <CampaignDashboardPage />
+      </ToastProvider>,
+    );
+    const save = await screen.findByTestId('campaign-save-status-card');
+    act(() =>
+      useCampaignPersistenceStore.setState({
+        campaignId: campaign.id,
+        saveState: 'idle',
+        dirty: true,
+      }),
+    );
+    const shown = () =>
+      screen
+        .getAllByText('Unsaved Changes')
+        .filter((label) => !label.classList.contains('sr-only'));
+    expect(shown()).toHaveLength(1);
+    expect(save).toContainElement(shown()[0]);
+    expect(
+      within(save).getByRole('button', { name: 'Save Now' }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole('status', { name: 'Campaign save status' }),
+    ).toHaveTextContent('Unsaved Changes');
+    expect(screen.queryByRole('link', { name: /Campaign save:/ })).toBeNull();
+
+    // The repair notice stands between the header and the bar, so the way
+    // down to the bar stays.
+    act(() => noteCampaignBlocked(campaign.id));
+    expect(
+      screen.getByRole('link', { name: /Campaign save: Unsaved Changes/ }),
+    ).toHaveAttribute(
+      'href',
+      `/gameplay/campaigns/${campaign.id}#campaign-save-status`,
+    );
   });
 
   it('keeps one linked co-op warning on the host dashboard, ahead of mission choices', async () => {
@@ -498,6 +545,9 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     ).toContainElement(screen.getByText(modeAvailability.coop.sentence));
     expect(screen.queryByTestId('campaign-share-panel')).toBeNull();
     expect(screen.queryByTestId('campaign-save-status-card')).toBeNull();
+    expect(
+      screen.queryByRole('status', { name: 'Campaign save status' }),
+    ).toBeNull();
     expect(screen.queryByTestId('delete-campaign-btn')).toBeNull();
   });
 });
