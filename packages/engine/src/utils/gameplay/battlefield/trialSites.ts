@@ -83,7 +83,11 @@ export const SITE_LEVELS = ['less', 'usual', 'more'] as const;
 export type SiteLevel = (typeof SITE_LEVELS)[number];
 
 const WOODS: Record<SiteLevel, number> = { less: 0.5, usual: 1, more: 1.6 };
-const HILLS: Record<SiteLevel, number> = { less: -0.2, usual: 0, more: 0.2 };
+const RELIEF_CHANGE: Record<SiteLevel, number> = {
+  less: -0.2,
+  usual: 0,
+  more: 0.2,
+};
 
 const share = (value: number): number => Math.min(1, Math.max(0, value));
 
@@ -102,6 +106,6 @@ export function trialSite(
   return {
     ...site,
     vegetation: share(site.vegetation * WOODS[woods]),
-    relief: share(site.relief + HILLS[hills]),
+    relief: share(site.relief + RELIEF_CHANGE[hills]),
   };
 }
