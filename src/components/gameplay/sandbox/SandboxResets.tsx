@@ -6,6 +6,8 @@ import React, { useEffect, useRef } from 'react';
 
 import type { ISandboxResets } from '@/types/battlefield/SandboxSetup';
 
+import { useSandboxUnits } from '@/lib/sandbox/useSandboxUnits';
+
 import { BattleCheck, BattleSelect } from '../compactBattle/BattleFields';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { BattleAction, BattleSection } from '../compactBattle/BattleWindow';
@@ -27,6 +29,7 @@ const WHEN_LOST: { value: ISandboxResets['unitLost']; label: string }[] = [
 export function SandboxResets(): React.ReactElement {
   const { setShown, save } = useResetsForm();
   const { resets } = useResets();
+  const units = useSandboxUnits();
   const dismissPanel = useBattleSurface()?.dismissPanel;
   const close = useRef<HTMLButtonElement>(null);
 
@@ -90,7 +93,18 @@ export function SandboxResets(): React.ReactElement {
             </p>
           )}
         </fieldset>
-        <div className="border-edge-box mt-2 border-t pt-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-tactical-text-secondary text-xs">
+            Restore Everyone Now
+          </span>
+          <BattleAction
+            icon="repair"
+            label="Restore Everyone"
+            className="-mr-3"
+            onClick={() => units?.restoreEveryone()}
+          />
+        </div>
+        <div className="border-edge-box border-t pt-2">
           <div
             aria-hidden="true"
             className="text-tactical-text-secondary mb-1 text-xs"

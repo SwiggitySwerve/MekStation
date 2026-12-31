@@ -3,8 +3,9 @@ import React from 'react';
 import type { IGeneratedScenario } from '@/types/scenario';
 
 import { Card, Button } from '@/components/ui';
-import { TerrainPreset } from '@/types/encounter';
+import { type IMapConfiguration, TerrainPreset } from '@/types/encounter';
 import { plural } from '@/utils/formatting/plural';
+import { replacedMapWords } from '@/utils/gameplay/terrainSummary';
 
 import { generatedEncounterMap } from './generatedEncounterMap';
 
@@ -20,15 +21,19 @@ interface ScenarioPreviewProps {
   scenario: IGeneratedScenario;
   onAccept: () => void;
   onRegenerate: () => void;
+  /** The map on the encounter now. */
+  storedMap?: IMapConfiguration;
 }
 
 export function ScenarioPreview({
   scenario,
   onAccept,
   onRegenerate,
+  storedMap,
 }: ScenarioPreviewProps): React.ReactElement {
   const { mapPreset, opFor } = scenario;
   const map = generatedEncounterMap(mapPreset);
+  const replaced = storedMap && replacedMapWords(storedMap);
 
   return (
     <Card data-testid="scenario-preview">
@@ -47,6 +52,9 @@ export function ScenarioPreview({
         <div className="text-text-theme-muted mt-1 text-sm">
           Your victory conditions stay as you set them.
         </div>
+        {replaced && (
+          <div className="mt-1 text-sm text-amber-300">{replaced}</div>
+        )}
       </div>
 
       <div className="border-edge-box mt-3 border-t pt-3">

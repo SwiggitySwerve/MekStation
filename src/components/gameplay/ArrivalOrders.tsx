@@ -244,10 +244,10 @@ export function ArrivalPickPrompt({
       <span>
         {picking.hexes.length === 0
           ? `No hex at your edge suits ${picking.name}.`
-          : marked
-            ? `Choose a marked hex for ${picking.name}.`
-            : picking.outside
-              ? `Choose a hex for ${picking.name}. The flat map marks them.`
+          : picking.outside
+            ? `Choose a hex for ${picking.name}. ${marked ? 'Outlined hexes can take it.' : 'The flat map marks them.'}`
+            : marked
+              ? `Choose a marked hex for ${picking.name}.`
               : `Choose a hex at your edge for ${picking.name}. The flat map marks them.`}
       </span>
     </BattleMessage>

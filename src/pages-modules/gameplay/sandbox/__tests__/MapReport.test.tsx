@@ -7,6 +7,7 @@ import type {
   IBattlefield,
   IBattlefieldFigures,
 } from '@/types/battlefield/Battlefield';
+import type { IOpeningFigures } from '@/utils/gameplay/battlefield/opening';
 
 import {
   readMapMark,
@@ -411,4 +412,79 @@ it('shows a mark from another tab when the window gets the focus', () => {
   fireEvent.focus(window);
   expect(pressed('Good')).toBe(false);
   expect(note()).toHaveValue('');
+});
+
+const opening = (change: Partial<IOpeningFigures> = {}): IOpeningFigures => ({
+  heightGap: 0,
+  seen: 16,
+  pairs: 16,
+  ...change,
+});
+
+it('tells how many pairs see each other, without a warning', () => {
+  const view = render(<Report result={made()} opening={opening()} />);
+  expect(checks()).toHaveTextContent(
+    /^Playable: .*At the start 16 of 16 pairs of units see each other\.$/,
+  );
+  view.rerender(<Report result={made()} opening={opening({ seen: 0 })} />);
+  expect(checks()).toHaveTextContent('No unit sees an enemy at the start.');
+  view.rerender(
+    <Report result={made()} opening={opening({ seen: 1, pairs: 1 })} />,
+  );
+  expect(checks()).toHaveTextContent(
+    'At the start 1 of 1 pair of units sees each other.',
+  );
+});
+
+it('says nothing of the opening before it is known', () => {
+  render(<Report result={made()} />);
+  expect(checks()).not.toHaveTextContent('at the start');
+});
+
+it('warns for your units standing lower, from the limit up', () => {
+  const view = render(
+    <Report
+      result={made()}
+      opening={opening({ heightGap: 3, lower: 'south' })}
+    />,
+  );
+  expect(checks()).toHaveTextContent(
+    'Playable, 1 WarningYour units start 3.0 levels lower on average. Limit 2.0 levels.',
+  );
+  view.rerender(
+    <Report
+      result={made()}
+      opening={opening({ heightGap: 2, lower: 'south' })}
+    />,
+  );
+  expect(checks()).toHaveTextContent(
+    'Your units start 2.0 levels lower on average. Limit 2.0 levels.',
+  );
+  view.rerender(
+    <Report
+      result={made()}
+      opening={opening({ heightGap: 1.9, lower: 'south' })}
+    />,
+  );
+  expect(checks()).not.toHaveTextContent('Limit');
+  expect(checks()).toHaveTextContent(/^Playable:/);
+});
+
+it('names the enemy where its units stand lower', () => {
+  render(
+    <Report
+      result={made()}
+      opening={opening({ heightGap: 2.04, lower: 'north' })}
+    />,
+  );
+  expect(checks()).toHaveTextContent(
+    "The enemy's units start 2.04 levels lower on average. Limit 2.00 levels.",
+  );
+});
+
+it('keeps the opening out of sight while the next map is drawn', () => {
+  render(<Report result={made()} drawing={5} opening={opening()} />);
+  expect(
+    screen.getByText(/pairs of units/).closest('.invisible'),
+  ).not.toBeNull();
 });

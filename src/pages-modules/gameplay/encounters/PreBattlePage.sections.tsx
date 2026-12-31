@@ -14,7 +14,7 @@ import {
 } from '@/components/gameplay/generatedEncounterMap';
 import { HiddenInformationSelect } from '@/components/gameplay/HiddenInformationSelect';
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
-import { Badge, Card, Select } from '@/components/ui';
+import { Badge, Card, Notice, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import {
   battleConditions,
@@ -30,6 +30,7 @@ import {
   minefieldChoiceId,
   minefieldSettingOf,
 } from '@/utils/gameplay/minefields/minefieldSetting';
+import { mapGroundWords } from '@/utils/gameplay/terrainSummary';
 
 import {
   ArrivalNote,
@@ -312,6 +313,7 @@ export function BattlefieldCard({
         <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold">
           Battlefield
         </h3>
+        <Notice className="mb-3">{mapConfig.boardError}</Notice>
         <div className="grid grid-cols-3 gap-4 text-sm">
           <div>
             <p className="text-text-theme-muted">Map Size</p>
@@ -321,15 +323,9 @@ export function BattlefieldCard({
           </div>
           <div>
             <p className="text-text-theme-muted">Terrain</p>
-            {mapConfig.board ? (
-              <p className="text-text-theme-primary">
-                MegaMek board: {mapConfig.board.name}
-              </p>
-            ) : (
-              <p className="text-text-theme-primary">
-                {titleWords(mapConfig.terrain)}
-              </p>
-            )}
+            <p className="text-text-theme-primary">
+              {mapGroundWords(mapConfig)}
+            </p>
           </div>
           <div>
             <p className="text-text-theme-muted">Deployment</p>
@@ -379,15 +375,18 @@ export function MapConfigEditor({
         {/* A loaded board decides the size and the terrain. */}
         {!mapConfig.board && (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Select
-              label="Hex Radius"
-              id="map-radius-select"
-              data-testid="map-radius-select"
-              value={mapConfig.radius}
-              disabled={disabled}
-              onChange={(e) => onChange({ radius: Number(e.target.value) })}
-              options={MAP_RADIUS_SELECT_OPTIONS}
-            />
+            {/* An unreadable board keeps its radius; another terrain removes it. */}
+            {!mapConfig.boardError && (
+              <Select
+                label="Hex Radius"
+                id="map-radius-select"
+                data-testid="map-radius-select"
+                value={mapConfig.radius}
+                disabled={disabled}
+                onChange={(e) => onChange({ radius: Number(e.target.value) })}
+                options={MAP_RADIUS_SELECT_OPTIONS}
+              />
+            )}
             <Select
               label="Terrain Preset"
               id="terrain-preset-select"
@@ -407,13 +406,14 @@ export function MapConfigEditor({
           </h4>
           <MapBoardControl
             board={mapConfig.board}
+            unusable={!!mapConfig.boardError}
             disabled={disabled}
             // `null`, not absent: an update keeps every key it does not name.
             onChange={(board) =>
               onChange(board ? { board, radius: board.radius } : { board })
             }
           />
-          {showMap && (
+          {showMap && !mapConfig.boardError && (
             <Disclosure title="Map" frame="line" className="mt-3">
               <DeploymentZonePreview
                 radius={mapConfig.radius}

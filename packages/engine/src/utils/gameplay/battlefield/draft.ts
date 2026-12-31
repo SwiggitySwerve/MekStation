@@ -94,6 +94,10 @@ export function newDraft(
   };
 }
 
+/** Whether trees grow on the site. */
+export const grows = ({ airless, plants, vegetation }: ISiteProfile): boolean =>
+  !airless && plants !== 'none' && vegetation > 0;
+
 /** `x`, held between `low` and `high`. */
 export const clamp = (x: number, low: number, high: number): number =>
   Math.min(high, Math.max(low, x));

@@ -43,6 +43,7 @@ import {
   reviewHouseRules,
   type IHouseRuleReview,
 } from '@/utils/gameplay/houseRules';
+import { UnusableBoardError } from '@/utils/gameplay/importedBoard';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
 import { battleMissionOpening } from '@/utils/gameplay/objectives/battleMission';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
@@ -101,6 +102,8 @@ interface ISoloEncounterSnapshot {
     ReturnType<typeof planSoloEncounter>,
     'preview' | 'encounter' | 'staging'
   >;
+  /** Why there is no plan, where the encounter's stored map is the reason. */
+  readonly unusableBoard?: string;
 }
 
 /**
@@ -132,8 +135,14 @@ export function readSoloEncounterSnapshot(
       soloEncounterSelectionSchema.parse(key.selection),
     );
     return { source, rules, plan };
-  } catch {
-    return { source, rules };
+  } catch (error) {
+    return {
+      source,
+      rules,
+      ...(error instanceof UnusableBoardError && {
+        unusableBoard: error.message,
+      }),
+    };
   }
 }
 

@@ -8,6 +8,7 @@ import { noiseField, spreadFrom } from './board';
 import {
   type IBattlefieldDraft,
   DRY,
+  grows,
   isStart,
   parts,
   pick,
@@ -53,7 +54,7 @@ export function cover(draft: IBattlefieldDraft): void {
   const slope = range(board.count).map((i) => steepest(draft, i));
   const top = Math.max(1, ...draft.level);
 
-  if (!site.airless && site.plants !== 'none' && site.vegetation > 0) {
+  if (grows(site)) {
     const groves = noiseField(board, random, 4);
     const score = (i: number) =>
       (draft.grove.has(i) ? 10 : 0) +

@@ -26,6 +26,7 @@ jest.mock('@/services/units/CanonicalUnitService', () => ({
       const data = [
         require('../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json'),
         require('../../../../../public/data/units/vehicles/Neptune Submarine.json'),
+        require('../../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json'),
       ].find((unit) => unit.id === id);
       return data ? { ...data, variant: data.model } : null;
     },
@@ -79,6 +80,7 @@ const pick = (unitId: string, designation: string) => ({
 });
 const atlas = pick('atlas-as7-d', 'Atlas AS7-D');
 const neptune = pick('neptune-submarine', 'Neptune');
+const locust = pick('locust-lct-1v', 'Locust LCT-1V');
 const openWith = (...player: (typeof atlas)[]) => {
   saveSandboxSetup({
     version: 1,
@@ -141,4 +143,18 @@ it('shows a failed map, not waiting, when making a map throws', async () => {
   expect(await screen.findByText('Not Playable')).toBeVisible();
   expect(fight()).toHaveAccessibleDescription('This map cannot be fought on.');
   expect(error).toHaveBeenCalledWith(expect.any(String), fault);
+});
+
+it('tells of the opening for the units chosen, on the same map', async () => {
+  openWith(atlas, locust);
+  fireEvent.click(screen.getByRole('tab', { name: 'Generated Maps' }));
+  const pairs = (of: number) =>
+    screen.findByText(new RegExp(`of ${of} pairs? of units|^No unit sees`));
+  expect(await pairs(2)).toBeVisible();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Locust LCT-1V' }));
+  // Nothing about the old units while the new ones are checked.
+  expect(screen.queryByText(/pairs? of units|^No unit sees/)).toBeNull();
+  expect(await pairs(1)).toBeVisible();
+  expect(screen.queryByText(/Drawing Map/)).toBeNull();
 });

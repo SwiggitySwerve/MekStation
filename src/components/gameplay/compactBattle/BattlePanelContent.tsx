@@ -5,6 +5,7 @@ import { isEarlyPhysical } from '@/utils/gameplay/physicalTiming';
 
 import type { IBattleControlsProps } from './PlayableBattle';
 
+import { SandboxMapName } from '../sandbox/SandboxMapName';
 import { SandboxPanel } from '../sandbox/SandboxPanel';
 import { battleUnitNames } from '../TacticalActionDock/gmAttackChoices';
 import {
@@ -175,6 +176,7 @@ export function BattlePanelContent({
               ) : (
                 <>
                   <h2>{title}</h2>
+                  {panel === 'sandbox' && <SandboxMapName />}
                   {hasOrders && !flight && named && (
                     <span title={view.eventActorLookup[named]}>
                       {view.eventActorLookup[named]}

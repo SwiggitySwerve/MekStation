@@ -111,6 +111,7 @@ function hostedEncounterConfigError(
   encounter: IEncounter,
   match: MissionMatchSettings,
 ): string | null {
+  if (encounter.mapConfig.boardError) return encounter.mapConfig.boardError;
   const local = coopMissionMatchConfig(encounter);
   return local.mapRadius === match.mapRadius &&
     local.terrain === match.terrain &&

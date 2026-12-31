@@ -1,3 +1,4 @@
+import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 
@@ -101,4 +102,52 @@ describe('the encounter map', () => {
     // Radius 6: the convoy alone would start on row 5.
     expect(new Set(rows)).toEqual(new Set(['6']));
   });
+});
+
+describe('a stored board that cannot be read', () => {
+  const broken: IMapConfiguration = { ...START, boardError: 'Cannot read.' };
+
+  it('offers to remove it, and no preview or radius of it', () => {
+    const onChange = jest.fn();
+    render(<MapConfigEditor mapConfig={broken} showMap onChange={onChange} />);
+    expect(screen.queryByTestId('map-radius-select')).toBeNull();
+    expect(screen.queryByText('Map', { exact: true })).toBeNull();
+    expect(screen.getByTestId('terrain-preset-select')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Board' }));
+    expect(onChange).toHaveBeenCalledWith({ board: null });
+    // Another board can still be loaded over it.
+    expect(
+      screen.getByRole('button', { name: 'Load MegaMek Board' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the preview of a readable map', () => {
+    render(<MapConfigEditor mapConfig={START} showMap onChange={jest.fn()} />);
+    expect(screen.getByText('Map', { exact: true })).toBeInTheDocument();
+  });
+});
+
+it('says nothing of a cut for a board that was not cut', () => {
+  render(
+    <MapConfigEditor
+      mapConfig={{
+        ...START,
+        radius: 8,
+        board: {
+          name: 'Generated Map 7',
+          radius: 8,
+          width: 17,
+          height: 17,
+          hexesOutside: 0,
+          hexes: [],
+          leftOut: [],
+          simplified: [],
+        },
+      }}
+      onChange={jest.fn()}
+    />,
+  );
+  expect(screen.getByTestId('map-board-summary')).toHaveTextContent(
+    /^Generated Map 7$/,
+  );
 });

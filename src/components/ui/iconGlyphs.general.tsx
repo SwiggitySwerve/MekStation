@@ -306,10 +306,17 @@ export const generalGlyphs = {
   ),
   power: <path d="M6 6a9 9 0 1 0 12 0M12 2v10" />,
   'sign-out': <path d="M10 3H4v18h6M9 12h12m-5-5 5 5-5 5" />,
-  'shield-plus': (
+  // A unit, and an arrow back to it.
+  respawn: (
     <>
-      <path d="M12 2 4 5v6c0 5.5 3.5 9 8 11 4.5-2 8-5.5 8-11V5l-8-3Z" />
-      <path d="M12 8v8M8 12h8" />
+      <circle cx="16" cy="7" r="3.5" />
+      <path d="M10 21v-2a6 6 0 0 1 12 0v2M3 18V9a4 4 0 0 1 4-4h2M6.5 2.5 9 5 6.5 7.5" />
+    </>
+  ),
+  'location-plus': (
+    <>
+      <path d="M12 22s-8-7-8-12a8 8 0 0 1 16 0c0 5-8 12-8 12Z" />
+      <path d="M12 7v6M9 10h6" />
     </>
   ),
   flask: (

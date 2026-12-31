@@ -31,10 +31,14 @@ export function ArrivalHexLayer({
             key={`${hex.q},${hex.r}`}
             data-testid={`arrival-hex-${hex.q},${hex.r}`}
             data-map-key="arrival-hex"
-            d={hexPath(x, y, HEX_SIZE * 0.92)}
-            fill={MAP_ARRIVAL_PAINT.fill}
+            // Almost every hex may take a pick from outside: it is outlined,
+            // and its ground stays as it is.
+            d={hexPath(x, y, HEX_SIZE * (picking.outside ? 0.8 : 0.92))}
+            fill={picking.outside ? 'none' : MAP_ARRIVAL_PAINT.fill}
             fillOpacity={0.35}
-            stroke={MAP_ARRIVAL_PAINT.edge}
+            stroke={
+              picking.outside ? MAP_ARRIVAL_PAINT.fill : MAP_ARRIVAL_PAINT.edge
+            }
             strokeWidth={2}
           />
         );

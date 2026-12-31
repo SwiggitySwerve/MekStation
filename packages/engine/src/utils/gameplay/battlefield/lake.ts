@@ -14,13 +14,23 @@ import {
 } from './board';
 import {
   type IBattlefieldDraft,
+  DRY,
   between,
+  grows,
   isStart,
   parts,
   pick,
   range,
+  wetHexes,
 } from './draft';
-import { bearing, oval, patch, patchRadius } from './shapes/shapeTools';
+import {
+  ACROSS_THE_FIELD,
+  bearing,
+  brokenRise,
+  oval,
+  patch,
+  patchRadius,
+} from './shapes/shapeTools';
 import { ford, gradeBottom } from './water';
 
 /** A lake of fewer hexes than this is 2 deep at most. */
@@ -151,6 +161,40 @@ function island(draft: IBattlefieldDraft, water: Set<number>): void {
   }
 }
 
+/** How often a dry way between the starts gets woods or a rise across it. */
+const SPUR = 0.45;
+const RISE = 0.4;
+
+/**
+ * Cuts the straight way between the starts where the lake lies to a side of it:
+ * on most such maps with a wooded spur or a broken rise, on the rest not. The
+ * way is the middle third of the rows, a fifth of the radius to each side.
+ */
+function screen(draft: IBattlefieldDraft): void {
+  const { board, random } = draft;
+  const R = board.radius;
+  const rows = Math.floor(R / 3);
+  const onTheWay = (i: number) =>
+    Math.abs(board.r[i]!) <= rows && Math.abs(board.u[i]!) <= Math.floor(R / 5);
+  if (wetHexes(draft).some(onTheWay)) return;
+  const choice = random.next();
+  if (choice >= SPUR + RISE) return;
+  const at = [
+    between(random, -0.15, 0.15) * R,
+    between(random, -0.6, 0.6) * rows,
+  ] as const;
+  const dry = (i: number) =>
+    Math.abs(board.r[i]!) <= rows &&
+    draft.depth[i] === DRY &&
+    board.near[i]!.every((n) => draft.depth[n] === DRY);
+  if (choice < SPUR && grows(draft.site)) {
+    const count = Math.round(board.count * 0.04);
+    const price = oval(board, at, pick(random, ACROSS_THE_FIELD), 2.5, count);
+    const from = nearestTo(board, at[0], at[1], dry);
+    for (const i of patch(board, from, count, price, dry)) draft.grove.add(i);
+  } else brokenRise(draft, at, dry);
+}
+
 /**
  * Lays the lake. It has one level, a level under the lower quarter of the ground
  * it covers and not below 0. It is 1 deep at its shores and deeper away from
@@ -194,4 +238,5 @@ export function lake(draft: IBattlefieldDraft): void {
   gradeBottom(draft, Array.from(water));
   const channel = Array.from(draft.fords);
   if (channel.length > 0) ford(draft, channel);
+  screen(draft);
 }
