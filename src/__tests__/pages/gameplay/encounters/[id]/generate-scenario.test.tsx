@@ -29,6 +29,7 @@ import pilotHandler from '@/pages/api/pilots/[id]';
 import pilotsHandler from '@/pages/api/pilots/index';
 import EncounterDetailPage from '@/pages/gameplay/encounters/[id]';
 import { getEncounterService } from '@/services/encounter/EncounterService';
+import { changedScenarioInputs } from '@/services/encounter/generatedOpponentTarget';
 import { getForceService } from '@/services/forces/ForceService';
 import { getPilotService } from '@/services/pilots/PilotService';
 import { useEncounterStore } from '@/stores/useEncounterStore';
@@ -373,4 +374,26 @@ it('warns about a changed map and refreshes the encounter before the next attemp
   expect(await screen.findByTestId('generate-scenario-btn')).toBeEnabled();
   expect(screen.queryByText('Map changed')).not.toBeInTheDocument();
   app.unmount();
+});
+
+it('names only the changes still visible after refreshing a stale preview', () => {
+  const before = savedEncounter();
+  const other = {
+    ...before,
+    opponentForce: before.opponentForce === null ? undefined : null,
+  };
+  const mapConfig = {
+    ...before.mapConfig,
+    radius: before.mapConfig.radius + 1,
+  };
+  expect(changedScenarioInputs(before, other)).toBe('opponent');
+  expect(changedScenarioInputs(before, { ...other, mapConfig })).toBe('both');
+  expect(changedScenarioInputs(before, { ...before, mapConfig })).toBe('map');
+  expect(changedScenarioInputs(before, { ...before, id: 'another' })).toBe(
+    'encounter',
+  );
+  expect(changedScenarioInputs(before, { ...before, name: 'Edited' })).toBe(
+    'encounter',
+  );
+  expect(changedScenarioInputs(before)).toBe('encounter');
 });

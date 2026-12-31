@@ -28,7 +28,7 @@ export const OPPONENT_CHANGED =
 export function changedScenarioInputs(
   before: IEncounter,
   current?: IEncounter,
-) {
+): 'map' | 'opponent' | 'both' | 'encounter' {
   if (
     !current ||
     current.id !== before.id ||
