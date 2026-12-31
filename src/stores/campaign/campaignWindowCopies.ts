@@ -248,11 +248,7 @@ function storedRoster(
   name = CAMPAIGN_ROSTER_STORE_NAME,
 ): string | null {
   const roster = clientSafeStorage.getItem(name);
-  if (
-    !writer?.unsaved ||
-    !writer.campaignId ||
-    writer.rosterWindow === writer.window
-  )
+  if (!writer?.campaignId || writer.rosterWindow === writer.window)
     return roster;
   const belongs = (text?: string | null): text is string => {
     try {
@@ -263,6 +259,7 @@ function storedRoster(
     }
   };
   if (belongs(roster)) return roster;
+  // Also after its edits were put aside for a trade that was then not made.
   const kept = read<IUnsavedCopy>(unsavedKey(writer.campaignId))?.roster;
   return belongs(kept) ? kept : null;
 }
@@ -532,6 +529,8 @@ function keepUnsavedCopies(
       );
   }
   if (!hasOtherEdits(writer)) return true;
+  // Before a load, those of the campaign to open are not lost: it opens them.
+  if (required && writer.campaignId === nextCampaignId) return true;
   const part =
     writer.campaignId === nextCampaignId
       ? unsavedPart(nextCampaignId, next)
@@ -719,15 +718,42 @@ const sharedLog = () =>
   )?.state?.activityLog;
 
 /**
- * Makes the copy put aside for `campaignId` the stored one again and runs
- * `rehydrate`, which reads both stores back. False when there is none, or when
- * this page still shows a later trade made on that copy.
+ * Goes on with the edits of `campaignId` that another window left in the shared
+ * copy, as a new page does that starts from it. They stay where they are, so
+ * this needs no room. A spare copy of that same window is older and goes, which
+ * makes room for its roster. One of any other window stays: also this page's
+ * own of before, which is no longer what this page has open.
+ */
+function takeOverSharedCopy(campaignId: string, writer: IWriter): void {
+  const roster = storedRoster(writer);
+  write(WRITER_KEY, {
+    ...writer,
+    window: thisWindow,
+    rosterWindow: thisWindow,
+  } satisfies IWriter);
+  // What this page has of the campaign it leaves.
+  keepUnsavedCopies(campaignId);
+  const spare = read<IUnsavedCopy>(unsavedKey(campaignId));
+  if (spare?.window === writer.window) forgetUnsavedCopy(campaignId);
+  if (spare?.window === thisWindow)
+    putAside(campaignId, { ...spare, window: newId() });
+  if (
+    roster !== null &&
+    roster !== clientSafeStorage.getItem(CAMPAIGN_ROSTER_STORE_NAME)
+  )
+    clientSafeStorage.setItem(CAMPAIGN_ROSTER_STORE_NAME, roster);
+}
+
+/**
+ * Makes the unsaved edits of `campaignId` the open ones and runs `rehydrate`,
+ * which reads both stores back. Those in the shared copy are the newest; else
+ * the copy put aside becomes the stored one again. False when there are none,
+ * or when this page still shows a later trade made on them.
  */
 export function restoreUnsavedCopy(
   campaignId: string,
   rehydrate: () => void,
 ): boolean {
-  if (clientSafeStorage.getItem(unsavedKey(campaignId)) === null) return false;
   const open = held?.value.state;
   if (
     open?.campaign?.id === campaignId &&
@@ -735,6 +761,13 @@ export function restoreUnsavedCopy(
     open.pendingTradeBase !== undefined
   )
     return false;
+  const writer = read<IWriter>(WRITER_KEY);
+  if (writer && foreignEdits(writer, campaignId)) {
+    takeOverSharedCopy(campaignId, writer);
+    rehydrate();
+    return true;
+  }
+  if (clientSafeStorage.getItem(unsavedKey(campaignId)) === null) return false;
   // Unsaved edits may be stored now; they go aside in turn. Those of this very
   // campaign are newer than the copy put aside before, and take its place.
   keepUnsavedCopies(null);

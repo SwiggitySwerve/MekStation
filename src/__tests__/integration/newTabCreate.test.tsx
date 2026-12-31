@@ -14,6 +14,7 @@ import {
   rows,
   server,
 } from '@/stores/campaign/__tests__/campaignWindows.test-helpers';
+import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import {
   CombatEndReason,
   COMBAT_OUTCOME_VERSION,
@@ -405,6 +406,107 @@ describe('with a battle result that fits in the browser only once', () => {
     );
     expect(page.campaign.getState().campaign?.id).toBe(id);
     expect(stored()).toEqual(before);
+    page.close();
+    expect(await reopenResult(id)).toEqual(whole);
+  });
+
+  /** The page has B open, or A as it was, when another one leaves a result. */
+  async function resultBeside(name: 'A' | 'B') {
+    const other = await newCampaign('B');
+    localStorage.clear();
+    let page: ReturnType<typeof openWindow> | undefined;
+    if (name === 'B') {
+      page = openWindow();
+      await page.open(other);
+    }
+    const id = await resultOnlyHere(undefined, () => {
+      page ??= openWindow();
+    });
+    return { id, other, page: page! };
+  }
+
+  it('opens no third campaign over it on a page that has read another one', async () => {
+    const third = await newCampaign('C');
+    const { id, other, page } = await resultBeside('B');
+    const before = stored();
+    await page.open(third);
+    expect(page.persistence.getState().errorMessage).toMatch(
+      /^A changed has unsaved changes.*storage is full/,
+    );
+    expect(page.campaign.getState().campaign?.id).toBe(other);
+    expect(stored()).toEqual(before);
+    page.close();
+    expect(await reopenResult(id)).toEqual(whole);
+  });
+
+  it('reads the open campaign again beside it', async () => {
+    const { other, page } = await resultBeside('B');
+    await page.open(other);
+    expect(page.persistence.getState()).toMatchObject({
+      saveState: 'saved',
+      errorMessage: null,
+    });
+    page.close();
+  });
+
+  const refusable = {
+    create: async (page: ReturnType<typeof openWindow>) => {
+      try {
+        page.campaign.getState().createCampaign('Second', 'davion');
+        return 'done';
+      } catch (error) {
+        return String(error);
+      }
+    },
+    order: async (page: ReturnType<typeof openWindow>) => {
+      const { applied, reason } = await page.trade.saveTrade(() =>
+        page.command.addAcquisitionRequest({
+          partName: 'Medium Laser',
+          quantity: 1,
+          availability: AvailabilityRating.C,
+          isConsumable: false,
+        }),
+      );
+      return applied ? 'done' : reason;
+    },
+  };
+
+  it.each([
+    ['create', 'A', /Open it and save it first/],
+    ['create', 'B', /Open it and save it first/],
+    ['order', 'A', /open its campaign again to get them back/],
+    ['order', 'B', /open its campaign again to get them back/],
+  ] as const)(
+    'brings it back in the tab whose %s it refused on %s, as the refusal says',
+    async (kind, name, advice) => {
+      const { id, page } = await resultBeside(name);
+      expect(await refusable[kind](page)).toMatch(advice);
+      await page.open(id);
+      const { campaign, pendingBattleOutcomes } = page.campaign.getState();
+      expect(campaign?.name).toBe('A changed');
+      expect(pendingBattleOutcomes).toHaveLength(1);
+      expect((await page.save()).status).toBe('saved');
+      expect(rows.get(id)?.body.pendingBattleOutcomes).toHaveLength(1);
+      expect(await refusable[kind](page)).toBe('done');
+      page.close();
+      expect(await reopenResult(id)).toEqual(whole);
+    },
+  );
+
+  it('opens the result, not an older copy of the same window put aside', async () => {
+    const other = await newCampaign('B');
+    localStorage.clear();
+    const { id, one } = await editedWindow();
+    server.down = false;
+    const page = openWindow();
+    await page.open(other);
+    expect(stored()).toHaveProperty([`unsaved-campaign-${id}`]);
+    server.down = true;
+    one.campaign.getState().enqueueOutcome(resultOf(310_000));
+    one.close();
+    server.down = false;
+    await page.open(id);
+    expect(page.campaign.getState().pendingBattleOutcomes).toHaveLength(1);
     page.close();
     expect(await reopenResult(id)).toEqual(whole);
   });

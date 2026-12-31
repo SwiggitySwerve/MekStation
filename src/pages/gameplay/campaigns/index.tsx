@@ -33,7 +33,10 @@ import { CampaignAdoptionNotice } from '@/pages-modules/gameplay/campaigns/Campa
 import { CampaignCoopEntryPanel } from '@/pages-modules/gameplay/campaigns/CampaignCoopEntryPanel';
 import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import { whileOpen } from '@/stores/campaign/campaignVisit';
-import { keptCampaigns } from '@/stores/campaign/campaignWindowCopies';
+import {
+  holdsForeignEdits,
+  keptCampaigns,
+} from '@/stores/campaign/campaignWindowCopies';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -377,10 +380,14 @@ export default function CampaignsListPage(): React.ReactElement {
   const handleCampaignClick = useCallback(
     async (campaign: CampaignListEntry) => {
       const selected = ++selection.current;
-      const isActiveCampaign = store.getState().campaign?.id === campaign.id;
+      const { dirty, loadCampaign } = useCampaignPersistenceStore.getState();
+      // The open one is read again for edits another window left of it.
+      const isActiveCampaign =
+        store.getState().campaign?.id === campaign.id &&
+        (dirty || !holdsForeignEdits(campaign.id));
       if (!campaign.solo && !isActiveCampaign) {
         const wanted = whileOpen(campaign.id);
-        await useCampaignPersistenceStore.getState().loadCampaign(campaign.id);
+        await loadCampaign(campaign.id);
         if (selection.current !== selected || !wanted()) return;
       }
       await router.push(campaignPath(campaign));

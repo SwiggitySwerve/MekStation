@@ -174,7 +174,15 @@ version, journal revision, or replay fence.
   copy's marker intact so its edits and roster can be put aside together.
   When they do not fit, creating or opening another campaign stops, even
   after this page has opened the unsaved result. The stored copy stays and
-  the player can save it before switching.
+  the player can save it before switching. Opening the campaign of that very
+  copy is never refused for it.
+- **Who owns the shared copy.** Its writer does. A page that opens the campaign
+  of another window's unsaved edits takes that copy over where it is and is
+  its writer from then on, as a new page is that starts from it. So opening
+  the campaign brings the edits back in the same tab too, and with no room
+  left. An older spare copy of the window taken over goes. A spare copy of
+  any other window stays until its campaign is opened again, and so does one
+  this page put aside before.
 - **Reload after an earlier flush.** A document that cannot read the row can
   persist another edit while the marker still describes the first flush.
   The server's matching write proves the next base version. Only matching
@@ -465,6 +473,9 @@ when this window has no edits of its own. A hire or an order starts on a saved
 copy, so it needs no spare copy: it puts the other window's edits there and
 goes on. If they cannot go there, for want of room or because a third window's
 edits are there, refuse the trade before it changes or sends anything. If they
+are put aside and the trade is then not made, the shared copy is still the
+other window's: the next page takes its roster from the spare copy of that same
+window when the shared roster is another campaign's. If they
 are made while the trade waits, leave them in the shared copy and keep the
 trade in memory, until the player edits this page too. Its own unsaved marker
 is not an earlier edit. If the other window edits while the server is

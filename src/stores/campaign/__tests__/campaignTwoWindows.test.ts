@@ -233,6 +233,75 @@ it('does not bother another window with edits already refused in this one', asyn
   expect(reopened.campaign.getState().campaign?.name).toBe('A carries on');
 });
 
+it.each(['a third window', 'this window'])(
+  'opens the newest edits in the same window and keeps those %s put aside',
+  async (whose) => {
+    const a = await newCampaign('A');
+    const b = await newCampaign('B');
+    localStorage.clear();
+    const [here, one, two] = [openWindow(), openWindow(), openWindow()];
+    for (const window of [here, one, two]) await window.open(a);
+    await editThatNeverLeft(whose === 'this window' ? here : two);
+    // An unsaved edit left for another campaign is put aside.
+    await here.open(b);
+    server.down = true;
+    one.rename('The newest');
+    server.down = false;
+    one.close();
+    two.close();
+
+    await here.open(a);
+    expect(here.campaign.getState().campaign?.name).toBe('The newest');
+    expect((await here.save()).status).toBe('saved');
+    here.close();
+    // The next page offers the other ones.
+    const next = openWindow();
+    await next.open(a);
+    expect(next.campaign.getState().campaign?.name).toBe(
+      'Typed while the server was down',
+    );
+    expect(next.persistence.getState().saveState).toBe('conflict');
+    next.close();
+  },
+);
+
+it('leaves another campaign its own roster when a trade beside it is not made', async () => {
+  const a = await newCampaign('A');
+  const b = await newCampaign('B');
+  localStorage.clear();
+  const here = openWindow();
+  await here.open(b);
+  const other = openWindow();
+  await other.open(a);
+  server.down = true;
+  other.roster.getState().addPilot(pilot('Ann'));
+  other.rename('A edited');
+  server.down = false;
+  // The shared roster is then B's, and stays so when only A's name changes.
+  here.roster.getState().addPilot(pilot('Bob'));
+  expect((await here.save()).status).toBe('saved');
+  server.down = true;
+  other.rename('A changed');
+  server.down = false;
+  const refused = await here.trade.saveTrade(() => ({
+    applied: false,
+    reason: 'Too expensive',
+  }));
+  expect(refused.reason).toBe('Too expensive');
+  other.close();
+  here.close();
+
+  const next = openWindow();
+  await next.open(a);
+  expect(next.campaign.getState().campaign?.name).toBe('A changed');
+  expect(next.roster.getState().pilots).toMatchObject([{ pilotName: 'Ann' }]);
+  expect((await next.save()).status).toBe('saved');
+  expect(rows.get(a)?.body.rosterProjection?.pilots).toMatchObject([
+    { pilotName: 'Ann' },
+  ]);
+  next.close();
+});
+
 describe('copies older versions left, with two windows', () => {
   type Window = ReturnType<typeof openWindow>;
   const held = (w: Window) => countCopies(w.campaign.getState().campaign!);

@@ -194,6 +194,44 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     },
   );
 
+  it.each([
+    ['reads the open campaign again for', { unsaved: true }, 1],
+    ['does not read it again without', { unsaved: false }, 0],
+  ] as const)(
+    '%s edits another window left of it',
+    async (_name, copy, reads) => {
+      localStorage.setItem(
+        'open-campaign-writer',
+        JSON.stringify({
+          window: 'another',
+          stamp: 'one',
+          campaignId: 'campaign-alpha',
+          rosterWindow: 'another',
+          ...copy,
+        }),
+      );
+      mockCampaignStoreState.campaign = {
+        ...localCampaign(),
+        id: 'campaign-alpha',
+      };
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => summaryPair(),
+      });
+      render(<CampaignsListPage />);
+      fireEvent.click(
+        await screen.findByTestId('campaign-card-campaign-alpha'),
+      );
+      await waitFor(() =>
+        expect(mockRouterPush).toHaveBeenCalledWith(
+          '/gameplay/campaigns/campaign-alpha',
+        ),
+      );
+      expect(mockLoadCampaign).toHaveBeenCalledTimes(reads);
+      localStorage.clear();
+    },
+  );
+
   it('opens a server-owned solo campaign without replacing a local roster', async () => {
     globalThis.fetch = jest.fn().mockResolvedValue({
       ok: true,
