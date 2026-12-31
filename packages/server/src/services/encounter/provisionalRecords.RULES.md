@@ -11,3 +11,9 @@ On a later visit or reconnect, the browser repeats only the withdrawal. A succes
 [The server](provisionalRecords.ts) decides once in a write transaction. It checks the saved rows and references again, taking back an encounter before its forces and a force before its pilots. It keeps edited records, records used elsewhere and forces that fought, even if someone has since deleted the finished encounter. Reusing a record id retires the old attempt. A lost reply or a second window cannot make the server reconsider what it kept.
 
 Older pages send record ids. Those requests can withdraw only older marks without an attempt UUID. The old one-day limit on those marks never authorizes deleting a record.
+
+## A generated opponent that arrives late
+
+In the transaction that creates the force, the server [records the target](generatedOpponentRequest.ts) of the request. The target covers the encounter and incoming force IDs, battle session, current opponent, opponent settings and map. The request that assigns the force must still match that target. Editing the encounter name is harmless. Changing the opponent or the map prevents a delayed request from overwriting the change.
+
+Assignment, map update, marking the new opponent and retiring the previous one share one transaction. A second delivery of an accepted request leaves the player's later map edits alone. Withdrawing the attempt retires its target even when the player has edited the force and gets to keep it. Older pages send no attempt ID.

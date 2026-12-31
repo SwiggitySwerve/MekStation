@@ -75,6 +75,7 @@ async function savePilots(
 async function saveOpponent(
   encounterId: string,
   forceId: string,
+  attemptId: string | undefined,
   mapConfig: ReturnType<typeof generatedEncounterMap>,
   waiting: IWaiting,
 ): Promise<void> {
@@ -85,7 +86,7 @@ async function saveOpponent(
       fetch(`${path}/opponent-force`, {
         method: 'PUT',
         headers: apiJsonHeaders(),
-        body: JSON.stringify({ forceId, generated: { mapConfig } }),
+        body: JSON.stringify({ forceId, generated: { mapConfig, attemptId } }),
         signal: waiting.left,
       }),
     async () => {
@@ -136,6 +137,7 @@ export async function applyGeneratedScenario(
     }));
 
     const { forceId } = await createAssignedForceWithUnits({
+      generatedFor: encounter.id,
       name: `${factionName} - ${encounter.name}`,
       forceType: FORCE_SIZES.find(
         (type) => getDefaultSlotCount(type) >= units.length,
@@ -148,6 +150,7 @@ export async function applyGeneratedScenario(
     await saveOpponent(
       encounter.id,
       forceId,
+      created.attemptId,
       generatedEncounterMap(mapPreset),
       waiting,
     );

@@ -45,12 +45,15 @@ type CampaignMissionSource = Pick<ICampaign, 'id' | 'name' | 'missions'> &
 /** Creates a force with these units in its slots, in order, or nothing. */
 export async function createAssignedForceWithUnits({
   campaignId,
+  generatedFor,
   name,
   units,
   forceType = soloFormationFor(units.length),
   ...sending
 }: {
   readonly campaignId?: string;
+  /** The encounter whose opponent and map this force would replace. */
+  readonly generatedFor?: string;
   readonly name: string;
   /** The smallest usual formation with a place for every unit, unless named. */
   readonly forceType?: ForceType;
@@ -72,6 +75,7 @@ export async function createAssignedForceWithUnits({
     {
       id,
       name,
+      generatedFor,
       forceType,
       units: units.map(({ unitRef, pilotRef, rosterUnitId }) => ({
         unitId: unitRef,

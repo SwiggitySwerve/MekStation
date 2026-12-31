@@ -22,6 +22,7 @@ import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { recordDigest } from '../campaignPersistence/SoloStagingEvidence';
 import { getSQLiteService } from '../persistence/SQLiteService';
 import { getEncounterRepository } from './EncounterRepository';
+import { takeGeneratedOpponent } from './generatedOpponentRequest';
 import { readProvisionalCreationProof } from './provisionalCreationProof';
 
 /** The column saying whose row it is, where an encounter, a force or a pilot owns rows. */
@@ -188,6 +189,7 @@ export function replaceGeneratedOpponent(
   encounterId: string,
   forceId: string,
   mapConfig: IUpdateEncounterInput['mapConfig'],
+  attemptId?: string,
 ): IEncounterOperationResult {
   const db = getSQLiteService().getDatabase();
   install(db);
@@ -197,6 +199,14 @@ export function replaceGeneratedOpponent(
         service.getEncounter(encounterId)?.opponentForce?.forceId;
       // A repeat must not reapply the map or mark the player's edits as generated.
       if (replaced === forceId) return { success: true, id: encounterId };
+      if (
+        attemptId &&
+        !takeGeneratedOpponent(db, attemptId, encounterId, forceId)
+      )
+        return {
+          success: false,
+          error: 'The opponent or map changed. Generate a new scenario.',
+        };
 
       const result = service.setOpponentForce(encounterId, forceId, {
         mapConfig,

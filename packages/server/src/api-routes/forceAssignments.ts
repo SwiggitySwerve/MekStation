@@ -3,6 +3,7 @@ import type { ForceService } from '@/services/forces/ForceService';
 import type { ICreateForceRequest, IForce } from '@/types/force';
 
 import { getEncounterRepository } from '@/services/encounter/EncounterRepository';
+import { prepareGeneratedOpponent } from '@/services/encounter/generatedOpponentRequest';
 import { noteProvisional } from '@/services/encounter/provisionalRecords';
 import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
@@ -114,7 +115,10 @@ export function saveAssignment(
  */
 export function createForceWithUnits(
   forceService: ForceService,
-  request: ICreateForceRequest & { readonly attemptId?: unknown },
+  request: ICreateForceRequest & {
+    readonly attemptId?: unknown;
+    readonly generatedFor?: unknown;
+  },
   units: readonly AssignmentRequest[],
 ): IForce {
   // Outside the transaction: a rollback must not take back the tables the
@@ -144,12 +148,30 @@ export function createForceWithUnits(
         saveAssignment(forceService, itemAt(assignments, index).id, unit),
       );
       const force = stored(created.id);
-      if (request.provisional === true)
-        noteProvisional(
-          'force',
-          [force.id],
-          provisionalAttempt(request.attemptId),
-        );
+      if (request.provisional === true) {
+        const attemptId = provisionalAttempt(request.attemptId);
+        noteProvisional('force', [force.id], attemptId);
+        const { generatedFor } = request;
+        if (generatedFor !== undefined) {
+          if (
+            !attemptId ||
+            typeof generatedFor !== 'string' ||
+            !generatedFor.trim()
+          )
+            throw new RequestRefusal(400, {
+              error: 'Invalid generated opponent target',
+            });
+          if (
+            !prepareGeneratedOpponent(
+              getSQLiteService().getDatabase(),
+              attemptId,
+              generatedFor,
+              force.id,
+            )
+          )
+            throw new RequestRefusal(400, { error: 'Encounter not found' });
+        }
+      }
       return force;
     })
     .immediate();

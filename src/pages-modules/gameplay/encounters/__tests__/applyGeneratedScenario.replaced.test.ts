@@ -968,3 +968,78 @@ it.each([
   expect(exists(opponent(id))).toEqual(KEPT);
   expect(opponent(id).forceId === old.forceId).toBe(!works);
 });
+
+it.each(['opponent', 'map', 'both'])(
+  'refuses a delayed generated opponent after another window changes %s, even before cleanup',
+  async (change) => {
+    const id = newEncounter();
+    await generate(id);
+    const newer = otherForce();
+    const before = counts();
+    let current: ReturnType<typeof encounter> | undefined;
+    let result: Response | undefined;
+    await sentDuring(
+      () => expect(generate(id)).rejects.toThrow('The opponent or map changed'),
+      async (request, send) => {
+        if (!request.startsWith('PUT ')) return send();
+        const service = getEncounterService();
+        if (change !== 'map')
+          expect(service.setOpponentForce(id, newer).success).toBe(true);
+        if (change !== 'opponent')
+          expect(
+            service.updateEncounter(id, { mapConfig: { radius: 12 } }).success,
+          ).toBe(true);
+        current = encounter(id);
+        result = await send();
+        return result;
+      },
+    );
+    expect(current).toBeDefined();
+    expect(encounter(id)).toEqual(current);
+    expect(result?.status).toBe(400);
+    expect(counts()).toEqual(before);
+  },
+);
+
+it('keeps unrelated changes when accepting a generated opponent', async () => {
+  const id = newEncounter();
+  const before = counts();
+  await sentDuring(
+    () => generate(id),
+    async (request, send) => {
+      if (request.startsWith('PUT '))
+        getEncounterService().updateEncounter(id, { name: 'A better name' });
+      return send();
+    },
+  );
+  expect(encounter(id).name).toBe('A better name');
+  expect(exists(opponent(id))).toEqual(KEPT);
+  expect(counts()).toEqual([before[0] + 1, before[1] + 2]);
+});
+
+it('refuses a late assignment after cleanup kept an edited force', async () => {
+  const id = newEncounter();
+  const before = encounter(id);
+  let late: (() => Promise<Response>) | undefined;
+  let edited = '';
+  await sentDuring(
+    () => expect(generate(id)).rejects.toThrow('Refused'),
+    async (request, send) => {
+      if (request === 'POST /api/forces') {
+        const answer = await send();
+        edited = (await answer.json()).id;
+        forces().updateForce(edited, { name: 'Saved by hand' });
+        return answer;
+      }
+      if (request.startsWith('PUT ')) {
+        late = send;
+        return jsonResponse({ error: 'Refused' }, 400);
+      }
+      return send();
+    },
+  );
+  expect(forces().getForceById(edited)?.name).toBe('Saved by hand');
+  expect((await late?.())?.status).toBe(400);
+  expect(encounter(id)).toEqual(before);
+  expect(forces().getForceById(edited)?.name).toBe('Saved by hand');
+});
