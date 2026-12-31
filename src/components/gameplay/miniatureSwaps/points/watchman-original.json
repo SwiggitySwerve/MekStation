@@ -234,6 +234,22 @@
         149, 163, 150, 151, 152, 178, 177, 166, 168, 169, 164, 167, 165, 172,
         171, 173, 174, 176, 175
       ]
+    },
+    {
+      "id": "right-torso-x3",
+      "location": "Right Torso",
+      "reserve": true,
+      "face": "front",
+      "origin": [5.14, 3.379, 32.2998],
+      "fits": [25, 26, 27, 31]
+    },
+    {
+      "id": "left-torso-x3",
+      "location": "Left Torso",
+      "reserve": true,
+      "face": "front",
+      "origin": [-5.2231, 2.9932, 31.2489],
+      "fits": [120, 125]
     }
   ]
 }
