@@ -235,7 +235,9 @@ version, journal revision, or replay fence.
   write. Before adopting that row as the base of further edits, both a load
   and a refused save check the payment history below. When it agrees, the
   local copy stays and the save can run again at the new version. The
-  evidence is dropped when the base moves.
+  evidence is dropped when the base moves. A save or a closing save that
+  repeats the last one unchanged keeps its time and digest. A full
+  browser storage may have no room for another one.
 - **A local copy missing a payment.** In a solo campaign, every saved entry
   must still have its original position, ID, type and exact amount. The
   [same check](../../../packages/play/src/lib/campaign/finances/savedLedger.ts)

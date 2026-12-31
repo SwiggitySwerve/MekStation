@@ -61,6 +61,7 @@ import {
   lastEditSeq,
   pendingWritesEqual,
   type IPendingWrite,
+  type ISentWrite,
   withWriteEvidence,
 } from '@/lib/campaign/persistence/campaignPendingWrite';
 import {
@@ -507,6 +508,26 @@ function storedEnvelopeDigest(record: SerializedCampaign): string {
     ...record,
     body: withoutCampaignHouseRules(record.body),
   });
+}
+
+/** An in-memory attempt can reuse its time. Old markers stay the same size. */
+const sentAt = new WeakMap<ISentWrite, string>();
+
+/**
+ * A save that would differ from the marker's last one only in its time takes
+ * that time, so the digest stored for that one names this one too. A full
+ * browser storage may have no room for another.
+ */
+function asLastSave(
+  envelope: SerializedCampaign,
+  baseVersion: number,
+): SerializedCampaign {
+  const last = readPendingWrite()?.save;
+  if (last?.baseVersion !== baseVersion) return envelope;
+  const savedAt = sentAt.get(last);
+  if (!savedAt) return envelope;
+  const again = { ...envelope, savedAt };
+  return sentEnvelopeDigest(again) === last.digest ? again : envelope;
 }
 
 type PersistenceSet = Parameters<StateCreator<CampaignPersistenceStore>>[0];
@@ -1172,14 +1193,17 @@ async function putLiveCampaign(
   if (!campaign) {
     throw new Error('no live campaign to save');
   }
-  const current = withSourceReplayFence(
-    buildSerializedCampaign(
-      campaign,
-      getDeviceId(),
-      baseVersion + 1,
-      readLiveRosterSnapshot(campaign.id),
+  const current = asLastSave(
+    withSourceReplayFence(
+      buildSerializedCampaign(
+        campaign,
+        getDeviceId(),
+        baseVersion + 1,
+        readLiveRosterSnapshot(campaign.id),
+      ),
+      state.sourceReplayFence,
     ),
-    state.sourceReplayFence,
+    baseVersion,
   );
   const headers = {
     'Content-Type': 'application/json',
@@ -1213,11 +1237,15 @@ async function putLiveCampaign(
   // Before the request leaves: the document may close before the answer.
   if (!isCoopCampaign(campaign)) {
     const editSeq = state.editSeq;
-    const evidence = () => ({
-      baseVersion,
-      editSeq,
-      digest: sentEnvelopeDigest(envelope),
-    });
+    const evidence = (): ISentWrite => {
+      const sent = {
+        baseVersion,
+        editSeq,
+        digest: sentEnvelopeDigest(envelope),
+      };
+      sentAt.set(sent, savedAt);
+      return sent;
+    };
     if (state.dirty) syncPendingWrite(state, { save: evidence() });
     else {
       // A second attempt can also lose its reply. Keep only the older
@@ -3034,14 +3062,17 @@ function flushPendingMutationsAction(
     // discard-time write that omitted the stored fence would be refused
     // by the fence guard, which is the one failure this path can never
     // see, because it never reads its response.
-    const envelope = withSourceReplayFence(
-      buildSerializedCampaign(
-        campaign,
-        getDeviceId(),
-        baseVersion + 1,
-        readLiveRosterSnapshot(campaign.id),
+    const envelope = asLastSave(
+      withSourceReplayFence(
+        buildSerializedCampaign(
+          campaign,
+          getDeviceId(),
+          baseVersion + 1,
+          readLiveRosterSnapshot(campaign.id),
+        ),
+        state.sourceReplayFence,
       ),
-      state.sourceReplayFence,
+      baseVersion,
     );
     const body = JSON.stringify({ envelope, baseVersion });
     const byteLength = measureRequestBodyBytes(body);
