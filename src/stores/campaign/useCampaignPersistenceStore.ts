@@ -764,20 +764,27 @@ function tellHostCopyReplaced({ waiting, lost }: IHostCopyReplaced): void {
  * Whether the server's row has all of the open copy. Each window stamps its own
  * time, and what a row does not have yet is empty: its roster, its battles.
  */
-function isLiveCopyOf({ campaignId, body }: SerializedCampaign): boolean {
+function isLiveCopyOf(record: SerializedCampaign): boolean {
   const live = readLiveCampaign();
   return (
-    live?.id === campaignId &&
-    matchesFlushedCopy(
-      { ...live, updatedAt: body.updatedAt },
-      readLiveRosterSnapshot(campaignId),
-      {
-        ...body,
-        pendingBattleOutcomes: body.pendingBattleOutcomes ?? [],
-        processedBattleIds: body.processedBattleIds ?? [],
-        rosterProjection: savedRosterOrEmpty(campaignId, body.rosterProjection),
-      },
-    )
+    live?.id === record.campaignId &&
+    isCopyOf(record, live, readLiveRosterSnapshot(record.campaignId))
+  );
+}
+
+function isCopyOf(
+  { campaignId, body }: SerializedCampaign,
+  campaign: ICampaign,
+  roster: SerializedCampaignRosterState | undefined,
+): boolean {
+  return (
+    campaign.id === campaignId &&
+    matchesFlushedCopy({ ...campaign, updatedAt: body.updatedAt }, roster, {
+      ...body,
+      pendingBattleOutcomes: body.pendingBattleOutcomes ?? [],
+      processedBattleIds: body.processedBattleIds ?? [],
+      rosterProjection: savedRosterOrEmpty(campaignId, body.rosterProjection),
+    })
   );
 }
 
