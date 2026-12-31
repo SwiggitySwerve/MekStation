@@ -8,6 +8,7 @@ import type { ISiteProfile, Landform } from '@/types/battlefield/SiteProfile';
 import { cover } from './cover';
 import { type IBattlefieldDraft, newDraft } from './draft';
 import { lake } from './lake';
+import { canyon } from './shapes/canyon';
 import { hills } from './shapes/hills';
 import { plain } from './shapes/plain';
 import { valley } from './shapes/valley';
@@ -19,6 +20,7 @@ const SHAPES: Partial<Record<Landform, (draft: IBattlefieldDraft) => void>> = {
   plain,
   hills,
   valley,
+  canyon,
 };
 
 /** Whether there is a shape for a landform, so that a map of it can be made. */

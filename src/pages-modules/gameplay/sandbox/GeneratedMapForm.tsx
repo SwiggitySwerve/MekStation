@@ -40,6 +40,9 @@ const SIZES: readonly { radius: BattlefieldRadius; label: string }[] = [
   { radius: 17, label: 'Large' },
   { radius: 5, label: 'Tiny' },
 ];
+/** A water as the player reads it. */
+const waterName = (water: SiteWater): string =>
+  water === 'dry_bed' ? 'Dry River Bed' : titleWords(water);
 const LARGEST_SEED = 0xffffffff;
 /** How long the copy icon stays a tick. */
 const COPIED_MS = 2000;
@@ -125,7 +128,7 @@ function summaryOf(
       : ['From Code'];
   return [
     titleWords(site.landform),
-    titleWords(site.water),
+    waterName(site.water),
     SIZES.find((size) => size.radius === radius)?.label,
     ...levels,
   ].join(', ');
@@ -289,14 +292,14 @@ export function GeneratedMapForm({
               }
               options={waters.map((water) => ({
                 value: water,
-                label: titleWords(water),
+                label: waterName(water),
               }))}
             />
           ) : (
             <dl>
               <dt className="text-text-theme-secondary mb-1 text-sm">Water</dt>
               <dd className="text-text-theme-primary flex min-h-8 items-center text-sm pointer-coarse:min-h-11">
-                {titleWords(site.water)}
+                {waterName(site.water)}
               </dd>
             </dl>
           )}

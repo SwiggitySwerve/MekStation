@@ -42,7 +42,7 @@ it.each([
   ['--seeds', '0'],
   ['--seeds', 'many'],
   ['--from', '1.5'],
-  ['--landform', 'canyon'],
+  ['--landform', 'nowhere'],
   ['--color', 'red'],
   ['--seeds', undefined],
 ])('refuses %s %s', (name, value) => {

@@ -62,8 +62,13 @@ export function cover(draft: IBattlefieldDraft): void {
       nearWater(i) * (1 - site.moisture) -
       Math.max(0, draft.level[i]! - 4) * 0.35 -
       Math.max(0, slope[i]! - 1) * 0.3;
+    // The start row of a tiny canyon is six hexes and the river takes some:
+    // trees there too often leave wheels no room, so they grow elsewhere.
+    const tiny = site.landform === 'canyon' && board.radius <= 5;
     // No trees on a field of rough the shape laid.
-    const soil = land.filter((i) => draft.ground[i] === undefined);
+    const soil = land.filter(
+      (i) => draft.ground[i] === undefined && !(tiny && isStart(board, i)),
+    );
     take(soil, score, land.length * site.vegetation).forEach((i, rank, all) => {
       draft.woods[i] = rank < all.length * HEAVY_SHARE ? 2 : 1;
     });
@@ -136,6 +141,9 @@ export function cover(draft: IBattlefieldDraft): void {
     if (site.plants === 'jungle') draft.woods[i] = 0;
     else if (draft.woods[i] === 2) draft.woods[i] = 1;
     clearGround(draft, i);
+    // A dry river stays sand where its rough was taken away.
+    if (draft.bed[i] && site.water === 'dry_bed')
+      draft.ground[i] ??= TerrainType.Sand;
     // A 'Mech entering swamp must roll or bogs down (`terrainPsrTriggers.ts`).
     if (draft.ground[i] === TerrainType.Swamp) draft.ground[i] = undefined;
   }
