@@ -1,8 +1,8 @@
-import { cheapestWay, nearestTo, noiseField, withoutLoops } from '../board';
 /**
  * What the landform shapes are built from: directions across the board, a
  * winding line from edge to edge, hills, noise and steep patches.
  */
+import { cheapestWay, nearestTo, noiseField, withoutLoops } from '../board';
 import { type IBattlefieldDraft, between, clamp, isStart } from '../draft';
 
 /** Along the rows, across them, and 30 degrees to either side of both. */

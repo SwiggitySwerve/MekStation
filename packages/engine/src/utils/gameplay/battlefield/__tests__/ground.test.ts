@@ -4,8 +4,18 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 
-import { type IBattlefieldDraft, DRY, hexesOf, isStart, parts } from '../draft';
+import { coordOf, spreadFrom } from '../board';
+import {
+  type IBattlefieldDraft,
+  DRY,
+  hexesOf,
+  isStart,
+  newDraft,
+  parts,
+  wetHexes,
+} from '../draft';
 import { makeGround } from '../ground';
+import { settle } from '../slopes';
 import { TRIAL_SITES } from '../trialSites';
 import { waterFaults } from '../water';
 
@@ -58,6 +68,40 @@ const hasCrossing = (draft: IBattlefieldDraft): boolean => {
   );
 };
 
+const mean = (values: readonly number[]): number =>
+  values.reduce((sum, value) => sum + value, 0) / values.length;
+
+/** The dry hexes of a map. */
+const landOf = (draft: IBattlefieldDraft): number[] =>
+  indexes(draft).filter((i) => draft.depth[i] === DRY);
+
+/** The dry hexes that have one of these features. */
+const landWith = (
+  draft: IBattlefieldDraft,
+  ...types: TerrainType[]
+): number[] => {
+  const hexes = hexesOf(draft);
+  return landOf(draft).filter((i) =>
+    hexes[i]!.features.some(({ type }) => types.includes(type)),
+  );
+};
+
+/**
+ * Mean height of the dry ground above the nearest hex of the main river,
+ * within 2 hexes of it and from 4 hexes away.
+ */
+const rise = (draft: IBattlefieldDraft) => {
+  const line = draft.rivers[0]!;
+  const { gap, owner } = spreadFrom(draft.board, line);
+  const above = (hexes: readonly number[]) =>
+    mean(hexes.map((i) => draft.level[i]! - draft.level[line[owner[i]!]!]!));
+  const land = landOf(draft);
+  return {
+    near: above(land.filter((i) => gap[i]! <= 2)),
+    far: above(land.filter((i) => gap[i]! >= 4)),
+  };
+};
+
 describe.each(RADII)('a river valley of radius %i', (radius) => {
   it('has no water that runs uphill or stands above its bank', () => {
     expect(mapsOf(radius).map(waterFaults)).toEqual(SEEDS.map(() => []));
@@ -74,6 +118,51 @@ describe.each(RADII)('a river valley of radius %i', (radius) => {
       expect(draft.board.onEdge[line.at(-1)!]).toBe(true);
       expect(line.filter((i) => draft.depth[i] === DRY)).toEqual([]);
     }
+  });
+
+  it('has a river that ends lower than it starts', () => {
+    for (const draft of mapsOf(radius)) {
+      const line = draft.rivers[0]!;
+      expect(
+        draft.level[line[0]!]! - draft.level[line.at(-1)!]!,
+      ).toBeGreaterThan(0);
+    }
+  });
+
+  it('has a flat floor along the river and slopes farther out', () => {
+    const rises = mapsOf(radius).map(rise);
+    const near = mean(rises.map((r) => r.near));
+    expect(near).toBeLessThanOrEqual(1.2);
+    expect(mean(rises.map((r) => r.far)) - near).toBeGreaterThanOrEqual(1.3);
+  });
+
+  it('lays mud, mostly near the water, and rough', () => {
+    const rough: number[] = [];
+    const mudGap: number[] = [];
+    const landGap: number[] = [];
+    for (const draft of mapsOf(radius)) {
+      const land = landOf(draft);
+      const mud = landWith(draft, TerrainType.Mud);
+      expect(mud.length / land.length).toBeGreaterThanOrEqual(0.04);
+      expect(mud.length / land.length).toBeLessThanOrEqual(0.06);
+      rough.push(landWith(draft, TerrainType.Rough).length / land.length);
+      const { gap } = spreadFrom(draft.board, wetHexes(draft));
+      mudGap.push(mean(mud.map((i) => gap[i]!)));
+      landGap.push(mean(land.map((i) => gap[i]!)));
+    }
+    expect(mean(rough)).toBeGreaterThanOrEqual(0.03);
+    expect(mean(rough)).toBeLessThanOrEqual(0.06);
+    expect(mean(mudGap)).toBeLessThan(mean(landGap));
+  });
+
+  it('makes about a third of the woods heavy', () => {
+    const heavy = mapsOf(radius).map(
+      (draft) =>
+        landWith(draft, TerrainType.HeavyWoods).length /
+        landWith(draft, TerrainType.LightWoods, TerrainType.HeavyWoods).length,
+    );
+    expect(mean(heavy)).toBeGreaterThanOrEqual(0.3);
+    expect(mean(heavy)).toBeLessThanOrEqual(0.4);
   });
 
   if (radius >= 8)
@@ -118,6 +207,46 @@ describe.each(RADII)('a river valley of radius %i', (radius) => {
     const first = hexesOf(make(7, radius));
     make(8, radius === 5 ? 8 : 5);
     expect(hexesOf(make(7, radius))).toEqual(first);
+  });
+});
+
+it('clears the start rows of swamp', () => {
+  const marsh: ISiteProfile = {
+    ...SITE,
+    groundCover: [{ terrain: TerrainType.Swamp, share: 0.3 }],
+  };
+  let elsewhere = 0;
+  for (const seed of SEEDS) {
+    const draft = makeGround(marsh, 8, new SeededRandom(seed));
+    const swamp = landWith(draft, TerrainType.Swamp);
+    expect(swamp.filter((i) => isStart(draft.board, i))).toEqual([]);
+    elsewhere += swamp.length;
+  }
+  expect(elsewhere).toBeGreaterThan(0);
+});
+
+describe('settle', () => {
+  it('does not lower a bank below its water on the way to the hexes behind', () => {
+    const draft = newDraft(SITE, 5, new SeededRandom(1));
+    const { board, height, limit, depth, level } = draft;
+    // Water at level 3, a bank beside it, a low hex and a high hex beside the
+    // bank. Only the bank and the high hex are held to a step of one level.
+    const water = board.at(0, 0);
+    const bank = board.at(1, 0);
+    const low = board.at(0, 1);
+    const behind = board.at(2, 0);
+    height.fill(5);
+    limit.fill(99);
+    height[water] = 3;
+    depth[water] = 1;
+    height[low] = 0;
+    limit[bank] = 1;
+    limit[behind] = 1;
+    settle(draft);
+    expect([bank, behind].map((i) => [coordOf(board, i), level[i]])).toEqual([
+      [{ q: 1, r: 0 }, 3],
+      [{ q: 2, r: 0 }, 4],
+    ]);
   });
 });
 

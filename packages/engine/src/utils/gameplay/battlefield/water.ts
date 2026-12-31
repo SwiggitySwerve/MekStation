@@ -101,8 +101,6 @@ function cutRiver(
         draft.depth[i] = 2;
 }
 
-const FORDS = 3;
-
 /** Up to three fords in the part of the map where the battle is. */
 function addFords(draft: IBattlefieldDraft, line: readonly number[]): void {
   const { board, random } = draft;
@@ -116,7 +114,7 @@ function addFords(draft: IBattlefieldDraft, line: readonly number[]): void {
     0,
   );
   const first = middle + random.nextInt(5) - 2;
-  for (const at of [first, first - apart, first + apart].slice(0, FORDS)) {
+  for (const at of [first, first - apart, first + apart]) {
     const i = line[at];
     if (i === undefined || board.onEdge[i] || draft.depth[i]! < 1) continue;
     // Across the river: this hex and the ones the river is broader by.
@@ -165,14 +163,12 @@ function sideStream(draft: IBattlefieldDraft, river: readonly number[]): void {
 
 /**
  * Cuts the river whose course the draft already holds, maybe with a side
- * stream, and lays fords where there is water. Nothing without a course. With
- * `flatFloor` the valley floor falls along the river.
+ * stream, and lays fords where there is water. Nothing without a course. The
+ * floor of a course the shape laid falls along the river.
  */
-export function rivers(
-  draft: IBattlefieldDraft,
-  flatFloor = draft.rivers.length > 0,
-): void {
+export function rivers(draft: IBattlefieldDraft): void {
   const { board, random, site } = draft;
+  const flatFloor = draft.rivers.length > 0;
   const main = draft.rivers[0];
   if (!main) return;
   const broad =

@@ -34,8 +34,9 @@ const HEAVY_SHARE = 0.38;
 
 /**
  * Lays trees on the site's share of the dry land, thins large woods with
- * clearings, lays the ground cover and ice, and clears the start rows of what
- * holds a unit fast.
+ * clearings, and lays the ground cover and ice. On the start rows it then takes
+ * away jungle, turns heavy woods into light, removes rough, rubble and swamp,
+ * and thins deep snow.
  */
 export function cover(draft: IBattlefieldDraft): void {
   const { board, random, site } = draft;
@@ -115,13 +116,16 @@ export function cover(draft: IBattlefieldDraft): void {
         stones[i]! > 0.35 ? TerrainType.Rough : TerrainType.Sand;
 
   if (site.water.startsWith('frozen_')) for (const i of wet) draft.ice[i] = 1;
-  // Nobody chose these hexes, so none of them holds a unit fast.
+  // Nobody chose their start hex: no jungle, heavy woods, rough, rubble, swamp
+  // or deep snow there. Light woods, mud, water and ice stay.
   for (let i = 0; i < board.count; i++) {
     if (!isStart(board, i)) continue;
     // Jungle keeps every vehicle out, light woods only wheels and hovercraft.
     if (site.plants === 'jungle') draft.woods[i] = 0;
     else if (draft.woods[i] === 2) draft.woods[i] = 1;
     clearGround(draft, i);
+    // A 'Mech entering swamp must roll or bogs down (`terrainPsrTriggers.ts`).
+    if (draft.ground[i] === TerrainType.Swamp) draft.ground[i] = undefined;
   }
 }
 
