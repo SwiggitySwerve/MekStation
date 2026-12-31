@@ -10,6 +10,7 @@ import React from 'react';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { ForceCounts } from '@/components/campaign/dashboard/CampaignDashboardSummaryCards';
+import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 import { rememberHostedCoopMatch } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import {
@@ -36,6 +37,14 @@ afterEach(() => {
 const campaignPage = '/gameplay/campaigns/patrol';
 
 function rosterOf(...units: Partial<IRosterUnitProjection>[]) {
+  return rosterWith(undefined, ...units);
+}
+
+/** The same roster, with the way to a pilot when the campaign has none. */
+function rosterWith(
+  hirePilotHref: string | undefined,
+  ...units: Partial<IRosterUnitProjection>[]
+) {
   const roster = units.map((unit, i) => ({
     unitId: `unit-${i}`,
     unitRef: 'atlas-as7-d',
@@ -53,6 +62,7 @@ function rosterOf(...units: Partial<IRosterUnitProjection>[]) {
   return (
     <CampaignRosterCard
       units={roster}
+      hirePilotHref={hirePilotHref}
       readinessByUnitId={
         new Map(projection.units.map((entry) => [entry.unit.unitId, entry]))
       }
@@ -180,6 +190,39 @@ it.each([0, 1])(
   },
 );
 
+it('writes each total like the mission count and colours only its link word', () => {
+  render(
+    <>
+      <CampaignOperationsCard {...missions} />
+      <ForceCounts
+        campaignId="patrol"
+        snapshot={{
+          unitCount: 1,
+          pilotCount: 0,
+          injuredPilotCount: 0,
+          repairQueueDepth: 0,
+          unitsInRepair: 0,
+        }}
+      />
+    </>,
+  );
+  const [completed, ...totals] = screen.getAllByText(/^\d+$/);
+  expect(totals).toHaveLength(4);
+  for (const figure of totals) {
+    expect(figure.className).toBe(completed.className);
+    const link = figure.closest('a')!;
+    expect(link.className).not.toContain('text-sky');
+    // Beside the figure on a tablet, as "0 Completed" is; under it on a phone.
+    expect(figure.nextElementSibling).toHaveClass(
+      'text-sky-400',
+      'max-md:block',
+    );
+    // An icon would push the word of a tablet's narrow column onto a new line.
+    expect(link.querySelector('svg')).toBeNull();
+    expect(link).toHaveClass(...CONTROL_HEIGHT.split(' '));
+  }
+});
+
 it('distinguishes units under repair from the number of repair tickets', () => {
   render(
     <ForceCounts
@@ -281,6 +324,48 @@ it('gives a missing pilot one short reason and a full-size button', () => {
   );
   // The touch height of every button, not a line of small text.
   expect(assign).toHaveClass('min-h-[44px]', 'text-sm', 'border');
+});
+
+it('sends a roster without pilots to hire one, and still says the unit is blocked', () => {
+  const hiring = `${campaignPage}/hiring`;
+  const { rerender } = render(
+    rosterWith(hiring, {}, { unitName: 'Locust', readiness: 'Destroyed' }),
+  );
+  const [atlas, locust] = screen.getAllByTestId('roster-unit-card');
+  expect(within(atlas).getByRole('alert')).toHaveTextContent(
+    /^No pilot assigned\.Hire Pilot$/,
+  );
+  expect(within(atlas).getByText('blocked')).toBeInTheDocument();
+  // The state stands level with the name, not between the name and the reason.
+  expect(atlas).toHaveClass('items-start!');
+  expect(
+    within(atlas).getByRole('link', { name: 'Hire Pilot' }),
+  ).toHaveAttribute('href', hiring);
+  // Only the missing pilot can be hired: a wreck keeps its own way out.
+  expect(
+    within(locust).getByRole('link', { name: 'Open Repair Detail' }),
+  ).toHaveAttribute('href', `${campaignPage}/repair-bay?unit=unit-1`);
+
+  // The first hire makes assigning possible, and the advice follows.
+  rerender(rosterWith(undefined, {}));
+  expect(screen.queryByRole('link', { name: 'Hire Pilot' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Assign Pilot' })).toHaveAttribute(
+    'href',
+    `${campaignPage}/personnel?intent=assign-pilot&unit=unit-0`,
+  );
+});
+
+it('offers a guest neither hiring nor assigning', () => {
+  useCampaignStore()
+    .getState()
+    .createCampaign('Patrol', 'mercenary', undefined, {
+      coopSession: createGuestCoopSession('match', 'ABC234'),
+    });
+  render(rosterWith(`${campaignPage}/hiring`, {}));
+  const card = within(screen.getByTestId('roster-unit-card'));
+  expect(card.getByRole('alert')).toHaveTextContent(/^No pilot assigned\.$/);
+  expect(card.getByText('blocked')).toBeInTheDocument();
+  expect(card.queryByRole('link')).toBeNull();
 });
 
 it('lets a guest read what a unit lacks without a button only the host can use', () => {

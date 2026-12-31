@@ -107,21 +107,25 @@ export function UnitReadinessReasons({
   reasons,
   actionTestId,
   dashboard = false,
+  hirePilotHref,
 }: {
   readonly unitId: string;
   readonly reasons: readonly IMissionReadinessReason[];
   /** Use the dashboard’s short reasons and buttons, respecting the player’s role. */
   readonly dashboard?: boolean;
+  /** Where the dashboard sends a unit without a pilot while nobody can be assigned. */
+  readonly hirePilotHref?: string;
   readonly actionTestId?: (reason: IMissionReadinessReason) => string;
 }): React.ReactElement | null {
   return reasons.length > 0 ? (
     <ul className={dashboard ? 'mt-1 space-y-1' : 'mt-2 space-y-1'}>
       {reasons.map((reason) => {
         const assign = dashboard && reason.code === 'pilot_unassigned';
+        const hireHref = assign ? hirePilotHref : undefined;
         const action = reason.actionHref && (
           <Link
             prefetch={false}
-            href={reason.actionHref}
+            href={hireHref ?? reason.actionHref}
             className={
               dashboard
                 ? buttonClasses('secondary')
@@ -132,7 +136,7 @@ export function UnitReadinessReasons({
               `mission-readiness-action-${unitId}-${reason.code}`
             }
           >
-            {reason.actionLabel ?? 'Resolve'}
+            {hireHref ? 'Hire Pilot' : (reason.actionLabel ?? 'Resolve')}
           </Link>
         );
         return (

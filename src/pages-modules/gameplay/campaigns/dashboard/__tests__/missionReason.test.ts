@@ -59,6 +59,25 @@ it.each([
   expect(reasonFor(...units)).toEqual([canLaunch, words]);
 });
 
+it('says to hire while the roster has nobody to assign', () => {
+  const projection = buildMissionReadinessProjection({
+    campaignId: 'patrol',
+    mission: undefined,
+    pilots: [],
+    units: [
+      {
+        unitId: 'unit-0',
+        unitRef: 'atlas-as7-d',
+        unitName: 'Atlas',
+        chassisVariant: 'AS7-D',
+        readiness: 'Ready',
+      },
+    ],
+  });
+  expect(missionReason(projection, false)).toBe('Hire a pilot for Atlas.');
+  expect(missionReason(projection, true)).toBe('Assign a pilot to Atlas.');
+});
+
 it('passes on any other blocker as the rules word it', () => {
   const message = 'A battle takes at most 12 of your units. Take 1 off.';
   expect(

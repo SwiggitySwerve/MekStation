@@ -155,7 +155,7 @@ export function ActivityLogCard({
       {notice && (
         <p
           data-testid={notice.testid}
-          className="text-text-theme-secondary text-xs"
+          className="text-text-theme-secondary text-sm"
         >
           {notice.message}
         </p>
@@ -176,13 +176,14 @@ export function ActivityLogCard({
             {filtered.length === 0 ? (
               <p
                 data-testid="activity-log-empty"
-                className="text-text-theme-muted mt-3 text-xs"
+                className="text-text-theme-secondary mt-3 text-sm"
               >
                 No {CATEGORY_LABELS[activeCategory].toLowerCase()} entries yet.
               </p>
             ) : (
-              // The rows start and end at the edges of the card's other lines.
-              <div className="-mx-2 mt-2 *:border-l-0">
+              // The rows start and end at the edges of the card's other lines
+              // and are written in the size of the tabs above them.
+              <div className="-mx-2 mt-2 *:border-l-0 *:text-sm *:leading-5">
                 {filtered.map((entry) => (
                   <CampaignLogRow
                     key={entry.id}

@@ -566,7 +566,10 @@ export default function CampaignDashboardPage(): React.ReactElement {
         isGenerateDisabled={
           isGenerating || !missionReadinessProjection.canLaunch
         }
-        readinessSummary={missionReason(missionReadinessProjection)}
+        readinessSummary={missionReason(
+          missionReadinessProjection,
+          pilots.length > 0,
+        )}
         unitMarketHref={
           units.length === 0
             ? `/gameplay/campaigns/${encodeURIComponent(campaign.id)}/unit-market`
@@ -587,6 +590,11 @@ export default function CampaignDashboardPage(): React.ReactElement {
           />
         }
         units={units}
+        hirePilotHref={
+          pilots.length === 0
+            ? `/gameplay/campaigns/${encodeURIComponent(campaign.id)}/hiring`
+            : undefined
+        }
         readinessByUnitId={
           new Map(
             missionReadinessProjection.units.map((entry) => [

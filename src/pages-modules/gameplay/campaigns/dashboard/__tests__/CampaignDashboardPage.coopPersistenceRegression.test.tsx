@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
@@ -32,10 +33,12 @@ import {
   useCampaignDamageStore,
 } from '@/stores/campaign/campaignRepair';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import {
   createGuestCoopSession,
   createHostCoopSession,
@@ -246,6 +249,78 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     expect(
       server.fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE'),
     ).toBe(false);
+  });
+
+  it('advises hiring a pilot until the roster has one, then assigning them', async () => {
+    const store = useCampaignStore();
+    store.getState().createCampaign('Patrol', 'mercenary');
+    const campaign = store.getState().campaign!;
+    routeCampaignId = campaign.id;
+    const { fetchMock } = installCampaignServer(campaign, 1);
+    // With the unit in the catalog and its state read, only its pilot is missing.
+    const answer = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input) === '/api/units')
+        return jsonResponse(200, {
+          success: true,
+          data: [{ id: 'atlas-as7-d' }],
+        });
+      return String(input).endsWith('/head')
+        ? jsonResponse(200, { kind: 'no-authoritative-stream' })
+        : answer(input, init);
+    });
+    render(
+      <ToastProvider>
+        <CampaignDashboardPage />
+      </ToastProvider>,
+    );
+    await screen.findByTestId('campaign-save-status-card');
+    act(() =>
+      useCampaignRosterStore.setState({
+        units: [
+          {
+            unitId: 'unit-0',
+            unitRef: 'atlas-as7-d',
+            unitName: 'Atlas',
+            chassisVariant: 'AS7-D',
+            readiness: 'Ready',
+          },
+        ],
+        pilots: [],
+      }),
+    );
+    const base = `/gameplay/campaigns/${encodeURIComponent(campaign.id)}`;
+    const roster = within(screen.getByRole('region', { name: 'Roster' }));
+    const generate = screen.getByTestId('generate-mission-btn');
+    expect(roster.getByRole('link', { name: '0 pilots' })).toBeVisible();
+    expect(roster.getByRole('link', { name: 'Hire Pilot' })).toHaveAttribute(
+      'href',
+      `${base}/hiring`,
+    );
+    expect(roster.queryByRole('link', { name: 'Assign Pilot' })).toBeNull();
+    await waitFor(() =>
+      expect(generate).toHaveAccessibleDescription('Hire a pilot for Atlas.'),
+    );
+
+    act(() =>
+      useCampaignRosterStore.setState({
+        pilots: [
+          {
+            pilotId: 'ann',
+            pilotName: 'Ann',
+            status: CampaignPilotStatus.Active,
+          } as ICampaignRosterEntry,
+        ],
+      }),
+    );
+    expect(roster.getByRole('link', { name: '1 pilot' })).toBeVisible();
+    expect(roster.queryByRole('link', { name: 'Hire Pilot' })).toBeNull();
+    expect(roster.getByRole('link', { name: 'Assign Pilot' })).toHaveAttribute(
+      'href',
+      `${base}/personnel?intent=assign-pilot&unit=unit-0`,
+    );
+    expect(generate).toHaveAccessibleDescription('Assign a pilot to Atlas.');
+    expect(generate).toBeDisabled();
   });
 
   it('shows the save state once, in the save bar, until a damaged campaign puts repair above it', async () => {

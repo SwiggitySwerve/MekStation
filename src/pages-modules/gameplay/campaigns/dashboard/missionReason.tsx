@@ -8,18 +8,22 @@ import { plural } from '@/utils/formatting/plural';
 
 /**
  * The line beside Generate Mission: how many units go, or what is missing.
- * Without a deployable unit it names the first one that only needs a pilot.
+ * Without a deployable unit it names the first one that only needs a pilot, who
+ * has to be hired while the roster has nobody.
  */
-export function missionReason({
-  canLaunch,
-  loading,
-  selectedUnits,
-  units,
-  unresolvedBlockers,
-}: Pick<
-  IMissionReadinessProjection,
-  'canLaunch' | 'loading' | 'selectedUnits' | 'units' | 'unresolvedBlockers'
->): string {
+export function missionReason(
+  {
+    canLaunch,
+    loading,
+    selectedUnits,
+    units,
+    unresolvedBlockers,
+  }: Pick<
+    IMissionReadinessProjection,
+    'canLaunch' | 'loading' | 'selectedUnits' | 'units' | 'unresolvedBlockers'
+  >,
+  hasPilots = true,
+): string {
   if (loading && !unresolvedBlockers.length) return 'Checking readiness…';
   if (canLaunch) return `${plural(selectedUnits.length, 'unit')} will deploy.`;
   const other = unresolvedBlockers.find(
@@ -32,7 +36,7 @@ export function missionReason({
     return blockers.length === 1 && blockers[0].code === 'pilot_unassigned';
   });
   return pilotless
-    ? `Assign a pilot to ${pilotless.unit.unitName}.`
+    ? `${hasPilots ? 'Assign a pilot to' : 'Hire a pilot for'} ${pilotless.unit.unitName}.`
     : 'No unit can deploy. The roster says why.';
 }
 

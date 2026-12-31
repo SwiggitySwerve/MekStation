@@ -7,7 +7,7 @@ import type {
   IForceSnapshotSummary,
 } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
 
-import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 import { formatCBills } from '@/types/campaign/Money';
 import { plural } from '@/utils/formatting/plural';
@@ -21,7 +21,11 @@ export interface IForceCountsProps {
   readonly snapshot: IForceSnapshotSummary;
 }
 
-/** How many machines and people the force has, each a link to their page. */
+/**
+ * How many machines and people the force has. The figure looks like the mission
+ * count above it; the word is the link. It stands under the figure on a phone
+ * and beside it from 768 px.
+ */
 export function ForceCounts({
   campaignId,
   snapshot,
@@ -29,35 +33,30 @@ export function ForceCounts({
   const counts: readonly {
     id: string;
     page: string;
-    icon: AppIconName;
     word: string;
     count: number;
   }[] = [
     {
       id: 'unit-count',
       page: 'forces',
-      icon: 'mech',
       word: snapshot.unitCount === 1 ? 'unit' : 'units',
       count: snapshot.unitCount,
     },
     {
       id: 'pilot-count',
       page: 'personnel',
-      icon: 'pilot',
       word: snapshot.pilotCount === 1 ? 'pilot' : 'pilots',
       count: snapshot.pilotCount,
     },
     {
       id: 'injured-count',
       page: 'medical-bay',
-      icon: 'wound',
       word: 'injured',
       count: snapshot.injuredPilotCount,
     },
     {
       id: 'repair-depth',
       page: 'repair-bay',
-      icon: 'equipment',
       word: 'in repair',
       count: snapshot.unitsInRepair,
     },
@@ -67,18 +66,19 @@ export function ForceCounts({
       aria-label="Roster totals"
       className="grid max-w-[560px] grid-cols-4 gap-x-2 text-sm tabular-nums"
     >
-      {counts.map(({ id, page, icon, word, count }) => (
+      {counts.map(({ id, page, word, count }) => (
         <li key={id}>
           <Link
             prefetch={false}
             data-testid={`force-snapshot-${id}`}
             href={`/gameplay/campaigns/${campaignId}/${page}`}
-            className={`${CONTROL_HEIGHT} rounded-control focus-visible:ring-accent group grid grid-cols-[auto_minmax(0,1fr)] flex-wrap items-center gap-x-1 text-sky-400 hover:text-sky-200 focus-visible:ring-2 focus-visible:outline-none min-[1200px]:flex`}
+            className={`${CONTROL_HEIGHT} rounded-control focus-visible:ring-accent group flex items-center focus-visible:ring-2 focus-visible:outline-none`}
           >
-            <AppIcon name={icon} size="inline" />
-            <span className="text-card">{count}</span>{' '}
-            <span className="text-text-theme-secondary group-hover:text-text-theme-primary col-span-full capitalize">
-              {word}
+            <span>
+              <span className="text-text-theme-primary text-card">{count}</span>{' '}
+              <span className="text-sky-400 capitalize group-hover:text-sky-200 group-hover:underline max-md:block">
+                {word}
+              </span>
             </span>
           </Link>
         </li>

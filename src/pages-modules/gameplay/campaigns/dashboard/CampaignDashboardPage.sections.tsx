@@ -361,6 +361,8 @@ interface CampaignRosterCardProps {
   counts?: React.ReactNode;
   units: CampaignRosterUnit[];
   readinessByUnitId?: ReadonlyMap<string, IMissionReadinessUnitProjection>;
+  /** Where to get a pilot, while the campaign has none. */
+  hirePilotHref?: string;
 }
 
 /**
@@ -410,6 +412,7 @@ export function CampaignRosterCard({
   counts,
   units,
   readinessByUnitId,
+  hirePilotHref,
 }: CampaignRosterCardProps): React.ReactElement {
   const headingId = useId();
   return (
@@ -429,7 +432,9 @@ export function CampaignRosterCard({
           {units.map((unit) => (
             <CampaignRow
               key={unit.unitId}
-              className={unit.readiness === 'Destroyed' ? 'opacity-50' : ''}
+              // The state stands on the line of the name, not between the lines.
+              inline
+              className={`items-start! ${unit.readiness === 'Destroyed' ? 'opacity-50' : ''}`}
               data-testid="roster-unit-card"
               title={unit.unitName}
               actions={
@@ -441,6 +446,7 @@ export function CampaignRosterCard({
             >
               <UnitReadinessReasons
                 dashboard
+                hirePilotHref={hirePilotHref}
                 unitId={unit.unitId}
                 reasons={readinessByUnitId?.get(unit.unitId)?.reasons ?? []}
               />

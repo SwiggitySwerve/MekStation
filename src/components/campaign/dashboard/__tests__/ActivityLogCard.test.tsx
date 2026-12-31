@@ -78,6 +78,18 @@ it('keeps every kind of activity in one row that scrolls sideways', () => {
   ).toHaveTextContent('Ari Chen for 5,000');
 });
 
+it('writes the entries and the empty line in the size of the tabs', () => {
+  showLog();
+  expect(screen.getByRole('tab', { name: 'Battle' })).toHaveClass('text-sm');
+  expect(screen.getByTestId('activity-log-empty')).toHaveClass('text-sm');
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Personnel' }));
+  // The shared row is written smaller; the list around it sets the size.
+  expect(
+    screen.getByTestId('activity-log-entry-hire-1').parentElement,
+  ).toHaveClass('*:text-sm', '*:leading-5');
+});
+
 it('fades only the edge of the row behind which more kinds wait', () => {
   layOutRow(324, 500);
   showLog();
