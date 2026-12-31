@@ -21,6 +21,7 @@ import {
 
 export {
   apiJsonHeaders,
+  beginProvisionalAttempt,
   discardCreated,
   type IProvisionalAttempt,
 } from './provisionalRequests';

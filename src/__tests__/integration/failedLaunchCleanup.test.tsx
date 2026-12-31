@@ -342,3 +342,46 @@ it.each([true, false])(
     expect(counts()).toEqual(before);
   },
 );
+it.each(['/api/pilots', '/api/forces'])(
+  'recovers a closed page while the answer to %s is still in flight',
+  async (path) => {
+    const before = counts();
+    const reached = Promise.withResolvers<void>();
+    global.fetch = (async (url: string, init?: RequestInit) => {
+      const stored = await appFetch(url, init);
+      if (url === path && init?.method === 'POST') {
+        expect(stored.ok).toBe(true);
+        reached.resolve();
+        return new Promise<Response>(() => {});
+      }
+      return stored;
+    }) as typeof fetch;
+    // This document disappears before its request can throw or be retried.
+    void generate();
+    await reached.promise;
+    const provisional = counts();
+    expect(provisional[1]).toBe(before[1] + 1);
+    window.dispatchEvent(
+      new PageTransitionEvent('pagehide', { persisted: true }),
+    );
+    expect(await visit()).toEqual([]);
+    expect(counts()).toEqual(provisional);
+    window.dispatchEvent(
+      new PageTransitionEvent('pagehide', { persisted: false }),
+    );
+    expect(await visit()).toEqual(['DELETE /api/forces']);
+    expect(counts()).toEqual(before);
+    expect(await visit()).toEqual([]);
+  },
+);
+
+it('closing the page after a successful opponent never requests a withdrawal', async () => {
+  global.fetch = appFetch as typeof fetch;
+  await generate();
+  const saved = counts();
+  window.dispatchEvent(
+    new PageTransitionEvent('pagehide', { persisted: false }),
+  );
+  expect(await visit()).toEqual([]);
+  expect(counts()).toEqual(saved);
+});

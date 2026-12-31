@@ -20,6 +20,7 @@ import {
   apiJsonHeaders,
   changeOnce,
   createOnce,
+  beginProvisionalAttempt,
   discardCreated,
   type IProvisionalAttempt,
   type OnSilent,
@@ -119,7 +120,7 @@ export async function applyGeneratedScenario(
   const { faction, era } = opFor.metadata;
   const factionName = enemyFactionName(faction, era as Era);
 
-  const created: IProvisionalAttempt = {};
+  const { created, stopWatching } = beginProvisionalAttempt();
   try {
     const pilotRefs = await savePilots(
       opFor.units.map(({ pilot }) => ({
@@ -153,5 +154,7 @@ export async function applyGeneratedScenario(
   } catch (cause) {
     await discardCreated(created, fetch);
     throw cause;
+  } finally {
+    stopWatching();
   }
 }

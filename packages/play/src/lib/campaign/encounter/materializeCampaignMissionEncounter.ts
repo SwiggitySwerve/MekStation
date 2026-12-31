@@ -40,8 +40,8 @@ import { enemyForceName, missionBattleTerms } from './battleOpponents';
 import { formatScenarioType } from './buildEncounterFromScenario';
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
 import {
+  beginProvisionalAttempt,
   discardCreated,
-  type IProvisionalAttempt,
   encounterExists,
   encounterFieldsUnits,
   encounterWasFought,
@@ -194,7 +194,7 @@ export async function materializeCampaignMissionEncounter({
     : null;
   if (refused) return refused;
   // Both forces and their encounter belong to the same attempt.
-  const created: IProvisionalAttempt = {};
+  const { created, stopWatching } = beginProvisionalAttempt();
   const sending = { fetchImpl, onSilent, left, created };
   try {
     assertOwnedForcesCurrent(ownedForces);
@@ -438,5 +438,7 @@ export async function materializeCampaignMissionEncounter({
     }
     await discardCreated(created, fetchImpl);
     throw error;
+  } finally {
+    stopWatching();
   }
 }

@@ -37,7 +37,31 @@ function setPending(attemptId: string, pending: boolean): void {
   }
 }
 
-/** Only a failure handler records work. Do this before the first await. */
+/**
+ * A departing page can disappear before the first failed request answers.
+ * Only a terminal departure abandons the attempt. The back/forward cache
+ * can resume it, and another window must never cancel a live attempt.
+ */
+export function beginProvisionalAttempt(): {
+  created: IProvisionalAttempt;
+  stopWatching: () => void;
+} {
+  const created: IProvisionalAttempt = {};
+  const stopWatching = () => {
+    if (typeof window !== 'undefined')
+      window.removeEventListener('pagehide', leave);
+  };
+  function leave(event: PageTransitionEvent): void {
+    if (event.persisted) return;
+    stopWatching();
+    if (created.attemptId && !created.refusedFirst)
+      setPending(created.attemptId, true);
+  }
+  if (typeof window !== 'undefined') window.addEventListener('pagehide', leave);
+  return { created, stopWatching };
+}
+
+/** Record a known failure before the first await. */
 export function discardCreated(
   { attemptId, refusedFirst }: IProvisionalAttempt,
   fetchImpl: typeof fetch,
