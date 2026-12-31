@@ -144,6 +144,7 @@ describe('Shared Access', () => {
 });
 
 const missions = {
+  guest: false,
   finishedCount: 0,
   missions: [],
   isGenerating: false,
@@ -315,18 +316,24 @@ it('puts the reason under the button on a phone and against it elsewhere', () =>
   const line = screen.getByTestId('campaign-operations-readiness-summary');
   const buttonCell = button.parentElement!;
   const reasonCell = line.parentElement!;
-  // Read just before the button, with nothing between the two.
-  expect(reasonCell.nextElementSibling).toBe(buttonCell);
-  // jsdom has no layout: one column of the row, the next line of it.
+  const facts = reasonCell.parentElement!;
+  // On phones the two facts line up with the title and button above them.
   expect(buttonCell).toHaveClass('col-start-2', 'row-start-1');
-  expect(reasonCell).toHaveClass('col-start-2', 'row-start-2');
-  // From 640 px the reason ends where the column of the button starts.
-  expect(buttonCell).toHaveClass('sm:col-start-3');
-  expect(reasonCell).toHaveClass(
-    'sm:row-start-1',
-    'sm:justify-self-end',
-    'sm:text-right',
+  expect(facts).toHaveClass('col-span-full', 'row-start-2', 'grid-cols-2');
+  expect(facts.lastElementChild).toBe(reasonCell);
+  expect(reasonCell.previousElementSibling).toHaveTextContent(
+    '0 missions completed',
   );
+  // In the middle column the count keeps its actual width. The reason ends
+  // next to the button, with no guessed space reserved for a long count.
+  expect(facts.nextElementSibling).toBe(buttonCell);
+  expect(buttonCell).toHaveClass('sm:col-start-3');
+  expect(facts).toHaveClass(
+    'sm:col-start-2',
+    'sm:row-start-1',
+    'sm:grid-cols-[max-content_minmax(0,1fr)]',
+  );
+  expect(reasonCell).toHaveClass('sm:justify-self-end', 'sm:text-right');
   expect(line).toHaveClass('sm:justify-end');
   expect(button).toHaveAccessibleDescription(reason);
   expect(screen.getByRole('link', { name: 'Unit Market' })).toHaveAttribute(
@@ -341,7 +348,7 @@ it('tells guests who can generate missions without showing a host-only blocker',
     .createCampaign('Patrol', 'mercenary', undefined, {
       coopSession: createGuestCoopSession('match', 'ABC234'),
     });
-  render(<CampaignOperationsCard {...missions} />);
+  render(<CampaignOperationsCard {...missions} guest />);
   expect(
     screen.getByText('Only the host can generate a mission.'),
   ).toBeInTheDocument();

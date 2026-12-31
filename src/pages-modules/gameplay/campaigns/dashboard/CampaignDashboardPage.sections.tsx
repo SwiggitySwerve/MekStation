@@ -36,7 +36,7 @@ import {
 import {
   dashboardRow,
   dashboardRowAction,
-  dashboardRowActionReason,
+  dashboardRowActionFacts,
   dashboardRowFigures,
   dashboardRowReason,
   dashboardRowValue,
@@ -240,6 +240,8 @@ export function CampaignAccessRow({
 }
 
 interface CampaignOperationsCardProps {
+  /** Guests read the two host-only explanations in the same column. */
+  guest: boolean;
   finishedCount: number;
   missions: readonly CampaignMissionHistoryItem[];
   isGenerating: boolean;
@@ -252,6 +254,7 @@ interface CampaignOperationsCardProps {
 
 /** The battles so far, and the button that makes the next one. */
 export function CampaignOperationsCard({
+  guest,
   finishedCount,
   missions,
   isGenerating,
@@ -268,7 +271,7 @@ export function CampaignOperationsCard({
         Missions
       </h2>
       <div
-        className={`${dashboardRowValue} ${dashboardRowFigures} max-sm:self-baseline`}
+        className={`${dashboardRowValue} ${guest ? dashboardRowFigures : dashboardRowActionFacts}`}
       >
         <p className="flex items-baseline gap-x-1 whitespace-nowrap">
           <span className="text-text-theme-primary text-card">
@@ -279,21 +282,25 @@ export function CampaignOperationsCard({
           </span>
           <span className="capitalize">completed</span>
         </p>
-        <div className={dashboardRowReason}>
-          {/* Only a guest reads this; the host has the button. */}
-          <HostOnly to="generate a mission" />
+        <div
+          className={
+            guest
+              ? dashboardRowReason
+              : 'min-w-0 [overflow-wrap:anywhere] sm:justify-self-end sm:text-right'
+          }
+        >
+          <HostOnly to="generate a mission">
+            {readinessSummary && (
+              <MissionReason
+                id={reasonId}
+                words={readinessSummary}
+                unitMarketHref={unitMarketHref}
+              />
+            )}
+          </HostOnly>
         </div>
       </div>
       <HostOnly>
-        {readinessSummary && (
-          <div className={dashboardRowActionReason}>
-            <MissionReason
-              id={reasonId}
-              words={readinessSummary}
-              unitMarketHref={unitMarketHref}
-            />
-          </div>
-        )}
         <div className={dashboardRowAction}>
           <Button
             className={NO_FADE}

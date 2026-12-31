@@ -583,6 +583,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
       />
 
       <CampaignOperationsCard
+        guest={guest}
         finishedCount={finishedMissionCount(missions, liveCampaign?.missions)}
         missions={missions}
         isGenerating={isGenerating}
