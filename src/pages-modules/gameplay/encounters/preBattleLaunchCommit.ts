@@ -101,11 +101,12 @@ async function storeAutoResolvedOutcome(
   return true;
 }
 
-type LaunchStep = 'link' | 'prepare' | 'complete' | 'activate';
+type LaunchStep = 'link' | 'prepare' | 'complete' | 'publish';
 
 /**
- * The order of a launch. A campaign's server accepts the rules before anything
- * is stored; a battle of its own is stored first, so it can be recovered.
+ * The writes of a launch, in order. A campaign's server accepts the rules
+ * before anything is stored; a battle of its own is stored first, so it can be
+ * recovered.
  */
 function launchSteps(
   mode: BattleMode,
@@ -115,8 +116,7 @@ function launchSteps(
     ...(linkage?.campaignId
       ? (['link', 'prepare'] as const)
       : (['prepare', 'link'] as const)),
-    ...(mode === 'auto' ? (['complete'] as const) : []),
-    'activate',
+    ...(mode === 'auto' ? (['complete', 'publish'] as const) : []),
   ];
 }
 
@@ -125,6 +125,11 @@ function launchSteps(
  * retry finish the original match, even if the next campaign's rules changed.
  * A failed step is the next one tried, a finished step never runs again, and
  * only opening the page repeats. A call during another joins it.
+ *
+ * Each call brings the visit it was asked in. The writes go on when that visit
+ * ends: a linked battle without its log or result could not be recovered. The
+ * battle is shown and opened for the newest call only while its visit lasts.
+ * The answer is false when the battle was stored and not opened.
  */
 export function createBattleLaunchCommit(
   session: IGameSession,
@@ -136,7 +141,8 @@ export function createBattleLaunchCommit(
   }: Pick<IPreparedBattleData, 'unitManifest' | 'assignedCatalogUnits'>,
   activate: (outcomePublished: boolean) => void,
   navigate: () => Promise<void>,
-): () => Promise<void> {
+): (visit: AbortSignal) => Promise<boolean> {
+  let outcomePublished = false;
   const run: Record<LaunchStep, () => Promise<void>> = {
     link: () => linkEncounterSession(session, { restart: true }),
     prepare: async () => {
@@ -153,22 +159,29 @@ export function createBattleLaunchCommit(
       else record();
     },
     complete: () => completeEncounterSession(session),
-    activate: async () =>
-      activate(
-        mode === 'auto' && (await storeAutoResolvedOutcome(session, linkage)),
-      ),
+    publish: async () => {
+      outcomePublished = await storeAutoResolvedOutcome(session, linkage);
+    },
   };
   const remaining = launchSteps(mode, linkage);
+  let left: AbortSignal;
+  let shown = false;
   const advance = async () => {
     for (let step = remaining[0]; step; step = remaining[0]) {
       await run[step]();
       remaining.shift();
     }
+    if (left.aborted) return false;
+    if (!shown) activate(outcomePublished);
+    shown = true;
     await navigate();
+    return true;
   };
-  let running: Promise<void> | null = null;
-  return () =>
-    (running ??= advance().finally(() => {
+  let running: Promise<boolean> | null = null;
+  return (visit) => {
+    left = visit;
+    return (running ??= advance().finally(() => {
       running = null;
     }));
+  };
 }

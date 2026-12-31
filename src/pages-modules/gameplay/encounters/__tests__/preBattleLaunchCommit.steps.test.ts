@@ -38,6 +38,10 @@ let done: string[] = [];
 const activated = jest.fn();
 const navigate = jest.fn();
 
+/** A visit that lasts, or one that is over. */
+const visit = (over = false) =>
+  over ? AbortSignal.abort() : new AbortController().signal;
+
 /** Notes each effect when it is asked for; `failing` ones are refused once. */
 function launch(mode: BattleMode, linkage?: typeof campaign, failing?: string) {
   let fails = failing;
@@ -53,7 +57,7 @@ function launch(mode: BattleMode, linkage?: typeof campaign, failing?: string) {
     .mocked(persistInteractiveLaunchRecoveryLog)
     .mockImplementation(effect('store') as never);
   navigate.mockImplementation(effect('open'));
-  return createBattleLaunchCommit(
+  const resume = createBattleLaunchCommit(
     session,
     mode,
     linkage,
@@ -61,6 +65,7 @@ function launch(mode: BattleMode, linkage?: typeof campaign, failing?: string) {
     activated,
     navigate,
   );
+  return (asked = visit()) => resume(asked);
 }
 
 beforeEach(() => {
@@ -125,6 +130,32 @@ describe('the steps of a launch', () => {
     const resume = launch('auto', campaign);
     await Promise.all([resume(), resume()]);
     expect(done).toEqual(CAMPAIGN_AUTO);
+  });
+
+  it.each([
+    ['ends', false, true, CAMPAIGN_AUTO.slice(0, 4)],
+    ['replaces one that ended', true, false, CAMPAIGN_AUTO],
+  ] as const)(
+    'opens the page only for the newest visit, which %s',
+    async (_how, first, second, order) => {
+      const resume = launch('auto', campaign);
+      const opened = await Promise.all([
+        resume(visit(first)),
+        resume(visit(second)),
+      ]);
+      expect(opened).toEqual([!second, !second]);
+      expect(done).toEqual(order);
+    },
+  );
+
+  it('shows on a later visit, with its result, what an ended one stored', async () => {
+    const resume = launch('auto', campaign);
+    await expect(resume(visit(true))).resolves.toBe(false);
+    expect(done).toEqual(['link', 'store', 'complete', 'publish']);
+    done = [];
+    await expect(resume()).resolves.toBe(true);
+    expect(done).toEqual(['show', 'open']);
+    expect(activated.mock.calls).toEqual([[true]]);
   });
 
   it('fails both calls together, and a later one goes on', async () => {

@@ -42,7 +42,7 @@ export interface ILaunchRetry {
 }
 interface IUnfinishedLaunch extends ILaunchRetry {
   readonly key: string;
-  readonly resume: () => Promise<void>;
+  readonly resume: ReturnType<typeof createBattleLaunchCommit>;
 }
 
 /** The launch that started and has not finished opening, for a retry. */
@@ -83,8 +83,12 @@ const LAUNCH_ERROR_MESSAGES: Record<BattleMode, string> = {
 
 /**
  * Prepares, fights or opens, saves and publishes one battle. Failures are
- * reported through `showToast`, never thrown. Aborting `left` gives up an
- * automatic battle that is still being played; once it is over it is saved.
+ * reported through `showToast`, never thrown.
+ *
+ * Aborting `left` ends the visit the launch was asked in. A battle that is not
+ * yet being stored is given up. One that is gets stored to the end, but is not
+ * shown, opened or reported: another battle or page may have taken its place.
+ * `pending` then keeps it, so a retry on a later visit opens the same battle.
  */
 export async function launchPreBattle(
   mode: BattleMode,
@@ -117,6 +121,14 @@ export async function launchPreBattle(
     return;
   }
 
+  // The page offers a retry for exactly the launch that is kept.
+  const offerRetry = () =>
+    onRetryChange?.(
+      pending.current && {
+        encounterId: pending.current.encounterId,
+        mode: pending.current.mode,
+      },
+    );
   setIsResolving(true);
   try {
     const resolvedCampaign = resolveLaunchCampaign(
@@ -135,20 +147,22 @@ export async function launchPreBattle(
       linkage?.scenarioId,
       linkage?.missionId,
     ]);
-    const finish = async (resume: () => Promise<void>) => {
-      await resume();
-      pending.current = null;
-      onRetryChange?.(null);
+    const finish = async (
+      resume: IUnfinishedLaunch['resume'],
+      launch: IUnfinishedLaunch | null,
+    ) => {
+      const opened = await resume(left);
+      pending.current = opened ? null : launch;
+      offerRetry();
     };
     if (pending.current?.key === key) {
       if (pending.current.mode !== mode)
         throw new Error(
           'Retry the original launch before starting another battle.',
         );
-      await finish(pending.current.resume);
+      await finish(pending.current.resume, pending.current);
       return;
     }
-    pending.current = null;
     const { prepared, engineConfig } = await prepareEncounterBattle({
       playerForce,
       opponentForce,
@@ -161,6 +175,7 @@ export async function launchPreBattle(
       reviewedRules: (id) =>
         reviewedEncounterRules(reviewedRules, id, linkage?.encounterId),
     });
+    if (left.aborted) return;
     const {
       playerAdapted,
       opponentAdapted,
@@ -241,24 +256,21 @@ export async function launchPreBattle(
         if (navigated === false) throw new Error(LAUNCH_ERROR_MESSAGES[mode]);
       },
     );
-    if (campaignId && linkage?.encounterId)
-      pending.current = {
-        key,
-        mode,
-        encounterId: linkage.encounterId,
-        resume,
-      };
-    await finish(resume);
+    const launch = linkage?.encounterId
+      ? { key, mode, encounterId: linkage.encounterId, resume }
+      : null;
+    // After a failure, a battle outside a campaign is started anew instead.
+    if (campaignId && launch) pending.current = launch;
+    await finish(resume, launch);
   } catch (err) {
     logger.error(`Launch failed (${mode}):`, err);
-    if (err instanceof EncounterSessionRefused) {
+    const refused = err instanceof EncounterSessionRefused;
+    // Another encounter's launch may be the one that is kept.
+    if (refused && pending.current?.encounterId === linkage?.encounterId)
       pending.current = null;
-      onRetryChange?.(null);
-      if (reviewedRules) refreshReview?.();
-    } else if (pending.current) {
-      const { encounterId, mode: original } = pending.current;
-      onRetryChange?.({ encounterId, mode: original });
-    }
+    offerRetry();
+    if (left.aborted) return;
+    if (refused && reviewedRules) refreshReview?.();
     showToast(battleFailureToast(err, LAUNCH_ERROR_MESSAGES[mode], router));
   } finally {
     setIsResolving(false);
