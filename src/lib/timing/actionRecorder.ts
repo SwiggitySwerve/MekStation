@@ -21,7 +21,7 @@ import { downloadTextFile } from '@/utils/downloadTextFile';
 import { logger } from '@/utils/logger';
 import { listenToTiming, type TimingPart } from '@/utils/timing';
 
-import { actionName } from './actionNames';
+import { actionName, addressKind, errorKind } from './actionNames';
 import { divide, type ActionPart, type ISpan } from './actionParts';
 import { readBrowserReports } from './browserReports';
 
@@ -118,17 +118,6 @@ function store(records: readonly IActionRecord[]): void {
   } catch {
     // Full or closed storage: the records of this page are still in memory.
   }
-}
-
-/**
- * `/api/campaigns` of `/api/campaigns/4711/save`, `/miniatures` of a model:
- * what follows can be an id or name a unit.
- */
-function addressKind(input: RequestInfo | URL): string {
-  const address =
-    typeof input === 'object' && 'url' in input ? input.url : String(input);
-  const path = new URL(address, location.href).pathname.split('/');
-  return path.slice(0, path[1] === 'api' ? 3 : 2).join('/');
 }
 
 function currentPage(): string {
@@ -304,10 +293,14 @@ export function startRecorder(): void {
     setTimeout(finish, REPORT_WAIT_MS);
   }
 
-  /** An error belongs to the open action, or stands alone. */
-  function fail(error: IActionError): void {
-    if (action) {
-      if (action.errors.length < KEPT_ERRORS) action.errors.push(error);
+  /** A request can fail after another press has closed its action. */
+  function fail(error: IActionError, owner = action): void {
+    if (owner) {
+      if (owner.errors.length >= KEPT_ERRORS) return;
+      owner.errors.push(error);
+      // A finished record shares its action's errors. Refresh the saved copy too.
+      if (owner !== action && records.some((r) => r.errors === owner.errors))
+        store(records);
       return;
     }
     // Errors in a row with no action share one record.
@@ -332,33 +325,29 @@ export function startRecorder(): void {
     });
   }
 
-  const nameOf = (error: unknown) =>
-    error instanceof Error ? error.name : typeof error;
+  function report(kind: 'uncaught' | 'rejection', error: unknown): void {
+    const what = errorKind(error);
+    fail({ kind, what });
+    logger.diagnostic({
+      level: 'error',
+      service: 'timing',
+      event: kind === 'uncaught' ? 'uncaught-error' : 'unhandled-rejection',
+      metadata: { what },
+    });
+  }
   window.addEventListener('error', ({ error }) => {
     // The browser's own notices, such as a late resize, carry no error.
-    if (!error) return;
-    fail({ kind: 'uncaught', what: nameOf(error) });
-    logger.diagnostic({
-      level: 'error',
-      service: 'timing',
-      event: 'uncaught-error',
-      error,
-    });
+    if (error) report('uncaught', error);
   });
   window.addEventListener('unhandledrejection', ({ reason }) => {
-    fail({ kind: 'rejection', what: nameOf(reason) });
-    logger.diagnostic({
-      level: 'error',
-      service: 'timing',
-      event: 'unhandled-rejection',
-      error: reason,
-    });
+    report('rejection', reason);
   });
 
   // The caller gets the request's own promise, so nothing runs later than it
   // would without the records.
   const request = window.fetch.bind(window);
   window.fetch = (input, init) => {
+    const owner = action;
     const what = addressKind(input);
     // The board is there and takes orders before its models are.
     const end = what.startsWith('/miniature') ? () => {} : begin('server');
@@ -366,14 +355,18 @@ export function startRecorder(): void {
     answer.then(
       ({ status }) => {
         end();
-        if (status >= 400) fail({ kind: 'request', what: `${status} ${what}` });
+        if (status >= 400)
+          fail({ kind: 'request', what: `${status} ${what}` }, owner);
       },
       (error: unknown) => {
         end();
-        fail({
-          kind: nameOf(error) === 'AbortError' ? 'broken off' : 'request',
-          what,
-        });
+        fail(
+          {
+            kind: errorKind(error) === 'AbortError' ? 'broken off' : 'request',
+            what,
+          },
+          owner,
+        );
       },
     );
     return answer;

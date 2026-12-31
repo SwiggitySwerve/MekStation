@@ -29,3 +29,44 @@ export function actionName(target: EventTarget | null): string | undefined {
     target.closest(`[data-testid^="${testId}"]`),
   )?.[1];
 }
+
+// Even the first path segment or an error's name can be player supplied.
+const REQUEST_GROUPS = [
+  '/api/campaigns',
+  '/api/units',
+  '/api/matches',
+  '/api/multiplayer',
+  '/api/replay-library',
+  '/api',
+  '/miniatures',
+  '/miniature-mounts',
+  '/miniature-weapons',
+];
+
+export function addressKind(input: RequestInfo | URL): string {
+  try {
+    const address =
+      typeof input === 'object' && 'url' in input ? input.url : input;
+    const { origin, pathname } = new URL(address, document.baseURI);
+    if (origin === location.origin)
+      return (
+        REQUEST_GROUPS.find(
+          (group) => pathname === group || pathname.startsWith(group + '/'),
+        ) ?? 'resource'
+      );
+  } catch {
+    // Leave invalid addresses to fetch so its caller gets the usual rejection.
+  }
+  return 'resource';
+}
+
+export function errorKind(error: unknown): string {
+  if (!(error instanceof Error || error instanceof DOMException))
+    return typeof error;
+  if (error.name === 'AbortError') return 'AbortError';
+  if (error instanceof TypeError) return 'TypeError';
+  if (error instanceof SyntaxError) return 'SyntaxError';
+  if (error instanceof RangeError) return 'RangeError';
+  if (error instanceof ReferenceError) return 'ReferenceError';
+  return 'Error';
+}

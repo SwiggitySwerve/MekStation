@@ -204,7 +204,7 @@ interface IClientState {
     {
       readonly envelope: IClientMessage;
       awaitingPublication: boolean;
-      readonly endTiming?: () => void;
+      endTiming?: () => void;
     }
   >;
   readonly orders: OrderHistory;
@@ -364,7 +364,8 @@ const SERVER_MESSAGE_HANDLERS: Record<
       if (!sameGeneration) {
         // Votes get side-specific answers. Even the generic warning would
         // tell the next side that somebody had given an order.
-        for (const { envelope } of state.pendingIntents.values()) {
+        for (const { envelope, endTiming } of state.pendingIntents.values()) {
+          endTiming?.();
           if (envelope.kind !== 'Intent' || !isPrivateVote(envelope.intent))
             clearedPendingIntentCount++;
         }
@@ -1172,6 +1173,8 @@ function handleSocketClose(runtime: IClientRuntime, code?: number): void {
       });
     }
   }
+  if (runtime.state.closedByCaller || runtime.options.reconnect === false)
+    endOrderWaits(runtime.state);
   emitLifecycle(runtime);
 }
 
@@ -1841,6 +1844,14 @@ function settlePendingIntent(state: IClientState, intentId: unknown): void {
   state.pendingIntents.delete(intentId);
 }
 
+/** A final disconnect ends the wait without changing any pending order. */
+function endOrderWaits(state: IClientState): void {
+  for (const pending of state.pendingIntents.values()) {
+    pending.endTiming?.();
+    pending.endTiming = undefined;
+  }
+}
+
 function addClientListener(
   runtime: IClientRuntime,
   event: IClientEventName,
@@ -1859,6 +1870,7 @@ function addClientListener(
 
 function closeClient(runtime: IClientRuntime): void {
   runtime.state.closedByCaller = true;
+  endOrderWaits(runtime.state);
   stopHeartbeat(runtime.state);
   stopLiveness(runtime.state);
   runtime.state.reconnector.stop();

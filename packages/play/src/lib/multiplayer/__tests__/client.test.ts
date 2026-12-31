@@ -23,6 +23,7 @@ import {
   REPLAY_CHUNK_SIZE,
   SOCKET_OPEN_TIMEOUT_MS,
 } from '@/types/multiplayer/Protocol';
+import { listenToTiming } from '@/utils/timing';
 
 import {
   connect,
@@ -1611,6 +1612,36 @@ describe('multiplayer client', () => {
     expect(client.lifecycle().pendingIntentCount).toBe(0);
     expect(cleared).toEqual([{ matchId: 'm1', clearedPendingIntentCount: 1 }]);
   });
+
+  it.each(['rewind', 'close', 'ack'])(
+    'ends the wait for an order on %s',
+    (reason) => {
+      const { f, client } = replayedStream();
+      const finished = jest.fn();
+      listenToTiming((part) => (part === 'server' ? finished : () => {}));
+      try {
+        client.send({ kind: 'AdvancePhase' });
+        const [intentId] = intentIdsOn(f.lastSocket());
+        const ack = (id: string) =>
+          f.lastSocket().inject({
+            kind: 'IntentAck',
+            matchId: 'm1',
+            ts: nowIsoForTest(),
+            intentId: id,
+          });
+        ack('another-order');
+        expect(finished).not.toHaveBeenCalled();
+        if (reason === 'rewind')
+          injectReplay(f, ['a0'], { replacesStream: true });
+        else if (reason === 'close') client.close();
+        else ack(intentId!);
+        expect(finished).toHaveBeenCalledTimes(1);
+      } finally {
+        listenToTiming(null);
+        client.close();
+      }
+    },
+  );
 
   it('tells of a rewind once, also when the stream is replaced again without one', () => {
     const f = makeMockSocketFactory();

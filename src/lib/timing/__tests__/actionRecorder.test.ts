@@ -1,5 +1,10 @@
 import { MessageChannel } from 'node:worker_threads';
 
+import {
+  disableDiagnosticCapture,
+  enableDiagnosticCapture,
+  getCapturedDiagnostics,
+} from '@/utils/logger';
 import { listenToTiming, timed } from '@/utils/timing';
 
 import type { IActionRecord } from '../actionRecorder';
@@ -127,5 +132,78 @@ describe('the records of a page', () => {
     const kept = JSON.stringify(records) + JSON.stringify(sessionStorage);
 
     expect(kept).not.toMatch(/atlas|natasha/i);
+  });
+
+  it('keeps unfamiliar paths, custom errors and rejection text out of both logs', async () => {
+    window.mekstationTimings!.clear();
+    enableDiagnosticCapture();
+    try {
+      const error = Object.assign(new Error('Natasha'), {
+        name: 'Hidden Atlas',
+      });
+      window.dispatchEvent(new ErrorEvent('error', { error }));
+      window.dispatchEvent(
+        Object.assign(new Event('unhandledrejection'), { reason: 'Natasha' }),
+      );
+      await window.fetch('/hidden-atlas/picture');
+      await window.fetch('/api/natasha/record');
+      await window.fetch('data:text/plain,hidden-atlas');
+
+      const diagnostics = getCapturedDiagnostics();
+      expect(diagnostics.map(({ event }) => event)).toEqual([
+        'uncaught-error',
+        'unhandled-rejection',
+      ]);
+      expect(window.mekstationTimings!.records()[0].errors).toHaveLength(5);
+      expect(
+        JSON.stringify([
+          diagnostics,
+          sessionStorage,
+          window.mekstationTimings!.records(),
+        ]),
+      ).not.toMatch(/atlas|natasha/i);
+    } finally {
+      disableDiagnosticCapture(true);
+    }
+  });
+
+  it('preserves a failed fetch even when its address cannot be parsed', async () => {
+    window.mekstationTimings!.clear();
+    const failure = new TypeError('invalid address');
+    const rejected = Promise.reject(failure);
+    void rejected.catch(() => undefined);
+    request.mockReturnValueOnce(rejected);
+
+    const result = window.fetch('http://[');
+    expect(result).toBe(rejected);
+    await expect(result).rejects.toBe(failure);
+    expect(window.mekstationTimings!.records()[0].errors).toEqual([
+      { kind: 'request', what: 'resource' },
+    ]);
+  });
+
+  it('keeps a late abort with the action that made the request', async () => {
+    window.mekstationTimings!.clear();
+    const pending = Promise.withResolvers<Response>();
+    request.mockReturnValueOnce(pending.promise);
+    timed('update', () => {
+      document.body.append('first update');
+      void window.fetch('/api/units/hidden-atlas').catch(() => undefined);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    window.dispatchEvent(new Event('pagehide'));
+
+    timed('update', () => document.body.append('next update'));
+    pending.reject(new DOMException('Hidden Atlas', 'AbortError'));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    window.dispatchEvent(new Event('pagehide'));
+
+    const kept = JSON.parse(
+      sessionStorage.getItem('mekstation-timing-records')!,
+    ) as IActionRecord[];
+    expect(kept.map(({ errors }) => errors)).toEqual([
+      [{ kind: 'broken off', what: '/api/units' }],
+      [],
+    ]);
   });
 });
