@@ -33,7 +33,11 @@ import { itemAt } from '@/utils/indexed';
 import type { IMovementCostContext } from './movement/costContext';
 
 import { isFreeForAll, battleSides } from './battleSides';
-import { type IDeployPlacement, readBattleDeployment } from './deployPlacement';
+import {
+  type IDeployPlacement,
+  readBattleDeployment,
+  takesPlace,
+} from './deployPlacement';
 import { PLAYER_DEPLOY_ROW, rowWithin } from './deployRows';
 import { isFoliage } from './foliage';
 import { nearestHex } from './freeForAllPlacement';
@@ -276,8 +280,9 @@ export function withStartHexes(
   payload: IGameCreatedPayload,
   preferOpenStarts = false,
 ): readonly IGameUnit[] {
-  // A unit inside another stands nowhere: it takes no hex from anybody.
-  const standing = payload.units.filter(({ aboard }) => !aboard);
+  // A unit inside another stands nowhere, and a spare has not come: neither
+  // takes a hex from anybody.
+  const standing = payload.units.filter(takesPlace);
   if (standing.length < payload.units.length) {
     const placed = new Map(
       withStartHexes({ ...payload, units: standing }, preferOpenStarts).map(

@@ -11,6 +11,8 @@ import type { IHexGrid } from '@/types/gameplay';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
 import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
+import { c3RolesForUnit } from '@/utils/gameplay/c3Network/automaticFormation';
+import { createInitialUnitState } from '@/utils/gameplay/gameState/initialization';
 import { withForceLeaders } from '@/utils/gameplay/pilotAbilityProjection';
 import { skirmishGameUnit } from '@/utils/gameplay/preBattleSessionBuilder';
 import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
@@ -18,11 +20,17 @@ import {
   createEncounterGrid,
   createGridFromHexTerrain,
 } from '@/utils/gameplay/sessionTerrain';
+import {
+  SPARE_ARRIVAL,
+  spareId,
+  SPARES_EACH,
+} from '@/utils/gameplay/spareUnits';
 import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
 import { loadTogether } from '@/utils/loadTogether';
 import { logger } from '@/utils/logger';
 
 import type { InteractiveSession } from './GameEngine';
+import type { IAdaptedUnit } from './types';
 
 import { adaptUnit } from './adapters/CompendiumAdapter';
 import { createLiveBattleEngine } from './createLiveBattleEngine';
@@ -82,6 +90,34 @@ function sandboxGround(map: SandboxMap): { radius: number; grid: IHexGrid } {
   };
 }
 
+/**
+ * How many spares a unit opens with: none with C3, because a network forms from
+ * the whole roster, waiting units included.
+ */
+function sparesOf(unit: IGameUnit, design: IAdaptedUnit): number {
+  const { c3Equipment } = design;
+  const state = createInitialUnitState(unit, { q: 0, r: 0 });
+  return c3RolesForUnit({ ...state, c3Equipment }).length > 0 ? 0 : SPARES_EACH;
+}
+
+/**
+ * The unit, then its spares: copies under `<id>-spare-1` and on, which arrive on
+ * a turn no battle reaches.
+ */
+function withSpares(unit: IGameUnit, design: IAdaptedUnit) {
+  const numbers = Array.from({ length: sparesOf(unit, design) }, (_, i) => i);
+  return [
+    { unit, design },
+    ...numbers.map((number) => {
+      const id = spareId(unit.id, number + 1);
+      return {
+        unit: { ...unit, id, arrivesOnTurn: SPARE_ARRIVAL },
+        design: { ...design, id },
+      };
+    }),
+  ];
+}
+
 /** A new battle from the setup, with no turn limit. */
 export async function createSandboxBattle(
   setup: ISandboxSetup,
@@ -106,11 +142,13 @@ export async function createSandboxBattle(
     // A generated map has water and woods on its start rows as anywhere else.
     preferOpenStarts: setup.map.kind === 'generated',
   });
-  // Both sides loaded in setup order, so the players' designs come first.
+  const roster = gameUnits.flatMap((unit, i) => withSpares(unit, designs[i]!));
+  const designsOf = (side: GameSide) =>
+    roster.flatMap(({ unit, design }) => (unit.side === side ? design : []));
   return engine.createInteractiveSession(
-    designs.slice(0, setup.player.length),
-    designs.slice(setup.player.length),
-    gameUnits,
+    designsOf(GameSide.Player),
+    designsOf(GameSide.Opponent),
+    roster.map(({ unit }) => unit),
     undefined,
     { id: SANDBOX_BATTLE_ID },
   );

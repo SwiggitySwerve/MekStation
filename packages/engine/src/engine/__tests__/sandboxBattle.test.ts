@@ -90,6 +90,9 @@ const expectArmed = (battle: InteractiveSession) => {
     expect(battle.getMovementCapability(id)?.walkMP).toBeGreaterThan(0);
   }
 };
+/** The units the setup named, without their spares. */
+const chosen = (battle: InteractiveSession) =>
+  battle.getSession().units.filter((unit) => !unit.arrivesOnTurn);
 const initiative = (battle: InteractiveSession) => {
   battle.advancePhase();
   return battle
@@ -108,7 +111,7 @@ it('fights the chosen units on the chosen ground', async () => {
   expectArmed(battle);
   expect(session.id).toBe('sandbox');
   expect(
-    session.units.map((u) => [u.id, u.side, u.gunnery, u.piloting]),
+    chosen(battle).map((u) => [u.id, u.side, u.gunnery, u.piloting]),
   ).toEqual([
     ['player-0-atlas-as7-d', GameSide.Player, 4, 5],
     ['player-1-locust-lct-1v', GameSide.Player, 4, 5],
@@ -284,7 +287,11 @@ it('gives two copies of one design their own ids', async () => {
   expectArmed(battle);
 
   const ids = [0, 1].map((index) => `player-${index}-atlas-as7-d`);
-  expect(session.units.slice(0, 2).map((u) => u.id)).toEqual(ids);
+  expect(
+    chosen(battle)
+      .slice(0, 2)
+      .map((u) => u.id),
+  ).toEqual(ids);
   expect(Object.keys(session.currentState.units)).toEqual(
     expect.arrayContaining(ids),
   );
