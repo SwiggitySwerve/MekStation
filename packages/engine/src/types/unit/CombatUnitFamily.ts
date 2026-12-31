@@ -22,15 +22,12 @@ export function isSkirmishFamily(family: UnitFamily = 'battlemechs'): boolean {
 }
 
 /**
- * The fault of one design: its saved copy cannot be used, or no battle fields
- * its family. A library or catalog that cannot be read is not this.
+ * The fault of one design: its saved copy cannot be used, or it is of a family
+ * or type no battle knows. A library or catalog that cannot be read is not
+ * this, nor is a look-up-only family, which has its own refusal. The name stays
+ * `Error`: the solo campaign route answers by it.
  */
-export class UnitDesignError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'UnitDesignError';
-  }
-}
+export class UnitDesignError extends Error {}
 
 /** Throws for a family no battle can field. */
 export function assertCombatFamily(family?: UnitFamily): void {
