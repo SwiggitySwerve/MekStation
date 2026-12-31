@@ -519,9 +519,7 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
   },
   advanceInteractivePhase: () => {
     const { interactiveSession } = get();
-    withMirrorDiceNotice(() =>
-      advanceInteractivePhaseLogic(interactiveSession, get, set),
-    );
+    advanceInteractivePhaseLogic(interactiveSession, get, set);
   },
   handleInteractiveTokenClick: (unitId) => {
     const { interactivePhase, interactiveSession, attackPlan, session } = get();

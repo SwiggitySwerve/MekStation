@@ -23,6 +23,7 @@ import {
   isUnitHiddenFromViewer,
 } from '@/utils/gameplay/viewerVisibility';
 
+import { withMirrorDiceNotice } from './useGameplayStore.mirrorDice';
 import { afterPhaseAnimations } from './useGameplayStore.phaseAnimation';
 import { withWeaponsAboard } from './weaponStatus';
 export {
@@ -427,14 +428,16 @@ export function skipPhaseLogic(
   afterPhaseAnimations(
     interactiveSession,
     () => get().interactiveSession,
-    () => {
-      // The battle can end while its animations play.
-      if (!canAdvancePhase(interactiveSession.getSession())) return;
-      // Every phase advances through the interactive session, PhysicalAttack
-      // included: leaving it resolves the declared physical attacks, and
-      // without it the UI's Physical advance was a silent no-op.
-      interactiveSession.advancePhase();
-      resetInteractiveSelection(interactiveSession, get(), set);
-    },
+    // Here and not around the press, which can be long over by now.
+    () =>
+      withMirrorDiceNotice(() => {
+        // The battle can end while its animations play.
+        if (!canAdvancePhase(interactiveSession.getSession())) return;
+        // Every phase advances through the interactive session, PhysicalAttack
+        // included: leaving it resolves the declared physical attacks, and
+        // without it the UI's Physical advance was a silent no-op.
+        interactiveSession.advancePhase();
+        resetInteractiveSelection(interactiveSession, get(), set);
+      }),
   );
 }
