@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useStore } from 'zustand';
 
 import type { ICampaignListOmission } from '@/lib/campaign/persistence';
@@ -26,6 +26,7 @@ import { soloOperationsPath } from '@/lib/campaign/soloRoutes';
 import { CampaignAdoptionNotice } from '@/pages-modules/gameplay/campaigns/CampaignAdoptionNotice';
 import { CampaignCoopEntryPanel } from '@/pages-modules/gameplay/campaigns/CampaignCoopEntryPanel';
 import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
+import { whileOpen } from '@/stores/campaign/campaignVisit';
 import { keptCampaigns } from '@/stores/campaign/campaignWindowCopies';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -53,6 +54,8 @@ interface CampaignListEntry {
 
 interface CampaignCardProps {
   campaign: CampaignListEntry;
+  listed: boolean;
+  checking: boolean;
   onClick: () => void;
   onAdoptSettled: () => void;
 }
@@ -62,6 +65,8 @@ const campaignPath = ({ id, solo }: CampaignListEntry): string =>
 
 function CampaignCard({
   campaign,
+  listed,
+  checking,
   onClick,
   onAdoptSettled,
 }: CampaignCardProps): React.ReactElement {
@@ -95,7 +100,7 @@ function CampaignCard({
                 event.stopPropagation();
               else event.preventDefault();
             }}
-            className={cardLinkClasses}
+            className={`${cardLinkClasses} decoration-edge-press group-hover:decoration-accent underline underline-offset-4`}
           >
             {campaign.name}
           </Link>
@@ -104,15 +109,7 @@ function CampaignCard({
         {campaign.solo && <Badge variant="amber">Solo Campaign Battles</Badge>}
       </div>
 
-      {campaign.legacyUnadopted && (
-        <CampaignAdoptionNotice
-          id={campaign.id}
-          name={campaign.name}
-          onSettled={onAdoptSettled}
-        />
-      )}
-
-      <div className="text-text-theme-secondary mt-auto flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      <div className="text-text-theme-secondary flex flex-wrap gap-x-4 gap-y-1 text-sm">
         <CampaignFact icon="calendar" word="Date">
           {formatCampaignDate(campaign.currentDate)}
         </CampaignFact>
@@ -132,6 +129,13 @@ function CampaignCard({
           <span>{plural(campaign.missionsCount, 'Mission')}</span>
         )}
       </div>
+      <CampaignAdoptionNotice
+        id={campaign.id}
+        offered={!!campaign.legacyUnadopted}
+        listed={listed}
+        checking={checking}
+        onSettled={onAdoptSettled}
+      />
     </Card>
   );
 }
@@ -228,8 +232,9 @@ export default function CampaignsListPage(): React.ReactElement {
   >([]);
   // Left while the server did not have them; read together with its list.
   const [kept, setKept] = useState<ReturnType<typeof keptCampaigns>>([]);
-  const [isClient, setIsClient] = useState(false);
   const [listRetryToken, setListRetryToken] = useState(0);
+  const [listAnswer, setListAnswer] = useState(0);
+  const selection = useRef(0);
   const summaryEntries = (campaignSummaries ?? []).map(summaryToEntry);
   const listed = new Set(
     [...summaryEntries, ...campaignListOmissions].map(({ id }) => id),
@@ -253,14 +258,15 @@ export default function CampaignsListPage(): React.ReactElement {
     ...kept.filter(({ id }) => id !== campaign?.id && !listed.has(id)),
   ];
 
-  // Hydration fix: flip to client AFTER mount so SSR + first client
-  // render both see the loading state.
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
+  // A read can finish after another card was chosen or the list was left.
+  useEffect(
+    () => () => {
+      selection.current++;
+    },
+    [],
+  );
 
   useEffect(() => {
-    if (!isClient) return;
     let cancelled = false;
     async function loadCampaignSummaries(): Promise<void> {
       try {
@@ -282,44 +288,49 @@ export default function CampaignsListPage(): React.ReactElement {
             error instanceof Error ? error.message : 'failed to load campaigns',
           );
         }
+      } finally {
+        if (!cancelled) setListAnswer(listRetryToken);
       }
     }
     void loadCampaignSummaries();
     return () => {
       cancelled = true;
     };
-  }, [isClient, listRetryToken]);
+  }, [listRetryToken]);
 
   const loadListAgain = () => setListRetryToken((token) => token + 1);
 
   const handleCreateCampaign = useCallback(() => {
+    selection.current++;
     router.push('/gameplay/campaigns/create');
   }, [router]);
 
   const handleCampaignClick = useCallback(
     async (campaign: CampaignListEntry) => {
+      const selected = ++selection.current;
       const isActiveCampaign = store.getState().campaign?.id === campaign.id;
       if (!campaign.solo && !isActiveCampaign) {
+        const wanted = whileOpen(campaign.id);
         await useCampaignPersistenceStore.getState().loadCampaign(campaign.id);
+        if (selection.current !== selected || !wanted()) return;
       }
       await router.push(campaignPath(campaign));
     },
     [router, store],
   );
 
-  if (
-    !isClient ||
-    (campaignSummaries === null &&
-      !campaignListError &&
-      campaign &&
-      rehydratedCampaignId === campaign.id)
-  ) {
+  // SSR and the first client render both wait for the server's list.
+  if (campaignSummaries === null && !campaignListError) {
     return (
       <PageLayout
         title="Campaigns"
-        subtitle="Go on with a campaign, or start a new one."
+        subtitle="Loading campaigns…"
+        backLink="/gameplay"
+        backLabel="Back to Gameplay"
       >
-        <LoadingCards count={3} className="md:grid-cols-2 lg:grid-cols-3" />
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6">
+          <LoadingCards />
+        </div>
       </PageLayout>
     );
   }
@@ -331,8 +342,7 @@ export default function CampaignsListPage(): React.ReactElement {
   const newCampaign = (
     <Button
       variant={
-        (campaignListError && campaigns.length === 0) ||
-        campaignListOmissions.length
+        campaignListError || campaignListOmissions.length
           ? 'secondary'
           : 'primary'
       }
@@ -347,7 +357,7 @@ export default function CampaignsListPage(): React.ReactElement {
   return (
     <PageLayout
       title="Campaigns"
-      subtitle="Go on with a campaign, or start a new one."
+      subtitle="Select a campaign to open it, or start a new one."
       backLink="/gameplay"
       backLabel="Back to Gameplay"
       headerContent={isEmpty ? undefined : newCampaign}
@@ -358,8 +368,13 @@ export default function CampaignsListPage(): React.ReactElement {
           {campaignListError && campaigns.length > 0 && (
             <Notice
               tone="warning"
+              title="Server Campaigns Unavailable"
               className="mb-4"
-              action={<Button onClick={loadListAgain}>Try Again</Button>}
+              action={
+                <Button variant="primary" onClick={loadListAgain}>
+                  Try Again
+                </Button>
+              }
             >
               {campaignListError}
             </Notice>
@@ -405,6 +420,8 @@ export default function CampaignsListPage(): React.ReactElement {
                 <li key={campaign.id}>
                   <CampaignCard
                     campaign={campaign}
+                    listed={listed.has(campaign.id)}
+                    checking={listAnswer !== listRetryToken}
                     onClick={() => handleCampaignClick(campaign)}
                     onAdoptSettled={loadListAgain}
                   />

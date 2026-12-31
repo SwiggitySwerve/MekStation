@@ -421,9 +421,10 @@ describe('CampaignSaveStatusCard refusal block (CAMPAIGN-LIVE-WRITE-1)', () => {
 
     render(<CampaignSaveStatusCard />);
 
-    expect(screen.getByText(/network down/)).toHaveTextContent(
-      'network down — playing offline; co-op changes are not kept until they can be saved.',
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'network down. Unsaved co-op changes are undone here. Reconnect and check before repeating them.',
     );
+    expect(screen.queryByRole('button', { name: 'Retry Save' })).toBeNull();
   });
 
   it('still says "playing offline" for a plain failure (pinned)', () => {
@@ -436,7 +437,11 @@ describe('CampaignSaveStatusCard refusal block (CAMPAIGN-LIVE-WRITE-1)', () => {
     render(<CampaignSaveStatusCard />);
 
     expect(screen.getByText(/network down/)).toHaveTextContent(
-      'playing offline; changes are kept locally',
+      'playing offline. Changes are kept locally. Reconnect and retry.',
+    );
+    expect(screen.getByRole('button', { name: 'Retry Save' })).toBeEnabled();
+    expect(screen.getByTestId('campaign-last-saved')).toHaveTextContent(
+      /Last successful save|Never saved/,
     );
     expect(
       screen.queryByTestId('campaign-save-refused'),

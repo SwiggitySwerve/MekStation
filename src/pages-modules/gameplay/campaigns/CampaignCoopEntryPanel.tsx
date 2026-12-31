@@ -140,12 +140,16 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
       );
       createdCampaignId = campaignId;
       const isOpen = whileOpen();
-      const isSelected = () =>
-        store.getState().getCampaign()?.id === campaignId;
+      const canUndoCreation = () =>
+        isOpen() &&
+        store.getState().getCampaign()?.id === campaignId &&
+        !holdsForeignEdits(campaignId);
       cleanupAttempt = async () => {
         // A later visit owns its changes, even if it opened this very campaign.
-        if ((!isOpen() && isSelected()) || holdsForeignEdits(campaignId))
+        if (!canUndoCreation()) {
+          if (savedCampaignId !== null) tellCampaignSaved();
           return;
+        }
         if (savedCampaignId !== null) {
           const response = await fetch(
             `/api/campaigns/${encodeURIComponent(savedCampaignId)}`,
@@ -157,16 +161,13 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
             );
           }
           savedCampaignId = null;
-          if (!isOpen() || holdsForeignEdits(campaignId)) return;
+          if (!canUndoCreation()) return;
         }
-        // A later selection owns its own state and persistence coordination.
-        if (isOpen() && isSelected()) {
-          useCampaignPersistenceStore.getState().reset();
-          store.setState(previousCampaignState);
-          useCampaignPersistenceStore
-            .getState()
-            .restoreAfterFailedCreation(previousPersistenceState);
-        }
+        useCampaignPersistenceStore.getState().reset();
+        store.setState(previousCampaignState);
+        useCampaignPersistenceStore
+          .getState()
+          .restoreAfterFailedCreation(previousPersistenceState);
         // Taken back, not left: no copy of it is to come back.
         forgetUnsavedCopy(campaignId);
       };

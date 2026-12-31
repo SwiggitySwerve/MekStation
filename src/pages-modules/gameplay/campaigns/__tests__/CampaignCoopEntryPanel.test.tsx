@@ -361,12 +361,17 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     );
     submitCreation();
     await waitFor(() => expect(finishMatch).toBeDefined());
-    mockGetCampaign.mockReturnValue({ id: 'another-pre-existing-campaign' });
+    const other = { id: 'another-pre-existing-campaign' };
+    mockGetCampaign.mockReturnValue(other);
+    noteOpenCampaign(
+      { campaign: other },
+      { campaign: { id: 'campaign-host' } },
+    );
     await act(async () => {
       finishMatch?.(await refusedMatch());
     });
     await screen.findByTestId('create-coop-unavailable');
-    expect(deletedCampaignUrls()).toEqual(['/api/campaigns/campaign-host']);
+    expect(deletedCampaignUrls()).toEqual([]);
     expect(mockCampaignSetState).not.toHaveBeenCalled();
     expect(mockPersistenceReset).not.toHaveBeenCalled();
   });
@@ -428,19 +433,26 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     },
   );
 
-  it('keeps the campaign a player reopened before room creation failed', async () => {
-    serveCreationRequests(async () => {
-      const created = { campaign: { id: 'campaign-host' } };
-      const other = { campaign: { id: 'another-campaign' } };
-      noteOpenCampaign(other, created);
-      noteOpenCampaign(created, other);
-      return refusedMatch();
-    });
-    submitCreation();
-    await screen.findByTestId('create-coop-unavailable');
-    expect(deletedCampaignUrls()).toEqual([]);
-    expect(mockCampaignSetState).not.toHaveBeenCalled();
-  });
+  it.each([true, false])(
+    'keeps the campaign a player reopened before room creation failed (stayed: %s)',
+    async (stayed) => {
+      serveCreationRequests(async () => {
+        const created = { campaign: { id: 'campaign-host' } };
+        const other = { campaign: { id: 'another-campaign' } };
+        noteOpenCampaign(other, created);
+        noteOpenCampaign(created, other);
+        if (!stayed) {
+          noteOpenCampaign(other, created);
+          mockGetCampaign.mockReturnValue(other.campaign);
+        }
+        return refusedMatch();
+      });
+      submitCreation();
+      await screen.findByTestId('create-coop-unavailable');
+      expect(deletedCampaignUrls()).toEqual([]);
+      expect(mockCampaignSetState).not.toHaveBeenCalled();
+    },
+  );
 
   it.each(['room', 'cleanup', 'cleanup after switching'])(
     'keeps edits put aside while the %s answer was delayed',

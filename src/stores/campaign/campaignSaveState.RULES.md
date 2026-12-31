@@ -76,10 +76,17 @@ version, journal revision, or replay fence.
   is never put aside: its player gets a toast. A save still queued when its
   campaign was left is not sent. A trade or a hosting that was left is not
   carried out, and a toast says so (`tellCampaignLeft`).
+- **A save answered after its campaign was left** can clear a copy put
+  aside only when both the campaign and its roster match what was sent.
+  Windows can share a version and an edit count, and the marker stays
+  fixed during a conflict. A blocked answer from a previous visit cannot
+  make a campaign read only again after a successful read.
 - **Starting a new co-op campaign** never borrows the previous campaign's
   roster. If the player leaves before a room is attached, the new campaign
   they saved stays available. Close only the unattached room. A failed
-  creation must not restore the previous campaign over a later visit.
+  creation may remove the new campaign only during the original visit,
+  before another window has put edits aside. Otherwise the campaign may
+  already have a later save.
 - **Correcting a battle** reloads the campaign the server corrected. If the
   player leaves during that read or the following pilot refresh, the
   correction cannot apply any battle of the newly opened campaign.
@@ -95,8 +102,11 @@ version, journal revision, or replay fence.
   guest's copy is only a view of the host's and is not put aside.
 - **Adopt** sends one request at a time for that card. A read that finds the
   campaign on the server needs no adoption. After an attempt, the list reads
-  again even if the reply was lost. Only a refusal proves the server declined.
-  The page can report the reason only during the visit that asked.
+  again even if the reply was lost. Adopt stays busy through that read.
+  Only a refusal proves the server declined. The card reports the reason
+  only during the visit that asked. A successful reply covers only edits
+  sent with the request. Later edits still need a save, even if their
+  timer has already run. Only the latest card chosen can open its page.
 - **Stale guarded refresh binding:** a false `context.isCurrent()`, a newer
   load generation, or reset prevents further installs, status/error writes,
   maxima writes, and timer rearming. Existing orchestration guards perform

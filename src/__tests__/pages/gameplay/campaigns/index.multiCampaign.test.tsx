@@ -148,6 +148,39 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['second selection', 'leaving the list'])(
+    'ignores an earlier campaign card after %s',
+    async (how) => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => summaryPair(),
+      });
+      let resolve!: (opened: boolean) => void;
+      mockLoadCampaign.mockReturnValueOnce(
+        new Promise<boolean>((done) => {
+          resolve = done;
+        }),
+      );
+      const list = render(<CampaignsListPage />);
+      fireEvent.click(
+        await screen.findByTestId('campaign-card-campaign-alpha'),
+      );
+      expect(mockLoadCampaign).toHaveBeenCalledWith('campaign-alpha');
+      if (how === 'second selection') {
+        await act(async () => {
+          fireEvent.click(screen.getByTestId('campaign-card-campaign-bravo'));
+        });
+        expect(mockRouterPush).toHaveBeenCalledWith(
+          '/gameplay/campaigns/campaign-bravo',
+        );
+      } else list.unmount();
+      await act(async () => resolve(false));
+      expect(mockRouterPush).not.toHaveBeenCalledWith(
+        '/gameplay/campaigns/campaign-alpha',
+      );
+    },
+  );
+
   it('opens a server-owned solo campaign without replacing a local roster', async () => {
     globalThis.fetch = jest.fn().mockResolvedValue({
       ok: true,

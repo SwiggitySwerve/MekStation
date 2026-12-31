@@ -102,6 +102,8 @@ import {
 } from './campaignUnitMaxStates';
 import { CAMPAIGN_LEFT, whileOpen } from './campaignVisit';
 import {
+  copyAtSave,
+  type ICopyAtSave,
   noteEditsRefused,
   noteEditsSaved,
   restoreUnsavedCopy,
@@ -850,11 +852,7 @@ async function putLiveCampaign(
   if (response.status === 409) {
     const body: unknown = await response.json();
     const blocked = readBlockedSave(body);
-    if (blocked) {
-      // The damage can have come since the page opened the campaign.
-      noteCampaignBlocked(envelope.campaignId);
-      return { status: 'refused', refusal: blocked };
-    }
+    if (blocked) return { status: 'refused', refusal: blocked };
     const { record, conflict } = readConflictBody(body);
     // Another window saved this very change first: nothing is left to choose.
     // One of the two may have dropped the unread copies already.
@@ -1036,7 +1034,7 @@ async function settleLeftSave(
   set: PersistenceSet,
   get: PersistenceGet,
   record: SerializedCampaign,
-  sent: Pick<IPendingWrite, 'baseVersion' | 'editSeq'>,
+  sent: ICopyAtSave,
 ): Promise<void> {
   const { campaignId, version } = record;
   announceCampaignSave({ campaignId, version });
@@ -1229,6 +1227,7 @@ async function runSave(
   }
   const baseVersion = get().baseVersion;
   const savedEditSeq = get().editSeq;
+  const sent = copyAtSave(baseVersion, savedEditSeq);
   const copiedAt = (saveOrder += 1);
   // A load or reset during the request owns what happens next: no retry.
   const generation = loadGeneration;
@@ -1249,12 +1248,15 @@ async function runSave(
       // Not rolled back and not cleared: the server holds nothing newer, so
       // the local change is still the player's and stays pending (dirty) for
       // a window that can save it. The card shows the reason.
-      if (isOpen())
+      if (isOpen()) {
+        // A later visit may already have read a repaired campaign.
+        if (attempt.refusal.code === CAMPAIGN_BLOCKED)
+          noteCampaignBlocked(campaignId);
         dispatchSaveEvent(set, {
           type: 'save-refused',
           refusal: attempt.refusal,
         });
-      else tellRolledBack(campaign, attempt.refusal.message, options);
+      } else tellRolledBack(campaign, attempt.refusal.message, options);
       return {
         status: 'error',
         errorMessage: attempt.refusal.message,
@@ -1263,10 +1265,7 @@ async function runSave(
     }
     if (attempt.status === 'saved') {
       if (!isOpen()) {
-        void settleLeftSave(set, get, attempt.record, {
-          baseVersion,
-          editSeq: savedEditSeq,
-        });
+        void settleLeftSave(set, get, attempt.record, sent);
         return { status: 'saved', record: attempt.record };
       }
       restartSaveRetries();
@@ -1677,6 +1676,7 @@ async function runAdoptLegacyCampaign(
   }
   const isOpen = whileOpen();
   const { editSeq } = get();
+  const sent = copyAtSave(0, editSeq);
   dispatchSaveEvent(set, { type: 'operation-started' });
   try {
     const envelope = buildSerializedCampaign(
@@ -1710,12 +1710,14 @@ async function runAdoptLegacyCampaign(
       .json()
       .catch(saveUnanswered)) as SerializedCampaign;
     if (!isOpen()) {
-      void settleLeftSave(set, get, record, { baseVersion: 0, editSeq });
+      void settleLeftSave(set, get, record, sent);
       return true;
     }
-    applySavedRecord(set, record);
+    applySavedRecord(set, record, editSeq);
     // The browser copy is now a cache of a server-held campaign.
     dispatchSaveEvent(set, { type: 'legacy-adopted' });
+    // The edit's timer may already have fired while saving was still barred.
+    if (get().dirty && !isCoopCampaign(campaign)) armAutoSaveTimer(set, get);
     return true;
   } catch (error) {
     const message = error instanceof Error ? error.message : 'adoption failed';

@@ -447,6 +447,28 @@ export function forgetUnsavedCopy(campaignId: string): void {
   clientSafeStorage.removeItem(unsavedKey(campaignId));
 }
 
+export interface ICopyAtSave extends Pick<
+  IPendingWrite,
+  'baseVersion' | 'editSeq'
+> {
+  readonly campaign: IPersistedCampaign['campaign'];
+  readonly roster: string | null;
+}
+
+/**
+ * Keep the browser values from the instant the save takes its copy. Two
+ * windows can have the same edit counter, and a conflict keeps its original
+ * marker through later edits. Compare the contents only on a late answer.
+ */
+export function copyAtSave(baseVersion: number, editSeq: number): ICopyAtSave {
+  return {
+    baseVersion,
+    editSeq,
+    campaign: held?.value.state.campaign,
+    roster: heldRoster,
+  };
+}
+
 /**
  * The server stored a save this window sent before it opened another campaign.
  * The copy put aside goes, unless it holds an edit newer than that save. A copy
@@ -455,7 +477,7 @@ export function forgetUnsavedCopy(campaignId: string): void {
  */
 export function noteEditsSaved(
   campaignId: string,
-  sent: Pick<IPendingWrite, 'baseVersion' | 'editSeq'>,
+  sent: ICopyAtSave,
   key: object,
   later: IPendingWrite | null,
 ): void {
@@ -465,7 +487,7 @@ export function noteEditsSaved(
     readonly state: IPersistedCampaign;
   };
   const marker = stored.state.pendingWrite;
-  if (!marker && later) {
+  if (!marker && later && copy.window === thisWindow) {
     const state = {
       ...stored.state,
       cachedCampaignKey: key,
@@ -476,8 +498,12 @@ export function noteEditsSaved(
       campaign: JSON.stringify({ ...stored, state }),
     });
   } else if (
-    !marker ||
-    (marker.baseVersion === sent.baseVersion && marker.editSeq === sent.editSeq)
+    (!marker ||
+      (marker.baseVersion === sent.baseVersion &&
+        marker.editSeq === sent.editSeq)) &&
+    sent.campaign?.id === campaignId &&
+    sent.roster === copy.roster &&
+    JSON.stringify(sent.campaign) === JSON.stringify(stored.state.campaign)
   )
     forgetUnsavedCopy(campaignId);
 }

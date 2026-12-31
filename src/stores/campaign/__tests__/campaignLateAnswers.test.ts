@@ -1049,6 +1049,75 @@ it.each(failures)(
 );
 
 describe('copies of one campaign in two windows', () => {
+  it('keeps a different first edit from the window the sender started from', async () => {
+    const { a, b, w } = await twoCampaigns();
+    const sender = openWindow();
+    await sender.open(a);
+    sender.rename('A sent');
+    const put = hold(a, 'PUT', true);
+    const saving = sender.save();
+    await put.reached;
+    await sender.open(b);
+    w.rename('A edited in the first window');
+    await w.open(b);
+    await put.release();
+    await saving;
+
+    const reload = openWindow();
+    await reload.open(a);
+    expect(openName(reload)).toBe('A edited in the first window');
+    expect(page(reload).saveState).toBe('conflict');
+  });
+
+  it.each(['name', 'roster'])(
+    'keeps a %s change during a conflict when the earlier save answers',
+    async (change) => {
+      const { a, b, w, save, result } = await leftWhileSaving(true);
+      expect(row(a).version).toBe(2);
+      conflictWith(a, 'Another player');
+      await w.open(a);
+      expect(page(w).saveState).toBe('conflict');
+      if (change === 'name') w.rename('My later change');
+      else
+        w.roster.getState().addUnit({
+          unitId: 'later',
+          unitRef: 'locust-lct-1v',
+          unitSource: 'canonical',
+          unitName: 'Later addition',
+          chassisVariant: 'Locust LCT-1V',
+          readiness: 'Ready',
+        });
+      await w.open(b);
+      await save.release();
+      await result;
+      const reload = openWindow();
+      await reload.open(a);
+      expect(page(reload).saveState).toBe('conflict');
+      if (change === 'name') expect(openName(reload)).toBe('My later change');
+      else
+        expect(reload.roster.getState().units).toEqual([
+          expect.objectContaining({ unitId: 'later' }),
+        ]);
+    },
+  );
+
+  it('keeps saving after an old blocked reply follows a healthy read', async () => {
+    const { a, w, save, result } = await leftWhileSaving();
+    await w.open(a);
+    expect(page(w).dirty).toBe(true);
+    await save.release(
+      reply(409, {
+        kind: 'blocked',
+        reason: 'record-damaged',
+        error: 'The record is damaged.',
+      }),
+    );
+    await result;
+    w.rename('A after the healthy read');
+    expect(await w.save()).toMatchObject({ status: 'saved' });
+    expect(row(a).body.name).toBe('A after the healthy read');
+  });
+
   it('keeps the later edit when its window leaves first and the older save lands last', async () => {
     const { a, b, w } = await twoCampaigns();
     w.rename('A day 1');
@@ -1214,6 +1283,34 @@ describe('a campaign that was left while the server took it over', () => {
     };
     return { a, b, w, answer };
   }
+
+  it.each(['reload', 'wait for autosave'])(
+    'keeps an edit made before an adoption answer on the same visit (%s)',
+    async (how) => {
+      const { a, w, answer } = await takenOver('adoption');
+      w.rename('After adoption started');
+      await pass(3000);
+      expect(puts).toEqual([]);
+      await answer();
+      expect(page(w)).toMatchObject({ dirty: true, legacyUnadopted: false });
+      expect(w.campaign.getState().pendingWrite).toMatchObject({
+        campaignId: a,
+        baseVersion: 1,
+      });
+      const current = how === 'reload' ? openWindow() : w;
+      if (how === 'reload') {
+        jest.clearAllTimers();
+        await current.open(a);
+      }
+      expect(openName(current)).toBe('After adoption started');
+      await pass(3000);
+      expect(row(a)).toMatchObject({
+        version: 2,
+        body: { name: 'After adoption started' },
+      });
+      expect(page(current)).toMatchObject({ dirty: false, saveState: 'saved' });
+    },
+  );
 
   it.each(['adoption', 'first save'] as const)(
     'leaves no copy of it behind after the %s',

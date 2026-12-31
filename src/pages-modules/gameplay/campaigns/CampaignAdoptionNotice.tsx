@@ -1,25 +1,47 @@
 import { useState } from 'react';
 
-import { toast } from '@/components/shared/Toast';
 import { Button, Notice } from '@/components/ui';
+import { isLifecycleRefusalCode } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { whileOpen } from '@/stores/campaign/campaignVisit';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
-/** A campaign in this browser that was missing from the last server list. */
+interface IAdoptionProblem {
+  readonly message: string;
+  readonly tone: 'error' | 'warning';
+  readonly blocked?: boolean;
+}
+
+/** Keep the result beside the campaign, even if the refreshed list reorders it. */
 export function CampaignAdoptionNotice({
   id,
-  name,
+  offered,
+  listed,
+  checking,
   onSettled,
 }: {
   readonly id: string;
-  readonly name: string;
+  readonly offered: boolean;
+  readonly listed: boolean;
+  readonly checking: boolean;
   readonly onSettled: () => void;
-}): React.ReactElement {
+}): React.ReactElement | null {
   const store = useCampaignStore();
   const [adopting, setAdopting] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const [problem, setProblem] = useState<IAdoptionProblem | null>(null);
+  const busy = adopting || (attempted && checking);
+
+  if (!offered) {
+    return attempted && listed ? (
+      <Notice tone="success" className="mt-3">
+        Available on this server.
+      </Notice>
+    ) : null;
+  }
 
   async function adopt(): Promise<void> {
+    setProblem(null);
     setAdopting(true);
     const saves = useCampaignPersistenceStore.getState();
     const isHere = () => store.getState().campaign?.id === id;
@@ -31,9 +53,9 @@ export function CampaignAdoptionNotice({
         if ((await saves.loadCampaign(id)) || !wanted()) return;
       }
       if (!isHere()) {
-        toast({
-          variant: 'error',
-          message: `Could not open ${name}. Try Adopt again.`,
+        setProblem({
+          tone: 'error',
+          message: 'Could not open this campaign. Try Adopt again.',
         });
         return;
       }
@@ -42,20 +64,22 @@ export function CampaignAdoptionNotice({
       const { saveRefusal, errorMessage } =
         useCampaignPersistenceStore.getState();
       if (saveRefusal) {
-        toast({
-          variant: 'error',
-          message: `${name} could not be adopted. ${saveRefusal.message}`,
+        setProblem({
+          tone: 'error',
+          message: saveRefusal.message,
+          blocked: isLifecycleRefusalCode(saveRefusal.code),
         });
       } else {
         const why =
           errorMessage?.replace(/\.$/, '') ?? 'Adoption was not confirmed';
-        toast({
-          variant: 'warning',
-          message: `${why}. If ${name} still shows Adopt, try again.`,
+        setProblem({
+          tone: 'warning',
+          message: `${why}. Try Adopt again.`,
         });
       }
     } finally {
       // A lost reply can still mean the campaign is now on the server.
+      setAttempted(true);
       onSettled();
       setAdopting(false);
     }
@@ -63,8 +87,8 @@ export function CampaignAdoptionNotice({
 
   return (
     <Notice
-      tone="warning"
-      className="mb-3"
+      tone={busy ? 'info' : (problem?.tone ?? 'info')}
+      className="mt-3"
       data-testid={`campaign-legacy-${id}`}
       action={
         // Keep a second press off the card even while the button is disabled.
@@ -74,17 +98,24 @@ export function CampaignAdoptionNotice({
         >
           <Button
             variant="secondary"
+            className="min-w-16"
             data-testid={`campaign-adopt-${id}`}
-            isLoading={adopting}
+            isLoading={busy}
+            disabled={problem?.blocked}
+            aria-busy={busy}
             onClick={() => void adopt()}
           >
-            {adopting ? 'Adopting…' : 'Adopt'}
+            {busy ? <span className="sr-only">Adopting…</span> : 'Adopt'}
           </Button>
         </span>
       }
     >
-      Stored only in this browser. Adopt it onto this server to share it with
-      other players.
+      {busy
+        ? adopting
+          ? 'Adopting… Waiting for the server.'
+          : 'Checking the server for this campaign…'
+        : (problem?.message ??
+          'Only in this browser. Adopt to share it on this server.')}
     </Notice>
   );
 }
