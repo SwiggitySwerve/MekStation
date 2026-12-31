@@ -231,7 +231,8 @@ describe('the star map', () => {
       facts.filter(
         (f) => f[fact] === undefined && f.unpublished?.includes(fact),
       ).length;
-    // 1,354 and 2,556 record ordinary air; 3 and 4 more record nothing.
+    // 1,354 and 2,556 record standard pressure and untainted air (one has none
+    // at all); 3 and 4 more record nothing.
     expect([marked('pressure'), marked('taint')]).toEqual([1357, 2560]);
   });
 
@@ -246,6 +247,8 @@ describe('the star map', () => {
     const trelleborg = starMap().planetOn('trelleborg', in3025);
     expect(trelleborg).toMatchObject({ temperature: -100 });
     expect(trelleborg).not.toHaveProperty('celsius');
+    // A fact without a value is not called unpublished, pressure and taint aside.
+    expect(trelleborg.unpublished).toEqual(['gravity', 'pressure', 'taint']);
     expect(trelleborg).not.toHaveProperty('water');
     expect(trelleborg).not.toHaveProperty('life');
   });
