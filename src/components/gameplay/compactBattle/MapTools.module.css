@@ -476,16 +476,27 @@
     width: 188px;
   }
 }
-/* Keep five columns for the withdrawal menu so its last row stays in view. */
+/* Four columns of 44px tools leave 70% of the map clear on the smallest
+   phones. An order to withdraw stands between Eject and Concede and needs a
+   fifth, so its menu gives up the rim. */
 @container battle (width < 560px) and (height < 560px) {
   :where([data-phone-battle])
     [data-battle-window].flyout[data-phone-menu]:not(
       [data-battle-panel='volley']
-    ):not(:has([data-testid='withdraw-disclosure-toggle'], .withdrawStatus)) {
+    ) {
     width: 190px;
   }
   [data-phone-battle] [data-battle-window].flyout[data-phone-menu] > div {
     padding: 2px;
+  }
+  [data-phone-battle]
+    [data-battle-window].flyout[data-battle-panel='menu']:has(.withdrawStatus) {
+    width: 220px;
+  }
+  [data-phone-battle]
+    [data-battle-window].flyout[data-battle-panel='menu']:has(.withdrawStatus)
+    > div {
+    padding: 0;
   }
   [data-phone-battle] [data-battle-window].flyout[data-battle-panel='volley'] {
     max-height: min(152px, 100cqh - 112px);

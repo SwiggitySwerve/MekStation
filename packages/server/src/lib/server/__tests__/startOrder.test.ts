@@ -236,6 +236,8 @@ describe('once the server listens', () => {
       loadSoloStart: () => ({
         startWithoutMatchServer: async () => true,
         attachLateHomeDoor: () => undefined,
+        battlesPutOff: () => [],
+        battlesBeforeApiRequest: () => [],
       }),
       handleRequest: async (req: { url: string }, res: ServerResponse) => {
         asked.push(req.url);

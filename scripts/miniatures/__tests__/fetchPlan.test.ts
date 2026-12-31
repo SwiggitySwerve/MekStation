@@ -60,12 +60,12 @@ const PIN = {
 describe('pin and index contract', () => {
   it('reads the committed pin', () => {
     const pin = parsePin(readJson('config/miniature-packs.json'));
-    expect(pin.tag).toBe('pack-7');
-    expect(pin.baseUrl.endsWith('/releases/download/pack-7')).toBe(true);
+    expect(pin.tag).toBe('pack-8');
+    expect(pin.baseUrl.endsWith('/releases/download/pack-8')).toBe(true);
     expect(pin.index).toEqual({
       sha256:
-        'ad2256c34b164e0c9e0df79b9ddc2076be4072348489187f08c52d60094040aa',
-      bytes: 843119,
+        '5892968833c2f7e2663f92acefb06ed234b086f3156273a43c9f8c33ced97dcc',
+      bytes: 848861,
     });
   });
 
@@ -501,7 +501,7 @@ describe('committed manifests', () => {
       for (const level of ['board', 'studio'])
         described.push(`miniature-weapons/${id}.${level}.glb`);
     const members = plan.bundles.flatMap((b) => b.files.map((f) => f.path));
-    expect(described).toHaveLength(3676);
+    expect(described).toHaveLength(3706);
     expect(new Set(members).size).toBe(members.length);
     expect([...members].sort()).toEqual([...described].sort());
   });

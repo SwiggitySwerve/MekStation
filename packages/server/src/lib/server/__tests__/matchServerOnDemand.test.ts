@@ -12,6 +12,10 @@ import { WebSocket } from 'ws';
 import * as sameHostGuard from '@/lib/api/sameHostGuard';
 import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import {
+  _dropMatchHostRegistrySlot,
+  matchHostRegistrySlot,
+} from '@/lib/multiplayer/server/matchHostRegistrySlot';
+import {
   credentialProtocols,
   WS_SIGN_IN_REFUSED,
 } from '@/lib/multiplayer/socketCredentialProtocol';
@@ -20,6 +24,7 @@ import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
 import { getHomeDoor, setHomeDoor, type IHomeDoor } from '../homeDoorRegistry';
 import { attachLateHomeDoor } from '../lateHomeDoor';
+import * as putOffBattles from '../putOffBattles';
 
 const { startMultiplayerHttpServer } = jest.requireActual(
   '../multiplayerHttpServer.js',
@@ -53,6 +58,22 @@ const load = jest.fn();
 const startWithoutMatchServer = jest.fn();
 const finishHostedWork = jest.fn(async () => undefined);
 
+/** What recovering each battle waits for; one that is not named waits for nothing. */
+const holds = new Map<string, Promise<void>>();
+const recoverHeld = async (matchId: string) => {
+  const battle = matchHostRegistrySlot().putOff.get(matchId);
+  await (battle && holds.get(matchId));
+  if (battle) battle.settled = true;
+};
+const recoverPutOffBattle = jest.fn(recoverHeld);
+const finishPutOffBattles = jest.fn(async () => undefined);
+
+function putOff(...matchIds: string[]): void {
+  matchHostRegistrySlot().putOff = new Map(
+    matchIds.map((matchId) => [matchId, { names: [matchId] }]),
+  );
+}
+
 function matchServer() {
   const bind = async ({ socket }: { socket: WebSocket }) => {
     steps.push('bind');
@@ -74,6 +95,8 @@ function matchServer() {
     createCampaignSessionMembershipPort: () => ({}),
     attachHomeDoor: () => setHomeDoor(realDoor),
     finishHostedWork,
+    recoverPutOffBattle,
+    finishPutOffBattles,
   };
 }
 
@@ -84,7 +107,11 @@ async function start(): Promise<number> {
     packaged: false,
     loadSameHostGuard: () => sameHostGuard,
     loadServerRuntime: load,
-    loadSoloStart: () => ({ startWithoutMatchServer, attachLateHomeDoor }),
+    loadSoloStart: () => ({
+      startWithoutMatchServer,
+      attachLateHomeDoor,
+      ...putOffBattles,
+    }),
     handleRequest: async (_req: unknown, res: { end(body: string): void }) =>
       answer(res),
   });
@@ -126,6 +153,9 @@ beforeEach(() => {
   greet = (socket) => socket.send('bound');
   answer.mockClear();
   finishHostedWork.mockClear();
+  recoverPutOffBattle.mockReset().mockImplementation(recoverHeld);
+  finishPutOffBattles.mockClear();
+  holds.clear();
   load.mockReset().mockImplementation(matchServer);
   startWithoutMatchServer.mockReset().mockResolvedValue(true);
   open.mockClear();
@@ -135,6 +165,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   setHomeDoor(undefined);
+  _dropMatchHostRegistrySlot();
   await new Promise((resolve) => server?.close(resolve));
 });
 
@@ -252,6 +283,119 @@ it.each([
   },
 );
 
+describe('running battles the start put off', () => {
+  const get = async (port: number, path: string, method = 'GET') =>
+    (await fetch(`http://127.0.0.1:${port}${path}`, { method })).text();
+  const battle = '/api/multiplayer/matches/';
+
+  it('recovers them by itself once nobody asks for anything', async () => {
+    putOff('a', 'b');
+    const port = await start();
+    expect(await get(port, '/')).toBe('app');
+    expect(load).not.toHaveBeenCalled();
+    await called(finishPutOffBattles);
+    expect(recoverPutOffBattle.mock.calls).toEqual([['a'], ['b']]);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a slow one hold up nobody but those who ask for it', async () => {
+    let finish = () => {};
+    holds.set('m', new Promise((resolve) => (finish = resolve)));
+    putOff('m', 'quick');
+    const port = await start();
+    const waiting: string[] = [];
+    const wait = async (name: string, reply: Promise<string>) => {
+      waiting.push(name);
+      const got = await reply;
+      waiting.splice(waiting.indexOf(name), 1);
+      return got;
+    };
+    const slow = [
+      wait('open', get(port, `${battle}m`)),
+      wait('join', join(port)),
+      // What is not known to be safe waits for every battle.
+      wait('create', get(port, '/api/multiplayer/matches', 'POST')),
+    ];
+    await called(recoverPutOffBattle);
+
+    expect(await get(port, '/')).toBe('app');
+    expect(await get(port, '/api/campaigns')).toBe('app');
+    expect(await get(port, `${battle}quick`)).toBe('app');
+    expect(waiting).toEqual(['open', 'join', 'create']);
+    finish();
+    expect(await Promise.all(slow)).toEqual(['app', 'bound', 'app']);
+  });
+
+  it.each([
+    ['that somebody waits for', true],
+    ['recovered by itself', false],
+  ])('answers a page between two battles %s', async (_name, waits) => {
+    const order: string[] = [];
+    recoverPutOffBattle.mockImplementation(async (matchId: string) => {
+      // As a real one, it holds up everything else.
+      const end = performance.now() + 20;
+      while (performance.now() < end);
+      order.push(matchId);
+      matchHostRegistrySlot().putOff.get(matchId)!.settled = true;
+    });
+    putOff('a', 'b', 'c', 'd', 'e', 'f');
+    const port = await start();
+    const create = waits && get(port, '/api/multiplayer/matches', 'POST');
+    await called(recoverPutOffBattle);
+    await get(port, '/');
+    order.push('page');
+    await create;
+    expect(order.indexOf('page')).toBeLessThan(3);
+  });
+
+  it('answers without them when the load fails, and the next one tries again', async () => {
+    putOff('m');
+    load.mockImplementationOnce(() => {
+      throw new Error('no memory');
+    });
+    const port = await start();
+    expect(await get(port, `${battle}m`)).toBe('app');
+    expect(recoverPutOffBattle).not.toHaveBeenCalled();
+    expect(await get(port, `${battle}m`)).toBe('app');
+    expect(recoverPutOffBattle.mock.calls).toEqual([['m']]);
+  });
+
+  it('finishes them although it could not load the match server by itself', async () => {
+    putOff('m', 'n');
+    load.mockImplementationOnce(() => {
+      throw new Error('no memory');
+    });
+    const port = await start();
+    await called(load);
+    // Longer than a pause: it must not try again until somebody asks.
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(recoverPutOffBattle).not.toHaveBeenCalled();
+    expect(await get(port, `${battle}m`)).toBe('app');
+    await called(finishPutOffBattles);
+    expect(recoverPutOffBattle.mock.calls).toEqual([['m'], ['n']]);
+  });
+
+  it('lets the one under way end before it stops, and begins no other', async () => {
+    const exit = jest
+      .spyOn(process, 'exit')
+      .mockImplementation(() => undefined as never);
+    exit.mockClear();
+    let finish = () => {};
+    holds.set('a', new Promise((resolve) => (finish = resolve)));
+    putOff('a', 'b');
+    await start();
+    await called(recoverPutOffBattle);
+    process.emit('SIGTERM');
+    await tick();
+    expect(finishHostedWork).not.toHaveBeenCalled();
+    finish();
+    await called(exit);
+    expect(finishHostedWork).toHaveBeenCalledTimes(1);
+    expect(recoverPutOffBattle.mock.calls).toEqual([['a']]);
+  });
+});
+
 describe('compression', () => {
   const log = Array.from({ length: 20 }, (_, i) => `${i} `.repeat(12_000));
 
@@ -332,6 +476,31 @@ describe('compression', () => {
       await called(exit);
     },
   );
+
+  it('a restart during a recovery ends that, then sends what still waits', async () => {
+    const exit = jest
+      .spyOn(process, 'exit')
+      .mockImplementation(() => undefined as never);
+    stay = true;
+    let early: number | undefined;
+    let finish = () => {};
+    holds.set('a', new Promise((resolve) => (finish = resolve)));
+    putOff('a', 'b');
+    greet = async (socket) => {
+      await called(recoverPutOffBattle);
+      process.emit('SIGTERM');
+      await tick();
+      early = finishHostedWork.mock.calls.length;
+      for (const part of log) socket.send(part);
+      finish();
+    };
+    const { got, code } = await receive(true);
+    expect(code).toBe(1012);
+    expect(got).toEqual(log);
+    await called(exit);
+    expect(early).toBe(0);
+    expect(recoverPutOffBattle.mock.calls).toEqual([['a']]);
+  });
 
   describe('a restart does not wait for ever', () => {
     let exit: jest.SpyInstance;

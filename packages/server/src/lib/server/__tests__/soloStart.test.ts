@@ -13,14 +13,18 @@ import {
 import {
   _resetMatchHostRegistry,
   bootstrapMultiplayerServer,
+  finishPutOffBattles,
+  getMatchHostRegistry,
+  recoverPutOffBattle,
 } from '@/lib/multiplayer/server/MatchHostRegistry';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { makeTempFolder } from '@/test-utils/tempFolders';
+import { logger } from '@/utils/logger';
 
-import { startWithoutMatchServer } from '../soloStart';
+import { battlesPutOff, startWithoutMatchServer } from '../soloStart';
 
 let dir: string;
 let store: DurableMatchStore;
@@ -37,6 +41,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.restoreAllMocks();
   _resetMatchHostRegistry();
   _resetDefaultMatchStore();
   store.close();
@@ -68,11 +73,45 @@ it('opens the main database, and a later sweep leaves the matches begun since', 
   expect(read).not.toHaveBeenCalled();
 });
 
-it('leaves the sweep to the match server when a match waits', async () => {
+it('puts a running battle off, and recovers it once for all who ask', async () => {
   await store.createMatch(running);
-  await expect(startWithoutMatchServer()).resolves.toBe(false);
-
+  await expect(startWithoutMatchServer()).resolves.toBe(true);
   const read = jest.spyOn(store, 'listActiveMatches');
   await bootstrapMultiplayerServer();
+  expect(read).not.toHaveBeenCalled();
+  expect(battlesPutOff()).toEqual(['m']);
+
+  const registry = getMatchHostRegistry();
+  const [host] = await Promise.all([
+    registry.getOrCreate('m'),
+    recoverPutOffBattle('m'),
+    recoverPutOffBattle('m'),
+  ]);
   expect(read).toHaveBeenCalledTimes(1);
+  expect(host).not.toBeNull();
+  expect(registry.get('m')).toBe(host);
+  expect(battlesPutOff()).toEqual([]);
+});
+
+it('reports the battles it put off as the sweep does', async () => {
+  await store.createMatch(running);
+  await startWithoutMatchServer();
+  const info = jest.spyOn(logger, 'info').mockImplementation(() => undefined);
+  await recoverPutOffBattle('m');
+  await finishPutOffBattles();
+  expect(info).toHaveBeenCalledWith(
+    '[mp-boot] recovered 0 active match(es), 1 failed',
+  );
+});
+
+it('leaves the sweep to the match server when a lobby is stale, without the battle put off', async () => {
+  await store.createMatch(running);
+  await store.createMatch({ ...running, matchId: 'old', status: 'lobby' });
+  await expect(startWithoutMatchServer()).resolves.toBe(false);
+
+  const info = jest.spyOn(logger, 'info').mockImplementation(() => undefined);
+  await bootstrapMultiplayerServer();
+  await expect(store.getMatchMeta('old')).rejects.toThrow();
+  expect(info).not.toHaveBeenCalledWith(expect.stringContaining('recovered'));
+  expect(battlesPutOff()).toEqual(['m']);
 });
