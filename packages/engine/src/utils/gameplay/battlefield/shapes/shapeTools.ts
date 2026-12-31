@@ -4,6 +4,7 @@
  */
 import type { SeededRandom } from '@/simulation/core/SeededRandom';
 
+import { startRowOf } from '@/utils/gameplay/deployRows';
 import { OpenNodeHeap } from '@/utils/gameplay/movement/pathfinding';
 
 import {
@@ -13,7 +14,14 @@ import {
   noiseField,
   withoutLoops,
 } from '../board';
-import { type IBattlefieldDraft, between, clamp, isStart } from '../draft';
+import {
+  type IBattlefieldDraft,
+  DRY,
+  between,
+  clamp,
+  isStart,
+  pick,
+} from '../draft';
 
 /** Along the rows, across them, and 30 degrees to either side of both. */
 export type Direction = readonly [number, number];
@@ -184,6 +192,50 @@ export function oval(
       Math.sqrt((along * along) / stretch + across * across * stretch) / size
     );
   };
+}
+
+/**
+ * A broken rise: a thin line of hexes from flank to flank with gaps in it, two
+ * levels above the ground beside it, so that it cuts sight and can be walked
+ * through. The dry ground beside it is levelled to the average there, so that
+ * the rise does not stack on a hump. It takes no hex on a start row, behind one
+ * or just before, nor one `may` refuses. Returns its hexes.
+ */
+export function brokenRise(
+  draft: IBattlefieldDraft,
+  at: readonly [number, number],
+  may: (i: number) => boolean = () => true,
+): number[] {
+  const { board, random, height } = draft;
+  const row = startRowOf('player', board.radius);
+  const open = (i: number) => Math.abs(board.r[i]!) < row - 1 && may(i);
+  const count = Math.round(board.radius * 1.4);
+  const axis = pick(random, ACROSS_THE_FIELD);
+  const price = oval(board, at, axis, 7, count);
+  const offset = random.nextInt(4);
+  const line = patch(
+    board,
+    nearestTo(board, at[0], at[1], open),
+    count,
+    price,
+    open,
+  ).filter((i) => {
+    const along = board.u[i]! * axis[0] + board.v[i]! * axis[1];
+    return (((Math.floor(along) + offset) % 4) + 4) % 4 !== 0;
+  });
+  const on = new Set(line);
+  const beside = line.flatMap((i) => board.near[i]!.filter((n) => !on.has(n)));
+  const around = [...line, ...beside];
+  const foot = Math.round(
+    around.reduce((sum, i) => sum + height[i]!, 0) / around.length,
+  );
+  for (const i of beside)
+    if (draft.depth[i] === DRY && !draft.bed[i]) height[i] = foot;
+  for (const i of line) {
+    height[i] = foot + 2;
+    draft.limit[i] = Math.max(draft.limit[i]!, 2);
+  }
+  return line;
 }
 
 /**

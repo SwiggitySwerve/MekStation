@@ -11,10 +11,13 @@ import type {
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { startRowOf } from '@/utils/gameplay/deployRows';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
+import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
-import { boardOf, hexGap, nearestTo, straightest } from '../board';
+import { boardOf, coordOf, hexGap, nearestTo, straightest } from '../board';
+import { crossingGround } from '../crossing';
 import {
   type IBattlefieldDraft,
   DRY,
@@ -38,6 +41,13 @@ const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 /** The offered site of a landform with a water. */
 const siteOf = (landform: Landform, water: SiteWater): ISiteProfile =>
   TRIAL_SITES[landform]![water]!;
+
+/** The dry plain where nothing grows, as on a world without air. */
+const BARE: ISiteProfile = {
+  ...TRIAL_SITES.plain!.none!,
+  plants: 'none',
+  vegetation: 0,
+};
 
 const make = (
   site: ISiteProfile,
@@ -94,23 +104,34 @@ const hasCrossing = (draft: IBattlefieldDraft): boolean => {
 
 describe.each(SUPPORTED_MAP_RADII)('radius %i', (radius) => {
   // Not every plain has exactly one step: of 400 seeds, 19 are flat at radius 5
-  // and 3 have two steps at radius 17. The prototype's noise does the same.
+  // and 3 have two steps at radius 17. The prototype's noise does the same. A
+  // rise across the way past a lake adds up to a step or two more.
   it.each(['river', 'lake'] as const)(
     'has a plain of nearly one level, water %s',
     (water) => {
-      const spans = mapsOf('plain', water, radius).map(span);
+      const maps = mapsOf('plain', water, radius);
+      const spans = maps.filter((d) => !d.limit.includes(2)).map(span);
       expect(Math.max(...spans)).toBeLessThanOrEqual(2);
       expect(spans.filter((levels) => levels !== 1).length).toBeLessThanOrEqual(
         2,
       );
+      expect(Math.max(...maps.map(span))).toBeLessThanOrEqual(3);
     },
   );
 
-  // A dry plain has a rise or a dry bed on some maps, a step more.
-  it('has a dry plain of one or two levels', () => {
+  // A dry plain has a rise or a dry bed on some maps. The rise stands 2 above
+  // the ground beside it, so such a plain has up to 3 levels, not 2 as before:
+  // of 400 seeds, 92 to 117 have 3 and none 4.
+  it('has a dry plain of one to three levels', () => {
     const spans = mapsOf('plain', 'none', radius).map(span);
     expect(Math.min(...spans)).toBeGreaterThanOrEqual(1);
-    expect(Math.max(...spans)).toBeLessThanOrEqual(2);
+    expect(Math.max(...spans)).toBeLessThanOrEqual(3);
+  });
+
+  // Where nothing grows, the rise is the only thing that may stand on a plain.
+  it('has a bare plain of three levels at most', () => {
+    const spans = SEEDS.map((seed) => span(make(BARE, seed, radius)));
+    expect(Math.max(...spans)).toBeLessThanOrEqual(3);
   });
 
   // On the smallest board a lake can take the low ground: 4 of 400 seeds.
@@ -326,15 +347,6 @@ const WATER_SHARE: Record<
  * little. A landform that loses its shape, or a water its size, leaves them.
  */
 describe('on average, at radius 12', () => {
-  /** Share of the dry hexes `levels` or more above the lowest of its map. */
-  const above = (draft: IBattlefieldDraft, levels: number): number => {
-    const land = landOf(draft);
-    const lowest = Math.min(...land.map((i) => draft.level[i]!));
-    return (
-      land.filter((i) => draft.level[i]! - lowest >= levels).length /
-      land.length
-    );
-  };
   const water = (draft: IBattlefieldDraft): number =>
     wetHexes(draft).length / draft.board.count;
   const measured = (
@@ -376,6 +388,15 @@ describe('on average, at radius 12', () => {
     }
   });
 });
+
+/** Share of the dry hexes `levels` or more above the lowest of its map. */
+const above = (draft: IBattlefieldDraft, levels: number): number => {
+  const land = landOf(draft);
+  const lowest = Math.min(...land.map((i) => draft.level[i]!));
+  return (
+    land.filter((i) => draft.level[i]! - lowest >= levels).length / land.length
+  );
+};
 
 /*
  * Lakes, rivers and dry plains differ from map to map: shares of 40 seeds at
@@ -537,10 +558,12 @@ describe('over many maps, at radius 12', () => {
       within(share(plains(), hasBed), [0.15, 0.55]);
     });
 
+    // Counted where no rise is: the site's scattered rough gathers at a rise.
     it('have a field of rough on some', () => {
       const field = (d: IBattlefieldDraft) =>
         largest(d, (i) => d.ground[i] === TerrainType.Rough) >= 15;
-      within(share(plains(), field), [0.2, 0.6]);
+      const flat = plains().filter((d) => !d.limit.includes(2));
+      within(share(flat, field), [0.3, 0.7]);
     });
 
     // A third of the width each: the middle third must not draw them in.
@@ -579,12 +602,118 @@ describe('over many maps, at radius 12', () => {
         ).toHaveLength(0);
     });
 
-    it('have a low rise on some', () => {
-      const rise = (d: IBattlefieldDraft) => {
-        const low = Math.min(...d.level);
-        return !hasBed(d) && largest(d, (i) => d.level[i]! - low === 2) >= 8;
+    it('have a rise that cuts sight on some', () => {
+      within(share(plains(), hasRise), [0.15, 0.55]);
+    });
+  });
+
+  /** Hexes of a draft that stand 2 above a neighbour, off any dry bed. */
+  const risen = ({ board, bed, level }: IBattlefieldDraft): number[] =>
+    Array.from({ length: board.count }, (_, i) => i).filter(
+      (i) =>
+        !bed[i] &&
+        board.near[i]!.some((n) => !bed[n] && level[i]! - level[n]! === 2),
+    );
+  const hasRise = (d: IBattlefieldDraft): boolean => risen(d).length >= 5;
+  /** Rise hexes on a start row, behind one or just before: there are to be none. */
+  const nearStart = ({ board, limit }: IBattlefieldDraft): number[] =>
+    Array.from({ length: board.count }, (_, i) => i).filter(
+      (i) =>
+        limit[i] === 2 &&
+        Math.abs(board.r[i]!) >= startRowOf('player', board.radius) - 1,
+    );
+
+  describe('bare plains', () => {
+    const plains = () => SEEDS.map((seed) => make(BARE, seed, 12));
+
+    it('are nearly flat', () => {
+      const raised = mean(plains().map((d) => above(d, 1)));
+      within(raised, PLAIN_RAISED);
+    });
+
+    it('have a rise with gaps in it on many', () => {
+      const rises = plains().filter(hasRise);
+      for (const d of rises) expect(nearStart(d)).toEqual([]);
+      // One rise to a plain: it takes at most 1.4 hexes for each of the radius.
+      const hexes = plains().map((d) => d.limit.filter((n) => n === 2).length);
+      expect(Math.max(...hexes)).toBeLessThanOrEqual(Math.round(12 * 1.4));
+      within(rises.length / SEEDS.length, [0.4, 0.85]);
+      const broken = (d: IBattlefieldDraft) => {
+        const on = new Set(risen(d));
+        return parts(d.board, (i) => on.has(i)).length >= 2;
       };
-      within(share(plains(), rise), [0.08, 0.5]);
+      expect(share(rises, broken)).toBeGreaterThanOrEqual(0.9);
+    });
+
+    // On the finished maps, between every start hex of one side and every one
+    // of the other. Without a rise all of them see each other.
+    it('block sight between some start hexes, and stay open on some', () => {
+      const seen = SEEDS.map((seed) => {
+        const result = generateBattlefield({ site: BARE, seed, radius: 12 });
+        if (!result.ok) return 1;
+        const { grid, board } = crossingGround(result.battlefield.hexes, 12);
+        const [north, south] = [-1, 1].map((side) =>
+          Array.from({ length: board.count }, (_, i) => i).filter((i) =>
+            isStart(board, i, side),
+          ),
+        );
+        let clear = 0;
+        for (const i of north!)
+          for (const j of south!)
+            if (calculateLOS(coordOf(board, i), coordOf(board, j), grid).hasLOS)
+              clear++;
+        return clear / (north!.length * south!.length);
+      });
+      expect(mean(seen)).toBeLessThanOrEqual(0.85);
+      within(seen.filter((v) => v === 1).length / SEEDS.length, [0.15, 0.55]);
+    });
+  });
+
+  /*
+   * A lake to a flank leaves the straight way between the starts dry: the
+   * middle third of the rows, a fifth of the radius to each side. Of 400 seeds
+   * at radius 17, 41 % of the plains and 39 % of the hills.
+   */
+  describe('lakes to a flank, at radius 17', () => {
+    const onTheWay = ({ board }: IBattlefieldDraft) =>
+      Array.from({ length: board.count }, (_, i) => i).filter(
+        (i) => Math.abs(board.r[i]!) <= 5 && Math.abs(board.u[i]!) <= 3,
+      );
+    const dryWay = (landform: Landform) =>
+      mapsOf(landform, 'lake', 17).filter((d) =>
+        onTheWay(d).every((i) => d.depth[i] === DRY),
+      );
+    const spur = (d: IBattlefieldDraft) =>
+      onTheWay(d).some((i) => d.grove.has(i));
+
+    it.each(LANDFORMS)('still occur on a %s', (landform) => {
+      within(dryWay(landform).length / SEEDS.length, [0.2, 0.6]);
+    });
+
+    it.each(LANDFORMS)('often get a wooded spur on a %s', (landform) => {
+      within(share(dryWay(landform), spur), [0.2, 0.7]);
+      // Water on the way is enough: such a map gets none.
+      const dry = new Set(dryWay(landform));
+      expect(
+        mapsOf(landform, 'lake', 17).filter((d) => !dry.has(d) && spur(d)),
+      ).toEqual([]);
+    });
+
+    it('keep the rise past a lake off the start rows', () => {
+      for (const radius of SUPPORTED_MAP_RADII)
+        for (const d of mapsOf('plain', 'lake', radius))
+          expect(nearStart(d)).toEqual([]);
+    });
+
+    // The plain has no steep patches, so a step limit of 2 marks the rise.
+    it('often get a rise on a plain, and sometimes nothing', () => {
+      const rise = (d: IBattlefieldDraft) =>
+        onTheWay(d).some((i) => d.limit[i] === 2);
+      within(share(dryWay('plain'), rise), [0.15, 0.6]);
+      within(
+        share(dryWay('plain'), (d) => !rise(d) && !spur(d)),
+        [0.03, 0.35],
+      );
     });
   });
 });
@@ -593,17 +722,17 @@ describe('over many maps, at radius 12', () => {
 // changes maps on purpose updates these hashes and says why in its pull
 // request. From step 28 on it also raises GENERATOR_VERSION.
 it.each([
-  ['plain', 'none', 8, [62315466, 1514539351]],
-  ['plain', 'none', 12, [295694918, 2449143841]],
+  ['plain', 'none', 8, [1322913125, 1514539351]],
+  ['plain', 'none', 12, [2311972001, 2449143841]],
   ['plain', 'river', 8, [3941841445, 2913623244]],
   ['plain', 'river', 12, [949246245, 217575596]],
-  ['plain', 'lake', 8, [4150787441, 256568520]],
+  ['plain', 'lake', 8, [1611187017, 1636651157]],
   ['plain', 'lake', 12, [2997144723, 4071431084]],
   ['hills', 'none', 8, [1924803955, 2285677667]],
   ['hills', 'none', 12, [4210213524, 641381140]],
   ['hills', 'river', 8, [1124937483, 2351237999]],
   ['hills', 'river', 12, [471774182, 390335684]],
-  ['hills', 'lake', 8, [1023609868, 2889239768]],
+  ['hills', 'lake', 8, [1023609868, 4269355054]],
   ['hills', 'lake', 12, [3245611060, 2509640270]],
 ] as const)(
   'makes the pinned maps: %s, %s, radius %i',

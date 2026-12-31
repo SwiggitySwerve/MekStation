@@ -3,12 +3,13 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 
 import { nearestTo, noiseField } from '../board';
-import { type IBattlefieldDraft, between, pick } from '../draft';
+import { type IBattlefieldDraft, between, grows, pick } from '../draft';
 import {
   ACROSS_THE_FIELD,
   SIDE_TO_SIDE,
   addNoise,
   bearing,
+  brokenRise,
   course,
   oval,
   patch,
@@ -47,16 +48,6 @@ const spot = (draft: IBattlefieldDraft, reach: number) => {
   ] as const;
 };
 
-/** A low rise: a flat top two levels above the lowest ground of the plain. */
-function rise(draft: IBattlefieldDraft): void {
-  const { board, height } = draft;
-  const foot = Math.round(Math.min(...height)) + 1;
-  const top = field(draft, spot(draft, 0.6), [0.05, 0.09]);
-  for (const i of top)
-    for (const n of board.near[i]!) height[n] = Math.max(height[n]!, foot);
-  for (const i of top) height[i] = foot + 1;
-}
-
 /** A field of rough. */
 function stones(draft: IBattlefieldDraft): void {
   for (const i of field(draft, spot(draft, 0.6), [0.04, 0.07]))
@@ -81,22 +72,34 @@ function dryBed(draft: IBattlefieldDraft): void {
   }
 }
 
+/** How often a plain where nothing grows has a rise for its grove. */
+const BARE_RISE = 0.5;
+
+/** A broken rise somewhere on the plain, off the start rows. */
+function rise(draft: IBattlefieldDraft): void {
+  brokenRise(draft, spot(draft, 0.4));
+}
+
 /**
  * Gives a dry plain something to fight over: a grove in the middle third of the
- * map, and one of a low rise, a dry bed or a field of rough.
+ * map, and one of a broken rise, a dry bed or a field of rough. Where nothing
+ * grows, some plains have a broken rise for the grove and some stay open.
  */
 function features(draft: IBattlefieldDraft): void {
   const { board, random } = draft;
   const R = board.radius;
   const band = Math.min(Math.floor(R / 3), startRowOf('player', R) - 1);
-  const grove = field(
-    draft,
-    [between(random, -0.95, 0.95) * R, between(random, -0.5, 0.5) * band],
-    [0.03, 0.055],
-    (i) => Math.abs(board.r[i]!) <= band,
-  );
-  for (const i of grove) draft.grove.add(i);
-  pick(random, [rise, stones, dryBed])(draft);
+  const at = [
+    between(random, -0.95, 0.95) * R,
+    between(random, -0.5, 0.5) * band,
+  ] as const;
+  const bare = !grows(draft.site) && random.next() < BARE_RISE;
+  if (grows(draft.site)) {
+    const inBand = (i: number) => Math.abs(board.r[i]!) <= band;
+    for (const i of field(draft, at, [0.03, 0.055], inBand)) draft.grove.add(i);
+  } else if (bare) brokenRise(draft, [at[0] * 0.6, at[1]]);
+  // One rise is enough for a plain.
+  pick(random, bare ? [stones, dryBed] : [rise, stones, dryBed])(draft);
 }
 
 /** Lays broad, shallow noise on the flat ground; a dry plain gets features. */
