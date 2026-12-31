@@ -219,7 +219,26 @@ describe('the star map', () => {
       celsius: 31,
       water: 37,
       pressure: 'thin',
-      unpublished: ['gravity', 'pressure', 'celsius', 'water', 'life'],
+      unpublished: ['gravity', 'pressure', 'taint', 'celsius', 'water', 'life'],
+    });
+  });
+
+  it('says so of ordinary air no book publishes, which has no value', () => {
+    const facts = file.worlds.map((row) =>
+      starMap().planetOn(row[0] as string, in3025),
+    );
+    const marked = (fact: 'pressure' | 'taint') =>
+      facts.filter(
+        (f) => f[fact] === undefined && f.unpublished?.includes(fact),
+      ).length;
+    // 1,354 and 2,556 record ordinary air; 3 and 4 more record nothing.
+    expect([marked('pressure'), marked('taint')]).toEqual([1357, 2560]);
+  });
+
+  it('tells the raw materials from the farming rating', () => {
+    expect(starMap().planetOn('galatea', in3025)).toMatchObject({
+      materials: 'C',
+      farming: 'D',
     });
   });
 
@@ -232,12 +251,33 @@ describe('the star map', () => {
   });
 
   it('gives the climate step the facts of a world on a day', () => {
-    expect(climateFactsOf('tharkad', in3025)).toMatchObject({
-      id: 'tharkad',
-      gravity: 1.1,
+    // Thin, toxic and hot; industry and output differ.
+    expect(climateFactsOf('ankaa', in3025)).toEqual({
+      id: 'ankaa',
+      gravity: 0.7,
+      pressure: 'thin',
+      taint: 'toxic_poison',
+      celsius: 65,
+      water: 5,
+      life: 'microbes',
+      kind: 'terrestrial',
+      population: 3_800_000_000,
       industry: 'B',
       farming: 'C',
-      population: starMap().findSystem('tharkad', in3025)?.population,
+    });
+    // 0 °C and no water are facts, not gaps.
+    expect(climateFactsOf('dark-nebula', in3025)).toEqual({
+      id: 'dark-nebula',
+      gravity: 0.01,
+      pressure: 'vacuum',
+      celsius: 0,
+      water: 0,
+      life: 'none',
+      kind: 'belt',
+      population: 0,
+      industry: 'F',
+      farming: 'F',
+      unpublished: ['taint'],
     });
     expect(climateFactsOf('aalzorg', in3025).unpublished).toContain('celsius');
     expect(climateFactsOf('trelleborg', in3025)).not.toHaveProperty('celsius');

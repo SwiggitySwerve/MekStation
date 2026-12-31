@@ -109,8 +109,10 @@ function techRating(letter: string): TechRating {
 }
 
 /**
- * The facts of `body` that are recorded, and which of them, with the others in
- * `known`, no book publishes.
+ * The facts of `body` that are recorded, and in `unpublished` the facts no book
+ * publishes: those with a value here or in `known`, and pressure and taint with
+ * or without one. A missing pressure is standard or, for a few worlds, not
+ * recorded; a missing taint is breathable air, no air at all or not recorded.
  */
 function bodyFacts(
   body: StarMapBody | undefined,
@@ -126,7 +128,9 @@ function bodyFacts(
   };
   const all = { ...known, ...facts };
   const unpublished = PLANET_PUBLISHABLE.filter(
-    (fact, bit) => all[fact] !== undefined && !(published & (1 << bit)),
+    (fact, bit) =>
+      (fact === 'pressure' || fact === 'taint' || all[fact] !== undefined) &&
+      !(published & (1 << bit)),
   );
   return { ...facts, ...(unpublished.length > 0 && { unpublished }) };
 }

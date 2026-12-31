@@ -16,7 +16,10 @@ export interface IClimateFacts {
   readonly gravity?: number;
   /** Absent at standard pressure and when the source does not say. */
   readonly pressure?: PlanetPressure | 'standard';
-  /** `tainted_*` or `toxic_*`, as the star map keeps it. Absent: breathable. */
+  /**
+   * `tainted_*` or `toxic_*`, as the star map keeps it. Absent: breathable, no
+   * air at all or not recorded.
+   */
   readonly taint?: string;
   /** At the equator. Absent: nobody recorded it. */
   readonly celsius?: number;
@@ -28,6 +31,9 @@ export interface IClimateFacts {
   /** Letters A (best) to F; the star map writes "none" (X) as F. */
   readonly industry?: string;
   readonly farming?: string;
-  /** The facts above that no published book gives. */
+  /**
+   * The facts no published book gives. `pressure` and `taint` are listed even
+   * without a value; any other only with one.
+   */
   readonly unpublished?: readonly PlanetPublishable[];
 }

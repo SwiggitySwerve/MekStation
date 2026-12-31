@@ -94,9 +94,12 @@ export type PlanetPublishable = (typeof PLANET_PUBLISHABLE)[number];
 export interface IPlanetFacts {
   /** In G. Absent when the source does not say. */
   readonly gravity?: number;
-  /** Absent at standard pressure and when the source does not say. */
+  /** Absent at standard pressure and when the source does not say (3 worlds). */
   readonly pressure?: PlanetPressure;
-  /** Absent in breathable air and when the source does not say. */
+  /**
+   * Absent in breathable air, with no air at all and when the source does not
+   * say (4 worlds).
+   */
   readonly taint?: PlanetTaint;
   /** In °C. Absent unless extreme (`extremeTemperature`). */
   readonly temperature?: number;
@@ -111,6 +114,9 @@ export interface IPlanetFacts {
   /** Rated as `ratings` are, and absent with them. */
   readonly farming?: PlanetaryRating;
   readonly materials?: PlanetaryRating;
-  /** The facts above that no published book gives. */
+  /**
+   * The facts no published book gives. `pressure` and `taint` are listed even
+   * without a value; any other only with one.
+   */
   readonly unpublished?: readonly PlanetPublishable[];
 }

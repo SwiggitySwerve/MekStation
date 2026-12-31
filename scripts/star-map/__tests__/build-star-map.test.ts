@@ -235,6 +235,35 @@ describe('the facts of the main planet', () => {
     expect(bodyOf({ water: 0, lifeForm: 'NONE' })).toEqual([null, 0, 0, 0, 1]);
   });
 
+  it.each(
+    [
+      'NONE',
+      'MICROBE',
+      'PLANT',
+      'INSECT',
+      'FISH',
+      'AMPHIBIAN',
+      'REPTILE',
+      'BIRD',
+      'MAMMAL',
+    ].map((word, place) => [word, place]),
+  )('writes the life %s as %i', (lifeForm, place) => {
+    expect(bodyOf({ lifeForm })?.[2]).toBe(place);
+  });
+
+  it.each(
+    [
+      'TERRESTRIAL',
+      'DWARF_TERRESTRIAL',
+      'GIANT_TERRESTRIAL',
+      'GAS_GIANT',
+      'ICE_GIANT',
+      'ASTEROID_BELT',
+    ].map((word, place) => [word, place]),
+  )('writes the kind %s as %i', (type, place) => {
+    expect(bodyOf({ type })?.[3]).toBe(place);
+  });
+
   it('writes nothing, not -100, where no temperature is recorded', () => {
     expect(bodyOf({ gravity: 1 })).toEqual([null, null, null, 0, 0]);
   });
