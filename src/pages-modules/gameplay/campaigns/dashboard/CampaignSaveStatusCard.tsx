@@ -1,4 +1,9 @@
-import React, { useCallback, useState, useSyncExternalStore } from 'react';
+import React, {
+  useCallback,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useStore } from 'zustand';
 
 import {
@@ -21,6 +26,7 @@ import {
   areChangesUndone,
   isPendingWriteConflict,
 } from '@/stores/campaign/campaignSaveState';
+import { whileOpen } from '@/stores/campaign/campaignVisit';
 import { holdsForeignEdits } from '@/stores/campaign/campaignWindowCopies';
 import {
   CAMPAIGN_BLOCKED,
@@ -160,13 +166,43 @@ export function CampaignSaveStatusCard({
   const restored = clean && serverSaveLoaded === metadata;
   // Nothing to do and nothing to check: one short statement, a quiet button.
   const settled = clean && !restored && !launchConflict;
+  // A save can wait for a load or a trade before the state reads Saving. Until
+  // it ends, a press in the same visit without a new edit would only repeat it.
+  const pressed = useRef<{ editSeq: number; isOpen: () => boolean }>(undefined);
+  const saveNow = () => {
+    const { editSeq } = useCampaignPersistenceStore.getState();
+    if (pressed.current?.editSeq === editSeq && pressed.current.isOpen())
+      return;
+    const press = { editSeq, isOpen: whileOpen() };
+    pressed.current = press;
+    void saveCampaign().finally(() => {
+      if (pressed.current === press) pressed.current = undefined;
+    });
+  };
+  const saveButtonRef = useRef<HTMLButtonElement>(null);
+  const [covered, setCovered] = useState(false);
+  // Only while the button is the host's next step: a conflict or a failed save
+  // needs its reason read first, so the header keeps the link to it.
+  const headerSave =
+    !readOnly && coop === 'host'
+      ? {
+          due: hostNeedsSave || saving,
+          busy: saving,
+          label: saving ? status.label : 'Save Now',
+          onPress: saveNow,
+          inPage: saveButtonRef,
+          onCovered: setCovered,
+        }
+      : undefined;
   const saveButton = (
     <SaveNowButton
       needed={hostNeedsSave || (retrySave && !retriesFailedSave)}
       quiet={settled}
       retry={retrySave}
       saving={saving}
-      onSave={() => void saveCampaign()}
+      inHeader={covered && !!headerSave?.due}
+      ref={saveButtonRef}
+      onSave={saveNow}
     />
   );
   const coopEditsHeld = !readOnly && !!coop && failed && dirty;
@@ -250,6 +286,7 @@ export function CampaignSaveStatusCard({
           savedAt={settled && lastSaved}
           description={description}
           testId={nextSave ? 'campaign-save-pending-detail' : undefined}
+          headerAction={headerSave}
         >
           {!settled && lastSaved}
           {!readOnly && (

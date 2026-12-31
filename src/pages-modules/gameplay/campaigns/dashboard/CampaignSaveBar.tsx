@@ -5,7 +5,10 @@ import {
   type describeSaveState,
   saveDetailsLabel,
 } from '@/components/campaign/campaignSaveStatus';
-import { PageStatusLink } from '@/components/common/PageStatusLink';
+import {
+  type PageStatusAction,
+  PageStatusLink,
+} from '@/components/common/PageStatusLink';
 import { AppIcon, Button } from '@/components/ui';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { formatCBills } from '@/types/campaign/Money';
@@ -31,6 +34,7 @@ export function CampaignSaveBar({
   savedAt,
   layout,
   testId,
+  headerAction,
   children,
 }: {
   status: SaveStatus;
@@ -40,6 +44,8 @@ export function CampaignSaveBar({
   savedAt?: React.ReactNode;
   layout: 'pair' | 'single' | 'saved' | 'plain';
   testId?: string;
+  /** Save Now, for the app header while it covers this bar. */
+  headerAction?: PageStatusAction;
   children?: React.ReactNode;
 }): React.ReactElement {
   const [border, icon, color] = tones[status.variant];
@@ -69,6 +75,7 @@ export function CampaignSaveBar({
         name={saveDetailsLabel(label, status.unsentDetail)}
         icon={icon}
         color={color}
+        action={headerAction}
       />
       <div
         className={
@@ -194,24 +201,31 @@ export function LastSaved({
  * Saves the campaign now. Filled while the player has to save by hand, text
  * only while everything is saved, outlined otherwise. While a save runs, the
  * card's heading is the reason the button is off. The button has no colour
- * fade, so it never looks off after it is on again.
+ * fade, so it never looks off after it is on again. `inHeader` leaves its room
+ * empty while the app header has the button.
  */
 export function SaveNowButton({
   needed,
   quiet,
   retry,
   saving,
+  inHeader,
+  ref,
   onSave,
 }: {
   needed: boolean;
   quiet: boolean;
   retry: boolean;
   saving: boolean;
+  inHeader: boolean;
+  ref: React.Ref<HTMLButtonElement>;
   onSave: () => void;
 }): React.ReactElement {
   return (
     <Button
-      className="!transition-none"
+      ref={ref}
+      className={`!transition-none ${inHeader ? 'invisible' : ''}`}
+      aria-hidden={inHeader || undefined}
       variant={needed ? 'primary' : quiet ? 'ghost' : 'secondary'}
       type="button"
       fullWidth
