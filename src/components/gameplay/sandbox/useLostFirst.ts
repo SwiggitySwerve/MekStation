@@ -1,5 +1,5 @@
 /**
- * The order of the sandbox panel's rows: lost units above the others. It is
+ * Which rows of the sandbox panel stand in its group of lost units. The group is
  * settled when the panel opens and when a unit is lost, so a unit brought back
  * keeps its row, and never while a press is held on the panel: a row must not
  * move from under the finger.
@@ -9,7 +9,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { ISandboxPlace } from '@/lib/sandbox/useSandboxUnits';
 
 export function useLostFirst(places: readonly ISandboxPlace[]): {
-  readonly sorted: readonly ISandboxPlace[];
+  readonly grouped: ReadonlySet<string>;
+  /** No press is held: the group is as the battle is. */
+  readonly settled: boolean;
   readonly onPointerDown: () => void;
 } {
   const lost = places.filter(({ state }) => state).map(({ slot }) => slot);
@@ -41,10 +43,8 @@ export function useLostFirst(places: readonly ISandboxPlace[]): {
     };
   }, []);
   return {
-    sorted: [...places].sort(
-      (a, b) =>
-        Number(top.current.has(b.slot)) - Number(top.current.has(a.slot)),
-    ),
+    grouped: top.current,
+    settled: !held.current,
     onPointerDown: () => {
       held.current = true;
     },

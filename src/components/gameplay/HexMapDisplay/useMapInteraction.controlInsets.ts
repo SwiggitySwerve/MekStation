@@ -36,6 +36,7 @@ interface IControlInsets {
   readonly live?: readonly ViewportFrame[];
   readonly stable?: readonly ViewportFrame[];
   readonly gm?: boolean;
+  readonly sandbox?: boolean;
   readonly refitDetails?: boolean;
 }
 
@@ -113,9 +114,15 @@ export function useMapControlInsets(
       const unread =
         !battle.hasAttribute('data-finished') &&
         !!battle.querySelector('[data-message-toggle]');
+      // The sandbox's panel reserves its footprint once, as it opens. Its
+      // list and its questions change height under the player's eyes; the
+      // map must not move for that.
+      const sandbox =
+        refitDetails && battle.getAttribute('data-panel') === 'sandbox';
       const hold =
         sameViewport &&
         ((gm && previous.gm) ||
+          (sandbox && previous.sandbox) ||
           (!refitDetails &&
             (holdFitInsets ||
               (unread &&
@@ -157,6 +164,7 @@ export function useMapControlInsets(
       if (
         sameViewport &&
         gm === previous.gm &&
+        sandbox === previous.sandbox &&
         pendingRefit === previous.refitDetails &&
         key === previous.activation &&
         live === previous.live &&
@@ -169,6 +177,7 @@ export function useMapControlInsets(
         activation: key,
         viewport: rect,
         gm,
+        sandbox,
         refitDetails: pendingRefit,
       };
       setInsets(latest.current);
