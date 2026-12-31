@@ -80,9 +80,12 @@ const newId = (): string => Math.random().toString(36).slice(2);
 /** This document. A reload is a new one, which takes over the copy it reads. */
 const thisWindow = newId();
 
-function read<T>(key: string): T | null {
+function read<T>(
+  key: string,
+  storage: StateStorage = clientSafeStorage,
+): T | null {
   try {
-    const raw = clientSafeStorage.getItem(key) as string | null;
+    const raw = storage.getItem(key) as string | null;
     return raw === null ? null : (JSON.parse(raw) as T);
   } catch {
     return null;
@@ -322,6 +325,29 @@ export function startedWithForeignRoster(): boolean {
 }
 
 /**
+ * The browser shares one activity log across all campaigns. Keep the current
+ * list, including changes or removals since this copy was put aside. Normal
+ * rehydration validates each entry.
+ */
+function withCurrentActivityLog(id: string, campaign: string): string | null {
+  const current = read<{ state?: { activityLog?: unknown } }>(
+    CAMPAIGN_STORE_PERSIST_NAME,
+    lifecycleAwareStorage,
+  );
+  try {
+    const copy = JSON.parse(campaign) as { state: IPersistedCampaign };
+    if (copy?.state?.campaign?.id !== id) return null;
+    const activityLog = current?.state?.activityLog;
+    return Array.isArray(activityLog)
+      ? JSON.stringify({ ...copy, state: { ...copy.state, activityLog } })
+      : campaign;
+  } catch {
+    // An unreadable copy must not replace the open campaign or its log.
+    return null;
+  }
+}
+
+/**
  * Makes the copy put aside for `campaignId` the stored one again and runs
  * `rehydrate`, which reads both stores back. False when there is none.
  */
@@ -335,7 +361,9 @@ export function restoreUnsavedCopy(
   keepUnsavedCopies(null);
   const copy = read<IUnsavedCopy>(unsavedKey(campaignId));
   if (copy === null) return false;
-  lifecycleAwareStorage.setItem(CAMPAIGN_STORE_PERSIST_NAME, copy.campaign);
+  const campaign = withCurrentActivityLog(campaignId, copy.campaign);
+  if (campaign === null) return false;
+  lifecycleAwareStorage.setItem(CAMPAIGN_STORE_PERSIST_NAME, campaign);
   if (copy.roster !== null) {
     clientSafeStorage.setItem(CAMPAIGN_ROSTER_STORE_NAME, copy.roster);
   }

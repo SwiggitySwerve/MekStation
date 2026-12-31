@@ -89,6 +89,10 @@ version, journal revision, or replay fence.
   the same moment; only the edit counter runs on. A load that fails,
   reads a record it cannot unpack, or is answered after another campaign was
   asked for installs nothing, also when its campaign is open again by then.
+- **Restoring a campaign** keeps the browser's current activity log, which
+  covers several campaigns. A copy put aside earlier must not replace it or
+  bring back entries that aged out. Use the copy's log only when the browser
+  has no current list.
 - **A campaign the server does not have** (never saved, or not adopted) has no
   cache key, and its copy is put aside like unsaved edits when another campaign
   is opened. The campaign list shows it, and opening it offers the adoption. A
