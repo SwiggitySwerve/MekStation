@@ -109,9 +109,19 @@ export interface IJournalAuthorityHostHandle {
   readonly pendingCommandId?: string;
   readonly decideDeps: IDecideCommandBatchDeps;
   readonly d6: () => number;
+  /** A verified rebuild of the same battle; the held order stays held. */
   replaceSession(session: InteractiveSession): void;
   markDivergence(commandId: string): void;
-  setLastBroadcastSeq(sequence: number): void;
+  /**
+   * The battle takes over a saved order: its state, the last sequence sent and
+   * the release of the held order in one step. Throws, with nothing changed,
+   * when another order is held.
+   */
+  adoptCommitted(order: {
+    readonly commandId: string;
+    readonly session: InteractiveSession;
+    readonly sequence: number;
+  }): void;
   publishDurableCombatOutcome(): Promise<void>;
   recordRecovery(recovery: JournalAuthorityRecovery | null): void;
 }

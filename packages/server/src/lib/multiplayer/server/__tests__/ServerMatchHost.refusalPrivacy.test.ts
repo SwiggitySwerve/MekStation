@@ -233,7 +233,7 @@ function journal(): IJournalAuthorityHostHandle {
     d6: () => 3,
     replaceSession: () => {},
     markDivergence: () => {},
-    setLastBroadcastSeq: () => {},
+    adoptCommitted: () => {},
     publishDurableCombatOutcome: async () => {},
     recordRecovery: () => {},
   };

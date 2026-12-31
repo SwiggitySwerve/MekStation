@@ -207,6 +207,7 @@ import {
   broadcastUndeliveredEvent as broadcastUndeliveredEventWithContext,
   persistInitialEvents,
 } from './ServerMatchHostEvents';
+import { HeldOrder } from './ServerMatchHostHeldOrder';
 import { handleIntent as handleIntentWithContext } from './ServerMatchHostIntent';
 import {
   commitJournalAuthorityCommand,
@@ -262,7 +263,7 @@ export class ServerMatchHost {
   private closed = false;
   private divergenceDetected = false;
   private lastJournalRecovery: JournalAuthorityRecovery | null = null;
-  private pendingJournalCommandId?: string;
+  private readonly heldOrder = new HeldOrder();
   private journalAuthorityEnabled: boolean;
   private admissionRefusal: IJournalAuthorityAdmissionRefusal | null;
   private readonly rollbackBlockReason: MatchRollbackBlockedReason | null;
@@ -846,8 +847,7 @@ export class ServerMatchHost {
    * activated branch. A failed rebuild must not call this.
    */
   adoptServedBranch = (branchId: string): void => {
-    if (this.liveServedBranchId !== branchId)
-      this.pendingJournalCommandId = undefined;
+    if (this.liveServedBranchId !== branchId) this.heldOrder.leaveBranch();
     this.liveServedBranchId = branchId;
     this.wentBackTo = readWentBackTo(
       this.matchId,
@@ -1669,6 +1669,10 @@ export class ServerMatchHost {
       );
       if (!delivered) this.lifecycle.detach(socket);
     });
+
+  private get pendingJournalCommandId(): string | undefined {
+    return this.heldOrder.commandId;
+  }
 
   /** A committed command can outlive its author. Resume in the match queue
    * before building the next viewer's context. No connection key is bound,
@@ -2532,17 +2536,19 @@ export class ServerMatchHost {
               },
               markDivergence: (commandId) => {
                 this.divergenceDetected = true;
-                this.pendingJournalCommandId = commandId;
+                this.heldOrder.hold(commandId);
               },
-              setLastBroadcastSeq: (sequence) => {
-                this.pendingJournalCommandId = undefined;
+              adoptCommitted: ({ commandId, session, sequence }) => {
+                // First, because it refuses an order other than the held one.
+                this.heldOrder.release(commandId);
+                this.session = session;
                 this.lastBroadcastSeq = sequence;
                 this.extendRewindReplay(sequence);
               },
               publishDurableCombatOutcome: this.publishDurableCombatOutcome,
               recordRecovery: (recovery) => {
                 if (recovery?.kind === 'mirror-pending')
-                  this.pendingJournalCommandId = recovery.commandId;
+                  this.heldOrder.hold(recovery.commandId);
                 this.lastJournalRecovery = recovery;
               },
             }
