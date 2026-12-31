@@ -153,7 +153,7 @@ export function useCampaignLoadFailure(
     const reason =
       failedLoad && errorMessage
         ? `${errorMessage}.`
-        : 'Server save status unknown.';
+        : 'Couldn’t check the server save. This request didn’t change it.';
     if (isFinalAnswer(failedLoad)) {
       // A matching browser cache can outlive this page. Keep it read only
       // until a successful load establishes the current save's status.
@@ -223,6 +223,7 @@ export function CampaignLoadFailurePage({
       <div className="space-y-2 lg:w-[calc(50%-0.5rem)]">
         <Notice
           tone={onRetry || openFirst ? 'warning' : 'error'}
+          quietWarning
           action={
             openFirst ? (
               <Link

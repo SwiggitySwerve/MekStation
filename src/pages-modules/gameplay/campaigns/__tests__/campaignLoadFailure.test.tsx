@@ -145,8 +145,9 @@ describe.each([
       name: 'Couldn’t Open Campaign',
     });
     const alert = screen.getByRole('status');
+    expect(alert).toHaveClass('!bg-surface-raised/50');
     expect(alert).toHaveTextContent(
-      /^Server save status unknown\. Trying again every few seconds\.Try Again$/,
+      /^Couldn’t check the server save\. This request didn’t change it\. Trying again every few seconds\.Try Again$/,
     );
     const order = [
       back,
