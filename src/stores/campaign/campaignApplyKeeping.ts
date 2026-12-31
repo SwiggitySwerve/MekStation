@@ -5,6 +5,7 @@
 import type { ICampaignDayStores } from '@/lib/campaign/campaignDayStores';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { dayAdvanceRefusal } from '@/lib/campaign/dayAdvanceRefusal';
 import { hasRoomFor, writeIfRoom } from '@/stores/utils/clientSafeStorage';
 
 import type {
@@ -60,6 +61,9 @@ export function applyOrTakeBack(
   matchId: string,
   apply: (write: (run: () => void) => void, stores: ICampaignDayStores) => void,
 ): MaybePromise<string | null> {
+  // A failed day would undo the battle's campaign changes but leave its pilot awards.
+  const refusal = dayAdvanceRefusal(get().dayAdvanceInFlight);
+  if (refusal) return refusal;
   const snapshot = captureDayAdvanceSnapshot(get, campaign);
   let stored = true;
   const write = (run: () => void): void => {

@@ -3,29 +3,43 @@
  * HTTP alone holds and rejects the co-op commit; unrelated processors are left
  * out so the assertions measure outcome preservation and exactly-once effects.
  */
-import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
+import type {
+  SerializedCampaign,
+  SerializedCampaignRosterState,
+} from '@/types/campaign/SerializedCampaign';
 
 import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthority';
-import { getDayPipeline, _resetDayPipeline } from '@/lib/campaign/dayPipeline';
+import {
+  DayPhase,
+  getDayPipeline,
+  _resetDayPipeline,
+} from '@/lib/campaign/dayPipeline';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
+import { battleDelta } from '@/lib/campaign/processors/__tests__/postBattleFixtures.test-helpers';
+import { makeRosterPilot } from '@/lib/campaign/processors/__tests__/rosterPilot.test-helpers';
 import { createPostBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { type ICombatOutcome } from '@/types/combat/CombatOutcome';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
 } from '../campaignPersistenceWiring';
 import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
+import { applyReviewedOutcome } from '../reviewedOutcome';
+import { settleQueuedBattles } from '../settleQueuedBattles';
 import {
   __resetCampaignPersistenceCoordinationForTests,
   useCampaignPersistenceStore,
 } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
-import { createCampaignStore } from '../useCampaignStore';
+import { resetCampaignStore, useCampaignStore } from '../useCampaignStore';
 import { emptyCombatOutcome } from './emptyCombatOutcome.test-helpers';
 
 const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
@@ -43,11 +57,15 @@ const persistence = () => useCampaignPersistenceStore.getState();
 
 const first = emptyCombatOutcome('battle-before-snapshot');
 const late = emptyCombatOutcome('battle-after-snapshot');
+const fought: ICombatOutcome = {
+  ...late,
+  unitDeltas: [battleDelta('ace-mech', GameSide.Player, 'ace')],
+};
 
 beforeAll(loadStarMap);
 
 describe('outcomes across failed campaign commits', () => {
-  let store: ReturnType<typeof createCampaignStore>;
+  let store: ReturnType<typeof useCampaignStore>;
   let remote: SerializedCampaign;
   let holdPut: boolean;
   let failPut: (error: Error) => void;
@@ -66,12 +84,16 @@ describe('outcomes across failed campaign commits', () => {
     if (saved === null) throw new Error('Missing persisted copy');
     persistence().reset();
     __resetCampaignPersistenceCoordinationForTests();
+    resetCampaignStore();
     localStorage.setItem('campaign-store', saved);
-    store = createCampaignStore();
+    store = useCampaignStore();
     bind();
   }
 
-  async function world(coop: boolean): Promise<void> {
+  async function world(
+    coop: boolean,
+    rosterOf?: (campaignId: string) => SerializedCampaignRosterState,
+  ): Promise<void> {
     const campaign = {
       ...buildPopulatedCampaign(),
       coopSession: coop
@@ -82,11 +104,17 @@ describe('outcomes across failed campaign commits', () => {
       recentlyAppliedOutcomes: [],
     };
     remote = {
-      ...buildSerializedCampaign(campaign, 'server', 3),
+      ...buildSerializedCampaign(
+        campaign,
+        'server',
+        3,
+        rosterOf?.(campaign.id),
+      ),
       instanceId: HOST,
       authority: sourceCampaignAuthority(),
     };
-    store = createCampaignStore();
+    resetCampaignStore();
+    store = useCampaignStore();
     store.getState().switchCampaign(campaign);
     store.getState().setCachedCampaignKey({ instanceId: HOST, revision: 3 });
     bind();
@@ -306,6 +334,69 @@ describe('outcomes across failed campaign commits', () => {
     await store.getState().advanceDay();
     expectAppliedOnce([first, late]);
   });
+
+  // Each is what the page itself calls: the review's Apply and Retry, and the
+  // settling that records a finished co-op mission.
+  it.each(['Apply', 'Retry', 'co-op settling'])(
+    'counts a retried day and battle once after %s during the failed save',
+    async (action) => {
+      await world(true, (campaignId) => ({
+        campaignId,
+        units: [],
+        pilots: [serializeRosterEntry(makeRosterPilot('ace'))],
+        missions: [],
+        activeMissionId: null,
+        missionCount: 0,
+      }));
+      usePilotStore.setState({ pilots: [], vaultLoaded: true });
+      getDayPipeline().register({
+        id: 'day-xp',
+        phase: DayPhase.PERSONNEL,
+        displayName: 'Day XP',
+        process(campaign) {
+          const { applyPilotPatches, pilots } =
+            useCampaignRosterStore.getState();
+          applyPilotPatches(new Map([['ace', { xp: pilots[0].xp + 10 }]]));
+          return { campaign, events: [] };
+        },
+      });
+      const ace = () => {
+        const [{ xp, campaignXpEarned, campaignMissions }] =
+          useCampaignRosterStore.getState().pilots;
+        return { dayXp: xp - campaignXpEarned, campaignMissions };
+      };
+
+      const committing = store.getState().advanceDay();
+      await putStarted;
+      expect(ace()).toEqual({ dayXp: 10, campaignMissions: 0 });
+      store.getState().enqueueOutcome(fought);
+      const wait = 'Wait for the campaign clock to finish advancing.';
+      if (action === 'Apply') {
+        expect(await applyReviewedOutcome(store, fought)).toEqual({
+          failure: wait,
+        });
+      } else if (action === 'Retry') {
+        expect(
+          await store.getState().retryOutcomeApplication(fought.matchId),
+        ).toBe(false);
+        expect(store.getState().outcomeApplyErrors[fought.matchId]).toBe(wait);
+      } else {
+        await expect(settleQueuedBattles()).rejects.toThrow(wait);
+      }
+      failPut(new Error('Forced co-op day commit failure'));
+      await expect(committing).resolves.toBeNull();
+      expect(ace()).toEqual({ dayXp: 0, campaignMissions: 0 });
+      expectPending([first, fought]);
+
+      holdPut = false;
+      await expect(store.getState().advanceDay()).resolves.not.toBeNull();
+      expectAppliedOnce([first, fought]);
+      expect(ace()).toEqual({ dayXp: 10, campaignMissions: 1 });
+      expect(remote.body.rosterProjection?.pilots).toMatchObject([
+        { campaignMissions: 1, campaignXpEarned: 1, xp: 11 },
+      ]);
+    },
+  );
 
   it.each(['day', 'travel'] as const)(
     'keeps ordinary synchronous single-player %s rollback and retry unchanged',
