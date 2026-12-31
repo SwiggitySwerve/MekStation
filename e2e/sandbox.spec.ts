@@ -287,6 +287,8 @@ test.describe('on a phone', () => {
 for (const [width, height] of [
   [1440, 900],
   [390, 844],
+  [360, 740],
+  [320, 640],
 ]) {
   test.describe(`at ${width} wide`, () => {
     test.use({ viewport: { width, height }, hasTouch: width < 500 });
@@ -324,6 +326,12 @@ for (const [width, height] of [
       }
       for (const [at, box] of boxes.slice(1).entries())
         expect(Math.round(box.x - boxes[at]!.x - boxes[at]!.width)).toBe(8);
+      // The roster button in the other corner stays whole.
+      const roster = page.getByRole('button', { name: 'Forces, team roster' });
+      if (width < 500) {
+        const { x, width: wide } = (await roster.boundingBox())!;
+        expect(x + wide).toBeLessThan(boxes[0]!.x);
+      }
       await expectTurnsClear(page);
     });
   });

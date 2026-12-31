@@ -36,7 +36,12 @@ export function SandboxFinishedActions({
             className={`inline-flex h-11 items-center gap-2 px-3 text-sm whitespace-nowrap max-md:gap-1 max-md:px-1 ${primary ? 'bg-tactical-primary! text-tactical-surface!' : 'text-tactical-text-strong'}`}
             onClick={action.run}
           >
-            <AppIcon name={action.icon} size="inline" />
+            {/* Narrower than this the three would cover the roster button. */}
+            <AppIcon
+              name={action.icon}
+              size="inline"
+              className="max-[379px]:hidden"
+            />
             {action.label}
           </button>
         );
