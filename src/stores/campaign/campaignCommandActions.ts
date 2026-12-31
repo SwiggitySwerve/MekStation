@@ -122,10 +122,10 @@ export function onceSaved(
     const reason = why ?? 'The campaign could not be saved.';
     return {
       applied: false,
-      // The server's copy is open now. It can hold this very change, from a
-      // save whose answer was lost.
+      // The server's copy can hold this very change, from a save whose answer
+      // was lost. It is open now, or waits for the player to choose a copy.
       reason: isConflict
-        ? 'The server has a newer copy of this campaign, and it is open now. Check it before you try again.'
+        ? 'The server has a newer copy of this campaign. Check the save status and the campaign before you try again.'
         : // A later edit can have kept the change, to be saved with it.
           recoverable
           ? `${reason.replace(/\.?$/, '.')} Check the save status before you try again.`

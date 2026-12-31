@@ -143,6 +143,7 @@ type SessionModule = typeof import('../coopSessionActions');
 type TradeModule = typeof import('../saveTrade');
 type CommandModule = typeof import('../campaignCommandActions');
 type CopiesModule = typeof import('../campaignWindowCopies');
+type LoanModule = typeof import('../loanActions');
 
 function campaignStores() {
   return {
@@ -165,6 +166,7 @@ export function openWindow() {
     TradeModule,
     CommandModule,
     CopiesModule,
+    LoanModule,
   ];
   jest.isolateModules(() => {
     ({ toast } = jest.requireMock('@/components/shared/Toast'));
@@ -175,10 +177,11 @@ export function openWindow() {
       jest.requireActual('../saveTrade'),
       jest.requireActual('../campaignCommandActions'),
       jest.requireActual('../campaignWindowCopies'),
+      jest.requireActual('../loanActions'),
     ];
   });
   const { store, persistence, roster, wiring } = stores;
-  const [forces, session, trade, command, copies] = modules;
+  const [forces, session, trade, command, copies, loans] = modules;
   const campaign = store.useCampaignStore();
   const save = persistence.useCampaignPersistenceStore;
   wiring.installCampaignPersistenceWiring();
@@ -191,6 +194,7 @@ export function openWindow() {
     trade,
     command,
     copies,
+    loans,
     toast,
     close: wiring.uninstallCampaignPersistenceWiring,
     async open(id: string) {

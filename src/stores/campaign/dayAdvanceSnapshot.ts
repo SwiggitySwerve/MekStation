@@ -9,6 +9,7 @@
 import type { IDayPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICampaign, IMission } from '@/types/campaign/Campaign';
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
@@ -25,6 +26,7 @@ import { toCanonicalJson } from '@/utils/events/hashUtils';
 
 import type { CampaignGet, CampaignSet } from './useCampaignStore.types';
 
+import { appendActivity, loanEntryId } from './campaignActivityEntries';
 import {
   mergeBattleOutcomeState,
   restoreBattleOutcomeState,
@@ -263,13 +265,22 @@ export function rollbackDayAdvance(
     ? ledgers.pendingBattleOutcomes.length >
       mergeBattleOutcomeState(newer).pendingBattleOutcomes.length
     : ledgers.pendingBattleOutcomes !== snapshot.pendingBattleOutcomes;
+  // The loans of a newer server record stay, and so do their lines.
+  const loanLines = get().activityLog.filter(
+    (entry) =>
+      !snapshot.activityLog.includes(entry) &&
+      newer?.loans?.some(({ id }) => entry.id === loanEntryId(id)),
+  );
   const restoredCampaign =
     live === snapshot.appliedCampaign ? snapshot.campaign : live;
   attempt(() =>
     set({
       ...ledgers,
       outcomeApplyErrors: snapshot.outcomeApplyErrors,
-      activityLog: snapshot.activityLog,
+      activityLog: loanLines.reduce(
+        (log, entry) => appendActivity(log, entry),
+        snapshot.activityLog,
+      ),
       // Still the campaign this attempt stored: the one the day started from.
       // Otherwise the persistence layer already put its own copy back after a
       // refused co-op save (switchCampaign), and in doing so merged this
@@ -299,7 +310,9 @@ export function rollbackDayAdvance(
 }
 
 /** The record the server holds now, when it moved on since the capture. */
-function newerServerRecord(snapshot: IDayAdvanceSnapshot): ICampaign | null {
+function newerServerRecord(
+  snapshot: IDayAdvanceSnapshot,
+): ICampaignWithCommand | null {
   const { baseVersion, lastPersistedCampaign } =
     useCampaignPersistenceStore.getState();
   return baseVersion > snapshot.baseVersion &&

@@ -418,7 +418,19 @@ let beforeOpening: CampaignSaveSnapshot = INITIAL_STATE;
  * compare-and-swap; queueing makes the second read the version the first
  * produced.
  */
-let saveChain: Promise<unknown> = Promise.resolve();
+interface ICampaignSaveQueue {
+  tail: Promise<unknown>;
+  /** A write can answer later requests on this queue that its copy included. */
+  storedCopy?: {
+    readonly at: number;
+    readonly takenBack: number;
+    readonly record: SerializedCampaign;
+  };
+}
+
+// A reset starts a separate queue. A late answer can still confirm work for
+// its original callers, even after the player has opened a different campaign.
+let saveQueue: ICampaignSaveQueue = { tail: Promise.resolve() };
 
 /** Editing the campaign keeps its trades. Installing another copy may discard them. */
 let installedCopy = 0;
@@ -475,7 +487,7 @@ export function __resetCampaignPersistenceCoordinationForTests(): void {
   releaseUnsavedTrades();
   noteAskedFor(null);
   inFlightLoad = null;
-  saveChain = Promise.resolve();
+  saveQueue = { tail: Promise.resolve() };
   noteClosingSave({ type: 'reset' });
   cleanSave = null;
   retryCount = 0;
@@ -1235,7 +1247,7 @@ async function putLiveCampaign(
   // The queue ends after this save, whose turn it is.
   for (const carried of carriedTrades(baseVersion))
     if (carried !== options?.confirmTrade)
-      noteTradeCarrier(carried, id, saveChain);
+      noteTradeCarrier(carried, id, saveQueue.tail);
   const envelope = { ...current, savedAt };
   // Before the request leaves: the document may close before the answer.
   if (!isCoopCampaign(campaign)) {
@@ -1853,8 +1865,11 @@ function tellCoopSaveFailure(
  * `baseVersion` a usable compare-and-swap token: concurrent callers otherwise
  * read the same token and every caller after the first is rejected as stale.
  * An autosave passes its place in `saveOrder`, and is skipped when a save before
- * it in the queue has stored a later copy. Any other save always runs. Every
- * call is a `command` of its own, except the retries of one: they name it.
+ * it in the queue has stored a later copy. So is a co-op save that has nothing
+ * to send but the campaign: it is answered with the record of that copy, which
+ * has everything it was asked for. Sent again it could fail, and the player
+ * would repeat what is stored. Any other save always runs. Every call is a
+ * `command` of its own, except the retries of one: they name it.
  */
 function performSave(
   set: PersistenceSet,
@@ -1862,21 +1877,39 @@ function performSave(
   options?: ICampaignSaveOptions,
   armedAt = Infinity,
   command: object = options?.confirmTrade ?? {},
+  // Keep the original request if it yields its queue position to a trade.
+  waiting?: { readonly at: number; readonly takenBack: number },
 ): Promise<CampaignPersistenceSaveResult> {
-  const afterTrade = (trade: Pick<ITradeConfirmation, 'settled' | 'current'>) =>
+  const queue = saveQueue;
+  const afterTrade = (
+    trade: Pick<ITradeConfirmation, 'settled' | 'current'>,
+    requested = waiting,
+  ) =>
     trade.settled.then(() =>
-      trade.current()
-        ? performSave(set, get, options, armedAt, command)
+      queue === saveQueue && trade.current()
+        ? performSave(set, get, options, armedAt, command, requested)
         : { status: 'error' as const, errorMessage: CAMPAIGN_LEFT },
     );
   const trade = tradeBeforeSave(options);
   if (trade) return afterTrade(trade);
   const asked = readLiveCampaign();
-  const isOpen = whileOpen();
-  const copyAtRequest = editsTakenBack();
+  const sameVisit = whileOpen();
+  const isOpen = () => queue === saveQueue && sameVisit();
+  const copyAtRequest = waiting?.takenBack ?? editsTakenBack();
+  const askedAt = waiting?.at ?? (saveOrder += 1);
   const tradeAtRequest = confirmingTrade();
-  const queued = saveChain.then(async () => {
+  const queued = queue.tail.then(async () => {
     if (armedAt < storedCopyAt) return { status: 'skipped' } as const;
+    const { storedCopy } = queue;
+    if (
+      !options &&
+      isCoopCampaign(asked) &&
+      storedCopy &&
+      storedCopy.record.campaignId === asked?.id &&
+      storedCopy.at > askedAt &&
+      storedCopy.takenBack === copyAtRequest
+    )
+      return { status: 'saved', record: storedCopy.record } as const;
     // A load in flight is about to replace `baseVersion`; writing before it
     // lands sends a version the server has already superseded. Another load can
     // take its place meanwhile, and a read started below would cancel that one.
@@ -1905,11 +1938,13 @@ function performSave(
   });
   // The chain must survive a rejected write, or one failure would wedge every
   // later save. `runSave` resolves its own errors, so this is belt-and-braces.
-  saveChain = queued.catch(() => undefined);
+  queue.tail = queued.catch(() => undefined);
   // Wait on the caller's promise alone. The confirming PUT and its retries
   // must be able to pass the deferred save in the queue.
   return queued.then((result) =>
-    'status' in result ? result : afterTrade(result),
+    'status' in result
+      ? result
+      : afterTrade(result, { at: askedAt, takenBack: copyAtRequest }),
   );
 }
 
@@ -2042,7 +2077,9 @@ async function runSave(
   const rosterAtSave = useCampaignRosterStore.getState();
   const sent = copyAtSave(baseVersion, savedEditSeq);
   const builtOn = heldCampaignHostFunds(campaignId);
+  const queue = saveQueue;
   const copiedAt = (saveOrder += 1);
+  const takenBack = editsTakenBack();
   // A load or reset during the request owns what happens next: no retry.
   const generation = loadGeneration;
   const isOpen = whileOpen();
@@ -2089,6 +2126,7 @@ async function runSave(
       };
     }
     if (attempt.status === 'saved') {
+      queue.storedCopy = { at: copiedAt, takenBack, record: attempt.record };
       if (!isOpen()) {
         void settleLeftSave(set, get, attempt.record, sent, attempt.superseded);
         return { status: 'saved', record: attempt.record };
@@ -3274,7 +3312,7 @@ function refreshAfterCommittedCommandAction(
     // reset has replaced the campaign this store held when it started.
     const isOpen = whileOpen();
     let current = isOpen;
-    const refresh = saveChain
+    const refresh = saveQueue.tail
       .then(() => {
         const generation = loadGeneration;
         if (context) {
@@ -3307,7 +3345,7 @@ function refreshAfterCommittedCommandAction(
         }
         return adopted;
       });
-    saveChain = refresh.catch(() => undefined);
+    saveQueue.tail = refresh.catch(() => undefined);
     return refresh;
   };
 }
@@ -3505,7 +3543,7 @@ function createPersistenceActions(
       openRequest += 1;
       noteAskedFor(null);
       inFlightLoad = null;
-      saveChain = Promise.resolve();
+      saveQueue = { tail: Promise.resolve() };
       noteClosingSave({ type: 'reset' });
       cleanSave = null;
       retryCount = 0;

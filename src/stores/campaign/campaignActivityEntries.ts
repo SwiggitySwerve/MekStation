@@ -5,6 +5,9 @@ import {
   type IActivityLogEntry,
 } from '@/types/campaign/ActivityLog';
 
+/** The entry of a loan, whichever save stored it. */
+export const loanEntryId = (loanId: string): string => `act-${loanId}`;
+
 /** A repeated entry moves to the end of its campaign's shared log. */
 export function appendActivity(
   log: readonly IActivityLogEntry[],

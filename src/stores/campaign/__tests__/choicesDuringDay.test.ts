@@ -1,13 +1,14 @@
 /**
  * What the player asks for in a co-op campaign. While a day is being saved the
  * choice has to wait, because that save can take back everything done since the
- * day began. Otherwise it is answered once its own save is.
+ * day began. Otherwise it is answered once a save that has it is.
  */
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { ISalvageAllocation } from '@/types/campaign/Salvage';
 
 import { DayPhase } from '@/lib/campaign/dayPipeline';
+import { PENDING_WRITE_CONFLICT_REASON } from '@/lib/campaign/persistence/campaignPendingWrite';
 import { prepareSalvageUnitRecovery } from '@/lib/campaign/salvage/salvageUnitRecovery';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
@@ -23,6 +24,7 @@ import {
   reorderRepairTicketPriority,
   setSalvageItemStatus,
 } from '../campaignBayActions';
+import { clearLiveCampaign } from '../coopSessionActions';
 import { takeLoan } from '../loanActions';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
@@ -308,6 +310,86 @@ const REFUSED = {
   reason: 'MekStation answered with error 500',
 };
 
+type Reply = 'ok' | 'lost' | 401 | 500;
+
+/** Answers the next saves so, and any after them with 'ok'. A 'lost' one is stored. */
+function answerSaves(...replies: Reply[]) {
+  const serve = global.fetch;
+  const sent = { saves: 0 };
+  global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
+    if (init?.method !== 'PUT') return serve(url as string, init);
+    sent.saves += 1;
+    const next = replies.shift() ?? 'ok';
+    if (next === 500) return jsonResponse(500, {});
+    if (next === 401)
+      return jsonResponse(401, {
+        error: 'refused',
+        kind: 'refused',
+        code: 'HOST_SESSION_EXPIRED',
+        reason: 'expired',
+        matchId: 'match-choices',
+      });
+    const response = await serve(url as string, init);
+    if (next === 'lost') throw new TypeError('Failed to fetch');
+    return response;
+  }) as unknown as typeof fetch;
+  return sent;
+}
+
+/** Everything happens at `moment`, until the test moves it. Timers still run. */
+function stopTheClock(moment = '2026-12-31T12:00:00.000Z') {
+  jest.useFakeTimers({
+    now: new Date(moment),
+    doNotFake: [
+      'setTimeout',
+      'clearTimeout',
+      'setInterval',
+      'clearInterval',
+      'setImmediate',
+      'clearImmediate',
+      'nextTick',
+      'queueMicrotask',
+      'performance',
+      'hrtime',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+    ],
+  });
+}
+afterEach(() => jest.useRealTimers());
+
+const NO_ANSWER = { applied: false, reason: 'MekStation did not answer' };
+const TAKEN_BACK = {
+  applied: false,
+  reason: 'An earlier co-op save failed. Try this change again.',
+};
+const SIGN_IN = {
+  applied: false,
+  reason: 'refused. Check the save status before you try again.',
+};
+/** True whether the server's copy was opened or waits for the player's choice. */
+const NEWER_COPY = {
+  applied: false,
+  reason:
+    'The server has a newer copy of this campaign. Check the save status and the campaign before you try again.',
+};
+
+/** What the server has of these choices. */
+const stored = ({ server }: Awaited<ReturnType<typeof hostWorld>>) => {
+  const body = server.record?.body as unknown as ICampaignWithCommand;
+  return {
+    loans: body.loans?.length ?? 0,
+    priorities: body.repairQueue?.map(({ priority }) => priority),
+    salvage: Object.values(body.salvageAllocations ?? {}).flatMap(
+      ({ mercenaryAward }) =>
+        mercenaryAward.candidates.map(({ status }) => status),
+    ),
+    stores: body.partsInventory?.length ?? 0,
+  };
+};
+
 /** A salvaged unit joins the roster too, so it is saved as a trade. */
 const SAVED_ALONE = CHOICES.filter(
   ({ changes }) => !('rosterUnits' in changes),
@@ -348,37 +430,184 @@ describe.each(SAVED_ALONE)(
       expect(logged()).toEqual([...entries(id), ...log]);
     });
 
-    it('happens once when the answer is lost and it is tried again', async () => {
+    it.each([
+      ['the same moment', 0],
+      ['a moment later', 1],
+    ])(
+      'happens once when the answer is lost and it is tried again at %s',
+      async (_when, later) => {
+        const world = await hostWorld();
+        world.server.holdPuts = false;
+        const { id } = live();
+        const before = state();
+        const log = logged();
+        stopTheClock();
+        answerSaves('lost');
+        expect(await choose()).toEqual(NO_ANSWER);
+        expect(state()).toEqual(before);
+        jest.setSystemTime(Date.now() + later);
+        // The server knows the same change again, but not a part stored a
+        // moment later: it opens the copy that has the first one.
+        expect(await choose()).toEqual(
+          'stores' in changes && later > 0 ? NEWER_COPY : { applied: true },
+        );
+        expect(state()).toEqual({ ...before, ...changes });
+        expect(stored(world)).toMatchObject({ loans: isLoan ? 1 : 0 });
+        expect(logged()).toEqual([...entries(id), ...log]);
+      },
+    );
+
+    describe('while other saves wait in the queue', () => {
+      const other = isLoan ? CHOICES[1] : CHOICES[0];
+      const both = { ...other.changes, ...changes };
+      const {
+        rosterUnits: _r,
+        forceUnits: _f,
+        balance: _b,
+        ...kept
+      } = {
+        rosterUnits: 0,
+        forceUnits: 0,
+        balance: 0,
+        ...both,
+      };
+      const allEntries = (campaignId: string) =>
+        'loans' in both
+          ? [{ campaignId, message: 'Loan disbursement: 100,000 C-bills' }]
+          : [];
+
+      it.each([500, 401, 'lost'] as const)(
+        'is done when an earlier save stored it, and its own would end in %s',
+        async (own) => {
+          const world = await hostWorld();
+          const { id } = live();
+          const before = state();
+          const log = logged();
+          // A slow save, and then two choices before it is answered.
+          void world.store.getState().updateCampaign({ name: 'Renamed' });
+          while (world.server.heldPuts.length === 0)
+            await new Promise((resolve) => setTimeout(resolve, 0));
+          world.server.holdPuts = false;
+          answerSaves('ok', own);
+          const answers = [other.choose(), choose()];
+          world.server.heldPuts[0]('ok');
+
+          expect(await Promise.all(answers)).toEqual([
+            { applied: true },
+            { applied: true },
+          ]);
+          expect(state()).toEqual({ ...before, ...both });
+          expect(stored(world)).toMatchObject(kept);
+          expect(logged()).toEqual([...allEntries(id), ...log]);
+          expect(useCampaignPersistenceStore.getState().dirty).toBe(false);
+        },
+      );
+
+      it('is not done when the save that had it was refused, and once when it is tried again', async () => {
+        const world = await hostWorld();
+        world.server.holdPuts = false;
+        const { id } = live();
+        const before = state();
+        const log = logged();
+        answerSaves(500);
+        expect(await Promise.all([other.choose(), choose()])).toEqual([
+          REFUSED,
+          TAKEN_BACK,
+        ]);
+        expect(state()).toEqual(before);
+        expect(logged()).toEqual(log);
+
+        expect(await choose()).toEqual({ applied: true });
+        expect(state()).toEqual({ ...before, ...changes });
+        expect(logged()).toEqual([...entries(id), ...log]);
+      });
+
+      it('is there once when that save was stored, but its answer was lost', async () => {
+        const world = await hostWorld();
+        world.server.holdPuts = false;
+        const { id } = live();
+        const before = state();
+        const log = logged();
+        stopTheClock();
+        answerSaves('lost');
+        expect(await Promise.all([other.choose(), choose()])).toEqual([
+          NO_ANSWER,
+          TAKEN_BACK,
+        ]);
+        expect(state()).toEqual(before);
+
+        expect(await choose()).toEqual(NEWER_COPY);
+        expect(state()).toEqual({ ...before, ...both });
+        expect(stored(world)).toMatchObject(kept);
+        expect(logged()).toEqual([...allEntries(id), ...log]);
+      });
+
+      it('is there once when its own save was refused and the next one has it', async () => {
+        const world = await hostWorld();
+        world.server.holdPuts = false;
+        const { id } = live();
+        const before = state();
+        const log = logged();
+        answerSaves(401);
+        expect(await Promise.all([choose(), other.choose()])).toEqual([
+          SIGN_IN,
+          { applied: true },
+        ]);
+        expect(state()).toEqual({ ...before, ...both });
+        expect(stored(world)).toMatchObject(kept);
+        expect(logged()).toEqual([...allEntries(id), ...log]);
+      });
+
+      it('is done when its campaign was left after that save had it', async () => {
+        const world = await hostWorld();
+        const { id } = live();
+        const answers = Promise.all([other.choose(), choose()]);
+        while (world.server.heldPuts.length === 0)
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        world.store.getState().switchCampaign({ ...live(), id: 'another' });
+        const open = live();
+        world.server.holdPuts = false;
+        world.server.heldPuts[0]('ok');
+        expect(await answers).toEqual([{ applied: true }, { applied: true }]);
+        expect(live()).toBe(open);
+        expect(stored(world)).toMatchObject(kept);
+        expect(logged()).toEqual(allEntries(id));
+      });
+
+      it('sends a choice made after the last stored copy', async () => {
+        const world = await hostWorld();
+        const { id } = live();
+        const before = state();
+        const log = logged();
+        const first = other.choose();
+        while (world.server.heldPuts.length === 0)
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        const second = choose();
+        world.server.holdPuts = false;
+        const sent = answerSaves(500);
+        world.server.heldPuts[0]('ok');
+        expect(await first).toEqual({ applied: true });
+        expect(await second).toEqual(REFUSED);
+        expect(sent.saves).toBe(1);
+        expect(state()).toEqual({ ...before, ...other.changes });
+        expect(logged()).toEqual([
+          ...('loans' in other.changes ? allEntries(id) : []),
+          ...log,
+        ]);
+      });
+    });
+
+    it('is taken at once in a solo campaign, and logged once', async () => {
       const world = await hostWorld();
       world.server.holdPuts = false;
+      world.store.setState({ campaign: { ...live(), coopSession: undefined } });
+      const { id } = live();
       const before = state();
-      const answer = global.fetch;
-      let lost = false;
-      global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
-        const response = await answer(url as string, init);
-        if (lost || init?.method !== 'PUT') return response;
-        lost = true;
-        throw new TypeError('Failed to fetch');
-      }) as unknown as typeof fetch;
-      expect(await choose()).toEqual({
-        applied: false,
-        reason: 'MekStation did not answer',
-      });
-      expect(state()).toEqual(before);
-      // The server knows the same change again, but not a part stored a moment
-      // later: it opens the copy that has the first one.
-      expect(await choose()).toEqual(
-        'stores' in changes
-          ? {
-              applied: false,
-              reason: expect.stringContaining('Check it before'),
-            }
-          : { applied: true },
-      );
+      const log = logged();
+      expect(choose()).toEqual({ applied: true });
       expect(state()).toEqual({ ...before, ...changes });
-      expect(world.server.record?.body.loans ?? []).toHaveLength(
-        isLoan ? 1 : 0,
-      );
+      await useCampaignPersistenceStore.getState().saveCampaign();
+      expect(logged()).toEqual([...entries(id), ...log]);
     });
 
     it.each(['ok', 'fail'] as const)(
@@ -429,31 +658,176 @@ it('has the player check a loan while the host has to sign in again', async () =
   const world = await hostWorld();
   world.server.holdPuts = false;
   const before = state();
-  const answer = global.fetch;
-  global.fetch = jest.fn(async (url: unknown, init?: RequestInit) =>
-    init?.method === 'PUT'
-      ? jsonResponse(401, {
-          error: 'refused',
-          kind: 'refused',
-          code: 'HOST_SESSION_EXPIRED',
-          reason: 'expired',
-          matchId: 'match-choices',
-        })
-      : answer(url as string, init),
-  ) as unknown as typeof fetch;
-  const no = {
-    applied: false,
-    reason: 'refused. Check the save status before you try again.',
-  };
-  expect(await CHOICES[0].choose()).toEqual(no);
+  answerSaves(401, 401, 401);
+  expect(await CHOICES[0].choose()).toEqual(SIGN_IN);
   expect(state()).toEqual(before);
   expect(logged()).toEqual([]);
 
   // A second edit meanwhile keeps the loan, unsaved. Another one would be a
   // second loan.
   const loan = CHOICES[0].choose();
-  expect(await CHOICES[1].choose()).toEqual(no);
-  expect(await loan).toEqual(no);
+  expect(await CHOICES[1].choose()).toEqual(SIGN_IN);
+  expect(await loan).toEqual(SIGN_IN);
   expect(state().loans).toBe(1);
   expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
+});
+
+it('logs a loan once that a later day stored after its own save was refused', async () => {
+  const world = await hostWorld();
+  world.server.holdPuts = false;
+  const { id } = live();
+  answerSaves(401);
+  const loan = CHOICES[0].choose();
+  const day = world.store.getState().advanceDay();
+  expect(await loan).toEqual(SIGN_IN);
+  expect(await day).not.toBeNull();
+  expect(stored(world).loans).toBe(1);
+  const entry = {
+    campaignId: id,
+    message: 'Loan disbursement: 100,000 C-bills',
+  };
+  expect(logged().filter(({ message }) => /Loan/.test(message))).toEqual([
+    entry,
+  ]);
+  expect(
+    campaignStore()
+      .getState()
+      .activityLog.find(({ message }) => message === entry.message),
+  ).toMatchObject({ campaignDate: '3025-06-10' });
+});
+
+it('logs a loan once when the day after its lost answer finds it on the server', async () => {
+  const world = await hostWorld();
+  world.server.holdPuts = false;
+  answerSaves('lost');
+  expect(await CHOICES[0].choose()).toEqual(NO_ANSWER);
+  await world.store.getState().advanceDay();
+  expect(state().loans).toBe(1);
+  expect(logged().filter(({ message }) => /Loan/.test(message))).toHaveLength(
+    1,
+  );
+});
+
+it.each(SAVED_ALONE)(
+  'does not say that a copy is open which waits for the player: $choice',
+  async ({ choose }) => {
+    const world = await hostWorld();
+    const before = state();
+    const record = world.server.record!;
+    useCampaignPersistenceStore.setState({
+      saveState: 'conflict',
+      conflictServerRecord: { ...record, version: 9 },
+      saveConflict: { reason: PENDING_WRITE_CONFLICT_REASON },
+    } as never);
+    expect(await choose()).toEqual(NEWER_COPY);
+    expect(state()).toEqual(before);
+    expect(world.server.heldPuts).toEqual([]);
+    expect(logged()).toEqual([]);
+  },
+);
+
+it.each([false, true])(
+  "does not give a waiting save the next visit's receipt after a reset (reopen %s)",
+  async (reopen) => {
+    const world = await hostWorld();
+    const original = live();
+    const persistence = useCampaignPersistenceStore;
+    const sending = persistence.getState().saveCampaign();
+    while (world.server.heldPuts.length === 0)
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+    world.store.setState({ campaign: { ...original, name: 'First visit' } });
+    persistence.getState().markDirty();
+    const waiting = persistence.getState().saveCampaign();
+
+    // A reset starts a new queue while the first request is still in flight.
+    clearLiveCampaign();
+    world.store
+      .getState()
+      .switchCampaign(reopen ? original : { ...original, id: 'another' });
+    world.store.setState({ campaign: { ...live(), name: 'Second visit' } });
+    world.server.holdPuts = false;
+    world.server.record = null;
+    persistence.getState().markDirty();
+    const next = await persistence.getState().saveCampaign();
+    expect(next).toMatchObject({
+      status: 'saved',
+      record: { body: { name: 'Second visit' } },
+    });
+    world.server.heldPuts[0]('fail');
+    await sending;
+    expect(await waiting).toMatchObject({ status: 'error' });
+    expect(live().name).toBe('Second visit');
+    expect(world.server.record).toMatchObject({
+      body: { name: 'Second visit' },
+    });
+  },
+);
+
+describe('a loan queued before the trade that saves it', () => {
+  async function storedByTrade(next: Reply) {
+    const world = await hostWorld();
+    const rename = world.store.getState().updateCampaign({ name: 'Renamed' });
+    while (!world.server.heldPuts.length)
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    world.server.holdPuts = false;
+    const sent = answerSaves('ok', next);
+    const loan = Promise.resolve(CHOICES[0].choose());
+    const unit = Promise.resolve(CHOICES[4].choose());
+    // The salvaged unit reaches the roster after its design has loaded.
+    for (let i = 0; i < 200 && state().rosterUnits === 0; i += 1)
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(state().rosterUnits).toBe(1);
+    world.server.heldPuts[0]('ok');
+    const [borrowed, salvaged] = await Promise.all([loan, unit]);
+    await rename;
+    return { world, borrowed, salvaged, sent };
+  }
+
+  it.each(['ok', 500, 401] as const)(
+    'answers from the trade without resending the loan (next reply %s)',
+    async (next) => {
+      const { world, borrowed, salvaged, sent } = await storedByTrade(next);
+      expect([borrowed, salvaged]).toEqual([
+        { applied: true },
+        { applied: true },
+      ]);
+      expect(stored(world).loans).toBe(1);
+      expect(state().loans).toBe(1);
+      expect(
+        logged().filter(({ message }) => /Loan/.test(message)),
+      ).toHaveLength(1);
+      expect(sent.saves).toBe(1);
+    },
+  );
+
+  it('never invites a retry that would borrow twice', async () => {
+    const { world, borrowed } = await storedByTrade(500);
+    if (!borrowed.applied) await CHOICES[0].choose();
+    expect(stored(world).loans).toBe(1);
+    expect(borrowed).toEqual({ applied: true });
+  });
+
+  it('leaves an edit made after the copy pending until the next save', async () => {
+    const world = await hostWorld();
+    const repair = Promise.resolve(CHOICES[1].choose());
+    const loan = Promise.resolve(CHOICES[0].choose());
+    while (!world.server.heldPuts.length)
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    world.store.setState({ campaign: { ...live(), name: 'Later' } });
+    const persistence = useCampaignPersistenceStore;
+    persistence.getState().markDirty();
+    world.server.holdPuts = false;
+    world.server.heldPuts[0]('ok');
+    expect(await Promise.all([repair, loan])).toEqual([
+      { applied: true },
+      { applied: true },
+    ]);
+    expect(persistence.getState().dirty).toBe(true);
+    expect(live().name).toBe('Later');
+    expect(world.server.record?.body.name).not.toBe('Later');
+    expect((await persistence.getState().saveCampaign()).status).toBe('saved');
+    expect(world.server.record?.body.name).toBe('Later');
+    expect(stored(world).loans).toBe(1);
+  });
 });

@@ -656,6 +656,17 @@ co-op conflict installed the server record. A host save queued before a
 rollback must report that its edit was lost. It cannot save the replacement
 and claim success for the edit.
 
+A co-op choice can be included in another save before its turn. Answer
+from that saved copy only on the same queue, for the same campaign, when
+the copy was made after the request and no replacement or rollback came
+between them. Keep the request's place when a trade goes first. A new
+visit cannot supply the receipt, even if it opens the same campaign.
+A later edit still needs saving. A trade requires its own confirmation.
+
+Log a host loan once, by loan ID, on the day the loan was taken. A later
+server copy can confirm a loan whose reply was lost. Opening an existing
+campaign establishes the starting list of loans without logging them again.
+
 When browser storage is full, restore the roster first. Only a previously
 saved campaign can fall back to the server for a copy that no longer fits.
 Invalidate only this writer's stale claim and cache key. Keep any earlier

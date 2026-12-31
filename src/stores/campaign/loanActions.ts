@@ -16,7 +16,7 @@ import { Money } from '@/types/campaign/Money';
 import type { ICommandActionResult } from './campaignCommandActions';
 import type { MaybePromise } from './useCampaignStore.types';
 
-import { logAction } from './campaignActionLog';
+import { logLoan } from './campaignLoanLog';
 import { saveHostChoice } from './contractBattleActions';
 import { isPromiseLike } from './maybePromise';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
@@ -52,7 +52,7 @@ export function takeLoan(
     return { applied: false, reason: 'Term must be at least one day' };
   }
 
-  let entry: Parameters<typeof logAction>[0] | undefined;
+  let taken: { campaign: ICampaign; loan: ICampaignLoan } | undefined;
   const answer = saveHostChoice((campaign) => {
     if (!campaign.options.useLoanSystem)
       return 'Loans are off in this campaign.';
@@ -96,24 +96,14 @@ export function takeLoan(
       loan,
     ];
 
-    entry = {
-      campaign,
-      id: `act-${loan.id}`,
-      category: 'finances',
-      message: transaction.description,
-      payload: {
-        event: 'income',
-        amount: principal.amount,
-        currency: 'C-bills',
-      },
-    };
+    taken = { campaign, loan };
     return {
       finances,
       loans: nextLoans,
     } as Partial<ICampaign>;
   });
   const logged = (result: ICommandActionResult): ICommandActionResult => {
-    if (result.applied && entry) logAction(entry);
+    if (result.applied && taken) logLoan(taken.campaign, taken.loan);
     return result;
   };
   return isPromiseLike(answer) ? answer.then(logged) : logged(answer);
