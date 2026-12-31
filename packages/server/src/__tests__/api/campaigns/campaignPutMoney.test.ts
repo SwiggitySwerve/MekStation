@@ -16,6 +16,7 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { batchId } from '@/lib/campaign/acquisition/shoppingList';
 import { companyPartPrice } from '@/lib/campaign/contracts/employerSupport';
+import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
 import {
   partSalePrice,
   sellPartsFromCampaign,
@@ -283,6 +284,139 @@ it('takes honest money changes and refuses altered ones, saving nothing', async 
   }
 });
 
+it('counts a sale once and two equally priced sales twice', async () => {
+  const campaign = base();
+  const root = campaign.forces.get(campaign.rootForceId)!;
+  const twin = { ...LOCUST, unitId: 'unit-b' };
+  const start = {
+    ...campaign,
+    forces: new Map([
+      [root.id, { ...root, unitIds: [LOCUST.unitId, twin.unitId] }],
+    ]),
+  };
+  expect((await put(envelope(start, [LOCUST, twin]), 0)).status).toBe(200);
+  const price = storedSalePrice(start, LOCUST)!;
+  expect(price).toBeGreaterThan(0);
+  expect(storedSalePrice(start, twin)).toBe(price);
+  const once = sold(price)(start);
+  const twice = sold(price)(once);
+  const answer = await put(envelope(twice, [twin]), 1);
+  expect([answer.status, answer.body.code]).toEqual([403, 'MONEY_MISMATCH']);
+  expect(answer.body.error).toMatch(/payment.*more than once/i);
+
+  // The refusal kept the original version, both units and their balance.
+  const both = { ...once, ...sellUnitFromCampaign(once, twin, price) };
+  expect((await put(envelope(both, []), 1)).status).toBe(200);
+});
+
+it('cannot pay an earlier entry again in a different save', async () => {
+  const start = base();
+  expect((await put(envelope(start), 0)).status).toBe(200);
+  const paid = income(start);
+  expect((await put(envelope(paid), 1)).status).toBe(200);
+  const again = { ...income(paid), name: 'An unrelated edit' };
+  expect((await put(envelope(again), 2)).status).toBe(403);
+  expect((await put(envelope({ ...paid, name: again.name }), 2)).status).toBe(
+    200,
+  );
+});
+
+describe('one payment per obligation on a shared campaign', () => {
+  const saved = envelope(income(base())).body;
+  const again = envelope(income(income(base()))).body;
+  const refuse = (before: typeof saved, next: typeof saved) =>
+    savedMoneyRefusal(before, next, storedSalePrice, true);
+
+  it('checks an earlier payment before filtering out the known IDs', () => {
+    expect(refuse(saved, again)).toMatch(/payment.*more than once/i);
+  });
+
+  it('checks a duplicate even if the first copy is new', () => {
+    expect(refuse(envelope(base()).body, again)).toMatch(
+      /payment.*more than once/i,
+    );
+  });
+
+  it('accepts old duplicates without allowing another copy', () => {
+    expect(refuse(again, { ...again, name: 'Renamed' })).toBeUndefined();
+    const third = envelope(income(income(income(base())))).body;
+    expect(refuse(again, third)).toMatch(/payment.*more than once/i);
+  });
+
+  it.each([
+    ['amount', { amount: 1017 }],
+    ['type', { type: TransactionType.Expense }],
+  ] as const)('does not let a known ID hide a changed %s', (_, changes) => {
+    const earlier = saved.finances.transactions;
+    const changed = { ...earlier.at(-1)!, ...changes };
+    expect(
+      refuse(saved, {
+        ...saved,
+        finances: {
+          ...saved.finances,
+          transactions: [...earlier.slice(0, -1), changed],
+        },
+      }),
+    ).toMatch(/earlier.*payment|payment.*changed/i);
+  });
+
+  it('does not let a shared save forget a payment and then add it again', () => {
+    expect(refuse(saved, envelope(base()).body)).toMatch(/earlier.*payment/i);
+  });
+
+  it('matches every stored copy even if old payments with one ID differ', () => {
+    const entries = saved.finances.transactions;
+    const second = { ...entries.at(-1)!, amount: 18 };
+    const legacy = {
+      ...saved,
+      finances: { ...saved.finances, transactions: [...entries, second] },
+    };
+    expect(
+      refuse(legacy, {
+        ...legacy,
+        finances: {
+          ...legacy.finances,
+          transactions: [{ ...second, description: 'Renamed' }, ...entries],
+        },
+      }),
+    ).toBeUndefined();
+    expect(refuse(legacy, again)).toMatch(/earlier.*payment/i);
+  });
+
+  it('permits only one new payment after a room reorders the old ones', () => {
+    const prior = [...saved.finances.transactions].reverse();
+    const fresh = { ...prior[0], id: 'new-sale' };
+    const withCopies = (count: number) => ({
+      ...saved,
+      finances: {
+        ...saved.finances,
+        transactions: [...prior, ...Array.from({ length: count }, () => fresh)],
+      },
+    });
+    expect(refuse(saved, withCopies(1))).toBeUndefined();
+    expect(refuse(saved, withCopies(2))).toMatch(/payment.*more than once/i);
+    const repeated = [...prior, prior[0]];
+    expect(
+      refuse(saved, {
+        ...saved,
+        finances: { ...saved.finances, transactions: repeated },
+      }),
+    ).toMatch(/payment.*more than once/i);
+  });
+
+  it('allows a room to report its ledger in a different order', () => {
+    expect(
+      refuse(saved, {
+        ...saved,
+        finances: {
+          ...saved.finances,
+          transactions: [...saved.finances.transactions].reverse(),
+        },
+      }),
+    ).toBeUndefined();
+  });
+});
+
 it('answers a stale save with the stored record, not with a money refusal', async () => {
   const start = base();
   await put(envelope(start), 0);
@@ -515,7 +649,7 @@ it('refunds two shares a refit gave back on one day, each id once', async () => 
     },
   };
   expect((await put(envelope(sameId), 3)).body.error).toMatch(
-    /refunded and kept/,
+    /payment.*more than once/i,
   );
   expect((await put(envelope(second), 3)).status).toBe(200);
 });
