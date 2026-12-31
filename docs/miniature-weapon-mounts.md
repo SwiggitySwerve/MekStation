@@ -16,6 +16,12 @@ These rules come from the owner's words, recorded with dates in the rollout reco
 
 An explicit `bottom` seat can reuse a weapon's flat bottom pad below the arm. The housing turns 180 degrees around its firing axis. The scale and pivot stay fixed. A flat support keeps the original aim. On a slope the barrel follows the projection of its aim onto the support plane. Choose a housing that works in this orientation and verify the fit on the individual body. For rear-facing side seats, left and right name the body sides. The weapon turns to face backward, exchanging its local left and right.
 
+## Reserve points and mortar pitch
+
+The fitter first tries the usual points. A complete fit keeps its positions, housings and choices. If a weapon is missing, the fitter tries free points marked `reserve: true` before refitting guns in the same location and facing. A retry must show more weapons and keep every weapon already visible. On the Bounty Hunter’s 3044 Marauder, the stock head laser stays on `head-x1`. An SRM 4 replacement can use only the Shearwing housing on `head-x2`.
+
+Mortars need a front or top point. The point generator checks the tube’s pitch after fitting the housing to the armor. The muzzle must aim level or upward. Both Whitworth arm points tip the mortar tubes downward, so neither accepts the box or plate housing. The right torso accepts both.
+
 ## What to reuse
 
 **Standardize the joint. Measure each body.** A stock location such as “Right Arm” says which weapons belong there. Only the sculpt tells us where an assembly can connect, which parts move together and whether a hand remains. Reuse a compatible gallery model first. When a change is worthwhile, replace the smallest separable piece on a copy.
