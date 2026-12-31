@@ -119,7 +119,7 @@ export class EncounterService {
       (board ? importedBoardError(board) : undefined);
     if (error) return { success: false, error };
     for (const forceId of [input.playerForceId, input.opponentForceId])
-      if (forceId != null && !getForceRepository().getForceById(forceId))
+      if (forceId != null && !getForceRepository().exists(forceId))
         return { success: false, error: 'Force not found' };
     return this.repository.updateEncounter(id, input);
   };
