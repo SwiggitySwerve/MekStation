@@ -4,6 +4,15 @@ import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 
 import type { CampaignRosterState } from './campaignRosterStore.types';
 
+/** The roster's fields with nothing in them, in fresh arrays. */
+export const emptyRoster = () => ({
+  units: [],
+  pilots: [],
+  missions: [],
+  activeMissionId: null,
+  missionCount: 0,
+});
+
 /** A save and a fast-forward pack must carry the same campaign's roster.
  */
 export function snapshotCampaignRoster(
