@@ -10,6 +10,7 @@ import { ArrivalPickPrompt } from '../ArrivalOrders';
 import { isComputerBattle, viewerSideOf } from '../GameplayLayout.types';
 import { boardResult } from '../post-battle/battleResultBanner';
 import { SandboxResetsSign } from '../sandbox/SandboxResetsSign';
+import { SandboxStart } from '../sandbox/SandboxStart';
 import { PhaseAdvanceControl } from '../TacticalTurnRail/TacticalTurnRail.advance';
 import { pendingUnitIds } from '../TacticalTurnRail/TacticalTurnRail.status';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
@@ -80,6 +81,7 @@ function BattleMenuTrigger({ view, panel, show }: IBattlePanelControls) {
       >
         <AppIcon name="menu" className="size-5" />
       </button>
+      <SandboxStart sessionId={view.session.id} menu={menu} />
     </div>
   );
 }

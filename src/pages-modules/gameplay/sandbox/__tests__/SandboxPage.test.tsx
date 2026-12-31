@@ -44,6 +44,7 @@ jest.mock('@/components/gameplay/UnitPicker', () => ({
     selectedUnits,
     onAdd,
     onRemove,
+    onReplace,
     battleValues,
   }: {
     side: string;
@@ -53,6 +54,7 @@ jest.mock('@/components/gameplay/UnitPicker', () => ({
     selectedUnits: readonly { designation: string }[];
     onAdd: (unit: unknown) => void;
     onRemove: (unitId: string) => void;
+    onReplace: (unitId: string, unit: unknown) => void;
     battleValues?: Record<string, number>;
   }) => (
     <section
@@ -62,6 +64,20 @@ jest.mock('@/components/gameplay/UnitPicker', () => ({
     >
       {selectedUnits.map((unit) => unit.designation).join(', ')}
       <output>{JSON.stringify(battleValues)}</output>
+      <button
+        type="button"
+        onClick={() =>
+          onReplace('a', {
+            unitId: 'new',
+            designation: 'Newcomer',
+            tonnage: 35,
+            bv: 0,
+            pilot: null,
+          })
+        }
+      >
+        Replace first of {title}
+      </button>
       <button type="button" onClick={() => onRemove(`${side}-unit`)}>
         Remove from {title}
       </button>
@@ -408,4 +424,110 @@ it('keeps the automatic resets of the last setup, on a change and on Fight', () 
   expect(readSandboxSetup()?.resets).toEqual(resets);
   fireEvent.click(fight());
   expect(readSandboxSetup()?.resets).toEqual(resets);
+});
+
+const stored = (bv: number) =>
+  saveSandboxSetup({
+    version: 1,
+    player: [
+      { unitId: 'a', designation: 'Atlas', tonnage: 100, bv, pilot: null },
+      { unitId: 'c', designation: 'Cicada', tonnage: 40, bv: 41, pilot: null },
+    ],
+    opponent: [
+      { unitId: 'b', designation: 'Locust', tonnage: 20, bv: 945, pilot: null },
+    ],
+    map: { kind: 'preset', terrain: TerrainPreset.Clear, radius: 5 },
+    seed: 3,
+  });
+
+it('puts the replacement where the replaced unit stood', () => {
+  stored(1000);
+  render(<SandboxPage />);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Replace first of Your Units' }),
+  );
+  expect(sideOf('Your Units')).toHaveTextContent('Newcomer, Cicada');
+  fireEvent.click(fight());
+  expect(readSandboxSetup()?.player.map((unit) => unit.unitId)).toEqual([
+    'new',
+    'c',
+  ]);
+});
+
+const values = () => screen.queryByTestId('sandbox-battle-values');
+
+it('sets the two Battle Values against each other beside Fight', () => {
+  stored(1000);
+  render(<SandboxPage />);
+  expect(values()).toHaveTextContent('Battle Value 1,041 against 945');
+});
+
+it('says nothing there while a value is missing', () => {
+  stored(0);
+  render(<SandboxPage />);
+  expect(values()).toBeNull();
+  expect(screen.queryByText(REASON)).toBeNull();
+});
+
+it('says the reason there instead while a side is empty', () => {
+  render(<SandboxPage />);
+  add('Your Units');
+  expect(values()).toBeNull();
+  expect(screen.getByText(REASON)).toBeInTheDocument();
+});
+
+it('keeps a unit chosen while the unit index was loading', async () => {
+  mockIndex = PAIR;
+  render(<SandboxPage />);
+  add('Your Units');
+  await act(async () => {});
+  expect(sideOf('Your Units')).toHaveTextContent('player unit');
+  expect(sideOf('Your Units')).not.toHaveTextContent('Hunchback');
+});
+
+/** Opens a stored setup, changes it once and opens the page again. */
+const revisit = (change: () => void) => {
+  stored(1000);
+  const first = render(<SandboxPage />);
+  change();
+  first.unmount();
+  forgetHeldSandboxSetup();
+  render(<SandboxPage />);
+};
+
+it('keeps a map change made alone on a later visit', () => {
+  revisit(() =>
+    fireEvent.change(screen.getByLabelText('Size'), {
+      target: { value: '12' },
+    }),
+  );
+  expect(screen.getByLabelText('Size')).toHaveValue('12');
+});
+
+it('keeps a removal made alone on a later visit', () => {
+  stored(1000);
+  const first = render(<SandboxPage />);
+  // The mock removes the unit of this id.
+  saveSandboxSetup({
+    ...readSandboxSetup()!,
+    opponent: [
+      { ...readSandboxSetup()!.opponent[0]!, unitId: 'opponent-unit' },
+    ],
+  });
+  first.unmount();
+  const second = render(<SandboxPage />);
+  remove('Enemy Units');
+  second.unmount();
+  forgetHeldSandboxSetup();
+  render(<SandboxPage />);
+  expect(sideOf('Enemy Units')).not.toHaveTextContent('Locust');
+});
+
+it('keeps a replacement made alone on a later visit', () => {
+  revisit(() =>
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Replace first of Your Units' }),
+    ),
+  );
+  expect(sideOf('Your Units')).toHaveTextContent('Newcomer');
 });

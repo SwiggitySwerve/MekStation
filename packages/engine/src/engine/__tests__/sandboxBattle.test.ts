@@ -16,7 +16,10 @@ import {
   generateBattlefield,
 } from '@/utils/gameplay/battlefield/generate';
 import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
-import { sandboxSetupSchema } from '@/utils/gameplay/sandboxSetup';
+import {
+  hasBothSides,
+  sandboxSetupSchema,
+} from '@/utils/gameplay/sandboxSetup';
 import {
   createEncounterGrid,
   createGridFromHexTerrain,
@@ -333,4 +336,19 @@ it('accepts only a whole, known setup', () => {
   expect(parses({ ...setup, player: [{ ...atlas, extra: 1 }] })).toBe(false);
   expect(parses({ ...setup, extra: 1 })).toBe(false);
   expect(parses({ ...setup, map: { ...preset, extra: 1 } })).toBe(false);
+});
+
+it('says whether both sides of a setup have a unit', () => {
+  expect(hasBothSides(setup)).toBe(true);
+  expect(hasBothSides({ ...setup, player: [] })).toBe(false);
+  expect(hasBothSides({ ...setup, opponent: [] })).toBe(false);
+  expect(sandboxSetupSchema.safeParse({ ...setup, player: [] }).success).toBe(
+    false,
+  );
+});
+
+it('makes no battle of a setup with an empty side', async () => {
+  await expect(createSandboxBattle({ ...setup, opponent: [] })).rejects.toThrow(
+    'Choose at least one unit for each side.',
+  );
 });

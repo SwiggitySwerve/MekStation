@@ -13,6 +13,7 @@ import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
 import { generateBattlefield } from '@/utils/gameplay/battlefield/generate';
 import { withForceLeaders } from '@/utils/gameplay/pilotAbilityProjection';
 import { skirmishGameUnit } from '@/utils/gameplay/preBattleSessionBuilder';
+import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
 import {
   createEncounterGrid,
   createGridFromHexTerrain,
@@ -85,6 +86,8 @@ function sandboxGround(map: SandboxMap): { radius: number; grid: IHexGrid } {
 export async function createSandboxBattle(
   setup: ISandboxSetup,
 ): Promise<InteractiveSession> {
+  if (!hasBothSides(setup))
+    throw new Error('Choose at least one unit for each side.');
   const gameUnits = withForceLeaders([
     ...setup.player.map((selection, index) =>
       skirmishGameUnit(selection, GameSide.Player, index),

@@ -54,3 +54,12 @@ it.each([
   await close(id, path);
   expect(exit).toHaveBeenCalledTimes(1);
 });
+
+it('takes over no full screen that another battle did not start', () => {
+  element = document.documentElement;
+  window.history.pushState({}, '', '/gameplay/games/other');
+  const battle = renderHook(() => useBattleFullscreen('other'));
+  window.history.pushState({}, '', '/gameplay');
+  battle.unmount();
+  expect(exit).not.toHaveBeenCalled();
+});

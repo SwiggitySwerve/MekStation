@@ -319,9 +319,9 @@ export const generalGlyphs = {
       <circle cx="12" cy="16" r="1" fill="currentColor" stroke="none" />
     </>
   ),
-  /** Two paths that cross: another one of the same, chosen by chance. */
-  shuffle: (
-    <path d="M2 6h4l10 12h5M2 18h4l10-12h5M18 3l3 3-3 3M18 15l3 3-3 3" />
+  /** A folded map and a turning arrow: another map of the same kind. */
+  'map-renew': (
+    <path d="M9 18l-1-.5L2 20V5l6-2.5 7 3 6-2.5v6M8 2.5v15M15 5.5v4M21 15a4 4 0 1 0 .2 3.500M21.500 12.500v3h-3" />
   ),
   speed: <path d="M4 19a10 10 0 1 1 16 0M12 14l4-5M12 14h.01" />,
   'step-back': <path d="M10 5 3 12l7 7V5ZM10 12h11" />,

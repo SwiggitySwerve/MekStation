@@ -113,10 +113,17 @@ export function ConcedeButton({
     setIsConfirmOpen((open) => !open);
   }, [isGameOver]);
 
+  // The question hides the trigger: it takes focus back once it shows again.
+  const cancelled = useRef(false);
   const handleCancel = useCallback(() => {
+    cancelled.current = true;
     setIsConfirmOpen(false);
-    trigger.current?.focus();
   }, []);
+  useEffect(() => {
+    if (isConfirmOpen || !cancelled.current) return;
+    cancelled.current = false;
+    trigger.current?.focus();
+  }, [isConfirmOpen]);
 
   const handleConfirm = useCallback(() => {
     // Defensive: re-check before mutating in case the game ended
@@ -175,7 +182,8 @@ export function ConcedeButton({
       {isConfirmOpen && menuVisible && (
         <InlineOrderConfirmation
           id={confirmId}
-          title="Concede Match?"
+          takesOver
+          title="Concede match?"
           testId="concede"
           confirmLabel="Concede Match"
           dangerConfirm

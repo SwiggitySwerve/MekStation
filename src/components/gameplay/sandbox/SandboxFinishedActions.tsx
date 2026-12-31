@@ -1,5 +1,6 @@
 /**
- * The next steps of a finished sandbox battle, where the order button stood.
+ * The next steps of a finished sandbox battle. Reset Battle is last and
+ * yellow, on the edges where the yellow order button of the running battle is.
  */
 import React from 'react';
 
@@ -18,24 +19,33 @@ export function SandboxFinishedActions({
   if (!actions) return null;
   return (
     <div
-      className={`${glass.buttons} col-span-full row-start-2 flex flex-wrap justify-end gap-2 p-2 max-md:mb-8 max-md:gap-1 max-md:pb-6`}
+      // The grid's last row, on its side and upright.
+      className={`${glass.buttons} col-span-full row-start-[-2] flex justify-end gap-2 pl-2`}
       data-testid="sandbox-finished-actions"
       data-map-fit-inset
     >
-      {actions.map((action, index) => (
-        <button
-          key={action.testId}
-          type="button"
-          data-battle-action={index === 0 ? 'primary' : 'quiet'}
-          // All three stand in one line on a phone. The glass of `buttons`
-          // outweighs the yellow without `!`.
-          className={`inline-flex min-h-11 items-center gap-2 px-3 text-sm max-md:px-2 ${index === 0 ? 'bg-tactical-primary! text-tactical-surface!' : 'text-tactical-text-strong'}`}
-          onClick={action.run}
-        >
-          <AppIcon name={action.icon} size="inline" />
-          {action.label}
-        </button>
-      ))}
+      {[...actions].reverse().map((action) => {
+        const primary = action.testId === 'sandbox-reset';
+        return (
+          <button
+            key={action.testId}
+            type="button"
+            data-battle-action={primary ? 'primary' : 'quiet'}
+            // All three stand in one line on a phone. The glass of `buttons`
+            // outweighs the yellow without `!`.
+            className={`inline-flex h-11 items-center gap-2 px-3 text-sm whitespace-nowrap max-md:gap-1 max-md:px-1 ${primary ? 'bg-tactical-primary! text-tactical-surface!' : 'text-tactical-text-strong'}`}
+            onClick={action.run}
+          >
+            {/* Narrower than this the three would cover the roster button. */}
+            <AppIcon
+              name={action.icon}
+              size="inline"
+              className="max-[379px]:hidden"
+            />
+            {action.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

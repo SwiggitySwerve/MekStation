@@ -218,12 +218,12 @@ describe('add-victory-flow-ui — smoke test', () => {
       );
 
       fireEvent.click(screen.getByTestId('concede-button'));
-      const review = screen.getByRole('group', { name: 'Concede Match?' });
+      const review = screen.getByRole('group', { name: 'Concede match?' });
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(
         within(review).getByTestId('concede-confirm-text'),
       ).toHaveTextContent(
-        /Concede Match\? Your side loses and all its units withdraw\. This cannot be undone\./,
+        /Concede match\? Your side loses and all its units withdraw\. This cannot be undone\./,
       );
     });
 
