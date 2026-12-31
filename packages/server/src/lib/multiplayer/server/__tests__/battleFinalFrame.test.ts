@@ -543,14 +543,16 @@ describe.each([
 });
 
 // Only a match with a journal can go back.
-it.each([
-  ['all of it', ['ReplayStart', 'ReplayChunk', 'ReplayEnd']],
-  ['its start', ['ReplayStart']],
-  ['its events', ['ReplayChunk']],
-  ['its end', ['ReplayEnd']],
-])(
-  'goes back with a rewound battle although the replay lost %s',
-  async (_part, lost) => {
+describe.each([
+  ['some heartbeats', false],
+  ['the next order', true],
+])('a rewound battle whose replay was lost, before %s', (_, orderFirst) => {
+  it.each([
+    ['all of it', ['ReplayStart', 'ReplayChunk', 'ReplayEnd']],
+    ['its start', ['ReplayStart']],
+    ['its events', ['ReplayChunk']],
+    ['its end', ['ReplayEnd']],
+  ])('goes back without %s', async (_part, lost) => {
     await openBattle(true);
     await battle.untilPhase(GamePhase.Movement);
     const { length } = await battle.store.getEvents(CREW_MATCH);
@@ -562,19 +564,21 @@ it.each([
     await settle();
     only.lost = [];
     const ally = tabOf('rival');
-    // The numbers of the player's new stream end below those of the old one.
+    // The next order takes a number that the page holds from the old stream.
     expect(
       Math.max(...ally.shown.map(({ sequence }) => sequence)),
     ).toBeLessThan(number);
+    if (orderFirst) await order();
     await heartbeats();
     expect(only.connections).toBe(1);
     expect(only.client.isReady()).toBe(true);
-    expect(only.ids).toEqual(ally.ids);
+    // An order that overtook lost events is shown before them.
+    expect([...only.ids].sort()).toEqual([...ally.ids].sort());
     await order();
-    expect(only.ids).toEqual(ally.ids);
+    expect([...only.ids].sort()).toEqual([...ally.ids].sort());
     expect(unconfirmed()).toBe(0);
-  },
-);
+  });
+});
 
 it('goes back although the new stream has reached the number it held', async () => {
   await openBattle(true);

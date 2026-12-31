@@ -771,7 +771,7 @@ function applyQueuedEvents({
  * generation, and otherwise sends only what is missing.
  *
  * If nothing is missing the receipt goes out again, since the last one may be
- * what was lost. The server ignores one it already has.
+ * what was lost. The server also catches up a connection it holds back then.
  */
 function checkHeldStream({
   message,
@@ -779,16 +779,16 @@ function checkHeldStream({
   requestResync,
   acknowledgeDelivery,
 }: ServerMessageHandlerContext): void {
-  if (message.kind !== 'Heartbeat' || state.blockedBySequenceCollision) return;
+  if (message.kind !== 'Heartbeat') return;
   const { deliverySequence: handed, streamGeneration } = message;
   // A server from before heartbeats said this.
   if (handed === undefined && streamGeneration === undefined) return;
+  const sameStream = streamGeneration === state.streamGeneration;
+  // Two events under one number: within one stream asking cannot settle that.
+  // Of another stream, the second one is what follows the lost replay.
+  if (state.blockedBySequenceCollision && sameStream) return;
   const held = state.deliveryResumeCursor ?? -1;
-  if (
-    state.ready &&
-    streamGeneration === state.streamGeneration &&
-    (handed ?? held) === held
-  ) {
+  if (state.ready && sameStream && (handed ?? held) === held) {
     state.beatsLacking = 0;
     if (held >= 0) acknowledgeDelivery();
     return;
