@@ -301,6 +301,25 @@ export function worldsChanged(
   };
 }
 
+/** The line for a world of the company's, `whose` saying which. */
+const ownLine = (change: IOwnerChange, whose: string): string =>
+  `Your ${whose}, ${change.after.name}, ${predicate(changeOf(change), 1)}.`;
+
+/**
+ * What the company that left on `departed` and reached `systemId` on `arrived`
+ * is told of its owner, in the words of its own line of war news; nothing
+ * where the owner is the same on both days.
+ */
+export function arrivalWarNews(
+  map: IStarMap,
+  systemId: string,
+  departed: Date,
+  arrived: Date,
+): string | undefined {
+  const change = map.ownerChangeBetween(systemId, departed, arrived);
+  return change && ownLine(change, 'location');
+}
+
 /**
  * Which worlds changed hands on `date`, as the company hears of it. This news
  * is MekStation's own: MekHQ e7adc2c6f reports only events with a written
@@ -347,12 +366,14 @@ export function warNews(
     (text: string): IWarNewsLine => ({ text, concerns });
   return [
     ...own
-      .map((change) => {
-        const { id, name } = change.after;
-        const whose =
-          id === homeId ? ownWord(campaign, date) : 'contract world';
-        return `Your ${whose}, ${name}, ${predicate(changeOf(change), 1)}.`;
-      })
+      .map((change) =>
+        ownLine(
+          change,
+          change.after.id === homeId
+            ? ownWord(campaign, date)
+            : 'contract world',
+        ),
+      )
       .map(said('you')),
     ...[...nearLines(near.slice(0, NEAR_WORLDS)), ...moreNear].map(
       said('near'),

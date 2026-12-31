@@ -5,7 +5,12 @@ import { loadStarMap, starMap, type IStarMap } from '@/lib/starmap/starMap';
 import { MissionStatus } from '@/types/campaign/enums';
 import { createContract } from '@/types/campaign/Mission';
 
-import { type IWarNewsLine, warNews, worldsChanged } from '../warNews';
+import {
+  arrivalWarNews,
+  type IWarNewsLine,
+  warNews,
+  worldsChanged,
+} from '../warNews';
 
 const on = (date: string): Date => new Date(`${date}T00:00:00.000Z`);
 
@@ -503,4 +508,39 @@ it('counts the near worlds beyond the five named', () => {
   expect(near(5)).toEqual([]);
   expect(near(6)).toEqual(['1 more nearby world changes hands.']);
   expect(near(7)).toEqual(['2 more nearby worlds change hands.']);
+});
+
+const arrival = (system: string, departed: string, arrived: string) =>
+  arrivalWarNews(starMap(), system, on(departed), on(arrived));
+
+it.each([
+  [
+    'galatea',
+    '3040-01-18',
+    '3040-02-23',
+    `Your location, Galatea, passes ${LYRAN_TO_FC}.`,
+  ],
+  // Capellan at departure, Federated Suns on the way, Lyran on arrival.
+  [
+    'achernar',
+    '3030-11-01',
+    '3031-01-15',
+    'Your location, Achernar, passes from the Capellan Confederation to the Lyran Commonwealth.',
+  ],
+  // Lost to the Free Worlds rebels on 15 October and won back on 3 November.
+  ['abadan', '3014-10-01', '3014-11-10', undefined],
+  // Left the day the world changed, so it was already known.
+  ['galatea', '3040-01-19', '3040-02-23', undefined],
+  ['luthien', '3040-01-18', '3040-02-23', undefined],
+])(
+  'tells of %s, left %s and reached %s, only what differs',
+  (system, departed, arrived, line) => {
+    expect(arrival(system, departed, arrived)).toBe(line);
+  },
+);
+
+it('has the company in Abadan changing hands between those dates', () => {
+  expect(arrival('abadan', '3014-10-01', '3014-10-20')).toMatch(
+    /^Your location, Abadan, passes from /,
+  );
 });

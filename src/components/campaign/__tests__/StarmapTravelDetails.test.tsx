@@ -23,7 +23,11 @@ const PLANET_ROWS = [
 
 beforeAll(loadStarMap);
 
-function show(systemId: string, year: number): HTMLElement {
+function show(
+  systemId: string,
+  year: number,
+  isCurrentSystem = false,
+): HTMLElement {
   const campaign = {
     ...createCampaign('Survey Company', 'Davion'),
     currentDate: new Date(`${year}-01-01T00:00:00.000Z`),
@@ -31,7 +35,7 @@ function show(systemId: string, year: number): HTMLElement {
   return render(
     <StarmapLensDetails
       lens={buildStarmapSystemLens(campaign, systemId)}
-      isCurrentSystem={false}
+      isCurrentSystem={isCurrentSystem}
     />,
   ).container;
 }
@@ -208,4 +212,32 @@ it('shows five stops at once', () => {
   render(<StarmapPreviewDetails preview={journey(5)} />);
   expect(stops()).toHaveLength(5);
   expect(showAll()).toHaveClass('sm:hidden');
+});
+
+/** Galatea has 400 million, Aalzorg nobody, Appian no count before 3130. */
+it.each([
+  ['galatea', '400 million'],
+  ['aalzorg', 'None'],
+  ['appian', 'Not Recorded'],
+])('says how many people live in %s: %s', (systemId, people) => {
+  show(systemId, 3050);
+  expect(textOf('People')).toBe(people);
+});
+
+/** The owner before departure may not be the owner on arrival. */
+it('calls the owner of a destination the current one', () => {
+  show('galatea', 3025);
+  expect(textOf('Current Faction')).toBe('Lyran Commonwealth');
+  expect(screen.queryByText('Faction', { selector: 'dt' })).toBeNull();
+});
+
+it('calls the owner of the system the company is in its faction', () => {
+  show('galatea', 3025, true);
+  expect(textOf('Faction')).toBe('Lyran Commonwealth');
+});
+
+/** 670,000 live on Simpson Desert itself, 232 million on Keats's Harvest. */
+it('counts the people of the whole system', () => {
+  show('simpson-desert', 3025);
+  expect(textOf('People')).toBe('250 million');
 });

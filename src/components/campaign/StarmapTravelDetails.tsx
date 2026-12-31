@@ -203,7 +203,8 @@ export function StarmapLensDetails({
         className={PHONE_COLUMNS}
         facts={[
           {
-            label: 'Faction',
+            // A journey can end after the owner has changed.
+            label: isCurrentSystem ? 'Faction' : 'Current Faction',
             value: value(lens.faction, 'starmap-lens-faction'),
           },
           { label: 'Risk', value: value(lens.riskLevel, 'starmap-lens-risk') },
@@ -214,6 +215,10 @@ export function StarmapLensDetails({
           {
             label: 'Contracts',
             value: value(String(lens.contractCount), 'starmap-lens-contracts'),
+          },
+          {
+            label: 'People',
+            value: <span data-testid="starmap-lens-people">{lens.people}</span>,
           },
           ...(lens.abandonedSince === undefined
             ? []
