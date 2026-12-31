@@ -25,6 +25,7 @@ import {
   openIdentity,
   protectIdentity,
 } from '@/stores/__tests__/identity.test-helpers';
+import { noteOpenCampaign } from '@/stores/campaign/campaignVisit';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 import { CampaignCoopEntryPanel } from '../CampaignCoopEntryPanel';
@@ -369,6 +370,114 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     expect(mockCampaignSetState).not.toHaveBeenCalled();
     expect(mockPersistenceReset).not.toHaveBeenCalled();
   });
+
+  it.each(['sign in', 'save', 'room', 'update'])(
+    'leaves the selected campaign alone after switching during %s',
+    async (stage) => {
+      const leave = () => {
+        const other = { id: 'another-campaign' };
+        mockGetCampaign.mockReturnValue(other);
+        noteOpenCampaign(
+          { campaign: other },
+          { campaign: { id: 'campaign-host' } },
+        );
+      };
+      serveCreationRequests(async () => {
+        if (stage === 'room') leave();
+        return createdMatch();
+      });
+      if (stage === 'sign in') {
+        mockFetch.mockImplementationOnce(async () => {
+          leave();
+          return { ok: true, status: 200, json: async () => mintBody('Host') };
+        });
+      }
+      if (stage === 'save') {
+        mockSaveCampaign.mockImplementationOnce(async () => {
+          leave();
+          return {
+            status: 'saved',
+            record: { campaignId: 'campaign-host' } as never,
+            retriedConflict: false,
+          };
+        });
+      }
+      if (stage === 'update') mockUpdateCampaign.mockImplementationOnce(leave);
+      submitCreation();
+      await act(async () => undefined);
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/multiplayer/auth/token',
+        expect.objectContaining({ method: 'POST' }),
+      );
+      if (stage === 'sign in')
+        expect(mockCreateCampaign).not.toHaveBeenCalled();
+      if (stage === 'sign in' || stage === 'save') {
+        expect(
+          mockFetch.mock.calls.some(
+            ([url]) => url === '/api/multiplayer/matches',
+          ),
+        ).toBe(false);
+      }
+      expect(deletedCampaignUrls()).toEqual(
+        stage === 'room' ? ['/api/multiplayer/matches/match-1'] : [],
+      );
+      if (stage !== 'update') expect(mockUpdateCampaign).not.toHaveBeenCalled();
+      expect(mockCampaignSetState).not.toHaveBeenCalled();
+      expect(mockRouterPush).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps the campaign a player reopened before room creation failed', async () => {
+    serveCreationRequests(async () => {
+      const created = { campaign: { id: 'campaign-host' } };
+      const other = { campaign: { id: 'another-campaign' } };
+      noteOpenCampaign(other, created);
+      noteOpenCampaign(created, other);
+      return refusedMatch();
+    });
+    submitCreation();
+    await screen.findByTestId('create-coop-unavailable');
+    expect(deletedCampaignUrls()).toEqual([]);
+    expect(mockCampaignSetState).not.toHaveBeenCalled();
+  });
+
+  it.each(['room', 'cleanup', 'cleanup after switching'])(
+    'keeps edits put aside while the %s answer was delayed',
+    async (stage) => {
+      const key = 'unsaved-campaign-campaign-host';
+      const edit = JSON.stringify({ window: 'later', campaign: 'newer copy' });
+      serveCreationRequests(
+        async () => {
+          if (stage === 'room') localStorage.setItem(key, edit);
+          return refusedMatch();
+        },
+        async () => {
+          if (stage === 'cleanup after switching') {
+            const other = { id: 'another-campaign' };
+            noteOpenCampaign(
+              { campaign: other },
+              { campaign: { id: 'campaign-host' } },
+            );
+            mockGetCampaign.mockReturnValue(other);
+          }
+          localStorage.setItem(key, edit);
+          return { ok: true, status: 204 } as Response;
+        },
+      );
+      try {
+        submitCreation();
+        await screen.findByTestId('create-coop-unavailable');
+        expect(deletedCampaignUrls()).toEqual(
+          stage === 'room' ? [] : ['/api/campaigns/campaign-host'],
+        );
+        expect(localStorage.getItem(key)).toBe(edit);
+        expect(mockCampaignSetState).not.toHaveBeenCalled();
+      } finally {
+        localStorage.removeItem(key);
+      }
+    },
+  );
 
   it('opens the mounted operator controls without changing initial create/join requests', async () => {
     mockFetch.mockResolvedValue({

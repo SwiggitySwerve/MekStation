@@ -19,6 +19,7 @@ import { pilotAwardsSaved } from '@/stores/usePilotStore.api';
 import { activityBelongsTo } from '@/types/campaign/ActivityLog';
 
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
+import { whileOpen } from './campaignVisit';
 import { saveFirst } from './saveBeforeTrade';
 import { settleQueuedBattles } from './settleQueuedBattles';
 import {
@@ -116,14 +117,16 @@ async function goBack(
   await request(campaignId, route, body);
   // Not over another campaign opened meanwhile: this one is read when it is
   // opened. If it was left and opened again, that read can have come too early.
+  const isOpen = whileOpen();
   if (
     getCampaignStore().getState().campaign?.id !== campaignId ||
-    !(await useCampaignPersistenceStore.getState().loadCampaign(campaignId))
+    !(await useCampaignPersistenceStore.getState().loadCampaign(campaignId)) ||
+    !isOpen()
   )
     return false;
   forgetLostDays();
   await usePilotStore.getState().loadPilots();
-  return true;
+  return isOpen();
 }
 
 /** The backup from before the campaign got its shared log, null without one. */

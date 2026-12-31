@@ -62,7 +62,9 @@ version, journal revision, or replay fence.
   check. A visit ends when another campaign, or none, takes the place of the
   open one; a campaign that is opened again was read again, so that is a new
   visit. Whatever is used after a wait belongs to the visit it was asked in:
-  take `whileOpen()` before the wait and ask it after.
+  take `whileOpen()` before the wait and ask it after. An action that first
+  opens its campaign uses `whileOpen(id)` for that read. It can enter that
+  campaign directly, but visiting any other campaign ends the action.
 - **An answer for a campaign that was left** dispatches nothing, writes no
   campaign and arms no timer; only its caller gets the result. This holds for a
   save, an adoption, a flush read, a command refresh and a trade that waited for
@@ -74,6 +76,13 @@ version, journal revision, or replay fence.
   is never put aside: its player gets a toast. A save still queued when its
   campaign was left is not sent. A trade or a hosting that was left is not
   carried out, and a toast says so (`tellCampaignLeft`).
+- **Starting a new co-op campaign** never borrows the previous campaign's
+  roster. If the player leaves before a room is attached, the new campaign
+  they saved stays available. Close only the unattached room. A failed
+  creation must not restore the previous campaign over a later visit.
+- **Correcting a battle** reloads the campaign the server corrected. If the
+  player leaves during that read or the following pilot refresh, the
+  correction cannot apply any battle of the newly opened campaign.
 - **One step:** a load puts the campaign, its version, the key of its copy and
   its save state on the page without a wait in between. What was known of the
   campaign before it (version, refusals, legacy mark, launch conflict) goes at
@@ -156,8 +165,11 @@ version, journal revision, or replay fence.
   the marker. Edits already refused in their own window are kept only by that
   window: it puts them aside from its memory when it leaves the campaign, and
   shows the conflict again when their campaign is opened. When a stored copy and
-  one put aside are of the same campaign, the stored one is newer and wins. On a clean
-  load whose stored roster another window wrote, the server's roster is taken.
+  one put aside are of the same campaign, the stored one is newer and wins.
+  An older window leaving last cannot replace the newer copy put aside. If
+  the stored roster belongs to another campaign, take the matching roster
+  kept with the unsaved campaign. On a clean load whose stored roster another
+  window wrote, the server's roster is taken.
 - **A save in another window.** [A newer row version is announced](campaignWindowSync.ts).
   A window without unsaved edits reads the row again; an edit made meanwhile
   stops that read. One with unsaved edits saves them at once; the player is told

@@ -7,6 +7,7 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { createCoopCampaignMatch } from '@/lib/campaign/coop/createCoopCampaignMatch';
 import { mintCoopCredential } from '@/lib/campaign/coop/localSeatCredentialStore';
+import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 
@@ -1048,6 +1049,70 @@ it.each(failures)(
 );
 
 describe('copies of one campaign in two windows', () => {
+  it('keeps the later edit when its window leaves first and the older save lands last', async () => {
+    const { a, b, w } = await twoCampaigns();
+    w.rename('A day 1');
+    const save = hold(a, 'PUT');
+    const saving = w.save();
+    await save.reached;
+    const other = openWindow();
+    await other.open(a);
+    expect(openName(other)).toBe('A day 1');
+    other.rename('A day 30');
+    await other.open(b);
+    await w.open(b);
+    await save.release();
+    await saving;
+    expect(row(a).body.name).toBe('A day 1');
+
+    await other.open(a);
+    expect(openName(other)).toBe('A day 30');
+    expect(page(other).dirty).toBe(true);
+  });
+
+  it.each(['return', 'reload', 'reload with a damaged shared roster'])(
+    'keeps the browser campaign’s roster on %s after another window opened B',
+    async (how) => {
+      const { a, b } = await twoCampaigns();
+      rows.delete(a);
+      const w = openWindow();
+      await w.open(a);
+      w.roster.getState().addUnit({
+        unitId: 'scout',
+        unitRef: 'locust-lct-1v',
+        unitSource: 'canonical',
+        unitName: 'Scout',
+        chassisVariant: 'Locust LCT-1V',
+        readiness: 'Ready',
+      });
+      w.rename('A day 1');
+      const other = openWindow();
+      await other.open(b);
+      expect(other.roster.getState().campaignId).toBe(b);
+      w.rename('A day 30');
+
+      if (how === 'reload with a damaged shared roster')
+        localStorage.setItem(CAMPAIGN_ROSTER_STORE_NAME, '{');
+      const restored = how === 'return' ? other : openWindow();
+      await restored.open(a);
+      expect(openName(restored)).toBe('A day 30');
+      expect(restored.roster.getState()).toMatchObject({
+        campaignId: a,
+        units: [{ unitId: 'scout' }],
+      });
+      const adopt = hold(`${a}/adopt`, 'POST');
+      const adoption = page(restored).adoptLegacyCampaign();
+      await adopt.reached;
+      const sent = jest.mocked(fetch).mock.calls.at(-1)![1]!;
+      const { envelope } = JSON.parse(String(sent.body));
+      await adopt.release(reply(201, { ...envelope, version: 1 }));
+      expect(await adoption).toBe(true);
+      expect(envelope.body.rosterProjection.units).toEqual([
+        expect.objectContaining({ unitId: 'scout' }),
+      ]);
+    },
+  );
+
   it.each(['only this browser has', 'has unsaved changes'])(
     'brings back the newest one of a campaign that %s',
     async (what) => {
