@@ -21,6 +21,7 @@ import {
   type IWeaponShape,
 } from './fittings';
 import { seatedFrame } from './seatFrame';
+import { usualWeaponFaces } from './weaponFaces';
 
 export interface IFittedWeapon {
   readonly mount: IMiniatureMount;
@@ -70,23 +71,6 @@ export function modelledStyle(
     (a, b) => a.rating - b.rating || a.variant - b.variant || a.size - b.size,
   );
   return ranked[0]?.other;
-}
-
-/** The usual width times height of each weapon type: the middle one of its
- * shapes, so one odd shape does not move a gun to another port. */
-function facesOf(shapes: readonly IWeaponShape[]): Map<ModuleStyle, number> {
-  const all = new Map<ModuleStyle, number[]>();
-  for (const { style, box } of shapes) {
-    const [lo, hi] = box;
-    const list = all.get(style) ?? [];
-    all.set(style, [...list, (hi[0] - lo[0]) * (hi[2] - lo[2])]);
-  }
-  return new Map(
-    [...all].map(([style, list]) => [
-      style,
-      list.sort((a, b) => a - b)[Math.floor(list.length / 2)],
-    ]),
-  );
 }
 
 /** How far a weapon is from what a point was made for: mostly how much larger
@@ -181,7 +165,7 @@ export function fitWeapons(
   choices: ShapeChoices = {},
   shapes: readonly IWeaponShape[] = WEAPON_FITTINGS.shapes,
 ): IWeaponFit {
-  const faces = facesOf(shapes);
+  const faces = usualWeaponFaces(shapes);
   const modelled = [...faces.keys()];
   const order: IMiniatureMount[] = [];
   const requests: IRequest[] = [];

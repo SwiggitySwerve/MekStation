@@ -94,6 +94,27 @@ describe('the fittings files', () => {
 });
 
 describe('fitWeapons', () => {
+  it('keeps the Dragonfly H torso guns in place with compact pulse shapes', async () => {
+    const points = await loadBodySeats('dragonfly-original');
+    const { LEFT_TORSO, RIGHT_TORSO } = MechLocation;
+    const loadout = [
+      gun('clan-ams', LEFT_TORSO),
+      gun('clan-er-medium-laser', LEFT_TORSO),
+      gun('clan-small-pulse-laser', LEFT_TORSO),
+      gun('clan-er-medium-laser', RIGHT_TORSO),
+      gun('clan-small-pulse-laser', RIGHT_TORSO),
+    ];
+    const fit = fitWeapons(points, loadout, 40);
+    expect(fit.leftOff).toEqual([]);
+    expect(drawn(fit)).toEqual([
+      ['clan-ams', 'left-torso-1', 'additions-meridian-nightjar'],
+      ['clan-er-medium-laser', 'left-torso-x2', 'additions-browline-horizon'],
+      ['clan-small-pulse-laser', 'left-torso-x1', 'pulse-sidecar-eye'],
+      ['clan-er-medium-laser', 'right-torso-2', 'additions-browline-horizon'],
+      ['clan-small-pulse-laser', 'right-torso-1', 'pulse-sidecar-eye'],
+    ]);
+  });
+
   it('draws every stock weapon of the MAD-3R in its checked shape', () => {
     const fit = fitWeapons(seats, MAD_3R, 75);
     expect(fit.leftOff).toEqual([]);
@@ -361,8 +382,15 @@ describe('modelledStyle', () => {
     ['laser.heavy.s3', 'laser.s3'],
     ['pulse.er.s3', 'pulse.s3'],
     ['missile.mrm.s3.r20', 'missile.lrm.s3.r20'],
-    ['artillery.s3', undefined],
+    ['artillery.s3', 'artillery.s3'],
+    ['artillery.s2', 'artillery.s2'],
+    ['artillery.arrow-iv.s3', 'artillery.arrow-iv.s3'],
+    ['artillery.mortar.s2.r4', 'artillery.mortar.s2.r4'],
   ] as const)('draws %s as %s', (style, expected) => {
     expect(modelledStyle(style, modelled)).toBe(expected);
+  });
+
+  it('leaves a weapon out if no related family is available', () => {
+    expect(modelledStyle('artillery.s3', ['laser.s3'])).toBeUndefined();
   });
 });

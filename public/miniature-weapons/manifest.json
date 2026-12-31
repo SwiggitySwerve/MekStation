@@ -7208,6 +7208,768 @@
         "bytes": 53928,
         "triangles": 1008
       }
+    },
+    {
+      "id": "arrow-stack",
+      "name": "Stacked shoulder box",
+      "style": "artillery.arrow-iv.s3",
+      "sourceHash": "fdcec043786e14c2d1d2b4bacd25af5d9491a7bfbf415d90ee1935b3fc651b0c",
+      "contacts": [
+        {
+          "face": "back",
+          "point": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "face": "bottom",
+          "point": [
+            0,
+            1.78,
+            -1.8
+          ]
+        },
+        {
+          "face": "left",
+          "point": [
+            -1.25,
+            1.78,
+            0
+          ]
+        },
+        {
+          "face": "right",
+          "point": [
+            1.25,
+            1.78,
+            0
+          ]
+        }
+      ],
+      "box": [
+        [
+          -1.25,
+          0,
+          -1.8
+        ],
+        [
+          1.25,
+          4.168,
+          1.791
+        ]
+      ],
+      "studio": {
+        "sha256": "22f01a9a99d28baaa779b51950c6ea62e48833d059c9e2fdcff9f1775daa9b28",
+        "bytes": 149052,
+        "triangles": 4000
+      },
+      "board": {
+        "sha256": "ade161aa1858d1769e2900a8bdf75426608c21ec4078edd6b7f2cc851c2b9384",
+        "bytes": 50968,
+        "triangles": 880
+      }
+    },
+    {
+      "id": "arrow-bay",
+      "name": "Recessed twin bay",
+      "style": "artillery.arrow-iv.s3",
+      "sourceHash": "4434c9882a2112da0b2b3a3dd03b7a81def50b0f51e85e17becd06a8b629ec40",
+      "contacts": [
+        {
+          "face": "back",
+          "point": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "box": [
+        [
+          -1.941,
+          0,
+          -1.0542
+        ],
+        [
+          1.941,
+          1.467,
+          1.097
+        ]
+      ],
+      "studio": {
+        "sha256": "7d8fc2a939ec7a5cca879e778ae29790f7975f77b86592398fc82f611a36c67a",
+        "bytes": 119348,
+        "triangles": 2556
+      },
+      "board": {
+        "sha256": "827bf7548de4a1246bc41f00ade0cccbb1cdf5481a9a314102e962575ff283af",
+        "bytes": 37232,
+        "triangles": 562
+      }
+    },
+    {
+      "id": "arrow-cuff",
+      "name": "Armored forearm launcher",
+      "style": "artillery.arrow-iv.s3",
+      "sourceHash": "7e10941aef876946ddc0d7d1cd9f4cd3da4c0e0ec66664760c4ec9fead07741f",
+      "contacts": [
+        {
+          "face": "back",
+          "point": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "face": "bottom",
+          "point": [
+            0,
+            2.5,
+            -1.55
+          ]
+        }
+      ],
+      "box": [
+        [
+          -1.661,
+          0,
+          -1.55
+        ],
+        [
+          1.661,
+          6.653,
+          1.597
+        ]
+      ],
+      "studio": {
+        "sha256": "dfb26adb16f9a93bc43236dbb2aa45d5e6ec8d1f9d67b009da117a4097f5d2bb",
+        "bytes": 109524,
+        "triangles": 2248
+      },
+      "board": {
+        "sha256": "4b12f4f10f301393213348246c3227a018ca886e3b43d065ac12f96b654e4400",
+        "bytes": 30096,
+        "triangles": 494
+      }
+    },
+    {
+      "id": "arrow-single",
+      "name": "Narrow single launcher",
+      "style": "artillery.arrow-iv.s3",
+      "sourceHash": "a089cc88bd59444a586dd5e5569999cae4a2984d0b256ad4818bd7266b8f74e4",
+      "contacts": [
+        {
+          "face": "back",
+          "point": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "face": "bottom",
+          "point": [
+            0,
+            1.45,
+            -1.28
+          ]
+        },
+        {
+          "face": "left",
+          "point": [
+            -1.28,
+            1.94,
+            0
+          ]
+        },
+        {
+          "face": "right",
+          "point": [
+            1.28,
+            1.94,
+            0
+          ]
+        }
+      ],
+      "box": [
+        [
+          -1.28,
+          0,
+          -1.28
+        ],
+        [
+          1.28,
+          4.74,
+          1.35
+        ]
+      ],
+      "studio": {
+        "sha256": "8699dc800e5045716874e3509acd355e7d9e7a55905dc93ac3668182388274cb",
+        "bytes": 101320,
+        "triangles": 2740
+      },
+      "board": {
+        "sha256": "8219a6fdef360c0cae745accb4a920c5ea6490767a6064fd75979df7da3ba419",
+        "bytes": 35360,
+        "triangles": 602
+      }
+    },
+    {
+      "id": "arrow-battery",
+      "name": "Twin shoulder battery",
+      "style": "artillery.arrow-iv.s3",
+      "sourceHash": "818115707bcadde99a08c6290f7fb935f907f92174c3d033986bd1cf3f4dac53",
+      "contacts": [
+        {
+          "face": "back",
+          "point": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "face": "bottom",
+          "point": [
+            0,
+            3,
+            -1.9
+          ]
+        },
+        {
+          "face": "left",
+          "point": [
+            -2.75,
+            3.3,
+            0
+          ]
+        },
+        {
+          "face": "right",
+          "point": [
+            2.75,
+            3.3,
+            0
+          ]
+        }
+      ],
+      "box": [
+        [
+          -2.75,
+          0,
+          -1.9
+        ],
+        [
+          2.75,
+          7.011,
+          1.9
+        ]
+      ],
+      "studio": {
+        "sha256": "3f62e5c450cddc22ec064486c912e15ed553710f32561cb8a68cb37171a5e9b7",
+        "bytes": 155740,
+        "triangles": 3852
+      },
+      "board": {
+        "sha256": "541fdac68efeff52f2275e9f970efd25d0f38eda11f3b0f6adb34700879bb163",
+        "bytes": 49576,
+        "triangles": 846
+      }
+    },
+    {
+      "id": "arrow-gate",
+      "name": "Tall twin launch bay",
+      "style": "artillery.arrow-iv.s3",
+      "sourceHash": "847409d80464080e931890f2e432dafaac834a3b98bf4d4dd2327c654935c0f5",
+      "contacts": [
+        {
+          "face": "back",
+          "point": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "box": [
+        [
+          -1.697,
+          0,
+          -2.701
+        ],
+        [
+          1.697,
+          2.034,
+          2.701
+        ]
+      ],
+      "studio": {
+        "sha256": "e70c109730049498543998273b49f17d422c34fea12ff05da46fceb3d50558fa",
+        "bytes": 125200,
+        "triangles": 3300
+      },
+      "board": {
+        "sha256": "2fcad76b7c186f577612265b2aecf4b8411b1431dc1cd6cb8e9c5723deb08a7b",
+        "bytes": 42176,
+        "triangles": 726
+      }
+    },
+    {
+      "id": "artillery-long-cradle",
+      "name": "Long recoil cradle",
+      "style": "artillery.s3",
+      "sourceHash": "283a286fb2a6fddf061aee01482443d977bea251707dfe4c20b53a4f85c47634",
+      "contacts": [
+        {
+          "face": "back",
+          "point": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "face": "bottom",
+          "point": [
+            0,
+            1.68,
+            -1.48
+          ]
+        },
+        {
+          "face": "left",
+          "point": [
+            -1.73,
+            1.68,
+            0
+          ]
+        },
+        {
+          "face": "right",
+          "point": [
+            1.73,
+            1.68,
+            0
+          ]
+        }
+      ],
+      "box": [
+        [
+          -1.73,
+          0,
+          -1.48
+        ],
+        [
+          1.73,
+          11.87,
+          1.47
+        ]
+      ],
+      "studio": {
+        "sha256": "ac8d32c7a9b7d7fc86c15da72519a41946b0704285674d2ad03fb20ff5f6b7c4",
+        "bytes": 223720,
+        "triangles": 4804
+      },
+      "board": {
+        "sha256": "fca96008e3bcb6176fae4b782b1c04650da1e23135aa5be4c840c3c4d63e26b2",
+        "bytes": 59964,
+        "triangles": 1056
+      }
+    },
+    {
+      "id": "artillery-short-cradle",
+      "name": "Short recoil cradle",
+      "style": "artillery.s3",
+      "sourceHash": "e221c188a62a09e44d13d43bac55deba4dd161d78e643afd785f9f03a49ab2c6",
+      "contacts": [
+        {
+          "face": "back",
+          "point": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "face": "bottom",
+          "point": [
+            0,
+            1.14,
+            -1.31
+          ]
+        }
+      ],
+      "box": [
+        [
+          -1.575,
+          0,
+          -1.31
+        ],
+        [
+          1.575,
+          6.9375,
+          1.2
+        ]
+      ],
+      "studio": {
+        "sha256": "e6e9b0611889744815639bb75812a2852542e39c32d6dc78e3929ed6bc5f2055",
+        "bytes": 188568,
+        "triangles": 4148
+      },
+      "board": {
+        "sha256": "a33cdba7e6d0dc5d6697622a0f5917994b654c4a3e4197780949a33ac17e354b",
+        "bytes": 52964,
+        "triangles": 912
+      }
+    },
+    {
+      "id": "artillery-heavy-brake",
+      "name": "Heavy recessed brake",
+      "style": "artillery.s3",
+      "sourceHash": "bedae45a221a2c426f76ecb00b494a82363838ed05b436e101e70e5aeab29e12",
+      "contacts": [
+        {
+          "face": "back",
+          "point": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "box": [
+        [
+          -1.43,
+          0,
+          -1.225
+        ],
+        [
+          1.43,
+          2.468,
+          1.225
+        ]
+      ],
+      "studio": {
+        "sha256": "ddf8b11e31d144217019c19b1bfb67aef9b32cc2856e469ed816e691b410b4ff",
+        "bytes": 101520,
+        "triangles": 2504
+      },
+      "board": {
+        "sha256": "ffcc1f442bfdafa76e229369bb1a0ece37dc64a3f969f3dcc72ce0a2f9768970",
+        "bytes": 31936,
+        "triangles": 550
+      }
+    },
+    {
+      "id": "artillery-light-cradle",
+      "name": "Light recoil cradle",
+      "style": "artillery.s2",
+      "sourceHash": "f9d1343b34aede5afb4952270428ee7deee838bab5401fec05a1d79f936352a1",
+      "contacts": [
+        {
+          "face": "back",
+          "point": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "face": "bottom",
+          "point": [
+            0,
+            1.35,
+            -1.08
+          ]
+        },
+        {
+          "face": "left",
+          "point": [
+            -1.26,
+            1.35,
+            0
+          ]
+        },
+        {
+          "face": "right",
+          "point": [
+            1.26,
+            1.35,
+            0
+          ]
+        }
+      ],
+      "box": [
+        [
+          -1.26,
+          0,
+          -1.08
+        ],
+        [
+          1.26,
+          8.933,
+          0.975
+        ]
+      ],
+      "studio": {
+        "sha256": "ef9eff6557062543c9f377073ad1959065938caa917246d27cbc4b32def076ff",
+        "bytes": 193600,
+        "triangles": 4268
+      },
+      "board": {
+        "sha256": "e6b5e66a4fcaa4da1a861db98265ac8c22e7c134b44dc3da8e148f9c4d8524bb",
+        "bytes": 52804,
+        "triangles": 938
+      }
+    },
+    {
+      "id": "artillery-light-brake",
+      "name": "Light recessed brake",
+      "style": "artillery.s2",
+      "sourceHash": "2c54c74e3be46fb2a7479cd6d60e7d9cd333045939363de121bc11e2c375141d",
+      "contacts": [
+        {
+          "face": "back",
+          "point": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "box": [
+        [
+          -1.6,
+          0,
+          -1.3
+        ],
+        [
+          1.6,
+          3.645,
+          1.3
+        ]
+      ],
+      "studio": {
+        "sha256": "bb5f6b5b4a1524b9e12b9ec9f7f3a79d438dfd4d48bfd50562fc9b79f2aac329",
+        "bytes": 132076,
+        "triangles": 3460
+      },
+      "board": {
+        "sha256": "6a26741c7bda7090fe9eae19330d833e60049a6e7d2e07edb5ca795a8129c80c",
+        "bytes": 44748,
+        "triangles": 760
+      }
+    },
+    {
+      "id": "artillery-mortar-box",
+      "name": "Raised mortar box",
+      "style": "artillery.mortar.s2.r4",
+      "sourceHash": "45291be1cc209da743aebba064ed1971a1abf0cb2187cf232852797395bf5a9e",
+      "contacts": [
+        {
+          "face": "back",
+          "point": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "face": "bottom",
+          "point": [
+            0,
+            1.4,
+            -1.48
+          ]
+        },
+        {
+          "face": "left",
+          "point": [
+            -1.51,
+            1.4,
+            0
+          ]
+        },
+        {
+          "face": "right",
+          "point": [
+            1.51,
+            1.4,
+            0
+          ]
+        }
+      ],
+      "box": [
+        [
+          -1.51,
+          0,
+          -1.48
+        ],
+        [
+          1.51,
+          4.5595,
+          1.7738
+        ]
+      ],
+      "studio": {
+        "sha256": "ccf39ab74addc2d9b4e625982b08103770ea7fdf52064273befae40a141b79d8",
+        "bytes": 178148,
+        "triangles": 4804
+      },
+      "board": {
+        "sha256": "26fcc5948c87f00f0c42e26a9c2f2b2e9cd321d316beee4110ba8f913ba022f6",
+        "bytes": 65032,
+        "triangles": 1056
+      }
+    },
+    {
+      "id": "artillery-mortar-plate",
+      "name": "Inset mortar plate",
+      "style": "artillery.mortar.s2.r4",
+      "sourceHash": "c20867b15a65e9abb085e7b94b0c4bc754da3f79a12fd62c0b044c4026d73e6c",
+      "contacts": [
+        {
+          "face": "back",
+          "point": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "box": [
+        [
+          -1.36,
+          0,
+          -1.3498
+        ],
+        [
+          1.36,
+          1.895,
+          1.3777
+        ]
+      ],
+      "studio": {
+        "sha256": "4154b3550893366574dcec31fc8dce86821beb0f63d2b4aa95d6fda57daad298",
+        "bytes": 146536,
+        "triangles": 4220
+      },
+      "board": {
+        "sha256": "64687b66162353cf8569b46b373ac0485e1b5ae542c3cbd9ea7fb8e4a042ab2d",
+        "bytes": 61688,
+        "triangles": 928
+      }
+    },
+    {
+      "id": "pulse-deck-wing",
+      "name": "Swept deck mount",
+      "style": "pulse.s1",
+      "sourceHash": "18a4f918a421301a8c56ef56a878658aadd31a8fe960302995df29581035d4bd",
+      "contacts": [
+        {
+          "face": "back",
+          "point": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "face": "bottom",
+          "point": [
+            0,
+            1.07,
+            -0.6
+          ]
+        }
+      ],
+      "box": [
+        [
+          -0.65,
+          0,
+          -0.6
+        ],
+        [
+          0.65,
+          3,
+          0.6
+        ]
+      ],
+      "studio": {
+        "sha256": "14a770842019c5c654f70f18f35c95f30723655274b7ddf2bc6e2f0cfac944fc",
+        "bytes": 154340,
+        "triangles": 4232
+      },
+      "board": {
+        "sha256": "35c008f3f383b71c63caa34bf033e4921b3bdb492895a8dd5eec6d042e504ee5",
+        "bytes": 56784,
+        "triangles": 930
+      }
+    },
+    {
+      "id": "pulse-cheek-plate",
+      "name": "Narrow cheek plate",
+      "style": "pulse.s1",
+      "sourceHash": "f8904e7f496ad3aea27d059f8b0c1d1f3c062a50544a11b2867dad6fec585596",
+      "contacts": [
+        {
+          "face": "back",
+          "point": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "face": "left",
+          "point": [
+            -0.55,
+            0.84,
+            0
+          ]
+        },
+        {
+          "face": "right",
+          "point": [
+            0.55,
+            0.84,
+            0
+          ]
+        },
+        {
+          "face": "bottom",
+          "point": [
+            0,
+            0.861,
+            -0.65
+          ]
+        }
+      ],
+      "box": [
+        [
+          -0.55,
+          0,
+          -0.65
+        ],
+        [
+          0.55,
+          2.4,
+          0.65
+        ]
+      ],
+      "studio": {
+        "sha256": "1a0ccb1a3050e3ecc9b5b7c66ccf0ef40f90df1bb1eb43000c277d4a3deb70b8",
+        "bytes": 156448,
+        "triangles": 4092
+      },
+      "board": {
+        "sha256": "70353c10a3a249377427d7c9f39be3c649b89112439e57ab1387627e1a318716",
+        "bytes": 54536,
+        "triangles": 900
+      }
     }
   ],
   "bodies": [
