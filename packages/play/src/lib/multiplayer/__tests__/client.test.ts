@@ -1613,7 +1613,7 @@ describe('multiplayer client', () => {
     expect(cleared).toEqual([{ matchId: 'm1', clearedPendingIntentCount: 1 }]);
   });
 
-  it('starts the update clock on the order, after idle and rejected frames', () => {
+  it('starts the update clock on the order, after idle, rejected and duplicate frames', () => {
     const { f, client, order } = replayedStream();
     const updates: number[] = [];
     listenToTiming((part) => {
@@ -1630,11 +1630,23 @@ describe('multiplayer client', () => {
         ts: nowIsoForTest(),
         intentId: 'a',
       });
+      liveDeliveredEvent(f, 3, 3, 'a3');
       jest.advanceTimersByTime(100);
       const receivedAt = Date.now();
       liveDeliveredEvent(f, 4, 4, 'next');
       expect(order).toEqual(['event:next']);
       expect(updates).toEqual([receivedAt]);
+
+      jest.advanceTimersByTime(100);
+      socket.inject({
+        kind: 'LobbyUpdated',
+        matchId: 'm1',
+        ts: nowIsoForTest(),
+        seats: [],
+        status: 'lobby',
+        hostPlayerId: 'p1',
+      });
+      expect(updates).toEqual([receivedAt, Date.now()]);
     } finally {
       listenToTiming(null);
       client.close();

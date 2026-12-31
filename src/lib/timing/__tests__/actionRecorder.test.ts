@@ -182,15 +182,28 @@ describe('the records of a page', () => {
     ]);
   });
 
-  it.each([true, false])(
-    'counts an interrupted wait and its late abort with a painted change = %s',
-    async (changed) => {
+  it('discards a content-free update after its background download succeeds', async () => {
+    window.mekstationTimings!.clear();
+    request.mockResolvedValueOnce({ status: 200 } as Response);
+    await timed('update', () => window.fetch('/miniatures/hidden-atlas.glb'));
+    window.dispatchEvent(new Event('pagehide'));
+    expect(window.mekstationTimings!.records()).toEqual([]);
+  });
+
+  it.each([
+    { group: '/api/units', changed: true, waits: true },
+    { group: '/api/units', changed: false, waits: true },
+    { group: '/miniatures', changed: false, waits: false },
+    { group: '/miniatures', changed: true, waits: false },
+  ])(
+    'attributes a late abort of $group with a painted change = $changed',
+    async ({ group, changed, waits }) => {
       window.mekstationTimings!.clear();
       const pending = Promise.withResolvers<Response>();
       request.mockReturnValueOnce(pending.promise);
       timed('update', () => {
         if (changed) document.body.append('first update');
-        void window.fetch('/api/units/hidden-atlas').catch(() => undefined);
+        void window.fetch(`${group}/hidden-atlas.glb`).catch(() => undefined);
       });
       await new Promise((resolve) => setTimeout(resolve, 100));
       window.dispatchEvent(new Event('pagehide'));
@@ -204,13 +217,18 @@ describe('the records of a page', () => {
         sessionStorage.getItem('mekstation-timing-records')!,
       ) as IActionRecord[];
       expect(kept.map(({ errors }) => errors)).toEqual([
-        [{ kind: 'broken off', what: '/api/units' }],
+        [{ kind: 'broken off', what: group }],
         [],
       ]);
-      expect(kept[0].unfinished).toBe('interrupted');
-      expect(kept[0].parts.server).toBeGreaterThanOrEqual(80);
-      expect(kept[0].ms).toBeGreaterThanOrEqual(kept[0].parts.server);
-      if (changed) expect(kept[0].firstMs).toBeLessThan(kept[0].ms);
+      if (waits) {
+        expect(kept[0].unfinished).toBe('interrupted');
+        expect(kept[0].parts.server).toBeGreaterThanOrEqual(80);
+        expect(kept[0].ms).toBeGreaterThanOrEqual(kept[0].parts.server);
+        if (changed) expect(kept[0].firstMs).toBeLessThan(kept[0].ms);
+      } else {
+        expect(kept[0].parts.server).toBe(0);
+        if (changed) expect(kept[0].unfinished).toBeUndefined();
+      }
     },
   );
 });

@@ -50,7 +50,7 @@ import {
 } from '@/types/multiplayer/Protocol';
 import { attackRefusal } from '@/utils/gameplay/attackRefusal';
 import { readClientBattleOpening } from '@/utils/gameplay/battleOpening';
-import { beginTiming, timed } from '@/utils/timing';
+import { beginTiming } from '@/utils/timing';
 import { generateUUID } from '@/utils/uuid';
 
 import { credentialExpired } from './credentialExpiry';
@@ -1134,11 +1134,7 @@ function handleSocketMessage(
   // garbage is not a peer that is still speaking the protocol.
   const socket = runtime.state.socket;
   if (socket !== null) armLiveness(runtime, socket);
-  // A heartbeat can arrive just before a visible order. It must not set
-  // the receiving screen's start time for that order.
-  const deliver = () => handleServerMessage(runtime, parsed.data);
-  if (parsed.data.kind === 'Heartbeat') deliver();
-  else timed('update', deliver);
+  handleServerMessage(runtime, parsed.data);
 }
 
 function handleSocketClose(runtime: IClientRuntime, code?: number): void {
@@ -1213,10 +1209,16 @@ function handleServerMessage(
     emitLifecycle(runtime);
     return;
   }
-  SERVER_MESSAGE_HANDLERS[message.kind]?.({
+  let endUpdate: (() => void) | undefined;
+  const context: ServerMessageHandlerContext = {
     message,
     state: runtime.state,
-    emit: (name, payload) => emitClientEvent(runtime, name, payload),
+    emit: (name, payload) => {
+      // Only an admitted update starts the receiving screen's clock.
+      // Heartbeats and duplicate deliveries never reach this point.
+      endUpdate ??= beginTiming('update');
+      return emitClientEvent(runtime, name, payload);
+    },
     updateLastSeq: (event) => updateLastSeq(runtime.state, event),
     resendPending: (scope) => resendPendingIntents(runtime, scope),
     requestResync: () => {
@@ -1231,8 +1233,13 @@ function handleServerMessage(
       const { socket } = runtime.state;
       if (socket !== null) sendHeartbeat(runtime, socket, ts);
     },
-  });
-  emitLifecycle(runtime);
+  };
+  try {
+    SERVER_MESSAGE_HANDLERS[message.kind]?.(context);
+    emitLifecycle(runtime);
+  } finally {
+    endUpdate?.();
+  }
 }
 
 /**

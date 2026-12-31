@@ -77,6 +77,8 @@ interface IAction {
   readonly start: number;
   /** Parts that are still running keep the action open. */
   running: number;
+  /** A background download can still fail after the result is on screen. */
+  downloads: number;
   readonly spans: ISpan[];
   readonly errors: IActionError[];
   /** What changed since the last painted frame. */
@@ -200,6 +202,7 @@ export function startRecorder(): void {
       page: currentPage(),
       start,
       running: 0,
+      downloads: 0,
       spans: [],
       errors: [],
       busy: false,
@@ -272,6 +275,7 @@ export function startRecorder(): void {
     if (
       !brought &&
       errors.length === 0 &&
+      closed.downloads === 0 &&
       !closed.spans.some(
         (span) => span.part === 'server' && span.end === Infinity,
       )
@@ -367,7 +371,13 @@ export function startRecorder(): void {
     const owner = action;
     const what = addressKind(input);
     // The board is there and takes orders before its models are.
-    const end = what.startsWith('/miniature') ? () => {} : begin('server');
+    const download = what.startsWith('/miniature');
+    const endWait = download ? undefined : begin('server');
+    if (download && owner) owner.downloads++;
+    const end = () => {
+      if (download && owner) owner.downloads--;
+      endWait?.();
+    };
     const answer = request(input, init);
     answer.then(
       ({ status }) => {

@@ -1196,25 +1196,29 @@ export class InteractiveSession
   };
 
   passActivation = (unitId: string): void => {
-    this.assertActiveForAction();
-    if (this.session.currentState.phase !== GamePhase.Movement) {
-      this.runtimeContext.setSession(passPhaseActivation(this.session, unitId));
-      return;
-    }
-    assertActiveUnit(this.session, unitId);
-    this.runtimeContext.setSession(
-      layMinesAfterMove(
-        lockMovementOrFlyOn(
-          this.session,
+    timed('rules', () => {
+      this.assertActiveForAction();
+      if (this.session.currentState.phase !== GamePhase.Movement) {
+        this.runtimeContext.setSession(
+          passPhaseActivation(this.session, unitId),
+        );
+        return;
+      }
+      assertActiveUnit(this.session, unitId);
+      this.runtimeContext.setSession(
+        layMinesAfterMove(
+          lockMovementOrFlyOn(
+            this.session,
+            unitId,
+            this.getGrid(),
+            this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+          ),
           unitId,
           this.getGrid(),
-          this.d6Roller ?? (() => this.random.nextInt(6) + 1),
         ),
-        unitId,
-        this.getGrid(),
-      ),
-    );
-    tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
+      );
+      tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
+    });
   };
 
   /**
