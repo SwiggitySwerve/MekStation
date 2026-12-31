@@ -38,7 +38,7 @@ type CopyKind = 'single-player' | 'hosted' | 'joined' | undefined;
  */
 const OFFERED: Readonly<Record<NonNullable<CopyKind>, string>> = {
   'single-player': `Single-player. ${RISK}`,
-  hosted: `${RISK} Saving keeps co-op unless the session ended. Then you play solo.`,
+  hosted: `${RISK} Saving keeps an active co-op session. If the session has ended, save again as single-player.`,
   joined: `A co-op campaign you joined. ${RISK}`,
 };
 

@@ -216,7 +216,7 @@ describe('campaigns index legacy adoption offer', () => {
     [
       'host',
       { mode: 'host', matchId: 'match-1' },
-      /copy\. Saving keeps co-op unless the session ended\. Then you play solo\.Save/,
+      /copy\. Saving keeps an active co-op session\. If the session has ended, save again as single-player\.Save/,
     ],
     ['host without a room', { mode: 'host' }, /^Only in This BrowserClearing/],
     [
@@ -225,7 +225,7 @@ describe('campaigns index legacy adoption offer', () => {
       /^Only in This BrowserA co-op campaign you joined\. Clearing/,
     ],
   ] as const)(
-    'says what a co-op copy is, and never calls it single-player: %s',
+    'explains the co-op copy before saving for %s',
     async (_who, coopSession, text) => {
       mockCampaignStoreState.campaign = { ...browserCampaign(), coopSession };
       mockCampaignStoreState.rehydratedCampaignId = LEGACY_ID;
