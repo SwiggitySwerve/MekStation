@@ -154,12 +154,41 @@ describe('fitWeapons', () => {
     );
   });
 
-  // Two crowded designs. A choice on them once took a gun off, or moved one.
+  // A shape choice on a crowded design must keep every other weapon in place.
   const many = (id: string, location: MechLocation, count: number) =>
     Array.from({ length: count }, (_, i) =>
       gun(id, location, { instanceId: [id, location, i].join() }),
     );
   it.each([
+    [
+      'xanthos-original',
+      100,
+      [
+        gun('lrm-10', MechLocation.CENTER_TORSO),
+        ...many('er-medium-laser', MechLocation.CENTER_TORSO, 2),
+        ...many('small-pulse-laser', MechLocation.CENTER_TORSO, 2),
+      ],
+    ],
+    [
+      'naga-original',
+      80,
+      [
+        gun('clan-arrow-iv-launcher', MechLocation.LEFT_TORSO),
+        gun('clan-arrow-iv-launcher', MechLocation.RIGHT_TORSO),
+        gun('clan-er-small-laser', MechLocation.LEFT_TORSO),
+        gun('clan-er-small-laser', MechLocation.RIGHT_TORSO),
+        gun('clan-er-small-laser', MechLocation.CENTER_TORSO),
+      ],
+    ],
+    [
+      'minsk-original',
+      70,
+      [
+        gun('clan-streak-srm-6', MechLocation.LEFT_TORSO),
+        gun('clan-small-pulse-laser', MechLocation.LEFT_TORSO),
+        gun('clan-mech-mortar-4', MechLocation.LEFT_TORSO),
+      ],
+    ],
     [
       'catapult-original',
       65,
@@ -188,6 +217,7 @@ describe('fitWeapons', () => {
     async (id, tonnage, loadout) => {
       const points = await loadBodySeats(id);
       const usual = fitWeapons(points, loadout, tonnage);
+      expect(usual.weapons).toHaveLength(loadout.length);
       let offered = 0;
       for (const [i, { seat, shape, options }] of usual.weapons.entries()) {
         expect(options[0]).toBe(shape);
