@@ -12,7 +12,12 @@
 
 import { test, expect, type Locator, type Page } from '@playwright/test';
 
-import { saveCampaignInContext } from './fixtures/campaign';
+import {
+  createTestCampaign,
+  saveCampaignInContext,
+  savedCampaign,
+  type SavedCampaignBody,
+} from './fixtures/campaign';
 import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
 import { clearLiveCampaignClientState } from './helpers/campaignClientState';
 import {
@@ -21,6 +26,8 @@ import {
   waitForCampaignStoresReady,
   waitForE2EHydration,
 } from './helpers/campaignFlow';
+import { seedHiringHall } from './helpers/campaignSeeders';
+import { waitForFinalSave } from './helpers/campaignUnload';
 import { sentJson } from './helpers/sentBody';
 
 const persistedCampaignIds = new Set<string>();
@@ -557,6 +564,84 @@ test.describe('Campaign Flow - Roster', () => {
       await expect(page.getByTestId('unit-pilot-picker')).toContainText(
         'MechWarrior 1 is assigned to Locust LCT-1V.',
       );
+    },
+  );
+});
+
+test.describe('Campaign Flow - Hire recovery', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test(
+    'a lost hire reply keeps one recruit and one payment through the next save',
+    { tag: ['@campaign', '@economy'] },
+    async ({ page }) => {
+      await page.goto('/gameplay/campaigns');
+      const id = await createTestCampaign(page, { cBills: 1_000_000 });
+      persistedCampaignIds.add(id);
+      const offerId = `offer-${id}`;
+      const pilotName = 'Ari Chen';
+      const hireBonus = 5_000;
+      await seedHiringHall(page, [{ offerId, pilotName, hireBonus }]);
+      await saveCampaignInContext(page);
+      const before = await savedCampaign(page, id);
+      await page.goto(`/gameplay/campaigns/${id}/hiring`);
+
+      // A pre-trade save can arrive first. Drop only the reply to the PUT
+      // that actually paid the recruit, after the real server accepted it.
+      const payment = `Hired ${pilotName} (Pilot)`;
+      let droppedStatus: number | undefined;
+      await page.route(`**/api/campaigns/${id}`, async (route) => {
+        const request = route.request();
+        if (droppedStatus !== undefined || request.method() !== 'PUT')
+          return route.fallback();
+        const { envelope } = sentJson(request) as {
+          envelope: { body: SavedCampaignBody };
+        };
+        if (
+          !envelope.body.finances.transactions.some(
+            (entry) => entry.description === payment,
+          )
+        )
+          return route.fallback();
+        const response = await route.fetch();
+        await route.abort('connectionreset');
+        droppedStatus = response.status();
+      });
+      const hire = page.getByTestId(`candidate-hire-${offerId}`);
+      await hire.click();
+      await expect.poll(() => droppedStatus).toBe(200);
+      expect(await waitForFinalSave(page, 10_000)).toBe('saved');
+
+      const expectHired = async () => {
+        await expect(page.getByTestId('command-empty')).toBeVisible();
+        await expect(page.getByTestId('command-error')).toHaveCount(0);
+        await expect(hire).toHaveCount(0);
+        await expect(page.getByText(/Funds: 995,000 C-bills/)).toBeVisible();
+        await waitForCampaignStoresReady(page);
+        expect(await getCampaignContractSnapshot(page)).toMatchObject({
+          campaignId: id,
+          rosterPilotNames: [pilotName],
+        });
+      };
+      await expectHired();
+
+      // A later, unrelated edit must reach the server from this same page.
+      const description = 'Ready for the next mission';
+      await page.evaluate((description) => {
+        window
+          .__ZUSTAND_STORES__!.campaign.getState()
+          .updateCampaign({ description });
+      }, description);
+      await saveCampaignInContext(page);
+      const after = await savedCampaign(page, id);
+      expect(after.description).toBe(description);
+      expect(after.rosterProjection).toMatchObject({ pilots: [{ pilotName }] });
+      expect(after.finances.balance).toBe(before.finances.balance - hireBonus);
+      expect(
+        after.finances.transactions.slice(before.finances.transactions.length),
+      ).toMatchObject([{ description: payment, amount: hireBonus }]);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await expectHired();
     },
   );
 });

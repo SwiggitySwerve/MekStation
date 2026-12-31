@@ -4,20 +4,17 @@
  * that would lose something, none does.
  */
 import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
-import { NoAnswerError, untilAnswered } from '@/utils/loadJson';
 
 import type {
-  CampaignCommitResult,
   CampaignGet,
   CampaignSet,
   CampaignStore,
 } from './useCampaignStore.types';
 
-import {
-  type CampaignPersistenceSaveResult,
-  readServerVersion,
-  useCampaignPersistenceStore,
-} from './useCampaignPersistenceStore';
+import { whileOpen } from './campaignVisit';
+import { restoreTradeCampaign } from './restoreTradeCampaign';
+import { settleTrade } from './tradeSettlement';
+import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 function commitRosterChangeAction(
@@ -73,9 +70,8 @@ function commitRosterChangeAction(
     const writtenForces = new Map(
       changedForces.map(({ id }) => [id, forcesStore?.getState().getForce(id)]),
     );
-    const { baseVersion } = useCampaignPersistenceStore.getState();
-    let saving = false;
-    let unanswered = false;
+    const saveBefore = useCampaignPersistenceStore.getState();
+    const isOpen = whileOpen();
     /** Whether campaign, units, pilots and forces are still this trade's own. */
     const unchangedSince = (): boolean => {
       const { units, pilots } = useCampaignRosterStore.getState();
@@ -101,43 +97,21 @@ function commitRosterChangeAction(
         writeIfRoom(() =>
           currentRoster.replacePilotsForCampaign(expected.id, beforePilots),
         );
-      if (get().campaign === nextCampaign)
-        writeIfRoom(() => set({ campaign: expected }));
+      const current = get().campaign;
+      if (current?.id === expected.id)
+        restoreTradeCampaign(expected.id, saveBefore, () =>
+          set({ campaign: current === nextCampaign ? expected : current }),
+        );
       if (forcesStore) {
         // A co-op conflict may already have adopted the server record. Keep
         // that record and align the child store with it instead of undoing it.
-        const current = get().campaign;
-        const kept = current?.id === expected.id ? current : expected;
+        const restored = get().campaign;
+        const kept = restored?.id === expected.id ? restored : expected;
         for (const { id } of changedForces) {
           const force = kept.forces.get(id);
           if (force) writeIfRoom(() => forcesStore.getState().addForce(force));
         }
       }
-    };
-    /**
-     * Takes the trade back whole, or keeps it whole and unsaved: when the
-     * server may have stored it, and when something changed since. In co-op
-     * the failed save has already put the campaign back.
-     */
-    const fail = (
-      reason: string,
-      mayBeStored: boolean,
-    ): CampaignCommitResult => {
-      if (
-        saving &&
-        !expected.coopSession &&
-        (mayBeStored || !unchangedSince())
-      ) {
-        const why = mayBeStored
-          ? 'The server may already have stored it'
-          : 'The campaign has changed since';
-        return {
-          committed: false,
-          reason: `${reason.replace(/\.?$/, '.')} ${why}, so the change was kept. It is not saved yet: check the save status before you try again.`,
-        };
-      }
-      rollback();
-      return { committed: false, reason };
     };
     try {
       if (
@@ -157,47 +131,22 @@ function commitRosterChangeAction(
       // Cache writes that can fail happen before the acknowledged server write.
       set({ campaign: nextCampaign });
       useCampaignPersistenceStore.getState().markDirty();
-      saving = true;
-      // Without an answer the server may have stored the trade. Taking it back
-      // here would then leave the two with different money for good. From then
-      // on an answer that is only for now ("busy") does not settle it either.
-      const result = await untilAnswered(
-        async (): Promise<CampaignPersistenceSaveResult> => {
-          if (get().campaign?.id !== expected.id) return { status: 'skipped' };
-          const saved = await useCampaignPersistenceStore
-            .getState()
-            .saveCampaign();
-          const temporary = saved.status === 'error' && saved.temporary;
-          unanswered ||= temporary === 'unanswered';
-          if (unanswered && temporary)
-            throw new NoAnswerError('The campaign could not be saved');
-          return saved;
-        },
-        () => undefined,
+      const result = await settleTrade(
+        expected,
+        saveBefore.baseVersion,
+        isOpen,
+        unchangedSince,
       );
-      if (result.status !== 'saved') {
-        // A refusal can come before the server compares versions, so it says
-        // nothing about the save before it. The row it holds does.
-        const mayBeStored =
-          unanswered &&
-          (result.status !== 'error' ||
-            (await readServerVersion(expected.id)) !== baseVersion);
-        if (result.status === 'error')
-          return fail(result.errorMessage, mayBeStored);
-        return fail(
-          mayBeStored
-            ? 'The save could not be finished'
-            : 'The save was refused; resync and retry.',
-          mayBeStored,
-        );
-      }
-      return { committed: true };
+      if (result.status === 'saved') return { committed: true };
+      if (result.status === 'refused') rollback();
+      return { committed: false, reason: result.reason };
     } catch (error) {
       try {
-        return fail(
-          error instanceof Error ? error.message : 'The change failed.',
-          unanswered,
-        );
+        rollback();
+        return {
+          committed: false,
+          reason: error instanceof Error ? error.message : 'The change failed.',
+        };
       } catch (restoreError) {
         return {
           committed: false,

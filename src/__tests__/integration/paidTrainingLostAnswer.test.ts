@@ -26,6 +26,7 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { getLatestStorageWriteReceipt } from '@/stores/utils/clientSafeStorage';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
@@ -341,11 +342,11 @@ it('keeps a refused trade whole when the server has stored it before', async () 
 });
 
 it.each([
-  ['roster', CAMPAIGN_ROSTER_STORE_NAME, '"rosterLag":"page"'],
-  ['campaign', CAMPAIGN_STORE_PERSIST_NAME, ''],
+  ['roster', CAMPAIGN_ROSTER_STORE_NAME],
+  ['campaign', CAMPAIGN_STORE_PERSIST_NAME],
 ])(
   'takes a refused trade back whole when the %s copy no longer fits',
-  async (_what, key, said) => {
+  async (_what, key) => {
     const { setItem } = Storage.prototype;
     answerSaves(async () => {
       jest
@@ -362,8 +363,13 @@ it.each([
 
     expect(held()).toEqual(holding());
     expect(result).toEqual({ committed: false, reason: 'Not allowed.' });
-    // The stored campaign notes that the roster copy beside it is behind.
-    expect(localStorage.getItem(CAMPAIGN_STORE_PERSIST_NAME)).toContain(said);
+    expect(getLatestStorageWriteReceipt(key)?.status).toBe('failed');
+    if (key === CAMPAIGN_ROSTER_STORE_NAME) {
+      const copy = JSON.parse(
+        localStorage.getItem(CAMPAIGN_STORE_PERSIST_NAME)!,
+      );
+      expect(copy.state.rosterLag).toBe('server');
+    }
   },
 );
 

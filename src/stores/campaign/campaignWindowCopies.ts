@@ -264,8 +264,13 @@ export function restoreUnsavedCopy(
  * Takes that claim out of the older copy, so that the next page opens the
  * server's campaign instead of asking which of the two to keep. Only for a copy
  * this window wrote or started from: its edits are in the open campaign.
+ * A refused trade can leave the stored copy at the server's revision with
+ * the wrong balance. In that case even its cache key must not be trusted.
  */
-export function clearStoredClaim(campaignId: string): void {
+export function clearStoredClaim(
+  campaignId: string,
+  claim: 'pending' | 'pending-and-cache' = 'pending',
+): void {
   const writer = read<IWriter>(WRITER_KEY);
   if (!writer || !isOwn(writer) || writer.campaignId !== campaignId) return;
   const raw = lifecycleAwareStorage.getItem(CAMPAIGN_STORE_PERSIST_NAME) as
@@ -274,14 +279,23 @@ export function clearStoredClaim(campaignId: string): void {
   const copy = JSON.parse(raw ?? 'null') as {
     state?: IPersistedCampaign;
   } | null;
-  if (!copy?.state?.pendingWrite || copy.state.campaign?.id !== campaignId)
-    return;
+  if (copy?.state?.campaign?.id !== campaignId) return;
+  if (claim === 'pending' && !copy.state.pendingWrite) return;
+  const state = {
+    ...copy.state,
+    pendingWrite: null,
+    ...(claim === 'pending-and-cache' && { cachedCampaignKey: null }),
+  };
   writeIfRoom(() => {
     lifecycleAwareStorage.setItem(
       CAMPAIGN_STORE_PERSIST_NAME,
-      JSON.stringify({ ...copy, state: { ...copy.state, pendingWrite: null } }),
+      JSON.stringify({ ...copy, state }),
     );
-    write(WRITER_KEY, { ...writer, unsaved: false });
+    write(WRITER_KEY, {
+      ...writer,
+      unsaved: false,
+      ...(claim === 'pending-and-cache' && { refused: false }),
+    });
   });
 }
 

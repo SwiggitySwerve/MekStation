@@ -22,6 +22,11 @@ import type { MissionsStore } from './useMissionsStore';
 
 export type MaybePromise<T> = T | Promise<T>;
 
+export interface ICampaignUpdateOptions {
+  /** The enclosing trade saves all its changes together, even for a co-op host. */
+  readonly saveWithTrade?: boolean;
+}
+
 export interface CampaignCommitResult {
   readonly committed: boolean;
   readonly reason?: string;
@@ -160,9 +165,10 @@ export interface CampaignActions {
     effect: IGmTimeCascadeProjectedEffect,
   ) => MaybePromise<string | null>;
   getCampaign: () => ICampaign | null;
-  /** A co-op campaign saves at once; a refused save is rolled back. */
+  /** A co-op campaign saves at once unless the trade owns the save. */
   updateCampaign: (
     updates: Partial<ICampaign>,
+    options?: ICampaignUpdateOptions,
   ) => MaybePromise<CampaignCommitResult | void>;
   /**
    * Commit a roster change with the campaign changes that belong to it,

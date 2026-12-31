@@ -5,6 +5,7 @@ import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import { unitPartsOrder } from '@/lib/campaign/acquisition/unitPartsOrder';
 import { unitNewPrice } from '@/lib/campaign/maxState/unitNewPrice';
 import { orderRating } from '@/lib/campaign/repair/orderedKind';
+import { createHostCoopSession } from '@/types/campaign/CoopSession';
 
 import { orderUnitParts } from '../unitPartsOrderActions';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
@@ -65,25 +66,35 @@ function start(startingFunds: number): void {
   useCampaignPersistenceStore.setState({ dirty: false, saveCampaign });
 }
 
-it('orders what stores and open orders leave a unit short of, in one save', async () => {
-  start(10_000_000);
-  expect(wanted('atlas')).toEqual([
-    ['medium-laser', 1],
-    ['ac-20', 1],
-  ]);
-  const { price } = unitPartsOrder(campaign(), 'atlas');
-  const before = campaign().finances.balance.amount;
+it.each(['solo', 'host'])(
+  'orders what stores and open orders leave a unit short of, in one save (%s)',
+  async (mode) => {
+    start(10_000_000);
+    if (mode === 'host')
+      useCampaignStore().setState({
+        campaign: {
+          ...campaign(),
+          coopSession: createHostCoopSession('ROOM', 'match'),
+        },
+      });
+    expect(wanted('atlas')).toEqual([
+      ['medium-laser', 1],
+      ['ac-20', 1],
+    ]);
+    const { price } = unitPartsOrder(campaign(), 'atlas');
+    const before = campaign().finances.balance.amount;
 
-  expect(await orderUnitParts('atlas')).toEqual({ applied: true });
+    expect(await orderUnitParts('atlas')).toEqual({ applied: true });
 
-  expect(price).toBeGreaterThan(0);
-  expect(campaign().finances.balance.amount).toBe(before - price);
-  expect(campaign().shoppingList?.items).toHaveLength(2);
-  expect(saveCampaign).toHaveBeenCalledTimes(1);
-  expect(wanted('atlas')).toEqual([]);
-  expect(wanted('locust')).toEqual([['medium-laser', 1]]);
-  expect((await orderUnitParts('atlas')).applied).toBe(false);
-});
+    expect(price).toBeGreaterThan(0);
+    expect(campaign().finances.balance.amount).toBe(before - price);
+    expect(campaign().shoppingList?.items).toHaveLength(2);
+    expect(saveCampaign).toHaveBeenCalledTimes(1);
+    expect(wanted('atlas')).toEqual([]);
+    expect(wanted('locust')).toEqual([['medium-laser', 1]]);
+    expect((await orderUnitParts('atlas')).applied).toBe(false);
+  },
+);
 
 it('orders nothing when the money does not cover all of it', async () => {
   start(10_000_000);

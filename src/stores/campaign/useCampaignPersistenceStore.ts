@@ -179,8 +179,10 @@ export type CampaignPersistenceSaveResult =
     };
 
 export interface ICampaignSaveOptions {
-  /** The caller tells the player itself why a co-op save did not go through. */
+  /** The caller reports the status of this save. */
   readonly quiet?: boolean;
+  /** A trade checks an unanswered write before deciding whether to undo it. */
+  readonly confirmTrade?: boolean;
   /** What the day in this save gave its pilots; stored with it or not at all. */
   readonly pilotRecords?: readonly IDayPilotRecords[];
 }
@@ -338,6 +340,9 @@ let loadGeneration = 0;
  * produced.
  */
 let saveChain: Promise<unknown> = Promise.resolve();
+
+/** Queued host saves belong to the local changes present before a rollback. */
+let coopRollback = 0;
 
 /** Read-only creation guard; dirty includes edits newer than the last save ACK. */
 export function hasUnsettledCampaignPersistence(): boolean {
@@ -996,6 +1001,7 @@ function rollbackCoopCampaign(
     ? deserializeCampaignRecord(fallbackServerRecord)
     : get().lastPersistedCampaign;
   if (rollbackCampaign) {
+    coopRollback += 1;
     writeLiveCampaign(rollbackCampaign);
   }
   if (fallbackServerRecord) {
@@ -1118,6 +1124,7 @@ function performSave(
 ): Promise<CampaignPersistenceSaveResult> {
   const asked = readLiveCampaign();
   const isOpen = whileOpen();
+  const rollbackAtRequest = coopRollback;
   const queued = saveChain.then(async () => {
     if (armedAt < storedCopyAt) return { status: 'skipped' } as const;
     // A load in flight is about to replace `baseVersion`; writing before it
@@ -1127,9 +1134,19 @@ function performSave(
     const unopened = opening && (await opening);
     // The player can have asked for another campaign during that read.
     if (inFlightLoad !== null) await inFlightLoad;
-    if (isOpen()) return runSave(set, get, options, unopened);
-    tellRolledBack(asked, CAMPAIGN_LEFT, options);
-    return { status: 'error', errorMessage: CAMPAIGN_LEFT } as const;
+    if (!isOpen()) {
+      tellRolledBack(asked, CAMPAIGN_LEFT, options);
+      return { status: 'error', errorMessage: CAMPAIGN_LEFT } as const;
+    }
+    if (rollbackAtRequest !== coopRollback && isCoopCampaign(asked)) {
+      // A preceding refusal replaced this edit. Saving the replacement
+      // would report the lost edit as committed and advance the wrong row.
+      const errorMessage =
+        'An earlier co-op save failed. Try this change again.';
+      tellRolledBack(asked, errorMessage, options);
+      return { status: 'error', errorMessage } as const;
+    }
+    return runSave(set, get, options, unopened);
   });
   // The chain must survive a rejected write, or one failure would wedge every
   // later save. `runSave` resolves its own errors, so this is belt-and-braces.
@@ -1240,8 +1257,9 @@ async function runSave(
   // A load or reset during the request owns what happens next: no retry.
   const generation = loadGeneration;
   const isOpen = whileOpen();
-  // This attempt stands in for a waiting retry.
-  if (waitingRetry !== null) clearAutoSaveTimer();
+  // The trade confirms this copy itself. Do not let a queued debounce or an
+  // earlier retry answer for it. A subsequent edit arms its own save.
+  if (waitingRetry !== null || options?.confirmTrade) clearAutoSaveTimer();
   dispatchSaveEvent(set, { type: 'operation-started' });
 
   try {
@@ -1340,10 +1358,14 @@ async function runSave(
   } catch (error) {
     const message = error instanceof Error ? error.message : 'save failed';
     const open = isOpen();
-    if (open && isCoopCampaign(campaign)) rollbackCoopCampaign(set, get);
-    tellRolledBack(campaign, message, options);
-    // A co-op change was just rolled back, so it has nothing left to send.
+    const confirming = options?.confirmTrade;
+    if (!confirming) {
+      if (open && isCoopCampaign(campaign)) rollbackCoopCampaign(set, get);
+      tellRolledBack(campaign, message, options);
+    }
+    // A trade owns its retry. Other co-op changes have already rolled back.
     const retries =
+      !confirming &&
       open &&
       error instanceof RetryableSaveError &&
       !isCoopCampaign(campaign) &&
@@ -1357,7 +1379,7 @@ async function runSave(
       });
     if (retries) {
       armSaveRetry(set, get, campaignId);
-      if (announcedFailureFor !== campaignId) {
+      if (!options?.quiet && announcedFailureFor !== campaignId) {
         announcedFailureFor = campaignId;
         notifyFailedSave(
           `Campaign save failed: ${message}. It will be tried again by itself.`,
@@ -1368,7 +1390,7 @@ async function runSave(
       status: 'error',
       errorMessage: message,
       ...(error instanceof RetryableSaveError &&
-        !isCoopCampaign(campaign) && {
+        (confirming || !isCoopCampaign(campaign)) && {
           temporary:
             error instanceof UnansweredSaveError ? 'unanswered' : 'busy',
         }),

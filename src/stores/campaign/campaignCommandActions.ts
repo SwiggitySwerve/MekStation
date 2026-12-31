@@ -48,6 +48,8 @@ import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionType
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
+import type { ICampaignUpdateOptions } from './useCampaignStore.types';
+
 import { logAction } from './campaignActionLog';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import { hostChoiceRefusal } from './hostChoiceRefusal';
@@ -61,12 +63,17 @@ import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 // Campaign Mutation Surface
 // =============================================================================
 
+type CampaignMutation = (
+  campaign: ICampaignWithCommand,
+) => Partial<ICampaign> | null;
+
 /**
  * Apply an update to the live campaign and mark it for saving. A `null` from
  * `mutate` writes nothing.
  */
 export function applyCampaignMutation(
-  mutate: (campaign: ICampaignWithCommand) => Partial<ICampaign> | null,
+  mutate: CampaignMutation,
+  options?: ICampaignUpdateOptions,
 ): boolean {
   const store = getCampaignStoreForRoster();
   if (!store) return false;
@@ -76,12 +83,10 @@ export function applyCampaignMutation(
   const updates = mutate(campaign);
   if (!updates) return false;
 
-  store.getState().updateCampaign(updates);
+  store.getState().updateCampaign(updates, options);
   if (updates.missions instanceof Map) {
     addMissionsToStore(store.getState().getMissionsStore?.(), updates.missions);
   }
-  // Route through the persistence store so the debounced auto-save picks
-  // up the change (design D6). No direct server write.
   useCampaignPersistenceStore.getState().markDirty();
   return true;
 }
@@ -130,6 +135,14 @@ function orderChangeRefusal(campaign: ICampaign): string | undefined {
 }
 
 /**
+ * The Acquisitions and Repair Bay actions call saveTrade once for the whole
+ * order. A second save could acknowledge the rollback of a refused first one.
+ */
+function stageOrderChange(mutate: CampaignMutation): void {
+  applyCampaignMutation(mutate, { saveWithTrade: true });
+}
+
+/**
  * Order a part for stores and pay for it. An order the campaign cannot pay
  * for is refused and changes nothing. The acquisition day processor remains
  * responsible for rolls, transit, delivery, and parts inventory
@@ -154,7 +167,7 @@ export function addAcquisitionRequest(
     reason: 'No campaign loaded',
   };
 
-  applyCampaignMutation((campaign) => {
+  stageOrderChange((campaign) => {
     const partId = partIdFor(params.partId?.trim() || partName);
     const price = companyPartPrice(campaign, partId, params.quantity);
     const refusal =
@@ -220,7 +233,7 @@ export function removeAcquisitionRequest(
     reason: 'No campaign loaded',
   };
 
-  applyCampaignMutation((campaign) => {
+  stageOrderChange((campaign) => {
     const shoppingList = normalizeShoppingList(
       campaign.shoppingList,
       campaign.currentDate,

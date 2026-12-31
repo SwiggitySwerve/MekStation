@@ -249,6 +249,25 @@ claim the edit. This does not grant a transient server token: the next read
 still verifies instance and base, adopting or raising a visible conflict.
 Outcomes are not carried over onto a moved row.
 
+## Confirming a trade
+
+A hire, order, refund, refit or change to the unit roster makes one campaign
+save, including for a co-op host. [Trade settlement](tradeSettlement.ts)
+owns the retry. A missing answer repeats only the save. A later refusal
+does not prove the server rejected the earlier request. Keep the local
+changes until the page can tell which copy the server has.
+
+A confirmed refusal rolls the roster, forces and money back together. A
+later edit may already include the trade, so keep that whole edit unless a
+co-op conflict installed the server record. A host save queued before a
+rollback must report that its edit was lost. It cannot save the replacement
+and claim success for the edit.
+
+When browser storage is full, restore the roster first. Only a previously
+saved campaign can fall back to the server for a copy that no longer fits.
+Invalidate only this writer's stale claim and cache key. Keep any earlier
+unsaved edits, local-only campaigns and other windows' copies.
+
 ## Failed day and travel outcome preservation
 
 The host confirms an unanswered day and releases its pilot awards with the

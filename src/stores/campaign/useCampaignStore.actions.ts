@@ -311,7 +311,7 @@ function updateCampaignAction(
   set: CampaignSet,
   get: CampaignGet,
 ): CampaignStore['updateCampaign'] {
-  return (updates) => {
+  return (updates, options) => {
     const { campaign } = get();
     if (!campaign) {
       return;
@@ -324,16 +324,19 @@ function updateCampaignAction(
       },
     });
     const nextCampaign = get().campaign;
-    if (nextCampaign?.coopSession) {
+    if (nextCampaign?.coopSession && !options?.saveWithTrade) {
       const isOpen = whileOpen();
       const persistence = useCampaignPersistenceStore;
       const { baseVersion } = persistence.getState();
-      return Promise.resolve(get().saveCampaign()).then((result) => {
-        // Taken back only where the change still is: the campaign can have been
-        // left, or read again at a newer version, which a conflict also does.
+      const saving = get().saveCampaign();
+      const attempted = get().campaign;
+      return Promise.resolve(saving).then((result) => {
+        // A queued save may have lost the edit to a rollback even when the
+        // server record still has the same version. Keep that record intact.
         if (
           !result.committed &&
           isOpen() &&
+          get().campaign === attempted &&
           persistence.getState().baseVersion === baseVersion
         ) {
           set({ campaign });
