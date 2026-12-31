@@ -71,6 +71,7 @@ import {
   NEWER_CAMPAIGN,
 } from '@/lib/campaign/authority/campaignHealth';
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
+import { UNSETTLED_LOG_MESSAGE } from '@/lib/campaign/authority/campaignLogWithoutMarker';
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
 import {
   saveOrdinaryCampaign,
@@ -742,7 +743,7 @@ async function answer(
       const campaignDeleted = new Error('campaign-deleted');
       try {
         // Journal-native: checkpoint; a create under journal authority:
-        // genesis; both with the row in the writer's one transaction.
+        // genesis, unless it finds a log; both with the row in the writer's one transaction.
         const purpose = hasLog
           ? 'checkpoint'
           : body.baseVersion === 0 && isCampaignJournalAuthorityEnabled()
@@ -813,7 +814,11 @@ async function answer(
                     alongside,
                   },
                 );
-          return saved;
+          // A live host plays on from the log it opened on, so its own save is
+          // stored beside that log.
+          return saved.kind === 'unsettled-log' && live !== null
+            ? saveWithTraining()
+            : saved;
         };
         // Without a shared log the save cannot carry what a battle brings.
         if (purpose === null && base)
@@ -838,6 +843,14 @@ async function answer(
           // Refused before the row or the snapshot was written.
           res.status(500).json({
             error: `campaign ${purpose} failed: ${result.reason}`,
+          });
+          return;
+        }
+        if (result.kind === 'unsettled-log') {
+          res.status(409).json({
+            error: UNSETTLED_LOG_MESSAGE,
+            kind: 'blocked',
+            reason: result.kind,
           });
           return;
         }

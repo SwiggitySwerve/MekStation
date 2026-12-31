@@ -35,6 +35,7 @@ import {
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
 import { createJournalNativeMarker } from './campaignAuthorityMigration';
+import { logForNewRecord } from './campaignLogWithoutMarker';
 import {
   readCampaignJournalState,
   withJournalHouseRules,
@@ -48,7 +49,9 @@ import {
 
 export type CampaignRecordJournalSaveResult =
   | CampaignSaveResult
-  | { readonly kind: 'invalid-campaign-projection'; readonly reason: string };
+  | { readonly kind: 'invalid-campaign-projection'; readonly reason: string }
+  /** A create beside a log that may hold what it lacks: nothing is written. */
+  | { readonly kind: 'unsettled-log' };
 
 /**
  * The campaign stream's root head revision on a borrowed handle, 0 when
@@ -152,15 +155,21 @@ function dayAdvancedEvents(
  * the journal-native marker on the same handle. A co-op record that counts
  * new battles appends what they bring and their results ahead of the
  * snapshot, and their receipts are written with it; one that moves the date
- * appends its day after it. A genesis refused by the
- * revision or command-identity guard keeps the row and writes no marker
- * (what such a create did before); any other append that does not commit
- * throws, and a throw rolls back the row, the append and the marker.
+ * appends its day after it.
+ *
+ * A create asks for a genesis. `logForNewRecord` says, in the transaction,
+ * what it finds: over a log that counts, or one of a stopped import, it is a
+ * checkpoint instead, and the stopped import gets its marker with it; beside
+ * an unsettled one it is refused. A genesis still refused by the revision or
+ * command-identity guard stands beside a log its marker does not name, or a
+ * marker that cannot be read. The row is kept and the marker stays. Any
+ * other failed append rolls back the row, the append and the marker.
  *
  * Only the ordinary item PUT passes `origin: 'ordinary-put'`. Its genesis
  * of an unestablished id carries the pinned v1 default, and SetHouseRules
  * then writes the row and its receipt after the append in the same
- * transaction; that genesis must commit or everything rolls back.
+ * transaction; that genesis must commit or everything rolls back. An
+ * adoption passes `'legacy-adoption'`, which captures no unit designs.
  */
 export async function saveCampaignRecordThroughJournal(
   journal: Pick<
@@ -173,7 +182,7 @@ export async function saveCampaignRecordThroughJournal(
     readonly baseVersion: number;
     readonly hostInstanceId: string;
     readonly occurredAt: string;
-    readonly origin?: 'ordinary-put';
+    readonly origin?: 'ordinary-put' | 'legacy-adoption';
     /** The id of that PUT, kept with the rules of the campaign it creates. */
     readonly writeId?: string;
     /** Writes that stand or fall with the row; it throws to undo both. */
@@ -204,11 +213,12 @@ export async function saveCampaignRecordThroughJournal(
   },
 ): Promise<CampaignRecordJournalSaveResult> {
   const campaignId = input.envelope.campaignId;
-  const genesis = input.purpose === 'genesis';
   return journal.appendPreparedWithExtension<
     {
       readonly record: SerializedCampaign;
       readonly pin: boolean;
+      readonly genesis: boolean;
+      readonly isStopped: boolean;
       readonly battles: ICountedBattles | null;
     },
     CampaignRecordJournalSaveResult
@@ -221,6 +231,13 @@ export async function saveCampaignRecordThroughJournal(
         input.hostInstanceId,
       );
       if (plan.kind !== 'ok') return { kind: 'refused', result: plan };
+      const found =
+        input.purpose === 'genesis' && !input.copy
+          ? logForNewRecord(db, campaignId)
+          : null;
+      const isStopped = found === 'stopped-import';
+      const genesis =
+        input.purpose === 'genesis' && !isStopped && found !== 'marked';
       const pin =
         genesis &&
         input.origin === 'ordinary-put' &&
@@ -257,7 +274,7 @@ export async function saveCampaignRecordThroughJournal(
       const results = battles?.events ?? [];
       const snapshot = campaignSnapshotCommand({
         envelope: record,
-        purpose: input.purpose,
+        purpose: genesis ? 'genesis' : 'checkpoint',
         sequence: next + results.length,
         occurredAt: input.occurredAt,
         journalState: pin
@@ -270,6 +287,8 @@ export async function saveCampaignRecordThroughJournal(
       if (snapshot.kind !== 'ready') {
         return { kind: 'refused', result: snapshot };
       }
+      if (found === 'unsettled')
+        return { kind: 'refused', result: { kind: 'unsettled-log' } };
       const day =
         genesis || input.goingBack
           ? []
@@ -281,23 +300,31 @@ export async function saveCampaignRecordThroughJournal(
             );
       return {
         kind: 'ready',
-        context: { record, pin, battles },
+        context: { record, pin, battles, genesis, isStopped },
         raw: toJournalBatch({
           ...snapshot,
           events: [...results, ...snapshot.events, ...day],
         }),
       };
     },
-    (db, { record, pin, battles }, append) => {
+    (db, { record, pin, battles, genesis, isStopped }, append) => {
       input.goingBack?.before();
       const repairOf = input.copy?.before();
       if (!pin)
-        campaignRecordRow.write(db, record, input.copy ? 'copy' : 'save');
+        campaignRecordRow.write(
+          db,
+          record,
+          input.copy
+            ? 'copy'
+            : input.origin === 'legacy-adoption'
+              ? 'legacy-adoption'
+              : 'save',
+        );
       input.alongside?.(db, record);
       const appended = append();
       if (appended.kind === 'committed') {
         battles?.writeReceipts(appended.receipt);
-        if (genesis) {
+        if (genesis || isStopped) {
           writeCampaignMigrationMarker(
             {
               ...createJournalNativeMarker(campaignId),
