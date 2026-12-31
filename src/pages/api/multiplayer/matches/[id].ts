@@ -12,6 +12,8 @@
  * `playerId === meta.hostPlayerId`. On a co-op campaign match it ends the
  * session: everybody connected is told, and the campaign can be hosted
  * again. Answers 409 while a battle is being fought or still needs recording.
+ * With `END_ONLY_UNUSED_HEADER` it ends only a session nobody uses, and
+ * answers 409 for any other.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -21,6 +23,10 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import { sendMatchLoadError } from '@/api-routes/multiplayerMatchReplies';
 import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
 import { rejectMissingQueryString } from '@/api-routes/routeHelpers';
+import {
+  COOP_ROOM_IN_USE,
+  END_ONLY_UNUSED_HEADER,
+} from '@/lib/campaign/coop/coopParticipants';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import {
   BATTLE_NOT_RECORDED,
@@ -132,7 +138,13 @@ async function handler(
       return;
     }
     try {
-      if (!meta.coopCampaign) {
+      if (req.headers[END_ONLY_UNUSED_HEADER] !== undefined) {
+        const ended = await getCampaignHostRegistry().endUnusedSession(id);
+        if (ended !== 'ended') {
+          res.status(409).json({ error: COOP_ROOM_IN_USE });
+          return;
+        }
+      } else if (!meta.coopCampaign) {
         await getMatchHostRegistry().closeMatch(id);
       } else {
         const ended = await getCampaignHostRegistry().endSession(id);

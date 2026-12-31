@@ -12,6 +12,10 @@ import path from 'node:path';
 
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import { appendCampaignGenesis } from '@/lib/campaign/authority/campaignSourceGenesis';
+import {
+  COOP_ROOM_IN_USE,
+  END_ONLY_UNUSED_HEADER,
+} from '@/lib/campaign/coop/coopParticipants';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -34,7 +38,10 @@ import {
   readCampaign,
   saveCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
-import { isActiveCampaignGm } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import {
+  bindCampaignSessionParticipant,
+  isActiveCampaignGm,
+} from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -50,6 +57,7 @@ import { gate } from './campaigns/campaignOpeningFixture';
 import { coopCreateBody } from './multiplayerCoopHosting.test-helpers';
 
 jest.mock('@/lib/multiplayer/server/auth', () => ({
+  ...jest.requireActual('@/lib/multiplayer/server/auth'),
   authenticateRequest: jest.fn(),
 }));
 
@@ -73,13 +81,17 @@ function signInAs(playerId: string): void {
 async function call(
   handler: unknown,
   method: 'POST' | 'DELETE',
-  options: { readonly id?: string; readonly body?: object },
+  options: {
+    readonly id?: string;
+    readonly body?: object;
+    readonly headers?: Record<string, string>;
+  },
 ): Promise<{ status: number; json: Record<string, unknown> }> {
   const { req, res } = createMocks({
     method,
     query: options.id ? { id: options.id } : {},
     body: options.body,
-    headers: { host: 'test.local' },
+    headers: { host: 'test.local', ...options.headers },
   });
   await (handler as NextApiHandler)(req as never, res as never);
   return {
@@ -703,6 +715,203 @@ describe('DELETE /api/multiplayer/matches/:id on a co-op campaign session', () =
       expect(guest.isOpen()).toBe(false);
       expect(bound).toBeNull();
       expect(registry().get(old)).toBeNull();
+    });
+
+    describe('ended only while it is unused', () => {
+      const IN_USE = { status: 409, json: { error: COOP_ROOM_IN_USE } };
+      const endUnused = (id: string) =>
+        call(matchHandler, 'DELETE', {
+          id,
+          headers: { [END_ONLY_UNUSED_HEADER]: '1' },
+        });
+      const seatGuest = (campaignId: string, sessionId: string) =>
+        bindCampaignSessionParticipant({
+          campaignId,
+          sessionId,
+          participantId: 'pid_guest',
+          seat: 'player',
+          boundAt: AT,
+        });
+      /** The host's save that puts the session on the campaign. */
+      function attach(campaignId: string, matchId: string) {
+        const stored = readCampaign(campaignId);
+        if (stored.kind !== 'ok') throw new Error(stored.kind);
+        const { record } = stored;
+        const coopSession = { mode: 'host', roomCode: 'ABC234', matchId };
+        return callId(
+          'PUT',
+          campaignId,
+          {
+            envelope: { ...record, body: { ...record.body, coopSession } },
+            baseVersion: record.version,
+          } as never,
+          'host',
+        );
+      }
+      async function battle(
+        campaignId: string,
+        sessionId: string,
+        status: 'active' | 'completed',
+      ) {
+        const store = getDefaultMatchStore();
+        await store.createMatch({
+          ...(await store.getMatchMeta(sessionId)),
+          matchId: 'match-battle',
+          status: 'active',
+          roomCode: undefined,
+          coopCampaign: undefined,
+          coopMission: {
+            campaignId,
+            sessionId,
+            missionId: 'mission-1',
+            acceptedHead: {
+              branchId: 'root',
+              revision: 1,
+              effectiveGeneration: 1,
+            },
+            requestFingerprint: 'fingerprint',
+          },
+        });
+        await store.updateMatchMeta('match-battle', { status });
+      }
+
+      it.each(['live', 'stored'])('ends a %s one nobody took', async (kept) => {
+        const campaignId = await savedCampaign();
+        const id = await hostSession(campaignId);
+        if (kept === 'stored') _resetCampaignHostRegistry();
+
+        expect(await endUnused(id)).toEqual({
+          status: 200,
+          json: { ok: true },
+        });
+        expect(await registry().hasEnded(id)).toBe(true);
+        expect(registry().get(id)).toBeNull();
+        // A repeated request, and the next session, are as after any end.
+        expect((await endUnused(id)).status).toBe(200);
+        await hostSession(campaignId);
+      });
+
+      it.each<[string, (campaignId: string, id: string) => unknown]>([
+        ['a guest has a seat in it', seatGuest],
+        ['its campaign names it', attach],
+        ['its battle is fought', (...ids) => battle(...ids, 'active')],
+        ['its battle is over', (...ids) => battle(...ids, 'completed')],
+        [
+          'its campaign cannot be read',
+          (campaignId) =>
+            getSQLiteService()
+              .getDatabase()
+              .prepare("UPDATE campaigns SET payload='{' WHERE id=?")
+              .run(campaignId),
+        ],
+      ])('keeps it, live or stored, when %s', async (_, use) => {
+        const campaignId = await savedCampaign();
+        const id = await hostSession(campaignId);
+        await use(campaignId, id);
+        const entry = registry().get(id)!;
+
+        expect((await endUnused(id)).status).toBeGreaterThanOrEqual(409);
+        expect(registry().get(id)).toBe(entry);
+        expect(entry.host.isClosed()).toBe(false);
+        _resetCampaignHostRegistry();
+        expect((await endUnused(id)).status).toBeGreaterThanOrEqual(409);
+        expect(await registry().hasEnded(id)).toBe(false);
+      });
+
+      it.each(['live', 'stored'])(
+        'keeps a %s one that somebody enters during the check',
+        async (kept) => {
+          const id = await hostSession(await savedCampaign());
+          if (kept === 'stored') _resetCampaignHostRegistry();
+          const held = hold(getDefaultMatchStore(), 'listMatches');
+          const ending = endUnused(id);
+          await held.reached;
+          const guest = connect(id);
+          expect(await guest.bound).not.toBeNull();
+          held.release();
+
+          expect(await ending).toEqual(IN_USE);
+          expect(guest.isOpen()).toBe(true);
+          expect(await registry().hasEnded(id)).toBe(false);
+        },
+      );
+
+      it('keeps one whose player is still coming back after a restart', async () => {
+        const id = await hostSession(await savedCampaign());
+        _resetCampaignHostRegistry();
+        const held = hold(registry(), 'register');
+        const player = connect(id);
+        await held.reached;
+
+        const ending = endUnused(id);
+        setTimeout(held.release, 20);
+        expect(await ending).toEqual(IN_USE);
+        expect(await player.bound).not.toBeNull();
+        expect(player.isOpen()).toBe(true);
+      });
+
+      it('leaves one whose host opened during the check', async () => {
+        const id = await hostSession(await savedCampaign());
+        _resetCampaignHostRegistry();
+        const held = hold(getDefaultMatchStore(), 'listMatches');
+        const ending = endUnused(id);
+        await held.reached;
+        const entry = await registry().getOrCreate(id);
+        held.release();
+
+        expect(await ending).toEqual(IN_USE);
+        expect(registry().get(id)).toBe(entry);
+      });
+
+      it('waits for the save that puts it on the campaign', async () => {
+        const campaignId = await savedCampaign();
+        const id = await hostSession(campaignId);
+        const held = hold(registry(), 'inTurn');
+        const saving = attach(campaignId, id);
+        await Promise.race([held.reached, saving]);
+        const ending = endUnused(id);
+        await new Promise((go) => setTimeout(go, 20));
+        held.release();
+
+        expect((await saving).status).toBe(200);
+        expect(await ending).toEqual(IN_USE);
+        expect(await registry().hasEnded(id)).toBe(false);
+      });
+
+      it('refuses that save when the session ended first', async () => {
+        const campaignId = await savedCampaign();
+        const id = await hostSession(campaignId);
+        const { host } = registry().get(id)!;
+        const held = hold(host, 'adoptSavedCheckpoint');
+        const saving = attach(campaignId, id);
+        await Promise.race([held.reached, saving]);
+        expect((await endUnused(id)).status).toBe(200);
+        held.release();
+
+        expect((await saving).status).toBe(403);
+        const stored = readCampaign(campaignId);
+        expect(stored).toMatchObject({ kind: 'ok', record: { version: 1 } });
+      });
+
+      it('ends one in use when its host asks for the end itself', async () => {
+        const campaignId = await savedCampaign();
+        const id = await hostSession(campaignId);
+        seatGuest(campaignId, id);
+        expect((await attach(campaignId, id)).status).toBe(200);
+        const guest = connect(id);
+        await guest.bound;
+
+        expect((await call(matchHandler, 'DELETE', { id })).status).toBe(200);
+        expect(guest.isOpen()).toBe(false);
+        expect(await registry().hasEnded(id)).toBe(true);
+      });
+
+      it('is not for another player to ask', async () => {
+        const id = await hostSession(await savedCampaign());
+        signInAs('pid_other');
+        expect((await endUnused(id)).status).toBe(404);
+        expect(await registry().hasEnded(id)).toBe(false);
+      });
     });
   });
 });

@@ -20,3 +20,9 @@ export const coopParticipantsSchema = z.object({
 
 export type CoopParticipants = z.infer<typeof coopParticipantsSchema>;
 export type CoopParticipant = CoopParticipants['participants'][number];
+
+/** Sent with the DELETE of a session that is to end only while it is unused. */
+export const END_ONLY_UNUSED_HEADER = 'x-mekstation-end-only-unused';
+/** The answer (409) when somebody or something uses it. */
+export const COOP_ROOM_IN_USE =
+  'The new co-op session is already in use, so it stays open. Open the campaign again to check it.';

@@ -14,7 +14,11 @@ import {
   type MissionForces,
 } from '@/lib/campaign/coop/missionForces';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
-import { listCampaignSeats } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import { readCampaign } from '@/services/campaignPersistence/CampaignReads';
+import {
+  listActiveCampaignSessionParticipants,
+  listCampaignSeats,
+} from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import {
   readCampaignSessionState,
   writeCampaignSessionActiveBranch,
@@ -23,6 +27,7 @@ import {
 import { isDeletedCampaign } from '@/services/campaignPersistence/campaignTraces';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { parseCampaignCoopSnapshot } from '@/types/campaign/campaignCoopSnapshot';
+import { getCoopMatchId } from '@/types/campaign/CoopSession';
 
 function sqliteReady(): boolean {
   return getSQLiteService().isInitialized();
@@ -819,10 +824,7 @@ export class CampaignHostRegistry {
       if (await this.hasActiveBattle(matchId)) return 'battle-in-progress';
       if (hasWaitingMission(this.matches(), matchId))
         return 'battle-not-recorded';
-      await this.markEnded(matchId);
-      this.entries.get(matchId)?.announceEnded();
-      this.dispose(matchId);
-      return 'ended';
+      return this.closeForGood(matchId);
     };
     // Serialize the final read and close with mission admission. Without
     // a host, prevent a rebuild until the close has finished.
@@ -834,6 +836,66 @@ export class CampaignHostRegistry {
     } finally {
       this.endingIdle.delete(matchId);
     }
+  };
+
+  private closeForGood = async (matchId: string): Promise<'ended'> => {
+    await this.markEnded(matchId);
+    this.entries.get(matchId)?.announceEnded();
+    this.dispose(matchId);
+    return 'ended';
+  };
+
+  /**
+   * End a session its creator could not put on the campaign, unless it is in
+   * use; see `isInUse`. Asked under the host's lock, after the saves and
+   * battle launches that came before.
+   */
+  endUnusedSession = async (matchId: string): Promise<'ended' | 'in-use'> => {
+    const entry = this.entries.get(matchId);
+    const close = async (): Promise<'ended' | 'in-use'> => {
+      const matches = await this.matches().listMatches();
+      const meta = matches.find((match) => match.matchId === matchId);
+      if (meta?.coopSessionEndedAt) return 'ended';
+      // Nothing waits between this check and the stored end, so whoever joins
+      // or saves is either seen here or finds the session over.
+      if (
+        !meta ||
+        this.entries.get(matchId) !== entry ||
+        matches.some(({ coopMission }) => coopMission?.sessionId === matchId) ||
+        this.isInUse(meta)
+      )
+        return 'in-use';
+      return this.closeForGood(matchId);
+    };
+    return entry ? entry.host.runBatchExclusive(close) : close();
+  };
+
+  /**
+   * Whether anybody is connected to the session, is coming back to it or has a
+   * seat in it besides its host, or its saved campaign names it. A campaign
+   * that cannot be read may name it.
+   */
+  private isInUse = ({
+    matchId,
+    hostPlayerId,
+    coopCampaign,
+  }: IMatchMeta): boolean => {
+    if (
+      this.inFlight.has(matchId) ||
+      this.entries.get(matchId)?.isUnattended() === false ||
+      !coopCampaign ||
+      !sqliteReady()
+    )
+      return true;
+    const { campaignId } = coopCampaign;
+    const saved = readCampaign(campaignId);
+    return (
+      saved.kind !== 'ok' ||
+      getCoopMatchId(saved.record.body.coopSession) === matchId ||
+      listActiveCampaignSessionParticipants(campaignId, matchId).some(
+        ({ participantId }) => participantId !== hostPlayerId,
+      )
+    );
   };
 
   /** Whether the host ended this session; false for a match nobody knows. */

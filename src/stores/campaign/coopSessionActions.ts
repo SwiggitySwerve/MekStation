@@ -15,6 +15,10 @@ import {
   rememberHostedCoopMatch,
   storeCoopCampaignToken,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  COOP_ROOM_IN_USE,
+  END_ONLY_UNUSED_HEADER,
+} from '@/lib/campaign/coop/coopParticipants';
 import { markCoopSessionEnded } from '@/lib/campaign/coop/coopSessionEnded';
 import { createCoopCampaignMatch } from '@/lib/campaign/coop/createCoopCampaignMatch';
 import { shareRenewedHostSession } from '@/lib/campaign/coop/hostSessionHandover';
@@ -223,14 +227,33 @@ function requestEnd(
   });
 }
 
-/** The room was created, but no campaign took it over. End only that room. */
+/** How long the server may still count this window's own closed connection. */
+const OWN_CONNECTION_WAITS_MS = [100, 400, 1000];
+
+/**
+ * The room was created, but this window could not put it on its campaign. End
+ * it unless the server finds it in use: then it stays, with its sign-in, and
+ * this throws.
+ */
 export async function endUnattachedCoopSession(
   matchId: string,
   wireToken: string,
 ): Promise<void> {
-  const response = await requestEnd(matchId, {
-    Authorization: `Bearer ${wireToken}`,
-  });
+  const end = () =>
+    requestEnd(matchId, {
+      Authorization: `Bearer ${wireToken}`,
+      [END_ONLY_UNUSED_HEADER]: '1',
+    });
+  // The page connects as soon as its campaign names the room, saved or not.
+  const own = getActiveCampaignSyncTransport(matchId);
+  own?.close();
+  let response = await end();
+  for (const wait of own ? OWN_CONNECTION_WAITS_MS : []) {
+    if (response.status !== 409) break;
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    response = await end();
+  }
+  if (response.status === 409) throw new Error(COOP_ROOM_IN_USE);
   if (!response.ok && response.status !== 404)
     throw new Error(
       `The new co-op room could not be closed (error ${response.status}).`,
