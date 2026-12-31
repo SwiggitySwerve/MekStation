@@ -314,11 +314,11 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
   it('stages a deployment with its board and origin, on the board size', () => {
     const { access } = setupCampaign(mode);
     const { board, origin } = savedValley();
-    // The units do not fit a map of radius 2: the board's 17 is what counts.
+    // The three units do not fit a map of radius 1: the board's 17 counts.
     const selection = inCaller(() =>
       materializeSoloDeployment(access, {
         ...request,
-        radius: 2,
+        radius: 1,
         board,
         origin,
       }),
