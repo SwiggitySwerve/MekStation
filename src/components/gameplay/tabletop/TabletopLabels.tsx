@@ -193,6 +193,21 @@ export function TabletopLabels({
   // top edge. A second name plate and leader can cover a neighbouring unit.
   const aimedId = shooting ? surface.aim?.intent.focusedTargetId : null;
   const visible = useMemo(() => labelledTokens(tokens), [tokens]);
+  // A unit may stand on a wreck: the hex then carries the unit's name alone.
+  const plated = useMemo(
+    () =>
+      visible.filter(
+        (wreck) =>
+          !wreck.isDestroyed ||
+          !visible.some(
+            (other) =>
+              !other.isDestroyed &&
+              other.position.q === wreck.position.q &&
+              other.position.r === wreck.position.r,
+          ),
+      ),
+    [visible],
+  );
   // Only the unfocused shared mover can take the place of a neighbouring
   // price. A focused plate must keep every cost clear.
   const sharedMover =
@@ -240,7 +255,7 @@ export function TabletopLabels({
     const names = deriveLabelNames(visible);
     const byId = new Map(visible.map((token) => [token.unitId, token]));
     const anchors = new Map<string, { x: number; y: number }>();
-    const items: ILabelLayoutItem[] = visible.map((token) => {
+    const items: ILabelLayoutItem[] = plated.map((token) => {
       const screen = projection.screen(token.position);
       const anchor = {
         x: (screen.x + (spacing.get(token.unitId) ?? 0)) * scale,
@@ -311,6 +326,7 @@ export function TabletopLabels({
     return { byId, names, anchors, placements, viewport, modelRects };
   }, [
     visible,
+    plated,
     feedback,
     projection,
     scale,
@@ -369,7 +385,7 @@ export function TabletopLabels({
   if (!model || !projection) return layers();
   const inverse = 1 / scale;
   /** Prone units whose tag is only an arrow, or hidden by the aim. */
-  const loose = visible.filter((token) => {
+  const loose = plated.filter((token) => {
     if (!liesProne(token)) return false;
     const own = model.placements.find(({ id }) => id === token.unitId);
     if (own && own.detail !== LabelDetail.Arrow && own.id !== aimedId)

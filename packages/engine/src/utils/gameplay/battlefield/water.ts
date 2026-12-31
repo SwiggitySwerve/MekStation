@@ -1,8 +1,11 @@
 /**
  * The rivers of a map: their course cut into the ground, a side stream and
- * fords, and the check that water obeys nature.
+ * fords. Also what every water of a map keeps to: how a ford is made and the
+ * check that water obeys nature.
  */
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
+
+import { startRowOf } from '@/utils/gameplay/deployRows';
 
 import {
   cheapestWay,
@@ -10,6 +13,7 @@ import {
   nearestTo,
   noiseField,
   spreadFrom,
+  straightest,
   withoutLoops,
 } from './board';
 import {
@@ -20,10 +24,63 @@ import {
   pick,
   range,
 } from './draft';
+import { ACROSS_THE_FIELD, SIDE_TO_SIDE, course } from './shapes/shapeTools';
 
 /** Whether the site has a river: flowing, frozen or a dry bed. */
 export const isRiver = ({ water }: ISiteProfile): boolean =>
   water === 'river' || water === 'frozen_river' || water === 'dry_bed';
+
+/** Whether the site has a lake, open or frozen. */
+export const isLake = ({ water }: ISiteProfile): boolean =>
+  water === 'lake' || water === 'frozen_lake';
+
+/**
+ * How often a course is drawn anew for having too long a straight stretch. On
+ * the smallest board a third of them have one.
+ */
+const COURSES = 200;
+/**
+ * What a course pays for each level of a hex above the lowest ground, on top of
+ * a step: enough to outweigh the winding in hill country.
+ */
+const HEIGHT_PRICE = 8;
+/**
+ * What a course pays on the smallest board on a start row, behind one and on
+ * the two lines of hexes before one: a river there leaves a side too little
+ * room to start. A larger board has the room, and there the price would push
+ * rivers up into the hills.
+ */
+const START_PRICE = 20;
+
+/**
+ * The course of a river the shape did not lay: from edge to edge, winding from
+ * one side to the other on flat ground and keeping low where it is not. The
+ * first course without a straight stretch longer than the radius; if each of
+ * them has one, the course with the shortest.
+ */
+function findRiver(draft: IBattlefieldDraft): void {
+  const { board, random } = draft;
+  const nearStart =
+    board.radius <= 5 ? startRowOf('player', board.radius) - 2 : Infinity;
+  let best: number[] = [];
+  let least = Infinity;
+  for (let n = 0; n < COURSES && least > board.radius; n++) {
+    const line = course(
+      draft,
+      pick(random, [...ACROSS_THE_FIELD, ...SIDE_TO_SIDE]),
+      between(random, 0.35, 0.55),
+      (i) =>
+        Math.max(0, draft.height[i]!) * HEIGHT_PRICE +
+        (Math.abs(board.r[i]!) >= nearStart ? START_PRICE : 0),
+    );
+    const straight = straightest(board, line);
+    if (straight < least) {
+      best = line;
+      least = straight;
+    }
+  }
+  draft.rivers.push(best);
+}
 
 /**
  * Lets the floor along `line` fall in one or two steps, raising the ground of
@@ -125,14 +182,45 @@ function addFords(draft: IBattlefieldDraft, line: readonly number[]): void {
   }
 }
 
-/** Shallow water in these hexes, and at most depth 1 beside them. */
-function ford(draft: IBattlefieldDraft, across: readonly number[]): void {
+/**
+ * Raises the bottom around `from` until no water hex reached this way lies more
+ * than one step below the water beside it.
+ */
+export function gradeBottom(
+  draft: IBattlefieldDraft,
+  from: readonly number[],
+): void {
+  const { board, depth } = draft;
+  const waiting = [...from];
+  for (const i of waiting) {
+    if (depth[i] === DRY) continue;
+    for (const n of board.near[i]!)
+      if (depth[n]! > depth[i]! + 1) {
+        depth[n] = depth[i]! + 1;
+        waiting.push(n);
+      }
+  }
+}
+
+/**
+ * Makes these hexes fords, with at most depth 1 beside them and a bottom that
+ * falls away from there by one step at a time.
+ */
+export function ford(
+  draft: IBattlefieldDraft,
+  across: readonly number[],
+): void {
   for (const i of across) {
     draft.depth[i] = 0;
     draft.fords.add(i);
     for (const n of draft.board.near[i]!)
       draft.depth[n] = Math.min(draft.depth[n]!, 1);
   }
+  // The hexes beside them were lowered, so grading starts from those too.
+  gradeBottom(draft, [
+    ...across,
+    ...across.flatMap((i) => draft.board.near[i]!),
+  ]);
 }
 
 /** A side stream from higher ground down to the river. */
@@ -162,15 +250,15 @@ function sideStream(draft: IBattlefieldDraft, river: readonly number[]): void {
 }
 
 /**
- * Cuts the river whose course the draft already holds, maybe with a side
- * stream, and lays fords where there is water. Nothing without a course. The
- * floor of a course the shape laid falls along the river.
+ * Cuts the river whose course the shape laid, or one found along low ground,
+ * maybe with a side stream, and lays fords where there is water. The floor of a
+ * course the shape laid falls along the river.
  */
 export function rivers(draft: IBattlefieldDraft): void {
   const { board, random, site } = draft;
   const flatFloor = draft.rivers.length > 0;
-  const main = draft.rivers[0];
-  if (!main) return;
+  if (!flatFloor) findRiver(draft);
+  const main = draft.rivers[0]!;
   const broad =
     site.landform === 'mountains'
       ? -0.4

@@ -4,6 +4,8 @@
  */
 import React, { useEffect, useRef } from 'react';
 
+import { FOCUS_RING } from '@/components/gameplay/AttackIntentComposer/composer.theme';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { PUT_BACK, WHEN_LOST } from '@/lib/sandbox/resetWords';
 import { useSandboxUnits } from '@/lib/sandbox/useSandboxUnits';
 
@@ -80,17 +82,14 @@ export function SandboxResets(): React.ReactElement {
             </p>
           )}
         </fieldset>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-tactical-text-secondary text-xs">
-            Restore Everyone Now
-          </span>
-          <BattleAction
-            icon="repair"
-            label="Restore Everyone"
-            className="-mr-3"
-            onClick={() => units?.restoreEveryone()}
-          />
-        </div>
+        <button
+          type="button"
+          className={`text-tactical-text rounded-control flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 p-0 ${FOCUS_RING}`}
+          onClick={() => units?.restoreEveryone()}
+        >
+          Restore Everyone Now
+          <AppIcon name="repair" className="size-5" />
+        </button>
         <div className="border-edge-box border-t pt-2">
           <div
             aria-hidden="true"
