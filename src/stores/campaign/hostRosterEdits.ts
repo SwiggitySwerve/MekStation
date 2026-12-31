@@ -76,8 +76,8 @@ export function changedOnlyRoster(
     serializeCampaign({
       ...campaign,
       updatedAt: saved.campaign.updatedAt,
-      pendingBattleOutcomes: undefined,
-      // The open campaign always has the list; a row without battles need not.
+      // A browser reload fills missing battle lists with empty ones.
+      pendingBattleOutcomes: [],
       processedBattleIds: campaign.processedBattleIds ?? [],
       unitMaxStates: undefined,
     });

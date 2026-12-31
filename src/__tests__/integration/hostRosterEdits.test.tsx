@@ -390,7 +390,55 @@ async function expectKept(money: number): Promise<void> {
   expect({ saves, told: told() }).toEqual({ saves: [200], told: 0 });
 }
 
+/** Open the two saved stores again without keeping the old connection. */
+async function reloadPage(): Promise<void> {
+  cleanup();
+  uninstallCampaignPersistenceWiring();
+  _resetCampaignSyncTransportsForTest();
+  const restore = [localStorage, sessionStorage].map((storage) => {
+    const saved = Object.entries<string>({ ...storage });
+    return () => {
+      storage.clear();
+      for (const [key, value] of saved) storage.setItem(key, value);
+    };
+  });
+  __resetCampaignPersistenceCoordinationForTests();
+  persistence().reset();
+  resetCampaignStore();
+  roster().reset();
+  restore.forEach((read) => read());
+  await useCampaignRosterStore.persist.rehydrate();
+  await persistence().loadCampaign(CAMPAIGN_ID);
+  installCampaignPersistenceWiring();
+  await pass();
+  await openPage();
+}
+
 describe('a roster change the host has not saved', () => {
+  it.each(['before', 'after'])(
+    'made %s a reload survives a guest purchase on a campaign with no battle audit',
+    async (when) => {
+      expect(row.body.dailyBattleAudit).toBeUndefined();
+      await openPage();
+      if (when === 'before') assign();
+      await reloadPage();
+      expect(persistence().dirty).toBe(when === 'before');
+      if (when === 'after') assign();
+      expect(seat()).toBe('ann');
+      await spend();
+      await expectKept(4_999_000);
+    },
+  );
+
+  it('outlasts a guest purchase on either side of a reload', async () => {
+    await openPage();
+    assign();
+    await spend();
+    await reloadPage();
+    await spend();
+    await expectKept(4_998_000);
+  });
+
   it.each([
     ['with the co-op box', true],
     ['without it', false],
