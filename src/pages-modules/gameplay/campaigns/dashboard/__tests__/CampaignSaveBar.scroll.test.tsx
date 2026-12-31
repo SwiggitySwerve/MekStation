@@ -97,7 +97,9 @@ it('offers a way back as soon as the save heading scrolls out, even with the res
     const heading = screen.getByRole('heading', { name: 'Campaign Saved' });
     expect(link()).toHaveAttribute('href', '#' + heading.id);
     view.rerender(page(true));
-    expect(link()).toHaveTextContent(/^Unsaved Save details$/);
+    expect(link()).toHaveTextContent(/^Unsaved View Details$/);
+    expect(within(slot).getByText('Unsaved').closest('.underline')).toBeNull();
+    expect(within(slot).getByText('View Details')).toHaveClass('underline');
     expect(link()).toHaveAttribute('href', '#' + heading.id);
     expect(within(slot).queryByRole('button')).toBeNull();
     expect(link()).toHaveAccessibleName(

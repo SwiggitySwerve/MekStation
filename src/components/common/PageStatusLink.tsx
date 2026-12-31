@@ -68,10 +68,13 @@ export function PageStatusLink({
         className={`focus-visible:outline-accent rounded-control text-text-theme-primary hover:bg-surface-raised flex min-h-11 min-w-11 items-center justify-center gap-1 text-sm focus-visible:outline-2 md:mr-1 ${above ? '' : 'invisible'}`}
       >
         <AppIcon name={icon} size="inline" className={color} />
-        <span className="max-w-32 leading-4 text-balance underline underline-offset-2 max-[380px]:sr-only">
+        <span className="max-w-32 leading-4 text-balance max-[380px]:sr-only">
           {destination ? (
             <>
-              <span className={`block ${color}`}>{label}</span> {destination}
+              <span className={`block ${color}`}>{label}</span>{' '}
+              <span className="underline underline-offset-2">
+                {destination}
+              </span>
             </>
           ) : (
             label

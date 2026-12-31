@@ -56,7 +56,7 @@ export function CampaignSaveBar({
         watch={heading}
         targetId={CAMPAIGN_SAVE_CARD_ID}
         label={unsaved ? 'Unsaved' : label}
-        destination={unsaved ? 'Save details' : undefined}
+        destination={unsaved ? 'View Details' : undefined}
         name={saveDetailsLabel(label, status.unsentDetail)}
         icon={icon}
         color={color}
