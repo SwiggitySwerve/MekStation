@@ -32,6 +32,7 @@ import { EncounterStatus } from '@/types/encounter';
 import { ForceType } from '@/types/force';
 import { PilotType } from '@/types/pilot';
 import { BiomeType } from '@/types/scenario';
+import { newRecordId } from '@/utils/uuid';
 
 const SCENARIO = {
   opFor: {
@@ -313,6 +314,79 @@ it('keeps the new scenario, and all of the old one, when deleting fails', async 
     fail.mockRestore();
   }
 });
+
+it.each<[string, (id: string, forceId: string) => [string, string, object]]>([
+  [
+    'the player’s force',
+    (id, forceId) => ['PUT', `/api/encounters/${id}/player-force`, { forceId }],
+  ],
+  [
+    'the opponent',
+    (id, forceId) => [
+      'PUT',
+      `/api/encounters/${id}/opponent-force`,
+      { forceId },
+    ],
+  ],
+  [
+    'a generated opponent',
+    (id, forceId) => [
+      'PUT',
+      `/api/encounters/${id}/opponent-force`,
+      { forceId, generated: { mapConfig: encounter(id).mapConfig } },
+    ],
+  ],
+  [
+    'a new encounter’s force',
+    (_id, playerForceId) => [
+      'POST',
+      '/api/encounters',
+      {
+        id: newRecordId('encounter'),
+        name: 'Damaged',
+        settings: { playerForceId },
+      },
+    ],
+  ],
+])(
+  'stores no force with an unreadable design as %s, so the list still opens',
+  async (_as, request) => {
+    const id = newEncounter();
+    const chosen = otherForce();
+    const service = getEncounterService();
+    service.setPlayerForce(id, chosen);
+    service.setOpponentForce(id, chosen);
+    const damaged = otherForce();
+    db()
+      .prepare(
+        `INSERT INTO custom_units (id, chassis, variant, tonnage, tech_base,
+           era, rules_level, unit_type, data, current_version, created_at,
+           updated_at)
+         VALUES ('custom-damaged', 'X', 'Y', 50, 'INNER_SPHERE',
+           'LATE_SUCCESSION_WARS', 'STANDARD', 'BattleMech', '{damaged', 1,
+           '2026-12-12', '2026-12-12')`,
+      )
+      .run();
+    db()
+      .prepare(
+        `UPDATE force_assignments SET unit_id = 'custom-damaged'
+         WHERE force_id = ?`,
+      )
+      .run(damaged);
+    try {
+      const before = service.getAllEncounters();
+      const [method, path, body] = request(id, damaged);
+      const answer = await fetch(path, { method, body: JSON.stringify(body) });
+      expect(answer.status).toBe(500);
+      expect(service.getAllEncounters()).toEqual(before);
+    } finally {
+      forces().deleteForce(damaged);
+      db()
+        .prepare("DELETE FROM custom_units WHERE id = 'custom-damaged'")
+        .run();
+    }
+  },
+);
 
 it('refuses a malformed generated-opponent request', async () => {
   const id = newEncounter();

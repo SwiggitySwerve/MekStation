@@ -132,7 +132,9 @@ export class EncounterService {
     encounterId: string,
     forceId: string,
   ): IEncounterOperationResult => {
-    return this.updateEncounter(encounterId, { playerForceId: forceId });
+    return this.updateWithForce(encounterId, forceId, {
+      playerForceId: forceId,
+    });
   };
 
   /** Sets the force together with `settings`, or neither. */
@@ -141,12 +143,27 @@ export class EncounterService {
     forceId: string,
     settings: Pick<IUpdateEncounterInput, 'mapConfig'> = {},
   ): IEncounterOperationResult => {
-    return this.updateEncounter(encounterId, {
+    return this.updateWithForce(encounterId, forceId, {
       ...settings,
       opponentForceId: forceId,
       opForConfig: null, // Clear OpFor config when setting explicit force
     });
   };
+
+  /**
+   * Applies `patch`, or refuses when the force does not exist. Loading the
+   * force throws when one of its designs cannot be read: stored on an
+   * encounter, it would keep the encounter list from opening.
+   */
+  private updateWithForce(
+    encounterId: string,
+    forceId: string,
+    patch: IUpdateEncounterInput,
+  ): IEncounterOperationResult {
+    if (!getForceRepository().getForceById(forceId))
+      return { success: false, error: 'Force not found' };
+    return this.updateEncounter(encounterId, patch);
+  }
 
   clearOpponentForce = (encounterId: string): IEncounterOperationResult => {
     return this.repository.updateEncounter(encounterId, {
