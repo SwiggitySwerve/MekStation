@@ -1,0 +1,101 @@
+/**
+ * The grid of a battle from its map and what the battle needs, so that the map
+ * in the picture is the map fought on.
+ */
+import type {
+  IBattlefieldNeeds,
+  IBattlefieldRecipe,
+  IGuaranteeFault,
+  IPreparedBattlefield,
+} from '@/types/battlefield/Battlefield';
+import type { SandboxMap } from '@/types/battlefield/SandboxSetup';
+import type { IHexTerrain } from '@/types/gameplay/TerrainTypes';
+
+import { strainsIce } from '@/utils/gameplay/movement/iceStep';
+import {
+  createEncounterGrid,
+  createGridFromHexTerrain,
+  hexTerrainFromGrid,
+} from '@/utils/gameplay/sessionTerrain';
+
+import { battlefieldOf } from './generate';
+import { guaranteeFaults, SIDE } from './guarantees';
+
+/** What to say of a recipe the generator has no map for. */
+export const noMapText = ({ seed }: IBattlefieldRecipe): string =>
+  `Map ${seed} could not be made. Try another map number.`;
+
+/** The hexes of a recipe's map for a battle. Throws when there is none. */
+function generatedHexes(
+  recipe: IBattlefieldRecipe,
+  { radius, mission, rows }: IBattlefieldNeeds,
+): readonly IHexTerrain[] {
+  if (recipe.radius !== radius)
+    throw new Error(
+      `A map of radius ${recipe.radius} cannot be used for a battle of radius ${radius}.`,
+    );
+  const made = battlefieldOf(recipe, {
+    rows,
+    ...(mission?.kind === 'convoy' && { convoy: mission.attacker }),
+  });
+  if (!made.ok) throw new Error(noMapText(recipe));
+  return made.battlefield.hexes;
+}
+
+/** The start rows where ice over water may break under a vehicle. */
+function thinIceFaults(
+  hexes: readonly IHexTerrain[],
+  { rows }: IBattlefieldNeeds,
+): IGuaranteeFault[] {
+  return (['north', 'south'] as const).flatMap((side) => {
+    const iced = hexes.filter(
+      ({ coordinate, features }) =>
+        coordinate.r === rows[side] &&
+        strainsIce('forward', features, undefined, 'wheeled'),
+    ).length;
+    if (iced === 0) return [];
+    return {
+      guarantee: 'start_room' as const,
+      text: `${SIDE[side]} has thin ice on ${iced} ${iced === 1 ? 'hex' : 'hexes'} of its start row, where vehicles can break through.`,
+    };
+  });
+}
+
+/**
+ * The hexes a battle on this map opens with. A generated map is made for the
+ * rows and the convoy of the battle and has no faults. A preset and a loaded
+ * board are as `createEncounterGrid` builds them; a loaded board is never
+ * refused, its faults are returned as warnings.
+ */
+export function prepareBattlefield(
+  map: SandboxMap,
+  needs: IBattlefieldNeeds,
+): IPreparedBattlefield {
+  const { radius, mission, rows } = needs;
+  const attacker = mission?.kind === 'convoy' ? mission.attacker : undefined;
+  const grid =
+    map.kind === 'generated'
+      ? createGridFromHexTerrain(radius, generatedHexes(map.recipe, needs))
+      : createEncounterGrid({
+          radius,
+          mission,
+          // The road of a convoy runs on the row its trucks start on.
+          ...(attacker && {
+            deployRow: Math.abs(
+              rows[attacker === 'player' ? 'south' : 'north'],
+            ),
+          }),
+          ...(map.kind === 'board'
+            ? { board: map.board }
+            : { terrain: map.terrain, mapNumber: map.mapNumber }),
+        });
+  const hexes = hexTerrainFromGrid(grid);
+  const faults =
+    map.kind === 'board'
+      ? [
+          ...thinIceFaults(hexes, needs),
+          ...guaranteeFaults(hexes, radius, rows),
+        ]
+      : [];
+  return { radius, hexes, faults };
+}

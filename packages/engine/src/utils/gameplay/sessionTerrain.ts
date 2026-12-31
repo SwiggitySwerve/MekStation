@@ -1,3 +1,4 @@
+import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 import type { TerrainPreset, IImportedBoard } from '@/types/encounter';
 import type {
   IGameCreatedPayload,
@@ -15,6 +16,8 @@ import {
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
 
+import { startRowsOf } from './battlefield/crossing';
+import { prepareBattlefield } from './battlefield/prepare';
 import { convoyDeployRow, convoyRoad } from './convoy/convoy';
 import { createHexGrid } from './hexGrid';
 import { coordToKey } from './hexMath';
@@ -78,14 +81,16 @@ export function createGridFromHexTerrain(
 }
 
 /**
- * The grid an encounter is fought on: its loaded board, else its preset. A
- * convoy gets its road over either.
+ * The grid an encounter is fought on: its loaded board, else the generated map
+ * of its recipe, else its preset. A generated map is made with the convoy's
+ * road; a board or preset has it laid over.
  */
 export function createEncounterGrid({
   radius,
   terrain,
   mapNumber,
   board,
+  recipe,
   mission,
   deployRow = convoyDeployRow(mission, radius),
 }: {
@@ -93,10 +98,18 @@ export function createEncounterGrid({
   readonly terrain?: string | TerrainPreset;
   readonly mapNumber?: number;
   readonly board?: IImportedBoard | null;
+  readonly recipe?: IBattlefieldRecipe;
   readonly mission?: EncounterMission;
   /** The row the sides start on, where the battle does not use the usual one. */
   readonly deployRow?: number;
 }): IHexGrid {
+  if (recipe && !board) {
+    const { hexes } = prepareBattlefield(
+      { kind: 'generated', recipe },
+      { radius, mission, rows: startRowsOf(radius, deployRow) },
+    );
+    return createGridFromHexTerrain(radius, hexes);
+  }
   const grid = board
     ? createGridFromHexTerrain(radius, board.hexes)
     : createGridFromTerrainPreset(radius, terrain, mapNumber);

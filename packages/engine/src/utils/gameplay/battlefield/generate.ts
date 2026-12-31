@@ -14,6 +14,8 @@ import type { IHexTerrain } from '@/types/gameplay/TerrainTypes';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 
+import { boardOf } from './board';
+import { layConvoyRoad } from './convoyWay';
 import { type IBattlefieldDraft, DRY, hexesOf } from './draft';
 import { uneven } from './evenness';
 import { battlefieldFigures, figureWarnings } from './figures';
@@ -64,7 +66,7 @@ export function pickTry(
 function tryOf(
   site: ISiteProfile,
   { seed, radius }: IBattlefieldRequest,
-  { rows }: IGeneratorNeeds,
+  { rows, convoy }: IGeneratorNeeds,
   k: number,
 ): ITry {
   const random = new SeededRandom(mixSeed(seed, k));
@@ -75,13 +77,24 @@ function tryOf(
     faults: () => {
       openLanes(draft);
       joinRows(draft);
+      const drivable = convoy && layConvoyRoad(draft, convoy);
       const water = Array.from(new Set(waterFaults(draft)), (what) => ({
         guarantee: 'water' as const,
         text: `The water breaks a rule of nature: ${what}.`,
       }));
+      const road =
+        !drivable || drivable()
+          ? []
+          : [
+              {
+                guarantee: 'wheeled_route' as const,
+                text: 'The convoy cannot drive its road.',
+              },
+            ];
       return [
         ...water,
         ...guaranteeFaults(hexesOf(draft), radius, draft.board.rows),
+        ...road,
       ];
     },
   };
@@ -178,7 +191,8 @@ export function battlefieldOf(
 ): BattlefieldResult {
   const ofRecipe = made.get(recipe) ?? new Map<string, BattlefieldResult>();
   made.set(recipe, ofRecipe);
-  const key = JSON.stringify([needs.rows?.north, needs.rows?.south]);
+  const { north, south } = needs.rows ?? boardOf(recipe.radius).rows;
+  const key = JSON.stringify([north, south, needs.convoy]);
   const known = ofRecipe.get(key) ?? generateBattlefield(recipe, needs);
   ofRecipe.set(key, known);
   return known;
