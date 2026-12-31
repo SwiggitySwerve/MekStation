@@ -270,6 +270,7 @@
     "[chromium] › customizer-add-unit.spec.ts › correct a year and browse equipment from a new unit at 390px @customizer": 1061,
     "[chromium] › customizer-add-unit.spec.ts › start with an exact design and duplicate its draft at 1366px @customizer": 1532,
     "[chromium] › customizer-add-unit.spec.ts › start with an exact design and duplicate its draft at 390px @customizer": 1418,
+    "[chromium] › customizer-add-unit.spec.ts › the longest unit names fit the Add Unit window without sideways scrolling, and each unit keeps its facts @customizer": 2500,
     "[chromium] › customizer-armor-workbench.spec.ts › existing biped armor edits preserve caps, draft and unit isolation @customizer": 2877,
     "[chromium] › customizer-category-colors.spec.ts › equipment colors survive catalog, grouping, mounting and reload @customizer": 4144,
     "[chromium] › customizer-critical-slot-readability.spec.ts › critical panels use the workspace and keep slot names readable @customizer": 2648,
