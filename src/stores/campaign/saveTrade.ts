@@ -58,7 +58,6 @@ export async function saveTrade<R extends ICommandActionResult>(
   const { pilots } = useCampaignRosterStore.getState();
   const saved = await settleTrade(
     before,
-    saveBefore.baseVersion,
     isOpen,
     () =>
       store.getState().campaign === traded &&

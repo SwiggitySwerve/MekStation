@@ -18,6 +18,14 @@ or acknowledges a revision. A guest or shared replica keeps its own projection.
   edits. When that proof arrives with an even newer row, install the whole
   row only if the campaign, edit counter and roster still match the sent
   copy. Otherwise hold the local changes in conflict for the player.
+- A refusal after a lost trade reply cannot rule out the first save. The
+  source checks every save ID of the trade together, on the same campaign,
+  server instance and root force. If none was stored, the source reserves
+  those IDs in the same transaction so even a late copy cannot charge the
+  player. This leaves the campaign and its version unchanged. The page can
+  undo a trade only after a matching refusal. A stored trade is confirmed
+  on the same visit without repeating the action. An unknown answer leaves
+  the trade pending.
 - A clean page reads the ordinary row with the advertised minimum version.
   Wait for local edits, a save, a day advance or a conflict to settle.
   Preserve any edit made during that read. A repeated server notice never

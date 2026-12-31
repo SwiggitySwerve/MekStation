@@ -5,9 +5,10 @@ import { toast } from '@/components/shared/Toast';
 import { NoAnswerError, untilAnswered } from '@/utils/loadJson';
 
 import { finishTradeCopy } from './campaignWindowCopies';
+import { settleCampaignWrites } from './campaignWriteReceipt';
 import {
   type CampaignPersistenceSaveResult,
-  readServerVersion,
+  coopRecordAuthHeaders,
   useCampaignPersistenceStore,
   tradeConfirmation,
 } from './useCampaignPersistenceStore';
@@ -19,11 +20,11 @@ type TradeSettlement =
 /**
  * Only retry the save. Repeating the action could create another order.
  * The save queue recognises a row that holds the same change. After a lost
- * reply a later refusal alone cannot disprove that the first save landed.
+ * reply the first save can still be on its way: neither a later refusal nor a
+ * read without the trade disproves it. The server settles it by the save's ID.
  */
 export async function settleTrade(
   campaign: ICampaign,
-  baseVersion: number,
   isOpen: () => boolean,
   unchangedSince: () => boolean,
   rollback: () => void,
@@ -41,7 +42,7 @@ export async function settleTrade(
   };
   window.addEventListener('pagehide', keepEditOnClose);
   try {
-    const outcome = await confirm(campaign, baseVersion, confirmTrade);
+    const outcome = await confirm(campaign, confirmTrade);
     if (outcome.status === 'refused') finishTradeCopy(campaign.id, rollback);
     if (
       outcome.status === 'pending' &&
@@ -58,10 +59,10 @@ export async function settleTrade(
 
 async function confirm(
   campaign: ICampaign,
-  baseVersion: number,
   confirmTrade: ReturnType<typeof tradeConfirmation>,
 ): Promise<TradeSettlement> {
   const { isOpen, unchangedSince } = confirmTrade;
+  const { instanceId } = useCampaignPersistenceStore.getState().metadata;
   let unanswered = false;
   let result: CampaignPersistenceSaveResult;
   try {
@@ -99,11 +100,25 @@ async function confirm(
     };
   }
   if (result.status === 'saved') return { status: 'saved' };
-  const mayBeStored =
-    unanswered &&
-    isOpen() &&
-    (result.status !== 'error' ||
-      (await readServerVersion(campaign.id)) !== baseVersion);
+  let mayBeStored = unanswered && isOpen();
+  if (mayBeStored && result.status === 'error') {
+    const outcome = await settleCampaignWrites(
+      {
+        campaignId: campaign.id,
+        rootForceId: campaign.rootForceId,
+        instanceId,
+      },
+      confirmTrade,
+      coopRecordAuthHeaders(campaign),
+    );
+    if (outcome === 'stored' && confirmTrade.current()) {
+      const saved = await useCampaignPersistenceStore
+        .getState()
+        .saveCampaign({ quiet: true, confirmTrade });
+      if (saved.status === 'saved') return { status: 'saved' };
+    }
+    mayBeStored = outcome !== 'spent';
+  }
   if (!isOpen())
     return {
       status: 'pending',

@@ -1,3 +1,4 @@
+import type { ICampaignWriteSettlement } from '@/lib/campaign/persistence/campaignDelivery';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import {
@@ -75,10 +76,14 @@ interface ICampaignWrite {
   readonly json: string;
 }
 
-/** The last write of a command. It goes when the command itself does. */
+/** The last write of a command, and every ID it used. It goes with the command. */
 const lastWrites = new WeakMap<
   object,
-  { readonly write: ICampaignWrite; readonly context: string }
+  {
+    readonly write: ICampaignWrite;
+    readonly context: string;
+    readonly ids: readonly string[];
+  }
 >();
 
 /**
@@ -98,8 +103,46 @@ export function campaignWriteFor(
   if (last?.context === now && jsonAt(last.write.savedAt) === last.write.json)
     return last.write;
   const write = { id: generateUUID(), savedAt, json: jsonAt(savedAt) };
-  lastWrites.set(command, { write, context: now });
+  const ids = [...(last?.ids ?? []), write.id];
+  lastWrites.set(command, { write, context: now, ids });
   return write;
+}
+
+/**
+ * Ask the server whether it stored a write of `command`. If not, it refuses
+ * every one of them from now on, also one that is still on its way. `undefined`
+ * without its word: no answer, a refusal, or a server that cannot tell.
+ */
+export async function settleCampaignWrites(
+  { campaignId, instanceId, rootForceId }: IWriteSource,
+  command: object,
+  headers: Readonly<Record<string, string>>,
+): Promise<ICampaignWriteSettlement['outcome'] | undefined> {
+  const spend = lastWrites.get(command)?.ids;
+  if (!spend || !instanceId) return;
+  try {
+    const response = await fetch(
+      `/api/campaigns/${encodeURIComponent(campaignId)}`,
+      {
+        method: 'PATCH',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ spend, instanceId, rootForceId }),
+        signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+      },
+    );
+    if (!response.ok) return;
+    const { outcome, spend: settled } =
+      (await response.json()) as Partial<ICampaignWriteSettlement>;
+    if (
+      Array.isArray(settled) &&
+      settled.length === spend.length &&
+      spend.every((id, i) => id === settled[i]) &&
+      (outcome === 'stored' || outcome === 'spent')
+    )
+      return outcome;
+  } catch {
+    // Unknown, like a refusal.
+  }
 }
 
 interface IWriteOptions<T> extends IWriteSource {

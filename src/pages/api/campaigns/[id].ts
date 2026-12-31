@@ -12,6 +12,10 @@
  *          `hostPlayerId` - and never from the envelope's co-op session, which
  *          any client can write. Every refusal writes nothing and tells the
  *          live host nothing.
+ * PATCH  — `{ spend: ids, instanceId, rootForceId }`: whether any of these writes
+ *          is stored. If none is, the ids are spent, and a copy of such a save
+ *          that is still on its way is refused. Changes no campaign. Taken from
+ *          whoever may save the campaign.
  * DELETE — removes the server record; `204`. Idempotent. Refused to everyone
  *          while a live co-op host holds the campaign; with no live host it
  *          is unprotected.
@@ -21,6 +25,7 @@ import type { NextApiRequest, NextApiResponse, PageConfig } from 'next';
 
 import { isDeepStrictEqual } from 'node:util';
 
+import type { ICampaignWriteSettlement } from '@/lib/campaign/persistence/campaignDelivery';
 import type { IDayPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
 import type { ICampaignHostRegistryEntry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import type { CampaignReadResult } from '@/services/campaignPersistence/CampaignReads';
@@ -30,6 +35,7 @@ import {
   acknowledgeCampaignWrite,
   deliveryRefusal,
   offerCampaignDelivery,
+  settleSubmittedWrites,
   stillCampaignWriter,
   submittedCampaignWrite,
 } from '@/api-routes/campaignDelivery';
@@ -362,6 +368,7 @@ export const config: PageConfig = { api: { bodyParser: false } };
 export default acceptPackedBody(CAMPAIGN_SAVE_BODY_LIMIT, handler);
 
 type ItemResponse = NextApiResponse<
+  | ICampaignWriteSettlement
   | SerializedCampaign
   | ConflictResponse
   | ErrorResponse
@@ -388,7 +395,7 @@ async function handler(req: NextApiRequest, res: ItemResponse): Promise<void> {
   } while (turn.again);
 }
 
-/** GET reads, PUT saves and DELETE removes one campaign record (see the header). */
+/** Read, save or remove a campaign, or resolve an unanswered save. */
 async function answer(
   req: NextApiRequest,
   res: ItemResponse,
@@ -901,6 +908,16 @@ async function answer(
       return;
     }
 
+    case 'PATCH': {
+      try {
+        const result = await settleSubmittedWrites(req, id);
+        res.status(result.status).json(result.body);
+      } catch (error) {
+        sendCampaignError(res, error, 'failed to settle campaign saves');
+      }
+      return;
+    }
+
     case 'DELETE': {
       const live = getCampaignHostRegistry().liveEntryFor(id);
       if (live !== null) {
@@ -936,7 +953,7 @@ async function answer(
     }
 
     default:
-      res.setHeader('Allow', 'GET, PUT, DELETE');
+      res.setHeader('Allow', 'GET, PUT, PATCH, DELETE');
       res.status(405).json({ error: 'method not allowed' });
   }
 }

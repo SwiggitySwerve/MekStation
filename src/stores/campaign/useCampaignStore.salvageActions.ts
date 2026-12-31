@@ -142,7 +142,6 @@ function commitRosterChangeAction(
         };
       const result = await settleTrade(
         expected,
-        saveBefore.baseVersion,
         isOpen,
         unchangedSince,
         rollback,

@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import type { ICampaignWriteSettlement } from '@/lib/campaign/persistence/campaignDelivery';
 import type { ICampaignHostRegistryEntry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import type { ICampaignWrite } from '@/services/campaignPersistence/CampaignWriteReceipts';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
@@ -14,12 +15,16 @@ import {
   campaignWriteDigest,
 } from '@/lib/campaign/persistence/campaignDelivery';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { readCampaign } from '@/services/campaignPersistence/CampaignReads';
 import {
   activeCampaignSessionMembership,
   isRevokedCampaignSessionParticipant,
   listActiveCampaignSessionParticipants,
 } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
-import { readCampaignWrite } from '@/services/campaignPersistence/CampaignWriteReceipts';
+import {
+  readCampaignWrite,
+  spendCampaignWrites,
+} from '@/services/campaignPersistence/CampaignWriteReceipts';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { isValidUUID } from '@/utils/uuid';
@@ -61,6 +66,64 @@ export function stillCampaignWriter(
     !isRevokedCampaignSessionParticipant(...key) &&
     listActiveCampaignSessionParticipants(id, live.matchId).length === 0
   );
+}
+
+type SettlementResult =
+  | { status: 200; body: ICampaignWriteSettlement }
+  | { status: 400 | 401 | 403 | 409; body: { error: string } };
+
+/**
+ * A late PUT and the decision to refuse it must agree. Check who owns the
+ * campaign after any opening host, then decide on the source's SQLite handle.
+ * No campaign version or delivery notice is created by this decision.
+ */
+export async function settleSubmittedWrites(
+  req: NextApiRequest,
+  id: string,
+): Promise<SettlementResult> {
+  const { spend, instanceId, rootForceId } = (req.body ?? {}) as {
+    spend?: unknown;
+    instanceId?: unknown;
+    rootForceId?: unknown;
+  };
+  if (
+    !Array.isArray(spend) ||
+    !spend.length ||
+    !spend.every(isValidUUID) ||
+    typeof instanceId !== 'string' ||
+    !instanceId ||
+    typeof rootForceId !== 'string' ||
+    !rootForceId
+  )
+    return {
+      status: 400,
+      body: { error: 'Missing or invalid campaign source or save ids.' },
+    };
+
+  const registry = getCampaignHostRegistry();
+  const live = registry.liveEntryFor(id);
+  const refusal = await deliveryRefusal(req, live);
+  const denied = { error: 'Only the host can settle a save of this campaign.' };
+  if (refusal) return { status: refusal, body: denied };
+  return registry.inTurn<SettlementResult>(id, async () => {
+    if (!stillCampaignWriter(id, live)) return { status: 403, body: denied };
+    const db = getSQLiteService().getDatabase();
+    const outcome = db
+      .transaction(() => {
+        const stored = readCampaign(id);
+        if (
+          stored.kind !== 'ok' ||
+          stored.record.instanceId !== instanceId ||
+          stored.record.body.rootForceId !== rootForceId
+        )
+          return;
+        return spendCampaignWrites(db, spend, stored.record);
+      })
+      .immediate();
+    return outcome
+      ? { status: 200, body: { outcome, spend } }
+      : { status: 409, body: { error: 'This save cannot be settled here.' } };
+  });
 }
 
 /** The server fingerprints the accepted plain body itself, never a claimed digest. */

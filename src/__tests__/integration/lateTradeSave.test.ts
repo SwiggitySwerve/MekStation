@@ -1,0 +1,526 @@
+import type { NextApiRequest, NextApiResponse } from 'next';
+
+import { createMocks, type RequestMethod } from 'node-mocks-http';
+
+/**
+ * The first save of a trade can still be on its way when its connection drops.
+ * A refusal of the retry and a read without the trade then prove nothing: the
+ * first save lands later. A trade is only called refused once the server has
+ * spent the ids of its saves. The stores, the save route and SQLite are real.
+ */
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
+
+import {
+  bearerOf,
+  mintIdentity,
+  useTempCampaignDatabase,
+} from '@/__tests__/api/campaigns/campaignJournalEffectsFixture';
+import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
+import {
+  rememberHostedCoopMatch,
+  storeCoopCampaignToken,
+} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import { _resetCoopRuntimeSessions } from '@/lib/campaign/coop/coopRuntimeSession';
+import { UNIT_MARKET_DESIGNS } from '@/lib/campaign/markets/unitMarketDesigns';
+import {
+  _resetCampaignHostRegistry,
+  getCampaignHostRegistry,
+} from '@/lib/multiplayer/server/CampaignHostRegistry';
+import campaignHandler from '@/pages/api/campaigns/[id]';
+import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { reply } from '@/stores/campaign/__tests__/campaignWindows.test-helpers';
+import { addAcquisitionRequest } from '@/stores/campaign/campaignCommandActions';
+import {
+  installCampaignPersistenceWiring,
+  uninstallCampaignPersistenceWiring,
+} from '@/stores/campaign/campaignPersistenceWiring';
+import { saveTrade } from '@/stores/campaign/saveTrade';
+import { buyUnit } from '@/stores/campaign/unitMarketActions';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import {
+  resetCampaignStore,
+  useCampaignStore as campaignStore,
+} from '@/stores/campaign/useCampaignStore';
+import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
+import { createHostCoopSession } from '@/types/campaign/CoopSession';
+import {
+  UnitMarketRarity,
+  UnitMarketType,
+} from '@/types/campaign/markets/marketTypes';
+
+import { skipPauses } from './storeApi.test-helpers';
+
+const matchId = 'late-trade';
+const roomCode = 'ABC234';
+const persistence = () => useCampaignPersistenceStore.getState();
+const roster = () => useCampaignRosterStore.getState();
+const live = () => campaignStore().getState().campaign!;
+
+/** The route behind fetch, with every header: a save is known by its id. */
+async function route(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
+  const [, id] = /^\/api\/campaigns\/([^/?]+)$/.exec(String(input)) ?? [];
+  if (!id) return reply(404, {});
+  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+    method: (init?.method ?? 'GET') as RequestMethod,
+    query: { id: decodeURIComponent(id) },
+    headers: Object.fromEntries(new Headers(init?.headers)),
+    body: init?.body ? JSON.parse(String(init.body)) : undefined,
+  });
+  await campaignHandler(req, res);
+  const status = res._getStatusCode();
+  const body: unknown = res._getJSONData();
+  return {
+    ok: status < 300,
+    status,
+    json: async () => body,
+    headers: new Headers(res._getHeaders() as Record<string, string>),
+  } as Response;
+}
+
+useTempCampaignDatabase('late-trade-');
+
+beforeEach(() => {
+  localStorage.clear();
+  resetCampaignStore();
+  roster().reset();
+  persistence().reset();
+  _resetCoopRuntimeSessions();
+  jest.spyOn(global, 'fetch').mockImplementation(route);
+});
+
+afterEach(() => {
+  uninstallCampaignPersistenceWiring();
+  _resetCampaignHostRegistry();
+  persistence().reset();
+  resetCampaignStore();
+});
+
+function row(): SerializedCampaign {
+  const read = readCampaign(live().id);
+  if (read.kind !== 'ok') throw new Error(read.kind);
+  return read.record;
+}
+
+async function savedCampaign(host: boolean) {
+  const store = campaignStore();
+  const id = store
+    .getState()
+    .createCampaign(
+      'Trades',
+      'mercenary',
+      { startingFunds: 5_000_000 },
+      host
+        ? { coopSession: createHostCoopSession(roomCode, matchId) }
+        : undefined,
+    );
+  roster().initRoster(id);
+  const locust = UNIT_MARKET_DESIGNS.find((it) => it.id === 'locust-lct-1v')!;
+  const campaign: ICampaignWithCommand = {
+    ...live(),
+    currentDate: new Date('3025-01-02T00:00:00Z'),
+    unitMarket: [
+      {
+        id: 'umo-1',
+        unitId: locust.id,
+        unitName: locust.name,
+        rarity: UnitMarketRarity.UNCOMMON,
+        marketType: UnitMarketType.OPEN,
+        quality: 'C',
+        pricePercent: 110,
+        baseCost: locust.baseCost,
+        expirationDate: '3025-01-31',
+      },
+    ],
+  };
+  store.setState({ campaign });
+  installCampaignPersistenceWiring();
+  expect((await persistence().saveCampaign()).status).toBe('saved');
+  if (!host) return;
+  const { playerId, wire } = await bearerOf(await mintIdentity('late-host'));
+  storeCoopCampaignToken({
+    matchId,
+    playerId,
+    wireToken: wire,
+    displayName: 'Host',
+  });
+  rememberHostedCoopMatch(matchId, playerId);
+  await getCampaignHostRegistry().register(matchId, {
+    campaignId: id,
+    hostPlayerId: playerId,
+    roomCode,
+    state: authoritativeStateFromSerializedCampaign(row()),
+  });
+}
+
+const trades = {
+  order: () =>
+    saveTrade(() =>
+      addAcquisitionRequest({
+        partName: 'Medium Laser',
+        quantity: 1,
+        availability: AvailabilityRating.C,
+        isConsumable: false,
+      }),
+    ),
+  purchase: () => buyUnit('umo-1'),
+};
+
+const onPage = () => ({
+  balance: live().finances.balance.amount,
+  ledger: live().finances.transactions.map(({ id }) => id),
+  orders: (live().shoppingList?.items ?? []).map(({ id }) => id),
+  units: roster().units.map(({ unitId }) => unitId),
+});
+
+const onServer = () => {
+  const { finances, shoppingList, rosterProjection } = row().body;
+  return {
+    balance: finances.balance,
+    ledger: finances.transactions.map(({ id }) => id),
+    orders: (shoppingList?.items ?? []).map(({ id }) => id),
+    units: (rosterProjection?.units ?? []).map(({ unitId }) => unitId),
+  };
+};
+
+const badRequest = () => reply(400, { error: 'Bad request.' });
+const typedRefusal = () =>
+  reply(403, { kind: 'refused', code: 'MONEY_MISMATCH', error: 'Refused.' });
+
+interface ILink {
+  /** The answer to a save after the first; the route's own without one. */
+  readonly answer?: () => Response | undefined;
+  readonly duringFirst?: () => void;
+  /** Takes the place of the request that settles the trade. */
+  readonly settle?: (
+    ask: () => Promise<Response>,
+    init: RequestInit,
+  ) => Promise<Response>;
+}
+
+/**
+ * Drops the connection of the first save and holds the request itself.
+ * `arrive` hands every save of the trade to the server as it was sent.
+ */
+function dropFirstSave({ answer, duringFirst, settle }: ILink) {
+  skipPauses();
+  const saves: (() => Promise<Response>)[] = [];
+  const ids = new Set<string | null>();
+  jest.mocked(global.fetch).mockImplementation(async (input, init) => {
+    if (init?.method === 'PATCH' && settle)
+      return settle(() => route(input, init), init);
+    if (init?.method !== 'PUT') return route(input, init);
+    const { signal: _, ...sent } = init;
+    ids.add(new Headers(init.headers).get('x-mekstation-write-id'));
+    if (saves.push(() => route(input, sent)) === 1) {
+      duringFirst?.();
+      throw new TypeError('Failed to fetch');
+    }
+    return answer?.() ?? route(input, init);
+  });
+  return {
+    ids,
+    arrive: async () => {
+      const statuses = [];
+      for (const save of saves.splice(0)) statuses.push((await save()).status);
+      return statuses;
+    },
+  };
+}
+
+/** The page and the server agree, and the campaign still takes an edit. */
+async function expectSettled(expected: ReturnType<typeof onServer>) {
+  expect({ page: onPage(), server: onServer() }).toEqual({
+    page: expected,
+    server: expected,
+  });
+  jest.mocked(global.fetch).mockImplementation(route);
+  void campaignStore().getState().updateCampaign({ name: 'Later Work' });
+  expect((await persistence().saveCampaign()).status).toBe('saved');
+  expect(row().body.name).toBe('Later Work');
+  expect({ page: onPage(), server: onServer() }).toEqual({
+    page: expected,
+    server: expected,
+  });
+}
+
+const damageRoster = () =>
+  roster().replaceUnitsForCampaign(
+    live().id,
+    roster().units.map((unit) => ({ ...unit, readiness: 'Damaged' as const })),
+  );
+
+describe.each(['solo', 'live host'])('%s', (mode) => {
+  const host = mode === 'live host';
+
+  describe.each(['order', 'purchase'] as const)('%s', (kind) => {
+    it.each([
+      ['an unexplained 400', badRequest],
+      ['a typed refusal', typedRefusal],
+    ])(
+      'cannot be charged by its first save after %s',
+      async (_name, answer) => {
+        await savedCampaign(host);
+        const before = onServer();
+        const { version } = row();
+        const { arrive } = dropFirstSave({ answer });
+        const placed = await trades[kind]();
+        expect(placed.applied).toBe(false);
+        expect(placed).not.toMatchObject({
+          reason: expect.stringMatching(/already have stored/i),
+        });
+        expect(await arrive()).toEqual([422, 422]);
+        // Ruling it out moves nobody else's campaign.
+        expect(row().version).toBe(version);
+        await expectSettled(before);
+      },
+      15_000,
+    );
+  });
+
+  it('is applied once when its first save lands before the server settles it', async () => {
+    await savedCampaign(host);
+    const before = onServer();
+    let arrived: number[] = [];
+    let refused = false;
+    const link = dropFirstSave({
+      answer: () => {
+        if (refused) return undefined;
+        refused = true;
+        return badRequest();
+      },
+      settle: async (ask) => {
+        arrived = await link.arrive();
+        return ask();
+      },
+    });
+    expect((await trades.order()).applied).toBe(true);
+    // The retry was the same save under the same id.
+    expect(arrived).toEqual([200, 200]);
+    const stored = onServer();
+    expect(stored.orders).toHaveLength(1);
+    expect(stored.ledger).toHaveLength(before.ledger.length + 1);
+    await expectSettled(stored);
+  }, 15_000);
+
+  it('stays on the page, not refused, while the server does not settle it', async () => {
+    await savedCampaign(host);
+    const { timeout } = AbortSignal;
+    jest.spyOn(AbortSignal, 'timeout').mockImplementation(() => timeout(20));
+    const { arrive } = dropFirstSave({
+      answer: badRequest,
+      settle: (_ask, { signal }) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(signal.reason));
+        }),
+    });
+    const placed = await trades.order();
+    expect(placed.applied).toBe(false);
+    expect(placed.reason).toMatch(/may already have stored/i);
+    expect(onPage().orders).toHaveLength(1);
+    expect(await arrive()).toEqual([200, 200]);
+    const stored = onServer();
+    expect(stored.orders).toEqual(onPage().orders);
+    // Save Now finds the trade stored. It neither pays again nor conflicts.
+    jest.mocked(global.fetch).mockImplementation(route);
+    expect((await persistence().saveCampaign()).status).toBe('saved');
+    await expectSettled(stored);
+  }, 15_000);
+});
+
+it('keeps a trade pending when the answer names another save', async () => {
+  await savedCampaign(false);
+  const link = dropFirstSave({
+    answer: badRequest,
+    settle: async () =>
+      reply(200, {
+        outcome: 'spent',
+        spend: ['37bd9f0b-c56b-42ec-8898-d8dda445927c'],
+      }),
+  });
+  const placed = await trades.order();
+  expect(placed.reason).toMatch(/may already have stored/i);
+  expect(onPage().orders).toHaveLength(1);
+  expect(await link.arrive()).toEqual([200, 200]);
+  await expectSettled(onServer());
+});
+
+it('does not confirm an old trade through a newly opened campaign', async () => {
+  await savedCampaign(false);
+  const link = dropFirstSave({
+    answer: badRequest,
+    settle: async (ask) => {
+      expect(await link.arrive()).toEqual([200, 200]);
+      const response = await ask();
+      expect(await response.json()).toMatchObject({ outcome: 'stored' });
+      resetCampaignStore();
+      persistence().reset();
+      campaignStore().getState().createCampaign('Other', 'mercenary');
+      jest.spyOn(persistence(), 'saveCampaign');
+      return response;
+    },
+  });
+  const placed = await trades.order();
+  expect(placed.reason).toMatch(/campaign you left/i);
+  expect(live().name).toBe('Other');
+  expect(persistence().saveCampaign).not.toHaveBeenCalled();
+});
+
+it('keeps an edit made while the server settles the trade', async () => {
+  await savedCampaign(false);
+  const { arrive } = dropFirstSave({
+    answer: badRequest,
+    settle: async (ask) => {
+      const response = await ask();
+      void campaignStore().getState().updateCampaign({ name: 'Meanwhile' });
+      return response;
+    },
+  });
+  const placed = await trades.order();
+  expect(placed.applied).toBe(false);
+  expect(placed.reason).toMatch(/was kept/);
+  expect(live().name).toBe('Meanwhile');
+  expect(await arrive()).toEqual([422, 422]);
+  // The change that was kept is saved once, on the version the server is at.
+  jest.mocked(global.fetch).mockImplementation(route);
+  expect((await persistence().saveCampaign()).status).toBe('saved');
+  expect(row().body.name).toBe('Meanwhile');
+  expect(onServer().ledger).toHaveLength(1);
+  await expectSettled(onServer());
+}, 15_000);
+
+it('keeps a roster edit, and spends both ids of a trade that was sent as two saves', async () => {
+  await savedCampaign(false);
+  expect((await trades.purchase()).applied).toBe(true);
+  const before = onServer();
+  const { ids, arrive } = dropFirstSave({
+    answer: badRequest,
+    duringFirst: damageRoster,
+  });
+  expect((await trades.order()).applied).toBe(false);
+  expect(ids.size).toBe(2);
+  expect(await arrive()).toEqual([422, 422]);
+  await expectSettled(before);
+  expect(roster().units[0]?.readiness).toBe('Damaged');
+  expect(row().body.rosterProjection?.units[0]?.readiness).toBe('Damaged');
+}, 15_000);
+
+describe('the request that settles a save', () => {
+  const ask = (spend: unknown, wire?: string, overrides = {}) =>
+    route(`/api/campaigns/${live().id}`, {
+      method: 'PATCH',
+      headers: wire ? { Authorization: `Bearer ${wire}` } : {},
+      body: JSON.stringify({
+        spend,
+        instanceId: row().instanceId,
+        rootForceId: live().rootForceId,
+        ...overrides,
+      }),
+    });
+  const ID = '6f0c1c57-3f0e-4f0e-9d53-0d3a6b1f9a01';
+  const OTHER = '094da055-d3e8-478e-8ee9-a51bb54bb7ff';
+
+  it.each([[undefined], [[]], ['text'], [['not-an-id']]])(
+    'refuses %j',
+    async (spend) => {
+      await savedCampaign(false);
+      expect((await ask(spend)).status).toBe(400);
+    },
+  );
+
+  it.each(['instanceId', 'rootForceId'])(
+    'rejects a different %s before spending any ids',
+    async (field) => {
+      await savedCampaign(false);
+      expect((await ask([ID], undefined, { [field]: OTHER })).status).toBe(409);
+      expect(findReceipt(ID)).toBeUndefined();
+    },
+  );
+
+  function findReceipt(id: string) {
+    return getSQLiteService()
+      .getDatabase()
+      .prepare('SELECT digest FROM campaign_write_receipts WHERE write_id = ?')
+      .get(id);
+  }
+
+  it.each(['instance_id', 'root_force_id', 'version'])(
+    'cannot use a receipt with a different %s or spend its neighbours',
+    async (field) => {
+      await savedCampaign(false);
+      expect((await ask([ID])).status).toBe(200);
+      getSQLiteService()
+        .getDatabase()
+        .prepare(
+          `UPDATE campaign_write_receipts SET ${field} = ? WHERE write_id = ?`,
+        )
+        .run(field === 'version' ? row().version + 1 : OTHER, ID);
+      expect((await ask([OTHER, ID])).status).toBe(409);
+      expect(findReceipt(OTHER)).toBeUndefined();
+    },
+  );
+
+  it('repeats a mixed request without advancing the campaign or announcing a save', async () => {
+    await savedCampaign(false);
+    const before = row();
+    const spend = [ID, OTHER, ID];
+    for (let n = 0; n < 2; n++) {
+      const response = await ask(spend);
+      expect(await response.json()).toEqual({ outcome: 'spent', spend });
+      expect(response.headers.has('x-mekstation-campaign-changes')).toBe(false);
+      expect(row()).toEqual(before);
+    }
+    expect(findReceipt(ID)).toEqual({ digest: '' });
+    expect(findReceipt(OTHER)).toEqual({ digest: '' });
+  });
+
+  it('rechecks the writer when a host was opening before the request', async () => {
+    await savedCampaign(false);
+    const registry = getCampaignHostRegistry();
+    const opening = registry.register(matchId, {
+      campaignId: live().id,
+      hostPlayerId: 'host',
+      roomCode,
+      state: authoritativeStateFromSerializedCampaign(row()),
+    });
+    const settling = ask([ID]);
+    await opening;
+    expect((await settling).status).toBe(403);
+    expect(findReceipt(ID)).toBeUndefined();
+  });
+
+  it('is only taken from the host of a live campaign', async () => {
+    await savedCampaign(true);
+    const { wire } = await bearerOf(await mintIdentity('late-stranger'));
+    expect((await ask([ID])).status).toBe(401);
+    expect((await ask([ID], wire)).status).toBe(403);
+  });
+
+  it('says nothing about a save of another campaign', async () => {
+    await savedCampaign(false);
+    expect(await (await ask([ID])).json()).toEqual({
+      outcome: 'spent',
+      spend: [ID],
+    });
+    expect(await (await ask([ID])).json()).toEqual({
+      outcome: 'spent',
+      spend: [ID],
+    });
+    await savedCampaign(false);
+    expect((await ask([ID])).status).toBe(409);
+  });
+
+  it('is not answered by a computer that only holds a copy', async () => {
+    await savedCampaign(false);
+    getSQLiteService()
+      .getDatabase()
+      .prepare('UPDATE campaign_host_instance SET instance_id = ?')
+      .run('0'.repeat(32));
+    expect((await ask([ID])).status).toBe(409);
+  });
+});

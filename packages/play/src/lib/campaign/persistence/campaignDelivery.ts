@@ -6,6 +6,12 @@ export const CAMPAIGN_WRITE_ID_HEADER = 'x-mekstation-write-id';
 export const CAMPAIGN_WRITE_VERSION_HEADER = 'x-mekstation-write-version';
 export const CAMPAIGN_WRITE_DIGEST_HEADER = 'x-mekstation-write-digest';
 
+/** A trade can have several save ids when a later edit accompanied a retry. */
+export interface ICampaignWriteSettlement {
+  readonly outcome: 'stored' | 'spent';
+  readonly spend: readonly string[];
+}
+
 /** The entire plain JSON submission, including pilot awards and the host fold. */
 export function campaignWriteDigest(json: string): string {
   return sha256Sync(json);
