@@ -20,6 +20,12 @@ const tones = {
   muted: ['border-edge-box', 'clock', 'text-text-theme-secondary'],
 } as const;
 
+/**
+ * With less of the heading in view, the bar cuts its letters. A short page can
+ * stop scrolling there, so waiting for the last pixel would show no status.
+ */
+const READABLE = 0.75;
+
 /** A recovery card can be taller than the screen. Track the status itself. */
 function useSaveLink() {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -38,11 +44,11 @@ function useSaveLink() {
     const observer = new IntersectionObserver(
       ([entry]) => {
         setAbove(
-          !entry.isIntersecting &&
-            entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0),
+          entry.intersectionRatio < READABLE &&
+            entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0),
         );
       },
-      { root: heading.current.closest('main') },
+      { root: heading.current.closest('main'), threshold: READABLE },
     );
     observer.observe(heading.current);
     return () => observer.disconnect();
@@ -89,7 +95,7 @@ export function CampaignSaveBar({
             className={`focus-visible:outline-accent rounded-control text-text-theme-primary hover:bg-surface-raised flex min-h-11 min-w-11 items-center justify-center gap-2 text-sm focus-visible:outline-2 md:mr-2 ${above ? '' : 'invisible'}`}
           >
             <AppIcon name={icon} size="inline" className={color} />
-            <span className="max-w-32 leading-4 text-balance max-[380px]:sr-only">
+            <span className="max-w-32 leading-4 text-balance underline underline-offset-2 max-[380px]:sr-only">
               {label}
             </span>
           </a>,

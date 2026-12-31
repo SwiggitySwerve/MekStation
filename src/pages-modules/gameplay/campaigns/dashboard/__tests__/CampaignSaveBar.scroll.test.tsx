@@ -16,21 +16,30 @@ jest.mock('next/router', () => ({ useRouter: () => mockRouter }));
 
 it('offers a way back as soon as the save heading scrolls out, even with the rest of the card in view', () => {
   const original = globalThis.IntersectionObserver;
-  let observe: ((bottom: number, visible: boolean) => void) | undefined;
+  let observe: ((bottom: number) => void) | undefined;
+  let threshold: IntersectionObserverInit['threshold'];
   const disconnect = jest.fn();
   globalThis.IntersectionObserver = class {
-    constructor(private send: IntersectionObserverCallback) {}
+    constructor(
+      private send: IntersectionObserverCallback,
+      private options?: IntersectionObserverInit,
+    ) {}
     observe(node: Element) {
       if (!node.matches('h2#campaign-save-status')) return;
-      observe = (bottom, isIntersecting) =>
+      threshold = this.options?.threshold;
+      // A 24 px heading in a 900 px window whose top 56 px are the bar.
+      observe = (bottom) =>
         act(() => {
+          const top = bottom - 24;
+          const shown = Math.min(bottom, 900) - Math.max(top, 56);
           this.send(
             [
               {
                 target: node,
-                boundingClientRect: { bottom },
+                boundingClientRect: { top, bottom },
                 rootBounds: { top: 56 },
-                isIntersecting,
+                intersectionRatio: Math.max(0, shown) / 24,
+                isIntersecting: shown >= 0,
               } as IntersectionObserverEntry,
             ],
             this as unknown as IntersectionObserver,
@@ -63,11 +72,24 @@ it('offers a way back as soon as the save heading scrolls out, even with the res
     const slot = document.getElementById('page-status')!;
     expect(slot).not.toBeEmptyDOMElement();
     expect(observe).toBeDefined();
-    observe!(1500, false);
+    // The browser reports the crossing that the bar decides on.
+    expect(threshold).toBe(0.75);
+    observe!(1500);
     expect(link()).toBeNull();
-    observe!(102, true);
+    // Cut by the lower edge of the window, not by the bar.
+    observe!(910);
     expect(link()).toBeNull();
-    observe!(55, false);
+    observe!(102);
+    expect(link()).toBeNull();
+    // Three quarters of the heading still show at 74 px.
+    observe!(74);
+    expect(link()).toBeNull();
+    observe!(73);
+    expect(link()).not.toBeNull();
+    observe!(80);
+    expect(link()).toBeNull();
+    // A short page ends with one empty pixel of the heading below the bar.
+    observe!(57);
     expect(link()).toHaveAccessibleName(
       'Campaign save: Saved. View save details.',
     );
@@ -78,7 +100,7 @@ it('offers a way back as soon as the save heading scrolls out, even with the res
     expect(link()).toHaveAccessibleName(
       'Campaign save: Unsaved Changes. View save details.',
     );
-    observe!(102, true);
+    observe!(80);
     expect(link()).toBeNull();
     view.unmount();
     expect(disconnect).toHaveBeenCalled();
