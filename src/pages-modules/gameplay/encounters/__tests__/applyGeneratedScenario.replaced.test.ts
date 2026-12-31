@@ -487,6 +487,60 @@ it.each<[string, string, boolean, boolean]>([
   },
 );
 
+it.each<[string, (pilotId: string) => unknown]>([
+  ['renamed', (id) => pilots().update(id, { name: 'Kai' })],
+  [
+    'put in another force',
+    (id) => {
+      const slot = forces().getForceById(otherForce())?.assignments[0];
+      forces().updateAssignment(slot?.id ?? '', { pilotId: id });
+    },
+  ],
+])(
+  'keeps a pilot of an abandoned scenario whom the player has %s, and only them',
+  async (_how, use) => {
+    skipPauses();
+    const id = newEncounter();
+    const known = new Set(
+      pilots()
+        .list()
+        .map((pilot) => pilot.id),
+    );
+    const left = new AbortController();
+    let down = false;
+    const api = global.fetch;
+    global.fetch = (async (input: string, init?: RequestInit) => {
+      if (input === '/api/forces' && init?.method === 'POST') {
+        await api(input, init);
+        down = true;
+      }
+      if (!down) return api(input, init);
+      left.abort();
+      throw new TypeError('Failed to fetch');
+    }) as typeof fetch;
+    const made = () =>
+      pilots()
+        .list()
+        .map((pilot) => pilot.id)
+        .filter((pilotId) => !known.has(pilotId));
+    try {
+      await expect(
+        applyGeneratedScenario(encounter(id), SCENARIO, {
+          onSilent: jest.fn(),
+          left: left.signal,
+        }),
+      ).rejects.toThrow();
+      expect(made()).toHaveLength(2);
+      const [mine] = made();
+      use(mine);
+      down = false;
+      await eventually(() => expect(made()).toEqual([mine]));
+    } finally {
+      global.fetch = api;
+    }
+  },
+);
+
 it('deletes nothing while the server cannot say whether the encounter was saved', async () => {
   const id = newEncounter();
   const before = counts();

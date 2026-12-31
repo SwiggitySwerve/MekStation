@@ -21,16 +21,15 @@ import {
   apiJsonHeaders,
   assertOperationSuccess,
   createOnce,
+  discardCreated,
   type OnSilent,
   readApiJson,
-  removeCreated,
 } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.api';
 import { createAssignedForceWithUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.rest';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 import { ForceType, getDefaultSlotCount } from '@/types/force';
 import { type ICreatePilotOptions, PilotType } from '@/types/pilot';
 import { itemAt } from '@/utils/indexed';
-import { loadJson } from '@/utils/loadJson';
 import { logger } from '@/utils/logger';
 import { newRecordId } from '@/utils/uuid';
 
@@ -76,16 +75,16 @@ async function savePilots(
     mode: 'full',
     options: one,
   }));
-  const [first, ...rest] = pilots.map(({ id }) => `/api/pilots/${id}`);
-  if (first)
+  const ids = pilots.map(({ id }) => id);
+  if (ids.length > 0)
     await createOnce(
       '/api/pilots',
       { pilots },
-      [first, ...rest],
+      ids,
       'Could not save the opposing pilots',
       { fetchImpl: fetch, ...waiting },
     );
-  return pilots.map(({ id }) => id);
+  return ids;
 }
 
 /** Whether the server has `forceId` as the encounter's opponent. */
@@ -93,20 +92,19 @@ async function isOpponent(
   encounterId: string,
   forceId: string,
 ): Promise<boolean> {
-  const { encounter } = await loadJson<{ readonly encounter: IEncounter }>(
-    'Could not read the encounter',
-    encounterPath(encounterId),
+  const { encounter } = await readApiJson<{ readonly encounter: IEncounter }>(
+    await fetch(encounterPath(encounterId)),
+    'Could not read the encounter.',
   );
   return encounter.opponentForce?.forceId === forceId;
 }
 
 /**
- * If saving the scenario fails, deletes the pilots and force this call
- * created. A save whose answer was lost may have worked, and deleting the
- * force would then leave the encounter without an opponent: the server is
- * asked first, and nothing is deleted until it can say. Failing to clear
- * the replaced opponent does not fail the call. A player who leaves while the
- * server is silent makes it fail; the deleting then goes on without them.
+ * If saving the scenario fails, has the server take back the pilots and force
+ * this call created. A save whose answer was lost may have worked: the server
+ * is asked, and it never takes back an opponent that the encounter holds.
+ * Failing to clear the replaced opponent does not fail the call. A player who
+ * leaves while the server is silent makes it fail.
  */
 export async function applyGeneratedScenario(
   encounter: Pick<IEncounter, 'id' | 'name' | 'opponentForce'>,
@@ -149,13 +147,13 @@ export async function applyGeneratedScenario(
       { opponentForceId, mapConfig: generatedEncounterMap(mapPreset) },
     );
   } catch (cause) {
-    const saved = await removeCreated(
-      created,
-      fetch,
-      async () =>
-        opponentForceId !== '' && isOpponent(encounter.id, opponentForceId),
-    );
-    if (!saved) throw cause;
+    const saved =
+      opponentForceId !== '' &&
+      (await isOpponent(encounter.id, opponentForceId).catch(() => false));
+    if (!saved) {
+      await discardCreated(created, fetch);
+      throw cause;
+    }
   }
   await send(
     'PUT',

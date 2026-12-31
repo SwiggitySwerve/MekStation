@@ -90,7 +90,7 @@ export async function createAssignedForceWithUnits({
         campaignId: rosterUnitId ? campaignId : undefined,
       })),
     },
-    [`/api/forces/${id}`],
+    [id],
     'Failed to create force',
     sending,
   );
@@ -113,7 +113,7 @@ export async function createConfiguredEncounter({
   playerUnits,
   arrivals,
   aboard,
-  created: records,
+  onCreated,
   fetchImpl,
 }: {
   readonly campaign: CampaignMissionSource;
@@ -126,8 +126,8 @@ export async function createConfiguredEncounter({
   readonly arrivals: Readonly<Record<string, number>>;
   /** The enemy's troops in their vehicles (`IMapConfiguration.aboard`). */
   readonly aboard: Readonly<Record<string, string>>;
-  /** Gets the address of the new encounter in front. */
-  readonly created: string[];
+  /** Gets the id of the new encounter before it is complete. */
+  readonly onCreated: (encounterId: string) => void;
   readonly fetchImpl: FetchImpl;
 }): Promise<string> {
   const createResponse = await fetchImpl('/api/encounters', {
@@ -148,7 +148,7 @@ export async function createConfiguredEncounter({
   if (!encounterId) {
     throw new Error('Encounter creation did not return an encounter id');
   }
-  records.unshift(encounterPath(encounterId));
+  onCreated(encounterId);
 
   const { mapConfig, victoryConditions } = battle
     ? battleSetup(battle, playerUnits)

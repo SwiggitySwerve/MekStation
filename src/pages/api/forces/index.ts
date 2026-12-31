@@ -4,6 +4,8 @@
  * GET /api/forces - List all forces
  * POST /api/forces - Create a new force, with `units` in its slots: all of it
  *   or, when a unit is refused, nothing
+ * DELETE /api/forces - Take back the `provisional` forces and pilots `ids` of a
+ *   page whose work failed, as far as they are unchanged and unused
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -17,6 +19,7 @@ import {
   sendCaughtApiError,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
+import { discardProvisional } from '@/services/encounter/provisionalRecords';
 import { getForceService } from '@/services/forces/ForceService';
 import { isNewRecordId } from '@/utils/uuid';
 
@@ -33,13 +36,17 @@ type CreateResponse = IForceOperationResult & {
   force?: IForce;
 };
 
+type DiscardResponse = { success: true };
+
 // =============================================================================
 // Handler
 // =============================================================================
 
 export default async function handler(
   req: NextApiRequest,
-  res: NextApiResponse<ListResponse | CreateResponse | ApiErrorResponse>,
+  res: NextApiResponse<
+    ListResponse | CreateResponse | DiscardResponse | ApiErrorResponse
+  >,
 ): Promise<void> {
   if (!initializeApiDatabase(res)) return;
 
@@ -50,8 +57,10 @@ export default async function handler(
       return handleGet(forceService, res);
     case 'POST':
       return handlePost(forceService, req, res);
+    case 'DELETE':
+      return handleDiscard(req, res);
     default:
-      res.setHeader('Allow', ['GET', 'POST']);
+      res.setHeader('Allow', ['GET', 'POST', 'DELETE']);
       return res
         .status(405)
         .json({ error: `Method ${req.method} Not Allowed` });
@@ -110,6 +119,26 @@ function handlePost(
     return res.status(201).json({ success: true, id: force.id, force });
   } catch (error) {
     sendCaughtApiError(res, error, 'Failed to create force');
+    return;
+  }
+}
+
+/**
+ * DELETE /api/forces - Take back what a failed launch stored
+ */
+function handleDiscard(
+  req: NextApiRequest,
+  res: NextApiResponse<DiscardResponse | ApiErrorResponse>,
+) {
+  try {
+    const { ids } = (req.body ?? {}) as { readonly ids?: unknown };
+    if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string')) {
+      return res.status(400).json({ error: 'Invalid list of ids' });
+    }
+    discardProvisional(ids);
+    return res.status(200).json({ success: true });
+  } catch (error) {
+    sendCaughtApiError(res, error, 'Failed to discard unused records');
     return;
   }
 }

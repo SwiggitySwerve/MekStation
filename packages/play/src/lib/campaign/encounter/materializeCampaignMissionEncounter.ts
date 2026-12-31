@@ -40,13 +40,13 @@ import { enemyForceName, missionBattleTerms } from './battleOpponents';
 import { formatScenarioType } from './buildEncounterFromScenario';
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
 import {
+  discardCreated,
   encounterExists,
   encounterFieldsUnits,
   encounterWasFought,
   syncEncounterCampaignRules,
   type FetchImpl,
   type OnSilent,
-  removeCreated,
   validateExistingEncounter,
 } from './materializeCampaignMissionEncounter.api';
 import { rosterUnitsToForceUnits } from './materializeCampaignMissionEncounter.forceUnits';
@@ -193,8 +193,9 @@ export async function materializeCampaignMissionEncounter({
       )
     : null;
   if (refused) return refused;
-  /** What this launch stores; no encounter keeps it when the launch fails. */
+  /** What this launch stores, to be taken back when it fails. */
   const created: string[] = [];
+  let createdEncounter: string | undefined;
   try {
     assertOwnedForcesCurrent(ownedForces);
     if (readinessContext) {
@@ -380,7 +381,9 @@ export async function materializeCampaignMissionEncounter({
       playerUnits: playerUnits.length + (battle?.allies?.length ?? 0),
       arrivals: playerForce.arrivals,
       aboard,
-      created,
+      onCreated: (id) => {
+        createdEncounter = id;
+      },
       fetchImpl,
     });
 
@@ -453,7 +456,7 @@ export async function materializeCampaignMissionEncounter({
         error,
       });
     }
-    await removeCreated(created, fetchImpl);
+    await discardCreated(created, fetchImpl, createdEncounter);
     throw error;
   }
 }

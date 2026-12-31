@@ -69,11 +69,14 @@ function snapshot(db: Database.Database, forceId: string) {
   return { pilotIds, fingerprint: JSON.stringify([force, ...pilots]) };
 }
 
-/** True when any column of any row, other than the opponent's own, contains one of the ids. */
-function isNamed(db: Database.Database, ids: readonly string[]): boolean {
+/** True when any column of any row, other than those of the ids themselves, contains one of the ids. */
+export function isNamed(
+  db: Database.Database,
+  ids: readonly string[],
+): boolean {
   const tables = db
     .prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'generated_opponents'",
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('generated_opponents', 'provisional_records')",
     )
     .pluck()
     .all() as string[];
@@ -97,7 +100,7 @@ function isNamed(db: Database.Database, ids: readonly string[]): boolean {
 }
 
 /** Hosted matches live in their own database file. */
-function isNamedInMatches(ids: readonly string[]): boolean {
+export function isNamedInMatches(ids: readonly string[]): boolean {
   const path = matchDbPath();
   if (!existsSync(path)) return false;
   const matches = new Database(path, { readonly: true });

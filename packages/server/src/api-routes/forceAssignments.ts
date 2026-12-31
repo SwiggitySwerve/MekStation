@@ -2,6 +2,7 @@
 import type { ForceService } from '@/services/forces/ForceService';
 import type { ICreateForceRequest, IForce } from '@/types/force';
 
+import { noteProvisional } from '@/services/encounter/provisionalRecords';
 import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { ForcePosition, getForceTypeName } from '@/types/force';
@@ -137,7 +138,9 @@ export function createForceWithUnits(
       units.forEach((unit, index) =>
         saveAssignment(forceService, itemAt(assignments, index).id, unit),
       );
-      return stored(created.id);
+      const force = stored(created.id);
+      if (request.provisional) noteProvisional('force', [force.id]);
+      return force;
     })
     .immediate();
 }

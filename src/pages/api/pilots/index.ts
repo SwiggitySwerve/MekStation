@@ -3,7 +3,8 @@
  *
  * GET /api/pilots - List all pilots
  * POST /api/pilots - Create a new pilot, or with `pilots` a list of them:
- *   all or, when one is refused, none
+ *   all or, when one is refused, none; `provisional` ones may be taken back
+ *   (`services/encounter/provisionalRecords`)
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -15,6 +16,7 @@ import {
   sendCaughtApiError,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
+import { noteProvisional } from '@/services/encounter/provisionalRecords';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import {
   getPilotRepository,
@@ -141,7 +143,10 @@ function handlePost(
   res: NextApiResponse<CreateResponse | CreateListResponse | ApiErrorResponse>,
 ) {
   try {
-    const { pilots } = req.body as { readonly pilots?: unknown };
+    const { pilots, provisional } = req.body as {
+      readonly pilots?: unknown;
+      readonly provisional?: unknown;
+    };
     const bodies = pilots === undefined ? [req.body] : pilots;
     if (!Array.isArray(bodies) || bodies.includes(null))
       return refuse('Invalid list of pilots');
@@ -152,7 +157,7 @@ function handlePost(
           ({ id }: CreatePilotBody) =>
             isNewRecordId('pilot', id) && getPilotRepository().exists(id),
         );
-        return bodies.map((body): CreateResponse => {
+        const stored = bodies.map((body): CreateResponse => {
           const result = repeated
             ? { success: true, id: body.id }
             : createPilot(pilotService, body);
@@ -161,6 +166,12 @@ function handlePost(
             pilot: pilotService.getPilot(result.id) ?? undefined,
           };
         });
+        if (provisional === true && !repeated)
+          noteProvisional(
+            'pilot',
+            stored.flatMap(({ id }) => id ?? []),
+          );
+        return stored;
       })
       .immediate();
     return res.status(201).json(

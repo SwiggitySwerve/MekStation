@@ -384,6 +384,165 @@ describe('a launch that fails', () => {
   });
 });
 
+describe('a clean-up that waits for a silent server', () => {
+  /** Silent from the `nth` time it got `request`, which it still did, until `up`. */
+  function silentFrom(request: RegExp, nth = 1) {
+    let seen = 0;
+    const state = {
+      down: false,
+      /** How often it was asked in vain to take the records back. */
+      asked: 0,
+      up: () => {
+        state.down = false;
+      },
+      fetch: (async (input: string, init?: RequestInit) => {
+        const sent = `${init?.method ?? 'GET'} ${input}`;
+        if (request.test(sent) && ++seen === nth) {
+          await api(input, init);
+          state.down = true;
+        }
+        if (!state.down) return api(input, init);
+        if (sent === 'DELETE /api/forces') state.asked += 1;
+        throw new TypeError('Failed to fetch');
+      }) as typeof fetch,
+    };
+    return state;
+  }
+
+  /** The player leaves while the enemy's force waits; both are stored. */
+  async function abandon() {
+    const server = silentFrom(/^POST \/api\/forces$/, 2);
+    const left = new AbortController();
+    await expect(
+      launch(server.fetch, undefined, {
+        left: left.signal,
+        onSilent: () => left.abort(),
+      }),
+    ).rejects.toThrow();
+    const [mine, enemy] = getForceRepository()
+      .getAllForces()
+      .map(({ id, name }) => ({ id, name }))
+      .sort((a) => (a.name.startsWith('Gray') ? -1 : 1));
+    expect(names()).toHaveLength(2);
+    return { server, mine: mine.id, enemy: enemy.id };
+  }
+  const forceIds = () =>
+    getForceRepository()
+      .getAllForces()
+      .map(({ id }) => id);
+
+  it('touches nothing of a second launch that succeeded meanwhile', async () => {
+    const { server, mine, enemy } = await abandon();
+    const { encounterId } = await launch(api);
+    expect(forceIds()).toHaveLength(4);
+    server.up();
+    await eventually(() => expect(forceIds()).toHaveLength(2));
+    expect(forceIds()).not.toContain(mine);
+    expect(forceIds()).not.toContain(enemy);
+    const encounter = getEncounterService().getEncounter(encounterId);
+    expect(forceIds()).toEqual(
+      expect.arrayContaining([
+        encounter?.playerForce?.forceId,
+        encounter?.opponentForce?.forceId,
+      ]),
+    );
+    expect(encounter?.status).toBe(EncounterStatus.Ready);
+  });
+
+  it.each([
+    ['is only in the list', undefined],
+    ['is being played', EncounterStatus.Launched],
+    ['was played', EncounterStatus.Completed],
+  ])(
+    'keeps a launch that worked although its answer was lost, when its battle %s',
+    async (_what, status) => {
+      const before = encounters();
+      const server = silentFrom(/opponent-force$/);
+      await expect(launch(server.fetch)).rejects.toThrow('Failed to fetch');
+      const made = getEncounterService()
+        .getAllEncounters()
+        .find(({ playerForce }) =>
+          forceIds().includes(playerForce?.forceId ?? ''),
+        )!;
+      if (status)
+        writeEncounterStatus(
+          getSQLiteService().getDatabase(),
+          made.id,
+          status,
+          `game-${made.id}`,
+        );
+      const { asked } = server;
+      server.up();
+      await eventually(() =>
+        expect(server.asked).toBeGreaterThanOrEqual(asked),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(encounters()).toBe(before + 1);
+      expect(forceIds()).toHaveLength(2);
+      expect(getEncounterService().getEncounter(made.id)).toMatchObject({
+        playerForce: { forceId: made.playerForce?.forceId },
+        opponentForce: { forceId: made.opponentForce?.forceId },
+      });
+    },
+  );
+
+  const slotOf = (forceId: string) =>
+    getForceRepository().getForceById(forceId)?.assignments[0].id ?? '';
+  it.each<[string, (forceId: string) => unknown]>([
+    [
+      'renamed',
+      (id) => getForceRepository().updateForce(id, { name: 'My Lance' }),
+    ],
+    [
+      'given another unit',
+      (id) =>
+        getForceRepository().updateAssignment(slotOf(id), {
+          unitId: 'atlas-as7-d',
+        }),
+    ],
+    [
+      'put on another encounter',
+      (id) => {
+        const other = getEncounterService().createEncounter({ name: 'Mine' });
+        getEncounterService().setPlayerForce(other.id ?? '', id);
+      },
+    ],
+  ])('keeps a force the player has %s, and only that', async (_how, use) => {
+    const { server, mine } = await abandon();
+    use(mine);
+    const kept = getForceRepository().getForceById(mine);
+    server.up();
+    await eventually(() => expect(forceIds()).toEqual([mine]));
+    expect(getForceRepository().getForceById(mine)).toEqual(kept);
+  });
+
+  it('gives up after a while when the server never answers', async () => {
+    const { server } = await abandon();
+    await eventually(() => expect(server.asked).toBe(60));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(server.asked).toBe(60);
+  });
+
+  it('takes back no force that a launch did not store', async () => {
+    const own =
+      getForceRepository().createForce({
+        name: 'My Lance',
+        forceType: ForceType.Lance,
+      }).id ?? '';
+    const answer = await api('/api/forces', {
+      method: 'DELETE',
+      body: JSON.stringify({ ids: [own, 'force-unknown'] }),
+    });
+    expect(answer.status).toBe(200);
+    expect(forceIds()).toEqual([own]);
+    const malformed = await api('/api/forces', {
+      method: 'DELETE',
+      body: JSON.stringify({ ids: own }),
+    });
+    expect(malformed.status).toBe(400);
+  });
+});
+
 it('leaves no force behind when the server refuses a unit', async () => {
   await expect(launch(server(), 'nobody')).rejects.toThrow('Pilot not found');
   expect(requests).toEqual(['POST /api/forces']);

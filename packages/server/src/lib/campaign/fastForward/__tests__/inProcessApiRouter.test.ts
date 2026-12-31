@@ -258,10 +258,8 @@ describe('createInProcessApiFetch', () => {
 
     // A path the table DOES own for other methods, but not this one —
     // proves matching is method-scoped, not path-only.
-    await expect(
-      fetchImpl('/api/forces', { method: 'DELETE' }),
-    ).rejects.toThrow(
-      'inProcessApiFetch: no route registered for DELETE /api/forces',
+    await expect(fetchImpl('/api/forces', { method: 'PATCH' })).rejects.toThrow(
+      'inProcessApiFetch: no route registered for PATCH /api/forces',
     );
   });
 });
