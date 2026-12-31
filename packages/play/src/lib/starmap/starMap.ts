@@ -43,6 +43,11 @@ export interface IStarMap extends IJumpGraph, IFactionData {
   resolveId(idOrName: string): string | undefined;
   /** The facts of the main planet of the system with this id. */
   planetOn(id: string, date: Date): IPlanetFacts;
+  /**
+   * The year from which the system has stood abandoned on `date`; undefined
+   * while somebody owns it or nobody has discovered it.
+   */
+  abandonedSince(id: string, date: Date): number | undefined;
   /** The best hiring hall of any planet of the system with this id. */
   hiringHallOn(id: string, date: Date): HiringHallLevel;
 }
@@ -291,6 +296,21 @@ function createStarMap(file: IStarMapFile): IStarMap {
           : {}),
       };
       return { ...facts, ...bodyFacts(row[12], facts) };
+    },
+    abandonedSince(id, date) {
+      const owners = rowById.get(id)?.[6] ?? [];
+      const day = dayOf(date);
+      let since: number | undefined;
+      for (let i = 0; i < owners.length && itemAt(owners, i) <= day; i += 2) {
+        const isAbandonedRun = itemAt(file.owners, itemAt(owners, i + 1)).every(
+          (index) => itemAt(file.factions, index)[0] === 'ABN',
+        );
+        // A second abandoned entry in a row keeps the first one's year.
+        since = isAbandonedRun
+          ? (since ?? yearOf(itemAt(owners, i)))
+          : undefined;
+      }
+      return since;
     },
   };
 }

@@ -335,3 +335,28 @@ describe('a route', () => {
     ).toBeUndefined();
   });
 });
+
+describe('how long a system has stood empty', () => {
+  beforeAll(loadStarMap);
+
+  const since = (id: string, date: string): number | undefined =>
+    starMap().abandonedSince(id, on(date));
+
+  it.each([
+    // Aalzorg's people left on 19 April 2794.
+    ['aalzorg', '3025-01-01', 2794],
+    ['aalzorg', '2794-04-18', undefined],
+    ['aalzorg', '2794-04-19', 2794],
+    // Salonika was abandoned twice; only the run in force counts.
+    ['salonika', '3055-01-01', undefined],
+    ['salonika', '3062-07-01', 3062],
+    ['salonika', '3070-01-01', undefined],
+    ['salonika', '3080-01-01', 3075],
+    // Nobody has discovered Trelleborg; Galatea has an owner.
+    ['trelleborg', '3025-01-01', undefined],
+    ['galatea', '3025-01-01', undefined],
+    ['nowhere', '3025-01-01', undefined],
+  ])('%s on %s: %s', (id, date, year) => {
+    expect(since(id, date)).toBe(year);
+  });
+});

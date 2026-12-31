@@ -6,6 +6,7 @@ import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
 
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { Notice } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { plural } from '@/utils/formatting/plural';
 
@@ -108,6 +109,16 @@ export function StarmapPreviewDetails({
   );
 }
 
+/** The mark of a value that no published book gives. */
+const RING = 'text-text-theme-secondary mr-1 inline-block scale-75';
+
+/**
+ * On a phone the first four facts, all short, stand two to a row, so that
+ * Approve Travel sits higher; the rest keep the whole width.
+ */
+const PHONE_COLUMNS =
+  'max-sm:grid-cols-2 max-sm:[&>div:nth-child(n+5)]:col-span-2';
+
 /** What waits in the selected system, and how far it is. */
 export function StarmapLensDetails({
   lens,
@@ -142,6 +153,7 @@ export function StarmapLensDetails({
         )}
       </p>
       <CampaignFactList
+        className={PHONE_COLUMNS}
         facts={[
           {
             label: 'Faction',
@@ -156,12 +168,33 @@ export function StarmapLensDetails({
             label: 'Contracts',
             value: value(String(lens.contractCount), 'starmap-lens-contracts'),
           },
-          {
-            label: 'Planet',
-            value: lens.planet,
-          },
+          ...(lens.abandonedSince === undefined
+            ? []
+            : [{ label: 'Abandoned Since', value: lens.abandonedSince }]),
+          ...lens.planet.map(({ label, text, unpublished }) => ({
+            label,
+            value: (
+              <>
+                {unpublished && (
+                  <AppIcon
+                    name="circle"
+                    size="inline"
+                    label="No published source"
+                    className={RING}
+                  />
+                )}
+                {text}
+              </>
+            ),
+          })),
         ]}
       />
+      {lens.planet.some(({ unpublished }) => unpublished) && (
+        <p className="text-text-theme-secondary text-xs">
+          <AppIcon name="circle" size="inline" className={RING} /> Values marked
+          with a ring have no published source.
+        </p>
+      )}
       <p className="text-text-theme-secondary text-xs">
         {isCurrentSystem
           ? ''
