@@ -1,14 +1,18 @@
 /**
  * What only the browser has of a co-op host's campaign, once its page is gone
- * and another page opens or creates a campaign. The host saves it: no page does
- * that alone, and a copy that owes nothing leaves no trace.
+ * or opens another campaign. The host saves it: no page does that alone, and a
+ * copy that owes nothing leaves no trace. A newer row of the server stands, and
+ * takes back only the battle results it lacks, for the host to save.
  */
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 
 import { hostEditsAfter, isUnsaved } from '../storedCampaignCopy';
 import {
+  conflictWith,
+  failures,
   hold,
   installDelayedServer,
+  openName,
   page,
   puts,
   row,
@@ -184,21 +188,6 @@ describe('an unsent result of a host whose page is gone', () => {
     full.mockRestore();
     expect(sentResults(id)).toHaveLength(1);
   });
-
-  it('does not go over a row that the room changed meanwhile', async () => {
-    const { b, id } = await leftUnsent();
-    const w = openWindow();
-    await w.open(b);
-    w.close();
-    const moved = { ...row(id), version: row(id).version + 1 };
-    rows.set(id, { ...moved, body: { ...moved.body, name: 'By the room' } });
-    const next = openWindow();
-    await next.open(id);
-    await jest.advanceTimersByTimeAsync(10_000);
-    expect(next.campaign.getState().campaign?.name).toBe('By the room');
-    expect(puts.filter(({ to }) => to === id)).toEqual([]);
-    next.close();
-  });
 });
 
 describe('a host copy that owes nothing', () => {
@@ -267,19 +256,455 @@ describe('a host copy that owes nothing', () => {
     expect(aside(id)).toBeNull();
     expect(sentResults(id)).toHaveLength(1);
   });
+});
 
-  it('is not kept when its own page leaves it during the save', async () => {
+/** Another writer has the row now, with `changes` of its own. */
+function moveRow(id: string, changes: object = {}) {
+  const { version, body, ...rest } = row(id);
+  const moved = { ...body, name: 'By the room', ...changes };
+  rows.set(id, { ...rest, version: version + 1, body: moved });
+}
+const toasts = (w: Window) =>
+  w.toast.mock.calls.map(([{ message }]) => message);
+const applied = (w: Window) =>
+  w.campaign.getState().campaign?.processedBattleIds ?? [];
+
+/** The room's row is open, and only the result waits for the host to save it. */
+async function expectOfferedOnTheRow(w: Window, id: string) {
+  const { version } = row(id);
+  expect(openName(w)).toBe('By the room');
+  expect(results(w)).toEqual(['battle']);
+  expect(applied(w)).toEqual([]);
+  expect(page(w)).toMatchObject({ dirty: true, baseVersion: version });
+  await jest.advanceTimersByTimeAsync(10_000);
+  expect(row(id).version).toBe(version);
+  expect((await w.save()).status).toBe('saved');
+  expect(row(id).body.name).toBe('By the room');
+  expect(sentResults(id)).toHaveLength(1);
+}
+
+describe('an unsent result when the host opens another campaign in the same page', () => {
+  it('waits when the page opens it', async () => {
     const { b, id, host } = await hosting();
-    const save = hold(id, 'PUT');
-    const change = host.campaign.getState().updateCampaign({ name: 'Late' });
+    host.campaign.getState().enqueueOutcome(result);
+    await host.open(b);
+    host.close();
+    expect(puts.filter(({ to }) => to === id)).toEqual([]);
+    await expectKeptForTheHost(id);
+    expect(aside(id)).toBeNull();
+  });
+
+  it('stays open when the page would create one', async () => {
+    const { host } = await hosting();
+    host.campaign.getState().enqueueOutcome(result);
+    expect(() => create(host)).toThrow(/still saving/);
+    expect(openName(host)).toBe('Host');
+    expect(results(host)).toEqual(['battle']);
+    host.close();
+  });
+
+  it('waits also after the campaign was opened again in between', async () => {
+    const { b, id, host } = await hosting();
+    host.campaign.getState().enqueueOutcome(result);
+    await host.open(id);
+    expect(page(host).dirty).toBe(true);
+    await host.open(b);
+    host.close();
+    await expectKeptForTheHost(id);
+  });
+
+  it('keeps the campaign open when the copy does not fit', async () => {
+    const { b, id, host } = await hosting();
+    host.campaign.getState().enqueueOutcome(result);
+    const setItem = Storage.prototype.setItem;
+    const full = jest
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (this: Storage, key, value) {
+        if (key.startsWith('unsaved-campaign-'))
+          throw new DOMException('full', 'QuotaExceededError');
+        setItem.call(this, key, value);
+      });
+    await host.open(b);
+    expect(page(host).errorMessage).toMatch(/^Host has unsaved.*save it first/);
+    expect(openName(host)).toBe('Host');
+    expect((await host.save()).status).toBe('saved');
+    expect(sentResults(id)).toHaveLength(1);
+    await host.open(b);
+    expect(openName(host)).toBe('B');
+    host.close();
+    full.mockRestore();
+  });
+
+  /** The page leaves while its save of the result is on its way. */
+  async function leftDuringSave() {
+    const all = await hosting();
+    all.host.campaign.getState().enqueueOutcome(result);
+    const save = hold(all.id, 'PUT');
+    const saving = all.host.save();
     await save.reached;
+    await all.host.open(all.b);
+    expect(aside(all.id)).not.toBeNull();
+    all.host.toast.mockClear();
+    return { ...all, save, saving };
+  }
+
+  it('is settled by the save that arrives late', async () => {
+    const { b, id, host, save, saving } = await leftDuringSave();
+    await save.release();
+    expect((await saving).status).toBe('saved');
+    expect(aside(id)).toBeNull();
+    await host.open(id);
+    expect(results(host)).toEqual(['battle']);
+    expect(page(host)).toMatchObject({ dirty: false, saveState: 'saved' });
     await host.open(b);
     expect(aside(id)).toBeNull();
-    host.toast.mockClear();
-    await save.release(new TypeError('Failed to fetch'));
-    await change;
-    expect(host.toast).toHaveBeenCalledTimes(1);
-    expect(aside(id)).toBeNull();
+    expect(toasts(host)).toEqual([]);
     host.close();
+  });
+
+  it('is settled by the save that arrives after it was opened again', async () => {
+    const { b, id, host, save, saving } = await leftDuringSave();
+    await host.open(id);
+    expect(results(host)).toEqual(['battle']);
+    expect(page(host).dirty).toBe(true);
+    await save.release();
+    await saving;
+    expect(results(host)).toEqual(['battle']);
+    expect(page(host)).toMatchObject({
+      dirty: false,
+      baseVersion: row(id).version,
+    });
+    await host.open(b);
+    expect(aside(id)).toBeNull();
+    expect(toasts(host)).toEqual([]);
+    host.close();
+  });
+
+  it('does not take back an edit made after it was opened again', async () => {
+    const { id, host, save, saving } = await leftDuringSave();
+    await host.open(id);
+    host.campaign.setState((state) => ({
+      campaign: { ...state.campaign!, description: 'Later' },
+    }));
+    await save.release();
+    await saving;
+    expect(host.campaign.getState().campaign?.description).toBe('Later');
+    expect(results(host)).toEqual(['battle']);
+    expect(page(host).dirty).toBe(true);
+    host.close();
+  });
+
+  it.each(failures)('waits after %s, and says so', async (_what, answer) => {
+    const { id, host, save, saving } = await leftDuringSave();
+    await save.release(answer(id));
+    await saving;
+    expect(openName(host)).toBe('B');
+    expect(toasts(host)).toEqual([
+      expect.stringMatching(/save failed.*kept in this browser.*Open/),
+    ]);
+    host.close();
+    await expectKeptForTheHost(id);
+  });
+
+  it('stays with the open campaign when the save fails after it was opened again', async () => {
+    const { id, host, save, saving } = await leftDuringSave();
+    await host.open(id);
+    await save.release(new TypeError('Failed to fetch'));
+    await saving;
+    expect(results(host)).toEqual(['battle']);
+    expect(page(host).dirty).toBe(true);
+    expect(toasts(host)).toEqual([
+      expect.stringMatching(/save failed.*Your changes are not saved/),
+    ]);
+    expect((await host.save()).status).toBe('saved');
+    expect(sentResults(id)).toHaveLength(1);
+    host.close();
+  });
+
+  it('waits on the row of another writer that refused the late save', async () => {
+    const { id, host, save, saving } = await leftDuringSave();
+    await save.release(conflictWith(id, 'By the room'));
+    await saving;
+    await host.open(id);
+    await expectOfferedOnTheRow(host, id);
+    host.close();
+  });
+
+  it('is what was there before a day whose save fails late', async () => {
+    const { b, id, host } = await hosting();
+    host.campaign.getState().enqueueOutcome(result);
+    const before = host.campaign.getState().campaign!.currentDate;
+    const save = hold(id, 'PUT');
+    const day = host.campaign.getState().advanceDay();
+    await save.reached;
+    await host.open(b);
+    await save.release(new TypeError('Failed to fetch'));
+    await day;
+    await host.open(id);
+    expect(host.campaign.getState().campaign?.currentDate).toEqual(before);
+    expect(results(host)).toEqual(['battle']);
+    expect(applied(host)).toEqual([]);
+    expect(page(host).dirty).toBe(true);
+    host.close();
+  });
+
+  it('is saved before the day, of which a late failure leaves nothing', async () => {
+    const { b, id, host } = await hosting();
+    host.campaign.getState().enqueueOutcome(result);
+    const before = host.campaign.getState().campaign!.currentDate;
+    const first = hold(id, 'PUT');
+    const day = host.campaign.getState().advanceDay();
+    await first.reached;
+    const save = hold(id, 'PUT');
+    await first.release();
+    await save.reached;
+    expect(applied(host)).toEqual(['battle']);
+    await host.open(b);
+    expect(aside(id)).toBeNull();
+    await save.release(new TypeError('Failed to fetch'));
+    await day;
+    host.toast.mockClear();
+    await host.open(id);
+    expect(host.campaign.getState().campaign?.currentDate).toEqual(before);
+    expect(results(host)).toEqual(['battle']);
+    expect(page(host)).toMatchObject({ dirty: false, saveState: 'saved' });
+    expect(toasts(host)).toEqual([]);
+    host.close();
+  });
+});
+
+describe('an unsent result on a row that another writer changed', () => {
+  it.each(['reads it again', 'was closed', 'opened another campaign'])(
+    'waits for the host when the page %s',
+    async (what) => {
+      const { b, id, host } = await hosting();
+      host.campaign.getState().enqueueOutcome(result);
+      host.campaign.setState((state) => ({
+        campaign: { ...state.campaign!, description: 'Mine' },
+      }));
+      if (what === 'opened another campaign') await host.open(b);
+      moveRow(id);
+      let w = host;
+      if (what === 'was closed') {
+        host.close();
+        w = openWindow();
+      }
+      w.toast.mockClear();
+      await w.open(id);
+      expect(w.campaign.getState().campaign?.description).not.toBe('Mine');
+      expect(toasts(w)).toEqual([
+        expect.stringMatching(
+          /saved campaign is newer.*waits for review.*Save Now.*other changes/,
+        ),
+      ]);
+      await expectOfferedOnTheRow(w, id);
+      w.close();
+    },
+  );
+
+  it.each(['a read', 'a read that can be stopped'])(
+    'waits when a command of the room is followed by %s',
+    async (how) => {
+      const { id, host } = await hosting();
+      host.campaign.getState().enqueueOutcome(result);
+      moveRow(id);
+      host.toast.mockClear();
+      await page(host).refreshAfterCommittedCommand(
+        { kind: 'committed', state: { campaignId: id } } as never,
+        how === 'a read' ? undefined : { isCurrent: () => true },
+      );
+      expect(toasts(host)).toEqual([
+        expect.stringMatching(/waits for review.*Save Now/),
+      ]);
+      await expectOfferedOnTheRow(host, id);
+      host.close();
+    },
+  );
+
+  it('is offered again by the next page until the host saves it', async () => {
+    const { b, id } = await leftUnsent();
+    moveRow(id);
+    const w = openWindow();
+    await w.open(id);
+    await w.open(b);
+    w.close();
+    const next = openWindow();
+    next.toast.mockClear();
+    await next.open(id);
+    expect(toasts(next)).toEqual([]);
+    await expectOfferedOnTheRow(next, id);
+    next.close();
+  });
+
+  it.each([
+    ['waits there', { pendingBattleOutcomes: [result] }, ['battle'], []],
+    ['was counted there', { processedBattleIds: ['battle'] }, [], ['battle']],
+  ])(
+    'is not taken twice when it %s already',
+    async (_what, changes, waiting, counted) => {
+      const { b, id } = await leftUnsent();
+      moveRow(id, changes);
+      const w = openWindow();
+      await w.open(id);
+      expect(results(w)).toEqual(waiting);
+      expect(applied(w)).toEqual(counted);
+      expect(page(w)).toMatchObject({ dirty: false, saveState: 'saved' });
+      await w.open(b);
+      expect(aside(id)).toBeNull();
+      w.close();
+    },
+  );
+
+  it.each(['is open', 'was closed'])(
+    'has the host told of other changes that go when the page %s',
+    async (what) => {
+      const { id, host } = await hosting();
+      host.campaign.setState((state) => ({
+        campaign: { ...state.campaign!, description: 'Mine' },
+      }));
+      moveRow(id);
+      let w = host;
+      if (what === 'was closed') {
+        host.close();
+        w = openWindow();
+      }
+      w.toast.mockClear();
+      if (w === host)
+        await page(w).refreshAfterCommittedCommand({
+          kind: 'committed',
+          state: { campaignId: id },
+        } as never);
+      else await w.open(id);
+      expect(openName(w)).toBe('By the room');
+      expect(page(w)).toMatchObject({ dirty: false, saveState: 'saved' });
+      expect(toasts(w)).toEqual([
+        expect.stringMatching(/newer than your unsaved changes/),
+      ]);
+      w.close();
+    },
+  );
+
+  it('says nothing when the row only lacks lists that are empty here', async () => {
+    const { id, host } = await hosting();
+    page(host).markDirty();
+    const {
+      pendingBattleOutcomes: _p,
+      processedBattleIds: _c,
+      ...body
+    } = row(id).body;
+    rows.set(id, { ...row(id), version: row(id).version + 1, body });
+    host.toast.mockClear();
+    await host.open(id);
+    expect(page(host)).toMatchObject({ dirty: false, saveState: 'saved' });
+    expect(toasts(host)).toEqual([]);
+    host.close();
+  });
+
+  it('says nothing when the row is the very copy that was left', async () => {
+    const { id, host } = await hosting();
+    host.campaign.getState().enqueueOutcome(result);
+    const save = hold(id, 'PUT', true);
+    void host.save();
+    await save.reached;
+    host.close();
+    const w = openWindow();
+    await w.open(id);
+    expect(results(w)).toEqual(['battle']);
+    expect(page(w)).toMatchObject({ dirty: false, saveState: 'saved' });
+    expect(toasts(w)).toEqual([]);
+    w.close();
+  });
+
+  it('waits for review again when only the lost copy had counted it', async () => {
+    const { id, host } = await hosting();
+    host.campaign.getState().enqueueOutcome(result);
+    const save = hold(id, 'PUT');
+    void host.campaign.getState().retryOutcomeApplication('battle');
+    await save.reached;
+    expect(applied(host)).toEqual(['battle']);
+    host.close();
+    moveRow(id);
+    const w = openWindow();
+    await w.open(id);
+    await expectOfferedOnTheRow(w, id);
+    w.close();
+  });
+
+  it('is named when the row has another result for its battle', async () => {
+    const { id, host } = await hosting();
+    host.campaign.setState({ processedBattleIds: ['gone'] });
+    host.campaign.setState((state) => ({
+      campaign: { ...state.campaign!, processedBattleIds: ['gone'] },
+    }));
+    host.close();
+    moveRow(id);
+    const w = openWindow();
+    await w.open(id);
+    expect(applied(w)).toEqual([]);
+    expect(page(w).dirty).toBe(false);
+    expect(toasts(w)).toEqual([
+      expect.stringMatching(/battle result could not be kept/),
+    ]);
+    w.close();
+  });
+});
+
+describe('an unsent result of an open page whose save is refused', () => {
+  it.each([
+    ['another writer', (id: string) => conflictWith(id, 'By the room')],
+    ['a lost connection', () => new TypeError('Failed to fetch')],
+  ])('still waits after %s, also on the next page', async (what, answer) => {
+    const { b, id, host } = await hosting();
+    host.campaign.getState().enqueueOutcome(result);
+    const save = hold(id, 'PUT');
+    const change = host.campaign.getState().updateCampaign({ name: 'Refused' });
+    await save.reached;
+    host.toast.mockClear();
+    await save.release(answer(id));
+    await change;
+    const name = what === 'another writer' ? 'By the room' : 'Host';
+    expect(openName(host)).toBe(name);
+    expect(results(host)).toEqual(['battle']);
+    expect(page(host).dirty).toBe(true);
+    expect(toasts(host)).toEqual([
+      expect.stringMatching(/rolled back.*waits for review.*not saved/),
+    ]);
+    host.close();
+    const w = openWindow();
+    await w.open(b);
+    w.close();
+    await expectKeptForTheHost(id);
+  });
+
+  it.each([
+    ['another writer', (id: string) => conflictWith(id, 'By the room')],
+    ['a lost connection', () => new TypeError('Failed to fetch')],
+  ])('waits again when it was counted before %s', async (_what, answer) => {
+    const { id, host } = await hosting();
+    host.campaign.getState().enqueueOutcome(result);
+    const save = hold(id, 'PUT');
+    void host.campaign.getState().retryOutcomeApplication('battle');
+    await save.reached;
+    expect(applied(host)).toEqual(['battle']);
+    await save.release(answer(id));
+    expect(applied(host)).toEqual([]);
+    expect(results(host)).toEqual(['battle']);
+    expect(page(host).dirty).toBe(true);
+    host.close();
+  });
+
+  it('still waits when it could not be saved before a day', async () => {
+    const { b, id, host } = await hosting();
+    host.campaign.getState().enqueueOutcome(result);
+    const save = hold(id, 'PUT');
+    const day = host.campaign.getState().advanceDay();
+    await save.reached;
+    await save.release(new TypeError('Failed to fetch'));
+    await day;
+    expect(results(host)).toEqual(['battle']);
+    expect(page(host).dirty).toBe(true);
+    await host.open(b);
+    host.close();
+    await expectKeptForTheHost(id);
   });
 });

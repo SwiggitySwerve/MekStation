@@ -300,9 +300,11 @@ describe('a co-op save that is answered after another campaign was opened', () =
   it('shows the stored change in a campaign opened again too early', async () => {
     const { a, w, save } = await hostedAndLeft();
     await w.open(a);
-    expect(openName(w)).toBe('A');
+    expect(openName(w)).toBe('A changed');
+    expect(page(w).dirty).toBe(true);
     await save.release();
     expect(openName(w)).toBe('A changed');
+    expect(page(w)).toMatchObject({ dirty: false, saveState: 'saved' });
     await w.campaign.getState().updateCampaign({ description: 'and on' });
     expect(row(a).body).toMatchObject({
       name: 'A changed',

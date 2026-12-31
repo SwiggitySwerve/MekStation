@@ -631,6 +631,24 @@ describe('a read that keeps the roster of the host', () => {
     row = { ...row, version: row.version + 1, body: { ...row.body, ...body } };
   };
 
+  it('warns when opening a newer save replaces a real seat change', async () => {
+    await openPage();
+    assign();
+    expect(seat()).toBe('ann');
+    saveElsewhere({ name: 'The other window' });
+    await act(async () => {
+      expect(await persistence().loadCampaign(CAMPAIGN_ID)).toBe(true);
+    });
+    expect(campaign().name).toBe('The other window');
+    expect(seat()).toBeUndefined();
+    expect(told()).toBe(1);
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringMatching(/unsaved changes|unsaved roster/),
+      }),
+    );
+  });
+
   /** Runs `act` once, in the step in which the page takes a new row. */
   const whenRowIsTaken = (run: () => void): void => {
     const off = useCampaignPersistenceStore.subscribe((state, before) => {

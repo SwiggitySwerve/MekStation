@@ -548,13 +548,28 @@ function unsavedPart(
 }
 
 /**
- * `hostEdits` counts for a copy that another page left. An edit that its own
- * page leaves is not kept: the host gets a toast if a save of it then fails.
+ * While a host's day is being saved: the copy it started from. A day that is
+ * not saved is taken back with its pilots' awards, also after its campaign was
+ * left, so the page leaves the campaign as it was before that day.
  */
-const withoutOwnHostEdits = (state: IPersistedCampaign): IPersistedCampaign =>
-  state.hostEdits && campaignSaveSource()?.getState().dirty
-    ? { ...state, hostEdits: null }
-    : state;
+let beforeDay: {
+  readonly value: StorageValue<IPersistedCampaign>;
+  readonly roster: string | null;
+} | null = null;
+
+/**
+ * Called with each campaign write. The first one of a day only starts it. What
+ * was unsaved then is saved before the day runs, and that copy takes its place.
+ */
+function noteDay(value: StorageValue<IPersistedCampaign>): void {
+  if (!getCampaignStoreForRoster()?.getState().dayAdvanceInFlight)
+    beforeDay = null;
+  else if (
+    value.state.campaign?.coopSession?.mode === 'host' &&
+    (!beforeDay || !isUnsaved(value.state))
+  )
+    beforeDay = { value, roster: heldRoster };
+}
 
 /**
  * Puts aside, before a write for `nextCampaignId`, what that write would lose.
@@ -577,19 +592,21 @@ function keepUnsavedCopies(
   const left = held?.value.state.campaign?.id;
   if (held && left && left !== nextCampaignId) {
     const { window } = held;
-    const value = { ...held.value, state: leftCopy(held.value.state) };
+    const day = beforeDay?.value.state.campaign?.id === left ? beforeDay : null;
+    const { value: last, roster } = day ?? { ...held, roster: heldRoster };
+    const value = { ...last, state: leftCopy(last.state) };
     if (!required) held = null;
     // A later writer may already have left this campaign too. Its copy
     // comes before an older window's memory, which it can have put aside.
     const current = writer?.campaignId === left && isOwn(writer);
     const others = copiesOf(left).filter((copy) => copy.window !== window);
     const kept = others.length < copiesOf(left).length;
-    if (isUnsaved(withoutOwnHostEdits(value.state)) && (current || !kept)) {
+    if (isUnsaved(value.state) && (current || !kept)) {
       const copy = {
         window,
         campaign: JSON.stringify(value),
-        roster: heldRoster,
-        ...(current && { stamp: writer.stamp }),
+        roster,
+        ...(current && !day && { stamp: writer.stamp }),
       };
       const all = current ? [copy, ...others] : [...others, copy];
       try {
@@ -679,6 +696,10 @@ function noteCampaignWrite(state: IPersistedCampaign): void {
 const isOwnCopy = (copy: IUnsavedCopy): boolean =>
   copy.window === thisWindow || copy.window === inherited?.window;
 
+/** Whether this page has put aside its own copy of a campaign it left. */
+export const hasLeftCopy = (campaignId: string): boolean =>
+  copiesOf(campaignId).some((copy) => copy.window === thisWindow);
+
 /** A previous writer can still be editing in its own window. Only a copy we
  * actually took over, or the very one we started from, belongs to us now. */
 const isHeldHere = (copy: IUnsavedCopy): boolean =>
@@ -755,6 +776,7 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
         } catch (error) {
           refusal = error;
         }
+        noteDay(copy);
         // A different writer's roster can be wrong even for the same campaign.
         // Retry until this window publishes both keys. Putting the other copy
         // aside clears its unsaved flag even if our roster write then fails.

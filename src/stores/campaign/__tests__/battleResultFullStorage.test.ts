@@ -553,12 +553,21 @@ describe('applying a waiting result while the browser storage is full', () => {
 });
 
 describe('another campaign is opened while a result is on its way', () => {
-  async function sendWhileFull() {
+  async function sendWhileFull(host = false) {
     const id = await openSavedCampaign();
     const other = 'campaign-other';
     const otherRecord = JSON.parse(
       JSON.stringify(server.record).split(id).join(other),
     ) as SerializedCampaign;
+    if (host) {
+      getCampaignStore().setState(({ campaign }) => ({
+        campaign: {
+          ...campaign!,
+          coopSession: createHostCoopSession('ROOM13', 'match-room'),
+        },
+      }));
+      expect((await persistence().saveCampaign()).status).toBe('saved');
+    }
     const ownServer = global.fetch;
     let release!: (lost: boolean) => void;
     const sent: string[] = [];
@@ -580,6 +589,26 @@ describe('another campaign is opened while a result is on its way', () => {
     const releaseLatest = (lost: boolean) => release(lost);
     return { id, other, sent, release, releaseLatest, sending };
   }
+
+  it('keeps the only host result when leaving would discard it before a refusal', async () => {
+    const { id, other, sent, release, sending } = await sendWhileFull(true);
+    const left = await persistence().loadCampaign(other);
+    expect(left).toBe(false);
+    release(true);
+    expect(await sending).toBeTruthy();
+
+    expect(campaignStore().campaign?.id).toBe(id);
+    expect(matchIds(campaignStore().pendingBattleOutcomes)).toEqual([MATCH]);
+    expect(onServer()).toEqual([]);
+    expect(sent).toEqual([id]);
+    expect(messages()).toContainEqual(expect.stringMatching(/not stored yet/));
+
+    serve();
+    expect(publish()).toBe(false);
+    await until(() => isResultOnServer(MATCH));
+    expect(onServer()).toEqual([MATCH]);
+    expect(publish()).toBe(true);
+  });
 
   it('counts a server receipt only for the campaign that sent the result', async () => {
     const { other, release, sending } = await sendWhileFull();

@@ -95,9 +95,8 @@ version, journal revision, or replay fence.
   device changed that record before the answer, the edit is based on the version
   this save wrote, and both are kept as a conflict. After any
   other answer the copy stays and is sent, or shown as a conflict, when the
-  campaign is opened. A co-op change
-  that its own page leaves is not put aside: its player gets a toast. One that
-  a closed page left is ([interrupted host edits](#interrupted-host-edits-and-pilot-training)). A save still queued when its
+  campaign is opened. The same goes for a [host's change](#interrupted-host-edits-and-pilot-training),
+  and the toast says where it is. A save still queued when its
   campaign was left is not sent. A trade or a hosting that was left is not
   carried out, and a toast says so (`tellCampaignLeft`).
 - **A save answered after its campaign was left** can clear a copy put
@@ -405,8 +404,10 @@ through `switchCampaign` to `hydrateCampaignBattleState`. That owner excludes
 only the prior local pending entries, using the existing merge function for
 processed/reviewed unions and the applied-id filter. Explicit take-server passes
 `'server-only'`, which merges nothing: a battle that counted only in the local
-copy has no effect left, so it must not stay marked as counted. Default same-campaign
-activation, browser hydration, and co-op rollback keep their merge behavior.
+copy has no effect left, so it must not stay marked as counted. A
+[host's unsaved copy](#interrupted-host-edits-and-pilot-training) is replaced
+in that way too, also by a co-op rollback. Default same-campaign activation,
+browser hydration, and any other co-op rollback keep their merge behavior.
 
 Authoritative server installation goes through `installServerCampaign` in the
 store accessor. Its synchronous, store-scoped provenance prevents the dirty
@@ -430,15 +431,17 @@ If the first edit arrives before any read completes, no old marker is replaced.
 With no marker, `derivePendingWrite` can use the persisted cache revision to
 claim the edit. This does not grant a transient server token: the next read
 still verifies instance and base, adopting or raising a visible conflict.
-Outcomes are not carried over onto a moved row.
+Only a host's unsaved copy hands its battle results over to a moved row.
 
 ## Interrupted host edits and pilot training
 
 A co-op host has no solo pending marker. The copy names its campaign in
 `hostEdits` while the page has edits the server lacks
-([`hostEditsAfter`](storedCampaignCopy.ts) has the transitions). Another page
-that opens or creates a campaign puts such a copy aside first, or refuses when
-it does not fit. The mark saves nothing by itself. After a reload with the same
+([`hostEditsAfter`](storedCampaignCopy.ts) has the transitions). A page that
+opens another campaign puts such a copy aside first, its own or one another page
+left, or refuses when it does not fit. While a day is being saved it leaves the
+copy from before that day: a day that is not saved is taken back with its
+pilots' awards. The mark saves nothing by itself. After a reload with the same
 campaign and cache key, restore a missing browser roster from that row
 without replacing the host's campaign. Compare the campaign and roster
 with the server row. Keep a real change unsaved for the host to confirm with
@@ -446,6 +449,19 @@ with the server row. Keep a real change unsaved for the host to confirm with
 An unchanged host can advance the day without an extra save. Ignore the
 window's own timestamp. Before the host first saves a roster, compare
 against an empty roster and restore it on refusal.
+
+When the host reopens a campaign with a newer server row, the browser carries
+over only the battle results. During live play, `hostRosterOver` can also keep
+an independent roster edit across a command. A refresh that only catches up
+with a shared update has no local change to warn about. Opening a newer save
+that replaces an unsaved seat assignment still warns the host.
+`replaceLiveCampaign` is the one way a row, or
+the last saved campaign after a refused save, takes the place of such a copy.
+Results that are neither waiting nor counted there
+([the rule for a save conflict](../../../packages/play/src/lib/campaign/battle/battlesOnlyHere.ts))
+wait for review on it, unsaved, until the host chooses **Save Now**. So a save
+that did arrive never counts a battle twice. The host is told, also of a result
+the row cannot take. A row that has all of the copy is taken without a word.
 
 The room can answer before that row is read, and a campaign never saved has
 no row. Nothing is dirty then, so the host's copy says
