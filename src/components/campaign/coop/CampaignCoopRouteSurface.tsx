@@ -418,7 +418,7 @@ export function CampaignCoopRouteSurface(
                   className="col-span-full grid grid-cols-3 gap-x-4 tabular-nums max-sm:flex max-sm:flex-wrap min-[1200px]:col-span-1 min-[1200px]:col-start-3 min-[1200px]:row-start-1"
                   data-testid="guest-mirror-sync-summary"
                 >
-                  <div className="max-sm:flex max-sm:gap-1.5">
+                  <div className="max-sm:flex max-sm:gap-2">
                     <dt className="text-text-theme-secondary">Balance</dt>
                     <dd data-testid="guest-mirror-balance">
                       {guestMirrorSummary.balance === undefined
@@ -426,7 +426,7 @@ export function CampaignCoopRouteSurface(
                         : wholeCBills(guestMirrorSummary.balance)}
                     </dd>
                   </div>
-                  <div className="max-sm:flex max-sm:gap-1.5">
+                  <div className="max-sm:flex max-sm:gap-2">
                     <dt className="text-text-theme-secondary">Salvage</dt>
                     <dd data-testid="guest-mirror-salvage">
                       {guestMirrorSummary.salvagePool === undefined
@@ -434,7 +434,7 @@ export function CampaignCoopRouteSurface(
                         : wholeCBills(guestMirrorSummary.salvagePool)}
                     </dd>
                   </div>
-                  <div className="max-sm:flex max-sm:gap-1.5">
+                  <div className="max-sm:flex max-sm:gap-2">
                     <dt className="text-text-theme-secondary">Units</dt>
                     <dd data-testid="guest-mirror-unit-count">
                       {guestMirrorSummary.balance === undefined
