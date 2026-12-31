@@ -1251,8 +1251,8 @@ export class ServerMatchHost {
 
   /**
    * Whoever decides has given the units of an awaited seat to `standIn`. Null
-   * while a saved order is held, this one or one before it: the answers stand
-   * and are counted again once it is out, so it is no failure.
+   * while a saved order is held or still to be sent, this one or one before it:
+   * the answers stand and are counted again once it is out, so it is no failure.
    */
   private letPlay = async (
     slotId: string,
@@ -1261,10 +1261,18 @@ export class ServerMatchHost {
     // A match that names no unit owners waits by the seat alone.
     for (const { playerId, slotIds } of this.pendingPeers.getAllPending())
       if (slotIds.includes(slotId)) this.pendingPeers.clearPending(playerId);
-    const messages = await this.unitControl.handOver(slotId, standIn);
+    const messages = await this.unitControl
+      .handOver(slotId, standIn)
+      .catch((error: unknown) => {
+        // It is in effect; only its delivery is still owed.
+        if (this.unsentOrder !== undefined) return null;
+        throw error;
+      });
+    const owed = this.pendingJournalCommandId ?? this.unsentOrder;
     if (
-      this.pendingJournalCommandId === undefined ||
-      !messages.some((message) => message.kind === 'Error')
+      messages &&
+      (owed === undefined ||
+        !messages.some((message) => message.kind === 'Error'))
     )
       return messages;
     this.recountAnswers = true;

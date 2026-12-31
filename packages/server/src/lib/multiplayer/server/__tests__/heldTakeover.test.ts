@@ -183,6 +183,37 @@ it('counts the answers again when they could not be cleared', async () => {
   await expectSettled('computer');
 });
 
+it('confirms the answer when the handover is in effect but not yet sent', async () => {
+  await open();
+  jest
+    .spyOn(battle.store, 'markPublicationsPublished')
+    .mockRejectedValueOnce(new Error('the disk is full'));
+  expect(await answer('host', toComputer('alpha-2'))).toEqual([]);
+  expect(battle.commander('unit-ally')).toBe('computer');
+  await retried(battle);
+  await expectSettled('computer');
+});
+
+it('settles the next seat when the handover before it is still to be sent', async () => {
+  await open(true, ['guest', 'rival']);
+  await answer('host', toComputer('bravo-1'));
+  await answer('host', toComputer('bravo-2'));
+  const mark = jest
+    .spyOn(battle.store, 'markPublicationsPublished')
+    .mockRejectedValue(new Error('the disk is full'));
+  expect(await answer('ally', toComputer('bravo-1'))).toEqual([]);
+  expect(await answer('ally', toComputer('bravo-2'))).toEqual([]);
+  expect(battle.commander('unit-guest')).toBe('computer');
+  expect(battle.commander('unit-rival')).not.toBe('computer');
+  mark.mockRestore();
+  jest.advanceTimersByTime(10_000);
+  await battle.host.whenIdle();
+  expect(battle.commander('unit-rival')).toBe('computer');
+  expect(await battle.controlEvents()).toHaveLength(2);
+  expect(await storedVotes()).toEqual([]);
+  expect(battle.host.isPausedForReconnect()).toBe(false);
+});
+
 it('still reports a handover that was not saved', async () => {
   await open();
   const append = jest
