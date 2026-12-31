@@ -60,14 +60,32 @@ export type StarMapWorldRow = readonly [
   /** 1 while a recharge station stands at either jump point, else 0. */
   stations: StarMapTimeline,
   /**
-   * Left out where the main planet's air is standard and breathable. The
-   * temperature, in °C, is there only when it is extreme (extremeTemperature).
+   * The temperature, in °C, is there only when it is extreme
+   * (extremeTemperature). Where the air is standard and breathable and no
+   * temperature is extreme: 0 before a `body`, else left out.
    */
-  air?: readonly [
-    pressure: PlanetPressure | 'standard',
-    taint?: PlanetTaint | 0,
-    temperature?: number,
-  ],
+  air?:
+    | 0
+    | readonly [
+        pressure: PlanetPressure | 'standard',
+        taint?: PlanetTaint | 0,
+        temperature?: number,
+      ],
+  /** The main planet; left out where the system lists none. */
+  body?: StarMapBody,
+];
+
+export type StarMapBody = readonly [
+  /** In °C, null when nobody recorded it. */
+  celsius: number | null,
+  /** Percent of the surface under water. */
+  water: number | null,
+  /** A place in PLANET_LIFE. */
+  life: number | null,
+  /** A place in PLANET_KINDS. */
+  kind: number,
+  /** One bit for each of PLANET_PUBLISHABLE that a book publishes. */
+  published: number,
 ];
 
 /** What the rules of who fights whom read of a faction (universe/factions). */
@@ -105,7 +123,10 @@ export interface IStarMapFile {
   readonly factions: readonly StarMapFactionRow[];
   /** Each entry lists faction indexes; a disputed system has several. */
   readonly owners: readonly (readonly number[])[];
-  /** Technology, industry and output: R regressed, V advanced, else A to F. */
+  /**
+   * Five letters: technology, industry, output, raw materials, farming. R
+   * regressed, V advanced, else A to F.
+   */
   readonly ratings: readonly string[];
   readonly factionFacts: readonly StarMapFactionFacts[];
   readonly diplomacy: readonly StarMapDiplomacyRow[];

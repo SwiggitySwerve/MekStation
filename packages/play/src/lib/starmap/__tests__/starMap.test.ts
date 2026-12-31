@@ -1,3 +1,5 @@
+import { climateFactsOf } from '../climateFacts';
+import file from '../seed/star-map.json';
 import { isStarMapLoaded, loadStarMap, starMap } from '../starMap';
 
 const RANGE = 30;
@@ -181,14 +183,74 @@ describe('the star map', () => {
   });
 
   it('knows the gravity and the ratings of a planet', () => {
-    expect(starMap().planetOn('tharkad', in3025)).toEqual({
-      gravity: expect.any(Number),
-      ratings: { tech: 'B', industry: 'B', output: 'B' },
-    });
+    const facts = starMap().planetOn('tharkad', in3025);
+    expect(facts.gravity).toEqual(expect.any(Number));
+    expect(facts.ratings).toEqual({ tech: 'B', industry: 'B', output: 'B' });
+    // B-B-C-B-C in the source: materials third, farming last.
+    expect([facts.materials, facts.farming]).toEqual(['C', 'C']);
     expect(starMap().planetOn('alpha-coronis', in3025)).toEqual({});
   });
 
+  it('has temperature, water and life of nearly every world', () => {
+    const worlds = file.worlds
+      .map((row) => starMap().planetOn(row[0] as string, in3025))
+      // The retired worlds and the one without a main planet have no kind.
+      .filter(({ kind }) => kind !== undefined);
+    const count = (has: (facts: (typeof worlds)[number]) => boolean) =>
+      worlds.filter(has).length;
+    expect(worlds).toHaveLength(3185);
+    expect(count((f) => f.celsius !== undefined && f.water !== undefined)).toBe(
+      3175,
+    );
+    expect(count((f) => f.celsius === undefined)).toBe(7);
+    expect(count((f) => f.life === undefined)).toBe(12);
+  });
+
+  it('says which facts a book publishes', () => {
+    const galatea = starMap().planetOn('galatea', in3025);
+    expect(galatea).toMatchObject({
+      celsius: 55,
+      water: 35,
+      life: 'mammals',
+      kind: 'terrestrial',
+    });
+    expect(galatea.unpublished).toBeUndefined();
+    expect(starMap().planetOn('aalzorg', in3025)).toMatchObject({
+      celsius: 31,
+      water: 37,
+      pressure: 'thin',
+      unpublished: ['gravity', 'pressure', 'celsius', 'water', 'life'],
+    });
+  });
+
+  it('records no temperature as nothing, and as -100 for battles', () => {
+    const trelleborg = starMap().planetOn('trelleborg', in3025);
+    expect(trelleborg).toMatchObject({ temperature: -100 });
+    expect(trelleborg).not.toHaveProperty('celsius');
+    expect(trelleborg).not.toHaveProperty('water');
+    expect(trelleborg).not.toHaveProperty('life');
+  });
+
+  it('gives the climate step the facts of a world on a day', () => {
+    expect(climateFactsOf('tharkad', in3025)).toMatchObject({
+      id: 'tharkad',
+      gravity: 1.1,
+      industry: 'B',
+      farming: 'C',
+      population: starMap().findSystem('tharkad', in3025)?.population,
+    });
+    expect(climateFactsOf('aalzorg', in3025).unpublished).toContain('celsius');
+    expect(climateFactsOf('trelleborg', in3025)).not.toHaveProperty('celsius');
+    expect(climateFactsOf('no-such-system', in3025)).toEqual({
+      id: 'no-such-system',
+    });
+  });
+
   it('knows the air of a planet, and names none that is standard', () => {
+    // Terra has a body and ordinary air, which the file writes as 0.
+    expect(starMap().planetOn('terra', in3025).celsius).toEqual(
+      expect.any(Number),
+    );
     const airOn = (id: string) => {
       const { pressure, taint, temperature } = starMap().planetOn(id, in3025);
       return [pressure, taint, temperature];

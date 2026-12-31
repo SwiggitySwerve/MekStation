@@ -5,6 +5,7 @@ import type {
 /** Turns MegaMek's system and faction files into the star map's one file. */
 import type {
   IStarMapFile,
+  StarMapBody,
   StarMapDiplomacyRow,
   StarMapFactionFacts,
   StarMapFactionRow,
@@ -34,6 +35,9 @@ interface ISourcePlanet {
   readonly pressure?: Sourced<string>;
   readonly atmosphere?: Sourced<string>;
   readonly temperature?: Sourced<number>;
+  readonly water?: Sourced<number>;
+  readonly lifeForm?: Sourced<string>;
+  readonly type?: Sourced<string>;
   readonly event?: readonly ISourceEvent[];
 }
 
@@ -259,9 +263,12 @@ function ownerChanges(
   });
 }
 
-/** Technology, industry and output (SocioIndustrialData.java:242-287). */
+/**
+ * Technology, industry, output, raw materials and farming
+ * (SocioIndustrialData.java:242-287). The source writes raw materials third.
+ */
 function ratingsOf(text: string): string | undefined {
-  const [tech, industry, , output, agriculture] = text
+  const [tech, industry, materials, output, agriculture] = text
     .split('-')
     .map((part) => part.trim().toUpperCase());
   if (agriculture === undefined) return undefined;
@@ -273,7 +280,8 @@ function ratingsOf(text: string): string | undefined {
       : tech === 'ADV' || tech === 'ADVANCED'
         ? 'V'
         : letter(tech);
-  return `${techLetter}${letter(industry)}${letter(output)}`;
+  const rest = [industry, output, materials, agriculture].map(letter);
+  return `${techLetter}${rest.join('')}`;
 }
 
 /** Population to two digits, and only when it changed by half or more. */
@@ -359,15 +367,15 @@ const BREATHABLE = ['BREATHABLE', 'NONE'];
 const UNRECORDED_TEMPERATURE = -100;
 
 /**
- * The air of a system's main planet, for the end of its row: nothing where it
- * is standard and breathable or not recorded (Planet.java:641-678) and neither
- * extremely hot nor cold. The source dates none of it. A system without a main
- * planet has no air to read (AtBDynamicScenarioFactory.java:2134).
+ * The air of a system's main planet: nothing where it is standard and
+ * breathable or not recorded (Planet.java:641-678) and neither extremely hot
+ * nor cold. The source dates none of it. A system without a main planet has no
+ * air to read (AtBDynamicScenarioFactory.java:2134).
  */
 function airOf(
   planet: ISourcePlanet | undefined,
-): readonly [NonNullable<StarMapWorldRow[11]>] | readonly [] {
-  if (!planet) return [];
+): Exclude<StarMapWorldRow[11], 0> {
+  if (!planet) return undefined;
   if (
     planet.event?.some(
       (event) =>
@@ -385,9 +393,88 @@ function airOf(
   const taint = air.toLowerCase() as PlanetTaint;
   const celsius = valueOf(planet.temperature) ?? UNRECORDED_TEMPERATURE;
   if (extremeTemperature(celsius) !== 'normal')
-    return [[pressure, breathable ? 0 : taint, celsius]];
-  if (!breathable) return [[pressure, taint]];
-  return pressure === 'standard' ? [] : [[pressure]];
+    return [pressure, breathable ? 0 : taint, celsius];
+  if (!breathable) return [pressure, taint];
+  return pressure === 'standard' ? undefined : [pressure];
+}
+
+/** The source's words, in the order of PLANET_LIFE and PLANET_KINDS. */
+const LIFE_WORDS = [
+  'NONE',
+  'MICROBE',
+  'PLANT',
+  'INSECT',
+  'FISH',
+  'AMPHIBIAN',
+  'REPTILE',
+  'BIRD',
+  'MAMMAL',
+];
+const KIND_WORDS = [
+  'TERRESTRIAL',
+  'DWARF_TERRESTRIAL',
+  'GIANT_TERRESTRIAL',
+  'GAS_GIANT',
+  'ICE_GIANT',
+  'ASTEROID_BELT',
+];
+
+/** The source's names of PLANET_PUBLISHABLE, in its order. */
+const PUBLISHABLE_FIELDS = [
+  'gravity',
+  'pressure',
+  'atmosphere',
+  'temperature',
+  'water',
+  'lifeForm',
+] as const;
+
+/** Sources that are not a book: the data team's own values and fan material. */
+const NOT_A_BOOK = /non-?canon|sucs|^(curated|assumption)/i;
+
+/** Whether the field names a book, or says "canon". A bare value does not. */
+function isPublished(field: Sourced<unknown>): boolean {
+  if (typeof field !== 'object' || field === null || !('source' in field))
+    return false;
+  const source = String(field.source ?? '').trim();
+  return source !== '' && !NOT_A_BOOK.test(source);
+}
+
+/**
+ * The rest of the main planet's facts, and which facts a book publishes. No
+ * recorded temperature stays nothing here, unlike in `airOf`.
+ */
+function bodyOf(planet: ISourcePlanet): StarMapBody {
+  if (
+    planet.event?.some(
+      (event) => 'water' in event || 'lifeForm' in event || 'type' in event,
+    )
+  )
+    throw new Error('A fact of a planet changes by date');
+  const word = valueOf(planet.lifeForm);
+  const life = word === undefined ? null : LIFE_WORDS.indexOf(word);
+  if (life === -1) throw new Error(`Unknown life ${word}`);
+  const kind = KIND_WORDS.indexOf(valueOf(planet.type) ?? '');
+  if (kind === -1) throw new Error(`Unknown kind ${valueOf(planet.type)}`);
+  const published = PUBLISHABLE_FIELDS.reduce(
+    (bits, field, bit) =>
+      isPublished(planet[field]) ? bits | (1 << bit) : bits,
+    0,
+  );
+  return [
+    valueOf(planet.temperature) ?? null,
+    valueOf(planet.water) ?? null,
+    life,
+    kind,
+    published,
+  ];
+}
+
+/** The end of a world's row: the air, then the main planet. */
+function planetColumns(
+  planet: ISourcePlanet | undefined,
+): readonly [] | readonly [NonNullable<StarMapWorldRow[11]>, StarMapBody] {
+  return planet ? [airOf(planet) ?? 0, bodyOf(planet)] : [];
 }
 
 /** The best hall of any of the system's planets (PlanetarySystem.java:605-613). */
@@ -610,7 +697,7 @@ export function buildStarMap(source: {
       timeline(populationChanges(events)),
       starOf(system),
       stationChanges(system),
-      ...airOf(primary),
+      ...planetColumns(primary),
     ];
   });
   worlds.push(
