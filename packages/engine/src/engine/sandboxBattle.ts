@@ -5,6 +5,7 @@
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 
 import { GameSide, type IGameUnit } from '@/types/gameplay';
+import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
 import { withForceLeaders } from '@/utils/gameplay/pilotAbilityProjection';
 import { skirmishGameUnit } from '@/utils/gameplay/preBattleSessionBuilder';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
@@ -17,7 +18,10 @@ import type { InteractiveSession } from './GameEngine';
 import { adaptUnit } from './adapters/CompendiumAdapter';
 import { createLiveBattleEngine } from './createLiveBattleEngine';
 
-/** The design of every unit under the unit's battle id, or an error naming all that did not load. */
+/**
+ * The design of every unit under the unit's battle id, or an error naming all
+ * that are missing or faulty. Any other error is thrown on unchanged.
+ */
 async function loadSandboxUnits(units: readonly IGameUnit[]) {
   const designs = await loadTogether(units, async (unit) => {
     try {
@@ -28,7 +32,7 @@ async function loadSandboxUnits(units: readonly IGameUnit[]) {
       });
       return design && { ...design, id: unit.id };
     } catch (error) {
-      // A missing or unusable saved design throws; report it with the rest.
+      if (!(error instanceof UnitDesignError)) throw error;
       logger.warn(`Cannot load sandbox unit ${unit.unitRef}`, error);
       return null;
     }

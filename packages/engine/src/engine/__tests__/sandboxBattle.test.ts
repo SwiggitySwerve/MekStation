@@ -10,19 +10,30 @@ import {
   type IGameCreatedPayload,
   type IGameEvent,
 } from '@/types/gameplay';
+import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
 import { sandboxSetupSchema } from '@/utils/gameplay/sandboxSetup';
 import {
   createEncounterGrid,
   createGridFromHexTerrain,
 } from '@/utils/gameplay/sessionTerrain';
 
+import type { InteractiveSession } from '../GameEngine';
+
+import { adaptUnit } from '../adapters/CompendiumAdapter';
 import { persistNewInteractiveSessionEvents } from '../InteractiveSession.sessionEvents';
 import { createSandboxBattle } from '../sandboxBattle';
 import { runSpectatorTurn } from '../spectatorTurn';
 
+const mockCatalogFault = new Error('The unit catalog could not be read');
+jest.mock('@/services/units/CustomUnitApiService', () => ({
+  // The library answers null for a design it no longer has.
+  customUnitApiService: { getById: async () => null },
+}));
 jest.mock('@/services/units/CanonicalUnitService', () => ({
   getCanonicalUnitService: () => ({
     getById: async (id: string) => {
+      if (id === 'unreadable') throw mockCatalogFault;
+      if (id === 'odd-design') return { id, unitType: 'Sea Serpent' };
       const data = [
         require('../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json'),
         require('../../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json'),
@@ -61,13 +72,29 @@ const setup: ISandboxSetup = {
 
 const opening = (events: readonly IGameEvent[]) =>
   events[0]!.payload as IGameCreatedPayload;
+/** Every unit of the battle has the weapons and legs of its design. */
+const expectArmed = (battle: InteractiveSession) => {
+  for (const { id } of battle.getSession().units) {
+    expect(battle.getUnitWeapons(id).length).toBeGreaterThan(0);
+    expect(battle.getMovementCapability(id)?.walkMP).toBeGreaterThan(0);
+  }
+};
+const initiative = (battle: InteractiveSession) => {
+  battle.advancePhase();
+  return battle
+    .getSession()
+    .events.filter((e) => e.type === GameEventType.InitiativeRolled)
+    .map((e) => e.payload);
+};
 /** An event without what differs between two runs of the same battle. */
 const timeless = ({ id: _id, timestamp: _timestamp, ...event }: IGameEvent) =>
   event;
 
 it('fights the chosen units on the chosen ground', async () => {
-  const session = (await createSandboxBattle(setup)).getSession();
+  const battle = await createSandboxBattle(setup);
+  const session = battle.getSession();
 
+  expectArmed(battle);
   expect(session.id).toBe('sandbox');
   expect(
     session.units.map((u) => [u.id, u.side, u.gunnery, u.piloting]),
@@ -121,15 +148,18 @@ it('starts the same battle again from the same setup', async () => {
     timeless(first.getSession().events[0]!),
   );
 
-  first.advancePhase();
-  second.advancePhase();
-  const rolls = (events: readonly IGameEvent[]) =>
-    events
-      .filter((e) => e.type === GameEventType.InitiativeRolled)
-      .map((e) => e.payload);
-  expect(rolls(first.getSession().events)).toHaveLength(1);
-  expect(rolls(second.getSession().events)).toEqual(
-    rolls(first.getSession().events),
+  expect(first.getSession().config.seed).toBe(987);
+  const rolls = initiative(first);
+  expect(rolls).toHaveLength(1);
+  expect(initiative(second)).toEqual(rolls);
+});
+
+it('throws other dice for another seed', async () => {
+  const other = await createSandboxBattle({ ...setup, seed: 5 });
+
+  expect(other.getSession().config.seed).toBe(5);
+  expect(initiative(other)).not.toEqual(
+    initiative(await createSandboxBattle(setup)),
   );
 });
 
@@ -142,9 +172,12 @@ it('saves nothing', async () => {
 });
 
 it('gives two copies of one design their own ids', async () => {
-  const session = (
-    await createSandboxBattle({ ...setup, player: [atlas, atlas] })
-  ).getSession();
+  const battle = await createSandboxBattle({
+    ...setup,
+    player: [atlas, atlas],
+  });
+  const session = battle.getSession();
+  expectArmed(battle);
 
   const ids = [0, 1].map((index) => `player-${index}-atlas-as7-d`);
   expect(session.units.slice(0, 2).map((u) => u.id)).toEqual(ids);
@@ -166,6 +199,31 @@ it('refuses to start without a design, naming every one that is missing', async 
   ).rejects.toThrow(
     "Couldn't load Ghost GH-1 and Shade SH-2. Remove them and try again.",
   );
+});
+
+it.each([
+  ['a deleted saved design', 'custom-gone'],
+  ['a family no battle fields', 'capital:leviathan'],
+  ['a catalog design of an unknown unit type', 'odd-design'],
+])('names %s', async (_what, unitId) => {
+  await expect(adaptUnit(unitId).then((d) => d!)).rejects.toBeInstanceOf(
+    UnitDesignError,
+  );
+  await expect(
+    createSandboxBattle({
+      ...setup,
+      player: [atlas, pick(unitId, 'Broken BR-1')],
+    }),
+  ).rejects.toThrow("Couldn't load Broken BR-1. Remove it and try again.");
+});
+
+it("passes on a fault that is not one design's", async () => {
+  await expect(
+    createSandboxBattle({
+      ...setup,
+      player: [atlas, pick('unreadable', 'Atlas AS7-K')],
+    }),
+  ).rejects.toBe(mockCatalogFault);
 });
 
 it('has no turn limit', async () => {
@@ -198,4 +256,5 @@ it('accepts only a whole, known setup', () => {
   expect(parses({ ...setup, player: [{ ...atlas, pilot: {} }] })).toBe(false);
   expect(parses({ ...setup, player: [{ ...atlas, extra: 1 }] })).toBe(false);
   expect(parses({ ...setup, extra: 1 })).toBe(false);
+  expect(parses({ ...setup, map: { ...preset, extra: 1 } })).toBe(false);
 });

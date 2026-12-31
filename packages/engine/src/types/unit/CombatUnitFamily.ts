@@ -21,11 +21,22 @@ export function isSkirmishFamily(family: UnitFamily = 'battlemechs'): boolean {
   return SKIRMISH_UNIT_FAMILIES.some((supported) => supported === family);
 }
 
+/**
+ * The fault of one design: its saved copy cannot be used, or no battle fields
+ * its family. A library or catalog that cannot be read is not this.
+ */
+export class UnitDesignError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UnitDesignError';
+  }
+}
+
 /** Throws for a family no battle can field. */
 export function assertCombatFamily(family?: UnitFamily): void {
   if (isLookUpOnlyFamily(family)) throw new Error(LOOK_UP_ONLY_REFUSAL);
   if (!isSkirmishFamily(family)) {
-    throw new Error(`Unsupported combat unit family: ${family}`);
+    throw new UnitDesignError(`Unsupported combat unit family: ${family}`);
   }
 }
 
