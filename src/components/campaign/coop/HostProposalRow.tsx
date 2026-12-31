@@ -80,7 +80,7 @@ function Fact({
   readonly 'data-testid'?: string;
 }): React.ReactElement {
   return (
-    <div className="flex flex-wrap gap-x-1.5">
+    <div className="flex flex-wrap gap-x-2">
       <dt className="text-text-theme-secondary">{label}</dt>
       <dd
         data-testid={testId}
