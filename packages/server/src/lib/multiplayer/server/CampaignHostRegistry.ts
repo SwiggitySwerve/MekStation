@@ -62,6 +62,26 @@ export const IDLE_SESSION_MS = 30 * 60 * 1000;
 /** `battle-in-progress`: a battle launched from the session is unfinished. */
 export type EndCampaignSessionResult = 'ended' | 'battle-in-progress';
 
+const HOSTED = {
+  CAMPAIGN_ALREADY_HOSTED:
+    'This campaign is already open for other players. Go on in that session, or end it first.',
+  CAMPAIGN_BATTLE_IN_PROGRESS:
+    'A battle from an earlier session of this campaign is still being fought. Finish it first.',
+} as const;
+
+/** Another session of the campaign keeps this one from opening. */
+export class CampaignHostedError extends Error {
+  constructor(readonly code: keyof typeof HOSTED) {
+    super(HOSTED[code]);
+    this.name = 'CampaignHostedError';
+  }
+}
+
+/** By name: the registry can come from another module graph than the caller. */
+export function isCampaignHosted(error: unknown): error is CampaignHostedError {
+  return error instanceof Error && error.name === 'CampaignHostedError';
+}
+
 export interface ICampaignHostRegistrationSnapshot {
   readonly campaignId: string;
   readonly hostPlayerId: string;
@@ -309,6 +329,8 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
 
 export class CampaignHostRegistry {
   private readonly endingIdle = new Set<string>();
+  /** Campaigns a new session is being created for; see `reserveStart`. */
+  private readonly starting = new Set<string>();
   private readonly entries = new Map<string, CampaignHostRegistryEntry>();
   private readonly inFlight = new Map<
     string,
@@ -399,6 +421,10 @@ export class CampaignHostRegistry {
       }
       return existing;
     }
+    // Each host judges orders by its own state, so a second one would undo what
+    // the first wrote. The turn makes this check and the opening one step.
+    if (this.liveEntryFor(snapshot.campaignId))
+      throw new CampaignHostedError('CAMPAIGN_ALREADY_HOSTED');
     // Asked in the turn: a delete can have had the one before. A campaign that
     // was never stored here is hosted all the same, from `snapshot.state`.
     if (
@@ -596,7 +622,73 @@ export class CampaignHostRegistry {
     }
   };
 
-  private markEnded = async (matchId: string): Promise<void> => {
+  /**
+   * Make room for a new session of a campaign and keep it until the returned
+   * release is called. Asked before the session is stored: a refusal, thrown as
+   * `CampaignHostedError`, leaves no match, seat or claim behind. A live session
+   * is never ended for it, attended or not: its page can be about to connect.
+   */
+  reserveStart = async (
+    campaignId: string,
+    hostPlayerId: string,
+  ): Promise<() => void> => {
+    if (this.starting.has(campaignId))
+      throw new CampaignHostedError('CAMPAIGN_ALREADY_HOSTED');
+    this.starting.add(campaignId);
+    try {
+      await this.retireStoredSessions(campaignId, hostPlayerId);
+      if (this.liveEntryFor(campaignId))
+        throw new CampaignHostedError('CAMPAIGN_ALREADY_HOSTED');
+    } catch (error) {
+      this.starting.delete(campaignId);
+      throw error;
+    }
+    return () => {
+      this.starting.delete(campaignId);
+    };
+  };
+
+  /**
+   * End the sessions `hostPlayerId` left stored and nobody has open. Whoever
+   * reconnects first keeps theirs, and another player's is never ended. One
+   * whose last battle cannot be put on the campaign now stays for that.
+   */
+  private retireStoredSessions = async (
+    campaignId: string,
+    hostPlayerId: string,
+  ): Promise<void> => {
+    const stored = (await this.matches().listMatches()).filter(
+      (meta) =>
+        meta.coopCampaign?.campaignId === campaignId &&
+        meta.status !== 'completed' &&
+        !meta.coopSessionEndedAt,
+    );
+    if (
+      this.liveEntryFor(campaignId) ||
+      stored.some((meta) => meta.hostPlayerId !== hostPlayerId)
+    )
+      throw new CampaignHostedError('CAMPAIGN_ALREADY_HOSTED');
+    const { hasWaitingMission, settleSessionMissions } =
+      await import('./coopBattleSettlement');
+    for (const { matchId } of stored) {
+      // Settling opens the session's host, which is let go again. No turn is
+      // held here, so the host can take the ones it needs.
+      await settleSessionMissions(this.matches(), matchId);
+      await this.entries.get(matchId)?.host.whenIdle();
+      this.releaseUnattended(matchId);
+      if (hasWaitingMission(this.matches(), matchId)) continue;
+      const ended = await this.endIdleSession(matchId, campaignId);
+      if (ended === 'ended') continue;
+      throw new CampaignHostedError(
+        ended === 'live'
+          ? 'CAMPAIGN_ALREADY_HOSTED'
+          : 'CAMPAIGN_BATTLE_IN_PROGRESS',
+      );
+    }
+  };
+
+  /** Write that a session is over, so that nothing opens it again. */
+  markEnded = async (matchId: string): Promise<void> => {
     await this.matches().updateMatchMeta(matchId, {
       status: 'completed',
       roomCode: null,

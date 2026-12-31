@@ -299,3 +299,37 @@ it('counts a battle that waits before its session is ended', async () => {
 
   expect(counted()).toEqual([missionMatch]);
 });
+
+describe('a new session after the server started again', () => {
+  const session = () => fixture.store.getMatchMeta(fixture.entry.matchId);
+  const startAgain = async () => {
+    _resetCampaignHostRegistry();
+    _resetMatchHostRegistry();
+    return post(fixture.vessel, fixture.host);
+  };
+
+  it('counts the battle that waits, then ends the old session', async () => {
+    await finishCutShort('campaigns');
+    const created = await startAgain();
+
+    expect(created.status).toBe(201);
+    expect(counted()).toEqual([missionMatch]);
+    expect((await session()).coopSessionEndedAt).toEqual(expect.any(String));
+    expect(getCampaignHostRegistry().size()).toBe(1);
+  });
+
+  it('keeps the old session for a battle that cannot be counted yet', async () => {
+    await finishCutShort('campaigns');
+    main().exec(`CREATE TRIGGER full BEFORE UPDATE ON campaigns
+      BEGIN SELECT RAISE(ABORT, 'the disk is full'); END;`);
+    const created = await startAgain();
+    main().exec('DROP TRIGGER full');
+
+    expect(created.status).toBe(201);
+    expect(counted()).toEqual([]);
+    expect((await session()).coopSessionEndedAt).toBeUndefined();
+    expect(getCampaignHostRegistry().size()).toBe(1);
+    await restart();
+    expect(counted()).toEqual([missionMatch]);
+  });
+});

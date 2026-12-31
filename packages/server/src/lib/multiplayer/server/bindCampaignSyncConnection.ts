@@ -238,10 +238,15 @@ export async function bindCampaignSyncConnection({
   membership,
   artifactUse,
 }: IBindCampaignSyncConnectionDeps): Promise<IBoundCampaignSyncConnection | null> {
-  const entry = registry.getOrCreate
-    ? await registry.getOrCreate(matchId)
-    : registry.get(matchId);
-  if (!entry) {
+  const find = async () =>
+    registry.getOrCreate
+      ? registry.getOrCreate(matchId)
+      : registry.get(matchId);
+  let entry = await find();
+  // A settlement may release an unattended host between lookup and attach.
+  // Retry once. A second closed host cannot notify this socket of its end.
+  if (entry?.host.isClosed()) entry = await find();
+  if (!entry || entry.host.isClosed()) {
     const ended = (await registry.hasEnded?.(matchId)) ?? false;
     closeWithTypedError({
       socket,

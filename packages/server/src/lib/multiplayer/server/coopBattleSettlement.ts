@@ -139,6 +139,28 @@ export async function settleSessionMissions(
   }
 }
 
+/** The missions campaigns wait for. Only the durable store keeps any. */
+function waitingMissions(
+  store: IMatchStore,
+): ReturnType<typeof listUnrecordedMissions> {
+  const matches = (
+    store as Partial<Pick<DurableMatchStore, 'getDatabase'>>
+  ).getDatabase?.();
+  return matches && getSQLiteService().isInitialized()
+    ? listUnrecordedMissions(matches, getSQLiteService().getDatabase())
+    : [];
+}
+
+/** Whether the campaign still waits for a finished mission of a session. */
+export function hasWaitingMission(
+  store: IMatchStore,
+  sessionId: string,
+): boolean {
+  return waitingMissions(store).some(
+    (mission) => mission.sessionId === sessionId,
+  );
+}
+
 /**
  * Settles, at the server's start, every finished mission its campaign still
  * waits for. A session opened for this is let go again: an open one makes the
@@ -147,15 +169,9 @@ export async function settleSessionMissions(
 export async function settleUnrecordedMissions(
   store: IMatchStore,
 ): Promise<void> {
-  // Only the durable store has matches from before this start.
-  const matches = (
-    store as Partial<Pick<DurableMatchStore, 'getDatabase'>>
-  ).getDatabase?.();
-  if (!matches || !getSQLiteService().isInitialized()) return;
   try {
     const registry = getCampaignHostRegistry();
-    const main = getSQLiteService().getDatabase();
-    for (const waiting of listUnrecordedMissions(matches, main)) {
+    for (const waiting of waitingMissions(store)) {
       const wasOpen = registry.get(waiting.sessionId) !== null;
       await settleCoopMission(store, await store.getMatchMeta(waiting.matchId));
       if (!wasOpen) registry.releaseUnattended(waiting.sessionId);

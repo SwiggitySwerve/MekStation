@@ -40,7 +40,10 @@ import { commitCampaignCreationCheckpoint } from '@/lib/campaign/authority/campa
 import { campaignCreationCheckpointPorts } from '@/lib/campaign/authority/campaignCreationCheckpointPorts';
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
-import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import {
+  getCampaignHostRegistry,
+  isCampaignHosted,
+} from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { concealedRoster } from '@/lib/multiplayer/server/concealedRoster';
 import { CoopMissionRefusal } from '@/lib/multiplayer/server/coopMissionAdmission';
 import {
@@ -296,6 +299,13 @@ async function commitCoopCampaignAuthority(
   }
 }
 
+/** True when `error` says that the campaign is hosted, which is then sent. */
+function sentCampaignHosted(res: NextApiResponse, error: unknown): boolean {
+  if (!isCampaignHosted(error)) return false;
+  res.status(409).json({ error: error.message, code: error.code });
+  return true;
+}
+
 async function handler(
   req: NextApiRequest,
   res: NextApiResponse<ICreateMatchResponse | IErrorResponse>,
@@ -406,6 +416,18 @@ async function handler(
   const playerIds = normalizePlayerIds(body, hostPlayerId);
   let meta = buildMatchMeta(body, hostPlayerId, playerIds, units);
 
+  let release = (): void => undefined;
+  if (body.coopCampaign) {
+    try {
+      release = await getCampaignHostRegistry().reserveStart(
+        body.coopCampaign.campaignId,
+        hostPlayerId,
+      );
+    } catch (error) {
+      if (sentCampaignHosted(res, error)) return;
+      throw error;
+    }
+  }
   try {
     meta = await createMatchWithRoomCodeRetry(store, meta);
     // A saved design is read when the battle's opening is stored, so it opens
@@ -447,11 +469,19 @@ async function handler(
       });
     }
   } catch (e) {
-    await store.closeMatch(meta.matchId).catch(() => undefined);
+    // A co-op session that is only closed could still be opened again.
+    await (
+      body.coopCampaign
+        ? getCampaignHostRegistry().markEnded(meta.matchId)
+        : store.closeMatch(meta.matchId)
+    ).catch(() => undefined);
+    if (sentCampaignHosted(res, e)) return;
     res.status(500).json({
       error: e instanceof Error ? e.message : 'Failed to create match',
     });
     return;
+  } finally {
+    release();
   }
 
   res.status(201).json({
