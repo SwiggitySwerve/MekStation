@@ -357,6 +357,67 @@
       "face": "front",
       "origin": [0, 5.4087, 24.9868],
       "fits": [23, 19, 22, 21, 18]
+    },
+    {
+      "id": "left-torso-x4",
+      "location": "Left Torso",
+      "reserve": true,
+      "face": "front",
+      "origin": [-6.7946, 2.794, 34.1364],
+      "fits": [159]
+    },
+    {
+      "id": "right-torso-x7",
+      "location": "Right Torso",
+      "reserve": true,
+      "face": "right",
+      "origin": [6.3509, 0.8804, 30.8109],
+      "normal": [0.9840427087619689, 0.055025711496273375, -0.1692102786675085],
+      "forward": [0, 0.9903417466743302, -0.13864784453440623],
+      "fits": [138]
+    },
+    {
+      "id": "right-torso-x8",
+      "location": "Right Torso",
+      "reserve": true,
+      "face": "front",
+      "origin": [4.3354, 6.3727, 29.3968],
+      "fits": [160]
+    },
+    {
+      "id": "right-torso-x9",
+      "location": "Right Torso",
+      "reserve": true,
+      "face": "front",
+      "origin": [4.0508, 6.4718, 29.8022],
+      "fits": [83]
+    },
+    {
+      "id": "right-torso-x10",
+      "location": "Right Torso",
+      "reserve": true,
+      "face": "front",
+      "origin": [4.4623, 6.6758, 30.0068],
+      "fits": [162]
+    },
+    {
+      "id": "right-torso-x11",
+      "location": "Right Torso",
+      "reserve": true,
+      "face": "top",
+      "origin": [4.8451, 2.7025, 36.6583],
+      "normal": [0, -0.15799050110667284, 0.9874406319167053],
+      "forward": [-0.034978582175618625, 0.999388062160532, 0],
+      "fits": [14]
+    },
+    {
+      "id": "left-torso-x5",
+      "location": "Left Torso",
+      "reserve": true,
+      "face": "left",
+      "origin": [-6.1, 1.4, 31.5],
+      "normal": [-0.982191427370449, -0.08, -0.17],
+      "fits": [159]
     }
   ]
 }

@@ -201,6 +201,66 @@
         124, 122, 121, 129, 127, 128, 132, 131, 133, 136, 140, 138, 142, 144,
         143, 162, 149, 163, 155, 164, 167, 166, 168, 171, 170, 173, 175
       ]
+    },
+    {
+      "id": "left-arm-x2",
+      "location": "Left Arm",
+      "reserve": true,
+      "face": "left",
+      "origin": [-17.1725, 9.9277, 38.7566],
+      "fits": [5, 11, 144, 99, 161, 86, 132, 156]
+    },
+    {
+      "id": "right-arm-x3",
+      "location": "Right Arm",
+      "reserve": true,
+      "face": "right",
+      "origin": [17.1725, 9.9277, 38.7566],
+      "fits": [5, 11, 144, 99, 161, 86, 112]
+    },
+    {
+      "id": "left-arm-x3",
+      "location": "Left Arm",
+      "reserve": true,
+      "face": "left",
+      "origin": [-17.48, 6.46, 39.1668],
+      "fits": [105]
+    },
+    {
+      "id": "right-arm-x4",
+      "location": "Right Arm",
+      "reserve": true,
+      "face": "right",
+      "origin": [17.58, 6.46, 39.1668],
+      "fits": [105]
+    },
+    {
+      "id": "left-arm-x4",
+      "location": "Left Arm",
+      "reserve": true,
+      "face": "top",
+      "origin": [-14.8399, 11.3593, 41.3491],
+      "fits": [112]
+    },
+    {
+      "id": "left-arm-x5",
+      "location": "Left Arm",
+      "reserve": true,
+      "face": "top",
+      "origin": [-14.75, 5.0505, 42.5089],
+      "normal": [0, 0.018, 0.9998379868758738],
+      "forward": [-0.04997916927067833, 0.9987502603949663, 0],
+      "fits": [108]
+    },
+    {
+      "id": "right-arm-x5",
+      "location": "Right Arm",
+      "reserve": true,
+      "face": "top",
+      "origin": [14.575, 5.0367, 42.5173],
+      "normal": [0, 0.019, 0.999819483706934],
+      "forward": [0.08987854919801104, 0.9959527330119943, 0],
+      "fits": [108]
     }
   ]
 }
