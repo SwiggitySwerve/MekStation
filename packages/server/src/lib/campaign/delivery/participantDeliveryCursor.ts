@@ -207,12 +207,25 @@ export async function recordParticipantAcknowledgement(
     return { kind: 'stale', cursor: stored };
   }
 
-  const highestAssigned = highestAssignedSequence(
-    deps.deliveryStore,
-    request.deliveryEpochId,
-  );
-  if (request.ackedSequence > highestAssigned) {
-    return { kind: 'gap', highestAssigned };
+  // Mappings are gapless and indexed by (epoch, sequence). Seek to the
+  // claimed item directly. Only an out-of-range claim needs the exact head
+  // for its gap response. Zero is the start of even an empty stream.
+  const assigned =
+    request.ackedSequence === 0 ||
+    (Number.isSafeInteger(request.ackedSequence) &&
+      deps.deliveryStore.readMappings(
+        request.deliveryEpochId,
+        request.ackedSequence - 1,
+        1,
+      )[0]?.deliverySequence === request.ackedSequence);
+  if (!assigned) {
+    const highestAssigned = highestAssignedSequence(
+      deps.deliveryStore,
+      request.deliveryEpochId,
+    );
+    if (request.ackedSequence > highestAssigned) {
+      return { kind: 'gap', highestAssigned };
+    }
   }
 
   const cursor: IParticipantDeliveryCursor = {
