@@ -11,12 +11,14 @@ import { Notice } from '@/components/ui';
 import { isInTransit } from '@/lib/campaign/isInTransit';
 import { planetWork } from '@/lib/campaign/maintenance/planetWork';
 
-const LIST = new Intl.ListFormat('en', { type: 'conjunction' });
+/** British lists take no comma before "and". */
+const LIST = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
 /**
- * One sentence for each different effect on the company's units, naming the
- * units when it is not all of them. Nothing while no condition applies or the
- * star map is not there.
+ * For each different effect on the company's units, how much longer repairs
+ * take, this world's causes and, with maintenance checks on, how much higher
+ * the rolls are; the units are named when it is not all of them. Nothing while
+ * no condition applies or the star map is not there.
  */
 export function PlanetRepairNotice({
   campaign,
@@ -38,27 +40,34 @@ export function PlanetRepairNotice({
   // The units each effect falls on, keyed by what is said about it.
   const effects = new Map<
     string,
-    { what: string; effect: string; names: string[] }
+    { took: string; more: string; names: string[] }
   >();
   for (const { unitId, unitName } of units) {
-    const { modifiers, timeFactor } = planetWork(campaign, unitId, currentDate);
+    const { modifiers, causes, timeFactor } = planetWork(
+      campaign,
+      unitId,
+      currentDate,
+    );
     if (modifiers.length === 0) continue;
-    const what = LIST.format(modifiers.map(({ name }) => name));
-    const more = modifiers.reduce((sum, { modifier }) => sum + modifier, 0);
-    const effect = `each repair hour takes ${timeFactor} hours${options.checkMaintenance ? `, and maintenance needs ${more} more` : ''}.`;
-    const known = effects.get(`${what}|${effect}`);
+    const took = `${timeFactor} times as long: ${LIST.format(causes)}.`;
+    const higher = modifiers.reduce((sum, { modifier }) => sum + modifier, 0);
+    const more = options.checkMaintenance
+      ? ` Maintenance rolls need ${higher} higher.`
+      : '';
+    const known = effects.get(took + more);
     if (known) known.names.push(unitName);
-    else effects.set(`${what}|${effect}`, { what, effect, names: [unitName] });
+    else effects.set(took + more, { took, more, names: [unitName] });
   }
 
   return (
     <Notice tone="warning" className="mb-3" data-testid="planet-repair-notice">
       {effects.size > 0 &&
-        Array.from(effects, ([key, { what, effect, names }]) => (
+        Array.from(effects, ([key, { took, more, names }]) => (
           <p key={key}>
-            {what} on {planet}
-            {names.length < units.length && `, for ${LIST.format(names)}`}:{' '}
-            {effect}
+            Repairs
+            {names.length < units.length && ` for ${LIST.format(names)}`} on{' '}
+            {planet} take {took}
+            {more}
           </p>
         ))}
     </Notice>
