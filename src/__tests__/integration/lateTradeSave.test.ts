@@ -1354,21 +1354,19 @@ describe('a failed host edit after a trade the server has not decided', () => {
   });
 
   /** A bought unit is due, so opening the campaign tries to enrol it. */
-  async function campaignWithDueUnit(host: boolean) {
+  async function campaignWithDueUnit(host: boolean, count = 1) {
     await savedCampaign(host);
     const locust = UNIT_MARKET_DESIGNS.find((it) => it.id === 'locust-lct-1v')!;
     campaignStore().setState({
       campaign: {
         ...live(),
-        unitDeliveries: [
-          {
-            unitId: 'due-1',
-            unitRef: locust.id,
-            unitName: locust.name,
-            chassisVariant: locust.variant,
-            arrivesOn: '3025-01-01',
-          },
-        ],
+        unitDeliveries: Array.from({ length: count }, (_, i) => ({
+          unitId: `due-${i + 1}`,
+          unitRef: locust.id,
+          unitName: locust.name,
+          chassisVariant: locust.variant,
+          arrivesOn: '3025-01-01',
+        })),
       } as never,
     });
     expect((await persistence().saveCampaign()).status).toBe('saved');
@@ -1743,6 +1741,60 @@ describe('a failed host edit after a trade the server has not decided', () => {
           await expectSavedOnce(page, line, order);
         });
         await finish();
+      },
+    );
+
+    it.each([
+      'no further change',
+      'another edit',
+      'a roster edit',
+      'a second delivery',
+    ])(
+      'recovers both copies after the other window edits during delivery and then %s',
+      async (next) => {
+        await campaignWithDueUnit(false, next === 'a second delivery' ? 2 : 1);
+        const { id } = live();
+        const other = openWindow();
+        await other.open(id);
+        const { line } = connect({ put: busy, patch: busy });
+        await trades.order();
+        await rename('Edit');
+        const order = onPage();
+        expect(order.orders).toHaveLength(1);
+        expect(order.ledger).toHaveLength(1);
+        const finish = await startDelivery(line);
+        try {
+          await other.campaign
+            .getState()
+            .updateCampaign({ name: 'Window two' });
+          if (next === 'another edit') void rename('Work in progress');
+          if (next === 'a roster edit') damageRoster();
+          if (next === 'a second delivery') await finish();
+          crash();
+          other.close();
+          line.put = line.patch = (send) => send();
+          const seen: (ReturnType<typeof onPage> & { name?: string })[] = [];
+          for (const _ of [1, 2])
+            await reopened(id, async (page) => {
+              seen.push({
+                name: page.campaign.getState().campaign?.name,
+                ...onPage(page),
+              });
+              if (status(page).dirty) await page.save();
+            });
+          expect(seen).toContainEqual(
+            expect.objectContaining({
+              name: 'Window two',
+              orders: [],
+              units: [],
+              ledger: [],
+            }),
+          );
+          expect(seen).toContainEqual({ name: 'Edit', ...order });
+        } finally {
+          other.close();
+          await finish();
+        }
       },
     );
 

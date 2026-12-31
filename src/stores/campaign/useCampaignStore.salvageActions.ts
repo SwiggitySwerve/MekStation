@@ -13,6 +13,7 @@ import type {
 
 import { tradeWaiting } from './campaignTradeConfirmation';
 import { whileOpen } from './campaignVisit';
+import { blockedTradeCopy } from './campaignWindowCopies';
 import { restoreTradeCampaign } from './restoreTradeCampaign';
 import { stageTradeCopy } from './storedCampaignCopy';
 import { settleTrade } from './tradeSettlement';
@@ -24,7 +25,7 @@ function commitRosterChangeAction(
   get: CampaignGet,
 ): CampaignStore['commitRosterChange'] {
   return async (expected, change, updates) => {
-    const waiting = tradeWaiting();
+    const waiting = tradeWaiting() ?? blockedTradeCopy(expected.id);
     if (waiting) return { committed: false, reason: waiting };
     const roster = useCampaignRosterStore.getState();
     const next = change(roster);

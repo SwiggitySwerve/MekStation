@@ -47,6 +47,7 @@ import {
   restoreActivity,
   type IPersistedActivity,
 } from './campaignActivityEntries';
+import { confirmingTrade } from './campaignTradeConfirmation';
 import {
   type IPersistedCampaign,
   isUnsaved,
@@ -223,6 +224,29 @@ function storedRoster(
   return belongs(kept) ? kept : null;
 }
 
+function isSoloCopy(
+  state: IPersistedCampaign | undefined,
+  campaignId: string,
+): boolean {
+  return (
+    state?.campaign?.id === campaignId &&
+    !state.campaign.coopSession &&
+    state.pendingWrite?.campaignId === campaignId
+  );
+}
+
+/** Refuse before changing the roster, and check again at the storage write.
+ * A delivery must leave room for both windows' edits through settlement. */
+export function blockedTradeCopy(
+  campaignId: string,
+  writer = read<IWriter>(WRITER_KEY),
+): string | undefined {
+  if (!isSoloCopy(held?.value.state, campaignId)) return;
+  const kept = read<IUnsavedCopy>(unsavedKey(campaignId));
+  if ((kept && kept.window !== thisWindow) || foreignEdits(writer, campaignId))
+    return 'Another window has unsaved changes to this campaign.';
+}
+
 /**
  * Puts the copy with a kept trade, or with unsaved solo edits, aside before the
  * first write of another trade on it, with the roster it was written with.
@@ -234,28 +258,17 @@ function keepEarlierTrade(
   writer: IWriter | null,
 ): void {
   if (!held || !campaignId || !stagingTrade(campaignId)) return;
+  const blocked = blockedTradeCopy(campaignId, writer);
+  if (blocked) throw new Error(blocked);
   const { state } = held.value;
-  const solo =
-    !state.campaign?.coopSession &&
-    state.pendingWrite?.campaignId === campaignId;
+  const solo = isSoloCopy(state, campaignId);
   if (
     state.campaign?.id !== campaignId ||
     (!state.keptHostTrade && !solo) ||
     state.pendingTradeBase !== undefined
   )
     return;
-  const same = writer?.campaignId === campaignId;
-  const own = same && isOwn(writer);
-  if (solo) {
-    // The spare slot must hold this copy throughout the trade. Another
-    // window may already need it, or need it when we replace the shared copy.
-    const kept = read<IUnsavedCopy>(unsavedKey(campaignId));
-    if (
-      (kept && kept.window !== thisWindow) ||
-      (same && !own && writer.unsaved)
-    )
-      throw new Error('Another window has unsaved changes to this campaign.');
-  }
+  const own = writer?.campaignId === campaignId && isOwn(writer);
   // As when a campaign is left: a later writer's copy wins over this memory.
   if (own || clientSafeStorage.getItem(unsavedKey(campaignId)) === null)
     write(unsavedKey(campaignId), {
@@ -327,8 +340,17 @@ export function dropCopyUnderStoredTrade(
   if (landed && landed.editSeq > marker.editSeq) forgetUnsavedCopy(campaignId);
 }
 
+function foreignEdits(writer: IWriter | null, campaignId: string): boolean {
+  return (
+    writer?.unsaved === true &&
+    writer.campaignId === campaignId &&
+    !isOwn(writer)
+  );
+}
+
 /**
- * Puts aside, before a write for `nextCampaignId`, what that write would lose:
+ * Puts aside, before a write for `nextCampaignId`, what that write would lose.
+ * Returns false if both slots already hold edits and this write is provisional.
  * - what this window has of the campaign it leaves, from its own memory. Edits
  *   the server refused count too: the player has not decided about them yet;
  * - a trade or solo edit kept before the trade that is being made now;
@@ -338,8 +360,19 @@ export function dropCopyUnderStoredTrade(
 function keepUnsavedCopies(
   nextCampaignId: string | null,
   writer = read<IWriter>(WRITER_KEY),
-): void {
+  next?: IPersistedCampaign,
+): boolean {
   keepEarlierTrade(nextCampaignId, writer);
+  // The other window edited while the trade awaited an answer. Never swap
+  // either recoverable copy for a provisional one that a reload would hide.
+  if (
+    nextCampaignId &&
+    foreignEdits(writer, nextCampaignId) &&
+    held?.value.state.pendingTradeBase !== undefined &&
+    ownCopyUnderTrade(nextCampaignId) &&
+    (next ? next.pendingTradeBase !== undefined : confirmingTrade()?.isOpen())
+  )
+    return false;
   const left = held?.value.state.campaign?.id;
   if (held && left && left !== nextCampaignId) {
     const { window } = held;
@@ -358,14 +391,16 @@ function keepUnsavedCopies(
         roster: heldRoster,
       });
   }
-  if (!writer?.unsaved || writer.campaignId === null || isOwn(writer)) return;
+  if (!writer?.unsaved || writer.campaignId === null || isOwn(writer))
+    return true;
   const campaign = lifecycleAwareStorage.getItem(CAMPAIGN_STORE_PERSIST_NAME) as
     | string
     | null;
-  if (campaign === null) return;
+  if (campaign === null) return true;
   const roster = storedRoster(writer);
   if (putAside(writer.campaignId, { window: writer.window, campaign, roster }))
     write(WRITER_KEY, { ...writer, unsaved: false });
+  return true;
 }
 
 /** Notes this window as the writer of the campaign it just stored. */
@@ -445,7 +480,6 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
       setItem: (name, value) => {
         if (typeof window === 'undefined') return;
         const writer = read<IWriter>(WRITER_KEY);
-        keepUnsavedCopies(value.state.campaign?.id ?? null, writer);
         const foreign = writer && !isOwn(writer);
         const state = activity.prepare(
           value.state,
@@ -453,6 +487,19 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
         );
         const marker = held?.value.state.pendingWrite;
         const copy = { ...value, state: storedCopy(state, held?.value.state) };
+        const id = state.campaign?.id ?? null;
+        const publish = keepUnsavedCopies(id, writer, copy.state);
+        // A roster from a different window's unconfirmed trade does not
+        // belong to this edit, even when it names the same campaign.
+        if (
+          foreign &&
+          writer.unsaved === null &&
+          writer.campaignId === id &&
+          id &&
+          heldRoster &&
+          rosterOwner(heldRoster) === id
+        )
+          writeRoster(CAMPAIGN_ROSTER_STORE_NAME, heldRoster);
         held = {
           value: copy,
           window: thisWindow,
@@ -464,6 +511,7 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
           copy.state.pendingWrite !== marker
         )
           noteSaveOverCopy(copy.state);
+        if (!publish) return;
         void storage.setItem(name, copy);
         activity.written(value.state, state);
         noteCampaignWrite(copy.state);
@@ -483,21 +531,30 @@ export const rosterWindowStorage: StateStorage = {
   },
   setItem: (name, value) => {
     if (typeof window === 'undefined') return;
-    keepUnsavedCopies(rosterOwner(value) ?? null);
+    const publish = keepUnsavedCopies(rosterOwner(value) ?? null);
     heldRoster = value;
-    try {
-      clientSafeStorage.setItem(name, value);
-    } catch (error) {
+    if (!publish) {
       noteRosterWrite(false);
-      throw error;
+      return;
     }
-    noteRosterWrite(true);
-    const writer = read<IWriter>(WRITER_KEY);
-    if (writer && writer.rosterWindow !== thisWindow) {
-      write(WRITER_KEY, { ...writer, rosterWindow: thisWindow });
-    }
+    writeRoster(name, value);
   },
 };
+
+/** The campaign and roster writers have already made room for this copy. */
+function writeRoster(name: string, value: string): void {
+  try {
+    clientSafeStorage.setItem(name, value);
+  } catch (error) {
+    noteRosterWrite(false);
+    throw error;
+  }
+  noteRosterWrite(true);
+  const writer = read<IWriter>(WRITER_KEY);
+  if (writer && writer.rosterWindow !== thisWindow) {
+    write(WRITER_KEY, { ...writer, rosterWindow: thisWindow });
+  }
+}
 
 /**
  * Whether the roster this document started from was written by another window
@@ -602,9 +659,7 @@ export function clearStoredClaim(
 export function holdsForeignEdits(campaignId: string): boolean {
   const writer = read<IWriter>(WRITER_KEY);
   return (
-    (writer?.unsaved === true &&
-      writer.campaignId === campaignId &&
-      !isOwn(writer)) ||
+    foreignEdits(writer, campaignId) ||
     clientSafeStorage.getItem(unsavedKey(campaignId)) !== null
   );
 }

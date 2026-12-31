@@ -418,7 +418,13 @@ that closes while the delivery is undecided can reopen the earlier order.
 If there is no space to keep it, leave the delivery due for a later attempt.
 
 The same holds for any unsaved solo copy. If another window needs the spare
-copy for its edits, leave the delivery due. The copy under a trade records
+copy for its edits, leave the delivery due before changing the roster. If that
+window edits while the server is deciding, keep both windows' earlier edits.
+The other window writes its own roster with its edit. The pending delivery
+and any changes on top of it stay in memory until the decision, so neither
+recoverable copy is replaced by a trade a new page cannot show.
+
+The copy under a trade records
 the saves sent with the trade on top. If the server has one of those saves,
 it holds the kept copy too, so the next page takes the record. Otherwise it
 opens the kept copy. Its next edit must come after every recorded attempt,
