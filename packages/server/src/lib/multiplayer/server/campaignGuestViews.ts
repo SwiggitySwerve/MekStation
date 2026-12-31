@@ -50,6 +50,7 @@ export class CampaignGuestViews {
     private readonly participantId: string,
     private readonly admitted: () => boolean,
     private appliedThrough = -1,
+    private readonly isGm = false,
   ) {
     views.get(socket)?.stop();
     views.set(socket, this);
@@ -89,7 +90,13 @@ export class CampaignGuestViews {
       return;
     // Beyond the normal tail window a fresh, scoped join is cheaper and
     // bounds memory even for a connected guest that stops applying frames.
-    if (this.started && this.waiting.length >= RESYNC_SNAPSHOT_GAP) {
+    // Closing the game master's connection pauses the session, so one long
+    // command must not do it: only the last unanswered retry does.
+    if (
+      this.started &&
+      !this.isGm &&
+      this.waiting.length >= RESYNC_SNAPSHOT_GAP
+    ) {
       this.resume();
       return;
     }
@@ -163,7 +170,7 @@ export class CampaignGuestViews {
       ('event' in frame &&
         !campaignScopeAdmits(frame.event.scope, {
           participantId: this.participantId,
-          isGm: false,
+          isGm: this.isGm,
         }))
     ) {
       this.stop();

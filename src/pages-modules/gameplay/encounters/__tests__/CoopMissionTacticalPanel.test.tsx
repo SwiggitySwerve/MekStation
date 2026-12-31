@@ -103,7 +103,7 @@ jest.mock('@/lib/campaign/coop/campaignSyncTransport', () => ({
   getActiveCampaignSyncTransport: () => (mockLive ? {} : null),
   connectStoredCampaignSyncTransport: (options: unknown) => {
     mockConnect(options);
-    return { close: mockClose };
+    return { close: mockClose, onFrame: () => () => undefined };
   },
 }));
 

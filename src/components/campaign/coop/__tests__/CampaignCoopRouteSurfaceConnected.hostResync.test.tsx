@@ -348,7 +348,8 @@ describe('the host page after it lost the campaign stream', () => {
     await advanceDay(server);
     // A day alone carries no balance, so a fold of only that would say zero.
     expect(shown()).toEqual(told(server));
-    expect(server.sockets).toHaveLength(2);
+    // The connection folded the spend without the page.
+    expect(server.sockets).toHaveLength(1);
   });
 
   it('gets a baseline of its own when another page opened the connection', async () => {
@@ -481,22 +482,20 @@ describe('the host page after it lost the campaign stream', () => {
     expect(shown()).toEqual(told(server));
   });
 
-  it('acknowledges by number what it does not hold yet, and nobody counts it', async () => {
+  it('goes on folding without a page, and nobody counts its numeric acknowledgements', async () => {
     const server = await startServer();
     const page = await mountHost();
     await spend(server, 2);
     page.unmount();
-    // The transport hears this one; no page installs it.
     await spend(server);
     expect(server.acknowledged).toEqual([
       [1, 'unknown-participant'],
       [2, 'unknown-participant'],
       [3, 'unknown-participant'],
     ]);
-    expect(heldCampaignHostFoldRevision(CAMPAIGN_ID)).toBe(2);
+    expect(heldCampaignHostFoldRevision(CAMPAIGN_ID)).toBe(3);
     await away(server, async () => undefined);
-    // Not 3: a full baseline.
-    expect(server.joins).toEqual([undefined, undefined]);
+    expect(server.joins).toEqual([undefined, 3]);
     await mountHost();
     await advanceDay(server);
     expect(shown()).toEqual(told(server));

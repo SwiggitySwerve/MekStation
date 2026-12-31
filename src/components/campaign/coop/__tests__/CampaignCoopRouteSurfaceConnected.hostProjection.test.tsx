@@ -1547,7 +1547,7 @@ describe('CampaignCoopRouteSurfaceConnected - a GM on its live bound transport (
 
   // --- Continue only a current lineage (CF-H3) and never an unbound one (CF-H4) ---
 
-  it('does not re-show a lineage that missed a frame while no surface was mounted (CF-H3)', async () => {
+  it('shows a frame that came while no surface was mounted (CF-H3)', async () => {
     const connection = installReusedBoundTransport();
     const first = await mountHost();
     await settled();
@@ -1563,8 +1563,8 @@ describe('CampaignCoopRouteSurfaceConnected - a GM on its live bound transport (
     await mountHost();
     await settled();
 
-    // The held fold stops at 1 while the transport is at 2: not current.
-    expect(storedBalance()).toBe(START_BALANCE);
+    // The connection folded it, so the lineage is current.
+    expect(storedBalance()).toBe(700_000);
   });
 
   it('continues a bound lineage whose framing baseline is adopted ahead of the transport cursor (CF-H3)', async () => {

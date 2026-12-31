@@ -732,7 +732,7 @@ export const CampaignJoinSchema = z.object({
   token: z.string().min(1).optional(),
   roomCode: z.string().min(1).optional(),
   lastSeq: z.number().int().nonnegative().optional(),
-  /** A room guest can confirm each view after installing it. */
+  /** This window confirms each view after installing it, in either role. */
   guestViews: z.literal(true).optional(),
 });
 

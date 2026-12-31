@@ -14,7 +14,6 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD } from '@/lib/campaign/coop/campaignAuthoritativeFold';
 import { subscribeCampaignGmAway } from '@/lib/campaign/coop/campaignGmAway';
-import { claimCampaignHostFold } from '@/lib/campaign/coop/campaignHostFoldStore';
 import {
   campaignEventFromMessage,
   connectStoredCampaignSyncTransport,
@@ -193,32 +192,25 @@ export function CampaignCoopRouteSurfaceConnected({
     const offReconnect = transport.onReconnecting?.(setReconnecting);
     const offClose = transport.onClose?.(() => setClosed(true));
 
-    // The GM's fold of the stream it publishes lives in a module-scoped
-    // store (CF11). A remount on the same live bound transport continues
-    // its lineage, so the next frame folds onto the facts already held. Any
-    // other binding starts a fresh cell at EMPTY and adopts the baseline its
-    // connection is hydrated with. On a connection that had its baseline
-    // before, the first event has the page connect again for another.
-    const { cell, continued, release } = claimCampaignHostFold({
+    // The GM's mirror of the stream belongs to the connection. A remount on
+    // the same live one shows what arrived meanwhile. Any other binding starts
+    // empty and adopts the baseline its connection is hydrated with. A server
+    // that awaits no receipts sends that only once, so on a connection that had
+    // it before, the first event has the page connect again for another.
+    const mirror = bindHostCampaignMirror({
       campaignId,
       matchId,
       transport,
       reused: transport === live,
-    });
-    const watch = watchTransport({
-      transport,
-      campaignId,
-      behind: cell.behind,
-    });
-    const mirror = bindHostCampaignMirror({
-      campaignId,
-      cell,
-      continued,
-      store,
       onNeedsBaseline: () => {
         transport.close();
         setBaselinesAsked((count) => count + 1);
       },
+    });
+    const watch = watchTransport({
+      transport,
+      campaignId,
+      behind: mirror.behind,
     });
     const offFrame = transport.onFrame((message) => {
       watch.consume(message);
@@ -230,11 +222,7 @@ export function CampaignCoopRouteSurfaceConnected({
       // can show how each event was classified at emission. Host-only -
       // this accumulation never runs on a guest surface.
       const auditable = campaignEventFromMessage(message);
-      if (auditable) {
-        setAuditEvents((current) => [...current, auditable]);
-        // The rest of the GM's dashboard reads the campaign it goes on.
-        mirror.consume(auditable, message.kind);
-      }
+      if (auditable) setAuditEvents((current) => [...current, auditable]);
       if (message.kind === 'CampaignProposal') {
         const currentCampaign = latestCampaignRef.current;
         if (!currentCampaign) return;
@@ -259,8 +247,7 @@ export function CampaignCoopRouteSurfaceConnected({
       setClosed(false);
       setReconnecting(false);
       watch.dispose();
-      mirror.dispose();
-      release();
+      mirror.release();
     };
   }, [
     applyRefusal,

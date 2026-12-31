@@ -36,10 +36,9 @@ import { QUIET_WINDOW_MS } from '@/components/campaign/coop/useCampaignQuietWatc
 import { CampaignNotOpenedError } from '@/lib/campaign/authority/campaignHealth';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { shareCountedBattles } from '@/lib/campaign/battle/countedBattles';
-import { claimCampaignHostFold } from '@/lib/campaign/coop/campaignHostFoldStore';
 import {
   _resetCampaignSyncTransportsForTest,
-  campaignEventFromMessage,
+  type CampaignSyncFrameHandler,
 } from '@/lib/campaign/coop/campaignSyncTransport';
 import {
   rememberHostedCoopMatch,
@@ -277,33 +276,26 @@ describe('an old co-op session opened again', () => {
     return socket;
   }
   async function connectPage() {
+    const listeners = new Set<CampaignSyncFrameHandler>();
     const transport = {
       matchId: MATCH,
       campaignId: id,
       playerId: gm.playerId,
       role: 'host',
-      onFrame: () => () => undefined,
+      onFrame: (handler: CampaignSyncFrameHandler) => {
+        listeners.add(handler);
+        return () => listeners.delete(handler);
+      },
     } as never;
-    const claim = claimCampaignHostFold({
+    const mirror = bindHostCampaignMirror({
       campaignId: id,
       matchId: MATCH,
       transport,
       reused: false,
     });
-    const mirror = bindHostCampaignMirror({
-      campaignId: id,
-      cell: claim.cell,
-      continued: claim.continued,
-      store: campaignStore(),
-      onNeedsBaseline: () => undefined,
-    });
-    stops.push(() => {
-      mirror.dispose();
-      claim.release();
-    });
+    stops.push(mirror.release);
     return connect(gm, 'host', (message) => {
-      const event = campaignEventFromMessage(message);
-      if (event) mirror.consume(event, message.kind);
+      for (const listener of listeners) listener(message);
     });
   }
   /** A guest asks to spend; the game master approves it on the page. */

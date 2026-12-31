@@ -1,4 +1,4 @@
-# Room guest delivery
+# Room delivery
 
 A guest that requests `guestViews` on `CampaignJoin` confirms each installed view
 with `CampaignViewApplied`. The server accepts only the outstanding identifier on
@@ -30,3 +30,22 @@ existing numeric acknowledgements.
   authenticated opening starts the mirror, also while hidden. The campaign on
   screen and its unsaved edits stay as they are, and a page shows the mirror
   only as the state of the mirror's own campaign.
+
+## The game master
+
+The game master's window asks for the same receipts on its own join, and the
+server decides from the verified seat, never from the request, that it may see
+every event.
+
+- Its receipt means that the connection folded the view. The connection owns
+  the fold, so it goes on while no page shows the campaign. What the fold holds
+  goes on the open campaign at once, or waits until that campaign is open again
+  and its unsaved money or standings are saved.
+- Nothing waits for its receipts: they never hold up a day or a launch.
+- A long backlog does not close its connection, because that pauses the
+  session. Only a view that stays unanswered through the last retry does.
+- An opening that goes back to an earlier revision replaces what it holds, and
+  the saved campaign is read again.
+- A failed read of the saved campaign holds no receipt back. The server's next
+  heartbeat repeats the read, but not over an edit made since.
+- A window that does not ask gets the plain stream, without retries.

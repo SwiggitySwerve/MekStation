@@ -1296,7 +1296,8 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
             state: { campaignId: CAMPAIGN_ID },
           });
       });
-      expect(liveBalance()).toBe(START_BALANCE);
+      // The connection puts the spend back without waiting for the page.
+      expect(liveBalance()).toBe(SPENT_BALANCE);
       mountSurface();
       await settle();
       leave();

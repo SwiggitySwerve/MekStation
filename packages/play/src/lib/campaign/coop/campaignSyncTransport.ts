@@ -69,7 +69,7 @@ export interface ICampaignSyncTransport {
   onFrame(handler: CampaignSyncFrameHandler): () => void;
   /** Only a successfully installed view permits the next one on this socket. */
   installGuestViewApplier?(handler: ApplyGuestView): void;
-  /** A guest page may bind after its opening view arrived during join. */
+  /** A page may bind after its opening view arrived during join. */
   hasGuestView?(): boolean;
   /**
    * A rejoin names what `held` says the page has installed, not the last frame
@@ -392,7 +392,7 @@ export function connectCampaignSyncTransport(
     let heardGuestEvent = false;
     const campaignId = options.expectedCampaignId;
     const guestViews =
-      options.role === 'guest' && campaignId
+      campaignId !== undefined
         ? new CampaignGuestViewReceiver(
             () =>
               !stale() &&
@@ -500,7 +500,7 @@ export function connectCampaignSyncTransport(
       }
       const event = campaignEventFromMessage(message);
       if (
-        guestViews &&
+        options.role === 'guest' &&
         event &&
         !heardGuestEvent &&
         event.campaignId === campaignId &&

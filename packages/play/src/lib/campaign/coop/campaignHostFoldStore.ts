@@ -1,18 +1,17 @@
 /**
- * Module-scoped owner of the GM's authoritative fold (P2CG1G1, CF11/M2),
+ * Module-scoped owner of the GM's authoritative folds (P2CG1G1, CF11/M2),
  * the host counterpart of the guest's campaign mirror store. It holds one
- * lineage per browser graph. A rebind continues it only on the same live
- * transport bound to the same campaign and match, so a remount keeps the
- * fold and launch facts later frames build on. Any other binding (an
- * unbound transport, a replacement after a rejoin, another campaign)
- * starts a fresh cell at EMPTY, which a writer still holding the old cell
- * cannot reach. Cached view state only: never readiness or durable proof.
+ * lineage for each campaign this browser hosts. A rebind continues it only on
+ * the same live transport bound to the same campaign and match, so a remount
+ * keeps the fold and launch facts later frames build on. Any other binding (an
+ * unbound transport, a replacement after a rejoin) starts a fresh cell at
+ * EMPTY, which a writer still holding the old cell cannot reach. Cached view
+ * state only: never readiness or durable proof.
  */
 
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
 import {
-  campaignEventFromMessage,
   getActiveCampaignSyncTransport,
   type ICampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
@@ -22,14 +21,14 @@ import {
   type ICampaignAuthoritativeFold,
 } from './campaignAuthoritativeFold';
 
-/** The cell the GM surface's fold writes. */
+/** The cell the GM's campaign mirror writes. */
 export interface ICampaignHostFoldCell {
   current: ICampaignAuthoritativeFold;
   /**
    * The log revision the host's campaign includes (2.3.61), which its save
    * names: a snapshot's payload revision, else the folded event's sequence.
    * Behind `current.lastSequence` while the fold waits for an unsaved change
-   * of the host to be saved.
+   * of the host to be saved, or for the campaign to be opened again.
    */
   revision?: number;
   /**
@@ -57,78 +56,41 @@ export interface ICampaignHostFoldBinding {
 
 interface IHostFoldLineage extends ICampaignHostFoldBinding {
   readonly cell: ICampaignHostFoldCell;
-  /** A page folds the frames of the transport into the cell. */
-  bound: boolean;
-  readonly stopListening: () => void;
 }
 
-let held: IHostFoldLineage | null = null;
-
-/**
- * Bound to the same campaign and match, still registered, and current
- * (CF-H3): no frame arrived while no page folded them.
- */
-function continues(
-  lineage: IHostFoldLineage | null,
-  { campaignId, matchId, transport }: ICampaignHostFoldBinding,
-): lineage is IHostFoldLineage {
-  return (
-    lineage !== null &&
-    lineage.transport === transport &&
-    lineage.campaignId === campaignId &&
-    lineage.matchId === matchId &&
-    transport.campaignId === campaignId &&
-    getActiveCampaignSyncTransport(matchId) === transport &&
-    !lineage.cell.behind
-  );
-}
+/** By campaign id. A closed connection leaves its revision for later saves. */
+const held = new Map<string, IHostFoldLineage>();
 
 /** The held host fold's revision, when this graph holds one for `campaignId`. */
 export function heldCampaignHostFoldRevision(
   campaignId: string,
 ): number | undefined {
-  return held?.campaignId === campaignId ? held.cell.revision : undefined;
+  return held.get(campaignId)?.cell.revision;
 }
 
 /**
- * The fold cell for one host binding: the held cell when the binding
- * continues its lineage, otherwise a fresh cell at EMPTY that replaces it.
- * The page calls `release` when it stops folding.
+ * The fold cell for one host binding: the held cell when the binding is to the
+ * same campaign and match on the same registered transport, otherwise a fresh
+ * cell at EMPTY that replaces it.
  */
 export function claimCampaignHostFold(binding: ICampaignHostFoldBinding): {
   readonly cell: ICampaignHostFoldCell;
   readonly continued: boolean;
-  readonly release: () => void;
 } {
-  const continued = continues(held, binding);
-  const lineage = continued && held ? held : startLineage(binding);
-  lineage.bound = true;
-  return {
-    cell: lineage.cell,
-    continued,
-    release: () => {
-      lineage.bound = false;
-    },
+  const { campaignId, matchId, transport, reused } = binding;
+  const lineage = held.get(campaignId);
+  if (
+    lineage?.transport === transport &&
+    lineage.matchId === matchId &&
+    transport.campaignId === campaignId &&
+    getActiveCampaignSyncTransport(matchId) === transport
+  )
+    return { cell: lineage.cell, continued: true };
+  const cell: ICampaignHostFoldCell = {
+    current: EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD,
+    behind: reused,
   };
-}
-
-function startLineage(binding: ICampaignHostFoldBinding): IHostFoldLineage {
-  held?.stopListening();
-  const lineage: IHostFoldLineage = {
-    ...binding,
-    cell: {
-      current: EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD,
-      behind: binding.reused,
-    },
-    bound: true,
-    stopListening: binding.transport.onFrame((message) => {
-      if (!lineage.bound && campaignEventFromMessage(message))
-        lineage.cell.behind = true;
-    }),
-  };
-  binding.transport.resumeFrom?.(() =>
-    lineage.cell.behind ? -1 : lineage.cell.current.lastSequence,
-  );
-  held = lineage;
-  return lineage;
+  transport.resumeFrom?.(() => (cell.behind ? -1 : cell.current.lastSequence));
+  held.set(campaignId, { ...binding, cell });
+  return { cell, continued: false };
 }

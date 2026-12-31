@@ -1,13 +1,19 @@
 /**
- * What the game master's page does with the campaign stream it publishes: it
- * folds every frame into the held cell and puts the result on the open
- * campaign. A fold that lacks frames takes nothing but a full baseline, and
- * what it holds waits while it would undo a change of the host not saved yet.
- * A saved row that replaces the campaign and lacks events of the log, as one
- * another tab saved can, gets them back.
+ * What the game master's browser does with the campaign stream it publishes:
+ * it folds every frame into the held cell and puts the result on the open
+ * campaign. The mirror belongs to the connection, so it goes on while no page
+ * shows the campaign. A fold that lacks frames takes nothing but a full
+ * baseline, and what it holds waits while the campaign is not open or while it
+ * would undo a change of the host not saved yet. A saved row that replaces the
+ * campaign and lacks events of the log, as one another tab saved can, gets
+ * them back.
  */
 
-import type { ICampaignHostFoldCell } from '@/lib/campaign/coop/campaignHostFoldStore';
+import type { ICampaignAuthoritativeFold } from '@/lib/campaign/coop/campaignAuthoritativeFold';
+import type {
+  ICampaignHostFoldBinding,
+  ICampaignHostFoldCell,
+} from '@/lib/campaign/coop/campaignHostFoldStore';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
   ICampaignAuthoritativeState,
@@ -15,10 +21,19 @@ import type {
 } from '@/types/campaign/CampaignSync';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import { foldCampaignFrame } from '@/lib/campaign/coop/campaignAuthoritativeFold';
+import {
+  EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD,
+  foldCampaignFrame,
+  replacesCampaignHistory,
+} from '@/lib/campaign/coop/campaignAuthoritativeFold';
+import { claimCampaignHostFold } from '@/lib/campaign/coop/campaignHostFoldStore';
+import {
+  campaignEventFromMessage,
+  getActiveCampaignSyncTransport,
+} from '@/lib/campaign/coop/campaignSyncTransport';
 import { projectStateOntoCampaignStore } from '@/stores/campaign/coopCampaignProjection';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
-import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import {
   foldedRevisionOf,
@@ -27,13 +42,19 @@ import {
   tellsHostNothingNew,
 } from './campaignCoopSurfaceHelpers';
 
-export interface IHostCampaignMirror {
-  /** Takes one campaign event off the stream, with the kind of its frame. */
-  readonly consume: (
-    event: ICampaignEvent,
-    kind: IServerMessage['kind'],
-  ) => void;
+interface IHostCampaignMirror {
+  readonly bindPage: (
+    continued: boolean,
+    onNeedsBaseline?: () => void,
+  ) => IHostCampaignPage;
   readonly dispose: () => void;
+}
+
+/** One page's hold on the mirror of the connection it uses. */
+export interface IHostCampaignPage {
+  /** The mirror lacks frames this connection had. */
+  readonly behind: boolean;
+  readonly release: () => void;
 }
 
 /** Whether the campaign shows the money and standings of the shared state. */
@@ -49,39 +70,61 @@ function showsShared(
   );
 }
 
+/** The mirror of each campaign this browser hosts, by campaign id. */
+const mirrors = new Map<string, IHostCampaignMirror>();
+
+/**
+ * Binds a page to the mirror of its connection, and starts one on a connection
+ * without. The mirror ends with the connection and its last page.
+ */
 export function bindHostCampaignMirror({
-  campaignId,
-  cell,
-  continued,
-  store,
   onNeedsBaseline,
-}: {
-  readonly campaignId: string;
-  readonly cell: ICampaignHostFoldCell;
-  /** The cell is one an earlier page folded: show what it holds. */
-  readonly continued: boolean;
-  readonly store: ReturnType<typeof useCampaignStore>;
-  /** The live connection sent its baseline before this page listened. */
-  readonly onNeedsBaseline: () => void;
-}): IHostCampaignMirror {
+  ...binding
+}: ICampaignHostFoldBinding & {
+  /** A server that awaits no receipts sent its baseline before we listened. */
+  readonly onNeedsBaseline?: () => void;
+}): IHostCampaignPage {
+  const { cell, continued } = claimCampaignHostFold(binding);
+  let mirror = mirrors.get(binding.campaignId);
+  if (!mirror || !continued) {
+    mirror?.dispose();
+    mirror = startHostCampaignMirror(binding, cell);
+    mirrors.set(binding.campaignId, mirror);
+  }
+  return mirror.bindPage(continued, onNeedsBaseline);
+}
+
+function startHostCampaignMirror(
+  { campaignId, matchId, transport }: ICampaignHostFoldBinding,
+  cell: ICampaignHostFoldCell,
+): IHostCampaignMirror {
+  let pages = 0;
+  let askForBaseline: (() => void) | undefined;
   let mayAsk = cell.behind;
+  const isLive = (): boolean =>
+    pages > 0 || getActiveCampaignSyncTransport(matchId) === transport;
+  const openCampaign = (): ICampaign | null => {
+    const { campaign } = getCampaignStore().getState();
+    return campaign?.id === campaignId ? campaign : null;
+  };
 
   // The host changed money or standings since the last install, and the change
   // is not saved: installing now would undo it. Anything else the host edits
   // stays, because an install does not write it.
   const wouldUndoUnsaved = (): boolean => {
-    const { campaign } = store.getState();
+    const campaign = openCampaign();
     const { state } = cell.current;
     const saves = useCampaignPersistenceStore.getState();
     return (
       saves.dirty &&
       saves.campaignId === campaignId &&
-      campaign?.id === campaignId &&
+      campaign !== null &&
       state !== null &&
       !showsShared(campaign, state) &&
       !(cell.installed && showsShared(campaign, cell.installed))
     );
   };
+  const mustWait = (): boolean => !openCampaign() || wouldUndoUnsaved();
   // `serverState`: a baseline or checkpoint, or the remount re-projection,
   // installs without marking dirty. A committed event's fold stays an
   // edit: a snapshot-authority row does not move on a co-op command, so
@@ -95,14 +138,14 @@ export function bindHostCampaignMirror({
     cell.installed = cell.current.state ?? undefined;
     cell.unsaved = !serverState;
     projectStateOntoCampaignStore(
-      store,
+      getCampaignStore(),
       campaignId,
       cell.current.state,
       serverState,
     );
   };
   const installWaiting = (): void => {
-    if (!cell.waiting || wouldUndoUnsaved()) return;
+    if (!cell.waiting || mustWait()) return;
     install(cell.waiting.serverState, cell.waiting.revision);
   };
 
@@ -111,11 +154,11 @@ export function bindHostCampaignMirror({
   // log does such a row include every event; elsewhere the log puts back its own.
   const settleUnsaved = (): void => {
     if (!cell.unsaved) return;
-    const { campaign } = store.getState();
+    const campaign = openCampaign();
     const { lastPersistedCampaign } = useCampaignPersistenceStore.getState();
     // A load puts the row's own money on the page; a save leaves the page's.
     const replaced =
-      campaign?.id === campaignId &&
+      campaign !== null &&
       campaign.finances === lastPersistedCampaign?.finances;
     if (replaced && cell.rowFollowsLog === false)
       cell.waiting = {
@@ -125,14 +168,13 @@ export function bindHostCampaignMirror({
     else cell.unsaved = false;
   };
 
-  if (continued) {
-    if (!useCampaignPersistenceStore.getState().dirty) settleUnsaved();
-    cell.waiting ??= { serverState: true, revision: cell.revision };
-    installWaiting();
-  }
   // After the step that settled the save, which can also replace the campaign.
   let disposed = false;
   const offSaves = useCampaignPersistenceStore.subscribe((state, before) => {
+    if (!isLive()) {
+      dispose();
+      return;
+    }
     if (before.dirty && !state.dirty && state.campaignId === campaignId)
       settleUnsaved();
     if (cell.waiting)
@@ -141,8 +183,11 @@ export function bindHostCampaignMirror({
       });
   });
 
-  const fold = (event: ICampaignEvent, kind: IServerMessage['kind']): void => {
-    const before = cell.current;
+  const fold = (
+    event: ICampaignEvent,
+    kind: IServerMessage['kind'],
+    before: ICampaignAuthoritativeFold,
+  ): void => {
     const folded = foldCampaignFrame(before, event);
     const revision = foldedRevisionOf(event);
     if (folded === before) {
@@ -160,55 +205,116 @@ export function bindHostCampaignMirror({
       cell.rowFollowsLog = event.payload.rowFollowsLog ?? cell.rowFollowsLog;
     }
     const committed = kind === 'CampaignEvent';
+    const campaign = openCampaign();
     const isOldNews =
       committed &&
-      tellsHostNothingNew(
-        event,
-        before.state,
-        folded.state,
-        store.getState().campaign,
-      );
-    const asServerState =
-      (cell.waiting?.serverState ?? true) &&
-      (isOldNews || (!committed && !savedRowBehindBaseline(event)));
+      tellsHostNothingNew(event, before.state, folded.state, campaign);
+    // A row that follows the log has the event when it is opened again.
+    const isInRow = committed
+      ? isOldNews || (!campaign && cell.rowFollowsLog === true)
+      : !savedRowBehindBaseline(event);
+    const asServerState = (cell.waiting?.serverState ?? true) && isInRow;
     if (isOldNews && !cell.waiting) cell.revision = revision;
-    else if (wouldUndoUnsaved())
+    else if (mustWait())
       cell.waiting = { serverState: asServerState, revision };
     else install(asServerState, revision);
   };
 
+  // A committed event, never the CampaignSnapshot-kind baseline a (re)connect
+  // hydrates with: on a journal-native campaign the command behind it rewrote
+  // the saved record at the next row version (U35e), which the host's next
+  // whole-envelope save must carry or be refused 409 and rolled back. A failed
+  // read stays owed, and the next heartbeat of the server repeats it: a receipt
+  // that waited for it would hold back every later change.
+  let owedSince: number | undefined;
+  const readRecord = async (): Promise<void> => {
+    owedSince = undefined;
+    const read = await refreshSavedRecordAfterCommit({ campaignId }).catch(
+      () => false,
+    );
+    const saves = useCampaignPersistenceStore.getState();
+    // A campaign that is not open is read when it is opened.
+    owedSince =
+      !read && saves.campaignId === campaignId ? saves.editSeq : undefined;
+  };
+  const readOwed = (): void => {
+    const { dirty, editSeq } = useCampaignPersistenceStore.getState();
+    // The read would replace an edit made since: its own save goes first.
+    if (owedSince === undefined || (dirty && editSeq !== owedSince)) return;
+    void readRecord();
+  };
+
+  /** Whether the held fold includes this frame. */
+  const take = (message: IServerMessage, tagged: boolean): boolean => {
+    const event = campaignEventFromMessage(message);
+    if (event?.campaignId !== campaignId) return true;
+    const isBaseline = event.type === 'CampaignSnapshotPublished';
+    // The host is sent every event, so a missing number is a lost one.
+    if (
+      cell.current.lastSequence >= 0 &&
+      !cell.behind &&
+      event.sequence > cell.current.lastSequence + 1
+    ) {
+      cell.behind = true;
+      mayAsk = true;
+    }
+    // Its facts are no use without the ones before it.
+    if (cell.behind && !isBaseline) {
+      // A server that awaits receipts closes the connection for one by itself.
+      if (!tagged && mayAsk && askForBaseline) {
+        mayAsk = false;
+        askForBaseline();
+      }
+      return false;
+    }
+    const held = cell.current;
+    // The baseline of a connection that awaits receipts is what the server
+    // holds now, even where a restored history is shorter than the one here.
+    const isOpening = tagged && isBaseline && event.sequence < 0;
+    fold(
+      event,
+      message.kind,
+      isOpening ? EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD : held,
+    );
+    // A restored history also restored what only the saved campaign carries.
+    if (
+      message.kind === 'CampaignEvent'
+        ? cell.current !== held
+        : isOpening && replacesCampaignHistory(held, cell.current)
+    )
+      void readRecord();
+    return !cell.behind;
+  };
+  transport.installGuestViewApplier?.((view) => take(view, true));
+  const offFrame = transport.onFrame((message) => {
+    if (message.kind === 'Heartbeat') readOwed();
+    else if (!('viewId' in message && message.viewId)) take(message, false);
+  });
+
+  const dispose = (): void => {
+    disposed = true;
+    offSaves();
+    offFrame();
+  };
   return {
-    consume: (event, kind) => {
-      // The host is sent every event, so a missing number is a lost one.
-      if (
-        !cell.behind &&
-        cell.current.lastSequence >= 0 &&
-        event.sequence > cell.current.lastSequence + 1
-      ) {
-        cell.behind = true;
-        mayAsk = true;
+    bindPage: (continued, onNeedsBaseline) => {
+      pages += 1;
+      askForBaseline = onNeedsBaseline;
+      mayAsk = cell.behind;
+      if (continued) {
+        if (!useCampaignPersistenceStore.getState().dirty) settleUnsaved();
+        cell.waiting ??= { serverState: true, revision: cell.revision };
+        installWaiting();
       }
-      if (cell.behind && event.type !== 'CampaignSnapshotPublished') {
-        // Its facts are no use without the ones before it.
-        if (mayAsk) {
-          mayAsk = false;
-          onNeedsBaseline();
-        }
-      } else {
-        const before = cell.current;
-        fold(event, kind);
-        // A committed event, never the CampaignSnapshot-kind baseline a
-        // (re)connect hydrates with: on a journal-native campaign the
-        // command behind it rewrote the saved record at the next row
-        // version (U35e), which the host's next whole-envelope save
-        // must carry or be refused 409 and rolled back.
-        if (kind === 'CampaignEvent' && cell.current !== before)
-          refreshSavedRecordAfterCommit(event);
-      }
+      return {
+        behind: cell.behind,
+        release: () => {
+          pages -= 1;
+          if (askForBaseline === onNeedsBaseline) askForBaseline = undefined;
+          if (!isLive()) dispose();
+        },
+      };
     },
-    dispose: () => {
-      disposed = true;
-      offSaves();
-    },
+    dispose,
   };
 }

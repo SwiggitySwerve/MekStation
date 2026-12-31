@@ -168,12 +168,14 @@ export function guestMirrorSummaryOf(input: {
  * for any campaign other than the one it holds. For its own campaign the
  * store cancels its armed auto-save and re-reads the record through its
  * load path, adopting the row version it read; a read that fails adopts
- * nothing. Not awaited: the store owns the read and its outcome.
+ * nothing and answers false.
  */
-export function refreshSavedRecordAfterCommit(event: ICampaignEvent): void {
-  void useCampaignPersistenceStore.getState().refreshAfterCommittedCommand({
+export function refreshSavedRecordAfterCommit({
+  campaignId,
+}: Pick<ICampaignEvent, 'campaignId'>): Promise<boolean> {
+  return useCampaignPersistenceStore.getState().refreshAfterCommittedCommand({
     kind: 'committed',
-    state: { campaignId: event.campaignId },
+    state: { campaignId },
   });
 }
 

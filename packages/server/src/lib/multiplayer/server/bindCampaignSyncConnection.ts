@@ -1188,7 +1188,7 @@ async function handleCampaignJoin(join: ICampaignJoinRequest): Promise<void> {
   const role: 'host' | 'guest' =
     verifiedPlayerId === entry.hostPlayerId ? 'host' : 'guest';
   const views =
-    role === 'guest' && envelope.guestViews
+    envelope.guestViews === true
       ? new CampaignGuestViews(
           socket,
           verifiedPlayerId,
@@ -1206,6 +1206,7 @@ async function handleCampaignJoin(join: ICampaignJoinRequest): Promise<void> {
                   verifiedPlayerId,
                 ))),
           envelope.lastSeq,
+          role === 'host',
         )
       : undefined;
   if (views) cleanupFns.add(views.stop);
@@ -1233,7 +1234,11 @@ async function handleCampaignJoin(join: ICampaignJoinRequest): Promise<void> {
         membership,
       ),
     );
-    if (role === 'host') return;
+    // Nothing waits for the game master, whose window only owes itself.
+    if (role === 'host') {
+      views?.start();
+      return;
+    }
     if (views) {
       cleanupFns.add(
         entry.syncSession.trackGuestApplication(
@@ -1292,7 +1297,7 @@ async function handleCampaignJoin(join: ICampaignJoinRequest): Promise<void> {
     // the session opened at registration and `noteGmConnected` above cleared
     // any pause.
     const gmJoin = await entry.syncSession.joinMember(
-      (event) => sendCampaignEvent(socket, matchId, event),
+      guestEvent,
       verifiedPlayerId,
       envelope.lastSeq,
     );
@@ -1703,14 +1708,6 @@ async function handleCampaignParticipation({
     if (changed) broadcast(matchId, frame);
     else send(socket, frame);
   }
-}
-
-function sendCampaignEvent(
-  socket: IMatchSocket,
-  matchId: string,
-  event: ICampaignEvent,
-): void {
-  send(socket, campaignEventWireFrame(matchId, event));
 }
 
 function sendPendingProposals(
