@@ -5,6 +5,7 @@ import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
 import { importedBoardError } from '@/utils/gameplay/importedBoard';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
+import { asImportedBoard } from '../asBoard';
 import {
   type IBattlefieldDraft,
   DRY,
@@ -40,18 +41,9 @@ const SITE: ISiteProfile = {
 const draftOf = (radius = 5, site: ISiteProfile = SITE) =>
   newDraft(site, radius, new SeededRandom(1));
 
-/** The error of these hexes as a loaded board, as the guarantees will ask. */
+/** The error of these hexes as a loaded board, as the guarantees ask. */
 const boardError = (hexes: readonly IHexTerrain[], radius: number) =>
-  importedBoardError({
-    name: 'Draft',
-    radius,
-    width: 2 * radius + 1,
-    height: 2 * radius + 1,
-    hexesOutside: 0,
-    hexes,
-    leftOut: [],
-    simplified: [],
-  });
+  importedBoardError(asImportedBoard(hexes, radius, 'Draft'));
 
 const featuresAt = (draft: IBattlefieldDraft, i: number) =>
   hexesOf(draft)[i]!.features;

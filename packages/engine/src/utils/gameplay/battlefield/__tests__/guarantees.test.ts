@@ -1,0 +1,189 @@
+import type { IHexTerrain } from '@/types/gameplay/TerrainTypes';
+
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
+
+import { asImportedBoard } from '../asBoard';
+import { guaranteeFaults } from '../guarantees';
+import { BRIDGE, ICE, mapOf, water } from './maps';
+
+const namesOf = (
+  hexes: readonly IHexTerrain[],
+  radius: number,
+  rows?: { north: number; south: number },
+) => guaranteeFaults(hexes, radius, rows).map((fault) => fault.guarantee);
+
+const VEHICLE_ROUTES = ['tracked_route', 'wheeled_route', 'hover_route'];
+const ALL_ROUTES = ['walker_routes', ...VEHICLE_ROUTES];
+
+/** A wall across the middle of the board, open at the columns of `gaps`. */
+const wall = (radius: number, level: number, ...gaps: readonly number[]) =>
+  mapOf(radius, (q, r) =>
+    r === 0 && !gaps.includes(q) ? { elevation: level } : undefined,
+  );
+
+describe('guaranteeFaults', () => {
+  it.each(SUPPORTED_MAP_RADII)(
+    'finds nothing wrong with flat ground of radius %i',
+    (radius) => {
+      expect(guaranteeFaults(mapOf(radius), radius)).toEqual([]);
+    },
+  );
+
+  it('finds no way across a wall of three levels', () => {
+    expect(guaranteeFaults(wall(8, 3), 8)).toEqual([
+      {
+        guarantee: 'walker_routes',
+        text: 'Walkers have 0 of 2 separate ways across.',
+      },
+      { guarantee: 'tracked_route', text: 'Tracks have no way across.' },
+      { guarantee: 'wheeled_route', text: 'Wheels have no way across.' },
+      { guarantee: 'hover_route', text: 'Hovercraft have no way across.' },
+    ]);
+    expect(namesOf(wall(5, 3), 5)).toEqual(ALL_ROUTES);
+    expect(guaranteeFaults(wall(5, 3), 5)[0]!.text).toBe(
+      'Walkers have no way across.',
+    );
+  });
+
+  it('counts one gap as one way, which only a small map may have alone', () => {
+    expect(guaranteeFaults(wall(8, 3, 0), 8)).toEqual([
+      {
+        guarantee: 'walker_routes',
+        text: 'Walkers have 1 of 2 separate ways across.',
+      },
+    ]);
+    expect(guaranteeFaults(wall(5, 3, 0), 5)).toEqual([]);
+  });
+
+  it('is content with two gaps', () => {
+    expect(guaranteeFaults(wall(8, 3, -3, 3), 8)).toEqual([]);
+  });
+
+  it('stops only vehicles at a wall of two levels', () => {
+    expect(namesOf(wall(8, 2), 8)).toEqual(VEHICLE_ROUTES);
+  });
+
+  it('does not take breakable ice for a road, but a bridge', () => {
+    const river = (bridged: boolean) =>
+      mapOf(8, (q, r) =>
+        r !== 0
+          ? undefined
+          : bridged && q === 0
+            ? water(1, ICE, BRIDGE)
+            : water(1, ICE),
+      );
+    expect(namesOf(river(false), 8)).toEqual(VEHICLE_ROUTES);
+    expect(guaranteeFaults(river(true), 8)).toEqual([]);
+  });
+
+  it('pays no heed to ice on dry land', () => {
+    const iced = mapOf(8, (_, r) =>
+      r === 0 ? { features: [ICE] } : undefined,
+    );
+    expect(guaranteeFaults(iced, 8)).toEqual([]);
+  });
+
+  it('counts the start hexes of each side by itself', () => {
+    // Nine of the 33 hexes of the south's three start rows stay dry.
+    const flooded = mapOf(8, (q, r) =>
+      r >= 5 && r <= 7 && !(r === 5 && q >= -5 && q <= 3)
+        ? water(2)
+        : undefined,
+    );
+    const faults = guaranteeFaults(flooded, 8);
+    expect(faults).toEqual(
+      // Hovercraft start on water.
+      ['walkers', 'tracks', 'wheels'].map((who) => ({
+        guarantee: 'start_room',
+        text: `The south side has 9 of 12 start hexes for ${who}.`,
+      })),
+    );
+  });
+
+  it('asks for four start hexes on the edge of a small map', () => {
+    const edge = mapOf(5, (q, r) => (r === -5 && q > 2 ? water(2) : undefined));
+    expect(guaranteeFaults(edge, 5)).toContainEqual({
+      guarantee: 'start_room',
+      text: 'The north side has 3 of 4 start hexes for wheels.',
+    });
+  });
+
+  it('names a building in two pieces', () => {
+    const house = {
+      elevation: 0,
+      features: [{ type: TerrainType.Building, level: 1, buildingId: 'house' }],
+    };
+    const split = mapOf(8, (q, r) =>
+      r === 0 && (q === -3 || q === 3) ? house : undefined,
+    );
+    expect(guaranteeFaults(split, 8)).toEqual([
+      { guarantee: 'buildings', text: 'A building is split.' },
+    ]);
+    const whole = mapOf(8, (q, r) =>
+      r === 0 && (q === 0 || q === 1) ? house : undefined,
+    );
+    expect(guaranteeFaults(whole, 8)).toEqual([]);
+  });
+
+  it('refuses what cannot be loaded as a board', () => {
+    const high = mapOf(8, (q, r) =>
+      q === 0 && r === 0 ? { elevation: 101 } : undefined,
+    );
+    const faults = guaranteeFaults(high, 8);
+    expect(faults.map((fault) => fault.guarantee)).toEqual(['board_format']);
+    expect(faults[0]!.text).toMatch(/^The board cannot be used \(hexes\.0\./);
+  });
+
+  describe('with rows that are given', () => {
+    const rows = { north: -8, south: 8 };
+    /** Deep water on three rows from `first` outwards, but for two lanes. */
+    const band = (first: number) =>
+      mapOf(12, (q, r) => {
+        const out = (r - first) * Math.sign(first);
+        return out >= 0 && out <= 2 && q !== -4 && q !== 0
+          ? water(2)
+          : undefined;
+      });
+
+    it('counts from those rows and not from the usual ones', () => {
+      expect(guaranteeFaults(band(5), 12, rows)).toEqual([]);
+      expect(namesOf(band(5), 12)).toContain('start_room');
+      for (const first of [8, -8]) {
+        expect(namesOf(band(first), 12, rows)).toContain('start_room');
+        expect(guaranteeFaults(band(first), 12)).toEqual([]);
+      }
+    });
+
+    it('takes the edge for a row beyond the board', () => {
+      const beyond = { north: -20, south: 20 };
+      expect(guaranteeFaults(mapOf(5), 5, beyond)).toEqual([]);
+    });
+  });
+});
+
+describe('asImportedBoard', () => {
+  it('keeps what is not plain clear ground of level 0', () => {
+    const hexes = mapOf(5, (q, r) =>
+      r !== 0
+        ? undefined
+        : q === 0
+          ? { elevation: 1 }
+          : q === 1
+            ? water(0)
+            : {},
+    );
+    expect(asImportedBoard(hexes, 5, 'Ford')).toEqual({
+      name: 'Ford',
+      radius: 5,
+      width: 11,
+      height: 11,
+      hexesOutside: 0,
+      hexes: hexes.filter(
+        ({ coordinate: { q, r } }) => r === 0 && (q === 0 || q === 1),
+      ),
+      leftOut: [],
+      simplified: [],
+    });
+  });
+});

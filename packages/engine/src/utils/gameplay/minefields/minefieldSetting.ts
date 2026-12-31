@@ -10,7 +10,7 @@ import type {
   IRepresentedMinefieldState,
 } from '@/types/gameplay';
 
-import { PLAYER_DEPLOY_ROW } from '@/utils/gameplay/deployRows';
+import { PLAYER_DEPLOY_ROW, rowWithin } from '@/utils/gameplay/deployRows';
 
 import { hexDistance } from '../hexMath';
 import { randomMinefields } from './randomMinefields';
@@ -95,7 +95,7 @@ export function layMinefields(
   if (!setting) return undefined;
   const { radius } = grid.config;
   // A small board deploys on its edge rows.
-  const playerRow = Math.min(deployRow, radius);
+  const playerRow = rowWithin(deployRow, radius);
   const nearDeployment = Array.from(
     grid.hexes.values(),
     ({ coord }) => coord,
