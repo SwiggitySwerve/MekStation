@@ -33,6 +33,8 @@ import {
 import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { RESYNC_SNAPSHOT_GAP } from '@/lib/multiplayer/server/CampaignSyncSession';
+import { useMissionForces } from '@/pages-modules/gameplay/campaigns/useMissionForces';
+import MissionLaunchPage from '@/pages/gameplay/campaigns/[id]/missions/[missionId]/launch';
 import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
@@ -58,6 +60,17 @@ jest.mock('@/lib/campaign/coop/coopRuntimeSession', () => ({
   subscribeCoopPendingProposals: jest.fn(() => () => undefined),
 }));
 
+jest.mock('next/router', () => {
+  const router = {
+    isReady: true,
+    query: { id: 'campaign-host-delivery', missionId: 'mission' },
+    asPath:
+      '/gameplay/campaigns/campaign-host-delivery/missions/mission/launch',
+    push: jest.fn(),
+  };
+  return { useRouter: () => router };
+});
+
 const MATCH_ID = 'match-host-delivery';
 const ROOM_CODE = 'ABC234';
 const CAMPAIGN_ID = 'campaign-host-delivery';
@@ -76,6 +89,8 @@ let loses: (message: { kind: string }) => boolean;
 /** Changes a frame on its way to the page. */
 let rewrite: (message: IServerMessage) => IServerMessage;
 let refresh: jest.Mock<Promise<boolean>, []>;
+/** Who the server says is signed in on this browser. */
+let signedIn: string;
 let intents = 0;
 
 async function pass(ms: number): Promise<void> {
@@ -142,6 +157,7 @@ beforeEach(async () => {
   servers = [];
   loses = () => false;
   rewrite = (message) => message;
+  signedIn = HOST_ID;
   host = new CampaignMatchHost({
     campaignId: CAMPAIGN_ID,
     hostPlayerId: HOST_ID,
@@ -181,7 +197,7 @@ beforeEach(async () => {
         socket: server,
         registry,
         matchId: MATCH_ID,
-        verifiedPlayerId: HOST_ID,
+        verifiedPlayerId: signedIn,
         grantChannel: null,
         logger: quietLogger,
       }).then(() => client.onopen?.({}));
@@ -603,4 +619,181 @@ it('still takes the frames of a server that asks for no receipt', async () => {
     framesOf(servers[0]!, 'CampaignEvent').some((frame) => 'viewId' in frame),
   ).toBe(false);
   old.mockRestore();
+});
+
+describe('a connection that the mission launch page opened', () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+    jest.restoreAllMocks();
+  });
+
+  function LaunchPage(): null {
+    const { campaign } = useCampaignStore().getState();
+    useMissionForces(campaign, 'mission');
+    return null;
+  }
+
+  async function openLaunchPage() {
+    const page = render(<LaunchPage />);
+    await pass(0);
+    return page;
+  }
+
+  /** This browser has the sign-in only, so the server says who hosts. */
+  function askServerWhoHosts() {
+    window.localStorage.clear();
+    let answer = (): void => undefined;
+    globalThis.fetch = jest.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = () =>
+            resolve({
+              ok: true,
+              json: async () => ({ meta: { hostPlayerId: HOST_ID } }),
+            } as Response);
+        }),
+    );
+    return async () => {
+      await act(async () => answer());
+      await pass(0);
+    };
+  }
+
+  it('gets a lost event there, and the co-op page shows it at once', async () => {
+    globalThis.fetch = jest.fn(
+      async () =>
+        ({ ok: false, status: 404, json: async () => ({}) }) as Response,
+    );
+    const page = render(<MissionLaunchPage />);
+    await pass(0);
+    expect(servers).toHaveLength(1);
+    await spendUnheard();
+    await pass(1_000);
+    expect(shown()).toBe(999_000);
+    page.unmount();
+    await spendUnheard();
+    await pass(1_000);
+    await mountHost();
+    expect(shown()).toBe(998_000);
+    expect(heldCampaignHostFoldRevision(CAMPAIGN_ID)).toBe(2);
+    expect(servers).toHaveLength(1);
+  });
+
+  it('leaves the change unsaved where only the game master saves the campaign', async () => {
+    await openLaunchPage();
+    installCampaignPersistenceWiring();
+    useCampaignPersistenceStore.setState({
+      campaignId: CAMPAIGN_ID,
+      dirty: false,
+    });
+    await spend();
+    expect(shown()).toBe(999_000);
+    expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
+  });
+
+  it('keeps an unsaved change of the game master until it is saved', async () => {
+    await openLaunchPage();
+    installCampaignPersistenceWiring();
+    const store = useCampaignStore();
+    const { campaign } = store.getState();
+    act(() =>
+      store.setState({
+        campaign: {
+          ...campaign!,
+          finances: { ...campaign!.finances, balance: new Money(5) },
+        },
+      }),
+    );
+    useCampaignPersistenceStore.setState({ campaignId: CAMPAIGN_ID });
+    await spend();
+    expect(shown()).toBe(5);
+    act(() => useCampaignPersistenceStore.setState({ dirty: false }));
+    await pass(0);
+    expect(shown()).toBe(999_000);
+  });
+
+  it('ends its mirror with the page and the connection', async () => {
+    const page = await openLaunchPage();
+    installCampaignPersistenceWiring();
+    const store = useCampaignStore();
+    const { campaign } = store.getState();
+    act(() =>
+      store.setState({
+        campaign: {
+          ...campaign!,
+          finances: { ...campaign!.finances, balance: new Money(5) },
+        },
+      }),
+    );
+    useCampaignPersistenceStore.setState({ campaignId: CAMPAIGN_ID });
+    await spend();
+    page.unmount();
+    act(() => getActiveCampaignSyncTransport(MATCH_ID)!.close());
+    act(() => useCampaignPersistenceStore.setState({ dirty: false }));
+    await pass(0);
+    expect(shown()).toBe(5);
+  });
+
+  it('connects again for a lost event of a server that asks for no receipt', async () => {
+    const inbound = MockWireSocket.prototype.inbound;
+    jest
+      .spyOn(MockWireSocket.prototype, 'inbound')
+      .mockImplementation(function (this: MockWireSocket, data) {
+        const { guestViews: _ignored, ...message } = JSON.parse(data as string);
+        inbound.call(this, message);
+      });
+    await openLaunchPage();
+    await spendUnheard();
+    await spend();
+    expect(shown()).toBe(998_000);
+    expect(servers).toHaveLength(2);
+  });
+
+  it('continues what the co-op page held on the same connection', async () => {
+    const page = await mountHost();
+    await spend(3);
+    page.unmount();
+    const launch = await openLaunchPage();
+    await spendUnheard();
+    await pass(1_000);
+    expect(shown()).toBe(996_000);
+    launch.unmount();
+    await spend();
+    expect(shown()).toBe(995_000);
+    expect(servers).toHaveLength(1);
+  });
+
+  it('catches up when the server says only later that this browser hosts', async () => {
+    const confirmHost = askServerWhoHosts();
+    // Its opening baseline alone has this, and nobody heard that one. A pick
+    // that stands already brings no event after it.
+    await spend();
+    loses = ({ kind }) => kind === 'CampaignParticipation';
+    await openLaunchPage();
+    expect(shown()).toBe(START_BALANCE);
+    await confirmHost();
+    expect(shown()).toBe(999_000);
+    await spendUnheard();
+    await pass(1_000);
+    expect(shown()).toBe(998_000);
+    expect(servers).toHaveLength(2);
+  });
+
+  it('puts nothing on the campaign of another player whose record says host', async () => {
+    signedIn = 'guest';
+    storeCoopCampaignToken({
+      matchId: MATCH_ID,
+      playerId: signedIn,
+      wireToken: 'wire-token',
+      displayName: 'Guest',
+    });
+    const confirmHost = askServerWhoHosts();
+    await openLaunchPage();
+    await confirmHost();
+    await spend();
+    expect(framesOf(servers[0]!, 'CampaignEvent')).toHaveLength(1);
+    expect(shown()).toBe(START_BALANCE);
+    expect(servers).toHaveLength(1);
+  });
 });

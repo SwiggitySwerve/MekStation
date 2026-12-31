@@ -130,6 +130,7 @@ jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => {
     errorMessage: null,
     loadCampaign: (...args: unknown[]) => mockLoadPersistedCampaign(...args),
     markDirty: (...args: unknown[]) => mockMarkCampaignDirty(...args),
+    refreshAfterCommittedCommand: async () => true,
     saveCampaign: (...args: unknown[]) => mockPersistCampaign(...args),
     saveState: 'idle' as const,
     // The launch path clears any prior launch conflict before it reads
@@ -187,6 +188,7 @@ let mockCampaignStoreApi = {
       }),
     }),
   }),
+  setState: () => {},
   subscribe: () => () => {},
 };
 
