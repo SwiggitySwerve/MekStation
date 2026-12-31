@@ -47,3 +47,27 @@ export const LIFECYCLE_TONE: Readonly<Record<LifecycleState, string>> = {
   rebuilding: 'border-sky-700 bg-sky-900/30 text-sky-200',
   live: 'border-emerald-700 bg-emerald-950/30 text-emerald-200',
 };
+
+const WAITING = { icon: 'clock', color: 'text-amber-400' } as const;
+const CHANGING = { icon: 'clock', color: 'text-sky-400' } as const;
+const IN_TOUCH = { icon: 'network', color: 'text-emerald-400' } as const;
+
+/** The icon of each posture where it stands without a box, in the same hue. */
+export const LIFECYCLE_MARK: Readonly<
+  Record<
+    LifecycleState,
+    { readonly icon: 'network' | 'clock' | 'warning'; readonly color: string }
+  >
+> = {
+  pending: WAITING,
+  sealed: { icon: 'clock', color: 'text-violet-400' },
+  finalized: IN_TOUCH,
+  syncing: WAITING,
+  reconnecting: WAITING,
+  paused: WAITING,
+  behind: CHANGING,
+  blocked: { icon: 'warning', color: 'text-red-400' },
+  rewound: CHANGING,
+  rebuilding: CHANGING,
+  live: IN_TOUCH,
+};

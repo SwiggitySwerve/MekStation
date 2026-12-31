@@ -30,12 +30,12 @@ import { buildCoopCampaignAuthorityProjection } from '@/lib/command-screen';
 import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
 import { formatCBills, wholeCBills } from '@/types/campaign/Money';
 
-import { CampaignSyncStateBanner } from './CampaignSyncStateBanner';
 import { GmScopeAuditList } from './GmScopeAuditList';
 import {
   GuestProposalSurface,
   type IGuestActionDescriptor,
 } from './GuestProposalSurface';
+import { GuestSharedStatus, SHARED_STATUS_ID } from './GuestSharedStatus';
 import { HostGmReviewSurface } from './HostGmReviewSurface';
 import { unitCountText } from './unitCountText';
 import { useGuestProposals } from './useGuestProposals';
@@ -363,13 +363,12 @@ export function CampaignCoopRouteSurface(
       return (
         <CampaignPanel
           title="Shared Status"
+          headingId={SHARED_STATUS_ID}
           level={3}
           data-testid="campaign-coop-route-surface-guest-dashboard-banner"
           className="mb-6"
         >
-          {guestLifecycle && (
-            <CampaignSyncStateBanner posture={guestLifecycle} prominent />
-          )}
+          {guestLifecycle && <GuestSharedStatus posture={guestLifecycle} />}
           {/* Nothing a guest is sent tells of the host's unsaved edits, so
               this says so and whom to ask. Up to date is not saved. */}
           {!accessEnded && (

@@ -165,6 +165,22 @@ const GUEST_MESSAGES: Readonly<Record<LifecycleState, string>> = {
 };
 
 /**
+ * The same facts in a few words, for the app header. No word is longer than
+ * the header's room beside the menu.
+ */
+const GUEST_LABELS: Readonly<Record<CampaignSyncUxState, string>> = {
+  'access-ended': 'Access Ended',
+  blocked: 'Not Connected',
+  resyncing: 'Loading…',
+  retrying: 'Connection Lost',
+  paused: 'Host Away',
+  'catching-up': 'Loading…',
+  behind: 'Catching Up',
+  unconfirmed: 'May Be Behind',
+  live: 'Up to Date',
+};
+
+/**
  * The host's messages for the postures a refusal does NOT produce.
  *
  * Narrowed to exactly those, rather than total over `GmReachableState`,
@@ -217,6 +233,13 @@ const REFUSAL_MESSAGES: Readonly<Record<CampaignLifecycleRefusalCode, string>> =
     PROJECTION_REBUILDING:
       'Rebuilding the campaign projection from authoritative history…',
   };
+
+const REFUSAL_LABELS: Readonly<Record<CampaignLifecycleRefusalCode, string>> = {
+  CAMPAIGN_NOT_CONVERGED: 'Progress Paused',
+  STALE_BRANCH: 'Out of Date',
+  PROJECTION_REWOUND: 'History Changed',
+  PROJECTION_REBUILDING: 'Rebuilding',
+};
 
 /**
  * Every actionable recovery runs the same local clear (`onClearRefusal`), so
@@ -389,6 +412,26 @@ export function toCampaignLifecyclePosture(
         : REFUSAL_MESSAGES[facts.refusal.code],
     recovery: facts.refusal === null ? null : resolveRecovery(facts.refusal),
   };
+}
+
+/**
+ * How well this window follows the host, in a few words and with the shared
+ * state for its color. A waiting or decided proposal does not change it; a
+ * refusal does, because the view is then not to be trusted.
+ */
+export function guestConnectionStatus(posture: ICampaignLifecyclePosture): {
+  readonly label: string;
+  readonly state: LifecycleState;
+} {
+  return posture.recovery === null
+    ? {
+        label: GUEST_LABELS[posture.state],
+        state: lifecycleFromSyncState(posture.state),
+      }
+    : {
+        label: REFUSAL_LABELS[posture.recovery.code],
+        state: posture.lifecycleState,
+      };
 }
 
 function deriveGuestLifecycleState(

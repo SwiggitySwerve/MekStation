@@ -15,6 +15,7 @@ import { CAMPAIGN_CONFLICT_REBASE_ACTION } from '@/lib/campaign/authority/campai
 import {
   campaignRefusalFromServerErrorCode,
   deriveGmLifecyclePosture,
+  guestConnectionStatus,
   toCampaignLifecyclePosture,
 } from '@/lib/campaign/lifecycle/campaignLifecycleState';
 import { deriveCampaignSyncUxPosture } from '@/lib/campaign/replica/campaignSyncUxState';
@@ -245,6 +246,53 @@ describe('guest lifecycle derivation', () => {
         ).not.toMatch(/\d/);
       }
     }
+  });
+});
+
+describe('the guest’s connection in a few words', () => {
+  const status = (
+    state: CampaignSyncUxState,
+    overrides?: Partial<ICampaignLifecycleFacts>,
+  ) =>
+    guestConnectionStatus(
+      toCampaignLifecyclePosture(sync(state), facts(overrides)),
+    );
+
+  it('names every sync posture, and only the applied view up to date', () => {
+    expect(SYNC_STATES.map((state) => [state, status(state)])).toEqual([
+      ['access-ended', { label: 'Access Ended', state: 'blocked' }],
+      ['blocked', { label: 'Not Connected', state: 'blocked' }],
+      ['resyncing', { label: 'Loading…', state: 'syncing' }],
+      ['retrying', { label: 'Connection Lost', state: 'reconnecting' }],
+      ['paused', { label: 'Host Away', state: 'paused' }],
+      ['catching-up', { label: 'Loading…', state: 'syncing' }],
+      ['behind', { label: 'Catching Up', state: 'behind' }],
+      ['unconfirmed', { label: 'May Be Behind', state: 'behind' }],
+      ['live', { label: 'Up to Date', state: 'live' }],
+    ]);
+  });
+
+  it('stays with the connection while a proposal waits or was decided', () => {
+    for (const overrides of [
+      { proposalAwaitingGm: true },
+      { lastProposalCommitted: true },
+    ])
+      expect(status('live', overrides)).toEqual(status('live'));
+  });
+
+  it('never calls a refused view up to date', () => {
+    expect(
+      LIVE_REFUSALS.map((code) => status('live', { refusal: refusal(code) })),
+    ).toEqual([
+      { label: 'Progress Paused', state: 'blocked' },
+      { label: 'Out of Date', state: 'blocked' },
+      { label: 'History Changed', state: 'rewound' },
+      { label: 'Rebuilding', state: 'rebuilding' },
+    ]);
+    // Nothing the server refused earlier matters once access ended.
+    expect(
+      status('access-ended', { refusal: refusal('STALE_BRANCH') }).label,
+    ).toBe('Access Ended');
   });
 });
 

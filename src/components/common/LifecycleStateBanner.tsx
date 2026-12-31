@@ -20,7 +20,7 @@ import React from 'react';
 import type { LifecycleState } from '@/lib/lifecycle/lifecycleState';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { LIFECYCLE_TONE } from '@/lib/lifecycle/lifecycleState';
+import { LIFECYCLE_MARK, LIFECYCLE_TONE } from '@/lib/lifecycle/lifecycleState';
 
 export interface LifecycleStateBannerProps {
   /** The shared posture name, published as the stable `data-state` locator. */
@@ -100,9 +100,9 @@ export function LifecycleStateBanner({
     >
       {plain && (
         <AppIcon
-          name="network"
+          name={LIFECYCLE_MARK.live.icon}
           size="inline"
-          className={`shrink-0 ${prominent ? 'mt-1 text-emerald-400' : 'text-text-theme-secondary mt-0.5'}`}
+          className={`shrink-0 ${prominent ? `mt-1 ${LIFECYCLE_MARK.live.color}` : 'text-text-theme-secondary mt-0.5'}`}
         />
       )}
       {message}
