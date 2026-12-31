@@ -11,6 +11,10 @@ import { shadeTabletopColor } from '../tabletop/tabletopColor';
 import { tabletopDirectionForEdge } from '../tabletop/TabletopTile.model';
 import { surfaceKindFor } from '../tabletop/TabletopTile.surface';
 import { terrainInk } from '../tabletop/terrainInk';
+import {
+  getCameraFacingExtrusionFaces,
+  type IsometricExtrusionFace,
+} from './HexMapDisplay.isometricGeometry';
 import { getIsometricTerrainEffectiveHeight } from './projection';
 
 const EARTH = surfaceKindFor([{ type: TerrainType.Mud, level: 1 }]).fill;
@@ -30,28 +34,36 @@ function heightOf(terrain: IHexTerrain | undefined): number {
     : 0;
 }
 
-/**
- * Colour of one side. A side with no drop to the hex across it gets no paint:
- * a turned camera shows these sides too, and earth there would invent a cliff.
- */
-export function isometricSideFill({
-  hex,
-  terrainLookup,
-  edge,
-  side,
-}: {
-  readonly hex: IHexCoordinate;
-  readonly terrainLookup: ReadonlyMap<string, IHexTerrain>;
-  readonly edge: number;
-  readonly side: number;
-}): string {
+interface IVisibleSide {
+  readonly face: IsometricExtrusionFace;
+  readonly interiorDrop: number;
+  readonly fill: string;
+}
+
+/** The scene walls and the exposed edge of the ground share one decision
+ * about the drop, material and light. A level joint gets no paint. */
+export function isometricFacingSides(
+  hex: IHexCoordinate,
+  terrainLookup: ReadonlyMap<string, IHexTerrain>,
+  rotationStep: number,
+): readonly IVisibleSide[] {
   const terrain = terrainLookup.get(coordToKey(hex));
-  const across = hexNeighbors(hex)[tabletopDirectionForEdge(edge)];
-  if (heightOf(terrainLookup.get(coordToKey(across))) >= heightOf(terrain)) {
-    return 'none';
-  }
+  const height = heightOf(terrain);
+  const neighbours = hexNeighbors(hex);
   const built = terrain?.features.some(
     ({ type }) => type === TerrainType.Building,
   );
-  return shadeTabletopColor(built ? SCENERY_ROCK : EARTH, SIDE_LIGHT[side]);
+  return getCameraFacingExtrusionFaces(rotationStep).map((face, side) => {
+    const across = neighbours[tabletopDirectionForEdge(face.edgeStartIndex)];
+    const adjacent = terrainLookup.get(coordToKey(across));
+    const drop = Math.max(0, height - heightOf(adjacent));
+    return {
+      face,
+      interiorDrop: adjacent ? drop : 0,
+      fill:
+        drop > 0
+          ? shadeTabletopColor(built ? SCENERY_ROCK : EARTH, SIDE_LIGHT[side])
+          : 'none',
+    };
+  });
 }

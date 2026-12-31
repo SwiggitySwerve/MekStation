@@ -7,15 +7,22 @@ import React from 'react';
 import {
   type IHexCoordinate,
   type IHexTerrain,
+  type MapIsometricRotationStep,
   TerrainType,
 } from '@/types/gameplay';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import {
+  groundFromScreen,
+  mapDirections,
+  type IBoardDirections,
+} from '../HexMapDisplay/projection';
+import {
   formatSvgCoordinate,
   hexPath,
   hexToPixel,
 } from '../HexMapDisplay/renderHelpers';
+import { IsometricHeading } from '../HexMapDisplay/TabletopContext';
 import { createSceneryRandom } from '../tabletop/sceneryRandom';
 import {
   tabletopDirectionForEdge,
@@ -36,7 +43,7 @@ interface IGroundTextureProps {
   readonly terrainLookup: ReadonlyMap<string, IHexTerrain>;
   readonly kind: TabletopSurfaceKind;
   /** Tabletop cells translate to their centre before painting the tile. */
-  readonly local?: boolean;
+  readonly tabletopHeading?: MapIsometricRotationStep;
 }
 
 interface ITransition {
@@ -49,16 +56,32 @@ function hasFeature(row: IHexTerrain | undefined, type: TerrainType): boolean {
   return row?.features.some((feature) => feature.type === type) ?? false;
 }
 
-/** Sorts the borders of a dry hex: banks above water, frozen or open, and
- * level borders where two loose materials mix, batched by material. */
-function dryEdges({ kind, hex, terrainLookup, local }: IGroundTextureProps): {
+/** Soil that holds roots. Sand, stone and frozen ground keep a bare bank. */
+const REED_GROUND: ReadonlySet<TabletopSurfaceKind> = new Set([
+  'grass',
+  'woods',
+  'swamp',
+  'mud',
+] as const);
+
+/** Sorts the borders of a dry hex: banks above water, frozen or open, the
+ * level ones shallow enough for reeds, and level borders where two loose
+ * materials mix, batched by material. */
+function dryEdges({
+  kind,
+  hex,
+  terrainLookup,
+  tabletopHeading,
+}: IGroundTextureProps): {
   readonly banks: readonly number[];
+  readonly reeds: readonly number[];
   readonly transitions: readonly ITransition[];
 } {
   const own = terrainLookup.get(coordToKey(hex));
   const mixes = !isHardBlock(kind, own) && !hasFeature(own, TerrainType.Water);
   const neighbours = hexNeighbors(hex);
   const banks: number[] = [];
+  const reeds: number[] = [];
   const transitions = new Map<string, ITransition>();
   for (let edge = 0; edge < 6; edge++) {
     const row = terrainLookup.get(
@@ -67,13 +90,17 @@ function dryEdges({ kind, hex, terrainLookup, local }: IGroundTextureProps): {
     if (!row) continue;
     const { kind: adjacent, fill } = surfaceKindFor(row.features);
     if (adjacent === kind) continue;
+    const level = row.elevation === (own?.elevation ?? 0);
     if (hasFeature(row, TerrainType.Water)) {
       banks.push(edge);
-    } else if (
-      mixes &&
-      !isHardBlock(adjacent, row) &&
-      row.elevation === (own?.elevation ?? 0)
-    ) {
+      if (
+        mixes &&
+        level &&
+        adjacent === 'shallowWater' &&
+        REED_GROUND.has(kind)
+      )
+        reeds.push(edge);
+    } else if (mixes && level && !isHardBlock(adjacent, row)) {
       const batch = transitions.get(fill);
       if (batch) batch.edges.push(edge);
       else
@@ -81,12 +108,15 @@ function dryEdges({ kind, hex, terrainLookup, local }: IGroundTextureProps): {
           kind: adjacent,
           // Tabletop fills already carry relief. The flat map washes it on
           // after this layer, so there it would count twice.
-          fill: local ? tabletopSurfaceFor(row.coordinate, row).fill : fill,
+          fill:
+            tabletopHeading !== undefined
+              ? tabletopSurfaceFor(row.coordinate, row).fill
+              : fill,
           edges: [edge],
         });
     }
   }
-  return { banks, transitions: Array.from(transitions.values()) };
+  return { banks, reeds, transitions: Array.from(transitions.values()) };
 }
 
 /** How far each layer of the neighbour's ground reaches in, as a share of the
@@ -193,12 +223,106 @@ function shorelinePath(hex: IHexCoordinate, edges: readonly number[]): string {
     .join('');
 }
 
+/** How far a tile-local point lies from the centre: 1 is the hex border. */
+function hexReach(x: number, y: number): number {
+  const across = Math.abs(x) / tabletopHexVertex(0).x;
+  const down = Math.abs(y) / tabletopHexVertex(1).y;
+  return Math.max(down, across + down / 2);
+}
+
+/** Stands of reeds along level shallow banks, with bare gaps between them.
+ * Roots move inland until the tip clears the border, so no stem covers the
+ * water hex or suggests that the bank itself is growth. */
+function reedsPath(
+  hex: IHexCoordinate,
+  edges: readonly number[],
+  view: IBoardDirections,
+): string {
+  const unproject = groundFromScreen(view);
+  return edges
+    .map((edge) => {
+      const rng = createSceneryRandom(hex.q, hex.r, 70 + edge);
+      if (rng.next() < 0.3) return '';
+      const a = tabletopHexVertex(edge);
+      const b = tabletopHexVertex(edge + 1);
+      const middle = rng.range(0.25, 0.75);
+      let d = '';
+      for (let i = rng.int(6, 12); i > 0; i--) {
+        const t = middle + rng.range(-0.24, 0.24);
+        const height = rng.range(5, 12);
+        const lean = rng.range(-3, 4);
+        const tip = unproject({ x: lean, y: -height });
+        let inset = rng.range(0.07, 0.17);
+        let x = 0;
+        let y = 0;
+        do {
+          x = (a.x + (b.x - a.x) * t) * (1 - inset);
+          y = (a.y + (b.y - a.y) * t) * (1 - inset);
+          inset += 0.02;
+        } while (hexReach(x + tip.x, y + tip.y) > 0.94);
+        const text = (dx: number, dy: number) => {
+          const offset = unproject({ x: dx, y: dy });
+          return `${formatSvgCoordinate(x + offset.x)},${formatSvgCoordinate(y + offset.y)}`;
+        };
+        const bend = text(lean * 0.2, -height * 0.6);
+        d += `M${text(-0.55, 0)}Q${bend} ${text(lean, -height)}Q${bend} ${text(0.65, 0)}Z`;
+        // Some stems carry a seed head just below the tip.
+        if (height > 8.5 && rng.next() < 0.55)
+          d +=
+            `M${text(lean * 0.72 - 0.5, -height * 0.76)}L${text(lean - 0.5, -height * 0.98)}` +
+            `L${text(lean + 0.4, -height * 0.98)}L${text(lean * 0.72 + 0.5, -height * 0.76)}Z`;
+      }
+      return d;
+    })
+    .join('');
+}
+
+/** Only reeds follow camera turns. The rest of the ink stays on the board. */
+function BankReeds({
+  hex,
+  edges,
+  fill,
+  tabletopHeading,
+}: {
+  readonly hex: IHexCoordinate;
+  readonly edges: readonly number[];
+  readonly fill: string;
+  readonly tabletopHeading?: MapIsometricRotationStep;
+}): React.ReactElement | null {
+  const heading = React.useContext(IsometricHeading);
+  const view =
+    tabletopHeading !== undefined
+      ? mapDirections('tabletop', tabletopHeading)
+      : heading !== null
+        ? mapDirections('isometric2d', heading)
+        : mapDirections('topDown');
+  const stands = reedsPath(hex, edges, view);
+  if (!stands) return null;
+  const { x, y } = hexToPixel(hex);
+  return (
+    <path
+      data-ground-edge="reeds"
+      d={stands}
+      transform={
+        tabletopHeading !== undefined ? undefined : `translate(${x} ${y})`
+      }
+      fill={fill}
+      opacity={0.62}
+    />
+  );
+}
+
 export function GroundTexture(props: IGroundTextureProps): React.ReactElement {
-  const { hex, kind, terrainLookup, local } = props;
+  const { hex, kind, terrainLookup, tabletopHeading } = props;
+  const local = tabletopHeading !== undefined;
   const { x, y } = hexToPixel(hex);
   const wet = kind === 'shallowWater' || kind === 'deepWater';
-  const { banks, transitions } = wet
-    ? { banks: tabletopShoreEdges(hex, terrainLookup), transitions: [] }
+  const { banks, reeds, transitions } = wet
+    ? {
+        banks: tabletopShoreEdges(hex, terrainLookup),
+        reeds: [],
+        transitions: [],
+      }
     : dryEdges(props);
   const ink = terrainInk[kind];
   return (
@@ -220,6 +344,14 @@ export function GroundTexture(props: IGroundTextureProps): React.ReactElement {
           transform={local ? undefined : `translate(${x} ${y})`}
           fill={wet ? ink.light : ink.dark}
           opacity={wet ? 0.45 : 0.16}
+        />
+      )}
+      {reeds.length > 0 && (
+        <BankReeds
+          hex={hex}
+          edges={reeds}
+          fill={ink.dark}
+          tabletopHeading={tabletopHeading}
         />
       )}
     </g>

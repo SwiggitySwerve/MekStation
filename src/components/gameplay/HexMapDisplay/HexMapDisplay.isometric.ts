@@ -5,11 +5,10 @@ import { viewerKnownTokenPosition } from '@/utils/gameplay/viewerTokenVisibility
 
 import {
   buildIsometricExtrusionFacePoints,
-  getCameraFacingExtrusionFaces,
   ISOMETRIC_ELEVATION_UNIT,
   type IsometricExtrusionFace,
 } from './HexMapDisplay.isometricGeometry';
-import { isometricSideFill } from './HexMapDisplay.isometricMaterial';
+import { isometricFacingSides } from './HexMapDisplay.isometricMaterial';
 import {
   getIsometricTerrainEffectiveHeight,
   isometricDepthKey,
@@ -79,8 +78,8 @@ export function buildIsometricSceneItems({
       ISOMETRIC_DEPTH_SCALE;
     if (effectiveHeight > 0) {
       const center = hexToPixel(hex);
-      const faces = getCameraFacingExtrusionFaces(rotationStep);
-      faces.forEach((face, faceIndex) => {
+      const faces = isometricFacingSides(hex, terrainLookup, rotationStep);
+      faces.forEach(({ face, fill }, faceIndex) => {
         items.push({
           kind: 'hexExtrusionFace',
           key: `hex-extrusion-${coordToKey(hex)}-${face.id}`,
@@ -91,13 +90,9 @@ export function buildIsometricSceneItems({
             ...center,
             face,
             height: effectiveHeight * ISOMETRIC_ELEVATION_UNIT,
+            rotationStep,
           }),
-          fill: isometricSideFill({
-            hex,
-            terrainLookup,
-            edge: face.edgeStartIndex,
-            side: faceIndex,
-          }),
+          fill,
           elevationHeight: effectiveHeight * ISOMETRIC_ELEVATION_UNIT,
           effectiveHeight,
           terrainElevation: terrain?.elevation ?? 0,

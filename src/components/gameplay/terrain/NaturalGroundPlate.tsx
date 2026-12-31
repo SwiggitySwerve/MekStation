@@ -12,121 +12,25 @@ import {
   type ISceneryRandom,
 } from '../tabletop/sceneryRandom';
 import { terrainInk } from '../tabletop/terrainInk';
+import {
+  blade,
+  blob,
+  fmt,
+  GROUND_PLATE,
+  leaf,
+  pair,
+  type Point,
+  stone,
+  TURN,
+  tuft,
+  wrapGroundBrush,
+} from './GroundBrushPaint';
 
-/** Repeat size of every ground plate, in board units. */
-export const GROUND_PLATE = { width: 288, height: 224 } as const;
+export { GROUND_PLATE, wrapGroundBrush };
+
 const { width: WIDTH, height: HEIGHT } = GROUND_PLATE;
 
-/** Continue a brush cut by the repeat boundary on the opposite side. All
- * drawing commands after the starting point use local, relative coordinates. */
-export function wrapGroundBrush(
-  x: number,
-  y: number,
-  d: string,
-  margin: number,
-): string {
-  const xs = [x];
-  const ys = [y];
-  if (x < margin) xs.push(x + WIDTH);
-  if (x > WIDTH - margin) xs.push(x - WIDTH);
-  if (y < margin) ys.push(y + HEIGHT);
-  if (y > HEIGHT - margin) ys.push(y - HEIGHT);
-  return xs.flatMap((left) => ys.map((top) => `M${left},${top}${d}`)).join('');
-}
-
-type Point = readonly [x: number, y: number];
 type NaturalGround = 'grass' | 'woods' | 'field' | 'swamp' | 'rough' | 'rubble';
-
-const fmt = (n: number): string => String(Math.round(n * 10) / 10);
-const pair = (x: number, y: number): string => {
-  const second = fmt(y);
-  return `${fmt(x)}${second.startsWith('-') ? '' : ' '}${second}`;
-};
-const TURN = Math.PI * 2;
-
-/** Closed, smooth outline with an uneven radius: soil, moss or a pool. */
-function blob(rng: ISceneryRandom, rx: number, ry: number, rough = 0.3) {
-  const count = 11;
-  const start = rng.range(0, TURN);
-  const ring = Array.from({ length: count }, (_, i): Point => {
-    const angle = start + (i / count) * TURN;
-    const reach = 1 - rough + rng.range(0, rough * 2);
-    return [Math.cos(angle) * rx * reach, Math.sin(angle) * ry * reach];
-  });
-  const middle = (i: number): Point => {
-    const [ax, ay] = ring[i % count];
-    const [bx, by] = ring[(i + 1) % count];
-    return [(ax + bx) / 2, (ay + by) / 2];
-  };
-  let [px, py] = middle(count - 1);
-  let d = `m${pair(px, py)}`;
-  for (let i = 0; i < count; i++) {
-    const [cx, cy] = ring[i];
-    const [ex, ey] = middle(i);
-    d += `q${pair(cx - px, cy - py)} ${pair(ex - px, ey - py)}`;
-    [px, py] = [ex, ey];
-  }
-  return `${d}z`;
-}
-
-/** A tapering blade from the ground at the current point to a leaning tip. */
-function blade(lean: number, height: number, base: number): string {
-  const bend = lean * 0.25;
-  return (
-    `q${pair(bend, -height * 0.6)} ${pair(lean, -height)}` +
-    `q${pair(bend - lean + base, height * 0.45)} ${pair(base - lean, height)}z`
-  );
-}
-
-/** A fan of uneven blades; the outer ones bend further and stay shorter. */
-function tuft(rng: ISceneryRandom, size: number, blades: number): string {
-  const wind = rng.range(-0.15, 0.3);
-  let d = '';
-  for (let i = 0; i < blades; i++) {
-    const side = blades === 1 ? 0 : (i / (blades - 1)) * 2 - 1;
-    const height = size * (1 - Math.abs(side) * 0.4) * rng.range(0.75, 1.15);
-    d += blade((side * 0.6 + wind) * size, height, rng.range(0.6, 1));
-    d += `m${pair(rng.range(0.4, 1), rng.range(-0.3, 0.3))}`;
-  }
-  return d;
-}
-
-/** A pointed leaf lying at any angle. */
-function leaf(rng: ISceneryRandom, length: number): string {
-  const angle = rng.range(0, TURN);
-  const [x, y] = [Math.cos(angle) * length, Math.sin(angle) * length * 0.75];
-  const belly = rng.range(0.45, 0.8);
-  const [nx, ny] = [-y * belly, x * belly];
-  return (
-    `q${pair(x * 0.4 + nx, y * 0.4 + ny)} ${pair(x, y)}` +
-    `q${pair(-x * 0.6 - nx, -y * 0.6 - ny)} ${pair(-x, -y)}z`
-  );
-}
-
-/** An angular stone and the sunlit facet on its upper left. */
-function stone(
-  rng: ISceneryRandom,
-  size: number,
-  flat: number,
-): [body: string, facet: string] {
-  const corners = rng.int(4, 6);
-  const start = rng.range(0, TURN);
-  const ring = Array.from({ length: corners }, (_, i): Point => {
-    const angle = start + ((i + rng.range(-0.25, 0.25)) / corners) * TURN;
-    const reach = size * rng.range(0.75, 1.15);
-    return [Math.cos(angle) * reach, Math.sin(angle) * reach * flat];
-  });
-  const trace = (scale: number, dx: number, dy: number) =>
-    ring
-      .map(([x, y], i) => {
-        const [fx, fy] = i ? ring[i - 1] : [0, 0];
-        return i
-          ? `l${pair((x - fx) * scale, (y - fy) * scale)}`
-          : `m${pair(x * scale + dx, y * scale + dy)}`;
-      })
-      .join('') + 'z';
-  return [trace(1, 0, 0), trace(0.66, -size * 0.2, -size * flat * 0.28)];
-}
 
 /** Low, repeating drift of cover: near 1 in thick growth, near 0 in the open. */
 function drift(x: number, y: number, phase: number): number {
@@ -146,6 +50,8 @@ class Plate {
   shade = '';
   body = '';
   light = '';
+  /** A few taller plants, dark enough to read across the whole board. */
+  clumps = '';
 
   constructor(
     seed: number,
@@ -208,6 +114,76 @@ function meadow(plate: Plate): void {
     34,
     (put) => {
       plate.light += put(blob(rng, rng.range(0.7, 1.2), rng.range(0.5, 0.9)));
+    },
+    { open: true },
+  );
+  pebbles(plate);
+  clumps(plate);
+}
+
+/** Tall grass seen from above: long blades arch out of one crown all the way
+ * round with short ones between, so the plant looks right from every side. */
+function crown(rng: ISceneryRandom, reach: number, blades: number): string {
+  const start = rng.range(0, TURN);
+  let d = '';
+  let [px, py] = [0, 0];
+  const arch = (angle: number, long: number, bend: number, wide: number) => {
+    const [ux, uy] = [Math.cos(angle), Math.sin(angle)];
+    // A step along the blade and across it, in plate directions.
+    const step = (along: number, across: number) =>
+      pair(ux * along - uy * across, uy * along + ux * across);
+    const [rx, ry] = [ux * 0.5, uy * 0.5];
+    d +=
+      `m${pair(rx - px, ry - py)}` +
+      `q${step(long * 0.4, bend + wide)} ${step(long, 0)}` +
+      `q${step(-long * 0.6, bend - wide)} ${step(-long, 0)}z`;
+    [px, py] = [rx, ry];
+  };
+  for (let i = 0; i < blades; i++) {
+    const angle = start + ((i + rng.range(-0.3, 0.3)) / blades) * TURN;
+    const long = reach * rng.range(0.75, 1.2);
+    const wide = rng.range(0.45, 0.75);
+    const bend = rng.range(-0.34, 0.34) * long;
+    arch(angle, long, bend, wide);
+    arch(angle + (0.45 / blades) * TURN, long * 0.68, -bend * 0.6, wide);
+  }
+  return d;
+}
+
+/** Loose families of tall grass: a full clump with smaller ones beside it,
+ * close together where the meadow is thick and absent from the open. */
+function clumps(plate: Plate): void {
+  const { rng } = plate;
+  // One family at most in each cell, so thick growth never fills a hex.
+  for (let cell = 0; cell < 24; cell++) {
+    const x = (cell % 6) * 48 + rng.int(4, 43);
+    const y = Math.floor(cell / 6) * 56 + rng.int(4, 51);
+    if (rng.next() > 0.3 + drift(x, y, 0.6)) continue;
+    for (let i = 0, count = rng.int(1, 3); i < count; i++) {
+      const px = (x + (i ? rng.int(-15, 15) : 0) + WIDTH) % WIDTH;
+      const py = (y + (i ? rng.int(-7, 7) : 0) + HEIGHT) % HEIGHT;
+      const size = i ? rng.range(7, 9) : rng.range(9, 11.5);
+      const put = (d: string) => wrapGroundBrush(px, py, d, 18);
+      plate.clumps += put(crown(rng, size * 0.62, rng.int(5, 8)));
+      plate.light += put(crown(rng, size * 0.46, 3));
+      // The foot of the clump sits in its own small, round shade.
+      plate.stain += put(blob(rng, size * 0.49, size * 0.49));
+    }
+  }
+}
+
+/** Worn soil in the open: a few pebbles lying together with their grit. */
+function pebbles(plate: Plate): void {
+  const { rng } = plate;
+  plate.scatter(
+    26,
+    (put) => {
+      for (let i = rng.int(2, 4); i > 0; i--) {
+        const at = `m${pair(rng.range(-8, 8), rng.range(-4, 4))}`;
+        const [body, facet] = stone(rng, rng.range(0.9, 2), 0.7);
+        plate.shade += put(`${at}m.4 .4${body}`);
+        plate.light += put(at + facet);
+      }
     },
     { open: true },
   );
@@ -441,6 +417,14 @@ export function NaturalGroundMarks({
       )}
       <path d={plate.body} fill={dark} opacity={body} />
       <path d={plate.shade} fill={dark} opacity={shade} />
+      {plate.clumps && (
+        <path
+          data-ground-mark="clumps"
+          d={plate.clumps}
+          fill={dark}
+          opacity={0.52}
+        />
+      )}
       <path d={plate.light} fill={light} opacity={glint} />
     </>
   );

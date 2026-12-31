@@ -13,6 +13,7 @@ import {
   type IsometricTerrainOccluderInfo,
 } from './projection';
 import { hexPath } from './renderHelpers';
+import { IsometricHeading } from './TabletopContext';
 
 const MAX_RENDERED_ELEVATION_LAYERS = 8;
 
@@ -71,6 +72,7 @@ export function IsometricElevationStack({
 }): React.ReactElement | null {
   const { effectiveHeight, renderedLayerCount, capped, overflowLayerCount } =
     stackMetrics;
+  const heading = React.useContext(IsometricHeading);
   if (renderedLayerCount <= 0) return null;
 
   const occludedUnitIds = isometricOccluderInfo?.occludedUnitIds ?? [];
@@ -90,6 +92,7 @@ export function IsometricElevationStack({
     <g
       pointerEvents="none"
       data-testid={`hex-elevation-stack-${hex.q}-${hex.r}`}
+      transform={heading ? `rotate(${-60 * heading} ${x} ${y})` : undefined}
       data-elevation-effective-height={effectiveHeight}
       data-elevation-rendered-layers={renderedLayerCount}
       data-elevation-stack-capped={capped ? 'true' : undefined}

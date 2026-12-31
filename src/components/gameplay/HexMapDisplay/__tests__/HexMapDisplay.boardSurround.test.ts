@@ -201,6 +201,13 @@ describe('boardSurroundTile', () => {
       };
       expect(cell.x).toBeCloseTo(snapped.x, 6);
       expect(cell.y).toBeCloseTo(snapped.y, 6);
+      // Edge copies must use the original hex's art, even across a wrap.
+      const original = pixelToHex(
+        (cell.x + tile.width) % tile.width,
+        (cell.y + tile.height) % tile.height,
+      );
+      expect(cell.q).toBeCloseTo(original.q);
+      expect(cell.r).toBeCloseTo(original.r);
     }
   });
 });

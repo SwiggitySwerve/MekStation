@@ -5,7 +5,7 @@
  */
 import React, { createContext, useContext, useMemo } from 'react';
 
-import type { IUnitToken } from '@/types/gameplay';
+import type { IUnitToken, MapIsometricRotationStep } from '@/types/gameplay';
 
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -28,6 +28,7 @@ import {
   hexStackKey,
   hexStacks,
 } from './hexStack';
+import { isIsometricProjection } from './projection';
 import {
   cameraViewBox,
   overscanViewBox,
@@ -50,6 +51,10 @@ export const MapCameraContext = createContext<
 
 export const TabletopProjectionContext =
   createContext<ITabletopProjection | null>(null);
+/** The angle used by this SVG, including boards shown without battle controls. */
+export const IsometricHeading = createContext<MapIsometricRotationStep | null>(
+  null,
+);
 export const TabletopOccupiedContext = createContext<ReadonlySet<string>>(
   new Set(),
 );
@@ -153,6 +158,9 @@ export function BoardProjectionProvider({
   readonly children: React.ReactNode;
 }): React.ReactElement {
   const { tabletop, viewportSize, viewBox, zoom, pan, easeFrom } = interaction;
+  const heading = isIsometricProjection(interaction.projectionMode)
+    ? interaction.isometricRotationStep
+    : null;
   const bands = useMemo(
     () =>
       compactTabletop && movementBands?.length
@@ -226,7 +234,9 @@ export function BoardProjectionProvider({
                         value={marks?.bounds ?? NO_BOUNDS}
                       >
                         <TagFeedbackProvider enabled={!!tabletop && watching}>
-                          {children}
+                          <IsometricHeading.Provider value={heading}>
+                            {children}
+                          </IsometricHeading.Provider>
                         </TagFeedbackProvider>
                       </MovementMarkBounds.Provider>
                     </PlacedMovementMarks.Provider>
