@@ -89,13 +89,14 @@ jest.mock('@/lib/multiplayer/server/CampaignHostRegistry', () => {
   const { CampaignHostRegistry } = jest.requireActual<
     typeof import('@/lib/multiplayer/server/CampaignHostRegistry')
   >('@/lib/multiplayer/server/CampaignHostRegistry');
-  const { inTurn } = new CampaignHostRegistry();
+  const { inTurn, inTurnAfterHosts } = new CampaignHostRegistry();
   return {
     getCampaignHostRegistry: () => ({
       liveEntryFor: mockLive,
       endIdleSession: mockEnd,
       getOrCreate: async () => null,
       inTurn,
+      inTurnAfterHosts,
     }),
   };
 });

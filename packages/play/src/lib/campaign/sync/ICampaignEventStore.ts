@@ -270,6 +270,16 @@ export interface ICampaignEventStore
   ): Promise<readonly ICampaignEvent[]>;
 
   /**
+   * The post-state digest recorded with the event at `sequence`, or null when
+   * that event carries none. A store without it cannot prove a commit whose
+   * read back failed, so the host does not publish that commit.
+   */
+  readonly getRecordedStateDigest?: (
+    campaignId: string,
+    sequence: number,
+  ) => Promise<string | null>;
+
+  /**
    * The highest sequence number stored for `campaignId`, or `-1` when
    * the log is empty. Used by the host to assign the next sequence and
    * by a resync to decide between a tail stream and a fresh snapshot.

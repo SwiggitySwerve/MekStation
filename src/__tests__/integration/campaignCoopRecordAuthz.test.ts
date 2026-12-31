@@ -782,6 +782,50 @@ describe('CAMPAIGN-LIVE-WRITE-1 who may save or delete a campaign a live co-op h
         await Promise.race([entered.promise, request]);
         expect(boundary).toHaveBeenCalledTimes(1);
         entry.host.close();
+        if (change === 'replaced-same-match' && phase !== 'verification') {
+          // The old host is on this very save, so the registry opens its
+          // replacement only once the save has been answered.
+          const frozen = entry.host.getState();
+          getCampaignHostRegistry().dispose(entry.matchId);
+          let opened = false;
+          const opening = registerHostFor(
+            record.campaignId,
+            entry.matchId,
+            authoritativeStateFromSerializedCampaign(record),
+            { rebuilt: true },
+          ).then((next) => {
+            opened = true;
+            return next;
+          });
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          expect(opened).toBe(false);
+          const before = await observe(record.campaignId, entry);
+          release.resolve();
+          expect(await request).toMatchObject({
+            status: 403,
+            json: {
+              kind: 'refused',
+              code: 'HOST_SESSION_REQUIRED',
+              reason: 'live-session-changed',
+            },
+          });
+          const next = await opening;
+          expect(await observe(record.campaignId, entry)).toEqual(before);
+          expect(next.host.getState()).toEqual(frozen);
+          if (commit) {
+            const outcome = await next.host.applyHostIntent(
+              intentOf(record.campaignId, 'replacement-spend', 'SpendFunds', {
+                amount: 1_000,
+                reason: 'repairs',
+              }),
+            );
+            expect(outcome.ok).toBe(true);
+            expect(storedRow(record.campaignId).balance).toBe(379_000);
+          }
+          expect(entry.host.getState()).toBe(frozen);
+          expect(guestFrames).toEqual([]);
+          return;
+        }
         let replacement: ICampaignHostRegistryEntry | undefined;
         const replacementFrames: string[] = [];
         if (change !== 'closed') {

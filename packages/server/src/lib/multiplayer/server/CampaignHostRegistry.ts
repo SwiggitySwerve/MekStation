@@ -308,6 +308,8 @@ export class CampaignHostRegistry {
   >();
   /** Each campaign's last turn, while one is under way; see `inTurn`. */
   private readonly turns = new Map<string, Promise<void>>();
+  /** Until the hosts let go of, per campaign, have finished their orders. */
+  private readonly finishing = new Map<string, Promise<void>>();
   private readonly matchStore?: IMatchStore;
 
   constructor(deps: { readonly matchStore?: IMatchStore } = {}) {
@@ -340,12 +342,31 @@ export class CampaignHostRegistry {
     }
   };
 
+  /**
+   * `inTurn` for whoever opens a host or writes with none: first a host that
+   * was let go of finishes the order it is on, which it can still write to the
+   * log. Not under a host's lock, nor within a turn: that order can itself be
+   * waiting for a turn. One let go of before this turn came is waited for too.
+   */
+  inTurnAfterHosts = async <T>(
+    campaignId: string,
+    work: () => Promise<T>,
+  ): Promise<T> => {
+    for (;;) {
+      await this.finishing.get(campaignId);
+      const done = await this.inTurn(campaignId, async () =>
+        this.finishing.has(campaignId) ? null : { value: await work() },
+      );
+      if (done) return done.value;
+    }
+  };
+
   register = (
     matchId: string,
     snapshot: ICampaignHostRegistrationSnapshot,
     options: { readonly rebuilt?: boolean } = {},
   ): Promise<ICampaignHostRegistryEntry> =>
-    this.inTurn(snapshot.campaignId, () =>
+    this.inTurnAfterHosts(snapshot.campaignId, () =>
       this.openEntry(matchId, snapshot, options),
     );
 
@@ -608,16 +629,21 @@ export class CampaignHostRegistry {
       entry.eventStoreDurability !== 'journal' ||
       (await this.hasActiveBattle(entry.matchId).catch(() => true));
     if (this.entries.get(entry.matchId) !== entry) return;
-    if (keep || !entry.isUnattended()) {
+    // An order under way can need this very session, as a launch does.
+    if (keep || !entry.isUnattended() || entry.host.isWorking()) {
       entry.startIdleTimer();
       return;
     }
     this.dispose(entry.matchId);
   };
 
-  /** Let go of a session opened for a moment, unless somebody has joined it. */
+  /**
+   * Let go of a session opened for a moment, unless somebody has joined it or
+   * it has an order under way; its idle timer then does so later.
+   */
   releaseUnattended = (matchId: string): void => {
-    if (this.entries.get(matchId)?.isUnattended()) this.dispose(matchId);
+    const entry = this.entries.get(matchId);
+    if (entry?.isUnattended() && !entry.host.isWorking()) this.dispose(matchId);
   };
 
   private hasActiveBattle = async (sessionId: string): Promise<boolean> =>
@@ -633,6 +659,16 @@ export class CampaignHostRegistry {
     if (!entry) return;
     entry.close();
     this.entries.delete(matchId);
+    const { campaignId, host } = entry;
+    if (!host.isWorking()) return;
+    const finished = Promise.all([
+      this.finishing.get(campaignId),
+      host.whenIdle(),
+    ]).then(() => {
+      if (this.finishing.get(campaignId) === finished)
+        this.finishing.delete(campaignId);
+    });
+    this.finishing.set(campaignId, finished);
   };
 
   /** Resolves when no campaign has a commit under way. */

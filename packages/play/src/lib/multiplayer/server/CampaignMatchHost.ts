@@ -50,11 +50,19 @@ import type {
 } from '@/types/campaign/CampaignSync';
 import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequences';
 
-import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
+import {
+  applyCampaignEvent,
+  replayCampaignEvents,
+} from '@/lib/campaign/sync/applyCampaignEvent';
 import { CampaignEventLog } from '@/lib/campaign/sync/campaignEventLog';
-import { type ICampaignEventStore } from '@/lib/campaign/sync/ICampaignEventStore';
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
+import {
+  CampaignProjectionDivergenceError,
+  type ICampaignEventStore,
+} from '@/lib/campaign/sync/ICampaignEventStore';
 import { replayCommittedIntent } from '@/lib/multiplayer/server/campaignIntentIdentity';
 import { CampaignSavedThrough } from '@/lib/multiplayer/server/campaignSavedThrough';
+import { logger } from '@/utils/logger';
 
 import type {
   CampaignCommitOutcome,
@@ -87,6 +95,24 @@ import {
  * registers one subscriber per socket; tests register a buffer.
  */
 export type CampaignEventSubscriber = (event: ICampaignEvent) => void;
+
+/** Events a failed save may have left in the log, which nobody has heard. */
+interface IUnheardEvents {
+  /** The sequence of the first one. */
+  readonly from: number;
+  /** The save returned, so whoever ran it has verified them. */
+  readonly verified: boolean;
+  /** Retries the host has started by itself. */
+  retries: number;
+  /** Reads that contradicted the recorded digest. */
+  mismatches: number;
+}
+
+/** The host's own retries: the first after this, each later one after twice as long. */
+const REREAD_FIRST_MS = 250;
+const REREAD_MAX_MS = 30_000;
+/** A log that contradicts its digest this often is wrong, not badly read. */
+const REREAD_MISMATCH_LIMIT = 5;
 
 /** Construction input for a `CampaignMatchHost`. */
 export interface ICampaignMatchHostOptions {
@@ -139,6 +165,9 @@ export class CampaignMatchHost {
    * on such a state: the next one reads the log again first, or fails.
    */
   private stateIsStale = false;
+  /** What to publish once the log can be read again and proves it. */
+  private unheard: IUnheardEvents | null = null;
+  private rereadTimer: ReturnType<typeof setTimeout> | null = null;
   /**
    * The single-writer lock, as a promise chain.
    *
@@ -160,6 +189,8 @@ export class CampaignMatchHost {
    * remembered.
    */
   private lockDepth = 0;
+  /** Doors running or waiting for the lock. */
+  private openDoors = 0;
   /** The log revision the campaign's saved row includes (2.3.61). */
   private readonly savedThrough: CampaignSavedThrough;
 
@@ -243,17 +274,132 @@ export class CampaignMatchHost {
       });
     };
     const queued = this.commitChain.then(() =>
-      this.stateIsStale ? this.rereadState().then(run) : run(),
+      this.stateIsStale && !this.closed ? this.rereadState().then(run) : run(),
     );
-    this.commitChain = queued.catch(() => undefined);
+    this.openDoors += 1;
+    this.commitChain = queued
+      .catch(() => undefined)
+      .finally(() => {
+        this.openDoors -= 1;
+      });
     return queued;
   }
 
+  /**
+   * Take the state from the log, and publish what a failed save left there
+   * once it is proved. A throw leaves the state stale; with events unheard it
+   * also starts the host's own retry.
+   */
   private async rereadState(): Promise<void> {
-    const state = await this.log.reconstructState();
+    const { unheard } = this;
+    let state: ICampaignAuthoritativeState;
+    let events: readonly ICampaignEvent[] = [];
+    try {
+      if (unheard) ({ state, events } = await this.readUnheard(unheard));
+      else state = await this.log.reconstructState();
+    } catch (error) {
+      if (unheard) this.rereadLater(unheard, error);
+      throw error;
+    }
     if (this.closed) return;
     this.state = state;
     this.stateIsStale = false;
+    // Before publishing: a listener that throws must not bring them back.
+    this.forgetUnheard();
+    try {
+      this.publishAll(events);
+    } catch (error) {
+      // Not the fault of whoever holds the lock now.
+      logger.error(
+        `[campaign-host] a listener failed campaignId=${this.campaignId}`,
+        error,
+      );
+    }
+  }
+
+  /**
+   * The state of the whole log and its events from `from` on. Throws for a
+   * log read back short of its head, and for one that does not replay to a
+   * digest recorded in it. The events are left out when nothing recorded
+   * proves the last of them.
+   */
+  private async readUnheard({ from, verified }: IUnheardEvents): Promise<{
+    state: ICampaignAuthoritativeState;
+    events: readonly ICampaignEvent[];
+  }> {
+    const head = await this.log.nextSequence();
+    const log = await this.log.getCampaignEvents(0);
+    if (
+      log.length < head ||
+      log.some((event, sequence) => event.sequence !== sequence)
+    ) {
+      throw new Error('The campaign log was not read back whole');
+    }
+    const events = log.slice(from);
+    let state = replayCampaignEvents(this.campaignId, log.slice(0, from));
+    let proved = true;
+    for (const event of events) {
+      state = applyCampaignEvent(state, event);
+      if (verified) continue;
+      const recorded =
+        (await this.eventStore.getRecordedStateDigest?.(
+          this.campaignId,
+          event.sequence,
+        )) ?? null;
+      proved = recorded !== null;
+      if (recorded === null) continue;
+      const applied = computeCampaignStateDigest(state);
+      if (applied !== recorded) {
+        throw new CampaignProjectionDivergenceError(
+          this.campaignId,
+          recorded,
+          applied,
+        );
+      }
+    }
+    if (!proved) {
+      logger.warn(
+        `[campaign-host] unproved events not published campaignId=${this.campaignId} from=${from}`,
+      );
+    }
+    return { state, events: proved ? events : [] };
+  }
+
+  /**
+   * Read the log again after a while, unless the host is closed or the log
+   * keeps contradicting its digest. Every door still tries once by itself.
+   */
+  private rereadLater(unheard: IUnheardEvents, error: unknown): void {
+    if (this.closed) return;
+    if (error instanceof CampaignProjectionDivergenceError) {
+      unheard.mismatches += 1;
+      if (unheard.mismatches === REREAD_MISMATCH_LIMIT) {
+        logger.error(
+          `[campaign-host] the log contradicts its digest, no orders taken campaignId=${this.campaignId}`,
+          error,
+        );
+      }
+      if (unheard.mismatches >= REREAD_MISMATCH_LIMIT) return;
+    }
+    if (this.rereadTimer !== null) return;
+    const timer = setTimeout(
+      () => {
+        this.rereadTimer = null;
+        // Taking the lock reads the log. A failure has set the next timer.
+        this.runExclusive(async () => undefined).catch(() => undefined);
+      },
+      Math.min(REREAD_FIRST_MS * 2 ** unheard.retries, REREAD_MAX_MS),
+    );
+    // Node only: a browser's timer is a number.
+    (timer as Partial<NodeJS.Timeout>).unref?.();
+    this.rereadTimer = timer;
+    unheard.retries += 1;
+  }
+
+  private forgetUnheard(): void {
+    this.unheard = null;
+    if (this.rereadTimer !== null) clearTimeout(this.rereadTimer);
+    this.rereadTimer = null;
   }
 
   // Lifecycle
@@ -280,6 +426,20 @@ export class CampaignMatchHost {
   close = (): void => {
     this.closed = true;
     this.subscribers.clear();
+    this.forgetUnheard();
+  };
+
+  /** Whether a door is running or waiting for the lock. */
+  isWorking = (): boolean => this.openDoors > 0;
+
+  /**
+   * Resolves once no door runs or waits, those asked for meanwhile included.
+   * `close` does not stop the door that is running, which can still write to
+   * the log; whoever opens the next host waits for this first. Takes no lock,
+   * so a door that waits for its caller waits for ever.
+   */
+  whenIdle = async (): Promise<void> => {
+    while (this.isWorking()) await this.commitChain;
   };
 
   /** Whether `close` has run. */
@@ -415,9 +575,14 @@ export class CampaignMatchHost {
    * guests receive the checkpoint as a snapshot frame and the next command
    * builds on it. A save that appended nothing changes nothing here.
    * Returns what `save` returned. A listener that throws keeps no later event
-   * from anybody; its error is thrown at the end. A throw from `save`
-   * propagates: what it appended by then is published to nobody, and the
-   * state is read again from the log.
+   * from anybody; its error is thrown at the end.
+   *
+   * A throw from `save` propagates. What it appended by then stays in the log,
+   * so the state is read again from there, and the events are published only
+   * when the log replays to the digest recorded with them. While it does not,
+   * or cannot be read, the host takes no order and tries again by itself. When
+   * `save` returned and only the read after it failed, a second read that
+   * works gives the normal answer.
    *
    * When `landed` says the save was written, the saved row now holds what
    * the host's envelope held: the log through `foldSequence` (2.3.61). A
@@ -431,17 +596,23 @@ export class CampaignMatchHost {
     this.runExclusive(async () => {
       const before = await this.log.nextSequence();
       let settled: { saved: T; appended: readonly ICampaignEvent[] };
+      let returned: { readonly saved: T } | null = null;
       try {
         const saved = await save();
+        returned = { saved };
         // A replacement host can already be writing to the same log.
         // Its events never belong to the closed session's frozen mirror.
         if (this.closed) return saved;
+        const head = await this.log.nextSequence();
+        if (landed(saved)) {
+          this.savedThrough.noteSaved(foldSequence, Math.max(0, head - 1));
+        }
         const appended = await this.log.getCampaignEvents(before);
         if (this.closed) return saved;
-        this.state = appended.reduce(applyCampaignEvent, this.state);
-        if (landed(saved)) {
-          this.savedThrough.noteSaved(foldSequence, await this.headRevision());
+        if (before + appended.length < head) {
+          throw new Error('The campaign log was not read back whole');
         }
+        this.state = appended.reduce(applyCampaignEvent, this.state);
         settled = { saved, appended };
       } catch (error) {
         if (
@@ -450,8 +621,15 @@ export class CampaignMatchHost {
         ) {
           this.divergenceDetected = true;
           this.stateIsStale = true;
+          this.unheard = {
+            from: before,
+            verified: returned !== null,
+            retries: 0,
+            mismatches: 0,
+          };
           // Failing here too leaves the state stale for the next door.
           await this.rereadState().catch(() => undefined);
+          if (returned && !this.stateIsStale) return returned.saved;
         }
         throw error;
       }

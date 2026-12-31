@@ -116,14 +116,14 @@ export default async function handler(
     // Both write in the campaign's turn: a host that opens reads the log
     // before `liveEntryFor` can find it.
     if (body.data.action === 'add') {
-      const backup = await registry.inTurn(id, () =>
+      const backup = await registry.inTurnAfterHosts(id, () =>
         addSharedLog(id, isHosted),
       );
       res.status(200).json({ backup });
       return;
     }
     const { baseVersion } = body.data;
-    const result = await registry.inTurn(id, async () =>
+    const result = await registry.inTurnAfterHosts(id, async () =>
       isHosted() ? null : restoreCampaignBackup(record, baseVersion),
     );
     if (!result) {

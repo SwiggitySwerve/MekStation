@@ -12,6 +12,7 @@ import type { GmArbitrationMode } from '@/types/campaign/CoopCampaign';
 
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { subscribeToCampaignSaves } from '@/lib/campaign/delivery/campaignSaveNotices';
+import { JournalCampaignEventStore } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
   _resetCampaignHostRegistry,
@@ -27,7 +28,9 @@ import {
   eventTypes,
   fixtureOffer,
   intentOf,
+  journal,
   ledgerOf,
+  openCoopHost,
   postCommand,
   replayed,
   storedRow,
@@ -89,6 +92,17 @@ async function hosted(arbitrationMode?: GmArbitrationMode) {
   const heard: string[] = [];
   entry.host.subscribe((event) => heard.push(event.type));
   return { entry, heard };
+}
+
+/** Gives the host's store this answer for recorded digests, or none at all. */
+function proveWith(
+  { host }: Awaited<ReturnType<typeof hosted>>['entry'],
+  getRecordedStateDigest:
+    | JournalCampaignEventStore['getRecordedStateDigest']
+    | undefined,
+): void {
+  const { eventStore } = host as unknown as { eventStore: object };
+  Object.assign(eventStore, { getRecordedStateDigest });
 }
 
 /** Waits until the command has asked for the host's lock. */
@@ -226,6 +240,7 @@ describe('an HTTP command on a live campaign', () => {
 
     it('takes no order of the host until the log can be read again', async () => {
       const { entry, heard } = await hosted();
+      proveWith(entry, undefined);
       const { balance } = entry.host.getState();
       breakReadback(() => {
         throw new Error('read failed');
@@ -256,9 +271,10 @@ describe('an HTTP command on a live campaign', () => {
         },
       ],
     ])(
-      'tells nobody, and the host goes on from the log: it %s',
+      'tells nobody without a recorded digest, and the host goes on from the log: it %s',
       async (_, change) => {
         const { entry, heard } = await hosted();
+        proveWith(entry, undefined);
         const { balance } = entry.host.getState();
         breakReadback(change);
         const answer = await post('cmd', spend(1_000, 'spend'));
@@ -271,6 +287,201 @@ describe('an HTTP command on a live campaign', () => {
         // Both spends count: the host did not build on the old balance.
         expect(entry.host.getState().balance).toBe(balance - 1_001);
         expect(await replayed(ID)).toEqual(entry.host.getState());
+      },
+    );
+
+    const failRead = (): never => {
+      throw new Error('read failed');
+    };
+    const dropLast = (rows: readonly unknown[]) => rows.slice(0, -1);
+    const HIRED = ['FundsChanged', 'PilotHired'];
+
+    /** A live host that can prove its commits, and a player connected to it. */
+    async function joined() {
+      const live = await hosted('auto-approve');
+      jest.useFakeTimers({
+        doNotFake: ['Date', 'queueMicrotask', 'nextTick', 'setImmediate'],
+      });
+      const got: string[] = [];
+      const join = await live.entry.syncSession.joinGuest(
+        'ABC234',
+        (event) => got.push(event.type),
+        guest.playerId,
+      );
+      expect(join.ok).toBe(true);
+      got.length = 0;
+      return { ...live, got };
+    }
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it.each([
+      ['fails', failRead],
+      ['is short', dropLast],
+    ])(
+      'tells everybody once when the log reads well after one read %s',
+      async (_, change) => {
+        const { entry, heard, got } = await joined();
+        breakReadback(change);
+        expect((await post('cmd', hire)).status).toBe(500);
+        expect(heard).toEqual(HIRED);
+        expect(got).toEqual(HIRED);
+        expect((await post('cmd', hire)).json.kind).toBe('duplicate');
+        expect(got).toEqual(HIRED);
+        expect(Object.keys(entry.host.getState().pilots)).toHaveLength(1);
+        expect(entry.host.getState()).toEqual(await replayed(ID));
+        // The player can confirm the last event, so nothing waits for them.
+        const head = (await entry.host.getEventLog().nextSequence()) - 1;
+        entry.syncSession.noteParticipantAcknowledged(guest.playerId, head);
+        expect((await entry.syncSession.evaluateScenarioLaunch()).ok).toBe(
+          true,
+        );
+      },
+    );
+
+    it.each([
+      ['fail', failRead],
+      ['are short', dropLast],
+    ])(
+      'catches up without another order when the next reads %s too',
+      async (_, change) => {
+        const { entry, heard, got } = await joined();
+        breakReadback(change, 3);
+        expect((await post('cmd', hire)).status).toBe(500);
+        expect(got).toEqual([]);
+        await jest.advanceTimersByTimeAsync(750);
+        expect(got).toEqual(HIRED);
+        expect(heard).toEqual(HIRED);
+        expect(entry.host.getState()).toEqual(await replayed(ID));
+        await jest.advanceTimersByTimeAsync(300);
+        expect(got).toEqual(HIRED);
+      },
+    );
+
+    it('tells the missed events before the ones of the next order', async () => {
+      const { entry, got } = await joined();
+      breakReadback(failRead, 2);
+      expect((await post('cmd', hire)).status).toBe(500);
+      expect((await entry.host.applyHostIntent(spend(1, 'own'))).ok).toBe(true);
+      expect(got).toEqual([...HIRED, 'FundsChanged']);
+      await jest.advanceTimersByTimeAsync(300);
+      expect(got).toHaveLength(3);
+    });
+
+    it('delivers the missed events past a listener that throws, once', async () => {
+      const { entry } = await joined();
+      entry.host.subscribe(() => {
+        throw new Error('listener down');
+      });
+      const later: string[] = [];
+      entry.host.subscribe((event) => later.push(event.type));
+      breakReadback(failRead, 2);
+      expect((await post('cmd', hire)).status).toBe(500);
+      // The listener's fault is not the fault of whoever orders next.
+      expect(await entry.host.runBatchExclusive(async () => 'done')).toBe(
+        'done',
+      );
+      expect(later).toEqual(HIRED);
+      await jest.advanceTimersByTimeAsync(300);
+      expect(later).toEqual(HIRED);
+    });
+
+    it('tells nobody and takes no order while the log contradicts its digest', async () => {
+      const { entry, heard, got } = await joined();
+      const before = entry.host.getState();
+      const asked = jest.fn(async () => 'another digest');
+      proveWith(entry, asked);
+      breakReadback(failRead);
+      expect((await post('cmd', hire)).status).toBe(500);
+      const events = eventTypes(ID);
+      // A retry is not told that all is well.
+      expect((await post('cmd', hire)).status).toBe(500);
+      await expect(entry.host.applyHostIntent(spend(1, 'own'))).rejects.toThrow(
+        'does not match the committed expected digest',
+      );
+      expect(eventTypes(ID)).toEqual(events);
+      expect(entry.host.getState()).toBe(before);
+      expect([...heard, ...got]).toEqual([]);
+
+      // It stops asking by itself, but believes the log once that agrees.
+      await jest.advanceTimersByTimeAsync(1_000);
+      const { length } = asked.mock.calls;
+      await jest.advanceTimersByTimeAsync(1_500);
+      expect(asked.mock.calls).toHaveLength(length);
+      proveWith(
+        entry,
+        new JournalCampaignEventStore(journal()).getRecordedStateDigest,
+      );
+      expect((await post('cmd', hire)).json.kind).toBe('duplicate');
+      expect(got).toEqual(HIRED);
+    });
+
+    it('does not retry in a hurry, and not at all once it is closed', async () => {
+      const { entry, heard, got } = await joined();
+      const before = entry.host.getState();
+      breakReadback(failRead, Infinity);
+      const read = jest.spyOn(entry.host.getEventLog(), 'getCampaignEvents');
+      expect((await post('cmd', hire)).status).toBe(500);
+      read.mockClear();
+      await jest.advanceTimersByTimeAsync(900);
+      expect(read.mock.calls.length).toBeGreaterThan(0);
+      expect(read.mock.calls.length).toBeLessThan(4);
+
+      entry.host.close();
+      // A closed host says so, also while the log cannot be read.
+      expect(await entry.host.applyHostIntent(spend(1, 'own'))).toMatchObject({
+        reason: 'session-closed',
+      });
+      jest.restoreAllMocks();
+      const after = jest.spyOn(entry.host.getEventLog(), 'getCampaignEvents');
+      await jest.advanceTimersByTimeAsync(1_200);
+      expect(after).not.toHaveBeenCalled();
+      expect(entry.host.getState()).toBe(before);
+      expect([...heard, ...got]).toEqual([]);
+    });
+
+    it('keeps a host closed during the second read as it was', async () => {
+      const { entry, heard, got } = await joined();
+      const before = entry.host.getState();
+      proveWith(entry, async (...asked) => {
+        entry.host.close();
+        return new JournalCampaignEventStore(journal()).getRecordedStateDigest(
+          ...asked,
+        );
+      });
+      breakReadback(failRead);
+      expect((await post('cmd', hire)).status).toBe(500);
+      expect(entry.host.getState()).toBe(before);
+      expect([...heard, ...got]).toEqual([]);
+    });
+
+    it.each([
+      ['fails', failRead],
+      ['misses the last event', dropLast],
+    ])(
+      'answers and tells a verified command when the host read %s',
+      async (_, change) => {
+        const { entry, got } = await joined();
+        // The command verified, so this needs no recorded digest.
+        proveWith(entry, undefined);
+        const log = entry.host.getEventLog();
+        const real = log.getCampaignEvents.bind(log);
+        jest
+          .spyOn(log, 'getCampaignEvents')
+          .mockImplementationOnce(
+            async (from) => change(await real(from)) as never,
+          );
+        const adopt = jest.spyOn(entry.host, 'adoptSavedCheckpoint');
+        const answer = await post('cmd', hire);
+        expect(answer.json.kind).toBe('committed');
+        // The host itself answers; the route does not have to cover for it.
+        await expect(adopt.mock.results[0]?.value).resolves.toMatchObject({
+          kind: 'committed',
+        });
+        expect(got).toEqual(HIRED);
+        expect(entry.host.getState()).toEqual(answer.json.state);
       },
     );
   });
@@ -450,7 +661,10 @@ describe('an HTTP command on a live campaign', () => {
   });
 
   it('keeps the retired host frozen when its replacement writes during admission', async () => {
-    const { entry, heard } = await hosted();
+    const { record, register } = await stored();
+    const entry = await register();
+    const heard: string[] = [];
+    entry.host.subscribe((event) => heard.push(event.type));
     const before = entry.host.getState();
     const log = entry.host.getEventLog();
     const read = log.nextSequence.bind(log);
@@ -458,13 +672,9 @@ describe('an HTTP command on a live campaign', () => {
       const next = await read();
       entry.host.close();
       getCampaignHostRegistry().dispose(MATCH);
-      const replacement = await getCampaignHostRegistry().register(MATCH, {
-        campaignId: ID,
-        hostPlayerId: gm.playerId,
-        roomCode: 'ABC234',
-        state: before,
-      });
-      const applied = await replacement.host.applyHostIntent(spend(500, 'new'));
+      // Not through the registry: it lets this order finish first.
+      const replacement = await openCoopHost(record);
+      const applied = await replacement.applyHostIntent(spend(500, 'new'));
       expect(applied.ok).toBe(true);
       return next;
     });
@@ -476,6 +686,156 @@ describe('an HTTP command on a live campaign', () => {
     expect(storedRow(ID).balance).toBe(before.balance - 500);
     expect(entry.host.getState()).toBe(before);
     expect(heard).toEqual([]);
+  });
+
+  it('knows whether a host still works, waiting orders included', async () => {
+    const { host } = (await hosted()).entry;
+    expect(host.isWorking()).toBe(false);
+    let release = (): void => undefined;
+    const order: string[] = [];
+    const failing = host.runBatchExclusive(async () => {
+      await new Promise<void>((resolve) => (release = resolve));
+      throw new Error('order failed');
+    });
+    const queued = host.applyHostIntent(spend(1, 'own'));
+    void queued
+      .then(() => {
+        order.push('first');
+        return host.applyHostIntent(spend(1, 'own-2'));
+      })
+      .then(() => order.push('second'));
+    const idle = host.whenIdle().then(() => order.push('idle'));
+    expect(host.isWorking()).toBe(true);
+    await pause(5);
+    expect(order).toEqual([]);
+    release();
+    await expect(failing).rejects.toThrow('order failed');
+    await idle;
+    expect(order).toEqual(['first', 'second', 'idle']);
+    expect(host.isWorking()).toBe(false);
+  });
+
+  describe('while the host that was let go of is on an order', () => {
+    /** Stops the next write to the log until it is released, or fails it. */
+    function holdWrite(failure?: Error) {
+      const journal = SQLiteEventJournal.prototype;
+      const real = journal.appendWithExtension;
+      let release = (): void => undefined;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      let arrive = (): void => undefined;
+      const reached = new Promise<void>((resolve) => (arrive = resolve));
+      jest
+        .spyOn(journal, 'appendWithExtension')
+        .mockImplementationOnce(async function (
+          this: unknown,
+          ...input: unknown[]
+        ) {
+          arrive();
+          await released;
+          if (failure) throw failure;
+          return Reflect.apply(real, this, input);
+        } as never);
+      return { reached, release: () => release() };
+    }
+
+    /** A host stopped just before it writes a spend of 1,000. */
+    async function writing(failure?: Error) {
+      const { register } = await stored();
+      const old = await register();
+      const { balance } = old.host.getState();
+      const held = holdWrite(failure);
+      const own = old.host.applyHostIntent(spend(1_000, 'own'));
+      await held.reached;
+      return { register, old, balance, held, own };
+    }
+
+    const letGo = () => getCampaignHostRegistry().dispose(MATCH);
+
+    it('opens the next host with that order, and refuses the ones behind it', async () => {
+      const { register, old, balance, held, own } = await writing();
+      const behind = old.host.applyHostIntent(spend(7, 'behind'));
+      // This one needs the campaign's turn while it holds the old host's lock.
+      const http = post('cmd', spend(70, 'http'));
+      await pause(30);
+      letGo();
+      const opening = register();
+      const after = old.host.applyHostIntent(spend(700, 'after'));
+      await pause(30);
+      held.release();
+      const next = await opening;
+
+      expect((await own).ok).toBe(true);
+      expect(await behind).toMatchObject({ reason: 'session-closed' });
+      expect(await after).toMatchObject({ reason: 'session-closed' });
+      expect((await http).json.reason).toBe('live-session-changed');
+      expect(next.host.getState().balance).toBe(balance - 1_000);
+      expect((await next.host.applyHostIntent(spend(1, 'next'))).ok).toBe(true);
+      expect((await replayed(ID)).balance).toBe(balance - 1_001);
+      expect(storedRow(ID).balance).toBe(balance - 1_001);
+    });
+
+    it('has an HTTP command wait for that order as well', async () => {
+      const { balance, held, own } = await writing();
+      letGo();
+      const direct = post('cmd', spend(70, 'http'));
+      await pause(30);
+      held.release();
+      expect((await own).ok).toBe(true);
+      expect((await direct).json.kind).toBe('committed');
+      expect((await replayed(ID)).balance).toBe(balance - 1_070);
+      expect(storedRow(ID).balance).toBe(balance - 1_070);
+    });
+
+    it('sees a host let go of while the opening waited for its turn', async () => {
+      const { balance, held, own, register } = await writing();
+      let endTurn = (): void => undefined;
+      const turn = getCampaignHostRegistry().inTurn(
+        ID,
+        () => new Promise<void>((resolve) => (endTurn = resolve)),
+      );
+      const opening = register();
+      await pause(5);
+      letGo();
+      endTurn();
+      await turn;
+      await pause(30);
+      held.release();
+      await own;
+      expect((await opening).host.getState().balance).toBe(balance - 1_000);
+    });
+
+    it('opens the next host also when that order fails', async () => {
+      const { balance, held, own, register } = await writing(
+        new Error('disk full'),
+      );
+      letGo();
+      const opening = register();
+      held.release();
+      await expect(own).rejects.toThrow('disk full');
+      expect((await opening).host.getState().balance).toBe(balance);
+    });
+
+    // A launch opens its battle under the host's lock, and the battle asks for
+    // this session: let go of now, each would wait for the other for ever.
+    it.each(['releaseUnattended', 'releaseIdle'] as const)(
+      'keeps a session nobody is connected to until its order is done: %s',
+      async (way) => {
+        const { old, held, own } = await writing();
+        const registry = getCampaignHostRegistry();
+        const letGoOfIdle = async (): Promise<void> => {
+          if (way === 'releaseUnattended') registry.releaseUnattended(MATCH);
+          // What the idle timer calls.
+          else await Reflect.get(registry, 'releaseIdle')(old);
+        };
+        await letGoOfIdle();
+        expect(registry.get(MATCH)).toBe(old);
+        held.release();
+        expect((await own).ok).toBe(true);
+        await old.host.whenIdle();
+        await letGoOfIdle();
+        expect(registry.get(MATCH)).toBeNull();
+      },
+    );
   });
 
   it('is read from the log by a host that opens afterwards', async () => {

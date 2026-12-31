@@ -61,7 +61,8 @@ function refusalNow(
 
 /**
  * Runs `execute` through the campaign's live host, or directly without one.
- * Either way it writes in the campaign's turn (`inTurn`), so a host that opens
+ * Either way it writes in the campaign's turn (`inTurn`; without a host, after
+ * one that was let go of has finished its order), so a host that opens
  * meanwhile reads the log after it. `isRepeated` says whether the command id
  * is already taken. Such a command writes nothing, so it needs only its seat.
  */
@@ -74,7 +75,7 @@ export async function runThroughLiveHost(
   const registry = getCampaignHostRegistry();
   const found =
     registry.liveEntryFor(campaignId) ??
-    (await registry.inTurn(campaignId, async () => {
+    (await registry.inTurnAfterHosts(campaignId, async () => {
       // A host can have opened before this turn. None opens during it.
       const opened = registry.liveEntryFor(campaignId);
       if (opened) return opened;

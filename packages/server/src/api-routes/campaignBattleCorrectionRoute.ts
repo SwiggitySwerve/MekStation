@@ -142,7 +142,7 @@ export default async function handler(
     const result = live
       ? await correctCoopBattle(getDefaultMatchStore(), live, request)
       : // A host that opens reads the log before `liveEntryFor` can find it.
-        await registry.inTurn(id, async () => {
+        await registry.inTurnAfterHosts(id, async () => {
           if (registry.liveEntryFor(id))
             throw new BattleCorrectionError(
               'The co-op session has changed. Load the page again.',

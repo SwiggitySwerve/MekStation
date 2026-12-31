@@ -605,6 +605,24 @@ export class JournalCampaignEventStore implements ICampaignEventStore {
   ): Promise<readonly ICampaignEvent[]> =>
     readCampaignJournalEvents(this.journal, campaignId, fromSeq, limit);
 
+  /** The post-state digest in the row of the event at `sequence`, if any. */
+  getRecordedStateDigest = async (
+    campaignId: string,
+    sequence: number,
+  ): Promise<string | null> => {
+    const [row] = await this.journal.readStream({
+      streamType: CAMPAIGN_STREAM_TYPE,
+      streamId: campaignId,
+      branchId: ROOT_EVENT_BRANCH_ID,
+      // Exclusive; sequence N is at revision N + 1.
+      afterRevision: sequence,
+      limit: 1,
+    });
+    return row && envelopeOf(row).sequence === sequence
+      ? row.payload.expectedPostStateDigest
+      : null;
+  };
+
   /**
    * The highest committed sequence, or -1 for an empty stream. Reads only
    * the rows after the head this store last read for the campaign (all of

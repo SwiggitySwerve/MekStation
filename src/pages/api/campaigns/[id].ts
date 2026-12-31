@@ -828,7 +828,7 @@ async function answer(
         const saveInTurn = () => getCampaignHostRegistry().inTurn(id, save);
         const result =
           live === null
-            ? await saveInTurn()
+            ? await getCampaignHostRegistry().inTurnAfterHosts(id, save)
             : await live.host.adoptSavedCheckpoint(
                 saveInTurn,
                 body.foldSequence,
@@ -923,7 +923,7 @@ async function answer(
         // In the campaign's turn: a host that opens reads the log before
         // `liveEntryFor` can find it.
         const registry = getCampaignHostRegistry();
-        const result = await registry.inTurn(
+        const result = await registry.inTurnAfterHosts(
           id,
           async () => registry.liveEntryFor(id) ?? deleteCampaign(id),
         );

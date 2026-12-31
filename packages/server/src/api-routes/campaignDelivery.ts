@@ -105,7 +105,7 @@ export async function settleSubmittedWrites(
   const refusal = await deliveryRefusal(req, live);
   const denied = { error: 'Only the host can settle a save of this campaign.' };
   if (refusal) return { status: refusal, body: denied };
-  return registry.inTurn<SettlementResult>(id, async () => {
+  return registry.inTurnAfterHosts<SettlementResult>(id, async () => {
     if (!stillCampaignWriter(id, live)) return { status: 403, body: denied };
     const db = getSQLiteService().getDatabase();
     const outcome = db
