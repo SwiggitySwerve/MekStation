@@ -17,6 +17,7 @@ import type {
 } from '@/types/campaign/CoopCampaign';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import {
   campaignRefusalFromServerErrorCode,
@@ -360,23 +361,33 @@ export function CampaignCoopRouteSurface(
           className="mb-6"
         >
           {guestLifecycle && (
-            <CampaignSyncStateBanner posture={guestLifecycle} />
+            <div
+              className={
+                guestLifecycle.lifecycleState === 'live'
+                  ? 'font-semibold'
+                  : undefined
+              }
+            >
+              <CampaignSyncStateBanner posture={guestLifecycle} />
+            </div>
           )}
-          {/*
-            Scoped-perspective label (task 3.6). A guest view legitimately
-            omits events outside its grant, and a view that omits silently
-            is indistinguishable from a quiet campaign - so the partial
-            nature is stated outright. It deliberately reports NO count or
-            marker of what was withheld: that would rebuild exactly the
-            inference channel the scoped projection and snapshot proofs
-            exist to close.
-          */}
+          {/* Nothing a guest is sent tells of the host's unsaved edits, so
+              this says so and whom to ask. Up to date is not saved. */}
           {!accessEnded && (
-            <p className="text-text-theme-secondary text-sm">
-              Only the host changes and saves this campaign. You can propose
-              spending under Finances & Loans and salvage in the Mech Bay.{' '}
-              <span data-testid="guest-scoped-perspective-label">
-                Some of what the host does is private and not shown to you.
+            <p
+              data-testid="guest-save-owner"
+              className="text-text-theme-primary flex items-start gap-2 text-sm"
+            >
+              <AppIcon
+                name="lock"
+                size="inline"
+                className="text-text-theme-secondary mt-0.5 shrink-0"
+              />
+              <span>
+                <span className="font-semibold">
+                  Only the host changes and saves this campaign.
+                </span>{' '}
+                Save status isn’t shared. Check before leaving.
               </span>
             </p>
           )}
@@ -413,6 +424,24 @@ export function CampaignCoopRouteSurface(
               </div>
             </dl>
           ) : null}
+          {/*
+            Scoped-perspective label (task 3.6). A guest view legitimately
+            omits events outside its grant, and a view that omits silently
+            is indistinguishable from a quiet campaign - so the partial
+            nature is stated outright. It deliberately reports NO count or
+            marker of what was withheld: that would rebuild exactly the
+            inference channel the scoped projection and snapshot proofs
+            exist to close.
+          */}
+          {!accessEnded && (
+            <p className="text-text-theme-secondary mt-3 text-sm">
+              You can propose spending under Finances & Loans and salvage in the
+              Mech Bay.{' '}
+              <span data-testid="guest-scoped-perspective-label">
+                Some of what the host does is private and not shown to you.
+              </span>
+            </p>
+          )}
         </CampaignPanel>
       );
     }

@@ -81,7 +81,7 @@ describe('HostGmReviewSurface — pending list', () => {
       screen.getByTestId('host-command-authority-private'),
     ).toHaveTextContent('You also see private details.');
     expect(screen.getByTestId('host-command-authority-path')).toHaveTextContent(
-      'You change this campaign and decide on each guest proposal.',
+      'You change this campaign.',
     );
     expect(
       screen.getByTestId('host-command-authority-path'),

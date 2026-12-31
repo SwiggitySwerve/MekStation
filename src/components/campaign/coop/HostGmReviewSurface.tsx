@@ -204,6 +204,9 @@ export function HostGmReviewSurface({
     focusedApproveRef.current = null;
   }, [refusalStanding]);
 
+  // Only then is it sure that proposals arrive here and can be answered.
+  const live = lifecycle === undefined || lifecycle.state === 'live';
+
   return (
     <div
       ref={surfaceRef}
@@ -212,7 +215,22 @@ export function HostGmReviewSurface({
       // control it came from no longer exists. Never in the tab order.
       tabIndex={-1}
     >
-      <CampaignPanel title="Guest Proposals" level={3}>
+      <CampaignPanel
+        title="Guest Proposals"
+        level={3}
+        note={
+          pending.length === 0 && (
+            <p
+              data-testid="host-gm-review-empty"
+              className="text-text-theme-primary"
+            >
+              {live
+                ? 'No proposals to review. When a guest sends one, approve or veto it here.'
+                : 'No proposals in this window.'}
+            </p>
+          )
+        }
+      >
         {/*
         What the host just did. Separate from the posture
         strip above: the posture says whether the server will take a
@@ -269,10 +287,10 @@ export function HostGmReviewSurface({
         {authorityProjection && (
           <p
             data-testid="host-command-authority-projection"
-            className="text-text-theme-secondary mb-3 text-sm"
+            className="text-text-theme-secondary text-sm"
           >
             <span data-testid="host-command-authority-path">
-              You change this campaign and decide on each guest proposal.
+              You change this campaign.
             </span>
             {authorityProjection.canViewPrivateGmMetadata && (
               <span data-testid="host-command-authority-private">
@@ -283,15 +301,8 @@ export function HostGmReviewSurface({
           </p>
         )}
 
-        {pending.length === 0 ? (
-          <p
-            data-testid="host-gm-review-empty"
-            className="text-text-theme-muted text-sm"
-          >
-            No proposals awaiting review.
-          </p>
-        ) : (
-          <ul className="space-y-3">
+        {pending.length > 0 && (
+          <ul className="mt-3 space-y-3">
             {/* The gate is decided PER PROPOSAL, not per surface: the
               refusal covers progression only, so it is asked against
               this proposal's intent rather than blanket-disabling the

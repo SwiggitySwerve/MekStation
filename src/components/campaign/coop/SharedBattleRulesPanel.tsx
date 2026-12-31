@@ -168,11 +168,11 @@ function SharedRules({
       onSave={onSave}
       scopeNote={
         <p className="text-text-theme-secondary text-sm">
-          Changes the GM saves apply to new battles only. Battles in progress
+          Changes the host saves apply to new battles only. Battles in progress
           and replays keep their original rules.
         </p>
       }
-      waitingNotice="Waiting for the GM to confirm the battle rules before the next battle launches."
+      waitingNotice="Waiting for the host to confirm the battle rules before the next battle launches."
       reviewStatus={
         !summarized && (
           <ReviewStatus view={view} busy={busy} onAcknowledge={onAcknowledge} />

@@ -248,7 +248,7 @@ describe('SharedBattleRulesPanel through the battle-rules route', () => {
       }),
     ).toHaveTextContent('Using defaults');
     expect(
-      screen.getByText(/waiting for the GM to confirm/i),
+      screen.getByText(/waiting for the host to confirm/i),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /edit|confirm|review rule/i }),

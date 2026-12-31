@@ -161,7 +161,7 @@ describe('SharedBattleRulesPanelConnected', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Changes the GM saves apply to new battles only. Battles in progress and replays keep their original rules.',
+        'Changes the host saves apply to new battles only. Battles in progress and replays keep their original rules.',
       ),
     ).toBeInTheDocument();
     expect(
@@ -385,7 +385,7 @@ describe('SharedBattleRulesPanelConnected', () => {
         }),
       ).toBeInTheDocument();
       expect(
-        screen.getByText(/waiting for the GM to confirm/i),
+        screen.getByText(/waiting for the host to confirm/i),
       ).toBeInTheDocument();
       expect(
         screen.queryByRole('button', { name: 'I Have Reviewed These Rules' }),

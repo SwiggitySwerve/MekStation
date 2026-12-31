@@ -96,11 +96,37 @@ describe('the host’s co-op panel', () => {
     },
   );
 
+  it('says first what to do with a proposal while there is none', () => {
+    showHost();
+    const empty = screen.getByTestId('host-gm-review-empty');
+    expect(empty).toHaveTextContent(
+      /^No proposals to review\. When a guest sends one, approve or veto it here\.$/,
+    );
+    expect(
+      empty.compareDocumentPosition(screen.getByTestId('gm-lifecycle-state')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it.each([
+    { connectionGap: 'signed-out' },
+    { connectionGap: 'closed' },
+    { lastRefusalCode: 'PROJECTION_REBUILDING' },
+  ] as const)(
+    'promises no arrival and no decision while the window cannot take one: %o',
+    (props) => {
+      showHost(props);
+      expect(screen.getByTestId('host-gm-review-empty')).toHaveTextContent(
+        /^No proposals in this window\.$/,
+      );
+    },
+  );
+
   it('says the host’s part in plain words, once', () => {
     showHost();
     const panel = screen.getByRole('region', { name: 'Guest Proposals' });
     expect(panel).toHaveTextContent(
-      /You change this campaign and decide on each guest proposal\. You also see private details\./,
+      /You change this campaign\. You also see private details\./,
     );
     expect(panel).not.toHaveTextContent(
       /Host GM authority|GM-private|You resolve orders/,
@@ -161,10 +187,29 @@ describe('the guest’s shared status', () => {
     expect(panel).toHaveTextContent(
       /Only the host changes and saves this campaign\./,
     );
+    expect(panel).toHaveTextContent(
+      /Save status isn’t shared\. Check before leaving\./,
+    );
     // Nothing here knows whether or when the host saved.
     expect(panel).not.toHaveTextContent(/\bsaved\b/i);
     expect(within(panel).queryByRole('button')).toBeNull();
     expect(panel).not.toHaveTextContent(/campaign owner/);
+  });
+
+  it('puts the status and who saves above the figures and what to propose', () => {
+    const panel = showGuest('synced');
+    const order = [
+      within(panel).getByRole('status'),
+      within(panel).getByTestId('guest-save-owner'),
+      within(panel).getByTestId('guest-mirror-sync-summary'),
+      within(panel).getByText(/You can propose spending/),
+    ];
+    order.slice(1).forEach((part, at) => {
+      expect(
+        order[at].compareDocumentPosition(part) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
   });
 
   it.each([
@@ -189,6 +234,8 @@ describe('the guest’s shared status', () => {
     expect(within(panel).getByRole('status')).toHaveTextContent(
       /ended your access/,
     );
-    expect(panel).not.toHaveTextContent(/Only the host changes|Balance/);
+    expect(panel).not.toHaveTextContent(
+      /Only the host changes|unsaved|Balance/,
+    );
   });
 });
