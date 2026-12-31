@@ -18,8 +18,13 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import {
+  offerCampaignDelivery,
+  stillCampaignWriter,
+} from '@/api-routes/campaignDelivery';
 import { isCampaignEnvelope } from '@/api-routes/campaignEnvelope';
 import { refuseCampaignLifecycle } from '@/api-routes/campaignLifecycleGate';
+import { isDoorGuest } from '@/api-routes/doorGuest';
 import { SOLO_WORKSPACE_REFUSAL } from '@/api-routes/legacySoloWorkspaceGuard';
 import {
   initializeApiDatabase as initCampaignDb,
@@ -230,6 +235,9 @@ async function adopt(
       return;
     }
 
+    // From here on it is an ordinary saved campaign, so its window may follow it.
+    if (!isDoorGuest(req) && stillCampaignWriter(id, null))
+      offerCampaignDelivery(req, res, saved.record);
     res.status(201).json(saved.record);
   } catch (error) {
     if (error instanceof CampaignAssignmentError) {

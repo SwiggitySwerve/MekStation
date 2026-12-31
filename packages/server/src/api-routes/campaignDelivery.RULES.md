@@ -59,7 +59,7 @@ arrives.
 room that reopens adds one, so an answer from just before can arrive after the
 page connected. It never keeps the room off the campaign.
 
-A local source window may follow the campaign it can save. During a live match only the verified host may do so. Check the same live entry and any recorded GM seat again before answering a wait. A door guest, a replica and an enrolled solo workspace receive no ordinary write proof or change notice.
+A local source window may follow the campaign it can save, from the answer to its adoption or first save on. During a live match only the verified host may do so. Check the same live entry and any recorded GM seat again before answering a wait. A door guest, a replica and an enrolled solo workspace receive no ordinary write proof or change notice.
 
 Give each distinct PUT a fresh UUID. The server hashes the full plain JSON submission, including the base version, host fold and pilot awards. The accepted row version, digest, campaign, source instance and root force commit together with the row and pilots. Deleting a campaign deletes its receipts. Receipt data stays outside campaign bodies and replay history.
 

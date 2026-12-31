@@ -1,7 +1,8 @@
 # Following a saved campaign
 
 The ordinary authorized campaign response offers change notices for one
-campaign and server instance. Without that offer the window starts no change
+campaign and server instance, and so does the answer to an adoption.
+Without that offer the window starts no change
 subscription. Only a source row may subscribe. A live co-op host must also hold
 the remembered host's unexpired sign-in. A host who signed in after opening
 the row may check for support with one authenticated read for that sign-in

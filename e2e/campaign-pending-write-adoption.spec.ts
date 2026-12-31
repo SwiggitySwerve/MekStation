@@ -20,6 +20,7 @@
  *   Faulted: the original SW-blocked cases route the campaign PUT through
  *     `injectFault`. The landed-flush cases route the campaign GET through it:
  *     aborted (a read that fails) or held (a read that cannot race the flush).
+ *     The S2 guard holds the tab's PUT until the second writer's has landed.
  *     A write lost while its document goes away is lost at the connection:
  *     every page here reaches the server through a loopback relay, which is
  *     cut while discarding to about:blank; the application then loads online.
@@ -54,6 +55,7 @@ import { isJsonRecord, putBaseVersion } from './helpers/browserWriteComparison';
 import {
   advanceDayInUi,
   campaignDateText,
+  holdSaves,
   moveServerOn,
   openDashboard,
   recordCampaignPuts,
@@ -476,13 +478,18 @@ test('S2 guard: a live stale tab that edits is refused by the version fence, and
 }) => {
   const campaignId = await seedSavedCampaign(page, 'Pending Write S2');
   const before = await serverRecord(request, campaignId);
+  // The tab's own save is on its way when the other writer's lands.
+  const heldSave = await holdSaves(page, campaignId);
+  const localDate = await advanceDayInUi(page);
+  await heldSave.reached;
   const writerDate = await moveServerOn(browser, baseURL, campaignId);
   const moved = await serverRecord(request, campaignId);
   expect(moved.version).toBe(before.version + 1);
+  expect(writerDate).not.toBe(localDate);
 
   // The tab was never reloaded, so it still believes it holds `before`.
   const refused = waitForCampaignPut(page, campaignId);
-  await advanceDayInUi(page);
+  await heldSave.release();
   expect((await refused).status()).toBe(409);
 
   const generic = page.getByTestId('campaign-save-conflict');

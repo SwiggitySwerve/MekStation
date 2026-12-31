@@ -2913,6 +2913,7 @@ async function runAdoptLegacyCampaign(
   }
   const isOpen = whileOpen();
   const { editSeq } = get();
+  const rosterAtSave = useCampaignRosterStore.getState();
   const sent = copyAtSave(0, editSeq);
   dispatchSaveEvent(set, { type: 'operation-started' });
   try {
@@ -2971,6 +2972,9 @@ async function runAdoptLegacyCampaign(
       void settleLeftSave(set, get, record, sent);
       return true;
     }
+    noteCampaignChangesSupport(record, response);
+    // As in an ordinary save, a roster change made meanwhile was not sent.
+    if (useCampaignRosterStore.getState() !== rosterAtSave) get().markDirty();
     applySavedRecord(set, record, editSeq);
     // The browser copy is now a cache of a server-held campaign.
     dispatchSaveEvent(set, { type: 'legacy-adopted' });

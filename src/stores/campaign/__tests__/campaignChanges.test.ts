@@ -65,6 +65,15 @@ async function serve(
   if (url.includes('/changes?')) {
     return new Promise((answer) => requests.push({ url, init, answer }));
   }
+  if (url.endsWith('/adopt')) {
+    const { envelope } = JSON.parse(String(init.body)) as {
+      envelope: SerializedCampaign;
+    };
+    const body = JSON.stringify({ envelope, baseVersion: 0 });
+    return withSupport(
+      await fakeServer(url.replace(/\/adopt$/, ''), { method: 'PUT', body }),
+    );
+  }
   return withSupport(await fakeServer(input, init));
 }
 
@@ -545,4 +554,144 @@ it('uses one guarded read when a browser hint arrives before the server notice',
   expect(recordReads()).toHaveLength(1);
   expect(page().baseVersion).toBe(2);
   expect(requests[1].url).toContain('/changes?after=2&');
+});
+
+describe('an old copy that only this browser had', () => {
+  /** Opens it. The server has no record of it yet. */
+  async function openOldCopy(): Promise<string> {
+    const id = live().createCampaign('Original', 'davion');
+    useCampaignRosterStore.getState().initRoster(id);
+    useCampaignStore().setState({ rehydratedCampaignId: id });
+    await page().loadCampaign(id);
+    expect(page().legacyUnadopted).toBe(true);
+    jest.mocked(fetch).mockClear();
+    return id;
+  }
+
+  /** Sends the adoption. Its answer waits for the returned function. */
+  function adoptHeld(): () => Promise<boolean> {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    jest.mocked(fetch).mockImplementationOnce(async (input, init) => {
+      const answer = await serve(input, init);
+      await held;
+      return answer;
+    });
+    const adopted = page().adoptLegacyCampaign();
+    return async () => {
+      release();
+      const result = await adopted;
+      await settle();
+      return result;
+    };
+  }
+
+  it('follows the server once it is adopted, until another campaign is opened', async () => {
+    const id = await openOldCopy();
+    expect(requests).toHaveLength(0);
+    expect(await page().adoptLegacyCampaign()).toBe(true);
+    await settle();
+    expect(requests).toHaveLength(1);
+    expect(requests[0].url).toContain(`/${id}/changes?after=1&instance=host-a`);
+    requests[0].answer(reply(200, change(rows.get(id)!, 2)));
+    await settle();
+    expect(live().campaign?.name).toBe('From another page');
+    expect(page()).toMatchObject({ baseVersion: 2, dirty: false });
+    expect(requests[1].url).toContain('/changes?after=2&');
+
+    live().createCampaign('Another', 'davion');
+    await settle();
+    expect(requests[1].init.signal?.aborted).toBe(true);
+    requests[1].answer(reply(200, change(rows.get(id)!, 3)));
+    await settle();
+    expect(live().campaign?.name).toBe('Another');
+    expect(recordReads()).toHaveLength(1);
+    expect(requests).toHaveLength(2);
+  });
+
+  it('does not ask an older server that offers nothing', async () => {
+    await openOldCopy();
+    supported = false;
+    expect(await page().adoptLegacyCampaign()).toBe(true);
+    await settle();
+    expect(requests).toHaveLength(0);
+  });
+
+  it('leaves the open campaign alone when the adoption of the one before is answered', async () => {
+    const open = await create();
+    const id = await openOldCopy();
+    const answer = adoptHeld();
+    await settle();
+    await page().loadCampaign(open.campaignId);
+    await settle();
+    const current = requests.at(-1)!;
+    expect(current.url).toContain(`/${open.campaignId}/changes?after=1&`);
+    const asked = requests.length;
+    await answer();
+    expect(current.init.signal?.aborted).toBe(false);
+    expect(requests).toHaveLength(asked);
+    expect(campaignChangesSupported(id, 'host-a')).toBe(false);
+    expect(campaignChangesSupported(open.campaignId, 'host-a')).toBe(true);
+  });
+
+  describe.each(['campaign', 'roster'] as const)(
+    'with a %s change made during the adoption',
+    (edit) => {
+      async function editWhileAdopting(): Promise<string> {
+        const id = await openOldCopy();
+        const answer = adoptHeld();
+        await settle();
+        if (edit === 'campaign')
+          await live().updateCampaign({ name: 'Keep this' });
+        else useCampaignRosterStore.setState({ missionCount: 9 });
+        expect(await answer()).toBe(true);
+        expect(page()).toMatchObject({ baseVersion: 1, dirty: true });
+        return id;
+      }
+
+      it('saves the change', async () => {
+        const id = await editWhileAdopting();
+        await jest.advanceTimersByTimeAsync(5000);
+        expect(page()).toMatchObject({ baseVersion: 2, dirty: false });
+        const { name, rosterProjection } = rows.get(id)!.body;
+        expect(name).toBe(edit === 'campaign' ? 'Keep this' : 'Original');
+        expect(rosterProjection?.missionCount).toBe(edit === 'roster' ? 9 : 0);
+      });
+
+      it('never reads another save over the change, and asks the player', async () => {
+        const id = await editWhileAdopting();
+        requests[0].answer(reply(200, change(rows.get(id)!, 2)));
+        await jest.advanceTimersByTimeAsync(5000);
+        expect(page().saveState).toBe('conflict');
+        expect(live().campaign?.name).toBe(
+          edit === 'campaign' ? 'Keep this' : 'Original',
+        );
+        expect(useCampaignRosterStore.getState().missionCount).toBe(
+          edit === 'roster' ? 9 : 0,
+        );
+        expect(rows.get(id)!.version).toBe(2);
+      });
+    },
+  );
+
+  it('waits for the sign-in of the host when it names a co-op room', async () => {
+    const token = hostIdentity();
+    const id = await openOldCopy();
+    await live().updateCampaign({
+      coopSession: createHostCoopSession('ABC234', token.matchId),
+    });
+    expect(await page().adoptLegacyCampaign()).toBe(true);
+    await settle();
+    expect(requests).toHaveLength(0);
+    storeCoopCampaignToken(token);
+    rememberHostedCoopMatch(token.matchId, token.playerId);
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(requests).toHaveLength(1);
+    expect(requests[0].url).toContain(`/${id}/changes?after=1&`);
+    expect(requests[0].init.headers).toMatchObject({
+      Authorization: `Bearer ${token.wireToken}`,
+    });
+  });
 });

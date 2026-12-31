@@ -3,12 +3,21 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { createMocks } from 'node-mocks-http';
 import { EventEmitter } from 'node:events';
 
+import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
+
 import { announceCampaignSave } from '@/lib/campaign/delivery/campaignSaveNotices';
 import { CAMPAIGN_CHANGES_HEADER } from '@/lib/campaign/persistence/campaignDelivery';
-import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import {
+  getCampaignHostRegistry,
+  type ICampaignHostRegistryEntry,
+} from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { DOOR_GUEST_HEADER } from '@/lib/server/homeDoorCampaign';
+import adopt from '@/pages/api/campaigns/[id]/adopt';
 import changes from '@/pages/api/campaigns/[id]/changes';
-import { saveCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import {
+  readCampaign,
+  saveCampaign,
+} from '@/services/campaignPersistence/CampaignPersistenceService';
 import {
   bindCampaignSessionParticipant,
   revokeCampaignSessionParticipant,
@@ -21,6 +30,7 @@ import { insertSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspac
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 import {
+  create,
   id,
   next,
   requestItem,
@@ -53,8 +63,56 @@ async function answer(
   return res;
 }
 
+async function adoptCopy(headers: Record<string, string> = {}) {
+  const { envelope } = create();
+  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+    method: 'POST',
+    query: { id },
+    body: { envelope },
+    headers,
+  });
+  await adopt(req, res);
+  expect(res.statusCode).toBe(201);
+  return res;
+}
+
 describe('campaign source version notifications', () => {
   useDeliveryDatabase();
+
+  it('offers notices with an adoption, and wakes its window on the next save', async () => {
+    const res = await adoptCopy();
+    expect(res.getHeader(CAMPAIGN_CHANGES_HEADER)).toBe('1');
+    const record = res._getJSONData() as SerializedCampaign;
+    jest.useFakeTimers();
+    const wait = poll(record.instanceId, String(record.version));
+    await jest.advanceTimersByTimeAsync(0);
+    expect(wait.res._isEndCalled()).toBe(false);
+    expect((await requestItem(next(record))).statusCode).toBe(200);
+    await jest.advanceTimersByTimeAsync(0);
+    await wait.done;
+    expect(wait.res._getJSONData()).toEqual({
+      campaignId: id,
+      instanceId: record.instanceId,
+      version: record.version + 1,
+    });
+  });
+
+  it('offers no notices to a door guest with an adoption', async () => {
+    const res = await adoptCopy({ [DOOR_GUEST_HEADER]: id });
+    expect(res.getHeader(CAMPAIGN_CHANGES_HEADER)).toBeUndefined();
+  });
+
+  it('offers no notices with an adoption once a host has the campaign', async () => {
+    jest
+      .spyOn(getCampaignHostRegistry(), 'liveEntryFor')
+      .mockImplementation(() =>
+        readCampaign(id).kind === 'ok'
+          ? ({} as ICampaignHostRegistryEntry)
+          : null,
+      );
+    const res = await adoptCopy();
+    expect(res.getHeader(CAMPAIGN_CHANGES_HEADER)).toBeUndefined();
+  });
 
   it('repeats only the head until the client advances its cursor', async () => {
     const { instanceId } = await seed();

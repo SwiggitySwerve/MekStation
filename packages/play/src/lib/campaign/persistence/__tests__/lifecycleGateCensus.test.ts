@@ -65,7 +65,9 @@ const NO_BODY_CALLS: Record<string, readonly string[]> = {
     '/battle-value`',
   ],
   // The index reads summaries only.
-  'pages/gameplay/campaigns/index.tsx': ["'/api/campaigns',"],
+  'pages/gameplay/campaigns/index.tsx': [
+    "sendRequest(NO_LIST, '/api/campaigns')",
+  ],
   // Counted battles or the backup's facts out, a correction or restore in.
   'stores/campaign/correctCountedBattle.ts': ['/${route}`'],
   // Asks for the shared log; the backup's path comes back.
