@@ -28,8 +28,10 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { titleWords } from '@/utils/formatting/titleWords';
 import { readRecipe, recipeText } from '@/utils/gameplay/battlefield/recipe';
 import {
+  LEAST_RADIUS,
   SITE_LEVELS,
   type SiteLevel,
+  TOO_SMALL,
   TRIAL_SITES,
   trialSite,
 } from '@/utils/gameplay/battlefield/trialSites';
@@ -231,7 +233,13 @@ export function GeneratedMapForm({
         woods: levels.woods ?? 'usual',
         hills: levels.hills ?? 'usual',
       }),
+      // A size the landform cannot have gives way to the smallest it can.
+      radius: Math.max(
+        recipe.radius,
+        LEAST_RADIUS[landform] ?? 0,
+      ) as BattlefieldRadius,
     });
+  const least = LEAST_RADIUS[site.landform] ?? 0;
   const waters = Object.keys(TRIAL_SITES[site.landform] ?? {}) as SiteWater[];
   const grows = site.plants !== 'none' || site.vegetation > 0;
 
@@ -305,6 +313,7 @@ export function GeneratedMapForm({
           <Select
             label="Size"
             value={String(recipe.radius)}
+            description={TOO_SMALL[site.landform]}
             onChange={(event) => {
               const size = SIZES.find(
                 ({ radius }) => String(radius) === event.target.value,
@@ -314,6 +323,7 @@ export function GeneratedMapForm({
             options={SIZES.map(({ radius, label }) => ({
               value: String(radius),
               label: `${label}, Radius ${radius}`,
+              disabled: radius < least,
             }))}
           />
         </div>

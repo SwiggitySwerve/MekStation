@@ -1,4 +1,5 @@
 /** The sites the sandbox offers until a planet can describe its own. */
+import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
 import type {
   ISiteProfile,
   Landform,
@@ -53,6 +54,27 @@ const HILLS: ISiteProfile = {
   groundCover: [{ terrain: TerrainType.Rough, share: 0.05 }],
 };
 
+const MOUNTAINS: ISiteProfile = {
+  ...TEMPERATE,
+  landform: 'mountains',
+  water: 'none',
+  celsius: 5,
+  relief: 0.7,
+  moisture: 0.45,
+  vegetation: 0.25,
+  groundCover: [{ terrain: TerrainType.Rough, share: 0.12 }],
+};
+
+/** The smallest map a landform can be made on, where that is not the smallest. */
+export const LEAST_RADIUS: Partial<Record<Landform, BattlefieldRadius>> = {
+  mountains: 8,
+};
+
+/** What a player is told where a map is too small for its landform. */
+export const TOO_SMALL: Partial<Record<Landform, string>> = {
+  mountains: 'Mountains need a map of radius 8 or more.',
+};
+
 /** For each landform the waters it is offered with; the first is the usual one. */
 export const TRIAL_SITES: Partial<
   Record<Landform, Partial<Record<SiteWater, ISiteProfile>>>
@@ -76,6 +98,11 @@ export const TRIAL_SITES: Partial<
     },
   },
   valley: { river: VALLEY },
+  mountains: {
+    none: MOUNTAINS,
+    river: { ...MOUNTAINS, water: 'river' },
+    lake: { ...MOUNTAINS, water: 'lake' },
+  },
 };
 
 /** How much of woods or of hills a player asks for. */

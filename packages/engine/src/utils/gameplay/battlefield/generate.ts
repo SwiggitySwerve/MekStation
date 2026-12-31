@@ -20,6 +20,8 @@ import { canMake, makeGround } from './ground';
 import { guaranteeFaults } from './guarantees';
 import { joinRows, openLanes } from './lanes';
 import { mixSeed } from './mixSeed';
+import { ridgeFaults } from './shapes/mountains';
+import { LEAST_RADIUS } from './trialSites';
 import { waterFaults } from './water';
 
 /** Raised when a change moves any hex of a map that may have been stored. */
@@ -76,7 +78,11 @@ function tryOf(
         guarantee: 'water' as const,
         text: `The water breaks a rule of nature: ${what}.`,
       }));
-      return [...water, ...guaranteeFaults(hexesOf(draft), radius)];
+      return [
+        ...water,
+        ...ridgeFaults(draft),
+        ...guaranteeFaults(hexesOf(draft), radius),
+      ];
     },
   };
 }
@@ -97,12 +103,16 @@ function hexesFromZero(draft: IBattlefieldDraft): IHexTerrain[] {
  * gives none and the site has a settlement, 8 more without it. The same
  * request gives the same answer. `onTry` hears the faults of each try that was
  * finished.
+ *
+ * @throws RangeError for a radius below the landform's least.
  */
 export function generateBattlefield(
   request: IBattlefieldRequest,
   onTry?: (faults: readonly IGuaranteeFault[]) => void,
 ): BattlefieldResult {
   const { site, seed, radius } = request;
+  if (radius < (LEAST_RADIUS[site.landform] ?? 0))
+    throw new RangeError(`No ${site.landform} map of radius ${radius}`);
   const recipe: IBattlefieldRecipe = {
     site,
     seed,

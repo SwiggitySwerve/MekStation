@@ -18,6 +18,7 @@ import {
 } from './board';
 import {
   type IBattlefieldDraft,
+  type IRidge,
   DRY,
   between,
   isStart,
@@ -53,13 +54,51 @@ const HEIGHT_PRICE = 8;
 const START_PRICE = 20;
 
 /**
+ * The course of a river on a map with a range: from a spring on a slope near the
+ * middle, never on the crest, a pass or the foot of the cliff, down to the edge.
+ * The course itself stays off the crest too.
+ */
+function springRiver(draft: IBattlefieldDraft, ridge: IRidge): void {
+  const { board, random, height } = draft;
+  const wander = noiseField(board, random, 4);
+  const low = (_: number, to: number) =>
+    ridge.crest.has(to)
+      ? Infinity
+      : 1 +
+        Math.max(0, height[to]!) * 1.5 +
+        (1 + wander[to]!) * 1.5 +
+        (board.onEdge[to] ? 6 : 0) +
+        (isStart(board, to) ? 2 : 0);
+  const middle = nearestTo(board, 0, 0);
+  const foot = new Set(ridge.foot);
+  const slope = range(board.count).filter(
+    (i) => !ridge.passes.has(i) && !ridge.crest.has(i) && !foot.has(i),
+  );
+  const springs = slope.filter(
+    (i) =>
+      hexGap(board, i, middle) <= board.radius * 0.45 &&
+      height[i]! > 2.5 &&
+      height[i]! < 5,
+  );
+  // Where no slope near the middle will do, the highest one anywhere inland.
+  const highest = slope
+    .filter((i) => !board.onEdge[i])
+    .toSorted((x, y) => height[y]! - height[x]!)[0];
+  const spring = springs.length > 0 ? pick(random, springs) : highest;
+  if (spring === undefined) return;
+  const line = cheapestWay(board, [spring], (i) => board.onEdge[i]!, low);
+  if (line) draft.rivers.push(withoutLoops(board, line));
+}
+
+/**
  * The course of a river the shape did not lay: from edge to edge, winding from
  * one side to the other on flat ground and keeping low where it is not. The
  * first course without a straight stretch longer than the radius; if each of
  * them has one, the course with the shortest.
  */
 function findRiver(draft: IBattlefieldDraft): void {
-  const { board, random } = draft;
+  const { board, random, ridge } = draft;
+  if (ridge) return springRiver(draft, ridge);
   const nearStart =
     board.radius <= 5 ? startRowOf('player', board.radius) - 2 : Infinity;
   let best: number[] = [];
@@ -140,7 +179,10 @@ function cutRiver(
     // Grows broader downstream; the added hexes have the level of this one.
     const grown = broad + (at / line.length) * 0.5 + wide[i]! * 0.7;
     const extra = grown > 1.2 ? 2 : grown > 0.6 ? 1 : 0;
-    board.near[i]!.filter((n) => !cells.has(n) && isNew(n) && !own.has(n))
+    board.near[i]!.filter(
+      (n) =>
+        !cells.has(n) && isNew(n) && !own.has(n) && !draft.ridge?.crest.has(n),
+    )
       .toSorted((x, y) => wide[y]! - wide[x]!)
       .slice(0, extra)
       .forEach((n) => cells.set(n, surface[at]!));
@@ -258,7 +300,9 @@ export function rivers(draft: IBattlefieldDraft): void {
   const { board, random, site } = draft;
   const flatFloor = draft.rivers.length > 0;
   if (!flatFloor) findRiver(draft);
-  const main = draft.rivers[0]!;
+  const main = draft.rivers[0];
+  // A range may leave no spring.
+  if (!main) return;
   const broad =
     site.landform === 'mountains'
       ? -0.4

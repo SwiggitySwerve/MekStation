@@ -9,6 +9,7 @@ import { cover } from './cover';
 import { type IBattlefieldDraft, newDraft } from './draft';
 import { lake } from './lake';
 import { hills } from './shapes/hills';
+import { closeRange, mountains } from './shapes/mountains';
 import { plain } from './shapes/plain';
 import { valley } from './shapes/valley';
 import { settle } from './slopes';
@@ -19,6 +20,7 @@ const SHAPES: Partial<Record<Landform, (draft: IBattlefieldDraft) => void>> = {
   plain,
   hills,
   valley,
+  mountains,
 };
 
 /** Whether there is a shape for a landform, so that a map of it can be made. */
@@ -48,6 +50,7 @@ export function makeGround(
   if (isRiver(site)) rivers(draft);
   else draft.rivers.length = 0;
   settle(draft);
+  closeRange(draft);
   cover(draft);
   return draft;
 }

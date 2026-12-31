@@ -11,3 +11,4 @@ The same site, seed and radius give the same hexes on every machine.
 - `opening.ts` measures a battle's opening, the chosen units where they stand, and is only shown: it takes no part in choosing or refusing a map.
 - What is built lies on top of the ground. `settlement/roads.ts` lays roads, bridges and fords on a finished one and levels the roads; `settlement/site.ts` holds what the builders share.
 - `scripts/battlefield/check-maps.ts` makes many maps and checks them; a step that changes the generator runs it.
+- Mountains (`shapes/mountains.ts`) promise that a walking 'Mech crosses the range through its passes only. `ridgeFaults` asks it of the levels after lanes, water and cover, and no lane, road or river may open the crest. A landform that needs a larger map says so in `LEAST_RADIUS` (`trialSites.ts`).
