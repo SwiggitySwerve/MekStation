@@ -256,6 +256,19 @@ describe('fitWeapons', () => {
     expect(fit.weapons[1].seat.id).toBe('left-arm-2');
   });
 
+  it('fits a custom mortar on the Marauder deck without disturbing either arm', () => {
+    const mortar = gun('is-mech-mortar-1-registry', MechLocation.RIGHT_TORSO, {
+      name: "'Mech Mortar 1",
+    });
+    const fit = fitWeapons(seats, [...MAD_3R.slice(0, 4), mortar], 75);
+    expect(fit.leftOff).toEqual([]);
+    expect(drawn(fit)).toEqual([
+      ...drawn(fitWeapons(seats, MAD_3R, 75)).slice(0, 4),
+      [mortar.equipmentId, 'right-torso-1', 'artillery-mortar-box'],
+    ]);
+    expect(fit.weapons[4].frame.up[2]).toBeGreaterThan(0.9);
+  });
+
   it('gives the large port to the large weapon', () => {
     const [ppc, laser] = MAD_3R;
     const large = gun('large-laser', ppc.location);
@@ -300,6 +313,39 @@ describe('fitWeapons', () => {
     face: 'front',
     origin: [x, 0, 0],
     fits,
+  });
+
+  it('keeps the usual pulse port and offers a compact laser there', () => {
+    const index = (id: string) =>
+      WEAPON_FITTINGS.shapes.findIndex((s) => s.id === id);
+    const compact = index('pulse-cheek-plate');
+    const regular = index('pulse-sidecar-eye');
+    const points = [
+      headSeat('narrow', 0, [compact]),
+      headSeat('usual', 15, [regular, compact]),
+    ];
+    const pulse = gun('small-pulse-laser', MechLocation.HEAD);
+    const fit = fitWeapons(points, [pulse], 50);
+    expect(drawn(fit)).toEqual([
+      ['small-pulse-laser', 'usual', 'pulse-sidecar-eye'],
+    ]);
+    expect(fit.weapons[0].options.map((s) => s.id)).toContain(
+      'pulse-cheek-plate',
+    );
+    expect(
+      drawn(fitWeapons(points, [pulse], 50, { usual: 'pulse-cheek-plate' })),
+    ).toEqual([['small-pulse-laser', 'usual', 'pulse-cheek-plate']]);
+    const pair = fitWeapons(
+      points,
+      [pulse, { ...pulse, instanceId: 'second' }],
+      50,
+    );
+    expect(pair.leftOff).toEqual([]);
+    expect(drawn(pair)).toContainEqual([
+      'small-pulse-laser',
+      'narrow',
+      'pulse-cheek-plate',
+    ]);
   });
 
   /** Two lasers so far apart, each wide or slim, the first listed as usual. */
