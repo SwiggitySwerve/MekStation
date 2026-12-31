@@ -84,6 +84,7 @@
 }
 /* Open at the parent tool, in one pane with a single scroll area. */
 [data-battle-window].flyout[data-battle-panel] {
+  --three-tool-rows: 140px;
   pointer-events: auto;
   grid-area: rail-start / between-start / foot / between-end;
   place-self: start end;
@@ -280,25 +281,107 @@
   font-size: 12px;
   line-height: 16px;
 }
-/* The question and warning fit beside the centred top and bottom keys.
-   Align the answers with the middle row and separate them by 8px. */
+/* The two lines extend into the compass's empty right corners. */
 .withdrawDecision[data-battle-row] {
   display: grid;
-  grid-template-columns: max-content 44px 44px;
-  grid-template-rows: 1fr 44px 1fr;
+  grid-template-columns: 88px 36px 32px;
+  grid-template-rows: 28px 32px 28px;
   gap: 0 8px;
-  justify-content: center;
+  padding: 4px;
+  justify-items: end;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 16px;
+}
+.withdrawDecision button[data-battle-action] {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
   padding: 0;
+  transition: none;
 }
-.withdrawDecision [role='radiogroup'] {
+.withdrawDecision > button {
+  width: 32px;
+  height: 32px;
+}
+.withdrawDecision > button[data-battle-action]::before {
+  content: '';
+  position: absolute;
+  inset: -6px -4px;
+}
+.withdrawDecision > button:first-of-type::before {
+  left: -8px;
+}
+/* AppIcon sets its standard 20px size inline. */
+.withdrawDecision > button > svg {
+  width: 18px !important;
+  height: 18px !important;
+}
+.withdrawCompass {
   grid-area: 1 / 1 / -1 / 2;
+  position: relative;
+  display: grid;
+  grid-template: repeat(3, 24px) / repeat(3, 24px);
+  place-content: center;
+  width: 88px;
+  height: 88px;
 }
-.withdrawDecision [aria-checked='false'] {
+.withdrawCompass button[data-arm] {
+  position: static;
+  font-size: 14px;
   font-weight: 400;
+  pointer-events: none;
 }
-.withdrawDecision [aria-checked='true'] {
-  border-width: 0;
-  font-size: 20px;
+.withdrawCompass [data-arm='up'] {
+  grid-area: 1 / 2;
+  --sector: 0 0, 100% 0, 50% 50%;
+}
+.withdrawCompass [data-arm='left'] {
+  grid-area: 2 / 1;
+  --sector: 0 0, 0 100%, 50% 50%;
+}
+.withdrawCompass [data-arm='right'] {
+  grid-area: 2 / 3;
+  --sector: 100% 0, 100% 100%, 50% 50%;
+}
+.withdrawCompass [data-arm='down'] {
+  grid-area: 3 / 2;
+  --sector: 0 100%, 100% 100%, 50% 50%;
+}
+/* All four hit regions share the same origin, including the 4px inset.
+   Rotate only the rim so the letter stays upright. */
+.withdrawCompass button[data-arm]::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  clip-path: polygon(var(--sector));
+  pointer-events: auto;
+}
+.withdrawCompass button::after {
+  content: '';
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border: 1px solid color-mix(in srgb, var(--tactical-text) 24%, transparent);
+  border-radius: 4px;
+  transform: rotate(45deg);
+}
+.withdrawCompass button[data-arm]:focus-visible {
+  outline: none;
+}
+.withdrawCompass button:focus-visible::after {
+  outline: 2px solid var(--tactical-text-strong);
+  outline-offset: 1px;
+}
+/* Put the shared selection rim on the diamond alone. */
+.withdrawDecision .withdrawCompass button[data-arm][aria-checked='true'] {
+  box-shadow: none;
+  font-size: 16px;
+  font-weight: 600;
+}
+.withdrawCompass button[aria-checked='true']::after {
+  border: 0;
+  box-shadow: var(--selected-rim);
 }
 @media (prefers-reduced-motion: no-preference) {
   .flyout .tools button,
@@ -378,7 +461,7 @@
 }
 @container battle (width < 640px) or (height < 400px) {
   [data-phone-battle] [data-battle-window].flyout[data-phone-menu] {
-    max-height: min(140px, 100cqh - 112px);
+    max-height: min(var(--three-tool-rows), 100cqh - 112px);
   }
 }
 /* The selected target stays in view when replacing its weapon stack
@@ -559,12 +642,9 @@
   }
 }
 
-/* 90px pad, two 44px answers, two 8px gaps and 4px outer insets. */
 [data-battle-window].flyout[data-battle-panel='menu'] {
-  --withdraw-width: 202px;
-  --withdraw-height: 144px;
-  /* Keep the opener still on Cancel by reserving the wider menu. */
-  --withdraw-space: var(--menu-width, var(--withdraw-width));
+  --withdraw-width: 180px;
+  --withdraw-height: 96px;
 }
 [data-battle-root]
   [data-battle-window].flyout[data-battle-panel='menu']:has(
@@ -572,6 +652,10 @@
   ) {
   width: var(--withdraw-width);
   max-height: var(--withdraw-height);
+  overflow: visible;
+  & > div {
+    padding: 0;
+  }
 }
 
 [data-phone-battle]
