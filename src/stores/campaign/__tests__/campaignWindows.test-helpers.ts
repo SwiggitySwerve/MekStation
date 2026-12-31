@@ -37,6 +37,40 @@ jest.mock('@/utils/construction/equipmentBVCatalogData', () =>
 jest.mock('@/utils/construction/equipmentBV/nativeWeaponFlags', () =>
   mockOnce('@/utils/construction/equipmentBV/nativeWeaponFlags'),
 );
+jest.mock('@/lib/campaign/markets/unitMarketDesigns', () =>
+  mockOnce('@/lib/campaign/markets/unitMarketDesigns'),
+);
+jest.mock('@/lib/spa/canonicalCatalog', () =>
+  mockOnce('@/lib/spa/canonicalCatalog'),
+);
+jest.mock('@/types/award/AwardCatalog', () =>
+  mockOnce('@/types/award/AwardCatalog'),
+);
+jest.mock('@/types/campaign/coopCampaignSchemas', () =>
+  mockOnce('@/types/campaign/coopCampaignSchemas'),
+);
+jest.mock('@/types/campaign/options/priceGroups', () =>
+  mockOnce('@/types/campaign/options/priceGroups'),
+);
+jest.mock('@/types/gameplay/CampaignCondition', () =>
+  mockOnce('@/types/gameplay/CampaignCondition'),
+);
+jest.mock('@/types/gameplay/GameLobbyInterfaces', () =>
+  mockOnce('@/types/gameplay/GameLobbyInterfaces'),
+);
+jest.mock('@/types/multiplayer/Player', () =>
+  mockOnce('@/types/multiplayer/Player'),
+);
+jest.mock('@/types/pilot', () => mockOnce('@/types/pilot'));
+jest.mock('@/utils/construction/infantry/nativeArmorKits', () =>
+  mockOnce('@/utils/construction/infantry/nativeArmorKits'),
+);
+jest.mock('@/utils/construction/megaMekNames', () =>
+  mockOnce('@/utils/construction/megaMekNames'),
+);
+jest.mock('@/utils/construction/partTechnology', () =>
+  mockOnce('@/utils/construction/partTechnology'),
+);
 
 /** The windows' BroadcastChannel: heard by every other open channel. */
 export const channels = new Set<FakeChannel>();

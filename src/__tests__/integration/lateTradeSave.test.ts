@@ -1667,13 +1667,11 @@ describe('a failed host edit after a trade the server has not decided', () => {
 
     /** Autosaves and their retries wait two seconds. Here only the test saves. */
     beforeEach(() => {
-      const wait = jest.mocked(window.setTimeout).getMockImplementation()!;
-      jest
-        .spyOn(window, 'setTimeout')
-        .mockImplementation(((run: () => void, ms?: number) =>
-          ms === AUTO_SAVE_DEBOUNCE_MS
-            ? 0
-            : wait(run, ms)) as typeof window.setTimeout);
+      const { setTimeout: wait } = window;
+      window.setTimeout = ((run: () => void, ms?: number) =>
+        ms === AUTO_SAVE_DEBOUNCE_MS
+          ? 0
+          : wait(run, ms)) as typeof window.setTimeout;
     });
 
     /** The order without an answer, and an edit that keeps it as unsaved. */
