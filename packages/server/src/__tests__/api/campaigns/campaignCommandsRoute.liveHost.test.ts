@@ -421,7 +421,8 @@ describe('an HTTP command on a live campaign', () => {
         post('day', day('day')),
         post('day', day('day')),
       ]);
-      expect(answers.map(({ json }) => json.kind)).toEqual([
+      // Either request can reach the host first.
+      expect(answers.map(({ json }) => json.kind).sort()).toEqual([
         'committed',
         'duplicate',
       ]);

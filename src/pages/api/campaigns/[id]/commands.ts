@@ -50,8 +50,12 @@ import { checkCampaign } from '@/lib/campaign/authority/campaignHealth';
 import { expectedScopeForCampaign } from '@/lib/campaign/authority/campaignSessionScope';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
+import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
-import { isActiveCampaignSeat } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import {
+  isActiveCampaignGm,
+  isActiveCampaignSeat,
+} from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { parseCampaignIntent } from '@/types/campaign/campaignSyncSchemas';
 
@@ -215,9 +219,19 @@ export default async function handler(
     const result = await runThroughLiveHost(
       { campaignId: id, actor: auth.playerId, intent },
       async () => (await journal.getCommandReceipt(body.commandId)) !== null,
-      () =>
-        executeCampaignCommand(
-          { journal, authority: { kind: hasLog ? 'journal' : 'snapshot' } },
+      () => {
+        // Use the current room's host. A player can have a GM seat left
+        // over from another session of this campaign.
+        const live = getCampaignHostRegistry().liveEntryFor(id);
+        const isGm = live
+          ? live.hostPlayerId === auth.playerId
+          : isActiveCampaignGm(id, auth.playerId);
+        return executeCampaignCommand(
+          {
+            journal,
+            authority: { kind: hasLog ? 'journal' : 'snapshot' },
+            replyTo: { participantId: auth.playerId, isGm },
+          },
           {
             campaignId: id,
             intent,
@@ -228,7 +242,8 @@ export default async function handler(
             // reads an absent claim as "at head".
             expectedRevision: body.expectedRevision,
           },
-        ),
+        );
+      },
     );
 
     switch (result.kind) {
