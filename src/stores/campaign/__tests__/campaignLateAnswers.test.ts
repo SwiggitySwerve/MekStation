@@ -398,6 +398,32 @@ describe('other answers that arrive after another campaign was opened', () => {
     },
   );
 
+  it.each([true, false])(
+    'opens the next one though a save waited for the first read (it opens: %s)',
+    async (opens) => {
+      const { a, b } = await twoCampaigns();
+      const w = openWindow();
+      const read = hold(a, 'GET');
+      void page(w).loadCampaign(a);
+      await read.reached;
+      w.rename('A changed');
+      void w.save();
+      await settle();
+      const next = hold(b, 'GET');
+      const opening = page(w).loadCampaign(b);
+      await next.reached;
+      await read.release();
+      await next.release(opens ? undefined : reply(503, {}));
+      expect(await opening).toBe(opens);
+      expect(w.campaign.getState().campaign?.id).toBe(opens ? b : a);
+      if (opens) await w.open(a);
+      await pass(3000);
+      expect(openName(w)).toBe('A changed');
+      expect(row(a).body.name).toBe('A changed');
+      expect(page(w)).toMatchObject({ dirty: false, saveState: 'saved' });
+    },
+  );
+
   it('ignores the read after a page that was hidden came back', async () => {
     const { a, b, w } = await twoCampaigns();
     w.rename('A changed');

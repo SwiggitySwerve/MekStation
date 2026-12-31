@@ -1125,12 +1125,13 @@ function performSave(
   const queued = saveChain.then(async () => {
     if (armedAt < storedCopyAt) return { status: 'skipped' } as const;
     // A load in flight is about to replace `baseVersion`; writing before it
-    // lands sends a version the server has already superseded.
-    if (inFlightLoad !== null) await inFlightLoad;
+    // lands sends a version the server has already superseded. Another load can
+    // take its place meanwhile, and a read started below would cancel that one.
+    while (inFlightLoad !== null) await inFlightLoad;
     const opening = isOpen() ? openStoredCopy(set, get) : null;
     const unopened = opening && (await opening);
     // The player can have asked for another campaign during that read.
-    if (inFlightLoad !== null) await inFlightLoad;
+    while (inFlightLoad !== null) await inFlightLoad;
     if (isOpen()) return runSave(set, get, options, unopened);
     tellRolledBack(asked, CAMPAIGN_LEFT, options);
     return { status: 'error', errorMessage: CAMPAIGN_LEFT } as const;

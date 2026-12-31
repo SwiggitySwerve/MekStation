@@ -1,6 +1,12 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useState, useCallback, useEffect, useRef } from 'react';
+import {
+  useState,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 import { useStore } from 'zustand';
 
 import type { ICampaignListOmission } from '@/lib/campaign/persistence';
@@ -230,7 +236,7 @@ export default function CampaignsListPage(): React.ReactElement {
   const [campaignListOmissions, setCampaignListOmissions] = useState<
     readonly ICampaignListOmission[]
   >([]);
-  // Left while the server did not have them; read together with its list.
+  // Left while the server did not have them.
   const [kept, setKept] = useState<ReturnType<typeof keptCampaigns>>([]);
   // A newly adopted campaign can lead the server list. Keep its confirmation
   // in place by remembering the order on screen when each refresh starts.
@@ -255,18 +261,26 @@ export default function CampaignsListPage(): React.ReactElement {
     !blocked &&
     hasStoreOnlyCampaign &&
     rehydratedCampaignId === campaign.id;
-  const campaigns = [
-    ...summaryEntries,
+  // Sorted, so that opening one of them to adopt it moves no card.
+  const onlyHere = [
     ...(hasStoreOnlyCampaign ? [campaign] : []).map((only) =>
       campaignToEntry(only, storeOnlyIsLegacy),
     ),
     ...kept.filter(({ id }) => id !== campaign?.id && !listed.has(id)),
-  ];
+  ].sort((a, b) => (a.id < b.id ? -1 : 1));
+  const campaigns = [...summaryEntries, ...onlyHere];
   if (refreshOrder) {
     const position = ({ id }: CampaignListEntry) =>
       refreshOrder.get(id) ?? refreshOrder.size;
     campaigns.sort((a, b) => position(a) - position(b));
   }
+
+  // Read with each list of the server, and when another campaign is opened: the
+  // one left is put aside then. Before the paint, so no card is missing.
+  const openId = campaign?.id;
+  useLayoutEffect(() => {
+    if (campaignSummaries !== null) setKept(keptCampaigns());
+  }, [campaignSummaries, openId]);
 
   // A read can finish after another card was chosen or the list was left.
   useEffect(
@@ -288,7 +302,6 @@ export default function CampaignsListPage(): React.ReactElement {
         const omitted = readCampaignListOmissionsFromResponse(response);
         if (!cancelled) {
           setCampaignSummaries(summaries);
-          setKept(keptCampaigns());
           setCampaignListOmissions(omitted);
           setCampaignListError(null);
         }

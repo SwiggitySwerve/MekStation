@@ -288,6 +288,48 @@ describe('campaigns index legacy adoption offer', () => {
       expect(mockLoadCampaign).toHaveBeenCalledWith(LEGACY_ID);
     });
 
+    it('keeps every card in its place while another one is adopted', async () => {
+      const aside = (id: string) => {
+        const { forces: _f, missions: _m, ...copy } = browserCampaign();
+        localStorage.setItem(
+          `unsaved-campaign-${id}`,
+          JSON.stringify({
+            window: 'one',
+            campaign: JSON.stringify({ state: { campaign: { ...copy, id } } }),
+            roster: null,
+          }),
+        );
+      };
+      localStorage.clear();
+      ['b', 'c'].forEach(aside);
+      const open = (id: string) => {
+        mockCampaignStoreState.campaign = { ...browserCampaign(), id };
+        mockCampaignStoreState.rehydratedCampaignId = id;
+      };
+      open('a');
+      mockLoadCampaign.mockImplementation(async (id) => {
+        const previous = mockCampaignStoreState.campaign;
+        aside('a');
+        localStorage.removeItem(`unsaved-campaign-${id}`);
+        open(id);
+        noteOpenCampaign(mockCampaignStoreState, { campaign: previous });
+        return false;
+      });
+      mockAdoptLegacyCampaign.mockReturnValueOnce(new Promise(() => undefined));
+      const shown = () =>
+        screen
+          .getAllByTestId(/^campaign-card-/)
+          .map((card) => card.dataset.testid?.slice('campaign-card-'.length));
+
+      const page = render(<CampaignsListPage />);
+      await screen.findByTestId('campaign-card-c');
+      expect(shown()).toEqual(['a', 'b', 'c']);
+      fireEvent.click(screen.getByTestId('campaign-adopt-c'));
+      await waitFor(() => expect(mockAdoptLegacyCampaign).toHaveBeenCalled());
+      page.rerender(<CampaignsListPage />);
+      expect(shown()).toEqual(['a', 'b', 'c']);
+    });
+
     it.each([false, true])(
       'ignores the old Adopt read after a different campaign opened (came back: %s)',
       async (cameBack) => {
