@@ -541,6 +541,32 @@ it.each<[string, (pilotId: string) => unknown]>([
   },
 );
 
+it.each([
+  ['cannot say whether the encounter was saved', true],
+  ['says that the encounter was not saved', false],
+])(
+  'keeps the player’s own opponent when the save arrives after the clean-up and the server %s',
+  async (_answer, silent) => {
+    const id = newEncounter();
+    const own = otherForce();
+    getEncounterService().setOpponentForce(id, own);
+    const before = counts();
+    let late: (() => Promise<Response>) | undefined;
+    await sentDuring(
+      () => expect(generate(id)).rejects.toThrow('Failed to fetch'),
+      async (request, send) => {
+        if (request.startsWith('PATCH ')) late = send;
+        else if (!silent || request !== `GET /api/encounters/${id}`)
+          return send();
+        throw new TypeError('Failed to fetch');
+      },
+    );
+    expect(counts()).toEqual(before);
+    expect((await late?.())?.status).toBe(400);
+    expect(opponent(id).forceId).toBe(own);
+  },
+);
+
 it('deletes nothing while the server cannot say whether the encounter was saved', async () => {
   const id = newEncounter();
   const before = counts();

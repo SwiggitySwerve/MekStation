@@ -193,9 +193,6 @@ function createWhole(
       if (repeated) return repeated;
       const failed = 'Failed to create encounter';
       refuseFailure(encounterService.createEncounter(input), failed);
-      for (const forceId of [settings.playerForceId, settings.opponentForceId])
-        if (forceId && !getForceRepository().getForceById(forceId))
-          refuseFailure({ success: false, error: 'Force not found' }, failed);
       refuseFailure(encounterService.updateEncounter(id, settings), failed);
       if (provisional === true) noteProvisional('encounter', [id]);
       return stored();

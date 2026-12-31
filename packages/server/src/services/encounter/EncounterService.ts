@@ -108,6 +108,7 @@ export class EncounterService {
     return hydrateEncounters(this.repository.getAllEncounters());
   };
 
+  /** Applies `input`, or refuses when a force it names does not exist. */
   updateEncounter = (
     id: string,
     input: IUpdateEncounterInput,
@@ -117,6 +118,9 @@ export class EncounterService {
       battlePatchError(input) ??
       (board ? importedBoardError(board) : undefined);
     if (error) return { success: false, error };
+    for (const forceId of [input.playerForceId, input.opponentForceId])
+      if (forceId != null && !getForceRepository().getForceById(forceId))
+        return { success: false, error: 'Force not found' };
     return this.repository.updateEncounter(id, input);
   };
 
@@ -128,35 +132,18 @@ export class EncounterService {
     encounterId: string,
     forceId: string,
   ): IEncounterOperationResult => {
-    return this.updateWithForce(encounterId, forceId, {
-      playerForceId: forceId,
-    });
+    return this.updateEncounter(encounterId, { playerForceId: forceId });
   };
 
   setOpponentForce = (
     encounterId: string,
     forceId: string,
   ): IEncounterOperationResult => {
-    return this.updateWithForce(encounterId, forceId, {
+    return this.updateEncounter(encounterId, {
       opponentForceId: forceId,
       opForConfig: null, // Clear OpFor config when setting explicit force
     });
   };
-
-  /** Applies `patch` to the encounter, or refuses when the force does not exist. */
-  private updateWithForce(
-    encounterId: string,
-    forceId: string,
-    patch: IUpdateEncounterInput,
-  ): IEncounterOperationResult {
-    if (!getForceRepository().getForceById(forceId)) {
-      return {
-        success: false,
-        error: 'Force not found',
-      };
-    }
-    return this.repository.updateEncounter(encounterId, patch);
-  }
 
   clearOpponentForce = (encounterId: string): IEncounterOperationResult => {
     return this.repository.updateEncounter(encounterId, {
