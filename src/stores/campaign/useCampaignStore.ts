@@ -186,9 +186,9 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
           waitingLogs.noteStored(serialized.pendingBattleOutcomes);
           const campaign = deserializeCampaign(serialized);
           restoreCampaignHostBase(
-            campaign.id,
-            campaign.coopSession,
+            campaign,
             persistedData.hostBase,
+            cachedCampaignKey !== null,
           );
           return {
             ...current,

@@ -121,12 +121,12 @@ function startHostCampaignMirror(
     const saves = useCampaignPersistenceStore.getState();
     // Nothing is dirty after a reload until the saved row was read. The money
     // the browser's copy was built on tells whether the host changed it since.
+    // A copy that does not say waits for the row.
     const isUnread =
       cell.isStoredCopy === true &&
       saves.baseVersion === 0 &&
       campaign !== null &&
-      cell.builtOn !== undefined &&
-      !showsShared(campaign, cell.builtOn);
+      !(cell.builtOn && showsShared(campaign, cell.builtOn));
     return (
       (isUnread || (saves.dirty && saves.campaignId === campaignId)) &&
       campaign !== null &&

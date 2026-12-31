@@ -835,6 +835,96 @@ describe('the first save of an old co-op session', () => {
       write.mockRestore();
     });
 
+    /** What the browser held before a page of today's version wrote it. */
+    function withoutBase() {
+      const stored = copy();
+      delete stored.state.hostBase;
+      localStorage.setItem(CAMPAIGN_STORE_PERSIST_NAME, JSON.stringify(stored));
+    }
+
+    /** A saved campaign on a page that read its row and never connected. */
+    async function openUnconnected() {
+      const { page: first } = await openFirst(true);
+      first.reload();
+      withoutBase();
+      const next = openDocument();
+      expect(await next.saves().loadCampaign(id)).toBe(true);
+      return next;
+    }
+
+    describe.each([
+      ['this version', false],
+      ['an older one', true],
+    ])('that never connected, with a copy of %s', (_version, isOlder) => {
+      const reload = (page: Page) => {
+        page.reload();
+        if (isOlder) withoutBase();
+        return openDocument();
+      };
+
+      it.each(['still open', 'failed', 'not found'])(
+        'keeps a bought unit paid when the room answers with the read %s',
+        async (read) => {
+          const first = await openUnconnected();
+          await (
+            await buyThenFailDay(first)
+          )();
+          const next = reload(first);
+          let letThrough = () => {};
+          const gate = new Promise<void>((done) => (letThrough = done));
+          if (read === 'still open')
+            answer = async (_method, send) => {
+              await gate;
+              return send();
+            };
+          if (read === 'not found') answer = () => reply(404, {});
+          const loading = next.saves().loadCampaign(id);
+          if (read !== 'still open') expect(await loading).toBe(false);
+          await next.connect();
+          expect([next.balance(), next.units()]).toEqual([START - PRICE, 1]);
+          letThrough();
+          await loading;
+          answer = (_method, send) => send();
+          await next.saves().loadCampaign(id);
+          await settled();
+          // Only the row the copy was built on lets the page keep its change.
+          // One it was told is gone replaces it, unit and payment alike.
+          const isReplaced = read === 'not found';
+          expect(next.saves().dirty).toBe(!isReplaced);
+          await expectPaid(next, 0, isReplaced ? 0 : 1);
+        },
+      );
+
+      it('takes a newer row and the order in it where the host changed nothing', async () => {
+        const next = reload(await openUnconnected());
+        await spendAway(SPENT);
+        answer = busy;
+        await next.connect();
+        // Only the copy that says what it was built on needs no row for this.
+        expect(next.balance()).toBe(isOlder ? START : START - SPENT);
+        answer = (_method, send) => send();
+        expect(await next.saves().loadCampaign(id)).toBe(true);
+        await settled();
+        expect(next.balance()).toBe(START - SPENT);
+        expect(next.saves().dirty).toBe(false);
+        await expectPaid(next, SPENT, 0);
+      });
+    });
+
+    it('keeps a unit paid that was bought before the first save and connection', async () => {
+      answer = busy;
+      const first = openDocument();
+      await first.saves().loadCampaign(id);
+      await (
+        await buyThenFailDay(first)
+      )();
+      const next = first.reload();
+      await next.connect();
+      expect([next.balance(), next.units()]).toEqual([START - PRICE, 1]);
+      answer = (_method, send) => send();
+      await expectPaid(next, 0, 1);
+    });
+
     it.each([
       ['no base', undefined],
       ['an unreadable base', { matchId: MATCH, builtOn: null }],

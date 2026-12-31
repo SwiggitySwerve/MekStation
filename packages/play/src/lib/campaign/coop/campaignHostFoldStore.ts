@@ -12,13 +12,16 @@
  * only: never readiness or durable proof.
  */
 
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { ICoopSession } from '@/types/campaign/CoopSession';
+import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import {
   getActiveCampaignSyncTransport,
   type ICampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
+import { getCoopMatchId } from '@/types/campaign/CoopSession';
 
 import {
   EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD,
@@ -53,7 +56,10 @@ export interface ICampaignHostFoldCell {
    * from there: nothing has been installed on this connection yet.
    */
   heard?: ICampaignFoldMark;
-  /** What an earlier connection, or page, put on the campaign last. */
+  /**
+   * What an earlier connection, or page, put on the campaign last, or what its
+   * saved row held if none did.
+   */
   builtOn?: SharedCampaignFunds;
   /** This page took the campaign from the browser, with its unsaved changes. */
   isStoredCopy?: true;
@@ -112,7 +118,8 @@ export interface ICampaignHostBase {
   readonly matchId: string;
   /** None when the copy is not the one that revision was installed on. */
   readonly revision?: number;
-  readonly heard: ICampaignFoldMark;
+  /** None when no page of the campaign was connected yet. */
+  readonly heard?: ICampaignFoldMark;
   readonly builtOn: SharedCampaignFunds;
 }
 
@@ -131,14 +138,14 @@ export function campaignHostBase(
   const { cell, matchId } = lineage;
   const { balance, factionStanding } = cell.installed ?? cell.builtOn ?? {};
   const heard = cell.heard ?? markCampaignFold(cell.current);
-  if (balance === undefined || !factionStanding || !heard) return undefined;
+  if (balance === undefined || !factionStanding) return undefined;
   const revision = cell.copy === copy ? cell.revision : undefined;
   const last = bases.get(cell);
   if (
     last?.revision === revision &&
-    last?.heard.lastSequence === heard.lastSequence &&
-    last.heard.digest === heard.digest &&
-    last.builtOn.balance === balance &&
+    last?.heard?.lastSequence === heard?.lastSequence &&
+    last?.heard?.digest === heard?.digest &&
+    last?.builtOn.balance === balance &&
     last.builtOn.factionStanding === factionStanding
   )
     return last;
@@ -154,28 +161,69 @@ function isHostBase(value: unknown): value is ICampaignHostBase {
   return (
     typeof base?.matchId === 'string' &&
     (base.revision === undefined || Number.isSafeInteger(base.revision)) &&
-    Number.isSafeInteger(base.heard?.lastSequence) &&
-    typeof base.heard?.digest === 'string' &&
+    (base.heard === undefined ||
+      (Number.isSafeInteger(base.heard?.lastSequence) &&
+        typeof base.heard?.digest === 'string')) &&
     Number.isFinite(base.builtOn?.balance) &&
     typeof base.builtOn?.factionStanding === 'object' &&
     base.builtOn.factionStanding !== null
   );
 }
 
+const fundsOf = (
+  balance: number,
+  standings: ICampaign['factionStandings'] = {},
+): SharedCampaignFunds => ({
+  balance,
+  factionStanding: Object.fromEntries(
+    Object.entries(standings).map(([id, { regard }]) => [id, regard]),
+  ),
+});
+
 /**
- * A new page took its host campaign, whose session is `copy`, from the browser
- * with this base. A page that had a connection knows better.
+ * The page has this row of its host campaign, whose session is `copy`. Its copy
+ * is built on that until a connection puts the shared state on it.
+ */
+export function noteCampaignHostRow(
+  copy: ICoopSession | undefined,
+  { campaignId, body }: SerializedCampaign,
+): void {
+  const matchId = getCoopMatchId(copy);
+  if (copy?.mode !== 'host' || !matchId) return;
+  const lineage = held.get(campaignId);
+  const cell = lineage?.matchId === matchId ? lineage.cell : undefined;
+  const builtOn = fundsOf(body.finances.balance, body.factionStandings);
+  if (cell) cell.builtOn = builtOn;
+  else {
+    const current = EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD;
+    held.set(campaignId, {
+      matchId,
+      cell: { current, behind: false, builtOn },
+    });
+  }
+}
+
+/**
+ * A new page took its host campaign from the browser, with this base. A page
+ * that had a connection knows better. Without a base, only the row can tell
+ * whether the host changed the copy. One that never had a row is taken as it
+ * is, so that at least the changes from here on are known.
  */
 export function restoreCampaignHostBase(
-  campaignId: string,
-  copy: ICoopSession | undefined,
-  base: unknown,
+  { id, coopSession: copy, finances, factionStandings }: ICampaign,
+  stored: unknown,
+  hasRow: boolean,
 ): void {
-  if (copy?.mode !== 'host' || held.has(campaignId) || !isHostBase(base))
-    return;
-  const { matchId, revision, heard, builtOn } = base;
+  const matchId = getCoopMatchId(copy);
+  if (copy?.mode !== 'host' || !matchId || held.has(id)) return;
+  const base =
+    isHostBase(stored) && stored.matchId === matchId ? stored : undefined;
+  const { revision, heard } = base ?? {};
+  const builtOn =
+    base?.builtOn ??
+    (hasRow ? undefined : fundsOf(finances.balance.amount, factionStandings));
   const current = EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD;
-  held.set(campaignId, {
+  held.set(id, {
     matchId,
     cell: {
       current,

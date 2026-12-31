@@ -26,6 +26,7 @@ import { withBattlesOnlyHere } from '@/lib/campaign/battle/battlesOnlyHere';
 import {
   heldCampaignHostFoldRevision,
   heldCampaignHostState,
+  noteCampaignHostRow,
 } from '@/lib/campaign/coop/campaignHostFoldStore';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
@@ -597,6 +598,9 @@ function readCachedCampaignKey(): ReturnType<typeof campaignCacheKeyOf> | null {
  */
 function writeCachedCampaignKey(record: SerializedCampaign): void {
   noteCampaignOnServer();
+  const live = readLiveCampaign();
+  if (live?.id === record.campaignId)
+    noteCampaignHostRow(live.coopSession, record);
   const store = getCampaignStoreForRoster();
   store?.getState().setCachedCampaignKey?.(campaignCacheKeyOf(record));
 }

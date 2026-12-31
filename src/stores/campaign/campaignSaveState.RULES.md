@@ -361,7 +361,10 @@ no row. Nothing is dirty then, so the host's copy says
 the log revision, a digest of the state heard last, and the shared money and
 standings put on it. Where the campaign shows other money or standings, the
 host changed them: the room's state waits until the row is read or the change
-is saved. Otherwise it goes on at once. The base marks nothing dirty and
+is saved. Otherwise it goes on at once. Before the first connection the base
+is the money and standings of the row the page read. A copy of a saved
+campaign without a base, from an older version, always waits for the row. A
+read that fails or finds no row takes nothing from the host's copy. The base marks nothing dirty and
 allows no save. A save names its revision only for the copy it was stored
 with, and not once the server gave that revision to another history.
 
