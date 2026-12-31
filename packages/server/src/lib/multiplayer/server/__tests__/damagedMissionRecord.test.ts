@@ -7,11 +7,13 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import Database from 'better-sqlite3';
-import { createMocks } from 'node-mocks-http';
+import { createMocks, type Body } from 'node-mocks-http';
 import assert from 'node:assert/strict';
 
+import type { ICampaignRepairResponse } from '@/types/campaign/CampaignRepair';
 import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 
+import repairRoute from '@/pages/api/campaigns/[id]/repair';
 import matchRoute from '@/pages/api/multiplayer/matches/[id]';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
@@ -590,6 +592,120 @@ describe.each(LOST_ENDINGS)('a finished battle with %s', (_kind, lose) => {
 
     expect(await startsWithWork()).toBe(false);
     expect(await end()).toBe(200);
+    expectCounted([]);
+  });
+});
+
+describe('a repair of a campaign with a waiting battle', () => {
+  const ask = async (method: 'GET' | 'POST', body?: object) => {
+    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+      method,
+      query: { id: fixture.entry.campaignId },
+      headers: { host: '127.0.0.1:3639' },
+      body: body as Body,
+    });
+    await repairRoute(req, res);
+    return {
+      status: res.statusCode,
+      body: res._getJSONData() as Partial<ICampaignRepairResponse>,
+    };
+  };
+  const shownNow = () => {
+    const read = readCampaign(fixture.entry.campaignId);
+    assert.ok(read.kind === 'ok');
+    return { source: 'record', version: read.record.version };
+  };
+  const campaigns = () =>
+    main().prepare('SELECT COUNT(*) FROM campaigns').pluck().get();
+
+  /** Fails only the `nth` read of the log in `work`; whether it came to it. */
+  async function failRead(nth: number, work: () => Promise<unknown>) {
+    const db = main();
+    const prepare = db.prepare.bind(db);
+    let reads = 0;
+    const locked = jest.spyOn(db, 'prepare').mockImplementation(((
+      sql: string,
+    ) => {
+      if (/FROM event_journal_/.test(sql) && ++reads === nth)
+        throw new Database.SqliteError('database is locked', 'SQLITE_BUSY');
+      return prepare(sql);
+    }) as typeof db.prepare);
+    try {
+      await work();
+      return reads >= nth;
+    } finally {
+      locked.mockRestore();
+    }
+  }
+
+  it('keeps the room, and the battle counts once, whichever read of its log fails', async () => {
+    const matchId = await fightUncounted();
+    stop();
+    const before = campaigns();
+    let shown: Awaited<ReturnType<typeof ask>> | undefined;
+    let answer: typeof shown;
+    let nth = 1;
+    // Until a preview of the sound campaign makes no read number `nth`.
+    while (
+      await failRead(nth, async () => {
+        shown = await ask('GET');
+      })
+    ) {
+      await failRead(nth, async () => {
+        answer = await ask('POST', shownNow());
+      });
+      expect((await session()).coopSessionEndedAt).toBeUndefined();
+      expect([shown?.status, answer?.status]).toEqual([500, 500]);
+      nth += 1;
+    }
+    expect(nth).toBeGreaterThan(3);
+    // The campaign is sound once its log can be read.
+    expect(await ask('GET')).toEqual({ status: 200, body: { repair: null } });
+    expect((await ask('POST', shownNow())).status).toBe(404);
+    expect((await session()).coopSessionEndedAt).toBeUndefined();
+    expect(campaigns()).toBe(before);
+
+    await restart();
+    expectCounted([matchId]);
+    const xp = earned();
+    expect(await end()).toBe(200);
+    await restart();
+    expectCounted([matchId]);
+    expect(earned()).toBe(xp);
+  });
+
+  it.each([
+    [
+      'is missing',
+      [
+        'DELETE FROM event_journal_events',
+        'DELETE FROM event_journal_stream_heads',
+      ],
+    ],
+    ['lost its end', ['DELETE FROM event_journal_stream_heads']],
+    [
+      'was changed',
+      [
+        `UPDATE event_journal_stream_heads SET event_digest = '${'0'.repeat(64)}'`,
+      ],
+    ],
+  ])('ends the room when the log %s', async (_kind, harms) => {
+    await fightUncounted();
+    stop();
+    main().pragma('foreign_keys = OFF');
+    main().exec('DROP TRIGGER event_journal_events_no_delete');
+    for (const harm of harms) {
+      const { changes } = main()
+        .prepare(`${harm} WHERE stream_type = 'campaign' AND stream_id = ?`)
+        .run(fixture.entry.campaignId);
+      expect(changes).toBeGreaterThan(0);
+    }
+
+    const { body } = await ask('GET');
+    expect(body.repair).toMatchObject({ damage: 'history', save: shownNow() });
+    expect((await session()).coopSessionEndedAt).toBeUndefined();
+    expect((await ask('POST', shownNow())).status).toBe(200);
+    expect((await session()).coopSessionEndedAt).toEqual(expect.any(String));
     expectCounted([]);
   });
 });

@@ -83,17 +83,24 @@ function inspectCampaign(
 }
 
 /**
+ * What a repair may act on. A failed read of the log throws: it is no damage,
+ * and a repair ends the co-op session, whose last battle may still wait.
+ */
+export function confirmedCampaignDamage(
+  campaignId: string,
+  db: Database.Database = getSQLiteService().getDatabase(),
+): IFoundDamage | null {
+  return inspectCampaign(campaignId, db, readStoredCampaignAuthority).damage;
+}
+
+/**
  * End can release a damaged campaign for repair. A failed read must leave a
  * waiting result alone, even though it blocks ordinary writes like a missing log.
  */
 export function campaignHealthForSettlement(
   campaignId: string,
 ): 'intact' | 'damaged' | 'blocked' {
-  const { damage } = inspectCampaign(
-    campaignId,
-    getSQLiteService().getDatabase(),
-    readStoredCampaignAuthority,
-  );
+  const damage = confirmedCampaignDamage(campaignId);
   if (!damage) return 'intact';
   if (
     damage.damage === 'record' ||
