@@ -237,6 +237,16 @@ describe('a convoy ordered again', () => {
     });
     expect(kept.battles).toEqual([{ ...battle, site, conditions }]);
   });
+
+  it('stays on the ground it was first ordered on, before Planet Maps', () => {
+    const ordered = order(contract);
+    const { site: _site, ...battle } = ordered.battles![0]!;
+    const conditions = { ...battle.conditions, temperature: -45 };
+    const before = { ...battle, conditions };
+    const [kept] = order({ ...ordered, battles: [before] }).battles!;
+    expect(kept).toEqual(before);
+    expect(kept).not.toHaveProperty('site');
+  });
 });
 
 describe('the battle of an intercepted force', () => {
