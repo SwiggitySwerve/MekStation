@@ -1485,9 +1485,38 @@ describe('version-4 sealed shot resumed from a partial delivery cursor', () => {
     expect(received(rejoin).map((frame) => frame.id)).not.toContain(shot.id);
   });
 
-  it('recovers a shot first revealed offline when a later public event was also lost', async () => {
+  /**
+   * The same battle with a viewer who never leaves: the number of every event
+   * they were sent, by its place in the record.
+   */
+  async function numbersOfViewerWhoStays() {
     const { host, viewer, viewerId, replier, shot, events } =
       await sealedShot();
+    expect(errorCodes(await act(host, viewerId, fire(replier)))).toEqual([]);
+    await flushDrop();
+    const sequenceOf = new Map(
+      events().map((event) => [event.id, event.sequence]),
+    );
+    const numbers = new Map(
+      received(viewer).map(({ id, delivery }) => [
+        sequenceOf.get(id ?? ''),
+        delivery,
+      ]),
+    );
+    // They connected after the two events of the opening.
+    expect(Array.from(numbers.keys())).not.toContain(undefined);
+    expect(numbers.size).toBe(events().length - 2);
+    // They are sent the shot when it opens, so after later events.
+    expect(numbers.get(shot.sequence)).toBeGreaterThan(
+      numbers.get(shot.sequence + 1)!,
+    );
+    return numbers;
+  }
+
+  /** The viewer drops as the volley opens and misses the rest of it. */
+  async function shotRevealedOffline() {
+    const fixture = await sealedShot();
+    const { host, viewer, viewerId, replier } = fixture;
     // The last frame went out, but the viewer dropped before applying it.
     // The host commits the rest of the batch without this socket attached.
     const send = viewer.send.bind(viewer);
@@ -1501,7 +1530,40 @@ describe('version-4 sealed shot resumed from a partial delivery cursor', () => {
     expect(errorCodes(await act(host, viewerId, fire(replier)))).toEqual([]);
     expect(drop).toHaveBeenCalled();
     await flushDrop();
-    const issued = host.viewerIssued(viewerId);
+    return { ...fixture, issued: host.viewerIssued(viewerId) };
+  }
+
+  it('goes on from any number while that reconnect is being applied', async () => {
+    const live = await numbersOfViewerWhoStays();
+    const { host, viewerId, issued, events } = await shotRevealedOffline();
+    const whole = events()
+      .slice(2)
+      .map(({ id, sequence }) => ({ id, delivery: live.get(sequence) }));
+    const last = whole.length - 1;
+    for (let cursor = issued - 2; cursor < last; cursor += 1) {
+      const rejoin = socket();
+      await host.handleSessionJoin(
+        rejoin,
+        viewerId,
+        undefined,
+        SHOT_MATCH,
+        cursor,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+        await heldGeneration(host, viewerId),
+      );
+      await flushDrop();
+      // In the order of the record, under the numbers of a viewer who stays.
+      expect(received(rejoin)).toEqual(
+        whole.filter(({ delivery }) => delivery! > cursor),
+      );
+      host.detachSocket(rejoin);
+    }
+  });
+
+  it('recovers a shot first revealed offline when a later public event was also lost', async () => {
+    const live = await numbersOfViewerWhoStays();
+    const { host, viewer, viewerId, shot, events, issued } =
+      await shotRevealedOffline();
     const lost = received(viewer).at(-1);
     expect(lost?.delivery).toBe(issued - 1);
     expect(
@@ -1526,7 +1588,7 @@ describe('version-4 sealed shot resumed from a partial delivery cursor', () => {
     const resumed = received(rejoin);
     expect(resumed).toContainEqual(lost);
     expect(resumed.filter((frame) => frame.id === shot.id)).toEqual([
-      { id: shot.id, delivery: issued },
+      { id: shot.id, delivery: live.get(shot.sequence) },
     ]);
     expect(resumed.map((frame) => frame.id).slice(0, 2)).toEqual([
       shot.id,
