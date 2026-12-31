@@ -420,7 +420,8 @@ export function MapConfigEditor({
             Map Board
           </h4>
           <div className="flex items-center gap-3">
-            <fieldset {...lock}>
+            {/* As wide as its button; the reason beside it takes the rest. */}
+            <fieldset {...lock} className="min-w-min">
               <MapBoardControl
                 board={mapConfig.board}
                 disabled={disabled}

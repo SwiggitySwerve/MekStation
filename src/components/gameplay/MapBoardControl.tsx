@@ -50,7 +50,9 @@ export function MapBoardControl({
     <div className="space-y-2" data-testid="map-board-control">
       {board && (
         <div className="text-sm" data-testid="map-board-summary">
-          <p className="text-text-theme-primary font-normal">{board.name}</p>
+          <p className="text-text-theme-primary font-normal [overflow-wrap:anywhere]">
+            {board.name}
+          </p>
           <p className="text-text-theme-muted">
             {span}x{span} from the middle of a {board.width}x{board.height}{' '}
             board.
@@ -76,6 +78,7 @@ export function MapBoardControl({
         <Button
           type="button"
           variant="secondary"
+          className="whitespace-nowrap"
           disabled={disabled}
           onClick={() => onChange(null)}
         >
@@ -85,6 +88,7 @@ export function MapBoardControl({
         <Button
           type="button"
           variant="secondary"
+          className="whitespace-nowrap"
           disabled={disabled}
           onClick={() => input.current?.click()}
         >

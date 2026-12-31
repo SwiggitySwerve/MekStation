@@ -142,7 +142,7 @@ export function CatalogPicker({
       <CatalogControls {...controls} />
       {family === 'battlemechs' && (
         <Checkbox
-          label="3D models only"
+          label="3D Models Only"
           className="mb-2"
           checked={modelsOnly}
           onChange={setModelsOnly}
@@ -175,7 +175,7 @@ export function CatalogControls({
   return (
     <div className="mb-3 grid grid-cols-1 gap-2 md:grid-cols-2">
       {setFamily && (
-        <>
+        <div className="md:col-span-2">
           <Select
             variant="compact"
             value={family}
@@ -190,10 +190,7 @@ export function CatalogControls({
               label: FAMILY_LABELS[value],
             }))}
           />
-          <p className="text-text-theme-muted text-xs">
-            Capital ships are read-only.
-          </p>
-        </>
+        </div>
       )}
       <SearchField
         variant="compact"
@@ -391,7 +388,7 @@ function CatalogUnitRow({
         </span>
         <span className="text-text-theme-muted flex shrink-0 items-center gap-2 text-xs">
           {available && (
-            <span className="rounded-tag border border-cyan-400/30 px-1 py-0.5 text-cyan-400">
+            <span className="rounded-tag bg-cyan-400/10 px-1 py-0.5 text-cyan-400">
               3D
             </span>
           )}

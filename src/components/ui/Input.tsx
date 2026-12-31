@@ -30,7 +30,7 @@ const variantClasses: Record<InputVariant, string> = {
 };
 
 const controlClasses =
-  'w-full bg-surface-raised/50 border border-[var(--field-border,var(--border-default))] hover:border-border-theme-strong text-text-theme-primary placeholder-text-theme-secondary focus:outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-60';
+  'w-full bg-surface-raised/50 border border-[var(--field-border,var(--border-default))] hover:border-border-theme-strong disabled:hover:border-[var(--field-border,var(--border-default))] text-text-theme-primary placeholder-text-theme-secondary focus:outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-60';
 
 /** The ids and ARIA links between a control and the texts around it. */
 function useFieldIds(

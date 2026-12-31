@@ -607,7 +607,8 @@ export default function PreBattlePage(): React.ReactElement {
             </h2>
             <p className="text-text-theme-muted mb-4 text-sm">
               Pick up to two units per side and a pilot for each. They fight
-              instead of the encounter&apos;s own forces.
+              instead of the encounter&apos;s own forces. Capital ships are
+              read-only.
             </p>
             <SkirmishLauncher
               encounterId={encounter.id}

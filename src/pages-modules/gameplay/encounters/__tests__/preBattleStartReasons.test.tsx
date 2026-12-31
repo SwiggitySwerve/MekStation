@@ -204,14 +204,33 @@ it('says why nothing else can start while a skirmish does', async () => {
   await openPage();
   expect(skirmish()).toHaveTextContent('Launching…');
   expectRefused([...MODE_BUTTONS, 'launch-skirmish-btn'], STARTING);
-  expect(
-    screen.getByRole('button', { name: 'Load MegaMek Board' }),
-  ).toBeDisabled();
-  expect(
-    screen
-      .getByRole('button', { name: 'Load MegaMek Board' })
-      .closest('fieldset'),
-  ).toHaveAccessibleDescription(STARTING);
+  const load = screen.getByRole('button', { name: 'Load MegaMek Board' });
+  expect(load).toBeDisabled();
+  expect(load.closest('fieldset')).toHaveAccessibleDescription(STARTING);
+  // On a phone the reason beside it wraps, never the button.
+  expect(load).toHaveClass('whitespace-nowrap');
+  expect(load.closest('fieldset')).toHaveClass('min-w-min');
+  expect(load.closest('fieldset')).not.toHaveClass('min-w-0');
+});
+
+it('says once what both sides share, and names the choices of each', async () => {
+  mockUnits = { playerUnits: [], opponentUnits: [] };
+  await openPage();
+  expect(screen.getAllByText(/Capital ships are read-only\./)).toHaveLength(1);
+  for (const [side, title] of [
+    ['player', 'Player Force Roster'],
+    ['opponent', 'Opponent Force Roster'],
+  ]) {
+    const picker = within(start(`${side}-unit-picker`));
+    for (const name of [
+      `Unit family for ${title}`,
+      `Filter by weight class for ${title}`,
+    ])
+      expect(picker.getByRole('combobox', { name })).toBeEnabled();
+    expect(
+      picker.getByRole('checkbox', { name: '3D Models Only' }),
+    ).toBeEnabled();
+  }
 });
 
 it('says that a change is still being saved', async () => {
