@@ -5,25 +5,77 @@
  * it settles.
  */
 
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import type { DayReport } from '@/lib/campaign/dayReportTypes';
 
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import {
   resetCampaignStore,
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createCampaign } from '@/types/campaign/Campaign';
+import { createHostCoopSession } from '@/types/campaign/CoopSession';
 
+import { CampaignSaveStatusCard } from '../CampaignSaveStatusCard';
 import { DayHeader } from './CampaignDayHeader.test-support';
 
 describe('campaign day header', () => {
   afterEach(() => {
+    cleanup();
+    useCampaignPersistenceStore.getState().reset();
     resetCampaignStore();
     clientSafeStorage.removeItem('campaign-store');
+  });
+
+  it('makes Save Now the single primary action only while a host edit awaits saving', () => {
+    const store = useCampaignStore();
+    const campaign = createCampaign('Shared', 'mercenary');
+    store.setState({ campaign });
+    useCampaignPersistenceStore.setState({ saveState: 'idle', dirty: true });
+    render(
+      <>
+        <DayHeader />
+        <CampaignSaveStatusCard />
+      </>,
+    );
+    const day = screen.getByTestId('advance-day-btn');
+    const save = () => screen.getByTestId('campaign-save-now-btn');
+    expect(day).toHaveClass('bg-accent');
+    expect(save()).not.toHaveClass('bg-accent');
+
+    act(() =>
+      store.setState({
+        campaign: {
+          ...campaign,
+          coopSession: createHostCoopSession('ROOM01', 'match-1'),
+        },
+      }),
+    );
+    expect(save()).toHaveClass('bg-accent');
+    expect(day).not.toHaveClass('bg-accent');
+    expect(day).toBeEnabled();
+
+    act(() =>
+      useCampaignPersistenceStore.setState({
+        saveState: 'saving',
+        dirty: true,
+      }),
+    );
+    expect(save()).toBeDisabled();
+    expect(save()).not.toHaveClass('bg-accent');
+    expect(day).toHaveClass('bg-accent');
+    act(() =>
+      useCampaignPersistenceStore.setState({
+        saveState: 'saved',
+        dirty: false,
+      }),
+    );
+    expect(day).toHaveClass('bg-accent');
+    expect(save()).not.toHaveClass('bg-accent');
   });
 
   it('(B8) one click starts one advance, both buttons stay disabled until it settles', async () => {

@@ -1,8 +1,19 @@
+import type { CampaignSaveSnapshot } from '@/stores/campaign/campaignSaveState';
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { CoopSessionMode } from '@/types/campaign/CoopSession';
 
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 
 import type { CampaignMissionHistoryItem } from './CampaignDashboardPage.types';
+
+/** The header and save card agree on when a host needs to save by hand. */
+export function pendingSaveAction(
+  mode: CoopSessionMode | undefined,
+  { dirty, saveState }: Pick<CampaignSaveSnapshot, 'dirty' | 'saveState'>,
+): 'manual' | 'automatic' | null {
+  if (!dirty || saveState !== 'idle' || mode === 'guest') return null;
+  return mode === 'host' ? 'manual' : 'automatic';
+}
 
 /**
  * How many missions are over: those of the roster's history with a result,

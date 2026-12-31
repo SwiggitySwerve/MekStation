@@ -15,6 +15,7 @@ import { Badge, Button, EmptyState, PageLayout } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { KindSign } from '@/components/ui/LogKind';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { BATTLE_RESULT_LABEL } from '@/types/gameplay/BattleResult';
 
@@ -23,7 +24,10 @@ import type {
   CampaignRosterUnit,
 } from './CampaignDashboardPage.types';
 
-import { getMissionResultBadge } from './CampaignDashboardPage.utils';
+import {
+  getMissionResultBadge,
+  pendingSaveAction,
+} from './CampaignDashboardPage.utils';
 
 interface CampaignNotFoundStateProps {
   onCreateCampaign: () => void;
@@ -83,6 +87,13 @@ export function CampaignHeaderContent({
   onAdvanceMonth,
   isAdvancing = false,
 }: CampaignHeaderContentProps): React.ReactElement {
+  const mode = useStore(
+    useCampaignStore(),
+    (s) => s.campaign?.coopSession?.mode,
+  );
+  const saveFirst = useCampaignPersistenceStore(
+    (s) => pendingSaveAction(mode, s) === 'manual',
+  );
   return (
     <div className="flex flex-wrap items-center gap-4 max-sm:w-full max-sm:justify-between max-sm:gap-2">
       <div className="sm:text-right">
@@ -121,7 +132,7 @@ export function CampaignHeaderContent({
             <AdvanceLabel by="Week" />
           </Button>
           <Button
-            variant="primary"
+            variant={saveFirst ? 'secondary' : 'primary'}
             onClick={onAdvanceDay}
             disabled={isAdvancing}
             data-testid="advance-day-btn"

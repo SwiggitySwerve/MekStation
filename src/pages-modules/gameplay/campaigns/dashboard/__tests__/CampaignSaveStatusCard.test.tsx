@@ -540,7 +540,9 @@ describe('CampaignSaveStatusCard single derived badge', () => {
     expect(save).toHaveClass('bg-accent');
     const guidance = screen.getByTestId('campaign-save-pending-detail');
     expect(guidance).toContainElement(save);
-    expect(guidance).toHaveTextContent(/co-op mission results/i);
+    expect(guidance).toHaveTextContent(/send.*campaign edits to the server/i);
+    expect(guidance).toHaveTextContent(/co-op mission results.*lost/i);
+    expect(save).toHaveClass('max-sm:ml-auto');
     expect(screen.queryByText(/automatically/)).not.toBeInTheDocument();
   });
 
@@ -755,7 +757,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     render(<CampaignSaveStatusCard />);
     const card = screen.getByTestId('campaign-save-status-card');
     expect(card).toHaveTextContent(
-      /use server version discards your unsaved changes/i,
+      /use server version resumes saving and discards your unsaved changes/i,
     );
     expect(card.textContent?.match(/discards/gi)).toHaveLength(1);
     expect(card).toHaveTextContent(/for reference.*can’t reopen/i);
@@ -952,11 +954,23 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     expect(detail).toHaveTextContent(
       /server save.*380,000 C-bills.*2 entries/i,
     );
+    expect(screen.getByText('Notes differ')).toBeVisible();
     expect(screen.getByText(/Unsaved deployment notes/)).not.toBeVisible();
     fireEvent.click(screen.getByText('Compare Save Details'));
     expect(screen.getByText(/Unsaved deployment notes/)).toBeVisible();
     expect(detail).toHaveTextContent(server.description!);
-    expect(detail.textContent?.match(/version 9/g)).toHaveLength(1);
+    expect(screen.getByText('Save Version')).toBeVisible();
+    expect(screen.getByText('Campaign Date')).toBeVisible();
+    expect(screen.getByText('Last Changed')).toBeVisible();
+    expect(detail).toHaveTextContent(
+      /Browser notes.*Unsaved deployment notes.*Server notes.*Save Version.*9/,
+    );
+    expect(screen.getByText('500,000 C-bills').parentElement).toHaveClass(
+      'grid',
+    );
+    expect(screen.getByText('380,000 C-bills').parentElement).toHaveClass(
+      'grid',
+    );
     expect(
       detail.textContent?.split(dateText(server.currentDate)),
     ).toHaveLength(2);
@@ -979,6 +993,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     const detail = screen.getByTestId('campaign-pending-write-conflict');
     expect(detail).toHaveTextContent(/both.*380,000 C-bills.*2 entries/i);
     expect(detail.textContent?.match(/380,000 C-bills/g)).toHaveLength(1);
+    expect(screen.queryByText('Notes differ')).toBeNull();
   });
 
   it('downloads the current local campaign without sending it, replacing it or exporting the server envelope', () => {
@@ -1015,9 +1030,15 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     const download = screen.getByRole('button', {
       name: 'Download Local Copy',
     });
+    expect(download).toHaveClass('w-41');
     fireEvent.click(download);
     expect(screen.getByText(/could not download/i)).toBeVisible();
-    expect(screen.getByRole('alert')).toHaveTextContent(/allow downloads/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /keep this tab open.*allow downloads/i,
+    );
+    expect(screen.getByRole('button', { name: 'Retry Download' })).toHaveClass(
+      'w-41',
+    );
     expect(useCampaignPersistenceStore.getState().saveState).toBe('conflict');
     fireEvent.click(screen.getByRole('button', { name: 'Retry Download' }));
     expect(downloadTextFile).toHaveBeenCalledTimes(2);

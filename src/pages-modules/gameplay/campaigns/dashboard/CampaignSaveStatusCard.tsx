@@ -61,6 +61,7 @@ import {
 } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
+import { pendingSaveAction } from './CampaignDashboardPage.utils';
 import {
   ConflictResolution,
   PendingWriteConflictDetail,
@@ -99,7 +100,10 @@ export function CampaignSaveStatusCard({
   readonly onResynced?: () => void;
 } = {}): React.ReactElement {
   const saveState = useCampaignPersistenceStore((s) => s.saveState);
-  const coop = useStore(useCampaignStore(), (s) => !!s.campaign?.coopSession);
+  const coop = useStore(
+    useCampaignStore(),
+    (s) => s.campaign?.coopSession?.mode,
+  );
   const dirty = useCampaignPersistenceStore((s) => s.dirty);
   const recoveredPendingWrite = useCampaignPersistenceStore(
     (s) => s.recoveredPendingWrite,
@@ -166,11 +170,12 @@ export function CampaignSaveStatusCard({
     readOnly,
   );
   const heldEdits = readOnly ? status.unsentDetail : undefined;
-  const needsSave = dirty && !readOnly && saveState === 'idle';
-  const hostNeedsSave = coop && needsSave;
+  const nextSave = !readOnly && pendingSaveAction(coop, { dirty, saveState });
+  const hostNeedsSave = nextSave === 'manual';
   const saveButton = (
     <Button
       variant={hostNeedsSave ? 'primary' : 'secondary'}
+      className={hostNeedsSave ? 'max-sm:ml-auto' : undefined}
       onClick={() => void saveCampaign()}
       disabled={saveState === 'saving'}
       data-testid="campaign-save-now-btn"
@@ -323,15 +328,15 @@ export function CampaignSaveStatusCard({
             data-testid="campaign-save-pending-detail"
           >
             <div className="text-sm">
-              <p>Save these campaign changes before leaving.</p>
+              <p>Send your campaign edits to the server.</p>
               <p className="text-text-theme-secondary">
-                Co-op mission results can still be lost.
+                Co-op mission results can still be lost after saving.
               </p>
             </div>
             {saveButton}
           </div>
         ) : (
-          needsSave && (
+          nextSave === 'automatic' && (
             <p
               className="text-text-theme-secondary text-sm"
               data-testid="campaign-save-pending-detail"

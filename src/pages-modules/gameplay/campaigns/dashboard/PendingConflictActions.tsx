@@ -72,8 +72,8 @@ export function PendingConflictActions({
           className="mt-0.5 shrink-0 text-amber-400"
         />
         <span>
-          Use Server Version discards your {kept > 0 && 'other '}unsaved
-          changes.
+          Use Server Version resumes saving and discards your{' '}
+          {kept > 0 && 'other '}unsaved changes.
         </span>
       </p>
       <p className="text-text-theme-secondary text-sm">
@@ -82,7 +82,7 @@ export function PendingConflictActions({
       {error && (
         <Notice>
           {error === 'download'
-            ? 'Could not download the local copy. Allow downloads for this site and retry.'
+            ? 'Could not download the local copy. Keep this tab open and allow downloads for this site.'
             : error === 'unavailable'
               ? 'The local copy is unavailable. Check which campaign is open.'
               : 'Could not open the server save. Check the campaign and try again.'}
@@ -90,6 +90,7 @@ export function PendingConflictActions({
       )}
       <div className="flex flex-wrap gap-2">
         <Button
+          className="w-41 max-w-full"
           onClick={downloadLocalCopy}
           data-testid="campaign-conflict-download-btn"
         >

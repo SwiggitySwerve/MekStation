@@ -29,23 +29,22 @@ function campaignDateText(value: Date | string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? 'unknown' : formatCampaignDate(date);
 }
 
-/** ", last changed <time>", and whether that is after the other copy's time. */
+/** The time and, when the clocks differ, which copy changed last. */
 function lastChangedText(own?: string, other?: string): string {
   const time = Date.parse(own ?? '');
   if (Number.isNaN(time)) return '';
   const newer = time > Date.parse(other ?? '') ? ' (the newer one)' : '';
-  return `, last changed ${new Date(time).toLocaleString()}${newer}`;
+  return `${new Date(time).toLocaleString()}${newer}`;
 }
 
 function paymentTotals(balance: number, entries: number): React.ReactElement {
   return (
-    <>
+    <span className="grid grid-cols-[minmax(0,1fr)_5rem] items-baseline gap-3 text-right">
       <strong>{formatCBills(balance)}</strong>
       <span className="text-text-theme-secondary">
-        {' '}
-        · {plural(entries, 'entry', 'entries')}
+        {plural(entries, 'entry', 'entries')}
       </span>
-    </>
+    </span>
   );
 }
 
@@ -83,6 +82,12 @@ export function PendingWriteConflictDetail({
   const higher = base !== undefined && conflict.currentVersion > base;
   const differentNames =
     !!server && !!local && server.id === local.id && server.name !== local.name;
+  const notesDiffer =
+    !readOnly &&
+    !!local &&
+    !!server &&
+    local.id === server.id &&
+    (local.description ?? '') !== (server.description ?? '');
   const sameMetadata =
     !readOnly &&
     sameDates &&
@@ -90,6 +95,18 @@ export function PendingWriteConflictDetail({
     !differentNames;
   const details = (
     <div className="space-y-2 text-sm [overflow-wrap:anywhere] tabular-nums">
+      {notesDiffer && (
+        <div className="border-edge-box space-y-2 border-b pb-2">
+          <p>
+            <strong className="block">Browser notes</strong>
+            {local.description || 'None'}
+          </p>
+          <p>
+            <strong className="block">Server notes</strong>
+            {server.description || 'None'}
+          </p>
+        </div>
+      )}
       {!sameMetadata && (
         <StatList>
           <div data-testid="campaign-pending-write-local">
@@ -113,7 +130,7 @@ export function PendingWriteConflictDetail({
             {!sameDates && (
               <p className="text-text-theme-secondary">
                 Campaign date {here}
-                {localTime}
+                {localTime && `, last changed ${localTime}`}
               </p>
             )}
           </div>
@@ -138,32 +155,23 @@ export function PendingWriteConflictDetail({
             {!sameDates && (
               <p className="text-text-theme-secondary">
                 Campaign date {there}
-                {serverTime}
+                {serverTime && `, last changed ${serverTime}`}
               </p>
             )}
           </div>
         </StatList>
       )}
       {sameDates && (
-        <p className="text-text-theme-secondary">
-          Both {sameMetadata && `use version ${base} and `}show campaign date{' '}
-          {here}
-          {localTime}.
-        </p>
+        <StatList>
+          {sameMetadata && (
+            <StatRow label="Save Version" value={base} mono={false} />
+          )}
+          <StatRow label="Campaign Date" value={here} mono={false} />
+          {localTime && (
+            <StatRow label="Last Changed" value={localTime} mono={false} />
+          )}
+        </StatList>
       )}
-      {!readOnly &&
-        local &&
-        server &&
-        local.description !== server.description && (
-          <>
-            <p>
-              <strong>Browser notes</strong> · {local.description || 'None'}
-            </p>
-            <p>
-              <strong>Server notes</strong> · {server.description || 'None'}
-            </p>
-          </>
-        )}
     </div>
   );
   if (readOnly) {
@@ -226,7 +234,20 @@ export function PendingWriteConflictDetail({
           )}
         </StatList>
       )}
-      <Disclosure title="Compare Save Details">{details}</Disclosure>
+      <Disclosure
+        title={
+          <span>
+            Compare Save Details
+            {notesDiffer && (
+              <strong className="text-text-theme-primary ml-3">
+                Notes differ
+              </strong>
+            )}
+          </span>
+        }
+      >
+        {details}
+      </Disclosure>
     </div>
   );
 }
