@@ -48,6 +48,7 @@ import {
 import { executeCampaignCommand } from '@/lib/campaign/authority/campaignCommandPipeline';
 import { checkCampaign } from '@/lib/campaign/authority/campaignHealth';
 import { expectedScopeForCampaign } from '@/lib/campaign/authority/campaignSessionScope';
+import { isSourceCommandId } from '@/lib/events/journal/SourceCommandIds';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
@@ -168,6 +169,13 @@ export default async function handler(
     });
   if (!isActiveCampaignSeat(id, auth.playerId)) {
     refuseSeat();
+    return;
+  }
+  if (isSourceCommandId(body.commandId)) {
+    res.status(400).json({
+      error: 'Choose a command id outside the source’s reserved prefixes.',
+      reason: 'reserved-command-id',
+    });
     return;
   }
   // After identity and the seat, before any complaint about the body: the

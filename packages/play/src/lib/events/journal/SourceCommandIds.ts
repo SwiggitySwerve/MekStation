@@ -15,3 +15,10 @@ export enum SourceCommandPrefix {
   ReplicaRules = 'campaign-replica-rules:',
   PilotPurchase = 'pilot-purchase:',
 }
+
+const sourcePrefixes = Object.values(SourceCommandPrefix);
+
+/** A caller choosing this key could keep the next source action from committing. */
+export function isSourceCommandId(id: string): boolean {
+  return sourcePrefixes.some((prefix) => id.startsWith(prefix));
+}

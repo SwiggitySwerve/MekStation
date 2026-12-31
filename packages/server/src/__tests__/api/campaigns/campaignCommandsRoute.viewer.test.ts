@@ -8,7 +8,9 @@ import { bindCampaignSessionParticipant } from '@/services/campaignPersistence/C
 
 import {
   createJournalNative,
+  eventTypes,
   postCommand,
+  storedRow,
   useTempCampaignDatabase,
 } from './campaignJournalEffectsFixture';
 import { mintHolder, repairsSpend } from './campaignRouteFixture';
@@ -101,4 +103,40 @@ describe('who receives the result of a campaign command', () => {
       });
     },
   );
+
+  it('leaves future game command ids free for their owners', async () => {
+    const { gm, entry, post } = await company();
+    const before = storedRow(id);
+    const next = await entry.host.getEventLog().nextSequence();
+    for (const prefix of [
+      'campaign-cmd',
+      'campaign-checkpoint',
+      'campaign-intent',
+      'campaign-outcome',
+      'campaign-mission-launched',
+      'campaign-genesis',
+      'campaign-baseline',
+      'campaign-replica',
+      'campaign-replica-rules',
+      'pilot-purchase',
+    ]) {
+      const commandId = `${prefix}:${id}:${next + 1}`;
+      expect(await post(commandId)).toMatchObject({
+        status: 400,
+        json: { reason: 'reserved-command-id' },
+      });
+    }
+    expect(await post('campaign-cmd:other:2', gm)).toMatchObject({
+      status: 400,
+      json: { reason: 'reserved-command-id' },
+    });
+    expect(storedRow(id)).toEqual(before);
+    expect(eventTypes(id)).toEqual(['CampaignSnapshotPublished']);
+    expect((await post('campaign-cmd-repairs', gm)).json.kind).toBe(
+      'committed',
+    );
+    const salvage = entry.host.getState().salvagePool;
+    await entry.host.creditSalvagePool(5000);
+    expect(entry.host.getState().salvagePool).toBe(salvage + 5000);
+  });
 });
