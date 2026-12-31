@@ -31,11 +31,11 @@ export function useWeaponFit(
   tonnage: number,
   choices?: ShapeChoices,
 ): IWeaponFit | null | undefined {
-  const fitBody = useFitter(!!body);
+  const fitBody = useFitter(body?.asset.id);
   return useMemo(() => {
     if (!body) return undefined;
     if (!fitBody) return fitBody;
-    return loadout && fitBody(body.asset.id, loadout, tonnage, choices);
+    return loadout && fitBody(loadout, tonnage, choices);
   }, [body, fitBody, loadout, tonnage, choices]);
 }
 
@@ -139,7 +139,7 @@ export function useFittedModel(
     armed,
     retry: (): void => {
       forgetMissingWeapons();
-      retryFitter();
+      if (body) retryFitter(body.asset.id);
       setAttempt((n) => n + 1);
       other.retry();
     },

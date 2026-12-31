@@ -20,23 +20,30 @@ it('names exactly the bodies which have points', () => {
   expect(armedBodies).toEqual(WEAPON_FITTINGS.bodies.map((b) => b.id));
 });
 
-it('needs no points to say which designs carry their weapons', () => {
-  jest.isolateModules(() => {
-    const points = jest.fn(() => ({ shapes: [], bodies: [] }));
-    jest.doMock(
-      '../../../../../public/miniature-weapons/manifest.json',
-      points,
-    );
+it('loads the points of a body only when that body is drawn', async () => {
+  await jest.isolateModulesAsync(async () => {
+    const manifest = '../../../../../public/miniature-weapons/manifest.json';
+    const shapes = jest.fn(() => ({ shapes: [], bodies: [] }));
+    const marauder = jest.fn(() => ({ id: 'marauder-original', seats: [] }));
+    const archer = jest.fn(() => ({ id: 'archer-original', seats: [] }));
+    jest.doMock(manifest, shapes);
+    jest.doMock('../points/marauder-original.json', marauder);
+    jest.doMock('../points/archer-original.json', archer);
     // What the pages load which name a miniature, and those which draw one.
     require('../../miniatureAssets/AppearanceSelect');
     require('../../miniatureWorkshop/EditedMiniature');
     require('../../miniatureWorkshop/ModelComparison');
     require('../../battleMiniatures/loadBattleParts');
-    expect(points).not.toHaveBeenCalled();
-    // The file is mocked under the name the code uses.
-    require('../fitBody');
-    expect(points).toHaveBeenCalled();
-    jest.dontMock('../../../../../public/miniature-weapons/manifest.json');
+    expect(shapes).not.toHaveBeenCalled();
+    // The files are mocked under the names the code uses.
+    const { loadFitter } = require('../fitter') as typeof import('../fitter');
+    await loadFitter('marauder-original');
+    expect(shapes).toHaveBeenCalled();
+    expect(marauder).toHaveBeenCalled();
+    expect(archer).not.toHaveBeenCalled();
+    jest.dontMock(manifest);
+    jest.dontMock('../points/marauder-original.json');
+    jest.dontMock('../points/archer-original.json');
   });
 });
 
