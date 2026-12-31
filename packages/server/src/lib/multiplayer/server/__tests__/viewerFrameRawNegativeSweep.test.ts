@@ -667,7 +667,7 @@ describe('viewer frame raw-wire negative sweep', () => {
       );
       const closeMatch = jest.fn(async () => undefined);
       const sendRefusal = jest.fn((message: IServerMessage) =>
-        player.send(JSON.stringify(message)),
+        player.send(JSON.stringify(message), { compress: false }),
       );
       const result = await commitThenPublish({
         matchId,

@@ -1491,11 +1491,13 @@ describe('version-4 sealed shot resumed from a partial delivery cursor', () => {
     // The last frame went out, but the viewer dropped before applying it.
     // The host commits the rest of the batch without this socket attached.
     const send = viewer.send.bind(viewer);
-    const drop = jest.spyOn(viewer, 'send').mockImplementation((data) => {
-      send(data);
-      const frame = JSON.parse(data) as { kind: string };
-      if (frame.kind === 'Event') host.detachSocket(viewer);
-    });
+    const drop = jest
+      .spyOn(viewer, 'send')
+      .mockImplementation((data, options) => {
+        send(data, options);
+        const frame = JSON.parse(data) as { kind: string };
+        if (frame.kind === 'Event') host.detachSocket(viewer);
+      });
     expect(errorCodes(await act(host, viewerId, fire(replier)))).toEqual([]);
     expect(drop).toHaveBeenCalled();
     await flushDrop();
