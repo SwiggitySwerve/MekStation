@@ -2,7 +2,7 @@
 // Runs the Jest files that read miniature model bytes, with the model pack
 // required.
 //
-// Git holds only the two pack manifests; `npm run miniatures:fetch` downloads
+// Git holds only the pack's manifests; `npm run miniatures:fetch` downloads
 // the model files. A test that reads model bytes imports the model-files
 // helper and is skipped when the files are absent, so the package tests pass
 // without the pack. This runner is the other half: it runs such files with

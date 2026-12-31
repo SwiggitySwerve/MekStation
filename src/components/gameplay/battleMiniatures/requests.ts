@@ -61,6 +61,8 @@ export interface IBodyRequest {
   readonly reference: string;
   /** Viewer-local visual preference, never copied to the session. */
   readonly appearance?: string;
+  /** The same for the weapons on an unarmed body: point to shape. */
+  readonly weaponShapes?: Readonly<Record<string, string>>;
   readonly tonnage?: number;
   readonly weight?: IMechToken['weightClass'];
   readonly configuration?: MechConfiguration;
@@ -187,6 +189,7 @@ export function displayModels(
   tokens: readonly IUnitToken[],
   roster: IBattleRoster,
   choices?: ReadonlyMap<string, string>,
+  shapes?: ReadonlyMap<string, NonNullable<IBodyRequest['weaponShapes']>>,
 ): IDisplayModel[] {
   const out: IDisplayModel[] = [];
   for (const token of tokens) {
@@ -202,7 +205,12 @@ export function displayModels(
     const id =
       !facts.custom && facts.weapons ? mechId(facts.reference) : undefined;
     const appearance = id ? choices?.get(id) : undefined;
-    const request = appearance ? { ...facts, appearance } : facts;
+    const weaponShapes = id ? shapes?.get(id) : undefined;
+    const request: IBodyRequest = {
+      ...facts,
+      ...(appearance && { appearance }),
+      ...(weaponShapes && { weaponShapes }),
+    };
     out.push({ token, request, key: JSON.stringify(request), own, omitted });
   }
   return out;

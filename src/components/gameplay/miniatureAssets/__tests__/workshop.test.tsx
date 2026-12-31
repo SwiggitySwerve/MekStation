@@ -72,7 +72,10 @@ jest.mock('../catalog', () => {
     },
   };
 });
-jest.mock('../load', () => ({ loadModel: jest.fn() }));
+jest.mock('../load', () => ({
+  forgetMissingWeapons: jest.fn(),
+  loadModel: jest.fn(),
+}));
 jest.mock('../../miniatureWorkshop/stockLoadout', () => ({
   ...jest.requireActual('../../miniatureWorkshop/stockLoadout'),
   loadStockMounts: async () => [],
@@ -474,6 +477,11 @@ itWithModels(
   async () => {
     const [item] = workshopItems(
       entries.filter((e) => e.chassis === 'Marauder' && e.tonnage === 75),
+    );
+    // A fixed model: Automatic would load the body and its weapons apart.
+    localStorage.setItem(
+      choicesKey,
+      JSON.stringify({ [item.id]: 'marauder-original' }),
     );
     let finish: (v: Awaited<ReturnType<typeof loadModel>>) => void = () => {};
     load

@@ -818,8 +818,8 @@ jobs:
           path: .jest-result-cache-corpus
           key: ${{ runner.os }}-jest-results-corpus-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.run_id }}
 
-      # The Jest files that read miniature model bytes. Git holds only the two
-      # pack manifests, so the package tests run without the model files and
+      # The Jest files that read miniature model bytes. Git holds only the
+      # pack's manifests, so the package tests run without the model files and
       # skip those tests. Here the pack is downloaded from the release pinned
       # in config/miniature-packs.json (every file checked against the
       # manifests) and the tests run with the pack required:

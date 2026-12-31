@@ -13,6 +13,7 @@ import { TEAM_PAINT } from '../miniatureAssets/paint';
 import {
   useEffectiveMiniatureChoices,
   useMiniaturePaint,
+  useWeaponShapes,
 } from '../miniatureAssets/preferences';
 import { sideLook } from '../sideLook';
 import { paintedPalette } from '../tabletop/mechPalette';
@@ -183,9 +184,10 @@ export function BattleMiniatures({
   // Viewer-local: the device mount switch only fills `appearance` for
   // designs without an explicit choice, before the same disclosure gates.
   const choices = useEffectiveMiniatureChoices();
+  const shapes = useWeaponShapes();
   const disclosed = useMemo(
-    () => displayModels(tokens, roster, choices),
-    [tokens, roster, choices],
+    () => displayModels(tokens, roster, choices, shapes),
+    [tokens, roster, choices, shapes],
   );
   const loaded = useFittedParts(disclosed);
   const viewer = useBattleViewer();

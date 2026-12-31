@@ -59,6 +59,15 @@ const stage = () =>
 const toggle = () => screen.getByRole('button', { name: 'Silhouette' });
 
 describe('workshop silhouette mode', () => {
+  // A chosen model, so that no weapon files are loaded beside the pretend one.
+  beforeEach(() =>
+    localStorage.setItem(
+      'mekstation.miniatures.v1',
+      JSON.stringify({ 'atlas-as7-d': 'atlas-original' }),
+    ),
+  );
+  afterEach(() => localStorage.clear());
+
   it('paints studio, map and sample pixels while preserving the team base, opponent and wreck', () => {
     withMiniatureCanvas((frames) => {
       const loadStock = jest.fn(async () => []);

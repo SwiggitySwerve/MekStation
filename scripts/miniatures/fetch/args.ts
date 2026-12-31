@@ -12,7 +12,7 @@ export interface IFetchArgs extends IFetchRequest {
   readonly dest: string;
   readonly dryRun: boolean;
   readonly force: boolean;
-  /** Delete files in the pack folders that neither manifest names. */
+  /** Delete files in the pack folders that no manifest names. */
   readonly prune: boolean;
   /** Time limit per index request or per stall in a streamed bundle. */
   readonly timeoutSeconds: number;

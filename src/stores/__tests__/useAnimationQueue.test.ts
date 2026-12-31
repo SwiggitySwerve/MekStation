@@ -128,4 +128,52 @@ describe('useAnimationQueue', () => {
 
     expect(reset).not.toHaveBeenCalled();
   });
+
+  it.each<[string, readonly string[]]>([
+    ['an empty queue', []],
+    ['moves that run and wait', ['a0', 'a1', 'b4']],
+    ['cosmetic tweens that run and wait', ['~a0', '~b0', '~c4', 'd9', '~d8']],
+  ])('adds many at once as one by one, onto %s', (_before, before) => {
+    // A name is the unit and its hex; ~ marks a cosmetic tween.
+    const named = (name: string, index: number) => {
+      const [unit, q] = name.replace('~', '');
+      return movement(`${name}-${index}`, unit, [{ q: Number(q), r: 0 }]);
+    };
+    const added = ['e6', 'b0', 'c5', 'e7', 'd1', 'f4', 'a2'].map(
+      (name, index) => ({
+        ...named(name, index + 10),
+        mapId: name === 'f4' ? 'map-2' : 'map-1',
+      }),
+    );
+    const after = (add: () => void) => {
+      const { reset, enqueue } = useAnimationQueue.getState();
+      reset();
+      before.forEach((name, index) =>
+        enqueue({
+          ...named(name, index),
+          holdsPhaseAdvance: !name.startsWith('~'),
+        }),
+      );
+      const told = jest.fn();
+      const stop = useAnimationQueue.subscribe(told);
+      add();
+      stop();
+      const { active, queue, isActive } = useAnimationQueue.getState();
+      return {
+        lists: { active, queue, isActive },
+        told: told.mock.calls.length,
+      };
+    };
+
+    const single = after(() =>
+      added.forEach((move) => useAnimationQueue.getState().enqueue(move)),
+    );
+    const together = after(() =>
+      useAnimationQueue.getState().enqueueAll(added),
+    );
+
+    expect(together.lists).toEqual(single.lists);
+    expect(single.told).toBe(added.length);
+    expect(together.told).toBe(1);
+  });
 });

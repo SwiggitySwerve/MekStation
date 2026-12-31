@@ -283,3 +283,5 @@ e2e-timings/
 !/public/miniatures/manifest.json
 /public/miniature-mounts/*
 !/public/miniature-mounts/manifest.json
+/public/miniature-weapons/*
+!/public/miniature-weapons/manifest.json

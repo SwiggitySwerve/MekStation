@@ -27,6 +27,44 @@ it('uses the nearest clear side of a friendly unit', () => {
   });
 });
 
+it('moves the glass off an opponent when there is clear ground beside it', () => {
+  const opponent = new DOMRect(500, 40, 44, 44);
+  expect(withdrawalMenuOffset(menu, board, [], [], [opponent])).toEqual({
+    dx: -64,
+    dy: 0,
+  });
+});
+
+it('stays by the round bar when an opponent leaves no room to slide sideways', () => {
+  const phone = new DOMRect(0, 0, 390, 844);
+  const question = new DOMRect(77, 48, 236, 144);
+  const opponent = new DOMRect(173, 100, 44, 44);
+  const ally = new DOMRect(173, 480, 44, 44);
+  const cost = new DOMRect(183, 590, 24, 14);
+  expect(
+    withdrawalMenuOffset(question, phone, [ally], [cost], [opponent]),
+  ).toEqual({ dx: 0, dy: 0 });
+});
+
+it('can still move below a friendly unit on a narrow phone', () => {
+  const phone = new DOMRect(0, 0, 390, 844);
+  const question = new DOMRect(77, 48, 236, 144);
+  const ally = new DOMRect(173, 100, 44, 44);
+  expect(withdrawalMenuOffset(question, phone, [ally], [], [ally])).toEqual({
+    dx: 0,
+    dy: 120,
+  });
+});
+
+it('keeps the friendly unit clear when the only gap covers an opponent', () => {
+  const ally = new DOMRect(500, 40, 44, 44);
+  const opponent = new DOMRect(240, 40, 44, 44);
+  expect(withdrawalMenuOffset(menu, board, [ally], [], [opponent])).toEqual({
+    dx: -64,
+    dy: 0,
+  });
+});
+
 it('leaves a whole cost under the menu if there is no open ground', () => {
   const cost = new DOMRect(395, 50, 24, 14);
   expect(withdrawalMenuOffset(menu, menu, [], [cost])).toEqual({

@@ -14,6 +14,7 @@ import {
   MANIFEST_NAME,
   MOUNTS_FOLDER,
   parseManifests,
+  WEAPONS_FOLDER,
 } from './manifests';
 import { inPool } from './pool';
 import {
@@ -34,11 +35,12 @@ async function readJson(path: string): Promise<unknown> {
   }
 }
 
-/** The two committed manifests under `root` (normally `public`). */
+/** The three committed manifests under `root` (normally `public`). */
 export async function readManifests(root: string): Promise<IPackManifests> {
   return parseManifests(
     await readJson(join(root, GALLERY_FOLDER, MANIFEST_NAME)),
     await readJson(join(root, MOUNTS_FOLDER, MANIFEST_NAME)),
+    await readJson(join(root, WEAPONS_FOLDER, MANIFEST_NAME)),
   );
 }
 

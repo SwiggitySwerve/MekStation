@@ -12,6 +12,21 @@ export function tableExists(db: Database.Database, name: string): boolean {
     .get(name);
 }
 
+/**
+ * A text that differs after any committed change to the database.
+ * data_version sees commits by other connections. On the same handle,
+ * total_changes sees row writes and the header fields cover schema updates.
+ */
+export function databaseVersion(db: Database.Database): string {
+  return [
+    db.pragma('data_version', { simple: true }),
+    db.prepare('SELECT total_changes()').pluck().get(),
+    db.pragma('schema_version', { simple: true }),
+    db.pragma('user_version', { simple: true }),
+    db.pragma('application_id', { simple: true }),
+  ].join(':');
+}
+
 /** The stored DDL of one table; throws when there is no such table. */
 export function tableSql(db: Database.Database, table: string): string {
   const row = db

@@ -119,6 +119,20 @@ function setup(load = jest.fn(async (id: string) => mounts[id] ?? [])) {
 }
 
 describe('workshop stock controls', () => {
+  // One fixed model for every design. Automatic draws each design's weapons,
+  // which weaponShapes.test.tsx covers.
+  beforeEach(() =>
+    localStorage.setItem(
+      'mekstation.miniatures.v1',
+      JSON.stringify(
+        Object.fromEntries(
+          marauder.variantIds!.map((id) => [id, 'marauder-original']),
+        ),
+      ),
+    ),
+  );
+  afterEach(() => localStorage.clear());
+
   it('lists every stock design of the body by exact id', async () => {
     setup();
     await screen.findByText(/3 stock items/);

@@ -37,6 +37,16 @@ interface AnimationQueueState {
   readonly active: readonly TacticalAnimation[];
   readonly isActive: boolean;
   enqueue: (animation: TacticalAnimation) => string;
+  /**
+   * Adds the animations in order with one update. The lists of a map end as if
+   * `enqueue` had taken its animations one by one, which holds only for
+   * animations the phase waits for: a cosmetic tween could yield to a later one.
+   */
+  enqueueAll: (
+    animations: readonly (TacticalAnimation & {
+      readonly holdsPhaseAdvance?: true;
+    })[],
+  ) => void;
   complete: (animationId: string) => void;
   onComplete: (callback: AnimationCompleteCallback) => () => void;
   onReset: (callback: () => void) => () => void;
@@ -55,23 +65,12 @@ const emptyState = {
 export const useAnimationQueue = create<AnimationQueueState>((set, get) => ({
   ...emptyState,
   enqueue: (animation) => {
-    const queued = cloneAnimation(animation);
-    set((state) => {
-      // A cosmetic tween (holdsPhaseAdvance: false) never makes an animation
-      // the phase waits on queue behind it: it is dropped, and its token
-      // snaps to the position the state already holds.
-      const yieldsTo = (other: TacticalAnimation): boolean =>
-        queued.holdsPhaseAdvance !== false &&
-        other.holdsPhaseAdvance === false &&
-        conflicts(queued, other);
-      return withActivity(
-        promoteQueuedAnimations(
-          [...state.queue.filter((other) => !yieldsTo(other)), queued],
-          state.active.filter((other) => !yieldsTo(other)),
-        ),
-      );
-    });
-    return queued.id;
+    set((state) => withAdded(state, [cloneAnimation(animation)]));
+    return animation.id;
+  },
+  enqueueAll: (animations) => {
+    if (animations.length === 0) return;
+    set((state) => withAdded(state, animations.map(cloneAnimation)));
   },
   complete: (animationId) => {
     const completed =
@@ -137,6 +136,28 @@ export function useMovementAnimations(
   return useAnimationQueue(
     useShallow((state) =>
       state[list].filter((animation) => animation.kind !== 'effect'),
+    ),
+  );
+}
+
+/** The lists with `added` at the end of the queue, and what can start started. */
+function withAdded(
+  state: Pick<AnimationQueueState, 'active' | 'queue'>,
+  added: readonly TacticalAnimation[],
+): Pick<AnimationQueueState, 'active' | 'isActive' | 'queue'> {
+  // A cosmetic tween (holdsPhaseAdvance: false) never makes an animation
+  // the phase waits on queue behind it: it is dropped, and its token
+  // snaps to the position the state already holds.
+  const stays = (other: TacticalAnimation): boolean =>
+    other.holdsPhaseAdvance !== false ||
+    !added.some(
+      (animation) =>
+        animation.holdsPhaseAdvance !== false && conflicts(animation, other),
+    );
+  return withActivity(
+    promoteQueuedAnimations(
+      [...state.queue.filter(stays), ...added],
+      state.active.filter(stays),
     ),
   );
 }

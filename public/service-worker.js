@@ -224,7 +224,7 @@ async function matchOldAsset(request) {
 }
 
 function isMiniature(pathname) {
-  return /^\/miniature(s|-mounts)\//.test(pathname);
+  return /^\/miniature(s|-mounts|-weapons)\//.test(pathname);
 }
 
 function mayStore(response) {

@@ -11,6 +11,7 @@ import { join } from 'node:path';
 
 import { background } from '../desktopBackground';
 import { createDownload, modelReader, prepareIndex } from '../desktopModels';
+import { PACK_FOLDERS } from '../fetch/manifests';
 import { makeFixture, writePack } from './fetchFixture.test-support';
 
 function setup() {
@@ -121,6 +122,29 @@ test('a bad pin, no network or a redirected folder cannot install a pack', async
     mkdirSync(f.dest, { recursive: true });
     symlinkSync(f.pack, join(f.dest, 'miniatures'), 'junction');
     await expect(createDownload(options)).rejects.toThrow();
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
+test('the desktop serves every folder of the pack, the weapons too', async () => {
+  const { f, options } = setup();
+  try {
+    const download = await createDownload(options);
+    await download.start(new AbortController().signal);
+    expect(download.status().phase).toBe('ready');
+    const read = await modelReader(f.manifestRoot, f.dest);
+    // The server asks the reader only for paths under this rule of its own.
+    const server = readFileSync('server.js', 'utf8');
+    const rule = /!\/(\^\\\/miniature.+?)\/\.test\(pathname\)/.exec(
+      server,
+    )?.[1];
+    expect(rule).toBeDefined();
+    for (const folder of PACK_FOLDERS) {
+      const file = f.files.find((item) => item.path.startsWith(folder + '/'))!;
+      expect(await read('/' + file.path)).toEqual(file.data);
+      expect('/' + file.path).toMatch(new RegExp(rule!));
+    }
   } finally {
     rmSync(f.root, { recursive: true, force: true });
   }

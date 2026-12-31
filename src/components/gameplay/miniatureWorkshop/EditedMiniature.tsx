@@ -12,7 +12,8 @@ import type { IEditedMiniatureProps } from './loadout/types';
 
 import { modelBody, modelCredit, stockModel } from '../miniatureAssets/catalog';
 import { liveBody } from '../miniatureAssets/liveBody';
-import { useBodyOrPrint } from '../miniatureAssets/useLiveModel';
+import { fittedBody } from '../miniatureSwaps/fittedBody';
+import { useFittedModel, useWeaponFit } from '../miniatureSwaps/useFittedModel';
 import {
   indexWorkshop,
   modelConfiguration,
@@ -74,12 +75,19 @@ export function EditedMiniature({
     );
     const bareBody = body && liveBody(body);
     const bodyPrint = body?.models.find((m) => m.id === bareBody?.baseId);
-    return { item, defaultAsset, bareBody, bodyPrint };
+    const armory = fittedBody(
+      found.referenceId,
+      undefined,
+      tonnage,
+      found.referenceId,
+    );
+    return { item, defaultAsset, bareBody, bodyPrint, armory };
   }, [index, chassis, tonnage, configuration]);
 
-  const { parts: fixed, loading } = useBodyOrPrint(
-    matched?.bareBody,
-    matched?.defaultAsset,
+  const { parts: fixed, loading } = useFittedModel(
+    matched?.armory,
+    useWeaponFit(matched?.armory, loadout.equipment, tonnage),
+    { body: matched?.bareBody, print: matched?.defaultAsset },
     'studio',
     loadout.equipment,
     tonnage,

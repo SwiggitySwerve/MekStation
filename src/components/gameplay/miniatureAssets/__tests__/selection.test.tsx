@@ -13,6 +13,7 @@ import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 
 import { BattleMiniatures } from '../../battleMiniatures/BattleMiniatures';
 import { loadBattleParts } from '../../battleMiniatures/loadBattleParts';
+import { fittedBody } from '../../miniatureSwaps/fittedBody';
 import { UnitPicker } from '../../UnitPicker';
 import { AppearanceSelect } from '../AppearanceSelect';
 import { armMountTrial, modelBody, stockModel } from '../catalog';
@@ -23,6 +24,13 @@ import {
   setMountSwitch,
   useEffectiveMiniatureChoices,
 } from '../preferences';
+/** A design whose body has no connection points yet, so it shows no guns. */
+const [bare] = workshopEntries().flatMap(({ id }) => {
+  const model = stockModel(id);
+  return model?.id.endsWith('-original') && model.unarmed && !fittedBody(id)
+    ? [{ id, model: model.id }]
+    : [];
+});
 /** The picker beside a picture of the model its choice puts in battle. */
 const Picker = ({ designId }: { readonly designId: string }) => {
   const shown = useEffectiveMiniatureChoices().get(designId);
@@ -325,7 +333,7 @@ describe('the Automatic appearance with weapon mounts', () => {
   const automatic = () => screen.getByRole('option', { name: /^Automatic/ });
   it('keeps the gallery wording while the switch is off and names the fitted weapons while it is on', () => {
     render(<Picker designId={wasp} />);
-    expect(automatic().textContent).toBe('Automatic · No Guns Shown');
+    expect(automatic().textContent).toBe('Automatic · Stock Weapons');
     expect(document.querySelector('img')?.src).toContain(
       '/miniatures/' + stockModel(wasp)!.id + '.webp',
     );
@@ -343,8 +351,15 @@ describe('the Automatic appearance with weapon mounts', () => {
   });
   it('keeps the gallery wording for a design without a mount while the switch is on', () => {
     act(() => setMountSwitch(true));
-    render(<AppearanceSelect designId={id} />);
+    render(<AppearanceSelect designId={bare.id} />);
     expect(automatic().textContent).toBe('Automatic · No Guns Shown');
+  });
+  it('names the stock weapons on a body with connection points', () => {
+    render(<AppearanceSelect designId={id} />);
+    expect(automatic().textContent).toBe('Automatic · Stock Weapons');
+    expect(
+      screen.getByRole('option', { name: 'No Guns Shown · MekStation' }),
+    ).toHaveValue('marauder-original');
   });
   it('lets an explicit choice of the original print win over the switch', () => {
     act(() => setMountSwitch(true));
@@ -364,13 +379,13 @@ describe('the Automatic appearance with weapon mounts', () => {
 });
 
 it('says only that the model shows no guns, and that the choice is for looks', () => {
-  render(<AppearanceSelect designId="hatchetman-hct-3f" />);
+  render(<AppearanceSelect designId={bare.id} />);
   expect(screen.getByRole('option', { name: /^Automatic/ })).toHaveTextContent(
     /^Automatic · No Guns Shown$/,
   );
   expect(
     screen.getByRole('option', { name: 'No Guns Shown · MekStation' }),
-  ).toHaveValue('hatchetman-original');
+  ).toHaveValue(bare.model);
   expect(document.body.textContent).not.toMatch(/unarmed/i);
   expect(
     screen.getByRole('combobox', { name: 'Battle Miniature' }),

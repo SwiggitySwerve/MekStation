@@ -137,7 +137,8 @@ it('never falls back to procedural sculpture for custom snapshots or retired fit
     unavailable,
   );
   expect(bare).toBeUndefined();
-  expect(unavailable).toHaveBeenCalledTimes(1);
+  expect(unavailable).toHaveBeenCalled();
+  unavailable.mockClear();
   // Retired 'fitted' preference resolves Automatic artist asset, never procedural.
   const fitted = await loadBattleParts(
     { ...request, appearance: 'fitted' },
@@ -145,14 +146,16 @@ it('never falls back to procedural sculpture for custom snapshots or retired fit
     unavailable,
   );
   expect(fitted).toBeUndefined();
-  expect(unavailable).toHaveBeenCalledTimes(2);
-  expect(get).toHaveBeenCalledTimes(2);
+  expect(unavailable).toHaveBeenCalled();
+  for (const [url] of get.mock.calls)
+    expect(url).toMatch(/^\/miniature(s\/atlas-original|-weapons\/)/);
 });
 
 it('returns undefined and signals retry when the artist model file cannot be fetched', async () => {
   get.mockResolvedValueOnce({ ok: false });
   const unavailable = jest.fn();
-  const fallback = await loadBattleParts(request, signal, unavailable);
+  const bare = { ...request, appearance: 'atlas-original' };
+  const fallback = await loadBattleParts(bare, signal, unavailable);
   expect(unavailable).toHaveBeenCalledTimes(1);
   expect(get).toHaveBeenCalledTimes(1);
   expect(fallback).toBeUndefined();
@@ -163,7 +166,9 @@ itWithModels(
   async () => {
     get.mockResolvedValueOnce({ ok: false });
     const unavailable = jest.fn();
-    const fallback = await loadBattleParts(request, signal, unavailable);
+    // The body alone: its separate weapons have tests of their own.
+    const bare = { ...request, appearance: 'atlas-original' };
+    const fallback = await loadBattleParts(bare, signal, unavailable);
     expect(unavailable).toHaveBeenCalledTimes(1);
     expect(get).toHaveBeenCalledTimes(1);
     expect(fallback).toBeUndefined();
@@ -176,7 +181,7 @@ itWithModels(
       arrayBuffer: async () => new Uint8Array(data).buffer,
     });
     const parts = (await loadBattleParts(
-      { ...request, fittings: hardware },
+      { ...bare, fittings: hardware },
       signal,
     ))!;
     expect(get.mock.calls[1][0]).toBe(assetUrl(model, 'board'));
