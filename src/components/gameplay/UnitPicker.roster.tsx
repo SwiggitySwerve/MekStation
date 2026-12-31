@@ -129,7 +129,7 @@ function SelectedUnitRow({
         </p>
       </div>
       {sandbox ? (
-        <div className="flex shrink-0 gap-1">
+        <div className="flex shrink-0 gap-2">
           {body && (
             <button
               type="button"

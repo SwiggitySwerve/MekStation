@@ -205,8 +205,9 @@ const swap = (units: readonly (typeof atlas)[]) => {
 const replaceAtlas = () =>
   fireEvent.click(screen.getByRole('button', { name: 'Replace Atlas AS7-D' }));
 const replacing = () => screen.queryByTestId('player-replacing');
+/** The list's Locust, to add or, while a unit is replaced, to put there. */
 const addLocust = () =>
-  screen.findByRole('button', { name: 'Add Locust LCT-1V' });
+  screen.findByRole('button', { name: /^(Add|Replace With) Locust LCT-1V$/ });
 
 it('offers Replace beside Remove in the sandbox only', () => {
   picker();
@@ -342,4 +343,25 @@ it('gives no total in the ordinary picker', () => {
 it('offers no miniature for a unit without a model', () => {
   picker(true, [{ ...atlas, unitId: 'no-such-model' }]);
   expect(screen.queryByRole('button', { name: 'Battle Miniature' })).toBeNull();
+});
+
+it('names the act and offers every unit while it replaces one', async () => {
+  swap([atlas]);
+  const search = screen.getByTestId('player-search-input');
+  fireEvent.change(search, { target: { value: 'nothing like it' } });
+  replaceAtlas();
+  expect(search).toHaveValue('');
+  expect(
+    await screen.findByRole('button', { name: 'Replace With Locust LCT-1V' }),
+  ).toHaveTextContent('Replace');
+  expect(screen.queryByRole('button', { name: /^Add Locust/ })).toBeNull();
+});
+
+it('keeps a variant whole and its facts on their own line on a phone', async () => {
+  picker(true, []);
+  const row = await screen.findByRole('button', { name: 'Add Locust LCT-1V' });
+  expect(within(row).getByText('LCT-1V')).toHaveClass('whitespace-nowrap');
+  expect(within(row).getByText('20T').closest('[data-unit-facts]')).toHaveClass(
+    'max-md:block',
+  );
 });

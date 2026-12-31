@@ -26,7 +26,7 @@ export interface ISandboxAction {
   readonly run: () => void;
 }
 
-const LOST = 'Everything since the start is lost.';
+export const LOST = 'Everything since the start is lost.';
 
 /**
  * The setup as it stands with another map number (a generated map takes it as

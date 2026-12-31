@@ -198,7 +198,9 @@ it('says where leaving a sandbox battle goes', () => {
   render(menu());
   press('Back to Gameplay');
   expect(
-    screen.getByText('This battle is lost. You will return to Gameplay.'),
+    screen.getByText(
+      'Everything since the start is lost. You will return to Gameplay.',
+    ),
   ).toBeVisible();
 });
 

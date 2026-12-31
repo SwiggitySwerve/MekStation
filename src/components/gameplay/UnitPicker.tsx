@@ -158,7 +158,15 @@ export function UnitPicker({
             if (unitId === replacingId) setReplacingId(undefined);
             onRemove(unitId);
           }}
-          onReplace={onReplace && setReplacingId}
+          onReplace={
+            onReplace &&
+            ((unitId) => {
+              // Every unit may take the place, not only the last search's.
+              setSearchQuery('');
+              setPage(0);
+              setReplacingId(unitId);
+            })
+          }
           sandbox={sandbox}
         />
         {folded && (
@@ -217,6 +225,7 @@ export function UnitPicker({
             remainingSlots={replacing ? undefined : remainingSlots}
             isFull={isFull && !replacing}
             maxUnits={maxUnits}
+            replacing={!!replacing}
             setSearchQuery={(value) => {
               setPage(0);
               setSearchQuery(value);
