@@ -1730,15 +1730,10 @@ export class ServerMatchHost {
         this.pendingJournalCommandId !== undefined
       )
         return false;
-      if (
-        !this.maybeResume() &&
-        this.isPaused &&
-        !this.closed &&
-        this.unitControl.unattendedSlots().length !== awaited
-      )
-        this.broadcastPauseState();
       return true;
     } catch {
+      // Adoption can succeed before the outbox acknowledges delivery.
+      if (this.pendingJournalCommandId === undefined) this.sendUnsentLater();
       // An error from a receipt lookup may include a private order id.
       logger.warn(
         '[ServerMatchHost] committed batch still awaiting publication',
@@ -1747,6 +1742,16 @@ export class ServerMatchHost {
         },
       );
       return false;
+    } finally {
+      // The handover itself releases the wait, even if a later write failed.
+      if (
+        !this.closed &&
+        this.pendingJournalCommandId === undefined &&
+        !this.maybeResume() &&
+        this.isPaused &&
+        this.unitControl.unattendedSlots().length !== awaited
+      )
+        this.broadcastPauseState();
     }
   }
 

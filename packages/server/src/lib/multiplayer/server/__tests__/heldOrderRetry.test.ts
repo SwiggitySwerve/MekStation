@@ -124,6 +124,35 @@ describe.each([
     ).toEqual([]);
   });
 
+  it('releases the wait if marking the adopted handover as sent fails once', async () => {
+    await open(journal, false);
+    const { heldId, offline } = await holdHandover();
+    offline.mockRestore();
+    const from = battle.sockets.get('host')!.frames.length;
+    const mark = jest
+      .spyOn(battle.store, 'markPublicationsPublished')
+      .mockRejectedValueOnce(new Error('interrupted after delivery'));
+
+    // No heartbeat, new command or join helps the host to recover.
+    for (let i = 0; i < 6; i += 1) await pass(10_000);
+
+    expect(mark.mock.calls.length).toBeGreaterThan(1);
+    expect(held()).toBe(false);
+    expect(jest.getTimerCount()).toBe(0);
+    expect(battle.host.isPausedForReconnect()).toBe(false);
+    expect(
+      battle.sockets
+        .get('host')!
+        .kinds(from)
+        .filter((kind) => kind === 'MatchResumed'),
+    ).toHaveLength(1);
+    expect(deliveries(heldId)).toEqual({ host: 1, guest: 1, ally: 0 });
+    expect(ids(live())).toEqual(ids(await stored()));
+    expect(
+      refusals(await battle.order('host', { kind: 'AdvancePhase' })),
+    ).toEqual([]);
+  });
+
   it('waits longer after each failure, with one timer and nothing sent', async () => {
     await open(journal, false);
     const { heldId, offline } = await holdHandover();
