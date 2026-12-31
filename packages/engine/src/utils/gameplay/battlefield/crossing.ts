@@ -1,9 +1,9 @@
-import type { GroundMove } from '@/types/battlefield/Battlefield';
 /**
  * How each way of moving gets across a finished map: where it may start, what
  * each step costs and how many ways share no hex. The engine's movement and
  * start rules price and judge every step and start hex.
  */
+import type { GroundMove } from '@/types/battlefield/Battlefield';
 import type { IGameUnit, IHexGrid } from '@/types/gameplay';
 import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 
