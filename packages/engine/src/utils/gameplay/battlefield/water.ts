@@ -54,14 +54,15 @@ const HEIGHT_PRICE = 8;
 const START_PRICE = 20;
 
 /**
- * The course of a river the shape did not lay: from edge to edge, winding from
+ * The course of a river: from edge to edge, winding from
  * one side to the other on flat ground and keeping low where it is not. The
  * first course without a straight stretch longer than the radius; if each of
  * them has one, the course with the shortest. A frozen river runs across the
  * field with small bends and pays for coming near a start row, so that no unit
- * starts on its ice where the ground allows it.
+ * starts on its ice where the ground allows it. It is laid for a shape that has
+ * none, and by the valley for its frozen river.
  */
-function findRiver(draft: IBattlefieldDraft): void {
+export function findRiver(draft: IBattlefieldDraft): void {
   const { board, random } = draft;
   const frozen = isFrozen(draft.site);
   const nearStart =
