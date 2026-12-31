@@ -58,6 +58,7 @@ export async function commitCampaignOutcomeConsequences(
   // answers a retry, including one that waited for the previous result.
   if (host.isClosed()) return { kind: 'rejected', reason: 'session-closed' };
   if (refused?.()) return { kind: 'rejected', reason: 'refused-in-turn' };
+  await host.catchUp();
 
   const derived = deriveCombatOutcomeConsequences(host, consequences);
   if (derived.kind === 'rejected') return derived;
@@ -65,7 +66,7 @@ export async function commitCampaignOutcomeConsequences(
     return { kind: 'rejected', reason: 'empty-outcome-consequences' };
   }
 
-  const base = await host.nextSequence();
+  const base = host.stateSequence();
   const sequenced = derived.events.map((unsequenced, index) =>
     freezeCampaignEvent({
       ...unsequenced,
@@ -84,6 +85,7 @@ export async function commitCampaignOutcomeConsequences(
   if (appended.kind === 'duplicate') return { kind: 'duplicate', events: [] };
   if (appended.kind === 'outcome-version-conflict') return appended;
   if (appended.kind !== 'committed') {
+    await host.catchUp().catch(() => undefined);
     throw new CampaignEventSequenceCollisionError(host.campaignId, base);
   }
 
@@ -91,14 +93,14 @@ export async function commitCampaignOutcomeConsequences(
   const appliedDigest = computeCampaignStateDigest(applied);
   if (appliedDigest !== expectedDigest) {
     host.markDivergence();
-    host.writeState(await host.rebuildState());
+    host.writeState(await host.rebuildState(), base + sequenced.length);
     throw new CampaignProjectionDivergenceError(
       host.campaignId,
       expectedDigest,
       appliedDigest,
     );
   }
-  host.writeState(applied);
+  host.writeState(applied, base + sequenced.length);
   sequenced.forEach(host.publish);
   return { kind: 'committed', events: sequenced };
 }

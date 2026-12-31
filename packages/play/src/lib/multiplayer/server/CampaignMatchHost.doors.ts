@@ -63,6 +63,11 @@ export interface ICampaignMatchHostLockedContext {
   readonly recoverExistingState: () => Promise<void>;
   readonly readState: () => ICampaignAuthoritativeState;
   readonly nextSequence: () => Promise<number>;
+  /**
+   * Take over and publish what another writer added to the log. Each door that
+   * commits does this before it judges anything by `readState`.
+   */
+  readonly catchUp: () => Promise<void>;
   readonly commitEvents: (
     events: readonly UnsequencedCampaignEvent[],
     identity?: ICampaignIntentCommandIdentity,
@@ -128,7 +133,8 @@ export async function openLocked(
       payload: { state: host.readState() },
     },
   ]);
-  // A failure rethrows and a lost race is ignored, as before.
+  // A failure rethrows. After a lost race the host has the other writer's
+  // opening instead of its own, or reads it before its first command.
   if (outcome.kind !== 'committed' && outcome.kind !== 'lost-race') {
     throwCommitFailure(outcome);
   }
@@ -159,6 +165,7 @@ export async function applyHostIntentLocked(
   intent: CampaignHostCommand,
 ): Promise<CampaignDoorOutcome> {
   if (host.isClosed()) return answered(refused('session-closed'));
+  await host.catchUp();
   const retry = await replayCommittedIntent(
     host.campaignId,
     host.eventStore,
@@ -191,6 +198,7 @@ export async function creditSalvagePoolLocked(
   if (!(value > 0) || !Number.isFinite(value)) {
     return refused('malformed-intent');
   }
+  await host.catchUp();
   const outcome = await host.commitEvents([
     {
       type: 'SalvageAllocated',
@@ -219,6 +227,7 @@ export async function applyRosterUnitChangeLocked(
   if (campaignId !== host.campaignId) {
     return refused('campaign-mismatch');
   }
+  await host.catchUp();
   const outcome = await host.commitEvents([
     {
       type: 'RosterUnitChanged',
@@ -258,6 +267,7 @@ export async function chooseMissionForceLocked(
   },
 ): Promise<MissionForceResult> {
   if (host.isClosed()) return { ok: false, reason: 'session-closed' };
+  await host.catchUp();
   const decided = decideMissionForce({
     ...input,
     picks: missionForcesOf(await readEvents()),
@@ -304,6 +314,7 @@ export async function announceMissionLaunchedLocked(
   if (receipt.deployingPlayerIds === undefined) {
     throw new CampaignMissionLaunchRefusal('COOP_MISSION_LEGACY_RECEIPT');
   }
+  await host.catchUp();
   const outcome = await host.commitEvents(
     [
       {

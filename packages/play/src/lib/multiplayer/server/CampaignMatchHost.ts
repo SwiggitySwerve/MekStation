@@ -24,11 +24,14 @@
  * connection stays open so the guest can correct and retry — the same
  * contract `ServerMatchHostIntent` uses for combat.
  *
- * The host is the SINGLE WRITER. Host-initiated events (a host clicking
- * "advance day") and guest-intent-derived events both go through the
- * one `commitEvents` path, so the log is always totally ordered with no
- * gaps — the `IMatchStore` transactional-append guarantee, reused for
- * the campaign tier (risk mitigation).
+ * The host is the SINGLE WRITER of its process. Another server process on the
+ * same database can still write to the log, so every commit names the position
+ * this state was built from and is refused when the log has moved on. The host
+ * then takes over and publishes what it missed. Host-initiated events (a
+ * host clicking "advance day") and guest-intent-derived events both go
+ * through the one `commitEvents` path, so the log is always totally ordered
+ * with no gaps — the `IMatchStore` transactional-append guarantee, reused
+ * for the campaign tier (risk mitigation).
  */
 
 import type {
@@ -96,7 +99,7 @@ import {
  */
 export type CampaignEventSubscriber = (event: ICampaignEvent) => void;
 
-/** Events a failed save may have left in the log, which nobody has heard. */
+/** Events of a failed save or another writer in the log, which nobody has heard. */
 interface IUnheardEvents {
   /** The sequence of the first one. */
   readonly from: number;
@@ -106,6 +109,15 @@ interface IUnheardEvents {
   retries: number;
   /** Reads that contradicted the recorded digest. */
   mismatches: number;
+}
+
+/** What a read of the log gives a host. */
+interface ILogRead {
+  readonly state: ICampaignAuthoritativeState;
+  /** The sequence after the last event the state surely includes. */
+  readonly sequence: number;
+  /** What to publish. */
+  readonly events: readonly ICampaignEvent[];
 }
 
 /** The host's own retries: the first after this, each later one after twice as long. */
@@ -150,6 +162,8 @@ export class CampaignMatchHost {
   public readonly intentContext: ICampaignIntentContext | undefined;
   /** The host's authoritative campaign state — the single source of truth. */
   private state: ICampaignAuthoritativeState;
+  /** The sequence after the last event `state` includes; 0 for the seed. */
+  private stateSequence = 0;
   private readonly subscribers = new Set<CampaignEventSubscriber>();
   private closed = false;
   /** True once `open` has committed the baseline snapshot. */
@@ -255,8 +269,11 @@ export class CampaignMatchHost {
       isOpened: () => this.opened,
       isClosed: () => this.closed,
       recoverExistingState: async () => {
-        this.state = await this.log.reconstructState();
+        const { state, sequence } = await this.readLog();
+        this.state = state;
+        this.stateSequence = sequence;
       },
+      catchUp: this.catchUp,
       markOpened: () => {
         this.opened = true;
       },
@@ -286,28 +303,54 @@ export class CampaignMatchHost {
   }
 
   /**
+   * The state of the whole log, with nothing to publish. The position is read
+   * first: an event that lands in between is read again later, never passed over.
+   */
+  private async readLog(): Promise<ILogRead> {
+    const sequence = await this.log.nextSequence();
+    return { state: await this.log.reconstructState(), sequence, events: [] };
+  }
+
+  /**
+   * Take over what another writer added to the log since this state, and
+   * publish it once proved. Costs one read of the head when nothing was added.
+   * A throw leaves the state stale. Only under the lock.
+   */
+  private catchUp = async (): Promise<void> => {
+    if ((await this.log.nextSequence()) === this.stateSequence || this.closed)
+      return;
+    this.stateIsStale = true;
+    this.unheard ??= {
+      from: this.stateSequence,
+      verified: false,
+      retries: 0,
+      mismatches: 0,
+    };
+    await this.rereadState();
+  };
+
+  /**
    * Take the state from the log, and publish what a failed save left there
    * once it is proved. A throw leaves the state stale; with events unheard it
    * also starts the host's own retry.
    */
   private async rereadState(): Promise<void> {
     const { unheard } = this;
-    let state: ICampaignAuthoritativeState;
-    let events: readonly ICampaignEvent[] = [];
+    let read: ILogRead;
     try {
-      if (unheard) ({ state, events } = await this.readUnheard(unheard));
-      else state = await this.log.reconstructState();
+      read = await (unheard ? this.readUnheard(unheard) : this.readLog());
     } catch (error) {
       if (unheard) this.rereadLater(unheard, error);
       throw error;
     }
     if (this.closed) return;
-    this.state = state;
+    this.state = read.state;
+    this.stateSequence = read.sequence;
     this.stateIsStale = false;
     // Before publishing: a listener that throws must not bring them back.
     this.forgetUnheard();
     try {
-      this.publishAll(events);
+      this.publishAll(read.events);
     } catch (error) {
       // Not the fault of whoever holds the lock now.
       logger.error(
@@ -323,10 +366,10 @@ export class CampaignMatchHost {
    * digest recorded in it. A store with digests must prove the final event
    * before the host can adopt the state. Older stores can only replay it.
    */
-  private async readUnheard({ from, verified }: IUnheardEvents): Promise<{
-    state: ICampaignAuthoritativeState;
-    events: readonly ICampaignEvent[];
-  }> {
+  private async readUnheard({
+    from,
+    verified,
+  }: IUnheardEvents): Promise<ILogRead> {
     const head = await this.log.nextSequence();
     const log = await this.log.getCampaignEvents(0);
     if (
@@ -367,7 +410,7 @@ export class CampaignMatchHost {
         `[campaign-host] unproved events not published campaignId=${this.campaignId} from=${from}`,
       );
     }
-    return { state, events: proved ? events : [] };
+    return { state, sequence: log.length, events: proved ? events : [] };
   }
 
   /**
@@ -594,7 +637,7 @@ export class CampaignMatchHost {
    * `CampaignSnapshotPublished` checkpoint on a journal-native campaign)
    * under this host's single-writer lock, so no host command validates or
    * commits between the checkpoint and its adoption. Then reads every event
-   * the log gained from the sequence it had before `save`, folds each into
+   * the log gained after this host's state, folds each into
    * the host's state with `applyCampaignEvent` (a snapshot replaces the
    * state with its payload) and publishes each to the subscribers, so the
    * guests receive the checkpoint as a snapshot frame and the next command
@@ -619,7 +662,8 @@ export class CampaignMatchHost {
     landed: (saved: T) => boolean = () => true,
   ): Promise<T> =>
     this.runExclusive(async () => {
-      const before = await this.log.nextSequence();
+      await this.catchUp();
+      const before = this.stateSequence;
       let settled: { saved: T; appended: readonly ICampaignEvent[] };
       let returned: { readonly saved: T } | null = null;
       try {
@@ -638,6 +682,7 @@ export class CampaignMatchHost {
           throw new Error('The campaign log was not read back whole');
         }
         this.state = appended.reduce(applyCampaignEvent, this.state);
+        this.stateSequence = before + appended.length;
         settled = { saved, appended };
       } catch (error) {
         if (
@@ -709,6 +754,7 @@ export class CampaignMatchHost {
     events: readonly UnsequencedCampaignEvent[],
   ): Promise<readonly ICampaignEvent[]> =>
     this.runExclusive(async () => {
+      await this.catchUp();
       const outcome = await this.commitEvents(events);
       if (outcome.kind === 'lost-race') {
         // A test seam has no caller to hand a refusal to, and an empty
@@ -795,16 +841,19 @@ export class CampaignMatchHost {
     }
   }
 
-  /** The five things the batch pipeline reads and moves, named once. */
+  /** What the batch pipeline reads and moves, named once. */
   private batchHost(): ICampaignBatchCommitHost {
     return {
       campaignId: this.campaignId,
       nextSequence: () => this.log.nextSequence(),
+      stateSequence: () => this.stateSequence,
       readState: () => this.state,
-      writeState: (state) => {
+      writeState: (state, sequence) => {
         this.state = state;
+        this.stateSequence = sequence;
         this.stateIsStale = false;
       },
+      catchUp: this.catchUp,
       rebuildState: () => this.log.reconstructState(),
       markDivergence: () => {
         this.divergenceDetected = true;
