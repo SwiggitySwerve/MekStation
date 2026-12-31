@@ -90,12 +90,13 @@ const ended = event(GameEventType.GameEnded, {
 });
 
 /** A move of match `m` as the store keeps it until it is sent. */
-const storeMove = (store: DurableMatchStore) =>
+const storeMove = (store: DurableMatchStore): void => {
   store.getDatabase().exec(
     `INSERT INTO mp_match_outbox
        (match_id, sequence, command_id, event_json, created_at)
      VALUES ('m', 0, 'c', '{}', 'x')`,
   );
+};
 
 const week = () =>
   new Date(Date.now() - STALE_LOBBY_AGE_MS - 1000).toISOString();
@@ -238,11 +239,14 @@ it('puts off running battles alone, and names what each is fought for', async ()
   ]);
 });
 
-it('puts off the battles that can wait although another cannot', async () => {
+it.each<[string, (store: DurableMatchStore) => Promise<unknown> | void]>([
+  ['may have ended', (store) => store.appendEvent('m', ended)],
+  ['has a move that was not sent', storeMove],
+])('puts off a battle that can wait although another %s', async (_, write) => {
   await saved(async (store) => {
     await store.createMatch(meta({ matchId: 'goes-on', status: 'active' }));
     await store.createMatch(meta({ status: 'active' }));
-    await store.appendEvent('m', ended);
+    await write(store);
   });
   expect(first()).toBe(true);
   expect(later()).toEqual([['goes-on', ['goes-on']]]);

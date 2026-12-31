@@ -20,12 +20,13 @@ import {
 import { listUnrecordedMissions } from './unrecordedMissions';
 
 /**
- * Every running match, and whether it has to be recovered before anybody is
- * answered. One reason is a move that was stored but not sent when the server
- * died. The other is an ending that may be stored although the match was not
- * closed. That looks for the ending's name anywhere in an event, which is
- * quicker than reading the event and never misses one. In the order they were
- * stored, like the sweep: the clock may have been set back.
+ * Every running match, and whether its own rows say that it has to be recovered
+ * before anybody is answered; `readMatchServerWork` adds the reasons outside
+ * them. One is a move that was stored but not sent when the server died. The
+ * other is an ending that may be stored although the match was not closed. That
+ * looks for the ending's name anywhere in an event, which is quicker than
+ * reading the event and never misses one. In the order they were stored, like
+ * the sweep: the clock may have been set back.
  */
 const RUNNING_SQL = `
   SELECT m.match_id AS matchId, m.meta_json AS meta,
