@@ -36,6 +36,7 @@ import {
 import {
   dashboardRow,
   dashboardRowAction,
+  dashboardRowActionReason,
   dashboardRowFigures,
   dashboardRowReason,
   dashboardRowValue,
@@ -266,7 +267,9 @@ export function CampaignOperationsCard({
       <h2 id={headingId} className="text-text-theme-primary text-card">
         Missions
       </h2>
-      <div className={`${dashboardRowValue} ${dashboardRowFigures}`}>
+      <div
+        className={`${dashboardRowValue} ${dashboardRowFigures} max-sm:self-baseline`}
+      >
         <p className="flex items-baseline gap-x-1 whitespace-nowrap">
           <span className="text-text-theme-primary text-card">
             {finishedCount}
@@ -277,18 +280,20 @@ export function CampaignOperationsCard({
           <span className="capitalize">completed</span>
         </p>
         <div className={dashboardRowReason}>
-          <HostOnly to="generate a mission">
-            {readinessSummary && (
-              <MissionReason
-                id={reasonId}
-                words={readinessSummary}
-                unitMarketHref={unitMarketHref}
-              />
-            )}
-          </HostOnly>
+          {/* Only a guest reads this; the host has the button. */}
+          <HostOnly to="generate a mission" />
         </div>
       </div>
       <HostOnly>
+        {readinessSummary && (
+          <div className={dashboardRowActionReason}>
+            <MissionReason
+              id={reasonId}
+              words={readinessSummary}
+              unitMarketHref={unitMarketHref}
+            />
+          </div>
+        )}
         <div className={dashboardRowAction}>
           <Button
             className={NO_FADE}
@@ -388,6 +393,27 @@ function DashboardRosterUnitDamageBar({
   );
 }
 
+/**
+ * The badges of a unit. A blocked one has its red reason in the same row, so
+ * "blocked" is only read out; a badge for damage or a wreck stays.
+ */
+function RosterUnitState({
+  readiness,
+  status,
+}: Pick<
+  React.ComponentProps<typeof UnitStateBadges>,
+  'readiness' | 'status'
+>): React.ReactElement {
+  if (status !== 'blocked')
+    return <UnitStateBadges readiness={readiness} status={status} />;
+  return (
+    <>
+      {readiness !== 'Ready' && <UnitStateBadges readiness={readiness} />}
+      <span className="sr-only">blocked</span>
+    </>
+  );
+}
+
 export function CampaignRosterCard({
   counts,
   units,
@@ -418,7 +444,7 @@ export function CampaignRosterCard({
               data-testid="roster-unit-card"
               title={unit.unitName}
               actions={
-                <UnitStateBadges
+                <RosterUnitState
                   readiness={unit.readiness}
                   status={readinessByUnitId?.get(unit.unitId)?.status}
                 />

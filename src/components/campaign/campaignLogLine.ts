@@ -412,7 +412,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/^Launched mission /, 'mission', 'launched'],
     [/^Jumped to /, 'travel'],
     // People.
-    [/^Hired /, 'hired'],
+    [/^Hired /, 'hired', 'hired'],
     [/^Removed participant /, 'left', 'removed'],
     [
       /(?<=^Everyone earned \d+) experience(?= from the contract )/,

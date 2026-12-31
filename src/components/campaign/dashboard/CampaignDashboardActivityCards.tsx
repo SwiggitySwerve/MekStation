@@ -11,6 +11,7 @@ import { plural } from '@/utils/formatting/plural';
 
 import { CampaignPanel } from '../CampaignPanel';
 import { CampaignRow } from '../CampaignRow';
+import { CampaignDashboardLink } from './CampaignDashboardLink';
 
 export { ActivityLogCard } from './CampaignDashboardActivityLogCard';
 
@@ -23,7 +24,8 @@ const OPERATION_PRIORITY: Record<
 > = {
   critical: { label: 'Critical', variant: 'red' },
   warning: { label: 'Needs Attention', variant: 'warning' },
-  ready: { label: 'Ready', variant: 'success' },
+  // Nothing waits or is overdue: the reader decides when to take this step.
+  ready: { label: 'Your Choice', variant: 'success' },
   routine: { label: 'Review', variant: 'muted' },
 };
 
@@ -135,16 +137,22 @@ export function OperationsQueueCard({
                         {viewOnly ? 'View Only' : priority.label}
                       </Badge>
                     )}
-                    {item.href && (
+                    {item.href && viewOnly && (
+                      <CampaignDashboardLink
+                        href={item.href}
+                        data-testid={`operations-queue-link-${item.id}`}
+                      >
+                        View Contracts
+                      </CampaignDashboardLink>
+                    )}
+                    {item.href && !viewOnly && (
                       <Link
                         prefetch={false}
                         href={item.href}
                         data-testid={`operations-queue-link-${item.id}`}
-                        className={buttonClasses(
-                          viewOnly ? 'ghost' : 'secondary',
-                        )}
+                        className={buttonClasses('secondary')}
                       >
-                        {viewOnly ? 'View Contracts' : item.ctaLabel}
+                        {item.ctaLabel}
                       </Link>
                     )}
                   </>

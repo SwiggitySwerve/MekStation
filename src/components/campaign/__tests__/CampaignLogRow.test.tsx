@@ -21,6 +21,7 @@ it('starts with a capital when the icon says the first word', () => {
 
 // Without its icons and their tooltips a row still tells what happened.
 it.each([
+  ['Hired Ari Chen for 5,000 C-bills', 'Hired Ari Chen for 5,000'],
   ['Rook is now a veteran and gained Dodge.', 'Rook veteran · Dodge'],
   ['Monthly payment 2 for contract Garrison Duty', 'Month 2 Garrison Duty'],
   ['Monthly overhead (5% of salary)', 'Month · 5% of salary'],

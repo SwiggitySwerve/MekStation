@@ -7,7 +7,6 @@ import type {
   IForceSnapshotSummary,
 } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
 
-import { AppIcon } from '@/components/ui/AppIcon';
 import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 import { formatCBills } from '@/types/campaign/Money';
 import { plural } from '@/utils/formatting/plural';
@@ -15,6 +14,7 @@ import { plural } from '@/utils/formatting/plural';
 import { CampaignFactList } from '../CampaignFactList';
 import { CampaignPanel } from '../CampaignPanel';
 import { CampaignFact } from '../CampaignRow';
+import { CampaignDashboardLink } from './CampaignDashboardLink';
 
 export interface IForceCountsProps {
   readonly campaignId: string;
@@ -108,13 +108,11 @@ export function ActiveContractCard({
       title="Active Contract"
       data-testid="dashboard-card-active-contract"
       footer={
-        <Link
-          prefetch={false}
+        <CampaignDashboardLink
           href={`/gameplay/campaigns/${campaignId}/missions`}
-          className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-200 pointer-coarse:min-h-11"
         >
-          View Missions <AppIcon name="arrow-right" size="inline" />
-        </Link>
+          View Missions
+        </CampaignDashboardLink>
       }
     >
       <p className="text-text-theme-primary text-card">{contract.name}</p>
@@ -181,13 +179,11 @@ export function FinancesCard({
       title="Finances"
       data-testid="dashboard-card-finances"
       footer={
-        <Link
-          prefetch={false}
+        <CampaignDashboardLink
           href={`/gameplay/campaigns/${campaignId}/finances`}
-          className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-200 pointer-coarse:min-h-11"
         >
-          View Ledger <AppIcon name="arrow-right" size="inline" />
-        </Link>
+          View Ledger
+        </CampaignDashboardLink>
       }
     >
       <p

@@ -15,6 +15,14 @@ export const dashboardRowFigures =
 export const dashboardRowReason =
   'min-w-0 [overflow-wrap:anywhere] min-[640px]:col-span-3 min-[640px]:col-start-2 min-[640px]:self-end min-[1200px]:self-center';
 
+/**
+ * Why the button of the row is on or off: under the button on a phone, and
+ * from 640 px in the space before it. The padding there keeps the figure of
+ * the row, which stands at the start of the same cell, free.
+ */
+export const dashboardRowActionReason =
+  'text-text-theme-secondary col-start-2 row-start-2 min-w-0 [overflow-wrap:anywhere] max-sm:self-baseline sm:row-start-1 sm:justify-self-end sm:pl-28 sm:text-right';
+
 export const dashboardRowAction =
   'col-start-2 row-start-1 min-w-0 sm:col-start-3';
 

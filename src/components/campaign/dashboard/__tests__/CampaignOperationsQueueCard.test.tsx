@@ -6,6 +6,7 @@ import type { ICampaignOperationsSummary } from '@/lib/campaign/hooks/useCampaig
 import { buttonClasses } from '@/components/ui';
 
 import { OperationsQueueCard } from '../CampaignDashboardActivityCards';
+import { FinancesCard } from '../CampaignDashboardSummaryCards';
 
 const ATTENTION_SUMMARY: ICampaignOperationsSummary = {
   unresolvedCount: 4,
@@ -57,6 +58,28 @@ const ATTENTION_SUMMARY: ICampaignOperationsSummary = {
   ],
 };
 
+/** The class names of the link to the ledger, which every link to read more shares. */
+function ledgerLinkLook(): string {
+  const { unmount } = render(
+    <FinancesCard
+      campaignId="campaign-1"
+      summary={{
+        balanceFormatted: '0 C-bills',
+        dailyCost: {
+          perDay: [],
+          total: 0,
+          bills: [],
+          unknownRunningCosts: 0,
+          runwayDays: Infinity,
+        },
+      }}
+    />,
+  );
+  const look = screen.getByRole('link', { name: 'View Ledger' }).className;
+  unmount();
+  return look;
+}
+
 describe('OperationsQueueCard', () => {
   const CHOOSE_CONTRACT = {
     id: 'choose-contract',
@@ -90,6 +113,47 @@ describe('OperationsQueueCard', () => {
     expect(screen.getByTestId('dashboard-card-operations-queue')).toHaveClass(
       'lg:col-span-2',
     );
+  });
+
+  it('says in green whose step the contract is, not that something is ready', () => {
+    render(
+      <OperationsQueueCard
+        summary={{
+          unresolvedCount: 0,
+          statusLabel: 'No blockers',
+          items: [CHOOSE_CONTRACT],
+        }}
+      />,
+    );
+    const state = screen.getByTestId(
+      'operations-queue-priority-choose-contract',
+    );
+    expect(state).toHaveTextContent(/^Your Choice$/);
+    expect(state).toHaveClass('text-emerald-400');
+  });
+
+  // A quiet button without a frame looked like a label beside "View Ledger".
+  it.each([
+    ['a guest', true],
+    ['the owner of a damaged campaign', false],
+  ])('shows %s the offers through a link like the ledger', (_who, waits) => {
+    const look = ledgerLinkLook();
+    render(
+      <OperationsQueueCard
+        readOnly
+        waitsForHost={waits}
+        summary={{
+          unresolvedCount: 0,
+          statusLabel: 'No blockers',
+          items: [CHOOSE_CONTRACT],
+        }}
+      />,
+    );
+    const offers = screen.getByRole('link', { name: 'View Contracts' });
+    expect(offers.className).toBe(look);
+    expect(offers).toHaveClass('text-sm', 'text-sky-400');
+    expect(offers.querySelector('svg')).not.toBeNull();
+    expect(offers).toHaveAttribute('href', CHOOSE_CONTRACT.href);
   });
 
   it('keeps the contract status when four more urgent actions fill the queue', () => {
@@ -146,7 +210,7 @@ describe('OperationsQueueCard', () => {
         }}
       />,
     );
-    expect(screen.queryByText('Ready')).toBeNull();
+    expect(screen.queryByText('Your Choice')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Contracts' })).toBeVisible();
     const state = screen.getByTestId(
       'operations-queue-priority-choose-contract',

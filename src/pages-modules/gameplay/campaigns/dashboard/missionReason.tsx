@@ -57,7 +57,7 @@ export function MissionReason({
 }): React.ReactElement {
   return (
     <p
-      className="flex flex-wrap items-center gap-x-3"
+      className="flex flex-wrap items-center gap-x-3 sm:justify-end"
       data-testid="campaign-operations-readiness-summary"
     >
       <span id={id}>{words}</span>

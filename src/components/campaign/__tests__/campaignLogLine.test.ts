@@ -95,7 +95,7 @@ describe('campaignLogLine', () => {
       'personnel',
       'Hired Rook for 9 C-bills',
       'hired',
-      '<hired>Rook for 9 C-bills',
+      '<hired hired>Rook for 9 C-bills',
     ],
     [
       'medical',

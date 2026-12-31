@@ -6,14 +6,12 @@
  * not read — the server already scoped the body.
  */
 
-import Link from 'next/link';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import type { ICampaignActivityDisplayRow } from '@/lib/campaign/activity/campaignActivityDisplay';
 import type { CampaignActivityFeedState } from '@/lib/campaign/hooks/useCampaignActivityFeed';
 import type { ActivityLogCategory } from '@/types/campaign/ActivityLog';
 
-import { AppIcon } from '@/components/ui/AppIcon';
 import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 import { KindSign } from '@/components/ui/LogKind';
 import { useTabKeyboardNavigation } from '@/hooks/useKeyboardNavigation';
@@ -25,6 +23,7 @@ import {
 import { CATEGORY_LABELS } from '../campaignLogLine';
 import { CampaignLogRow } from '../CampaignLogRow';
 import { CampaignPanel } from '../CampaignPanel';
+import { CampaignDashboardLink } from './CampaignDashboardLink';
 
 export interface IActivityLogCardProps {
   readonly campaignId: string;
@@ -143,13 +142,9 @@ export function ActivityLogCard({
         )
       }
       footer={
-        <Link
-          prefetch={false}
-          href={`/gameplay/campaigns/${campaignId}/log`}
-          className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-200 pointer-coarse:min-h-11"
-        >
-          View Full Log <AppIcon name="arrow-right" size="inline" />
-        </Link>
+        <CampaignDashboardLink href={`/gameplay/campaigns/${campaignId}/log`}>
+          View Full Log
+        </CampaignDashboardLink>
       }
     >
       {notice && (

@@ -302,6 +302,39 @@ it('explains the blocked action once and keeps the full count separate from the 
   expect(generate).toHaveBeenCalledTimes(1);
 });
 
+it('puts the reason under the button on a phone and against it elsewhere', () => {
+  const reason = 'A mission needs a unit.';
+  render(
+    <CampaignOperationsCard
+      {...missions}
+      readinessSummary={reason}
+      unitMarketHref={`${campaignPage}/unit-market`}
+    />,
+  );
+  const button = screen.getByRole('button', { name: 'Generate Mission' });
+  const line = screen.getByTestId('campaign-operations-readiness-summary');
+  const buttonCell = button.parentElement!;
+  const reasonCell = line.parentElement!;
+  // Read just before the button, with nothing between the two.
+  expect(reasonCell.nextElementSibling).toBe(buttonCell);
+  // jsdom has no layout: one column of the row, the next line of it.
+  expect(buttonCell).toHaveClass('col-start-2', 'row-start-1');
+  expect(reasonCell).toHaveClass('col-start-2', 'row-start-2');
+  // From 640 px the reason ends where the column of the button starts.
+  expect(buttonCell).toHaveClass('sm:col-start-3');
+  expect(reasonCell).toHaveClass(
+    'sm:row-start-1',
+    'sm:justify-self-end',
+    'sm:text-right',
+  );
+  expect(line).toHaveClass('sm:justify-end');
+  expect(button).toHaveAccessibleDescription(reason);
+  expect(screen.getByRole('link', { name: 'Unit Market' })).toHaveAttribute(
+    'href',
+    `${campaignPage}/unit-market`,
+  );
+});
+
 it('tells guests who can generate missions without showing a host-only blocker', () => {
   useCampaignStore()
     .getState()
@@ -316,12 +349,39 @@ it('tells guests who can generate missions without showing a host-only blocker',
   expect(screen.queryByText(missions.readinessSummary)).toBeNull();
 });
 
+/** The red reason shows that the unit cannot go; the word is only read out. */
+function expectBlockedOnce(card: ReturnType<typeof within>): void {
+  expect(card.getByText(/^blocked$/i)).toHaveClass('sr-only');
+  for (const reason of card.getAllByRole('alert')) {
+    expect(reason.querySelector('svg')).not.toBeNull();
+    expect(reason.firstElementChild).toHaveClass('text-rose-300');
+  }
+  expect(card.queryByText('Ready')).toBeNull();
+}
+
+it('keeps the badge of a unit that no reason speaks for', () => {
+  render(
+    <CampaignRosterCard
+      units={[
+        {
+          unitId: 'unit-0',
+          unitRef: 'atlas-as7-d',
+          unitName: 'Atlas',
+          chassisVariant: 'AS7-D',
+          readiness: 'Ready',
+        },
+      ]}
+    />,
+  );
+  expect(screen.getByText('Ready')).not.toHaveClass('sr-only');
+});
+
 it('gives a missing pilot one short reason and a full-size button', () => {
   render(rosterOf({}));
   const card = within(screen.getByTestId('roster-unit-card'));
   const alert = card.getByRole('alert');
   expect(alert).toHaveTextContent(/^No pilot assigned\.Assign Pilot$/);
-  expect(card.getByText('blocked')).toBeInTheDocument();
+  expectBlockedOnce(card);
   const assign = within(alert).getByRole('link', { name: 'Assign Pilot' });
   expect(assign).toHaveAttribute(
     'href',
@@ -331,7 +391,7 @@ it('gives a missing pilot one short reason and a full-size button', () => {
   expect(assign).toHaveClass('min-h-[44px]', 'text-sm', 'border');
 });
 
-it('sends a roster without pilots to hire one, and still says the unit is blocked', () => {
+it('sends a roster without pilots to hire one, and shows the reason in place of a second red mark', () => {
   const hiring = `${campaignPage}/hiring`;
   const { rerender } = render(
     rosterWith(hiring, {}, { unitName: 'Locust', readiness: 'Destroyed' }),
@@ -340,7 +400,10 @@ it('sends a roster without pilots to hire one, and still says the unit is blocke
   expect(within(atlas).getByRole('alert')).toHaveTextContent(
     /^No pilot assigned\.Hire Pilot$/,
   );
-  expect(within(atlas).getByText('blocked')).toBeInTheDocument();
+  expectBlockedOnce(within(atlas));
+  // How a unit is, no reason beside a pilot says: that badge stays.
+  expect(within(locust).getByText('Destroyed')).not.toHaveClass('sr-only');
+  expectBlockedOnce(within(locust));
   // The state stands level with the name, not between the name and the reason.
   expect(atlas).toHaveClass('items-start!');
   expect(
@@ -384,7 +447,7 @@ it.each([
   );
   const card = within(screen.getByTestId('roster-unit-card'));
   expect(card.getByRole('alert')).toHaveTextContent(/^No pilot assigned\.$/);
-  expect(card.getByText('blocked')).toBeInTheDocument();
+  expectBlockedOnce(card);
   expect(card.queryByRole('link')).toBeNull();
 });
 
