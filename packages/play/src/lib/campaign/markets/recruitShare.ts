@@ -29,7 +29,8 @@ export function recruitShare(population: number, daysInMonth: number): number {
 /**
  * The chance that one applicant of `campaign.currentDate` stays: 1 with the
  * option off, 0 while the company travels (:246-253), 1 with no system recorded
- * (Terra). Only otherwise is the star map read, which must then be loaded.
+ * (Terra) or one the star map does not know. The star map is read only for a
+ * recorded system, and must then be loaded.
  */
 export function recruitChance(campaign: ICampaign): number {
   const { arrivesOn, currentDate, currentSystemId, options } = campaign;

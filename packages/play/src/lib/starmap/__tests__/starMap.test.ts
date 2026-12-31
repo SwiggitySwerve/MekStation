@@ -355,7 +355,7 @@ describe('how long a system has stood empty', () => {
     // Nobody has discovered Trelleborg; Galatea has an owner.
     ['trelleborg', '3025-01-01', undefined],
     ['galatea', '3025-01-01', undefined],
-    ['nowhere', '3025-01-01', undefined],
+    ['no-such-system', '3025-01-01', undefined],
   ])('%s on %s: %s', (id, date, year) => {
     expect(since(id, date)).toBe(year);
   });

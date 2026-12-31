@@ -152,11 +152,28 @@ describe('who is limited', () => {
     expect(rolls(true)).toBe(rolls(false));
   });
 
+  it('rolls who stays on dice of its own', () => {
+    const one = campaign('alpheratz', true, {}, 10);
+    const random = createDailyRandom(
+      one,
+      one.currentDate,
+      `${PERSONNEL_MARKET_STREAM_ID}-population`,
+    );
+    const everyone = draw(campaign('alpheratz', false, {}, 10));
+    expect(draw(one)).toEqual(
+      everyone.filter(() => random() < recruitChance(one)),
+    );
+  });
+
   it('gives the same people on the same day', () => {
     const one = campaign('alpheratz', true, {}, 10);
     expect(draw(one).length).toBeGreaterThan(0);
     expect(draw(one)).toEqual(draw(one));
   });
+});
+
+it('limits nothing on a system the star map does not know', () => {
+  expect(recruitChance(campaign('no-such-system', true))).toBe(1);
 });
 
 describe('a journey', () => {
@@ -170,6 +187,12 @@ describe('a journey', () => {
   it('brings nobody while the company is on its way', () => {
     expect(draw(campaign('galatea', true, {}, 10)).length).toBeGreaterThan(0);
     expect(draw(travelling)).toEqual([]);
+  });
+
+  it('brings nobody either when no system is recorded', () => {
+    const { arrivesOn } = travelling;
+    expect(recruitChance(campaign(undefined, true, { arrivesOn }))).toBe(0);
+    expect(recruitChance(campaign(undefined, true))).toBe(1);
   });
 
   it('keeps the offers already there until they expire', () => {
