@@ -182,28 +182,35 @@ describe('the records of a page', () => {
     ]);
   });
 
-  it('keeps a late abort with the action that made the request', async () => {
-    window.mekstationTimings!.clear();
-    const pending = Promise.withResolvers<Response>();
-    request.mockReturnValueOnce(pending.promise);
-    timed('update', () => {
-      document.body.append('first update');
-      void window.fetch('/api/units/hidden-atlas').catch(() => undefined);
-    });
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    window.dispatchEvent(new Event('pagehide'));
+  it.each([true, false])(
+    'counts an interrupted wait and its late abort with a painted change = %s',
+    async (changed) => {
+      window.mekstationTimings!.clear();
+      const pending = Promise.withResolvers<Response>();
+      request.mockReturnValueOnce(pending.promise);
+      timed('update', () => {
+        if (changed) document.body.append('first update');
+        void window.fetch('/api/units/hidden-atlas').catch(() => undefined);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      window.dispatchEvent(new Event('pagehide'));
 
-    timed('update', () => document.body.append('next update'));
-    pending.reject(new DOMException('Hidden Atlas', 'AbortError'));
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    window.dispatchEvent(new Event('pagehide'));
+      timed('update', () => document.body.append('next update'));
+      pending.reject(new DOMException('Hidden Atlas', 'AbortError'));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      window.dispatchEvent(new Event('pagehide'));
 
-    const kept = JSON.parse(
-      sessionStorage.getItem('mekstation-timing-records')!,
-    ) as IActionRecord[];
-    expect(kept.map(({ errors }) => errors)).toEqual([
-      [{ kind: 'broken off', what: '/api/units' }],
-      [],
-    ]);
-  });
+      const kept = JSON.parse(
+        sessionStorage.getItem('mekstation-timing-records')!,
+      ) as IActionRecord[];
+      expect(kept.map(({ errors }) => errors)).toEqual([
+        [{ kind: 'broken off', what: '/api/units' }],
+        [],
+      ]);
+      expect(kept[0].unfinished).toBe('interrupted');
+      expect(kept[0].parts.server).toBeGreaterThanOrEqual(80);
+      expect(kept[0].ms).toBeGreaterThanOrEqual(kept[0].parts.server);
+      if (changed) expect(kept[0].firstMs).toBeLessThan(kept[0].ms);
+    },
+  );
 });

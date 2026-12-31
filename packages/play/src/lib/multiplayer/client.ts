@@ -1023,7 +1023,7 @@ function openSocket(runtime: IClientRuntime): void {
   };
   socket.onmessage = (ev: { data: unknown }) => {
     if (runtime.state.socket !== socket) return;
-    timed('update', () => handleSocketMessage(runtime, ev));
+    handleSocketMessage(runtime, ev);
   };
   socket.onclose = (ev) => {
     if (runtime.state.socket !== socket) return;
@@ -1134,7 +1134,11 @@ function handleSocketMessage(
   // garbage is not a peer that is still speaking the protocol.
   const socket = runtime.state.socket;
   if (socket !== null) armLiveness(runtime, socket);
-  handleServerMessage(runtime, parsed.data);
+  // A heartbeat can arrive just before a visible order. It must not set
+  // the receiving screen's start time for that order.
+  const deliver = () => handleServerMessage(runtime, parsed.data);
+  if (parsed.data.kind === 'Heartbeat') deliver();
+  else timed('update', deliver);
 }
 
 function handleSocketClose(runtime: IClientRuntime, code?: number): void {

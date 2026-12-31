@@ -69,6 +69,7 @@ import {
   deriveTurnOwnership,
   localSideFromSeats,
 } from '@/lib/multiplayer/turnOwnership';
+import { SHARED_SCREEN_ID } from '@/lib/timing/timingSwitch';
 import {
   GameEventType,
   GameSide,
@@ -862,6 +863,7 @@ function NetworkedBattle({
   );
   return (
     <section
+      id={shared ? SHARED_SCREEN_ID : undefined}
       data-testid="networked-game-surface"
       data-fit-viewport={fitViewport || undefined}
       data-match-closed={ended || undefined}

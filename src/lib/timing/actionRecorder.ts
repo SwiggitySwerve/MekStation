@@ -24,6 +24,7 @@ import { listenToTiming, type TimingPart } from '@/utils/timing';
 import { actionName, addressKind, errorKind } from './actionNames';
 import { divide, type ActionPart, type ISpan } from './actionParts';
 import { readBrowserReports } from './browserReports';
+import { SHARED_SCREEN_ID } from './timingSwitch';
 
 export interface IActionError {
   readonly kind: 'request' | 'broken off' | 'uncaught' | 'rejection';
@@ -166,7 +167,13 @@ export function startRecorder(): void {
   function begin(part: ActionPart | 'battle'): () => void {
     const owner = action;
     if (!owner) return () => {};
-    const start = performance.now();
+    // divide clips an open span to the end of an interrupted action.
+    // 'battle' only keeps the action open while other parts do the work.
+    const span =
+      part === 'battle'
+        ? null
+        : { part, start: performance.now(), end: Infinity };
+    if (span) owner.spans.push(span);
     let ended = false;
     owner.running += 1;
     owner.busy = true;
@@ -174,9 +181,7 @@ export function startRecorder(): void {
       if (ended) return;
       ended = true;
       owner.running -= 1;
-      // The battle going on is no part of its own: what it does is.
-      if (part !== 'battle')
-        owner.spans.push({ part, start, end: performance.now() });
+      if (span) span.end = performance.now();
     };
   }
 
@@ -186,6 +191,9 @@ export function startRecorder(): void {
     fromServer = false,
   ): void {
     if (action) cut(action);
+    // Skip the whole shared board, including keyboard and portal interactions.
+    // Even counting the presses can give away a sealed order.
+    if (document.getElementById(SHARED_SCREEN_ID)) return;
     const opened: IAction = {
       name,
       fromServer,
@@ -259,10 +267,19 @@ export function startRecorder(): void {
     action = null;
     changes.disconnect();
     const { name, page, start, shown, painted, errors } = closed;
-    // A heartbeat changes nothing, nor do most presses without a name.
+    // Keep even an unnamed press if a request can still fail after it.
     const brought = closed.fromServer ? closed.newContent : name || shown;
-    if (!brought && errors.length === 0) return;
-    const end = shown ?? painted ?? performance.now();
+    if (
+      !brought &&
+      errors.length === 0 &&
+      !closed.spans.some(
+        (span) => span.part === 'server' && span.end === Infinity,
+      )
+    )
+      return;
+    const end = unfinished
+      ? performance.now()
+      : (shown ?? painted ?? performance.now());
     const finish = () => {
       if (!waiting.delete(finish)) return;
       const { spans, blocks } = reports.take(start, end);
