@@ -23,12 +23,14 @@ import {
   createOnce,
   type OnSilent,
   readApiJson,
+  removeCreated,
 } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.api';
 import { createAssignedForceWithUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.rest';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 import { ForceType, getDefaultSlotCount } from '@/types/force';
 import { type ICreatePilotOptions, PilotType } from '@/types/pilot';
 import { itemAt } from '@/utils/indexed';
+import { loadJson } from '@/utils/loadJson';
 import { logger } from '@/utils/logger';
 import { newRecordId } from '@/utils/uuid';
 
@@ -42,15 +44,15 @@ const FORCE_SIZES = [
 ];
 
 async function send(
-  method: 'PUT' | 'PATCH' | 'DELETE',
+  method: 'PUT' | 'PATCH',
   path: string,
   failure: string,
-  body?: object,
+  body: object,
 ): Promise<void> {
   const response = await fetch(path, {
     method,
     headers: apiJsonHeaders(),
-    body: body && JSON.stringify(body),
+    body: JSON.stringify(body),
   });
   assertOperationSuccess(
     await readApiJson<ApiFailurePayload>(response, failure),
@@ -67,19 +69,19 @@ interface IWaiting {
 /** Saves all of these pilots or none; their ids in the same order. */
 async function savePilots(
   options: readonly ICreatePilotOptions[],
-  waiting: IWaiting,
+  waiting: IWaiting & { readonly created: string[] },
 ): Promise<readonly string[]> {
   const pilots = options.map((one) => ({
     id: newRecordId('pilot'),
     mode: 'full',
     options: one,
   }));
-  const last = pilots[pilots.length - 1];
-  if (last)
+  const [first, ...rest] = pilots.map(({ id }) => `/api/pilots/${id}`);
+  if (first)
     await createOnce(
       '/api/pilots',
       { pilots },
-      `/api/pilots/${last.id}`,
+      [first, ...rest],
       'Could not save the opposing pilots',
       { fetchImpl: fetch, ...waiting },
     );
@@ -91,9 +93,9 @@ async function isOpponent(
   encounterId: string,
   forceId: string,
 ): Promise<boolean> {
-  const { encounter } = await readApiJson<{ readonly encounter: IEncounter }>(
-    await fetch(encounterPath(encounterId)),
-    'Could not read the encounter.',
+  const { encounter } = await loadJson<{ readonly encounter: IEncounter }>(
+    'Could not read the encounter',
+    encounterPath(encounterId),
   );
   return encounter.opponentForce?.forceId === forceId;
 }
@@ -102,9 +104,9 @@ async function isOpponent(
  * If saving the scenario fails, deletes the pilots and force this call
  * created. A save whose answer was lost may have worked, and deleting the
  * force would then leave the encounter without an opponent: the server is
- * asked first, and nothing is deleted when it cannot say. Failing to clear
+ * asked first, and nothing is deleted until it can say. Failing to clear
  * the replaced opponent does not fail the call. A player who leaves while the
- * server is silent makes it fail.
+ * server is silent makes it fail; the deleting then goes on without them.
  */
 export async function applyGeneratedScenario(
   encounter: Pick<IEncounter, 'id' | 'name' | 'opponentForce'>,
@@ -114,7 +116,6 @@ export async function applyGeneratedScenario(
   const { faction, era } = opFor.metadata;
   const factionName = enemyFactionName(faction, era as Era);
 
-  /** The force goes before the pilots assigned to it. */
   const created: string[] = [];
   let opponentForceId = '';
   try {
@@ -124,9 +125,8 @@ export async function applyGeneratedScenario(
         type: PilotType.Persistent,
         skills: { gunnery: pilot.gunnery, piloting: pilot.piloting },
       })),
-      waiting,
+      { ...waiting, created },
     );
-    created.push(...pilotRefs.map((id) => `/api/pilots/${id}`));
     const units = opFor.units.map(({ sourceUnitId }, index) => ({
       unitRef: sourceUnitId,
       pilotRef: itemAt(pilotRefs, index),
@@ -140,8 +140,8 @@ export async function applyGeneratedScenario(
       units,
       fetchImpl: fetch,
       ...waiting,
+      created,
     }));
-    created.unshift(`/api/forces/${opponentForceId}`);
     await send(
       'PATCH',
       encounterPath(encounter.id),
@@ -149,16 +149,12 @@ export async function applyGeneratedScenario(
       { opponentForceId, mapConfig: generatedEncounterMap(mapPreset) },
     );
   } catch (cause) {
-    const saved =
-      opponentForceId !== '' &&
-      (await isOpponent(encounter.id, opponentForceId).catch(() => null));
-    if (saved === false) {
-      for (const path of created) {
-        await send('DELETE', path, `Could not delete ${path}`).catch((error) =>
-          logger.error('Could not clean up a generated scenario:', error),
-        );
-      }
-    }
+    const saved = await removeCreated(
+      created,
+      fetch,
+      async () =>
+        opponentForceId !== '' && isOpponent(encounter.id, opponentForceId),
+    );
     if (!saved) throw cause;
   }
   await send(

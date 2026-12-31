@@ -5,10 +5,15 @@ import { createAssignedForceWithUnits } from '@/lib/campaign/encounter/materiali
  * request for each of the two forces, and what a lost or refused one leaves.
  */
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
+import { getEncounterService } from '@/services/encounter/EncounterService';
+import { writeEncounterStatus } from '@/services/encounter/encounterStatusWrite';
 import { getForceRepository } from '@/services/forces/ForceRepository';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
+import { EncounterStatus } from '@/types/encounter';
+import { ForceType } from '@/types/force';
 import { PilotType } from '@/types/pilot';
 import { ASK_AGAIN_AFTER_MS } from '@/utils/loadJson';
 
@@ -191,13 +196,15 @@ it('says that the server is silent until it answers', async () => {
   ]);
 });
 
-it('stops asking and takes the sentence back once the player leaves', async () => {
+it('fails at once and says nothing more when the player leaves', async () => {
   const left = new AbortController();
   const said: (string | null)[] = [];
   let asked = 0;
-  const silent = (async () => {
+  const silent = (async (input: string, init?: RequestInit) => {
     asked += 1;
     if (asked === 5) left.abort();
+    // The clean-up goes on until the server answers.
+    if (asked > 8) return api(input, init);
     throw new TypeError('Failed to fetch');
   }) as typeof fetch;
   await expect(
@@ -206,7 +213,8 @@ it('stops asking and takes the sentence back once the player leaves', async () =
       onSilent: (sentence) => said.push(sentence),
     }),
   ).rejects.toThrow();
-  expect(asked).toBe(5);
+  expect(asked).toBeLessThan(8);
+  await eventually(() => expect(asked).toBeGreaterThan(8));
   expect(said).toHaveLength(3);
   expect(said[2]).toBeNull();
 });
@@ -218,6 +226,162 @@ it('fails without a force when the request never arrived, and works on a retry',
   expect(stored()).toEqual([]);
   await launch(server());
   expect(stored()).toHaveLength(2);
+});
+
+/**
+ * The real server, but the first `request` gets no answer, nor do the next
+ * `silence` requests; the server did what it asked before that if `works`.
+ * `onSilence` runs with each request that gets no answer.
+ */
+function cutAt(
+  request: RegExp,
+  works: boolean,
+  { silence = 0, onSilence = () => undefined as void } = {},
+): typeof fetch {
+  let unanswered = -1;
+  return (async (input: string, init?: RequestInit) => {
+    const sent = `${init?.method ?? 'GET'} ${input}`;
+    requests.push(sent);
+    if (unanswered < 0 && request.test(sent)) {
+      if (works) await api(input, init);
+      unanswered = silence + 1;
+    }
+    if (unanswered <= 0) return api(input, init);
+    unanswered -= 1;
+    onSilence();
+    throw new TypeError('Failed to fetch');
+  }) as typeof fetch;
+}
+
+/** Waits for work that goes on after the launch has failed. */
+async function eventually(check: () => void): Promise<void> {
+  for (let tries = 0; ; tries += 1) {
+    try {
+      return check();
+    } catch (error) {
+      if (tries === 100) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  }
+}
+
+const names = () => stored().map(({ name }) => name);
+const encounters = () => getEncounterService().getAllEncounters().length;
+
+describe('a launch that fails', () => {
+  const MINE = 'Gray Dawn Border Raid Lance';
+  let own: string;
+  let before: number;
+  beforeEach(() => {
+    // The player's own force has the name of the one a launch makes.
+    own =
+      getForceRepository().createForce({
+        name: MINE,
+        forceType: ForceType.Lance,
+      }).id ?? '';
+    before = encounters();
+  });
+
+  async function expectOneOfEachAfterRetry(anna: string | undefined) {
+    expect(getForceRepository().getForceById(own)).not.toBeNull();
+    expect(getPilotRepository().exists(anna ?? '')).toBe(true);
+    await launch(server(), anna);
+    expect(names()).toHaveLength(3);
+    expect(names().filter((name) => name === MINE)).toHaveLength(2);
+    expect(encounters()).toBe(before + 1);
+  }
+
+  it('takes the player’s force back when the enemy’s never arrives', async () => {
+    const anna = pilot('Anna');
+    await expect(launch(server(2, false), anna)).rejects.toThrow(
+      'The connection was lost before the change was stored. Try again.',
+    );
+    expect(names()).toEqual([MINE]);
+    await expectOneOfEachAfterRetry(anna);
+  });
+
+  it.each([
+    ['settings', /^PATCH/, true],
+    ['settings', /^PATCH/, false],
+    ['player force', /player-force$/, true],
+    ['player force', /player-force$/, false],
+    ['opponent force', /opponent-force$/, true],
+    ['opponent force', /opponent-force$/, false],
+  ])(
+    'leaves no encounter or force when the encounter’s %s (%s) gets no answer, stored: %s',
+    async (_what, request, works) => {
+      const anna = pilot('Anna');
+      await expect(launch(cutAt(request, works), anna)).rejects.toThrow(
+        'Failed to fetch',
+      );
+      expect(names()).toEqual([MINE]);
+      expect(encounters()).toBe(before);
+      await expectOneOfEachAfterRetry(anna);
+    },
+  );
+
+  it.each([true, false])(
+    'leaves no force when the new encounter gets no answer, stored: %s',
+    async (works) => {
+      const anna = pilot('Anna');
+      await expect(
+        launch(cutAt(/^POST \/api\/encounters$/, works), anna),
+      ).rejects.toThrow('Failed to fetch');
+      expect(names()).toEqual([MINE]);
+      // One that was stored stays, empty: nobody knows its id.
+      expect(encounters()).toBe(before + Number(works));
+      before = encounters();
+      await expectOneOfEachAfterRetry(anna);
+    },
+  );
+
+  it.each([
+    ['their own', 1],
+    ['the enemy’s', 2],
+  ])(
+    'leaves no force when the player leaves while %s waits for the server',
+    async (_whose, force) => {
+      const anna = pilot('Anna');
+      const left = new AbortController();
+      let created = 0;
+      const silent = cutAt(/./, true, {
+        silence: 6,
+        onSilence: () => left.abort(),
+      });
+      await expect(
+        launch(
+          (async (input: string, init?: RequestInit) => {
+            if (input === '/api/forces') created += 1;
+            return (created < force ? api : silent)(input, init);
+          }) as typeof fetch,
+          anna,
+          { left: left.signal },
+        ),
+      ).rejects.toThrow();
+      // The server had stored it, and answers again later.
+      await eventually(() => expect(names()).toEqual([MINE]));
+      await expectOneOfEachAfterRetry(anna);
+    },
+  );
+
+  it('keeps the forces of an encounter that is already played', async () => {
+    const cut = cutAt(/opponent-force$/, true);
+    const play = (async (input: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE')
+        for (const { id, name } of getEncounterService().getAllEncounters())
+          if (name === 'Border Raid')
+            writeEncounterStatus(
+              getSQLiteService().getDatabase(),
+              id,
+              EncounterStatus.Launched,
+              `game-${id}`,
+            );
+      return cut(input, init);
+    }) as typeof fetch;
+    await expect(launch(play)).rejects.toThrow('Failed to fetch');
+    expect(names()).toHaveLength(3);
+    expect(encounters()).toBe(before + 1);
+  });
 });
 
 it('leaves no force behind when the server refuses a unit', async () => {

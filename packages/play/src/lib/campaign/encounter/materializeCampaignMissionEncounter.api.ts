@@ -7,7 +7,12 @@ import {
   CAMPAIGN_BATTLE_RULES,
   campaignOptionalRules,
 } from '@/utils/gameplay/quirkModifiers';
-import { NoAnswerError, readJson } from '@/utils/loadJson';
+import {
+  NoAnswerError,
+  readJson,
+  refusalText,
+  untilAnswered,
+} from '@/utils/loadJson';
 import { logger } from '@/utils/logger';
 import { answerFrom, sendOnce } from '@/utils/lostAnswer';
 
@@ -65,23 +70,26 @@ export function assertOperationSuccess(
 
 /**
  * Creates records under ids the page chose, in one request that is never sent
- * twice. When its answer is lost, `recordPath`, the address of one of them,
+ * twice. When its answer is lost, the first of `recordPaths`, their addresses,
  * tells whether they were stored, asked until the server answers or `left` is
- * aborted: the player who waits for it has gone to another page.
+ * aborted: the player who waits for it has gone to another page. `created` gets
+ * the addresses in front, unless the server said that it did not store them.
  */
 export async function createOnce<T extends object>(
   path: string,
   body: object,
-  recordPath: string,
+  recordPaths: readonly [string, ...string[]],
   fallback: string,
   {
     fetchImpl,
     onSilent,
     left,
+    created = [],
   }: {
     readonly fetchImpl: FetchImpl;
     readonly onSilent: OnSilent;
     readonly left?: AbortSignal;
+    readonly created?: string[];
   },
 ): Promise<T> {
   let said: string | null = null;
@@ -90,6 +98,7 @@ export async function createOnce<T extends object>(
   };
   const answered = () => say(null);
   left?.addEventListener('abort', answered);
+  created.unshift(...recordPaths);
   const { ok, payload } = await sendOnce<{
     readonly ok: boolean;
     readonly payload: ApiFailurePayload;
@@ -103,7 +112,7 @@ export async function createOnce<T extends object>(
       return { ok: response.ok, payload: await response.json() };
     },
     async () => {
-      const response = await fetchImpl(recordPath).catch(() => {
+      const response = await fetchImpl(recordPaths[0]).catch(() => {
         throw new NoAnswerError(fallback);
       });
       if (response.status === 404)
@@ -117,9 +126,52 @@ export async function createOnce<T extends object>(
     },
     left,
   ).finally(answered);
+  if (!ok || payload.success === false) created.splice(0, recordPaths.length);
   if (!ok) throw new Error(messageFromPayload(payload, fallback));
   assertOperationSuccess(payload, fallback);
   return payload as T;
+}
+
+/**
+ * Deletes what a failed piece of work may have stored: `created`, the newest
+ * first, so an encounter goes before its forces and a force before its pilots.
+ * It stops at one the server keeps, which may use those after it, and deletes
+ * nothing when `isUsed` says they are in use or cannot tell. The answer is that
+ * of `isUsed`. Each request is repeated until the server answers; the promise
+ * does not wait for that, but ends with false at the first silence.
+ */
+export function removeCreated(
+  created: readonly string[],
+  fetchImpl: FetchImpl,
+  isUsed: () => Promise<boolean> = () => Promise.resolve(false),
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    const ask = <T>(question: () => Promise<T>) =>
+      untilAnswered(question, () => resolve(false));
+    const send = (path: string, method: 'GET' | 'DELETE') =>
+      ask(async () => {
+        const response = await fetchImpl(path, { method }).catch(() => {
+          throw new NoAnswerError(`Could not clean up ${path}`);
+        });
+        const { ok, status } = response;
+        const why = await refusalText(response, `Could not delete ${path}`);
+        return { ok, status, why };
+      });
+    const remove = async () => {
+      if (await ask(isUsed)) return true;
+      for (const path of created) {
+        const { ok, why } = await send(path, 'DELETE');
+        // The server also refuses to delete what it never stored.
+        if (!ok && (await send(path, 'GET')).status !== 404)
+          throw new Error(why);
+      }
+      return false;
+    };
+    remove().then(resolve, (error) => {
+      logger.error('Could not clean up what was not used:', error);
+      resolve(false);
+    });
+  });
 }
 
 export async function encounterExists(

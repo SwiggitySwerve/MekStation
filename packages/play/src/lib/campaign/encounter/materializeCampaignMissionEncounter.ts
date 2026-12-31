@@ -46,6 +46,7 @@ import {
   syncEncounterCampaignRules,
   type FetchImpl,
   type OnSilent,
+  removeCreated,
   validateExistingEncounter,
 } from './materializeCampaignMissionEncounter.api';
 import { rosterUnitsToForceUnits } from './materializeCampaignMissionEncounter.forceUnits';
@@ -192,6 +193,8 @@ export async function materializeCampaignMissionEncounter({
       )
     : null;
   if (refused) return refused;
+  /** What this launch stores; no encounter keeps it when the launch fails. */
+  const created: string[] = [];
   try {
     assertOwnedForcesCurrent(ownedForces);
     if (readinessContext) {
@@ -326,6 +329,7 @@ export async function materializeCampaignMissionEncounter({
       fetchImpl,
       onSilent,
       left,
+      created,
     });
     const terms =
       battle ?? missionBattleTerms(missionId, mission, campaign.currentDate);
@@ -365,6 +369,7 @@ export async function materializeCampaignMissionEncounter({
         fetchImpl,
         onSilent,
         left,
+        created,
       });
     const encounterId = await createConfiguredEncounter({
       campaign,
@@ -375,6 +380,7 @@ export async function materializeCampaignMissionEncounter({
       playerUnits: playerUnits.length + (battle?.allies?.length ?? 0),
       arrivals: playerForce.arrivals,
       aboard,
+      created,
       fetchImpl,
     });
 
@@ -447,6 +453,7 @@ export async function materializeCampaignMissionEncounter({
         error,
       });
     }
+    await removeCreated(created, fetchImpl);
     throw error;
   }
 }

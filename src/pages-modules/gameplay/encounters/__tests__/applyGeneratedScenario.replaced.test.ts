@@ -428,6 +428,65 @@ it.each(['POST /api/pilots', 'POST /api/forces'])(
   },
 );
 
+/** Waits for work that goes on after the scenario has failed. */
+async function eventually(check: () => void): Promise<void> {
+  for (let tries = 0; ; tries += 1) {
+    try {
+      return check();
+    } catch (error) {
+      if (tries === 100) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  }
+}
+
+it.each<[string, string, boolean, boolean]>([
+  ['the pilots wait', 'POST /api/pilots', true, true],
+  ['the force waits', 'POST /api/forces', true, true],
+  ['the encounter waits', 'PATCH /api/encounters/', false, false],
+])(
+  'leaves nothing behind when the player leaves while %s for the server',
+  async (_what, lost, works, leaves) => {
+    skipPauses();
+    const id = newEncounter();
+    await generate(id);
+    const old = opponent(id);
+    const before = counts();
+    const left = new AbortController();
+    let silence = 0;
+    const api = global.fetch;
+    global.fetch = (async (input: string, init?: RequestInit) => {
+      const request = `${init?.method ?? 'GET'} ${input}`;
+      if (request.startsWith(lost)) {
+        if (works) await api(input, init);
+        silence = 6;
+      }
+      if (silence === 0) return api(input, init);
+      silence -= 1;
+      if (leaves) left.abort();
+      throw new TypeError('Failed to fetch');
+    }) as typeof fetch;
+    try {
+      await expect(
+        applyGeneratedScenario(encounter(id), SCENARIO, {
+          onSilent: jest.fn(),
+          left: left.signal,
+        }),
+      ).rejects.toThrow();
+      // The server answers again later.
+      await eventually(() => expect(counts()).toEqual(before));
+    } finally {
+      global.fetch = api;
+    }
+    expect(opponent(id).forceId).toBe(old.forceId);
+    expect(exists(old)).toEqual(KEPT);
+
+    await generate(id);
+    expect(exists(opponent(id))).toEqual(KEPT);
+    expect(counts()).toEqual(before);
+  },
+);
+
 it('deletes nothing while the server cannot say whether the encounter was saved', async () => {
   const id = newEncounter();
   const before = counts();

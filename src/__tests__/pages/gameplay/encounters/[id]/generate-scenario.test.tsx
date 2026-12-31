@@ -172,7 +172,9 @@ describe('while the server is silent', () => {
     expect(screen.queryByText(/Trying again…/)).toBeNull();
   }, 30000);
 
-  it('stops, and says nothing on another page, once the player leaves', async () => {
+  it('says nothing on another page, and leaves nothing behind, once the player leaves', async () => {
+    const pilots = () => getPilotService().listPilots().length;
+    const before = pilots();
     const app = await applyFromThePage();
     await screen.findByText(WAITING);
     app.rerender(
@@ -182,9 +184,14 @@ describe('while the server is silent', () => {
     );
     expect(screen.queryByText(/Trying again…/)).toBeNull();
     await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(screen.queryAllByRole('alert')).toEqual([]);
+    // The server is back: the clean-up ends, still without a word.
+    down = false;
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
     const then = asked;
     await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
     expect(asked).toBe(then);
+    expect(pilots()).toBe(before);
     expect(screen.queryAllByRole('alert')).toEqual([]);
     expect(savedEncounter().opponentForce).toBeFalsy();
   }, 30000);
