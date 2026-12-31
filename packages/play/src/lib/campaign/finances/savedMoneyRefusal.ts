@@ -38,6 +38,7 @@ import {
   type ISkillTraining,
 } from '../progression/skillTrainingEntry';
 import { orderRefund } from '../repair/orderPayment';
+import { preservesSavedLedger } from './savedLedger';
 
 /** The sale price of a stored unit, worked out from the design on the server. */
 export type StoredUnitSalePrice = (
@@ -49,11 +50,6 @@ const ORDER = 'tx-order-';
 const REFUND = 'tx-refund-';
 const UNIT_SALE = 'tx-sale-';
 const PART_SALE = /^tx-part-sale-(.+)-\d+$/;
-
-const sameEntry = (
-  a: SerializedTransaction,
-  b: SerializedTransaction | undefined,
-): boolean => a.id === b?.id && a.type === b.type && a.amount === b.amount;
 
 const signed = ({ type, amount }: SerializedTransaction): number =>
   signFor(type as TransactionType) * amount;
@@ -109,11 +105,7 @@ export function savedMoneyRefusal(
     return 'An entry of the finances has no valid amount.';
   const net = added.reduce((sum, entry) => sum + signed(entry), 0);
   if (!shared) {
-    if (
-      !before.every((one, i) =>
-        sameEntry(one, incoming.finances.transactions[i]),
-      )
-    )
+    if (!preservesSavedLedger(before, incoming.finances.transactions))
       return 'Earlier entries of the finances were changed.';
     // A balance saved with a fraction loses it with its next entry.
     const due = stored.finances.balance + net;
