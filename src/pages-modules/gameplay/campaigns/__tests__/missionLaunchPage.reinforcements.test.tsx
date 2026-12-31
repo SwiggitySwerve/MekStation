@@ -27,6 +27,7 @@ import {
   type IMissionReadinessProjection,
 } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { commandRoster } from '@/stores/campaign/campaignForceActions';
+import { CAMPAIGN_LEFT, noteAskedFor } from '@/stores/campaign/campaignVisit';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign, type ICampaign } from '@/types/campaign/Campaign';
@@ -340,6 +341,23 @@ describe('a force the enemy caught', () => {
     });
     expect(fatigueOf('far-pilot')).toBe(fatigue);
     expect(fatigueOf('near-pilot')).toBeUndefined();
+  });
+
+  it('tires nobody and saves no roll while another campaign is being opened', async () => {
+    const mission = openCampaign(
+      battleWhere(({ evaded }) => evaded === true),
+      { useFatigue: true },
+    );
+    noteAskedFor('campaign-2', 'campaign-1');
+    try {
+      await mission.launch(['near-1', 'far-1']);
+    } finally {
+      noteAskedFor(null);
+    }
+    expect(mission.setLaunchError).toHaveBeenLastCalledWith(CAMPAIGN_LEFT);
+    expect(fatigueOf('far-pilot')).toBeUndefined();
+    expect(mission.battle().reinforcements).toBeUndefined();
+    expect(mission.saves).toEqual([]);
   });
 
   it('tires them once and saves the roll when the browser storage is full', async () => {

@@ -18,6 +18,7 @@ import type {
   ICoopLaunchMissionInput,
 } from './missionLaunchPage.launch';
 
+import { surfacePageLaunchFailure } from './missionLaunchPage.guards';
 import { buildLaunchEncounter } from './missionLaunchPage.helpers';
 
 export function coopDestination(
@@ -35,6 +36,7 @@ export function coopDestination(
   });
 }
 
+/** A guest opens the battle the host recorded. A failure is shown, not thrown. */
 export async function joinRecordedCoopMission(
   input: ILaunchMissionInput,
 ): Promise<void> {
@@ -88,6 +90,8 @@ export async function joinRecordedCoopMission(
     );
     if (navigated === false)
       throw new Error('Navigation was cancelled. Retry to join the mission.');
+  } catch (error) {
+    surfacePageLaunchFailure(error, setLaunchError, isHere);
   } finally {
     setIsLaunching(false);
   }

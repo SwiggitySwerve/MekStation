@@ -24,6 +24,7 @@ import { useBattleWorkerEarly } from '@/hooks/useBattleWorkerEarly';
 import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { waitingResult } from '@/lib/campaign/contracts/contractBattles';
 import { whyResultHasNoPlace } from '@/stores/campaign/campaignResultKeeping';
+import { whileStaying } from '@/stores/campaign/campaignVisit';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import type {
@@ -112,6 +113,7 @@ export function SettleBattleButton({
     setBusy(true);
     setError(null);
     const left = untilLeft();
+    const isHere = whileStaying(campaign.id);
     try {
       // Loaded on demand: both bring the battle engine.
       const [{ prepareContractBattleSettlement }, { launchPreBattle }] =
@@ -129,6 +131,7 @@ export function SettleBattleButton({
           battle,
           selectedRosterUnitIds,
           router,
+          isHere,
           onSilent: setError,
           left,
         });

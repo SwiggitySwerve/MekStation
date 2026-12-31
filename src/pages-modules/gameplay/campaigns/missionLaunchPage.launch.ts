@@ -96,9 +96,7 @@ export async function launchMissionFromPage(
 
   if (hasCoopSession(input.campaign)) {
     if (input.campaign.coopSession.mode === 'guest') {
-      await joinRecordedCoopMission(input).catch((error: unknown) =>
-        surfacePageLaunchFailure(error, input.setLaunchError),
-      );
+      await joinRecordedCoopMission(input);
       return;
     }
     if (!input.matchId || !input.contributions) {
@@ -172,7 +170,7 @@ async function launchCoopMissionFromPage(
     try {
       await recordCoopMissionOutcome(campaign.id, missionKey);
     } catch (error) {
-      surfacePageLaunchFailure(error, setLaunchError);
+      surfacePageLaunchFailure(error, setLaunchError, isHere);
       return;
     }
   }
@@ -240,6 +238,7 @@ async function launchCoopMissionFromPage(
           missionKey,
           receipt.encounterId,
           store,
+          isHere,
           battle?.id,
         );
       } catch (error) {
@@ -282,7 +281,7 @@ async function launchCoopMissionFromPage(
         );
     } else if (outcome.error instanceof CoopMissionLaunchRefusal) {
       setLaunchError(coopMissionFailureText(outcome.error.message));
-    } else surfacePageLaunchFailure(outcome.error, setLaunchError);
+    } else surfacePageLaunchFailure(outcome.error, setLaunchError, isHere);
   } else if (outcome.kind === 'complete') {
     setLaunchError(null);
     input.onLaunched?.();

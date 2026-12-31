@@ -456,6 +456,7 @@ it('takes a contract battle to a result the campaign records', async () => {
       selectedRosterUnitIds: ['ff-roster-unit-1'],
       router: { push: mockPush } as never,
       onSilent: jest.fn(),
+      isHere: () => true,
       left: new AbortController().signal,
     }),
   ).rejects.toThrow('Its result is waiting to be applied.');
@@ -523,6 +524,7 @@ async function prepareSeededBattle() {
     selectedRosterUnitIds: ['ff-roster-unit-1'],
     router: { push: mockPush } as never,
     onSilent: jest.fn(),
+    isHere: () => true,
     left: new AbortController().signal,
   });
   return { campaignId, contract, started };
@@ -715,6 +717,7 @@ it('keeps a tank home from toxic air and says why, here and at the launch', asyn
       selectedRosterUnitIds: ['ff-roster-unit-2'],
       router: { push: mockPush } as never,
       onSilent: jest.fn(),
+      isHere: () => true,
       left: new AbortController().signal,
     }),
   ).rejects.toThrow(/Cannot fight in toxic air/);
@@ -927,6 +930,7 @@ it('takes the commander by the skills on record, though no page has read them', 
       selectedRosterUnitIds: ['ff-roster-unit-1', 'ff-roster-unit-3'],
       router: { push: mockPush } as never,
       onSilent: jest.fn(),
+      isHere: () => true,
       left: new AbortController().signal,
     });
     const [turn] = Object.values(mapConfig?.arrivals ?? {});
@@ -947,6 +951,7 @@ it('refuses a chosen unit that was turned back after the list was read', async (
       selectedRosterUnitIds: ['ff-roster-unit-1', 'ff-roster-unit-2'],
       router: { push: mockPush } as never,
       onSilent: jest.fn(),
+      isHere: () => true,
       left: new AbortController().signal,
     }),
   ).rejects.toThrow('The units that can go have changed.');
@@ -981,6 +986,7 @@ it.each([
         selectedRosterUnitIds: ['ff-roster-unit-2'],
         router: { push: mockPush } as never,
         onSilent: jest.fn(),
+        isHere: () => true,
         left: new AbortController().signal,
       }),
     ).rejects.toThrow();
@@ -1131,6 +1137,103 @@ it('settles nothing when the player leaves mid-battle, and once on the next try'
   expect(mockPush).toHaveBeenCalledTimes(1);
   expect(useCampaignStore().getState().pendingBattleOutcomes).toHaveLength(1);
 }, 120_000);
+
+describe('a settlement whose player opened another campaign', () => {
+  /** Holds the first `method` request to a matching path until let go. */
+  function holdRequest(path: RegExp, method = 'GET') {
+    const asked = Promise.withResolvers<void>();
+    const letGo = Promise.withResolvers<void>();
+    const fetchMock = jest.mocked(globalThis.fetch);
+    const send = fetchMock.getMockImplementation()!;
+    let held = false;
+    fetchMock.mockImplementation(async (input, init) => {
+      const { pathname } = new URL(String(input), 'http://localhost');
+      if (!held && (init?.method ?? 'GET') === method && path.test(pathname)) {
+        held = true;
+        asked.resolve();
+        await letGo.promise;
+      }
+      return send(input, init);
+    });
+    return { asked: asked.promise, letGo: letGo.resolve };
+  }
+  const puts = () =>
+    jest
+      .mocked(globalThis.fetch)
+      .mock.calls.filter(([, init]) => init?.method === 'PUT')
+      .map(([url]) => String(url).split('/').at(-1));
+  const missionsNow = () => useCampaignStore().getState().campaign!.missions;
+
+  it.each([
+    // The battle has its encounter from an earlier try, which is used again.
+    ['reads its encounter', 'another campaign'],
+    ['reads its encounter', 'this campaign again'],
+    // The encounter is on the campaign, and the battle would start next.
+    ['reads its rules', 'another campaign'],
+    ['reads its rules', 'this campaign again'],
+  ])(
+    'while it %s changes nothing in %s',
+    async (step, then) => {
+      const { campaignId, contract, started } = await prepareSeededBattle();
+      const encounterId = started.linkage!.encounterId!;
+      renderCard(campaignId, contract);
+      await openSettle();
+      const held = holdRequest(
+        new RegExp(
+          step === 'reads its rules'
+            ? `/${encounterId}/battle-rules$`
+            : `/${encounterId}$`,
+        ),
+      );
+      fireEvent.click(confirmButton());
+      await held.asked;
+
+      // Back at once, the page is not drawn in between and gives no leave signal.
+      if (then === 'another campaign') cleanup();
+      const store = useCampaignStore().getState();
+      const own = store.campaign!;
+      store.switchCampaign({ ...own, id: 'other', missions: new Map() });
+      if (then === 'this campaign again') {
+        const later = own.missions.get(contract.id)!;
+        store.switchCampaign({
+          ...own,
+          missions: new Map([
+            [contract.id, { ...later, name: 'As saved later' }],
+          ]),
+        });
+      }
+      const there = Array.from(missionsNow().values());
+      jest.mocked(globalThis.fetch).mockClear();
+      held.letGo();
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+
+      expect(Array.from(missionsNow().values())).toEqual(there);
+      expect(puts()).toEqual([]);
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(useCampaignStore().getState().pendingBattleOutcomes).toEqual([]);
+      expect(
+        jest
+          .mocked(globalThis.fetch)
+          .mock.calls.filter(([url]) => String(url).endsWith('/session')),
+      ).toEqual([]);
+    },
+    60_000,
+  );
+
+  it('settles as usual for a player who stays while the server is slow', async () => {
+    const { campaignId, contract, started } = await prepareSeededBattle();
+    renderCard(campaignId, contract);
+    await openSettle();
+    const held = holdRequest(new RegExp(`/${started.linkage!.encounterId!}$`));
+    fireEvent.click(confirmButton());
+    await held.asked;
+    held.letGo();
+    await waitFor(() => expect(mockPush).toHaveBeenCalled(), {
+      timeout: 60_000,
+    });
+    expect(useCampaignStore().getState().pendingBattleOutcomes).toHaveLength(1);
+  }, 120_000);
+});
 
 it('keeps the units of a started battle when it is tried again', async () => {
   const { campaignId, contract } = seedCampaign(2);

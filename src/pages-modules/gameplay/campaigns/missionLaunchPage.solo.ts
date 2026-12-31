@@ -29,6 +29,7 @@ import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonica
 import { selectedRosterUnitsForLaunch } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { buildEncounterPreBattleHref } from '@/lib/encounters/encounterRouteIdentity';
 import { commandRoster } from '@/stores/campaign/campaignForceActions';
+import { CAMPAIGN_LEFT, whileStaying } from '@/stores/campaign/campaignVisit';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
@@ -42,6 +43,7 @@ import {
 } from './missionLaunchPage.checkpoint';
 import {
   requirePilotRecords,
+  requireVisit,
   surfacePageLaunchFailure,
 } from './missionLaunchPage.guards';
 
@@ -64,6 +66,7 @@ export async function launchSinglePlayerMissionFromPage({
   onReinforcementsRolled,
   left,
 }: ISinglePlayerLaunchMissionInput): Promise<void> {
+  const isHere = whileStaying(campaign.id);
   setIsLaunching(true);
   setLaunchError(null);
 
@@ -83,6 +86,7 @@ export async function launchSinglePlayerMissionFromPage({
       battleKey,
       readinessProjection,
       store,
+      isHere,
     });
     if (rolled.length > 0) {
       onReinforcementsRolled?.(rolled);
@@ -95,6 +99,7 @@ export async function launchSinglePlayerMissionFromPage({
       battleKey,
       readinessProjection,
       store,
+      isHere,
       onSilent: setLaunchError,
       left,
     });
@@ -106,7 +111,7 @@ export async function launchSinglePlayerMissionFromPage({
       }),
     );
   } catch (error) {
-    if (!left.aborted) surfacePageLaunchFailure(error, setLaunchError);
+    if (!left.aborted) surfacePageLaunchFailure(error, setLaunchError, isHere);
   } finally {
     setIsLaunching(false);
   }
@@ -115,7 +120,10 @@ export async function launchSinglePlayerMissionFromPage({
 type SoloLaunch = Pick<
   ISinglePlayerLaunchMissionInput,
   'campaign' | 'missionKey' | 'battleKey' | 'readinessProjection' | 'store'
->;
+> & {
+  /** The visit the player launched in: `whileStaying`, taken at the click. */
+  readonly isHere: () => boolean;
+};
 
 /** The battle to fight; throws when its result only waits to be applied. */
 function unfoughtBattle({
@@ -123,7 +131,7 @@ function unfoughtBattle({
   missionKey,
   battleKey,
   store,
-}: SoloLaunch) {
+}: Omit<SoloLaunch, 'isHere'>) {
   const battle = battleToFight(campaign.missions.get(missionKey), battleKey);
   if (battle && waitingResult(battle, store.getState().pendingBattleOutcomes))
     throw new Error(ALREADY_FOUGHT);
@@ -139,7 +147,7 @@ function unfoughtBattle({
 async function rollReinforcements(
   launch: SoloLaunch,
 ): Promise<readonly string[]> {
-  const { campaign, missionKey, readinessProjection, store } = launch;
+  const { campaign, missionKey, readinessProjection, store, isHere } = launch;
   const battle = unfoughtBattle(launch);
   const mission = campaign.missions.get(missionKey);
   const terms = reinforcementTerms(
@@ -157,12 +165,15 @@ async function rollReinforcements(
     forces.filter((force) => rolled.reinforcements?.[force]?.evaded),
     commandRoster(),
   );
+  // The fatigue and the roll belong together, so neither without the other.
+  requireVisit(isHere);
   // With a full browser storage the save below still keeps both.
   writeIfRoom(() => useCampaignRosterStore.getState().applyPilotPatches(tired));
   await saveSoloMission(
     campaign,
     withInterceptions(keepReinforcements(mission, rolled), rolled, campaign),
     store,
+    isHere,
   );
   return forces;
 }
@@ -184,8 +195,9 @@ function fitLanceOf(
 
 /**
  * Opens the encounter a single-player mission is fought in, with both forces,
- * and saves its link on the campaign. Throws when the launch is refused, and
- * when `left` is aborted while the server does not answer.
+ * and saves its link on the campaign. Throws when the launch is refused, when
+ * `left` is aborted while the server does not answer, and when the visit
+ * `isHere` is over; what was created for the launch is then taken back.
  */
 export async function prepareSoloMissionEncounter({
   onSilent,
@@ -195,7 +207,7 @@ export async function prepareSoloMissionEncounter({
   readonly onSilent: OnSilent;
   readonly left: AbortSignal;
 }): Promise<string> {
-  const { campaign, missionKey, readinessProjection, store } = launch;
+  const { campaign, missionKey, readinessProjection, store, isHere } = launch;
   await requirePilotRecords();
   const rosterUnits = selectedRosterUnitsForLaunch(readinessProjection);
   const catalog = await fetchCanonicalCatalogSnapshot();
@@ -203,6 +215,7 @@ export async function prepareSoloMissionEncounter({
     campaign.id,
     rosterUnits,
   );
+  requireVisit(isHere);
   useCampaignPersistenceStore.getState().clearLaunchConflict();
   const launchHead = await readCampaignLaunchHead(campaign.id);
   const ownedForces = await resolveLaunchForces({
@@ -210,6 +223,8 @@ export async function prepareSoloMissionEncounter({
     missionId: missionKey,
     launchHead,
   });
+  // The roster read next is the one of the open campaign.
+  requireVisit(isHere);
   const battle = unfoughtBattle(launch);
   const { pilots, units } = useCampaignRosterStore.getState();
   const terms = reinforcementTerms(
@@ -241,6 +256,10 @@ export async function prepareSoloMissionEncounter({
     onSilent,
     left,
   });
+  if (!isHere()) {
+    await result.withdraw?.();
+    throw new Error(CAMPAIGN_LEFT);
+  }
   const mission = campaign.missions.get(missionKey);
   await syncLaunchedMission(
     mission && battle
@@ -262,6 +281,7 @@ export async function prepareSoloMissionEncounter({
     missionKey,
     result.encounterId,
     store,
+    isHere,
     battle?.id,
   );
   return result.encounterId;

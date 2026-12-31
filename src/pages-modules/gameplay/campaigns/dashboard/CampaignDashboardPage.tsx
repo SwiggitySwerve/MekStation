@@ -47,6 +47,7 @@ import { syncLaunchedMission } from '@/pages-modules/gameplay/campaigns/missionL
 import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import { generateId } from '@/stores/campaign/campaignRosterStore.helpers';
 import { withRoomAdvice } from '@/stores/campaign/campaignStorageFull';
+import { whileStaying } from '@/stores/campaign/campaignVisit';
 import {
   coopRecordAuthHeaders,
   readSaveRefusal,
@@ -232,6 +233,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
     const blocked = () =>
       useCampaignDamageStore.getState().damaged[currentCampaign.id];
     if (blocked()) return;
+    const isHere = whileStaying(currentCampaign.id);
     const left = untilLeft();
     setIsGenerating(true);
     setMissionGenerationError(null);
@@ -303,7 +305,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         onSilent: setMissionGenerationError,
         left,
       });
-      if (blocked()) {
+      if (blocked() || !isHere()) {
         await result.withdraw?.();
         return;
       }
@@ -320,6 +322,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         missionId,
         result.encounterId,
         store,
+        isHere,
       );
 
       if (left.aborted) return;
@@ -330,7 +333,8 @@ export default function CampaignDashboardPage(): React.ReactElement {
         }),
       );
     } catch (error) {
-      if (left.aborted) return;
+      // The conflict card is about the open campaign.
+      if (left.aborted || !isHere()) return;
       const failure = classifyLaunchFailure(error);
       if (failure.kind === 'conflict') {
         reportLaunchConflict(failure.conflict);

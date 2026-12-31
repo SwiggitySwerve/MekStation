@@ -145,6 +145,10 @@ version, journal revision, or replay fence.
   and shows the save status from before it. A co-op launch or join answered
   after its visit changes and opens nothing (`whileStaying`), also when the same
   campaign is open again, or none is. Launching again goes on with that battle.
+  The same holds for a solo launch, from Mission Launch, Settle Without Playing
+  or Generate Mission: `syncLaunchedMission` and `saveSoloMission` take the visit
+  of the click and check it before the change and around the save on the server.
+  A refused launch is reported to the open campaign only during its own visit.
   A timer armed during a visit cannot start a save on a later visit.
 - **Restoring a campaign** keeps the browser's current activity log, which
   covers several campaigns. A copy put aside earlier must not replace it or

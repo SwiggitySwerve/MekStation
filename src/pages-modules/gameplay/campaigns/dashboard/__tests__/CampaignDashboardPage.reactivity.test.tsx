@@ -89,6 +89,7 @@ jest.mock('@/components/ui', () => ({
     onClick?: () => void;
   }) => <button onClick={onClick}>{children}</button>,
   EmptyState: ({ title }: { title: string }) => <div>{title}</div>,
+  LoadingState: () => null,
   Badge: ({ children }: { children?: React.ReactNode }) => (
     <span>{children}</span>
   ),
@@ -204,10 +205,12 @@ jest.mock('@/stores/campaign/useCampaignStore', () => {
   };
 });
 
+import { CampaignOwnedForceStaleError } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.ownedForces';
 import {
   noteCampaignBlocked,
   useCampaignDamageStore,
 } from '@/stores/campaign/campaignRepair';
+import { noteOpenCampaign } from '@/stores/campaign/campaignVisit';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import CampaignDashboardPage from '../CampaignDashboardPage';
@@ -493,6 +496,67 @@ describe('CampaignDashboardPage reactivity', () => {
     await act(async () => undefined);
     expect(mockRouterPush).toHaveBeenCalledTimes(state === 'waiting' ? 1 : 0);
   });
+
+  it.each([
+    ['refusal', 'another campaign'],
+    ['refusal', 'this campaign again'],
+    ['encounter', 'another campaign'],
+    ['encounter', 'this campaign again'],
+    ['save', 'another campaign'],
+    ['save', 'this campaign again'],
+  ])(
+    'keeps a late %s off the page of a player who opened %s',
+    async (answered, then) => {
+      mockReadinessCanLaunch = true;
+      selectReadyLocust();
+      mockReportLaunchConflict.mockClear();
+      const own = mockCampaignStore.getState().campaign!;
+      /** Before the page is drawn again, so its leave signal still rests. */
+      const goOn = () => {
+        const other = { ...own, id: 'other', missions: new Map() };
+        noteOpenCampaign({ campaign: other }, { campaign: own });
+        mockCampaignStore.setState({ campaign: other });
+        if (then === 'another campaign') return;
+        noteOpenCampaign({ campaign: own }, { campaign: other });
+        mockCampaignStore.setState({ campaign: { ...own } });
+      };
+      const withdraw = jest.fn();
+      mockMaterializeCampaignMissionEncounter.mockImplementation(async () => {
+        if (answered !== 'save') goOn();
+        if (answered === 'refusal')
+          throw new CampaignOwnedForceStaleError('STALE_REVISION', 'moved', {
+            branchId: 'root',
+            revision: 9,
+            effectiveGeneration: 1,
+          });
+        return { encounterId: 'encounter-ready', withdraw };
+      });
+      if (answered === 'save')
+        mockPersistCampaign.mockImplementation(async () => {
+          goOn();
+          return { status: 'saved' };
+        });
+      render(<CampaignDashboardPage />);
+      await waitForLaunchReady();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Generate Mission' }),
+      );
+      await waitFor(() =>
+        expect(mockMaterializeCampaignMissionEncounter).toHaveBeenCalled(),
+      );
+      await act(async () => undefined);
+      expect(mockCampaignStore.getState().campaign?.missions.size).toBe(0);
+      expect(mockReportLaunchConflict).not.toHaveBeenCalled();
+      expect(mockRouterPush).not.toHaveBeenCalled();
+      expect(mockPersistCampaign).toHaveBeenCalledTimes(
+        answered === 'save' ? 1 : 0,
+      );
+      expect(mockRosterCreateMission).toHaveBeenCalledTimes(
+        answered === 'save' ? 1 : 0,
+      );
+      expect(withdraw).toHaveBeenCalledTimes(answered === 'encounter' ? 1 : 0);
+    },
+  );
 
   it('escapes a materialized encounter id when routing a generated campaign mission', async () => {
     mockReadinessCanLaunch = true;
