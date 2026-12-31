@@ -24,24 +24,8 @@ import {
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
-// Every window loads the app again, for stores of its own. These three modules
-// hold no campaign state and took a third of that time, so windows share them.
-const mockShared: Record<string, unknown> = {};
-jest.mock('zod', () => (mockShared.zod ??= jest.requireActual<object>('zod')));
-jest.mock(
-  '@/utils/construction/equipmentBVCatalogData',
-  () =>
-    (mockShared.catalog ??= jest.requireActual<object>(
-      '@/utils/construction/equipmentBVCatalogData',
-    )),
-);
-jest.mock(
-  '@/utils/construction/equipmentBV/nativeWeaponFlags',
-  () =>
-    (mockShared.flags ??= jest.requireActual<object>(
-      '@/utils/construction/equipmentBV/nativeWeaponFlags',
-    )),
-);
+let mockZod: object;
+jest.mock('zod', () => (mockZod ??= jest.requireActual<object>('zod')));
 
 const pilot = (name: string) =>
   ({

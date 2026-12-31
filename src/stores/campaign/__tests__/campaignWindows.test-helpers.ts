@@ -7,6 +7,24 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthority';
 
+// All documents in a suite read the same equipment tables. Each still loads
+// its campaign stores and other state in its own module registry.
+const mockShared: Record<string, unknown> = {};
+jest.mock(
+  '@/utils/construction/equipmentBVCatalogData',
+  () =>
+    (mockShared.catalog ??= jest.requireActual<object>(
+      '@/utils/construction/equipmentBVCatalogData',
+    )),
+);
+jest.mock(
+  '@/utils/construction/equipmentBV/nativeWeaponFlags',
+  () =>
+    (mockShared.flags ??= jest.requireActual<object>(
+      '@/utils/construction/equipmentBV/nativeWeaponFlags',
+    )),
+);
+
 /** The windows' BroadcastChannel: heard by every other open channel. */
 export const channels = new Set<FakeChannel>();
 export class FakeChannel {
@@ -79,14 +97,22 @@ type TradeModule = typeof import('../saveTrade');
 type CommandModule = typeof import('../campaignCommandActions');
 type CopiesModule = typeof import('../campaignWindowCopies');
 
+function campaignStores() {
+  return {
+    store: jest.requireActual<StoreModule>('../useCampaignStore'),
+    persistence: jest.requireActual<PersistenceModule>(
+      '../useCampaignPersistenceStore',
+    ),
+    roster: jest.requireActual<RosterModule>('../useCampaignRosterStore'),
+    wiring: jest.requireActual<WiringModule>('../campaignPersistenceWiring'),
+  };
+}
+
 /** A fresh document: new stores, hydrated from whatever storage holds now. */
 export function openWindow() {
   let toast!: jest.Mock;
+  let stores!: ReturnType<typeof campaignStores>;
   let modules!: [
-    StoreModule,
-    PersistenceModule,
-    RosterModule,
-    WiringModule,
     ForceModule,
     SessionModule,
     TradeModule,
@@ -95,11 +121,8 @@ export function openWindow() {
   ];
   jest.isolateModules(() => {
     ({ toast } = jest.requireMock('@/components/shared/Toast'));
+    stores = campaignStores();
     modules = [
-      jest.requireActual('../useCampaignStore'),
-      jest.requireActual('../useCampaignPersistenceStore'),
-      jest.requireActual('../useCampaignRosterStore'),
-      jest.requireActual('../campaignPersistenceWiring'),
       jest.requireActual('../campaignForceActions'),
       jest.requireActual('../coopSessionActions'),
       jest.requireActual('../saveTrade'),
@@ -107,17 +130,8 @@ export function openWindow() {
       jest.requireActual('../campaignWindowCopies'),
     ];
   });
-  const [
-    store,
-    persistence,
-    roster,
-    wiring,
-    forces,
-    session,
-    trade,
-    command,
-    copies,
-  ] = modules;
+  const { store, persistence, roster, wiring } = stores;
+  const [forces, session, trade, command, copies] = modules;
   const campaign = store.useCampaignStore();
   const save = persistence.useCampaignPersistenceStore;
   wiring.installCampaignPersistenceWiring();
@@ -141,13 +155,26 @@ export function openWindow() {
   };
 }
 
+/**
+ * Seed the fake server from the test file's stores. No document under test
+ * uses them: openWindow always creates its own registry. Creating a campaign
+ * resets persistence and initRoster empties the roster, even on the second seed.
+ */
 export async function newCampaign(name: string): Promise<string> {
-  const w = openWindow();
-  const id = w.campaign
-    .getState()
-    .createCampaign(name, 'davion', { startingFunds: 1_000_000 }) as string;
-  w.roster.getState().initRoster(id);
-  await w.save();
-  expect(rows.get(id)?.version).toBe(1);
-  return id;
+  const { store, persistence, roster, wiring } = campaignStores();
+  store.resetCampaignStore();
+  const campaign = store.useCampaignStore();
+  wiring.installCampaignPersistenceWiring();
+  try {
+    const id = campaign
+      .getState()
+      .createCampaign(name, 'davion', { startingFunds: 1_000_000 });
+    roster.useCampaignRosterStore.getState().initRoster(id);
+    await persistence.useCampaignPersistenceStore.getState().saveCampaign();
+    expect(rows.get(id)?.version).toBe(1);
+    return id;
+  } finally {
+    wiring.uninstallCampaignPersistenceWiring();
+    store.resetCampaignStore();
+  }
 }
