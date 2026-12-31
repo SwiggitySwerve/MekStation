@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+
 import { Card } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LogSign } from '@/components/ui/Log';
@@ -15,6 +17,7 @@ import {
   DailyCostBreakdown,
   TurnoverDepartureEvent,
 } from '@/lib/campaign/dayReportTypes';
+import { warNews } from '@/lib/campaign/warNews';
 import {
   displayTransactionType,
   TransactionType,
@@ -25,6 +28,11 @@ import { campaignLogLine } from './campaignLogLine';
 import { CampaignLogWords, useReadableMessage } from './CampaignLogRow';
 import { TRANSACTION_KINDS } from './transactionKinds';
 import { TurnoverReportPanel } from './TurnoverReportPanel';
+import { useStarMap } from './useStarMap';
+
+/** Past this many lines of news, war news is listed under its days only. */
+const SUMMARY_NEWS_LINES = 15;
+const WAR_NEWS_BELOW = 'War news is listed under each day.';
 
 interface DayReportPanelProps {
   reports: DayReport[];
@@ -284,10 +292,29 @@ function hasReportEvents(report: ReportEvents): boolean {
   );
 }
 
+/**
+ * What the days brought. War news is worked out here, from the star map and
+ * each day's own campaign, and never saved: until the map is there, or if it
+ * cannot be fetched, a report shows without it.
+ */
 export function DayReportPanel({
-  reports,
+  reports: saved,
   onDismiss,
 }: DayReportPanelProps): React.ReactElement {
+  const { map } = useStarMap(saved.length > 0);
+  const reports = useMemo(
+    () =>
+      typeof map === 'string'
+        ? saved
+        : saved.map((report) => ({
+            ...report,
+            news: [
+              ...(report.news ?? []),
+              ...warNews(map, report.date, report.campaign),
+            ],
+          })),
+    [map, saved],
+  );
   if (reports.length === 0) {
     return <></>;
   }
@@ -307,6 +334,12 @@ export function DayReportPanel({
     (report) => report.battlesNotFought ?? [],
   );
   const personnelNews = reports.flatMap((report) => report.personnelNews ?? []);
+  const allNews = reports.flatMap((report) => report.news ?? []);
+  // One day has no rows below, so its news always stays.
+  const news =
+    isMultiDay && allNews.length > SUMMARY_NEWS_LINES
+      ? [...saved.flatMap((report) => report.news ?? []), WAR_NEWS_BELOW]
+      : allNews;
   const lastReport = reports[reports.length - 1];
   const balanceNegative = lastReport.campaign.finances.balance.isNegative();
 
@@ -335,7 +368,7 @@ export function DayReportPanel({
           turnoverDepartures={turnoverDepartures}
           battlesNotFought={battlesNotFought}
           personnelNews={personnelNews}
-          news={reports.flatMap((report) => report.news ?? [])}
+          news={news}
           balanceNegative={balanceNegative}
           balance={lastReport.campaign.finances.balance}
         />

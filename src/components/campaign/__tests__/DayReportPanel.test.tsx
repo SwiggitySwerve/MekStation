@@ -1,12 +1,38 @@
-import { render, screen, within } from '@testing-library/react';
+import {
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 
 import type { DayReport } from '@/lib/campaign/dayReportTypes';
 
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { createCampaign } from '@/types/campaign/Campaign';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
 import { DayReportPanel } from '../DayReportPanel';
+import { useStarMap } from '../useStarMap';
+
+/** While set, the star map cannot be fetched. */
+let isOffline = false;
+jest.mock('@/lib/starmap/starMap', () => {
+  const actual = jest.requireActual<typeof import('@/lib/starmap/starMap')>(
+    '@/lib/starmap/starMap',
+  );
+  return {
+    ...actual,
+    isStarMapLoaded: () => !isOffline && actual.isStarMapLoaded(),
+    loadStarMap: () =>
+      isOffline ? Promise.reject(new Error('offline')) : actual.loadStarMap(),
+  };
+});
+
+const SKYE =
+  'Skye: Federated Commonwealth Alliance takes it from the Lyran Commonwealth.';
 
 function createReport(
   date: string,
@@ -27,7 +53,9 @@ function createReport(
     turnoverDepartures: [],
     campaign: {
       finances: { balance: new Money(0) },
-    } as DayReport['campaign'],
+      missions: new Map(),
+      currentSystemId: 'galatea',
+    } as unknown as DayReport['campaign'],
     ...overrides,
   };
 }
@@ -205,3 +233,81 @@ describe('DayReportPanel', () => {
     expect(screen.getAllByTitle('Returned to Active Duty')).toHaveLength(2);
   });
 });
+
+describe('war news', () => {
+  const war = () => createReport('3040-01-19T00:00:00.000Z');
+  const quiet = () => createReport('3028-08-20T00:00:00.000Z');
+
+  it('adds the news of the day once the map is there', async () => {
+    render(<DayReportPanel reports={[war()]} onDismiss={jest.fn()} />);
+    expect(await screen.findByText(SKYE)).toBeInTheDocument();
+  });
+
+  it('leaves a quiet day with nothing to tell', async () => {
+    render(<DayReportPanel reports={[quiet()]} onDismiss={jest.fn()} />);
+    await renderedWithMap();
+    expect(screen.queryByTitle('News')).toBeNull();
+    expect(screen.getByText('Nothing notable happened.')).toBeInTheDocument();
+  });
+
+  it('gives each day of several its own news', async () => {
+    const later = createReport('3059-09-30T00:00:00.000Z');
+    render(<DayReportPanel reports={[war(), later]} onDismiss={jest.fn()} />);
+    await screen.findAllByText(SKYE);
+    const [first, second] = screen.getAllByRole('group');
+    expect(within(first).getByText(SKYE)).toBeInTheDocument();
+    expect(within(second).queryByText(SKYE)).toBeNull();
+    expect(second).toHaveTextContent('Clan Smoke Jaguar takes');
+  });
+
+  it('keeps a month in the war readable: its news stays with the days', async () => {
+    const later = createReport('3067-04-20T00:00:00.000Z');
+    const { container } = render(
+      <DayReportPanel reports={[war(), later]} onDismiss={jest.fn()} />,
+    );
+    await screen.findAllByText(SKYE);
+    const [summary] = container.textContent?.split('Per-day breakdown') ?? [];
+    expect(summary).not.toContain(SKYE);
+    expect(summary).toContain('War news is listed under each day.');
+    expect(summary).not.toContain('Nothing notable happened.');
+  });
+
+  it('keeps short war news in the summary', async () => {
+    render(<DayReportPanel reports={[war(), quiet()]} onDismiss={jest.fn()} />);
+    // Once in the summary and once in that day's own row.
+    await waitFor(() => expect(screen.getAllByText(SKYE)).toHaveLength(2));
+    expect(screen.queryByText('War news is listed under each day.')).toBeNull();
+  });
+
+  it('shows the report of a day advanced without the map', async () => {
+    isOffline = true;
+    const store = createCampaignStore();
+    const campaign = createCampaign('Gray Dawn', 'mercenary');
+    store.setState({
+      campaign: {
+        ...campaign,
+        currentDate: new Date('3040-01-19T00:00:00.000Z'),
+        currentSystemId: 'galatea',
+        options: { ...campaign.options, planetAffectsParts: false },
+      } as never,
+    });
+    const report = await store.getState().advanceDay();
+    expect(report).not.toBeNull();
+    expect(store.getState().campaign?.currentDate.toISOString()).toBe(
+      '3040-01-20T00:00:00.000Z',
+    );
+    render(<DayReportPanel reports={[report!]} onDismiss={jest.fn()} />);
+    await renderedWithMap();
+    expect(
+      screen.getByRole('button', { name: 'Dismiss report' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(SKYE)).toBeNull();
+    isOffline = false;
+  });
+});
+
+/** Waits for a map load started after the panel's own to have settled. */
+async function renderedWithMap(): Promise<void> {
+  const { result } = renderHook(() => useStarMap());
+  await waitFor(() => expect(result.current.map).not.toBe('loading'));
+}

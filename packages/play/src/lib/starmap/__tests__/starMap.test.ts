@@ -335,3 +335,28 @@ describe('a route', () => {
     ).toBeUndefined();
   });
 });
+
+describe('the changes of owner on a day', () => {
+  beforeAll(loadStarMap);
+
+  it('gives the owners before and after', () => {
+    const [change] = starMap()
+      .ownerChangesOn(on('3081-11-30'))
+      .filter(({ after }) => after.id === 'aconcagua');
+    expect(change?.before.factionCodes).not.toEqual(['IND']);
+    expect(change?.after.factionCodes).toEqual(['IND']);
+  });
+
+  it('counts the worlds of 19 January 3040', () => {
+    expect(starMap().ownerChangesOn(on('3040-01-19'))).toHaveLength(1043);
+  });
+
+  it('leaves out the yearly list and entries that restate an owner', () => {
+    expect(starMap().ownerChangesOn(on('3059-12-31'))).toEqual([]);
+    expect(
+      starMap()
+        .ownerChangesOn(on('3059-03-31'))
+        .map(({ after }) => after.id),
+    ).not.toContain('australia');
+  });
+});

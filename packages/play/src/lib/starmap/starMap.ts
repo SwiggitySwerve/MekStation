@@ -29,12 +29,25 @@ import { createFactionData, type IFactionData } from './factionData';
 import { createJumpGraph, type IJumpGraph } from './jumpGraph';
 import { dayOf, valueOn } from './starMapFile';
 
+/** A system before and after its owners changed. */
+export interface IOwnerChange {
+  readonly before: IStarSystem;
+  readonly after: IStarSystem;
+}
+
 export interface IStarMap extends IJumpGraph, IFactionData {
   /**
    * Every system somebody has discovered by `date`, abandoned ones included.
    * The two systems no source has (retired) are left out.
    */
   systemsOn(date: Date): readonly IStarSystem[];
+  /**
+   * The systems whose owners change on `date`, each side with the realm names
+   * of that year. A change dated 31 December is left out: such entries are a
+   * yearly list, not days of conquest. So is one that only takes back such an
+   * entry. Nothing after `date` is read.
+   */
+  ownerChangesOn(date: Date): readonly IOwnerChange[];
   /** The system with this id, retired and undiscovered ones included. */
   findSystem(id: string, date: Date): IStarSystem | undefined;
   /** Whether every faction that holds the system on `date` is a Clan. */
@@ -200,9 +213,17 @@ function createStarMap(file: IStarMapFile): IStarMap {
       : itemAt(owners, owner);
   };
   const yearOf = (day: number): number => Math.floor(day / 10_000);
-  const systemOf = (row: StarMapWorldRow, day: number): IStarSystem => {
+  const systemOf = (
+    row: StarMapWorldRow,
+    day: number,
+    /** The day whose owner it shows; names and population are `day`'s. */
+    heldOn = day,
+  ): IStarSystem => {
     const [id, name, , x, y, , owners, , population] = row;
-    const { capitals, ...owner } = ownerIn(yearOf(day), valueOn(owners, day));
+    const { capitals, ...owner } = ownerIn(
+      yearOf(day),
+      valueOn(owners, heldOn),
+    );
     return {
       id,
       name,
@@ -247,6 +268,24 @@ function createStarMap(file: IStarMapFile): IStarMap {
         shown = { day, systems };
       }
       return shown.systems;
+    },
+    ownerChangesOn(date) {
+      const day = dayOf(date);
+      if (day % 10_000 === 1231) return [];
+      return file.worlds.flatMap((row) => {
+        const [, , sourceName, , , , owners] = row;
+        // Days at even places, the owner from that day after each.
+        const at = owners.findIndex((value, i) => i % 2 === 0 && value === day);
+        const owner = owners[at + 1];
+        if (at < 0 || sourceName === -1 || owner === undefined) return [];
+        const restates =
+          (owners[at - 2] ?? 0) % 10_000 === 1231 && owners[at - 3] === owner;
+        if (restates || isUndiscovered(owner)) return [];
+        // `day - 1` need not be a date: a timeline only compares it.
+        return [
+          { before: systemOf(row, day, day - 1), after: systemOf(row, day) },
+        ];
+      });
     },
     findSystem(id, date) {
       const row = rowById.get(id);
