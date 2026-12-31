@@ -13,6 +13,7 @@ import type {
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
+import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { linkEncounterSession } from '@/services/encounter/encounterLifecycleClient';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
@@ -262,6 +263,7 @@ export function usePreBattleSkirmish({
   >([]);
   const [isLaunching, setIsLaunching] = useState(false);
   const launchInFlightRef = useRef(false);
+  const untilLeft = useLeaveSignal(encounter?.id);
 
   const assignPilotMoving = useCallback(
     (targetSide: SkirmishSide, unitId: string, pilot: IPilot | null) => {
@@ -323,16 +325,20 @@ export function usePreBattleSkirmish({
 
       launchInFlightRef.current = true;
       setIsLaunching(true);
+      const left = untilLeft();
       try {
         const interactiveSession = await createInteractiveSkirmishSession(
           config,
           encounter,
           seedOverride,
         );
+        if (left.aborted) return;
         const liveSession = interactiveSession.getSession();
 
         await persistInteractiveLaunchRecoveryLog(liveSession);
         await linkEncounterSession(liveSession, { restart: true });
+        // It is stored; the player has gone on to another page or battle.
+        if (left.aborted) return;
         setInteractiveSession(interactiveSession);
         logger.info('Skirmish session launched', {
           sessionId: liveSession.id,
@@ -346,6 +352,7 @@ export function usePreBattleSkirmish({
         if (navigated === false) throw new Error('Failed to launch skirmish');
       } catch (err) {
         logger.error('Skirmish launch failed:', err);
+        if (left.aborted) return;
         showToast({
           message:
             err instanceof Error ? err.message : 'Failed to launch skirmish',
@@ -356,7 +363,14 @@ export function usePreBattleSkirmish({
         setIsLaunching(false);
       }
     },
-    [encounter, router, setInteractiveSession, showToast, seedOverride],
+    [
+      encounter,
+      router,
+      setInteractiveSession,
+      showToast,
+      seedOverride,
+      untilLeft,
+    ],
   );
 
   return {
