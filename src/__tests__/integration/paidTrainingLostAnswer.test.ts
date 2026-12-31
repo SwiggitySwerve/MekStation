@@ -16,6 +16,10 @@ import {
   resetPilotRepository,
   resetPilotService,
 } from '@/services/pilots';
+import {
+  installCampaignPersistenceWiring,
+  uninstallCampaignPersistenceWiring,
+} from '@/stores/campaign/campaignPersistenceWiring';
 import { trainForMoney } from '@/stores/campaign/campaignTrainingActions';
 import {
   __resetCampaignPersistenceCoordinationForTests,
@@ -75,6 +79,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  uninstallCampaignPersistenceWiring();
   jest.restoreAllMocks();
   persistence().reset();
   resetCampaignStore();
@@ -152,13 +157,20 @@ it('gives the money back when the server refuses the step', async () => {
 
 type Save = () => Promise<Response>;
 
-/** Answers the nth save; `save` hands it to the server. */
-function answerSaves(answer: (n: number, save: Save) => Promise<Response>) {
+/** Answers the nth save; `save` hands it to the server, `paid` counts its trades. */
+function answerSaves(
+  answer: (n: number, save: Save, paid: number) => Promise<Response>,
+) {
   skipPauses();
   let n = 0;
   global.fetch = (async (url: string, init?: RequestInit) =>
     init?.method === 'PUT'
-      ? answer(++n, () => send(url, init))
+      ? answer(
+          ++n,
+          () => send(url, init),
+          JSON.parse(String(init.body)).envelope.body.finances.transactions
+            .length,
+        )
       : send(url, init)) as typeof fetch;
 }
 
@@ -239,12 +251,13 @@ function buy(unitId = 'locust-1') {
 
 /** What the page holds of its purchases, in each store they are written to. */
 function held() {
-  const forces = campaignStore().getState().getForcesStore()!.getState();
+  const forces = campaignStore().getState().getForcesStore()?.getState();
   return {
     paid: START - live().finances.balance.amount,
     units: useCampaignRosterStore.getState().units.map((one) => one.unitId),
     inForce: rootForce().unitIds,
-    inForceStore: forces.getForce(live().rootForceId)!.unitIds,
+    // None after a copy put aside comes back: the campaign holds its forces.
+    inForceStore: forces?.getForce(live().rootForceId)!.unitIds,
   };
 }
 
@@ -315,7 +328,10 @@ it('keeps a trade the server has when another window saved after it', async () =
 });
 
 it('takes a refused trade back whole when nothing changed since', async () => {
-  answerSaves(async (n) => (n === 1 ? lost() : answer(403, refusal)));
+  // The server refuses the trade, not a save without it.
+  answerSaves(async (n, save, paid) =>
+    n === 1 ? lost() : paid ? answer(403, refusal) : save(),
+  );
 
   const result = await buy();
 
@@ -425,55 +441,123 @@ describe.each([
 });
 
 it.each([
-  ['the second is refused first', 1, []],
-  ['the first is refused first', 2, ['first']],
-])('keeps two trades whole when %s', async (_what, losses, left) => {
-  let second: ReturnType<typeof buy> | undefined;
-  answerSaves(async (n) => {
-    // The second trade starts while the first waits for its answer.
-    if (n === 1) second = buy('second');
-    return n <= losses ? lost() : answer(403, refusal);
-  });
+  ['refused at once', 0, false, []],
+  ['refused after a lost answer', 1, false, []],
+  ['saved after a lost answer', 1, true, ['first']],
+])(
+  'starts no second trade while one waits that is %s',
+  async (_what, losses, accepted, left) => {
+    let second: ReturnType<typeof buy> | undefined;
+    let most = 0;
+    let during: unknown;
+    answerSaves(async (n, save, paid) => {
+      most = Math.max(most, paid);
+      if (n === 1) {
+        second = buy('second');
+        during = held();
+      }
+      if (n <= losses) return lost();
+      return accepted || !paid ? save() : answer(403, refusal);
+    });
 
-  expect((await buy('first')).committed).toBe(false);
-  expect((await second)?.committed).toBe(false);
+    expect((await buy('first')).committed).toBe(accepted);
+    expect(await second).toEqual({
+      committed: false,
+      reason: 'Wait for the current trade to finish and try again.',
+    });
+    expect(during).toEqual(holding('first'));
+    // No save ever carried both.
+    expect(most).toBe(1);
+    expect(held()).toEqual(holding(...left));
+    expect(await serverBalance()).toBe(START - PRICE * left.length);
 
-  expect(held()).toEqual(holding(...left));
-  expect(await serverBalance()).toBe(START);
+    global.fetch = send as typeof fetch;
+    expect(await buy('second')).toEqual({ committed: true });
+    expect(held()).toEqual(holding(...left, 'second'));
+    expect(await serverBalance()).toBe(START - PRICE * (left.length + 1));
+  },
+);
+
+/** What a later edit below changes. */
+const editable = () => ({
+  name: live().name,
+  units: useCampaignRosterStore
+    .getState()
+    .units.map(({ readiness }) => readiness),
 });
 
-it('keeps the whole trade for later when another campaign is opened', async () => {
-  const { id } = live();
-  const forces = campaignStore().getState().getForcesStore()!;
-  // An independent campaign cannot inherit this campaign's roster or forces.
+/** Another campaign on the server, with no roster or forces of its own. */
+async function otherCampaign() {
   const other = createCampaign('Other', 'mercenary', { startingFunds: START });
   const created = await sendRecord(
     buildSerializedCampaign(other, 'other-device', 1),
     0,
   );
   expect(created.status).toBe(200);
-  answerSaves(async (n, save) => {
-    if (n > 1) return save();
-    await persistence().loadCampaign(other.id);
-    return lost();
-  });
+  return other;
+}
 
-  expect(await buy()).toEqual({
-    committed: false,
-    reason: expect.stringContaining('not saved'),
-  });
+it.each<[string, string, boolean, (() => void) | undefined]>([
+  ['stored', 'no edit', true, undefined],
+  ['not stored', 'no edit', false, undefined],
+  ...changes
+    .slice(0, 2)
+    .map(([what, change]): [string, string, boolean, () => void] => [
+      'not stored',
+      `a later ${what} edit`,
+      false,
+      change,
+    ]),
+])(
+  'opens a campaign left during a trade whole: %s, %s',
+  async (_what, _edit, stored, change) => {
+    // As in the app: every change of the campaign arms the automatic save.
+    installCampaignPersistenceWiring();
+    const { id } = live();
+    const other = await otherCampaign();
+    const left = stored || change ? ['locust-1'] : [];
+    const whole = (...ids: string[]) => ({
+      ...holding(...ids),
+      ...(change && { inForceStore: undefined }),
+    });
+    let edited: unknown;
+    answerSaves(async (n, save) => {
+      if (n > 1) return save();
+      if (stored) await save();
+      if (change) {
+        change();
+        // The roster has no bridge of its own: its actions mark the edit.
+        persistence().markDirty();
+      }
+      edited = editable();
+      await persistence().loadCampaign(other.id);
+      return lost();
+    });
 
-  expect(live().id).toBe(other.id);
-  expect(live().name).toBe('Other');
-  expect(useCampaignRosterStore.getState().units).toHaveLength(0);
-  expect(live().finances.balance.amount).toBe(START);
-  expect(forces.getState().getRootForce()!.unitIds).toEqual(['locust-1']);
+    expect(await buy()).toEqual({
+      committed: false,
+      reason: expect.stringMatching(
+        /^Check the trade in the campaign you left/,
+      ),
+    });
 
-  expect(await persistence().loadCampaign(id)).toBe(true);
-  expect(live().finances.balance.amount).toBe(START - PRICE);
-  expect(useCampaignRosterStore.getState().units).toHaveLength(1);
-  expect(rootForce().unitIds).toEqual(['locust-1']);
-  expect((await persistence().saveCampaign()).status).toBe('saved');
-  expect(await serverBalance()).toBe(START - PRICE);
-  expect((await serverRecord(other.id)).body.finances.balance).toBe(START);
-});
+    expect(live()).toMatchObject({ id: other.id, name: 'Other' });
+    expect(useCampaignRosterStore.getState().units).toHaveLength(0);
+    expect(live().finances.balance.amount).toBe(START);
+
+    // The server decides a trade alone. A later edit keeps the trade under it.
+    expect(await persistence().loadCampaign(id)).toBe(true);
+    expect(held()).toEqual(whole(...left));
+    if (change) expect(editable()).toEqual(edited);
+    expect(persistence().dirty).toBe(!!change);
+    expect((await persistence().saveCampaign()).status).toBe('saved');
+    expect(held()).toEqual(whole(...left));
+    expect(await serverBalance()).toBe(START - PRICE * left.length);
+    expect((await serverRecord(other.id)).body.finances.balance).toBe(START);
+
+    // The player can go on: buying again charges once more, for one unit.
+    expect(await buy('next')).toEqual({ committed: true });
+    expect(held()).toEqual(whole(...left, 'next'));
+    expect(await serverBalance()).toBe(START - PRICE * (left.length + 1));
+  },
+);
