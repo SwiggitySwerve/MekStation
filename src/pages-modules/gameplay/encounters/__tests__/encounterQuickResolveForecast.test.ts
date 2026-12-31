@@ -763,7 +763,11 @@ describe('leaving while a forecast is being prepared', () => {
       });
       await settle();
       expect(fetchAssignedDesign).toHaveBeenCalledTimes(1);
+      expect(hook.result.current.isPreparingBattle).toBe(true);
       LEAVING[way](hook, initial);
+      // The abandoned design may never answer. The next visit can start now.
+      if (way !== 'closes the page')
+        expect(hook.result.current.isPreparingBattle).toBe(false);
       if (end === 'arrives') design.resolve({ kind: 'unbound' });
       else design.reject(new Error('No answer'));
       await act(async () => opening);
@@ -781,6 +785,44 @@ describe('leaving while a forecast is being prepared', () => {
       expect(hook.result.current.showQuickResolveModal).toBe(true);
     },
   );
+
+  it('keeps a new forecast busy when an old one finishes after returning to the encounter', async () => {
+    loadCampaign();
+    const first = Promise.withResolvers<{ kind: 'unbound' }>();
+    const second = Promise.withResolvers<{ kind: 'unbound' }>();
+    jest
+      .mocked(fetchAssignedDesign)
+      .mockImplementationOnce(() => first.promise)
+      .mockImplementationOnce(() => second.promise);
+    const initial = linked();
+    const hook = detailHook(initial);
+    const start = async () => {
+      await settle();
+      let opening!: Promise<void>;
+      act(() => {
+        opening = hook.result.current.openQuickResolveModal();
+      });
+      await settle();
+      expect(hook.result.current.isPreparingBattle).toBe(true);
+      return { opening };
+    };
+
+    const old = await start();
+    hook.rerender(standalone());
+    hook.rerender(initial);
+    const current = await start();
+    expect(fetchAssignedDesign).toHaveBeenCalledTimes(2);
+    first.resolve({ kind: 'unbound' });
+    await act(async () => old.opening);
+    expect(hook.result.current.isPreparingBattle).toBe(true);
+    expect(hook.result.current.showQuickResolveModal).toBe(false);
+    expect(hook.showToast).not.toHaveBeenCalled();
+
+    second.resolve({ kind: 'unbound' });
+    await act(async () => current.opening);
+    expect(hook.result.current.isPreparingBattle).toBe(false);
+    expect(hook.result.current.showQuickResolveModal).toBe(true);
+  });
 
   it('keeps the forecast asked for last when an earlier one answers after it', async () => {
     loadCampaign();
