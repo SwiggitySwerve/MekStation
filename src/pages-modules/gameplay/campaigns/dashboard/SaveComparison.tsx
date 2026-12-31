@@ -40,7 +40,8 @@ export function SaveComparison({
   const [fullNotes, setFullNotes] = useState<string | null>(null);
   const notesKey = notes && JSON.stringify([notes.browser, notes.server]);
   // Both copies use the same row for a fact, even when one copy lacks it.
-  const copies = (facts.length > 0 || versions) && (
+  // Notes can be the only difference. They still need visible column headings.
+  const copies = (facts.length > 0 || versions || notes) && (
     <div className="grid grid-cols-2 gap-x-4 gap-y-2 min-[640px]:gap-x-8">
       {(['browser', 'server'] as const).map((copy) => (
         <div

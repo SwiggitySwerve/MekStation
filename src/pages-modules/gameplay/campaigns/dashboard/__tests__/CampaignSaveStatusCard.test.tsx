@@ -1118,6 +1118,13 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     expect(screen.getByText(/Unsaved deployment notes/)).not.toBeVisible();
     fireEvent.click(screen.getByText('Compare Save Details'));
     expect(screen.getByText(/Unsaved deployment notes/)).toBeVisible();
+    // Both saves have the same version and dates. The notes are the only
+    // columns left. They must say which copy each note belongs to.
+    for (const label of ['This Browser', 'Server Save']) {
+      const heading = within(detail).getByRole('heading', { name: label });
+      expect(heading).toBeVisible();
+      expect(heading.closest('.sr-only')).toBeNull();
+    }
     expect(detail).toHaveTextContent(server.description!);
     expect(screen.getByText('Same in Both Saves')).toBeVisible();
     expect(screen.getByText('Save Version')).toBeVisible();
