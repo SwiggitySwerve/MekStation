@@ -1688,7 +1688,9 @@ export class ServerMatchHost {
 
   /** A committed command can outlive its author. Resume in the match queue
    * before building the next viewer's context. No connection key is bound,
-   * so a private reply can never reach the seat that triggered recovery. */
+   * so a private reply can never reach the seat that triggered recovery.
+   * The order may have been a handover the battle was waiting for: nothing is
+   * left to settle then, so the pause ends or names the others here. */
   private async retryPendingPublication(
     submittedId?: string,
   ): Promise<boolean> {
@@ -1703,6 +1705,7 @@ export class ServerMatchHost {
     const ctx = buildIntentContext(this.internals());
     const journal = ctx.journalAuthority;
     if (!journal) return false;
+    const awaited = this.unitControl.unattendedSlots().length;
     try {
       const receipt = await this.store.getCommandReceipt?.(this.matchId, id);
       if (
@@ -1722,9 +1725,19 @@ export class ServerMatchHost {
         { playerId: receipt.actorId, intentId: id },
         receipt,
       );
-      return (
-        result.recovery === null && this.pendingJournalCommandId === undefined
-      );
+      if (
+        result.recovery !== null ||
+        this.pendingJournalCommandId !== undefined
+      )
+        return false;
+      if (
+        !this.maybeResume() &&
+        this.isPaused &&
+        !this.closed &&
+        this.unitControl.unattendedSlots().length !== awaited
+      )
+        this.broadcastPauseState();
+      return true;
     } catch {
       // An error from a receipt lookup may include a private order id.
       logger.warn(
@@ -1969,12 +1982,24 @@ export class ServerMatchHost {
    * survives a rejected intent: each link resolves its own errors into
    * frames, and the tail swallows rejections so one failure cannot wedge
    * every later command.
+   *
+   * A step that failed may have left events unsent, and one that answered
+   * normally may have left a held order. Either way the server tries again by
+   * itself (`sendUnsentLater`), so no battle waits for somebody's next order.
+   * Only the step of the held order itself leaves that to its sender, whose
+   * client repeats it with each heartbeat; any step after it does not.
    */
   private intentChain: Promise<unknown> = Promise.resolve();
 
-  private queueCommand<T>(run: () => Promise<T>): Promise<T> {
+  private queueCommand<T>(run: () => Promise<T>, orderId?: string): Promise<T> {
     const queued = this.intentChain.then(run, run);
-    this.intentChain = queued.catch(() => this.sendUnsentLater());
+    this.intentChain = queued.then(
+      () => {
+        const held = this.pendingJournalCommandId;
+        if (held !== undefined && held !== orderId) this.sendUnsentLater();
+      },
+      () => this.sendUnsentLater(),
+    );
     return queued;
   }
 
@@ -2237,7 +2262,7 @@ export class ServerMatchHost {
         await this.refreshWait();
       this.compareWithRecord();
       return answered;
-    });
+    }, envelope.intentId);
   };
 
   /**
