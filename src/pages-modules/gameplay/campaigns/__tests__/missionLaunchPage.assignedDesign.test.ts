@@ -17,7 +17,7 @@ import {
   launchMissionFromPage,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
-import { createCampaign } from '@/types/campaign/Campaign';
+import { createCampaign, type ICampaign } from '@/types/campaign/Campaign';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 
@@ -97,9 +97,10 @@ function projection(unit: IRosterUnitProjection): IMissionReadinessProjection {
   };
 }
 
-function fakeStore(): CampaignPageStore {
+function fakeStore(campaign: ICampaign): CampaignPageStore {
   return {
     getState: () => ({
+      campaign,
       updateCampaign: jest.fn(),
       getMissionsStore: () => ({
         getState: () => ({ addMission: jest.fn() }),
@@ -132,7 +133,7 @@ async function launch() {
     localChoice: 'deploy',
     readinessProjection: projection(deleted),
     router,
-    store: fakeStore(),
+    store: fakeStore(campaign),
     setLaunchError,
     setIsLaunching: jest.fn(),
     left: new AbortController().signal,

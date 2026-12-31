@@ -9,6 +9,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { CampaignOwnedForceStaleError } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.ownedForces';
 import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
+import { withLaunchedEncounter } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.helpers';
 import {
   launchMissionFromPage,
   syncLaunchedMission,
@@ -264,7 +265,10 @@ describe.each(WAYS)('a player who %s', (went) => {
   it.each(['before the first write', 'between the two saves'])(
     'has nothing saved to the server when it was %s',
     async (when) => {
-      const a = store.getState().campaign!;
+      const linked = withLaunchedEncounter(
+        store.getState().campaign!.missions.get('mission-A')!,
+        'enc-A',
+      );
       const isHere = whileStaying('A');
       let there: unknown;
       if (when === 'before the first write') {
@@ -282,8 +286,7 @@ describe.each(WAYS)('a player who %s', (went) => {
           });
       }
       await expect(
-        (async () =>
-          syncLaunchedMission(a, 'mission-A', 'enc-A', store, isHere))(),
+        syncLaunchedMission({ store, isHere, change: () => linked }),
       ).rejects.toThrow(CAMPAIGN_LEFT);
       expect(saved).toEqual([]);
       expect(missions()).toEqual(there);
@@ -297,12 +300,12 @@ describe.each(WAYS)('a player who %s', (went) => {
       coopSession: createHostCoopSession('ROOM1', 'match-1'),
     };
     open(a);
+    const linked = withLaunchedEncounter(a.missions.get('mission-A')!, 'enc-A');
     const isHere = whileStaying('A');
     goesTo[went]();
     const there = store.getState().campaign;
     await expect(
-      (async () =>
-        syncLaunchedMission(a, 'mission-A', 'enc-A', store, isHere))(),
+      syncLaunchedMission({ store, isHere, change: () => linked }),
     ).rejects.toThrow(CAMPAIGN_LEFT);
     expect(store.getState().campaign).toBe(there);
   });

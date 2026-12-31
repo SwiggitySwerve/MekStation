@@ -120,12 +120,14 @@ function openCampaign(
     ]),
   };
   const saves: string[] = [];
+  let onUpdate = () => undefined as void;
   const store = {
     getState: () => ({
       campaign,
       pendingBattleOutcomes: [],
       updateCampaign: (change: Partial<ICampaign>) => {
         campaign = { ...campaign, ...change };
+        onUpdate();
       },
       getMissionsStore: () => undefined,
       saveCampaign: async () => ({ committed: true }),
@@ -208,6 +210,9 @@ function openCampaign(
     router,
     saves,
     setLaunchError,
+    onUpdate: (act: () => void) => {
+      onUpdate = act;
+    },
   };
 }
 
@@ -357,6 +362,22 @@ describe('a force the enemy caught', () => {
     expect(mission.setLaunchError).toHaveBeenLastCalledWith(CAMPAIGN_LEFT);
     expect(fatigueOf('far-pilot')).toBeUndefined();
     expect(mission.battle().reinforcements).toBeUndefined();
+    expect(mission.saves).toEqual([]);
+  });
+
+  it('tires nobody of the campaign that a listener opens on the roll', async () => {
+    const mission = openCampaign(
+      battleWhere(({ evaded }) => evaded === true),
+      { useFatigue: true },
+    );
+    mission.onUpdate(() => noteAskedFor('campaign-2', 'campaign-1'));
+    try {
+      await mission.launch(['near-1', 'far-1']);
+    } finally {
+      noteAskedFor(null);
+    }
+    expect(mission.setLaunchError).toHaveBeenLastCalledWith(CAMPAIGN_LEFT);
+    expect(fatigueOf('far-pilot')).toBeUndefined();
     expect(mission.saves).toEqual([]);
   });
 

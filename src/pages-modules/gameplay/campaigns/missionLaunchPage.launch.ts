@@ -45,6 +45,7 @@ import {
   requirePilotRecords,
   surfacePageLaunchFailure,
 } from './missionLaunchPage.guards';
+import { withLaunchedEncounter } from './missionLaunchPage.helpers';
 import { launchSinglePlayerMissionFromPage } from './missionLaunchPage.solo';
 
 export { syncLaunchedMission };
@@ -233,14 +234,19 @@ async function launchCoopMissionFromPage(
         );
       }
       try {
-        await syncLaunchedMission(
-          current,
-          missionKey,
-          receipt.encounterId,
+        const { encounterId } = receipt;
+        await syncLaunchedMission({
           store,
           isHere,
-          battle?.id,
-        );
+          change: ({ missions: open }) => {
+            const mission = open.get(missionKey);
+            if (!mission)
+              throw new Error(
+                'The mission is no longer available. Resync the campaign before retrying the checkpoint.',
+              );
+            return withLaunchedEncounter(mission, encounterId, battle?.id);
+          },
+        });
       } catch (error) {
         if (useCampaignPersistenceStore.getState().saveState === 'conflict') {
           throw new CoopMissionCheckpointConflict(

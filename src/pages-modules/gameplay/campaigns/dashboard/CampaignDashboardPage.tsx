@@ -44,6 +44,7 @@ import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuth
 import { buildEncounterPreBattleHref } from '@/lib/encounters/encounterRouteIdentity';
 import { CampaignLoadFailurePage } from '@/pages-modules/gameplay/campaigns/CampaignLoadFailure';
 import { useCampaignRouteLoader } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { withLaunchedEncounter } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.helpers';
 import { syncLaunchedMission } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import { generateId } from '@/stores/campaign/campaignRosterStore.helpers';
@@ -306,25 +307,25 @@ export default function CampaignDashboardPage(): React.ReactElement {
         onSilent: setMissionGenerationError,
         left,
       });
-      if (blocked() || !isHere()) {
+      if (blocked()) {
         await result.withdraw?.();
         return;
       }
-      rosterStore
-        .getState()
-        .createMission(
-          missionName,
-          deployedUnitIds,
-          result.encounterId,
-          missionId,
-        );
-      await syncLaunchedMission(
-        launchCampaign,
-        missionId,
-        result.encounterId,
+      await syncLaunchedMission({
         store,
         isHere,
-      );
+        withdraw: result.withdraw,
+        change: () => withLaunchedEncounter(mission, result.encounterId),
+        changeRoster: () =>
+          rosterStore
+            .getState()
+            .createMission(
+              missionName,
+              deployedUnitIds,
+              result.encounterId,
+              missionId,
+            ),
+      });
 
       if (left.aborted) return;
       await router.push(

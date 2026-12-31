@@ -146,8 +146,11 @@ version, journal revision, or replay fence.
   after its visit changes and opens nothing (`whileStaying`), also when the same
   campaign is open again, or none is. Launching again goes on with that battle.
   The same holds for a solo launch, from Mission Launch, Settle Without Playing
-  or Generate Mission: `syncLaunchedMission` and `saveSoloMission` take the visit
-  of the click and check it before the change and around the save on the server.
+  or Generate Mission. `syncLaunchedMission` takes the visit of the click and
+  asks it before each write. It changes one mission on the campaign as it is by
+  then, never on the copy of the click, and keeps all that changed meanwhile. A
+  battle that was fought, declined or launched elsewhere by then is refused and
+  its new encounter taken back; so is one that is ready while a day advances.
   A refused launch is reported to the open campaign only during its own visit.
   A timer armed during a visit cannot start a save on a later visit.
 - **Restoring a campaign** keeps the browser's current activity log, which

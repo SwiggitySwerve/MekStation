@@ -212,6 +212,8 @@ import {
 } from '@/stores/campaign/campaignRepair';
 import { noteOpenCampaign } from '@/stores/campaign/campaignVisit';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { createHostCoopSession } from '@/types/campaign/CoopSession';
+import { createContract } from '@/types/campaign/Mission';
 
 import CampaignDashboardPage from '../CampaignDashboardPage';
 import { CampaignRosterCard } from '../CampaignDashboardPage.sections';
@@ -557,6 +559,78 @@ describe('CampaignDashboardPage reactivity', () => {
       expect(withdraw).toHaveBeenCalledTimes(answered === 'encounter' ? 1 : 0);
     },
   );
+
+  it.each([
+    ['solo', undefined],
+    ['co-op', createHostCoopSession('ROOM1', 'match-1')],
+  ])(
+    'adds a generated mission to the %s campaign as it is by then',
+    async (_kind, coopSession) => {
+      mockReadinessCanLaunch = true;
+      selectReadyLocust();
+      const store = () => mockCampaignStore.getState();
+      const signed = createContract({
+        id: 'signed',
+        name: 'Signed meanwhile',
+        employerId: 'davion',
+        targetId: 'liao',
+      });
+      store().switchCampaign({ ...store().campaign!, coopSession });
+      mockMaterializeCampaignMissionEncounter.mockImplementation(async () => {
+        // The campaign is read again: it was changed in another window.
+        store().switchCampaign(
+          {
+            ...store().campaign!,
+            name: 'Renamed meanwhile',
+            missions: new Map([['signed', signed]]),
+          },
+          'server',
+        );
+        return { encounterId: 'encounter-ready' };
+      });
+      render(<CampaignDashboardPage />);
+      await waitForLaunchReady();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Generate Mission' }),
+      );
+      await waitFor(() => expect(mockRouterPush).toHaveBeenCalled());
+      const { name, missions } = store().campaign!;
+      expect(name).toBe('Renamed meanwhile');
+      expect(Array.from(missions.values(), (one) => one.name)).toEqual([
+        'Signed meanwhile',
+        'Mission 1',
+      ]);
+    },
+  );
+
+  it('records no generated mission when a listener opens another campaign', async () => {
+    mockReadinessCanLaunch = true;
+    selectReadyLocust();
+    const own = mockCampaignStore.getState().campaign!;
+    const other = { ...own, id: 'other', missions: new Map() };
+    mockMaterializeCampaignMissionEncounter.mockResolvedValue({
+      encounterId: 'encounter-ready',
+    });
+    render(<CampaignDashboardPage />);
+    await waitForLaunchReady();
+    const stop = mockCampaignStore.subscribe(({ campaign }) => {
+      if (!campaign?.missions.size) return;
+      stop();
+      noteOpenCampaign({ campaign: other }, { campaign: own });
+      mockCampaignStore.setState({ campaign: other });
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Generate Mission' }),
+    );
+    await waitFor(() =>
+      expect(mockCampaignStore.getState().campaign?.id).toBe('other'),
+    );
+    await act(async () => undefined);
+    expect(mockCampaignStore.getState().campaign?.missions.size).toBe(0);
+    expect(mockRosterCreateMission).not.toHaveBeenCalled();
+    expect(mockPersistCampaign).not.toHaveBeenCalled();
+    expect(mockRouterPush).not.toHaveBeenCalled();
+  });
 
   it('escapes a materialized encounter id when routing a generated campaign mission', async () => {
     mockReadinessCanLaunch = true;

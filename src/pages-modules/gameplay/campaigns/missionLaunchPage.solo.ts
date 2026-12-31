@@ -3,15 +3,18 @@ import type { OnSilent } from '@/lib/campaign/encounter/materializeCampaignMissi
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
+import type { IMission } from '@/types/campaign/Mission';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import {
   ALREADY_FOUGHT,
   battleToFight,
+  isBattleEncounter,
   keepReinforcements,
   waitingResult,
 } from '@/lib/campaign/contracts/contractBattles';
 import { withInterceptions } from '@/lib/campaign/contracts/interception';
+import { campaignJsonEquals } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import {
   forcesToRoll,
@@ -29,23 +32,22 @@ import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonica
 import { selectedRosterUnitsForLaunch } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { buildEncounterPreBattleHref } from '@/lib/encounters/encounterRouteIdentity';
 import { commandRoster } from '@/stores/campaign/campaignForceActions';
-import { CAMPAIGN_LEFT, whileStaying } from '@/stores/campaign/campaignVisit';
+import { whileStaying } from '@/stores/campaign/campaignVisit';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
+import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { getAllUnits } from '@/types/campaign/Force';
+import { contractBattleIds, isContract } from '@/types/campaign/Mission';
 
 import type { ILaunchMissionInput } from './missionLaunchPage.launch';
 
-import {
-  saveSoloMission,
-  syncLaunchedMission,
-} from './missionLaunchPage.checkpoint';
+import { syncLaunchedMission } from './missionLaunchPage.checkpoint';
 import {
   requirePilotRecords,
   requireVisit,
   surfacePageLaunchFailure,
 } from './missionLaunchPage.guards';
+import { withLaunchedEncounter } from './missionLaunchPage.helpers';
 
 interface ISinglePlayerLaunchMissionInput extends ILaunchMissionInput {
   readonly campaign: ICampaign;
@@ -138,6 +140,55 @@ function unfoughtBattle({
   return battle;
 }
 
+/** What a launch prepares a battle from, besides the units that are sent. */
+function battleBasis(
+  campaign: ICampaign,
+  missionKey: string,
+  battle: IContractBattle | undefined,
+): unknown {
+  const mission = campaign.missions.get(missionKey);
+  if (!battle)
+    return [
+      mission?.status,
+      // The enemy is drawn by how often the mission was fought before.
+      contractBattleIds(mission),
+      lostBattleIds(campaign),
+      mission?.scenarioIds.filter((id) => !isBattleEncounter(mission, id)),
+    ];
+  return [
+    mission?.status,
+    mission &&
+      isContract(mission) &&
+      mission.battles?.find(({ id }) => id === battle.id),
+  ];
+}
+
+/**
+ * The mission as it is on the `open` campaign now, with all that changed since
+ * the click. Throws when what the battle was prepared from is another by now:
+ * it was fought, declined, ended, removed, or launched elsewhere.
+ */
+function missionAsLaunched(
+  { campaign, missionKey, store }: SoloLaunch,
+  battle: IContractBattle | undefined,
+  open: ICampaign,
+): IMission {
+  if (battle && waitingResult(battle, store.getState().pendingBattleOutcomes))
+    throw new Error(ALREADY_FOUGHT);
+  const mission = open.missions.get(missionKey);
+  if (
+    !mission ||
+    !campaignJsonEquals(
+      battleBasis(campaign, missionKey, battle),
+      battleBasis(open, missionKey, battle),
+    )
+  )
+    throw new Error(
+      'This mission changed while its battle was being prepared. Check it, then launch again.',
+    );
+  return mission;
+}
+
 /**
  * Rolls for each force sent from elsewhere that has no result yet, and saves
  * the results before anything else happens, with the battle of a force that was
@@ -160,21 +211,24 @@ async function rollReinforcements(
   const forces = terms ? forcesToRoll(terms, sent) : [];
   if (!mission || !battle || forces.length === 0) return [];
   const rolled = withReinforcementRolls(battle, terms, sent);
-  const tired = evasionFatigue(
-    campaign,
-    forces.filter((force) => rolled.reinforcements?.[force]?.evaded),
-    commandRoster(),
-  );
-  // The fatigue and the roll belong together, so neither without the other.
-  requireVisit(isHere);
-  // With a full browser storage the save below still keeps both.
-  writeIfRoom(() => useCampaignRosterStore.getState().applyPilotPatches(tired));
-  await saveSoloMission(
-    campaign,
-    withInterceptions(keepReinforcements(mission, rolled), rolled, campaign),
+  await syncLaunchedMission({
     store,
     isHere,
-  );
+    change: (open) =>
+      withInterceptions(
+        keepReinforcements(missionAsLaunched(launch, battle, open), rolled),
+        rolled,
+        open,
+      ),
+    changeRoster: () =>
+      useCampaignRosterStore.getState().applyPilotPatches(
+        evasionFatigue(
+          campaign,
+          forces.filter((force) => rolled.reinforcements?.[force]?.evaded),
+          commandRoster(),
+        ),
+      ),
+  });
   return forces;
 }
 
@@ -256,33 +310,27 @@ export async function prepareSoloMissionEncounter({
     onSilent,
     left,
   });
-  if (!isHere()) {
-    await result.withdraw?.();
-    throw new Error(CAMPAIGN_LEFT);
-  }
-  const mission = campaign.missions.get(missionKey);
-  await syncLaunchedMission(
-    mission && battle
-      ? {
-          ...campaign,
-          missions: new Map(campaign.missions).set(
-            missionKey,
-            keepReinforcements(
+  await syncLaunchedMission({
+    store,
+    isHere,
+    withdraw: result.withdraw,
+    change: (open) => {
+      const mission = missionAsLaunched(launch, battle, open);
+      return withLaunchedEncounter(
+        battle
+          ? keepReinforcements(
               mission,
               withReinforcementRolls(
                 battle,
                 terms,
                 rosterUnits.map(({ unitId }) => unitId),
               ),
-            ),
-          ),
-        }
-      : campaign,
-    missionKey,
-    result.encounterId,
-    store,
-    isHere,
-    battle?.id,
-  );
+            )
+          : mission,
+        result.encounterId,
+        battle?.id,
+      );
+    },
+  });
   return result.encounterId;
 }

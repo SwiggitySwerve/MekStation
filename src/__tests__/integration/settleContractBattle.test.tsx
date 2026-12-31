@@ -49,6 +49,7 @@ import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
+import { readSavedCampaignAgain } from '@/stores/campaign/campaignWindowSync';
 import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -1138,25 +1139,26 @@ it('settles nothing when the player leaves mid-battle, and once on the next try'
   expect(useCampaignStore().getState().pendingBattleOutcomes).toHaveLength(1);
 }, 120_000);
 
+/** Holds the first `method` request to a matching path until let go. */
+function holdRequest(path: RegExp, method = 'GET') {
+  const asked = Promise.withResolvers<void>();
+  const letGo = Promise.withResolvers<void>();
+  const fetchMock = jest.mocked(globalThis.fetch);
+  const send = fetchMock.getMockImplementation()!;
+  let held = false;
+  fetchMock.mockImplementation(async (input, init) => {
+    const { pathname } = new URL(String(input), 'http://localhost');
+    if (!held && (init?.method ?? 'GET') === method && path.test(pathname)) {
+      held = true;
+      asked.resolve();
+      await letGo.promise;
+    }
+    return send(input, init);
+  });
+  return { asked: asked.promise, letGo: letGo.resolve };
+}
+
 describe('a settlement whose player opened another campaign', () => {
-  /** Holds the first `method` request to a matching path until let go. */
-  function holdRequest(path: RegExp, method = 'GET') {
-    const asked = Promise.withResolvers<void>();
-    const letGo = Promise.withResolvers<void>();
-    const fetchMock = jest.mocked(globalThis.fetch);
-    const send = fetchMock.getMockImplementation()!;
-    let held = false;
-    fetchMock.mockImplementation(async (input, init) => {
-      const { pathname } = new URL(String(input), 'http://localhost');
-      if (!held && (init?.method ?? 'GET') === method && path.test(pathname)) {
-        held = true;
-        asked.resolve();
-        await letGo.promise;
-      }
-      return send(input, init);
-    });
-    return { asked: asked.promise, letGo: letGo.resolve };
-  }
   const puts = () =>
     jest
       .mocked(globalThis.fetch)
@@ -1233,6 +1235,116 @@ describe('a settlement whose player opened another campaign', () => {
     });
     expect(useCampaignStore().getState().pendingBattleOutcomes).toHaveLength(1);
   }, 120_000);
+});
+
+describe('a settlement whose campaign another window saves meanwhile', () => {
+  const url = (id: string) => `/api/campaigns/${id}`;
+  const headers = lifecycleRulesRequestHeaders();
+  const onServer = async (id: string) =>
+    (await (await fetch(url(id), { headers })).json()) as SerializedCampaign;
+  /** The other window saves, and this one reads the campaign again. */
+  async function savedElsewhere(
+    id: string,
+    change: (missions: Map<string, IContract>) => void,
+  ) {
+    // This window's own changes are saved by then: it reads nothing over them.
+    await useCampaignPersistenceStore.getState().saveCampaign();
+    const stored = await onServer(id);
+    const missions = new Map(stored.body.missions as [string, IContract][]);
+    change(missions);
+    const answer = await fetch(url(id), {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({
+        baseVersion: stored.version,
+        envelope: {
+          ...stored,
+          version: stored.version + 1,
+          originDeviceId: 'another-window',
+          body: { ...stored.body, missions: Array.from(missions) },
+        },
+      }),
+    });
+    expect(answer.status).toBe(200);
+    await readSavedCampaignAgain(id, stored.version + 1);
+    expect(useCampaignPersistenceStore.getState().baseVersion).toBe(
+      stored.version + 1,
+    );
+  }
+  const missionsOf = async (id: string) =>
+    new Map((await onServer(id)).body.missions as [string, IContract][]);
+
+  it('keeps what that window saved, and settles', async () => {
+    const { campaignId, contract } = seedCampaign();
+    await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+    renderCard(campaignId, contract);
+    await openSettle();
+    const held = holdRequest(/^\/api\/encounters$/, 'POST');
+    fireEvent.click(confirmButton());
+    await held.asked;
+    await savedElsewhere(campaignId, (missions) => {
+      const war = missions.get(contract.id)!;
+      missions.set(contract.id, {
+        ...war,
+        name: 'Renamed elsewhere',
+        battles: [
+          ...war.battles!,
+          { ...BATTLE, id: 'scn-2', refusedOn: '3025-06-12', declined: true },
+        ],
+      });
+      missions.set('signed', { ...war, id: 'signed', battles: [] });
+    });
+    held.letGo();
+    await waitFor(() => expect(mockPush).toHaveBeenCalled(), {
+      timeout: 60_000,
+    });
+    const missions = await missionsOf(campaignId);
+    expect(Array.from(missions.keys())).toEqual([contract.id, 'signed']);
+    const war = missions.get(contract.id)!;
+    expect(war.name).toBe('Renamed elsewhere');
+    expect(war.battles).toEqual([
+      expect.objectContaining({ encounterId: war.scenarioIds[0] }),
+      expect.objectContaining({ id: 'scn-2', declined: true }),
+    ]);
+    const [outcome] = useCampaignStore().getState().pendingBattleOutcomes;
+    expect(outcome.scenarioId).toBe(war.scenarioIds[0]);
+  }, 120_000);
+
+  it('takes its own encounter back when that window launched the battle', async () => {
+    const { campaignId, contract } = seedCampaign();
+    await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+    renderCard(campaignId, contract);
+    await openSettle();
+    const held = holdRequest(/^\/api\/encounters$/, 'POST');
+    fireEvent.click(confirmButton());
+    await held.asked;
+    let theirs: IContract;
+    await savedElsewhere(campaignId, (missions) => {
+      theirs = {
+        ...missions.get(contract.id)!,
+        scenarioIds: ['theirs'],
+        battles: [{ ...BATTLE, encounterId: 'theirs' }],
+      };
+      missions.set(contract.id, theirs);
+    });
+    held.letGo();
+    const refused = () =>
+      screen.queryAllByText(/^This mission changed while its battle/);
+    await waitFor(
+      () =>
+        expect(refused().length + mockPush.mock.calls.length).toBeGreaterThan(
+          0,
+        ),
+      { timeout: 60_000 },
+    );
+    expect((await missionsOf(campaignId)).get(contract.id)).toEqual(theirs!);
+    const { encounters } = await (await fetch('/api/encounters')).json();
+    const { forces } = await (await fetch('/api/forces')).json();
+    expect([encounters, forces]).toEqual([[], []]);
+    expect(refused()).toHaveLength(1);
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(useCampaignStore().getState().pendingBattleOutcomes).toEqual([]);
+  }, 60_000);
 });
 
 it('keeps the units of a started battle when it is tried again', async () => {
