@@ -14,6 +14,14 @@ import {
 
 const WAIT_MS = 20_000;
 
+/**
+ * `answer` in multiplayerHttpServer.js puts this on each request. Next and the
+ * API server both hand the route that same request.
+ */
+interface IServedRequest {
+  readonly _mpWait?: (leave: () => void) => void;
+}
+
 /** One bounded wait. The caller acknowledges a version by asking after it. */
 export default async function campaignChanges(
   req: NextApiRequest,
@@ -44,9 +52,14 @@ export default async function campaignChanges(
   const live = getCampaignHostRegistry().liveEntryFor(id);
   let expired = false;
   let closed = false;
+  let stopping = false;
   let wake: () => void;
   const close = () => {
     closed = true;
+    wake();
+  };
+  const leave = () => {
+    stopping = true;
     wake();
   };
   req.once('aborted', close);
@@ -91,6 +104,14 @@ export default async function campaignChanges(
           res.status(204).end();
           return;
         }
+        if (stopping) {
+          // As the server answers whoever asks from now on. The window asks
+          // again, with the same cursor, once it is back.
+          res.setHeader('Connection', 'close');
+          res.status(503).end();
+          return;
+        }
+        (req as IServedRequest)._mpWait?.(leave);
         await signal;
       } finally {
         detach();
