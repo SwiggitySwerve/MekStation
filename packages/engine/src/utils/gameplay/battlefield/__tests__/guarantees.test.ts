@@ -5,7 +5,7 @@ import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 import { asImportedBoard } from '../asBoard';
 import { guaranteeFaults } from '../guarantees';
-import { BRIDGE, ICE, mapOf, water } from './maps';
+import { BRIDGE, type Ground, ICE, mapOf, water } from './maps';
 
 const namesOf = (
   hexes: readonly IHexTerrain[],
@@ -114,6 +114,69 @@ describe('guaranteeFaults', () => {
     expect(guaranteeFaults(edge, 5)).toContainEqual({
       guarantee: 'start_room',
       text: 'The north side has 3 of 4 start hexes for wheels.',
+    });
+  });
+
+  describe('start room on a row with few hexes behind it', () => {
+    const edge = { north: -8, south: 8 };
+    /** `count` hexes of row `row`, from its west end, are `ground`. */
+    const taken = (
+      radius: number,
+      row: number,
+      count: number,
+      ground: Ground,
+    ) =>
+      mapOf(radius, (q, r) =>
+        r === row && q - Math.max(-radius, -radius - row) < count
+          ? ground
+          : undefined,
+      );
+    const short = (of: string, ...who: string[]) =>
+      who.map((name) => ({
+        guarantee: 'start_room',
+        text: `The south side has ${of} start hexes for ${name}.`,
+      }));
+
+    it('is content with flat ground on the edge of radius 8', () => {
+      expect(guaranteeFaults(mapOf(8), 8, edge)).toEqual([]);
+    });
+
+    it('asks for two thirds of the nine hexes of that edge', () => {
+      expect(guaranteeFaults(taken(8, 8, 3, water(2)), 8, edge)).toEqual([]);
+      expect(guaranteeFaults(taken(8, 8, 4, water(2)), 8, edge)).toEqual(
+        short('5 of 6', 'walkers', 'tracks', 'wheels'),
+      );
+    });
+
+    it('rounds two thirds down', () => {
+      // Rows 4 and 5 of radius 5 hold 13 hexes.
+      const rows = { north: -4, south: 4 };
+      const dry = (count: number) =>
+        mapOf(5, (_, r) => (r === 5 ? water(2) : undefined)).map((hex) =>
+          hex.coordinate.r === 4 && hex.coordinate.q + 5 >= count
+            ? { ...hex, ...water(2) }
+            : hex,
+        );
+      // Row 4 has 7 hexes; with row 5 flooded only they can be dry.
+      expect(namesOf(dry(7), 5, rows)).toContain('start_room');
+      expect(guaranteeFaults(dry(7), 5, rows)[0]!.text).toBe(
+        'The south side has 7 of 8 start hexes for walkers.',
+      );
+      const eight = dry(7).map((hex) =>
+        hex.coordinate.r === 5 && hex.coordinate.q === -5
+          ? { ...hex, features: [] }
+          : hex,
+      );
+      expect(namesOf(eight, 5, rows)).not.toContain('start_room');
+    });
+
+    it('lets no vehicle start on breakable ice, but walkers', () => {
+      expect(guaranteeFaults(taken(8, 8, 4, water(1, ICE)), 8, edge)).toEqual(
+        short('5 of 6', 'tracks', 'wheels', 'hovercraft'),
+      );
+      expect(
+        guaranteeFaults(taken(8, 8, 4, water(1, ICE, BRIDGE)), 8, edge),
+      ).toEqual([]);
     });
   });
 

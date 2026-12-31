@@ -15,18 +15,20 @@ import { crossingGround, separateRoutes, type StartRows } from './crossing';
 import { parts } from './draft';
 
 /**
- * Start hexes each side needs and ways across that share no hex. From the
- * council; the two numbers of a small map are judgement and untested.
+ * A side needs this many start hexes, or two thirds (rounded down) of the hexes
+ * on its start row and the two behind it where that is fewer.
  */
-const NEEDED = {
-  small: {
-    startHexes: 4,
-    routes: { walk: 1, tracked: 1, wheeled: 1, hover: 1 },
-  },
-  usual: {
-    startHexes: 12,
-    routes: { walk: 2, tracked: 1, wheeled: 1, hover: 1 },
-  },
+const START_HEXES = 12;
+const startHexesNeeded = (area: number): number =>
+  Math.min(START_HEXES, Math.floor((area * 2) / 3));
+
+/**
+ * Ways across that share no hex. From the council; the number for walkers on a
+ * small map is judgement and untested.
+ */
+const ROUTES = {
+  small: { walk: 1, tracked: 1, wheeled: 1, hover: 1 },
+  usual: { walk: 2, tracked: 1, wheeled: 1, hover: 1 },
 };
 /** The radius from which the usual numbers hold. */
 const USUAL_FROM = 8;
@@ -74,8 +76,8 @@ export function guaranteeFaults(
   const faults: IGuaranteeFault[] = [];
   const fault = (guarantee: Guarantee, text: string) =>
     faults.push({ guarantee, text });
-  const needed = radius < USUAL_FROM ? NEEDED.small : NEEDED.usual;
-  const { board, moves } = crossingGround(hexes, radius, rows);
+  const routes = radius < USUAL_FROM ? ROUTES.small : ROUTES.usual;
+  const { board, moves, startArea } = crossingGround(hexes, radius, rows);
 
   if (splitsABuilding(hexes, radius))
     fault('buildings', 'A building is split.');
@@ -83,16 +85,17 @@ export function guaranteeFaults(
   for (const side of ['north', 'south'] as const)
     for (const move of GROUND_MOVES) {
       const room = moves[move].room[side];
-      if (room < needed.startHexes)
+      const needed = startHexesNeeded(startArea[side]);
+      if (room < needed)
         fault(
           'start_room',
-          `The ${side} side has ${room} of ${needed.startHexes} start hexes for ${WHO[move].toLowerCase()}.`,
+          `The ${side} side has ${room} of ${needed} start hexes for ${WHO[move].toLowerCase()}.`,
         );
     }
 
   for (const move of GROUND_MOVES) {
     const { steps, starts } = moves[move];
-    const most = needed.routes[move];
+    const most = routes[move];
     const ways = separateRoutes(board, steps, starts.north, starts.south, most);
     if (ways < most)
       fault(

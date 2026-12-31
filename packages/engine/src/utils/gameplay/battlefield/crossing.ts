@@ -47,12 +47,12 @@ export type StepCosts = Float64Array;
 /** What one way of moving finds on a map. */
 export interface IMoveGround {
   readonly steps: StepCosts;
-  /**
-   * The hexes of each start row where a route may begin or end: it may start
-   * there and the hex is not closed to it.
-   */
+  /** The hexes of each start row where it may start. */
   readonly starts: ISides<readonly number[]>;
-  /** How many it may start in, on the row and up to two rows behind it. */
+  /**
+   * How many it may start in, on the row and up to two rows behind it. It may
+   * start where the engine allows and the hex is not closed to it.
+   */
   readonly room: ISides<number>;
 }
 
@@ -62,6 +62,8 @@ export interface ICrossingGround {
   readonly grid: IHexGrid;
   readonly features: readonly (readonly ITerrainFeature[])[];
   readonly elevation: readonly number[];
+  /** All hexes of each start row and up to two rows behind it. */
+  readonly startArea: ISides<number>;
   readonly moves: Readonly<Record<GroundMove, IMoveGround>>;
 }
 
@@ -138,24 +140,29 @@ export function crossingGround(
     Facing.North,
   );
 
+  /** The hexes of a start row and of the two behind it, `behind` being away. */
+  const bandOf = (row: number, behind: 1 | -1) => {
+    const first = rowWithin(row, radius);
+    return Array.from({ length: board.count }, (_, i) => ({
+      i,
+      back: (board.r[i]! - first) * behind,
+    })).filter(({ back }) => back >= 0 && back <= 2);
+  };
+  const band = { north: bandOf(rows.north, -1), south: bandOf(rows.south, 1) };
+
   const moveGround = (move: GroundMove): IMoveGround => {
     const { allows } = startNeeds(grid, probeOf(move), state);
-    const of = (row: number, behind: 1 | -1) => {
-      const first = rowWithin(row, radius);
-      const starts: number[] = [];
-      let room = 0;
-      for (let i = 0; i < board.count; i++) {
-        const back = (board.r[i]! - first) * behind;
-        if (back < 0 || back > 2 || !allows(coordOf(board, i))) continue;
-        room++;
-        // A closed hex can be left but not entered, so one side's ways would
-        // count more than the other's.
-        if (back === 0 && !isClosed(features[i]!, move)) starts.push(i);
-      }
-      return { starts, room };
+    const of = (side: 'north' | 'south') => {
+      const open = band[side].filter(
+        ({ i }) => !isClosed(features[i]!, move) && allows(coordOf(board, i)),
+      );
+      return {
+        starts: open.filter(({ back }) => back === 0).map(({ i }) => i),
+        room: open.length,
+      };
     };
-    const north = of(rows.north, -1);
-    const south = of(rows.south, 1);
+    const north = of('north');
+    const south = of('south');
     return {
       steps: stepCosts(board, grid, features, move),
       starts: { north: north.starts, south: south.starts },
@@ -168,6 +175,7 @@ export function crossingGround(
     grid,
     features,
     elevation: tiles.map((tile) => tile.elevation),
+    startArea: { north: band.north.length, south: band.south.length },
     moves: Object.fromEntries(
       GROUND_MOVES.map((move) => [move, moveGround(move)]),
     ) as Record<GroundMove, IMoveGround>,
