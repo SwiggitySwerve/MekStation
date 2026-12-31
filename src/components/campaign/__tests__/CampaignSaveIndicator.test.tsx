@@ -36,14 +36,14 @@ describe('CampaignSaveIndicator in shared campaign navigation', () => {
   });
 
   it.each([
-    [{ saveState: 'idle', dirty: true }, 'Unsaved changes'],
+    [{ saveState: 'idle', dirty: true }, 'Unsaved Changes'],
     [
       { saveState: 'idle', dirty: true, recoveredPendingWrite: true },
-      'Recovered unsaved changes',
+      'Recovered Unsaved Changes',
     ],
     [
       { saveState: 'error', dirty: true, errorMessage: 'offline' },
-      'Save failed',
+      'Save Failed',
     ],
     [{ saveState: 'saving', dirty: true }, 'Saving…'],
     [{ saveState: 'conflict', dirty: true }, 'Conflict'],
@@ -86,7 +86,7 @@ describe('CampaignSaveIndicator in shared campaign navigation', () => {
         coopSession={session}
       />,
     );
-    expect(screen.queryAllByText('Save failed')).toHaveLength(badges);
+    expect(screen.queryAllByText('Save Failed')).toHaveLength(badges);
   });
 
   it.each(['saved', 'idle'] as const)(
@@ -375,6 +375,6 @@ describe('CampaignSaveIndicator in shared campaign navigation', () => {
     act(() =>
       useCampaignPersistenceStore.setState({ saveState: 'idle', dirty: true }),
     );
-    expect(region).toHaveTextContent('Unsaved changes');
+    expect(region).toHaveTextContent('Unsaved Changes');
   });
 });

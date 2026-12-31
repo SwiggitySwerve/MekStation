@@ -809,7 +809,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
           balance: put.envelope?.body.finances.balance,
         })),
       }).toEqual({
-        afterFold: { dirty: true, label: 'Unsaved changes' },
+        afterFold: { dirty: true, label: 'Unsaved Changes' },
         liveName: 'Edited Before Fold',
         committed: true,
         puts: [
@@ -863,7 +863,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
           })),
         }).toEqual({
           armed: false,
-          afterFold: { dirty: true, label: 'Unsaved changes' },
+          afterFold: { dirty: true, label: 'Unsaved Changes' },
           committed: true,
           puts: [{ status: 200, name: 'Edited During Fold' }],
         });
@@ -918,7 +918,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
     });
   });
 
-  describe('2.3.61: the host reads "Unsaved changes" while its saved row is behind the server log', () => {
+  describe('2.3.61: the host reads "Unsaved Changes" while its saved row is behind the server log', () => {
     /** The PUTs after the first `from` requests, as the server judged them. */
     const putsSince = (row: IFakeCampaignsRow, from: number) =>
       requestsSince(row, from, 'PUT').map((put) => ({
@@ -943,7 +943,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
         puts: putsSince(row, beforeFold),
         afterSave: saveSnapshot(),
       }).toEqual({
-        afterBaseline: { dirty: true, label: 'Unsaved changes' },
+        afterBaseline: { dirty: true, label: 'Unsaved Changes' },
         liveBalance: START_BALANCE,
         committed: true,
         puts: [{ status: 200, foldSequence: 3, balance: START_BALANCE }],
@@ -972,7 +972,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
       });
     });
 
-    it('(c) snapshot authority: after a committed fold the refresh keeps "Unsaved changes" until the next save', async () => {
+    it('(c) snapshot authority: after a committed fold the refresh keeps "Unsaved Changes" until the next save', async () => {
       const { row, emit } = await mountLoadedHost({ baseline: false });
       await deliver(emit, baselineFrame(0, 0));
       const beforeCommit = row.requests.length;
@@ -995,7 +995,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
         toasts: toastMessages(),
       }).toEqual({
         afterRefresh: {
-          save: { dirty: true, label: 'Unsaved changes' },
+          save: { dirty: true, label: 'Unsaved Changes' },
           reads: 1,
           liveBalance: SPENT_BALANCE,
           baseVersion: LOADED_VERSION,

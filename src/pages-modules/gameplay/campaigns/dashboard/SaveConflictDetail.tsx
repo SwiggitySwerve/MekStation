@@ -257,7 +257,7 @@ export function PendingWriteConflictDetail({
       )}
       {sameDates && (
         <div>
-          <h3 className="mb-0.5 font-semibold">Same in both saves</h3>
+          <h3 className="mb-0.5 font-semibold">Same in Both Saves</h3>
           <dl>
             {sameMetadata && <SaveFact label="Save Version">{base}</SaveFact>}
             <SaveFact label="Campaign Date">{here}</SaveFact>
@@ -306,7 +306,7 @@ export function PendingWriteConflictDetail({
             <span className="flex flex-1 items-center justify-between gap-2">
               {notesDiffer && (
                 <strong className="text-text-theme-primary">
-                  Notes differ
+                  Notes Differ
                 </strong>
               )}
               <span>Compare Save Details</span>

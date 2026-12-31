@@ -136,6 +136,58 @@ describe('scoped-perspective UI', () => {
     );
   });
 
+  it('keeps the baseline of each connection out of the audit, and every numbered event in it', () => {
+    const baseline = event(-1, 'CampaignSnapshotPublished', 'campaign');
+    const audit = (auditEvents: readonly ICampaignEvent[]) => (
+      <CampaignCoopRouteSurface
+        campaign={hostCampaign()}
+        routeId="dashboard"
+        dashboardMount
+        auditEvents={auditEvents}
+      />
+    );
+    const { rerender } = render(audit([baseline]));
+    expect(screen.queryByTestId('gm-scope-audit')).not.toBeInTheDocument();
+
+    // A reconnect sends another baseline; a stored snapshot has a number.
+    // Another event with a negative number is a fault the GM should see.
+    rerender(
+      audit([
+        baseline,
+        event(0, 'FundsChanged', 'gm'),
+        event(2, 'CampaignSnapshotPublished', 'campaign'),
+        baseline,
+        event(-2, 'PilotHired', 'gm'),
+      ]),
+    );
+    expect(
+      screen
+        .getAllByTestId(/^gm-scope-audit-row-/)
+        .map((row) => row.textContent?.trim()),
+    ).toEqual([
+      '-2 Pilot Hired GM Only',
+      '2 Campaign Snapshot Published Whole Campaign',
+      '0 Funds Changed GM Only',
+    ]);
+  });
+
+  it('does not let reconnects push events off the audit', () => {
+    render(
+      <CampaignCoopRouteSurface
+        campaign={hostCampaign()}
+        routeId="dashboard"
+        dashboardMount
+        auditEvents={[
+          event(1, 'FundsChanged', 'campaign'),
+          ...Array.from({ length: 25 }, () =>
+            event(-1, 'CampaignSnapshotPublished', 'campaign'),
+          ),
+        ]}
+      />,
+    );
+    expect(screen.getByTestId('gm-scope-audit-row-1')).toBeInTheDocument();
+  });
+
   it('renders no audit chrome when the GM stream is empty', () => {
     render(
       <CampaignCoopRouteSurface

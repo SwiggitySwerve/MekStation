@@ -175,7 +175,7 @@ function liveCampaign(
 /** Both states intentionally appear in navigation; Saved and Idle do not. */
 async function expectSaveLabelAgreement(
   page: Page,
-  label: 'Save failed' | 'Conflict',
+  label: 'Save Failed' | 'Conflict',
 ): Promise<void> {
   const cardLabel = page
     .getByTestId('campaign-save-status-card')
@@ -342,9 +342,9 @@ test('a write the network dropped is pushed by the reloaded document, with no fu
     .poll(() => fault.aborted, { timeout: 10_000 })
     .toBeGreaterThan(0);
   await expect(
-    page.getByTestId('campaign-save-status-card').getByText('Save failed'),
+    page.getByTestId('campaign-save-status-card').getByText('Save Failed'),
   ).toBeVisible();
-  await expectSaveLabelAgreement(page, 'Save failed');
+  await expectSaveLabelAgreement(page, 'Save Failed');
   expect((await serverRecord(request, campaignId)).version).toBe(
     before.version,
   );
@@ -393,7 +393,7 @@ test('a write the network dropped is pushed by the reloaded document, with no fu
   await expect(
     page
       .getByTestId('campaign-save-status-card')
-      .getByText('Recovered unsaved changes'),
+      .getByText('Recovered Unsaved Changes'),
   ).toBeHidden();
   expect(await campaignDateText(page)).toBe(mutatedDate);
   expect(await storedMarker(page)).toBeNull();

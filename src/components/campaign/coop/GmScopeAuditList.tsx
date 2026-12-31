@@ -82,13 +82,20 @@ function auditRow(
 }
 
 /**
- * The GM's per-event scope audit panel. Renders nothing when the stream
- * is empty so an idle campaign shows no empty chrome.
+ * The snapshot each connection starts from. It is sent with a negative
+ * sequence because it is not an event of the campaign's log.
+ */
+const isConnectionBaseline = ({ type, sequence }: ICampaignEvent): boolean =>
+  type === 'CampaignSnapshotPublished' && sequence < 0;
+
+/**
+ * The GM's per-event scope audit panel, without connection baselines. Renders
+ * nothing when no event is left so an idle campaign shows no empty chrome.
  */
 export function GmScopeAuditList(
   props: GmScopeAuditListProps,
 ): React.ReactElement | null {
-  const { events } = props;
+  const events = props.events.filter((event) => !isConnectionBaseline(event));
   if (events.length === 0) return null;
   const rows = [...events].reverse().slice(0, DEFAULT_LIMIT);
   // Players named in the stream, in the order it first names them.

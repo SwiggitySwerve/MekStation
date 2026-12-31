@@ -123,16 +123,21 @@ export function CampaignSaveStatusCard({
   const heldEdits = readOnly ? status.unsentDetail : undefined;
   const nextSave = !readOnly && pendingSaveAction(coop, { dirty, saveState });
   const hostNeedsSave = nextSave === 'manual';
+  const saving = saveState === 'saving';
+  // While a save runs, the card's heading is the reason the button is off. The
+  // button has no colour fade, so it never looks off after it is on again.
   const saveButton = (
     <Button
+      className="!transition-none"
       variant={hostNeedsSave ? 'primary' : 'secondary'}
       type="button"
       fullWidth
       onClick={() => void saveCampaign()}
-      disabled={saveState === 'saving'}
+      disabled={saving}
+      aria-describedby={saving ? CAMPAIGN_SAVE_CARD_ID : undefined}
       data-testid="campaign-save-now-btn"
     >
-      {saveState === 'saving' ? 'Saving…' : 'Save Now'}
+      Save Now
     </Button>
   );
   const pendingWriteConflict = isPendingWriteConflict({

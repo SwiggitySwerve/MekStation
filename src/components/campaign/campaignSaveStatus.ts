@@ -54,13 +54,13 @@ export function describeSaveState(
   if (state.saveState === 'saving')
     return { label: 'Saving…', variant: 'info', showInNavigation: true };
   if (state.saveState === 'error') {
-    return { label: 'Save failed', variant: 'warning', showInNavigation: true };
+    return { label: 'Save Failed', variant: 'warning', showInNavigation: true };
   }
   if (state.dirty) {
     return {
       label: state.recoveredPendingWrite
-        ? 'Recovered unsaved changes'
-        : 'Unsaved changes',
+        ? 'Recovered Unsaved Changes'
+        : 'Unsaved Changes',
       variant: 'warning',
       showInNavigation: true,
     };

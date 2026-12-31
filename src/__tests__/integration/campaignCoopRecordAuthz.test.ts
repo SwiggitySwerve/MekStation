@@ -998,7 +998,7 @@ describe('CAMPAIGN-LIVE-WRITE-1 F1 on the dashboard', () => {
       );
       expect(screen.queryByText(/playing offline/i)).not.toBeInTheDocument();
       expect(screen.getByTestId('campaign-save-status-card')).toHaveTextContent(
-        'Save failed',
+        'Save Failed',
       );
       expect(storedRow('lw-page-a')).toEqual(before);
       expect(entry.host.getState().day).toBe(hostDayBefore);

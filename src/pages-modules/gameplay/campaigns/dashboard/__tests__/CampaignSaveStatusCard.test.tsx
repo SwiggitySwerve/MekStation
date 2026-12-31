@@ -388,7 +388,7 @@ describe('CampaignSaveStatusCard refusal block (CAMPAIGN-LIVE-WRITE-1)', () => {
     );
     expect(refused).toHaveTextContent('unsaved changes are kept');
     // One badge, and it says the save did not happen - never "Saved".
-    expect(screen.getByText('Save failed')).toBeInTheDocument();
+    expect(screen.getByText('Save Failed')).toBeInTheDocument();
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();
     expect(screen.queryByText(/playing offline/i)).not.toBeInTheDocument();
   });
@@ -460,14 +460,13 @@ describe('CampaignSaveStatusCard single derived badge', () => {
   function badges(): string[] {
     return [
       'Saved',
-      'Unsaved changes',
-      'Recovered unsaved changes',
+      'Unsaved Changes',
+      'Recovered Unsaved Changes',
       'Idle',
       'Saving…',
-      'Save failed',
+      'Save Failed',
       'Conflict',
     ].filter((label) =>
-      // Badges only: the Save button also reads "Saving…" while saving.
       screen.queryAllByText(label).some((node) => node.tagName === 'SPAN'),
     );
   }
@@ -477,24 +476,44 @@ describe('CampaignSaveStatusCard single derived badge', () => {
     [
       'edited after a save',
       { saveState: 'idle', dirty: true },
-      'Unsaved changes',
+      'Unsaved Changes',
     ],
     ['saving', { saveState: 'saving', dirty: true }, 'Saving…'],
     [
       'recovered from an earlier document',
       { saveState: 'idle', dirty: true, recoveredPendingWrite: true },
-      'Recovered unsaved changes',
+      'Recovered Unsaved Changes',
     ],
     [
       'failed with edits pending',
       { saveState: 'error', dirty: true, errorMessage: 'offline' },
-      'Save failed',
+      'Save Failed',
     ],
     ['never saved', { saveState: 'idle', dirty: false }, 'Idle'],
   ] as const)('shows exactly one badge when %s', (_name, patch, label) => {
     useCampaignPersistenceStore.setState({ ...patch });
     render(<CampaignSaveStatusCard />);
     expect(badges()).toEqual([label]);
+  });
+
+  it('says once that a save is running, as the reason the button is off', () => {
+    useCampaignPersistenceStore.setState({ saveState: 'saving', dirty: true });
+    render(<CampaignSaveStatusCard />);
+    const save = screen.getByRole('button', { name: 'Save Now' });
+    expect(save).toBeDisabled();
+    expect(save).toHaveAccessibleDescription('Saving…');
+    expect(screen.getAllByText('Saving…')).toHaveLength(1);
+
+    act(() =>
+      useCampaignPersistenceStore.setState({
+        saveState: 'saved',
+        dirty: false,
+      }),
+    );
+    expect(save).toBeEnabled();
+    expect(save).not.toHaveAccessibleDescription();
+    // The colour of a button that is off must not fade out on one that is on.
+    expect(save).toHaveClass('!transition-none');
   });
 
   it('can never read Saved while edits are pending, whatever the status says', () => {
@@ -507,7 +526,7 @@ describe('CampaignSaveStatusCard single derived badge', () => {
       ReturnType<typeof useCampaignPersistenceStore.getState>
     >);
     render(<CampaignSaveStatusCard />);
-    expect(badges()).toEqual(['Unsaved changes']);
+    expect(badges()).toEqual(['Unsaved Changes']);
   });
 
   it('explains a recovered copy and what happens next', () => {
@@ -532,7 +551,7 @@ describe('CampaignSaveStatusCard single derived badge', () => {
       });
     useCampaignPersistenceStore.setState({ saveState: 'idle', dirty: true });
     render(<CampaignSaveStatusCard />);
-    expect(badges()).toEqual(['Unsaved changes']);
+    expect(badges()).toEqual(['Unsaved Changes']);
     expect(
       screen.getByTestId('campaign-save-pending-detail'),
     ).toHaveTextContent('Save Now');
@@ -657,7 +676,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     expect(card).toHaveTextContent(/note .*before opening the copy/i);
     expect(card).toHaveTextContent(/no complete list of edits/i);
     const saved = screen.getByTestId('campaign-last-saved');
-    expect(saved).toHaveTextContent(/last server save.*version 6/i);
+    expect(saved).toHaveTextContent(/Last Server Save.*version 6/);
     expect(saved).toHaveTextContent(new Date(lastSavedAt).toLocaleString());
     expect(saved.querySelector('time')).toHaveAttribute(
       'datetime',
@@ -847,7 +866,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     const remote = screen.getByTestId('campaign-pending-write-server');
     expect(remote).toHaveTextContent('the newer one');
     expect(local).toHaveTextContent('last changed');
-    expect(screen.queryByText('Same in both saves')).toBeNull();
+    expect(screen.queryByText('Same in Both Saves')).toBeNull();
     expect(local).not.toHaveTextContent('the newer one');
 
     act(() => changeHere('2026-12-25T13:00:00.000Z'));
@@ -973,17 +992,17 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
       table.getByRole('row', { name: 'This Browser 500,000 1' }),
     ).toBeVisible();
     expect(table.getByRole('row', { name: 'Server 380,000 2' })).toBeVisible();
-    expect(screen.getByText('Notes differ')).toBeVisible();
+    expect(screen.getByText('Notes Differ')).toBeVisible();
     expect(screen.getByText(/Unsaved deployment notes/)).not.toBeVisible();
     fireEvent.click(screen.getByText('Compare Save Details'));
     expect(screen.getByText(/Unsaved deployment notes/)).toBeVisible();
     expect(detail).toHaveTextContent(server.description!);
-    expect(screen.getByText('Same in both saves')).toBeVisible();
+    expect(screen.getByText('Same in Both Saves')).toBeVisible();
     expect(screen.getByText('Save Version')).toBeVisible();
     expect(screen.getByText('Campaign Date')).toBeVisible();
     expect(screen.getByText('Last Changed')).toBeVisible();
     expect(detail).toHaveTextContent(
-      /Notes.*This Browser.*Unsaved deployment notes.*Server.*Same in both saves.*Save Version.*9/,
+      /Notes.*This Browser.*Unsaved deployment notes.*Server.*Same in Both Saves.*Save Version.*9/,
     );
     expect(
       detail.textContent?.split(dateText(server.currentDate)),
@@ -1026,7 +1045,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
       table.getByRole('row', { name: 'Both Copies 380,000 2' }),
     ).toBeVisible();
     expect(table.getAllByRole('row')).toHaveLength(2);
-    expect(screen.queryByText('Notes differ')).toBeNull();
+    expect(screen.queryByText('Notes Differ')).toBeNull();
   });
 
   it.each(['missing', 'wrong envelope', 'wrong body'] as const)(
@@ -1165,7 +1184,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
       useCampaignPersistenceStore.getState().metadata.lastSavedAt,
     );
     expect(screen.getByTestId('campaign-save-status-card')).toHaveTextContent(
-      /380,000 C-bills.*2 entries/i,
+      /Server Balance.*380,000 C-bills.*2 entries/,
     );
     expect(screen.getByRole('button', { name: 'Save Now' })).not.toHaveClass(
       'bg-accent',

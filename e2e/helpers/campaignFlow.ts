@@ -665,7 +665,7 @@ export async function getCampaignContractSnapshot(
  * Save the current campaign to the server through the dashboard save card.
  * Waits for the actual save PUT to
  * resolve rather than a loose text match — the card's "Last saved: Never
- * saved" fallback and its "Unsaved changes" badge both satisfy a bare
+ * saved" fallback and its "Unsaved Changes" badge both satisfy a bare
  * /saved|server|sync|clean/i regex even when nothing has persisted, which
  * would let a holdSafe checkpoint record `ok` with zero evidence of server
  * persistence (design D3's holdSafe honesty contract). Leaves the save

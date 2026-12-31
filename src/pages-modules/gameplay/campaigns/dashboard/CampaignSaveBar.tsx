@@ -120,7 +120,7 @@ export function LastSaved({
       className="col-span-full min-w-0 text-sm tabular-nums max-[640px]:row-start-2 min-[640px]:col-span-1"
       data-testid="campaign-last-saved"
     >
-      <SaveFact label={heldEdits ? 'Last server save' : 'Last Saved'}>
+      <SaveFact label={heldEdits ? 'Last Server Save' : 'Last Saved'}>
         {heldEdits && <strong className="block">version {version}</strong>}
         {savedAt ? (
           <time dateTime={savedAt}>{new Date(savedAt).toLocaleString()}</time>
@@ -129,7 +129,7 @@ export function LastSaved({
         )}
       </SaveFact>
       {funds && (
-        <SaveFact label="Server balance">
+        <SaveFact label="Server Balance">
           {formatCBills(funds.balance.amount)} ·{' '}
           {plural(funds.transactions.length, 'entry', 'entries')}
         </SaveFact>
