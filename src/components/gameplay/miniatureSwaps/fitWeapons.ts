@@ -202,11 +202,10 @@ export function fitWeapons(
   const usual = fillGaps(bySize, initialLayout(bySize));
   // A complete fit keeps its points, shapes and choices, even when the
   // body gains reserve points for other loadouts.
-  const layout =
+  const placed =
     usual.size === bySize.length
-      ? usual
-      : tryReserves(bySize, usual, seats, shapes, tonnage, faces);
-  const placed = shaped(layout, choices);
+      ? shaped(usual, choices)
+      : tryReserves(bySize, usual, seats, shapes, tonnage, faces, choices);
   return {
     weapons: order.flatMap((mount) => placed.get(mount) ?? []),
     leftOff: order.filter((mount) => !placed.has(mount)),
@@ -228,15 +227,36 @@ function tryReserves(
   shapes: readonly IWeaponShape[],
   tonnage: number,
   faces: ReadonlyMap<ModuleStyle, number>,
-): ReadonlyMap<IMiniatureMount, IPlaced> {
+  choices: ShapeChoices,
+): ReadonlyMap<IMiniatureMount, IFittedWeapon> {
   const reserve = seats.filter((s) => s.reserve);
-  if (!reserve.length) return fillGaps(bySize, usual, true);
+  if (!reserve.length) return shaped(fillGaps(bySize, usual, true), choices);
   const expanded = bySize.map((r) => ({
     ...r,
     seats: [...r.seats, ...openSeats(r, reserve, shapes, tonnage, faces)],
   }));
   const missing = expanded.filter((r) => !usual.has(r.mount));
-  return fillGaps(expanded, seatAll(missing, usual), true);
+  const filled = fillGaps(expanded, seatAll(missing, usual), true);
+  // A dedicated reserve offers no choice of housing. Prefer an ordinary
+  // layout if it restores a choice there and keeps every other choice.
+  const dedicated = ({ seat }: IPlaced | IFittedWeapon) =>
+    seat.reserve && seat.fits.length === 1;
+  if (filled.size !== bySize.length || ![...filled.values()].some(dedicated))
+    return shaped(filled, choices);
+  const regular = fillGaps(bySize, usual, true);
+  if (regular.size !== bySize.length) return shaped(filled, choices);
+
+  // Compare default loadouts so a player's choice cannot move a neighbor.
+  const reserved = shaped(filled, {});
+  const ordinary = shaped(regular, {});
+  const preferOrdinary = [...reserved].every(([mount, previous]) => {
+    const next = ordinary.get(mount)!.options;
+    return dedicated(previous)
+      ? next.length > 1
+      : previous.options.every((o) => next.includes(o));
+  });
+  if (!Object.keys(choices).length) return preferOrdinary ? ordinary : reserved;
+  return shaped(preferOrdinary ? regular : filled, choices);
 }
 
 /** Try the large guns first, then the ones with the fewest possible points. */
@@ -318,7 +338,7 @@ function fillGaps(
 ): ReadonlyMap<IMiniatureMount, IPlaced> {
   if (layout.size === bySize.length) return layout;
   let best = layout;
-  // Each of the two passes gets a fixed number of attempts per preview.
+  // Each search gets a fixed number of attempts per preview.
   let remaining = 64;
   for (const missing of bySize) {
     const { mount, seats, style } = missing;

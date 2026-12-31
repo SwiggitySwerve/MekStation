@@ -11,6 +11,11 @@ export interface IWorkshopVariant {
 
 const byName = new Intl.Collator('en', { numeric: true });
 
+/** A designation can be just a number, or absent on the base design. */
+export function stockDesignName(chassis: string, designation: string): string {
+  return designation ? chassis + ' ' + designation : chassis;
+}
+
 /** Every stock design of the body. Without aligned ids only the representative is addressable. */
 export function workshopVariants(
   entry: WorkshopEntry,
@@ -37,7 +42,7 @@ export function matchesWorkshopQuery(
     entry.id.includes(text) ||
     (entry.variantIds ?? []).some((id) => id.includes(text)) ||
     entry.variants.some((variant) =>
-      (entry.chassis + ' ' + variant).toLowerCase().includes(text),
+      stockDesignName(entry.chassis, variant).toLowerCase().includes(text),
     )
   );
 }
@@ -54,7 +59,7 @@ export function matchingVariant(
   if (!text) return undefined;
   const variants = workshopVariants(entry);
   const full = (v: IWorkshopVariant) =>
-    (entry.chassis + ' ' + v.name).toLowerCase();
+    v.name && stockDesignName(entry.chassis, v.name).toLowerCase();
   return (
     variants.find(
       (v) => v.id === text || normal(v.name) === text || full(v) === text,

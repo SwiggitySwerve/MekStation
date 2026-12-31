@@ -1,6 +1,6 @@
 import React, { useId, useMemo } from 'react';
 
-import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
+import { Select } from '@/components/ui';
 
 import type { IMiniatureAsset, IMiniatureCredit } from './pack';
 
@@ -78,14 +78,12 @@ export function AppearanceSelect({
       >
         Battle Miniature
       </label>
-      <select
+      <Select
+        variant="compact"
         id={select}
         aria-label={'Battle Miniature' + (unit ? ' For ' + unit : '')}
         aria-describedby={note}
-        className={
-          CONTROL_HEIGHT +
-          ' bg-surface-base focus-visible:ring-tactical-primary border-edge-box text-text-theme-primary rounded-control w-full min-w-0 truncate border pr-8 pl-2 text-sm focus-visible:ring-2 max-[359px]:text-xs'
-        }
+        className="min-w-0 max-[359px]:text-xs"
         value={choice}
         onChange={(event) => {
           setMiniatureChoice(designId, event.currentTarget.value);
@@ -109,7 +107,7 @@ export function AppearanceSelect({
               : optionName(modelName(m), modelCredit(m))}
           </option>
         ))}
-      </select>
+      </Select>
       <p id={note} className="text-text-theme-secondary text-sm">
         {shortNote ??
           (fixed

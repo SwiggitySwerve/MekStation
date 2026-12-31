@@ -21,6 +21,7 @@ import { MountUse } from '@/components/gameplay/miniatureWorkshop/MountUse';
 import {
   matchesWorkshopQuery,
   matchingVariant,
+  stockDesignName,
 } from '@/components/gameplay/miniatureWorkshop/stockVariants';
 import { studyBuilders } from '@/components/gameplay/miniatureWorkshop/voxelStudies/registry';
 import {
@@ -148,15 +149,17 @@ export default function MiniatureWorkshopPage({
             Miniature Workshop
           </h1>
           <p className="text-tactical-text-secondary text-sm">
-            Choose a model to preview your force paint.
+            Choose a stock design to inspect its weapons and preview your paint.
           </p>
         </div>
-        <a
-          href="#miniature-catalog"
-          className={buttonClasses('primary') + ' w-full sm:w-auto lg:hidden'}
-        >
-          Choose Model
-        </a>
+        {selected && (
+          <a
+            href="#miniature-catalog"
+            className={buttonClasses('primary') + ' w-full sm:w-auto lg:hidden'}
+          >
+            Choose Model
+          </a>
+        )}
       </header>
       {filesMissing && (
         <p
@@ -188,6 +191,7 @@ export default function MiniatureWorkshopPage({
               No Matching Miniatures
               <Button
                 type="button"
+                variant="primary"
                 onClick={() => {
                   setFilter('all');
                   setLayout('');
@@ -249,7 +253,7 @@ export default function MiniatureWorkshopPage({
           {selected && selectedMount && (
             <MountUse
               designId={selected.id}
-              designName={selected.chassis + ' ' + selected.variant}
+              designName={stockDesignName(selected.chassis, selected.variant)}
               mount={selectedMount}
             />
           )}
@@ -373,9 +377,7 @@ export default function MiniatureWorkshopPage({
                         · In Battle
                       </span>
                     )}
-                    {asset && !mount && (
-                      <span className="text-tactical-primary"> · 3D</span>
-                    )}
+                    {asset && !mount && <span> · 3D</span>}
                   </span>
                 </button>
               );
