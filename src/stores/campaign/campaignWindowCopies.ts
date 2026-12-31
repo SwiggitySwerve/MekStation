@@ -236,14 +236,18 @@ function isSoloCopy(
 }
 
 /** Refuse before changing the roster, and check again at the storage write.
- * A delivery must leave room for both windows' edits through settlement. It
- * stays due even if this window has no edits: it can be made later. */
+ * A trade on this window's own unsaved edits needs the spare copy for them. One
+ * on a saved copy does not: it puts the other window's edits there. Only a
+ * change that `canWait`, a delivery, then still leaves both copies alone. */
 export function blockedTradeCopy(
   campaignId: string,
+  canWait = false,
   writer = read<IWriter>(WRITER_KEY),
 ): string | undefined {
-  const open = held?.value.state.campaign;
+  const state = held?.value.state;
+  const open = state?.campaign;
   if (open?.id !== campaignId || open.coopSession) return;
+  if (!canWait && !isSoloCopy(state, campaignId)) return;
   const kept = read<IUnsavedCopy>(unsavedKey(campaignId));
   if ((kept && kept.window !== thisWindow) || foreignEdits(writer, campaignId))
     return 'Another window has unsaved changes to this campaign.';
@@ -270,7 +274,7 @@ function keepEarlierTrade(
     return;
   // Only an edit from before the trade needs the spare copy. After the trade's
   // first write the marker is its own, and the returns above have been taken.
-  const blocked = blockedTradeCopy(campaignId, writer);
+  const blocked = blockedTradeCopy(campaignId, false, writer);
   if (blocked) throw new Error(blocked);
   const own = writer?.campaignId === campaignId && isOwn(writer);
   // As when a campaign is left: a later writer's copy wins over this memory.

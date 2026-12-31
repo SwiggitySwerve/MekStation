@@ -24,8 +24,8 @@ function commitRosterChangeAction(
   set: CampaignSet,
   get: CampaignGet,
 ): CampaignStore['commitRosterChange'] {
-  return async (expected, change, updates) => {
-    const waiting = tradeWaiting() ?? blockedTradeCopy(expected.id);
+  return async (expected, change, updates, canWait) => {
+    const waiting = tradeWaiting() ?? blockedTradeCopy(expected.id, canWait);
     if (waiting) return { committed: false, reason: waiting };
     const roster = useCampaignRosterStore.getState();
     const next = change(roster);

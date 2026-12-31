@@ -180,6 +180,8 @@ export interface CampaignActions {
     expectedCampaign: ICampaign,
     change: (roster: IRosterPeople) => IRosterPeople | undefined,
     updates: Partial<ICampaign>,
+    /** The change is made later when another window has unsaved edits. */
+    canWait?: boolean,
   ) => Promise<CampaignCommitResult>;
   /** Commit one new roster unit with its force and damage. */
   commitRosterEnrollment: (

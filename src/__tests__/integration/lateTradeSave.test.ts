@@ -29,6 +29,8 @@ import {
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { _resetCoopRuntimeSessions } from '@/lib/campaign/coop/coopRuntimeSession';
 import { DayPhase, getDayPipeline } from '@/lib/campaign/dayPipeline';
+import { sellPartsFromCampaign } from '@/lib/campaign/markets/partSale';
+import { purchaseUnit } from '@/lib/campaign/markets/unitMarket';
 import { UNIT_MARKET_DESIGNS } from '@/lib/campaign/markets/unitMarketDesigns';
 import { CAMPAIGN_WRITE_ID_HEADER } from '@/lib/campaign/persistence/campaignDelivery';
 import {
@@ -52,6 +54,7 @@ import {
   uninstallCampaignPersistenceWiring,
 } from '@/stores/campaign/campaignPersistenceWiring';
 import { carriedTrades } from '@/stores/campaign/campaignTradeConfirmation';
+import { sellParts } from '@/stores/campaign/partSaleActions';
 import { saveTrade } from '@/stores/campaign/saveTrade';
 import { deliverDueUnits } from '@/stores/campaign/unitDeliveryActions';
 import { buyUnit } from '@/stores/campaign/unitMarketActions';
@@ -1938,6 +1941,41 @@ describe('a failed host edit after a trade the server has not decided', () => {
       },
     );
 
+    /** Another window leaves a campaign and a roster edit in the browser. */
+    async function editInOtherWindow(id: string, where: string) {
+      const setup = openWindow();
+      const elsewhere = setup.campaign
+        .getState()
+        .createCampaign('Elsewhere', 'mercenary');
+      setup.roster.getState().initRoster(elsewhere);
+      expect((await setup.save()).status).toBe('saved');
+      setup.close();
+      const dirty = openWindow();
+      await dirty.open(id);
+      const { campaign, roster: units } = dirty;
+      await campaign.getState().updateCampaign({ name: 'Window one' });
+      units.getState().replaceUnitsForCampaign(id, [
+        {
+          unitId: 'edit-1',
+          unitRef: 'locust-lct-1v',
+          unitSource: 'canonical',
+          unitName: 'Locust',
+          chassisVariant: 'LCT-1V',
+          readiness: 'Ready',
+        },
+      ]);
+      const edited = onPage(dirty);
+      expect(edited.units).toEqual(['edit-1']);
+      dirty.close();
+      // A third page that opens another campaign leaves the edits aside.
+      if (where === 'aside') {
+        await reopened(elsewhere, async () =>
+          expect(aside(id)).toContain('edit-1'),
+        );
+      }
+      return edited;
+    }
+
     /** A page without edits, and one whose campaign and roster edits wait. */
     async function besideUnsavedWindow(
       id: string,
@@ -1948,40 +1986,149 @@ describe('a failed host edit after a trade the server has not decided', () => {
       ) => Promise<void>,
     ) {
       crash();
-      const setup = openWindow();
-      const elsewhere = setup.campaign
-        .getState()
-        .createCampaign('Elsewhere', 'mercenary');
-      setup.roster.getState().initRoster(elsewhere);
-      expect((await setup.save()).status).toBe('saved');
-      setup.close();
-      await reopened(id, async (clean) => {
-        const dirty = openWindow();
-        await dirty.open(id);
-        const { campaign, roster: units } = dirty;
-        await campaign.getState().updateCampaign({ name: 'Window one' });
-        units.getState().replaceUnitsForCampaign(id, [
-          {
-            unitId: 'edit-1',
-            unitRef: 'locust-lct-1v',
-            unitSource: 'canonical',
-            unitName: 'Locust',
-            chassisVariant: 'LCT-1V',
-            readiness: 'Ready',
-          },
-        ]);
-        const edited = onPage(dirty);
-        expect(edited.units).toEqual(['edit-1']);
-        dirty.close();
-        // A third page that opens another campaign leaves the edits aside.
-        if (where === 'aside') {
-          await reopened(elsewhere, async () =>
-            expect(aside(id)).toContain('edit-1'),
-          );
-        }
-        await check(clean, edited);
-      });
+      await reopened(id, async (clean) =>
+        check(clean, await editInOtherWindow(id, where)),
+      );
     }
+
+    /** A saved solo campaign with an offer to buy and a part to sell. */
+    async function campaignWithGoods() {
+      await savedCampaign(false);
+      campaignStore().setState({
+        campaign: {
+          ...live(),
+          partsInventory: [
+            {
+              inventoryId: 'parts-1',
+              partId: 'ppc',
+              partName: 'PPC',
+              quantity: 2,
+              source: 'manual',
+              acquiredAt: '3025-01-01T00:00:00.000Z',
+            },
+          ],
+        },
+      });
+      expect((await persistence().saveCampaign()).status).toBe('saved');
+      return live().id;
+    }
+
+    const goods = {
+      purchase: () => buyUnit('umo-1'),
+      'part sale': () => sellParts('ppc', 1),
+    };
+    const stock = () => row().body.partsInventory?.[0]?.quantity;
+
+    it.each(
+      (['purchase', 'part sale'] as const).flatMap((kind) =>
+        (['shared', 'aside'] as const).flatMap((where) =>
+          (
+            ['saved', 'refused', 'undecided', 'interrupted', 'full'] as const
+          ).map((outcome) => [kind, outcome, where] as const),
+        ),
+      ),
+    )(
+      'makes a %s, %s, on a page without edits and keeps the other window’s %s copy',
+      async (kind, outcome, where) => {
+        const id = await campaignWithGoods();
+        const { line, saves } = connect({});
+        const edited = await editInOtherWindow(id, where);
+        const before = { page: onPage(), server: onServer() };
+        const sent = saves.length;
+        const asked = Promise.withResolvers<void>();
+        const answer = Promise.withResolvers<void>();
+        if (outcome === 'refused') line.put = badRequest;
+        if (outcome === 'undecided') line.put = line.patch = busy;
+        if (outcome === 'interrupted')
+          line.put = async () => {
+            asked.resolve();
+            await answer.promise;
+            return badRequest();
+          };
+        const rejected =
+          outcome === 'full'
+            ? rejectStorageWrites(CAMPAIGN_ROSTER_STORE_NAME, true)
+            : null;
+        const trade = goods[kind]();
+        let page: ReturnType<typeof onPage> | undefined;
+        try {
+          if (outcome === 'interrupted') await asked.promise;
+          else {
+            const { applied } = await trade;
+            expect(applied).toBe(outcome === 'saved');
+            page = onPage();
+          }
+        } finally {
+          rejected?.mockRestore();
+          crash();
+        }
+        expect(saves.length > sent).toBe(outcome !== 'full');
+        const saved = outcome === 'saved';
+        const server = onServer();
+        if (saved) {
+          expect(page).toEqual(server);
+          expect(server.ledger).toHaveLength(1);
+          expect(server.units).toEqual(
+            kind === 'purchase' ? ['bought-umo-1'] : [],
+          );
+          expect(stock()).toBe(kind === 'purchase' ? 2 : 1);
+        } else {
+          expect(server).toEqual(before.server);
+          if (outcome !== 'undecided' && page)
+            expect(page).toEqual(before.page);
+        }
+        line.put = line.patch = (send) => send();
+        const seen: (ReturnType<typeof onPage> & { name?: string })[] = [];
+        for (const _ of [1, 2])
+          await reopened(id, async (next) => {
+            seen.push({
+              name: next.campaign.getState().campaign?.name,
+              ...onPage(next),
+            });
+            if (status(next).dirty && seen.at(-1)?.name !== 'Window one')
+              await next.save();
+          });
+        expect(seen).toContainEqual({ name: 'Window one', ...edited });
+        expect(onServer()).toEqual(server);
+        answer.resolve();
+        await trade;
+      },
+    );
+
+    it.each(['purchase', 'part sale'] as const)(
+      'pays once for a %s that was refused in one window and retried in another',
+      async (kind) => {
+        const id = await campaignWithGoods();
+        const { line, saves } = connect({ put: badRequest });
+        await reopened(id, async (first) => {
+          const campaign = first.campaign.getState().campaign!;
+          const change =
+            kind === 'purchase'
+              ? purchaseUnit(
+                  campaign,
+                  'umo-1',
+                  (campaign as ICampaignWithCommand).unitMarket ?? [],
+                  false,
+                ).campaign!
+              : {
+                  forces: campaign.forces,
+                  ...sellPartsFromCampaign(campaign, 'ppc', 1),
+                };
+          const refused = await first.campaign
+            .getState()
+            .commitRosterChange(campaign, (it) => it, change);
+          expect(refused.committed).toBe(false);
+          expect(onServer().ledger).toEqual([]);
+          line.put = (send) => send();
+          const sent = saves.length;
+          expect((await goods[kind]()).applied).toBe(true);
+          expect(saves).toHaveLength(sent + 1);
+          expect(onServer().ledger).toHaveLength(1);
+          expect(onPage()).toEqual(onServer());
+          expect(stock()).toBe(kind === 'purchase' ? 2 : 1);
+        });
+      },
+    );
 
     it.each(['shared', 'aside'])(
       'leaves a unit due on a page without edits while another window needs the %s copy',
