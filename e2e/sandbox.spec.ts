@@ -597,3 +597,22 @@ test.describe('on a phone held sideways', () => {
     await expectTurnsClear(page);
   });
 });
+
+test('keeps the marking buttons inside the card on a 360 px phone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/gameplay/sandbox');
+  await page.getByRole('tab', { name: 'Generated Maps' }).click();
+  const fight = page.getByRole('button', { name: 'Fight', exact: true });
+  await expect(fight).toBeEnabled();
+  // A second map brings Previous Map, the fourth button.
+  const newMap = page.getByRole('button', { name: 'New Map', exact: true });
+  await newMap.click();
+  await expect(
+    page.getByRole('button', { name: 'Previous Map' }),
+  ).toBeVisible();
+  const note = (await page.getByLabel('Note').boundingBox())!;
+  const last = (await newMap.boundingBox())!;
+  expect(last.x + last.width).toBeLessThanOrEqual(note.x + note.width + 1);
+});

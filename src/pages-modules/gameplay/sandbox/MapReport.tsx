@@ -265,7 +265,8 @@ export function MapReport({
   return (
     <div className="flex flex-col gap-2">
       <Checks result={result} />
-      <div className="flex items-center gap-2">
+      {/* The last two go under the first where all four do not fit. */}
+      <div className="flex flex-wrap items-center gap-2">
         {RATINGS.map((rating) => (
           <Button
             key={rating.mark}
