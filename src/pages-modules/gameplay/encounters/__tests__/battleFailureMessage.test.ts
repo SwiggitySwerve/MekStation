@@ -1,4 +1,7 @@
 /** What a player reads when a battle could not be started. */
+import { EncounterSessionRefused } from '@/services/encounter/EncounterLifecycle';
+import { NoAnswerError } from '@/utils/loadJson';
+
 import {
   battleFailureMessage,
   battleFailureToast,
@@ -17,7 +20,7 @@ it.each([
   );
   expect(
     battleFailureToast(new TypeError(message), 'fallback', { push: jest.fn() }),
-  ).toEqual({ message: NO_ANSWER, variant: 'error' });
+  ).toEqual({ message: NO_ANSWER, variant: 'error', unanswered: true });
 });
 
 it('keeps every other reason, and blames no connection for a fault', () => {
@@ -28,4 +31,19 @@ it('keeps every other reason, and blames no connection for a fault', () => {
     battleFailureMessage(new TypeError('x is not a function'), 'fallback'),
   ).toBe('x is not a function');
   expect(battleFailureMessage('no error', 'fallback')).toBe('fallback');
+});
+
+it.each([
+  ['an answer nobody can read', new NoAnswerError('Lost'), 'unanswered'],
+  ['a missing encounter', new EncounterSessionRefused('Gone', true), 'gone'],
+])('tells %s apart from a refusal', (_what, error, mark) => {
+  const router = { push: jest.fn() };
+  expect(battleFailureToast(error, 'fallback', router)).toEqual({
+    message: error.message,
+    variant: 'error',
+    [mark]: true,
+  });
+  expect(
+    battleFailureToast(new EncounterSessionRefused('No'), 'fallback', router),
+  ).toEqual({ message: 'No', variant: 'error' });
 });

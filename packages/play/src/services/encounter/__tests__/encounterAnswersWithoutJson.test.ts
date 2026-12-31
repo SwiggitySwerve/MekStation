@@ -1,6 +1,8 @@
 /** What the player reads when a proxy or the framework answers without JSON. */
 import type { IGameSession } from '@/types/gameplay';
 
+import { NoAnswerError } from '@/utils/loadJson';
+
 import { EncounterSessionRefused } from '../EncounterLifecycle';
 import {
   completeEncounterSession,
@@ -57,6 +59,7 @@ describe.each(ACTIONS)('storing the %s of a battle', (what, write, failed) => {
     expect(error?.message).toBe(
       `${failed}. Check that MekStation is running, then try again.`,
     );
+    expect(error).toBeInstanceOf(NoAnswerError);
     // It may have been stored, so it is kept for a retry.
     expect(error).not.toBeInstanceOf(EncounterSessionRefused);
   });
@@ -64,6 +67,7 @@ describe.each(ACTIONS)('storing the %s of a battle', (what, write, failed) => {
   it('says that the record is too large, which no retry changes', async () => {
     const error = await store('Body exceeded 16mb limit', 413);
     expect(error?.message).toBe(`${failed}, because its record is too large.`);
+    expect(error).not.toBeInstanceOf(NoAnswerError);
     expect(error).not.toBeInstanceOf(EncounterSessionRefused);
   });
 
@@ -72,6 +76,18 @@ describe.each(ACTIONS)('storing the %s of a battle', (what, write, failed) => {
     expect(error?.message).toBe('Stale session');
     // Only a refused start is given up.
     expect(error instanceof EncounterSessionRefused).toBe(what === 'start');
+  });
+
+  it('marks the refusal of an encounter that is gone, and no other', async () => {
+    const goneBy = async (errorCode: string) => {
+      const error = await store(
+        JSON.stringify({ success: false, error: 'No', errorCode }),
+        400,
+      );
+      return error instanceof EncounterSessionRefused && error.encounterGone;
+    };
+    expect(await goneBy('NOT_FOUND')).toBe(what === 'start');
+    expect(await goneBy('INVALID_STATUS')).toBe(false);
   });
 
   it('accepts a stored battle', async () => {

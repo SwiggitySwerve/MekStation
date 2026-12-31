@@ -1,27 +1,25 @@
 import React from 'react';
 
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
-import { AreaTile, PressCard } from '@/components/ui';
+import { areaIcon, Badge, PressCard, type Area } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
-import {
-  isModeDisabled,
-  getModeNotice,
-} from '@/lib/multiplayer/modeAvailability';
+import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 
 import type { BattleMode } from './preBattleLaunchCommit';
 
-import { BATTLE_STARTING, CHANGE_BEING_SAVED } from './battleStartHold';
+import {
+  BATTLE_STARTING,
+  CHANGE_BEING_SAVED,
+  MODE_NAMES,
+} from './battleStartHold';
 
 interface ModeSelectionProps {
   onAutoResolve: () => void;
   onInteractive: () => void;
   onSpectate: () => void;
-  /** Per `add-p2p-game-session-sync` § 8.1: opens the Networked 1v1 lobby. */
+  /** Opens the Networked 1v1 lobby. */
   onNetworked1v1: () => void;
-  /**
-   * Tooltip explaining why `onNetworked1v1` is disabled (e.g. no active
-   * sync room). Per § 8.2.
-   */
+  /** Why the lobby could not be opened, once that failed. */
   networked1v1DisabledReason?: string | null;
   isResolving: boolean;
   /** The battle of this page that is starting; its card shows the progress. */
@@ -30,36 +28,82 @@ interface ModeSelectionProps {
   isSaving?: boolean;
   /** The page is already starting a battle another way. */
   isLocked?: boolean;
-  /** Why the encounter's own forces cannot fight now, if they cannot. */
-  forcesUnavailable?: string | null;
+  /** Why the encounter's battle cannot start until the player acts, if so. */
+  unavailable?: string | null;
+  /** The button or link that ends `unavailable`, beside its words. */
+  remedy?: React.ReactNode;
 }
 
-/** What a mode is: its sign and name in one line, or its progress. */
-function ModeTitle({
+const MODES: readonly {
+  readonly mode: BattleMode;
+  readonly testId: string;
+  readonly area: Area;
+  readonly does: string;
+  readonly progress: string;
+}[] = [
+  {
+    mode: 'interactive',
+    testId: 'play-manually-btn',
+    area: 'gameplay',
+    does: 'You command each turn: move units, choose targets and manage heat.',
+    progress: 'Starting Battle...',
+  },
+  {
+    mode: 'spectator',
+    testId: 'simulate-battle-btn',
+    area: 'spectate',
+    does: 'Watch AI control both sides. Pause, step or change the speed.',
+    progress: 'Starting Battle...',
+  },
+  {
+    mode: 'auto',
+    testId: 'auto-resolve-btn',
+    area: 'quick',
+    does: 'The computer fights every round at once and shows you the results.',
+    progress: 'Resolving Battle...',
+  },
+];
+
+/** One way to fight: its sign, its name, and what it does or its progress. */
+function ModeCard({
   area,
-  progress,
+  name,
+  running = false,
   children,
+  className = '',
+  ...button
 }: {
-  readonly area: React.ComponentProps<typeof AreaTile>['area'];
-  readonly progress?: string | false;
-  readonly children: React.ReactNode;
-}): React.ReactElement {
+  readonly area: Area;
+  readonly name: React.ReactNode;
+  readonly running?: boolean;
+} & Omit<React.ComponentProps<'button'>, 'name'>): React.ReactElement {
   return (
-    <div className="mb-2 flex items-center gap-3">
-      {progress ? (
-        <span className="inline-flex shrink-0 p-2">
-          <AppIcon name="loader" className="animate-spin" />
-        </span>
-      ) : (
-        <AreaTile area={area} />
-      )}
-      <h3 className="text-text-theme-primary min-w-0 font-semibold">
-        {progress || children}
-      </h3>
-    </div>
+    <PressCard
+      {...button}
+      // The card that runs stays bright among those that have to wait.
+      className={`max-md:!p-3 ${running ? '' : 'disabled:opacity-60'} ${className}`}
+    >
+      <div className="mb-1 flex items-center gap-2 pr-4">
+        <AppIcon
+          name={running ? 'loader' : areaIcon(area)}
+          className={
+            running ? 'text-accent animate-spin' : 'text-text-theme-secondary'
+          }
+        />
+        <h3 className="text-text-theme-primary flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
+          {name}
+        </h3>
+      </div>
+      <p
+        className={`pr-4 text-sm ${running ? 'text-text-theme-primary' : 'text-text-theme-muted'}`}
+      >
+        {children}
+      </p>
+    </PressCard>
   );
 }
 
+/** The ways to fight the encounter with its own forces. */
 export function ModeSelection({
   onAutoResolve,
   onInteractive,
@@ -70,114 +114,92 @@ export function ModeSelection({
   startingMode = null,
   isSaving = false,
   isLocked = false,
-  forcesUnavailable = null,
+  unavailable = null,
+  remedy,
 }: ModeSelectionProps): React.ReactElement {
   const headingId = React.useId();
   const holdId = React.useId();
-  const reasonId = React.useId();
-  const modeDisabled = isModeDisabled('p2p');
   const hold =
     isResolving || isLocked
       ? BATTLE_STARTING
-      : (forcesUnavailable ?? (isSaving ? CHANGE_BEING_SAVED : null));
-  const start = {
-    disabled: !!hold,
-    'aria-describedby': hold ? holdId : undefined,
-    // Only what ends by itself is worth waiting for.
-    className: forcesUnavailable
-      ? 'disabled:cursor-not-allowed disabled:opacity-60'
-      : 'disabled:cursor-wait disabled:opacity-60',
+      : (unavailable ?? (isSaving ? CHANGE_BEING_SAVED : null));
+  const describedBy = hold ? holdId : undefined;
+  // Only what ends by itself is worth waiting for.
+  const waits =
+    hold === null || hold === unavailable
+      ? 'disabled:cursor-not-allowed'
+      : 'disabled:cursor-wait';
+  const starts = {
+    interactive: onInteractive,
+    spectator: onSpectate,
+    auto: onAutoResolve,
   };
-  const networkedDisabled =
-    modeDisabled || !!hold || !!networked1v1DisabledReason;
+  const networkedAvailable = !isModeDisabled('p2p');
   return (
     <section aria-labelledby={headingId} data-testid="mode-selection">
       <h2 id={headingId} className="text-text-theme-primary text-card mb-1">
         Choose Battle Mode
       </h2>
       {/* One line for both, so that the cards stay where they are pressed. */}
-      <p id={holdId} className="text-text-theme-muted mb-3 text-sm">
-        {hold ?? 'Fight this encounter with its own forces.'}
-      </p>
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p id={holdId} className="text-text-theme-muted text-sm">
+          {hold ?? 'Fight this encounter with its own forces.'}
+        </p>
+        {hold !== null && hold === unavailable && remedy}
+      </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <PressCard
-          {...start}
-          onClick={onAutoResolve}
-          data-testid="auto-resolve-btn"
-        >
-          <ModeTitle
-            area="quick"
-            progress={startingMode === 'auto' && 'Resolving Battle...'}
+      <div
+        className={`grid grid-cols-1 gap-2 md:grid-cols-3 md:gap-4 ${networkedAvailable ? 'xl:grid-cols-4' : ''}`}
+      >
+        {MODES.map(({ mode, testId, area, does, progress }) => (
+          <ModeCard
+            key={mode}
+            area={area}
+            name={
+              <>
+                {MODE_NAMES[mode]}
+                {mode === 'interactive' && <Badge>Usual Choice</Badge>}
+              </>
+            }
+            running={startingMode === mode}
+            onClick={starts[mode]}
+            disabled={!!hold}
+            aria-describedby={describedBy}
+            className={waits}
+            data-testid={testId}
           >
-            Auto-Resolve Battle
-          </ModeTitle>
-          <p className="text-text-theme-muted text-sm">
-            The computer fights every round at once and shows you the results.
-          </p>
-        </PressCard>
-
-        <PressCard
-          {...start}
-          onClick={onInteractive}
-          data-testid="play-manually-btn"
-        >
-          <ModeTitle
-            area="gameplay"
-            progress={startingMode === 'interactive' && 'Starting Battle...'}
+            {startingMode === mode ? progress : does}
+          </ModeCard>
+        ))}
+        {networkedAvailable && (
+          <ModeCard
+            area="multiplayer"
+            name={
+              <>
+                Networked 1v1 <ModeAvailabilityNotice mode="p2p" compact />
+              </>
+            }
+            onClick={onNetworked1v1}
+            disabled={!!hold || !!networked1v1DisabledReason}
+            aria-describedby={describedBy}
+            className="disabled:cursor-not-allowed"
+            data-testid="networked-1v1-btn"
           >
-            Play Manually
-          </ModeTitle>
-          <p className="text-text-theme-muted text-sm">
-            You command each turn: move units, choose targets and manage heat.
-          </p>
-        </PressCard>
-
-        <PressCard
-          {...start}
-          onClick={onSpectate}
-          data-testid="simulate-battle-btn"
-        >
-          <ModeTitle
-            area="spectate"
-            progress={startingMode === 'spectator' && 'Starting Battle...'}
-          >
-            Simulate Battle
-          </ModeTitle>
-          <p className="text-text-theme-muted text-sm">
-            Watch AI control both sides. Pause, step or change the speed.
-          </p>
-        </PressCard>
-
-        <PressCard
-          onClick={onNetworked1v1}
-          aria-describedby={modeDisabled ? reasonId : start['aria-describedby']}
-          disabled={networkedDisabled}
-          title={
-            modeDisabled
-              ? getModeNotice('p2p')?.sentence
-              : networked1v1DisabledReason
-                ? networked1v1DisabledReason
-                : 'Open a peer-to-peer 1v1 lobby'
-          }
-          className="disabled:cursor-not-allowed disabled:opacity-60"
-          data-testid="networked-1v1-btn"
-          aria-disabled={networkedDisabled}
-        >
-          <ModeTitle area="multiplayer">
-            Networked 1v1 <ModeAvailabilityNotice mode="p2p" compact />
-          </ModeTitle>
-          <p className="text-text-theme-muted text-sm">
             {networked1v1DisabledReason ??
               'Open a peer-to-peer lobby to choose units.'}
-          </p>
-          <ModeAvailabilityNotice
-            mode="p2p"
-            sentenceId={reasonId}
-            sentenceOnly
-          />
-        </PressCard>
+          </ModeCard>
+        )}
       </div>
+      {/* Nothing to press while no lobby can be opened: only why. */}
+      {!networkedAvailable && (
+        <div
+          className="text-text-theme-primary mt-2 flex flex-wrap items-baseline gap-x-2 text-sm"
+          data-testid="networked-1v1-unavailable"
+        >
+          Networked 1v1
+          <ModeAvailabilityNotice mode="p2p" />
+        </div>
+      )}
     </section>
   );
 }

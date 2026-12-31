@@ -59,12 +59,7 @@ jest.mock('@/engine/InteractiveSession.persistence', () => ({
 
 const STARTING = 'A battle is starting. Another cannot start meanwhile.';
 const OWN_FORCES = 'Fight this encounter with its own forces.';
-const CARDS = [
-  'auto-resolve-btn',
-  'play-manually-btn',
-  'simulate-battle-btn',
-  'networked-1v1-btn',
-];
+const CARDS = ['auto-resolve-btn', 'play-manually-btn', 'simulate-battle-btn'];
 
 const reference = (forceId: string) => ({
   forceId,
@@ -249,34 +244,31 @@ it('says in words that a page without JSON answered instead', async () => {
   });
   await press(auto());
   expect(launchError()).toHaveTextContent(
-    /^The battle could not be saved\. Check that MekStation is running, then try again\.$/,
+    /The battle could not be saved\. Check that MekStation is running, then try again\./,
   );
 });
 
 it.each([
   [
     [],
-    'The forces of this encounter are not in your list of forces, so the battle cannot start. Choose again on the encounter page.',
+    'The forces of this encounter are not in your list of forces, so the battle cannot start.',
   ],
   [
     ['opponent'],
-    'The player force of this encounter is not in your list of forces, so the battle cannot start. Choose again on the encounter page.',
+    'The player force of this encounter is not in your list of forces, so the battle cannot start.',
   ],
   [
     ['player'],
-    'The opponent force of this encounter is not in your list of forces, so the battle cannot start. Choose again on the encounter page.',
+    'The opponent force of this encounter is not in your list of forces, so the battle cannot start.',
   ],
-  [
-    null,
-    'The forces could not be loaded, so the battle cannot start. Reload the page to try again.',
-  ],
+  [null, 'The forces could not be loaded, so the battle cannot start.'],
 ])(
   'keeps every battle card off while only %j are listed, and says why',
   async (listed, reason) => {
     forceIds = listed;
     await openPage();
     for (const id of CARDS) expect(screen.getByTestId(id)).toBeDisabled();
-    for (const id of CARDS.slice(0, 3))
+    for (const id of CARDS)
       expect(screen.getByTestId(id)).toHaveAccessibleDescription(reason);
     expect(screen.getAllByText(reason)).toHaveLength(1);
     expect(screen.queryByText(OWN_FORCES)).not.toBeInTheDocument();
@@ -290,7 +282,6 @@ it.each([
 
 it('offers the battle when both forces are listed', async () => {
   await openPage();
-  for (const id of CARDS.slice(0, 3))
-    expect(screen.getByTestId(id)).toBeEnabled();
+  for (const id of CARDS) expect(screen.getByTestId(id)).toBeEnabled();
   expect(screen.getByText(OWN_FORCES)).toBeInTheDocument();
 });

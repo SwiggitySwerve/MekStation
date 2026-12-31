@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { IResolvedLaunchCampaign } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
 
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
-import { Button, LoadingState, Notice } from '@/components/ui';
+import { Button, Card, LoadingState, Notice } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import {
   fetchEncounterPreview,
   type EncounterRulePreview,
@@ -86,7 +87,7 @@ export function EncounterBattleRules({
     );
   if (!ready) return <LoadingState message="Loading battle rules…" />;
   return (
-    <div className="mb-6">
+    <Card className="mb-6">
       <BattleRulesSummary
         heading="h2"
         chosen={chosen}
@@ -95,16 +96,29 @@ export function EncounterBattleRules({
             ? reviewHouseRules(review.selection).recorded
             : STANDALONE_HOUSE_RULES
         }
-      />
-      {review && (
-        <button
-          type="button"
-          className="mt-2 text-sm underline pointer-coarse:min-h-11"
-          onClick={refresh}
-        >
-          Refresh Battle Rules
-        </button>
-      )}
-    </div>
+        renderPageToggle={({ label, icon, ...props }) => (
+          <Button
+            type="button"
+            variant="ghost"
+            className="-mx-3"
+            rightIcon={<AppIcon name={icon} size="inline" />}
+            {...props}
+          >
+            {label}
+          </Button>
+        )}
+      >
+        {review && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="-mx-3"
+            onClick={refresh}
+          >
+            Refresh Battle Rules
+          </Button>
+        )}
+      </BattleRulesSummary>
+    </Card>
   );
 }

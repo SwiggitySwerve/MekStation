@@ -19,6 +19,7 @@ interface ILaunchOptions {
   showToast: (toast: {
     message: string;
     variant: 'success' | 'error';
+    unanswered?: boolean;
     action?: { label: string; onClick: () => void };
   }) => void;
 }
@@ -102,12 +103,17 @@ const encounterOf = (id: string): IEncounter => ({
 
 const STARTING = 'A battle is starting. Another cannot start meanwhile.';
 const SAVING = 'A battle can start once your change is saved.';
-const RETRY_FIRST = 'Retry the battle below first.';
+const RETRY_FIRST = 'Retry the battle above first.';
 const MODES = [
   ['auto-resolve-btn', 'auto', 'Resolving Battle...'],
   ['play-manually-btn', 'interactive', 'Starting Battle...'],
   ['simulate-battle-btn', 'spectator', 'Starting Battle...'],
 ] as const;
+const NAMES = {
+  auto: 'Auto-Resolve Battle',
+  interactive: 'Play Manually',
+  spectator: 'Simulate Battle',
+};
 const MODE_BUTTONS = MODES.map(([button]) => button);
 
 let stored: IEncounter[];
@@ -189,8 +195,13 @@ it.each(MODES)(
     act(() => mockOptions.setIsResolving(true));
 
     expect(start(button)).toHaveTextContent(progress);
-    for (const other of MODE_BUTTONS.filter((id) => id !== button))
+    // It keeps its name, and stands out from those that have to wait.
+    expect(start(button)).toHaveTextContent(NAMES[mode]);
+    expect(start(button)).not.toHaveClass('disabled:opacity-60');
+    for (const other of MODE_BUTTONS.filter((id) => id !== button)) {
       expect(start(other)).not.toHaveTextContent(/(Resolving|Starting) Battle/);
+      expect(start(other)).toHaveClass('disabled:opacity-60');
+    }
     expectRefused([...MODE_BUTTONS, 'launch-skirmish-btn'], STARTING);
 
     act(() => mockOptions.setIsResolving(false));
@@ -250,7 +261,7 @@ it('says that a change is still being saved', async () => {
 it('names what a skirmish still needs beside its button, without a change of words while saving', async () => {
   mockUnits = { ...PICKED, opponentUnits: [] };
   await openPage();
-  const needs = 'Opponent force is empty — pick at least one unit';
+  const needs = 'Pick at least one opponent unit for the skirmish.';
   expectRefused(['launch-skirmish-btn'], needs);
   expect(start('skirmish-validation-error')).toHaveTextContent(needs);
   await act(async () => {
@@ -300,6 +311,57 @@ it('keeps the way out of an error on the page', async () => {
     within(launchError()!).getByRole('button', { name: 'Open Campaign Save' }),
   );
   expect(onClick).toHaveBeenCalledTimes(1);
+  // No battle of this encounter can start before that.
+  expectRefused(MODE_BUTTONS, 'Settle the campaign’s changes first.');
+});
+
+it('tells of one lost battle once, and of its retry while that runs', async () => {
+  await openPage();
+  fireEvent.click(start('play-manually-btn'));
+  act(() => {
+    mockOptions.onRetryChange({ encounterId: 'enc-1', mode: 'interactive' });
+    mockOptions.showToast({
+      message: 'MekStation did not answer.',
+      variant: 'error',
+      unanswered: true,
+    });
+  });
+  const notice = screen
+    .getByRole('button', { name: 'Retry Battle Launch' })
+    .closest('[role=status]');
+  expect(notice).toContainElement(launchError());
+  expect(launchError()).toHaveTextContent(
+    /^MekStation gave no clear answer\.$/,
+  );
+  expect(screen.queryByText(/did not answer/)).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Try Again' }),
+  ).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Retry Battle Launch' }));
+  act(() => mockOptions.setIsResolving(true));
+  expect(notice).toHaveTextContent(/^Opening the same battle/);
+  expect(notice).not.toHaveTextContent('Retry');
+  expect(
+    screen.getByRole('button', { name: 'Opening Battle…' }),
+  ).toBeDisabled();
+
+  // Another reason keeps its words beside the retry.
+  act(() => mockOptions.setIsResolving(false));
+  fail('The save is full');
+  expect(launchError()).toHaveTextContent(/^The save is full$/);
+  expect(notice).toHaveTextContent('This battle may already have started.');
+});
+
+it('keeps the settings of a battle that may have started, and says why', async () => {
+  await openPage();
+  const fixed = 'The rules are fixed once a battle may have started.';
+  expect(screen.queryByText(fixed)).not.toBeInTheDocument();
+  act(() =>
+    mockOptions.onRetryChange({ encounterId: 'enc-1', mode: 'spectator' }),
+  );
+  expect(screen.getByText(fixed)).toBeVisible();
+  expect(screen.getAllByText('Retry the battle below first.')).toHaveLength(1);
 });
 
 it('sends the player to the retry of a battle that may have started', async () => {
@@ -347,8 +409,9 @@ it.each([
 
 it('says once that a networked battle is a preview, and why it is off', async () => {
   await openPage();
-  const networked = start('networked-1v1-btn');
+  const networked = start('networked-1v1-unavailable');
   expect(within(networked).getAllByText('Preview')).toHaveLength(1);
-  expect(networked).toBeDisabled();
-  expect(networked).toHaveAccessibleDescription(/lobbies can't connect/);
+  expect(networked).toHaveTextContent(/^Networked 1v1.*lobbies can't connect/);
+  // There is nothing to press that cannot work.
+  expect(screen.queryByTestId('networked-1v1-btn')).not.toBeInTheDocument();
 });

@@ -2,7 +2,6 @@ import type { NextRouter } from 'next/router';
 
 import { useCallback, useRef } from 'react';
 
-import type { ToastConfig } from '@/components/shared/Toast';
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { SpectatorMode } from '@/stores/useGameplayStore';
 import type { IMapConfiguration } from '@/types/encounter';
@@ -26,7 +25,7 @@ import {
   buildGameSessionRoute,
   type IPreBattleLaunchLinkage,
 } from './gameSessionRoute';
-import { battleFailureToast } from './openCampaignConflict';
+import { battleFailureToast, type IBattleToast } from './openCampaignConflict';
 import {
   createBattleLaunchCommit,
   type BattleMode,
@@ -65,12 +64,7 @@ export interface IPreBattleLaunchOptions {
   setInteractiveSession: (session: InteractiveSession) => void;
   setSpectatorMode: (session: InteractiveSession, mode: SpectatorMode) => void;
   setIsResolving: (isResolving: boolean) => void;
-  showToast: (toast: {
-    message: string;
-    variant: 'success' | 'error';
-    duration?: number;
-    action?: ToastConfig['action'];
-  }) => void;
+  showToast: (toast: IBattleToast) => void;
   /** Dice seed: the debug `?seed=N` from the page, or else the clock. */
   seedOverride?: number;
 }

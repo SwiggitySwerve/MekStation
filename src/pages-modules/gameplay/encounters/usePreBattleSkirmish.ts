@@ -33,13 +33,13 @@ import {
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 import { logger } from '@/utils/logger';
 
-import { battleFailureMessage } from './openCampaignConflict';
+import { battleFailureToast, type IBattleToast } from './openCampaignConflict';
 
 interface UsePreBattleSkirmishOptions {
   encounter: IEncounter | undefined;
   router: NextRouter;
   setInteractiveSession: (session: InteractiveSession) => void;
-  showToast: (toast: { message: string; variant: 'success' | 'error' }) => void;
+  showToast: (toast: IBattleToast) => void;
   /**
    * Debug `?seed=N` override parsed by the pre-battle page (design D5).
    * When present it replaces `Date.now()` as the skirmish engine's dice
@@ -355,10 +355,7 @@ export function usePreBattleSkirmish({
       } catch (err) {
         logger.error('Skirmish launch failed:', err);
         if (left.aborted) return;
-        showToast({
-          message: battleFailureMessage(err, 'Failed to launch skirmish'),
-          variant: 'error',
-        });
+        showToast(battleFailureToast(err, 'Failed to launch skirmish', router));
       } finally {
         launchInFlightRef.current = false;
         setIsLaunching(false);

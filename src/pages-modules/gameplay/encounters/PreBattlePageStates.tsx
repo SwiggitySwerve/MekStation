@@ -1,7 +1,9 @@
+import Link from 'next/link';
 import React from 'react';
 
 import {
   Button,
+  buttonClasses,
   Card,
   LoadingState,
   Notice,
@@ -18,11 +20,11 @@ export function PreBattleLoading({
 }: PreBattleLoadingProps): React.ReactElement {
   return (
     <PageLayout
-      title="Loading..."
+      title="Pre-Battle"
       backLink={backLink}
       backLabel="Back to Encounters"
     >
-      <LoadingState message="Loading encounter data..." />
+      <LoadingState message="Loading the encounter…" />
     </PageLayout>
   );
 }
@@ -53,18 +55,27 @@ export function PreBattleLoadError({
   );
 }
 
+/** The encounter is not there, or the server said so when a battle started. */
 export function PreBattleNotFound({
   home,
 }: {
   readonly home: EncounterHome;
 }): React.ReactElement {
   return (
-    <PageLayout title="Encounter Not Found" {...home}>
-      <Card>
-        <p className="text-text-theme-secondary">
-          The requested encounter could not be found.
-        </p>
-      </Card>
+    <PageLayout title="Encounter Not Found" data-testid="pre-battle-not-found">
+      <Notice
+        action={
+          <Link
+            href={home.backLink}
+            prefetch={false}
+            className={buttonClasses('primary')}
+          >
+            {home.backLabel}
+          </Link>
+        }
+      >
+        This encounter no longer exists. Go back and choose another.
+      </Notice>
     </PageLayout>
   );
 }

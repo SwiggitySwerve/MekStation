@@ -13,10 +13,7 @@ import { HiddenInformationSelect } from '@/components/gameplay/HiddenInformation
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
 import { Badge, Card, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
-import {
-  battleConditions,
-  describeBattleConditions,
-} from '@/constants/scenario/battleConditions';
+import { battleConditions } from '@/constants/scenario/battleConditions';
 import { TerrainPreset } from '@/types/encounter';
 import { normalizeUnitReferenceSafe } from '@/types/unit/UnitReference';
 import { plural } from '@/utils/formatting/plural';
@@ -29,7 +26,6 @@ import {
 } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import {
-  ArrivalNote,
   SlotArrival,
   SlotOnGround,
   type SlotArrivals,
@@ -240,7 +236,6 @@ export function ForceCard({
                 </div>
               </div>
             ))}
-            {onArrivals && <ArrivalNote />}
           </div>
         ) : (
           <p className="text-text-theme-muted text-sm">
@@ -270,11 +265,12 @@ export function BVComparison({
         <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold">
           Force Balance
         </h3>
-        <div className="bg-surface-raised relative h-4 overflow-hidden rounded-full">
+        <div className="flex h-4 overflow-hidden rounded-full">
           <div
-            className="absolute inset-y-0 left-0 bg-cyan-500 transition-all duration-500"
+            className="bg-cyan-500 transition-all duration-500"
             style={{ width: `${playerPercent}%` }}
           />
+          <div className="flex-1 bg-red-500" />
         </div>
         <div className="mt-2 flex justify-between text-xs">
           <span className="text-cyan-400">
@@ -284,64 +280,12 @@ export function BVComparison({
             Opponent: {opponentBV.toLocaleString()} BV
           </span>
         </div>
-        {totalBV > 0 && (
-          <p className="text-text-theme-muted mt-2 text-center text-xs">
-            Ratio:{' '}
-            {playerBV > 0 ? ((opponentBV / playerBV) * 100).toFixed(0) : '∞'}%
-            opponent vs player
+        {playerBV > 0 && (
+          <p className="text-text-theme-secondary mt-2 text-center text-sm">
+            The opponent has {((opponentBV / playerBV) * 100).toFixed(0)}% of
+            your Battle Value.
           </p>
         )}
-      </div>
-    </Card>
-  );
-}
-
-interface BattlefieldCardProps {
-  mapConfig: IMapConfiguration;
-}
-
-export function BattlefieldCard({
-  mapConfig,
-}: BattlefieldCardProps): React.ReactElement {
-  return (
-    <Card className="mb-6" data-testid="map-info-card">
-      <div className="p-4">
-        <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold">
-          Battlefield
-        </h3>
-        <div className="grid grid-cols-3 gap-4 text-sm">
-          <div>
-            <p className="text-text-theme-muted">Map Size</p>
-            <p className="text-text-theme-primary">
-              {mapConfig.radius * 2 + 1}x{mapConfig.radius * 2 + 1} hex grid
-            </p>
-          </div>
-          <div>
-            <p className="text-text-theme-muted">Terrain</p>
-            {mapConfig.board ? (
-              <p className="text-text-theme-primary">
-                MegaMek board: {mapConfig.board.name}
-              </p>
-            ) : (
-              <p className="text-text-theme-primary">
-                {titleWords(mapConfig.terrain)}
-              </p>
-            )}
-          </div>
-          <div>
-            <p className="text-text-theme-muted">Deployment</p>
-            <p className="text-text-theme-primary capitalize">
-              {mapConfig.playerDeploymentZone} vs{' '}
-              {mapConfig.opponentDeploymentZone}
-            </p>
-          </div>
-          <div className="col-span-3">
-            <p className="text-text-theme-muted">Conditions</p>
-            <p className="text-text-theme-primary">
-              {describeBattleConditions(mapConfig.conditions)}
-            </p>
-          </div>
-        </div>
       </div>
     </Card>
   );
@@ -377,13 +321,24 @@ export function MapConfigEditor({
     'aria-describedby': lockReason ? reasonId : undefined,
   };
   const hexCount = (radius: number) => 1 + 3 * radius * (radius + 1);
+  const width = mapConfig.radius * 2 + 1;
 
   return (
     <Card className="mb-6" data-testid="map-config-editor">
       <div className="p-4">
         <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold">
-          Battlefield Configuration
+          Battlefield
         </h3>
+        {/* What the fields below do not say: its width, and who starts where. */}
+        <p
+          className="text-text-theme-secondary mb-3 text-sm"
+          data-testid="map-info-card"
+        >
+          {width}x{width} hexes
+          {!mapConfig.board && `, ${titleWords(mapConfig.terrain)}`}. You start
+          in the {mapConfig.playerDeploymentZone}, the opponent in the{' '}
+          {mapConfig.opponentDeploymentZone}.
+        </p>
         {/* A loaded board decides the size and the terrain. */}
         {!mapConfig.board && (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
