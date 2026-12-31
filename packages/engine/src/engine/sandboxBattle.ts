@@ -8,6 +8,7 @@ import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
 import { withForceLeaders } from '@/utils/gameplay/pilotAbilityProjection';
 import { skirmishGameUnit } from '@/utils/gameplay/preBattleSessionBuilder';
+import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
 import { loadTogether } from '@/utils/loadTogether';
@@ -52,6 +53,8 @@ async function loadSandboxUnits(units: readonly IGameUnit[]) {
 export async function createSandboxBattle(
   setup: ISandboxSetup,
 ): Promise<InteractiveSession> {
+  if (!hasBothSides(setup))
+    throw new Error('Choose at least one unit for each side.');
   const gameUnits = withForceLeaders([
     ...setup.player.map((selection, index) =>
       skirmishGameUnit(selection, GameSide.Player, index),

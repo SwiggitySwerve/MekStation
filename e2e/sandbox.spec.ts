@@ -94,12 +94,15 @@ test('keeps a finished battle on its page and lists none in Games', async ({
   // Nothing can be lost any more: the next steps stand there and act at once.
   const next = page.getByTestId('sandbox-finished-actions');
   await expect(next.getByRole('button')).toHaveText([
-    'Reset Battle',
-    'New Map',
     'Change Setup',
+    'New Map',
+    'Reset Battle',
   ]);
-  // The menu is still open, and no longer offers to concede.
+  // The menu is still open, and offers neither to concede nor the three again.
   await expect(page.getByTestId('concede-button')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Reset Battle' })).toHaveCount(
+    1,
+  );
   await next.getByRole('button', { name: 'Reset Battle' }).click();
   await expect.poll(async () => (await battle(page)).status).toBe('active');
 
@@ -116,7 +119,7 @@ test('shows Battle Value and keeps a choice over a reload', async ({
 }) => {
   await page.goto('/gameplay/sandbox');
   const total = page.getByTestId('player-battle-value');
-  await expect(total).toHaveText(/^[\d,]+ BV$/);
+  await expect(total).toHaveText(/^Battle Value [\d,]+$/);
   await expect(
     page.getByTestId('player-catalog-list').getByRole('button').first(),
   ).toContainText('BV');
@@ -201,5 +204,194 @@ test.describe('on a phone', () => {
         page.getByRole('button', { name: 'Help', exact: true }),
       ).toBeVisible();
     }
+  });
+});
+
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+]) {
+  test.describe(`at ${width} wide`, () => {
+    test.use({ viewport: { width, height }, hasTouch: width < 500 });
+
+    test('keeps Reset Battle on the place of the yellow button', async ({
+      page,
+    }) => {
+      await page.goto('/gameplay/sandbox');
+      await page.getByRole('button', { name: 'Fight', exact: true }).click();
+      const yellow = page.getByTestId('sp-advance-phase-button');
+      await expect(yellow).toBeVisible({ timeout: 30_000 });
+      const was = (await yellow.boundingBox())!;
+
+      await openMenu(page);
+      await page.getByTestId('concede-button').click();
+      await page.getByTestId('concede-confirm').click();
+      const next = page.getByTestId('sandbox-finished-actions');
+      await expect(next).toBeVisible();
+      const reset = (await next
+        .getByRole('button', { name: 'Reset Battle' })
+        .boundingBox())!;
+      // Same right and bottom edge and height: a press there resets.
+      expect(Math.round(reset.x + reset.width)).toBe(
+        Math.round(was.x + was.width),
+      );
+      expect(Math.round(reset.y + reset.height)).toBe(
+        Math.round(was.y + was.height),
+      );
+      expect(Math.round(reset.height)).toBe(Math.round(was.height));
+
+      const boxes = [];
+      for (const button of await next.getByRole('button').all()) {
+        await expect(button).toBeInViewport({ ratio: 1 });
+        boxes.push((await button.boundingBox())!);
+      }
+      for (const [at, box] of boxes.slice(1).entries())
+        expect(Math.round(box.x - boxes[at]!.x - boxes[at]!.width)).toBe(8);
+      await expectTurnsClear(page);
+    });
+  });
+}
+
+test('keeps Fight and the Battle Values on the bottom edge', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/gameplay/sandbox');
+  await expect(page.getByTestId('sandbox-battle-values')).toHaveText(
+    /^Battle Value [\d,]+ against [\d,]+$/,
+  );
+  const bar = page.locator('[data-action-bar]');
+  const bottom = async () => {
+    const box = (await bar.boundingBox())!;
+    return Math.round(box.y + box.height);
+  };
+  expect(await bottom()).toBe(900);
+  await page.locator('main').evaluate((main) => main.scrollTo(0, 1e6));
+  expect(await bottom()).toBe(900);
+});
+
+test.describe('on a narrow phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('keeps name, tonnage and Battle Value each on one line', async ({
+    page,
+  }) => {
+    await page.goto('/gameplay/sandbox');
+    const picker = page.getByTestId('player-unit-picker');
+    await picker.getByRole('button', { name: 'Add Another Unit' }).click();
+    await page
+      .getByLabel('Search units for Your Units')
+      .fill('Warhammer WHM-6R');
+    await page
+      .getByTestId('player-catalog-list')
+      .getByRole('button', { name: 'Add Warhammer WHM-6R', exact: true })
+      .click();
+    const row = page.getByTestId('player-selected-unit-warhammer-whm-6r');
+    const name = row.getByText('Warhammer WHM-6R', { exact: true });
+    // One line of 14px text, and none of it cut.
+    expect((await name.boundingBox())!.height).toBeLessThanOrEqual(22);
+    expect(
+      await name.evaluate((line) => line.scrollWidth <= line.clientWidth),
+    ).toBe(true);
+    for (const part of await row.getByTestId('unit-fact').all())
+      expect((await part.boundingBox())!.height).toBeLessThanOrEqual(18);
+    for (const label of [
+      'Battle Miniature',
+      'Replace Warhammer WHM-6R',
+      'Remove Warhammer WHM-6R',
+    ]) {
+      const box = (await row
+        .getByRole('button', { name: label })
+        .boundingBox())!;
+      expect(Math.round(box.width)).toBe(44);
+      expect(Math.round(box.height)).toBe(44);
+    }
+
+    // The place is kept, and the list says whose it is.
+    await row.getByRole('button', { name: 'Replace Warhammer WHM-6R' }).click();
+    await expect(page.getByTestId('player-replacing')).toContainText(
+      'Replacing Warhammer WHM-6R',
+    );
+    await expect(page.getByTestId('player-replacing')).toBeInViewport();
+  });
+});
+
+/** The arrows that turn the map stay whole and pressable beside the buttons. */
+async function expectTurnsClear(page: Page): Promise<void> {
+  const arrows = page
+    .getByTestId('isometric-rotation-controls')
+    .getByRole('button');
+  await expect(arrows).toHaveCount(2);
+  for (const arrow of await arrows.all()) await arrow.click({ trial: true });
+}
+
+/** Whether the focus is on the menu button, and the new battle was said. */
+async function expectNewBattle(page: Page): Promise<void> {
+  await expect(page.getByTestId('compact-menu')).toBeFocused();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'New battle.' }),
+  ).toHaveCount(1);
+}
+
+test('puts the focus on the menu button after Fight, Reset and New Map', async ({
+  page,
+}) => {
+  await startSandboxBattle(page);
+  await expectNewBattle(page);
+  for (const [name, testId] of [
+    ['Reset Battle', 'sandbox-reset-confirm'],
+    ['New Map', 'sandbox-new-map-confirm'],
+  ]) {
+    await openMenu(page);
+    await page.getByRole('button', { name, exact: true }).click();
+    await page.getByTestId(testId!).click();
+    await expectNewBattle(page);
+  }
+});
+
+test.describe('on a phone held sideways', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true });
+
+  test('shows the whole menu, each question and the finished buttons', async ({
+    page,
+  }) => {
+    await page.goto('/gameplay/sandbox');
+    await page.getByRole('button', { name: 'Fight', exact: true }).click();
+    await expect(page.locator('[data-battle-root]')).toBeVisible({
+      timeout: 30_000,
+    });
+    await openMenu(page);
+    for (const name of [
+      'Help',
+      'Reset Battle',
+      'New Map',
+      'Change Setup',
+      'Back to Gameplay',
+      'Concede Match',
+    ])
+      await expect(
+        page.getByRole('button', { name, exact: true }),
+      ).toBeInViewport({ ratio: 1 });
+    for (const name of [
+      'Reset Battle',
+      'New Map',
+      'Change Setup',
+      'Back to Gameplay',
+      'Concede Match',
+    ]) {
+      await page.getByRole('button', { name, exact: true }).click();
+      const question = battlePanel(page).locator('[data-takes-over]');
+      await expect(question.getByRole('button')).toHaveCount(2);
+      for (const answer of await question.getByRole('button').all())
+        await expect(answer).toBeInViewport({ ratio: 1 });
+      await question.getByRole('button', { name: 'Cancel' }).click();
+    }
+    await page.getByTestId('concede-button').click();
+    await page.getByTestId('concede-confirm').click();
+    const next = page.getByTestId('sandbox-finished-actions');
+    await expect(next.getByRole('button')).toHaveCount(3);
+    for (const button of await next.getByRole('button').all())
+      await expect(button).toBeInViewport({ ratio: 1 });
+    await expectTurnsClear(page);
   });
 });

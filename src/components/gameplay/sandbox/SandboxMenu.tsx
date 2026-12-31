@@ -1,6 +1,7 @@
 /**
  * What only the sandbox battle offers in its menu, in a row of its own. Each
- * asks first while the battle runs, since each ends the battle so far.
+ * asks first, since each ends the battle so far. After the end the three stand
+ * on the screen instead.
  */
 import React, { useEffect, useRef, useState } from 'react';
 
@@ -17,11 +18,9 @@ import { type ISandboxAction, useSandboxActions } from './useSandboxActions';
 /** One action of the menu; its question takes the menu over. */
 function MenuAction({
   open,
-  finished,
   action,
 }: {
   readonly open: boolean;
-  readonly finished: boolean;
   readonly action: ISandboxAction;
 }): React.ReactElement {
   const { icon, label, question, detail, testId, run } = action;
@@ -38,7 +37,7 @@ function MenuAction({
     trigger.current?.focus();
   }, [asking]);
 
-  if (asking && !finished)
+  if (asking)
     return (
       <InlineOrderConfirmation
         takesOver
@@ -66,15 +65,14 @@ function MenuAction({
       className={BATTLE_MENU_ITEM}
       title={label}
       aria-label={label}
-      // After the end there is nothing left to lose.
-      onClick={finished ? run : () => setAsking(true)}
+      onClick={() => setAsking(true)}
     >
       <AppIcon name={icon} className="inline-block size-4" />
     </button>
   );
 }
 
-/** Draws nothing outside the sandbox battle. */
+/** Draws nothing outside the sandbox battle, or once it has ended. */
 export function SandboxMenu({
   open,
   fullscreen,
@@ -86,21 +84,16 @@ export function SandboxMenu({
   const finished = useGameplaySelector(
     (state) => state.session?.currentState.status === GameStatus.Completed,
   );
-  if (!actions) return null;
+  if (!actions || finished) return null;
   return (
     <>
       <hr
         aria-hidden="true"
         data-testid="sandbox-row"
-        className="border-edge-box m-0 w-full basis-full"
+        className="border-edge-press m-0 w-full basis-full"
       />
       {actions.map((action) => (
-        <MenuAction
-          key={action.testId}
-          open={open}
-          finished={finished}
-          action={action}
-        />
+        <MenuAction key={action.testId} open={open} action={action} />
       ))}
     </>
   );

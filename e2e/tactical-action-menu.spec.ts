@@ -183,7 +183,7 @@ test.describe('Tactical Action Menu @smoke @game @wave-7-2', () => {
       await expect(panel).toHaveAttribute('data-battle-panel', 'menu');
       for (const [trigger, name] of [
         [eject, 'Eject?'],
-        [concede, 'Concede Match?'],
+        [concede, 'Concede match?'],
       ] as const) {
         await trigger.click();
         const review = panel.getByRole('group', { name, exact: true });
@@ -219,7 +219,7 @@ test.describe('Tactical Action Menu @smoke @game @wave-7-2', () => {
       await expect(panel).toHaveAttribute('data-battle-panel', 'menu');
       await concede.click();
       const review = panel.getByRole('group', {
-        name: 'Concede Match?',
+        name: 'Concede match?',
         exact: true,
       });
       await expect(review).toBeInViewport({ ratio: 1 });

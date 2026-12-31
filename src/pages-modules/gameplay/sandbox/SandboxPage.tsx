@@ -1,6 +1,6 @@
 /**
  * The sandbox setup: units for both sides and a map, then Fight. It opens with
- * the last setup and saves only when a battle is started.
+ * the last setup and saves every choice as it is made.
  */
 import { useRouter } from 'next/router';
 import React, { useEffect, useRef, useState } from 'react';
@@ -15,7 +15,10 @@ import {
   TERRAIN_PRESET_OPTIONS,
 } from '@/components/gameplay/generatedEncounterMap';
 import { UnitPicker } from '@/components/gameplay/UnitPicker';
-import { toSelection } from '@/components/gameplay/UnitPicker.catalog';
+import {
+  sideBattleValue,
+  toSelection,
+} from '@/components/gameplay/UnitPicker.catalog';
 import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
 import { Button, Card, PageLayout, Select } from '@/components/ui';
 import {
@@ -27,6 +30,7 @@ import { fetchBattleValues } from '@/pages-modules/gameplay/forces/detail/ForceD
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { TerrainPreset } from '@/types/encounter';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
+import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
 
 type PresetMap = Extract<SandboxMap, { kind: 'preset' }>;
 
@@ -53,6 +57,12 @@ function useSide(onChoose: () => void) {
     remove: (unitId: string) => {
       onChoose();
       setUnits((all) => all.filter((unit) => unit.unitId !== unitId));
+    },
+    replace: (unitId: string, next: ISkirmishUnitSelection) => {
+      onChoose();
+      setUnits((all) =>
+        all.map((unit) => (unit.unitId === unitId ? next : unit)),
+      );
     },
   };
 }
@@ -124,7 +134,12 @@ export default function SandboxPage(): React.ReactElement {
     setMap((now) => ({ ...now, ...change }));
   };
 
-  const ready = player.units.length > 0 && opponent.units.length > 0;
+  const ready = hasBothSides({
+    player: player.units,
+    opponent: opponent.units,
+  });
+  const mine = sideBattleValue(player.units, battleValues);
+  const theirs = sideBattleValue(opponent.units, battleValues);
   const fight = () => {
     saveSandboxSetup({
       version: 1,
@@ -152,6 +167,7 @@ export default function SandboxPage(): React.ReactElement {
           selectedUnits={player.units}
           onAdd={player.add}
           onRemove={player.remove}
+          onReplace={player.replace}
         />
         <UnitPicker
           side="opponent"
@@ -162,6 +178,7 @@ export default function SandboxPage(): React.ReactElement {
           selectedUnits={opponent.units}
           onAdd={opponent.add}
           onRemove={opponent.remove}
+          onReplace={opponent.replace}
         />
       </div>
 
@@ -208,18 +225,28 @@ export default function SandboxPage(): React.ReactElement {
               radius={map.radius}
               preset={map.terrain}
               mapNumber={map.mapNumber}
+              sandbox
             />
           </div>
         </div>
       </Card>
 
-      <MatchActionBar>
+      <MatchActionBar docked>
         {!ready && (
           <p
             id="sandbox-fight-reason"
             className="text-text-theme-muted text-sm"
           >
             Choose at least one unit for each side.
+          </p>
+        )}
+        {mine !== undefined && theirs !== undefined && (
+          <p
+            className="text-text-theme-secondary text-sm"
+            data-testid="sandbox-battle-values"
+          >
+            Battle Value {mine.toLocaleString()} against{' '}
+            {theirs.toLocaleString()}
           </p>
         )}
         <Button

@@ -1043,3 +1043,39 @@ describe('the words round the map', () => {
     ).toContain('100dvh');
   });
 });
+
+describe('preview beside a sandbox setup', () => {
+  const shown = (sandbox: boolean) =>
+    render(
+      <DeploymentZonePreview
+        radius={5}
+        preset={TerrainPreset.Clear}
+        sandbox={sandbox}
+      />,
+    );
+
+  it('says only the levels: Size already says radius and hexes', () => {
+    shown(true);
+    expect(screen.getByTestId('map-size').textContent?.trim()).toBe(
+      'All Level 0',
+    );
+  });
+
+  it('names the starts from the reader’s side', () => {
+    shown(true);
+    expect(screen.getByTestId('legend-zone-player')).toHaveTextContent(
+      'Your Start Row',
+    );
+    expect(screen.getByTestId('legend-zone-opponent')).toHaveTextContent(
+      'Enemy Start Row',
+    );
+  });
+
+  it('keeps size and names elsewhere', () => {
+    shown(false);
+    expect(screen.getByTestId('map-size')).toHaveTextContent('Radius 5');
+    expect(screen.getByTestId('legend-zone-player')).toHaveTextContent(
+      'Player Start Row',
+    );
+  });
+});
