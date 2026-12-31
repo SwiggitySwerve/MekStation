@@ -106,6 +106,7 @@ export function CampaignSaveStatusCard({
   readonly onResynced?: () => void;
 } = {}): React.ReactElement {
   const saveState = useCampaignPersistenceStore((s) => s.saveState);
+  const coop = useStore(useCampaignStore(), (s) => !!s.campaign?.coopSession);
   const dirty = useCampaignPersistenceStore((s) => s.dirty);
   const recoveredPendingWrite = useCampaignPersistenceStore(
     (s) => s.recoveredPendingWrite,
@@ -170,6 +171,9 @@ export function CampaignSaveStatusCard({
     readOnly,
   );
   const heldEdits = readOnly ? status.unsentDetail : undefined;
+  const saveFailed = saveState === 'error' && !saveRefusal && !!errorMessage;
+  const coopFailure = saveFailed && coop && !readOnly;
+  const retrySave = saveFailed && !coop && !readOnly;
   const pendingWriteConflict = isPendingWriteConflict({
     saveState,
     saveConflict,
@@ -213,7 +217,11 @@ export function CampaignSaveStatusCard({
       actions={
         !heldEdits && (
           <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
-            <Badge variant={status.variant} size="sm">
+            <Badge
+              variant={coopFailure ? 'red' : status.variant}
+              size="sm"
+              className="text-sm!"
+            >
               {status.label}
             </Badge>
             {!readOnly && (
@@ -252,7 +260,13 @@ export function CampaignSaveStatusCard({
                     disabled={saveState === 'saving'}
                     data-testid="campaign-save-now-btn"
                   >
-                    {saveState === 'saving' ? 'Saving…' : 'Save Now'}
+                    {saveState === 'saving'
+                      ? 'Saving…'
+                      : retrySave
+                        ? 'Retry Save'
+                        : coopFailure
+                          ? 'Save As Is'
+                          : 'Save Now'}
                   </Button>
                 )}
               </div>
@@ -292,12 +306,25 @@ export function CampaignSaveStatusCard({
             )}
           </>
         )}
+        {saveFailed && (
+          <Notice tone={coopFailure ? 'error' : 'warning'}>
+            {errorMessage.replace(/\.$/, '')}.
+            {coopFailure &&
+              ' Unsaved co-op changes are undone here. Reconnect and check the shared campaign before repeating them.'}
+            {retrySave && ' You’re playing offline. Changes are kept locally.'}
+            {retrySave &&
+              (retriesFailedSave && dirty
+                ? ' MekStation will retry automatically.'
+                : ' Reconnect and retry.')}
+          </Notice>
+        )}
         {!heldEdits && (!pendingWriteConflict || metadata.lastSavedAt) && (
           <p
             className="text-text-theme-secondary text-sm"
             data-testid="campaign-last-saved"
           >
-            Last saved: {formatLastSaved(metadata.lastSavedAt)}
+            {metadata.lastSavedAt && 'Last successful save · '}
+            {formatLastSaved(metadata.lastSavedAt)}
           </p>
         )}
         {dirty && !readOnly && saveState === 'idle' && (
@@ -318,16 +345,6 @@ export function CampaignSaveStatusCard({
               Too large to save when closing.{!readOnly && ' Use Save Now.'}
             </Notice>
           )}
-        {saveState === 'error' && errorMessage && !saveRefusal && (
-          <Notice tone="warning">
-            {errorMessage}
-            {!readOnly && ' — playing offline; changes are kept locally.'}
-            {!readOnly &&
-              retriesFailedSave &&
-              dirty &&
-              ' Saving tries again by itself.'}
-          </Notice>
-        )}
         {rulesRefusal && (
           <Notice data-testid="campaign-lifecycle-refused">
             {rulesRefusal.message}

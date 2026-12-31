@@ -78,10 +78,19 @@ test('a friend joins the co-op campaign over the home network', async ({
 
     // The record goes out without the seed of the host's dice, and nothing
     // else the host has saved is reachable.
-    const [record] = await Promise.all([
-      friend.waitForResponse(`${door.url}/api/campaigns/${campaignId}`),
+    // A newer read can cancel the first after its headers arrive. Inspect
+    // the complete response the guest actually receives.
+    const recordUrl = `${door.url}/api/campaigns/${campaignId}`;
+    const [read] = await Promise.all([
+      friend.waitForEvent(
+        'requestfinished',
+        (done) => done.method() === 'GET' && done.url() === recordUrl,
+      ),
       friend.reload(),
     ]);
+    const record = await read.response();
+    if (!record) throw new Error('The guest received no campaign record');
+    expect(record.status()).toBe(200);
     const { body } = (await record.json()) as { body: object };
     expect(body).toHaveProperty('rosterProjection');
     expect(body).not.toHaveProperty('rngSeed');

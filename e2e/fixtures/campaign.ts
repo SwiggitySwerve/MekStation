@@ -290,19 +290,20 @@ export async function deleteCampaign(
       const store = 'getState' in exposed ? exposed : exposed();
       const campaign = store.getState().getCampaign();
 
-      if (!campaign || campaign.id !== id) {
-        return;
+      if (campaign?.id === id) {
+        store.setState({
+          campaign: null,
+          forcesStore: null,
+          missionsStore: null,
+          pendingBattleOutcomes: [],
+          processedBattleIds: [],
+          reviewedBattleIds: {},
+          outcomeApplyErrors: {},
+        });
       }
-
-      store.setState({
-        campaign: null,
-        forcesStore: null,
-        missionsStore: null,
-        pendingBattleOutcomes: [],
-        processedBattleIds: [],
-        reviewedBattleIds: {},
-        outcomeApplyErrors: {},
-      });
+      // The browser keeps a campaign the server does not have when it is
+      // closed. The list would show that copy again.
+      window.localStorage.removeItem(`unsaved-campaign-${id}`);
     }, campaignId);
   };
 

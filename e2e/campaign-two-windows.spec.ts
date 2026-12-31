@@ -1,7 +1,8 @@
 /**
  * One campaign open in two windows of the same browser: a save in one shows
  * in the other, unsaved work is never overwritten in silence, and the host of
- * a co-op session is the host in both.
+ * a co-op session is the host in both. Also two campaigns in one window, where
+ * the save of the first is answered after the second was opened.
  *
  * MOCK MODE (for mock-mode-auditor): `hybrid`. The production build, its API
  * routes and the SQLite store are real. One case fails a window's campaign
@@ -139,6 +140,110 @@ test('a save in one window shows in the other, and unsaved work is kept', async 
   expect(await campaignDateText(first)).toBe(own);
   await first.getByTestId('campaign-conflict-take-server-btn').click();
   await expect.poll(() => campaignDateText(first)).toBe(theirs);
+});
+
+/** Goes to the campaign list, without loading the page again. */
+async function openCampaignList(page: Page): Promise<void> {
+  await page
+    .getByRole('navigation')
+    .getByText('Gameplay', { exact: true })
+    .first()
+    .click();
+  await page.locator('a[href="/gameplay/campaigns"]:visible').first().click();
+}
+
+/** Opens a campaign from the list, without loading the page again. */
+async function switchCampaign(page: Page, campaignId: string): Promise<void> {
+  await openCampaignList(page);
+  await page
+    .getByTestId(`campaign-card-${campaignId}`)
+    .getByRole('heading')
+    .click();
+  await page.waitForURL(`**/gameplay/campaigns/${campaignId}`);
+  await expect(page.getByTestId('campaign-save-status-card')).toBeVisible({
+    timeout: 20_000,
+  });
+}
+
+test('a campaign opened while another one is being saved keeps its changes', async ({
+  page,
+}) => {
+  const secondId = await seedSavedCampaign(page, 'Opened Second');
+  const firstId = await seedSavedCampaign(page, 'Opened First');
+  const heldSave = await holdSaves(page, firstId);
+  const firstDay = await advanceDayInUi(page);
+  await heldSave.reached;
+
+  await switchCampaign(page, secondId);
+  const answered = savedInWindow(page, firstId);
+  await heldSave.release();
+  expect((await answered).status()).toBe(200);
+  await advanceDayInUi(page);
+  const secondDay = await advanceDayInUi(page);
+  await expectSaved(page);
+  await page.reload();
+  await expect.poll(() => campaignDateText(page)).toBe(secondDay);
+  await expectSaved(page);
+
+  await switchCampaign(page, firstId);
+  await expect.poll(() => campaignDateText(page)).toBe(firstDay);
+  await expectSaved(page);
+});
+
+test('a campaign only this browser has survives opening the list first', async ({
+  page,
+  request,
+}) => {
+  const other = await seedSavedCampaign(page, 'On the Server');
+  const local = await seedSavedCampaign(page, 'Only in the List');
+  expect((await request.delete(`/api/campaigns/${local}`)).ok()).toBe(true);
+
+  // No dashboard GET has seen the missing record yet.
+  await page.goto('/gameplay/campaigns');
+  const adopt = page.getByTestId(`campaign-adopt-${local}`);
+  await expect(adopt).toBeEnabled();
+  await page.getByTestId(`campaign-card-${other}`).getByRole('heading').click();
+  await page.waitForURL(`**/gameplay/campaigns/${other}`);
+  await expectSaved(page);
+  await page.goto('/gameplay/campaigns');
+  await expect(adopt).toBeEnabled();
+  await adopt.click();
+  await expect(page.getByTestId(`campaign-card-${local}`)).toContainText(
+    'Available on this server.',
+  );
+  const saved = await request.get(`/api/campaigns/${local}`);
+  expect(saved.status()).toBe(200);
+  expect((await saved.json()).body.name).toMatch(/^Only in the List /);
+});
+
+test('a campaign only this browser has is kept when another one is opened', async ({
+  page,
+  request,
+}) => {
+  const otherId = await seedSavedCampaign(page, 'On The Server');
+  const onlyHereId = await seedSavedCampaign(page, 'Only Here');
+  const day = await campaignDateText(page);
+  expect((await request.delete(`/api/campaigns/${onlyHereId}`)).ok()).toBe(
+    true,
+  );
+  await page.reload();
+  await expect(page.getByTestId('campaign-save-status-card')).toBeVisible({
+    timeout: 20_000,
+  });
+
+  await switchCampaign(page, otherId);
+  await page.reload();
+  await openCampaignList(page);
+  const adopt = page.getByTestId(`campaign-adopt-${onlyHereId}`);
+  await expect(adopt).toBeVisible();
+  await adopt.click();
+  await expect(adopt).toHaveCount(0);
+  expect((await request.get(`/api/campaigns/${onlyHereId}`)).status()).toBe(
+    200,
+  );
+  await switchCampaign(page, onlyHereId);
+  await expect.poll(() => campaignDateText(page)).toBe(day);
+  await expectSaved(page);
 });
 
 test("the host's other windows are the host too", async ({

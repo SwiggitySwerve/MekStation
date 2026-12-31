@@ -734,7 +734,7 @@ describe('PostBattleReviewPage — while the browser storage is full', () => {
     fireEvent.click(screen.getByTestId('apply-outcome-cta'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      /outcome was not applied.*storage is full.*network down.*Nothing was changed.*make room/,
+      /outcome was not applied.*storage is full.*MekStation did not answer.*Nothing was changed.*make room/,
     );
     expect(routerPush).not.toHaveBeenCalled();
     expect(store.getState().campaign).toBe(before);

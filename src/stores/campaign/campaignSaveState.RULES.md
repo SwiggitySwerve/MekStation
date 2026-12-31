@@ -58,6 +58,74 @@ version, journal revision, or replay fence.
   `older-save-acknowledged`. The obsolete record payload is ignored. This is
   a payload no-op, not a whole-transition no-op: the current dirty value still
   settles status to idle/saved and errorMessage is cleared.
+- **One visit:** `whileOpen` in [campaignVisit.ts](campaignVisit.ts) is the one
+  check. A visit ends when another campaign, or none, takes the place of the
+  open one; a campaign that is opened again was read again, so that is a new
+  visit. Whatever is used after a wait belongs to the visit it was asked in:
+  take `whileOpen()` before the wait and ask it after. An action that first
+  opens its campaign uses `whileOpen(id)` for that read. It can enter that
+  campaign directly, but visiting any other campaign ends the action.
+- **An answer for a campaign that was left** dispatches nothing, writes no
+  campaign and arms no timer; only its caller gets the result. This holds for a
+  save, an adoption, a flush read, a command refresh and a trade that waited for
+  a save. After a stored save the other windows are told, and the copy put aside
+  goes unless it holds a later edit. A later edit of a campaign the server took
+  over just now (first save or adoption) goes on from the new record. After any
+  other answer the copy stays and is sent, or shown as a conflict, when the
+  campaign is opened. A co-op change
+  is never put aside: its player gets a toast. A save still queued when its
+  campaign was left is not sent. A trade or a hosting that was left is not
+  carried out, and a toast says so (`tellCampaignLeft`).
+- **A save answered after its campaign was left** can clear a copy put
+  aside only when both the campaign and its roster match what was sent.
+  Windows can share a version and an edit count, and the marker stays
+  fixed during a conflict. Reading another window's copy at startup does
+  not give this window ownership of later edits that writer puts aside.
+  A blocked answer from a previous visit cannot
+  make a campaign read only again after a successful read.
+- **Starting a new co-op campaign** never borrows the previous campaign's
+  roster. If the player leaves before a room is attached, the new campaign
+  they saved stays available. Close only the unattached room. A failed
+  creation may remove the new campaign only during the original visit,
+  before further edits or another window taking over. Cleanup sends the
+  saved record's tag with `If-Match`. The server checks the complete stored
+  record inside the deletion transaction, including when another record
+  has the same id and version. A changed record stays saved.
+- **Attaching a room** can finish after a switch. Keep the room and its
+  sign-in when the save succeeded. If the answer was lost, read the
+  original campaign without opening it. A matching room confirms the
+  attachment. Without confirmation, keep the room and tell the player
+  to check before hosting again.
+- **Correcting a battle** reloads the campaign the server corrected. If the
+  player leaves during that read or the following pilot refresh, the
+  correction cannot apply any battle of the newly opened campaign.
+- **One step:** a load puts the campaign, its version, the key of its copy and
+  its save state on the page without a wait in between. What was known of the
+  campaign before it (version, refusals, legacy mark, launch conflict) goes at
+  the same moment; only the edit counter runs on. A load that fails,
+  reads a record it cannot unpack, or is answered after another read was
+  requested installs nothing, even when both reads name the same campaign.
+  The read after a hidden page belongs to the open campaign and never stops
+  the opening of the next one.
+  Neither does an action that reads its own campaign again when it is done
+  (`isOpeningAnother`); only a battle result that no storage holds still does.
+  A timer armed during a visit cannot start a save on a later visit.
+- **A campaign the server does not have** (never saved, or not adopted) has no
+  cache key, and its copy is put aside like unsaved edits when another campaign
+  is opened. The campaign list shows it, and opening it offers the adoption. A
+  guest's copy is only a view of the host's and is not put aside. If the
+  first page after a reload is the list, an adoption offer also clears
+  the obsolete cache key of the open copy unless it has a pending write.
+  When one window adopts and another puts aside or reloads a different
+  browser-only copy, opening it keeps both for the player to decide. A copy
+  with no proven base cannot write over the newly adopted record.
+- **Adopt** sends one request at a time for that card. A read that finds the
+  campaign on the server needs no adoption. After an attempt, the list reads
+  again even if the reply was lost. Adopt stays busy through that read.
+  Only a refusal proves the server declined. The card reports the reason
+  only during the visit that asked. A successful reply covers only edits
+  sent with the request. Later edits still need a save, even if their
+  timer has already run. Only the latest card chosen can open its page.
 - **Stale guarded refresh binding:** a false `context.isCurrent()`, a newer
   load generation, or reset prevents further installs, status/error writes,
   maxima writes, and timer rearming. Existing orchestration guards perform
@@ -102,8 +170,14 @@ version, journal revision, or replay fence.
   writes it whole. [Each write names its writer](campaignWindowCopies.ts). A
   window about to replace a copy with unsaved edits it does not hold puts that
   copy aside under its campaign, and `runLoad` brings it back before it decides
-  the marker. Edits already refused in their own window are not kept. On a clean
-  load whose stored roster another window wrote, the server's roster is taken.
+  the marker. Edits already refused in their own window are kept only by that
+  window: it puts them aside from its memory when it leaves the campaign, and
+  shows the conflict again when their campaign is opened. When a stored copy and
+  one put aside are of the same campaign, the stored one is newer and wins.
+  An older window leaving last cannot replace the newer copy put aside. If
+  the stored roster belongs to another campaign, take the matching roster
+  kept with the unsaved campaign. On a clean load whose stored roster another
+  window wrote, the server's roster is taken.
 - **A save in another window.** [A newer row version is announced](campaignWindowSync.ts).
   A window without unsaved edits reads the row again; an edit made meanwhile
   stops that read. One with unsaved edits saves them at once; the player is told
@@ -136,7 +210,7 @@ version, journal revision, or replay fence.
 
 These cases are intentional preservation, not a general policy of ignoring
 unexpected events. In particular a save started before reset can still answer
-under the existing unguarded-save contract; no generation fence covers it.
+while the same campaign is open; no generation fence covers it.
 
 ## Production writers
 
@@ -202,8 +276,8 @@ Immediately before `record-loaded`, the persistence effect cancels any timer
 armed earlier. The adoption integration tests check both causes independently.
 
 The player can act as soon as the campaign is installed, while `runLoad` still
-reads the unit limits. An edit made in that time keeps its timer, and
-`record-loaded` leaves it dirty (`keepsUnsaved`): the row does not hold it.
+reads the unit limits. `record-loaded` is dispatched before that wait, so an
+edit made in that time is an ordinary one, with its marker and its timer.
 
 Explicit `saveCampaign()` calls write even when `dirty` is false: creation,
 co-op host commits, Save now and credential renewal rely on that contract.

@@ -433,6 +433,26 @@ describe('a campaign that cannot be opened', () => {
     ).toHaveAttribute('href', '/gameplay/campaigns/retained%2F1');
   });
 
+  it('keeps no copy of the deleted original when the player leaves before the answer', async () => {
+    const copy = 'unsaved-campaign-c';
+    localStorage.setItem(copy, '{}');
+    let finish!: (reply: Partial<Response>) => void;
+    const page = render(<DamagedCampaignPage campaignId="c" />);
+    await act(async () => {});
+    await press('Manage Original');
+    await press('Delete Original');
+    (global.fetch as jest.Mock).mockReturnValueOnce(
+      new Promise((resolve) => (finish = resolve)),
+    );
+    await press('Delete Original');
+    expect(requests().at(-1)?.[0]).toBe('DELETE');
+    page.unmount();
+    expect(localStorage.getItem(copy)).not.toBeNull();
+    await act(async () => finish({ ok: true }));
+    expect(localStorage.getItem(copy)).toBeNull();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   it('offers nothing without a good save, and deletes only when asked twice', async () => {
     info = {
       ...broken,

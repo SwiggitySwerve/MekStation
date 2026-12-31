@@ -23,6 +23,7 @@ import {
   decodeCampaignListOmissions,
   type ICampaignListOmission,
 } from '@/lib/campaign/persistence';
+import { campaignRecordTag } from '@/lib/campaign/persistence/campaignRecordTag';
 import indexHandler from '@/pages/api/campaigns/index';
 import {
   getSQLiteService,
@@ -276,6 +277,46 @@ describe('Campaign persistence API', () => {
   // ---------------------------------------------------------------------------
   // DELETE /api/campaigns/[id]
   // ---------------------------------------------------------------------------
+
+  it.each([
+    'unchanged',
+    'saved again',
+    'replaced at the same version',
+    'unreadable',
+  ])(
+    'cleans up a failed creation only while its original record remains (%s)',
+    async (state) => {
+      const id = 'camp-awaiting-room';
+      const envelope = envelopeFor(id);
+      const created = await callId('PUT', id, { envelope, baseVersion: 0 });
+      expect(created.res._getStatusCode()).toBe(200);
+      const original = created.res._getJSONData() as SerializedCampaign;
+      if (state === 'saved again') {
+        const save = await callId('PUT', id, { envelope, baseVersion: 1 });
+        expect(save.res._getStatusCode()).toBe(200);
+      }
+      if (state === 'replaced at the same version')
+        writeStoredPayload(
+          id,
+          JSON.stringify({
+            ...original,
+            body: { ...original.body, name: 'Another company' },
+          }),
+        );
+      if (state === 'unreadable') writeStoredPayload(id, '{');
+      const before = readStoredPayload(id);
+      const { res } = await callId('DELETE', id, undefined, {
+        'if-match': campaignRecordTag(JSON.stringify(original)),
+      });
+      if (state === 'unchanged') {
+        expect(res._getStatusCode()).toBe(204);
+        expect((await callId('GET', id)).res._getStatusCode()).toBe(404);
+      } else {
+        expect(res._getStatusCode()).toBe(412);
+        expect(readStoredPayload(id)).toBe(before);
+      }
+    },
+  );
 
   it('deletes a server record', async () => {
     await callId('PUT', 'camp-7', {

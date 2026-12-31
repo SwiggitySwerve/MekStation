@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignStartField } from '@/components/campaign/CampaignStartField';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
+import { toast } from '@/components/shared/Toast';
 import { Button, Dialog, Input, Notice } from '@/components/ui';
 import { DeviceName } from '@/components/vault/DeviceName';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
@@ -16,9 +17,19 @@ import {
   readCoopCredentialChoice,
   rememberCoopCredential,
 } from '@/lib/campaign/coop/localSeatCredentialStore';
+import { campaignRecordTag } from '@/lib/campaign/persistence/campaignRecordTag';
 import { applyPreset } from '@/lib/campaign/presetService';
 import { parseRoomCode } from '@/lib/p2p/roomCodes';
-import { signInToCoop } from '@/stores/campaign/coopSessionActions';
+import { whileOpen } from '@/stores/campaign/campaignVisit';
+import {
+  canUndoCampaignCreation,
+  forgetUnsavedCopy,
+} from '@/stores/campaign/campaignWindowCopies';
+import {
+  checkRoomAttachment,
+  endUnattachedCoopSession,
+  signInToCoop,
+} from '@/stores/campaign/coopSessionActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -42,6 +53,14 @@ import { LocalSeatOperatorPanel } from './LocalSeatOperatorPanel';
 const DEFAULT_COOP_PRESET = CampaignPreset.STANDARD;
 
 type CoopErrorKind = 'vault-identity' | 'generic';
+
+/** The save succeeded, but the player moved on before the room was attached. */
+function tellCampaignSaved(): void {
+  toast({
+    variant: 'warning',
+    message: 'Your new campaign was saved. Open it to start a co-op session.',
+  });
+}
 
 function isVaultIdentityRequired(error: unknown): boolean {
   return (
@@ -89,7 +108,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
     setCreateCoopBusy(true);
     let cleanupAttempt: (() => Promise<void>) | null = null;
     let createdCampaignId: string | null = null;
-    let savedCampaignId: string | null = null;
+    let savedTag: string | null = null;
     let roomAcknowledged = false;
     try {
       if (pendingCreateCleanup.current) {
@@ -100,11 +119,13 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
       }
       let auth = coopTokenState;
       if (!auth) {
+        const stillHere = whileOpen();
         auth = await signInToCoop(
           'primary',
           password,
           'Enter your vault password to host co-op.',
         );
+        if (!stillHere()) return;
         setCoopTokenState(auth);
       }
 
@@ -120,27 +141,40 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         },
       );
       createdCampaignId = campaignId;
+      const isOpen = whileOpen();
+      const { editSeq } = useCampaignPersistenceStore.getState();
+      const canUndoCreation = () =>
+        isOpen() &&
+        store.getState().getCampaign()?.id === campaignId &&
+        useCampaignPersistenceStore.getState().editSeq === editSeq &&
+        canUndoCampaignCreation(campaignId);
       cleanupAttempt = async () => {
-        if (savedCampaignId !== null) {
+        // A later visit owns its changes, even if it opened this very campaign.
+        if (!canUndoCreation()) {
+          if (savedTag !== null) tellCampaignSaved();
+          return;
+        }
+        if (savedTag !== null) {
           const response = await fetch(
-            `/api/campaigns/${encodeURIComponent(savedCampaignId)}`,
-            { method: 'DELETE' },
+            `/api/campaigns/${encodeURIComponent(campaignId)}`,
+            { method: 'DELETE', headers: { 'If-Match': savedTag } },
           );
+          if (response.status === 412) return tellCampaignSaved();
           if (!response.ok && response.status !== 404) {
             throw new Error(
               `MekStation answered with error ${response.status}`,
             );
           }
-          savedCampaignId = null;
+          savedTag = null;
+          if (!canUndoCreation()) return;
         }
-        // A later selection owns its own state and persistence coordination.
-        if (store.getState().getCampaign()?.id === campaignId) {
-          useCampaignPersistenceStore.getState().reset();
-          store.setState(previousCampaignState);
-          useCampaignPersistenceStore
-            .getState()
-            .restoreAfterFailedCreation(previousPersistenceState);
-        }
+        useCampaignPersistenceStore.getState().reset();
+        store.setState(previousCampaignState);
+        useCampaignPersistenceStore
+          .getState()
+          .restoreAfterFailedCreation(previousPersistenceState);
+        // Taken back, not left: no copy of it is to come back.
+        forgetUnsavedCopy(campaignId);
       };
       const createdCampaign = store.getState().getCampaign();
       if (!createdCampaign) {
@@ -168,16 +202,21 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
           'The save acknowledgement did not identify the new campaign',
         );
       }
-      // Only the id acknowledged by this attempt's save is eligible for deletion.
-      savedCampaignId = persisted.record.campaignId;
+      savedTag = campaignRecordTag(JSON.stringify(persisted.record));
+      if (!isOpen()) return tellCampaignSaved();
+      const roster = useCampaignRosterStore.getState();
       const { matchId, roomCode } = await createCoopCampaignMatch(
         createdCampaign,
-        useCampaignRosterStore.getState().units,
+        roster.campaignId === campaignId ? roster.units : [],
         auth,
       );
       roomAcknowledged = typeof matchId === 'string' && matchId.length > 0;
       if (!roomCode) {
         throw new Error("Server didn't return a co-op room code");
+      }
+      if (!isOpen()) {
+        await endUnattachedCoopSession(matchId, auth.wireToken);
+        return tellCampaignSaved();
       }
       storeCoopCampaignToken({
         matchId,
@@ -186,12 +225,12 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         displayName: auth.displayName,
       });
       rememberCoopCredential(matchId, 'primary', auth.token.playerId);
-      await Promise.resolve(
-        store.getState().updateCampaign({
-          name: defaultCoopCampaignName(roomCode),
-          coopSession: createHostCoopSession(roomCode, matchId),
-        }),
-      );
+      const attached = await store.getState().updateCampaign({
+        name: defaultCoopCampaignName(roomCode),
+        coopSession: createHostCoopSession(roomCode, matchId),
+      });
+      if (attached?.unconfirmed) await checkRoomAttachment(campaignId, matchId);
+      if (!isOpen()) return;
       const navigated = await router.push(`/gameplay/campaigns/${campaignId}`);
       if (navigated === false)
         throw new Error('Could not open the created co-op campaign');

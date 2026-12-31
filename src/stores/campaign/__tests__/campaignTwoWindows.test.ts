@@ -3,12 +3,19 @@
  * (its own stores), both share the jsdom localStorage and one fake server
  * that refuses a PUT whose baseVersion is not the row's version.
  */
-import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
-import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthority';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 
+import {
+  channels,
+  FakeChannel,
+  fakeServer,
+  newCampaign,
+  openWindow,
+  rows,
+  server,
+} from './campaignWindows.test-helpers';
 import {
   countCopies,
   leaveOldCopy,
@@ -36,125 +43,6 @@ jest.mock(
     )),
 );
 
-/** The windows' BroadcastChannel: heard by every other open channel. */
-const channels = new Set<FakeChannel>();
-class FakeChannel {
-  onmessage: ((event: { data: unknown }) => void) | null = null;
-  constructor() {
-    channels.add(this);
-  }
-  postMessage(data: unknown): void {
-    channels.forEach((other) => {
-      if (other !== this) other.onmessage?.({ data });
-    });
-  }
-}
-
-const rows = new Map<string, SerializedCampaign>();
-let serverDown = false;
-
-function reply(status: number, body: unknown): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => JSON.parse(JSON.stringify(body)),
-  } as Response;
-}
-
-async function fakeServer(
-  input: RequestInfo | URL,
-  init?: RequestInit,
-): Promise<Response> {
-  if (serverDown) throw new TypeError('Failed to fetch');
-  const id = decodeURIComponent(String(input).split('/api/campaigns/')[1]);
-  const row = rows.get(id);
-  if (init?.method !== 'PUT') {
-    return row ? reply(200, row) : reply(404, {});
-  }
-  const { envelope, baseVersion } = JSON.parse(String(init.body)) as {
-    envelope: SerializedCampaign;
-    baseVersion: number;
-  };
-  const version = row?.version ?? 0;
-  if (baseVersion !== version) {
-    return reply(409, {
-      kind: 'conflict',
-      reason: 'base-state-unavailable',
-      recoveryAction: 'resync-to-active-head',
-      conflictingFields: [],
-      currentVersion: version,
-      current: row,
-    });
-  }
-  const stored: SerializedCampaign = {
-    ...envelope,
-    version: baseVersion + 1,
-    instanceId: 'host-a',
-    authority: sourceCampaignAuthority(),
-  };
-  rows.set(id, stored);
-  return reply(200, stored);
-}
-
-type StoreModule = typeof import('../useCampaignStore');
-type PersistenceModule = typeof import('../useCampaignPersistenceStore');
-type RosterModule = typeof import('../useCampaignRosterStore');
-type WiringModule = typeof import('../campaignPersistenceWiring');
-type ForceModule = typeof import('../campaignForceActions');
-type SessionModule = typeof import('../coopSessionActions');
-
-/** A fresh document: new stores, hydrated from whatever storage holds now. */
-function openWindow() {
-  let toast!: jest.Mock;
-  let modules!: [
-    StoreModule,
-    PersistenceModule,
-    RosterModule,
-    WiringModule,
-    ForceModule,
-    SessionModule,
-  ];
-  jest.isolateModules(() => {
-    ({ toast } = jest.requireMock('@/components/shared/Toast'));
-    modules = [
-      jest.requireActual('../useCampaignStore'),
-      jest.requireActual('../useCampaignPersistenceStore'),
-      jest.requireActual('../useCampaignRosterStore'),
-      jest.requireActual('../campaignPersistenceWiring'),
-      jest.requireActual('../campaignForceActions'),
-      jest.requireActual('../coopSessionActions'),
-    ];
-  });
-  const [store, persistence, roster, wiring, forces, session] = modules;
-  const campaign = store.useCampaignStore();
-  const save = persistence.useCampaignPersistenceStore;
-  wiring.installCampaignPersistenceWiring();
-  return {
-    campaign,
-    persistence: save,
-    roster: roster.useCampaignRosterStore,
-    forces,
-    session,
-    toast,
-    async open(id: string) {
-      await save.getState().loadCampaign(id);
-    },
-    rename(name: string) {
-      void campaign.getState().updateCampaign({ name });
-    },
-    save: () => save.getState().saveCampaign(),
-  };
-}
-
-async function newCampaign(name: string): Promise<string> {
-  const w = openWindow();
-  const id = w.campaign.getState().createCampaign(name, 'davion') as string;
-  w.roster.getState().initRoster(id);
-  await w.save();
-  expect(rows.get(id)?.version).toBe(1);
-  return id;
-}
-
 const pilot = (name: string) =>
   ({
     pilotId: `pilot-${name}`,
@@ -169,7 +57,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   localStorage.clear();
   rows.clear();
-  serverDown = false;
+  server.down = false;
   channels.clear();
   jest.spyOn(globalThis, 'fetch').mockImplementation(fakeServer);
 });
@@ -182,11 +70,11 @@ afterEach(() => {
 
 /** Window A renames while the server is unreachable, then is closed. */
 async function editThatNeverLeft(a: ReturnType<typeof openWindow>) {
-  serverDown = true;
+  server.down = true;
   a.rename('Typed while the server was down');
   await a.save();
   expect(a.persistence.getState().saveState).toBe('error');
-  serverDown = false;
+  server.down = false;
 }
 
 it('keeps an unsaved edit when another window opens another campaign', async () => {
@@ -227,7 +115,7 @@ it('keeps a waiting battle result when another window saves', async () => {
   await b.open(x);
   const a = openWindow();
   await a.open(x);
-  serverDown = true;
+  server.down = true;
   const log = Array.from({ length: 20 }, (_, sequence) => ({ sequence }));
   a.campaign.getState().enqueueOutcome({
     matchId: 'match-1',
@@ -237,7 +125,7 @@ it('keeps a waiting battle result when another window saves', async () => {
     unitDeltas: [],
   } as unknown as ICombatOutcome);
   await a.save();
-  serverDown = false;
+  server.down = false;
 
   void b.campaign.getState().updateCampaign({ description: 'from B' });
   await b.save();
@@ -329,11 +217,11 @@ it('keeps the hire of an unsaved roster, and saves it once reopened', async () =
   const x = await newCampaign('X');
   const a = openWindow();
   await a.open(x);
-  serverDown = true;
+  server.down = true;
   a.roster.getState().addPilot(pilot('Alice'));
   a.persistence.getState().markDirty();
   await a.save();
-  serverDown = false;
+  server.down = false;
   await openWindow().open(y);
 
   const reopened = openWindow();
