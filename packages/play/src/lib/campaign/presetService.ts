@@ -64,6 +64,7 @@ export function applyPreset(
     personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
     useAtBScenarios: true,
     reinforcementsArriveLater: true,
+    weatherFitsPlanet: true,
     enemyAirSupport: NEW_CAMPAIGN_AIR_SUPPORT,
     checkMaintenance: true,
     unitMarketMethod: 'atb_monthly',

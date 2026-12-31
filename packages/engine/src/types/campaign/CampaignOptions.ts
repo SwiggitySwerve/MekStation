@@ -332,6 +332,11 @@ export interface ICampaignOptions
    * (`missionArrivals.ts`). Absent in older saves, where all start on the map.
    */
   readonly reinforcementsArriveLater?: boolean;
+  /**
+   * Contract battles get no weather the planet's air or heat rules out
+   * (`weatherRestrictions.ts`). Absent in older saves, where any is drawn.
+   */
+  readonly weatherFitsPlanet?: boolean;
   readonly difficultyMultiplier?: number;
   /**
    * How often an enemy lance is all 'Mechs, mixed or all vehicles, as weights

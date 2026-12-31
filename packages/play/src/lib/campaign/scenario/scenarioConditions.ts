@@ -14,6 +14,10 @@ import { type IScenarioConditions } from '@/types/campaign/scenario/scenarioType
 import { itemAt } from '@/utils/indexed';
 
 import { type RandomFn } from './battleChance';
+import {
+  type IWeatherPlanet,
+  withoutImpossibleWeather,
+} from './weatherRestrictions';
 
 // =============================================================================
 // Condition Generation
@@ -117,6 +121,8 @@ export function contractPlanetConditions(
  *
  * @param random - Random number generator function (0 to 1)
  * @param planet - Gravity, air and temperature of the planet the battle is on
+ * @param fits - Given, the drawn weather and wind this planet cannot have are
+ *   replaced (`withoutImpossibleWeather`); the numbers used stay the same
  * @returns The scenario's conditions
  *
  * @example
@@ -128,14 +134,17 @@ export function contractPlanetConditions(
 export function generateRandomConditions(
   random: RandomFn,
   planet: ReturnType<typeof contractPlanetConditions>,
+  fits?: IWeatherPlanet,
 ): IScenarioConditions {
   const light = drawFrom(LIGHT_ODDS, random);
-  const weather = drawFrom(WEATHER_ODDS, random);
+  const drawn = {
+    weather: drawFrom(WEATHER_ODDS, random),
+    wind: drawFrom(WIND_ODDS, random),
+  };
 
   return {
     light,
-    weather,
-    wind: drawFrom(WIND_ODDS, random),
+    ...(fits ? withoutImpossibleWeather(drawn, fits) : drawn),
     ...planet,
   };
 }

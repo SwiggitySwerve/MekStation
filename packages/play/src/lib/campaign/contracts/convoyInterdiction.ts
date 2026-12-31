@@ -15,6 +15,7 @@ import {
   contractPlanetConditions,
   generateRandomConditions,
 } from '@/lib/campaign/scenario/scenarioConditions';
+import { weatherLimits } from '@/lib/campaign/scenario/weatherRestrictions';
 import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
 import { contractBattleIds } from '@/types/campaign/Mission';
 import { CONVOY_INTERDICTION } from '@/utils/gameplay/convoy/convoy';
@@ -54,6 +55,7 @@ export function convoyInterdiction(
   const conditions = generateRandomConditions(
     random,
     contractPlanetConditions(contract, today),
+    weatherLimits(campaign, contract, today),
   );
   const allies = drawEmployerAllies(
     campaign,
