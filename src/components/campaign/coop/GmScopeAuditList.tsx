@@ -10,9 +10,8 @@ import type {
 } from '@/types/campaign/CampaignSync';
 
 import { formatAuditEventType } from '@/components/audit/auditEventFormatters';
-import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { campaignScopeLabel } from '@/components/campaign/campaignScopeLabels';
-import { Badge } from '@/components/ui';
+import { Badge, Disclosure } from '@/components/ui';
 import { KindLogRow, type LogKind } from '@/components/ui/LogKind';
 
 import { guestName } from './useCoopParticipants';
@@ -89,8 +88,9 @@ const isConnectionBaseline = ({ type, sequence }: ICampaignEvent): boolean =>
   type === 'CampaignSnapshotPublished' && sequence < 0;
 
 /**
- * The GM's per-event scope audit panel, without connection baselines. Renders
- * nothing when no event is left so an idle campaign shows no empty chrome.
+ * The GM's per-event scope audit, without connection baselines: a folded line
+ * of the panel it stands in. Renders nothing when no event is left so an idle
+ * campaign shows no empty chrome.
  */
 export function GmScopeAuditList(
   props: GmScopeAuditListProps,
@@ -110,15 +110,15 @@ export function GmScopeAuditList(
     guestName(participantId, guestIds);
 
   return (
-    <CampaignPanel
-      title="Event Scope Audit"
-      level={3}
+    <Disclosure
+      title="Who Can See Recent Changes"
       data-testid="gm-scope-audit"
-      className="mt-4"
+      frame="line"
+      className="mt-3"
     >
       <ul className="space-y-1">
         {rows.map((event) => auditRow(event, playerName))}
       </ul>
-    </CampaignPanel>
+    </Disclosure>
   );
 }

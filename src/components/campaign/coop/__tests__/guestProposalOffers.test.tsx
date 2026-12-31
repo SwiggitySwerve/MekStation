@@ -47,7 +47,7 @@ describe('what a guest can propose', () => {
       showGuest(routeId);
       expect(screen.queryByRole('button')).toBeNull();
       expect(screen.getByTestId('guest-proposal-surface')).toHaveTextContent(
-        /^Up to date with the campaign owner\.$/,
+        /^Up to date with the host’s shared updates\.$/,
       );
     },
   );

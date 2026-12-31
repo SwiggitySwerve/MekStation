@@ -69,7 +69,7 @@ describe('a guest whose game master is away', () => {
       reconnecting: true,
       gmAway: true,
     });
-    expect(banner).toHaveTextContent('Reconnecting to the campaign owner…');
+    expect(banner).toHaveTextContent('Reconnecting to the host…');
     expect(screen.queryByText(AWAY)).toBeNull();
   });
 });

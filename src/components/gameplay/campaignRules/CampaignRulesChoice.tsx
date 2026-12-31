@@ -72,6 +72,8 @@ export interface ICampaignRulesChoiceProps {
   readonly reviewStatus?: ReactNode;
   /** Saved rules only; a pending choice always reports a moved head. */
   readonly staleNotice?: string;
+  /** The rules' title, value and toggle in one row, for a campaign page. */
+  readonly pageRow?: boolean;
 }
 
 export function CampaignRulesChoice({
@@ -84,6 +86,7 @@ export function CampaignRulesChoice({
   waitingNotice,
   reviewStatus,
   staleNotice,
+  pageRow,
 }: ICampaignRulesChoiceProps): ReactElement {
   const head = useHeldHead(currentHead, migration);
   const [confirming, setConfirming] = useState<SetHouseRules>();
@@ -109,6 +112,7 @@ export function CampaignRulesChoice({
       )}
       <BattleRulesSummary
         rules={rules.recorded}
+        pageRow={pageRow}
         title={
           pending
             ? 'Proposed Rules for Future Battles'

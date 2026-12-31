@@ -1082,7 +1082,7 @@ describe('CampaignCoopRouteSurfaceConnected - a guest on a bound transport', () 
   it('never shows the mirror of one guest campaign as the state of another on screen', async () => {
     const connection = await mountGuest();
     await inject(connection, { ...joinBaselineFrame(825_000), viewId: 'a' });
-    const upToDate = 'Up to date with the campaign owner.';
+    const upToDate = 'Up to date with the host’s shared updates.';
     expect(document.body.textContent).toContain(upToDate);
     cleanup();
     const shown = {

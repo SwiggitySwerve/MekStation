@@ -214,6 +214,8 @@ describe('ending a co-op session', () => {
     signIn();
     render(<Page />);
 
+    // Jest has no layout: the same gap above as below keeps the button off the panel before it.
+    expect(screen.getByTestId('coop-session-controls')).toHaveClass('my-6');
     fireEvent.click(screen.getByRole('button', { name: 'End Session' }));
     expect(server.calls).toEqual([]);
     fireEvent.click(screen.getByTestId('end-coop-session-confirm'));

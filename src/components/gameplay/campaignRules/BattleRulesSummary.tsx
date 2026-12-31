@@ -12,6 +12,7 @@ import {
   BattleSection,
 } from '@/components/gameplay/compactBattle/BattleWindow';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { Button } from '@/components/ui/Button';
 import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import {
   recordedHouseRulesSchema,
@@ -41,6 +42,8 @@ export interface IBattleRulesSummaryProps {
   readonly compactTitle?: string;
   /** Campaign maps show the change count first and keep the version in the disclosure. */
   readonly compactDetail?: 'version' | 'changes';
+  /** On a page: title, change count, version and a worded toggle in one row. */
+  readonly pageRow?: boolean;
   readonly heading?: 'h2' | 'h3';
   /** What belongs to these rules: their scope and how to change them. */
   readonly children?: ReactNode;
@@ -52,6 +55,7 @@ export function BattleRulesSummary({
   title = 'Battle Rules',
   compactTitle,
   compactDetail = 'version',
+  pageRow = false,
   heading = 'h3',
   children,
 }: IBattleRulesSummaryProps): ReactElement {
@@ -98,7 +102,7 @@ export function BattleRulesSummary({
       aria-label={title}
       data-testid="battle-rules-summary"
     >
-      {(!compactTitle || !review?.ok) && (
+      {((!compactTitle && !pageRow) || !review?.ok) && (
         <BattleRow>{headingContent}</BattleRow>
       )}
       {rules === undefined ? (
@@ -113,6 +117,13 @@ export function BattleRulesSummary({
           record={record}
           inlineHeading={compactTitle && headingContent}
           expandedVersion={showChanges && version}
+          pageHeading={
+            pageRow && (
+              <Heading className="text-text-theme-primary text-sm font-semibold">
+                {title}
+              </Heading>
+            )
+          }
           changes={review.review.changes}
           chosen={changedRuleLabels(chosen)}
         />
@@ -125,12 +136,14 @@ export function BattleRulesSummary({
 function RecordedRules({
   inlineHeading,
   expandedVersion,
+  pageHeading,
   record,
   changes,
   chosen,
 }: {
   readonly inlineHeading?: ReactNode;
   readonly expandedVersion?: ReactNode;
+  readonly pageHeading?: ReactNode;
   readonly record: RecordedHouseRules;
   readonly changes: IHouseRuleReview['changes'];
   /** The names of the other rules this battle changes. */
@@ -140,17 +153,42 @@ function RecordedRules({
   const panelId = useId();
   const count = changes.length + chosen.length;
   const changedKeys = new Set(changes.map((change) => change.key));
-  const toggle = (
-    <BattleAction
-      icon={expanded ? 'chevron-up' : 'chevron-down'}
-      label={expanded ? 'Hide All Rules' : 'Show All Rules'}
-      aria-expanded={expanded}
-      aria-controls={panelId}
-      onClick={() => setExpanded((open) => !open)}
-    />
+  const chevron = expanded ? 'chevron-up' : 'chevron-down';
+  const toggleLabel = expanded ? 'Hide All Rules' : 'Show All Rules';
+  const toggleProps = {
+    'aria-expanded': expanded,
+    'aria-controls': panelId,
+    onClick: () => setExpanded((open) => !open),
+  };
+  const toggle = !pageHeading && (
+    <BattleAction icon={chevron} label={toggleLabel} {...toggleProps} />
   );
+  const changeCount =
+    chosen.length === 0
+      ? formatChangeCount(changes.length)
+      : `${plural(count, 'rule')} changed`;
   return (
     <>
+      {pageHeading && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            {pageHeading}
+            <p className="text-text-theme-secondary text-sm">
+              {`${changeCount} · ${formatBaseName(record.baseId, record.baseVersion)}`}
+            </p>
+          </div>
+          {/* The quiet button has no edge, so its words line up with the row. */}
+          <Button
+            type="button"
+            variant="ghost"
+            className="-mx-3"
+            rightIcon={<AppIcon name={chevron} size="inline" />}
+            {...toggleProps}
+          >
+            {toggleLabel}
+          </Button>
+        </div>
+      )}
       {inlineHeading && (
         <BattleRow>
           {inlineHeading}
@@ -165,11 +203,11 @@ function RecordedRules({
       {(!inlineHeading || expanded) && (
         <>
           {expandedVersion}
-          <p className="text-text-theme-secondary text-sm font-normal">
-            {chosen.length === 0
-              ? formatChangeCount(changes.length)
-              : `${plural(count, 'rule')} changed`}
-          </p>
+          {!pageHeading && (
+            <p className="text-text-theme-secondary text-sm font-normal">
+              {changeCount}
+            </p>
+          )}
           {count > 0 && (
             <ul aria-label="Changed Rules" className="mt-1 space-y-1">
               {changes.map((change) => (

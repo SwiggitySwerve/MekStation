@@ -94,6 +94,7 @@ export function CampaignNavigation({
   const coopBadgeLabel = coopRole
     ? `Co-op session: ${coopRole}`
     : 'Co-op session';
+  const showRoomLabel = missionLaunch || availabilityInPage;
 
   const base = `/gameplay/campaigns/${campaignId}`;
   // Each page's path ends in its ID; the dashboard is the campaign itself.
@@ -299,8 +300,8 @@ export function CampaignNavigation({
         {coopSession ? (
           <span
             className={
-              missionLaunch
-                ? 'text-text-theme-primary ml-auto inline-flex flex-wrap items-baseline gap-x-3 text-sm font-semibold max-sm:basis-full'
+              showRoomLabel
+                ? `text-text-theme-primary ml-auto inline-flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm font-semibold max-sm:basis-full ${availabilityInPage ? 'max-sm:order-first max-sm:ml-0' : ''}`
                 : 'border-accent text-accent bg-surface-deep/60 rounded-control ml-auto inline-flex items-center border px-1 py-1 text-xs leading-4 font-semibold tracking-normal uppercase max-sm:order-first max-sm:ml-0 max-sm:basis-full sm:px-3 sm:tracking-wider'
             }
             data-testid="coop-session-badge"
@@ -309,10 +310,10 @@ export function CampaignNavigation({
             {coopBadgeLabel}
             {hostsSession && coopSession.roomCode ? (
               <span className="text-text-theme-secondary">
-                {missionLaunch && 'Room Code '}
+                {showRoomLabel && 'Room Code '}
                 <span
                   className={
-                    missionLaunch
+                    showRoomLabel
                       ? 'text-text-theme-primary font-mono'
                       : 'ml-1 font-mono normal-case sm:ml-2'
                   }

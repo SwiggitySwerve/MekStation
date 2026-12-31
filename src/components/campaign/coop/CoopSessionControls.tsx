@@ -91,7 +91,7 @@ export function CoopSessionControls({
       tabIndex={-1}
       aria-label="Co-op session"
       data-testid="coop-session-controls"
-      className={`flex flex-wrap items-center gap-3 focus:outline-none ${hosting ? 'mb-6' : inRow ? '' : 'mt-3'}`}
+      className={`flex flex-wrap items-center gap-3 focus:outline-none ${hosting ? 'my-6' : inRow ? '' : 'mt-3'}`}
     >
       {signedOut && (
         <Button

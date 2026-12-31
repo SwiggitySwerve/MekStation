@@ -209,7 +209,9 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
     storeToken('host-player');
     mount('host', true);
     await settled();
-    expect(strip()).toHaveTextContent('Campaign is up to date.');
+    expect(strip()).toHaveTextContent(
+      'This window receives guest proposals and shared updates.',
+    );
 
     act(() => mockSockets[0].close());
     expect(strip()).toHaveAttribute('data-state', 'reconnecting');

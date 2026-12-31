@@ -26,8 +26,7 @@ import type { ICommandAuthorityProjection } from '@/types/command-screen';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { LifecycleStateBanner } from '@/components/common/LifecycleStateBanner';
-import { Badge, Button } from '@/components/ui';
-import { COMMAND_PATH_LABELS } from '@/lib/command-screen/commandAuthorityProjection';
+import { Button } from '@/components/ui';
 import { formatCBills } from '@/types/campaign/Money';
 
 import { LifecycleRecoveryNotice } from './LifecycleRecoveryNotice';
@@ -62,6 +61,8 @@ export interface HostGmReviewSurfaceProps {
    * the condition holds.
    */
   readonly onClearLifecycleRefusal?: () => void;
+  /** More for the host only, under the proposals. */
+  readonly children?: React.ReactNode;
 }
 
 // =============================================================================
@@ -102,7 +103,7 @@ function decisionRefused(
   return entry.proposal.intent.kind === 'AdvanceDay';
 }
 
-/** Whether the reason is written out: with a recovery, or beside a withheld control. */
+/** Whether the reason is rendered: with a recovery, or for a withheld control. */
 function blockedReasonShown(
   lifecycle: IGmLifecyclePosture,
   pendingCount: number,
@@ -142,6 +143,7 @@ export function HostGmReviewSurface({
   playerNames,
   lifecycle,
   onClearLifecycleRefusal = () => {},
+  children,
 }: HostGmReviewSurfaceProps): React.ReactElement {
   // The proposal a veto has been raised against, or null. Holding the
   // entry rather than the id keeps the dialog's summary in step with the
@@ -210,7 +212,7 @@ export function HostGmReviewSurface({
       // control it came from no longer exists. Never in the tab order.
       tabIndex={-1}
     >
-      <CampaignPanel title="GM Review — Pending Guest Proposals" level={3}>
+      <CampaignPanel title="Guest Proposals" level={3}>
         {/*
         What the host just did. Separate from the posture
         strip above: the posture says whether the server will take a
@@ -235,21 +237,21 @@ export function HostGmReviewSurface({
             testId="gm-lifecycle-state"
             state={lifecycle.state}
             message={lifecycle.message}
+            plainWhenLive
           />
         )}
 
         {/*
         WHY a control is withheld, as a real element with a real id, so
         `aria-describedby` on the disabled button has something to point
-        at. Rendered only while something is actually refused - an
-        always-present reason for a surface that is working would be a
-        permanent warning about nothing.
+        at. Read out only: the strip above shows the same words. Rendered
+        only while something is actually refused.
       */}
         {lifecycle && blockedReasonShown(lifecycle, pending.length) && (
           <p
             id={GM_BLOCKED_REASON_ID}
             data-testid="gm-command-blocked-reason"
-            className="mb-2 text-xs text-amber-300"
+            className="sr-only"
           >
             {lifecycle.message}
           </p>
@@ -262,6 +264,23 @@ export function HostGmReviewSurface({
             buttonRef={recoveryRef}
             onClear={onClearLifecycleRefusal}
           />
+        )}
+
+        {authorityProjection && (
+          <p
+            data-testid="host-command-authority-projection"
+            className="text-text-theme-secondary mb-3 text-sm"
+          >
+            <span data-testid="host-command-authority-path">
+              You change this campaign and decide on each guest proposal.
+            </span>
+            {authorityProjection.canViewPrivateGmMetadata && (
+              <span data-testid="host-command-authority-private">
+                {' '}
+                You also see private details.
+              </span>
+            )}
+          </p>
         )}
 
         {pending.length === 0 ? (
@@ -363,34 +382,7 @@ export function HostGmReviewSurface({
           />
         )}
 
-        {/* Under the proposals: what waits on the host comes first. */}
-        {authorityProjection && (
-          <div
-            data-testid="host-command-authority-projection"
-            className="mt-3 flex flex-wrap gap-2 text-xs"
-          >
-            <p
-              data-testid="host-command-authority-summary"
-              className="w-full text-emerald-300"
-            >
-              {authorityProjection.summary}
-            </p>
-            <p
-              data-testid="host-command-authority-path"
-              className="text-text-theme-secondary w-full"
-            >
-              {COMMAND_PATH_LABELS[authorityProjection.commandPath]}
-            </p>
-            {authorityProjection.canViewPrivateGmMetadata && (
-              <Badge
-                data-testid="host-command-authority-private"
-                variant="violet"
-              >
-                GM-private
-              </Badge>
-            )}
-          </div>
-        )}
+        {children}
       </CampaignPanel>
     </div>
   );

@@ -19,6 +19,7 @@ import React from 'react';
 
 import type { LifecycleState } from '@/lib/lifecycle/lifecycleState';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { LIFECYCLE_TONE } from '@/lib/lifecycle/lifecycleState';
 
 export interface LifecycleStateBannerProps {
@@ -34,6 +35,12 @@ export interface LifecycleStateBannerProps {
    * shared `data-state` WITHOUT breaking the readers of the old one.
    */
   readonly extraDataAttributes?: Readonly<Record<string, string>>;
+  /**
+   * Draws `live` as a plain line with the sync icon. For a page that also has
+   * a save bar, where a green box reads as "saved". Every other state keeps
+   * its coloured box.
+   */
+  readonly plainWhenLive?: boolean;
 }
 
 /** The always-on posture strip. */
@@ -42,7 +49,9 @@ export function LifecycleStateBanner({
   message,
   testId,
   extraDataAttributes,
+  plainWhenLive = false,
 }: LifecycleStateBannerProps): React.ReactElement {
+  const plain = plainWhenLive && state === 'live';
   return (
     <p
       data-testid={testId}
@@ -65,8 +74,19 @@ export function LifecycleStateBanner({
       // may announce only the changed words, which turns "you are up to
       // date" into a fragment that means nothing on its own.
       aria-atomic="true"
-      className={`rounded-control mb-3 border px-3 py-2 text-xs ${LIFECYCLE_TONE[state]}`}
+      className={
+        plain
+          ? 'text-text-theme-primary mb-2 flex items-start gap-2 text-sm'
+          : `rounded-control mb-3 border px-3 py-2 text-xs ${LIFECYCLE_TONE[state]}`
+      }
     >
+      {plain && (
+        <AppIcon
+          name="network"
+          size="inline"
+          className="text-text-theme-secondary mt-0.5 shrink-0"
+        />
+      )}
       {message}
     </p>
   );

@@ -16,6 +16,7 @@ import type {
   GuestProposalResult,
 } from '@/types/campaign/CoopCampaign';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import {
   campaignRefusalFromServerErrorCode,
@@ -331,14 +332,15 @@ export function CampaignCoopRouteSurface(
           authorityProjection={authorityProjection}
           lifecycle={gmLifecycle}
           onClearLifecycleRefusal={onClearRefusal}
-        />
-        {/*
-          Per-event scope audit (task 3.6). The GM sees the full stream
-          WITH the scope each event was stamped with at emission, so a
-          misclassification - which every downstream filter would then
-          faithfully obey - is discoverable by a human.
-        */}
-        <GmScopeAuditList events={auditEvents} />
+        >
+          {/*
+            Per-event scope audit (task 3.6). The GM sees the full stream
+            WITH the scope each event was stamped with at emission, so a
+            misclassification - which every downstream filter would then
+            faithfully obey - is discoverable by a human.
+          */}
+          <GmScopeAuditList events={auditEvents} />
+        </HostGmReviewSurface>
       </div>
     );
   }
@@ -351,9 +353,11 @@ export function CampaignCoopRouteSurface(
       // What a guest can see and do here no longer holds then.
       const accessEnded = guestMirrorSummary?.status === 'access-ended';
       return (
-        <div
+        <CampaignPanel
+          title="Shared Status"
+          level={3}
           data-testid="campaign-coop-route-surface-guest-dashboard-banner"
-          className="rounded-box mb-6 border border-sky-700 bg-sky-900/30 p-4 text-sm text-sky-200"
+          className="mb-6"
         >
           {guestLifecycle && (
             <CampaignSyncStateBanner posture={guestLifecycle} />
@@ -368,9 +372,9 @@ export function CampaignCoopRouteSurface(
             exist to close.
           */}
           {!accessEnded && (
-            <p>
-              Only the host changes this campaign. You can propose spending
-              under Finances & Loans and salvage in the Mech Bay.{' '}
+            <p className="text-text-theme-secondary text-sm">
+              Only the host changes and saves this campaign. You can propose
+              spending under Finances & Loans and salvage in the Mech Bay.{' '}
               <span data-testid="guest-scoped-perspective-label">
                 Some of what the host does is private and not shown to you.
               </span>
@@ -378,11 +382,11 @@ export function CampaignCoopRouteSurface(
           )}
           {guestMirrorSummary && !accessEnded ? (
             <dl
-              className="mt-3 grid grid-cols-3 gap-x-4 gap-y-1 text-xs"
+              className="mt-3 grid grid-cols-3 gap-x-4 text-sm tabular-nums"
               data-testid="guest-mirror-sync-summary"
             >
               <div>
-                <dt className="text-sky-300/80">Balance</dt>
+                <dt className="text-text-theme-secondary">Balance</dt>
                 <dd data-testid="guest-mirror-balance">
                   {guestMirrorSummary.balance === undefined
                     ? 'Loading'
@@ -390,7 +394,7 @@ export function CampaignCoopRouteSurface(
                 </dd>
               </div>
               <div>
-                <dt className="text-sky-300/80">Salvage</dt>
+                <dt className="text-text-theme-secondary">Salvage</dt>
                 <dd data-testid="guest-mirror-salvage">
                   {guestMirrorSummary.salvagePool === undefined
                     ? 'Loading'
@@ -398,7 +402,7 @@ export function CampaignCoopRouteSurface(
                 </dd>
               </div>
               <div>
-                <dt className="text-sky-300/80">Units</dt>
+                <dt className="text-text-theme-secondary">Units</dt>
                 <dd data-testid="guest-mirror-unit-count">
                   {unitCountText(
                     guestMirrorSummary.rosterUnitCount ?? 0,
@@ -409,7 +413,7 @@ export function CampaignCoopRouteSurface(
               </div>
             </dl>
           ) : null}
-        </div>
+        </CampaignPanel>
       );
     }
     return (

@@ -39,6 +39,7 @@ export function CampaignSyncStateBanner({
       testId="campaign-sync-state"
       state={posture.lifecycleState}
       message={posture.message}
+      plainWhenLive
       extraDataAttributes={{ 'data-sync-state': posture.state }}
     />
   );

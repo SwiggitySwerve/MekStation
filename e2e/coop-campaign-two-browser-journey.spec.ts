@@ -26,6 +26,7 @@ import {
   expect,
   test,
   type APIRequestContext,
+  type Locator,
   type Page,
 } from '@playwright/test';
 
@@ -256,10 +257,18 @@ async function reviewSharedRules(host: Page, guest: Page): Promise<void> {
   const guestPanel = guest.getByTestId('shared-battle-rules');
   const edit = { name: 'Edit Battle Rules' };
   const acknowledge = { name: 'I Have Reviewed These Rules' };
+  const review = async (panel: Locator, last: boolean) => {
+    await panel.getByRole('button', acknowledge).click();
+    await expect(panel.getByRole('button', acknowledge)).toHaveCount(0);
+    await expect(panel).toContainText(
+      last
+        ? 'Every member has reviewed these rules.'
+        : 'You reviewed these rules.',
+    );
+  };
   for (const panel of [hostPanel, guestPanel]) {
     await expect(panel).toContainText('Using defaults');
-    await panel.getByRole('button', acknowledge).click();
-    await expect(panel).toContainText('You reviewed these rules.');
+    await review(panel, panel === guestPanel);
   }
   await expect(guestPanel.getByRole('button', edit)).toHaveCount(0);
   const [refreshed] = await Promise.all([
@@ -291,17 +300,12 @@ async function reviewSharedRules(host: Page, guest: Page): Promise<void> {
       'Stack',
     );
     await expect(panel).toContainText(
-      '2 members have not reviewed these rules yet.',
+      'You and 1 other member have not reviewed these rules yet.',
     );
     await expect(panel.getByRole('button', acknowledge)).toBeEnabled();
   }
-  for (const panel of [guestPanel, hostPanel]) {
-    await panel.getByRole('button', acknowledge).click();
-    await expect(panel).toContainText('You reviewed these rules.');
-  }
-  await expect(hostPanel).toContainText(
-    'Every member has reviewed these rules.',
-  );
+  await review(guestPanel, false);
+  await review(hostPanel, true);
 }
 
 /** The guest is on Finances; the host's page leaves the campaign and returns. */
@@ -545,7 +549,9 @@ test.describe('live co-op campaign two-browser journey', () => {
       ]);
       await expectReadOnlyGuestDashboard(guestPage);
       const savedRules = guestPage.getByTestId('shared-battle-rules');
-      await expect(savedRules).toContainText('You reviewed these rules.');
+      await expect(
+        savedRules.getByRole('button', { name: 'I Have Reviewed These Rules' }),
+      ).toHaveCount(0);
       await expect(savedRules).toContainText(
         'Every member has reviewed these rules.',
       );

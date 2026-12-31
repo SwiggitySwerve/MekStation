@@ -314,6 +314,31 @@ it('labels the launch room code only for the host and shows the full preview war
   expect(screen.getByText(modeAvailability.coop.sentence)).toBeVisible();
 });
 
+it('labels the dashboard room for the host without making it look like an action', () => {
+  const renderRole = (
+    coopSession: React.ComponentProps<typeof CampaignNavigation>['coopSession'],
+  ) => (
+    <CampaignNavigation
+      campaignId="campaign-1"
+      currentPage="dashboard"
+      availabilityInPage
+      saveStatusInPage
+      coopSession={coopSession}
+    />
+  );
+  const { rerender } = render(
+    renderRole(createHostCoopSession('ABC234', 'match-host')),
+  );
+  const badge = screen.getByTestId('coop-session-badge');
+  expect(badge).toHaveTextContent(/Host.*Room Code.*ABC234/);
+  expect(badge).not.toHaveClass('border');
+  expect(badge).not.toHaveClass('uppercase');
+  expect(badge).toHaveTextContent('Preview');
+  rerender(renderRole(createGuestCoopSession('match-host', 'ABC234')));
+  expect(badge).toHaveTextContent('Guest');
+  expect(badge).not.toHaveTextContent(/Room Code|ABC234/);
+});
+
 it('keeps co-op navigation notices accessible', async () => {
   const { container } = render(
     <CampaignNavigation

@@ -78,13 +78,10 @@ describe('HostGmReviewSurface — pending list', () => {
       screen.getByTestId('host-command-authority-projection'),
     ).toBeInTheDocument();
     expect(
-      screen.getByTestId('host-command-authority-summary'),
-    ).toHaveTextContent('Host GM authority');
-    expect(
       screen.getByTestId('host-command-authority-private'),
-    ).toHaveTextContent('GM-private');
+    ).toHaveTextContent('You also see private details.');
     expect(screen.getByTestId('host-command-authority-path')).toHaveTextContent(
-      'You resolve orders',
+      'You change this campaign and decide on each guest proposal.',
     );
     expect(
       screen.getByTestId('host-command-authority-path'),

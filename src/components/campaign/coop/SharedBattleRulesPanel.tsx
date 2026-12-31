@@ -15,7 +15,7 @@ import {
   STALE_RULES_NOTICE,
 } from '@/components/gameplay/campaignRules/CampaignRulesChoice';
 import { formatChangeCount } from '@/components/gameplay/campaignRules/ruleDisplay';
-import { Button, LoadingState, Notice } from '@/components/ui';
+import { Button, IconButton, LoadingState, Notice } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import {
   reviewHouseRules,
@@ -45,6 +45,12 @@ function awaitingText(count: number): string {
     : `${count} members have not reviewed these rules yet.`;
 }
 
+/** The count includes a viewer whose own review is missing. */
+function missingReviewText(count: number): string {
+  if (count <= 1) return 'You have not reviewed these rules yet.';
+  return `You and ${count - 1} other ${count === 2 ? 'member' : 'members'} have not reviewed these rules yet.`;
+}
+
 function reviewOf(view: SharedRulesView): IHouseRuleReview | undefined {
   try {
     return reviewHouseRules(view.selection);
@@ -72,11 +78,6 @@ export function SharedBattleRulesPanel({
     view?.status === 'active' &&
     view.reviewed &&
     review;
-  const refresh = (
-    <Button variant="secondary" onClick={onRefresh}>
-      Refresh Rules
-    </Button>
-  );
   const content = (
     <div className="space-y-3">
       {!missionLaunch && <Notice>{error}</Notice>}
@@ -121,7 +122,11 @@ export function SharedBattleRulesPanel({
           }
         >
           {content}
-          <div className="mt-2 flex justify-end">{refresh}</div>
+          <div className="mt-2 flex justify-end">
+            <Button variant="secondary" onClick={onRefresh}>
+              Refresh Rules
+            </Button>
+          </div>
         </Disclosure>
       </>
     );
@@ -130,7 +135,9 @@ export function SharedBattleRulesPanel({
     <CampaignPanel
       title="Campaign Battle Rules"
       data-testid="shared-battle-rules"
-      actions={refresh}
+      actions={
+        <IconButton icon="refresh" label="Refresh Rules" onClick={onRefresh} />
+      }
     >
       {content}
     </CampaignPanel>
@@ -161,8 +168,8 @@ function SharedRules({
       onSave={onSave}
       scopeNote={
         <p className="text-text-theme-secondary text-sm">
-          Battles already in progress, and their replays, keep their original
-          rules. Changes apply to battles launched after the GM saves.
+          Changes the GM saves apply to new battles only. Battles in progress
+          and replays keep their original rules.
         </p>
       }
       waitingNotice="Waiting for the GM to confirm the battle rules before the next battle launches."
@@ -172,6 +179,7 @@ function SharedRules({
         )
       }
       staleNotice={STALE_RULES_NOTICE}
+      pageRow
     />
   );
 }
@@ -187,22 +195,23 @@ function ReviewStatus({
 }): ReactElement {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-      {view.reviewed ? (
+      {view.reviewed && view.awaitingCount > 0 && (
         <p className="text-text-theme-primary font-normal">{REVIEWED}</p>
-      ) : (
-        view.offerId && (
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={() => void onAcknowledge()}
-          >
-            I Have Reviewed These Rules
-          </Button>
-        )
       )}
       <p className="text-text-theme-secondary">
-        {awaitingText(view.awaitingCount)}
+        {view.reviewed
+          ? awaitingText(view.awaitingCount)
+          : missingReviewText(view.awaitingCount)}
       </p>
+      {!view.reviewed && view.offerId && (
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() => void onAcknowledge()}
+        >
+          I Have Reviewed These Rules
+        </Button>
+      )}
     </div>
   );
 }

@@ -154,13 +154,13 @@ const GUEST_MESSAGES: Readonly<Record<LifecycleState, string>> = {
   sealed: 'Your proposal is sealed until the GM reveals it.',
   finalized: 'The campaign GM decided your latest proposal.',
   syncing: 'Loading the shared campaign…',
-  reconnecting: 'Reconnecting to the campaign owner…',
+  reconnecting: 'Reconnecting to the host…',
   paused: 'The game master is away. Proposals wait until they are back.',
   behind: 'Catching up on recent campaign activity…',
   blocked: 'This shared campaign is not accepting commands right now.',
   rewound: 'The campaign projection was rewound to an authoritative branch.',
   rebuilding: 'Rebuilding the campaign projection from authoritative history…',
-  live: 'Up to date with the campaign owner.',
+  live: 'Up to date with the host’s shared updates.',
 };
 
 /**
@@ -178,7 +178,9 @@ const GM_MESSAGES: Readonly<
   >
 > = {
   pending: 'Guest proposals are awaiting your review.',
-  live: 'Campaign is up to date.',
+  // What arrives here, never whether it is saved or has reached a guest: the
+  // save bar owns the first, and this window cannot know the second.
+  live: 'This window receives guest proposals and shared updates.',
 };
 
 /** What the host reads while the window does not hear the server. */
