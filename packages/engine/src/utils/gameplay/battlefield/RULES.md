@@ -7,3 +7,5 @@ The same site, seed and radius give the same hexes on every machine.
 - The engine imports nothing outside itself: nothing here knows of planets or campaigns. A caller describes the place with an `ISiteProfile`.
 - `board.ts` owns the hexes by index (`at` and `coordOf` turn a coordinate into an index and back), `draft.ts` the map while it is made and the hexes it amounts to.
 - A finished map is walked in `crossing.ts`, which `guarantees.ts` (why a map is refused) and `figures.ts` (what is measured, never refused) both read. Every step is priced by `getMovementStepCostBreakdown` and every start hex judged by `startNeeds`: no second movement rule. A hex closed to a way of moving is no start hex for it either.
+- `generate.ts` is the only way to make a map: it never returns one that lacks a guarantee. `lanes.ts` opens the ways for wheels in a try, priced by `crossing.ts`. A change that moves hexes of a stored map raises `GENERATOR_VERSION`.
+- `scripts/battlefield/check-maps.ts` makes many maps and checks them; a step that changes the generator runs it.

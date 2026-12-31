@@ -22,7 +22,7 @@ export function settle(draft: IBattlefieldDraft): void {
  * Lowers dry hexes until each is at most its limit above every neighbour, but
  * never below the water beside it.
  */
-function smooth(draft: IBattlefieldDraft): void {
+export function smooth(draft: IBattlefieldDraft): void {
   const { board, level, limit } = draft;
   const waiting = range(board.count);
   for (const i of waiting)
