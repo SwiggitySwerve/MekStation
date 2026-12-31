@@ -462,22 +462,26 @@ async function handler(
       // commits BEFORE the 201, and as the last step: whoever holds the seat
       // may command the campaign. A failure before it, a stop included,
       // leaves a match that `coopOpensWithSeat` keeps closed.
-      const commit = await prepareCoopCampaignAuthority(
-        ports,
-        body.coopCampaign.campaignId,
-        meta.matchId,
-        hostPlayerId,
-      );
+      const { matchId } = meta;
+      const { campaignId } = body.coopCampaign;
       await getCampaignHostRegistry().register(
-        meta.matchId,
+        matchId,
         {
-          campaignId: body.coopCampaign.campaignId,
+          campaignId,
           hostPlayerId,
           roomCode: meta.roomCode,
           state: body.coopCampaign.state,
           arbitrationMode: body.coopCampaign.arbitrationMode,
         },
-        { commit },
+        {
+          prepare: () =>
+            prepareCoopCampaignAuthority(
+              ports,
+              campaignId,
+              matchId,
+              hostPlayerId,
+            ),
+        },
       );
     }
   } catch (e) {

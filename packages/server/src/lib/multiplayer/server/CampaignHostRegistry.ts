@@ -356,10 +356,12 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
 interface IOpenOptions {
   readonly rebuilt?: boolean;
   /**
-   * What makes a new session count. Runs last, when the host is ready and
-   * before anybody can find it. When it throws, nobody ever does.
+   * Checks the campaign in the opening's turn, before its host exists, so no
+   * save or delete comes between. What it returns makes the session count: it
+   * runs last, when the host is ready and before anybody can find it. When
+   * either throws, nobody ever does.
    */
-  readonly commit?: () => void;
+  readonly prepare?: () => Promise<(() => void) | undefined>;
 }
 
 export class CampaignHostRegistry {
@@ -481,6 +483,8 @@ export class CampaignHostRegistry {
         );
     }
 
+    const commit = await options.prepare?.();
+
     // The environment decides which log this campaign writes to, and it
     // says which one it picked. A process that promised durability and
     // cannot deliver it throws here rather than hosting the campaign on
@@ -556,7 +560,7 @@ export class CampaignHostRegistry {
     if (options.rebuilt === true) {
       syncSession.pauseUntilGmReturns();
     }
-    options.commit?.();
+    commit?.();
     this.entries.set(matchId, entry);
     entry.startIdleTimer();
     return entry;

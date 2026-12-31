@@ -33,18 +33,26 @@ import {
   _setDefaultMatchStoreForTests,
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { createApiRequestHandler } from '@/lib/server/apiRequestHandler';
+import * as campaignRoute from '@/pages/api/campaigns/[id]';
 import * as commandsRoute from '@/pages/api/campaigns/[id]/commands';
 import * as matchesRoute from '@/pages/api/multiplayer/matches';
 import * as matchRoute from '@/pages/api/multiplayer/matches/[id]';
-import { deleteCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import {
+  deleteCampaign,
+  readCampaign,
+} from '@/services/campaignPersistence/CampaignPersistenceService';
 import { revokeCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
-import { intentOf, storedRow } from './campaigns/campaignJournalEffectsFixture';
-import { gate } from './campaigns/campaignOpeningFixture';
+import {
+  eventTypes,
+  intentOf,
+  storedRow,
+} from './campaigns/campaignJournalEffectsFixture';
+import { gate, nextTurnAsked } from './campaigns/campaignOpeningFixture';
 
 type Identity = ReturnType<typeof fixtureIdentity>;
 
@@ -86,7 +94,7 @@ function onMatches(sql: string): void {
 }
 
 async function call(
-  method: 'POST' | 'DELETE',
+  method: 'POST' | 'PUT' | 'DELETE',
   route: string,
   who: Identity,
   body?: object,
@@ -103,7 +111,10 @@ async function call(
   });
   return {
     status: res.status,
-    json: (await res.json()) as Record<string, unknown>,
+    json: (res.status === 204 ? {} : await res.json()) as Record<
+      string,
+      unknown
+    >,
   };
 }
 
@@ -218,6 +229,7 @@ beforeEach(async () => {
   const handle = createApiRequestHandler({
     headers: [],
     routes: [
+      ['/api/campaigns/[id]', campaignRoute],
       ['/api/campaigns/[id]/commands', commandsRoute],
       ['/api/multiplayer/matches', matchesRoute],
       ['/api/multiplayer/matches/[id]', matchRoute],
@@ -299,6 +311,90 @@ it('leaves nothing when the campaign is deleted during the start', async () => {
   expect((await start(stranger)).status).toBe(500);
   expect(given()).toEqual(NOTHING);
   expect(registry().size()).toBe(0);
+});
+
+describe('a write that has the turn before a start', () => {
+  /** Each is asked for while the turn is taken, the write before the start. */
+  async function writeThenStart(write: () => ReturnType<typeof call>) {
+    const turn = gate();
+    const held = registry().inTurn(CAMPAIGN, () => turn.opened);
+    let asked = nextTurnAsked();
+    const writing = write();
+    await Promise.race([asked, writing]);
+    asked = nextTurnAsked();
+    const starting = start(owner);
+    await Promise.race([asked, starting]);
+    turn.open();
+    await held;
+    return { written: await writing, started: await starting };
+  }
+
+  /** The stored campaign with its second force replaced. */
+  function reorganised() {
+    const stored = readCampaign(CAMPAIGN);
+    if (stored.kind !== 'ok') throw new Error(stored.kind);
+    const { record } = stored;
+    return {
+      baseVersion: record.version,
+      envelope: {
+        ...record,
+        version: record.version + 1,
+        body: {
+          ...record.body,
+          forces: record.body.forces.map(([id, force]) =>
+            id === 'force-guest'
+              ? ['force-new', { ...force, id: 'force-new' }]
+              : [id, force],
+          ),
+        },
+      },
+    };
+  }
+
+  const claimed = () =>
+    main()
+      .prepare(
+        `SELECT force_id FROM campaign_session_force_claim
+          ORDER BY participant_id`,
+      )
+      .pluck()
+      .all();
+
+  it('is what the session opens on when it is a save', async () => {
+    const { written, started } = await writeThenStart(() =>
+      call('PUT', `campaigns/${CAMPAIGN}`, owner, reorganised()),
+    );
+    expect(written.status).toBe(200);
+    expect(started.status).toBe(201);
+    const state = registry().liveEntryFor(CAMPAIGN)?.host.getState();
+    expect(Object.keys(state?.forceUnits ?? {}).sort()).toEqual([
+      'force-host',
+      'force-new',
+    ]);
+    expect(claimed()).toEqual(['force-host', 'force-new']);
+    expect(given()).toEqual(ledBy(owner));
+  });
+
+  it('leaves nothing to open when it is a delete', async () => {
+    const { written, started } = await writeThenStart(() =>
+      call('DELETE', `campaigns/${CAMPAIGN}`, owner),
+    );
+    expect(written.status).toBe(204);
+    expect(started.status).toBe(500);
+    expect(given()).toEqual(NOTHING);
+    expect(registry().size()).toBe(0);
+    expect(readCampaign(CAMPAIGN).kind).toBe('not_found');
+  });
+});
+
+it('writes nothing to the log of a campaign that is not stored', async () => {
+  const campaignId = 'never-stored';
+  const { coopCampaign } = vessel;
+  const state = { ...coopCampaign.state, campaignId };
+  vessel = { ...vessel, coopCampaign: { ...coopCampaign, campaignId, state } };
+  expect((await start(owner)).status).toBe(500);
+  expect(eventTypes(campaignId)).toEqual([]);
+  expect(given()).toEqual(NOTHING);
 });
 
 describe.each(['before its host opens', 'before its host can be found'])(
