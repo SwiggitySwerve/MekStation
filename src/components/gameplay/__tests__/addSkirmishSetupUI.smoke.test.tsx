@@ -96,15 +96,19 @@ describe('preview terrain matches the battle grid', () => {
 
         const hexes = Array.from(grid.hexes.values(), (hex) => ({
           coord: hex.coord,
+          level: hex.elevation,
           terrain: terrainFeaturesFromString(hex.terrain)[0]!.type,
         }));
-        for (const { coord, terrain } of hexes) {
+        for (const { coord, level, terrain } of hexes) {
           const hex = screen.getByTestId(`hex-${coord.q}-${coord.r}`);
           expect(hex).toHaveAttribute('data-terrain', terrain);
-          expect(hex.querySelector('polygon')).toHaveAttribute(
-            'fill',
-            TERRAIN_COLORS[terrain],
-          );
+          // Raised ground is shaded; flat ground has its terrain's colour.
+          if (level === 0) {
+            expect(hex.querySelector('polygon')).toHaveAttribute(
+              'fill',
+              TERRAIN_COLORS[terrain],
+            );
+          }
         }
         const listed = screen
           .getAllByTestId(/^legend-terrain-/)
