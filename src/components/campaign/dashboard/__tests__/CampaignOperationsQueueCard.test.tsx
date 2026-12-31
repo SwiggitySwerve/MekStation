@@ -3,6 +3,8 @@ import React from 'react';
 
 import type { ICampaignOperationsSummary } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
 
+import { buttonClasses } from '@/components/ui';
+
 import { OperationsQueueCard } from '../CampaignDashboardActivityCards';
 
 const ATTENTION_SUMMARY: ICampaignOperationsSummary = {
@@ -123,6 +125,12 @@ describe('OperationsQueueCard', () => {
     expect(
       screen.getByTestId('operations-queue-link-finance-runway'),
     ).toHaveAttribute('href', '/gameplay/campaigns/campaign-1/finances');
+  });
+
+  it('offers each next step as a button of touch size', () => {
+    render(<OperationsQueueCard summary={ATTENTION_SUMMARY} />);
+    const step = screen.getByRole('link', { name: 'Review Salvage' });
+    expect(step).toHaveClass(...buttonClasses('secondary').split(' '));
   });
 
   it('caps the visible queue at four items so the dashboard stays scannable', () => {

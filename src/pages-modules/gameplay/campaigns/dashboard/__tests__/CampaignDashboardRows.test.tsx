@@ -1,7 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
+
 import { ForceCounts } from '@/components/campaign/dashboard/CampaignDashboardSummaryCards';
+import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import {
   resetCampaignStore,
   useCampaignStore,
@@ -16,7 +19,38 @@ import {
   CampaignRosterCard,
 } from '../CampaignDashboardPage.sections';
 
-afterEach(resetCampaignStore);
+afterEach(() => {
+  resetCampaignStore();
+  // Or the next test reads this one's campaign back.
+  window.localStorage.clear();
+});
+
+const campaignPage = '/gameplay/campaigns/patrol';
+
+function rosterOf(...units: Partial<IRosterUnitProjection>[]) {
+  const roster = units.map((unit, i) => ({
+    unitId: `unit-${i}`,
+    unitRef: 'atlas-as7-d',
+    unitName: 'Atlas',
+    chassisVariant: 'AS7-D',
+    readiness: 'Ready' as const,
+    ...unit,
+  }));
+  const projection = buildMissionReadinessProjection({
+    campaignId: 'patrol',
+    mission: undefined,
+    units: roster,
+    baseCampaignHref: campaignPage,
+  });
+  return (
+    <CampaignRosterCard
+      units={roster}
+      readinessByUnitId={
+        new Map(projection.units.map((entry) => [entry.unit.unitId, entry]))
+      }
+    />
+  );
+}
 
 const missions = {
   finishedCount: 0,
@@ -156,4 +190,56 @@ it('tells guests who can generate missions without showing a host-only blocker',
   ).toBeInTheDocument();
   expect(screen.queryByRole('button')).toBeNull();
   expect(screen.queryByText(missions.readinessSummary)).toBeNull();
+});
+
+it('gives a missing pilot one short reason and a full-size button', () => {
+  render(rosterOf({}));
+  const card = within(screen.getByTestId('roster-unit-card'));
+  const alert = card.getByRole('alert');
+  expect(alert).toHaveTextContent(/^No pilot assigned\.Assign Pilot$/);
+  expect(card.getByText('blocked')).toBeInTheDocument();
+  const assign = within(alert).getByRole('link', { name: 'Assign Pilot' });
+  expect(assign).toHaveAttribute(
+    'href',
+    `${campaignPage}/personnel?intent=assign-pilot&unit=unit-0`,
+  );
+  // The touch height of every button, not a line of small text.
+  expect(assign).toHaveClass('min-h-[44px]', 'text-sm', 'border');
+});
+
+it('lets a guest read what a unit lacks without a button only the host can use', () => {
+  useCampaignStore()
+    .getState()
+    .createCampaign('Patrol', 'mercenary', undefined, {
+      coopSession: createGuestCoopSession('match', 'ABC234'),
+    });
+  render(rosterOf({}, { unitName: 'Locust', readiness: 'Destroyed' }));
+  const [atlas, locust] = screen.getAllByTestId('roster-unit-card');
+  expect(within(atlas).getByRole('alert')).toHaveTextContent(
+    /^No pilot assigned\.$/,
+  );
+  expect(within(atlas).queryByRole('link')).toBeNull();
+  // The repair page can be read by everybody, and its reason stays whole.
+  expect(
+    within(locust).getByText('Unit is destroyed and cannot deploy.'),
+  ).toBeInTheDocument();
+  expect(
+    within(locust).getByRole('link', { name: 'Open Repair Detail' }),
+  ).toHaveAttribute('href', `${campaignPage}/repair-bay?unit=unit-1`);
+});
+
+it.each([
+  [1, ['sm:col-start-2'], ['md:grid-cols-2', 'lg:grid-cols-3']],
+  [
+    2,
+    ['col-span-full', 'md:grid-cols-2'],
+    ['sm:col-start-2', 'lg:grid-cols-3'],
+  ],
+  [3, ['col-span-full', 'lg:grid-cols-3'], ['sm:col-start-2']],
+])('fills the row with %i units', (count, has, lacks) => {
+  render(rosterOf(...Array.from({ length: count }, () => ({}))));
+  expect(screen.getAllByTestId('roster-unit-card')).toHaveLength(count);
+  const list = screen.getByRole('list', { name: 'Roster units' });
+  expect(list).toHaveClass(...has);
+  for (const name of lacks) expect(list).not.toHaveClass(name);
 });

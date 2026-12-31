@@ -9,7 +9,7 @@ import type {
 
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
-import { wholeCBills } from '@/types/campaign/Money';
+import { formatCBills } from '@/types/campaign/Money';
 import { plural } from '@/utils/formatting/plural';
 
 import { CampaignFactList } from '../CampaignFactList';
@@ -175,10 +175,20 @@ export function FinancesCard({
   campaignId,
   summary,
 }: IFinancesCardProps): React.ReactElement {
-  const { perDay, total, runwayDays } = summary.dailyCost;
-  const dailyCosts = [
-    ...perDay,
-    { id: 'total', label: 'Total', amount: total },
+  const { perDay, total, runwayDays, unknownRunningCosts } = summary.dailyCost;
+  const figures = [
+    ...[...perDay, { id: 'total', label: 'Total', amount: total }].map(
+      ({ id, label, amount }) => ({
+        id: `daily-${id}`,
+        label,
+        text: `${formatCBills(amount)}/day`,
+      }),
+    ),
+    {
+      id: 'runway-days',
+      label: 'Money Lasts',
+      text: `${runwayDays.toLocaleString('en-US')} ${runwayDays === 1 ? 'day' : 'days'}`,
+    },
   ];
   return (
     <CampaignPanel
@@ -201,26 +211,32 @@ export function FinancesCard({
       >
         {summary.balanceFormatted}
       </p>
-      <CampaignFactList
-        className="mt-3"
-        facts={dailyCosts.map(({ label, id, amount }) => ({
-          label,
-          value: (
-            <span className="font-mono" data-testid={`finances-daily-${id}`}>
-              {wholeCBills(amount)}/day
-            </span>
-          ),
-        }))}
-      />
-      <p
-        data-testid="finances-runway-days"
-        className="text-text-theme-secondary mt-2 text-xs"
-      >
-        Runway:{' '}
-        {runwayDays === Number.POSITIVE_INFINITY
-          ? '∞'
-          : plural(runwayDays, 'day')}
-      </p>
+      {runwayDays === Number.POSITIVE_INFINITY ? (
+        <p
+          data-testid="finances-runway-days"
+          className="text-text-theme-secondary mt-3 text-xs"
+        >
+          {unknownRunningCosts ? 'No known daily costs.' : 'No daily costs.'}
+        </p>
+      ) : (
+        <CampaignFactList
+          className="mt-3"
+          facts={figures.map(({ id, label, text }) => ({
+            label,
+            value: (
+              <span className="tabular-nums" data-testid={`finances-${id}`}>
+                {text}
+              </span>
+            ),
+          }))}
+        />
+      )}
+      {unknownRunningCosts > 0 && (
+        <p className="text-text-theme-secondary mt-1 text-xs">
+          Excludes unknown running costs for{' '}
+          {plural(unknownRunningCosts, 'unit')}.
+        </p>
+      )}
     </CampaignPanel>
   );
 }

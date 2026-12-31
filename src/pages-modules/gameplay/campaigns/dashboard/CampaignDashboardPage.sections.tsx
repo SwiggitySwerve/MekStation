@@ -36,8 +36,12 @@ import {
 import {
   dashboardRow,
   dashboardRowAction,
+  dashboardRowFigures,
+  dashboardRowReason,
   dashboardRowValue,
+  unitColumns,
 } from './CampaignDashboardRow';
+import { MissionReason } from './missionReason';
 
 /** Without the colour fade, a button never looks off after it is on again. */
 const NO_FADE = '!transition-none';
@@ -236,6 +240,8 @@ interface CampaignOperationsCardProps {
   isGenerating: boolean;
   isGenerateDisabled: boolean;
   readinessSummary?: string;
+  /** Where to get a unit, while the campaign has none. */
+  unitMarketHref?: string;
   onGenerateMission: () => void;
 }
 
@@ -246,6 +252,7 @@ export function CampaignOperationsCard({
   isGenerating,
   isGenerateDisabled,
   readinessSummary,
+  unitMarketHref,
   onGenerateMission,
 }: CampaignOperationsCardProps): React.ReactElement {
   const headingId = useId();
@@ -255,9 +262,7 @@ export function CampaignOperationsCard({
       <h2 id={headingId} className="text-text-theme-primary text-card">
         Missions
       </h2>
-      <div
-        className={`${dashboardRowValue} flex max-w-[560px] items-center justify-between gap-x-2 sm:grid sm:grid-cols-[minmax(max-content,1fr)_repeat(3,minmax(0,1fr))]`}
-      >
+      <div className={`${dashboardRowValue} ${dashboardRowFigures}`}>
         <p className="flex items-center gap-x-1 min-[640px]:flex-col min-[640px]:items-start min-[1200px]:flex-row min-[1200px]:items-center">
           <span className="text-text-theme-primary text-card">
             {finishedCount}
@@ -267,20 +272,20 @@ export function CampaignOperationsCard({
           </span>
           <span className="capitalize">completed</span>
         </p>
-        <HostOnly>
-          {readinessSummary && (
-            <p
-              id={reasonId}
-              className="min-w-0 [overflow-wrap:anywhere] min-[640px]:self-end min-[1200px]:self-center sm:col-span-3"
-              data-testid="campaign-operations-readiness-summary"
-            >
-              {readinessSummary}
-            </p>
-          )}
-        </HostOnly>
+        <div className={dashboardRowReason}>
+          <HostOnly to="generate a mission">
+            {readinessSummary && (
+              <MissionReason
+                id={reasonId}
+                words={readinessSummary}
+                unitMarketHref={unitMarketHref}
+              />
+            )}
+          </HostOnly>
+        </div>
       </div>
-      <div className={dashboardRowAction}>
-        <HostOnly to="generate a mission">
+      <HostOnly>
+        <div className={dashboardRowAction}>
           <Button
             className={NO_FADE}
             fullWidth
@@ -291,8 +296,8 @@ export function CampaignOperationsCard({
           >
             {isGenerating ? 'Generating...' : 'Generate Mission'}
           </Button>
-        </HostOnly>
-      </div>
+        </div>
+      </HostOnly>
       {missions.length > 0 && (
         <ul
           aria-label="Mission history"
@@ -395,7 +400,7 @@ export function CampaignRosterCard({
       {units.length > 0 && (
         <ul
           aria-label="Roster units"
-          className="col-span-full mt-2 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3"
+          className={`col-span-full mt-2 grid grid-cols-1 gap-3 ${unitColumns(units.length)}`}
         >
           {units.map((unit) => (
             <CampaignRow
@@ -411,6 +416,7 @@ export function CampaignRosterCard({
               }
             >
               <UnitReadinessReasons
+                dashboard
                 unitId={unit.unitId}
                 reasons={readinessByUnitId?.get(unit.unitId)?.reasons ?? []}
               />

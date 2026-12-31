@@ -69,7 +69,6 @@ import {
   pendingQuarantineKey,
 } from '@/types/campaign/LegacyCombatStateMigration';
 import { createMission as createCampaignMission } from '@/types/campaign/Mission';
-import { plural } from '@/utils/formatting/plural';
 
 import { BattleLossOffers } from './BattleLossOffers';
 import {
@@ -92,10 +91,16 @@ import {
   CampaignRosterCard,
 } from './CampaignDashboardPage.sections';
 import { finishedMissionCount } from './CampaignDashboardPage.utils';
-import { dashboardFooter } from './CampaignDashboardRow';
+import {
+  dashboardFooter,
+  dashboardRowFigures,
+  dashboardRowReason,
+  dashboardRowValue,
+} from './CampaignDashboardRow';
 import { CampaignSaveStatusCard } from './CampaignSaveStatusCard';
 import { DailyBattleAuditFeed } from './DailyBattleAuditFeed';
 import { LegacyCombatStateFlagsBanner } from './LegacyCombatStateFlagsBanner';
+import { missionReason } from './missionReason';
 import {
   hasRecoveredResults,
   PendingOutcomesBanner,
@@ -215,10 +220,6 @@ export default function CampaignDashboardPage(): React.ReactElement {
     ],
   );
   const units = missionReadinessProjection.units.map((entry) => entry.unit);
-  const missionReadinessSummary = missionReadinessProjection.canLaunch
-    ? `${plural(missionReadinessProjection.selectedUnits.length, 'roster unit')} selected for generated mission.`
-    : (missionReadinessProjection.unresolvedBlockers[0]?.message ??
-      'Resolve roster readiness before generating a mission.');
 
   const {
     dayReports,
@@ -589,7 +590,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
       )}
 
       <CampaignDashboard
-        readOnly={readOnly}
+        readOnly={readOnly || guest}
         pendingInBanner={pendingOutcomes.length > 0}
       />
 
@@ -600,7 +601,12 @@ export default function CampaignDashboardPage(): React.ReactElement {
         isGenerateDisabled={
           isGenerating || !missionReadinessProjection.canLaunch
         }
-        readinessSummary={missionReadinessSummary}
+        readinessSummary={missionReason(missionReadinessProjection)}
+        unitMarketHref={
+          units.length === 0
+            ? `/gameplay/campaigns/${encodeURIComponent(campaign.id)}/unit-market`
+            : undefined
+        }
         onGenerateMission={handleGenerateMission}
       />
 
@@ -637,15 +643,24 @@ export default function CampaignDashboardPage(): React.ReactElement {
       </Notice>
 
       <footer className={dashboardFooter}>
-        <p className="text-text-theme-secondary sm:col-span-2">
+        <p
+          className={`text-text-theme-secondary ${guest ? 'max-sm:col-span-full' : 'sm:col-span-2'}`}
+        >
           Created{' '}
-          <time dateTime={campaign.createdAt}>
+          <time dateTime={campaign.createdAt} className="whitespace-nowrap">
             {new Date(campaign.createdAt).toLocaleDateString(undefined, {
               dateStyle: 'medium',
             })}
           </time>
         </p>
-        <HostOnly to="delete this campaign">
+        {guest && (
+          <div className={`${dashboardRowValue} ${dashboardRowFigures}`}>
+            <div className={dashboardRowReason}>
+              <HostOnly to="delete this campaign" />
+            </div>
+          </div>
+        )}
+        <HostOnly>
           <Button
             variant="danger"
             className="justify-self-end border-transparent! px-0! hover:underline"

@@ -61,6 +61,7 @@ jest.mock('@/lib/campaign/readiness/missionReadinessProjection', () => ({
 }));
 
 jest.mock('@/components/ui', () => ({
+  buttonClasses: jest.requireActual('@/components/ui/Button').buttonClasses,
   Notice: jest.requireActual('@/components/ui/Notice').Notice,
   PageLayout: ({
     title,
@@ -213,9 +214,7 @@ import { CampaignRosterCard } from '../CampaignDashboardPage.sections';
 
 async function waitForLaunchReady() {
   await waitFor(() =>
-    expect(
-      screen.getByText(/selected for generated mission/),
-    ).toBeInTheDocument(),
+    expect(screen.getByText('1 unit will deploy.')).toBeInTheDocument(),
   );
 }
 
@@ -329,8 +328,11 @@ describe('CampaignDashboardPage reactivity', () => {
       />,
     );
     expect(
-      screen.getAllByText('No pilot assigned. Assign one before launch.'),
-    ).toHaveLength(1);
+      projection.units[0].reasons.map(({ severity, code }) => [severity, code]),
+    ).toContainEqual(['blocker', 'pilot_unassigned']);
+    // The button beside it says what to do.
+    expect(screen.getAllByText('No pilot assigned.')).toHaveLength(1);
+    expect(screen.queryByText(/Assign one before launch/)).toBeNull();
     // Undamaged, but it cannot go out: never a green "Ready".
     expect(screen.queryByText('Ready')).not.toBeInTheDocument();
     expect(screen.getByText('blocked')).toBeInTheDocument();

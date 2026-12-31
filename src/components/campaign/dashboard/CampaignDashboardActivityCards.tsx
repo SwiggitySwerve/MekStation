@@ -6,7 +6,7 @@ import type {
   ICampaignOperationsSummary,
 } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
 
-import { Badge } from '@/components/ui';
+import { Badge, buttonClasses } from '@/components/ui';
 import { plural } from '@/utils/formatting/plural';
 
 import { CampaignPanel } from '../CampaignPanel';
@@ -110,28 +110,29 @@ export function OperationsQueueCard({
                 }
                 facts={item.detail}
                 actions={
-                  !viewOnly && (
-                    <Badge
-                      size="sm"
-                      variant={priority.variant}
-                      data-testid={`operations-queue-priority-${item.id}`}
-                    >
-                      {priority.label}
-                    </Badge>
-                  )
+                  <>
+                    {!viewOnly && (
+                      <Badge
+                        size="sm"
+                        variant={priority.variant}
+                        data-testid={`operations-queue-priority-${item.id}`}
+                      >
+                        {priority.label}
+                      </Badge>
+                    )}
+                    {item.href && (
+                      <Link
+                        prefetch={false}
+                        href={item.href}
+                        data-testid={`operations-queue-link-${item.id}`}
+                        className={buttonClasses()}
+                      >
+                        {item.ctaLabel}
+                      </Link>
+                    )}
+                  </>
                 }
-              >
-                {item.href ? (
-                  <Link
-                    prefetch={false}
-                    href={item.href}
-                    data-testid={`operations-queue-link-${item.id}`}
-                    className="mt-1 inline-block text-xs text-sky-400 hover:text-sky-200 pointer-coarse:py-3"
-                  >
-                    {item.ctaLabel}
-                  </Link>
-                ) : null}
-              </CampaignRow>
+              />
             );
           })}
         </ul>

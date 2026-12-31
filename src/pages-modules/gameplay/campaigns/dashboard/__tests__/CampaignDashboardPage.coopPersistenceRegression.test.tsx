@@ -207,6 +207,18 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
       within(access).getByRole('button', { name: 'Host Co-op Session' }),
     ).toBeEnabled();
     expect(screen.queryByTestId('campaign-share-empty')).toBeNull();
+    const missions = within(screen.getByRole('region', { name: 'Missions' }));
+    const generate = missions.getByRole('button', { name: 'Generate Mission' });
+    expect(generate).toBeDisabled();
+    expect(generate).toHaveAccessibleDescription('A mission needs a unit.');
+    expect(missions.getByRole('link', { name: 'Unit Market' })).toHaveAttribute(
+      'href',
+      `/gameplay/campaigns/${encodeURIComponent(campaign.id)}/unit-market`,
+    );
+    expect(screen.queryByText(/^Only the host can/)).toBeNull();
+    expect(
+      screen.getByTestId('operations-queue-priority-choose-contract'),
+    ).toHaveTextContent('Ready');
     expect(remove.closest('footer')?.querySelector('time')).toHaveAttribute(
       'datetime',
       campaign.createdAt,
@@ -549,5 +561,28 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
       screen.queryByRole('status', { name: 'Campaign save status' }),
     ).toBeNull();
     expect(screen.queryByTestId('delete-campaign-btn')).toBeNull();
+
+    // A guest reads who can act, in the column of the host's own reasons.
+    expect(
+      screen.getByTestId('operations-queue-priority-choose-contract'),
+    ).toHaveTextContent('View Only');
+    expect(screen.queryByText('Choose a Contract')).toBeNull();
+    const missions = screen.getByRole('region', { name: 'Missions' });
+    const footer = document.querySelector('footer')!;
+    expect(footer.querySelector('time')).toHaveAttribute('datetime');
+    const generate = within(missions).getByText(
+      'Only the host can generate a mission.',
+    );
+    const remove = within(footer).getByText(
+      'Only the host can delete this campaign.',
+    );
+    expect(generate.parentElement).toHaveClass('min-[640px]:col-start-2');
+    expect(remove.parentElement!.className).toBe(
+      generate.parentElement!.className,
+    );
+    for (const row of [missions, footer]) {
+      expect(within(row).queryByRole('button')).toBeNull();
+      expect(within(row).queryByRole('link')).toBeNull();
+    }
   });
 });
