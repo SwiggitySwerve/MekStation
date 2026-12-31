@@ -17,6 +17,7 @@ export function PageStatusLink({
   watch,
   targetId,
   label,
+  destination,
   name,
   icon,
   color,
@@ -26,6 +27,8 @@ export function PageStatusLink({
   /** The heading the link jumps to. */
   readonly targetId: string;
   readonly label: string;
+  /** A short, visible destination when the status alone gives no next step. */
+  readonly destination?: string;
   /** What a screen reader says: the label and where the link leads. */
   readonly name: string;
   readonly icon: AppIconName;
@@ -62,11 +65,17 @@ export function PageStatusLink({
         href={above ? `#${targetId}` : undefined}
         aria-hidden={!above}
         aria-label={name}
-        className={`focus-visible:outline-accent rounded-control text-text-theme-primary hover:bg-surface-raised flex min-h-11 min-w-11 items-center justify-center gap-2 text-sm focus-visible:outline-2 md:mr-2 ${above ? '' : 'invisible'}`}
+        className={`focus-visible:outline-accent rounded-control text-text-theme-primary hover:bg-surface-raised flex min-h-11 min-w-11 items-center justify-center gap-1 text-sm focus-visible:outline-2 md:mr-1 ${above ? '' : 'invisible'}`}
       >
         <AppIcon name={icon} size="inline" className={color} />
         <span className="max-w-32 leading-4 text-balance underline underline-offset-2 max-[380px]:sr-only">
-          {label}
+          {destination ? (
+            <>
+              <span className={`block ${color}`}>{label}</span> {destination}
+            </>
+          ) : (
+            label
+          )}
         </span>
       </a>,
       slot,

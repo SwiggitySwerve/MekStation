@@ -39,6 +39,7 @@ export function CampaignSaveBar({
   const [border, icon, color] = tones[status.variant];
   const heading = useRef<HTMLHeadingElement>(null);
   const label = title ?? status.label;
+  const unsaved = label === 'Unsaved Changes';
   const columns =
     layout === 'pair'
       ? 'grid-cols-1 min-[640px]:grid-cols-[minmax(0,1fr)_360px] min-[1200px]:grid-cols-[280px_minmax(0,1fr)_376px]'
@@ -54,7 +55,8 @@ export function CampaignSaveBar({
       <PageStatusLink
         watch={heading}
         targetId={CAMPAIGN_SAVE_CARD_ID}
-        label={label === 'Unsaved Changes' ? 'Unsaved' : label}
+        label={unsaved ? 'Unsaved' : label}
+        destination={unsaved ? 'Save details' : undefined}
         name={saveDetailsLabel(label, status.unsentDetail)}
         icon={icon}
         color={color}
