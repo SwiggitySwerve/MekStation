@@ -40,11 +40,11 @@ export function answerCampaignRequest(
   return jsonResponse(200, server.record);
 }
 
-/** Each request answers on the next turn, including the backup read after a save. */
+/** Let every queued save and backup read finish without advancing game time. */
 export function serveCampaign(): { record: SerializedCampaign | null } {
   const server: { record: SerializedCampaign | null } = { record: null };
   jest.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await Promise.resolve();
     if (String(url).endsWith('/shared-log'))
       return jsonResponse(200, { backup: null });
     return answerCampaignRequest(

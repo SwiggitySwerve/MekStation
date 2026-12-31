@@ -41,6 +41,8 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '../useCampaignStore';
+import { serveCampaign } from './fakeCampaignRecord.test-helpers';
+import { finishCampaignSave } from './finishCampaignSave.test-helpers';
 import { signBorderRaid } from './signedContract.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
@@ -155,11 +157,12 @@ const fightAll = () =>
 
 beforeEach(() => {
   jest.useFakeTimers();
+  serveCampaign();
   registerBuiltinProcessors(campaignDayStores);
   sign();
 });
-afterEach(() => {
-  jest.useRealTimers();
+afterEach(async () => {
+  await finishCampaignSave();
   resetCampaignStore();
 });
 

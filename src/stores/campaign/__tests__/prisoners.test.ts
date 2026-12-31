@@ -58,6 +58,7 @@ import {
 import { battleWithoutUnits } from './battleWithoutUnits.test-helpers';
 import { bothSaves } from './bothSaves.test-helpers';
 import { serveCampaign } from './fakeCampaignRecord.test-helpers';
+import { finishCampaignSave } from './finishCampaignSave.test-helpers';
 import { held } from './heldPrisoners.test-helpers';
 
 // A month start draws contract offers, which need the map.
@@ -196,15 +197,7 @@ beforeEach(() => {
   sign();
 });
 
-afterEach(async () => {
-  // The save of a battle is answered here, inside the test that made it.
-  await jest.advanceTimersByTimeAsync(0);
-  const { saveState } = useCampaignPersistenceStore.getState();
-  jest.clearAllTimers();
-  jest.useRealTimers();
-  jest.restoreAllMocks();
-  expect(['idle', 'saved']).toContain(saveState);
-});
+afterEach(finishCampaignSave);
 
 it('takes living enemy pilots prisoner after a won battle, once', () => {
   const units = [

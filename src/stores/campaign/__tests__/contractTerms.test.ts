@@ -76,6 +76,8 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '../useCampaignStore';
+import { serveCampaign } from './fakeCampaignRecord.test-helpers';
+import { finishCampaignSave } from './finishCampaignSave.test-helpers';
 
 const CONTRACT = 'contract-1';
 const MATCH = 'match-1';
@@ -99,6 +101,7 @@ function market(offered: Partial<IContractTermSteps> = {}): IContract {
   resetCampaignStore();
   useCampaignRosterStore.getState().reset();
   useCampaignPersistenceStore.getState().reset();
+  serveCampaign();
   state().createCampaign('Gray Dawn', 'mercenary', {
     ...applyPreset(CampaignPreset.STANDARD, CampaignType.MERCENARY),
     trackFactionStanding: true,
@@ -210,8 +213,8 @@ beforeEach(() => {
   registerBuiltinProcessors(campaignDayStores);
   usePilotStore.setState({ vaultLoaded: true });
 });
-afterEach(() => {
-  jest.useRealTimers();
+afterEach(async () => {
+  await finishCampaignSave();
   resetCampaignStore();
 });
 
