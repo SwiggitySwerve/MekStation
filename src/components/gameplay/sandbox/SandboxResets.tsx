@@ -115,8 +115,7 @@ export function SandboxResets({
           </div>
           {resets.eachTurn.damage && (
             <p className="text-tactical-text-secondary m-0 text-xs">
-              A lost torso stays lost, and so does its arm. A gyro or leg hit
-              stays if the unit fell after it.
+              Lost torsos and some critical hits stay.
             </p>
           )}
         </fieldset>

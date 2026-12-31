@@ -339,8 +339,7 @@ it('still asks before leaving a finished ordinary battle', () => {
   expect(mockPush).not.toHaveBeenCalled();
 });
 
-const STAYS =
-  'A lost torso stays lost, and so does its arm. A gyro or leg hit stays if the unit fell after it.';
+const STAYS = 'Lost torsos and some critical hits stay.';
 const NEW_DICE = 'Same map and units, new dice.';
 
 describe('Automatic Resets', () => {
@@ -502,6 +501,13 @@ describe('Automatic Resets', () => {
       expect(sign()!.querySelector('svg')).toHaveClass('text-accent');
       on.unmount();
       open('some-ordinary-battle');
+      render(bar());
+      expect(sign()).toBeNull();
+    });
+
+    it('goes when the battle is over, as the form does', () => {
+      open('sandbox', GameStatus.Completed);
+      heatOn();
       render(bar());
       expect(sign()).toBeNull();
     });

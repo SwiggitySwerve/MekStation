@@ -28,8 +28,11 @@ interface IWatched {
 }
 
 const watched = new WeakMap<InteractiveSession, IWatched>();
-/** What a restart carries over to the battle that it loads. */
+/** What a restart carries over to the battle that it loads, and to no other. */
 let carried: { readonly number: number; readonly message: string } | undefined;
+useGameplayStore.subscribe((now, before) => {
+  if (now.isLoading && !before.isLoading) carried = undefined;
+});
 
 /** Adds every unit now lost to `known` and returns those added. */
 function noteLost(session: IGameSession, known: Set<string>): string[] {
@@ -82,7 +85,6 @@ function follow(battle: InteractiveSession): string | undefined {
       number: carried?.number ?? 1,
       message: carried?.message,
     };
-    carried = undefined;
     noteLost(session, first.lost);
     watched.set(battle, first);
     return first.message;
@@ -99,7 +101,7 @@ function follow(battle: InteractiveSession): string | undefined {
   const resets = setup?.resets;
   const lost = noteLost(session, seen.lost);
   if (lost.length && setup && resets?.unitLost === 'restart') {
-    carried = {
+    const next = {
       number: seen.number + 1,
       message: whyStartedAgain(session, lost, seen.number, round),
     };
@@ -107,9 +109,11 @@ function follow(battle: InteractiveSession): string | undefined {
     // Reset Battle keeps the dice.
     saveSandboxSetup({ ...setup, seed: newMapNumber() });
     // After the order that is being carried out has written the store.
-    queueMicrotask(
-      () => void useGameplayStore.getState().loadSession(SANDBOX_BATTLE_ID),
-    );
+    queueMicrotask(() => {
+      void useGameplayStore.getState().loadSession(SANDBOX_BATTLE_ID);
+      // That load has just cleared what was carried; this is for its battle.
+      carried = next;
+    });
   } else if (newTurn && !over && resets) {
     const before = session.events.length;
     putBack(battle, resets.eachTurn);

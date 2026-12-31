@@ -26,9 +26,12 @@ import { useSandboxResets } from '../useSandboxResets';
 jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { getById: async () => null },
 }));
+/** Makes the next load fail, as a unit that cannot be fetched does. */
+let mockUnitsGone = false;
 jest.mock('@/services/units/CanonicalUnitService', () => ({
   getCanonicalUnitService: () => ({
     getById: async (id: string) => {
+      if (mockUnitsGone) return null;
       const data = [
         require('../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json'),
         require('../../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json'),
@@ -69,10 +72,11 @@ const pick = (unitId: string, designation: string) => ({
   bv: 1000,
   pilot: null,
 });
-const keep = (resets?: ISandboxResets) =>
+const ATLAS = pick('atlas-as7-d', 'Atlas AS7-D');
+const keep = (resets?: ISandboxResets, player = [ATLAS]) =>
   saveSandboxSetup({
     version: 1,
-    player: [pick('atlas-as7-d', 'Atlas AS7-D')],
+    player,
     opponent: [
       pick('locust-lct-1v', 'Locust LCT-1V'),
       pick('atlas-as7-d', 'Atlas AS7-D'),
@@ -94,8 +98,8 @@ const unit = (id: string) => session().currentState.units[id];
 /** Passes the battle's store what the battle holds, as every order does. */
 const sync = () => act(async () => state().setSession(session()));
 
-async function start(resets?: ISandboxResets) {
-  keep(resets);
+async function start(resets?: ISandboxResets, player = [ATLAS]) {
+  keep(resets, player);
   await act(() => state().loadSession('sandbox'));
   return renderHook(() => useSandboxResets());
 }
@@ -151,6 +155,7 @@ beforeEach(() => {
   localStorage.clear();
   forgetHeldSandboxSetup();
   state().reset();
+  mockUnitsGone = false;
   jest.mocked(putBack).mockClear();
 });
 
@@ -363,4 +368,100 @@ it('says that more than one unit was lost', async () => {
   expect(hook.result.current.message).toBe(
     'Battle 1: your Atlas AS7-D and 1 more were lost in round 1.',
   );
+});
+
+/** Does `act_` the moment the restart begins to load. */
+function whenTheRestartLoads(act_: () => void) {
+  const stop = useGameplayStore.subscribe((now, before) => {
+    if (!now.isLoading || before.isLoading) return;
+    stop();
+    act_();
+  });
+}
+
+it('says nothing at the next Fight when the menu closed during a restart', async () => {
+  const hook = await start(RESTART);
+  whenTheRestartLoads(() => hook.unmount());
+  await loseAndRestart(THEIRS);
+  await act(() => state().loadSession('sandbox'));
+  expect(renderHook(() => useSandboxResets()).result.current.message).toBe(
+    undefined,
+  );
+});
+
+it('gives way to New Map or Change Setup pressed while it loads', async () => {
+  const hook = await start(RESTART);
+  let pressed: Promise<void> | undefined;
+  whenTheRestartLoads(() => {
+    queueMicrotask(() => (pressed = state().loadSession('sandbox')));
+  });
+  await loseAndRestart(THEIRS);
+  await act(async () => pressed);
+  expect(pressed).toBeDefined();
+  expect(session().currentState.turn).toBe(1);
+  expect(hook.result.current.message).toBeUndefined();
+  await loseAndRestart(THEIRS);
+  expect(hook.result.current.message).toBe(
+    'Battle 1: enemy Locust LCT-1V was destroyed in round 1.',
+  );
+});
+
+it('leaves an error with a way to try again when a restart cannot load', async () => {
+  const hook = await start(RESTART);
+  mockUnitsGone = true;
+  await loseAndRestart(THEIRS);
+  expect(state().isLoading).toBe(false);
+  expect(state().error).toBeTruthy();
+  mockUnitsGone = false;
+  // What the error screen's Retry does.
+  await act(() => state().loadSession('sandbox'));
+  expect(state().error).toBeNull();
+  expect(session().currentState.turn).toBe(1);
+  expect(hook.result.current.message).toBeUndefined();
+});
+
+it('starts again only after the order that lost the unit is written', async () => {
+  await start(RESTART);
+  const first = battle();
+  lose(THEIRS);
+  while (session().currentState.turn < 2) passStep();
+  await act(async () => {
+    state().setSession(session());
+    expect(state().interactiveSession).toBe(first);
+  });
+  expect(battle()).not.toBe(first);
+});
+
+it('stops watching when the menu closes', async () => {
+  const hook = await start(RESTART);
+  const first = battle();
+  hook.unmount();
+  lose(THEIRS);
+  await playTo(2);
+  await act(async () => {});
+  expect(battle()).toBe(first);
+});
+
+it('notes every loss, not only the first', async () => {
+  // Two of each side, so that two losses leave the battle running.
+  await start(OFF, [ATLAS, ATLAS]);
+  const first = battle();
+  lose(MINE);
+  lose(THEIRS);
+  await playTo(2);
+  keep(RESTART);
+  await playTo(3);
+  await act(async () => {});
+  expect(battle()).toBe(first);
+});
+
+it('notes the losses that are there when the menu first opens', async () => {
+  keep(RESTART);
+  await act(() => state().loadSession('sandbox'));
+  const first = battle();
+  lose(THEIRS);
+  renderHook(() => useSandboxResets());
+  await playTo(2);
+  await act(async () => {});
+  expect(battle()).toBe(first);
 });
