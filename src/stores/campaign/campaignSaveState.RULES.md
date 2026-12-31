@@ -78,6 +78,11 @@ version, journal revision, or replay fence.
   take `whileOpen()` before the wait and ask it after. An action that first
   opens its campaign uses `whileOpen(id)` for that read. It can enter that
   campaign directly, but visiting any other campaign ends the action.
+  When a battle opens its own campaign, an earlier read can finish first.
+  [openCampaignForBattle.ts](openCampaignForBattle.ts) checks which campaign
+  the player still wants during the opening. From the moment the roster is
+  available, the launch stays with that visit through settlement and loading
+  the designs. If the roster was already open, that visit starts at the click.
 - **Battle result with no room in the browser.** During one visit,
   [campaignResultKeeping.ts](campaignResultKeeping.ts) tracks each match as
   sending, refused or confirmed. Repeated offers share the pending answer.

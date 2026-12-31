@@ -20,11 +20,13 @@ const isOpen = (campaignId: string): boolean =>
   openId() === campaignId &&
   useCampaignRosterStore.getState().campaignId === campaignId;
 
-/** Allow the battle to open its campaign once. A different visit, even one
- * with the same units, cannot finish preparing this battle. */
+/** Keep the visit that supplies the battle roster. When the campaign still
+ * needs opening, an earlier read may land first. The first roster check
+ * then binds the launch to the visit that actually opened. */
 export function guardBattleCampaign(campaignId: string): () => void {
-  const here = whileOpen(campaignId);
+  let here = isOpen(campaignId) ? whileOpen() : undefined;
   return () => {
+    here ??= whileOpen();
     if (!here() || !isOpen(campaignId) || isOpeningAnother(campaignId))
       throw new Error(CAMPAIGN_LEFT);
   };

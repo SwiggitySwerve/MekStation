@@ -223,7 +223,7 @@ it('offers a battle that was stored after leaving again on return', async () => 
   await finish();
   expect(auto()).toBeEnabled();
   turnTo('enc-a');
-  await press(screen.getByText('Retry battle launch'));
+  await press(screen.getByRole('button', { name: 'Retry Battle Launch' }));
   expect(mockPush.mock.calls).toEqual([['/gameplay/games/battle-a']]);
 });
 
@@ -234,7 +234,9 @@ it('keeps the retry of one encounter apart from the error of another', async () 
   await press(auto());
   expect(launchError()).toHaveTextContent('Fault of B');
   turnTo('enc-a');
-  expect(screen.getByText('Retry battle launch')).toBeEnabled();
+  expect(
+    screen.getByRole('button', { name: 'Retry Battle Launch' }),
+  ).toBeEnabled();
   expect(launchError()).not.toBeInTheDocument();
 });
 

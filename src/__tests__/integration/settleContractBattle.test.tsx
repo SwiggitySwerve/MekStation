@@ -1728,6 +1728,29 @@ describe('a settlement whose campaign another window saves meanwhile', () => {
       );
       return toasts;
     };
+    it('opens its own campaign after a read already under way', async () => {
+      const { campaignId, started } = await prepareSeededBattle();
+      establishFastForwardCampaign({
+        ...useCampaignStore().getState().campaign!,
+        id: 'other',
+      });
+      useCampaignPersistenceStore.getState().reset();
+      useCampaignRosterStore.getState().reset();
+      useCampaignStore().setState({ campaign: null });
+      const held = holdRequest(/^\/api\/campaigns\/other$/);
+      const reading = useCampaignPersistenceStore
+        .getState()
+        .loadCampaign('other');
+      await held.asked;
+      const launched = start(started);
+      held.letGo();
+      expect(await reading).toBe(true);
+      const messages = await launched;
+      expect(useCampaignStore().getState().campaign?.id).toBe(campaignId);
+      expect(messages).toEqual([]);
+      expect(mockPush).toHaveBeenCalledTimes(1);
+    }, 60_000);
+
     it.each(
       (['auto', 'interactive', 'spectator'] as const).flatMap((mode) =>
         Object.keys(CHANGES).map((change) => [mode, change] as const),
