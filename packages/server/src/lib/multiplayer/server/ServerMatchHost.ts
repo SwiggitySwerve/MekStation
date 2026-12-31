@@ -298,7 +298,36 @@ export class ServerMatchHost {
    */
   private isPaused = false;
   private opponentEpoch = 0;
-  private opponentFaulted = false;
+  /** A halt of the computer's play, and the order that was held just then. */
+  private opponentFault?: { readonly heldOrder: string | undefined };
+
+  /**
+   * Whether the computer has stopped. While an order is held, the server can
+   * decide no other, so that halt lasts only as long as this order is held. Any
+   * other lasts until a player comes back.
+   */
+  private get opponentFaulted(): boolean {
+    if (!this.opponentFault) return false;
+    const { heldOrder } = this.opponentFault;
+    return (
+      heldOrder === undefined || heldOrder === this.pendingJournalCommandId
+    );
+  }
+
+  private set opponentFaulted(faulted: boolean) {
+    this.opponentFault = faulted
+      ? { heldOrder: this.pendingJournalCommandId }
+      : undefined;
+  }
+
+  /** True once after the held order behind a halt has gone. */
+  private claimEndOfHalt(): boolean {
+    if (this.closed || !this.opponentFault || this.opponentFaulted)
+      return false;
+    this.opponentFault = undefined;
+    return true;
+  }
+
   private campaignPause: CampaignSyncSession | null = null;
   private releaseCampaignPause: (() => void) | undefined;
 
@@ -1743,15 +1772,18 @@ export class ServerMatchHost {
       );
       return false;
     } finally {
-      // The handover itself releases the wait, even if a later write failed.
-      if (
-        !this.closed &&
-        this.pendingJournalCommandId === undefined &&
-        !this.maybeResume() &&
-        this.isPaused &&
-        this.unitControl.unattendedSlots().length !== awaited
-      )
-        this.broadcastPauseState();
+      // Taken over, even if marking its delivery failed: what waited for it
+      // is over. A receipt that does not match leaves it held.
+      if (!this.closed && this.pendingJournalCommandId === undefined) {
+        const haltEnded = this.claimEndOfHalt();
+        if (
+          !this.maybeResume() &&
+          (haltEnded ||
+            (this.isPaused &&
+              this.unitControl.unattendedSlots().length !== awaited))
+        )
+          this.broadcastPauseState();
+      }
     }
   }
 
@@ -2000,6 +2032,8 @@ export class ServerMatchHost {
     const queued = this.intentChain.then(run, run);
     this.intentChain = queued.then(
       () => {
+        // Its sender's repeat or a rewind has ended it, not a retry.
+        if (this.claimEndOfHalt()) this.broadcastPauseState();
         const held = this.pendingJournalCommandId;
         if (held !== undefined && held !== orderId) this.sendUnsentLater();
       },
