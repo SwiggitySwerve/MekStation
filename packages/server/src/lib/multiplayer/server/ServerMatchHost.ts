@@ -1145,13 +1145,25 @@ export class ServerMatchHost {
     });
   };
 
+  /**
+   * Also in a battle without a journal while a saved order is held back: the
+   * server's own commands always take this path. It sends the held order first
+   * and refuses new ones until then. On the older path they would be decided
+   * on a state the store has left behind, and that conflict ends the battle.
+   */
+  private ordersUseJournal(): boolean {
+    return (
+      this.journalAuthorityEnabled || this.pendingJournalCommandId !== undefined
+    );
+  }
+
   /** Commit a server-made end of the game like any other order. */
   private async commitConcession(
     envelope: Pick<IIntent, 'playerId' | 'intentId'>,
     sides: readonly GameSide[],
     connectionKey?: string,
   ): Promise<readonly IServerMessage[] | null> {
-    if (!this.journalAuthorityEnabled) return null;
+    if (!this.ordersUseJournal()) return null;
     const result = await commitJournalAuthorityCommand(
       buildIntentContext(this.internals(false, connectionKey)),
       envelope,
@@ -2520,7 +2532,7 @@ export class ServerMatchHost {
       commandRejectionAudit: this.commandRejectionAudit ?? undefined,
       rollbackBlockReason: this.rollbackBlockReason ?? undefined,
       journalAuthority:
-        internalCommand || this.journalAuthorityEnabled
+        internalCommand || this.ordersUseJournal()
           ? {
               pendingCommandId: this.pendingJournalCommandId,
               decideDeps: {
