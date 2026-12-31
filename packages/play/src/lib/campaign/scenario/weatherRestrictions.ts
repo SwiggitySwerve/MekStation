@@ -1,8 +1,8 @@
 /**
  * The weather a planet's air and heat rule out, for a campaign that asks for
  * it. The limits are MegaMek's (WeatherRestriction.java:49-133, 173-186,
- * commit 48fcb2f64), which MekHQ applies to what it rolls for a scenario
- * (AtBScenario.java:411-440, commit e7adc2c6f).
+ * commit 48fcb2f64), which MekHQ applies to what it rolls for a scenario. The
+ * sandstorm limit is MekHQ's own (AtBScenario.java:411-446, commit e7adc2c6f).
  *
  * @module campaign/scenario/weatherRestrictions
  */

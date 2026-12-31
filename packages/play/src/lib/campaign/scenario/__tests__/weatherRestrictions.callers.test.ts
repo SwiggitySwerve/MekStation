@@ -14,6 +14,8 @@ import {
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { type IContract } from '@/types/campaign/Mission';
+import { CAMPAIGN_OPTION_SECTIONS } from '@/types/campaign/options/campaignOptionSectionList';
+import { COMBAT_FORCE_OPTIONS } from '@/types/campaign/options/combatForceOptions';
 import { type IScenarioConditions } from '@/types/campaign/scenario/scenarioTypes';
 
 import { newContractRules } from '../../contracts/contractCompletion';
@@ -119,9 +121,10 @@ describe.each(CALLERS)('the weather of %s', (_name, offer) => {
     });
   });
 
-  // Standard air at 85 °C: the heat alone rules out snow and sleet.
+  // Standard air at 39 °C: too warm for snow and sleet, yet not extreme, so
+  // only `celsius` knows it and `temperature` does not.
   it('has rain but no snow on a hot world', () => {
-    const { weather } = drawn('Hesperus II', true);
+    const { weather } = drawn('Abbadiyah', true);
     expect(weather).toContain('light_rain');
     expect(weather).not.toContain('snow');
     expect(weather).not.toContain('sleet');
@@ -140,4 +143,11 @@ it('is on in a new campaign and off in one saved without it', () => {
       .weatherFitsPlanet,
   ).toBe(true);
   expect(createDefaultCampaignOptions().weatherFitsPlanet).toBeUndefined();
+  // What the options page shows for that save.
+  expect(COMBAT_FORCE_OPTIONS.weatherFitsPlanet!.defaultValue).toBe(false);
+  expect(
+    CAMPAIGN_OPTION_SECTIONS.flatMap(({ options }) => options).find(
+      ({ key }) => key === 'weatherFitsPlanet',
+    ),
+  ).toMatchObject({ whenAbsent: false });
 });
