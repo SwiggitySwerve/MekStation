@@ -61,6 +61,7 @@ describe('the records of a page', () => {
   let returned: Promise<Response>;
   let records: readonly IActionRecord[];
   let keydown: EventListener;
+  let pointerdown: EventListener;
   let click: EventListener;
 
   beforeAll(async () => {
@@ -74,13 +75,14 @@ describe('the records of a page', () => {
     const added = jest.spyOn(window, 'addEventListener');
     startTimingsIfOn();
     await until(() => window.mekstationTimings !== undefined);
-    // jsdom will not dispatch a trusted key. Exercise the registered listener.
-    keydown = added.mock.calls.find(
-      ([type, , capture]) => type === 'keydown' && capture === true,
-    )![1] as EventListener;
-    click = added.mock.calls.find(
-      ([type, , capture]) => type === 'click' && capture === true,
-    )![1] as EventListener;
+    // jsdom cannot dispatch trusted input. Exercise the registered listeners.
+    const listener = (name: string) =>
+      added.mock.calls.find(
+        ([type, , capture]) => type === name && capture === true,
+      )![1] as EventListener;
+    keydown = listener('keydown');
+    pointerdown = listener('pointerdown');
+    click = listener('click');
     added.mockRestore();
 
     returned = window.fetch('/api/units/hidden-atlas/record?name=Natasha');
@@ -301,6 +303,89 @@ describe('the records of a page', () => {
     expect(seen[0].unfinished).toBeUndefined();
     expect(seen[1].at).toBeGreaterThanOrEqual(receivedAt);
   });
+
+  it.each(['click', 'right click', 'pointercancel'])(
+    'names Fire only on pointer activation (%s)',
+    (outcome) => {
+      window.mekstationTimings!.clear();
+      const target = document.createElement('button');
+      target.dataset.testid = 'volley-fire-button';
+      const timeStamp = performance.now() - 100;
+      pointerdown({
+        isTrusted: true,
+        target,
+        timeStamp,
+        button: outcome === 'right click' ? 2 : 0,
+      } as unknown as PointerEvent);
+      window.dispatchEvent(
+        new Event(outcome === 'pointercancel' ? 'pointercancel' : 'pointerup'),
+      );
+      if (outcome === 'click')
+        click({ isTrusted: true, detail: 1, target } as unknown as MouseEvent);
+      window.dispatchEvent(new Event('pagehide'));
+      const orders = window
+        .mekstationTimings!.records()
+        .filter((r) => r.action === 'Fire');
+      expect(orders.map((r) => r.at)).toEqual(
+        outcome === 'click'
+          ? [Math.round(performance.timeOrigin + timeStamp)]
+          : [],
+      );
+    },
+  );
+
+  it('keeps a held Space open until the release activates Fire', async () => {
+    window.mekstationTimings!.clear();
+    const target = document.createElement('button');
+    target.dataset.testid = 'volley-fire-button';
+    const timeStamp = performance.now() - 1500;
+    keydown({
+      isTrusted: true,
+      key: ' ',
+      timeStamp,
+      target,
+    } as unknown as KeyboardEvent);
+    // The usual quiet window and no-change timeout have both elapsed.
+    for (let i = 0; i < 20; i++) await new Promise(requestAnimationFrame);
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: ' ' }));
+    click({ isTrusted: true, detail: 0, target } as unknown as MouseEvent);
+    document.body.append('shot');
+    await new Promise((resolve) => setTimeout(resolve, 75));
+    window.dispatchEvent(new Event('pagehide'));
+    const [order] = window.mekstationTimings!.records();
+    expect(order).toMatchObject({
+      action: 'Fire',
+      at: Math.round(performance.timeOrigin + timeStamp),
+    });
+    expect(order.unfinished).toBeUndefined();
+    expect(order.parts.press).toBeGreaterThan(0);
+  });
+
+  it('keeps a painted update that moves only an SVG element', async () => {
+    window.mekstationTimings!.clear();
+    const token = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    document.body.append(token);
+    timed('update', () => token.setAttribute('transform', 'translate(1 2)'));
+    await new Promise((resolve) => setTimeout(resolve, 75));
+    window.dispatchEvent(new Event('pagehide'));
+    token.remove();
+    const [update] = window.mekstationTimings!.records();
+    expect(update?.action).toBe('Update from Server');
+    expect(update.unfinished).toBeUndefined();
+  });
+
+  it.each([false, true])(
+    'keeps an update interrupted before its first paint (observer ran = %s)',
+    async (delivered) => {
+      window.mekstationTimings!.clear();
+      timed('update', () => document.body.append('moved'));
+      if (delivered) await Promise.resolve();
+      window.dispatchEvent(new Event('pagehide'));
+      expect(window.mekstationTimings!.records()).toMatchObject([
+        { action: 'Update from Server', unfinished: 'interrupted' },
+      ]);
+    },
+  );
 
   it.each(['script', 'stylesheet'])(
     'keeps a failed %s with its initiating action after another press',

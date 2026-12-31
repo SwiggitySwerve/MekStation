@@ -30,6 +30,59 @@ export function actionName(target: EventTarget | null): string | undefined {
   )?.[1];
 }
 
+/** Keep the start of a press even when its name is known only at release. */
+export function observePresses(
+  open: (name: string | undefined, start: number) => void,
+  hold: () => () => void,
+  activate: (name: string) => void,
+): void {
+  // Both a pointer and Space can stay down well past the quiet window.
+  let releasePointer: (() => void) | undefined;
+  let releaseSpace: (() => void) | undefined;
+  window.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (!event.isTrusted) return;
+      open(undefined, event.timeStamp);
+      releasePointer = hold();
+    },
+    true,
+  );
+  for (const type of ['pointerup', 'pointercancel'])
+    window.addEventListener(type, () => releasePointer?.(), true);
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (!event.isTrusted || event.repeat) return;
+      open('Key Press', event.timeStamp);
+      if (event.key === ' ') releaseSpace = hold();
+    },
+    true,
+  );
+  window.addEventListener(
+    'keyup',
+    (event) => {
+      if (event.key === ' ') releaseSpace?.();
+    },
+    true,
+  );
+  window.addEventListener('blur', () => {
+    releasePointer?.();
+    releaseSpace?.();
+  });
+  // Only activation names an order. A cancelled touch, a secondary button
+  // and a focus change can all start over the same control.
+  window.addEventListener(
+    'click',
+    (event) => {
+      if (!event.isTrusted) return;
+      const name = actionName(event.target);
+      if (name) activate(name);
+    },
+    true,
+  );
+}
+
 // Even the first path segment or an error's name can be player supplied.
 const API_GROUPS = new Set([
   'campaigns',

@@ -21,7 +21,7 @@ import { downloadTextFile } from '@/utils/downloadTextFile';
 import { logger } from '@/utils/logger';
 import { listenToTiming, type TimingPart } from '@/utils/timing';
 
-import { actionName, errorKind } from './actionNames';
+import { errorKind, observePresses } from './actionNames';
 import { divide, type ActionPart, type ISpan } from './actionParts';
 import { readBrowserReports } from './browserReports';
 import { observeCode, observeRequests } from './observeRequests';
@@ -88,7 +88,8 @@ interface IAction {
   changed?: 'look' | 'content';
   /** Something was under way since the last painted frame. */
   busy: boolean;
-  newContent: boolean;
+  /** A reply can move an existing piece without adding any nodes. */
+  mutated: boolean;
   /** A battle order: the battle tells when it is over. */
   order: boolean;
   first?: number;
@@ -151,9 +152,10 @@ export function startRecorder(): void {
     store(records);
   };
 
-  const changes = new MutationObserver((mutations) => {
-    if (!action) return;
+  function observeChanges(mutations: MutationRecord[]): void {
+    if (!action || !mutations.length) return;
     const owner = action;
+    owner.mutated = true;
     const code = {
       begin: () => begin('code', owner),
       fail: (error: IActionError) => fail(error, owner),
@@ -163,7 +165,8 @@ export function startRecorder(): void {
       if (type !== 'attributes') owner.changed = 'content';
       if (addedNodes.length) observeCode(addedNodes, code);
     }
-  });
+  }
+  const changes = new MutationObserver(observeChanges);
 
   /** Starts a part of the open action; without one it records nothing. */
   function begin(part: ActionPart | 'battle', owner = action): () => void {
@@ -205,7 +208,7 @@ export function startRecorder(): void {
       spans: [],
       errors: [],
       busy: false,
-      newContent: false,
+      mutated: false,
       order: false,
       quietFrames: 0,
     };
@@ -235,7 +238,6 @@ export function startRecorder(): void {
       if (changed) {
         if (update === 'received') watched.update = 'shown';
         watched.first ??= now;
-        if (changed === 'content') watched.newContent = true;
         if (changed === 'content' || busy || watched.shown === undefined)
           watched.shown = now;
       }
@@ -255,6 +257,8 @@ export function startRecorder(): void {
 
   /** The player goes on: only what was still to come is missing. */
   function cut(left: IAction): void {
+    // Leaving or pressing again can beat the observer's first delivery.
+    observeChanges(changes.takeRecords());
     const underWay =
       left.running > 0 || left.busy || left.changed === 'content';
     close(
@@ -271,8 +275,7 @@ export function startRecorder(): void {
     changes.disconnect();
     const { name, page, start, shown, painted, errors } = closed;
     // Keep even an unnamed press if a request can still fail after it.
-    const brought =
-      closed.source === 'update' ? closed.newContent : name || shown;
+    const brought = closed.source === 'update' ? closed.mutated : name || shown;
     if (
       !brought &&
       errors.length === 0 &&
@@ -413,35 +416,12 @@ export function startRecorder(): void {
   Router.events.on('routeChangeComplete', turned);
   Router.events.on('routeChangeError', turned);
 
-  // The click comes with the release, so a held press keeps its action open.
-  let release: (() => void) | undefined;
-  window.addEventListener(
-    'pointerdown',
-    (event) => {
-      if (!event.isTrusted) return;
-      open(actionName(event.target), event.timeStamp);
-      release = begin('press');
+  observePresses(
+    open,
+    () => begin('press'),
+    (name) => {
+      if (action?.source === 'press') action.name = name;
     },
-    true,
-  );
-  for (const type of ['pointerup', 'pointercancel'])
-    window.addEventListener(type, () => release?.(), true);
-  window.addEventListener(
-    'keydown',
-    (event) => {
-      if (event.isTrusted && !event.repeat) open('Key Press', event.timeStamp);
-    },
-    true,
-  );
-  // Only an activation names the order. Tab or Shift can have the very
-  // same target. Keep the original keydown time, including a held space.
-  window.addEventListener(
-    'click',
-    (event) => {
-      if (event.isTrusted && event.detail === 0 && action?.name === 'Key Press')
-        action.name = actionName(event.target) ?? action.name;
-    },
-    true,
   );
 
   window.addEventListener('pagehide', () => {
