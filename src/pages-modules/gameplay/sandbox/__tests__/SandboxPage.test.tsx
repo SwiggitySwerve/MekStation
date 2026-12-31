@@ -294,3 +294,30 @@ it('stores nothing on a visit that chooses nothing', async () => {
   await act(async () => {});
   expect(localStorage).toHaveLength(0);
 });
+
+it('keeps the automatic resets of the last setup, on a change and on Fight', () => {
+  const resets = {
+    unitLost: 'restart',
+    eachTurn: { damage: true, heat: false, ammo: false },
+  } as const;
+  const pick = {
+    unitId: 'x',
+    designation: 'X',
+    tonnage: 1,
+    bv: 1,
+    pilot: null,
+  };
+  saveSandboxSetup({
+    version: 1,
+    player: [pick],
+    opponent: [pick],
+    map: { kind: 'preset', terrain: TerrainPreset.LightWoods, radius: 8 },
+    seed: 5,
+    resets,
+  });
+  render(<SandboxPage />);
+  add('Your Units');
+  expect(readSandboxSetup()?.resets).toEqual(resets);
+  fireEvent.click(fight());
+  expect(readSandboxSetup()?.resets).toEqual(resets);
+});

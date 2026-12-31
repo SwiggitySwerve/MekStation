@@ -22,6 +22,7 @@ import type { InteractiveSession } from '../GameEngine';
 import { adaptUnit } from '../adapters/CompendiumAdapter';
 import { persistNewInteractiveSessionEvents } from '../InteractiveSession.sessionEvents';
 import { createSandboxBattle } from '../sandboxBattle';
+import { putBack } from '../sandboxResets';
 import { runSpectatorTurn } from '../spectatorTurn';
 
 const mockCatalogFault = new Error('The unit catalog could not be read');
@@ -168,6 +169,15 @@ it('saves nothing', async () => {
   const before = battle.getSession().events.length;
   battle.advancePhase();
   expect(battle.getSession().events.length).toBeGreaterThan(before);
+  // Nor does a reset's correction leave the battle's own log.
+  const moved = battle.getSession().events.length;
+  battle.applyGmCorrection({
+    family: 'heat',
+    unitId: 'player-0-atlas-as7-d',
+    heat: 9,
+  });
+  putBack(battle, { damage: true, heat: true, ammo: true });
+  expect(battle.getSession().events.length).toBe(moved + 2);
   expect(persistNewInteractiveSessionEvents).not.toHaveBeenCalled();
 });
 
