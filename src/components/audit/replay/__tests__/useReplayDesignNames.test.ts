@@ -1,9 +1,13 @@
-import { renderHook } from '@testing-library/react';
+import { render, renderHook, screen } from '@testing-library/react';
+import { createElement } from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
 
 import { replayLog } from '@/components/gameplay/battleLog/replayLogRows';
+import { QuickGameReplayPanel } from '@/components/quickgame/QuickGameReplayPanel';
 import { GameEventType, GameSide } from '@/types/gameplay';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createGameSession } from '@/utils/gameplay/gameSession';
 
 import {
   useNamedReplayMap,
@@ -78,14 +82,49 @@ describe("a campaign battle's replay names", () => {
   it('tells the map the design apart from the pilot', () => {
     const recorded = battle(ENEMY, OWN);
     const { result } = renderHook(() =>
-      useNamedReplayMap(useReplayDesignNames(recorded), 0),
+      useNamedReplayMap(recorded, useReplayDesignNames(recorded), 0),
     );
     expect(
-      result.current.tokens.map(({ name, designName }) => [name, designName]),
+      result.current.tokens.map(({ name, designName, designation }) => [
+        name,
+        designName,
+        designation,
+      ]),
     ).toEqual([
-      ['Hunchback HBK-4G', 'Hunchback HBK-4G'],
-      ['Locust LCT-1V (MechWarrior 1)', 'Locust LCT-1V'],
+      ['Hunchback HBK-4G', 'Hunchback HBK-4G', 'HH4'],
+      ['Locust LCT-1V (MechWarrior 1)', 'Locust LCT-1V', 'LL1'],
     ]);
+  });
+
+  // The battles above are of the oldest kind, whose opening nobody checks.
+  it('opens a battle recorded by the present version', () => {
+    const { events } = createGameSession(
+      {
+        mapRadius: 8,
+        turnLimit: 0,
+        victoryConditions: ['elimination'],
+        optionalRules: [],
+        contractId: 'contract-1',
+      },
+      [ENEMY, { ...OWN, side: GameSide.Player }].map((unit, index) => ({
+        ...unit,
+        id: `unit-${index}`,
+        pilotRef: 'pilot',
+        gunnery: 4,
+        piloting: 5,
+        unitType: UnitType.BATTLEMECH,
+      })),
+    );
+    render(
+      createElement(QuickGameReplayPanel, {
+        gameId: 'game',
+        events,
+        title: 'Replay',
+        returnTo: 'library',
+        onClose: jest.fn(),
+      }),
+    );
+    expect(screen.queryByTestId('unit-token-unit-1')).not.toBeNull();
   });
 
   it('returns the same events when every unit is already named', () => {

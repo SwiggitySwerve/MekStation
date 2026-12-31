@@ -8,6 +8,7 @@ import type {
 
 import { useNamedUnits } from '@/components/gameplay/unitDesignNames';
 import { useHexMapStateFromEvents } from '@/hooks/replay/useHexMapStateFromEvents';
+import { unitDesignation } from '@/lib/battle-session/unitDesignation';
 import { GameEventType } from '@/types/gameplay';
 
 const NO_UNITS: readonly IGameUnit[] = [];
@@ -46,30 +47,44 @@ export function useReplayDesignNames(
 }
 
 /**
- * The replay's map at the cursor, from the events of useReplayDesignNames. Each
- * token gets its design apart from its pilot, so that its label is the design.
+ * The replay's map at the cursor. It is built from the recording: the opening
+ * of useReplayDesignNames holds names for show, which the check of a recorded
+ * opening refuses. From there each token takes its name, and its design apart
+ * from its pilot, so that its label and initials are the design's.
  */
 export function useNamedReplayMap(
-  events: readonly IGameEvent[],
+  recorded: readonly IGameEvent[],
+  named: readonly IGameEvent[],
   currentSequence: number,
 ): ReturnType<typeof useHexMapStateFromEvents> {
-  const state = useHexMapStateFromEvents(events, currentSequence);
+  const state = useHexMapStateFromEvents(recorded, currentSequence);
   const units = campaignUnits(
-    events.find((e) => e.type === GameEventType.GameCreated),
+    named.find((e) => e.type === GameEventType.GameCreated),
   );
   return useMemo(() => {
-    const designs = new Map(
-      units.flatMap(({ id, designName }) =>
-        designName ? [[id, designName] as const] : [],
+    const names = new Map(
+      units.flatMap(({ id, name, designName, unitType }) =>
+        designName
+          ? [
+              [
+                id,
+                {
+                  name,
+                  designName,
+                  designation: unitDesignation(designName, unitType),
+                },
+              ] as const,
+            ]
+          : [],
       ),
     );
-    if (designs.size === 0) return state;
+    if (names.size === 0) return state;
     return {
       ...state,
-      tokens: state.tokens.map((token) => {
-        const designName = designs.get(token.unitId);
-        return designName ? { ...token, designName } : token;
-      }),
+      tokens: state.tokens.map((token) => ({
+        ...token,
+        ...names.get(token.unitId),
+      })),
     };
   }, [state, units]);
 }

@@ -92,7 +92,11 @@ export function GameReplayScreen({
     events: directEvents,
     baseInterval: 1000,
   });
-  const hexMapState = useNamedReplayMap(namedEvents, replay.currentSequence);
+  const hexMapState = useNamedReplayMap(
+    directEvents,
+    namedEvents,
+    replay.currentSequence,
+  );
   useReplayMovementAnimations(directEvents, replay.currentSequence, {
     mapId: 'replay',
   });
