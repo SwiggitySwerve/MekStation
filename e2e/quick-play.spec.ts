@@ -666,3 +666,45 @@ test.describe('Quick Play Hidden Information', () => {
     },
   );
 });
+
+// =============================================================================
+// Quick Play - Timing Records
+// =============================================================================
+
+test.describe('Quick Play Timing Records', () => {
+  test(
+    'should record what opening the board and an order cost',
+    { tag: ['@game'] },
+    async ({ page }) => {
+      await page.addInitScript(() =>
+        localStorage.setItem('mekstation-timings', 'on'),
+      );
+      await prepareQuickGameReview(page);
+      await page.getByTestId('interactive-skirmish-btn').click();
+      const hold = page
+        .getByRole('button', { name: /^Pass Activation/ })
+        .or(page.getByTestId('movement-lock-in-btn'))
+        .filter({ visible: true })
+        .first();
+      await expect(hold).toBeEnabled({ timeout: 20_000 });
+
+      const read = () =>
+        page.evaluate(() => window.mekstationTimings?.records() ?? []);
+      const recordOf = async (action: string) =>
+        (await read()).find((record) => record.action === action);
+      await expect.poll(() => recordOf('Open Board')).toBeTruthy();
+      await hold.click();
+      await expect
+        .poll(async () => (await recordOf('Commit Move'))?.parts.computer ?? 0)
+        .toBeGreaterThan(0);
+
+      const records = await read();
+      for (const { ms, parts } of records)
+        expect(
+          Object.values(parts).reduce((sum, part) => sum + part, 0),
+        ).toBeCloseTo(ms, 0);
+      expect(records.flatMap(({ errors }) => errors)).toEqual([]);
+      expect(JSON.stringify(records)).not.toMatch(/atlas|marauder/i);
+    },
+  );
+});
