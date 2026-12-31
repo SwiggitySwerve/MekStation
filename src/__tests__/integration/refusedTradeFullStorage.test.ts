@@ -1,6 +1,6 @@
 /**
- * A refused trade and a tab lost before its next save. Reopen with fresh
- * stores, using jsdom's real quota and the campaign route over SQLite.
+ * Trades that meet a full browser cache before or after the server answers.
+ * Use jsdom's real quota and the campaign route over SQLite.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,6 +39,7 @@ import {
   UnitMarketRarity,
   UnitMarketType,
 } from '@/types/campaign/markets/marketTypes';
+import { ASK_AGAIN_AFTER_MS } from '@/utils/loadJson';
 
 import { send } from './campaignRouteFetch.test-helpers';
 
@@ -346,3 +347,58 @@ it('undoes a hire when the charge fits but the new pilot and the restored campai
     restoreFailed: true,
   });
 });
+
+it.each([
+  ['hire', `act-hired-${SAMPLE_CANDIDATES[0].id}`],
+  ['purchase', `act-unit-purchase-${UNIT}`],
+  ['sale', `act-unit-sale-${UNIT}`],
+])(
+  'confirms a saved %s when storage fills and the reply is lost',
+  async (trade, activityId) => {
+    const id = await savedCampaign(trade === 'sale');
+    const before = holds(firstPage());
+    const quote = trade === 'sale' ? await quoteUnitSale(UNIT) : null;
+    if (quote?.kind === 'refused') throw new Error(quote.reason);
+
+    const fetch = global.fetch;
+    let firstStatus: number | undefined;
+    global.fetch = async (url, init) => {
+      const response = await fetch(url, init);
+      if (init?.method === 'PUT' && firstStatus === undefined) {
+        firstStatus = response.status;
+        leaveRoom(0);
+        throw new TypeError('Lost reply');
+      }
+      return response;
+    };
+    const operation = quote
+      ? sellUnit(UNIT, quote.price)
+      : trade === 'hire'
+        ? hireFromMarket(SAMPLE_CANDIDATES[0].id)
+        : buyUnit('umo-1');
+    const [result] = await Promise.all([
+      operation,
+      jest.advanceTimersByTimeAsync(ASK_AGAIN_AFTER_MS),
+    ]);
+
+    expect(firstStatus).toBe(200);
+    expect(result).toMatchObject({ applied: true });
+    const after = holds(firstPage());
+    expect(after.ledger).toHaveLength(before.ledger.length + 1);
+    expect(serverHolds(id)).toEqual({ name: 'Trade', ...after });
+    const { pendingWrite, activityLog } = firstPage().campaign.getState();
+    expect(pendingWrite).toBeNull();
+    expect(
+      activityLog.filter((entry) => entry.id === activityId),
+    ).toMatchObject([{ campaignId: id }]);
+    localStorage.removeItem(OTHER);
+    expect((await persistence().saveCampaign()).status).toBe('saved');
+    expect(serverHolds(id)).toEqual({ name: 'Trade', ...after });
+    const reloaded = openWindow();
+    try {
+      expect(reloaded.campaign.getState().activityLog).toEqual(activityLog);
+    } finally {
+      reloaded.close();
+    }
+  },
+);
