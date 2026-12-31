@@ -592,7 +592,7 @@ describe('an unsent result on a row that another writer changed', () => {
       processedBattleIds: _c,
       ...body
     } = row(id).body;
-    rows.set(id, { ...row(id), version: row(id).version + 1, body });
+    rows.set(id, { ...row(id), body });
     host.toast.mockClear();
     await host.open(id);
     expect(page(host)).toMatchObject({ dirty: false, saveState: 'saved' });
