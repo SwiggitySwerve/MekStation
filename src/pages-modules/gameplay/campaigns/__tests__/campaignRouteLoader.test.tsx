@@ -130,6 +130,22 @@ describe('useCampaignRouteLoader route identity boundary', () => {
     expect(mockLoadCampaign).not.toHaveBeenCalled();
   });
 
+  it('stops the opening of another campaign only on the page of the open one', () => {
+    const page = (id: string) =>
+      renderHook(() =>
+        useCampaignRouteLoader({
+          campaign: campaignWithId('open'),
+          isClient: true,
+          router: { query: { id }, asPath: `/gameplay/campaigns/${id}` },
+        }),
+      );
+    page('next');
+    expect(mockLoadCampaign).toHaveBeenCalledWith('next');
+    expect(mockStopOpeningAnother).not.toHaveBeenCalled();
+    page('open');
+    expect(mockStopOpeningAnother.mock.calls).toEqual([['open']]);
+  });
+
   it('head-validates a storage-rehydrated matching campaign exactly once', async () => {
     // Per campaign-authority "Stale cache is refreshed, not trusted": a
     // rehydrated cache with no in-session server validation (baseVersion 0)
@@ -140,6 +156,7 @@ describe('useCampaignRouteLoader route identity boundary', () => {
       expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
     });
     expect(mockLoadCampaign).toHaveBeenCalledWith('cached-campaign');
+    expect(mockStopOpeningAnother).toHaveBeenCalledWith('cached-campaign');
     // The cached copy keeps rendering while the refetch replaces it.
     expect(result.current.campaign?.id).toBe('cached-campaign');
   });

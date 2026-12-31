@@ -258,8 +258,10 @@ export function useCampaignRouteLoader({
       !dirty &&
       baseVersion === 0 &&
       rehydratedCampaignId === campaign.id;
+    // Being on the page of the open campaign is the wish to stay on it. Its own
+    // read below says nothing of the kind, so it would let another one open.
+    if (routeMatches) stopOpeningAnother(routeCampaignId);
     if (routeMatches && !guestNeedsServerRefresh && !cacheNeedsValidation) {
-      stopOpeningAnother(routeCampaignId);
       // Navigating to a campaign that needs no load still ends the last
       // request. Returning to a guest on this mounted page must read again.
       if (requestedCampaignId && requestedCampaignId !== routeCampaignId)

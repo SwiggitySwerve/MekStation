@@ -87,7 +87,9 @@ export function useQuickResolveEncounterPrep({
     setPrepared(null);
     setShowQuickResolveModal(false);
     try {
-      setPrepared(await prepare());
+      const next = await prepare();
+      if (!next) return;
+      setPrepared(next);
       setShowQuickResolveModal(true);
     } catch (err) {
       logger.error('Quick Resolve setup failed:', err);

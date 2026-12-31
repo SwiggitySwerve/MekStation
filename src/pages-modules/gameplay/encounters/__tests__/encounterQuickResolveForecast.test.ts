@@ -17,6 +17,7 @@ import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { runBatch } from '@/simulation/QuickResolveService';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
@@ -221,6 +222,21 @@ function detailHook(initial: IProps) {
     { initialProps: initial },
   );
   return { ...hook, showToast, onInvalidate };
+}
+
+function simHook(initial: IProps) {
+  const showToast = jest.fn();
+  const hook = renderHook(
+    (props: IProps) =>
+      usePreparedQuickSimBattle({
+        ...props,
+        isInitialized: true,
+        pilots: [],
+        showToast,
+      }),
+    { initialProps: initial },
+  );
+  return { ...hook, showToast };
 }
 
 async function simulatedSession(
@@ -633,20 +649,193 @@ describe('encounter Quick Resolve forecast — standalone encounters', () => {
   });
 });
 
-describe('full Quick Sim page forecast', () => {
-  function simHook(props: IProps) {
-    const showToast = jest.fn();
-    const hook = renderHook(() =>
-      usePreparedQuickSimBattle({
-        ...props,
-        isInitialized: true,
-        pilots: [],
-        showToast,
-      }),
-    );
-    return { ...hook, showToast };
+describe('leaving while a forecast is being prepared', () => {
+  const linked = (): IProps => ({
+    encounter: campaignEncounter(),
+    playerForce: linkedPlayer(),
+    opponentForce: opfor(),
+  });
+  const standalone = (): IProps => ({
+    encounter: encounter({ id: 'enc-next' }),
+    playerForce: force('player', 'atlas-as7-d'),
+    opponentForce: opfor(),
+  });
+  type Hook = Pick<ReturnType<typeof detailHook>, 'rerender' | 'unmount'>;
+  const LEAVING: Record<string, (hook: Hook, initial: IProps) => void> = {
+    'closes the page': (hook) => hook.unmount(),
+    'opens another encounter': (hook) => hook.rerender(standalone()),
+    'opens another encounter and comes back': (hook, initial) => {
+      hook.rerender(standalone());
+      hook.rerender(initial);
+    },
+  };
+  const ways = Object.keys(LEAVING);
+  const { loadCampaign: usual } = useCampaignPersistenceStore.getState();
+  const read = jest.fn(async () => false);
+
+  beforeEach(() => {
+    read.mockClear();
+    useCampaignPersistenceStore.setState({ loadCampaign: read });
+  });
+  afterEach(() =>
+    useCampaignPersistenceStore.setState({ loadCampaign: usual }),
+  );
+
+  /** The player's own campaign is open, not the one of the encounter. */
+  function openOwnCampaign(): void {
+    loadCampaign();
+    useCampaignStore().setState({
+      campaign: { ...buildPopulatedCampaign(), id: 'own-campaign' },
+    });
   }
 
+  it.each([detailHook, simHook])(
+    'opens the campaign of the battle for a player who stays (%#)',
+    async (render) => {
+      openOwnCampaign();
+      const hook = render(linked());
+      await settle();
+      if ('openQuickResolveModal' in hook.result.current) {
+        const { openQuickResolveModal } = hook.result.current;
+        await act(async () => openQuickResolveModal());
+      }
+      expect(read).toHaveBeenCalledWith(CAMPAIGN);
+      expect(hook.showToast).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(ways)(
+    'opens no campaign and says nothing when the player %s before the code is there',
+    async (way) => {
+      openOwnCampaign();
+      const initial = linked();
+      const hook = detailHook(initial);
+      await settle();
+      let opening!: Promise<void>;
+      act(() => {
+        opening = hook.result.current.openQuickResolveModal();
+      });
+      LEAVING[way](hook, initial);
+      await act(async () => opening);
+
+      expect(read).not.toHaveBeenCalled();
+      expect(useCampaignStore().getState().campaign?.id).toBe('own-campaign');
+      expect(hook.showToast).not.toHaveBeenCalled();
+      if (way !== 'closes the page')
+        expect(hook.result.current.isPreparingBattle).toBe(false);
+    },
+  );
+
+  it('opens no campaign for a selection that changed before the code is there', async () => {
+    openOwnCampaign();
+    const initial = linked();
+    const hook = detailHook(initial);
+    await settle();
+    let opening!: Promise<void>;
+    act(() => {
+      opening = hook.result.current.openQuickResolveModal();
+    });
+    hook.rerender({ ...initial, opponentForce: opfor() });
+    await act(async () => opening);
+    expect(read).not.toHaveBeenCalled();
+    expect(hook.showToast).toHaveBeenCalledWith(errorToast(/changed/));
+  });
+
+  it.each(
+    ways.flatMap((way) => [
+      [way, 'arrives'],
+      [way, 'fails'],
+    ]),
+  )(
+    'shows nothing when the player %s and the forecast then %s',
+    async (way, end) => {
+      loadCampaign();
+      const design = Promise.withResolvers<{ kind: 'unbound' }>();
+      jest
+        .mocked(fetchAssignedDesign)
+        .mockImplementationOnce(() => design.promise);
+      const initial = linked();
+      const hook = detailHook(initial);
+      await settle();
+      let opening!: Promise<void>;
+      act(() => {
+        opening = hook.result.current.openQuickResolveModal();
+      });
+      await settle();
+      expect(fetchAssignedDesign).toHaveBeenCalledTimes(1);
+      LEAVING[way](hook, initial);
+      if (end === 'arrives') design.resolve({ kind: 'unbound' });
+      else design.reject(new Error('No answer'));
+      await act(async () => opening);
+
+      expect(hook.showToast).not.toHaveBeenCalled();
+      expect(hook.result.current.battle).toBeNull();
+      expect(hook.result.current.showQuickResolveModal).toBe(false);
+      if (way === 'closes the page') return;
+      expect(hook.result.current.isPreparingBattle).toBe(false);
+
+      // Quick Resolve works again on the encounter that is open now.
+      await settle();
+      await act(async () => hook.result.current.openQuickResolveModal());
+      expect(hook.showToast).not.toHaveBeenCalled();
+      expect(hook.result.current.showQuickResolveModal).toBe(true);
+    },
+  );
+
+  it('keeps the forecast asked for last when an earlier one answers after it', async () => {
+    loadCampaign();
+    const design = Promise.withResolvers<{ kind: 'unbound' }>();
+    jest
+      .mocked(fetchAssignedDesign)
+      .mockImplementationOnce(() => design.promise);
+    const hook = detailHook(linked());
+    await settle();
+    let first!: Promise<void>;
+    act(() => {
+      first = hook.result.current.openQuickResolveModal();
+    });
+    await settle();
+    await act(async () => hook.result.current.openQuickResolveModal());
+    const { battle } = hook.result.current;
+    expect(battle).not.toBeNull();
+    design.resolve({ kind: 'unbound' });
+    await act(async () => first);
+    expect(hook.result.current.battle).toBe(battle);
+    expect(hook.result.current.showQuickResolveModal).toBe(true);
+    expect(hook.showToast).not.toHaveBeenCalled();
+  });
+
+  it('opens no campaign from a Quick Sim page that closed', async () => {
+    openOwnCampaign();
+    const initial = linked();
+    const hook = simHook({ ...initial, playerForce: undefined });
+    await settle();
+    // The page starts to prepare as soon as the force is there.
+    hook.rerender(initial);
+    expect(hook.result.current.isPreparing).toBe(true);
+    hook.unmount();
+    await settle();
+    expect(read).not.toHaveBeenCalled();
+    expect(hook.showToast).not.toHaveBeenCalled();
+  });
+
+  it('prepares the Quick Sim of the encounter the player came back to', async () => {
+    loadCampaign();
+    const initial = linked();
+    const hook = simHook(initial);
+    await settle();
+    hook.rerender(standalone());
+    hook.rerender(initial);
+    await settle();
+    expect(hook.showToast).not.toHaveBeenCalled();
+    expect(hook.result.current.isPreparing).toBe(false);
+    expect(hook.result.current.battle?.engineConfig?.houseRules).toEqual(
+      RECORDED,
+    );
+  });
+});
+
+describe('full Quick Sim page forecast', () => {
   it('prepares the same reviewed campaign forecast', async () => {
     loadCampaign();
     const hook = simHook({
