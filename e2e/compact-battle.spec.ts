@@ -5017,6 +5017,8 @@ test('all withdrawal edges are reachable and a declaration appears immediately @
   }, before.actor!);
   // A status below the menu's scroll edge still passes toBeVisible().
   for (const [width, height] of [
+    [480, 320],
+    [320, 480],
     [568, 320],
     [320, 568],
     [390, 844],
