@@ -26,12 +26,14 @@ export async function saveBeforeTrade(): Promise<string | undefined> {
   const waiting = tradeWaiting();
   if (waiting) return waiting;
   const isOpen = whileOpen();
+  const { editSeq } = useCampaignPersistenceStore.getState();
   const unsaved = await saveFirst();
   if (!isOpen()) return tellCampaignLeft();
   if (unsaved) return unsaved;
-  // A successful response covers only the edits in that request. A later
-  // edit still needs its own save before a trade can be safely undone.
-  if (useCampaignPersistenceStore.getState().dirty)
-    return 'The campaign changed while it was saving. Save it and try again.';
+  // Another trade can start and settle while this pre-save waits. Even a
+  // clean copy then belongs to a later edit than the one the player priced.
+  const saved = useCampaignPersistenceStore.getState();
+  if (saved.dirty || saved.editSeq !== editSeq)
+    return 'The campaign changed while it was saving. Check it and try again.';
   return undefined;
 }

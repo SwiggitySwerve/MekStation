@@ -32,12 +32,23 @@ export function putCampaignSave(
   url: string,
   headers: Readonly<Record<string, string>>,
   json: string,
+  delivery?: { readonly signal: AbortSignal; sent(): void },
 ): Promise<Response> {
-  const send = (
+  const send = async (
     body: BodyInit,
     encoding?: Record<string, string>,
-  ): Promise<Response> =>
-    fetch(url, { method: 'PUT', headers: { ...headers, ...encoding }, body });
+  ): Promise<Response> => {
+    // A closing flush can replace this save while it is being compressed.
+    // Only the request that actually leaves may look up its own receipt.
+    delivery?.signal.throwIfAborted();
+    delivery?.sent();
+    return fetch(url, {
+      method: 'PUT',
+      headers: { ...headers, ...encoding },
+      body,
+      ...(delivery && { signal: delivery.signal }),
+    });
+  };
   const sendPlain = (): Promise<Response> => send(json);
   if (typeof CompressionStream === 'undefined') return sendPlain();
 
@@ -51,9 +62,14 @@ export function putCampaignSave(
       url,
       sendPlain,
       finish: (request) => {
-        if (waitingSaves.delete(waiting)) resolve(request());
+        if (!waitingSaves.delete(waiting)) return;
+        delivery?.signal.removeEventListener('abort', cancelled);
+        resolve(request());
       },
     };
+    const cancelled = () =>
+      waiting.finish(() => Promise.reject(delivery?.signal.reason));
+    delivery?.signal.addEventListener('abort', cancelled, { once: true });
     waitingSaves.add(waiting);
     gzip(json).then(
       (packed) => waiting.finish(() => sendPacked(packed)),

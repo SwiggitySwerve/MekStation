@@ -29,6 +29,17 @@ export async function settleTrade(
   rollback: () => void,
 ): Promise<TradeSettlement> {
   const confirmTrade = tradeConfirmation(isOpen, unchangedSince);
+  const { editSeq } = useCampaignPersistenceStore.getState();
+  // Nothing is sent when the page closes. A later edit, with the trade it was
+  // made on, becomes an ordinary unsaved copy for the page that opens next.
+  // Hiding alone keeps it private: this page can still get its answer.
+  const keepEditOnClose = (): void => {
+    const edited =
+      !unchangedSince() ||
+      useCampaignPersistenceStore.getState().editSeq !== editSeq;
+    if (edited && confirmTrade.current()) finishTradeCopy(campaign.id);
+  };
+  window.addEventListener('pagehide', keepEditOnClose);
   try {
     const outcome = await confirm(campaign, baseVersion, confirmTrade);
     if (outcome.status === 'refused') finishTradeCopy(campaign.id, rollback);
@@ -40,6 +51,7 @@ export async function settleTrade(
       finishTradeCopy(campaign.id);
     return outcome;
   } finally {
+    window.removeEventListener('pagehide', keepEditOnClose);
     confirmTrade.finish();
   }
 }

@@ -40,6 +40,7 @@ import {
   type IPersistedCampaign,
   isUnsaved,
   keepLaterTradeEdit,
+  leftCopy,
   readableCopy,
   rosterOwner,
   storedCopy,
@@ -103,7 +104,8 @@ let held: {
 } | null = null;
 
 /**
- * A refusal either rolls back or leaves a genuine later edit on this page.
+ * A refusal either rolls back or leaves a genuine later edit on this page. A
+ * page that closes before the answer leaves such an edit for the next one.
  * End the provisional copy before either write. Another window may have
  * replaced both keys while waiting, even if only the roster changed here.
  */
@@ -183,7 +185,8 @@ function keepUnsavedCopies(
 ): void {
   const left = held?.value.state.campaign?.id;
   if (held && left && left !== nextCampaignId) {
-    const { value, window } = held;
+    const { window } = held;
+    const value = { ...held.value, state: leftCopy(held.value.state) };
     held = null;
     // A later writer may already have left this campaign too. Its copy
     // wins over an older window's memory.

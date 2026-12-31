@@ -56,6 +56,9 @@ export function isUnsaved({
 /** A trade mutates the stores before it can start its confirming save. */
 let staging: { readonly campaignId: string } | null = null;
 
+/** The edit counter in the last copy the trade itself wrote. */
+let tradeEditSeq: number | undefined;
+
 /** Mark every cache write made by the trade, including one before an async wait. */
 export function stageTradeCopy<T>(campaignId: string, change: () => T): T;
 export function stageTradeCopy<T>(
@@ -102,6 +105,8 @@ export function storedCopy<S extends IPersistedCampaign>(
   // A lag is not a store field. Write it, and the first copy without it.
   const rosterLag = rosterCopyLag();
   const cached = rosterLag ? { ...state, rosterLag } : state;
+  if (staging && staging.campaignId === state.campaign?.id)
+    tradeEditSeq = state.pendingWrite?.editSeq;
   return provisionalTrade(state, previous)
     ? {
         ...cached,
@@ -109,6 +114,22 @@ export function storedCopy<S extends IPersistedCampaign>(
         pendingTradeBase: state.cachedCampaignKey ?? null,
       }
     : cached;
+}
+
+/**
+ * What to put aside of a campaign that is left while its trade waits. An edit
+ * made after the trade keeps the whole copy, as an unsaved one. A trade alone
+ * stays provisional, so that the server's record decides it.
+ */
+export function leftCopy(state: IPersistedCampaign): IPersistedCampaign {
+  const { pendingTradeBase, ...copy } = state;
+  if (
+    pendingTradeBase === undefined ||
+    !state.pendingWrite ||
+    state.pendingWrite.editSeq === tradeEditSeq
+  )
+    return state;
+  return { ...copy, cachedCampaignKey: pendingTradeBase };
 }
 
 /** Only the server can answer for a provisional trade. Retain the shared log. */

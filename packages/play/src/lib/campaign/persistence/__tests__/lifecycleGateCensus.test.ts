@@ -131,6 +131,10 @@ describe('reader gate census', () => {
     // unfinished battles also send the header. Keep them distinct from the
     // four calls that exchange serialized campaign bodies.
     expect(perSite).toEqual({
+      'stores/campaign/campaignChanges.ts': {
+        fetches: 1,
+        headers: 1,
+      },
       'stores/campaign/useCampaignPersistenceStore.ts': {
         fetches: 4,
         headers: 4,
