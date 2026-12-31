@@ -266,7 +266,7 @@ it('pays exchange salvage in cash once and leaves the wrecks', () => {
   expect(paid()).toHaveLength(1);
 });
 
-it('raises pay for ground given on transport, and signs what was agreed', () => {
+it('raises pay for ground given on transport, and signs what was agreed', async () => {
   market();
   const agreed = { ...OFFERED, transport: 5, pay: 8 };
   expect(agreeContractTerms(CONTRACT, agreed)).toEqual({ applied: true });
@@ -276,7 +276,7 @@ it('raises pay for ground given on transport, and signs what was agreed', () => 
   expect(offer().paymentTerms.basePayment.amount).toBe(1_100_000);
   acceptContractOffer(CONTRACT);
   expect(contract().terms!.agreed).toEqual(agreed);
-  expect(agreeContractTerms(CONTRACT, OFFERED).applied).toBe(false);
+  expect((await agreeContractTerms(CONTRACT, OFFERED)).applied).toBe(false);
 });
 
 it.each([
@@ -284,20 +284,20 @@ it.each([
   ['ground given on three terms', { transport: 6, support: 4, salvage: 4 }],
   ['more than four steps given up', { transport: 4, support: 3 }],
   ['a third raise', { transport: 3, pay: 10 }],
-])('refuses %s without reputation', (_what, change) => {
+])('refuses %s without reputation', async (_what, change) => {
   const made = market();
   const { options } = state().campaign!;
   state().updateCampaign({
     options: { ...options, reputationInBargaining: false },
   });
-  expect(agreeContractTerms(CONTRACT, { ...OFFERED, ...change }).applied).toBe(
-    false,
-  );
+  expect(
+    (await agreeContractTerms(CONTRACT, { ...OFFERED, ...change })).applied,
+  ).toBe(false);
   expect(offer().terms).toEqual(made.terms);
 });
 
-it('lets reputation pay for raises once the option is on', () => {
-  const spend = (
+it('lets reputation pay for raises once the option is on', async () => {
+  const spend = async (
     reputationInBargaining: boolean | undefined,
     change: object,
   ) => {
@@ -310,16 +310,20 @@ it('lets reputation pay for raises once the option is on', () => {
           ? options
           : { ...options, reputationInBargaining },
     });
-    return agreeContractTerms(CONTRACT, { ...OFFERED, ...change }).applied;
+    const answer = await agreeContractTerms(CONTRACT, {
+      ...OFFERED,
+      ...change,
+    });
+    return answer.applied;
   };
   // A new company has 1: one raise, on whatever term.
-  expect(spend(true, { pay: 8 })).toBe(true);
+  expect(await spend(true, { pay: 8 })).toBe(true);
   expect(offer().paymentTerms.basePayment.amount).toBe(1_100_000);
-  expect(spend(true, { pay: 8, salvage: 6 })).toBe(false);
-  expect(spend(true, { pay: 9 })).toBe(false);
-  expect(spend(false, { pay: 8 })).toBe(false);
+  expect(await spend(true, { pay: 8, salvage: 6 })).toBe(false);
+  expect(await spend(true, { pay: 9 })).toBe(false);
+  expect(await spend(false, { pay: 8 })).toBe(false);
   // A save from before the option.
-  expect(spend(undefined, { pay: 8 })).toBe(false);
+  expect(await spend(undefined, { pay: 8 })).toBe(false);
 });
 
 it.each([
@@ -353,7 +357,7 @@ it('adds free raises to those paid with steps, one for each term', () => {
   });
 });
 
-it('haggles once, and an older save gives the same answer', () => {
+it('haggles once, and an older save gives the same answer', async () => {
   market();
   const before = state().campaign!;
   expect(haggleOverOffer(CONTRACT)).toEqual({ applied: true });
@@ -361,16 +365,16 @@ it('haggles once, and an older save gives the same answer', () => {
   expect(result.haggle).toMatchObject({ negotiator: 'Ada Quill' });
   expect(result.haggle!.moved).toHaveLength(Math.abs(result.haggle!.margin));
   expect(result.agreed).toEqual(result.offered);
-  expect(haggleOverOffer(CONTRACT).applied).toBe(false);
+  expect((await haggleOverOffer(CONTRACT)).applied).toBe(false);
   state().switchCampaign(before);
   haggleOverOffer(CONTRACT);
   expect(offer().terms).toEqual(result);
 });
 
-it('haggles only with an administrator on duty', () => {
+it('haggles only with an administrator on duty', async () => {
   market();
   useCampaignRosterStore.setState({ pilots: [] });
-  expect(haggleOverOffer(CONTRACT).applied).toBe(false);
+  expect((await haggleOverOffer(CONTRACT)).applied).toBe(false);
   expect(offer().terms!.haggle).toBeUndefined();
 });
 
@@ -678,12 +682,12 @@ describe('non-negotiable terms', () => {
     else expect(result.locked).toHaveLength(1 + result.haggle!.moved.length);
   });
 
-  it('spends the one attempt on an exception, never on an open offer', () => {
+  it('spends the one attempt on an exception, never on an open offer', async () => {
     market();
-    expect(askOfferException(CONTRACT).applied).toBe(false);
+    expect((await askOfferException(CONTRACT)).applied).toBe(false);
     lockedOffer(['pay', 'support', 'transport', 'salvage', 'command']);
     expect(askOfferException(CONTRACT)).toEqual({ applied: true });
-    expect(haggleOverOffer(CONTRACT).applied).toBe(false);
+    expect((await haggleOverOffer(CONTRACT)).applied).toBe(false);
   });
 
   it('has nothing to haggle over when every term is locked', () => {

@@ -938,7 +938,9 @@ describe('co-op unit trade', () => {
       'pay',
       -1,
     ) as IContractTermSteps;
-    expect(agreeContractTerms(offer.id, agreed)).toEqual({ applied: true });
+    expect(await agreeContractTerms(offer.id, agreed)).toEqual({
+      applied: true,
+    });
     let signedOver: unknown;
     const transport = {
       matchId: MATCH,

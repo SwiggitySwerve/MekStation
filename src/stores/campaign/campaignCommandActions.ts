@@ -7,7 +7,6 @@
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
-import type { IContract } from '@/types/campaign/Mission';
 
 import { partOrderRefusal } from '@/lib/campaign/acquisition/orderableParts';
 import { asOrdered } from '@/lib/campaign/acquisition/searchPlaces';
@@ -44,7 +43,11 @@ import {
 } from '@/lib/campaign/repair/orderPayment';
 import { forUnitOf, unitPartOrder } from '@/lib/campaign/repair/supplyPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
-import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
+import {
+  isStorageFull,
+  STORAGE_FULL,
+  writeIfRoom,
+} from '@/stores/utils/clientSafeStorage';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
@@ -390,14 +393,18 @@ export function hireCandidate(
 // Contract Market — Accept / Decline
 // =============================================================================
 
-/** Accept a contract-market offer; refused when it is no longer on the market. */
+/**
+ * Accept a contract-market offer; refused when it is no longer on the market.
+ * Solo only, so the answer is there at once: a co-op campaign's host signs.
+ */
 export function acceptContractOffer(contractId: string): ICommandActionResult {
+  let entry: Parameters<typeof logAction>[0] | undefined;
   let result: ICommandActionResult = {
     applied: false,
     reason: 'No campaign loaded',
   };
 
-  applyCampaignMutation((campaign) => {
+  const sign: CampaignMutation = (campaign) => {
     const refusal =
       localMarketRefusal(
         campaign,
@@ -419,12 +426,8 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
       signedContract(campaign, offer),
     );
 
-    const nextOffers: readonly IContract[] = offers.filter(
-      (o) => o.id !== contractId,
-    );
-
     result = { applied: true };
-    logAction({
+    entry = {
       campaign,
       id: `act-contract-accepted-${contractId}`,
       category: 'finances',
@@ -434,7 +437,7 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
         dayEventType: 'contract_accepted',
         severity: 'info',
       },
-    });
+    };
     return {
       missions: accepted.missions,
       finances: accepted.finances,
@@ -445,28 +448,49 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
       ),
       contractMarket: {
         ...market,
-        offers: nextOffers,
+        offers: offers.filter((o) => o.id !== contractId),
         declinedOfferIds: (market?.declinedOfferIds ?? []).filter(
           (id) => id !== contractId,
         ),
       },
     } as Partial<ICampaign>;
-  });
+  };
 
+  const store = getCampaignStore();
+  const { campaign: before, getMissionsStore } = store.getState();
+  const missions = getMissionsStore();
+  const held = missions?.getState().missions;
+  const saveBefore = useCampaignPersistenceStore.getState();
+  try {
+    applyCampaignMutation(sign);
+  } catch (error) {
+    if (!before || !isStorageFull(error)) throw error;
+    // A full storage throws after a store changed. A contract that only one of
+    // the two holds would be lost, or free, with the next save.
+    writeIfRoom(() => missions?.setState({ missions: held }));
+    restoreTradeCampaign(before.id, saveBefore, () =>
+      store.setState({ campaign: before }),
+    );
+    return { applied: false, reason: `Nothing was signed: ${STORAGE_FULL}.` };
+  }
+  if (entry) logAction(entry);
   return result;
 }
 
 /**
  * Decline a contract-market offer: its id is recorded so the Contract Market
- * page hides it, and the offer stays in the list.
+ * page hides it, and the offer stays in the list. A co-op campaign answers once
+ * that is saved.
  */
-export function declineContractOffer(contractId: string): ICommandActionResult {
+export function declineContractOffer(
+  contractId: string,
+): MaybePromise<ICommandActionResult> {
   let result: ICommandActionResult = {
     applied: false,
     reason: 'No campaign loaded',
   };
 
-  applyCampaignMutation((campaign) => {
+  const saving = applyCampaignMutation((campaign) => {
     const refusal =
       coopMarketActionRefusal(
         campaign,
@@ -490,5 +514,5 @@ export function declineContractOffer(contractId: string): ICommandActionResult {
     } as Partial<ICampaign>;
   });
 
-  return result;
+  return onceSaved(saving, result);
 }

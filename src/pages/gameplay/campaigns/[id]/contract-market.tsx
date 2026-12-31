@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 
+import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
+import type { MaybePromise } from '@/stores/campaign/useCampaignStore.types';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type { IContract } from '@/types/campaign/Mission';
 
 import { ContractMarketPanel } from '@/components/campaign/command/ContractMarketPanel';
 import { NegotiateDialog } from '@/components/campaign/command/NegotiateDialog';
@@ -34,6 +37,8 @@ import {
   acceptContractOffer,
   declineContractOffer,
 } from '@/stores/campaign/campaignCommandActions';
+import { tellCampaignLeft, whileOpen } from '@/stores/campaign/campaignVisit';
+import { saveBeforeTrade } from '@/stores/campaign/saveBeforeTrade';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { withStarMap } from '@/stores/campaign/withStarMap';
@@ -45,6 +50,20 @@ const CONTRACT_MARKET_LOADING = {
   title: 'Contract Market',
   subtitle: 'Loading contract market...',
 } as const;
+
+/**
+ * The player's last choice about an offer. It counts while `isHere`: a page of
+ * another campaign, or of this one opened again, starts without one.
+ */
+type OfferChoice = { readonly isHere: () => boolean } & (
+  | {
+      readonly status: 'saving';
+      readonly offerId: string;
+      /** The offers it was made from, which stand until it is saved. */
+      readonly offers: readonly IContract[];
+    }
+  | { readonly status: 'refused'; readonly reason: string }
+);
 
 export default function ContractMarketPage(): React.ReactElement {
   const shell = useCampaignPageShell('Contract Market');
@@ -59,11 +78,14 @@ export default function ContractMarketPage(): React.ReactElement {
       (shellCampaign as ICampaignWithCommand).contractMarket === undefined,
   );
   const loadStatus = useCampaignLoadStatus();
-  const [busyOfferId, setBusyOfferId] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [lastChoice, setChoice] = useState<OfferChoice | null>(null);
+  const choice = lastChoice?.isHere() ? lastChoice : null;
   // Goes up once the Battle Values new offers pay journeys by are there.
   const [valuesRead, setValuesRead] = useState(0);
-  const [negotiatingId, setNegotiatingId] = useState<string | null>(null);
+  const [negotiation, setNegotiation] = useState<{
+    readonly offerId: string;
+    readonly isHere: () => boolean;
+  } | null>(null);
 
   useEffect(() => {
     if (
@@ -114,7 +136,7 @@ export default function ContractMarketPage(): React.ReactElement {
     );
   }, [isClient, shellCampaign, store, dayAdvanceInFlight, map, valuesRead]);
 
-  const offers = useMemo(
+  const openOffers = useMemo(
     () =>
       shellCampaign
         ? selectVisibleContractOffers(shellCampaign).map((offer) =>
@@ -127,7 +149,12 @@ export default function ContractMarketPage(): React.ReactElement {
   if (pendingPage) return pendingPage;
 
   const campaign = getLoadedCampaign(shell);
-  const negotiating = offers.find(({ id }) => id === negotiatingId);
+  const saving = choice?.status === 'saving' ? choice : null;
+  const offers = saving?.offers ?? openOffers;
+  const refusal = choice?.status === 'refused' ? choice.reason : null;
+  const negotiating = negotiation?.isHere()
+    ? offers.find(({ id }) => id === negotiation.offerId)
+    : undefined;
   const frame = {
     title: 'Contract Market',
     subtitle: `${plural(offers.length, 'contract')} on offer`,
@@ -136,68 +163,72 @@ export default function ContractMarketPage(): React.ReactElement {
   } as const;
 
   /**
+   * Makes one choice about an offer and says whether it was saved. The offers
+   * stay as they are, and closed to another choice, until it is answered.
+   */
+  const choose = async (
+    offerId: string,
+    make: (
+      isHere: () => boolean,
+    ) => MaybePromise<ICommandActionResult | undefined>,
+  ): Promise<boolean> => {
+    if (saving) return false;
+    const isHere = whileOpen();
+    const mine: OfferChoice = { status: 'saving', isHere, offerId, offers };
+    setChoice(mine);
+    let result: ICommandActionResult | undefined;
+    try {
+      result = await make(isHere);
+    } catch (error) {
+      result = {
+        applied: false,
+        reason: error instanceof Error ? error.message : undefined,
+      };
+    }
+    const reason = result?.reason ?? 'The contract is no longer available.';
+    // A choice made since, on a later visit, is not this one's to answer.
+    setChoice((current) =>
+      current !== mine
+        ? current
+        : result && !result.applied
+          ? { status: 'refused', isHere, reason }
+          : null,
+    );
+    return !!result?.applied && isHere();
+  };
+
+  /**
    * A co-op host's Accept goes to the campaign host as `AcceptContract`; the
    * acceptance reaches this page through the ledger, which hides the
-   * consumed offer. Nothing is written locally, and the button stays held
-   * until the host answers.
+   * consumed offer. Nothing is written locally.
    */
-  const handleCoopAccept = async (offerId: string): Promise<void> => {
-    const offer = offers.find((one) => one.id === offerId);
-    if (!offer) return;
-    setActionError(null);
-    setBusyOfferId(offerId);
+  const signWithHost = async (
+    offer: IContract,
+  ): Promise<ICommandActionResult> => {
     // The campaign host signs the offer it has stored, so agreed terms go first.
-    const { dirty, saveCampaign } = useCampaignPersistenceStore.getState();
-    if (dirty && (await saveCampaign()).status !== 'saved') {
-      setActionError('The campaign could not be saved, so nothing was signed.');
-      setBusyOfferId(null);
-      return;
-    }
-    const refusal = await sendCoopAcceptContract(campaign, offer);
-    if (refusal === null) {
-      await useCampaignPersistenceStore
-        .getState()
-        .refreshAfterCommittedCommand({
-          kind: 'committed',
-          state: { campaignId: campaign.id },
-        });
-    } else {
-      setActionError(coopAcceptRefusalMessage(refusal));
-    }
-    setBusyOfferId(null);
+    const unsaved = await saveBeforeTrade();
+    if (unsaved) return { applied: false, reason: unsaved };
+    const answer = await sendCoopAcceptContract(campaign, offer);
+    if (answer !== null)
+      return { applied: false, reason: coopAcceptRefusalMessage(answer) };
+    await useCampaignPersistenceStore.getState().refreshAfterCommittedCommand({
+      kind: 'committed',
+      state: { campaignId: campaign.id },
+    });
+    return { applied: true };
   };
 
-  const handleAccept = async (offerId: string): Promise<void> => {
-    if (busyOfferId !== null) return;
-    if (campaign.coopSession?.mode === 'host') {
-      void handleCoopAccept(offerId);
-      return;
-    }
-    setActionError(null);
-    setBusyOfferId(offerId);
-    // The contract starts when the company can be there, which the map tells.
-    const result = await withStarMap(undefined, () =>
-      acceptContractOffer(offerId),
+  const handleAccept = (offer: IContract): Promise<boolean> =>
+    choose(offer.id, (isHere) =>
+      campaign.coopSession?.mode === 'host'
+        ? signWithHost(offer)
+        : // The contract starts when the company can be there, which the map tells.
+          withStarMap(undefined, () =>
+            isHere()
+              ? acceptContractOffer(offer.id)
+              : { applied: false, reason: tellCampaignLeft() },
+          ),
     );
-    setBusyOfferId(null);
-    if (result && !result.applied)
-      setActionError(result.reason ?? 'The contract is no longer available.');
-  };
-
-  const handleDecline = async (offerId: string): Promise<void> => {
-    if (busyOfferId !== null) return;
-    setActionError(null);
-    setBusyOfferId(offerId);
-    const result = declineContractOffer(offerId);
-    // Saved before the next command, which the campaign host commits itself.
-    if (result.applied && campaign.coopSession)
-      await useCampaignPersistenceStore.getState().saveCampaign();
-    setBusyOfferId(null);
-    if (!result.applied) {
-      setActionError(result.reason ?? 'The contract is no longer available.');
-      return;
-    }
-  };
 
   return (
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
@@ -213,22 +244,31 @@ export default function ContractMarketPage(): React.ReactElement {
         </Notice>
       </div>
       <CampaignCommandBody
-        actionError={actionError}
+        // The dialog says it itself.
+        actionError={negotiating ? null : refusal}
         campaignId={campaign.id}
         loadStatus={loadStatus}
-        onClearActionError={() => setActionError(null)}
+        onClearActionError={() => setChoice(null)}
       >
         <ContractMarketPanel
           offers={offers}
           campaign={campaign}
-          onAccept={(offerId) => void handleAccept(offerId)}
-          onDecline={(offerId) => void handleDecline(offerId)}
+          onAccept={(offerId) => {
+            const offer = offers.find(({ id }) => id === offerId);
+            if (offer) void handleAccept(offer);
+          }}
+          onDecline={(offerId) =>
+            void choose(offerId, () => declineContractOffer(offerId))
+          }
           onNegotiate={
             campaign.coopSession?.mode === 'guest'
               ? undefined
-              : setNegotiatingId
+              : (offerId) => {
+                  setChoice(null);
+                  setNegotiation({ offerId, isHere: whileOpen() });
+                }
           }
-          busyOfferId={busyOfferId}
+          busyOfferId={saving?.offerId}
           blockedReason={blockedReason}
           marketOff={campaign.options.contractMarketMethod === 'none'}
           campaignHref={`/gameplay/campaigns/${campaign.id}`}
@@ -242,7 +282,13 @@ export default function ContractMarketPage(): React.ReactElement {
           campaign={campaign}
           offer={negotiating}
           terms={negotiating.terms}
-          onClose={() => setNegotiatingId(null)}
+          isSaving={saving !== null}
+          saveRefusal={refusal ?? undefined}
+          onChoose={(make) => choose(negotiating.id, make)}
+          onClose={() => {
+            setChoice(null);
+            setNegotiation(null);
+          }}
         />
       )}
     </CampaignPageFrameFromShell>
