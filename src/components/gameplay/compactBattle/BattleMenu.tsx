@@ -1,6 +1,6 @@
 /**
- * Compact battle menu: help and a confirmed exit to Games, or to the sandbox
- * from its battle; the panel adds the sandbox's own actions. Concede,
+ * Compact battle menu: help and a confirmed exit to Games, or to Gameplay
+ * from a sandbox battle; the panel adds the sandbox's own actions. Concede,
  * withdraw and closing the menu belong to the shell that hosts it, which also
  * owns the interactive session.
  */
@@ -8,7 +8,6 @@ import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { SANDBOX_ROUTE } from '@/lib/sandbox/sandboxSetup';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { GameStatus } from '@/types/gameplay';
 import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
@@ -128,9 +127,10 @@ function LeaveLocalBattle({
     useGameplaySelector((state) => state.session?.id) === SANDBOX_BATTLE_ID;
   // A finished sandbox battle has nothing left to lose.
   const atOnce = sandbox && finished;
-  const destination = sandbox ? 'the sandbox' : 'Games';
-  const route = sandbox ? SANDBOX_ROUTE : GAMES_ROUTE;
-  const back = sandbox ? 'Back to Sandbox' : 'Back to Games';
+  // The sandbox's setup is Change Setup's; Leave goes past it.
+  const destination = sandbox ? 'Gameplay' : 'Games';
+  const route = sandbox ? '/gameplay' : GAMES_ROUTE;
+  const back = `Back to ${destination}`;
 
   const [confirmingExit, setConfirmingExit] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -195,16 +195,26 @@ function LeaveLocalBattle({
       )}
     </InlineOrderConfirmation>
   ) : (
-    <button
-      ref={backButtonRef}
-      title={back}
-      aria-label={back}
-      type="button"
-      className={ITEM}
-      onClick={atOnce ? () => void leave() : () => setConfirmingExit(true)}
-    >
-      <AppIcon name="arrow-left" className="inline-block size-4" />
-    </button>
+    <>
+      {/* Wide menus hold six in a line: the ways out of a sandbox battle
+          start their own, so none is left alone on the next. */}
+      {sandbox && (
+        <span
+          aria-hidden="true"
+          className="hidden w-full basis-full md:block"
+        />
+      )}
+      <button
+        ref={backButtonRef}
+        title={back}
+        aria-label={back}
+        type="button"
+        className={ITEM}
+        onClick={atOnce ? () => void leave() : () => setConfirmingExit(true)}
+      >
+        <AppIcon name="arrow-left" className="inline-block size-4" />
+      </button>
+    </>
   );
 }
 

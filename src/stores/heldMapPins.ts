@@ -7,13 +7,15 @@
 /** The pin text of each battle and player, by storage key. */
 export const heldPinTexts = new Map<string, string>();
 
+const PIN_KEY = 'mekstation.map-pins.v1:';
+
 /** The storage key of one player's pins in one battle. */
 export const mapPinKey = (battleId: string, viewer: string): string =>
-  `mekstation.map-pins.v1:${JSON.stringify([battleId, viewer])}`;
+  `${PIN_KEY}${JSON.stringify([battleId, viewer])}`;
 
 /** Forgets what is held for every player of the battle. */
 export function dropHeldMapPins(battleId: string): void {
-  const start = `mekstation.map-pins.v1:[${JSON.stringify(battleId)},`;
+  const start = `${PIN_KEY}[${JSON.stringify(battleId)},`;
   Array.from(heldPinTexts.keys())
     .filter((key) => key.startsWith(start))
     .forEach((key) => heldPinTexts.delete(key));

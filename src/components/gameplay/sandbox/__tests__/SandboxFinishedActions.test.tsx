@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 
 import type { IGameSession } from '@/types/gameplay';
 
-import { buttonClasses } from '@/components/ui';
+import { forgetHeldSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import { saveSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { TerrainPreset } from '@/types/encounter';
@@ -48,6 +48,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   localStorage.clear();
+  forgetHeldSandboxSetup();
   useGameplayStore.getState().reset();
 });
 
@@ -66,10 +67,11 @@ it('offers Reset Battle in yellow, the other two plain, all with words', () => {
     'New Map',
     'Change Setup',
   ]);
-  const [reset, again, setup] = buttons;
-  expect(reset.className).toContain(buttonClasses('primary'));
-  expect(again.className).toContain(buttonClasses('secondary'));
-  expect(setup.className).toContain(buttonClasses('secondary'));
+  expect(buttons.map((each) => each.dataset.battleAction)).toEqual([
+    'primary',
+    'quiet',
+    'quiet',
+  ]);
 });
 
 it('acts at the first press', async () => {

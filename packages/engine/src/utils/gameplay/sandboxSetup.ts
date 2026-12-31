@@ -11,32 +11,39 @@ import {
 import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
-/** One to four units, none with a pilot. */
-const sideSchema = z
-  .array(
-    z.strictObject({
-      unitId: z.string().min(1),
-      designation: z.string(),
-      tonnage: z.number(),
-      bv: z.number(),
-      pilot: z.null(),
-    }),
-  )
-  .min(1)
-  .max(4);
+/** Up to four units, none with a pilot, and no fewer than `fewest`. */
+const sideSchema = (fewest: number) =>
+  z
+    .array(
+      z.strictObject({
+        unitId: z.string().min(1),
+        designation: z.string(),
+        tonnage: z.number(),
+        bv: z.number(),
+        pilot: z.null(),
+      }),
+    )
+    .min(fewest)
+    .max(4);
 
-export const sandboxSetupSchema: z.ZodType<ISandboxSetup> = z.strictObject({
-  version: z.literal(1),
-  player: sideSchema,
-  opponent: sideSchema,
-  map: z.discriminatedUnion('kind', [
-    z.strictObject({
-      kind: z.literal('preset'),
-      terrain: z.enum(TerrainPreset),
-      radius: z.literal([...SUPPORTED_MAP_RADII]),
-      mapNumber: mapNumberSchema.optional(),
-    }),
-    z.strictObject({ kind: z.literal('board'), board: importedBoardSchema }),
-  ]),
-  seed: battleSeedSchema,
-});
+const setupSchema = (fewest: number): z.ZodType<ISandboxSetup> =>
+  z.strictObject({
+    version: z.literal(1),
+    player: sideSchema(fewest),
+    opponent: sideSchema(fewest),
+    map: z.discriminatedUnion('kind', [
+      z.strictObject({
+        kind: z.literal('preset'),
+        terrain: z.enum(TerrainPreset),
+        radius: z.literal([...SUPPORTED_MAP_RADII]),
+        mapNumber: mapNumberSchema.optional(),
+      }),
+      z.strictObject({ kind: z.literal('board'), board: importedBoardSchema }),
+    ]),
+    seed: battleSeedSchema,
+  });
+
+/** A setup a battle can be made of: both sides have a unit. */
+export const sandboxSetupSchema = setupSchema(1);
+/** A setup still being chosen, where a side may be empty. */
+export const sandboxDraftSchema = setupSchema(0);

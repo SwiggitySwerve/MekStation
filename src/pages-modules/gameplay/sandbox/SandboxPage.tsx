@@ -3,7 +3,7 @@
  * the last setup and saves only when a battle is started.
  */
 import { useRouter } from 'next/router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import type { SandboxMap } from '@/types/battlefield/SandboxSetup';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
@@ -19,10 +19,11 @@ import { toSelection } from '@/components/gameplay/UnitPicker.catalog';
 import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
 import { Button, Card, PageLayout, Select } from '@/components/ui';
 import {
-  readSandboxSetup,
+  readSandboxDraft,
   SANDBOX_BATTLE_ROUTE,
   saveSandboxSetup,
 } from '@/lib/sandbox/sandboxSetup';
+import { fetchBattleValues } from '@/pages-modules/gameplay/forces/detail/ForceDetailPage.helpers';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { TerrainPreset } from '@/types/encounter';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
@@ -40,29 +41,40 @@ const FIRST_MAP: PresetMap = {
 const FIRST_PAIR = ['hunchback-hbk-4g', 'centurion-cn9-a'] as const;
 
 /** A side's chosen units and how they change. */
-function useSide() {
+function useSide(onChoose: () => void) {
   const [units, setUnits] = useState<readonly ISkirmishUnitSelection[]>([]);
   return {
     units,
     setUnits,
-    add: (unit: ISkirmishUnitSelection) =>
-      setUnits((all) => [...all, unit].slice(0, UNITS_PER_SIDE)),
-    remove: (unitId: string) =>
-      setUnits((all) => all.filter((unit) => unit.unitId !== unitId)),
+    add: (unit: ISkirmishUnitSelection) => {
+      onChoose();
+      setUnits((all) => [...all, unit].slice(0, UNITS_PER_SIDE));
+    },
+    remove: (unitId: string) => {
+      onChoose();
+      setUnits((all) => all.filter((unit) => unit.unitId !== unitId));
+    },
   };
 }
 
 export default function SandboxPage(): React.ReactElement {
   const router = useRouter();
-  const player = useSide();
-  const opponent = useSide();
+  // Nothing is stored until there is a choice to keep.
+  const chosen = useRef(false);
+  const choose = () => {
+    chosen.current = true;
+  };
+  const player = useSide(choose);
+  const opponent = useSide(choose);
+  const [battleValues, setBattleValues] =
+    useState<Readonly<Record<string, number>>>();
   const [map, setMap] = useState<PresetMap>(FIRST_MAP);
   const { setUnits: setPlayer } = player;
   const { setUnits: setOpponent } = opponent;
 
   // Storage is read after the first draw: the server has none.
   useEffect(() => {
-    const last = readSandboxSetup();
+    const last = readSandboxDraft();
     if (!last) {
       let left = false;
       void getCanonicalUnitService()
@@ -72,6 +84,7 @@ export default function SandboxPage(): React.ReactElement {
             index.find((entry) => entry.id === id),
           );
           if (left || !mine || !theirs) return;
+          chosen.current = true;
           // Never over a unit chosen while the index was loading.
           setPlayer((now) => (now.length ? now : [toSelection(mine)]));
           setOpponent((now) => (now.length ? now : [toSelection(theirs)]));
@@ -86,6 +99,30 @@ export default function SandboxPage(): React.ReactElement {
     setOpponent(last.opponent);
     if (last.map.kind === 'preset') setMap(last.map);
   }, [setPlayer, setOpponent]);
+
+  // As chosen, so that a reload keeps it.
+  useEffect(() => {
+    if (!chosen.current) return;
+    saveSandboxSetup({
+      version: 1,
+      player: player.units,
+      opponent: opponent.units,
+      map,
+      seed: newMapNumber(),
+    });
+  }, [player.units, opponent.units, map]);
+
+  // Without an answer no value is shown.
+  useEffect(() => {
+    fetchBattleValues()
+      .then(setBattleValues)
+      .catch(() => {});
+  }, []);
+
+  const changeMap = (change: Partial<PresetMap>) => {
+    choose();
+    setMap((now) => ({ ...now, ...change }));
+  };
 
   const ready = player.units.length > 0 && opponent.units.length > 0;
   const fight = () => {
@@ -111,6 +148,7 @@ export default function SandboxPage(): React.ReactElement {
           title="Your Units"
           maxUnits={UNITS_PER_SIDE}
           sandbox
+          battleValues={battleValues}
           selectedUnits={player.units}
           onAdd={player.add}
           onRemove={player.remove}
@@ -120,6 +158,7 @@ export default function SandboxPage(): React.ReactElement {
           title="Enemy Units"
           maxUnits={UNITS_PER_SIDE}
           sandbox
+          battleValues={battleValues}
           selectedUnits={opponent.units}
           onAdd={opponent.add}
           onRemove={opponent.remove}
@@ -138,7 +177,7 @@ export default function SandboxPage(): React.ReactElement {
                 const terrain = Object.values(TerrainPreset).find(
                   (preset) => preset === event.target.value,
                 );
-                if (terrain) setMap((now) => ({ ...now, terrain }));
+                if (terrain) changeMap({ terrain });
               }}
               options={TERRAIN_PRESET_OPTIONS}
             />
@@ -150,7 +189,7 @@ export default function SandboxPage(): React.ReactElement {
                 const radius = MAP_RADIUS_OPTIONS.find(
                   (size) => String(size) === event.target.value,
                 );
-                if (radius) setMap((now) => ({ ...now, radius }));
+                if (radius) changeMap({ radius });
               }}
               options={MAP_RADIUS_SELECT_OPTIONS}
             />
@@ -158,9 +197,7 @@ export default function SandboxPage(): React.ReactElement {
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() =>
-                  setMap((now) => ({ ...now, mapNumber: newMapNumber() }))
-                }
+                onClick={() => changeMap({ mapNumber: newMapNumber() })}
               >
                 New Map
               </Button>

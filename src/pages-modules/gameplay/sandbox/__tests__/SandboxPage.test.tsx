@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
+import { forgetHeldSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import { readSandboxSetup, saveSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import { TerrainPreset } from '@/types/encounter';
 
@@ -24,6 +25,11 @@ const PAIR = [
   entry('hunchback-hbk-4g', 'Hunchback', 'HBK-4G'),
   entry('centurion-cn9-a', 'Centurion', 'CN9-A'),
 ];
+const mockValues = jest.fn();
+jest.mock(
+  '@/pages-modules/gameplay/forces/detail/ForceDetailPage.helpers',
+  () => ({ fetchBattleValues: () => mockValues() }),
+);
 // The picker has its own tests; here each side takes one unit at a press.
 jest.mock('@/components/gameplay/UnitPicker', () => ({
   UnitPicker: ({
@@ -33,6 +39,8 @@ jest.mock('@/components/gameplay/UnitPicker', () => ({
     sandbox,
     selectedUnits,
     onAdd,
+    onRemove,
+    battleValues,
   }: {
     side: string;
     title: string;
@@ -40,6 +48,8 @@ jest.mock('@/components/gameplay/UnitPicker', () => ({
     sandbox?: boolean;
     selectedUnits: readonly { designation: string }[];
     onAdd: (unit: unknown) => void;
+    onRemove: (unitId: string) => void;
+    battleValues?: Record<string, number>;
   }) => (
     <section
       aria-label={title}
@@ -47,6 +57,10 @@ jest.mock('@/components/gameplay/UnitPicker', () => ({
       data-sandbox={String(sandbox)}
     >
       {selectedUnits.map((unit) => unit.designation).join(', ')}
+      <output>{JSON.stringify(battleValues)}</output>
+      <button type="button" onClick={() => onRemove(`${side}-unit`)}>
+        Remove from {title}
+      </button>
       <button
         type="button"
         onClick={() =>
@@ -73,8 +87,12 @@ const REASON = 'Choose at least one unit for each side.';
 beforeEach(() => {
   mockPush.mockReset();
   mockIndex = [];
+  mockValues.mockReset().mockResolvedValue({});
 });
-afterEach(() => localStorage.clear());
+afterEach(() => {
+  localStorage.clear();
+  forgetHeldSandboxSetup();
+});
 
 it('opens on Light Woods, radius 8, for four sandbox units a side', () => {
   render(<SandboxPage />);
@@ -203,4 +221,76 @@ it('draws a new map from the row of Terrain and Size, not for open ground', () =
   });
   expect(screen.queryByRole('button', { name: 'New Map' })).toBeNull();
   jest.restoreAllMocks();
+});
+
+const remove = (title: string) =>
+  fireEvent.click(screen.getByRole('button', { name: `Remove from ${title}` }));
+
+it('removes the unit of the side that was asked', () => {
+  render(<SandboxPage />);
+  add('Your Units');
+  add('Enemy Units');
+  remove('Enemy Units');
+  expect(sideOf('Enemy Units')).not.toHaveTextContent('opponent unit');
+  expect(sideOf('Your Units')).toHaveTextContent('player unit');
+});
+
+it('fights on the chosen terrain', () => {
+  render(<SandboxPage />);
+  add('Your Units');
+  add('Enemy Units');
+  fireEvent.change(screen.getByLabelText('Terrain'), {
+    target: { value: TerrainPreset.Urban },
+  });
+  fireEvent.click(fight());
+  expect(readSandboxSetup()?.map).toMatchObject({
+    terrain: TerrainPreset.Urban,
+  });
+});
+
+it('keeps what was chosen over a reload, without Fight', () => {
+  const first = render(<SandboxPage />);
+  add('Your Units');
+  fireEvent.change(screen.getByLabelText('Size'), { target: { value: '12' } });
+  first.unmount();
+  forgetHeldSandboxSetup();
+  render(<SandboxPage />);
+  expect(sideOf('Your Units')).toHaveTextContent('player unit');
+  expect(sideOf('Enemy Units')).not.toHaveTextContent('opponent unit');
+  expect(screen.getByLabelText('Size')).toHaveValue('12');
+  expect(mockPush).not.toHaveBeenCalled();
+});
+
+it('keeps an emptied side empty, not the first pair again', async () => {
+  mockIndex = PAIR;
+  const first = render(<SandboxPage />);
+  await screen.findByText(/Hunchback HBK-4G/);
+  add('Your Units');
+  remove('Your Units');
+  const left = sideOf('Your Units').textContent;
+  first.unmount();
+  forgetHeldSandboxSetup();
+  render(<SandboxPage />);
+  await act(async () => {});
+  expect(sideOf('Your Units').textContent).toBe(left);
+  expect(sideOf('Enemy Units')).toHaveTextContent('Centurion CN9-A');
+});
+
+it('hands each side the Battle Values, and none without an answer', async () => {
+  mockValues.mockResolvedValue({ 'atlas-as7-d': 1897 });
+  const first = render(<SandboxPage />);
+  await act(async () => {});
+  expect(sideOf('Your Units')).toHaveTextContent('{"atlas-as7-d":1897}');
+  expect(sideOf('Enemy Units')).toHaveTextContent('{"atlas-as7-d":1897}');
+  first.unmount();
+  mockValues.mockRejectedValue(new Error('no answer'));
+  render(<SandboxPage />);
+  await act(async () => {});
+  expect(sideOf('Your Units')).not.toHaveTextContent('atlas');
+});
+
+it('stores nothing on a visit that chooses nothing', async () => {
+  render(<SandboxPage />);
+  await act(async () => {});
+  expect(localStorage).toHaveLength(0);
 });

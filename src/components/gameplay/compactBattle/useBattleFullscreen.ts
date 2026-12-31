@@ -4,6 +4,9 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { SANDBOX_BATTLE_ROUTE } from '@/lib/sandbox/sandboxSetup';
+import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
+
 export interface IBattleFullscreen {
   readonly supported: boolean;
   readonly active: boolean;
@@ -48,6 +51,12 @@ export function useBattleFullscreen(
   useEffect(() => {
     if (!sessionId) return;
     setSupported(canFullscreen());
+    // A reset sandbox battle takes the full screen it was left in.
+    if (
+      sessionId === SANDBOX_BATTLE_ID &&
+      document.fullscreenElement === document.documentElement
+    )
+      owner.current = sessionId;
     const sync = (): void => {
       setActive(isDocumentFullscreen());
       if (document.fullscreenElement !== document.documentElement)
@@ -59,6 +68,12 @@ export function useBattleFullscreen(
       document.removeEventListener('fullscreenchange', sync);
       if (owner.current !== sessionId) return;
       owner.current = null;
+      // A reset closes the sandbox battle only to load it again where it was.
+      if (
+        sessionId === SANDBOX_BATTLE_ID &&
+        window.location.pathname === SANDBOX_BATTLE_ROUTE
+      )
+        return;
       if (document.fullscreenElement === document.documentElement)
         void exitFullscreenQuietly();
     };

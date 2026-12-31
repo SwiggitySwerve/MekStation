@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { UnitPicker } from '../UnitPicker';
 
@@ -58,7 +58,9 @@ it('never says it where the units need none', () => {
 
 it('keeps Battle Value and its unit on one line', () => {
   picker(true);
-  expect(screen.getByText('1,897 BV')).toHaveClass('whitespace-nowrap');
+  expect(
+    within(screen.getByTestId('player-selected-units')).getByText('1,897 BV'),
+  ).toHaveClass('whitespace-nowrap');
 });
 
 it('claims no Battle Value where the catalog gives none', () => {
@@ -131,4 +133,45 @@ it('writes Add and Remove as ordinary text, inside one frame less', async () => 
   const add = await screen.findByRole('button', { name: 'Add Locust LCT-1V' });
   expect(add.lastElementChild).toHaveClass('text-text-theme-primary');
   expect(screen.getByText('3D')).not.toHaveClass('border');
+});
+
+const VALUES = { 'atlas-as7-d': 1897, 'locust-lct-1v': 432 };
+const valued = (units: readonly (typeof atlas)[], onAdd = jest.fn()) =>
+  render(
+    <UnitPicker
+      side="player"
+      title="Your Units"
+      maxUnits={4}
+      selectedUnits={units}
+      sandbox
+      battleValues={VALUES}
+      onAdd={onAdd}
+      onRemove={jest.fn()}
+    />,
+  );
+const bare = { ...atlas, bv: 0 };
+const total = () => screen.queryByTestId('player-battle-value');
+
+it('shows Battle Value on chosen units and as the total of the side', () => {
+  valued([bare, { ...bare, unitId: 'locust-lct-1v' }]);
+  expect(screen.getByTestId('player-selected-units')).toHaveTextContent(
+    '1,897 BV',
+  );
+  expect(total()).toHaveTextContent('2,329 BV');
+});
+
+it('shows it in the list and hands it on with the unit', async () => {
+  const onAdd = jest.fn();
+  valued([], onAdd);
+  const row = await screen.findByRole('button', { name: 'Add Locust LCT-1V' });
+  expect(row).toHaveTextContent('432 BV');
+  fireEvent.click(row);
+  expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ bv: 432 }));
+  expect(total()).toBeNull();
+});
+
+it('gives no total while one unit has no value', () => {
+  valued([bare, { ...bare, unitId: 'unknown' }]);
+  expect(total()).toBeNull();
+  expect(screen.queryByText('0 BV')).toBeNull();
 });

@@ -10,11 +10,11 @@
 
 import { useMemo, useState } from 'react';
 
-import type { UnitFamily } from '@/types/unit/UnitIndex';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
 
 import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import { Badge, Button, Card } from '@/components/ui';
+import { formatUnitReference, type UnitFamily } from '@/types/unit/UnitIndex';
 
 import { filterCatalog, type TonnageFilter } from './UnitPicker.catalog';
 import { CatalogPicker, useCanonicalUnitCatalog } from './UnitPicker.parts';
@@ -35,6 +35,8 @@ export interface UnitPickerProps {
    * and Battle Miniature behind a button.
    */
   sandbox?: boolean;
+  /** Battle Values by unit reference, for units that bring none. */
+  battleValues?: Readonly<Record<string, number>>;
 }
 
 export function UnitPicker({
@@ -45,11 +47,34 @@ export function UnitPicker({
   onAdd,
   onRemove,
   sandbox = false,
+  battleValues,
 }: UnitPickerProps): React.ReactElement {
-  const { badge, border, text } = pickerLook(side);
+  const { badge, border, frame, text } = pickerLook(side);
 
   const [family, setFamily] = useState<UnitFamily>('battlemechs');
-  const { catalog, isLoading, loadError } = useCanonicalUnitCatalog(family);
+  const loaded = useCanonicalUnitCatalog(family);
+  const { isLoading, loadError } = loaded;
+  const catalog = useMemo(
+    () =>
+      battleValues
+        ? loaded.catalog.map((entry) => {
+            const reference = formatUnitReference(entry.id, entry.family);
+            const bv = entry.bv || battleValues[reference];
+            return bv ? { ...entry, bv } : entry;
+          })
+        : loaded.catalog,
+    [loaded.catalog, battleValues],
+  );
+  const units = battleValues
+    ? selectedUnits.map((unit) =>
+        unit.bv ? unit : { ...unit, bv: battleValues[unit.unitId] ?? 0 },
+      )
+    : selectedUnits;
+  // No total while a unit's value is unknown: it would be too low.
+  const total =
+    sandbox && units.every((unit) => unit.bv)
+      ? units.reduce((sum, unit) => sum + unit.bv, 0)
+      : 0;
   const [searchQuery, setSearchQuery] = useState('');
   const [modelsOnly, setModelsOnly] = useState(false);
   const [page, setPage] = useState(0);
@@ -83,27 +108,35 @@ export function UnitPicker({
     !isFull &&
     selectedUnits.length > 0 &&
     openedAt !== selectedUnits.length;
-  // The card's own edge colour outweighs the side's without `!`.
-  const frame = sandbox && side === 'player' ? 'border-cyan-500/30!' : border;
 
   return (
     <Card
-      className={`mb-6 border ${frame} ${text}`}
+      className={`mb-6 border ${sandbox ? frame : border} ${text}`}
       data-testid={`${side}-unit-picker`}
     >
       <div className="border-edge-box border-b p-4">
         <div className="flex items-center justify-between">
           <h3 className={`font-semibold ${text}`}>{title}</h3>
-          <Badge variant={badge}>
-            {selectedUnits.length} / {maxUnits}
-          </Badge>
+          <div className="flex items-center gap-2">
+            {total > 0 && (
+              <span
+                className="text-text-theme-secondary text-xs whitespace-nowrap"
+                data-testid={`${side}-battle-value`}
+              >
+                {total.toLocaleString()} BV
+              </span>
+            )}
+            <Badge variant={badge}>
+              {selectedUnits.length} / {maxUnits}
+            </Badge>
+          </div>
         </div>
       </div>
 
       <div className="p-4">
         <SelectedUnitsList
           side={side}
-          selectedUnits={selectedUnits}
+          selectedUnits={units}
           onRemove={onRemove}
           sandbox={sandbox}
         />

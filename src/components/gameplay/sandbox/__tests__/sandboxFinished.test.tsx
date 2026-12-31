@@ -8,6 +8,7 @@ import type { IGameEvent, IGameSession } from '@/types/gameplay';
 import { ConcedeButton } from '@/components/gameplay/ConcedeButton';
 import { RevealNotice } from '@/components/gameplay/RevealNotice';
 import { buttonClasses } from '@/components/ui';
+import { forgetHeldSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import { saveSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import { renderGameSessionBlockingSurface } from '@/pages-modules/gameplay/games/gameSessionPage.blocking';
 import { InteractivePhase } from '@/stores/useGameplayStore';
@@ -30,6 +31,7 @@ const PICK = {
 
 afterEach(() => {
   localStorage.clear();
+  forgetHeldSandboxSetup();
   mockQuery = {};
 });
 

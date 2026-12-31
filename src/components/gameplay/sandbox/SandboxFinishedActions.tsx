@@ -3,9 +3,9 @@
  */
 import React from 'react';
 
-import { Button } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 
+import glass from '../compactBattle/BattleButton.module.css';
 import { useSandboxActions } from './useSandboxActions';
 
 /** Draws nothing outside the sandbox battle. */
@@ -18,22 +18,23 @@ export function SandboxFinishedActions({
   if (!actions) return null;
   return (
     <div
-      className="col-span-full row-start-2 flex flex-wrap justify-end gap-2 p-2 max-md:mb-14 max-md:gap-1"
+      className={`${glass.buttons} col-span-full row-start-2 flex flex-wrap justify-end gap-2 p-2 max-md:mb-8 max-md:gap-1 max-md:pb-6`}
       data-testid="sandbox-finished-actions"
       data-map-fit-inset
     >
       {actions.map((action, index) => (
-        <Button
+        <button
           key={action.testId}
-          variant={index === 0 ? 'primary' : 'secondary'}
-          // The plain ones stand on the map.
-          // All three stand in one line on a phone.
-          className={`max-md:px-2 ${index === 0 ? '' : 'bg-surface-base!'}`}
-          leftIcon={<AppIcon name={action.icon} size="inline" />}
+          type="button"
+          data-battle-action={index === 0 ? 'primary' : 'quiet'}
+          // All three stand in one line on a phone. The glass of `buttons`
+          // outweighs the yellow without `!`.
+          className={`inline-flex min-h-11 items-center gap-2 px-3 text-sm max-md:px-2 ${index === 0 ? 'bg-tactical-primary! text-tactical-surface!' : 'text-tactical-text-strong'}`}
           onClick={action.run}
         >
+          <AppIcon name={action.icon} size="inline" />
           {action.label}
-        </Button>
+        </button>
       ))}
     </div>
   );

@@ -110,6 +110,38 @@ test('keeps a finished battle on its page and lists none in Games', async ({
   await expect(page.locator('[data-testid^="game-card-"]')).toHaveCount(0);
 });
 
+test('shows Battle Value and keeps a choice over a reload', async ({
+  page,
+}) => {
+  await page.goto('/gameplay/sandbox');
+  const total = page.getByTestId('player-battle-value');
+  await expect(total).toHaveText(/^[\d,]+ BV$/);
+  await expect(
+    page.getByTestId('player-catalog-list').getByRole('button').first(),
+  ).toContainText('BV');
+  await page.getByRole('button', { name: 'Remove Hunchback HBK-4G' }).click();
+  await page.reload();
+  await expect(page.getByTestId('player-empty-roster-msg')).toBeVisible();
+  await expect(page.getByTestId('opponent-selected-units')).toContainText(
+    'Centurion CN9-A',
+  );
+});
+
+test('stays in full screen over a reset', async ({ page }) => {
+  await startSandboxBattle(page);
+  await page.getByRole('button', { name: 'Enter fullscreen' }).click();
+  const full = () => page.evaluate(() => !!document.fullscreenElement);
+  await expect.poll(full).toBe(true);
+  await openMenu(page);
+  await page.getByRole('button', { name: 'Reset Battle' }).click();
+  await page.getByTestId('sandbox-reset-confirm').click();
+  await expect(page.locator('[data-battle-root]')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Exit fullscreen' }),
+  ).toBeVisible();
+  expect(await full()).toBe(true);
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -143,7 +175,7 @@ test.describe('on a phone', () => {
       'Reset Battle',
       'New Map',
       'Change Setup',
-      'Back to Sandbox',
+      'Back to Gameplay',
       'Concede Match',
     ])
       await expect(
@@ -153,7 +185,7 @@ test.describe('on a phone', () => {
       'Reset Battle',
       'New Map',
       'Change Setup',
-      'Back to Sandbox',
+      'Back to Gameplay',
     ]) {
       await page.getByRole('button', { name, exact: true }).click();
       const question = battlePanel(page).locator('[data-takes-over]');

@@ -74,7 +74,7 @@
 /* A question that loses the battle stands alone: the rest of its menu leaves,
    so the answers are in view in the smallest window. */
 .menuButtons:has([data-takes-over])
-  :not(:has([data-takes-over]), [data-takes-over], [data-takes-over] *) {
+  :is(button, a, hr):not([data-takes-over] *) {
   display: none !important;
 }
 

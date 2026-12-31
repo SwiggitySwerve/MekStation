@@ -1,10 +1,11 @@
 import '@/lib/p2p/localBattleHost';
-import 'fake-indexeddb/auto';
 import { act, renderHook } from '@testing-library/react';
+import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 
 import { useMapPins } from '@/components/gameplay/HexMapDisplay/MapPins';
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
+import { forgetHeldSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import { saveSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { TerrainPreset } from '@/types/encounter';
@@ -55,6 +56,7 @@ beforeEach(() => {
   matchLogStorage.close();
   globalThis.indexedDB = new IDBFactory();
   localStorage.clear();
+  forgetHeldSandboxSetup();
   state().reset();
 });
 

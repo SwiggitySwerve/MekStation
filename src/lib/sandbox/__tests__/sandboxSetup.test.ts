@@ -2,7 +2,12 @@ import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 
 import { TerrainPreset } from '@/types/encounter';
 
-import { readSandboxSetup, saveSandboxSetup } from '../sandboxSetup';
+import {
+  forgetHeldSandboxSetup,
+  readSandboxDraft,
+  readSandboxSetup,
+  saveSandboxSetup,
+} from '../sandboxSetup';
 
 const KEY = 'mekstation.sandbox.setup';
 const pick = {
@@ -20,7 +25,15 @@ const setup: ISandboxSetup = {
   seed: 5,
 };
 
+/** What a reload, or another tab, does: nothing is held in memory. */
+const reload = forgetHeldSandboxSetup;
+const full = () =>
+  jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError');
+  });
+
 afterEach(() => {
+  reload();
   jest.restoreAllMocks();
   localStorage.clear();
 });
@@ -42,13 +55,42 @@ it.each([
   expect(readSandboxSetup()).toBeNull();
 });
 
-it('neither throws nor reads when the storage is full or refuses', () => {
-  jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-    throw new DOMException('full', 'QuotaExceededError');
-  });
-  expect(() => saveSandboxSetup(setup)).not.toThrow();
+it('neither throws nor reads when the storage refuses', () => {
+  full();
   jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
     throw new DOMException('refused', 'SecurityError');
   });
+  expect(readSandboxSetup()).toBeNull();
+  expect(() => saveSandboxSetup(setup)).not.toThrow();
+});
+
+it('gives the newest setup when the storage is full, until a reload', () => {
+  saveSandboxSetup(setup);
+  full();
+  saveSandboxSetup({ ...setup, seed: 9 });
+  expect(readSandboxSetup()?.seed).toBe(9);
+  reload();
+  expect(readSandboxSetup()?.seed).toBe(5);
+});
+
+it("keeps this tab's setup when another tab stores its own", () => {
+  saveSandboxSetup(setup);
+  localStorage.setItem(KEY, JSON.stringify({ ...setup, seed: 9 }));
+  expect(readSandboxSetup()?.seed).toBe(5);
+  reload();
+  expect(readSandboxSetup()?.seed).toBe(9);
+});
+
+it("keeps a tab's setup that it only read, too", () => {
+  localStorage.setItem(KEY, JSON.stringify(setup));
+  readSandboxSetup();
+  localStorage.setItem(KEY, JSON.stringify({ ...setup, seed: 9 }));
+  expect(readSandboxSetup()?.seed).toBe(5);
+});
+
+it('keeps a setup with an empty side, which is no battle yet', () => {
+  saveSandboxSetup({ ...setup, opponent: [] });
+  reload();
+  expect(readSandboxDraft()).toEqual({ ...setup, opponent: [] });
   expect(readSandboxSetup()).toBeNull();
 });

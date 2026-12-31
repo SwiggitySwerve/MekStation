@@ -4,6 +4,7 @@ import React from 'react';
 
 import type { IGameSession } from '@/types/gameplay';
 
+import { forgetHeldSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import { readSandboxSetup, saveSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { TerrainPreset } from '@/types/encounter';
@@ -64,6 +65,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   localStorage.clear();
+  forgetHeldSandboxSetup();
   useGameplayStore.getState().reset();
 });
 
@@ -147,8 +149,8 @@ it('offers no new map for open ground, which has one map', () => {
 
 it.each([
   ['Change Setup', 'sandbox-change-setup-confirm'],
-  ['Back to Sandbox', undefined],
-])('asks before %s leaves for the setup', async (name, testId) => {
+  ['Back to Gameplay', undefined],
+])('asks before %s leaves the battle', async (name, testId) => {
   open('sandbox');
   render(menu());
   press(name);
@@ -157,14 +159,59 @@ it.each([
     if (testId) fireEvent.click(screen.getByTestId(testId));
     else press('Leave Battle');
   });
-  expect(mockPush).toHaveBeenCalledWith('/gameplay/sandbox');
+  expect(mockPush).toHaveBeenCalledWith(
+    testId ? '/gameplay/sandbox' : '/gameplay',
+  );
 });
 
 it('says where leaving a sandbox battle goes', () => {
   open('sandbox');
   render(menu());
-  press('Back to Sandbox');
-  expect(screen.getByText('You will return to the sandbox.')).toBeVisible();
+  press('Back to Gameplay');
+  expect(screen.getByText('You will return to Gameplay.')).toBeVisible();
+});
+
+it('offers no new map for a loaded board, which is one map', () => {
+  saveSandboxSetup({
+    version: 1,
+    player: [pick],
+    opponent: [pick],
+    map: {
+      kind: 'board',
+      board: {
+        name: 'Hill',
+        radius: 5,
+        width: 11,
+        height: 11,
+        hexesOutside: 0,
+        hexes: [{ coordinate: { q: 0, r: 0 }, elevation: 3, features: [] }],
+        leftOut: [],
+        simplified: [],
+      },
+    },
+    seed: 5,
+  });
+  expect(readSandboxSetup()?.map.kind).toBe('board');
+  open('sandbox');
+  render(menu());
+  expect(screen.queryByRole('button', { name: 'New Map' })).toBeNull();
+  expect(button('Reset Battle')).toBeInTheDocument();
+});
+
+it('leaves full screen before Change Setup goes to the setup', async () => {
+  const order: string[] = [];
+  const exit = jest.spyOn(fullscreen, 'exit').mockImplementation(async () => {
+    order.push('exit');
+  });
+  mockPush.mockImplementation(async () => order.push('push') > 0);
+  open('sandbox');
+  render(menu());
+  press('Change Setup');
+  await act(async () =>
+    fireEvent.click(screen.getByTestId('sandbox-change-setup-confirm')),
+  );
+  expect(order).toEqual(['exit', 'push']);
+  exit.mockRestore();
 });
 
 it('keeps the three in their own row, in order, with one plain look', () => {
@@ -190,7 +237,7 @@ it.each([
   ['Reset Battle', 'Reset this battle?'],
   ['New Map', 'Fight on a new map?'],
   ['Change Setup', 'Change the setup?'],
-  ['Back to Sandbox', 'Leave this battle?'],
+  ['Back to Gameplay', 'Leave this battle?'],
 ])('asks %s with the one layout that takes the menu over', (name, title) => {
   open('sandbox');
   render(menu());
@@ -225,14 +272,14 @@ describe('after the end', () => {
     expect(readSandboxSetup()?.seed).not.toBe(5);
   });
 
-  it.each(['Change Setup', 'Back to Sandbox'])(
-    'leaves at once by %s',
-    async (name) => {
-      ended();
-      await act(async () => press(name));
-      expect(mockPush).toHaveBeenCalledWith('/gameplay/sandbox');
-    },
-  );
+  it.each([
+    ['Change Setup', '/gameplay/sandbox'],
+    ['Back to Gameplay', '/gameplay'],
+  ])('leaves at once by %s', async (name, route) => {
+    ended();
+    await act(async () => press(name));
+    expect(mockPush).toHaveBeenCalledWith(route);
+  });
 });
 
 it('still asks before leaving a running ordinary battle', () => {
