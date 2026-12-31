@@ -377,10 +377,12 @@ The base is what the campaign took from the server last: the room's state, a
 row put on the page, or a confirmed save. A row that leaves the copy standing
 does not replace it, and a save without an answer changes nothing. The first
 save can come back with orders the page had not heard of. The page takes their
-money together with that version, under any change made since, or its next save
-would undo them. It does not when it took a state of the room while the save
-was on its way, which can hold the same orders. If the first read failed, the
-next order opens the row again.
+money and days together with that version, under any change made since, or its
+next save would undo them. The money is added. The date is the later one, as
+for a state of the room, so a day the host ran meanwhile is not run again, and
+only the days it is moved over are owed. The page takes neither when it took a
+state of the room while the save was on its way, which can hold the same
+orders. If the first read failed, the next order opens the row again.
 
 Equal amounts prove nothing: an order can cost what the host just paid. So a
 change of the host waits for its save or the row even where the room shows the

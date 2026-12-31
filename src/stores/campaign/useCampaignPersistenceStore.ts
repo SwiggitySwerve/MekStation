@@ -31,6 +31,7 @@ import {
   noteCampaignHostRow,
   noteCampaignLogHead,
 } from '@/lib/campaign/coop/campaignHostFoldStore';
+import { campaignDateFrom } from '@/lib/campaign/coop/campaignMirrorProjection';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
   endedRoomRefusal,
@@ -1352,7 +1353,8 @@ function applySavedRecord(
  * the page had not heard of: the server adds their money and days to what was
  * sent. The page takes them with the version that has them, or its next save
  * would undo them. A copy nobody changed since is replaced by the record, one
- * with later changes gets the money added under them. When the campaign took
+ * with later changes gets the money added under them and moves to the record's
+ * date, unless the host is there already. When the campaign took
  * anything else from the server since the save was sent, that can hold the same
  * orders already, and only the connection knows: false, and nothing is changed.
  */
@@ -1378,12 +1380,13 @@ function takeAddedOrders(
       sent.id,
       savedRosterOrEmpty(sent.id, body.rosterProjection),
     );
-  } else if (added !== 0 && live?.id === sent.id) {
+  } else if (live?.id === sent.id) {
     const store = getCampaignStoreForRoster();
     const balance = new Money(live.finances.balance.amount + added);
     if (store)
       installProjectedServerCampaign(store, {
         ...live,
+        ...campaignDateFrom(live, new Date(body.currentDate)),
         finances: { ...live.finances, balance },
       });
   }

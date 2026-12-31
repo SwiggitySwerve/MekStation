@@ -612,6 +612,7 @@ describe('the first save of an old co-op session', () => {
         store,
         saves,
         campaign,
+        roster: own.roster.useCampaignRosterStore,
         buy: () => own.market.buyUnit('umo-1'),
         balance: () => campaign().finances.balance.amount,
         units: () =>
@@ -1031,6 +1032,244 @@ describe('the first save of an old co-op session', () => {
           await expectPaid(next, SPENT + EDIT, 1);
         },
       );
+
+      describe('and a day a host page of an older version ordered', () => {
+        /** A day waits for every player, and one who just joined has it all. */
+        const guestCatchesUp = () => connect(guest, 'guest');
+
+        /**
+         * Until 2.2.0 the host's page sent the day as an order of its own, and
+         * the server still takes it: the date moves, and its work is owed.
+         */
+        async function advanceOnOlderPage(from = '3025-01-02') {
+          await guestCatchesUp();
+          const older = await connect(gm, 'host');
+          const intentId = `host-advance-day-${id}-${from}T00:00:00.000Z`;
+          older.inbound({
+            kind: 'CampaignHostIntent',
+            matchId: MATCH,
+            ts: new Date().toISOString(),
+            playerId: gm.playerId,
+            intent: {
+              kind: 'AdvanceDay',
+              campaignId: id,
+              intentId,
+              payload: { days: 1 },
+            },
+          });
+          await settled();
+          expect(older.sent).toContainEqual(
+            expect.objectContaining({ kind: 'IntentAck', intentId }),
+          );
+          older.close();
+        }
+
+        const shown = (page: Page) => ({
+          page: {
+            date: page.campaign().currentDate.toISOString(),
+            owed: page.campaign().owedDayWork,
+            balance: page.balance(),
+          },
+          row: {
+            date: row().body.currentDate,
+            owed: row().body.owedDayWork,
+            balance: row().body.finances.balance,
+          },
+          room: {
+            day: session().getState().day,
+            balance: session().getState().balance,
+          },
+        });
+        /** Page, row and room on `date` of January, owing the work of `owed`. */
+        const onDay = (date: number, owed: number[], balance: number) => {
+          const iso = (day: number) => `3025-01-0${day}T00:00:00.000Z`;
+          const day = {
+            date: iso(date),
+            owed: owed.length ? owed.map(iso) : undefined,
+            balance,
+          };
+          return { page: day, row: day, room: { day: date - 1, balance } };
+        };
+
+        /** The first save, answered after `during` ran on the page. */
+        async function saveFirst(
+          page: Page,
+          during?: (page: Page) => void | Promise<void>,
+        ) {
+          let letThrough = () => {};
+          const gate = new Promise<void>((done) => (letThrough = done));
+          answer = async (method, send) => {
+            const response = await send();
+            if (method === 'PUT') await gate;
+            return response;
+          };
+          const saving = page.saves().saveCampaign();
+          await waitFor(() => expect(readCampaign(id).kind).toBe('ok'));
+          await during?.(page);
+          letThrough();
+          expect((await saving).status).toBe('saved');
+          answer = (_method, send) => send();
+        }
+
+        /** A silent page. The room has a day, or more, and maybe an order. */
+        async function openSilent(isSpent: boolean, days = 1) {
+          const { page } = await openFirst(false);
+          page.mute();
+          for (let day = 0; day < days; day += 1)
+            await advanceOnOlderPage(`3025-01-0${2 + day}`);
+          if (isSpent) await spendAway(SPENT);
+          return page;
+        }
+
+        async function saveNext(page: Page) {
+          expect((await page.saves().saveCampaign()).status).toBe('saved');
+          await settled();
+          return shown(page);
+        }
+
+        const rename = ({ store, campaign }: Page) =>
+          store.setState({ campaign: { ...campaign(), name: 'Renamed' } });
+
+        it.each([true, false])(
+          'takes the day where the host changed nothing during the save (guest order: %s)',
+          async (isSpent) => {
+            const page = await openSilent(isSpent);
+            await saveFirst(page);
+            const all = onDay(3, [2], isSpent ? START - SPENT : START);
+            expect(shown(page)).toEqual(all);
+            expect(await saveNext(page)).toEqual(all);
+            expect(shown(await openAgain(page, false))).toEqual(all);
+          },
+        );
+
+        describe.each([
+          ['money, with a guest order', editMoney, SPENT, EDIT],
+          ['money', editMoney, 0, EDIT],
+          ['the name', rename, 0, 0],
+        ])(
+          'under an edit of %s made during the save',
+          (_edit, edit, ...sums) => {
+            it.each([
+              ['goes on', undefined],
+              ['is reloaded and hears the room first', true],
+              ['is reloaded and reads the row first', false],
+            ])('takes the day, and the page %s', async (_name, isRoomFirst) => {
+              const [spent, paid] = sums;
+              const first = await openSilent(spent > 0);
+              await saveFirst(first, edit);
+              const saved = shown(first);
+              const { dirty, baseVersion } = first.saves();
+              const next =
+                isRoomFirst === undefined
+                  ? first
+                  : await openAgain(first, isRoomFirst);
+              const nextSave = await saveNext(next);
+              const reopened = shown(await openAgain(next, false));
+              const all = onDay(3, [2], START - spent - paid);
+              // The first save stored the day. No later one may take it back.
+              expect({ saved, nextSave, reopened }).toEqual({
+                saved: { ...onDay(3, [2], START - spent), page: all.page },
+                nextSave: all,
+                reopened: all,
+              });
+              expect(next.campaign().name).toBe('Renamed');
+              // The edit still waits for its own save, on the version that came.
+              expect({ dirty, baseVersion }).toEqual({
+                dirty: true,
+                baseVersion: 1,
+              });
+            });
+          },
+        );
+
+        it('takes the day under a change of the roster alone', async () => {
+          const page = await openSilent(false);
+          await saveFirst(page, ({ roster }) => {
+            roster.setState({ missionCount: 1 });
+          });
+          expect(page.saves().dirty).toBe(true);
+          expect(shown(page)).toEqual(onDay(3, [2], START));
+          expect(await saveNext(page)).toEqual(onDay(3, [2], START));
+          expect(row().body.rosterProjection?.missionCount).toBe(1);
+        });
+
+        it('takes the day under a unit bought during the save, paid once', async () => {
+          const page = await openSilent(true);
+          let buying: ReturnType<Page['buy']> | undefined;
+          await saveFirst(page, () => {
+            buying = page.buy();
+          });
+          expect((await buying)?.applied).toBe(true);
+          await settled();
+          const all = onDay(3, [2], START - PRICE - SPENT);
+          expect(shown(page)).toEqual(all);
+          expect(shown(await openAgain(page, true))).toEqual(all);
+          expect(page.units()).toBe(1);
+        });
+
+        it.each([
+          ['one the room has not', 0, onDay(3, [], START - SPENT)],
+          ['the same day, whose work it did', 1, onDay(3, [], START - SPENT)],
+          ['the first of two', 2, onDay(4, [3], START - SPENT)],
+        ])(
+          'does not repeat a day the host ran during the save: %s',
+          async (_name, days, all) => {
+            const page = await openSilent(true, days);
+            let running: Promise<unknown> | undefined;
+            await saveFirst(page, async () => {
+              await guestCatchesUp();
+              running = Promise.resolve(page.store.getState().advanceDay());
+              await waitFor(() =>
+                expect(page.campaign().currentDate.toISOString()).toBe(
+                  '3025-01-03T00:00:00.000Z',
+                ),
+              );
+            });
+            expect(await running).not.toBeNull();
+            await settled();
+            expect(shown(page)).toEqual(all);
+            expect(shown(await openAgain(page, true))).toEqual(all);
+          },
+        );
+
+        it.each([true, false])(
+          'takes a day once that the page also heard during the save (edited before it: %s)',
+          async (isEditFirst) => {
+            const { page } = await openFirst(false);
+            let letThrough = () => {};
+            const gate = new Promise<void>((done) => (letThrough = done));
+            answer = async (_method, send) => {
+              await gate;
+              return send();
+            };
+            const saving = page.saves().saveCampaign();
+            await settled();
+            if (isEditFirst) editMoney(page);
+            await advanceOnOlderPage();
+            if (!isEditFirst) editMoney(page);
+            letThrough();
+            expect((await saving).status).toBe('saved');
+            answer = (_method, send) => send();
+            const all = onDay(3, [2], START - EDIT);
+            expect(shown(page).page).toEqual(all.page);
+            await saveNext(page);
+            expect(await saveNext(page)).toEqual(all);
+            expect(shown(await openAgain(page, true))).toEqual(all);
+          },
+        );
+
+        it('does the work of that day once, and the next day is the next', async () => {
+          const page = await openSilent(false);
+          await saveFirst(page, rename);
+          expect(await page.store.getState().advanceDay()).not.toBeNull();
+          await settled();
+          expect(shown(page)).toEqual(onDay(3, [], START));
+          await guestCatchesUp();
+          expect(await page.store.getState().advanceDay()).not.toBeNull();
+          await settled();
+          expect(shown(page)).toEqual(onDay(4, [], START));
+        });
+      });
 
       it('charges an order once that the page heard while its first save was on its way', async () => {
         const { page: first, spend } = await openFirst(false);
