@@ -51,7 +51,7 @@ export interface IActionRecord {
     readonly overMs: number;
   };
   readonly errors: readonly IActionError[];
-  /** The next press came first, or it did not end in time. */
+  /** The next press came before the result, or it did not end in time. */
   readonly unfinished?: 'interrupted' | 'too long';
 }
 
@@ -196,7 +196,7 @@ export function startRecorder(): void {
     start: number,
     fromServer = false,
   ): void {
-    if (action) close(action, 'interrupted');
+    if (action) cut(action);
     const opened: IAction = {
       name,
       fromServer,
@@ -251,6 +251,16 @@ export function startRecorder(): void {
     };
     port2.postMessage(null);
     requestAnimationFrame(() => frame(watched));
+  }
+
+  /** The player goes on: only what was still to come is missing. */
+  function cut(left: IAction): void {
+    const underWay =
+      left.running > 0 || left.busy || left.changed === 'content';
+    close(
+      left,
+      underWay || left.shown === undefined ? 'interrupted' : undefined,
+    );
   }
 
   function close(
@@ -410,7 +420,7 @@ export function startRecorder(): void {
   );
 
   window.addEventListener('pagehide', () => {
-    if (action) close(action, 'interrupted');
+    if (action) cut(action);
     for (const finish of [...waiting]) finish();
   });
 

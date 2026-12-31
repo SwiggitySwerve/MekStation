@@ -16,7 +16,10 @@ import {
 } from './helpers/armorLayout';
 import { expectContentFits, expectTouchTargets } from './helpers/compactLayout';
 import { playStep, readHiddenBattle } from './helpers/hiddenBattle';
-import { startInteractiveQuickSkirmish } from './helpers/interactiveQuickSkirmish';
+import {
+  beginPlayerMovement,
+  startInteractiveQuickSkirmish,
+} from './helpers/interactiveQuickSkirmish';
 import { expectClearBoard } from './helpers/mobileBattle';
 import { fixQuickSkirmishOpponent } from './helpers/quickSkirmishOpponents';
 import { battlePanel } from './helpers/sharedBattle';
@@ -681,21 +684,21 @@ test.describe('Quick Play Timing Records', () => {
       );
       await prepareQuickGameReview(page);
       await page.getByTestId('interactive-skirmish-btn').click();
-      const hold = page
-        .getByRole('button', { name: /^Pass Activation/ })
-        .or(page.getByTestId('movement-lock-in-btn'))
-        .filter({ visible: true })
-        .first();
-      await expect(hold).toBeEnabled({ timeout: 20_000 });
+      await expect(page.getByTestId('game-session')).toBeVisible({
+        timeout: 20_000,
+      });
 
       const read = () =>
         page.evaluate(() => window.mekstationTimings?.records() ?? []);
       const recordOf = async (action: string) =>
         (await read()).find((record) => record.action === action);
       await expect.poll(() => recordOf('Open Board')).toBeTruthy();
-      await hold.click();
+      await beginPlayerMovement(page);
+      await page.getByTestId('pass-activation').click();
       await expect
-        .poll(async () => (await recordOf('Commit Move'))?.parts.computer ?? 0)
+        .poll(
+          async () => (await recordOf('Pass Activation'))?.parts.computer ?? 0,
+        )
         .toBeGreaterThan(0);
 
       const records = await read();
@@ -703,7 +706,12 @@ test.describe('Quick Play Timing Records', () => {
         expect(
           Object.values(parts).reduce((sum, part) => sum + part, 0),
         ).toBeCloseTo(ms, 0);
-      expect(records.flatMap(({ errors }) => errors)).toEqual([]);
+      // A build without the model pack draws the units itself.
+      expect(
+        records
+          .flatMap(({ errors }) => errors)
+          .filter(({ what }) => !what.includes('/miniature')),
+      ).toEqual([]);
       expect(JSON.stringify(records)).not.toMatch(/atlas|marauder/i);
     },
   );

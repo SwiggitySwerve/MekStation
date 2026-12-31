@@ -9,6 +9,7 @@ export const ACTION_NAMES: readonly (readonly [
   ['volley-fire-button', 'Fire'],
   ['volley-hold-fire-button', 'Hold Fire'],
   ['movement-lock-in-btn', 'Commit Move'],
+  ['pass-activation', 'Pass Activation'],
   ['budget-option-', 'Choose Speed'],
   ['weapon-pick-', 'Choose Weapon'],
   ['unit-token-', 'Choose Unit'],

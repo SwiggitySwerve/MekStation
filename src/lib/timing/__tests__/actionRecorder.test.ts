@@ -103,6 +103,26 @@ describe('the records of a page', () => {
     ]);
   });
 
+  it.each([
+    ['is whole when its result was there before the page was left', undefined],
+    ['is marked when an answer was still to come', 'interrupted'],
+  ])('%s', async (_name, unfinished) => {
+    window.mekstationTimings!.clear();
+    timed('update', () => {
+      if (unfinished) {
+        request.mockReturnValueOnce(new Promise(() => {}));
+        void window.fetch('/api/units');
+      }
+      document.body.append('moved');
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    window.dispatchEvent(new Event('pagehide'));
+
+    const [record] = window.mekstationTimings!.records();
+    expect(record.action).toBe('Update from Server');
+    expect(record.unfinished).toBe(unfinished);
+  });
+
   it('name no unit, player or address with an id', () => {
     const kept = JSON.stringify(records) + JSON.stringify(sessionStorage);
 
