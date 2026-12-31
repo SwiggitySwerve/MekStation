@@ -158,7 +158,8 @@ test('generates a map, keeps its rating over a reload and fights on it', async (
   await page.goto('/gameplay/sandbox');
   await page.getByRole('tab', { name: 'Generated Maps' }).click();
   const fight = page.getByRole('button', { name: 'Fight', exact: true });
-  await expect(page.getByTestId('map-checks')).toContainText('Playable:');
+  // With or without warnings, but not "Not Playable".
+  await expect(page.getByTestId('map-checks')).toHaveText(/^Playable/);
   await page.getByLabel('Map Number').fill('4');
   await expect(fight).toBeEnabled();
   await page.getByRole('button', { name: 'Bad', exact: true }).click();
