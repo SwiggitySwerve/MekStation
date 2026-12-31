@@ -91,7 +91,7 @@ function tarnCentre(
   const open = new Set(tarn);
   const roomy = new Set(
     parts(board, (i) => open.has(i))
-      .filter((part) => part.length >= 12)
+      .filter((part) => part.length >= (board.radius <= 8 ? 5 : 12))
       .flat(),
   );
   const near = tarn.filter(

@@ -6,8 +6,10 @@
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
 import { startRowOf } from '@/utils/gameplay/deployRows';
+import { OpenNodeHeap } from '@/utils/gameplay/movement/pathfinding';
 
 import {
+  type IBattlefieldBoard,
   cheapestWay,
   hexGap,
   nearestTo,
@@ -53,41 +55,145 @@ const HEIGHT_PRICE = 8;
  */
 const START_PRICE = 20;
 
+/** Courses drawn for the river of a range before the least straight is taken. */
+const SPRING_COURSES = 20;
+
 /**
- * The course of a river on a map with a range: from a spring on a slope near the
- * middle, never on the crest, a pass or the foot of the cliff, down to the edge.
- * The course itself stays off the crest too.
+ * The longest run of hexes of a line in which every step goes the same way.
+ */
+export function straightRun(
+  board: IBattlefieldBoard,
+  line: readonly number[],
+): number {
+  let most = 1;
+  let run = 1;
+  let last = -1;
+  for (let at = 1; at < line.length; at++) {
+    const way = wayTo(board, line[at - 1]!, line[at]!);
+    run = way === last ? run + 1 : 2;
+    last = way;
+    most = Math.max(most, run);
+  }
+  return most;
+}
+
+/** Which of the six sides of `from` the hex `to` lies on. */
+const wayTo = (board: IBattlefieldBoard, from: number, to: number): number =>
+  Array.from(board.beside.subarray(from * 6, from * 6 + 6)).indexOf(to);
+
+/**
+ * Cheapest way from `start` to a goal that never takes a third step the same
+ * way: a search over hex, direction and steps taken in it.
+ */
+function windingWay(
+  board: IBattlefieldBoard,
+  start: number,
+  isGoal: (i: number) => boolean,
+  cost: (to: number) => number,
+): number[] | undefined {
+  // A state is a hex, the way it was entered and whether that was twice.
+  const stateOf = (i: number, way: number, twice: number) =>
+    (i * 6 + way) * 2 + twice;
+  const paid = new Map<number, number>();
+  const came = new Map<number, number>();
+  const heap = new OpenNodeHeap<{ f: number; seq: number; at: number }>();
+  let seq = 0;
+  const reach = (at: number, f: number, from: number) => {
+    if (f >= (paid.get(at) ?? Infinity)) return;
+    paid.set(at, f);
+    came.set(at, from);
+    heap.push({ f, seq: seq++, at });
+  };
+  const first = -1;
+  for (let way = 0; way < 6; way++) {
+    const next = board.beside[start * 6 + way]!;
+    if (next >= 0) reach(stateOf(next, way, 0), cost(next), first);
+  }
+  for (let node = heap.pop(); node; node = heap.pop()) {
+    if (node.f > paid.get(node.at)!) continue;
+    const i = Math.floor(node.at / 12);
+    if (isGoal(i)) {
+      const out = [i];
+      for (let at = came.get(node.at)!; at !== first; at = came.get(at)!)
+        out.push(Math.floor(at / 12));
+      return [start, ...out.reverse()];
+    }
+    const way = Math.floor(node.at / 2) % 6;
+    for (let turn = 0; turn < 6; turn++) {
+      const next = board.beside[i * 6 + turn]!;
+      // Never back, and never three times the same way.
+      if (next < 0 || turn === (way + 3) % 6) continue;
+      if (turn === way && node.at % 2 === 1) continue;
+      reach(
+        stateOf(next, turn, turn === way ? 1 : 0),
+        node.f + cost(next),
+        node.at,
+      );
+    }
+  }
+  return undefined;
+}
+
+/** Whether a hex lies in the middle third of a start row or behind it. */
+export function inFrontOfForces(board: IBattlefieldBoard, i: number): boolean {
+  const row = startRowOf('player', board.radius);
+  return (
+    Math.abs(board.r[i]!) >= row &&
+    Math.abs(board.u[i]!) <= (board.radius - row / 2) / 3
+  );
+}
+
+/**
+ * The course of a river on a map with a range: from a spring in the foothills,
+ * in front of the start rows, winding down to the edge. It keeps off the crest
+ * and off the middle third of the rows, and pays to cross one elsewhere.
  */
 function springRiver(draft: IBattlefieldDraft, ridge: IRidge): void {
   const { board, random, height } = draft;
-  const wander = noiseField(board, random, 4);
-  const low = (_: number, to: number) =>
-    ridge.crest.has(to)
-      ? Infinity
-      : 1 +
-        Math.max(0, height[to]!) * 1.5 +
-        (1 + wander[to]!) * 1.5 +
-        (board.onEdge[to] ? 6 : 0) +
-        (isStart(board, to) ? 2 : 0);
-  const middle = nearestTo(board, 0, 0);
+  const row = startRowOf('player', board.radius);
   const foot = new Set(ridge.foot);
+  const { gap } = spreadFrom(board, Array.from(ridge.crest));
   const slope = range(board.count).filter(
-    (i) => !ridge.passes.has(i) && !ridge.crest.has(i) && !foot.has(i),
-  );
-  const springs = slope.filter(
     (i) =>
-      hexGap(board, i, middle) <= board.radius * 0.45 &&
-      height[i]! > 2.5 &&
-      height[i]! < 5,
+      !ridge.passes.has(i) &&
+      !ridge.crest.has(i) &&
+      !foot.has(i) &&
+      !board.onEdge[i] &&
+      Math.abs(board.r[i]!) < row,
   );
-  // Where no slope near the middle will do, the highest one anywhere inland.
-  const highest = slope
-    .filter((i) => !board.onEdge[i])
-    .toSorted((x, y) => height[y]! - height[x]!)[0];
-  const spring = springs.length > 0 ? pick(random, springs) : highest;
-  if (spring === undefined) return;
-  const line = cheapestWay(board, [spring], (i) => board.onEdge[i]!, low);
-  if (line) draft.rivers.push(withoutLoops(board, line));
+  const hills = slope.filter(
+    (i) =>
+      gap[i]! >= 2 &&
+      gap[i]! <= 5 &&
+      Math.abs(board.u[i]!) <= board.radius * 0.5,
+  );
+  const springs = hills.length > 0 ? hills : slope;
+  let best: number[] = [];
+  let least = Infinity;
+  for (let n = 0; n < SPRING_COURSES && least > 3; n++) {
+    const spring = pick(random, springs);
+    const wander = noiseField(board, random, 2);
+    const way = windingWay(
+      board,
+      spring,
+      (i) => board.onEdge[i]! && hexGap(board, i, spring) >= board.radius * 0.9,
+      (to) =>
+        ridge.crest.has(to) || inFrontOfForces(board, to)
+          ? Infinity
+          : 1 +
+            Math.max(0, height[to]!) * 0.6 +
+            Math.max(0, 1 + wander[to]!) * 6 +
+            (Math.abs(board.r[to]!) >= row ? 14 : 0),
+    );
+    if (!way) continue;
+    const line = withoutLoops(board, way);
+    const straight = straightRun(board, line);
+    if (straight < least) {
+      best = line;
+      least = straight;
+    }
+  }
+  if (best.length > 0) draft.rivers.push(best);
 }
 
 /**
@@ -178,10 +284,25 @@ function cutRiver(
   line.forEach((i, at) => {
     // Grows broader downstream; the added hexes have the level of this one.
     const grown = broad + (at / line.length) * 0.5 + wide[i]! * 0.7;
-    const extra = grown > 1.2 ? 2 : grown > 0.6 ? 1 : 0;
+    // Beside a range it is two hexes wide over its lower half.
+    const extra = draft.ridge
+      ? board.radius > 8 && at >= line.length / 2
+        ? 1
+        : 0
+      : grown > 1.2
+        ? 2
+        : grown > 0.6
+          ? 1
+          : 0;
     board.near[i]!.filter(
       (n) =>
-        !cells.has(n) && isNew(n) && !own.has(n) && !draft.ridge?.crest.has(n),
+        !cells.has(n) &&
+        isNew(n) &&
+        !own.has(n) &&
+        !(
+          draft.ridge &&
+          (draft.ridge.crest.has(n) || inFrontOfForces(board, n))
+        ),
     )
       .toSorted((x, y) => wide[y]! - wide[x]!)
       .slice(0, extra)
@@ -303,14 +424,7 @@ export function rivers(draft: IBattlefieldDraft): void {
   const main = draft.rivers[0];
   // A range may leave no spring.
   if (!main) return;
-  const broad =
-    site.landform === 'mountains'
-      ? -0.4
-      : board.radius <= 8
-        ? 0.2
-        : board.radius <= 12
-          ? 0.6
-          : 1;
+  const broad = board.radius <= 8 ? 0.2 : board.radius <= 12 ? 0.6 : 1;
   cutRiver(draft, main, broad, flatFloor ? fallAlong(draft, main) : undefined);
   if (
     board.radius > 8 &&

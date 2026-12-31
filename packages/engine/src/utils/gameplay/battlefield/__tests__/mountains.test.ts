@@ -4,11 +4,13 @@
  */
 import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
 import type { ISiteProfile, SiteWater } from '@/types/battlefield/SiteProfile';
-import type { IHexTerrain } from '@/types/gameplay/TerrainTypes';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
+import { calculateLOS } from '@/utils/gameplay/lineOfSight';
+import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 
 import { hexGap, spreadFrom } from '../board';
 import { crossingGround, routesAcross, spread } from '../crossing';
@@ -30,6 +32,7 @@ import { readRecipe, recipeText } from '../recipe';
 import { ridgeFaults } from '../shapes/mountains';
 import { bankOf } from '../slopes';
 import { LEAST_RADIUS, TRIAL_SITES } from '../trialSites';
+import { straightRun } from '../water';
 
 const WATERS: readonly SiteWater[] = ['none', 'river', 'lake'];
 const RADII = [8, 12, 17] as const;
@@ -168,19 +171,8 @@ function gentleSide(draft: IBattlefieldDraft): Set<number> {
  */
 function passesOf(draft: IBattlefieldDraft): number[][] {
   const { board } = draft;
-  const { crest, passes } = draft.ridge!;
-  const pieces = parts(board, (i) => crest.has(i)).toSorted(
-    (a, b) => mean(a.map((i) => board.u[i]!)) - mean(b.map((i) => board.u[i]!)),
-  );
-  // The middle of each gap, from west to east.
-  const gaps = pieces.slice(1).map((east, at) => {
-    const west = pieces[at]!;
-    return (
-      (Math.max(...west.map((i) => board.u[i]!)) +
-        Math.min(...east.map((i) => board.u[i]!))) /
-      2
-    );
-  });
+  const { passes } = draft.ridge!;
+  const gaps = gapsOf(draft).map(({ u }) => u);
   return gaps.map((gap) =>
     Array.from(passes).filter((i) =>
       gaps.every(
@@ -193,9 +185,52 @@ function passesOf(draft: IBattlefieldDraft): number[][] {
 const mean = (values: readonly number[]): number =>
   values.reduce((sum, value) => sum + value, 0) / values.length;
 
+const median = (values: readonly number[]): number =>
+  values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)]!;
+
+const kindOf = ({ ridge }: IBattlefieldDraft): 'wall' | 'spur' =>
+  ridge!.spur ? 'spur' : 'wall';
+
+/** The pieces of the crest from west to east. */
+const piecesOf = ({ board, ridge }: IBattlefieldDraft): number[][] =>
+  parts(board, (i) => ridge!.crest.has(i)).toSorted(
+    (a, b) => mean(a.map((i) => board.u[i]!)) - mean(b.map((i) => board.u[i]!)),
+  );
+
+/** The middle and the width of each gap in the crest, from west to east. */
+function gapsOf(draft: IBattlefieldDraft) {
+  const { board } = draft;
+  const pieces = piecesOf(draft);
+  return pieces.slice(1).map((east, at) => {
+    const west = pieces[at]!;
+    return {
+      u:
+        (Math.max(...west.map((i) => board.u[i]!)) +
+          Math.min(...east.map((i) => board.u[i]!))) /
+        2,
+      width: Math.min(
+        ...west.flatMap((i) => east.map((j) => hexGap(board, i, j))),
+      ),
+    };
+  });
+}
+
+/** Share of the pairs of start hexes, one of each side, that see each other. */
+function inSight(radius: number, hexes: readonly IHexTerrain[]): number {
+  const grid = createGridFromHexTerrain(radius, hexes);
+  const row = startRowOf('player', radius);
+  const on = (r: number) => hexes.filter((hex) => hex.coordinate.r === r);
+  const north = on(-row);
+  const pairs = on(row).flatMap((a) =>
+    north.map((b) => calculateLOS(a.coordinate, b.coordinate, grid).hasLOS),
+  );
+  return pairs.filter(Boolean).length / pairs.length;
+}
+
 describe.each(RADII)('mountains at radius %i', (radius) => {
   it.each(WATERS)('are one range from flank to flank, water %s', (water) => {
     for (const draft of groundsOf(water, radius)) {
+      if (kindOf(draft) === 'spur') continue;
       const { board } = draft;
       const { crest, passes } = draft.ridge!;
       const body = parts(board, (i) => crest.has(i) || passes.has(i));
@@ -238,9 +273,10 @@ describe.each(RADII)('mountains at radius %i', (radius) => {
       const { crest, passes } = draft.ridge!;
       // The passes cut the crest into one piece more than there are passes.
       const pieces = parts(board, (i) => crest.has(i));
-      expect(pieces.length - 1).toBeGreaterThanOrEqual(radius === 8 ? 1 : 2);
+      const one = radius === 8 || kindOf(draft) === 'spur';
+      expect(pieces.length - 1).toBeGreaterThanOrEqual(one ? 1 : 2);
       expect(pieces.length - 1).toBeLessThanOrEqual(
-        radius === 8 ? 1 : radius === 12 ? 2 : 3,
+        one ? 1 : radius === 12 ? 2 : 3,
       );
       // Three hexes of a pass or more lie between two pieces of the crest.
       for (const [at, one] of pieces.entries())
@@ -261,10 +297,10 @@ describe.each(RADII)('mountains at radius %i', (radius) => {
     for (const draft of groundsOf(water, radius)) {
       const { board } = draft;
       for (const side of [1, -1]) {
-        const middle = range(board.count)
+        const row = range(board.count)
           .filter((i) => isStart(board, i, side))
-          .toSorted((a, b) => Math.abs(board.u[a]!) - Math.abs(board.u[b]!))
-          .slice(0, 12);
+          .toSorted((a, b) => Math.abs(board.u[a]!) - Math.abs(board.u[b]!));
+        const middle = row.slice(0, Math.ceil((row.length * 2) / 3));
         expect(middle.filter((i) => draft.ridge!.crest.has(i))).toEqual([]);
       }
     }
@@ -305,7 +341,7 @@ describe.each(RADII)('mountains at radius %i', (radius) => {
     for (const draft of groundsOf(water, radius)) {
       const { board, level } = draft;
       const { crest, foot } = draft.ridge!;
-      expect(foot.length).toBeGreaterThan(radius);
+      expect(foot.length).toBeGreaterThan(radius / 2);
       const climbable = foot.filter(
         (i) =>
           draft.depth[i] === DRY &&
@@ -317,19 +353,65 @@ describe.each(RADII)('mountains at radius %i', (radius) => {
     }
   });
 
-  it('have a spring on the slope for every river', () => {
+  it('have one winding river from a spring in the foothills', () => {
     for (const draft of groundsOf('river', radius)) {
+      const { board } = draft;
       const { crest, passes, foot } = draft.ridge!;
       expect(draft.rivers).toHaveLength(1);
-      const spring = draft.rivers[0]![0]!;
+      const line = draft.rivers[0]!;
+      const spring = line[0]!;
       expect(crest.has(spring) || passes.has(spring)).toBe(false);
       expect(foot).not.toContain(spring);
-      expect(draft.board.onEdge[draft.rivers[0]!.at(-1)!]).toBe(true);
+      const { gap } = spreadFrom(board, Array.from(crest));
+      expect(gap[spring]).toBeLessThanOrEqual(5);
+      expect(Math.abs(board.r[spring]!)).toBeLessThan(
+        startRowOf('player', radius),
+      );
+      expect(board.onEdge[line.at(-1)!]).toBe(true);
+      // No more than three hexes straight on.
+      expect(straightRun(board, line)).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('cross a start row briefly and off its middle, with the river', () => {
+    for (const draft of groundsOf('river', radius)) {
+      const { board } = draft;
+      const row = wetHexes(draft).filter((i) => isStart(board, i));
+      expect(row.length).toBeLessThanOrEqual(6);
+      expect(
+        row.filter((i) => Math.abs(board.u[i]!) <= (radius - 2.5) / 3),
+      ).toEqual([]);
+    }
+  });
+
+  it('widen the river on its way down, above radius 8', () => {
+    // Share of the course with water beside it, in its upper and lower half.
+    const wide = groundsOf('river', radius).map((draft) => {
+      const line = draft.rivers[0]!;
+      const on = new Set(line);
+      const share = (half: readonly number[]) =>
+        mean(
+          half.map((i) =>
+            draft.board.near[i]!.some(
+              (n) => !on.has(n) && draft.depth[n] !== DRY,
+            )
+              ? 1
+              : 0,
+          ),
+        );
+      const middle = Math.ceil(line.length / 2);
+      return [share(line.slice(0, middle)), share(line.slice(middle))];
+    });
+    const lower = mean(wide.map(([, low]) => low!));
+    if (radius === 8) expect(lower).toBeLessThan(0.5);
+    else {
+      expect(lower).toBeGreaterThanOrEqual(0.8);
+      expect(mean(wide.map(([high]) => high!))).toBeLessThan(0.5);
     }
   });
 
   it('have one lake at the foot of the gentle slope', () => {
-    for (const draft of groundsOf('lake', radius)) {
+    for (const { draft } of finishedOf('lake', radius)) {
       const { board, depth } = draft;
       const wet = wetHexes(draft);
       expect(parts(board, (i) => depth[i] !== DRY)).toHaveLength(1);
@@ -363,11 +445,27 @@ it('names a range that can be crossed', () => {
   ]);
 });
 
+// A try of this map has no room for a pond beside its range.
+it('makes another try rather than a lake map without a lake', () => {
+  const result = generateBattlefield({
+    site: siteOf('lake'),
+    seed: 113,
+    radius: 8,
+  });
+  if (!result.ok) throw new Error('no map');
+  expect(result.battlefield.tries).toBeGreaterThan(1);
+  expect(
+    result.battlefield.hexes.filter(({ features }) =>
+      features.some(({ type }) => type === TerrainType.Water),
+    ).length,
+  ).toBeGreaterThanOrEqual(5);
+});
+
 // Found among seeds 1 to 1000: a try of this map leaves a way past the passes.
 it('refuses a try with such a hole', () => {
   const refused: string[] = [];
   generateBattlefield(
-    { site: siteOf('none'), seed: 248, radius: 12 },
+    { site: siteOf('river'), seed: 26, radius: 12 },
     (faults) => refused.push(...faults.map(({ guarantee }) => guarantee)),
   );
   expect(refused).toContain('ridge');
@@ -375,7 +473,7 @@ it('refuses a try with such a hole', () => {
 
 /*
  * What makes mountains what they are, as the mean of 40 seeds at radius 12.
- * Ten runs of 40 seeds give a rise of 5.33 to 5.64 levels and a share of cliff
+ * Ten runs of 40 seeds give a rise of 4.44 to 5.08 levels and a share of cliff
  * of 0.49 to 0.51; the limits are a little wider.
  */
 describe('on average, at radius 12', () => {
@@ -408,8 +506,8 @@ describe('on average, at radius 12', () => {
     'the crest stands high over the forces, water %s',
     (water) => {
       const rise = mean(groundsOf(water, 12).map(height));
-      expect(rise).toBeGreaterThanOrEqual(5.1);
-      expect(rise).toBeLessThanOrEqual(5.9);
+      expect(rise).toBeGreaterThanOrEqual(4.3);
+      expect(rise).toBeLessThanOrEqual(5.3);
     },
   );
 
@@ -426,7 +524,10 @@ describe('on average, at radius 12', () => {
   it.each([12, 17] as const)(
     'no pass is the only one worth using, radius %i',
     (radius) => {
-      const worst = finishedOf('none', radius).map(({ draft, hexes }) => {
+      const walls = finishedOf('none', radius).filter(
+        ({ draft }) => kindOf(draft) === 'wall',
+      );
+      const worst = walls.map(({ draft, hexes }) => {
         const passes = passesOf(draft);
         const { board, moves } = crossingGround(hexes, radius);
         const costs = passes.map((open) => {
@@ -445,10 +546,97 @@ describe('on average, at radius 12', () => {
       });
       // On most maps the second pass costs at most half as much again.
       expect(
-        worst.filter((ratio) => ratio <= 1.5).length,
-      ).toBeGreaterThanOrEqual(34);
+        worst.filter((ratio) => ratio <= 1.5).length / walls.length,
+      ).toBeGreaterThanOrEqual(0.85);
     },
   );
+});
+
+describe('more than one kind of range', () => {
+  const many = (radius: number): IBattlefieldDraft[] =>
+    Array.from({ length: 200 }, (_, i) => ground('none', i + 1, radius));
+
+  it.each([
+    [8, 0, 0],
+    [12, 0.27, 0.45],
+    [17, 0.27, 0.45],
+  ])('has spurs at radius %i in a share of %f to %f', (radius, low, high) => {
+    const share = mean(
+      many(radius).map((draft) => (kindOf(draft) === 'spur' ? 1 : 0)),
+    );
+    expect(share).toBeGreaterThanOrEqual(low);
+    expect(share).toBeLessThanOrEqual(high);
+  });
+
+  it.each([12, 17])(
+    'ends a spur a quarter to a third short, radius %i',
+    (radius) => {
+      const open = many(radius)
+        .filter((draft) => kindOf(draft) === 'spur')
+        .map(({ board, ridge }) => {
+          const reach = (side: number) =>
+            Math.max(...Array.from(ridge!.crest, (i) => side * board.u[i]!));
+          // Open width as a part of the board's, on the side it stops short.
+          return (radius - Math.min(reach(1), reach(-1))) / (2 * radius);
+        });
+      expect(Math.min(...open)).toBeGreaterThanOrEqual(0.2);
+      expect(median(open)).toBeGreaterThanOrEqual(0.25);
+      expect(median(open)).toBeLessThanOrEqual(0.36);
+    },
+  );
+
+  it('rarely places two passes as mirror images', () => {
+    const sums = many(12)
+      .filter((draft) => kindOf(draft) === 'wall')
+      .map((draft) => {
+        const [west, east] = gapsOf(draft);
+        return Math.abs(west!.u + east!.u);
+      });
+    const mirrored = sums.filter((sum) => sum <= 1).length / sums.length;
+    expect(mirrored).toBeLessThanOrEqual(0.12);
+  });
+
+  it('cuts passes of uneven width, most of them wide', () => {
+    const widths = many(12).flatMap((draft) =>
+      gapsOf(draft).map(({ width }) => width),
+    );
+    expect(new Set(widths).size).toBeGreaterThanOrEqual(3);
+    expect(mean(widths)).toBeGreaterThanOrEqual(4.8);
+  });
+
+  it('lays the one pass of the smallest board anywhere in the middle', () => {
+    const places = many(8).map((draft) => Math.abs(gapsOf(draft)[0]!.u));
+    expect(
+      places.filter((u) => u >= 2).length / places.length,
+    ).toBeGreaterThanOrEqual(0.25);
+  });
+
+  // Plains show about half of the pairs; mountains stay well below that.
+  it.each([12, 17] as const)(
+    'lets some of the two forces see each other, radius %i',
+    (radius) => {
+      const shares = finishedOf('none', radius).map(({ hexes }) =>
+        inSight(radius, hexes),
+      );
+      expect(median(shares)).toBeGreaterThanOrEqual(0.1);
+      expect(median(shares)).toBeLessThanOrEqual(0.25);
+      expect(shares.filter((share) => share === 0).length).toBeLessThanOrEqual(
+        shares.length / 10,
+      );
+    },
+  );
+
+  it('has a pond where the battle is, on the smallest board', () => {
+    for (const draft of groundsOf('lake', 8)) {
+      const { board } = draft;
+      const behind = wetHexes(draft).filter(
+        (i) =>
+          Math.abs(board.r[i]!) > startRowOf('player', 8) &&
+          Math.abs(board.u[i]!) <= 4.8,
+      );
+      expect(behind).toEqual([]);
+    }
+  });
 });
 
 describe('the site', () => {
@@ -478,12 +666,12 @@ describe('the site', () => {
 // changes maps on purpose updates these hashes and says why in its pull
 // request.
 it.each([
-  ['none', 8, [3640802396, 486366575]],
-  ['none', 12, [985883708, 3268734528]],
-  ['river', 8, [3400057385, 2682506790]],
-  ['river', 12, [61143564, 2215471309]],
-  ['lake', 8, [1256374727, 1687611823]],
-  ['lake', 12, [2011513254, 2362672051]],
+  ['none', 8, [4191953665, 2356598998]],
+  ['none', 12, [862139820, 99581744]],
+  ['river', 8, [675961167, 3243895031]],
+  ['river', 12, [86387217, 3591799203]],
+  ['lake', 8, [1738886301, 3665296353]],
+  ['lake', 12, [3315034301, 3802991942]],
 ] as const)('makes the pinned maps: %s, radius %i', (water, radius, hashes) => {
   expect(
     [1, 2].map((seed) => {

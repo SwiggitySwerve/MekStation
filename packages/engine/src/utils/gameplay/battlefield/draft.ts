@@ -57,6 +57,8 @@ export type IBuiltFeature = IHexTerrain['features'][number];
 
 /** One range with passes cut through it. */
 export interface IRidge {
+  /** Whether it ends short of one flank; that open end is among the passes. */
+  readonly spur?: boolean;
   /** Hexes no lane may be opened through. */
   readonly crest: ReadonlySet<number>;
   /** The only ground on which a walking 'Mech can cross. */

@@ -13,7 +13,7 @@ import type { IHexTerrain } from '@/types/gameplay/TerrainTypes';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 
-import { type IBattlefieldDraft, DRY, hexesOf } from './draft';
+import { type IBattlefieldDraft, DRY, hexesOf, wetHexes } from './draft';
 import { uneven } from './evenness';
 import { battlefieldFigures, figureWarnings } from './figures';
 import { canMake, makeGround } from './ground';
@@ -22,7 +22,7 @@ import { joinRows, openLanes } from './lanes';
 import { mixSeed } from './mixSeed';
 import { ridgeFaults } from './shapes/mountains';
 import { LEAST_RADIUS } from './trialSites';
-import { waterFaults } from './water';
+import { isLake, waterFaults } from './water';
 
 /** Raised when a change moves any hex of a map that may have been stored. */
 export const GENERATOR_VERSION = 1;
@@ -78,8 +78,19 @@ function tryOf(
         guarantee: 'water' as const,
         text: `The water breaks a rule of nature: ${what}.`,
       }));
+      // Beside a range there may be no room: then this try gives no lake.
+      const dry =
+        draft.ridge && isLake(draft.site) && wetHexes(draft).length === 0;
       return [
         ...water,
+        ...(dry
+          ? [
+              {
+                guarantee: 'water' as const,
+                text: 'There is no room for a lake.',
+              },
+            ]
+          : []),
         ...ridgeFaults(draft),
         ...guaranteeFaults(hexesOf(draft), radius),
       ];
