@@ -8,7 +8,10 @@ import {
 import { downloadTextFile } from '@/utils/downloadTextFile';
 import { plural } from '@/utils/formatting/plural';
 
-/** Downloading the held edits never changes either copy or submits a save. */
+/**
+ * The optional copy on the left, the way back to saving on the right. A
+ * download never changes either campaign or submits a save.
+ */
 export function PendingConflictActions({
   kept,
   lost,
@@ -93,7 +96,24 @@ export function PendingConflictActions({
       <div
         className={`grid min-w-0 grid-cols-2 items-start gap-x-2 gap-y-3 min-[1200px]:col-span-1 min-[1200px]:col-start-3 min-[1200px]:row-start-1 ${comparison ? 'min-[640px]:col-start-2 min-[640px]:row-start-2' : 'max-w-[560px] min-[640px]:col-span-full'}`}
       >
-        {!asking && problem}
+        <div>
+          <Button
+            fullWidth
+            type="button"
+            aria-describedby={downloadNote}
+            onClick={downloadLocalCopy}
+            data-testid="campaign-conflict-download-btn"
+          >
+            {downloadLabel}
+          </Button>
+          <p
+            className="text-text-theme-secondary mt-2 text-pretty"
+            id={downloadNote}
+          >
+            <span className="block">Optional, for reference.</span>{' '}
+            <span className="block">Can’t be imported.</span>
+          </p>
+        </div>
         <div>
           <Button
             fullWidth
@@ -115,26 +135,8 @@ export function PendingConflictActions({
             </span>
           </p>
         </div>
-        <div>
-          <Button
-            fullWidth
-            type="button"
-            variant="primary"
-            aria-describedby={downloadNote}
-            onClick={downloadLocalCopy}
-            data-testid="campaign-conflict-download-btn"
-          >
-            {downloadLabel}
-          </Button>
-          <p
-            className="text-text-theme-secondary mt-2 text-pretty"
-            id={downloadNote}
-          >
-            <span className="block">Optional first step.</span>{' '}
-            <span className="block">A record you can’t import.</span>
-          </p>
-        </div>
       </div>
+      {!asking && problem}
       <ConfirmDialog
         isOpen={asking}
         title="Use Server Version?"

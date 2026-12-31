@@ -858,20 +858,19 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
       'Only way to resume saving. Discards local edits.',
     );
     expect(card.textContent?.match(/discards/gi)).toHaveLength(1);
-    // One next step: the safe one. The one that loses edits stays a danger.
+    // The optional copy comes first and stays quiet. The way on stands last,
+    // as a danger that opens a question: yellow would urge the player to lose
+    // edits.
     const download = screen.getByRole('button', { name: 'Download Copy' });
     const replace = screen.getByRole('button', { name: 'Use Server Version' });
-    expect(replace.compareDocumentPosition(download)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
+    expect(screen.getAllByRole('button')).toEqual([download, replace]);
     expect(download).toHaveAccessibleDescription(
-      'Optional first step. A record you can’t import.',
+      'Optional, for reference. Can’t be imported.',
     );
-    expect(
-      screen
-        .getAllByRole('button')
-        .filter((button) => button.classList.contains('bg-accent')),
-    ).toEqual([download]);
+    expect(download).not.toHaveClass('bg-accent');
+    expect(download).not.toHaveClass('text-danger');
+    expect(replace).not.toHaveClass('bg-accent');
+    expect(replace).toHaveClass('text-danger');
     expect(card).not.toHaveTextContent(/C-bill|payment/i);
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getByText('Conflict')).toBeInTheDocument();
@@ -1216,8 +1215,14 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     });
     expect(download).toHaveClass('w-full');
     expect(download.parentElement?.parentElement).toHaveClass('grid-cols-2');
+    const actions = download.parentElement?.parentElement;
     fireEvent.click(download);
     expect(screen.getByText(/download failed/i)).toBeVisible();
+    // The message has its own row, so the button to press again stays put.
+    expect(actions).toContainElement(
+      screen.getByRole('button', { name: 'Retry Download' }),
+    );
+    expect(actions).not.toHaveTextContent(/download failed/i);
     // Nothing was lost: red stays with the button that discards the edits.
     expect(screen.queryByRole('alert')).toBeNull();
     expect(
