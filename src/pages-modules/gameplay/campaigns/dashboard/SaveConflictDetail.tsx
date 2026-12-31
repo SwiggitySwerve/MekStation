@@ -18,7 +18,11 @@ import { wholeCBills } from '@/types/campaign/Money';
 
 import { CampaignSaveBar } from './CampaignSaveBar';
 import { PendingConflictActions } from './PendingConflictActions';
-import { type ICompareFact, SaveComparison } from './SaveComparison';
+import {
+  type CopyKey,
+  type ICompareFact,
+  SaveComparison,
+} from './SaveComparison';
 
 type PersistenceState = ReturnType<typeof useCampaignPersistenceStore.getState>;
 type ServerRecord = PersistenceState['conflictServerRecord'];
@@ -30,12 +34,15 @@ function campaignDateText(value: Date | string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? 'unknown' : formatCampaignDate(date);
 }
 
-/** The time and, when the clocks differ, which copy changed last. */
-function lastChangedText(own?: string, other?: string): string {
-  const time = Date.parse(own ?? '');
-  if (Number.isNaN(time)) return '';
-  const newer = time > Date.parse(other ?? '') ? ' · newer' : '';
-  return `${new Date(time).toLocaleString()}${newer}`;
+function lastChangedText(value?: string): string {
+  const time = Date.parse(value ?? '');
+  return Number.isNaN(time) ? '' : new Date(time).toLocaleString();
+}
+
+/** Which copy changed last. Without two clocks that differ, nobody knows. */
+function newerCopy(browser?: string, server?: string): CopyKey | undefined {
+  const lead = Date.parse(browser ?? '') - Date.parse(server ?? '');
+  return lead > 0 ? 'browser' : lead < 0 ? 'server' : undefined;
 }
 
 interface ISaveBalance {
@@ -77,11 +84,11 @@ function BalanceComparison({
               row.version
             ) : row === browser ? (
               <>
-                <strong className="text-danger">Discard</strong> My Edits
+                <span className="text-danger">Discard</span> My Edits
               </>
             ) : (
               <>
-                <strong className="text-emerald-400">Load</strong> Server Save
+                <span className="text-emerald-400">Load</span> Server Save
               </>
             ),
         },
@@ -167,14 +174,11 @@ export function PendingWriteConflictDetail({
       : null;
   const here = campaignDateText(local.currentDate);
   const there = campaignDateText(server.currentDate);
-  const localTime = lastChangedText(
-    local.updatedAt,
-    readOnly ? undefined : server.updatedAt,
-  );
-  const serverTime = lastChangedText(
-    server.updatedAt,
-    readOnly ? undefined : local.updatedAt,
-  );
+  const localTime = lastChangedText(local.updatedAt);
+  const serverTime = lastChangedText(server.updatedAt);
+  const newer = readOnly
+    ? undefined
+    : newerCopy(local.updatedAt, server.updatedAt);
   const base = conflict.localBaseVersion;
   const higher = base !== undefined && conflict.currentVersion > base;
   const differentNames = server.name !== local.name;
@@ -182,7 +186,7 @@ export function PendingWriteConflictDetail({
     !readOnly && (local.description ?? '') !== (server.description ?? '');
   const sameVersion = !readOnly && base === conflict.currentVersion;
   const sameDate = here === there;
-  const sameTime = localTime === serverTime;
+  const sameTime = !newer && localTime === serverTime;
   const facts: ICompareFact[] = [];
   if (differentNames)
     facts.push({
@@ -191,20 +195,15 @@ export function PendingWriteConflictDetail({
       browser: readOnly ? undefined : local.name,
       server: server.name,
     });
-  if (notesDiffer)
-    facts.push({
-      label: 'Notes',
-      browser: local.description || 'None',
-      server: server.description || 'None',
-    });
-  if (!sameDate)
-    facts.push({ label: 'Campaign Date', browser: here, server: there });
   if (!sameTime)
     facts.push({
       label: 'Last Changed',
       browser: localTime,
       server: serverTime,
+      newer,
     });
+  if (!sameDate)
+    facts.push({ label: 'Campaign Date', browser: here, server: there });
   const same: { label: string; value: React.ReactNode }[] = [];
   if (sameVersion) same.push({ label: 'Save Version', value: base });
   if (sameDate) same.push({ label: 'Campaign Date', value: here });
@@ -235,7 +234,15 @@ export function PendingWriteConflictDetail({
               ),
             }
       }
-      notesDiffer={notesDiffer}
+      notes={
+        notesDiffer
+          ? {
+              browser: local.description ?? '',
+              server: server.description ?? '',
+            }
+          : undefined
+      }
+      newer={newer}
       facts={facts}
       same={same}
     />
