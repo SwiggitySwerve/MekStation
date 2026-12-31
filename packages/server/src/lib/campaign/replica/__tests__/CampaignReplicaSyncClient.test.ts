@@ -25,9 +25,15 @@ import {
 import { HEARTBEAT_TIMEOUT_MS } from '@/types/multiplayer/Protocol';
 
 import { CampaignReplicaSyncClient } from '../CampaignReplicaSyncClient';
+import {
+  registerReplicaSyncClient,
+  resetReplicaSyncRegistryForTests,
+} from '../campaignReplicaSyncRegistry';
 
 const CAMPAIGN_ID = 'campaign-sync-client';
 const GRANT_ID = 'grant-sync-client';
+/** Five joins, waiting 2, 4, 8, 16 and 30 seconds after them. */
+const JOIN_SCHEDULE_MS = 60_000;
 // Opaque epoch ids are 32 lowercase hex chars; the store enforces that
 // shape, so a readable placeholder is not a valid epoch.
 const EPOCH = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
@@ -65,6 +71,7 @@ describe('CampaignReplicaSyncClient', () => {
   function makeClient(
     socket: ControllableSocket,
     onClosed?: (r: string | null) => void,
+    socketFactory: () => ControllableSocket = () => socket,
   ) {
     return new CampaignReplicaSyncClient({
       url: 'ws://source.invalid/socket',
@@ -74,7 +81,7 @@ describe('CampaignReplicaSyncClient', () => {
       playerId: 'participant-guest',
       token: { grantId: GRANT_ID } as never,
       store: harness.store,
-      socketFactory: () => socket,
+      socketFactory,
       nowIso: () => '2026-08-23T00:00:00.000Z',
       onClosed,
     });
@@ -282,6 +289,151 @@ describe('CampaignReplicaSyncClient', () => {
       client.disconnect();
       expect(jest.getTimerCount()).toBe(0);
     } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('gives up a dial that never opens, so the same replica can be opened again', async () => {
+    jest.useFakeTimers();
+    const socket = new ControllableSocket();
+    const closed = jest.fn();
+    const client = makeClient(socket, closed);
+    const retry = makeClient(new ControllableSocket());
+    try {
+      registerReplicaSyncClient(CAMPAIGN_ID, GRANT_ID, client);
+      await client.connect();
+      await jest.advanceTimersByTimeAsync(HEARTBEAT_TIMEOUT_MS - 1);
+      expect(client.status()).toBe('connecting');
+      expect(registerReplicaSyncClient(CAMPAIGN_ID, GRANT_ID, retry).kind).toBe(
+        'already-running',
+      );
+      await jest.advanceTimersByTimeAsync(1);
+      expect(client.status()).toBe('disconnected');
+      expect(closed.mock.calls).toEqual([['source-silent']]);
+      expect(socket.closed).toBe(true);
+      expect(registerReplicaSyncClient(CAMPAIGN_ID, GRANT_ID, retry).kind).toBe(
+        'registered',
+      );
+      socket.emit('open');
+      await jest.advanceTimersByTimeAsync(0);
+      expect(socket.sent).toEqual([]);
+      expect(client.status()).toBe('disconnected');
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      resetReplicaSyncRegistryForTests();
+      jest.useRealTimers();
+    }
+  });
+
+  it('gives a late open its whole join schedule before giving up', async () => {
+    jest.useFakeTimers();
+    const socket = new ControllableSocket();
+    const closed = jest.fn();
+    const client = makeClient(socket, closed);
+    try {
+      await client.connect();
+      await jest.advanceTimersByTimeAsync(HEARTBEAT_TIMEOUT_MS - 1);
+      socket.emit('open');
+      await jest.advanceTimersByTimeAsync(JOIN_SCHEDULE_MS - 1);
+      expect(client.status()).toBe('connecting');
+      expect(socket.sent).toHaveLength(5);
+      await jest.advanceTimersByTimeAsync(1);
+      expect(closed.mock.calls).toEqual([['grant-join-unanswered']]);
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      client.disconnect();
+      jest.useRealTimers();
+    }
+  });
+
+  it('gives a replacement dial its own deadline and leaves none after a disconnect', async () => {
+    jest.useFakeTimers();
+    const first = new ControllableSocket();
+    const second = new ControllableSocket();
+    const sockets = [first, second];
+    const closed = jest.fn();
+    const client = makeClient(first, closed, () => sockets.shift()!);
+    try {
+      await client.connect();
+      await jest.advanceTimersByTimeAsync(HEARTBEAT_TIMEOUT_MS - 1);
+      await client.connect();
+      expect(first.closed).toBe(true);
+      expect(jest.getTimerCount()).toBe(1);
+      await jest.advanceTimersByTimeAsync(HEARTBEAT_TIMEOUT_MS - 1);
+      expect(client.status()).toBe('connecting');
+      client.disconnect();
+      expect(second.closed).toBe(true);
+      expect(jest.getTimerCount()).toBe(0);
+      expect(closed).not.toHaveBeenCalled();
+    } finally {
+      client.disconnect();
+      jest.useRealTimers();
+    }
+  });
+
+  it('gives an empty replica a whole join schedule after a new baseline', async () => {
+    jest.useFakeTimers();
+    const socket = new ControllableSocket();
+    const closed = jest.fn();
+    const client = makeClient(socket, closed);
+    const page = JSON.parse(deliveryFrame(1, 1));
+    const { items: _items, deliveryEpochId: _epoch, ...identity } = page;
+    try {
+      await client.connect();
+      socket.emit('open');
+      await jest.advanceTimersByTimeAsync(0);
+      socket.emit('message', JSON.stringify({ ...page, items: [] }));
+      // Most of the established subscription's silence deadline has passed.
+      await jest.advanceTimersByTimeAsync(HEARTBEAT_TIMEOUT_MS - 1000);
+      expect(client.status()).toBe('connected');
+      const rebaseline = JSON.stringify({
+        ...identity,
+        kind: 'CampaignGrantRebaseline',
+      });
+      socket.emit('message', rebaseline);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(client.status()).toBe('connecting');
+      await jest.advanceTimersByTimeAsync(2000);
+      expect(socket.sent).toHaveLength(2);
+      // Another baseline while the join is unanswered starts nothing anew.
+      socket.emit('message', rebaseline);
+      await jest.advanceTimersByTimeAsync(JOIN_SCHEDULE_MS - 1);
+      expect(client.status()).toBe('connecting');
+      expect(socket.sent).toHaveLength(6);
+      await jest.advanceTimersByTimeAsync(1);
+      expect(closed.mock.calls).toEqual([['grant-join-unanswered']]);
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      client.disconnect();
+      jest.useRealTimers();
+    }
+  });
+
+  it('watches for silence again once a join after a new baseline is answered', async () => {
+    jest.useFakeTimers();
+    const socket = new ControllableSocket();
+    const closed = jest.fn();
+    const client = makeClient(socket, closed);
+    const page = JSON.parse(deliveryFrame(1, 1));
+    const { items: _items, deliveryEpochId: _epoch, ...identity } = page;
+    try {
+      await client.connect();
+      socket.emit('open');
+      await jest.advanceTimersByTimeAsync(0);
+      socket.emit('message', JSON.stringify({ ...page, items: [] }));
+      socket.emit(
+        'message',
+        JSON.stringify({ ...identity, kind: 'CampaignGrantRebaseline' }),
+      );
+      await jest.advanceTimersByTimeAsync(2000);
+      socket.emit('message', deliveryFrame(1, 1));
+      await jest.advanceTimersByTimeAsync(HEARTBEAT_TIMEOUT_MS - 1);
+      expect(client.status()).toBe('connected');
+      await jest.advanceTimersByTimeAsync(1);
+      expect(closed.mock.calls).toEqual([['source-silent']]);
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      client.disconnect();
       jest.useRealTimers();
     }
   });

@@ -115,6 +115,7 @@ export class CampaignReplicaSyncClient {
   private generationCounter = 0;
   /** Set while the source has not answered this connection's join. */
   private unansweredJoin: ReturnType<typeof setTimeout> | null = null;
+  /** Runs while dialling and while subscribed; an unanswered join has its own schedule. */
   private sourceTimeout: ReturnType<typeof setTimeout> | null = null;
 
   public constructor(private readonly options: ICampaignReplicaSyncOptions) {}
@@ -126,13 +127,21 @@ export class CampaignReplicaSyncClient {
     return this.connection.status;
   }
 
-  /** An interrupted network may never deliver a close frame to this device. */
-  private heardFromSource(): void {
-    if (this.sourceTimeout !== null) clearTimeout(this.sourceTimeout);
+  /**
+   * Closes the connection unless the source is heard from in time: a dial may
+   * never open, and an interrupted network may never deliver a close frame.
+   */
+  private awaitSource(): void {
+    this.stopAwaitingSource();
     this.sourceTimeout = setTimeout(() => {
       this.closeActiveConnection({ notify: true, reason: 'source-silent' });
     }, HEARTBEAT_TIMEOUT_MS);
     this.sourceTimeout.unref?.();
+  }
+
+  private stopAwaitingSource(): void {
+    if (this.sourceTimeout !== null) clearTimeout(this.sourceTimeout);
+    this.sourceTimeout = null;
   }
 
   private isCurrentSocket(
@@ -155,8 +164,7 @@ export class CampaignReplicaSyncClient {
     if (previous.status === 'disconnected') return;
     this.connection = { status: 'disconnected' };
     this.joinAnswered();
-    if (this.sourceTimeout !== null) clearTimeout(this.sourceTimeout);
-    this.sourceTimeout = null;
+    this.stopAwaitingSource();
     try {
       previous.socket.close();
     } catch {
@@ -180,6 +188,7 @@ export class CampaignReplicaSyncClient {
     const generation = (this.generationCounter += 1);
     const socket = options.socketFactory(options.url);
     this.connection = { status: 'connecting', socket, generation };
+    this.awaitSource();
 
     socket.on('open', () => {
       if (
@@ -279,7 +288,10 @@ export class CampaignReplicaSyncClient {
     }
   }
 
-  /** Marks the join unanswered and sends it again after `ms`. */
+  /**
+   * Marks the join unanswered and sends it again after `ms`. The join schedule
+   * replaces the silence deadline until a delivery answers.
+   */
   private joinAfter(
     ms: number,
     socket: IReplicaSyncSocket,
@@ -291,6 +303,7 @@ export class CampaignReplicaSyncClient {
       ms,
     );
     timer.unref?.();
+    this.stopAwaitingSource();
     this.unansweredJoin = timer;
     return timer;
   }
@@ -321,7 +334,7 @@ export class CampaignReplicaSyncClient {
     if (delivery === null) return;
     if (delivery.kind === 'Heartbeat') {
       if (this.unansweredJoin !== null) return;
-      this.heardFromSource();
+      this.awaitSource();
       // Echo the server's timestamp only after all earlier work has settled.
       try {
         socket.send(JSON.stringify(delivery));
@@ -348,7 +361,7 @@ export class CampaignReplicaSyncClient {
       return;
     }
     this.joinAnswered();
-    this.heardFromSource();
+    this.awaitSource();
     if (delivery.items.length === 0) return;
 
     const result = await this.options.store.ingest(
