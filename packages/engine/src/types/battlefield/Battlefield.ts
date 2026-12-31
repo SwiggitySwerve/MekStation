@@ -14,6 +14,18 @@ export interface IBattlefieldRequest {
   readonly radius: BattlefieldRadius;
 }
 
+/** The start row of each side, as a value of `r`. The north side's is below 0. */
+export interface IStartRows {
+  readonly north: number;
+  readonly south: number;
+}
+
+/** What the generator has to know of the battle beyond its recipe. */
+export interface IGeneratorNeeds {
+  /** Where the sides start; the usual rows unless given. */
+  readonly rows?: IStartRows;
+}
+
 /** A request with the generator that answers it. The same recipe gives the same hexes. */
 export interface IBattlefieldRecipe extends IBattlefieldRequest {
   readonly generatorVersion: number;

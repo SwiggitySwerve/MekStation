@@ -3,7 +3,7 @@
  * each step costs and how many ways share no hex. The engine's movement and
  * start rules price and judge every step and start hex.
  */
-import type { GroundMove } from '@/types/battlefield/Battlefield';
+import type { GroundMove, IStartRows } from '@/types/battlefield/Battlefield';
 import type { IGameUnit, IHexGrid } from '@/types/gameplay';
 import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 
@@ -11,7 +11,7 @@ import { GROUND_MOVES } from '@/types/battlefield/Battlefield';
 import { Facing, GameSide } from '@/types/gameplay';
 import { type IHexTerrain } from '@/types/gameplay/TerrainTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { rowWithin, startRowOf } from '@/utils/gameplay/deployRows';
+import { rowWithin } from '@/utils/gameplay/deployRows';
 import { createInitialUnitState } from '@/utils/gameplay/gameState/initialization';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { maximumBuildingHeight } from '@/utils/gameplay/lineOfSight.terrain';
@@ -33,13 +33,21 @@ export interface ISides<T> {
 }
 
 /** The start row of each side, as a value of `r`. */
-export type StartRows = ISides<number>;
+export type StartRows = IStartRows;
 
 /** The rows the sides start on unless a battle says otherwise. */
-export const usualRows = (radius: number): StartRows => ({
-  north: startRowOf('opponent', radius),
-  south: startRowOf('player', radius),
-});
+export const usualRows = (radius: number): StartRows => boardOf(radius).rows;
+
+/**
+ * The start rows of a battle that records a deploy row (hidden forces, a
+ * convoy), which the sides stand on either side of the middle; the usual rows
+ * without one.
+ */
+export function startRowsOf(radius: number, deployRow?: number): StartRows {
+  if (deployRow === undefined) return usualRows(radius);
+  const row = rowWithin(deployRow, radius);
+  return { north: 0 - row, south: row };
+}
 
 /**
  * Six costs for each hex, in the order of `board.beside`: the movement points of
@@ -66,6 +74,8 @@ export interface ICrossingGround {
   readonly grid: IHexGrid;
   readonly features: readonly (readonly ITerrainFeature[])[];
   readonly elevation: readonly number[];
+  /** The start row of each side that the map was read with. */
+  readonly rows: StartRows;
   /** All hexes of each start row and up to two rows behind it. */
   readonly startArea: ISides<number>;
   readonly moves: Readonly<Record<GroundMove, IMoveGround>>;
@@ -204,6 +214,7 @@ export function crossingGround(
     grid,
     features,
     elevation: tiles.map((tile) => tile.elevation),
+    rows,
     startArea: { north: band.north.length, south: band.south.length },
     moves: Object.fromEntries(
       GROUND_MOVES.map((move) => [move, moveGround(move)]),
