@@ -632,7 +632,8 @@ export class ServerMatchHost {
    * Reload persisted delivery slots and their applied receipts. A store
    * without the delivery port, or a slot load error, leaves the mapping
    * empty so SessionJoin falls back to a full replay. Missing/unreadable
-   * receipts leave only that viewer's restored slots unacked.
+   * receipts leave only that viewer's restored slots unacked. A receipt past
+   * the restored slots shows that the last ones were lost.
    */
   restorePersistedViewerDeliveries = async (): Promise<void> => {
     if (this.startOldBattleAgain()) return;
@@ -658,10 +659,11 @@ export class ServerMatchHost {
             ack.matchId === this.matchId &&
             ack.playerId === playerId &&
             Number.isSafeInteger(ack.deliverySequence) &&
-            ack.deliverySequence >= 0 &&
-            ack.deliverySequence < issued
+            ack.deliverySequence >= 0
           ) {
-            this.deliveryCursors.acknowledge(playerId, ack.deliverySequence);
+            if (ack.deliverySequence < issued)
+              this.deliveryCursors.acknowledge(playerId, ack.deliverySequence);
+            else this.deliveryCursors.loseNumbers(playerId);
           }
         } catch (error) {
           logger.warn(
@@ -1795,10 +1797,18 @@ export class ServerMatchHost {
         view !== undefined &&
         heldStream === view.streamGeneration &&
         heldCursor !== undefined;
-      if (sameStream && heldCursor > view.deliveryCursor)
-        this.deliveryCursors.loseNumbers(playerId);
+      const neverGivenOut = sameStream && heldCursor > view.deliveryCursor;
+      if (neverGivenOut) this.deliveryCursors.loseNumbers(playerId);
+      // The stream of a side or a watcher under hidden information is in the
+      // order of the record: numbered again, it has the same numbers.
+      const stream = this.fogStreamChanges.last(playerId);
+      const renumbersAlike = stream !== undefined && stream !== 'all';
       const missingDeliveries =
-        sameStream && !catchUp && this.deliveryCursors.hasLostNumbers(playerId);
+        neverGivenOut ||
+        (sameStream &&
+          !catchUp &&
+          !renumbersAlike &&
+          this.deliveryCursors.hasLostNumbers(playerId));
       // A cursor from an older host has no generation. Its delivery
       // numbers cannot be interpreted as positions on this branch.
       const unmarkedResume =

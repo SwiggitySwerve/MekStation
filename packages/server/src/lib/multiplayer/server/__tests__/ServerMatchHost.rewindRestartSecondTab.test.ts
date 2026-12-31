@@ -16,6 +16,7 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { RECONNECT_MAX_MS } from '@/types/multiplayer/Protocol';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 
@@ -36,11 +37,43 @@ import {
 import {
   commitRewind,
   seatHost,
+  warmReconnectMeta,
   WARM_RECONNECT_GM as GM,
   WARM_RECONNECT_GUEST as GUEST,
   WARM_RECONNECT_MATCH_ID as MATCH_ID,
 } from './warmReconnectMatch.test-helpers';
 import { type IWarmReconnectWire } from './warmReconnectWire.test-helpers';
+
+/** With hidden information, whether the guest is sent the full record. */
+let mockGuestReadsAll = false;
+jest.mock('../fogFrames', () => {
+  const actual =
+    jest.requireActual<typeof import('../fogFrames')>('../fogFrames');
+  return {
+    ...actual,
+    fogAccess: (...[meta, viewer]: Parameters<typeof actual.fogAccess>) =>
+      mockGuestReadsAll && viewer.principalId === 'guest'
+        ? 'all'
+        : actual.fogAccess(meta, viewer),
+  };
+});
+
+/** Run a duel with hidden information. */
+async function withHiddenDuel(
+  guestReadsAll: boolean,
+  run: (duel: IDuelContext) => Promise<void>,
+): Promise<void> {
+  // The duel is made with this same object.
+  const config = warmReconnectMeta.config as { fogOfWar?: boolean };
+  config.fogOfWar = true;
+  mockGuestReadsAll = guestReadsAll;
+  try {
+    await withDuel(run);
+  } finally {
+    mockGuestReadsAll = false;
+    delete config.fogOfWar;
+  }
+}
 
 installWarmReconnectEnvironment();
 jest.setTimeout(60000);
@@ -104,7 +137,7 @@ interface ICase {
   /** A new tab holds no number that could show a loss. */
   readonly returnsFirst: 'other tab' | 'tab that was away' | 'new tab';
   /** What the restart finds of the guest's stored numbers, if not all. */
-  readonly numbers?: 'one lost' | 'all lost' | 'unreadable';
+  readonly numbers?: 'one lost' | 'last lost' | 'all lost' | 'unreadable';
 }
 
 async function play(
@@ -136,8 +169,8 @@ async function play(
       )!,
       weaponIds: session
         .getUnitWeapons(attackerId)
-        .filter((weapon) => /laser/i.test(weapon.name))
-        .slice(0, 2)
+        // With hidden information the units start out of range of the lasers.
+        .filter((weapon) => /lrm/i.test(weapon.name))
         .map((weapon) => weapon.id),
     },
   });
@@ -167,14 +200,27 @@ async function play(
       jest
         .spyOn(store, 'listViewerDeliveryRecords')
         .mockRejectedValueOnce(new Error('disk failure'));
-    else if (given.numbers)
+    else if (given.numbers) {
+      const [from, to] = {
+        'one lost': [3, 3],
+        'last lost': [sent.indexOf(locked.sequence), 999],
+        'all lost': [0, 999],
+      }[given.numbers];
+      // Tabs confirm what they were sent; here that has to be said for them.
+      if (given.numbers === 'last lost')
+        await store.acknowledgeViewerDelivery({
+          matchId: MATCH_ID,
+          playerId: GUEST,
+          deliverySequence: from,
+        });
       store
         .getDatabase()
         .prepare(
           `DELETE FROM mp_viewer_delivery WHERE player_id = ?
            AND delivery_sequence >= ? AND delivery_sequence <= ?`,
         )
-        .run(GUEST, ...(given.numbers === 'one lost' ? [3, 3] : [0, 999]));
+        .run(GUEST, from, to);
+    }
     const { hosts } = await recoverActiveMatches(store);
     const recovered = hosts.get(MATCH_ID);
     if (!recovered) throw new Error('Recovery built no host');
@@ -264,6 +310,15 @@ describe('a second tab after a rewind and a restart', () => {
       },
     ],
     [
+      'the last stored numbers were lost',
+      {
+        ...REPORTED,
+        rewind: false,
+        numbers: 'last lost',
+        returnsFirst: 'new tab',
+      },
+    ],
+    [
       'all stored numbers were lost',
       { ...REPORTED, rewind: false, numbers: 'all lost' },
     ],
@@ -278,5 +333,59 @@ describe('a second tab after a rewind and a restart', () => {
     ],
   ])('holds every event once when %s', async (_name, given) => {
     await withDuel((duel) => play(duel, given));
+  });
+
+  it('holds every event once when it reads all of a battle with hidden information', async () => {
+    await withHiddenDuel(true, (duel) =>
+      play(duel, { ...REPORTED, rewind: false }),
+    );
+  });
+
+  it('gets only what it missed of a side with hidden information', async () => {
+    await withHiddenDuel(false, async ({ files, host, openGuest }) => {
+      const switchable = createSwitchableHost(host);
+      const turns = createHostedTurnDriver(MATCH_ID);
+      const other = await openTab('other', switchable.host, openGuest);
+      const away = await openTab('away', switchable.host, openGuest);
+      away.wire.drop();
+      const before = away.held.length;
+      await turns.playToWeaponAttack(host, 'again');
+      await untilHostIdle(host);
+      other.wire.drop();
+      const { hosts } = await recoverActiveMatches(files.reopen());
+      const recovered = hosts.get(MATCH_ID)!;
+      seatHost(recovered);
+      switchable.use(recovered);
+
+      const received = async ({ wire }: ITab): Promise<number> => {
+        jest.advanceTimersByTime(RECONNECT_MAX_MS);
+        await wire.join();
+        const { events } = replaysIn(wire.latest().reads).at(-1)!;
+        wire.drop();
+        return events.length;
+      };
+      // Nobody knows after a restart which stream the player was sent.
+      const whole = await received(other);
+      expect(whole).toBeGreaterThan(before);
+      expect(await received(away)).toBe(whole - before);
+      expect(await received(other)).toBe(0);
+      expect(await received(away)).toBe(0);
+      const fresh = await joinObserver(recovered, MATCH_ID, GUEST, 'fresh-tab');
+      const all = idsOf(fresh.latestReplay().events);
+      expect(all).toHaveLength(whole);
+      expect([other.held, away.held]).toEqual([all, all]);
+
+      await recovered.handleSessionJoin(
+        fresh.socket,
+        GUEST,
+        undefined,
+        MATCH_ID,
+        whole,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+        fresh.latestReplay().streamGeneration,
+      );
+      const { events, replacesStream } = fresh.latestReplay();
+      expect([events.length, replacesStream]).toEqual([whole, true]);
+    });
   });
 });
