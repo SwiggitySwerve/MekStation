@@ -155,19 +155,16 @@ export function finishTradeCopy(
     rollback?.();
     return;
   }
-  if (rollback) {
-    held = held.value.state.keptHostTrade
-      ? {
-          ...held,
-          value: { ...held.value, state: retainedTradeCopy(held.value.state) },
-        }
-      : null;
+  if (rollback && !held.value.state.keptHostTrade) {
+    held = null;
     return rollback();
   }
+  // A later edit cannot recover the write IDs lost when this page reopened.
   held = {
-    window: held.window,
+    ...held,
     value: { ...held.value, state: retainedTradeCopy(held.value.state) },
   };
+  if (rollback) return rollback();
   keepLaterTradeEdit(campaignId, heldRoster, rosterWindowStorage);
 }
 

@@ -1475,6 +1475,42 @@ describe('a failed host edit after a trade the server has not decided', () => {
       },
     );
 
+    it('keeps a reopened order through an edit during the delivery check and a later 503', async () => {
+      await onReopened(async ({ line, next, page, id, saves }) => {
+        let edit: Promise<unknown> | undefined;
+        line.patch = () => {
+          edit ??= Promise.resolve(
+            next.campaign
+              .getState()
+              .updateCampaign({ name: 'During delivery' }),
+          );
+          return busy();
+        };
+        await deliver(next);
+        expect(edit).toBeDefined();
+        await edit;
+        // The source can now rule out this page's attempts, but the first
+        // page's order can still land. Its payment must stay with it.
+        line.patch = (send) => send();
+        const { balance, ledger, orders } = page;
+        const purchase = { balance, ledger, orders };
+        await next.campaign.getState().updateCampaign({ name: 'Later' });
+        expect(onPage(next)).toMatchObject(purchase);
+        expect(next.persistence.getState().dirty).toBe(true);
+        next.close();
+        const again = openWindow();
+        try {
+          await again.open(id);
+          expect(onPage(again)).toMatchObject(purchase);
+          expect(again.persistence.getState().dirty).toBe(true);
+          expect((await saves[0]!.send()).status).toBe(200);
+          expect(onServer()).toEqual(page);
+        } finally {
+          again.close();
+        }
+      });
+    });
+
     it('keeps the order when the first page itself makes the second change', async () => {
       const link = await undecidedOrder(false, campaignWithDueUnit);
       const { id } = live();
