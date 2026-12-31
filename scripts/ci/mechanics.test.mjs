@@ -34,6 +34,7 @@ test('delivery exercises real combat recovery, campaign views and trade settleme
     'handleRoomCodeGuestJoin.guestMirror.test.ts',
     'campaignCommandsRoute.liveHost.test.ts',
     'lateTradeSave.test.ts',
+    'campaignOutcomeDuringFailedCommit.test.ts',
   ])
     assert.ok(names.includes(suite), suite);
   assert.equal(new Set(delivery).size, delivery.length);

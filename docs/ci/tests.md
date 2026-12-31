@@ -13,7 +13,7 @@ npm run test:mechanics -- delivery
 
 The battle checks cover initiative, turn ownership, legal and refused moves, simultaneous shots, damage, heat and resuming from a saved log. The campaign checks advance days, verify orders and payments, and exercise a roster trade through the save route and an in-memory database, including missing replies, refusal and reload.
 
-For a change to networking or persistence, also run `delivery`. It checks a lost battle reply over a loopback WebSocket, reconnecting after a rewind or restart, a guest missing an event or its receipt, a campaign command during host replacement, and a late trade save in SQLite. The default run stays focused on the two mechanics suites.
+For a change to networking or persistence, also run `delivery`. It checks a lost battle reply over a loopback WebSocket, reconnecting after a rewind or restart, a guest missing an event or its receipt, a campaign command during host replacement and a late trade save in SQLite. It also checks that a battle arriving during a failed day save stays queued and awards pilot experience once on retry.
 
 [The runner](../../scripts/jest/test-mechanics.mjs) starts Jest once and asks it to stop after a test fails. Every selected file must report passing tests. A missing file, empty result or skipped test fails the run.
 

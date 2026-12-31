@@ -18,6 +18,7 @@ const campaign = [
 
 // Use the production socket, save and restart paths only for delivery changes.
 const delivery = [
+  'src/stores/campaign/__tests__/campaignOutcomeDuringFailedCommit.test.ts',
   'packages/server/src/lib/multiplayer/server/__tests__/combatReconnectSocket.test.ts',
   'packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHost.generationRecovery.test.ts',
   'packages/server/src/lib/multiplayer/server/__tests__/campaignGuestViews.socket.test.ts',
