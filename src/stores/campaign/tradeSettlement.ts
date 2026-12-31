@@ -4,7 +4,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import { toast } from '@/components/shared/Toast';
 import { NoAnswerError, untilAnswered } from '@/utils/loadJson';
 
-import { keepUndecidedTrade } from './campaignTradeConfirmation';
+import { keepUnsavedTrade } from './campaignTradeConfirmation';
 import { finishTradeCopy } from './campaignWindowCopies';
 import { settleCampaignWrites } from './campaignWriteReceipt';
 import {
@@ -16,12 +16,7 @@ import {
 
 type TradeSettlement =
   | { readonly status: 'saved' }
-  | {
-      readonly status: 'refused' | 'pending';
-      readonly reason: string;
-      /** The source has not said whether it has the trade, or can still get it. */
-      readonly undecided?: true;
-    };
+  | { readonly status: 'refused' | 'pending'; readonly reason: string };
 
 /**
  * Only retry the save. Repeating the action could create another order.
@@ -51,19 +46,12 @@ export async function settleTrade(
   try {
     const outcome = await confirm(campaign, confirmTrade);
     if (outcome.status === 'refused') finishTradeCopy(campaign.id, rollback);
-    if (
-      outcome.status === 'pending' &&
-      confirmTrade.current() &&
-      !unchangedSince()
-    )
-      finishTradeCopy(campaign.id);
-    // Its saves outlive this check: a later failed edit must settle them too
-    // before it may put an older copy back.
-    if (outcome.status === 'pending' && outcome.undecided)
-      keepUndecidedTrade(
-        confirmTrade,
-        useCampaignPersistenceStore.getState().baseVersion,
-      );
+    if (outcome.status === 'pending' && confirmTrade.current()) {
+      if (!unchangedSince()) finishTradeCopy(campaign.id);
+      // Its saves, and that of the edit it was kept for, outlive this check: a
+      // later failure must settle them before it may put an older copy back.
+      keepUnsavedTrade(confirmTrade);
+    }
     return outcome;
   } finally {
     window.removeEventListener('pagehide', keepEditOnClose);
@@ -159,7 +147,6 @@ async function confirm(
   if (mayBeStored)
     return {
       status: 'pending',
-      undecided: true,
       reason:
         'The server may already have stored it, so the change was kept. Check the save status before trying again.',
     };

@@ -399,6 +399,17 @@ save that sends it, are kept until the version moves or the campaign is
 left. A host edit that fails meanwhile takes back only itself. A page that
 closes loses the IDs; the version still prevents a second charge.
 
+A trade kept because of a later edit is held the same way, although its own
+save was refused: the save of that edit sends the trade too, and can land after
+it got no answer.
+
+A day the host already made is done without a save before it, so it can be
+computed on such a trade. When its save fails, the day is taken back to the
+campaign it was computed on, not to the last saved copy, which lacks the trade.
+That happens before the next queued save runs: a retry of the trade must not
+send half a day, and an edit made meanwhile is refused. The day asks the source
+nothing, because the saved row's roster would undo later changes to a pilot.
+
 A retry can confirm only the copy that placed the trade or the exact
 copy sent to the server. After a rollback or replacement, an older refusal
 must leave the new copy's save status alone.

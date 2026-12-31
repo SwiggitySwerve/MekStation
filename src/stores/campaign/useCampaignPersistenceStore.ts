@@ -229,6 +229,11 @@ export interface ICampaignSaveOptions {
   readonly confirmTrade?: ITradeConfirmation;
   /** What the day in this save gave its pilots; stored with it or not at all. */
   readonly pilotRecords?: readonly IDayPilotRecords[];
+  /**
+   * Takes back the day in this save, and edits made since, down to the campaign
+   * it was computed on. For a save that got no answer.
+   */
+  readonly undoDay?: () => void;
   /** The host's sign-in, for a session the campaign does not name yet. */
   readonly hostToken?: string;
 }
@@ -392,6 +397,12 @@ let saveChain: Promise<unknown> = Promise.resolve();
 
 /** Editing the campaign keeps its trades. Installing another copy may discard them. */
 let installedCopy = 0;
+
+/** Counts the failed days taken back here. Unlike another copy, that keeps trades. */
+let undoneDays = 0;
+
+/** Changes when what a queued save was asked for is no longer on the page. */
+const editsTakenBack = (): number => installedCopy + undoneDays;
 
 export function tradeConfirmation(
   isOpen: () => boolean,
@@ -990,7 +1001,7 @@ async function putLiveCampaign(
       };
     }
   }
-  options?.confirmTrade?.noteSent(envelope.body);
+  options?.confirmTrade?.noteSent(envelope.body, baseVersion);
   const sent: ISentCampaignSave = {
     envelope,
     instanceId: state.metadata.instanceId,
@@ -1439,7 +1450,7 @@ function performSave(
   if (trade) return afterTrade(trade);
   const asked = readLiveCampaign();
   const isOpen = whileOpen();
-  const copyAtRequest = installedCopy;
+  const copyAtRequest = editsTakenBack();
   const tradeAtRequest = confirmingTrade();
   const queued = saveChain.then(async () => {
     if (armedAt < storedCopyAt) return { status: 'skipped' } as const;
@@ -1457,7 +1468,7 @@ function performSave(
     }
     if (
       !options?.confirmTrade &&
-      copyAtRequest !== installedCopy &&
+      copyAtRequest !== editsTakenBack() &&
       isCoopCampaign(asked)
     ) {
       // A preceding refusal replaced this edit. Saving the replacement
@@ -1769,11 +1780,12 @@ async function runSave(
     const confirming = options?.confirmTrade;
     if (confirming && open && !confirming.current())
       return { status: 'skipped' };
-    // A temporary PUT failure can still leave the trade on the server. Mark
-    // it before the next queued edit runs. If opening the record failed,
+    const carried = carriedTrades(baseVersion);
+    // A temporary PUT failure can still leave its trades on the server. Mark
+    // them before the next queued edit runs. If opening the record failed,
     // we never sent the PUT and there is nothing new to settle.
-    if (confirming && unopened === null && error instanceof RetryableSaveError)
-      confirming.unanswered = true;
+    if (unopened === null && error instanceof RetryableSaveError)
+      for (const trade of carried) trade.unanswered = true;
     // A new host room may already belong to the campaign we left. Its
     // creator checks the actual room before saying it failed or closing it.
     if (
@@ -1789,12 +1801,24 @@ async function runSave(
       };
     if (!confirming) {
       let effect: CoopSaveEffect | undefined;
-      if (open && isCoopCampaign(campaign)) {
+      if (
+        open &&
+        isCoopCampaign(campaign) &&
+        options?.undoDay &&
+        carried.length > 0
+      ) {
+        // The last saved copy lacks the trade this day was computed on, whose
+        // save can still land. Take back only the day, before a queued save can
+        // send it. The trade stays unsaved, with this save among its own.
+        options.undoDay();
+        undoneDays += 1;
+        effect = 'undone';
+      } else if (open && isCoopCampaign(campaign)) {
         // A trade this edit was made on may be in the row, or still reach it.
         // Its old baseline is only safe to restore once that is decided.
         const trades = options?.pilotRecords
           ? []
-          : carriedTrades(baseVersion).filter(({ unanswered }) => unanswered);
+          : carried.filter(({ unanswered }) => unanswered);
         // Every later save sent the oldest one too, so it knows all their ids.
         const [oldest] = trades;
         const row = oldest

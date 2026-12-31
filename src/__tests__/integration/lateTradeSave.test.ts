@@ -28,6 +28,7 @@ import {
   storeCoopCampaignToken,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { _resetCoopRuntimeSessions } from '@/lib/campaign/coop/coopRuntimeSession';
+import { DayPhase, getDayPipeline } from '@/lib/campaign/dayPipeline';
 import { UNIT_MARKET_DESIGNS } from '@/lib/campaign/markets/unitMarketDesigns';
 import { CAMPAIGN_WRITE_ID_HEADER } from '@/lib/campaign/persistence/campaignDelivery';
 import {
@@ -981,8 +982,8 @@ describe('a failed host edit after a trade the server has not decided', () => {
   const busy = () => reply(503, {});
 
   /** Leaves an order on the page whose save and settlement both got a 503. */
-  async function undecidedOrder(stored: boolean) {
-    await savedCampaign(true);
+  async function undecidedOrder(stored: boolean, prepare = savedCampaign) {
+    await prepare(true);
     const link = connect({
       put: async (send) => {
         if (stored) expect((await send()).status).toBe(200);
@@ -1243,5 +1244,224 @@ describe('a failed host edit after a trade the server has not decided', () => {
     expect(await persistence().loadCampaign(first)).toBe(true);
     expect(live().id).toBe(first);
     expect(onPage()).toEqual(onServer());
+  });
+
+  /** The host's clock left a day without its work, which gives the pilot XP. */
+  async function owingDay(host: boolean) {
+    await savedCampaign(host);
+    campaignStore().setState({
+      campaign: { ...live(), owedDayWork: ['3025-01-01T00:00:00.000Z'] },
+    });
+    roster().addPilot({ pilotId: 'p1', pilotName: 'Ace', xp: 0 } as never);
+    getDayPipeline().register({
+      id: 'late-trade-xp',
+      phase: DayPhase.PERSONNEL,
+      displayName: 'XP',
+      process(campaign) {
+        const { applyPilotPatches, pilots } = roster();
+        applyPilotPatches(new Map([['p1', { xp: pilots[0]!.xp + 10 }]]));
+        return { campaign, events: [] };
+      },
+    });
+    expect((await persistence().saveCampaign()).status).toBe('saved');
+  }
+
+  const dayOnPage = () => ({
+    owed: live().owedDayWork?.length ?? 0,
+    xp: roster().pilots.map(({ xp }) => xp),
+  });
+  const dayOnServer = () => ({
+    owed: row().body.owedDayWork?.length ?? 0,
+    xp: row().body.rosterProjection?.pilots.map(({ xp }) => xp),
+  });
+  const OWED = { owed: 1, xp: [0] };
+  const WORKED = { owed: 0, xp: [10] };
+  /** The day's work costs the pilot's salary. */
+  const afterDay = (page: ReturnType<typeof onPage>) => ({
+    ...page,
+    balance: page.balance - 50,
+    ledger: [...page.ledger, 'tx-salary-3025-01-01T00:00:00.000Z'],
+  });
+  // The pilots' own records are not loaded here.
+  const advance = async () => campaignStore().getState().advanceDay(true);
+
+  describe('and a day that is owed', () => {
+    afterEach(() => getDayPipeline().unregister('late-trade-xp'));
+
+    it.each([
+      ['no answer', 'lands late', lost],
+      ['no answer', 'never lands', lost],
+      ['a 503', 'lands late', busy],
+      ['a 503', 'was stored', busy],
+      ['a 400', 'lands late', badRequest],
+    ])(
+      'takes back only the day after %s; the order %s',
+      async (_name, order, fail) => {
+        const stored = order === 'was stored';
+        const { line, saves, page } = await undecidedOrder(stored, owingDay);
+        const sent = saves.length;
+        line.put = fail;
+        expect(await advance()).toBeNull();
+        expect(saves).toHaveLength(sent + 1);
+        expect(onPage()).toEqual(page);
+        expect(dayOnPage()).toEqual(OWED);
+        expect(persistence()).toMatchObject({
+          dirty: true,
+          saveState: 'error',
+        });
+
+        line.put = (send) => send();
+        if (order === 'lands late')
+          expect((await saves[0]!.send()).status).toBe(200);
+        // A newer row refuses the first try, and is then what the day is done on.
+        if (order !== 'never lands') expect(await advance()).toBeNull();
+        expect(onPage()).toEqual(page);
+        expect(await advance()).not.toBeNull();
+        expect(dayOnPage()).toEqual(WORKED);
+        expect(dayOnServer()).toEqual(WORKED);
+        await expectSettled(afterDay(page));
+      },
+    );
+
+    it('rules out the save of the day with those of the order', async () => {
+      const { line, saves, spent, arrive } = await undecidedOrder(
+        false,
+        owingDay,
+      );
+      expect(await advance()).toBeNull();
+      line.patch = (send) => send();
+      expect(await rename('Edit')).toMatchObject({ committed: false });
+      expect(spent.at(-1)).toEqual(saves.map(({ id }) => id));
+      expect(new Set(await arrive())).toEqual(new Set([422]));
+      expect(onPage().orders).toEqual([]);
+      expect(dayOnPage()).toEqual(OWED);
+      await expectSettled(onServer());
+    });
+
+    it('takes back an edit made meanwhile, and does not send the day with it', async () => {
+      const { line, saves, page } = await undecidedOrder(false, owingDay);
+      const sent = saves.length;
+      let edit: ReturnType<typeof rename> | undefined;
+      line.put = async () => {
+        edit = rename('Meanwhile');
+        await drainRequests();
+        return busy();
+      };
+      expect(await advance()).toBeNull();
+      expect(await edit).toMatchObject({ committed: false });
+      expect(saves).toHaveLength(sent + 1);
+      expect(live().name).toBe('Trades');
+      expect(onPage()).toEqual(page);
+      expect(dayOnPage()).toEqual(OWED);
+      line.put = (send) => send();
+      expect(await advance()).not.toBeNull();
+      expect(dayOnServer()).toEqual(WORKED);
+      await expectSettled(afterDay(page));
+    });
+
+    it('keeps what another writer gave a pilot meanwhile', async () => {
+      const { line, page } = await undecidedOrder(false, owingDay);
+      line.patch = (send) => send();
+      const wounded = [{ ...roster().pilots[0]!, xp: 10, wounds: 1 }];
+      line.put = () => {
+        roster().replacePilotsForCampaign(live().id, wounded);
+        return busy();
+      };
+      expect(await advance()).toBeNull();
+      expect(roster().pilots).toEqual(wounded);
+      expect(onPage()).toEqual(page);
+    });
+
+    it('is not sent by the retry of an order that is still being checked', async () => {
+      await owingDay(true);
+      let day: ReturnType<typeof advance> | undefined;
+      const { saves, arrive } = connect({
+        put: (send) => {
+          if (saves.length > 2) return send();
+          day ??= advance();
+          return lost();
+        },
+      });
+      expect((await trades.order()).applied).toBe(true);
+      expect(await day).toBeNull();
+      expect(dayOnPage()).toEqual(OWED);
+      expect(dayOnServer()).toEqual(OWED);
+      expect(await arrive()).toEqual([409, 409, 200]);
+      const page = onPage();
+      expect(page.ledger).toHaveLength(1);
+      expect(await advance()).not.toBeNull();
+      expect(dayOnServer()).toEqual(WORKED);
+      await expectSettled(afterDay(page));
+    });
+  });
+
+  it('saves an undecided order before an ordinary day', async () => {
+    const { line, saves, page } = await undecidedOrder(false);
+    const day = live().currentDate.getTime();
+    expect(await advance()).toBeNull();
+    expect(onPage()).toEqual(page);
+    line.put = (send) => send();
+    const sent = saves.length;
+    expect(await advance()).not.toBeNull();
+    expect(saves).toHaveLength(sent + 2);
+    expect(live().currentDate.getTime()).toBeGreaterThan(day);
+    expect((await saves[0]!.send()).status).toBe(409);
+    expect(onServer().ledger.filter((id) => /order/.test(id))).toHaveLength(1);
+    await expectSettled(onServer());
+  });
+
+  describe('that was kept for a later edit', () => {
+    it.each([
+      ['its own save was refused', 1],
+      ['its own save was ruled out', 2],
+    ])(
+      'cannot charge it once the save of that edit is lost: %s',
+      async (_name, own) => {
+        await savedCampaign(true);
+        const before = onServer();
+        let edit: ReturnType<typeof rename> | undefined;
+        const { saves, spent, arrive } = connect({
+          put: () => {
+            if (own === 1) edit ??= rename('Edit');
+            if (saves.length > own) return lost();
+            return saves.length === own ? badRequest() : lost();
+          },
+          patch: async (send) => {
+            const answer = await send();
+            edit ??= rename('Edit');
+            return answer;
+          },
+        });
+        const placed = await trades.order();
+        expect(placed.reason).toMatch(/was kept/);
+        expect(await edit).toMatchObject({ committed: false });
+        expect(saves).toHaveLength(own + 1);
+        expect(spent.at(-1)).toEqual([...new Set(saves.map(({ id }) => id))]);
+        expect(new Set(await arrive())).toEqual(new Set([422]));
+        await expectSettled(before);
+      },
+    );
+
+    it('stays on the page while the server does not rule that save out', async () => {
+      await savedCampaign(true);
+      let edit: ReturnType<typeof rename> | undefined;
+      const { line, saves } = connect({
+        put: () => {
+          edit ??= rename('Edit');
+          return saves.length === 1 ? badRequest() : lost();
+        },
+        patch: busy,
+      });
+      expect((await trades.order()).reason).toMatch(/was kept/);
+      expect(await edit).toMatchObject({ committed: false });
+      expect(onPage().orders).toHaveLength(1);
+      expect(persistence().dirty).toBe(true);
+      expect((await saves[1]!.send()).status).toBe(200);
+      expect(onServer().orders).toEqual(onPage().orders);
+      line.put = (send) => send();
+      expect(await rename('Next')).toMatchObject({ committed: false });
+      expect(onServer().ledger).toHaveLength(1);
+      await expectSettled(onServer());
+    });
   });
 });

@@ -47,6 +47,7 @@ import {
 import { installServerCampaign } from '@/stores/campaign/campaignStoreAccessor';
 import { matchesSavedDay } from '@/stores/campaign/dayAdvanceSnapshot';
 import { dropLostDayAwards } from '@/stores/campaign/lostDayAwards';
+import { saveTrade } from '@/stores/campaign/saveTrade';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -1289,6 +1290,68 @@ function mountHostSurfaceFold(host: IControlledHost): void {
     refreshSavedRecordAfterCommit(event);
   });
 }
+
+/**
+ * A day another change refused is computed again once the pilots are read. A
+ * refit ordered during that read is in the day, and its own save gets no answer.
+ */
+describe('a co-op day computed on a refit that is still being checked', () => {
+  beforeEach(resetWorld);
+  afterEach(resetWorld);
+
+  it.each(['found on the server', 'lost'])('is %s', async (day) => {
+    const world = await buildWorld();
+    const { store, server, host, startDate } = world;
+    server.putMode = 'fail';
+    server.getMode = 'fail';
+    expect(await store.getState().advanceDay()).toBeNull();
+    serverBack(server);
+    server.putMode = 'ok';
+    host.commitGuestChange({ name: 'Guest' });
+
+    let order: ReturnType<typeof saveTrade> | undefined;
+    const answer = jest.mocked(global.fetch).getMockImplementation()!;
+    const lostSaves: (() => Promise<Response>)[] = [];
+    jest.mocked(global.fetch).mockImplementation(async (url, init) => {
+      if (String(url) === '/api/pilots' && !order) {
+        order = saveTrade(() => {
+          const campaign = store.getState().campaign!;
+          store.setState({
+            campaign: { ...campaign, refitOrders: [atlasRefit(40)] },
+          });
+          return { applied: true };
+        });
+        await settle();
+      }
+      const envelope = init?.body && JSON.parse(String(init.body)).envelope;
+      if (!envelope?.body.refitOrders?.length || lostSaves.length > 1)
+        return answer(url, init);
+      lostSaves.push(() => answer(url, init));
+      if (lostSaves.length === 2 && day !== 'lost') await answer(url, init);
+      throw new TypeError('network down');
+    });
+    const orders = () => store.getState().campaign!.refitOrders ?? [];
+    const report = await store.getState().advanceDay();
+    await order;
+    await settle();
+
+    expect(lostSaves).toHaveLength(2);
+    expect(orders()).toHaveLength(1);
+    expect(server.record!.body.refitOrders).toHaveLength(1);
+    if (day === 'lost') {
+      expect(report).toBeNull();
+      expect(dayMs()).toBe(startDate);
+      expect(currentPilot().xp).toBe(0);
+      expect(vaultAwards()).toBe(0);
+      expect((await lostSaves[1]!()).status).toBe(409);
+      expect(await store.getState().advanceDay()).not.toBeNull();
+      await settle();
+    } else expect(report).not.toBeNull();
+    expectWorked(world, 1);
+    expect(server.pilots.get(VAULT_ID)?.awards).toHaveLength(1);
+    expect(orders()).toHaveLength(1);
+  });
+});
 
 describe('a record whose date moved without the work', () => {
   beforeEach(resetWorld);

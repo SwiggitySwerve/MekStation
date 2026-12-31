@@ -6,7 +6,6 @@
  */
 
 import type { DayReport } from '@/lib/campaign/dayReportTypes';
-import type { IDayPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
 
 import { toast } from '@/components/shared/Toast';
 import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
@@ -28,6 +27,7 @@ import {
   errorMessage,
   installDays,
   toastNotSaved,
+  type IDaySaveOptions,
 } from './campaignDayCommit';
 import { computeDays } from './campaignDayCompute';
 import { MAKE_ROOM, whatIsKept } from './campaignStorageFull';
@@ -100,8 +100,8 @@ export async function advanceCoopDay(
     (reason, restoreFailure) => {
       report = { reason, restoreFailure };
     },
-    (pilotRecords) =>
-      saveDay(set, get, pilotRecords, (why) => {
+    (options) =>
+      saveDay(set, get, options, (why) => {
         failure = why;
       }),
   );
@@ -135,10 +135,10 @@ export async function advanceCoopDay(
 async function saveDay(
   set: CampaignSet,
   get: CampaignGet,
-  pilotRecords: readonly IDayPilotRecords[],
+  options: IDaySaveOptions,
   failed: (why: DaySaveFailure) => void,
 ): Promise<CampaignCommitResult> {
-  const saving = get().saveCampaign({ quiet: true, pilotRecords });
+  const saving = get().saveCampaign({ ...options, quiet: true });
   const sent = get().campaign;
   const result = await saving;
   if (result.committed) return result;

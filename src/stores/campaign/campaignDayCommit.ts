@@ -18,10 +18,11 @@ import { dueUnitDeliveries } from '@/lib/campaign/markets/unitDelivery';
 import { withoutSurplusCrew } from '@/lib/campaign/personnel/vehicleCrew';
 import { persistDayAwardGrants } from '@/lib/campaign/processors';
 import { rosterAfterRefits } from '@/lib/campaign/refit/refitDesign';
-import { isStorageFull } from '@/stores/utils/clientSafeStorage';
+import { isStorageFull, writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { ICampaign } from '@/types/campaign/Campaign';
 
 import type { IDayAdvanceSnapshot } from './dayAdvanceSnapshot';
+import type { ICampaignSaveOptions } from './useCampaignPersistenceStore';
 import type {
   CampaignCommitResult,
   CampaignGet,
@@ -88,6 +89,11 @@ export type DayNotSavedReporter = (
   restoreFailure: string | null,
 ) => void;
 
+/** What the save of a day needs from it. */
+export type IDaySaveOptions = Required<
+  Pick<ICampaignSaveOptions, 'pilotRecords' | 'undoDay'>
+>;
+
 /** What the day wrote to the stores, ready to be committed or rolled back. */
 export interface IAppliedDay {
   readonly committedReport: DayReport;
@@ -152,7 +158,7 @@ export function sendDayAwards(events: readonly IDayEvent[]): void {
  * to `snapshot` and reported with a toast. `save` puts the campaign in the
  * store as it is sent before it first waits, and sends what the day gave its
  * pilots with it. What a co-op save without an answer gave them is kept
- * (lostDayAwards).
+ * (lostDayAwards). The save queue can take the day back itself (`undoDay`).
  */
 export function commitDay(
   set: CampaignSet,
@@ -160,13 +166,23 @@ export function commitDay(
   snapshot: IDayAdvanceSnapshot,
   install: () => IAppliedDay,
   notSaved: DayNotSavedReporter,
-  save: (
-    pilotRecords: readonly IDayPilotRecords[],
-  ) => MaybePromise<CampaignCommitResult> = (pilotRecords) =>
-    get().saveCampaign({ pilotRecords }),
+  save: (options: IDaySaveOptions) => MaybePromise<CampaignCommitResult> = (
+    options,
+  ) => get().saveCampaign(options),
 ): MaybePromise<DayReport | null> {
+  /** What rollbackDayAdvance returned, once the save queue has undone the day. */
+  let undone: string | null | undefined;
+  const undoDay = (): void => {
+    // Edits made since are on top of the day: put back the copy before both.
+    if (get().campaign !== snapshot.appliedCampaign)
+      writeIfRoom(() => get().switchCampaign(snapshot.campaign));
+    undone = rollbackDayAdvance(set, get, snapshot);
+  };
   const fail = (reason: string): null => {
-    notSaved(reason, rollbackDayAdvance(set, get, snapshot));
+    notSaved(
+      reason,
+      undone === undefined ? rollbackDayAdvance(set, get, snapshot) : undone,
+    );
     return null;
   };
   let day: IAppliedDay;
@@ -176,13 +192,15 @@ export function commitDay(
     day = install();
     pilotRecords = dayPilotRecords(snapshot);
     try {
-      saveResult = save(pilotRecords);
+      saveResult = save({ pilotRecords, undoDay });
     } finally {
       recordStoredCampaign(snapshot, get().campaign);
     }
   } catch (error) {
     return fail(errorMessage(error));
   }
+  const keepAwards = (): void =>
+    keepLostDayAwards(snapshot, pilotRecords, () => sendDayAwards(day.events));
   const settle = (
     result: CampaignCommitResult,
   ): MaybePromise<DayReport | null> => {
@@ -192,17 +210,16 @@ export function commitDay(
     // so no report is returned.
     if (!result.committed && !result.recoverable) {
       const failed = fail(result.reason ?? 'the save was refused');
-      if (!result.refusalCode && !result.isConflict)
-        keepLostDayAwards(snapshot, pilotRecords, () =>
-          sendDayAwards(day.events),
-        );
+      if (!result.refusalCode && !result.isConflict) keepAwards();
       return failed;
     }
     day.outcomeErrorToasts.forEach((message) =>
       toast({ message, variant: 'error' }),
     );
     dropLostDayAwards(snapshot.campaign.id);
-    sendDayAwards(day.events);
+    // Undone, then found on the server: the vault gets its awards back.
+    if (undone === undefined) sendDayAwards(day.events);
+    else keepAwards();
     exportFinancialYears(get().campaign, day.events);
     if (!result.committed) return null;
     day.saved?.();

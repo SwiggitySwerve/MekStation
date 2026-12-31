@@ -12,9 +12,12 @@ export interface ITradeConfirmation {
   readonly unchangedSince: () => boolean;
   readonly settled: Promise<void>;
   finish(): void;
+  /** A save that sent the trade got no answer: it can be stored or still land. */
   unanswered: boolean;
+  /** The version its last save was sent at. */
+  readonly sentAt: number | undefined;
   recovered?: SerializedCampaign;
-  noteSent(body: SerializedCampaignBody): void;
+  noteSent(body: SerializedCampaignBody, baseVersion: number): void;
   current(): boolean;
 }
 
@@ -24,36 +27,26 @@ export function confirmingTrade(): ITradeConfirmation | undefined {
   return activeTrade;
 }
 
-/** Trades whose check ended undecided, and the version they were sent at. */
-let undecided: readonly {
-  readonly trade: ITradeConfirmation;
-  readonly baseVersion: number;
-}[] = [];
+/** Trades whose check ended with the trade still on the page, not saved. */
+let unsaved: readonly ITradeConfirmation[] = [];
 
-/** The check of `trade` ended, but one of its saves can be stored or still land. */
-export function keepUndecidedTrade(
-  trade: ITradeConfirmation,
-  baseVersion: number,
-): void {
-  undecided = [
-    ...undecided.filter(
-      (kept) => kept.baseVersion === baseVersion && kept.trade.current(),
-    ),
-    { trade, baseVersion },
-  ];
+/**
+ * The check of `trade` ended without a save, and the page keeps it: one of its
+ * saves can be stored or still land, or a later edit was made on it.
+ */
+export function keepUnsavedTrade(trade: ITradeConfirmation): void {
+  unsaved = [...unsaved.filter((kept) => kept.current()), trade];
 }
 
 /**
- * The trades a save at `baseVersion` sends along, oldest first: those left
- * undecided and the one being confirmed. The former block nothing. Once the
+ * The trades a save at `baseVersion` sends along, oldest first: those kept
+ * unsaved and the one being confirmed. The former block nothing. Once the
  * version has moved, the source has stored them or can no longer take them.
  */
 export function carriedTrades(
   baseVersion: number,
 ): readonly ITradeConfirmation[] {
-  const trades = undecided
-    .filter((kept) => kept.baseVersion === baseVersion)
-    .map(({ trade }) => trade);
+  const trades = unsaved.filter((kept) => kept.sentAt === baseVersion);
   if (activeTrade) trades.push(activeTrade);
   return trades.filter((trade) => trade.current());
 }
@@ -86,6 +79,7 @@ export function beginTradeConfirmation(
   holdsTrade: (sent?: SerializedCampaignBody) => boolean,
 ): ITradeConfirmation {
   let sent: SerializedCampaignBody | undefined;
+  let sentAt: number | undefined;
   let release!: () => void;
   const settled = new Promise<void>((resolve) => {
     release = resolve;
@@ -100,8 +94,12 @@ export function beginTradeConfirmation(
       release();
     },
     unanswered: false,
-    noteSent(body: SerializedCampaignBody): void {
+    get sentAt() {
+      return sentAt;
+    },
+    noteSent(body: SerializedCampaignBody, baseVersion: number): void {
       sent = body;
+      sentAt = baseVersion;
     },
     current(): boolean {
       return isOpen() && holdsTrade(sent);
