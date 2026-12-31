@@ -1500,7 +1500,11 @@ async function runLoad(
   if (!guard) dispatchSaveEvent(set, { type: 'operation-started' });
   try {
     const response = await fetchCampaignRecord(id, signal);
-    if (!current()) return false;
+    if (!current()) {
+      // An unread body keeps the request open, so let it go without a wait.
+      void response.body?.cancel().catch(() => undefined);
+      return false;
+    }
     if (response.status === 404) {
       if (readLiveCampaign()?.id !== id) openUnsavedCopy(id);
       // Not every missing record is an error. A campaign the browser
