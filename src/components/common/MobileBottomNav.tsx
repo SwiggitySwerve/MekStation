@@ -90,7 +90,7 @@ export function MobileBottomNav(): ReactElement {
               prefetch={false}
               key={item.href}
               href={item.href}
-              className={`relative flex min-h-[56px] min-w-0 flex-col items-center justify-start pt-[6px] pb-[4px] transition-colors duration-150 ${
+              className={`relative flex min-h-[56px] min-w-0 flex-col items-center justify-start py-1 transition-colors duration-150 ${
                 active
                   ? 'text-accent'
                   : 'text-text-theme-secondary active:text-text-theme-primary'
