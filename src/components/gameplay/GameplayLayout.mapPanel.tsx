@@ -469,6 +469,11 @@ export function GameplayMapPanel({
             <BattleAimLine />
             <MovementTraces traces={traces} />
             <RunwayObstacleMark session={session} unit={selectedUnit} />
+            {/* Almost every hex takes a pick from outside: its outlines lie
+                under the units and their names. */}
+            {controls.arrival?.picking?.outside && (
+              <ArrivalHexLayer arrival={controls.arrival} />
+            )}
             {physicalAttackIntent ? (
               <PhysicalAttackIntentArrow
                 {...physicalAttackIntent}
@@ -482,7 +487,9 @@ export function GameplayMapPanel({
         foregroundSvgChildren={
           <>
             <IncomingArtilleryLayer events={visibleEvents} />
-            <ArrivalHexLayer arrival={controls.arrival} />
+            {!controls.arrival?.picking?.outside && (
+              <ArrivalHexLayer arrival={controls.arrival} />
+            )}
             <ToldContactsLayer fogView={session.currentState.fogView} />
             <BattleShotMarkers mapId={session.id} tokens={mapTokens} />
             <MovementCheckMarkers

@@ -187,7 +187,8 @@ export function useGameplayLayoutControls({
   // The edge where a reinforcement arrives is often out of view or covered.
   const picking = arrival?.picking;
   const arrivalHexes = useRef(picking?.hexes);
-  arrivalHexes.current = picking?.hexes;
+  // A pick from outside is made on the map as the player sees it.
+  arrivalHexes.current = picking?.outside ? undefined : picking?.hexes;
   useEffect(() => {
     const hexes = [...(arrivalHexes.current ?? [])].sort((a, b) => a.q - b.q);
     const middle = hexes[Math.floor(hexes.length / 2)];

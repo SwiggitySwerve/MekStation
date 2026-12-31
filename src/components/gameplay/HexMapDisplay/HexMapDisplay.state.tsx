@@ -5,6 +5,7 @@ import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapPr
 
 import { viewerKnownTokenPosition } from '@/components/gameplay/fogVisibility';
 import { useScreenShake } from '@/hooks/useScreenShake';
+import { useSandboxPlacing } from '@/lib/sandbox/sandboxPlacing';
 import { useMovementAnimations } from '@/stores/useAnimationQueue';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -151,10 +152,13 @@ export function useHexMapDisplayState({
       ),
     [suppliedTokens, focusId, movingId, movementRange, focusSide],
   );
+  // Choosing a hex closes the sandbox's panel: the view stays where it is.
+  const placing = useSandboxPlacing((state) => state.placing !== null);
   const holdFrame =
-    compact?.panel === 'details'
+    placing ||
+    (compact?.panel === 'details'
       ? compact.serverMode !== 'hosted' || !!compact.finished
-      : !!compact?.panel;
+      : !!compact?.panel);
   // On resize the new frame must fit a phone's move even with Orders open.
   // Holding the insets prevents menu changes alone from turning the board.
   const boardFrame =

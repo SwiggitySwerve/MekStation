@@ -15,13 +15,16 @@ export const BATTLE_MENU_ITEM = `border-tactical-border bg-transparent text-tact
 /**
  * Opens or closes the game master tools of a battle played on this device.
  * Only the address changes, so the battle and its board stay as they are.
- * It stands in the battle menu alone: the cross of the tools closes their panel,
- * and this leaves the mode.
+ * It stands in the battle menu and in the sandbox's tools: the cross of the
+ * GM tools closes their panel, and this leaves the mode.
  */
 export function GmToolsLink({
   iconOnly,
+  look,
 }: {
   readonly iconOnly?: boolean;
+  /** Classes of a tool in a row of icons, in place of the menu's entry. */
+  readonly look?: string;
 }): React.ReactElement | null {
   const { pathname, query } = useRouter();
   if (
@@ -36,7 +39,7 @@ export function GmToolsLink({
   const label = open ? 'Close Game Master Tools' : 'Game Master Tools';
   return (
     <Link
-      className={`${BATTLE_MENU_ITEM} flex items-center gap-1`}
+      className={look ?? `${BATTLE_MENU_ITEM} flex items-center gap-1`}
       href={{
         pathname: `${GAMES_ROUTE}/${id}`,
         query: open ? rest : { ...rest, mode: 'gm' },
@@ -47,7 +50,10 @@ export function GmToolsLink({
       aria-label={label}
       title={label}
     >
-      <AppIcon name={open ? 'close' : 'edit'} className="inline-block size-4" />{' '}
+      <AppIcon
+        name={open ? 'close' : 'edit'}
+        className={look ? 'size-5' : 'inline-block size-4'}
+      />{' '}
       {!iconOnly && label}
     </Link>
   );

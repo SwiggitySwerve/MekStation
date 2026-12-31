@@ -232,6 +232,8 @@ export function BattleMenuPanel({
   const hasFoldedMessages = useHasFoldedMessages();
   return (
     <div hidden={panel !== 'menu'} className={mapStyles.actions}>
+      {/* First: in a sandbox battle it is what the menu is opened for. */}
+      <SandboxMenu panel={panel} show={panels.show} />
       {/* Filled where the map tools fold into this menu; empty otherwise. */}
       <div ref={panels.setTools} className={mapStyles.phoneTools} />
       <BattleAction
@@ -271,9 +273,6 @@ export function BattleMenuPanel({
               Its search, focus and scroll position belong to the battle. */}
       <div className={mapStyles.history}>{game.history}</div>
       <div className={mapStyles.danger} ref={panels.setMenu} />
-      {/* Last, so that its row stands under the rest: a phone's menu has
-          room for three rows. */}
-      <SandboxMenu panel={panel} show={panels.show} />
     </div>
   );
 }

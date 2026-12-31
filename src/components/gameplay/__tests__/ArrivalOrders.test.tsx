@@ -175,9 +175,14 @@ it('takes a pick from outside, on its own hexes and with its own order', () => {
     />,
   );
   expect(screen.getByRole('status')).toHaveTextContent(
-    'Choose a marked hex for Stinger.',
+    'Choose a hex for Stinger. Outlined hexes can take it.',
   );
   expect(marked()).toBe(1);
+  // The ground of a hex stays as it is.
+  expect(screen.getByTestId(/^arrival-hex--?\d/)).toHaveAttribute(
+    'fill',
+    'none',
+  );
   click('middle');
   expect(place).not.toHaveBeenCalled();
   expect(onMapClick).not.toHaveBeenCalled();
@@ -225,5 +230,10 @@ it('brings the hexes to choose from into view, once for each unit', () => {
   expect(centerOn).toHaveBeenCalledWith({ q: -2, r: 5 }, expect.anything());
   // Another player's move must not pull the map back.
   rerender(picking(1, -4));
+  expect(centerOn).toHaveBeenCalledTimes(1);
+  // A pick from outside is made on the map as it is seen.
+  rerender({ ...picking(2, 3), unitId: 'spare', outside: true } as ReturnType<
+    typeof picking
+  >);
   expect(centerOn).toHaveBeenCalledTimes(1);
 });
