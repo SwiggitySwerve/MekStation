@@ -107,7 +107,14 @@ function serve(): void {
     };
     const version = server.record?.version ?? 0;
     if (baseVersion !== version)
-      return answer(409, { kind: 'conflict', current: server.record });
+      return answer(409, {
+        kind: 'conflict',
+        reason: 'base-state-unavailable',
+        recoveryAction: 'resync-to-active-head',
+        conflictingFields: [],
+        currentVersion: version,
+        current: server.record,
+      });
     server.record = { ...envelope, version: version + 1 };
     return answer(200, server.record);
   }) as unknown as typeof fetch;

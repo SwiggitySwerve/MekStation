@@ -1253,6 +1253,155 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
   });
 });
 
+describe('CampaignSaveStatusCard after a failed co-op save', () => {
+  const hosted = {
+    ...buildPopulatedCampaign(),
+    coopSession: createHostCoopSession('ROOM01', 'match-1'),
+  };
+  const HINT = 'Changes since the last save were undone.';
+  const card = () => screen.getByTestId('campaign-save-status-card');
+  const saveNow = () => screen.queryByRole('button', { name: 'Save Now' });
+  const name = () => useCampaignStore().getState().campaign?.name;
+  let fetchMock: jest.SpyInstance;
+
+  beforeEach(() => {
+    localStorage.clear();
+    resetCampaignStore();
+    useCampaignStore().getState().switchCampaign(hosted);
+    registerCampaignStoreAccessor(() => useCampaignStore());
+    useCampaignPersistenceStore.getState().reset();
+    __resetCampaignPersistenceCoordinationForTests();
+    useCampaignPersistenceStore.getState().initializeCreatedCampaign(hosted.id);
+    fetchMock = jest.spyOn(globalThis, 'fetch');
+  });
+
+  afterEach(() => {
+    cleanup();
+    jest.restoreAllMocks();
+    useCampaignPersistenceStore.getState().reset();
+    __resetCampaignPersistenceCoordinationForTests();
+    resetCampaignStore();
+  });
+
+  const save = () =>
+    act(async () => {
+      await useCampaignPersistenceStore.getState().saveCampaign();
+    });
+
+  /** The server stores what it is sent. */
+  function online(): void {
+    fetchMock.mockImplementation(async (_url, init) => {
+      const { envelope, baseVersion } = JSON.parse(String(init.body));
+      return answer(200, { ...envelope, version: baseVersion + 1 });
+    });
+  }
+
+  function edit(next: string): void {
+    act(() => {
+      useCampaignStore().setState({ campaign: { ...hosted, name: next } });
+      useCampaignPersistenceStore.getState().markDirty();
+    });
+  }
+
+  it('says that the changes were undone, and offers Save Now again once there is something to save', async () => {
+    online();
+    await save();
+    edit('Edited');
+    fetchMock.mockRejectedValue(new Error('network down'));
+    render(<CampaignSaveStatusCard />);
+    await save();
+
+    expect(name()).toBe(hosted.name);
+    expect(screen.getByRole('heading')).toHaveTextContent('Save Failed');
+    expect(screen.getByText(`${HINT} Make them again.`)).toBeVisible();
+    expect(screen.getByText('network down')).toBeVisible();
+    expect(card()).not.toHaveTextContent(/offline|local to this browser/);
+    expect(saveNow()).toBeNull();
+
+    edit('Edited again');
+    expect(card()).not.toHaveTextContent(HINT);
+    expect(card()).toHaveTextContent('Edits are local to this browser.');
+    online();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save Now' }));
+    });
+    expect(name()).toBe('Edited again');
+    expect(screen.getByRole('heading')).toHaveTextContent('Campaign Saved');
+    expect(card()).not.toHaveTextContent(HINT);
+  });
+
+  it('keeps Save Now for a campaign that was never saved, which still has its changes', async () => {
+    edit('First Company');
+    fetchMock.mockRejectedValue(new Error('network down'));
+    render(<CampaignSaveStatusCard />);
+    await save();
+
+    expect(name()).toBe('First Company');
+    expect(card()).toHaveTextContent('Edits are local to this browser.');
+    expect(card()).not.toHaveTextContent(/undone|not kept/);
+    online();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save Now' }));
+    });
+    expect(
+      JSON.parse(String(fetchMock.mock.lastCall?.[1]?.body)).envelope.body.name,
+    ).toBe('First Company');
+    expect(screen.getByRole('heading')).toHaveTextContent('Campaign Saved');
+  });
+
+  it('does not claim that anything was undone when a clean campaign could not be saved', async () => {
+    online();
+    await save();
+    fetchMock.mockRejectedValue(new Error('network down'));
+    render(<CampaignSaveStatusCard />);
+    await save();
+    expect(card()).toHaveTextContent('Save Failed');
+    expect(card()).not.toHaveTextContent(/undone/);
+    expect(saveNow()).toBeEnabled();
+  });
+
+  it('asks for the server version first when the campaign changed elsewhere', async () => {
+    online();
+    await save();
+    edit('Edited');
+    fetchMock.mockResolvedValue(
+      answer(409, {
+        kind: 'conflict',
+        reason: 'base-state-unavailable',
+        recoveryAction: 'resync-to-active-head',
+        conflictingFields: [],
+        currentVersion: 5,
+        current: buildSerializedCampaign(hosted, 'other-device', 5),
+      }),
+    );
+    render(<CampaignSaveStatusCard />);
+    await save();
+
+    expect(screen.getByText(HINT)).toBeVisible();
+    expect(screen.getByTestId('campaign-save-conflict')).toHaveTextContent(
+      /on another device\. Use Server Version, then make your changes again\.$/,
+    );
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Use Server Version' }),
+      );
+    });
+    expect(card()).toHaveTextContent('Campaign Saved');
+    expect(card()).not.toHaveTextContent(HINT);
+  });
+
+  it('gives a read-only campaign no order to change it', async () => {
+    online();
+    await save();
+    edit('Edited');
+    fetchMock.mockRejectedValue(new Error('network down'));
+    render(<CampaignSaveStatusCard readOnly />);
+    await save();
+    expect(card()).toHaveTextContent('network down');
+    expect(card()).not.toHaveTextContent(/undone|make them again/i);
+  });
+});
+
 describe('CampaignSaveStatusCard explicit clean save', () => {
   afterEach(() => {
     cleanup();

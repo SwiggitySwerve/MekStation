@@ -16,7 +16,10 @@ import {
   getOutdatedTabNotices,
   subscribeOutdatedTabNotices,
 } from '@/lib/campaign/persistence/lifecycleStorage';
-import { isPendingWriteConflict } from '@/stores/campaign/campaignSaveState';
+import {
+  areChangesUndone,
+  isPendingWriteConflict,
+} from '@/stores/campaign/campaignSaveState';
 import {
   CAMPAIGN_BLOCKED,
   useCampaignPersistenceStore,
@@ -56,6 +59,7 @@ export function CampaignSaveStatusCard({
     (s) => s.campaign?.coopSession?.mode,
   );
   const dirty = useCampaignPersistenceStore((s) => s.dirty);
+  const undone = useCampaignPersistenceStore(areChangesUndone) && !readOnly;
   const recoveredPendingWrite = useCampaignPersistenceStore(
     (s) => s.recoveredPendingWrite,
   );
@@ -140,6 +144,8 @@ export function CampaignSaveStatusCard({
       Save Now
     </Button>
   );
+  const failed = saveState === 'error' && !saveRefusal;
+  const coopEditsHeld = !readOnly && !!coop && failed && dirty;
   const pendingWriteConflict = isPendingWriteConflict({
     saveState,
     saveConflict,
@@ -169,7 +175,9 @@ export function CampaignSaveStatusCard({
     serverSaveLoaded === metadata;
   const description = heldEdits ? (
     <>{heldEdits} Autosave is off while this campaign is read only.</>
-  ) : hostNeedsSave ? (
+  ) : undone ? (
+    `Changes since the last save were undone.${failed ? ' Make them again.' : ''}`
+  ) : hostNeedsSave || coopEditsHeld ? (
     'Edits are local to this browser.'
   ) : nextSave === 'automatic' ? (
     recoveredPendingWrite ? (
@@ -234,7 +242,7 @@ export function CampaignSaveStatusCard({
                   </Button>
                 )
               ) : (
-                saveButton
+                !undone && saveButton
               )}
             </div>
           )}
@@ -249,10 +257,12 @@ export function CampaignSaveStatusCard({
               Too large to save when closing.{!readOnly && ' Use Save Now.'}
             </Notice>
           )}
-        {saveState === 'error' && errorMessage && !saveRefusal && (
+        {failed && errorMessage && (
           <Notice tone="warning">
             {errorMessage}
             {!readOnly &&
+              !undone &&
+              !coopEditsHeld &&
               // A co-op change that is not saved is taken back at once.
               (coop
                 ? ' — playing offline; co-op changes are not kept until they can be saved.'
@@ -300,8 +310,12 @@ export function CampaignSaveStatusCard({
         {saveState === 'conflict' && !pendingWriteConflict && (
           <Notice data-testid="campaign-save-conflict">
             Not saved: this campaign was changed in another window or on another
-            device. Your latest changes cannot be added to that version.
+            device.{' '}
+            {undone
+              ? 'Use Server Version, then make your changes again.'
+              : 'Your latest changes cannot be added to that version.'}
             {!readOnly &&
+              !undone &&
               ' Use Server Version opens it and drops them; then make them again.'}
           </Notice>
         )}

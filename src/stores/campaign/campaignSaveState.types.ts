@@ -68,6 +68,8 @@ export interface ICampaignSaveContext {
    * (`pending-write-adopted`) until a save acknowledges them. Display only.
    */
   recoveredPendingWrite: boolean;
+  /** The last co-op rollback took unsaved changes back: `areChangesUndone`. */
+  changesUndone: boolean;
 }
 
 /** What each save state may hold follows from the type. */
@@ -92,6 +94,7 @@ export type CampaignSavePosture =
       saveState: 'saved';
       dirty: false;
       recoveredPendingWrite: false;
+      changesUndone: false;
       errorMessage: null;
       conflictServerRecord: null;
       saveConflict: null;
@@ -164,7 +167,11 @@ export type CampaignSaveEvent =
       record: SerializedCampaign;
       campaign: ICampaign | null;
     }
-  | { type: 'coop-rollback-settled' }
+  | {
+      type: 'coop-rollback-settled';
+      /** Unsaved changes were replaced by the saved copy. */
+      undone: boolean;
+    }
   | { type: 'legacy-adopted' }
   | { type: 'flush-skipped'; diagnostic: ICampaignFlushSkip }
   | { type: 'flush-acknowledgement-owed' }

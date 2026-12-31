@@ -6,6 +6,7 @@ import {
 } from '@/test-utils/stateMachineModelChecker';
 
 import {
+  areChangesUndone,
   INITIAL_CAMPAIGN_SAVE_STATE,
   isPendingWriteConflict,
   reduceCampaignSaveState,
@@ -133,8 +134,12 @@ const ACTIONS: readonly IActionDescriptor[] = [
     },
   },
   {
-    label: 'coop-rollback-settled',
-    event: { type: 'coop-rollback-settled' },
+    label: 'coop-rollback-settled(undone)',
+    event: { type: 'coop-rollback-settled', undone: true },
+  },
+  {
+    label: 'coop-rollback-settled(nothing unsaved)',
+    event: { type: 'coop-rollback-settled', undone: false },
   },
   {
     label: 'legacy-adopted',
@@ -217,6 +222,7 @@ function abstractStateKey(s: CampaignSaveSnapshot): string {
     s.legacyUnadopted ? 'U' : '_',
     s.recoveredPendingWrite ? 'P' : '_',
     s.flushSkip !== null ? 'S' : '_',
+    s.changesUndone ? 'B' : '_',
   ].join('|');
 }
 
@@ -270,6 +276,20 @@ const INVARIANTS = [
       ),
     describeFailure: (s: CampaignSaveSnapshot) =>
       `coexisting conflict and refusal in saveState='${s.saveState}'`,
+  },
+  {
+    name: 'changes-undone-only-while-clean-after-a-failure',
+    check: (s: CampaignSaveSnapshot) =>
+      !areChangesUndone(s) ||
+      (!s.dirty && (s.saveState === 'error' || s.saveState === 'conflict')),
+    describeFailure: (s: CampaignSaveSnapshot) =>
+      `changes undone in saveState='${s.saveState}' with dirty=${s.dirty}`,
+  },
+  {
+    name: 'saved-forgets-undone-changes',
+    check: (s: CampaignSaveSnapshot) =>
+      s.saveState !== 'saved' || !s.changesUndone,
+    describeFailure: () => `saveState='saved' with changesUndone=true`,
   },
   {
     name: 'pending-write-conflict-stays-dirty',

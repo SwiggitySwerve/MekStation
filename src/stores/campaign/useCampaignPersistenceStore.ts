@@ -1115,19 +1115,24 @@ function applySavedRecord(
   });
 }
 
+type CoopSaveEffect = 'undone' | 'unsaved' | 'unchanged';
+
 /**
  * Puts a co-op campaign back after a refused or failed save: to the server's
  * record when the refusal carried one (its campaign, roster projection,
  * version, metadata, fence and cache key), otherwise to the last persisted
- * campaign. Cancels the armed save and clears dirty either way.
+ * campaign, and clears dirty. With neither, nothing was put back: the campaign
+ * was never saved, so its changes stay unsaved. Cancels the armed save.
+ * Reports what happened to the local edits, if there were any.
  */
 function rollbackCoopCampaign(
   set: PersistenceSet,
   get: PersistenceGet,
   fallbackServerRecord?: SerializedCampaign,
   dayOwnsRoster = false,
-): void {
-  const { lastPersistedCampaign, lastPersistedRoster } = get();
+): CoopSaveEffect {
+  // Read before the restore below, which the wiring marks as an edit.
+  const { dirty: undone, lastPersistedCampaign, lastPersistedRoster } = get();
   const migrated =
     fallbackServerRecord && migrateClientRecord(fallbackServerRecord);
   const rollbackCampaign = migrated
@@ -1160,7 +1165,10 @@ function rollbackCoopCampaign(
     });
   }
   clearAutoSaveTimer();
-  dispatchSaveEvent(set, { type: 'coop-rollback-settled' });
+  if (rollbackCampaign)
+    dispatchSaveEvent(set, { type: 'coop-rollback-settled', undone });
+  if (!undone) return 'unchanged';
+  return rollbackCampaign ? 'undone' : 'unsaved';
 }
 
 /** A solo campaign can append to the saved ledger but cannot rewrite it. */
@@ -1299,16 +1307,26 @@ function notifyFailedSave(message: string): void {
   });
 }
 
-/** A co-op change that was not saved is not kept for later: tell its player. */
-function tellRolledBack(
+/**
+ * Tells the player that a co-op save failed, and that the change was rolled
+ * back, or only that it is not saved when no copy was put back.
+ */
+function tellCoopSaveFailure(
   campaign: ICampaign | null,
   message: string,
   options?: ICampaignSaveOptions,
+  effect?: CoopSaveEffect,
 ): void {
-  if (isCoopCampaign(campaign) && !options?.quiet)
-    notifyFailedSave(
-      `Co-op campaign save failed: ${message.replace(/\.$/, '')}. Your local change was rolled back.`,
-    );
+  if (!isCoopCampaign(campaign) || options?.quiet) return;
+  const detail =
+    effect === 'undone'
+      ? ' Your local change was rolled back.'
+      : effect === 'unsaved'
+        ? ' Your changes are not saved.'
+        : '';
+  notifyFailedSave(
+    `Co-op campaign save failed: ${message.replace(/\.$/, '')}.${detail}`,
+  );
 }
 
 /**
@@ -1348,7 +1366,7 @@ function performSave(
     // The player can have asked for another campaign during that read.
     if (inFlightLoad !== null) await inFlightLoad;
     if (!isOpen()) {
-      tellRolledBack(asked, CAMPAIGN_LEFT, options);
+      tellCoopSaveFailure(asked, CAMPAIGN_LEFT, options);
       return { status: 'error', errorMessage: CAMPAIGN_LEFT } as const;
     }
     if (
@@ -1360,7 +1378,7 @@ function performSave(
       // would report the lost edit as committed and advance the wrong row.
       const errorMessage =
         'An earlier co-op save failed. Try this change again.';
-      tellRolledBack(asked, errorMessage, options);
+      tellCoopSaveFailure(asked, errorMessage, options, 'undone');
       return { status: 'error', errorMessage } as const;
     }
     return runSave(set, get, tradeAtRequest, command, options, unopened);
@@ -1524,7 +1542,7 @@ async function runSave(
           type: 'save-refused',
           refusal: attempt.refusal,
         });
-      else tellRolledBack(campaign, attempt.refusal.message, options);
+      else tellCoopSaveFailure(campaign, attempt.refusal.message, options);
       return {
         status: 'error',
         errorMessage: attempt.refusal.message,
@@ -1606,7 +1624,7 @@ async function runSave(
     }
 
     if (!isOpen()) {
-      tellRolledBack(campaign, 'the campaign changed elsewhere', options);
+      tellCoopSaveFailure(campaign, 'the campaign changed elsewhere', options);
       return attempt;
     }
 
@@ -1636,11 +1654,17 @@ async function runSave(
       // hide this; there is no second attempt, and a co-op client left
       // rendering a change the server refused is telling its player
       // something untrue.
-      rollbackCoopCampaign(set, get, attempt.conflictServerRecord);
-      if (!options?.quiet)
-        notifyFailedSave(
-          'Co-op campaign save was refused: the campaign changed elsewhere. Your local change was rolled back.',
-        );
+      const effect = rollbackCoopCampaign(
+        set,
+        get,
+        attempt.conflictServerRecord,
+      );
+      tellCoopSaveFailure(
+        campaign,
+        'the campaign changed elsewhere',
+        options,
+        effect,
+      );
     }
     return {
       status: 'conflict',
@@ -1656,6 +1680,7 @@ async function runSave(
     if (confirming && error instanceof UnansweredSaveError)
       confirming.unanswered = true;
     if (!confirming) {
+      let effect: CoopSaveEffect | undefined;
       if (open && isCoopCampaign(campaign)) {
         // The trade before this host edit may already be in the row.
         // Its old baseline is no longer safe to restore on a failure.
@@ -1673,7 +1698,7 @@ async function runSave(
             return { status: 'error', errorMessage: message };
           fallback = record;
         }
-        rollbackCoopCampaign(
+        effect = rollbackCoopCampaign(
           set,
           get,
           fallback,
@@ -1681,7 +1706,7 @@ async function runSave(
         );
         if (fallback && trade?.current()) trade.recovered = fallback;
       }
-      tellRolledBack(campaign, message, options);
+      tellCoopSaveFailure(campaign, message, options, effect);
     }
     // A trade owns its retry. Other co-op changes have already rolled back.
     const retries =

@@ -37,6 +37,21 @@ export function isPendingWriteConflict(
   );
 }
 
+/**
+ * The failed save on show took unsaved co-op changes back, and nothing has been
+ * edited since. Restoring a failed day marks the campaign dirty and clean
+ * again, so an edit only hides this; the next save or load forgets it.
+ */
+export function areChangesUndone(
+  state: Pick<CampaignSaveSnapshot, 'saveState' | 'dirty' | 'changesUndone'>,
+): boolean {
+  return (
+    state.changesUndone &&
+    !state.dirty &&
+    (state.saveState === 'error' || state.saveState === 'conflict')
+  );
+}
+
 const NO_SAVE_FAILURE = {
   errorMessage: null,
   conflictServerRecord: null,
@@ -67,6 +82,7 @@ function savedPosture(): Extract<CampaignSavePosture, { saveState: 'saved' }> {
     saveState: 'saved',
     dirty: false,
     recoveredPendingWrite: false,
+    changesUndone: false,
     ...NO_SAVE_FAILURE,
   };
 }
@@ -105,6 +121,7 @@ function conflictPosture(
   };
 }
 
+/** What outlives a transition. Undone changes are of one failure only. */
 function contextOf(state: CampaignSaveSnapshot): ICampaignSaveContext {
   return {
     campaignId: state.campaignId,
@@ -119,6 +136,7 @@ function contextOf(state: CampaignSaveSnapshot): ICampaignSaveContext {
     flushSkip: state.flushSkip,
     sourceReplayFence: state.sourceReplayFence,
     recoveredPendingWrite: state.recoveredPendingWrite,
+    changesUndone: false,
   };
 }
 
@@ -126,7 +144,11 @@ function withContextPatch(
   state: CampaignSaveSnapshot,
   patch: Partial<ICampaignSaveContext>,
 ): CampaignSaveSnapshot {
-  const ctx: ICampaignSaveContext = { ...contextOf(state), ...patch };
+  const ctx: ICampaignSaveContext = {
+    ...contextOf(state),
+    changesUndone: state.changesUndone,
+    ...patch,
+  };
   switch (state.saveState) {
     case 'idle':
       return { ...ctx, ...idlePosture() };
@@ -181,6 +203,7 @@ export const INITIAL_CAMPAIGN_SAVE_STATE: CampaignSaveSnapshot = {
   flushSkip: null,
   sourceReplayFence: null,
   recoveredPendingWrite: false,
+  changesUndone: false,
   ...idlePosture(),
 };
 
@@ -293,6 +316,8 @@ export function reduceCampaignSaveState(
     case 'operation-failed':
       return {
         ...contextOf(state),
+        // The rollback of a co-op save settles just before its failure.
+        changesUndone: state.changesUndone,
         ...errorPosture(event.message, null, event.retries, event.failedLoad),
       };
     case 'record-missing':
@@ -322,6 +347,13 @@ export function reduceCampaignSaveState(
         recordEvidence(event.record, event.campaign),
       );
     case 'coop-rollback-settled':
+      if (isPendingWriteConflict(state)) {
+        return state;
+      }
+      return withContextPatch(state, {
+        dirty: false,
+        changesUndone: event.undone,
+      });
     case 'rollback-dirty-restored':
       if (isPendingWriteConflict(state)) {
         return state;
@@ -373,7 +405,7 @@ export function reduceCampaignSaveState(
     case 'created-campaign-initialized':
       return withContextPatch(state, { campaignId: event.campaignId });
     case 'creation-cleanup-restored':
-      return { ...event.snapshot };
+      return { ...event.snapshot, changesUndone: false };
     case 'reset':
       return INITIAL_CAMPAIGN_SAVE_STATE;
     default: {

@@ -32,7 +32,7 @@ starting states to hold the line.
 | record-loaded                                      | saved and clean; install row evidence and clear legacy-unadopted                     |
 | conflict-record-taken                              | saved and clean; install row evidence without changing legacy eligibility            |
 | coop-rollback-record-installed                     | replace row evidence only; retain the current status and campaign id                 |
-| coop-rollback-settled                              | clear dirty (except during pending-write conflict), retaining conflict/error posture |
+| coop-rollback-settled                              | clear dirty (except during pending-write conflict) and record undone changes         |
 | legacy-adopted                                     | clear legacy eligibility after the acknowledged record                               |
 | flush-skipped                                      | keep status and pending edits; retain the measured diagnostic                        |
 | flush-acknowledgement-owed                         | set dirty after proven flush row adoption; `saved` becomes `idle`                    |
@@ -49,6 +49,11 @@ The exhaustive event switch is the transition guard. Operations can start or
 finish from any public status because existing callers permit overlapping
 loads, queued saves, explicit retries, and resets. Status eligibility
 restrictions would reject valid existing interleavings.
+`changesUndone` is of one failure: only `coop-rollback-settled` sets it, the
+`operation-failed` after it keeps it, and any save, load, adoption, cancelled
+creation or reset forgets it. Read it through `areChangesUndone`, which is false
+once there is a later edit. A co-op campaign that was never saved has no copy to
+go back to: its failed save settles no rollback and leaves it dirty.
 An unknown event throws one domain error. No transition manufactures a server
 version, journal revision, or replay fence.
 
