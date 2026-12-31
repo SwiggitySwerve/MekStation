@@ -14,7 +14,6 @@ import type {
   IMatchMeta,
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
-import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { campaignHealthForSettlement } from '@/lib/campaign/authority/campaignHealth';
@@ -39,20 +38,11 @@ import { getCampaignHostRegistry } from './CampaignHostRegistry';
 import { saveCoopRecord, writableCoopRecord } from './coopCampaignRecord';
 import { readCoopMissionOutcome } from './coopMissionOutcome';
 import {
+  correctedOutcome,
   hasUnreadableMissionRecord,
   type IUnrecordedMission,
   listUnrecordedMissions,
 } from './unrecordedMissions';
-
-/**
- * A corrected result that waits on the record and replaces what was fought.
- * One a browser sent without its log was never corrected here.
- */
-const correctedOutcome = ({ body }: SerializedCampaign, battleId: string) =>
-  body.pendingBattleOutcomes?.find(
-    ({ matchId, unreadableLog }) =>
-      matchId === battleId && unreadableLog === undefined,
-  );
 
 /** Plan the battle on the record as it is now, and save both as one. */
 async function saveBattle(
@@ -116,7 +106,7 @@ export async function settleCoopMission(
     if (!record) return false;
     if (isBattleOutcomeApplied(record.body, meta.matchId)) return true;
     const outcome =
-      correctedOutcome(record, meta.matchId) ??
+      correctedOutcome(record.body.pendingBattleOutcomes, meta.matchId) ??
       (await readCoopMissionOutcome(store, meta));
     if (!outcome) return false;
     const entry = await getCampaignHostRegistry().getOrCreate(sessionId);
@@ -195,7 +185,10 @@ function hasNoUsableResult(
     )
       return false;
     const record = writableCoopRecord(campaignId);
-    return record !== null && !correctedOutcome(record, matchId);
+    return (
+      record !== null &&
+      !correctedOutcome(record.body.pendingBattleOutcomes, matchId)
+    );
   } catch (error) {
     logger.error(
       `[coopBattleSettlement] the record of ${matchId} was not read`,

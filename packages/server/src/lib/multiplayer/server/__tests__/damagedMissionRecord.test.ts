@@ -144,6 +144,23 @@ function damageEnding(matchId: string, value = '{'): () => void {
   return () => void write.run(ending.json, matchId, ending.sequence);
 }
 
+/** Takes the event that ended a battle out of the store. */
+function dropEnding(matchId: string): void {
+  const { changes } = matches()
+    .prepare(
+      `DELETE FROM mp_match_events
+        WHERE match_id = ? AND json_extract(event_json, '$.type') = ?`,
+    )
+    .run(matchId, GameEventType.GameEnded);
+  assert.equal(changes, 1);
+}
+
+/** Endings the store can read, or miss, without finding that a battle ended. */
+const LOST_ENDINGS = [
+  ['no ending', dropEnding],
+  ['an ending that reads {}', (id: string) => void damageEnding(id, '{}')],
+] as const;
+
 /** The result as it was fought waits on the campaign, as a corrected one does. */
 async function correct(matchId: string, change: object = {}): Promise<void> {
   const fought = await readCoopMissionOutcome(
@@ -320,16 +337,12 @@ describe.each(WAYS)('a session is over when %s', (_name, close, done) => {
     ['an unreadable header', damageHeader],
     ['an unreadable ending', damageEnding],
     ['an ending without an event', (id: string) => damageEnding(id, 'null')],
-  ])(
+    ...LOST_ENDINGS,
+  ] as const)(
     'with a corrected result and %s, only once that one counts',
     async (_kind, harm) => {
       const matchId = await fightUncounted();
-      const fought = await readCoopMissionOutcome(
-        fixture.store,
-        await fixture.store.getMatchMeta(matchId),
-      );
-      assert.ok(fought);
-      await saveBody({ pendingBattleOutcomes: [fought] });
+      await correct(matchId);
       harm(matchId);
 
       fillDisk();
@@ -532,6 +545,53 @@ it('waits for a readable battle while its journal disagrees', async () => {
   move.run(-1, matchId);
   expect(await end()).toBe(200);
   expectCounted([matchId]);
+});
+
+describe.each(LOST_ENDINGS)('a finished battle with %s', (_kind, lose) => {
+  /** Whether a start has work, once no replay is left to save. */
+  const startsWithWork = async (): Promise<boolean> => {
+    for (const { matchId } of await fixture.store.listMatches())
+      fixture.store.replayMarks.markNothingToSave(matchId);
+    stop();
+    return readMatchServerWork(main()).first;
+  };
+
+  it('has its corrected result counted by a start', async () => {
+    const matchId = await fightUncounted();
+    await correct(matchId);
+    lose(matchId);
+
+    expect(await startsWithWork()).toBe(true);
+    await restart();
+    expectCounted([matchId]);
+  });
+
+  it('has its corrected result counted before an expired session is replaced', async () => {
+    const matchId = await fightUncounted();
+    await correct(matchId);
+    lose(matchId);
+    await fixture.store.closeMatch(fixture.entry.matchId);
+    stop();
+
+    expect((await post(fixture.vessel, fixture.host)).status).toBe(201);
+    expectCounted([matchId]);
+    expect((await session()).coopSessionEndedAt).toEqual(expect.any(String));
+  });
+
+  it.each([
+    ['nothing', undefined],
+    ['a result that lost its log', { unreadableLog: 'packed-text-1:cut' }],
+    ['a correction of another battle', { matchId: 'another-battle' }],
+  ])('gives a start no work while %s waits', async (_waiting, change) => {
+    const matchId = await fightUncounted();
+    if (change) await correct(matchId, change);
+    unsign(matchId);
+    lose(matchId);
+
+    expect(await startsWithWork()).toBe(false);
+    expect(await end()).toBe(200);
+    expectCounted([]);
+  });
 });
 
 describe('a battle whose ending is unreadable', () => {

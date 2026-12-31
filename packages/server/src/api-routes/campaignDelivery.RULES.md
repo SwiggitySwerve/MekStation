@@ -15,7 +15,8 @@ Repair uses the last readable save to make a new campaign. It
 leaves the damaged one and its battles intact. A damaged signed record or
 an unreadable battle event or header also permits End unless a corrected
 outcome is waiting. A restart must still count that correction even when
-the ending is unreadable. If the record is restored before End, the result
+the ending is unreadable or missing. A closed battle with no ending and
+no correction gives no rewards. If the record is restored before End, the result
 counts as usual. An ended room never settles it later.
 
 After a failed attachment, ask the server to close the room only if it is
