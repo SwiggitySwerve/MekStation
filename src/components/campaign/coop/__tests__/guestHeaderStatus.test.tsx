@@ -23,7 +23,7 @@ const mockRouter = {
 };
 jest.mock('next/router', () => ({ useRouter: () => mockRouter }));
 
-/** Moves the status line to where its lower edge is, under a 56 px header. */
+/** Moves the status title to where its lower edge is, under a 56 px header. */
 let scrollTo: ((bottom: number) => void) | undefined;
 const HEIGHT = 24;
 
@@ -31,7 +31,7 @@ beforeAll(() => {
   globalThis.IntersectionObserver = class {
     constructor(private send: IntersectionObserverCallback) {}
     observe(node: Element) {
-      if (!node.querySelector('[data-testid="campaign-sync-state"]')) return;
+      if (node.id !== 'campaign-shared-status') return;
       scrollTo = (bottom) =>
         act(() => {
           const top = bottom - HEIGHT;
@@ -98,16 +98,16 @@ function page(facts: Facts, host = false): React.ReactElement {
 const slot = () => document.getElementById('page-status')!;
 const link = () => within(slot()).queryByRole('link');
 
-it('shows the status in the header only while the panel’s own line is not readable', () => {
+it('shows the status in the header only while the block’s own title is not readable', () => {
   render(page({}));
   expect(link()).toBeNull();
   scrollTo!(300);
   expect(link()).toBeNull();
-  // Three quarters of the line are still below the header.
+  // Three quarters of the title are still below the header.
   scrollTo!(74);
   expect(link()).toBeNull();
   scrollTo!(73);
-  expect(link()).toHaveTextContent(/^Up to Date$/);
+  expect(link()).toHaveTextContent(/^Live View$/);
   scrollTo!(300);
   expect(link()).toBeNull();
 });
@@ -116,22 +116,23 @@ it('leads back to the shared status and offers no save', () => {
   render(page({}));
   scrollTo!(0);
   expect(link()).toHaveAccessibleName(
-    'Shared status: Up to Date. View sharing details.',
+    'Shared status: Live View. View sharing details.',
   );
-  const heading = screen.getByRole('heading', { name: 'Shared Status' });
+  // The link lands on a title that says the same as the link.
+  const heading = screen.getByRole('heading', { name: 'Live View' });
   expect(link()).toHaveAttribute('href', `#${heading.id}`);
   expect(heading).toHaveAttribute('tabindex', '-1');
   expect(slot().innerHTML).not.toMatch(/save|5,000,000|C-bill/i);
   expect(within(slot()).queryByRole('button')).toBeNull();
 });
 
-it('says up to date only once the shared view is applied', () => {
+it('says live only once the shared view is applied, in no color of a save', () => {
   const view = render(page({ mirrorCampaign: null }));
   scrollTo!(0);
   const steps: [Facts, string, string][] = [
     [{ mirrorCampaign: null }, 'Loading…', 'text-amber-400'],
     [{ delivery: 'waiting' }, 'Catching Up', 'text-sky-400'],
-    [{ delivery: 'current' }, 'Up to Date', 'text-emerald-400'],
+    [{ delivery: 'current' }, 'Live View', 'text-text-theme-secondary'],
     [{ delivery: 'unconfirmed' }, 'May Be Behind', 'text-sky-400'],
     [{ connectionGap: 'reconnecting' }, 'Connection Lost', 'text-amber-400'],
     [{ connectionGap: 'closed' }, 'Not Connected', 'text-red-400'],
@@ -144,6 +145,11 @@ it('says up to date only once the shared view is applied', () => {
     expect(link()).toHaveTextContent(label);
     expect(link()!.querySelector('svg')).toHaveClass(color);
     expect(slot().children).toHaveLength(1);
+    // The host's save mark is green in this place, and says this word.
+    expect(slot().innerHTML).not.toMatch(/emerald|up to date/i);
+    const title = document.getElementById('campaign-shared-status')!;
+    expect(title).toHaveTextContent(label);
+    expect(title.querySelector('svg')).toHaveClass(color);
   }
 });
 

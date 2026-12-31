@@ -165,8 +165,9 @@ const GUEST_MESSAGES: Readonly<Record<LifecycleState, string>> = {
 };
 
 /**
- * The same facts in a few words, for the app header. No word is longer than
- * the header's room beside the menu.
+ * The same facts in a few words, for a title and the app header. No word is
+ * longer than the header's room beside the menu. They stand where the host
+ * reads "Saved", so `live` names the view, never "up to date" or "synced".
  */
 const GUEST_LABELS: Readonly<Record<CampaignSyncUxState, string>> = {
   'access-ended': 'Access Ended',
@@ -177,7 +178,7 @@ const GUEST_LABELS: Readonly<Record<CampaignSyncUxState, string>> = {
   'catching-up': 'Loading…',
   behind: 'Catching Up',
   unconfirmed: 'May Be Behind',
-  live: 'Up to Date',
+  live: 'Live View',
 };
 
 /**

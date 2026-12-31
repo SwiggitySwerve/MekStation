@@ -258,7 +258,7 @@ describe('the guest’s connection in a few words', () => {
       toCampaignLifecyclePosture(sync(state), facts(overrides)),
     );
 
-  it('names every sync posture, and only the applied view up to date', () => {
+  it('names every sync posture, and only the applied view live', () => {
     expect(SYNC_STATES.map((state) => [state, status(state)])).toEqual([
       ['access-ended', { label: 'Access Ended', state: 'blocked' }],
       ['blocked', { label: 'Not Connected', state: 'blocked' }],
@@ -268,7 +268,7 @@ describe('the guest’s connection in a few words', () => {
       ['catching-up', { label: 'Loading…', state: 'syncing' }],
       ['behind', { label: 'Catching Up', state: 'behind' }],
       ['unconfirmed', { label: 'May Be Behind', state: 'behind' }],
-      ['live', { label: 'Up to Date', state: 'live' }],
+      ['live', { label: 'Live View', state: 'live' }],
     ]);
   });
 
@@ -280,7 +280,7 @@ describe('the guest’s connection in a few words', () => {
       expect(status('live', overrides)).toEqual(status('live'));
   });
 
-  it('never calls a refused view up to date', () => {
+  it('never calls a refused view live', () => {
     expect(
       LIVE_REFUSALS.map((code) => status('live', { refusal: refusal(code) })),
     ).toEqual([

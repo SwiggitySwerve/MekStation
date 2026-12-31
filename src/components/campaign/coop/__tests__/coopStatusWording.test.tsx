@@ -4,7 +4,7 @@
  * window receives, who decides, and to a guest who saves.
  */
 
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
@@ -41,7 +41,10 @@ function showHost(props: Partial<CampaignCoopRouteSurfaceProps> = {}): void {
   );
 }
 
-function showGuest(status: GuestStatus): HTMLElement {
+function showGuest(
+  status: GuestStatus,
+  lastRefusalCode: CampaignCoopRouteSurfaceProps['lastRefusalCode'] = null,
+): HTMLElement {
   render(
     <CampaignCoopRouteSurface
       campaign={{
@@ -51,6 +54,7 @@ function showGuest(status: GuestStatus): HTMLElement {
       routeId="dashboard"
       dashboardMount
       guestMirrorSummary={{ status, balance: 5_000_000, salvagePool: 0 }}
+      lastRefusalCode={lastRefusalCode}
     />,
   );
   return screen.getByRole('region', { name: 'Shared Status' });
@@ -181,29 +185,57 @@ describe('the host’s co-op panel', () => {
 });
 
 describe('the guest’s shared status', () => {
-  it('names the live status, says that the host saves and offers no save', () => {
+  it('names the live status, then what to ask of the one who saves, and offers no save', () => {
     const panel = showGuest('synced');
-    expect(within(panel).getByRole('status')).toHaveTextContent(
+    const title = within(panel).getByRole('heading');
+    expect(title).toHaveTextContent(/^Live View$/);
+    expect(title).toHaveClass('text-card');
+    const line = within(panel).getByRole('status');
+    expect(line).toHaveTextContent(
       /^Up to date with the host’s shared updates\.$/,
     );
-    expect(panel).toHaveTextContent(
-      /Only the host changes and saves this campaign\./,
+    expect(line).not.toHaveClass('border');
+    // The action comes first and stands out, the reason follows it.
+    const [action, reason] =
+      within(panel).getByTestId('guest-save-owner').children;
+    expect(action).toHaveTextContent(
+      /^Ask the host to save before you leave\.$/,
     );
-    expect(panel).toHaveTextContent(
-      /Save status isn’t shared\. Ask the host to save before you leave\./,
+    expect(action).toHaveClass('font-semibold');
+    expect(reason).toHaveTextContent(
+      /^Only the host changes and saves this campaign\. Save status isn’t shared\.$/,
     );
-    // Nothing here knows whether or when the host saved.
+    expect(reason).not.toHaveClass('font-semibold');
+    // Nothing here knows whether or when the host saved, so nothing is green.
     expect(panel).not.toHaveTextContent(/\bsaved\b/i);
+    expect(panel.outerHTML).not.toMatch(/emerald/);
     expect(within(panel).queryByRole('button')).toBeNull();
     expect(panel).not.toHaveTextContent(/campaign owner/);
-    // Green is the connection, on the one large line; the save is not known.
-    expect(within(panel).getByRole('status').querySelector('svg')).toHaveClass(
-      'text-emerald-400',
+  });
+
+  it('is one flat block with the coloured edge of its state, like the host’s save bar', () => {
+    const panel = showGuest('synced');
+    expect(panel).toHaveClass('border-t-2', 'border-edge-box');
+    expect(panel).not.toHaveClass('rounded-box');
+    cleanup();
+    expect(showGuest('reconnecting')).toHaveClass('border-amber-400');
+    cleanup();
+    expect(showGuest('behind')).toHaveClass('border-sky-400');
+    cleanup();
+    expect(showGuest('closed')).toHaveClass('border-red-500');
+  });
+
+  it('names a refusal in the title and keeps its reason in the box', () => {
+    const panel = showGuest('synced', 'CAMPAIGN_NOT_CONVERGED');
+    expect(within(panel).getByRole('heading')).toHaveTextContent(
+      'Progress Paused',
     );
-    expect(within(panel).getByRole('status')).toHaveClass('text-card');
-    expect(within(panel).getByTestId('guest-save-owner').innerHTML).not.toMatch(
-      /emerald|font-semibold/,
+    expect(within(panel).getByRole('status')).toHaveTextContent(
+      /paused until every participant catches up/,
     );
+    expect(within(panel).getByRole('status')).toHaveClass('border');
+    expect(panel).toHaveClass('border-red-500');
+    expect(panel).not.toHaveTextContent(/You can propose|Live View/);
   });
 
   it('tells the guest of an older server that changes may be missing, and what to propose', () => {
@@ -248,7 +280,9 @@ describe('the guest’s shared status', () => {
       const line = within(panel).getByRole('status');
       expect(line).toHaveAttribute('data-state', state);
       expect(line).toHaveClass('border');
-      expect(line).not.toHaveTextContent(/up to date|campaign owner/i);
+      expect(panel).not.toHaveTextContent(
+        /up to date|live view|campaign owner/i,
+      );
       expect(panel).toHaveTextContent(/Only the host changes and saves/);
       expect(panel.innerHTML).not.toMatch(/emerald/);
       expect(panel).not.toHaveTextContent(/You can propose/);
@@ -262,7 +296,7 @@ describe('the guest’s shared status', () => {
       /ended your access/,
     );
     expect(panel).not.toHaveTextContent(
-      /Only the host changes|unsaved|Balance/,
+      /Only the host changes|Ask the host to save|unsaved|Balance/,
     );
   });
 });
