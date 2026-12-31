@@ -240,7 +240,8 @@ export function ModelComparison({
             {item.chassis}
           </h2>
           <div className="text-tactical-text-secondary text-sm">
-            {variant.name} · {item.tonnage} t · {item.configuration}
+            {variant.name && `${variant.name} · `}
+            {item.tonnage} t · {item.configuration}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -385,6 +386,7 @@ export function ModelComparison({
         )}
         <StockControls
           fixed={!!fixed}
+          chassis={item.chassis}
           variants={variants}
           variantId={variant.id}
           onVariant={(id) => {

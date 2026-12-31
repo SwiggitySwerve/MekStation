@@ -128,6 +128,24 @@
       "face": "front",
       "origin": [-5.7329, 12.1198, 27.3661],
       "fits": [133, 130, 131]
+    },
+    {
+      "id": "left-torso-x6",
+      "location": "Left Torso",
+      "reserve": true,
+      "face": "top",
+      "origin": [-6.8521, -7.5485, 33.296],
+      "normal": [0, -0.48962392358033135, 0.8719337207940762],
+      "fits": [80]
+    },
+    {
+      "id": "left-torso-x7",
+      "location": "Left Torso",
+      "reserve": true,
+      "face": "top",
+      "origin": [-6.2, -1.6, 33.2548],
+      "normal": [0, -0.04993761694389223, 0.9987523388778446],
+      "fits": [80]
     }
   ]
 }

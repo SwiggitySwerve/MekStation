@@ -302,6 +302,30 @@
       "origin": [6.5694, -3.0571, 36.6737],
       "normal": [0.9947526611587358, 0.0035966763716406202, -0.102245816719762],
       "fits": [30, 38, 33, 94, 89, 108, 128, 133, 170]
+    },
+    {
+      "id": "left-torso-x3",
+      "location": "Left Torso",
+      "reserve": true,
+      "face": "top",
+      "origin": [-5.8227, 2.8743, 37.8478],
+      "fits": [112]
+    },
+    {
+      "id": "head-x3",
+      "location": "Head",
+      "reserve": true,
+      "face": "top",
+      "origin": [0, 6.2, 41.9],
+      "fits": [43]
+    },
+    {
+      "id": "head-x4",
+      "location": "Head",
+      "reserve": true,
+      "face": "top",
+      "origin": [-0.5526, 5.5648, 42.16],
+      "fits": [80]
     }
   ]
 }

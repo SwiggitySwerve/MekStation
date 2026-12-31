@@ -133,6 +133,36 @@ describe('workshop stock controls', () => {
   );
   afterEach(() => localStorage.clear());
 
+  it('labels a stock design with no designation by chassis and keeps its id', async () => {
+    const [arcas] = workshopItems(
+      workshopEntries().filter((entry) => entry.id === 'arcas-2'),
+    );
+    const onVariant = jest.fn();
+    render(
+      <ModelComparison
+        item={arcas}
+        onVariant={onVariant}
+        loadStock={async () => []}
+      />,
+    );
+    await act(async () => undefined);
+    const select = screen.getByRole('combobox', { name: 'Stock variant' });
+    expect(select).toBeEnabled();
+    expect(within(select).getByRole('option', { name: '2' })).toHaveValue(
+      'arcas-2',
+    );
+    const base = within(select).getByRole('option', { name: 'Arcas' });
+    expect(base).toHaveValue('arcas-unknown');
+    expect(
+      screen.getByText(`2 · ${arcas.tonnage} t · ${arcas.configuration}`),
+    ).toBeInTheDocument();
+    fireEvent.change(select, { target: { value: 'arcas-unknown' } });
+    expect(onVariant).toHaveBeenCalledWith('arcas-unknown');
+    expect(
+      await screen.findByText(`${arcas.tonnage} t · ${arcas.configuration}`),
+    ).toBeInTheDocument();
+  });
+
   it('lists every stock design of the body by exact id', async () => {
     setup();
     await screen.findByText(/3 stock items/);

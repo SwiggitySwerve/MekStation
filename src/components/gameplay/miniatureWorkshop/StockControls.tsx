@@ -21,6 +21,7 @@ export function mountPlacement(mount: IMiniatureMount): string {
 }
 
 export function StockControls(props: {
+  readonly chassis: string;
   readonly variants: readonly IWorkshopVariant[];
   readonly variantId: string;
   readonly onVariant: (id: string) => void;
@@ -55,7 +56,7 @@ export function StockControls(props: {
           >
             {variants.map((v) => (
               <option key={v.id} value={v.id}>
-                {v.name}
+                {v.name || props.chassis}
               </option>
             ))}
           </select>

@@ -7970,6 +7970,90 @@
         "bytes": 54536,
         "triangles": 900
       }
+    },
+    {
+      "id": "ac-ac2-pintle",
+      "name": "Raised pintle",
+      "style": "autocannon.s1.r2",
+      "sourceHash": "fcf01bade056fdcd5ab71c550821ecc8e94c1d54fb53392a9906b3f1cf5ca562",
+      "contacts": [
+        {
+          "face": "back",
+          "point": [
+            0,
+            0,
+            1.62
+          ]
+        },
+        {
+          "face": "bottom",
+          "point": [
+            0,
+            0.84,
+            0
+          ]
+        }
+      ],
+      "box": [
+        [
+          -1.08,
+          0,
+          0
+        ],
+        [
+          1.08,
+          3.085,
+          2.286
+        ]
+      ],
+      "studio": {
+        "sha256": "d7f69bde5142ef8f4249075b14e1b9fb2d03b850a3c41f664af0cc6891b42f84",
+        "bytes": 112912,
+        "triangles": 2208
+      },
+      "board": {
+        "sha256": "38bd36ebecec30e07682bb0166ac358482a38deaedcf117991da620f1311ced1",
+        "bytes": 31368,
+        "triangles": 486
+      }
+    },
+    {
+      "id": "pulse-watchlight",
+      "name": "Raised pulse turret",
+      "style": "pulse.s2",
+      "sourceHash": "e8e198e6b9c7eb7097082b4b187a3f743946d03f97a6a0e2a49030b8f7a74fb1",
+      "contacts": [
+        {
+          "face": "bottom",
+          "point": [
+            0,
+            0.94,
+            0
+          ]
+        }
+      ],
+      "box": [
+        [
+          -1.2565,
+          0,
+          0
+        ],
+        [
+          1.2565,
+          3.103,
+          2.928
+        ]
+      ],
+      "studio": {
+        "sha256": "4fd49c1a83fe1e1ba5e7b97dcd970757bac64fba08dd85399c5357dc5e231aa5",
+        "bytes": 165032,
+        "triangles": 3472
+      },
+      "board": {
+        "sha256": "a7af2ca0bed4ecfb11b3490bd06eb24684b21e22fff319db856a66c86e5c1e91",
+        "bytes": 49216,
+        "triangles": 764
+      }
     }
   ],
   "bodies": [
