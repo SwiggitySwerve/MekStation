@@ -7,22 +7,35 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthority';
 
-// All documents in a suite read the same equipment tables. Each still loads
-// its campaign stores and other state in its own module registry.
-const mockShared: Record<string, unknown> = {};
-jest.mock(
-  '@/utils/construction/equipmentBVCatalogData',
-  () =>
-    (mockShared.catalog ??= jest.requireActual<object>(
-      '@/utils/construction/equipmentBVCatalogData',
-    )),
+// All documents in a suite read the same equipment tables and Zod schemas, which
+// nothing changes after they are built. Each still loads its campaign stores and
+// other state in its own module registry: never list a module with state here.
+const mockShared: Record<string, object> = {};
+function mockOnce(path: string): object {
+  return (mockShared[path] ??= jest.requireActual<object>(path));
+}
+jest.mock('zod', () => mockOnce('zod'));
+jest.mock('@/types/campaign/ContractLifecycleRules', () =>
+  mockOnce('@/types/campaign/ContractLifecycleRules'),
 );
-jest.mock(
-  '@/utils/construction/equipmentBV/nativeWeaponFlags',
-  () =>
-    (mockShared.flags ??= jest.requireActual<object>(
-      '@/utils/construction/equipmentBV/nativeWeaponFlags',
-    )),
+jest.mock('@/types/contracts', () => mockOnce('@/types/contracts'));
+jest.mock('@/types/contracts/CustomCombatSnapshot', () =>
+  mockOnce('@/types/contracts/CustomCombatSnapshot'),
+);
+jest.mock('@/types/contracts/generated/unit.zod', () =>
+  mockOnce('@/types/contracts/generated/unit.zod'),
+);
+jest.mock('@/types/multiplayer/Protocol', () =>
+  mockOnce('@/types/multiplayer/Protocol'),
+);
+jest.mock('@/types/unit/SmallUnitSerialization', () =>
+  mockOnce('@/types/unit/SmallUnitSerialization'),
+);
+jest.mock('@/utils/construction/equipmentBVCatalogData', () =>
+  mockOnce('@/utils/construction/equipmentBVCatalogData'),
+);
+jest.mock('@/utils/construction/equipmentBV/nativeWeaponFlags', () =>
+  mockOnce('@/utils/construction/equipmentBV/nativeWeaponFlags'),
 );
 
 /** The windows' BroadcastChannel: heard by every other open channel. */

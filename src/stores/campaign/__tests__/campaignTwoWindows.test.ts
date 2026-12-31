@@ -24,9 +24,6 @@ import {
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
-let mockZod: object;
-jest.mock('zod', () => (mockZod ??= jest.requireActual<object>('zod')));
-
 const pilot = (name: string) =>
   ({
     pilotId: `pilot-${name}`,
