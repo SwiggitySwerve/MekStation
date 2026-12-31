@@ -16,6 +16,7 @@ import { purchaseUnit } from '@/lib/campaign/markets/unitMarket';
 import { BattleLossOffers } from '@/pages-modules/gameplay/campaigns/dashboard/BattleLossOffers';
 import UnitMarketPage from '@/pages/gameplay/campaigns/[id]/unit-market';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
+import { CAMPAIGN_LEFT } from '@/stores/campaign/campaignVisit';
 import { quoteUnitSale, sellUnit } from '@/stores/campaign/unitMarketActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -311,6 +312,33 @@ it('sells a unit for its used price, once, and leaves nothing of it behind', asy
   });
   expect(live().finances.transactions).toHaveLength(1);
 });
+
+it.each([
+  ['another campaign is open', false],
+  ['it was opened again after another one', true],
+])(
+  'sells nothing when the campaign was left during the pricing and %s',
+  async (_when, back) => {
+    own();
+    const mine = live();
+    let answer!: () => void;
+    const bound = await fetchAssignedDesign('', { unitId: '' });
+    jest.mocked(fetchAssignedDesign).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = () => resolve(bound);
+      }),
+    );
+    const sale = sellUnit('unit-1', LOCUST_PRICE / 2);
+    const store = campaignStore();
+    store.setState({ campaign: { ...mine, id: 'another' } });
+    if (back) store.setState({ campaign: mine });
+    answer();
+
+    expect(await sale).toEqual({ applied: false, reason: CAMPAIGN_LEFT });
+    expect(live().finances.balance.amount).toBe(START);
+    expect(roster().units).toHaveLength(1);
+  },
+);
 
 it.each([
   ['good quality', { quality: PartQuality.E }, {}, {}, 0.7],
