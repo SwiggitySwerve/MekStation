@@ -67,16 +67,19 @@ version, journal revision, or replay fence.
   campaign and arms no timer; only its caller gets the result. This holds for a
   save, an adoption, a flush read, a command refresh and a trade that waited for
   a save. After a stored save the other windows are told, and the copy put aside
-  goes unless it holds a later edit. After any other answer the copy stays and
-  is sent, or shown as a conflict, when the campaign is opened. A co-op change
+  goes unless it holds a later edit. A later edit of a campaign the server took
+  over just now (first save or adoption) goes on from the new record. After any
+  other answer the copy stays and is sent, or shown as a conflict, when the
+  campaign is opened. A co-op change
   is never put aside: its player gets a toast. A save still queued when its
   campaign was left is not sent. A trade or a hosting that was left is not
   carried out, and a toast says so (`tellCampaignLeft`).
 - **One step:** a load puts the campaign, its version, the key of its copy and
   its save state on the page without a wait in between. What was known of the
   campaign before it (version, refusals, legacy mark, launch conflict) goes at
-  the same moment; only the edit counter runs on. A load that fails, is
-  overtaken by another one, or reads a record it cannot unpack installs nothing.
+  the same moment; only the edit counter runs on. A load that fails,
+  reads a record it cannot unpack, or is answered after another campaign was
+  asked for installs nothing, also when its campaign is open again by then.
 - **A campaign the server does not have** (never saved, or not adopted) has no
   cache key, and its copy is put aside like unsaved edits when another campaign
   is opened. The campaign list shows it, and opening it offers the adoption. A
@@ -126,7 +129,9 @@ version, journal revision, or replay fence.
   window about to replace a copy with unsaved edits it does not hold puts that
   copy aside under its campaign, and `runLoad` brings it back before it decides
   the marker. Edits already refused in their own window are kept only by that
-  window, which shows the conflict again when their campaign is opened. On a clean
+  window: it puts them aside from its memory when it leaves the campaign, and
+  shows the conflict again when their campaign is opened. When a stored copy and
+  one put aside are of the same campaign, the stored one is newer and wins. On a clean
   load whose stored roster another window wrote, the server's roster is taken.
 - **A save in another window.** [A newer row version is announced](campaignWindowSync.ts).
   A window without unsaved edits reads the row again; an edit made meanwhile

@@ -44,8 +44,9 @@ interface IRecoveryProps {
   readonly deleteOriginal?: () => Promise<void>;
 }
 
-// A failed read can leave the original in the browser. Remove only that copy
-// once the server confirms deletion and the player is still here.
+// A failed read or an unsaved change can leave the original in the browser. Once
+// the server confirms the deletion every copy of it goes, also when the player
+// has left: the campaign list would offer it again.
 export function forgetDeletedCampaign(campaignId: string): void {
   if (getCampaignStore().getState().campaign?.id === campaignId)
     clearLiveCampaign();
@@ -158,9 +159,9 @@ function CampaignRecovery({
     setError(null);
     try {
       await deleteOriginal();
+      forgetDeletedCampaign(campaignId);
       if (left.aborted) return;
       setDeleted(true);
-      forgetDeletedCampaign(campaignId);
       close();
       await showDeletedOriginal(info, () => router.push('/gameplay/campaigns'));
     } catch (failure) {
