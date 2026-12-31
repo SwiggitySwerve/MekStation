@@ -1,15 +1,15 @@
 /**
- * Makes many maps and checks them. Ends with exit code 1 when a returned map
+ * Makes many maps and checks them, one line for each water and radius. Ends with exit code 1 when a returned map
  * has a fault or when a seed gives two different maps.
  *
- *   node_modules/.bin/tsx scripts/battlefield/check-maps.ts --landform valley \
- *     --radius 8,12 --seeds 1000 --from 1
+ *   node_modules/.bin/tsx scripts/battlefield/check-maps.ts --landform hills \
+ *     --water lake --radius 8,12 --seeds 1000 --from 1
  */
 import type {
   BattlefieldRadius,
   Guarantee,
 } from '@/types/battlefield/Battlefield';
-import type { Landform } from '@/types/battlefield/SiteProfile';
+import type { Landform, SiteWater } from '@/types/battlefield/SiteProfile';
 
 import { generateBattlefield } from '@/utils/gameplay/battlefield/generate';
 import { guaranteeFaults } from '@/utils/gameplay/battlefield/guarantees';
@@ -18,6 +18,8 @@ import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 interface ICheckArgs {
   readonly landform: Landform;
+  /** The waters to check, each with the site the landform is offered with. */
+  readonly waters: readonly SiteWater[];
   readonly radii: readonly BattlefieldRadius[];
   readonly seeds: number;
   readonly from: number;
@@ -26,6 +28,7 @@ interface ICheckArgs {
 /** The options of the command line, with their defaults. Throws on any other. */
 export function parseArgs(argv: readonly string[]): ICheckArgs {
   let landform: Landform = 'valley';
+  let water: string | undefined;
   let radii: readonly BattlefieldRadius[] = SUPPORTED_MAP_RADII;
   let seeds = 1000;
   let from = 1;
@@ -40,7 +43,8 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
     if (name === '--landform') {
       if (!(value in TRIAL_SITES)) throw bad();
       landform = value as Landform;
-    } else if (name === '--radius')
+    } else if (name === '--water') water = value;
+    else if (name === '--radius')
       radii = value.split(',').map((text) => {
         const radius = SUPPORTED_MAP_RADII.find((r) => r === whole(text));
         if (radius === undefined) throw bad();
@@ -52,18 +56,27 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
     } else if (name === '--from') from = whole(value);
     else throw bad();
   }
-  return { landform, radii, seeds, from };
+  // Asked here, as the landform may stand after the water.
+  const offered = Object.keys(TRIAL_SITES[landform]!) as SiteWater[];
+  const waters =
+    water === undefined ? offered : offered.filter((w) => w === water);
+  if (waters.length === 0) throw new Error(`Cannot use --water ${water}`);
+  return { landform, waters, radii, seeds, from };
 }
 
 const byName = (counts: ReadonlyMap<Guarantee, number>): string =>
   Array.from(counts, ([name, n]) => `${name} ${n}`).join(' ') || 'none';
 
-/** Checks one landform at one radius, prints its line and says if it passed. */
+/**
+ * Checks one site of a landform at one radius, prints its line and says if it
+ * passed.
+ */
 function checkRadius(
   { landform, seeds, from }: ICheckArgs,
+  water: SiteWater,
   radius: BattlefieldRadius,
 ): boolean {
-  const site = Object.values(TRIAL_SITES[landform]!)[0]!;
+  const site = TRIAL_SITES[landform]![water]!;
   const times: number[] = [];
   const failedTries = new Map<Guarantee, number>();
   const returned = new Map<Guarantee, number>();
@@ -113,7 +126,7 @@ function checkRadius(
   const at = (share: number) =>
     Math.round(times[Math.floor((times.length - 1) * share)]!);
   console.log(
-    `${landform} r${radius} seeds ${from}-${from + seeds - 1}: maps ${maps}, ` +
+    `${landform} ${water} r${radius} seeds ${from}-${from + seeds - 1}: maps ${maps}, ` +
       `no map ${noMap}, uneven ${unevenMaps}, ` +
       `average tries ${(tries / Math.max(1, maps)).toFixed(2)}, ` +
       `faults in returned maps: ${byName(returned)}, ` +
@@ -126,6 +139,8 @@ function checkRadius(
 
 if (process.argv[1]?.endsWith('check-maps.ts')) {
   const args = parseArgs(process.argv.slice(2));
-  const passed = args.radii.map((radius) => checkRadius(args, radius));
+  const passed = args.waters.flatMap((water) =>
+    args.radii.map((radius) => checkRadius(args, water, radius)),
+  );
   if (passed.includes(false)) process.exitCode = 1;
 }
