@@ -77,7 +77,7 @@ async function saveOpponent(
   encounterId: string,
   forceId: string,
   attemptId: string | undefined,
-  mapConfig: ReturnType<typeof generatedEncounterMap>,
+  mapConfig: ReturnType<typeof generatedEncounterMap> & { board: null },
   waiting: IWaiting,
 ): Promise<void> {
   const path = encounterPath(encounterId);
@@ -156,7 +156,8 @@ export async function applyGeneratedScenario(
       encounter.id,
       forceId,
       created.attemptId,
-      generatedEncounterMap(mapPreset),
+      // `null` takes a stored board away: it would hide the generated map.
+      { ...generatedEncounterMap(mapPreset), board: null },
       waiting,
     );
   } catch (cause) {

@@ -1,7 +1,13 @@
 /** Where a stored board came from, and when that may still be said. */
+import { TerrainPreset } from '@/types/encounter';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { importedBoardError } from '@/utils/gameplay/importedBoard';
-import { boardWords, terrainSummary } from '@/utils/gameplay/terrainSummary';
+import {
+  boardWords,
+  mapGroundWords,
+  replacedMapWords,
+  terrainSummary,
+} from '@/utils/gameplay/terrainSummary';
 
 import { battlefieldOriginSchema, hashHexes, originOf } from '../origin';
 import { savedValley } from './savedValley';
@@ -15,7 +21,7 @@ const edited = {
 
 it('stores the generated valley as a board that passes the check', () => {
   expect(importedBoardError(board)).toBeUndefined();
-  expect(board).toMatchObject({ name: 'Map 773832', radius: 17 });
+  expect(board).toMatchObject({ name: 'Generated Map 773832', radius: 17 });
 });
 
 it('hashes the same hexes alike in any order of hexes, features and keys', () => {
@@ -60,13 +66,15 @@ it('says Generated Map only for the hexes the recipe made', () => {
   expect(boardWords(board, origin)).toBe('Generated Map 773832');
   for (const other of [edited, { ...board, hexes: [] }]) {
     expect(originOf(other, origin)).toBeUndefined();
-    expect(boardWords(other, origin)).toBe('MegaMek Board Map 773832');
+    expect(boardWords(other, origin)).toBe(
+      'MegaMek Board Generated Map 773832',
+    );
   }
   expect(boardWords({ ...board, name: 'Ridge' })).toBe('MegaMek Board Ridge');
 });
 
 it('calls a board in a lobby by its name only', () => {
-  expect(terrainSummary({ board })).toBe('Map 773832');
+  expect(terrainSummary({ board })).toBe('Generated Map 773832');
 });
 
 it('keeps an origin of another generator version and reads no nonsense', () => {
@@ -84,4 +92,30 @@ it('keeps an origin of another generator version and reads no nonsense', () => {
     { ...origin, more: true },
   ])
     expect(battlefieldOriginSchema.safeParse(nonsense).success).toBe(false);
+});
+
+it('reads no origin whose recipe is for another radius than the board', () => {
+  const smaller = { ...origin, recipe: { ...origin.recipe, radius: 12 } };
+  expect(originOf(board, smaller)).toBeUndefined();
+});
+
+it('words the ground of a map: unusable, its board, else its preset', () => {
+  const terrain = TerrainPreset.LightWoods;
+  expect(mapGroundWords({ terrain })).toBe('Light Woods');
+  expect(mapGroundWords({ terrain, board, origin })).toBe(
+    'Generated Map 773832',
+  );
+  expect(mapGroundWords({ terrain, boardError: 'broken' })).toBe(
+    'Unusable Board',
+  );
+});
+
+it('says which map a generated scenario takes off the encounter', () => {
+  expect(replacedMapWords({})).toBeUndefined();
+  expect(replacedMapWords({ board, origin })).toBe(
+    'This replaces the generated map.',
+  );
+  // An unreadable board is read back without board or origin.
+  for (const map of [{ board }, { board: edited, origin }, { boardError: 'x' }])
+    expect(replacedMapWords(map)).toBe('This replaces the loaded board.');
 });

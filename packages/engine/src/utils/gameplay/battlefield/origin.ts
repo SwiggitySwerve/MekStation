@@ -13,7 +13,8 @@ import { GENERATOR_VERSION } from './generate';
 import { battlefieldRecipeSchema } from './recipe';
 
 /** The name a generated map's board is stored under. */
-export const generatedMapName = (seed: number): string => `Map ${seed}`;
+export const generatedMapName = (seed: number): string =>
+  `Generated Map ${seed}`;
 
 /**
  * Eight hex digits over the radius and the hexes, taken sorted by q, then r,
@@ -59,11 +60,18 @@ export const battlefieldOriginSchema: z.ZodType<IBattlefieldOrigin> =
     hexesHash: z.string().regex(/^[0-9a-f]{8}$/),
   });
 
-/** `origin`, or nothing where it cannot be read or `board` has other hexes. */
+/**
+ * `origin`, or nothing where it cannot be read, its recipe is for another
+ * radius than `board`, or `board` has other hexes.
+ */
 export function originOf(
   board: Pick<IImportedBoard, 'radius' | 'hexes'>,
   origin: unknown,
 ): IBattlefieldOrigin | undefined {
   const { data } = battlefieldOriginSchema.safeParse(origin);
-  return data && data.hexesHash === hashHexes(board) ? data : undefined;
+  return data &&
+    data.recipe.radius === board.radius &&
+    data.hexesHash === hashHexes(board)
+    ? data
+    : undefined;
 }

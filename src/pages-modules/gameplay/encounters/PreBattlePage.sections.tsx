@@ -30,7 +30,7 @@ import {
   minefieldChoiceId,
   minefieldSettingOf,
 } from '@/utils/gameplay/minefields/minefieldSetting';
-import { boardWords } from '@/utils/gameplay/terrainSummary';
+import { mapGroundWords } from '@/utils/gameplay/terrainSummary';
 
 import {
   ArrivalNote,
@@ -324,11 +324,7 @@ export function BattlefieldCard({
           <div>
             <p className="text-text-theme-muted">Terrain</p>
             <p className="text-text-theme-primary">
-              {mapConfig.boardError
-                ? 'Unusable Board'
-                : mapConfig.board
-                  ? boardWords(mapConfig.board, mapConfig.origin)
-                  : titleWords(mapConfig.terrain)}
+              {mapGroundWords(mapConfig)}
             </p>
           </div>
           <div>
@@ -376,12 +372,6 @@ export function MapConfigEditor({
         <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold">
           Battlefield Configuration
         </h3>
-        {mapConfig.boardError && (
-          <p className="text-text-theme-muted mb-3 text-sm">
-            Choose another terrain or load another board to remove the unusable
-            one.
-          </p>
-        )}
         {/* A loaded board decides the size and the terrain. */}
         {!mapConfig.board && (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -416,6 +406,7 @@ export function MapConfigEditor({
           </h4>
           <MapBoardControl
             board={mapConfig.board}
+            unusable={!!mapConfig.boardError}
             disabled={disabled}
             // `null`, not absent: an update keeps every key it does not name.
             onChange={(board) =>

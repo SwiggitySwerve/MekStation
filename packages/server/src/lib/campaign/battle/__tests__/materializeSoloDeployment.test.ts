@@ -314,12 +314,35 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
   it('stages a deployment with its board and origin, on the board size', () => {
     const { access } = setupCampaign(mode);
     const { board, origin } = savedValley();
+    // The units do not fit a map of radius 2: the board's 17 is what counts.
     const selection = inCaller(() =>
-      materializeSoloDeployment(access, { ...request, board, origin }),
+      materializeSoloDeployment(access, {
+        ...request,
+        radius: 2,
+        board,
+        origin,
+      }),
     );
     expect(
       getEncounterService().getEncounter(selection.encounterId)!.mapConfig,
     ).toMatchObject({ radius: 17, board, origin });
+  });
+
+  it('drops a board origin it cannot read and keeps the board', () => {
+    const { access } = setupCampaign(mode);
+    const { board } = savedValley();
+    const selection = inCaller(() =>
+      materializeSoloDeployment(access, {
+        ...request,
+        board,
+        origin: { nonsense: true } as never,
+      }),
+    );
+    const { mapConfig } = getEncounterService().getEncounter(
+      selection.encounterId,
+    )!;
+    expect(mapConfig.board).toEqual(board);
+    expect(mapConfig).not.toHaveProperty('origin');
   });
 
   it('stores the chosen mission in place of Destroy All', () => {

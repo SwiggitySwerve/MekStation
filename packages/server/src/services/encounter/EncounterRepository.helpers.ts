@@ -27,7 +27,10 @@ import {
   battlefieldOriginSchema,
   originOf,
 } from '@/utils/gameplay/battlefield/origin';
-import { importedBoardError } from '@/utils/gameplay/importedBoard';
+import {
+  importedBoardError,
+  UNREADABLE_BOARD,
+} from '@/utils/gameplay/importedBoard';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 import { logger } from '@/utils/logger';
 
@@ -57,12 +60,15 @@ export interface EncounterRow {
  */
 function readMapConfig(row: EncounterRow): IMapConfiguration {
   const stored = JSON.parse(row.map_config_json) as IMapConfiguration;
-  const boardError = stored.board
-    ? importedBoardError(stored.board)
-    : undefined;
-  if (boardError) {
-    logger.warn(`Encounter ${row.id}: ${boardError}`);
-    return { ...stored, board: undefined, origin: undefined, boardError };
+  const reason = stored.board ? importedBoardError(stored.board) : undefined;
+  if (reason) {
+    logger.warn(`Encounter ${row.id}: ${reason}`);
+    return {
+      ...stored,
+      board: undefined,
+      origin: undefined,
+      boardError: UNREADABLE_BOARD,
+    };
   }
   const { origin, ...unlabelled } = stored;
   return origin === undefined ||

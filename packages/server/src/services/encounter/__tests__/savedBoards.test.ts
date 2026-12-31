@@ -16,6 +16,7 @@ import {
 } from '@/types/encounter';
 import { savedValley } from '@/utils/gameplay/battlefield/__tests__/savedValley';
 import { MINEFIELD_CHOICES } from '@/utils/gameplay/minefields/minefieldSetting';
+import { logger } from '@/utils/logger';
 
 import {
   getEncounterRepository,
@@ -69,7 +70,8 @@ function unreadable() {
   write(id, { ...stored, board: { ...stored.board, later: true } });
   return { id, stored: JSON.parse(storedText(id)) };
 }
-const REFUSAL = /^The board cannot be used/;
+const REFUSAL =
+  "This version of MekStation cannot read this encounter's map. Choose another terrain or load another board.";
 
 describe('a generated board', () => {
   it('is stored and copied with equal hexes and origin', () => {
@@ -123,11 +125,15 @@ describe('a generated board', () => {
 
 describe('a stored board that cannot be read', () => {
   it('is reported while the encounter still opens and lists', () => {
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
     const { id } = unreadable();
-    expect(mapOf(id).boardError).toMatch(REFUSAL);
+    expect(mapOf(id).boardError).toBe(REFUSAL);
     expect(mapOf(id).board).toBeUndefined();
     const [listed] = getEncounterService().getAllEncounters();
-    expect(listed!.mapConfig.boardError).toMatch(REFUSAL);
+    expect(listed!.mapConfig.boardError).toBe(REFUSAL);
+    // The technical reason is for the log, not the player.
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('"later"'));
+    warn.mockRestore();
   });
 
   it('keeps its text when another setting changes, and never stores the report', () => {
@@ -160,7 +166,7 @@ describe('a stored board that cannot be read', () => {
     const { id } = unreadable();
     expect(getEncounterService().cloneEncounter(id, 'Copy')).toMatchObject({
       success: false,
-      error: expect.stringMatching(REFUSAL),
+      error: REFUSAL,
     });
     expect(getEncounterService().getAllEncounters()).toHaveLength(1);
 
@@ -173,7 +179,7 @@ describe('a stored board that cannot be read', () => {
       getEncounterService().launchEncounter(id),
     ).resolves.toMatchObject({
       success: false,
-      error: expect.stringMatching(REFUSAL),
+      error: REFUSAL,
     });
 
     const open = newEncounter();
@@ -197,7 +203,7 @@ describe('a stored board that cannot be read', () => {
     );
     expect(linked).toMatchObject({
       kind: 'refused',
-      error: expect.stringMatching(REFUSAL),
+      error: REFUSAL,
     });
   });
 });

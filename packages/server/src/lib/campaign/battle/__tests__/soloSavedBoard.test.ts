@@ -44,7 +44,7 @@ it('keeps board and origin through the review and into the battle', async () => 
   getEncounterService().updateEncounter(id, { mapConfig: { board, origin } });
   const now = requestNow(access);
   expect(now.edited).toMatchObject({
-    mapName: 'Map 773832',
+    mapName: 'Generated Map 773832',
     mapConfig: { radius: 17, origin },
   });
   const { session } = await launchSoloOperation(access, now.request);
@@ -67,7 +67,12 @@ it('refuses to launch on a board it cannot read', async () => {
   expect(
     getEncounterRepository().getEncounterById(id)!.mapConfig.boardError,
   ).toBeDefined();
-  await expect(launchSoloOperation(access, request)).rejects.toThrow(
-    /^The board cannot be used/,
-  );
+  const sentence =
+    "This version of MekStation cannot read this encounter's map. Choose another terrain or load another board.";
+  await expect(launchSoloOperation(access, request)).rejects.toThrow(sentence);
+  // The desk says the same, not that a reload or cancel would help.
+  expect(soloOperationDesk(access).operation).toMatchObject({
+    kind: 'unavailable',
+    reason: sentence,
+  });
 });

@@ -71,6 +71,13 @@ export function importedBoardError(board: unknown): string | undefined {
   );
 }
 
+/**
+ * What a player is told of a stored board that cannot be read. The reason
+ * `importedBoardError` gives is for the log.
+ */
+export const UNREADABLE_BOARD =
+  "This version of MekStation cannot read this encounter's map. Choose another terrain or load another board.";
+
 /** A launch refused because the encounter's stored board cannot be used. */
 export class UnusableBoardError extends Error {}
 

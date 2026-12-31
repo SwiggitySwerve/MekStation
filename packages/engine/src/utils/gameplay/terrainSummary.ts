@@ -1,8 +1,15 @@
 import type { IBattlefieldOrigin } from '@/types/battlefield/Battlefield';
-import type { IImportedBoard, TerrainPreset } from '@/types/encounter';
+import type {
+  IImportedBoard,
+  IMapConfiguration,
+  TerrainPreset,
+} from '@/types/encounter';
 
 import { titleWords } from '@/utils/formatting/titleWords';
-import { originOf } from '@/utils/gameplay/battlefield/origin';
+import {
+  generatedMapName,
+  originOf,
+} from '@/utils/gameplay/battlefield/origin';
 
 /**
  * A board in words: a generated map while `origin` still matches its hexes,
@@ -14,8 +21,40 @@ export function boardWords(
 ): string {
   const generated = origin && originOf(board, origin);
   return generated
-    ? `Generated Map ${generated.recipe.seed}`
+    ? generatedMapName(generated.recipe.seed)
     : `MegaMek Board ${board.name}`;
+}
+
+/** The map settings that decide the ground of a battle. */
+type GroundSettings = Pick<
+  IMapConfiguration,
+  'board' | 'origin' | 'boardError'
+>;
+
+/** An encounter's ground in words: an unusable board, its board or its preset. */
+export function mapGroundWords({
+  terrain,
+  board,
+  origin,
+  boardError,
+}: GroundSettings & Pick<IMapConfiguration, 'terrain'>): string {
+  if (boardError) return 'Unusable Board';
+  return board ? boardWords(board, origin) : titleWords(terrain);
+}
+
+/**
+ * What putting a generated scenario's map on an encounter takes away, or
+ * nothing where no board is stored.
+ */
+export function replacedMapWords({
+  board,
+  origin,
+  boardError,
+}: GroundSettings): string | undefined {
+  if (!board && !boardError) return undefined;
+  return board && origin && originOf(board, origin)
+    ? 'This replaces the generated map.'
+    : 'This replaces the loaded board.';
 }
 
 /** A match's map among its settings; nothing for open ground. */

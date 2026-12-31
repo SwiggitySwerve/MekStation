@@ -88,7 +88,8 @@ export type FigureWarning = keyof typeof FIGURE_WARNINGS;
  * Says where the hexes of `mapConfig.board` came from. Sits beside the board,
  * never inside it (`importedBoardSchema` is strict), counts only while
  * `hexesHash` matches the board, and is never sent in hosted settings. An
- * older app drops it when it saves: the hexes stay and only the label is lost.
+ * older app does not read it and keeps it when it saves, even beside another
+ * board; the hash then refuses the label.
  */
 export interface IBattlefieldOrigin {
   readonly recipe: IBattlefieldRecipe;

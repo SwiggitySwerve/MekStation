@@ -18,6 +18,7 @@ jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 import { EncounterBattleSettingsCard } from '../EncounterDetailPage.sections';
 import { BattlefieldCard } from '../PreBattlePage.sections';
 import { prepareEncounterBattle } from '../prepareEncounterBattle';
+import { SkirmishLauncher } from '../SkirmishLauncher';
 
 const { board, origin } = savedValley();
 const MAP: IMapConfiguration = {
@@ -42,14 +43,18 @@ function pages(mapConfig: IMapConfiguration) {
   return render(
     <>
       <BattlefieldCard mapConfig={mapConfig} />
-      <EncounterBattleSettingsCard encounter={encounter} template={null} />
+      <EncounterBattleSettingsCard
+        encounter={encounter}
+        template={null}
+        preBattleHref="/gameplay/encounters/enc-1/pre-battle"
+      />
     </>,
   );
 }
 
 it.each([
   [{ ...MAP, board, origin }, 'Generated Map 773832'],
-  [{ ...MAP, board }, 'MegaMek Board Map 773832'],
+  [{ ...MAP, board }, 'MegaMek Board Generated Map 773832'],
 ])('names the board on both pages', (mapConfig, words) => {
   pages(mapConfig);
   expect(screen.getByTestId('map-info-card')).toHaveTextContent(words);
@@ -60,8 +65,12 @@ it('says on both pages that a stored board cannot be used', () => {
   pages({ ...MAP, boardError: BROKEN });
   expect(screen.getAllByRole('alert').map((node) => node.textContent)).toEqual([
     BROKEN,
-    BROKEN,
+    `${BROKEN}Change the Map`,
   ]);
+  expect(screen.getByRole('link', { name: 'Change the Map' })).toHaveAttribute(
+    'href',
+    '/gameplay/encounters/enc-1/pre-battle',
+  );
 });
 
 it('prepares no battle on an unreadable board', async () => {
@@ -75,4 +84,29 @@ it('prepares no battle on an unreadable board', async () => {
       mapConfig: { ...MAP, boardError: BROKEN },
     } as unknown as Parameters<typeof prepareEncounterBattle>[0]),
   ).rejects.toThrow(BROKEN);
+});
+
+it('draws no preview of an unreadable board in the skirmish setup', () => {
+  const nothing = () => undefined;
+  const launcher = (mapConfig: IMapConfiguration) => (
+    <SkirmishLauncher
+      encounterId="enc-1"
+      mapConfig={mapConfig}
+      pilots={[]}
+      playerUnits={[]}
+      opponentUnits={[]}
+      onAddPlayerUnit={nothing}
+      onRemovePlayerUnit={nothing}
+      onAssignPlayerPilot={nothing}
+      onAddOpponentUnit={nothing}
+      onRemoveOpponentUnit={nothing}
+      onAssignOpponentPilot={nothing}
+      onLaunch={nothing}
+      onNewMap={nothing}
+    />
+  );
+  const { rerender } = render(launcher(MAP));
+  expect(screen.getByTestId('deployment-zone-preview')).toBeInTheDocument();
+  rerender(launcher({ ...MAP, boardError: BROKEN }));
+  expect(screen.queryByTestId('deployment-zone-preview')).toBeNull();
 });
