@@ -8,6 +8,13 @@ even if its invitation expired. A retry counts the result and pilot experience
 once before allowing a replacement. Repair uses the last readable save and
 never tries to write battle results to a damaged campaign.
 
+For a new room with durable storage, save `coopOpensWithSeat` on the match.
+Check the roster and the opening record before granting any rights. Bind the
+GM and claim the forces in one transaction when the host is ready. A restart
+may reopen the room only if the GM seat was recorded for that session.
+Later revocation leaves that history intact and still denies the revoked
+player access. A room made before this marker keeps its old opening rules.
+
 Ordinary creation and adoption take the campaign's turn after earlier host writes finish. With journal authority enabled, the source records the row, the opening snapshot and its marker together. An interrupted import with only its original opening entry can continue from a new checkpoint. Keep the original entry.
 
 When an older room reopens, use the verified journal if it exists. Before starting one from a local save, make a backup. If there are unmarked orders the save might lack, keep both histories and stop co-op. Report the reason to the affected room and stop both socket and page retries. Another room must never inherit that message.

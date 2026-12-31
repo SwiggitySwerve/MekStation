@@ -14,6 +14,7 @@ import {
   type MissionForces,
 } from '@/lib/campaign/coop/missionForces';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
+import { listCampaignSeats } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import {
   readCampaignSessionState,
   writeCampaignSessionActiveBranch,
@@ -27,7 +28,10 @@ function sqliteReady(): boolean {
   return getSQLiteService().isInitialized();
 }
 
-import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
+import type {
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
 
 import { CampaignGmArbiter } from '@/lib/multiplayer/server/CampaignGmArbiter';
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
@@ -86,6 +90,22 @@ export class CampaignHostedError extends Error {
 /** By name: the registry can come from another module graph than the caller. */
 export function isCampaignHosted(error: unknown): error is CampaignHostedError {
   return error instanceof Error && error.name === 'CampaignHostedError';
+}
+
+/**
+ * Whether the creation of a stored co-op session was finished; see
+ * `coopOpensWithSeat`. A seat that was revoked since still says that it was.
+ */
+function wasOpened(
+  { coopOpensWithSeat, matchId }: IMatchMeta,
+  campaignId: string,
+): boolean {
+  return (
+    !coopOpensWithSeat ||
+    listCampaignSeats(campaignId).some(
+      ({ seat, sessionId }) => seat === 'gm' && sessionId === matchId,
+    )
+  );
 }
 
 export interface ICampaignHostRegistrationSnapshot {
@@ -333,6 +353,15 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
   };
 }
 
+interface IOpenOptions {
+  readonly rebuilt?: boolean;
+  /**
+   * What makes a new session count. Runs last, when the host is ready and
+   * before anybody can find it. When it throws, nobody ever does.
+   */
+  readonly commit?: () => void;
+}
+
 export class CampaignHostRegistry {
   private readonly endingIdle = new Set<string>();
   /** Campaigns a new session is being created for; see `reserveStart`. */
@@ -400,7 +429,7 @@ export class CampaignHostRegistry {
   register = (
     matchId: string,
     snapshot: ICampaignHostRegistrationSnapshot,
-    options: { readonly rebuilt?: boolean } = {},
+    options: IOpenOptions = {},
   ): Promise<ICampaignHostRegistryEntry> =>
     this.inTurnAfterHosts(snapshot.campaignId, () =>
       this.openEntry(matchId, snapshot, options),
@@ -409,7 +438,7 @@ export class CampaignHostRegistry {
   private openEntry = async (
     matchId: string,
     snapshot: ICampaignHostRegistrationSnapshot,
-    options: { readonly rebuilt?: boolean },
+    options: IOpenOptions,
   ): Promise<ICampaignHostRegistryEntry> => {
     const parsed = parseCampaignCoopSnapshot({
       campaignId: snapshot.campaignId,
@@ -527,6 +556,7 @@ export class CampaignHostRegistry {
     if (options.rebuilt === true) {
       syncSession.pauseUntilGmReturns();
     }
+    options.commit?.();
     this.entries.set(matchId, entry);
     entry.startIdleTimer();
     return entry;
@@ -584,7 +614,11 @@ export class CampaignHostRegistry {
       if (isMatchNotFound(error)) return null;
       throw error;
     }
-    if (!meta.coopCampaign || meta.coopSessionEndedAt) {
+    if (
+      !meta.coopCampaign ||
+      meta.coopSessionEndedAt ||
+      !wasOpened(meta, meta.coopCampaign.campaignId)
+    ) {
       return null;
     }
 
@@ -692,7 +726,7 @@ export class CampaignHostRegistry {
   ): Promise<void> => {
     const { hasWaitingMission, settleSessionMissions } =
       await import('./coopBattleSettlement');
-    const matches = await this.matches().listMatches();
+    const matches = await this.openedMatches(campaignId);
     const fighting = new Set(
       matches.flatMap((meta) =>
         meta.status === 'active' && meta.coopMission
@@ -730,6 +764,28 @@ export class CampaignHostRegistry {
           : 'CAMPAIGN_BATTLE_IN_PROGRESS',
       );
     }
+  };
+
+  /**
+   * The stored matches without the sessions of the campaign that never opened,
+   * which it ends. They are of starts that failed or were cut short: only
+   * `reserveStart` asks, and it lets no other start run. Nothing opens them
+   * either way, so an end that cannot be written is left to the next start.
+   */
+  private openedMatches = async (
+    campaignId: string,
+  ): Promise<readonly IMatchMeta[]> => {
+    const opened: IMatchMeta[] = [];
+    for (const meta of await this.matches().listMatches()) {
+      if (
+        meta.coopCampaign?.campaignId !== campaignId ||
+        meta.coopSessionEndedAt ||
+        wasOpened(meta, campaignId)
+      )
+        opened.push(meta);
+      else await this.markEnded(meta.matchId).catch(() => undefined);
+    }
+    return opened;
   };
 
   /** Write that a session is over, so that nothing opens it again. */

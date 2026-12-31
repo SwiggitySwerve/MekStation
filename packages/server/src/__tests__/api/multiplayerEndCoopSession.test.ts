@@ -505,7 +505,7 @@ describe('DELETE /api/multiplayer/matches/:id on a co-op campaign session', () =
       'refuses a second start by %s before it writes anything',
       async (second) => {
         const campaignId = await savedCampaign();
-        // The first one is stored and seated, and its host is not open yet.
+        // The first one is stored; its seat comes with its host.
         const held = hold(registry(), 'register');
         const first = create(campaignId);
         await held.reached;
@@ -521,7 +521,7 @@ describe('DELETE /api/multiplayer/matches/:id on a co-op campaign session', () =
         expect(status).toBe(201);
         expect(await registry().hasEnded(String(json.matchId))).toBe(false);
         expect(registry().liveEntryFor(campaignId)?.matchId).toBe(json.matchId);
-        expect(await left()).toEqual(before);
+        expect(await left()).toEqual({ ...before, seats: before.seats + 1 });
         expect(isActiveCampaignGm(campaignId, 'pid_other')).toBe(false);
       },
     );
@@ -617,6 +617,7 @@ describe('DELETE /api/multiplayer/matches/:id on a co-op campaign session', () =
       const meta = await store.getMatchMeta(first);
       await store.createMatch({
         ...meta,
+        coopOpensWithSeat: undefined,
         matchId: 'older',
         roomCode: 'QRS234',
       });
