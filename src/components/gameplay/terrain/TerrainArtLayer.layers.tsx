@@ -1,14 +1,9 @@
 import React from 'react';
 
-import type {
-  IHexCoordinate,
-  ITerrainFeature,
-  TerrainType,
-} from '@/types/gameplay';
+import type { IHexCoordinate, TerrainType } from '@/types/gameplay';
 import type { TerrainVisualKey } from '@/utils/terrain/terrainVisualMap';
 
 import { HEX_SIZE } from '@/constants/hexMap';
-import { TERRAIN_COLORS } from '@/constants/terrain';
 
 import { hexPath } from '../HexMapDisplay/renderHelpers';
 import { type TerrainArtStack } from './TerrainArtLayer.model';
@@ -53,7 +48,8 @@ interface TerrainLayerCoordinates {
 
 interface TerrainBaseLayerProps extends TerrainLayerCoordinates {
   readonly stack: TerrainArtStack;
-  readonly firstFeature: ITerrainFeature | undefined;
+  /** Ground colour shared with the tabletop and the board surround. */
+  readonly fill: string;
   readonly pathD: string;
 }
 
@@ -66,17 +62,31 @@ function secondaryOpacity(key: TerrainVisualKey): number {
   return key.includes('woods') || key === 'rubble' ? SECONDARY_ART_OPACITY : 1;
 }
 
-/** Base art, or a flat fill for a feature that has no drawn art. */
+/**
+ * The hex's ground colour, then its base art. The symbols carry no ground
+ * of their own, so nothing drawn later hides the texture or the road.
+ */
 export function TerrainBaseLayer({
   hex,
   x,
   y,
   stack,
-  firstFeature,
+  fill,
   pathD,
-}: TerrainBaseLayerProps): React.ReactElement | null {
-  if (stack.base) {
+}: TerrainBaseLayerProps): React.ReactElement {
+  if (!stack.base) {
     return (
+      <path
+        d={pathD}
+        fill={fill}
+        data-testid={`terrain-base-fallback-${hex.q}-${hex.r}`}
+        data-terrain-fallback="true"
+      />
+    );
+  }
+  return (
+    <>
+      <path d={pathD} fill={fill} />
       <use
         href={`#${symbolIdForHex(stack.base, hex)}`}
         x={x - ART_HALF}
@@ -86,17 +96,7 @@ export function TerrainBaseLayer({
         data-testid={`terrain-base-${hex.q}-${hex.r}`}
         data-visual-key={stack.base}
       />
-    );
-  }
-
-  if (!firstFeature) return null;
-  return (
-    <path
-      d={pathD}
-      fill={TERRAIN_COLORS[firstFeature.type]}
-      data-testid={`terrain-base-fallback-${hex.q}-${hex.r}`}
-      data-terrain-fallback="true"
-    />
+    </>
   );
 }
 

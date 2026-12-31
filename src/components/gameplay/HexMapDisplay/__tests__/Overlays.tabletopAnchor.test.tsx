@@ -11,7 +11,7 @@ import React from 'react';
 import type { IHexCoordinate, IHexTerrain, IUnitToken } from '@/types/gameplay';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
-import { HEX_SIZE } from '@/constants/hexMap';
+import { HEX_HEIGHT, HEX_SIZE } from '@/constants/hexMap';
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
@@ -36,6 +36,9 @@ const stubProjection = {
   upright: UPRIGHT,
   center: lifted,
   screen: lifted,
+  rotationStep: 0,
+  lift: () => 0,
+  contains: () => false,
 } as unknown as ITabletopProjection;
 
 function renderSvg(ui: React.ReactElement, tabletop: boolean) {
@@ -59,6 +62,8 @@ function uprightAnchor(element: Element | null): { x: number; y: number } {
 }
 
 const HEX: IHexCoordinate = { q: 2, r: -1 };
+/** A cover mark on level ground stands 6 units inside the tile edge. */
+const COVER_SIZE = HEX_SIZE * (1 - 12 / HEX_HEIGHT);
 const woods: IHexTerrain = {
   coordinate: HEX,
   elevation: 2,
@@ -94,7 +99,7 @@ describe('per-hex overlays in tabletop mode', () => {
     const center = lifted(HEX);
     expect(group.querySelector('path')).toHaveAttribute(
       'd',
-      hexPath(center.x, center.y),
+      hexPath(center.x, center.y, COVER_SIZE),
     );
     expect(group).toHaveAccessibleName(/Full cover/i);
     expect(group.querySelector('path')).toHaveAttribute('fill', 'none');
@@ -135,8 +140,8 @@ describe('per-hex overlays in tabletop mode', () => {
           const actual = projectMapPoint({ x, y }, 'tabletop', step);
           const expected = projectMapPoint(
             {
-              x: HEX_SIZE * Math.cos((i * Math.PI) / 3),
-              y: HEX_SIZE * Math.sin((i * Math.PI) / 3),
+              x: COVER_SIZE * Math.cos((i * Math.PI) / 3),
+              y: COVER_SIZE * Math.sin((i * Math.PI) / 3),
             },
             'tabletop',
           );

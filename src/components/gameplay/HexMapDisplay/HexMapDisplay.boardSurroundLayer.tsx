@@ -303,6 +303,7 @@ export const BoardSurroundLayer = React.memo(function BoardSurroundLayer({
         fill={`url(#${ids.tile})`}
       />
       <NearCells hexes={hexes} terrainLookup={terrainLookup} />
+      <rect {...cover} fill="url(#ground-wash)" />
       <rect
         data-testid="board-surround-shade"
         {...cover}

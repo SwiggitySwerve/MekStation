@@ -11,9 +11,7 @@
 
 import React from 'react';
 
-import { TERRAIN_ART_BASE_FILLS as BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
-
-import { ART_SHADOW, Ground, SymbolBody } from './TerrainArtPrimitives';
+import { ART_SHADOW, SymbolBody } from './TerrainArtPrimitives';
 import {
   type Block,
   GableRoof,
@@ -110,18 +108,15 @@ const BUILDING_STYLES: Readonly<Record<BuildingVisualKey, BuildingStyle>> = {
   },
 };
 
-/** Courtyard paving under the building footprint. */
-function Courtyard({ fill }: { readonly fill: string }): React.ReactElement {
+/** Courtyard joints around the building footprint. */
+function Courtyard(): React.ReactElement {
   return (
-    <>
-      <Ground fill={fill} />
-      <g stroke="#8b877d" strokeWidth={1} opacity={0.55}>
-        <line x1="0" y1="36" x2="200" y2="36" />
-        <line x1="0" y1="168" x2="200" y2="168" />
-        <line x1="30" y1="0" x2="30" y2="200" />
-        <line x1="172" y1="0" x2="172" y2="200" />
-      </g>
-    </>
+    <g stroke="#8b877d" strokeWidth={1} opacity={0.55}>
+      <line x1="0" y1="36" x2="200" y2="36" />
+      <line x1="0" y1="168" x2="200" y2="168" />
+      <line x1="30" y1="0" x2="30" y2="200" />
+      <line x1="172" y1="0" x2="172" y2="200" />
+    </g>
   );
 }
 
@@ -138,7 +133,7 @@ export function renderBuildingBody(
       shape="rectangular-outline"
       label={style.label}
     >
-      <Courtyard fill={BASE_FILLS[key]} />
+      <Courtyard />
       {blocks.map((block) => (
         <CastShadow
           key={`s-${block.join('-')}`}

@@ -22,6 +22,7 @@ import {
   movementTraceGait,
   traceColour,
 } from '../turnSequence/movementTraceModel';
+import { terrainLevel } from './battleView3d.model';
 
 export interface IRouteGeometry {
   readonly mode: MovementTraceGait;
@@ -45,8 +46,7 @@ const JUMP_STEPS_PER_HEX = 6;
  * share a plane with the terrain prism's side wall. */
 const RISER_SETBACK = 0.03;
 
-const surface = (hex: IBoardHex3D): number =>
-  (hex.waterSurfaceY ?? hex.topY) + ROUTE_LIFT;
+const surface = (hex: IBoardHex3D): number => terrainLevel(hex) + ROUTE_LIFT;
 
 export { surface as routeSurface };
 

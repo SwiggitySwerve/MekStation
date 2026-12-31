@@ -35,6 +35,7 @@ jest.mock('three', () => {
   const actual = jest.requireActual<typeof import('three')>('three');
   class Renderer {
     domElement: HTMLCanvasElement;
+    capabilities = { maxTextureSize: 4096 };
     shadowMap = {};
     xr = { addEventListener() {}, removeEventListener() {} };
     constructor({

@@ -16,16 +16,15 @@ export interface IsometricExtrusionFace {
   readonly id: IsometricExtrusionFaceId;
   readonly edgeStartIndex: number;
   readonly edgeEndIndex: number;
-  readonly shade: number;
 }
 
 const ISOMETRIC_EXTRUSION_FACES: readonly IsometricExtrusionFace[] = [
-  { id: 'east', edgeStartIndex: 0, edgeEndIndex: 1, shade: 0.66 },
-  { id: 'southeast', edgeStartIndex: 1, edgeEndIndex: 2, shade: 0.58 },
-  { id: 'southwest', edgeStartIndex: 2, edgeEndIndex: 3, shade: 0.66 },
-  { id: 'west', edgeStartIndex: 3, edgeEndIndex: 4, shade: 0.58 },
-  { id: 'northwest', edgeStartIndex: 4, edgeEndIndex: 5, shade: 0.66 },
-  { id: 'northeast', edgeStartIndex: 5, edgeEndIndex: 0, shade: 0.58 },
+  { id: 'east', edgeStartIndex: 0, edgeEndIndex: 1 },
+  { id: 'southeast', edgeStartIndex: 1, edgeEndIndex: 2 },
+  { id: 'southwest', edgeStartIndex: 2, edgeEndIndex: 3 },
+  { id: 'west', edgeStartIndex: 3, edgeEndIndex: 4 },
+  { id: 'northwest', edgeStartIndex: 4, edgeEndIndex: 5 },
+  { id: 'northeast', edgeStartIndex: 5, edgeEndIndex: 0 },
 ];
 
 export function getCameraFacingExtrusionFaces(

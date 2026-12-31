@@ -1,17 +1,17 @@
 import type { IHexTerrain, IUnitToken } from '@/types/gameplay';
 
 import { HEX_COLORS } from '@/constants/hexMap';
-import { TERRAIN_COLORS } from '@/constants/terrain';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { Facing, GameSide, TerrainType, TokenUnitType } from '@/types/gameplay';
-import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 
 import { orbitLabels } from '../../overlays/OrbitLabels';
+import { tabletopSurfaceFor } from '../../tabletop/TabletopTile.surface';
 import {
   ACTIVE_TARGET_RING_COLOR,
   SECONDARY_TARGET_RING_COLOR,
 } from '../../UnitToken/tokenVisuals';
 import {
+  boardGroundColour,
   buildBoard3D,
   buildTokens3D,
   fitCameraDistance,
@@ -74,6 +74,52 @@ describe('hexToWorld', () => {
 });
 
 describe('buildBoard3D', () => {
+  /** @spec docs/features/playing-a-battle.md */
+  it('keeps the underlying material, shore and continuing road on a bridge', () => {
+    const bridge = {
+      ...terrain(-1, 0, 0, TerrainType.Water, 2),
+      features: [
+        { type: TerrainType.Water, level: 2 },
+        { type: TerrainType.Bridge, level: 1 },
+      ],
+    };
+    const cells = [
+      bridge,
+      terrain(-1, -1, 0, TerrainType.Road, 1),
+      terrain(-1, 1, 0, TerrainType.Pavement, 1),
+      terrain(0, 0, 0, TerrainType.Water, 1),
+    ];
+    const board = buildBoard3D(2, cells);
+    const crossing = board.byKey.get('-1,0')!;
+    expect(crossing.surface).toMatchObject({
+      kind: 'deepWater',
+      bridge: true,
+      road: true,
+      water: true,
+    });
+    expect(crossing.links).toEqual([0, 3]);
+    expect(crossing.shores).toEqual([1, 2, 3, 4, 5]);
+    expect(crossing.waterSurfaceY).toBe(0);
+    expect(crossing.topY).toBe(0);
+    expect(
+      buildTokens3D([token({ position: bridge.coordinate })], board)[0].baseY,
+    ).toBeGreaterThan(crossing.topY);
+    expect(board.byKey.get('-1,1')!.links).toEqual([]);
+    expect(board.byKey.get('0,0')!.shores).toEqual([0, 1, 2, 4, 5]);
+    expect(buildBoard3D(2, [...cells].reverse()).byKey.get('-1,0')).toEqual(
+      crossing,
+    );
+  });
+
+  it('keeps isolated roads running north to south and ordinary land dry', () => {
+    const map = buildBoard3D(1, [terrain(0, 0, 0, TerrainType.Road, 1)]);
+    expect(map.byKey.get('0,0')!.links).toEqual([0, 3]);
+    const clear = map.byKey.get('0,1')!;
+    expect(clear.surface.kind).toBe('grass');
+    expect(clear.links).toEqual([]);
+    expect(clear.shores).toEqual([]);
+  });
+
   it('covers every hex in the radius and treats missing terrain as clear level 0', () => {
     const board = buildBoard3D(2, [terrain(1, 0, 2)]);
     expect(board.hexes).toHaveLength(19);
@@ -111,6 +157,32 @@ describe('buildBoard3D', () => {
     expect(board.byKey.get('0,1')?.treeCount).toBe(9);
   });
 
+  /** @spec docs/features/playing-a-battle.md */
+  it('keeps the canopy under smoke and places a unit on the ice above a lake', () => {
+    const board = buildBoard3D(1, [
+      {
+        ...terrain(1, 0, 0),
+        features: [
+          { type: TerrainType.HeavyWoods, level: 1 },
+          { type: TerrainType.Smoke, level: 1 },
+        ],
+      },
+      {
+        ...terrain(0, 0, 2),
+        features: [
+          { type: TerrainType.Water, level: 3 },
+          { type: TerrainType.Ice, level: 1 },
+        ],
+      },
+    ]);
+    expect(board.byKey.get('1,0')!.treeCount).toBe(6);
+    expect(board.byKey.get('0,0')!.surface.kind).toBe('ice');
+    expect(board.byKey.get('0,0')!.waterSurfaceY).toBeNull();
+    expect(buildTokens3D([token({})], board)[0].baseY).toBeCloseTo(
+      2 * LEVEL_HEIGHT,
+    );
+  });
+
   it('scatters trees in woods and none on open ground', () => {
     const board = buildBoard3D(1, [
       terrain(0, 0, 0, TerrainType.HeavyWoods, 1),
@@ -123,33 +195,38 @@ describe('buildBoard3D', () => {
 });
 
 describe('terrainColour', () => {
-  it('uses the background fill of the terrain art the SVG board draws', () => {
-    expect(terrainColour(undefined)).toBe(TERRAIN_ART_BASE_FILLS.clear);
-    expect(
-      terrainColour({
-        coordinate: { q: 0, r: 0 },
-        elevation: 0,
-        features: [{ type: TerrainType.Clear, level: 0 }],
-      } as IHexTerrain),
-    ).toBe(TERRAIN_ART_BASE_FILLS.clear);
-    // Woods paint over a clear base, so the woods fill shows.
-    expect(terrainColour(terrain(0, 0, 0, TerrainType.LightWoods, 1))).toBe(
-      TERRAIN_ART_BASE_FILLS['light-woods'],
-    );
-    expect(terrainColour(terrain(0, 0, 0, TerrainType.HeavyWoods, 1))).toBe(
-      TERRAIN_ART_BASE_FILLS['heavy-woods'],
-    );
-    expect(terrainColour(terrain(0, 0, 0, TerrainType.Water, 1))).toBe(
-      TERRAIN_ART_BASE_FILLS['shallow-water'],
-    );
-    expect(terrainColour(terrain(0, 0, 0, TerrainType.Water, 2))).toBe(
-      TERRAIN_ART_BASE_FILLS['deep-water'],
+  /** @spec docs/features/playing-a-battle.md */
+  it('shares the illustrated palette including relief and hidden terrain', () => {
+    for (const type of [
+      TerrainType.Clear,
+      TerrainType.LightWoods,
+      TerrainType.HeavyWoods,
+      TerrainType.Water,
+      TerrainType.Sand,
+      TerrainType.Ice,
+      TerrainType.Mines,
+    ]) {
+      const tile = terrain(-1, 1, 2, type, 2);
+      const ground = tabletopSurfaceFor(tile.coordinate, tile);
+      expect(terrainColour(tile)).toBe(ground.fill);
+    }
+    expect(terrainColour(terrain(0, 0, 0, TerrainType.Mines))).toBe(
+      terrainColour(undefined),
     );
   });
 
-  it('falls back to the flat SVG colour for terrain without art', () => {
-    expect(terrainColour(terrain(0, 0, 0, TerrainType.Sand, 1))).toBe(
-      TERRAIN_COLORS[TerrainType.Sand],
+  it('carries each map’s palette beyond the board without depending on tile order', () => {
+    const snow = terrain(0, 0, 0, TerrainType.Snow, 1);
+    const sand = terrain(1, 0, 0, TerrainType.Sand, 1);
+    expect(boardGroundColour(buildBoard3D(0, [snow]))).toBe(
+      terrainColour(snow),
+    );
+    expect(boardGroundColour(buildBoard3D(0, [snow]))).not.toBe(
+      boardGroundColour(buildBoard3D(0, [])),
+    );
+    const mixed = buildBoard3D(1, [snow, sand]);
+    expect(boardGroundColour(mixed)).toBe(
+      boardGroundColour({ ...mixed, hexes: [...mixed.hexes].reverse() }),
     );
   });
 
@@ -163,11 +240,11 @@ describe('terrainColour', () => {
     expect(colours.size).toBe(4);
   });
 
-  it('darkens higher ground', () => {
+  it('catches more light on raised ground', () => {
     const low = terrainColour(terrain(0, 0, 0, TerrainType.Sand, 1));
     const high = terrainColour(terrain(0, 0, 3, TerrainType.Sand, 1));
     expect(high).not.toBe(low);
-    expect(Number.parseInt(high.slice(1, 3), 16)).toBeLessThan(
+    expect(Number.parseInt(high.slice(1, 3), 16)).toBeGreaterThan(
       Number.parseInt(low.slice(1, 3), 16),
     );
   });
