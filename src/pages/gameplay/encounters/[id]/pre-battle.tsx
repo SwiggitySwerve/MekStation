@@ -577,6 +577,7 @@ export default function PreBattlePage(): React.ReactElement {
               }}
               isLaunching={isSkirmishLaunching}
               isSaving={isSaving}
+              isLocked={isResolving || !!retry}
             />
           </div>
         )}
@@ -622,6 +623,7 @@ export default function PreBattlePage(): React.ReactElement {
               networked1v1DisabledReason={networked1v1Error}
               isResolving={isResolving}
               isSaving={isSaving}
+              isLocked={isSkirmishLaunching}
             />
           </div>
         )}

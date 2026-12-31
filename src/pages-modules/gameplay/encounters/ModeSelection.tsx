@@ -22,6 +22,8 @@ interface ModeSelectionProps {
   isResolving: boolean;
   /** A setting is still being saved: a battle would start with the old one. */
   isSaving?: boolean;
+  /** The page is already starting a battle another way. */
+  isLocked?: boolean;
 }
 
 export function ModeSelection({
@@ -32,11 +34,13 @@ export function ModeSelection({
   networked1v1DisabledReason,
   isResolving,
   isSaving = false,
+  isLocked = false,
 }: ModeSelectionProps): React.ReactElement {
   const reasonId = React.useId();
   const modeDisabled = isModeDisabled('p2p');
+  const cannotStart = isResolving || isSaving || isLocked;
   const networkedDisabled =
-    modeDisabled || isResolving || isSaving || !!networked1v1DisabledReason;
+    modeDisabled || cannotStart || !!networked1v1DisabledReason;
   return (
     <Card data-testid="mode-selection">
       <div>
@@ -50,7 +54,7 @@ export function ModeSelection({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
           <PressCard
             onClick={onAutoResolve}
-            disabled={isResolving || isSaving}
+            disabled={cannotStart}
             className="disabled:cursor-wait disabled:opacity-60"
             data-testid="auto-resolve-btn"
           >
@@ -72,7 +76,7 @@ export function ModeSelection({
 
           <PressCard
             onClick={onInteractive}
-            disabled={isResolving || isSaving}
+            disabled={cannotStart}
             className="disabled:cursor-wait disabled:opacity-60"
             data-testid="play-manually-btn"
           >
@@ -88,7 +92,7 @@ export function ModeSelection({
 
           <PressCard
             onClick={onSpectate}
-            disabled={isResolving || isSaving}
+            disabled={cannotStart}
             className="disabled:cursor-wait disabled:opacity-60"
             data-testid="simulate-battle-btn"
           >

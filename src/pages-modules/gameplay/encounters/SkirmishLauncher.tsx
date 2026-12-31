@@ -42,6 +42,8 @@ interface SkirmishLauncherProps {
   isLaunching?: boolean;
   /** A setting is still being saved: a battle would start with the old one. */
   isSaving?: boolean;
+  /** The page is already starting a battle another way. */
+  isLocked?: boolean;
   /** Fights on another map of the same terrain. */
   onNewMap: (mapNumber: number) => void;
 }
@@ -70,6 +72,7 @@ export function SkirmishLauncher({
   onLaunch,
   isLaunching = false,
   isSaving = false,
+  isLocked = false,
   onNewMap,
 }: SkirmishLauncherProps): React.ReactElement {
   const config: ISkirmishLaunchConfig = {
@@ -151,7 +154,7 @@ export function SkirmishLauncher({
         mapNumber={mapConfig.mapNumber}
         board={mapConfig.board}
         onNewMap={onNewMap}
-        disabled={isLaunching}
+        disabled={isLaunching || isLocked}
         startsOn={startsOn}
         hiddenInformation={mapConfig.hiddenInformation}
         mission={mission}
@@ -182,7 +185,9 @@ export function SkirmishLauncher({
         <button
           type="button"
           onClick={() => onLaunch(config)}
-          disabled={validationError !== null || isLaunching || isSaving}
+          disabled={
+            validationError !== null || isLaunching || isSaving || isLocked
+          }
           title={
             validationError
               ? validationError
