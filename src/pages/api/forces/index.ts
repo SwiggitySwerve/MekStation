@@ -4,9 +4,8 @@
  * GET /api/forces - List all forces
  * POST /api/forces - Create a new force, with `units` in its slots: all of it
  *   or, when a unit is refused, nothing
- * DELETE /api/forces - Take back the `provisional` encounters, forces and
- *   pilots `ids` of a page whose work failed, as far as they are unchanged and
- *   unused
+ * DELETE /api/forces - Take back the unchanged, unused provisional records
+ *   of a failed `attemptId`. Old pages send `ids` for unscoped records.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -15,6 +14,7 @@ import type { IForceOperationResult } from '@/services/forces/ForceRepository.ty
 import type { IForce, ICreateForceRequest } from '@/types/force';
 
 import { createForceWithUnits } from '@/api-routes/forceAssignments';
+import { provisionalAttempt } from '@/api-routes/provisionalAttempt';
 import {
   initializeApiDatabase,
   sendCaughtApiError,
@@ -37,7 +37,7 @@ type CreateResponse = IForceOperationResult & {
   force?: IForce;
 };
 
-type DiscardResponse = { success: true };
+type DiscardResponse = { success: true; attemptId?: string };
 
 // =============================================================================
 // Handler
@@ -132,11 +132,23 @@ function handleDiscard(
   res: NextApiResponse<DiscardResponse | ApiErrorResponse>,
 ) {
   try {
-    const { ids } = (req.body ?? {}) as { readonly ids?: unknown };
+    const body = (req.body ?? {}) as {
+      readonly ids?: unknown;
+      readonly attemptId?: unknown;
+    };
+    const { ids } = body;
+    const attemptId = provisionalAttempt(body.attemptId);
+    if (attemptId) {
+      if (ids !== undefined)
+        return res.status(400).json({ error: 'Specify only the attempt id' });
+      if (!discardProvisional({ attemptId }))
+        return res.status(404).json({ error: 'Unknown provisional attempt' });
+      return res.status(200).json({ success: true, attemptId });
+    }
     if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string')) {
       return res.status(400).json({ error: 'Invalid list of ids' });
     }
-    discardProvisional(ids);
+    discardProvisional({ ids });
     return res.status(200).json({ success: true });
   } catch (error) {
     sendCaughtApiError(res, error, 'Failed to discard unused records');

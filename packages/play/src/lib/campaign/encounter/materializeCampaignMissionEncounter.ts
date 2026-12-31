@@ -41,6 +41,7 @@ import { formatScenarioType } from './buildEncounterFromScenario';
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
 import {
   discardCreated,
+  type IProvisionalAttempt,
   encounterExists,
   encounterFieldsUnits,
   encounterWasFought,
@@ -192,8 +193,9 @@ export async function materializeCampaignMissionEncounter({
       )
     : null;
   if (refused) return refused;
-  /** What this launch stores, to be taken back when it fails. */
-  const created: string[] = [];
+  // Both forces and their encounter belong to the same attempt.
+  const created: IProvisionalAttempt = {};
+  const sending = { fetchImpl, onSilent, left, created };
   try {
     assertOwnedForcesCurrent(ownedForces);
     if (readinessContext) {
@@ -325,10 +327,7 @@ export async function materializeCampaignMissionEncounter({
       campaignId: campaign.id,
       name: `${campaign.name} ${mission?.name ?? missionId} ${playerUnits.length > 4 ? 'Company' : 'Lance'}`,
       units: playerUnits,
-      fetchImpl,
-      onSilent,
-      left,
-      created,
+      ...sending,
     });
     const terms =
       battle ?? missionBattleTerms(missionId, mission, campaign.currentDate);
@@ -365,10 +364,7 @@ export async function materializeCampaignMissionEncounter({
         // The encounter tells it from other forces of that faction in a list.
         name: `${enemyForceName(terms.enemy)} (${encounterName})`,
         units: [...enemies, ...convoyTrucksIn(battle)],
-        fetchImpl,
-        onSilent,
-        left,
-        created,
+        ...sending,
       });
     const encounterId = await createConfiguredEncounter({
       campaign,
@@ -381,10 +377,7 @@ export async function materializeCampaignMissionEncounter({
       aboard,
       playerForceId: playerForce.forceId,
       opponentForceId,
-      fetchImpl,
-      onSilent,
-      left,
-      created,
+      ...sending,
     });
 
     logger.diagnostic({

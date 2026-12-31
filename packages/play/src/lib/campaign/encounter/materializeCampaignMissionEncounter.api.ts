@@ -7,12 +7,23 @@ import {
   CAMPAIGN_BATTLE_RULES,
   campaignOptionalRules,
 } from '@/utils/gameplay/quirkModifiers';
-import { NoAnswerError, readJson, untilAnswered } from '@/utils/loadJson';
+import { NoAnswerError, readJson } from '@/utils/loadJson';
 import { logger } from '@/utils/logger';
 import { answerFrom, sendOnce } from '@/utils/lostAnswer';
+import { generateUUID } from '@/utils/uuid';
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
+import {
+  apiJsonHeaders,
+  type IProvisionalAttempt,
+} from './provisionalRequests';
+
+export {
+  apiJsonHeaders,
+  discardCreated,
+  type IProvisionalAttempt,
+} from './provisionalRequests';
 export type FetchImpl = typeof fetch;
 
 /** Gets a sentence to show while the server does not answer, then `null`. */
@@ -26,10 +37,6 @@ export interface ApiFailurePayload {
 
 interface EncounterValidationApiResponse extends ApiFailurePayload {
   readonly validation?: IEncounterValidationResult;
-}
-
-export function apiJsonHeaders(): HeadersInit {
-  return { 'Content-Type': 'application/json' };
 }
 
 function messageFromPayload(payload: unknown, fallback: string): string {
@@ -109,8 +116,8 @@ export async function changeOnce<T extends object>(
 /**
  * Creates records under ids the page chose, in one request that is never sent
  * twice. When its answer is lost, the last of `ids`, read at `path`, tells
- * whether they were stored. `created` gets the ids: the server may store them
- * even after it said that it has none.
+ * whether they were stored. Each create in this launch shares a fresh attempt
+ * id so the server can identify even a write whose answer never arrived.
  */
 export function createOnce<T extends object>(
   path: string,
@@ -119,21 +126,28 @@ export function createOnce<T extends object>(
   fallback: string,
   {
     fetchImpl,
-    created = [],
+    created = {},
     ...waiting
   }: IWaiting & {
     readonly fetchImpl: FetchImpl;
-    readonly created?: string[];
+    readonly created?: IProvisionalAttempt;
   },
 ): Promise<T> {
-  created.push(...ids);
+  const first = !created.attemptId;
+  const attemptId = (created.attemptId ??= generateUUID());
   return changeOnce<T>(
-    () =>
-      fetchImpl(path, {
+    async () => {
+      const response = await fetchImpl(path, {
         method: 'POST',
         headers: apiJsonHeaders(),
-        body: JSON.stringify({ ...body, provisional: true }),
-      }),
+        body: JSON.stringify({ ...body, provisional: true, attemptId }),
+      });
+      // Only the create routes' explicit refusals prove nothing was stored.
+      // A timeout (408) can reach the page after a write.
+      if (first && (response.status === 400 || response.status === 403))
+        created.refusedFirst = true;
+      return response;
+    },
     async () => {
       const response = await fetchImpl(`${path}/${ids[ids.length - 1]}`).catch(
         () => {
@@ -147,60 +161,6 @@ export function createOnce<T extends object>(
     fallback,
     waiting,
   );
-}
-
-/** How often the server is asked to take back what a failed launch stored: about two minutes. */
-const DISCARD_TRIES = 60;
-/** A question that hangs this long is asked again. */
-const DISCARD_ANSWER_MS = 10_000;
-/** The player reads why the launch failed after this long at the latest. */
-const DISCARD_WAIT_MS = 1000;
-
-/**
- * Has the server take back what failed work may have stored, the records
- * `created` names. The server keeps each one that is in use or was changed
- * (`provisionalRecords.ts`), so this may come late: it asks until the server
- * says that it is done, or the tries are used up. The promise waits only for a
- * prompt answer; the asking then goes on without it.
- */
-export function discardCreated(
-  created: readonly string[],
-  fetchImpl: FetchImpl,
-): Promise<void> {
-  if (created.length === 0) return Promise.resolve();
-  const failed = 'Could not take back what was not used';
-  let tries = 0;
-  const discard = async () => {
-    tries += 1;
-    const hung = new AbortController();
-    const timer = setTimeout(() => hung.abort(), DISCARD_ANSWER_MS);
-    const status = await fetchImpl('/api/forces', {
-      method: 'DELETE',
-      headers: apiJsonHeaders(),
-      body: JSON.stringify({ ids: created }),
-      signal: hung.signal,
-    })
-      .then(async (response) => {
-        await response.json();
-        return response.status;
-      })
-      .catch(() => 0)
-      .finally(() => clearTimeout(timer));
-    if (status >= 200 && status < 300) return;
-    // No answer, or a server in trouble, which may be over soon.
-    if ((status === 0 || status >= 500) && tries < DISCARD_TRIES)
-      throw new NoAnswerError(failed);
-    throw new Error(`${failed} (${status})`);
-  };
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, DISCARD_WAIT_MS);
-    untilAnswered(discard, () => resolve())
-      .catch((error) => logger.error(`${failed}:`, error))
-      .finally(() => {
-        clearTimeout(timer);
-        resolve();
-      });
-  });
 }
 
 export async function encounterExists(

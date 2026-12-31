@@ -21,6 +21,7 @@ import {
   changeOnce,
   createOnce,
   discardCreated,
+  type IProvisionalAttempt,
   type OnSilent,
 } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.api';
 import { createAssignedForceWithUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.rest';
@@ -50,7 +51,7 @@ interface IWaiting {
 /** Saves all of these pilots or none; their ids in the same order. */
 async function savePilots(
   options: readonly ICreatePilotOptions[],
-  waiting: IWaiting & { readonly created: string[] },
+  waiting: IWaiting & { readonly created: IProvisionalAttempt },
 ): Promise<readonly string[]> {
   const pilots = options.map((one) => ({
     id: newRecordId('pilot'),
@@ -111,7 +112,7 @@ export async function applyGeneratedScenario(
   const { faction, era } = opFor.metadata;
   const factionName = enemyFactionName(faction, era as Era);
 
-  const created: string[] = [];
+  const created: IProvisionalAttempt = {};
   try {
     const pilotRefs = await savePilots(
       opFor.units.map(({ pilot }) => ({

@@ -1,5 +1,6 @@
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { createAssignedForceWithUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.rest';
+import { resumeLaunchCleanup } from '@/lib/campaign/encounter/provisionalRequests';
 /**
  * Launching a contract battle against the real routes and database: one
  * request for each of the two forces, and what a lost or refused one leaves.
@@ -624,11 +625,34 @@ describe('a clean-up that waits for a silent server', () => {
     expect(getForceRepository().getForceById(mine)).toEqual(kept);
   });
 
-  it('gives up after a while when the server never answers', async () => {
-    const { server } = await abandon();
+  it('resumes an exhausted cleanup days later and keeps the next successful launch', async () => {
+    localStorage.clear();
+    const before = encounters();
+    const { server, mine, enemy } = await abandon(
+      /^POST \/api\/encounters$/,
+      1,
+    );
+    expect(encounters()).toBe(before + 1);
     await eventually(() => expect(server.asked).toBe(60));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(server.asked).toBe(60);
+    // Creating the next force used to expire every mark over a day old.
+    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 2 * 86_400_000);
+    const { encounterId } = await launch(api);
+    const saved = getEncounterService().getEncounter(encounterId);
+    expect(saved?.status).toBe(EncounterStatus.Ready);
+    const retry = jest.spyOn(global, 'fetch').mockImplementation(api);
+    resumeLaunchCleanup();
+    await eventually(() => expect(encounters()).toBe(before + 1));
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(retry).toHaveBeenCalledWith(
+      '/api/forces',
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+    expect(forceIds()).toHaveLength(2);
+    expect(forceIds()).not.toContain(mine);
+    expect(forceIds()).not.toContain(enemy);
+    expect(getEncounterService().getEncounter(encounterId)).toEqual(saved);
   });
 
   it('takes back no force that a launch did not store', async () => {
