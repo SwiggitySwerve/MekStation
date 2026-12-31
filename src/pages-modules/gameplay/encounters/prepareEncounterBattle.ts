@@ -17,6 +17,7 @@ import { withCampaignConditions } from '@/lib/campaign/battle/battleCondition';
 import { encounterAllies } from '@/lib/campaign/contracts/contractBattles';
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { withCrewSkills } from '@/lib/campaign/personnel/vehicleCrew';
+import { guardBattleCampaign } from '@/stores/campaign/openCampaignForBattle';
 import { requireUnitsAsSent } from '@/stores/campaign/requireUnitsAsSent';
 import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -86,8 +87,15 @@ export async function prepareEncounterBattle({
   const houseRules = campaignId ? reviewedRules(campaignId) : undefined;
   // A linked roster means that campaign is the live one, so its records say
   // what each unit has left, once its finished battles are on them.
+  const requireCampaign = campaignId
+    ? guardBattleCampaign(campaignId)
+    : undefined;
   const roster = await linkedCampaignRoster(resolved, playerForce);
-  if (roster) await settleQueuedBattles();
+  if (roster) {
+    requireCampaign?.();
+    await settleQueuedBattles();
+    requireCampaign?.();
+  }
   // The campaign's people and units, when this battle is one of its own.
   const own = roster ? useCampaignRosterStore.getState() : undefined;
   const shared = roster ? getCampaignStore().getState().campaign : null;
@@ -118,6 +126,8 @@ export async function prepareEncounterBattle({
   if (!prepared.playerAdapted.length || !prepared.opponentAdapted.length)
     throw new Error('Failed to load unit data for one or both forces');
 
+  // A replacement campaign can carry the same unit and pilot IDs.
+  if (roster) requireCampaign?.();
   // The forecast starts from the same damage as the battle.
   const campaign = getCampaignStore().getState().campaign;
   const gameUnits = roster

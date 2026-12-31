@@ -1765,6 +1765,35 @@ describe('a settlement whose campaign another window saves meanwhile', () => {
       60_000,
     );
 
+    it.each([
+      'another campaign',
+      'another roster',
+      'the same campaign reopened',
+    ])(
+      'does not start with %s after loading the designs, even with the same units',
+      async (later) => {
+        const { started } = await prepareSeededBattle();
+        jest.mocked(fetchAssignedDesign).mockImplementationOnce(async () => {
+          if (later === 'another roster') {
+            useCampaignRosterStore.setState({ campaignId: 'another' });
+          } else {
+            const store = useCampaignStore();
+            const own = store.getState().campaign!;
+            store.setState({ campaign: { ...own, id: 'another' } });
+            if (later === 'the same campaign reopened')
+              store.setState({ campaign: own });
+          }
+          return { kind: 'unbound' };
+        });
+        expect(await start(started)).toEqual([
+          expect.stringMatching(/Another campaign was opened/),
+        ]);
+        expect(ownPilots()).toBeUndefined();
+        expect(mockPush).not.toHaveBeenCalled();
+      },
+      60_000,
+    );
+
     it('it is ready with its own pilot in a campaign that is hosted now', async () => {
       const { started } = await prepareSeededBattle();
       host();

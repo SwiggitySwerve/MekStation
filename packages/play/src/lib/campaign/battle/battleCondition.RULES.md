@@ -29,7 +29,7 @@ A company's aircraft bomb [out of its stores](bombStores.ts), as in MekHQ. MegaM
 
 Before saving a new solo launch, check every [readiness requirement](../readiness/selectUnitReadiness.ts), including the pilot assignment. A co-op launch belongs to the same role and match throughout preparation. For an older local room without a match ID, compare the room code.
 
-A saved battle can wait for days. Before starting it or forecasting its outcome, [check the roster again](../../../../../../src/stores/campaign/requireUnitsAsSent.ts) after loading the designs. If a unit left, its design or pilot changed, or it can no longer deploy, the player must launch again. An empty seat in a saved battle may stay empty. Once the battle starts, retrying its delivery must finish that battle.
+A saved battle can wait for days. Before starting it or forecasting its outcome, [check the roster again](../../../../../../src/stores/campaign/requireUnitsAsSent.ts) after loading the designs. Opening the linked campaign once is allowed. Changing campaigns while the designs load cancels preparation even when both rosters have the same IDs. If a unit left, its design or pilot changed, or it can no longer deploy, the player must launch again. An empty seat in a saved battle may stay empty. Once the battle starts, retrying its delivery must finish that battle.
 
 ## Battles from before this was recorded
 

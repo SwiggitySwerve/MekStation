@@ -1,5 +1,10 @@
 import { installCampaignPersistenceWiring } from './campaignPersistenceWiring';
-import { whileWanted } from './campaignVisit';
+import {
+  CAMPAIGN_LEFT,
+  isOpeningAnother,
+  whileOpen,
+  whileWanted,
+} from './campaignVisit';
 import {
   hasUnsettledCampaignPersistence,
   stopOpeningAnother,
@@ -14,6 +19,16 @@ const openId = () => getCampaignStore().getState().campaign?.id;
 const isOpen = (campaignId: string): boolean =>
   openId() === campaignId &&
   useCampaignRosterStore.getState().campaignId === campaignId;
+
+/** Allow the battle to open its campaign once. A different visit, even one
+ * with the same units, cannot finish preparing this battle. */
+export function guardBattleCampaign(campaignId: string): () => void {
+  const here = whileOpen(campaignId);
+  return () => {
+    if (!here() || !isOpen(campaignId) || isOpeningAnother(campaignId))
+      throw new Error(CAMPAIGN_LEFT);
+  };
+}
 
 interface IOpening {
   readonly campaignId: string;
