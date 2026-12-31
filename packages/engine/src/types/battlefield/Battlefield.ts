@@ -64,7 +64,17 @@ export interface IBattlefieldFigures {
   readonly sightBlocked: number;
   /** Shortest range at which half the lines are blocked. 15 when none is. */
   readonly halfBlockedRange: number;
+  /**
+   * For each warned figure the side it leaves worse off: the longer walk, less
+   * cover, lower ground. Says nothing where the figure is 0.
+   */
+  readonly behind: Readonly<
+    Record<'walkDifference' | 'coverDifference' | 'heightDifference', MapSide>
+  >;
 }
+
+/** The side of a map's two that starts in the rows below 0, or above. */
+export type MapSide = 'north' | 'south';
 
 /** The three figures the sandbox warns about, and from where. */
 export const FIGURE_WARNINGS = {

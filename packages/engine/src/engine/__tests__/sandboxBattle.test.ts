@@ -146,6 +146,29 @@ it('fights on the map of the recipe', async () => {
   );
 });
 
+it('follows the size, woods and hills of the recipe', async () => {
+  const other = {
+    ...recipe,
+    site: trialSite('valley', 'river', { woods: 'more', hills: 'less' }),
+    radius: 12 as const,
+  };
+  const made = generateBattlefield(other);
+  if (!made.ok) throw new Error('seed 1234 must make a map');
+
+  const battle = await createSandboxBattle({
+    ...setup,
+    map: { kind: 'generated', recipe: other },
+  });
+
+  expect(battle.getSession().config.mapRadius).toBe(12);
+  expect(
+    createGridFromHexTerrain(
+      12,
+      opening(battle.getSession().events).hexTerrain ?? [],
+    ).hexes,
+  ).toEqual(createGridFromHexTerrain(12, made.battlefield.hexes).hexes);
+});
+
 it('gives the same ground again after a reset', async () => {
   const first = await createSandboxBattle(generated);
   const second = await createSandboxBattle(generated);

@@ -4,7 +4,7 @@
  *
  * @tags @game
  */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, Page } from '@playwright/test';
 
 import { battleMenu, battlePanel } from './helpers/sharedBattle';
 
@@ -134,7 +134,7 @@ test('generates a map, keeps its rating over a reload and fights on it', async (
   await page.goto('/gameplay/sandbox');
   await page.getByRole('tab', { name: 'Generated Maps' }).click();
   const fight = page.getByRole('button', { name: 'Fight', exact: true });
-  await expect(page.getByTestId('map-checks')).toContainText('Playable');
+  await expect(page.getByTestId('map-checks')).toContainText('Playable:');
   await page.getByLabel('Map Number').fill('4');
   await expect(fight).toBeEnabled();
   await page.getByRole('button', { name: 'Bad', exact: true }).click();
@@ -157,6 +157,131 @@ test('generates a map, keeps its rating over a reload and fights on it', async (
     return new Set(created.hexTerrain.map((hex) => hex.elevation)).size;
   });
   expect(levels).toBeGreaterThan(1);
+});
+
+/**
+ * The map, the result, Good, Bad and New Map stand wholly between the app's
+ * header and the Fight bar.
+ */
+async function expectMarkingInView(page: Page): Promise<void> {
+  const top = (await page.locator('header').first().boundingBox())!;
+  const bar = (await page.locator('[data-action-bar]').boundingBox())!;
+  for (const part of [
+    page.getByRole('img', { name: 'Map preview' }),
+    page.getByTestId('map-checks'),
+    page.getByRole('button', { name: 'Good', exact: true }),
+    page.getByRole('button', { name: 'Bad', exact: true }),
+    page.getByRole('button', { name: 'New Map', exact: true }),
+  ]) {
+    const box = (await part.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
+    expect(box.y + box.height).toBeLessThanOrEqual(bar.y + 1);
+  }
+  // The row stays inside its card: New Map ends where the note field does.
+  const right = async (part: Locator) => {
+    const box = (await part.boundingBox())!;
+    return box.x + box.width;
+  };
+  expect(
+    await right(page.getByRole('button', { name: 'New Map', exact: true })),
+  ).toBeLessThanOrEqual((await right(page.getByLabel('Note'))) + 1);
+}
+
+for (const [width, height, hasTouch] of [
+  [390, 844, true],
+  [1440, 900, false],
+] as const) {
+  test.describe(`marking maps at ${width} x ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch });
+
+    test('marks ten maps without scrolling', async ({ page }) => {
+      await page.goto('/gameplay/sandbox');
+      await page.getByRole('tab', { name: 'Generated Maps' }).click();
+      const fight = page.getByRole('button', { name: 'Fight', exact: true });
+      await expect(fight).toBeEnabled();
+      const map = page.getByTestId('map-column');
+      await map.evaluate((column) => column.scrollIntoView());
+      const at = (await map.boundingBox())!.y;
+      const bad = page.getByRole('button', { name: 'Bad', exact: true });
+      for (let n = 1; n <= 10; n++) {
+        await expectMarkingInView(page);
+        await bad.click();
+        // The fill is there at once, with no colour change to wait for.
+        expect(
+          await bad.evaluate((b) => getComputedStyle(b).transitionProperty),
+        ).toBe('none');
+        await page
+          .getByRole('button', { name: 'New Map', exact: true })
+          .click();
+        await expect(fight).toBeEnabled();
+        await expect(bad).toHaveAttribute('aria-pressed', 'false');
+        expect((await map.boundingBox())!.y).toBe(at);
+      }
+      await expect(
+        page.getByText('Saved, 10 maps rated on this device'),
+      ).toBeVisible();
+    });
+
+    test('keeps a warned map and its buttons in view', async ({ page }) => {
+      await page.goto('/gameplay/sandbox');
+      await page.getByRole('tab', { name: 'Generated Maps' }).click();
+      if (hasTouch)
+        await page.getByRole('button', { name: /^Valley, River/ }).click();
+      await page.getByLabel('Woods').selectOption('more');
+      await page.getByLabel('Hills').selectOption('more');
+      await page.getByLabel('Map Number').fill('27');
+      await expect(page.getByTestId('map-checks')).toContainText(
+        'Playable, 1 Warning',
+      );
+      await page
+        .getByTestId('map-column')
+        .evaluate((column) => column.scrollIntoView());
+      await expectMarkingInView(page);
+    });
+  });
+}
+
+/** A code of a map no try of which can be played: swamp everywhere. */
+const FAILING_CODE = `mekmap1-${Buffer.from(
+  JSON.stringify({
+    site: {
+      version: 1,
+      climate: 'temperate',
+      latitude: 'temperate',
+      celsius: 15,
+      landform: 'valley',
+      water: 'river',
+      relief: 1,
+      moisture: 1,
+      plants: 'woods',
+      vegetation: 1,
+      groundCover: [{ terrain: 'swamp', share: 1 }],
+      settlement: 'none',
+      style: 'open',
+      airless: false,
+      sources: {},
+    },
+    seed: 1,
+    radius: 8,
+    generatorVersion: 1,
+  }),
+).toString('base64url')}`;
+
+test('keeps the settings open on a wide screen for a map that fails', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/gameplay/sandbox');
+  await page.getByRole('tab', { name: 'Generated Maps' }).click();
+  await page.getByRole('button', { name: 'More Map Actions' }).click();
+  await page.getByRole('menuitem', { name: 'Use Map Code' }).click();
+  await page.getByRole('textbox', { name: 'Map Code' }).fill(FAILING_CODE);
+  await page.getByRole('button', { name: 'Use Code' }).click();
+  await expect(page.getByTestId('map-checks')).toContainText('start hexes');
+  await expect(page.getByLabel('Map Number')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Fight', exact: true }),
+  ).toBeDisabled();
 });
 
 test('stays in full screen over a reset', async ({ page }) => {

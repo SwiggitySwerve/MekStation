@@ -84,6 +84,13 @@ export interface DeploymentZonePreviewProps {
    * and `none` marks none, as more than two sides start on a ring.
    */
   serverStarts?: 'sides' | 'compass' | 'none';
+  /**
+   * Stands between the map and the key; where the key is beside the map, above
+   * the key.
+   */
+  beside?: React.ReactNode;
+  /** Where the key is under the map, it opens with a button. */
+  foldKey?: boolean;
 }
 
 // =============================================================================
@@ -208,7 +215,11 @@ export function DeploymentZonePreview({
   mission: given,
   hiddenInformation,
   serverStarts,
+  beside,
+  foldKey = false,
 }: DeploymentZonePreviewProps): React.ReactElement {
+  const [keyOpen, setKeyOpen] = useState(false);
+  const folded = foldKey && !keyOpen;
   // A page may hand over a new object for the same mission at every render.
   const kind = given?.kind;
   const attacker = given?.attacker;
@@ -296,6 +307,102 @@ export function DeploymentZonePreview({
   const smallId = useId();
   const reasonId = flat ? flatId : tooSmall ? smallId : undefined;
 
+  const key = (
+    <aside
+      className="text-text-theme-secondary text-xs"
+      data-testid="deployment-zone-legend"
+    >
+      {foldKey && (
+        <Button
+          type="button"
+          variant="secondary"
+          className="mb-2 @2xl:hidden"
+          aria-expanded={keyOpen}
+          onClick={() => setKeyOpen((open) => !open)}
+        >
+          Key
+        </Button>
+      )}
+      <p
+        className={`text-text-theme-primary mb-1 text-sm font-semibold @md:mb-2 ${foldKey ? 'hidden @2xl:block' : ''}`}
+      >
+        Key
+      </p>
+      {/* Starts first at every width. */}
+      <div
+        className={`${folded ? 'hidden' : 'grid'} grid-cols-1 gap-x-4 @md:grid-cols-2 @2xl:flex @2xl:w-64 @2xl:flex-col`}
+      >
+        {zones && (
+          <KeyGroup id="starts" title="Starts">
+            {/* Side by side on a phone, so the steps stay on screen. */}
+            <ul className="grid grid-cols-2 gap-x-2 gap-y-1 @md:grid-cols-1">
+              {(['player', 'opponent'] as const).map((side) => (
+                <KeyLine
+                  key={side}
+                  id={`zone-${side}`}
+                  label={zones[side].name}
+                  swatch={{ kind: 'start', ...zoneColors[side] }}
+                />
+              ))}
+            </ul>
+            {!startsOn && (
+              <p className="mt-1">
+                {hiddenRow === undefined
+                  ? 'Units start side by side on or near this row.'
+                  : 'Hidden Information starts both sides near the edge.'}
+              </p>
+            )}
+          </KeyGroup>
+        )}
+        <KeyGroup id="steps" title="Height Steps">
+          <ul className="space-y-1">
+            {steps.map((entry) => (
+              <KeyLine key={entry.id} {...entry} />
+            ))}
+          </ul>
+          {flat ? (
+            <p id={flatId}>All Level 0</p>
+          ) : (
+            <div
+              className="mt-1 flex items-center gap-1"
+              data-testid="legend-levels"
+            >
+              <span>Low</span>
+              <span className="flex min-w-0 gap-0.5">
+                {picture.levels.map(({ level, fill }) => (
+                  <span
+                    key={level}
+                    className={`w-[22px] text-center font-semibold ${level <= -3 ? 'text-white' : 'text-gray-950'}`}
+                    style={{ backgroundColor: fill }}
+                  >
+                    {level}
+                  </span>
+                ))}
+              </span>
+              <span>High</span>
+            </div>
+          )}
+        </KeyGroup>
+        <KeyGroup id="ground" title="Ground" className="@md:col-span-2">
+          {/* Down the columns, with the woods and the waters unbroken. */}
+          <ul
+            className={`columns-2 gap-x-3 @md:columns-3 ${grounds.length > 6 ? '@2xl:columns-2' : '@2xl:columns-1'}`}
+          >
+            {familiesOf(grounds).map((family) => (
+              <li key={family[0]!.id} className="mb-1 break-inside-avoid">
+                <ul className="space-y-1">
+                  {family.map((entry) => (
+                    <KeyLine key={entry.id} {...entry} />
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </KeyGroup>
+      </div>
+    </aside>
+  );
+
   const preview = (
     <>
       {/* Alone, the map stands in a section that already names it. */}
@@ -371,84 +478,14 @@ export function DeploymentZonePreview({
           </div>
         </div>
 
-        <aside
-          className="text-text-theme-secondary text-xs"
-          data-testid="deployment-zone-legend"
-        >
-          <p className="text-text-theme-primary mb-1 text-sm font-semibold @md:mb-2">
-            Key
-          </p>
-          {/* Starts first at every width. */}
-          <div className="grid grid-cols-1 gap-x-4 @md:grid-cols-2 @2xl:flex @2xl:w-64 @2xl:flex-col">
-            {zones && (
-              <KeyGroup id="starts" title="Starts">
-                {/* Side by side on a phone, so the steps stay on screen. */}
-                <ul className="grid grid-cols-2 gap-x-2 gap-y-1 @md:grid-cols-1">
-                  {(['player', 'opponent'] as const).map((side) => (
-                    <KeyLine
-                      key={side}
-                      id={`zone-${side}`}
-                      label={zones[side].name}
-                      swatch={{ kind: 'start', ...zoneColors[side] }}
-                    />
-                  ))}
-                </ul>
-                {!startsOn && (
-                  <p className="mt-1">
-                    {hiddenRow === undefined
-                      ? 'Units start side by side on or near this row.'
-                      : 'Hidden Information starts both sides near the edge.'}
-                  </p>
-                )}
-              </KeyGroup>
-            )}
-            <KeyGroup id="steps" title="Height Steps">
-              <ul className="space-y-1">
-                {steps.map((entry) => (
-                  <KeyLine key={entry.id} {...entry} />
-                ))}
-              </ul>
-              {flat ? (
-                <p id={flatId}>All Level 0</p>
-              ) : (
-                <div
-                  className="mt-1 flex items-center gap-1"
-                  data-testid="legend-levels"
-                >
-                  <span>Low</span>
-                  <span className="flex min-w-0 gap-0.5">
-                    {picture.levels.map(({ level, fill }) => (
-                      <span
-                        key={level}
-                        className={`w-[22px] text-center font-semibold ${level <= -3 ? 'text-white' : 'text-gray-950'}`}
-                        style={{ backgroundColor: fill }}
-                      >
-                        {level}
-                      </span>
-                    ))}
-                  </span>
-                  <span>High</span>
-                </div>
-              )}
-            </KeyGroup>
-            <KeyGroup id="ground" title="Ground" className="@md:col-span-2">
-              {/* Down the columns, with the woods and the waters unbroken. */}
-              <ul
-                className={`columns-2 gap-x-3 @md:columns-3 ${grounds.length > 6 ? '@2xl:columns-2' : '@2xl:columns-1'}`}
-              >
-                {familiesOf(grounds).map((family) => (
-                  <li key={family[0]!.id} className="mb-1 break-inside-avoid">
-                    <ul className="space-y-1">
-                      {family.map((entry) => (
-                        <KeyLine key={entry.id} {...entry} />
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ul>
-            </KeyGroup>
+        {beside ? (
+          <div className="flex min-w-0 flex-col gap-3 @2xl:w-96">
+            {beside}
+            {key}
           </div>
-        </aside>
+        ) : (
+          key
+        )}
       </div>
     </>
   );

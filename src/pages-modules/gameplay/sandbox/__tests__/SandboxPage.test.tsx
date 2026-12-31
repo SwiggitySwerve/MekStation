@@ -1,5 +1,14 @@
 import '@testing-library/jest-dom';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+
+import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 
 import { forgetHeldSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import {
@@ -8,6 +17,9 @@ import {
   saveSandboxSetup,
 } from '@/lib/sandbox/sandboxSetup';
 import { TerrainPreset } from '@/types/encounter';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
+import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 
 import SandboxPage from '../SandboxPage';
 
@@ -380,5 +392,193 @@ describe('generated maps', () => {
     expect(size()).toBe(before);
     await drawn();
     expect(fight()).toBeEnabled();
+  });
+
+  const press = (name: string) =>
+    fireEvent.click(screen.getByRole('button', { name }));
+  const numberField = () => screen.getByLabelText('Map Number');
+  const pressed = (name: string) =>
+    screen.getByRole('button', { name }).getAttribute('aria-pressed');
+  const nextSwitch = () =>
+    screen.getByRole('switch', { name: 'Next Map After Rating' });
+  const openGenerated = async () => {
+    render(<SandboxPage />);
+    await drawn();
+    generated();
+    await drawn();
+  };
+  const randomNumbers = () => {
+    let at = 0;
+    return jest
+      .spyOn(Math, 'random')
+      .mockImplementation(() => [0.1, 0.2, 0.3, 0.4][at++ % 4]!);
+  };
+
+  it('goes back through the maps of this visit', async () => {
+    const random = randomNumbers();
+    await openGenerated();
+    expect(screen.queryByRole('button', { name: 'Previous Map' })).toBeNull();
+    press('New Map');
+    await drawn();
+    const second = (numberField() as HTMLInputElement).value;
+    press('New Map');
+    await drawn();
+    press('Previous Map');
+    await drawn();
+    expect(numberField()).toHaveValue(second);
+    press('Previous Map');
+    await drawn();
+    expect(numberField()).toHaveValue('1');
+    expect(screen.queryByRole('button', { name: 'Previous Map' })).toBeNull();
+    random.mockRestore();
+  });
+
+  it('stays on a rated map while the switch is off', async () => {
+    await openGenerated();
+    expect(nextSwitch()).not.toBeChecked();
+    press('Bad');
+    await drawn();
+    expect(numberField()).toHaveValue('1');
+  });
+
+  it('shows the next map after a rating, with a way back', async () => {
+    const random = randomNumbers();
+    await openGenerated();
+    fireEvent.click(nextSwitch());
+    fireEvent.change(screen.getByLabelText('Note'), {
+      target: { value: 'too open' },
+    });
+    press('Bad');
+    await drawn();
+    expect(numberField()).not.toHaveValue('1');
+    expect(screen.getByText('Map 1 saved as Bad.')).toBeVisible();
+    expect(pressed('Bad')).toBe('false');
+    expect(screen.getByLabelText('Note')).toHaveValue('');
+    press('Undo');
+    await drawn();
+    expect(numberField()).toHaveValue('1');
+    expect(pressed('Bad')).toBe('false');
+    expect(screen.queryByText(/maps? rated/)).toBeNull();
+    expect(screen.queryByText('Map 1 saved as Bad.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Previous Map' })).toBeNull();
+    random.mockRestore();
+  });
+
+  it('remembers the switch', async () => {
+    await openGenerated();
+    fireEvent.click(nextSwitch());
+    cleanup();
+    await openGenerated();
+    expect(nextSwitch()).toBeChecked();
+  });
+
+  /** A map no try of which can be played: swamp everywhere. */
+  const FAILING = {
+    site: {
+      ...trialSite('valley', 'river', { woods: 'usual', hills: 'usual' }),
+      relief: 1,
+      moisture: 1,
+      vegetation: 1,
+      groundCover: [{ terrain: TerrainType.Swamp, share: 1 }],
+    },
+    seed: 1,
+    radius: 8 as const,
+    generatorVersion: GENERATOR_VERSION,
+  };
+  const unit = (unitId: string) => ({
+    unitId,
+    designation: unitId,
+    tonnage: 50,
+    bv: 1,
+    pilot: null,
+  });
+  const stored = (recipe: IBattlefieldRecipe) => ({
+    version: 1 as const,
+    player: [unit('atlas')],
+    opponent: [unit('locust')],
+    map: { kind: 'generated' as const, recipe },
+    seed: 3,
+  });
+  const reload = async (first: ReturnType<typeof render>) => {
+    first.unmount();
+    forgetHeldSandboxSetup();
+    render(<SandboxPage />);
+    await drawn();
+  };
+  const size = () => screen.getByTestId('map-size').textContent;
+  const REPLACED =
+    'Your saved map cannot be drawn by this version, so the first map is shown. Your units are kept.';
+
+  it('holds Fight on a map that fails its checks', async () => {
+    saveSandboxSetup(stored(FAILING));
+    render(<SandboxPage />);
+    await drawn();
+    expect(screen.getByTestId('map-checks')).toHaveTextContent(
+      'start hexes for wheels',
+    );
+    expect(fight()).toBeDisabled();
+    expect(fight()).toHaveAccessibleDescription(
+      'This map cannot be fought on.',
+    );
+  });
+
+  it('draws only the newest choice when one overtakes another', async () => {
+    await openGenerated();
+    fireEvent.change(numberField(), { target: { value: '77' } });
+    await act(() => jest.advanceTimersByTimeAsync(100));
+    fireEvent.change(screen.getByLabelText('Size'), {
+      target: { value: '12' },
+    });
+    await drawn();
+    expect(fight()).toBeEnabled();
+    expect(size()).toContain('469 Hexes');
+  });
+
+  it('keeps the drawn size until the new map is drawn', async () => {
+    await openGenerated();
+    fireEvent.change(screen.getByLabelText('Size'), {
+      target: { value: '12' },
+    });
+    expect(size()).toContain('217 Hexes');
+    await drawn();
+    expect(size()).toContain('469 Hexes');
+  });
+
+  it('saves a chosen tab and a changed generated map by themselves', async () => {
+    mockIndex = [];
+    const first = render(<SandboxPage />);
+    await drawn();
+    generated();
+    await reload(first);
+    expect(screen.getByLabelText('Map Number')).toHaveValue('1');
+    cleanup();
+    forgetHeldSandboxSetup();
+    const second = render(<SandboxPage />);
+    await drawn();
+    fireEvent.change(numberField(), { target: { value: '8' } });
+    await reload(second);
+    expect(numberField()).toHaveValue('8');
+  });
+
+  it('keeps the units when only the saved map cannot be drawn', async () => {
+    const old = stored({ ...FAILING, generatorVersion: 0 });
+    localStorage.setItem('mekstation.sandbox.setup', JSON.stringify(old));
+    render(<SandboxPage />);
+    await drawn();
+    expect(sideOf('Your Units')).toHaveTextContent('atlas');
+    expect(sideOf('Enemy Units')).toHaveTextContent('locust');
+    expect(screen.getByText(REPLACED)).toBeVisible();
+    expect(numberField()).toHaveValue('1');
+    expect(fight()).toBeEnabled();
+    press('New Map');
+    expect(screen.queryByText(REPLACED)).toBeNull();
+  });
+
+  it('says nothing of a saved map that can be drawn', async () => {
+    saveSandboxSetup(stored({ ...FAILING, seed: 2 }));
+    forgetHeldSandboxSetup();
+    render(<SandboxPage />);
+    await drawn();
+    expect(screen.queryByText(REPLACED)).toBeNull();
   });
 });

@@ -1,11 +1,14 @@
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 
 import { TerrainPreset } from '@/types/encounter';
+import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 
 import {
+  FIRST_RECIPE,
   forgetHeldSandboxSetup,
   readSandboxDraft,
   readSandboxSetup,
+  savedMapWasReplaced,
   saveSandboxSetup,
 } from '../sandboxSetup';
 
@@ -93,4 +96,40 @@ it('keeps a setup with an empty side, which is no battle yet', () => {
   reload();
   expect(readSandboxDraft()).toEqual({ ...setup, opponent: [] });
   expect(readSandboxSetup()).toBeNull();
+});
+
+/** A stored setup whose generated map this version cannot draw. */
+const withMap = (change: object) => {
+  const site = trialSite('valley', 'river', {
+    woods: 'usual',
+    hills: 'usual',
+  });
+  const recipe = { site, seed: 9, radius: 12, generatorVersion: 1 };
+  return {
+    ...setup,
+    map: { kind: 'generated', recipe: { ...recipe, ...change } },
+  };
+};
+const siteOf = () => withMap({}).map.recipe.site;
+
+it.each([
+  ['another version', { generatorVersion: 0 }],
+  ['a site not offered', { site: { ...siteOf(), water: 'lake' } }],
+])('keeps all but the map of %s', (_what, change) => {
+  localStorage.setItem(KEY, JSON.stringify(withMap(change)));
+
+  expect(readSandboxSetup()).toEqual({
+    ...setup,
+    map: { kind: 'generated', recipe: FIRST_RECIPE },
+  });
+  expect(savedMapWasReplaced()).toBe(true);
+  saveSandboxSetup(setup);
+  expect(savedMapWasReplaced()).toBe(false);
+});
+
+it('reads nothing where more than the map is wrong', () => {
+  const broken = { ...withMap({ generatorVersion: 0 }), seed: -1 };
+  localStorage.setItem(KEY, JSON.stringify(broken));
+  expect(readSandboxDraft()).toBeNull();
+  expect(savedMapWasReplaced()).toBe(false);
 });

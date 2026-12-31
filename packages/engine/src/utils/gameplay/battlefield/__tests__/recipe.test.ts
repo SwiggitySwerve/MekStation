@@ -24,7 +24,9 @@ const withCover = (count: number, terrain: string) => ({
   },
 });
 
-const BROKEN = { error: 'This is not a map code.' };
+const BROKEN = {
+  error: 'This is not a complete map code. Paste all of it, from mekmap1- on.',
+};
 const OTHER = {
   error:
     'This map code was made by another version of the map generator. It cannot be drawn here.',
@@ -71,12 +73,21 @@ it('reads 20 entries of ground cover', () => {
   expect(readRecipe(textOf(withCover(20, 'rough')))).toHaveProperty('recipe');
 });
 
-it.each(['coast', 'mountains'])(
-  'says that %s cannot be made yet',
-  (landform) => {
-    const site = { ...RECIPE.site, landform };
-    expect(readRecipe(textOf({ ...RECIPE, site }))).toEqual({
-      error: 'This map code asks for a landform that cannot be made yet.',
-    });
-  },
-);
+it.each([
+  ['coast', 'river', 'a coast with a river'],
+  ['valley', 'lake', 'a valley with a lake'],
+  ['valley', 'none', 'a valley without water'],
+  ['crater_field', 'dry_bed', 'a crater field with a dry bed'],
+])('refuses %s with %s, which is not offered', (landform, water, words) => {
+  const site = { ...RECIPE.site, landform, water };
+  expect(readRecipe(textOf({ ...RECIPE, site }))).toEqual({
+    error: `This map code asks for ${words}, which cannot be made yet.`,
+  });
+});
+
+it('refuses a settlement the site is not offered with', () => {
+  const site = { ...RECIPE.site, settlement: 'town' };
+  expect(readRecipe(textOf({ ...RECIPE, site }))).toEqual({
+    error: 'This map code asks for a town, which cannot be made yet.',
+  });
+});
