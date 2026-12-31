@@ -3,6 +3,28 @@ import { loadStarMap, starMap } from '../starMap';
 
 const AIR = { atmosphere: 'standard' } as const;
 
+const atmosphere = (air: Parameters<typeof planetFactLines>[1]) =>
+  planetFactLines({ kind: 'terrestrial' }, air).find(
+    (one) => one.label === 'Atmosphere',
+  )?.text;
+
+it.each([
+  [{ atmosphere: 'thin' }, 'Thin'],
+  [{ atmosphere: 'trace' }, 'Trace'],
+  [{ atmosphere: 'vacuum' }, 'Vacuum'],
+  [{ atmosphere: 'standard', taint: 'toxic', taintKind: 'poison' }, 'Toxic'],
+  [
+    { atmosphere: 'thin', taint: 'tainted', taintKind: 'poison' },
+    'Thin, Tainted',
+  ],
+  [
+    { atmosphere: 'high', taint: 'tainted', taintKind: 'caustic' },
+    'High Pressure, Caustic Tainted',
+  ],
+] as const)('words the air of %o as %s', (air, text) => {
+  expect(atmosphere(air)).toBe(text);
+});
+
 const line = (label: string, facts: Parameters<typeof planetFactLines>[0]) =>
   planetFactLines(facts, AIR).find((one) => one.label === label)?.text;
 

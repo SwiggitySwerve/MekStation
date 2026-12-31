@@ -12,7 +12,7 @@ import {
   StarmapPreviewDetails,
 } from '../StarmapTravelDetails';
 
-const NOTE = "† No book gives this value; it is MegaMek's own.";
+const NOTE = '† Not from a published book.';
 const PLANET_ROWS = [
   'Gravity',
   'Atmosphere',
@@ -65,8 +65,7 @@ it('shows a published world without any mark', () => {
 it('puts the planet under its own heading in one column', () => {
   show('galatea', 3025);
   const heading = screen.getByRole('heading', { name: 'Planet' });
-  const list = heading.nextElementSibling!;
-  expect(list.tagName).toBe('DL');
+  const list = heading.parentElement!.querySelector('dl')!;
   expect(list.className).not.toMatch(/grid-cols/);
   expect(
     Array.from(list.querySelectorAll('dt'), (term) => term.textContent),
@@ -77,7 +76,7 @@ it('marks every unpublished value with a dagger and explains it once', () => {
   const panel = show('aalzorg', 3025);
   expect(PLANET_ROWS.map(textOf)).toEqual([
     '1.02 G',
-    'Thin Air',
+    'Thin',
     'Warm, 31 °C at the equator',
     '37%',
     'Birds',
@@ -100,7 +99,7 @@ it('says how battles play a temperature nobody recorded', () => {
   const panel = show('trelleborg', 3050);
   expect(PLANET_ROWS.map(textOf)).toEqual([
     '1.32 G',
-    'Very High Pressure, Poisonous Toxic Air',
+    'Very High Pressure, Toxic',
     'Not Recorded, Plays as Extreme Cold',
     'Not Recorded',
     'Not Recorded',
@@ -150,19 +149,59 @@ const stops = (): (string | undefined)[] =>
     .getAllByTestId('starmap-route-leg')
     .map((item) => /Stop \d+/.exec(item.textContent!)?.[0]);
 
+const list = () => screen.getByTestId('starmap-route');
+const showAll = (name: RegExp = /Show/) =>
+  screen.queryByRole('button', { name });
+
 it('shows the first three stops and the last of a long route', () => {
   render(<StarmapPreviewDetails preview={journey(29)} />);
   expect(stops()).toEqual(['Stop 1', 'Stop 2', 'Stop 3', 'Stop 29']);
-  expect(screen.getByTestId('starmap-route').className).not.toMatch(
-    /overflow|max-h/,
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Show All 29 Jumps' }));
+  expect(list().className).not.toMatch(/overflow|max-h/);
+  // On a phone the list is folded away until asked.
+  expect(list()).toHaveClass('max-sm:hidden');
+  fireEvent.click(showAll(/^Show All 29 Jumps$/)!);
   expect(stops()).toHaveLength(29);
-  expect(screen.queryByRole('button', { name: /Show All/ })).toBeNull();
+  expect(list()).not.toHaveClass('max-sm:hidden');
+  expect(showAll()).toBeNull();
+});
+
+it('shortens a route of six stops', () => {
+  render(<StarmapPreviewDetails preview={journey(6)} />);
+  expect(stops()).toHaveLength(4);
+  expect(showAll(/^Show All 6 Jumps$/)).not.toHaveClass('sm:hidden');
+});
+
+it('starts a new destination with a short route again', () => {
+  const { rerender } = render(<StarmapPreviewDetails preview={journey(29)} />);
+  fireEvent.click(showAll()!);
+  rerender(<StarmapPreviewDetails preview={journey(12)} />);
+  expect(stops()).toHaveLength(4);
+  expect(list()).toHaveClass('max-sm:hidden');
+});
+
+it.each([
+  [1, 'Show 1 Jump'],
+  [3, 'Show All 3 Jumps'],
+])('folds a route of %i jumps only on a phone', (jumps, name) => {
+  render(<StarmapPreviewDetails preview={journey(jumps)} />);
+  expect(showAll(new RegExp(`^${name}$`))).toHaveClass('sm:hidden');
+  expect(list()).toHaveClass('max-sm:hidden');
+});
+
+it('folds the planet away on a phone until asked', () => {
+  show('galatea', 3025);
+  const toggle = screen.getByRole('button', { name: 'Planet' });
+  const facts = screen.getByText('Gravity').closest('dl')!.parentElement!;
+  expect(toggle).toHaveClass('sm:hidden');
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(facts).toHaveClass('max-sm:hidden');
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(facts).not.toHaveClass('max-sm:hidden');
 });
 
 it('shows five stops at once', () => {
   render(<StarmapPreviewDetails preview={journey(5)} />);
   expect(stops()).toHaveLength(5);
-  expect(screen.queryByRole('button', { name: /Show All/ })).toBeNull();
+  expect(showAll()).toHaveClass('sm:hidden');
 });

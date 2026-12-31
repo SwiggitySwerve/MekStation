@@ -14,25 +14,44 @@ const FIRST_STOPS = 3;
 const SHORT_ROUTE = 5;
 
 /**
- * The stops of a journey. A long route shows its first three and its last until
- * the player asks for all of them.
+ * The stops of a journey under their total. A long route shows its first three
+ * and its last until the player asks for all of them; a phone shows none until
+ * then.
  */
 function RouteStops({
   legs,
+  distanceLy,
 }: {
   readonly legs: IStarmapTravelPreview['routeLegs'];
+  readonly distanceLy: number;
 }): React.ReactElement {
   const destination = legs.at(-1)?.toLabel;
   // Kept by destination, so another journey starts short again.
   const [openFor, setOpenFor] = useState<string>();
-  const isShort = legs.length > SHORT_ROUTE && openFor !== destination;
-  const shown = isShort
-    ? [...legs.slice(0, FIRST_STOPS), ...legs.slice(-1)]
-    : legs;
+  const isOpen = openFor === destination;
+  const isLong = legs.length > SHORT_ROUTE;
+  const shown =
+    isLong && !isOpen
+      ? [...legs.slice(0, FIRST_STOPS), ...legs.slice(-1)]
+      : legs;
   return (
-    <>
+    <div className="flex flex-wrap items-center justify-between gap-x-3">
+      <h3 className="text-text-theme-secondary text-xs font-semibold uppercase">
+        Route: {formatDistance(distanceLy)} Light-Years
+      </h3>
+      {!isOpen && (
+        <Button
+          variant="secondary"
+          className={isLong ? 'sm:order-last sm:mt-2' : 'sm:hidden'}
+          onClick={() => setOpenFor(destination)}
+        >
+          {legs.length === 1 ? 'Show 1 Jump' : `Show All ${legs.length} Jumps`}
+        </Button>
+      )}
       <ol
-        className="text-text-theme-primary mt-1 flex flex-wrap gap-x-4 gap-y-1 tabular-nums"
+        className={`text-text-theme-primary mt-1 flex w-full flex-wrap gap-x-4 gap-y-1 tabular-nums ${
+          isOpen ? '' : 'max-sm:hidden'
+        }`}
         data-testid="starmap-route"
       >
         {shown.map((leg) => (
@@ -49,16 +68,7 @@ function RouteStops({
           </li>
         ))}
       </ol>
-      {isShort && (
-        <Button
-          variant="secondary"
-          className="mt-2"
-          onClick={() => setOpenFor(destination)}
-        >
-          Show All {legs.length} Jumps
-        </Button>
-      )}
-    </>
+    </div>
   );
 }
 
@@ -88,12 +98,7 @@ export function StarmapPreviewDetails({
       ) : null}
 
       {preview.routeLegs.length > 0 ? (
-        <div>
-          <h3 className="text-text-theme-secondary text-xs font-semibold uppercase">
-            Route: {formatDistance(preview.distanceLy)} Light-Years
-          </h3>
-          <RouteStops legs={preview.routeLegs} />
-        </div>
+        <RouteStops legs={preview.routeLegs} distanceLy={preview.distanceLy} />
       ) : null}
 
       {preview.routeContracts.length > 0 ? (
@@ -167,6 +172,7 @@ export function StarmapLensDetails({
   readonly lens: IStarmapSystemLens | undefined;
   readonly isCurrentSystem: boolean;
 }): React.ReactElement {
+  const [isPlanetOpen, setIsPlanetOpen] = useState(false);
   if (!lens) {
     return (
       <p className="text-text-theme-secondary text-sm">
@@ -214,27 +220,39 @@ export function StarmapLensDetails({
         ]}
       />
       <div>
-        <h3 className="text-text-theme-secondary mb-1 text-xs font-semibold uppercase">
+        <h3 className="text-text-theme-secondary mb-1 text-xs font-semibold uppercase max-sm:hidden">
           Planet
         </h3>
-        <CampaignFactList
-          facts={lens.planet.map(({ label, text, unpublished }) => ({
-            label,
-            value: (
-              <>
-                {text}
-                {unpublished && DAGGER}
-              </>
-            ),
-          }))}
-        />
+        {/* A phone folds the planet, so that Approve Travel comes sooner. */}
+        <Button
+          variant="secondary"
+          className="sm:hidden"
+          aria-expanded={isPlanetOpen}
+          onClick={() => setIsPlanetOpen((open) => !open)}
+        >
+          Planet
+        </Button>
+        <div
+          className={`space-y-3 max-sm:mt-2 ${isPlanetOpen ? '' : 'max-sm:hidden'}`}
+        >
+          <CampaignFactList
+            facts={lens.planet.map(({ label, text, unpublished }) => ({
+              label,
+              value: (
+                <>
+                  {text}
+                  {unpublished && DAGGER}
+                </>
+              ),
+            }))}
+          />
+          {lens.planet.some(({ unpublished }) => unpublished) && (
+            <p className="text-text-theme-secondary text-xs">
+              <span aria-hidden="true">†</span> Not from a published book.
+            </p>
+          )}
+        </div>
       </div>
-      {lens.planet.some(({ unpublished }) => unpublished) && (
-        <p className="text-text-theme-secondary text-xs">
-          <span aria-hidden="true">†</span> No book gives this value; it is
-          MegaMek&apos;s own.
-        </p>
-      )}
       <p className="text-text-theme-secondary text-xs">
         {isCurrentSystem
           ? ''

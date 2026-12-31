@@ -57,7 +57,13 @@ export function planetFactLines(
   const { gravity, pressure, temperature, celsius, water, life } = facts;
   const unpublished = (...named: PlanetPublishable[]): boolean =>
     named.some((fact) => facts.unpublished?.includes(fact));
-  const words = describePlanetConditions({ atmosphere, taint, taintKind });
+  // The battle screens' words, without "Air", "Atmosphere" and "Poisonous":
+  // the row is already named, and no world has a second grade of toxic air.
+  const words = describePlanetConditions({
+    atmosphere,
+    taint,
+    taintKind,
+  }).replace(/Poisonous | Air| Atmosphere/g, '');
   const line = (
     label: string,
     text: string | undefined,

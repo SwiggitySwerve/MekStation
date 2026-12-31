@@ -106,9 +106,12 @@ it.each([
     'alamagordo',
     `Few people live on Alamagordo (5,700), so applicants are rare. ${MORE}`,
   ],
-  ['aalzorg', `Nobody lives on Aalzorg, so hardly anyone applies. ${MORE}`],
+  ['aalzorg', `Aalzorg is abandoned, so applicants are very rare. ${MORE}`],
   // A held world with no count on file is not an empty one.
-  ['appian', `Few people live on Appian, so applicants are rare. ${MORE}`],
+  [
+    'appian',
+    `No population is recorded for Appian, so applicants are very rare. ${MORE}`,
+  ],
 ])('says where applicants come from on %s', async (currentSystemId, line) => {
   await open(campaignOf({ currentSystemId }));
   expect(originText()).toBe(line);
@@ -117,10 +120,52 @@ it.each([
 it('leads from a world with few people to the star map', async () => {
   const campaign = campaignOf({ currentSystemId: 'aalzorg' });
   await open(campaign);
-  expect(screen.getByRole('link', { name: MORE })).toHaveAttribute(
+  const link = screen.getByRole('link', { name: MORE });
+  expect(link).toHaveAttribute(
     'href',
     `/gameplay/campaigns/${campaign.id}/starmap`,
   );
+  // As the dashboard's links look.
+  expect(link).toHaveClass('text-sky-400', 'hover:text-sky-200');
+  expect(link.className).not.toContain('underline');
+});
+
+it('makes the star map the next step where nobody lives', async () => {
+  const campaign = campaignOf({ currentSystemId: 'aalzorg' }, true, []);
+  await open(campaign);
+  expect(
+    screen.getByRole('link', { name: 'Go to the Starmap' }),
+  ).toHaveAttribute('href', `/gameplay/campaigns/${campaign.id}/starmap`);
+  expect(screen.queryByRole('link', { name: MORE })).toBeNull();
+  expect(
+    screen.queryByRole('link', { name: 'Go to the Dashboard' }),
+  ).toBeNull();
+});
+
+it('keeps both ways on a world of few people', async () => {
+  await open(campaignOf({ currentSystemId: 'alamagordo' }, true, []));
+  expect(screen.getByRole('link', { name: MORE })).toBeInTheDocument();
+  expect(
+    screen.getByRole('link', { name: 'Go to the Dashboard' }),
+  ).toBeInTheDocument();
+});
+
+it('keeps the candidates of an opened market under the failed map', async () => {
+  slow = Promise.reject(new Error('offline'));
+  slow.catch(() => {});
+  await open(campaignOf({ currentSystemId: 'brim' }));
+  expect(screen.getByRole('button', { name: 'Try Again' })).toBeInTheDocument();
+  expect(screen.getByTestId('hiring-panel-grid')).toBeInTheDocument();
+  slow = undefined;
+});
+
+it('hides the empty market of an opened one under the failed map', async () => {
+  slow = Promise.reject(new Error('offline'));
+  slow.catch(() => {});
+  await open(campaignOf({ currentSystemId: 'brim' }, true, []));
+  expect(screen.getByRole('button', { name: 'Try Again' })).toBeInTheDocument();
+  expect(screen.queryByTestId('command-empty')).toBeNull();
+  slow = undefined;
 });
 
 it.each([

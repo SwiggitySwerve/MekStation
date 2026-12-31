@@ -27,6 +27,7 @@ import {
   TransactionType,
 } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
+import { plural } from '@/utils/formatting/plural';
 
 import { campaignLogLine } from './campaignLogLine';
 import { CampaignLogWords, useReadableMessage } from './CampaignLogRow';
@@ -70,11 +71,28 @@ function summaryNews(
     : mine;
 }
 
-/** What a closed day says beside its date of the worlds that changed hands. */
-function changedWords({ all, near }: { all: number; near: number }): string {
-  if (!all) return '';
-  const count = near || all;
-  return `${count.toLocaleString('en-US')} ${count === 1 ? 'world' : 'worlds'}${near ? ' near you' : ''} changed hands`;
+/**
+ * What a closed day says beside its date of the worlds that changed hands: its
+ * own first, then the nearby and the distant ones, parts of none left out.
+ */
+function changedWords({
+  own,
+  near,
+  distant,
+}: ReturnType<typeof worldsChanged>): string {
+  const parts = [
+    ...(own ? [`Your ${own}`] : []),
+    ...(near ? [`${near.toLocaleString('en-US')} nearby`] : []),
+    ...(distant ? [`${distant.toLocaleString('en-US')} distant`] : []),
+  ];
+  const last = parts.pop();
+  if (!last) return '';
+  const said = parts.length ? `${parts.join(', ')} and ${last}` : last;
+  if (!near && !distant) return `${said} changed hands`;
+  const count = near + distant + (own ? 1 : 0);
+  // One other world beside its own is still "1 distant world".
+  const one = count === 1 || near + distant === 1;
+  return `${said} ${one ? 'world' : 'worlds'} changed hands`;
 }
 
 interface DayReportPanelProps {
@@ -180,7 +198,8 @@ function Sentences({
 
 /**
  * The news, the icon of each at the first line of its text. A world of the
- * company's own has its own sign and stands in bold.
+ * company's own has its own sign and stands in bold. A date stands in a column
+ * of one width, on a phone under its sentence.
  */
 function NewsRows({
   news,
@@ -197,8 +216,20 @@ function NewsRows({
             kind={kind}
             // One row's line is centred; in it everything starts at the top.
             className={`flex-wrap content-center *:self-start ${kind === 'yourWorld' ? 'font-semibold' : ''}`}
-            text={<Words kind={kind} sentence={text} />}
-            result={date}
+            text={
+              date ? (
+                <span className="flex flex-col sm:flex-row sm:gap-3">
+                  <span className="sm:flex-1">
+                    <Words kind={kind} sentence={text} />
+                  </span>
+                  <span className="text-text-theme-secondary shrink-0 font-normal tabular-nums sm:w-20 sm:text-right">
+                    {date}
+                  </span>
+                </span>
+              ) : (
+                <Words kind={kind} sentence={text} />
+              )
+            }
           />
         );
       })}
@@ -258,7 +289,8 @@ function DayReportDayBody({
   });
 
   return (
-    <>
+    // The rows give up their indent, so their icons stand under the title.
+    <div className="[&>[title]]:border-l-0 [&>[title]]:pl-0">
       {!hasEvents && (
         <p className="text-text-theme-secondary text-sm">
           Nothing notable happened.
@@ -348,7 +380,7 @@ function DayReportDayBody({
           }
         />
       ))}
-    </>
+    </div>
   );
 }
 
@@ -430,6 +462,9 @@ export function DayReportPanel({
       ];
   const lastReport = reports[reports.length - 1];
   const balanceNegative = lastReport.campaign.finances.balance.isNegative();
+  const eventDays = days.filter(({ report, news }) =>
+    hasReportEvents({ ...report, news: news.map(({ text }) => text) }),
+  );
 
   return (
     <Card className="border-l-accent mb-6 border-l-4">
@@ -462,45 +497,43 @@ export function DayReportPanel({
         />
 
         {isMultiDay && (
-          <div className="mt-4">
-            <h4 className="text-text-theme-secondary mb-2 text-sm font-semibold">
-              Per-Day Breakdown
-            </h4>
+          <details className="mt-4">
+            <summary className="text-text-theme-primary min-h-11 cursor-pointer py-3 text-sm leading-5">
+              <h4 className="inline font-semibold">Per-Day Breakdown</h4>
+              <span className="text-text-theme-secondary ml-3">
+                {plural(eventDays.length, 'day')} with news
+              </span>
+            </summary>
             <div className="divide-edge-box divide-y">
-              {days
-                .filter(({ report, news }) =>
-                  hasReportEvents({
-                    ...report,
-                    news: news.map(({ text }) => text),
-                  }),
-                )
-                .map(({ report, changed, news }) => (
-                  <details key={report.date.toISOString()}>
-                    <summary className="text-text-theme-primary min-h-11 cursor-pointer py-3 text-xs leading-5 font-semibold">
+              {eventDays.map(({ report, changed, news }) => (
+                <details key={report.date.toISOString()}>
+                  <summary className="text-text-theme-primary min-h-11 cursor-pointer py-3 text-xs leading-5 font-semibold">
+                    <span className="inline-block w-20">
                       {formatCampaignDate(report.date)}
-                      {changed && (
-                        <span className="text-text-theme-secondary ml-3 font-normal">
-                          {changed}
-                        </span>
-                      )}
-                    </summary>
-                    <div className="pb-2">
-                      <DayReportDayBody
-                        costs={report.costs}
-                        healedPersonnel={report.healedPersonnel}
-                        expiredContracts={report.expiredContracts}
-                        turnoverDepartures={report.turnoverDepartures}
-                        battlesNotFought={report.battlesNotFought}
-                        personnelNews={report.personnelNews}
-                        news={news}
-                        balanceNegative={report.campaign.finances.balance.isNegative()}
-                        balance={report.campaign.finances.balance}
-                      />
-                    </div>
-                  </details>
-                ))}
+                    </span>
+                    {changed && (
+                      <span className="text-text-theme-secondary inline-block max-w-[calc(100%-6rem)] align-top font-normal">
+                        {changed}
+                      </span>
+                    )}
+                  </summary>
+                  <div className="pb-2">
+                    <DayReportDayBody
+                      costs={report.costs}
+                      healedPersonnel={report.healedPersonnel}
+                      expiredContracts={report.expiredContracts}
+                      turnoverDepartures={report.turnoverDepartures}
+                      battlesNotFought={report.battlesNotFought}
+                      personnelNews={report.personnelNews}
+                      news={news}
+                      balanceNegative={report.campaign.finances.balance.isNegative()}
+                      balance={report.campaign.finances.balance}
+                    />
+                  </div>
+                </details>
+              ))}
             </div>
-          </div>
+          </details>
         )}
       </div>
     </Card>

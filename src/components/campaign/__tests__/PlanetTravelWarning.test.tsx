@@ -3,9 +3,16 @@ import React from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { bayRefusal } from '@/lib/campaign/facilities/repairBays';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { createCampaign } from '@/types/campaign/Campaign';
+import {
+  AtBContractType,
+  CONTRACT_TYPE_DEFINITIONS,
+} from '@/types/campaign/contracts/contractTypes';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
+import { createContract } from '@/types/campaign/Mission';
 
 import { PlanetTravelWarning } from '../PlanetTravelWarning';
 
@@ -37,22 +44,53 @@ function show(
 const warning = () =>
   screen.queryByTestId('planet-travel-warning')?.textContent ?? null;
 
+const OPEN = 'on raids and guerrilla contracts';
+
 it.each([
   ['colmar', 'Repairs here take 1.5 times as long.'],
   [
     'trelleborg',
-    `Repairs here take 1.5 times as long, in the open 2.25 times.${RARE}`,
+    `Repairs here take 1.5 times as long, 2.25 times ${OPEN}.${RARE}`,
   ],
-  ['atria', 'Repairs in the open take 1.25 times as long here.'],
-  ['aalzorg', RARE],
+  ['atria', `Repairs here take 1.25 times as long ${OPEN}.`],
+  ['aalzorg', 'Aalzorg is abandoned, so applicants are very rare.'],
+  // A held world with no count on file.
+  [
+    'appian',
+    'No population is recorded for Appian, so applicants are very rare.',
+  ],
+  ['alamagordo', RARE],
   // Heavy, but 7.3 million keeps nearly everyone.
-  ['brim', 'Repairs here take 2 times as long, in the open 2.5 times.'],
-  // Galatea is above 50 °C.
-  ['galatea', 'Repairs in the open take 1.25 times as long here.'],
+  ['brim', `Repairs here take 2 times as long, 2.5 times ${OPEN}.`],
+  ['galatea', `Repairs here take 1.25 times as long ${OPEN}.`],
   ['andurien', null],
 ])('warns of %s: %s', (systemId, text) => {
   show(systemId);
   expect(warning()).toBe(text);
+});
+
+/** Why the sentences name no rented bay: none is for rent in the open. */
+it.each(
+  Object.values(AtBContractType).filter((type) =>
+    ['raid', 'guerrilla'].includes(CONTRACT_TYPE_DEFINITIONS[type].group),
+  ),
+)('rents no repair bay on %s', (atbContractType) => {
+  const base = createCampaign('Gray Dawn', 'mercenary', {
+    rentedRepairBayPrice: 1000,
+  });
+  const contract = createContract({
+    id: 'c',
+    name: 'c',
+    employerId: 'Davion',
+    targetId: 'Kurita',
+    status: MissionStatus.ACTIVE,
+  });
+  expect(
+    bayRefusal({
+      ...base,
+      missions: new Map([['c', { ...contract, atbContractType }]]),
+    }),
+  ).toMatch(/only without a contract or on garrison/);
 });
 
 it('leaves repairs out with their option off', () => {

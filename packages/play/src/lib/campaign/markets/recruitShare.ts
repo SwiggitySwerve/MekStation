@@ -40,6 +40,28 @@ export function recruitsAreRare(population: number, date: Date): boolean {
 }
 
 /**
+ * What is said of a world with rare recruits where there is no count to give:
+ * an abandoned one, or one with no population recorded. None otherwise.
+ */
+export function uncountedRecruitsLine({
+  name,
+  population,
+  isAbandoned,
+}: {
+  readonly name: string;
+  readonly population?: number;
+  readonly isAbandoned?: boolean;
+}): string | undefined {
+  // `isAbandoned` only says that nobody owns it: a world never found has no
+  // owner either, and some without one have people.
+  if (population === undefined)
+    return `No population is recorded for ${name}, so applicants are very rare.`;
+  if (isAbandoned && population === 0)
+    return `${name} is abandoned, so applicants are very rare.`;
+  return undefined;
+}
+
+/**
  * The chance that one applicant of `campaign.currentDate` stays: 1 with the
  * option off, 0 while the company travels (:246-253), 1 with no system recorded
  * (Terra) or one the star map does not know. The star map is read only for a

@@ -63,15 +63,8 @@ beforeAll(async () => {
 
 it('says what a ticket and a unit take on a heavy world', () => {
   const campaign = open('colmar');
-  expect(hours()).toHaveTextContent('12h, 18h here');
-  expect(hours()).toHaveTextContent('12 hours of work, 18 hours on this world');
-  expect(screen.getByText('12h left, 18h here')).toHaveAttribute(
-    'aria-hidden',
-    'true',
-  );
-  expect(
-    screen.getByText('12 hours of work left, 18 hours on this world'),
-  ).toHaveClass('sr-only');
+  expect(hours()).toHaveTextContent('18h here (12h of work)');
+  expect(screen.getByText('18h left here (12h of work)')).toBeInTheDocument();
   expect(campaign.repairQueue?.[0]?.expectedHours).toBe(12);
 });
 
@@ -83,4 +76,23 @@ it.each([
   expect(hours()).toHaveTextContent(/12h$/);
   expect(screen.getByText('12h left')).toBeInTheDocument();
   expect(screen.queryByText(/here|on this world/)).toBeNull();
+});
+
+it('warns a company with units and no ticket of what the planet costs', () => {
+  const base = createCampaign('Gray Dawn', 'mercenary');
+  mockCampaign = {
+    ...base,
+    currentDate: new Date('3050-06-15T00:00:00.000Z'),
+    currentSystemId: 'colmar',
+    repairQueue: [],
+    options: {
+      ...base.options,
+      planetAffectsRepairs: true,
+      checkMaintenance: true,
+    },
+  };
+  render(<RepairBayPage />);
+  expect(screen.getByTestId('planet-repair-notice')).toHaveTextContent(
+    'Maintenance rolls need 2 higher.',
+  );
 });

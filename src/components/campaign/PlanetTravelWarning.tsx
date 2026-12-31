@@ -9,19 +9,26 @@ import type { IPlanetFacts } from '@/types/starmap/StarSystem';
 
 import { Notice } from '@/components/ui';
 import { planetModifiers } from '@/lib/campaign/maintenance/planetWork';
-import { recruitsAreRare } from '@/lib/campaign/markets/recruitShare';
+import { isPersonnelMarketEnabled } from '@/lib/campaign/markets/personnelMarket';
+import {
+  recruitsAreRare,
+  uncountedRecruitsLine,
+} from '@/lib/campaign/markets/recruitShare';
 import { starMap } from '@/lib/starmap/starMap';
-import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 
-/** How much longer repairs take there, under a roof and in the open. */
+/**
+ * How much longer repairs take there, under a roof and in the open. Work is in
+ * the open only on raid and guerrilla contracts, where no bay is for rent.
+ */
 function repairWarning(facts: IPlanetFacts): string | undefined {
   const roofed = planetModifiers(facts, false).timeFactor;
   const open = planetModifiers(facts, true).timeFactor;
   if (open === 1) return undefined;
+  const contracts = 'on raids and guerrilla contracts';
   if (roofed === 1)
-    return `Repairs in the open take ${open} times as long here.`;
+    return `Repairs here take ${open} times as long ${contracts}.`;
   if (roofed === open) return `Repairs here take ${open} times as long.`;
-  return `Repairs here take ${roofed} times as long, in the open ${open} times.`;
+  return `Repairs here take ${roofed} times as long, ${open} times ${contracts}.`;
 }
 
 /** Needs the loaded star map. */
@@ -36,9 +43,7 @@ export function PlanetTravelWarning({
   const map = starMap();
   const system = map.findSystem(systemId, currentDate);
   const isHiringLimited =
-    !!options.populationLimitsRecruits &&
-    (options.personnelMarketStyle ?? PersonnelMarketStyle.DISABLED) !==
-      PersonnelMarketStyle.DISABLED;
+    !!options.populationLimitsRecruits && isPersonnelMarketEnabled(campaign);
   const lines = [
     options.planetAffectsRepairs
       ? repairWarning(map.planetOn(systemId, currentDate))
@@ -46,7 +51,8 @@ export function PlanetTravelWarning({
     isHiringLimited &&
     system &&
     recruitsAreRare(system.population ?? 0, currentDate)
-      ? 'Few people live here, so applicants are rare.'
+      ? (uncountedRecruitsLine(system) ??
+        'Few people live here, so applicants are rare.')
       : undefined,
   ].filter((line) => line !== undefined);
   return (

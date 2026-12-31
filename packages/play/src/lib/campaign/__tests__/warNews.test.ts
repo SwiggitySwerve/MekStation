@@ -5,7 +5,7 @@ import { loadStarMap, starMap, type IStarMap } from '@/lib/starmap/starMap';
 import { MissionStatus } from '@/types/campaign/enums';
 import { createContract } from '@/types/campaign/Mission';
 
-import { warNews, worldsChanged } from '../warNews';
+import { type IWarNewsLine, warNews, worldsChanged } from '../warNews';
 
 const on = (date: string): Date => new Date(`${date}T00:00:00.000Z`);
 
@@ -24,7 +24,7 @@ function company(system?: string, ...contracts: string[]) {
   return {
     currentSystemId: system,
     missions: new Map(missions.map((mission) => [mission.id, mission])),
-  } as Pick<ICampaign, 'currentSystemId' | 'missions'>;
+  } as Pick<ICampaign, 'arrivesOn' | 'currentSystemId' | 'missions'>;
 }
 
 const news = (date: string, campaign = company('galatea')) =>
@@ -36,6 +36,8 @@ function worldsIn(lines: readonly string[]): number {
     const counted = /^(?:Elsewhere,|And) ([\d,]+) /.exec(line);
     if (counted) return sum + Number(counted[1]?.replace(/,/g, ''));
     if (line.startsWith('Your ')) return sum + 1;
+    const more = /^([\d,]+) more nearby /.exec(line);
+    if (more) return sum + Number(more[1]?.replace(/,/g, ''));
     const nearby = /^Nearby, (.*?) (?:pass|is|are|becomes?) /.exec(line)?.[1];
     return sum + (nearby ? nearby.split(/, | and /).length : 1);
   }, 0);
@@ -47,18 +49,24 @@ const LYRAN_TO_FC =
 beforeAll(loadStarMap);
 
 it('tells the own world, then the near ones together, then the far ones', () => {
-  expect(news('3040-01-19')).toEqual([
+  const lines = news('3040-01-19');
+  expect(lines.slice(0, 3)).toEqual([
     `Your location, Galatea, passes ${LYRAN_TO_FC}.`,
     `Nearby, Syrma, Summer, Mizar, Zebebelgenubi and Skye pass ${LYRAN_TO_FC}.`,
-    'Elsewhere, 1,035 worlds pass to the Federated Commonwealth Alliance: 520 from the Lyran Commonwealth, 506 from the Federated Suns and 9 from the Draconis Combine.',
-    'And 2 more worlds change hands elsewhere.',
+    '117 more nearby worlds change hands.',
   ]);
+  // Nothing within 120 light-years is counted as elsewhere.
+  expect(worldsIn(lines.slice(3))).toBe(920);
+  expect(lines[3]).toMatch(
+    /^Elsewhere, [\d,]+ worlds pass to the Federated Commonwealth Alliance: /,
+  );
 });
 
 it('gives a company with no change near it the far lines alone', () => {
   const lines = news('3040-01-19', company('luthien'));
-  expect(lines).toHaveLength(2);
-  expect(lines.every((line) => !line.startsWith('Nearby'))).toBe(true);
+  expect(lines).toEqual([
+    'Elsewhere, 1,043 worlds pass to the Federated Commonwealth Alliance: 526 from the Lyran Commonwealth, 506 from the Federated Suns, 9 from the Draconis Combine and 2 disputed.',
+  ]);
 });
 
 /** The days on which the most worlds change hands. */
@@ -241,7 +249,7 @@ it('counts a far world alone in its change with the rest', () => {
     made(
       ['a', 500, ['DC'], ['FS']],
       ['b', 500, ['DC'], ['FS']],
-      ['c', 500, ['LA'], ['FS']],
+      ['c', 500, ['DC'], ['LA']],
     ),
   ).toEqual([
     'Elsewhere, 2 worlds pass from the DC to the FS.',
@@ -252,16 +260,16 @@ it('counts a far world alone in its change with the rest', () => {
 it('gives single worlds their lines where no change has more, five at most', () => {
   const lines = made(
     ...['A', 'B', 'C', 'D', 'E', 'F', 'G'].map(
-      (from, index): [string, number, string[], string[]] => [
+      (to, index): [string, number, string[], string[]] => [
         `w${index}`,
         500,
-        [from],
-        ['FS'],
+        ['DC'],
+        [to],
       ],
     ),
   );
   expect(lines).toHaveLength(6);
-  expect(lines[0]).toBe('Elsewhere, w0 passes from the A to the FS.');
+  expect(lines[0]).toBe('Elsewhere, w0 passes from the DC to the A.');
   expect(lines[5]).toBe('And 2 more worlds change hands elsewhere.');
 });
 
@@ -355,38 +363,143 @@ it('says whom each line concerns', () => {
     'you',
     'you',
     'near',
-    'far',
+    'near',
     'far',
   ]);
 });
 
-it('counts all the worlds of a day, and those within 120 light-years', () => {
-  const campaign = company('galatea');
-  expect(worldsChanged(starMap(), on('3040-01-19'), campaign)).toEqual({
-    all: 1043,
-    near: 123,
+it('counts the worlds of a day as own, nearby and distant', () => {
+  const at = (date: string, home: string) =>
+    worldsChanged(starMap(), on(date), company(home));
+  expect(at('3040-01-19', 'galatea')).toEqual({
+    own: 'location',
+    near: 122,
+    distant: 920,
   });
-  expect(worldsChanged(starMap(), on('3030-01-14'), campaign)).toEqual({
-    all: 1,
-    near: 0,
-  });
+  expect(at('3030-01-14', 'galatea')).toEqual({ near: 0, distant: 1 });
 });
+
+/** A company on its way, to arrive after the day of the news. */
+const travelling = (system: string, arrivesOn: string) => ({
+  ...company(system),
+  arrivesOn: `${arrivesOn}T00:00:00.000Z`,
+});
+
+it('calls the world a journey goes to the destination', () => {
+  const onTheWay = travelling('galatea', '3040-02-01');
+  expect(news('3040-01-19', onTheWay)[0]).toMatch(
+    /^Your destination, Galatea, passes /,
+  );
+  expect(worldsChanged(starMap(), on('3040-01-19'), onTheWay).own).toBe(
+    'destination',
+  );
+  // The day it lands it is there.
+  expect(news('3040-01-19', travelling('galatea', '3040-01-19'))[0]).toMatch(
+    /^Your location, /,
+  );
+});
+
+it('calls a contract world that is also the own world the own world, once', () => {
+  const lines = news('3040-01-19', company('galatea', 'galatea'));
+  expect(lines.filter((line) => line.startsWith('Your '))).toEqual([
+    `Your location, Galatea, passes ${LYRAN_TO_FC}.`,
+  ]);
+});
+
+/** Lines of one day, read back into the numbers its closed row gives. */
+function read(lines: readonly IWarNewsLine[]) {
+  const sum = (concerns: IWarNewsLine['concerns']): number =>
+    worldsIn(
+      lines
+        .filter((line) => line.concerns === concerns)
+        .map(({ text }) => text),
+    );
+  return { own: sum('you'), near: sum('near'), distant: sum('far') };
+}
+
+it('gives every day the numbers its lines add up to', () => {
+  let days = 0;
+  const wrong: string[] = [];
+  for (
+    let at = Date.UTC(2750, 0, 1);
+    at <= Date.UTC(3152, 11, 31);
+    at += 86_400_000
+  ) {
+    const date = new Date(at);
+    const all = starMap().ownerChangesOn(date).length;
+    if (!all) continue;
+    days += 1;
+    for (const home of ['galatea', 'terra', 'luthien']) {
+      const campaign = company(home);
+      const row = worldsChanged(starMap(), date, campaign);
+      const opened = read(warNews(starMap(), date, campaign));
+      const own = row.own ? 1 : 0;
+      if (
+        opened.own !== own ||
+        opened.near !== row.near ||
+        opened.distant !== row.distant ||
+        own + row.near + row.distant !== all
+      )
+        wrong.push(`${date.toISOString().slice(0, 10)} ${home}`);
+    }
+  }
+  expect(days).toBeGreaterThan(4000);
+  expect(wrong).toEqual([]);
+}, 120_000);
+
+/** `count` distant worlds that pass from `from` to `to`. */
+const many = (from: string[], count: number, to = 'FS') =>
+  Array.from(
+    { length: count },
+    (_, index): [string, number, string[], string[]] => [
+      `${from.join('')}${to}${index}`,
+      500,
+      from,
+      [to],
+    ],
+  );
 
 it('keeps the single sentence for one source, and counts large numbers', () => {
-  const many = (from: string, count: number) =>
-    Array.from(
-      { length: count },
-      (_, index): [string, number, string[], string[]] => [
-        `${from}${index}`,
-        500,
-        [from],
-        ['FS'],
-      ],
-    );
-  expect(made(...many('DC', 1200))).toEqual([
+  expect(made(...many(['DC'], 1200))).toEqual([
     'Elsewhere, 1,200 worlds pass from the DC to the FS.',
   ]);
-  expect(made(...many('DC', 2), ...many('LA', 3))).toEqual([
-    'Elsewhere, 5 worlds pass to the FS: 3 from the LA and 2 from the DC.',
+});
+
+it('counts every world that passes to a realm in its number', () => {
+  // A source of one world too, and the disputed pairs together.
+  expect(
+    made(
+      ...many(['DC'], 2),
+      ...many(['LA'], 3),
+      ...many(['CC'], 1),
+      ...many(['DC', 'LA'], 1),
+      ...many(['DC', 'CC'], 1),
+    ),
+  ).toEqual([
+    'Elsewhere, 8 worlds pass to the FS: 3 from the LA, 2 from the DC, 1 from the CC and 2 disputed.',
   ]);
+});
+
+it('words worlds that all were disputed without a source', () => {
+  expect(made(...many(['DC', 'LA'], 2), ...many(['DC', 'CC'], 1))).toEqual([
+    'Elsewhere, 3 disputed worlds pass to the FS.',
+  ]);
+});
+
+it('counts the near worlds beyond the five named', () => {
+  const near = (count: number) =>
+    made(
+      ...Array.from(
+        { length: count },
+        (_, index): [string, number, string[], string[]] => [
+          `w${index}`,
+          index + 1,
+          ['DC'],
+          ['FS'],
+        ],
+      ),
+    ).slice(1);
+  expect(near(5)).toEqual([]);
+  expect(near(6)).toEqual(['1 more nearby world changes hands.']);
+  expect(near(7)).toEqual(['2 more nearby worlds change hands.']);
 });
