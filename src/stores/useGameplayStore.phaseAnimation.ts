@@ -8,7 +8,7 @@
  * | idle    | press, an animation holds it       | waiting                    |
  * | waiting | press, an animation holds it       | waiting for this one only  |
  * | waiting | the last such animation ends       | idle, runs if still current |
- * | waiting | the queue is reset                 | idle, never runs           |
+ * | waiting | queue reset, board left or loading | idle, never runs           |
  *
  * Whatever ends a wait also ends its subscriptions, so a replaced press never
  * runs. A press is current while the store holds the same battle in the same
@@ -36,6 +36,10 @@ interface IPhasePress {
 /** Ends the wait of the one press that waits, or null while idle. */
 let endWait: (() => void) | null = null;
 
+export function cancelPhaseWait(): void {
+  endWait?.();
+}
+
 function pressOn(battle: InteractiveSession): IPhasePress {
   const { turn, phase } = battle.getSession().currentState;
   return { battle, turn, phase };
@@ -56,7 +60,7 @@ export function afterPhaseAnimations(
 ): void {
   const press = pressOn(battle);
   const holds = hasPhaseHoldingAnimation(useAnimationQueue.getState());
-  endWait?.();
+  cancelPhaseWait();
   if (!holds || getPrefersReducedMotion()) {
     advance();
     return;

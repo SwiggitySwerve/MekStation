@@ -2,6 +2,7 @@ import type { InteractiveSession } from '@/engine/GameEngine';
 
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { useGameplayStore } from '@/stores/useGameplayStore';
+import { loadSessionLogic } from '@/stores/useGameplayStore.session';
 import {
   GamePhase,
   GameSide,
@@ -14,14 +15,17 @@ import {
 } from '@/types/gameplay';
 
 /** `lockState`: a phase only advances once every unit has acted. */
-function buildInteractiveSession(lockState = LockState.Locked): {
+function buildInteractiveSession(
+  lockState = LockState.Locked,
+  gameId = 'game-1',
+): {
   readonly calls: { advancePhase: number };
   readonly interactiveSession: InteractiveSession;
   readonly session: IGameSession;
 } {
   const calls = { advancePhase: 0 };
   const session: IGameSession = {
-    id: 'game-1',
+    id: gameId,
     createdAt: '',
     updatedAt: '',
     config: {
@@ -43,7 +47,7 @@ function buildInteractiveSession(lockState = LockState.Locked): {
     ],
     events: [],
     currentState: {
-      gameId: 'game-1',
+      gameId,
       status: GameStatus.Active,
       turn: 1,
       phase: GamePhase.Movement,
@@ -77,6 +81,8 @@ function buildInteractiveSession(lockState = LockState.Locked): {
     },
     getSession: () => session,
     getState: () => session.currentState,
+    getUnitWeapons: () => [],
+    hasUnitWeaponRoster: () => false,
     isGameOver: () => false,
   } as unknown as InteractiveSession;
 
@@ -418,6 +424,61 @@ describe('useGameplayStore animation gate', () => {
         expect(store().session).toBe(next.session());
       },
     );
+
+    it.each(['advanceInteractivePhase', 'skipPhase'] as const)(
+      '%s cannot advance the old battle or strand a new load when the map closes',
+      async (press) => {
+        const left = openBattle();
+        playEffect();
+        store()[press]();
+        const next = buildInteractiveSession(LockState.Locked, 'game-2');
+        const recover = async () => next.interactiveSession;
+        const loading = loadSessionLogic(
+          next.session.id,
+          useGameplayStore.getState,
+          useGameplayStore.setState,
+          recover,
+          recover,
+        );
+        expect(store().isLoading).toBe(true);
+        endEffect();
+        await loading;
+        expect(left.calls.advancePhase).toBe(0);
+        expect(store().session).toBe(next.session);
+        expect(store().isLoading).toBe(false);
+        expect(store().error).toBeNull();
+      },
+    );
+
+    it('retires the press even when the same battle returns before the animation ends', () => {
+      const left = openBattle();
+      playEffect();
+      store().skipPhase();
+      store().setSession({ ...left.session(), id: 'game-2' });
+      store().setSession(left.session());
+      endEffect();
+      expect(left.calls.advancePhase).toBe(0);
+    });
+
+    it('ignores a new press on the old engine while the visible battle changes', () => {
+      const left = openBattle();
+      useGameplayStore.setState({ isLoading: true });
+      store().advanceInteractivePhase();
+      const next = { ...left.session(), id: 'game-2' };
+      store().setSession(next);
+      store().skipPhase();
+      expect(left.calls.advancePhase).toBe(0);
+      expect(store().session).toBe(next);
+    });
+
+    it('keeps the press across a refresh of this battle', () => {
+      const left = openBattle();
+      playEffect();
+      store().skipPhase();
+      store().setSession({ ...left.session() });
+      endEffect();
+      expect(left.calls.advancePhase).toBe(1);
+    });
 
     it('does not bring back a battle the store has closed', () => {
       const { calls } = openBattle();

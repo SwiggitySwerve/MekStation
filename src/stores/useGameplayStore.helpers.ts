@@ -47,6 +47,7 @@ export enum InteractivePhase {
  * Covers only the properties accessed by the helpers.
  */
 interface GameplayHelperState {
+  isLoading: boolean;
   session: IGameSession | null;
   interactiveSession: InteractiveSession | null;
   ui: IGameplayUIState;
@@ -423,7 +424,10 @@ export function skipPhaseLogic(
   set: SetFn,
 ): void {
   if (!interactiveSession) return;
-  if (!canAdvancePhase(interactiveSession.getSession())) return;
+  const { session, isLoading } = get();
+  const battle = interactiveSession.getSession();
+  if (isLoading || session?.id !== battle.id || !canAdvancePhase(battle))
+    return;
 
   afterPhaseAnimations(
     interactiveSession,

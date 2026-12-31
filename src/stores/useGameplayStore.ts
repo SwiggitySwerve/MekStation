@@ -114,6 +114,7 @@ import {
   setPlannedMovementLogic,
   standActiveUnitLogic,
 } from './useGameplayStore.movementPlan';
+import { cancelPhaseWait } from './useGameplayStore.phaseAnimation';
 import { usePhysicalAttackPlanStore } from './useGameplayStore.physicalAttackPlan';
 import {
   deriveSupplementalDisplayData,
@@ -800,6 +801,15 @@ export function useGameplaySelector<T>(
  * preserve those replacements while dropping overlays carried from the old unit.
  */
 useGameplayStore.subscribe((state, previous) => {
+  const sessionChanged = state.session?.id !== previous.session?.id;
+  // Loading another battle closes the map and completes its animations. Retire
+  // the old press first, even if the player comes straight back to this battle.
+  if (
+    sessionChanged ||
+    state.interactiveSession !== previous.interactiveSession ||
+    (state.isLoading && !previous.isLoading)
+  )
+    cancelPhaseWait();
   // An enemy just found has armor and weapons to show from now on, and once
   // the battle is over all of them have.
   if (
@@ -811,7 +821,6 @@ useGameplayStore.subscribe((state, previous) => {
     useGameplayStore.setState(
       deriveSupplementalDisplayData(state.interactiveSession),
     );
-  const sessionChanged = state.session?.id !== previous.session?.id;
   const phaseChanged =
     state.session?.currentState.phase !== previous.session?.currentState.phase;
   const unitChanged = state.ui.selectedUnitId !== previous.ui.selectedUnitId;
