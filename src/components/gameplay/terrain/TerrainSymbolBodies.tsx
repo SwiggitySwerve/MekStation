@@ -34,8 +34,11 @@ function ClearBody(): React.ReactElement {
   );
 }
 
-const LIGHT_FIR = { lit: '#7d8b4f', dark: '#55623a' };
-const DARK_FIR = { lit: '#66753f', dark: '#3f4b2b' };
+// Cooler and darker than the woods ground, so printed trees stay distinct
+// from it at the 75% opacity of the woods layer.
+const LIGHT_FIR = { lit: '#46664f', dark: '#2e493d' };
+const DARK_FIR = { lit: '#385646', dark: '#223a33' };
+const SHRUB = { lit: '#58785c', dark: '#3a5745' };
 
 function LightWoodsBody(): React.ReactElement {
   return (
@@ -45,8 +48,8 @@ function LightWoodsBody(): React.ReactElement {
       label="Light woods terrain"
     >
       <ellipse cx="100" cy="104" rx="62" ry="40" fill="#879061" opacity={0.6} />
-      <Shrub x={150} y={124} r={9} lit="#8a9659" dark="#5f6c3e" />
-      <Shrub x={52} y={70} r={8} lit="#8a9659" dark="#5f6c3e" />
+      <Shrub x={150} y={124} r={9} {...SHRUB} />
+      <Shrub x={52} y={70} r={8} {...SHRUB} />
       <Fir x={72} y={118} s={30} {...LIGHT_FIR} />
       <Fir x={120} y={80} s={32} {...LIGHT_FIR} />
       <Fir x={108} y={150} s={28} {...LIGHT_FIR} />

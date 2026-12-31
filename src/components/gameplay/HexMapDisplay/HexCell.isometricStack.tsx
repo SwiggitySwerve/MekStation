@@ -5,6 +5,10 @@ import type { IHexCoordinate, ITerrainFeature } from '@/types/gameplay';
 import { formatElevationLabel } from './HexCell.labels';
 import { ISOMETRIC_ELEVATION_UNIT } from './HexMapDisplay.isometricGeometry';
 import {
+  LEVEL_LINE_FILL,
+  LEVEL_LINE_INK,
+} from './HexMapDisplay.isometricMaterial';
+import {
   getIsometricTerrainEffectiveHeight,
   type IsometricTerrainOccluderInfo,
 } from './projection';
@@ -115,9 +119,9 @@ export function IsometricElevationStack({
             <title>{layerTitle}</title>
             <path
               d={hexPath(x, y + offset)}
-              fill="#475569"
+              fill={LEVEL_LINE_FILL}
               opacity={0.18 + (layer / renderedLayerCount) * 0.08}
-              stroke={occludesUnits ? '#38bdf8' : '#1e293b'}
+              stroke={occludesUnits ? '#38bdf8' : LEVEL_LINE_INK}
               strokeOpacity={occludesUnits ? 0.78 : 0.28}
               strokeWidth={occludesUnits ? 1.1 : 0.75}
               strokeDasharray={occludesUnits ? '4 3' : undefined}
