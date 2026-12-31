@@ -4,6 +4,7 @@
  * ones. Whatever the player is told, the page and the server must hold the same
  * trade afterwards, paid once, and the campaign must still take saves.
  */
+import type { IRefitWork } from '@/lib/campaign/refit/refitWork';
 import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
@@ -11,6 +12,7 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import { toast } from '@/components/shared/Toast';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
+import { orderRefund } from '@/lib/campaign/repair/orderPayment';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -193,11 +195,11 @@ async function onServer() {
   return holdings(body, body.finances.balance, body.rosterProjection?.pilots);
 }
 
-const order = () =>
+const order = (quantity = 1) =>
   saveTrade(() =>
     addAcquisitionRequest({
       partName: 'Medium Laser',
-      quantity: 1,
+      quantity,
       availability: AvailabilityRating.C,
       isConsumable: false,
     }),
@@ -224,14 +226,17 @@ function saveRefitDesign() {
   };
 }
 
-const refit = () =>
+const refit = (
+  parts: IRefitWork['parts'] = [{ partId: 'ppc', value: 200_000 }],
+  design = saveRefitDesign,
+) =>
   commitRefitOrder({
     unitId: UNIT,
     work: {
       refitClass: RefitClass.C,
       reasons: [],
       hours: 20,
-      parts: [{ partId: 'ppc', value: 200_000 }],
+      parts,
       systems: [],
       toStores: [],
       technology: {},
@@ -242,7 +247,7 @@ const refit = () =>
       engineRating: 300,
       totalArmorPoints: 300,
     },
-    saveDesign: async () => saveRefitDesign(),
+    saveDesign: async () => design(),
   });
 
 async function hostCampaign() {
@@ -324,6 +329,56 @@ it.each(['place', 'cancel'])(
   },
 );
 
+it.each(['a solo campaign', 'a co-op host'])(
+  'pays back all four of an order, one a cancelled refit, on one day (%s)',
+  async (who) => {
+    if (who === 'a co-op host') await hostCampaign();
+    expect((await order(4)).applied).toBe(true);
+    const items = () => live().shoppingList!.items;
+    const [bought] = items();
+    expect(onPage().balance).toBe(START - bought.price!);
+    // What the search of a day does to the order.
+    change({
+      shoppingList: {
+        items: [
+          {
+            ...bought,
+            status: 'in_transit',
+            deliveryDate: '3199-01-01T00:00:00.000Z',
+          },
+        ],
+      },
+    });
+    const design = saveRefitDesign();
+    const { partId, partName: name } = bought;
+    const laser = { partId, value: 1, stock: { partId, name, quantity: 1 } };
+    for (const left of [3, 2, 1, 0]) {
+      expect(await refit([laser], () => design)).toMatchObject({
+        applied: true,
+      });
+      const { id: refitId } = live().refitOrders!.at(-1)!;
+      const held = items().find(({ refitOrderId }) => refitOrderId)!;
+      expect(held).toMatchObject({ refitOrderId: refitId, quantity: 1 });
+      expect(await cancelCampaignRefitOrder(live().id, refitId)).toMatchObject({
+        applied: true,
+      });
+      expect(await saveTrade(() => removeAcquisitionRequest(held.id))).toEqual({
+        applied: true,
+      });
+      const sum = (of: 'quantity' | 'price') =>
+        items().reduce((total, one) => total + one[of]!, 0);
+      expect(sum('quantity')).toBe(left);
+      // The campaign's share of what the cancelled ones cost.
+      const paidBack = orderRefund(live(), bought.price! - sum('price'));
+      expect(onPage().balance).toBe(START - bought.price! + paidBack);
+      expect(await onServer()).toEqual(onPage());
+    }
+    expect(onPage().orders).toEqual([]);
+    // The payment and four refunds.
+    expect(new Set(onPage().ledger).size).toBe(5);
+  },
+);
+
 const nothing = async (): Promise<void> => undefined;
 
 /** Each trade with what has to be there first, and its entry in the ledger. */
@@ -337,7 +392,7 @@ const trades: [
     { ready: nothing, trade: () => hireFromMarket(SAMPLE_CANDIDATES[0].id) },
     'tx-hire-',
   ],
-  ['a part order', { ready: nothing, trade: order }, 'tx-order-req-'],
+  ['a part order', { ready: nothing, trade: () => order() }, 'tx-order-req-'],
   [
     'a cancelled part order',
     {
@@ -351,7 +406,7 @@ const trades: [
     },
     'tx-refund-req-',
   ],
-  ['a refit', { ready: nothing, trade: refit }, 'tx-order-refit-'],
+  ['a refit', { ready: nothing, trade: () => refit() }, 'tx-order-refit-'],
 ];
 
 describe.each(trades)('%s', (_name, { ready, trade }, entry) => {

@@ -26,6 +26,10 @@ import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/cam
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { trainingTransactionId } from '@/lib/campaign/progression/skillTrainingEntry';
+import {
+  setAsideForRefit,
+  sparesOnTheWay,
+} from '@/lib/campaign/refit/refitDelivery';
 import { payForOrder, refundOrder } from '@/lib/campaign/repair/orderPayment';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import idHandler from '@/pages/api/campaigns/[id]';
@@ -467,6 +471,53 @@ it('refunds an order of an earlier save once', async () => {
   expect((await put(envelope(cancelled), 2)).status).toBe(200);
   const twice = refunded(two)(cancelled);
   expect((await put(envelope(twice), 3)).status).toBe(403);
+});
+
+it('refunds two shares a refit gave back on one day, each id once', async () => {
+  const start = base();
+  const four = companyPartPrice(start, 'medium-laser', 4);
+  const paid: ICampaign = {
+    ...ordered(four)(start),
+    shoppingList: {
+      items: [
+        { ...order('o-1'), quantity: 4, price: four, status: 'in_transit' },
+      ],
+    },
+  };
+  /** A refit takes one, is cancelled, and then that one is cancelled. */
+  const oneCancelled = (campaign: ICampaign): ICampaign => {
+    const list = campaign.shoppingList!;
+    const lots = sparesOnTheWay(list).map((lot) => ({ ...lot, quantity: 1 }));
+    const { items } = setAsideForRefit(list, lots, 'refit-1', campaign);
+    const held = items.find(({ refitOrderId }) => refitOrderId)!;
+    return {
+      ...campaign,
+      finances: refundOrder(campaign, {
+        orderId: held.id,
+        price: held.price!,
+        description: 'Cancelled',
+      }),
+      shoppingList: { items: items.filter((one) => one !== held) },
+    };
+  };
+  await put(envelope(start), 0);
+  expect((await put(envelope(paid), 1)).status).toBe(200);
+  const first = oneCancelled(paid);
+  expect((await put(envelope(first), 2)).status).toBe(200);
+  const second = oneCancelled(first);
+  const { id } = first.finances.transactions.at(-1)!;
+  const { transactions } = second.finances;
+  const sameId = {
+    ...second,
+    finances: {
+      ...second.finances,
+      transactions: transactions.with(-1, { ...transactions.at(-1)!, id }),
+    },
+  };
+  expect((await put(envelope(sameId), 3)).body.error).toMatch(
+    /refunded and kept/,
+  );
+  expect((await put(envelope(second), 3)).status).toBe(200);
 });
 
 it('refunds the found part of an order, and never more than was paid', async () => {

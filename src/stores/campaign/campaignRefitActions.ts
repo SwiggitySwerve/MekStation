@@ -349,7 +349,7 @@ export async function commitRefitOrder(
         list ?? { items: [] },
         takeFromStores(sparesOnTheWay(list), onTheWay).lots,
         finalOrder.id,
-        latest.currentDate,
+        latest,
       );
       changes = {
         ...(lots.length > 0 ? { partsInventory: inventory } : {}),

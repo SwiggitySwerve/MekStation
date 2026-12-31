@@ -649,6 +649,7 @@ describe('with PPCs on their way to stores', () => {
   it.each([
     ['still looked for', { status: 'pending' as const }],
     ['bought by another refit', { refitOrderId: 'refit-other' }],
+    ['delivered and gone', { status: 'delivered' as const }],
   ])('buys its own when they are %s', (_, more) => {
     underway(spare(2, more));
     expect(quoteRefit(need)).toMatchObject({ price: 400_000, onTheWay: [] });

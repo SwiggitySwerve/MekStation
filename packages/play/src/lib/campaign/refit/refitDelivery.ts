@@ -30,6 +30,7 @@ import {
 } from '../acquisition/shoppingList';
 import { BIN_PART, partIdFor } from '../partIdentity';
 import { addInventoryItem } from '../partsInventory';
+import { REFUND } from '../repair/orderPayment';
 import { displayPartNames } from '../repair/partDisplayName';
 
 /** One order for each kind of part; the refit's price already paid for them. */
@@ -143,16 +144,25 @@ export function setAsideForRefit(
   list: IShoppingList,
   lots: IPartsInventory,
   refitOrderId: string,
-  date: Date,
+  { currentDate, finances }: Pick<ICampaign, 'currentDate' | 'finances'>,
 ): IShoppingList {
   let next = list;
   for (const { inventoryId, quantity } of lots) {
     const order = findRequest(next, inventoryId);
     if (!order) continue;
-    // An id of the order it was paid with, for a refund after the refit.
+    // An id of the order it was paid with, for a refund after the refit. One
+    // refunded today has left the list, but its id takes no second refund.
     const share = (place: number): string => {
-      const id = batchId(orderOfBatch(order.id), date, REFIT_SHARE, place);
-      return findRequest(next, id) ? share(place + 1) : id;
+      const id = batchId(
+        orderOfBatch(order.id),
+        currentDate,
+        REFIT_SHARE,
+        place,
+      );
+      const used =
+        findRequest(next, id) ||
+        finances.transactions.some((entry) => entry.id === REFUND + id);
+      return used ? share(place + 1) : id;
     };
     next = takeFromRequest(next, order, quantity, share(0), {
       refitOrderId,
