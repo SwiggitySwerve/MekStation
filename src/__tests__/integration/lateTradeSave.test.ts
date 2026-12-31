@@ -208,9 +208,9 @@ function rejectStorageWrites(target: string, once = false) {
       write.call(this, key, value);
     });
   return {
-    mockRestore() {
+    mockRestore(expectedFailure = true) {
       spy.mockRestore();
-      expect(failed).toBe(true);
+      expect(failed).toBe(expectedFailure);
     },
   };
 }
@@ -2294,11 +2294,18 @@ describe('a failed host edit after a trade the server has not decided', () => {
             expect((await trade).applied).toBe(outcome === 'saved');
             expect(onServer().ledger).toHaveLength(outcome === 'saved' ? 1 : 0);
             if (outcome === 'saved') expect(onPage()).toEqual(onServer());
-            // The page's own retry sends the same copy, without a new edit.
-            else
+            // A still undecided order sends its original copy again. Its
+            // receipt already fits, so the retry needs no new storage slot.
+            else {
+              const marker = campaignStore().getState().pendingWrite;
               expect((await persistence().saveCampaign()).status).toBe('error');
+              if (outcome === 'undecided' && full) {
+                expect(marker?.save?.digest).toBeTruthy();
+                expect(campaignStore().getState().pendingWrite).toBe(marker);
+              }
+            }
             crash();
-            full?.mockRestore();
+            full?.mockRestore(outcome !== 'undecided');
           });
           line.put = line.patch = (send) => send();
           expect(await recovered(id)).toEqual(expect.arrayContaining(edits));
