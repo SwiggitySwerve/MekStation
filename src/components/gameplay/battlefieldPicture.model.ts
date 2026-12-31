@@ -29,15 +29,23 @@ export interface IPictureHex {
   /** Water depth; absent on dry ground. */
   readonly depth?: number;
   readonly ice: boolean;
+  /** Drawn as ice: nothing stands on the ice. Fill, name and key read this. */
+  readonly frozen: boolean;
   /** Water of depth 0 with nothing over it. */
   readonly ford: boolean;
+  /** The ground a small mark names, where the fill shows the height only. */
+  readonly mark?: TerrainType;
   readonly fill: string;
   /** Levels down over each edge; edge `i` runs from corner `i` to `i + 1`, corners 60 degrees apart from the right. */
   readonly drops: readonly number[];
 }
 
 export type KeySwatch =
-  | { readonly kind: 'ground' | 'ford' | 'iceWater'; readonly color: string }
+  | {
+      readonly kind: 'ground' | 'ford' | 'iceWater';
+      readonly color: string;
+      readonly mark?: TerrainType;
+    }
   | { readonly kind: 'edge'; readonly step: EdgeStep };
 
 export interface IKeyEntry {
@@ -57,33 +65,59 @@ export interface IMapPicture {
 }
 
 const HIGH_GROUND = '#7a4a1c';
-const LOW_GROUND = '#59687a';
+/** A dark grey with little blue in it, so a hollow is not taken for water. */
+const LOW_GROUND = '#454a50';
 const SHADE_PER_LEVEL = 0.1;
 const MOST_SHADE = 0.4;
+/** How far toward `LOW_GROUND` levels -1, -2 and -3 or lower lie. */
+const LOW_SHADES = [0.34, 0.54, 0.7] as const;
+
+/** Ground whose own grey, brown or white would read as a height. */
+const MARKED_GROUND: ReadonlySet<TerrainType> = new Set([
+  TerrainType.Rough,
+  TerrainType.Rubble,
+  TerrainType.Pavement,
+  TerrainType.Road,
+  TerrainType.Bridge,
+  TerrainType.Building,
+  TerrainType.HeavyIndustrial,
+  TerrainType.Mud,
+  TerrainType.Snow,
+  TerrainType.Mines,
+  TerrainType.Smoke,
+]);
 
 const EDGE_LABELS: Readonly<Record<EdgeStep, string>> = {
   1: '1 Level',
-  2: '2 Levels: No Vehicles',
-  3: '3 Levels: No Walking',
+  // Walking limits: maxElevationChangeForMovementType (vehicles and infantry
+  // 1, 'Mechs and ProtoMechs 2); jumping and flying have none.
+  2: "2 Levels: 'Mechs Only",
+  3: '3+ Levels: Jump or Fly',
 };
 
 /** The step an edge line shows for a drop of one level or more. */
 export const edgeStep = (drop: number): EdgeStep =>
   drop >= 3 ? 3 : drop === 2 ? 2 : 1;
 
-/** `color` as it looks at `level`: browner above level 0, greyer below. */
-const shaded = (color: string, level: number) =>
-  level === 0
-    ? color
+/** `color` as it looks at `level`: browner above level 0, dark grey below. */
+function shaded(color: string, level: number): string {
+  if (level === 0) return color;
+  return level > 0
+    ? mixTabletopColor(
+        color,
+        HIGH_GROUND,
+        Math.min(level * SHADE_PER_LEVEL, MOST_SHADE),
+      )
     : mixTabletopColor(
         color,
-        level > 0 ? HIGH_GROUND : LOW_GROUND,
-        Math.min(Math.abs(level) * SHADE_PER_LEVEL, MOST_SHADE),
+        LOW_GROUND,
+        LOW_SHADES[Math.min(-level, LOW_SHADES.length) - 1]!,
       );
+}
 
-/** Ice that lies on water; woods and buildings above ice are drawn as themselves. */
-const icedWater = ({ ice, depth, terrain }: IPictureHex) =>
-  ice && depth !== undefined && TERRAIN_LAYER_ORDER[terrain] <= 1;
+/** Ice that is drawn, with water under it. */
+const icedWater = ({ frozen, depth }: IPictureHex) =>
+  frozen && depth !== undefined;
 
 /** A terrain type as words. */
 function terrainLabel(terrain: TerrainType): string {
@@ -94,6 +128,7 @@ function terrainLabel(terrain: TerrainType): string {
 /** The ground of a hex as words, with the depth of its water. */
 export function hexName(hex: IPictureHex): string {
   if (icedWater(hex)) return `Ice over Water, Depth ${hex.depth}`;
+  if (hex.frozen) return terrainLabel(TerrainType.Ice);
   if (hex.ford) return 'Ford';
   if (hex.terrain === TerrainType.Water) return `Water, Depth ${hex.depth}`;
   return terrainLabel(hex.terrain);
@@ -118,22 +153,31 @@ function pictureHexes(grid: IHexGrid): IPictureHex[] {
       return beside ? Math.max(0, level - beside.elevation) : 0;
     });
     const water = terrain === TerrainType.Water;
-    // Water and ice keep the colour the key names; dry ground is shaded.
-    const fill =
-      ice && TERRAIN_LAYER_ORDER[terrain] <= 1
-        ? depth === undefined
-          ? shaded(TERRAIN_COLORS[TerrainType.Ice], level)
-          : TERRAIN_COLORS[TerrainType.Ice]
-        : water
-          ? WATER_DEPTH_COLORS[Math.max(0, Math.min(depth ?? 1, 3))]!
-          : shaded(TERRAIN_COLORS[terrain], level);
+    // Woods and buildings above ice are drawn as themselves.
+    const frozen = ice && TERRAIN_LAYER_ORDER[terrain] <= 1;
+    const mark = frozen
+      ? TerrainType.Ice
+      : MARKED_GROUND.has(terrain)
+        ? terrain
+        : undefined;
+    // Water and ice over it keep the colour the key names; the rest is shaded,
+    // marked ground as clear ground.
+    const fill = frozen
+      ? depth === undefined
+        ? shaded(TERRAIN_COLORS[TerrainType.Ice], level)
+        : TERRAIN_COLORS[TerrainType.Ice]
+      : water
+        ? WATER_DEPTH_COLORS[Math.max(0, Math.min(depth ?? 1, 3))]!
+        : shaded(TERRAIN_COLORS[mark ? TerrainType.Clear : terrain], level);
     return {
       ...hex.coord,
       terrain,
       level,
       depth,
       ice,
+      frozen,
       ford: water && depth === 0,
+      mark,
       fill,
       drops,
     };
@@ -147,9 +191,17 @@ function keyEntries(hexes: readonly IPictureHex[]): IKeyEntry[] {
     label: string,
     color: string,
     kind: 'ground' | 'ford' | 'iceWater' = 'ground',
-  ): IKeyEntry => ({ id, label, swatch: { kind, color } });
+    mark?: TerrainType,
+  ): IKeyEntry => ({
+    id,
+    label,
+    swatch: { kind, color, ...(mark !== undefined && { mark }) },
+  });
   const entries = Object.values(TerrainType).flatMap((type) => {
-    const here = hexes.filter((hex) => hex.terrain === type);
+    // A frozen hex is keyed as ice, whatever lies in it.
+    const here = hexes.filter(
+      (hex) => (hex.frozen ? TerrainType.Ice : hex.terrain) === type,
+    );
     if (type === TerrainType.Water) {
       const depths = Array.from(new Set(here.map((hex) => hex.depth ?? 1)));
       return depths
@@ -166,7 +218,18 @@ function keyEntries(hexes: readonly IPictureHex[]): IKeyEntry[] {
         );
     }
     return here.some((hex) => !icedWater(hex))
-      ? [ground(`terrain-${type}`, terrainLabel(type), TERRAIN_COLORS[type])]
+      ? [
+          ground(
+            `terrain-${type}`,
+            terrainLabel(type),
+            // Marked ground is drawn as clear ground with its mark.
+            TERRAIN_COLORS[MARKED_GROUND.has(type) ? TerrainType.Clear : type],
+            'ground',
+            MARKED_GROUND.has(type) || type === TerrainType.Ice
+              ? type
+              : undefined,
+          ),
+        ]
       : [];
   });
   if (hexes.some(icedWater)) {
@@ -176,6 +239,7 @@ function keyEntries(hexes: readonly IPictureHex[]): IKeyEntry[] {
         'Ice over Water',
         TERRAIN_COLORS[TerrainType.Ice],
         'iceWater',
+        TerrainType.Ice,
       ),
     );
   }

@@ -482,6 +482,7 @@ export function CoopMissionLaunchSurface({
                   (condition) => condition.mission,
                 )?.mission
               }
+              hidden={hidden}
               playerUnits={playerUnits}
               disabled={isLaunching}
               onChange={onGroundChange}

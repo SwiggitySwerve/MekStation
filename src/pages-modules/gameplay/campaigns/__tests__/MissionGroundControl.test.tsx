@@ -12,6 +12,7 @@ function show(
   ground: MissionGround | null,
   playerUnits: number,
   mission?: EncounterMission,
+  hidden?: string,
 ) {
   return render(
     <MissionGroundControl
@@ -19,6 +20,7 @@ function show(
       own="Clear"
       map={missionMap(undefined, ground, playerUnits)}
       mission={mission}
+      hidden={hidden}
       playerUnits={playerUnits}
       disabled={false}
       onChange={onChange}
@@ -27,6 +29,9 @@ function show(
 }
 
 const onChange = jest.fn();
+
+/** The mission's own map for two units. */
+const MAP_RADIUS = missionMap(undefined, null, 2).radius;
 
 describe('MissionGroundControl', () => {
   it("draws the map of the battle: the mission's own size, or the board", () => {
@@ -57,6 +62,19 @@ describe('MissionGroundControl', () => {
       mapNumber: expect.any(Number),
     });
     expect(missionMap(undefined, ground)).toMatchObject(ground);
+  });
+
+  it.each([
+    [undefined, '5'],
+    ['exact', '7'],
+  ])('marks the start rows, hidden information %s', (hidden, row) => {
+    show({ terrain: TerrainPreset.Rough }, 2, undefined, hidden);
+    const marks = screen.getAllByTestId('start-mark-player');
+    expect(new Set(marks.map((mark) => mark.dataset.row)).size).toBe(1);
+    expect(marks[0]!.dataset.row).toBe(
+      row === '7' ? String(MAP_RADIUS - 1) : row,
+    );
+    expect(screen.getByText('Player Start Row')).toBeInTheDocument();
   });
 
   it.each([

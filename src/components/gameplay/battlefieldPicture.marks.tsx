@@ -1,0 +1,134 @@
+/**
+ * What `BattlefieldPicture` draws on top of a hex: the mark of its ground,
+ * the dots of a ford and the mark of a start hex.
+ * @spec docs/features/playing-a-battle.md
+ */
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
+
+/** White dots round the middle of a ford. */
+const FORD_DOTS = [
+  [-8, 3],
+  [8, 3],
+  [0, -8.5],
+] as const;
+const FORD_DOT_EDGE = '#1e3a5f';
+const MARK_GREY = '#374151';
+
+/** A drawing about 12 units wide for each marked ground: filled, or lines. */
+const MARKS: Partial<
+  Record<TerrainType, { readonly d: string; readonly filled?: boolean }>
+> = {
+  [TerrainType.Rough]: {
+    d: 'M-6 4l3-5 3 5zM0 5l2.5-4 2.5 4zM-2-2l2.5-3.5 2.5 3.5z',
+    filled: true,
+  },
+  [TerrainType.Rubble]: {
+    d: 'M-6 0l4.5-1 1 4.5-4.5 1zM0-5l5 1.5-1.5 4-4-1.5zM1 2h4.5v3.5H1z',
+    filled: true,
+  },
+  [TerrainType.Pavement]: { d: 'M-4.5-4.5h9v9h-9zM0-4.5v9M-4.5 0h9' },
+  [TerrainType.Road]: { d: 'M-6-3h12M-6 3h12M-4 0h2M2 0h2' },
+  [TerrainType.Bridge]: { d: 'M-7-5l2 2h10l2-2M-7 5l2-2h10l2 2' },
+  [TerrainType.Building]: { d: 'M-5 5v-6l5-5 5 5v6z', filled: true },
+  [TerrainType.HeavyIndustrial]: {
+    d: 'M-6 5v-7l4 3v-3l4 3v-7h3.5V5z',
+    filled: true,
+  },
+  [TerrainType.Mud]: { d: 'M-6-2q2-3 4 0t4 0t4 0M-4 3q2-3 4 0t4 0' },
+  [TerrainType.Snow]: { d: 'M0-5v10M-4.3-2.5l8.6 5M-4.3 2.5l8.6-5' },
+  [TerrainType.Mines]: {
+    d: 'M-3 0a3 3 0 106 0a3 3 0 10-6 0M0-6v3M0 3v3M-6 0h3M3 0h3',
+  },
+  [TerrainType.Smoke]: {
+    d: 'M-5 3a3 3 0 011-5.8a3.8 3.8 0 017 .3a2.8 2.8 0 01.5 5.5z',
+  },
+  [TerrainType.Ice]: { d: 'M-8 5l4-3 1-3 4 1 2-4 5-1M1 0l2 4' },
+};
+
+/** The mark of a ground: grey in a white casing; a crack in ice is white. */
+export function GroundMark({
+  mark,
+  x,
+  y,
+  raised,
+}: {
+  mark: TerrainType;
+  x: number;
+  y: number;
+  /** Smaller and higher, to leave the middle to a level number. */
+  raised?: boolean;
+}): React.ReactElement | null {
+  const drawing = MARKS[mark];
+  if (!drawing) return null;
+  const crack = mark === TerrainType.Ice;
+  const ink = crack ? '#fff' : MARK_GREY;
+  return (
+    <g
+      data-testid={`mark-${mark}`}
+      transform={`translate(${x} ${raised ? y - 8 : y})${raised ? ' scale(0.6)' : ''}`}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path
+        d={drawing.d}
+        fill="none"
+        stroke={crack ? '#5b7f99' : '#fff'}
+        strokeWidth={crack ? 2.8 : 3}
+      />
+      <path
+        d={drawing.d}
+        fill={drawing.filled ? ink : 'none'}
+        stroke={ink}
+        strokeWidth={drawing.filled ? 0.5 : 1.4}
+      />
+    </g>
+  );
+}
+
+export function FordDots({
+  x,
+  y,
+}: {
+  x: number;
+  y: number;
+}): React.ReactElement {
+  return (
+    <g data-testid="ford-dots">
+      {FORD_DOTS.map(([dx, dy]) => (
+        <circle
+          key={`${dx},${dy}`}
+          cx={x + dx}
+          cy={y + dy}
+          r={2}
+          fill="#fff"
+          stroke={FORD_DOT_EDGE}
+          strokeWidth={0.6}
+        />
+      ))}
+    </g>
+  );
+}
+
+/** A solid diamond low in a start hex, in the side's colour. */
+export function StartMark({
+  x,
+  y,
+  color,
+  ...data
+}: {
+  x: number;
+  y: number;
+  color: string;
+  'data-testid'?: string;
+  'data-row'?: number;
+}): React.ReactElement {
+  return (
+    <path
+      {...data}
+      d={`M${x} ${y + 4}l4 4-4 4-4-4z`}
+      fill={color}
+      stroke="#fff"
+      strokeWidth={0.9}
+    />
+  );
+}

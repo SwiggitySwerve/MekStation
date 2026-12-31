@@ -2,16 +2,22 @@
  * DeploymentZonePreview
  *
  * The map of the battle being set up, as `createEncounterGrid` builds it (the
- * function the battle builds its grid with), with its key. When told where
- * units start, it marks the hexes of each side using the same perspective as
- * the map. `BattlefieldPicture` draws the hexes.
+ * function the battle builds its grid with), with its key. It marks where each
+ * side starts: the hexes of the units when told, else their start rows.
+ * `BattlefieldPicture` draws the hexes.
  */
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
-import { Button, Card, IconButton, pressedTint } from '@/components/ui';
+import {
+  Button,
+  Card,
+  CardSection,
+  IconButton,
+  pressedTint,
+} from '@/components/ui';
 import {
   TerrainPreset,
   type IImportedBoard,
@@ -20,6 +26,8 @@ import {
 import { GameSide, type IHexCoordinate, type IHexGrid } from '@/types/gameplay';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { plural } from '@/utils/formatting/plural';
+import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
+import { startRowOf } from '@/utils/gameplay/deployRows';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
@@ -28,6 +36,7 @@ import {
   BattlefieldPicture,
   KeySample,
   useZoneColors,
+  type SampleSwatch,
 } from './BattlefieldPicture';
 import { pictureOf } from './battlefieldPicture.model';
 
@@ -59,6 +68,12 @@ export interface DeploymentZonePreviewProps {
   mission?: EncounterMission;
   /** With it the sides may start on another row, and a convoy's road with them. */
   hiddenInformation?: IMapConfiguration['hiddenInformation'];
+  /**
+   * The server opens this battle: its road keeps the usual row. `sides` names
+   * the start rows by side, `compass` by their place while no side is taken,
+   * and `none` marks none, as more than two sides start on a ring.
+   */
+  serverStarts?: 'sides' | 'compass' | 'none';
 }
 
 // =============================================================================
@@ -72,6 +87,53 @@ const hexesOf = (side: GameSide, starts: ReturnType<StartsOnMap>) =>
       .filter((unit) => unit.side === side)
       .map(({ position }) => coordToKey(position)),
   );
+
+/** What the two starts are called. */
+function startNames(
+  exact: boolean,
+  compass: boolean,
+): Record<'player' | 'opponent', string> {
+  const word = exact ? 'Start' : 'Start Row';
+  return compass
+    ? { player: `South ${word}`, opponent: `North ${word}` }
+    : { player: `Player ${word}`, opponent: `Opponent ${word}` };
+}
+
+/** One titled part of the key. */
+function KeyGroup({
+  id,
+  title,
+  children,
+}: {
+  id: 'ground' | 'steps' | 'starts';
+  title: string;
+  children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <div className="mb-3 break-inside-avoid" data-testid={`key-group-${id}`}>
+      <p className="text-text-theme-primary mb-1 font-semibold">{title}</p>
+      {children}
+    </div>
+  );
+}
+
+/** One line of the key: the sample and its words. */
+function KeyLine({
+  id,
+  label,
+  swatch,
+}: {
+  id: string;
+  label: string;
+  swatch: SampleSwatch;
+}): React.ReactElement {
+  return (
+    <li className="flex items-center gap-2" data-testid={`legend-${id}`}>
+      <KeySample swatch={swatch} />
+      <span>{label}</span>
+    </li>
+  );
+}
 
 // =============================================================================
 // Component
@@ -87,6 +149,7 @@ export function DeploymentZonePreview({
   startsOn,
   mission: given,
   hiddenInformation,
+  serverStarts,
 }: DeploymentZonePreviewProps): React.ReactElement {
   // A page may hand over a new object for the same mission at every render.
   const kind = given?.kind;
@@ -95,6 +158,9 @@ export function DeploymentZonePreview({
     () => (kind && attacker ? { kind, attacker } : undefined),
     [kind, attacker],
   );
+  const hiddenRow = soloHiddenOpening(hiddenInformation, radius)?.deployRow;
+  // The server builds its grid without the hidden row (matchUnitBootstrap).
+  const roadRow = serverStarts ? undefined : hiddenRow;
   // Recompute everything when radius, preset or board changes — this guarantees
   // the spec's "preview updates within the same frame" requirement holds.
   const grid = useMemo(
@@ -105,42 +171,72 @@ export function DeploymentZonePreview({
         mapNumber,
         board,
         mission,
-        deployRow: soloHiddenOpening(hiddenInformation, radius)?.deployRow,
+        deployRow: roadRow,
       }),
-    [radius, preset, mapNumber, board, mission, hiddenInformation],
+    [radius, preset, mapNumber, board, mission, roadRow],
   );
   const picture = useMemo(() => pictureOf(grid), [grid]);
   const zones = useMemo(() => {
+    const names = startNames(!!startsOn, serverStarts === 'compass');
     const starts = startsOn?.(grid, mission);
-    return (
-      starts && {
-        player: hexesOf(GameSide.Player, starts),
-        opponent: hexesOf(GameSide.Opponent, starts),
-      }
-    );
-  }, [startsOn, grid, mission]);
+    if (!starts && serverStarts === 'none') return undefined;
+    const hexesFor = (side: GameSide) => {
+      if (starts) return hexesOf(side, starts);
+      const row = hiddenRow ?? convoyDeployRow(mission, grid.config.radius);
+      const r =
+        side === GameSide.Player
+          ? (row ?? startRowOf('player', grid.config.radius))
+          : row === undefined
+            ? startRowOf('opponent', grid.config.radius)
+            : -row;
+      return new Set(
+        Array.from(grid.hexes.values())
+          .filter((hex) => hex.coord.r === r)
+          .map((hex) => coordToKey(hex.coord)),
+      );
+    };
+    return {
+      player: { hexes: hexesFor(GameSide.Player), name: names.player },
+      opponent: { hexes: hexesFor(GameSide.Opponent), name: names.opponent },
+    };
+  }, [startsOn, grid, mission, serverStarts, hiddenRow]);
   const zoneColors = useZoneColors();
   const [showLevels, setShowLevels] = useState(false);
   /** The words of the hex under the pointer. */
   const [inspected, setInspected] = useState<string | null>(null);
+  // One function for good, so the memoised picture is not drawn again.
+  const inspect = useCallback(
+    (_: unknown, hex: string | null) => setInspected(hex),
+    [],
+  );
+
+  const grounds = picture.key.filter((entry) => entry.swatch.kind !== 'edge');
+  const steps = picture.key.filter((entry) => entry.swatch.kind === 'edge');
+  const flat = picture.levels.every(({ level }) => level === 0);
 
   const preview = (
     <>
+      {/* Alone, the map stands in a section that already names it. */}
+      {startsOn && <CardSection title="Deployment Preview" className="mb-1" />}
       <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          {/* Alone, the map stands in a section that already names it. */}
-          {zones && (
-            <h3 className="text-text-theme-secondary text-sm font-normal">
-              Deployment Preview
-            </h3>
+        {/* The hex under the pointer takes the place of the map's size. */}
+        <div className="flex min-h-8 min-w-0 flex-1 items-center text-xs">
+          {inspected ? (
+            <p
+              className="text-text-theme-primary line-clamp-2"
+              data-testid="deployment-zone-tooltip"
+            >
+              {inspected}
+            </p>
+          ) : (
+            <span className="text-text-theme-muted">
+              Radius {radius} · {plural(picture.hexes.length, 'Hex', 'Hexes')}
+            </span>
           )}
-          <span className="text-text-theme-muted text-xs">
-            Radius {radius} · {plural(picture.hexes.length, 'hex', 'hexes')}
-          </span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <IconButton
-            icon="layers"
+            icon="contours"
             label="Levels"
             aria-pressed={showLevels}
             className={`border-edge-press border ${pressedTint}`}
@@ -159,90 +255,83 @@ export function DeploymentZonePreview({
           )}
         </div>
       </div>
-      {/* The line keeps its height, so the map stays put under the finger. */}
-      <div className="mb-2 min-h-8 text-xs @md:min-h-4">
-        {inspected && (
-          <p
-            className="text-text-theme-primary"
-            data-testid="deployment-zone-tooltip"
-          >
-            {inspected}
-          </p>
-        )}
-      </div>
 
       {/* The key stands beside the map only where the map stays large. */}
       <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-[1fr_auto]">
-        <div className="min-w-0 space-y-2">
+        <div className="min-w-0">
           <BattlefieldPicture
-            grid={grid}
+            picture={picture}
             zones={zones}
             showLevels={showLevels}
-            label={zones ? 'Deployment zone preview' : 'Map preview'}
-            onHoverZone={(_, hex) => setInspected(hex)}
+            label={startsOn ? 'Deployment zone preview' : 'Map preview'}
+            onHoverZone={inspect}
           />
-          {showLevels && (
-            <div
-              className="text-text-theme-secondary flex flex-wrap items-center gap-1 text-xs"
-              data-testid="legend-levels"
-            >
-              <span className="mr-1">Levels</span>
-              {picture.levels.map(({ level, fill }) => (
-                <span
-                  key={level}
-                  className="rounded-tag border-edge-box inline-flex h-6 min-w-6 items-center justify-center border px-1 font-semibold text-gray-900"
-                  style={{ backgroundColor: fill }}
-                >
-                  {level}
-                </span>
-              ))}
-            </div>
-          )}
         </div>
 
         <aside
           className="text-text-theme-secondary text-xs"
           data-testid="deployment-zone-legend"
         >
-          <p className="text-text-theme-muted mb-2 font-normal uppercase">
-            Legend
+          <p className="text-text-theme-primary mb-2 text-sm font-semibold">
+            Key
           </p>
-          <ul className="grid grid-cols-2 gap-x-3 gap-y-1 @lg:grid-cols-3 @2xl:grid-cols-1">
-            {picture.key.map((entry) => (
-              <li
-                key={entry.id}
-                className="flex items-center gap-2"
-                data-testid={`legend-${entry.id}`}
-              >
-                <KeySample swatch={entry.swatch} />
-                <span>{entry.label}</span>
-              </li>
-            ))}
-            {zones &&
-              (['player', 'opponent'] as const).map((side) => (
-                <li
-                  key={side}
-                  className="flex items-center gap-2"
-                  data-testid={`legend-zone-${side}`}
+          <div className="columns-2 gap-x-3 @lg:columns-3 @2xl:columns-1">
+            <KeyGroup id="ground" title="Ground">
+              <ul className="space-y-1">
+                {grounds.map((entry) => (
+                  <KeyLine key={entry.id} {...entry} />
+                ))}
+              </ul>
+            </KeyGroup>
+            <KeyGroup id="steps" title="Height Steps">
+              <ul className="space-y-1">
+                {steps.map((entry) => (
+                  <KeyLine key={entry.id} {...entry} />
+                ))}
+              </ul>
+              {flat ? (
+                <p>All Level 0</p>
+              ) : (
+                <div
+                  className="mt-1 flex items-center gap-1"
+                  data-testid="legend-levels"
                 >
-                  <span
-                    className="rounded-tag inline-block h-4 w-4 shrink-0 border"
-                    style={{
-                      backgroundColor: zoneColors[side].overlay,
-                      borderColor: zoneColors[side].outline,
-                    }}
-                  />
-                  <span>
-                    {side === 'player' ? 'Player' : 'Opponent'} Deployment
+                  <span>Low</span>
+                  <span className="flex min-w-0">
+                    {picture.levels.map(({ level, fill }) => (
+                      <span
+                        key={level}
+                        className={`w-4 text-center font-semibold text-gray-950`}
+                        style={{ backgroundColor: fill }}
+                      >
+                        {level}
+                      </span>
+                    ))}
                   </span>
-                </li>
-              ))}
-          </ul>
+                  <span>High</span>
+                </div>
+              )}
+            </KeyGroup>
+            {zones && (
+              <KeyGroup id="starts" title="Starts">
+                <ul className="space-y-1">
+                  {(['player', 'opponent'] as const).map((side) => (
+                    <KeyLine
+                      key={side}
+                      id={`zone-${side}`}
+                      label={zones[side].name}
+                      swatch={{ kind: 'start', ...zoneColors[side] }}
+                    />
+                  ))}
+                </ul>
+              </KeyGroup>
+            )}
+          </div>
         </aside>
       </div>
     </>
   );
-  return zones ? (
+  return startsOn ? (
     <Card className="mb-6" data-testid="deployment-zone-preview">
       <div className="@container p-4">{preview}</div>
     </Card>

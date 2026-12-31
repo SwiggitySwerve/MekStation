@@ -7,6 +7,7 @@ import { Notice, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { isCrowded } from '@/lib/campaign/encounter/buildEncounterFromScenario';
 import { TerrainPreset } from '@/types/encounter';
+import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { plural } from '@/utils/formatting/plural';
 import { titleWords } from '@/utils/formatting/titleWords';
 import { boardWords } from '@/utils/gameplay/terrainSummary';
@@ -26,6 +27,7 @@ export function MissionGroundControl({
   own,
   map,
   mission,
+  hidden,
   playerUnits,
   disabled,
   onChange,
@@ -37,6 +39,8 @@ export function MissionGroundControl({
   readonly map: IMapConfiguration;
   /** What the battle is about; a convoy has a road on the map. */
   readonly mission?: EncounterMission;
+  /** The Hidden Information chosen for the mission; empty for off. */
+  readonly hidden?: string;
   /** Units the players send, 0 until all have picked. */
   readonly playerUnits: number;
   readonly disabled: boolean;
@@ -86,6 +90,8 @@ export function MissionGroundControl({
             mapNumber={map.mapNumber}
             board={map.board}
             mission={mission}
+            hiddenInformation={FOG_DETAILS.find((detail) => detail === hidden)}
+            serverStarts="sides"
             onNewMap={(mapNumber) =>
               onChange({ terrain: map.terrain, mapNumber })
             }

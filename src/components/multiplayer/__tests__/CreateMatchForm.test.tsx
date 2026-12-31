@@ -311,4 +311,14 @@ describe('CreateMatchForm', () => {
     const { container } = renderForm();
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it.each([
+    ['1v1', 1],
+    ['ffa-3', 0],
+  ] as const)('marks start rows for a %s match: %s', async (layout, shown) => {
+    renderForm({ layout });
+    openMapBoard();
+    await screen.findByTestId('deployment-zone-svg');
+    expect(screen.queryAllByText('South Start Row')).toHaveLength(shown);
+  });
 });

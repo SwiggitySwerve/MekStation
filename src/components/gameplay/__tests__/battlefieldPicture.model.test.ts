@@ -55,10 +55,71 @@ describe('pictureOf heights', () => {
 
   it('keys only the edges and levels this map has', () => {
     const low = picture(tile(0, 0, 2), tile(1, 0, 1));
-    expect(labels(low)).toEqual(['Clear', '1 Level', '2 Levels: No Vehicles']);
+    expect(labels(low)).toEqual(['Clear', '1 Level', "2 Levels: 'Mechs Only"]);
     expect(low.levels.map(({ level }) => level)).toEqual([0, 1, 2]);
-    expect(labels(picture(tile(0, 0, 4)))).toContain('3 Levels: No Walking');
+    expect(labels(picture(tile(0, 0, 4)))).toContain('3+ Levels: Jump or Fly');
     expect(labels(picture())).toEqual(['Clear']);
+  });
+});
+
+describe('pictureOf marks and hollows', () => {
+  const channels = (fill: string) =>
+    [1, 3, 5].map((at) => parseInt(fill.slice(at, at + 2), 16));
+  const light = (fill: string) =>
+    channels(fill).reduce((sum, value) => sum + value, 0) / 3;
+
+  it('darkens each level below 0 clearly, in a grey that is no water', () => {
+    const drawn = picture(
+      tile(0, 0, 1),
+      tile(1, 0, -1),
+      tile(0, 1, -2),
+      tile(-1, 0, -3),
+    );
+    const at = (q: number, r: number) => hexAt(drawn, q, r).fill;
+    expect(light(at(0, 0)) - light(at(1, 0))).toBeGreaterThan(40);
+    expect(light(at(1, 0)) - light(at(0, 1))).toBeGreaterThan(25);
+    expect(light(at(0, 1)) - light(at(-1, 0))).toBeGreaterThan(20);
+    for (const fill of [at(1, 0), at(0, 1), at(-1, 0)]) {
+      const [red, , blue] = channels(fill);
+      expect(blue - red).toBeLessThan(30);
+    }
+  });
+
+  it.each([
+    TerrainType.Rough,
+    TerrainType.Rubble,
+    TerrainType.Pavement,
+    TerrainType.Road,
+    TerrainType.Building,
+    TerrainType.Mud,
+    TerrainType.Snow,
+  ])('draws %s as a mark on the clear ground of its level', (type) => {
+    const drawn = picture(tile(0, 0, 2, { type, level: 1 }), tile(1, 0, 2));
+    expect(hexAt(drawn, 0, 0)).toMatchObject({
+      terrain: type,
+      mark: type,
+      fill: hexAt(drawn, 1, 0).fill,
+    });
+    expect(
+      drawn.key.find((entry) => entry.id === `terrain-${type}`)!.swatch,
+    ).toEqual({
+      kind: 'ground',
+      color: TERRAIN_COLORS[TerrainType.Clear],
+      mark: type,
+    });
+  });
+
+  it('keeps the colour of woods and water, and cracks ice', () => {
+    const drawn = picture(
+      tile(0, 0, 0, { type: TerrainType.LightWoods, level: 1 }),
+      tile(1, 0, 0, water(1)),
+      tile(0, 1, 0, ice),
+      tile(-1, 0, 0, water(1), ice),
+    );
+    expect(hexAt(drawn, 0, 0).mark).toBeUndefined();
+    expect(hexAt(drawn, 1, 0).mark).toBeUndefined();
+    expect(hexAt(drawn, 0, 1).mark).toBe(TerrainType.Ice);
+    expect(hexAt(drawn, -1, 0).mark).toBe(TerrainType.Ice);
   });
 });
 
@@ -106,6 +167,24 @@ describe('pictureOf water and ice', () => {
     });
     expect(hexAt(frozen, 1, 0).depth).toBeUndefined();
     expect(labels(frozen)).toEqual(['Clear', 'Ice', 'Ice over Water']);
+  });
+});
+
+describe('pictureOf ice on dry ground', () => {
+  const snow = { type: TerrainType.Snow, level: 1 };
+
+  it.each([
+    ['snow first', [snow, ice]],
+    ['ice first', [ice, snow]],
+  ])('draws, names and keys snow under ice as ice: %s', (_, features) => {
+    const drawn = picture(tile(0, 0, 0, ...features));
+    const hex = hexAt(drawn, 0, 0);
+    expect(hex).toMatchObject({
+      mark: TerrainType.Ice,
+      fill: TERRAIN_COLORS[TerrainType.Ice],
+    });
+    expect(hexName(hex)).toBe('Ice');
+    expect(labels(drawn)).toEqual(['Clear', 'Ice']);
   });
 });
 
