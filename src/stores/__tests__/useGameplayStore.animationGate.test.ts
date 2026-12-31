@@ -305,6 +305,129 @@ describe('useGameplayStore animation gate', () => {
 
     expect(calls.advancePhase).toBe(1);
   });
+
+  describe('a press that waits', () => {
+    const playEffect = () =>
+      useAnimationQueue
+        .getState()
+        .enqueue({ id: 'effect', mapId: 'game-1', kind: 'effect' });
+    const endEffect = () => useAnimationQueue.getState().complete('effect');
+    const store = () => useGameplayStore.getState();
+
+    /** On the board, a battle whose advance leads from `phase` to `next`. */
+    function openBattle(phase = GamePhase.Heat, next = GamePhase.End) {
+      const built = buildInteractiveSession();
+      let current = built.session;
+      const change = (state: Partial<IGameSession['currentState']>) => {
+        current = {
+          ...current,
+          currentState: { ...current.currentState, ...state },
+        };
+      };
+      change({ phase });
+      const battle = {
+        ...built.interactiveSession,
+        advancePhase: () => {
+          built.calls.advancePhase += 1;
+          change({ phase: next });
+        },
+        getSession: () => current,
+        getState: () => current.currentState,
+      } as unknown as InteractiveSession;
+      useGameplayStore.setState({
+        interactiveSession: battle,
+        session: current,
+      });
+      return { calls: built.calls, change, session: () => current };
+    }
+
+    it('runs once however often it is pressed', () => {
+      const { calls } = openBattle(GamePhase.Heat, GamePhase.Heat);
+      playEffect();
+      store().advanceInteractivePhase();
+      store().advanceInteractivePhase();
+      store().skipPhase();
+      endEffect();
+      expect(calls.advancePhase).toBe(1);
+    });
+
+    it('does nothing once the battle is over or the queue was reset', () => {
+      const over = openBattle();
+      playEffect();
+      store().advanceInteractivePhase();
+      over.change({ status: GameStatus.Completed });
+      endEffect();
+      expect(over.calls.advancePhase).toBe(0);
+
+      const { calls } = openBattle();
+      playEffect();
+      store().advanceInteractivePhase();
+      useAnimationQueue.getState().reset();
+      playEffect();
+      endEffect();
+      expect(calls.advancePhase).toBe(0);
+
+      playEffect();
+      store().advanceInteractivePhase();
+      endEffect();
+      expect(calls.advancePhase).toBe(1);
+    });
+
+    it.each(['advanceInteractivePhase', 'skipPhase'] as const)(
+      '%s leaves the battle that replaced its own on the board',
+      (press) => {
+        const left = openBattle();
+        playEffect();
+        store()[press]();
+        const next = openBattle();
+        endEffect();
+        expect(left.calls.advancePhase).toBe(0);
+        expect(next.calls.advancePhase).toBe(0);
+        expect(store().session).toBe(next.session());
+      },
+    );
+
+    it('does not bring back a battle the store has closed', () => {
+      const { calls } = openBattle();
+      playEffect();
+      store().skipPhase();
+      store().reset();
+      endEffect();
+      expect(calls.advancePhase).toBe(0);
+      expect(store().session).toBeNull();
+    });
+
+    it('does not end the phase after the one it was pressed in', () => {
+      const { calls, change } = openBattle(GamePhase.Heat);
+      playEffect();
+      store().advanceInteractivePhase();
+      change({ phase: GamePhase.End });
+      endEffect();
+      expect(calls.advancePhase).toBe(0);
+    });
+
+    it('gives way to a press for the battle now on the board', () => {
+      const left = openBattle();
+      playEffect();
+      store().advanceInteractivePhase();
+      const next = openBattle();
+      store().advanceInteractivePhase();
+      endEffect();
+      expect(left.calls.advancePhase).toBe(0);
+      expect(next.calls.advancePhase).toBe(1);
+    });
+
+    it('does not run again after a press that need not wait', () => {
+      const { calls } = openBattle();
+      playEffect();
+      store().advanceInteractivePhase();
+      setReducedMotion(true);
+      store().advanceInteractivePhase();
+      expect(calls.advancePhase).toBe(1);
+      endEffect();
+      expect(calls.advancePhase).toBe(1);
+    });
+  });
 });
 
 function setReducedMotion(matches: boolean): void {
