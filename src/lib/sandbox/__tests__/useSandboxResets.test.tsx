@@ -33,8 +33,8 @@ jest.mock('@/services/units/CanonicalUnitService', () => ({
     getById: async (id: string) => {
       if (mockUnitsGone) return null;
       const data = [
-        require('../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json'),
-        require('../../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json'),
+        require('../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json'),
+        require('../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json'),
       ].find((unit) => unit.id === id);
       return data ? { ...data, variant: data.model } : null;
     },

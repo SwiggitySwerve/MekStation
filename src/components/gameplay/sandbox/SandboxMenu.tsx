@@ -6,6 +6,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { useSandboxResets } from '@/lib/sandbox/useSandboxResets';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { GameStatus } from '@/types/gameplay';
 
@@ -16,7 +17,6 @@ import { BATTLE_MENU_ITEM } from '../compactBattle/GmToolsLink';
 import { InlineOrderConfirmation } from '../compactBattle/InlineOrderConfirmation';
 import { SandboxResets } from './SandboxResets';
 import { type ISandboxAction, useSandboxActions } from './useSandboxActions';
-import { useSandboxResets } from './useSandboxResets';
 
 /** One action of the menu; its question takes the menu over. */
 function MenuAction({
