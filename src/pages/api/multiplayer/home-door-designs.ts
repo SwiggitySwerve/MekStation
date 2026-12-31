@@ -54,7 +54,7 @@ export default async function handler(
     return;
   }
   if (!initializeApiDatabase(res)) return;
-  const turnedOff = watchTurnedOff();
+  const turnedOff = watchTurnedOff(req);
   const file = await designFileOf(unitId);
   if ('error' in file) {
     res.status(409).json({ error: file.error });

@@ -47,10 +47,21 @@ export function noteTurnedOff(): void {
   (globalThis as Holder)[TURNED_OFF] = timesTurnedOff() + 1;
 }
 
-/** Call it when an opening begins; the result says if it was turned off since. */
-export function watchTurnedOff(): () => boolean {
+const REQUEST_WATCH = Symbol.for('mekstation.homeDoor.requestWatch');
+type OpeningRequest = { [REQUEST_WATCH]?: () => boolean };
+
+/**
+ * The server and Next's route see the same request in separate module graphs.
+ * Capture Turn Off at entry, before recovery can let a later request go first.
+ * Without a server entry (or for a direct opening), start watching here.
+ */
+export function watchTurnedOff(request?: object): () => boolean {
+  const opening = request as OpeningRequest | undefined;
+  if (opening?.[REQUEST_WATCH]) return opening[REQUEST_WATCH];
   const before = timesTurnedOff();
-  return () => timesTurnedOff() !== before;
+  const changed = () => timesTurnedOff() !== before;
+  if (opening) opening[REQUEST_WATCH] = changed;
+  return changed;
 }
 
 export function setHomeDoor(door: IHomeDoor | undefined): void {

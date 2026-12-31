@@ -60,7 +60,7 @@ async function open(
   req: NextApiRequest,
   res: NextApiResponse,
 ): Promise<void> {
-  const turnedOff = watchTurnedOff();
+  const turnedOff = watchTurnedOff(req);
   const auth = await authenticateRequest(req);
   if (!auth.ok) {
     res.status(401).json({ error: 'Sign in as the host again.' });

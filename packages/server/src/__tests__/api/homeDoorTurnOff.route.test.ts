@@ -9,7 +9,11 @@ import { createMocks } from 'node-mocks-http';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { designFileOf } from '@/lib/server/designFile';
 import { createHomeDoor } from '@/lib/server/homeDoor';
-import { getHomeDoor, setHomeDoor } from '@/lib/server/homeDoorRegistry';
+import {
+  getHomeDoor,
+  setHomeDoor,
+  watchTurnedOff,
+} from '@/lib/server/homeDoorRegistry';
 import doorRoute from '@/pages/api/multiplayer/home-door';
 import designRoute from '@/pages/api/multiplayer/home-door-designs';
 
@@ -42,12 +46,17 @@ async function call(
   route: typeof doorRoute,
   method: 'POST' | 'DELETE',
   body = {},
+  beforeRoute?: () => Promise<unknown>,
 ) {
   const { req, res } = createMocks({
     method,
     headers: { host: 'localhost:3600' },
     body,
   });
+  if (beforeRoute) {
+    watchTurnedOff(req);
+    await beforeRoute();
+  }
   await route(req as never, res as never);
   return { status: res._getStatusCode(), data: res._getJSONData() };
 }
@@ -77,22 +86,45 @@ afterEach(async () => {
   setHomeDoor(undefined);
 });
 
-it.each([
+const openings = [
   ['a game', doorRoute, { address, matchId: 'match-1' }],
   ['a shared design', designRoute, { address, unitId: 'a' }],
-])('keeps the door closed for %s', async (_name, route, body) => {
-  const opening = call(route, 'POST', body);
-  const off = await call(doorRoute, 'DELETE');
-  expect(off).toMatchObject({ status: 200, data: { status: { open: false } } });
+] as const;
 
-  expect(await opening).toMatchObject({
-    status: 409,
-    data: { error: expect.stringContaining('turned off') },
-  });
-  expect(getHomeDoor()!.status().open).toBe(false);
+it.each(openings)(
+  'refuses %s turned off before the route starts',
+  async (_name, route, body) => {
+    const opening = await call(route, 'POST', body, () =>
+      call(doorRoute, 'DELETE'),
+    );
+    expect(opening).toMatchObject({
+      status: 409,
+      data: { error: expect.stringContaining('turned off') },
+    });
+    expect(getHomeDoor()!.status().open).toBe(false);
+    expect(await call(route, 'POST', body)).toMatchObject({ status: 200 });
+  },
+);
 
-  expect(await call(route, 'POST', body)).toMatchObject({
-    status: 200,
-    data: { status: { open: true } },
-  });
-});
+it.each(openings)(
+  'keeps the door closed for %s',
+  async (_name, route, body) => {
+    const opening = call(route, 'POST', body);
+    const off = await call(doorRoute, 'DELETE');
+    expect(off).toMatchObject({
+      status: 200,
+      data: { status: { open: false } },
+    });
+
+    expect(await opening).toMatchObject({
+      status: 409,
+      data: { error: expect.stringContaining('turned off') },
+    });
+    expect(getHomeDoor()!.status().open).toBe(false);
+
+    expect(await call(route, 'POST', body)).toMatchObject({
+      status: 200,
+      data: { status: { open: true } },
+    });
+  },
+);
