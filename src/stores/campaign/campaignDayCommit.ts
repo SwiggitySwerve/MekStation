@@ -46,6 +46,7 @@ import {
   dayPilotRecords,
   recordStoredCampaign,
   rollbackDayAdvance,
+  takeBackRefusedDay,
 } from './dayAdvanceSnapshot';
 import { exportFinancialYears } from './financialYearExport';
 import { dropLostDayAwards, keepLostDayAwards } from './lostDayAwards';
@@ -158,7 +159,10 @@ export function sendDayAwards(events: readonly IDayEvent[]): void {
  * to `snapshot` and reported with a toast. `save` puts the campaign in the
  * store as it is sent before it first waits, and sends what the day gave its
  * pilots with it. What a co-op save without an answer gave them is kept
- * (lostDayAwards). The save queue can take the day back itself (`undoDay`).
+ * (lostDayAwards). The save queue can take the day back itself (`undoDay`), or
+ * only a day the server refused, from under the edits made since
+ * (`undoRefusedDay`, which returns whether those were lost with it). A day is
+ * taken back once; the answer of its save comes after that.
  */
 export function commitDay(
   set: CampaignSet,
@@ -166,9 +170,11 @@ export function commitDay(
   snapshot: IDayAdvanceSnapshot,
   install: () => IAppliedDay,
   notSaved: DayNotSavedReporter,
-  save: (options: IDaySaveOptions) => MaybePromise<CampaignCommitResult> = (
-    options,
-  ) => get().saveCampaign(options),
+  save: (
+    options: IDaySaveOptions,
+    undoRefusedDay: () => boolean,
+  ) => MaybePromise<CampaignCommitResult> = (options) =>
+    get().saveCampaign(options),
 ): MaybePromise<DayReport | null> {
   /** What rollbackDayAdvance returned, once the save queue has undone the day. */
   let undone: string | null | undefined;
@@ -177,6 +183,12 @@ export function commitDay(
     if (get().campaign !== snapshot.appliedCampaign)
       writeIfRoom(() => get().switchCampaign(snapshot.campaign));
     undone = rollbackDayAdvance(set, get, snapshot);
+  };
+  let areEditsLost = false;
+  const undoRefusedDay = (): boolean => {
+    if (undone === undefined)
+      ({ areEditsLost, undone } = takeBackRefusedDay(set, get, snapshot));
+    return areEditsLost;
   };
   const fail = (reason: string): null => {
     notSaved(
@@ -192,15 +204,17 @@ export function commitDay(
     day = install();
     pilotRecords = dayPilotRecords(snapshot);
     try {
-      saveResult = save({ pilotRecords, undoDay });
+      saveResult = save({ pilotRecords, undoDay }, undoRefusedDay);
     } finally {
       recordStoredCampaign(snapshot, get().campaign);
     }
   } catch (error) {
     return fail(errorMessage(error));
   }
+  // Orders an earlier save adds reach the snapshot, but not what was sent.
+  const sent = { ...snapshot };
   const keepAwards = (): void =>
-    keepLostDayAwards(snapshot, pilotRecords, () => sendDayAwards(day.events));
+    keepLostDayAwards(sent, pilotRecords, () => sendDayAwards(day.events));
   const settle = (
     result: CampaignCommitResult,
   ): MaybePromise<DayReport | null> => {

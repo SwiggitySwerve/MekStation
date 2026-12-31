@@ -9,6 +9,7 @@
  * the save is in campaignPutDayAdvance.test.ts.
  */
 
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
@@ -60,6 +61,7 @@ import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract, type IContract } from '@/types/campaign/Mission';
+import { Money } from '@/types/campaign/Money';
 import { RefitClass, type IRefitOrder } from '@/types/campaign/Refit';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import {
@@ -795,6 +797,68 @@ describe('a co-op day is computed, then saved whole', () => {
     expect(server.record!.body.name).toBe('Edited live');
     expect(store.getState().campaign!.name).toBe('Edited live');
   });
+
+  it('keeps an edit unsaved that was made while those changes were saved', async () => {
+    const { store, server, startDate } = await buildWorld();
+    const rename = (name: string) =>
+      store.setState({ campaign: { ...store.getState().campaign!, name } });
+    rename('Edited live');
+    server.onCampaignPut = () => {
+      server.onCampaignPut = undefined;
+      rename('Edited again');
+    };
+    server.onDaySave = () => ({ refuse: 'CAMPAIGN_NOT_CONVERGED' });
+
+    expect(await store.getState().advanceDay()).toBeNull();
+
+    expect(dayMs()).toBe(startDate);
+    expect(server.record!.body.name).toBe('Edited live');
+    expect(store.getState().campaign!.name).toBe('Edited again');
+    expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
+  });
+
+  it.each([
+    ['name', 'Nothing was changed.'],
+    ['money', 'What you changed meanwhile was taken back too.'],
+  ])(
+    'says what became of an edit of the %s made on a refused day that cost money',
+    async (edited, words) => {
+      const world = await buildWorld();
+      const { store, server, startDate } = world;
+      const paid = (campaign: ICampaign, amount: number): ICampaign => ({
+        ...campaign,
+        finances: {
+          ...campaign.finances,
+          balance: new Money(campaign.finances.balance.amount - amount),
+        },
+      });
+      const { balance } = store.getState().campaign!.finances;
+      getDayPipeline().register({
+        id: 't6-bill',
+        phase: DayPhase.FINANCES,
+        displayName: 'T6 bill',
+        process: (campaign) => ({ campaign: paid(campaign, 300), events: [] }),
+      });
+      server.onDaySave = () => {
+        const live = store.getState().campaign!;
+        store.setState({
+          campaign:
+            edited === 'money' ? paid(live, 7) : { ...live, name: 'Edited' },
+        });
+        return { refuse: 'CAMPAIGN_NOT_CONVERGED' };
+      };
+
+      expect(await store.getState().advanceDay()).toBeNull();
+
+      expect(dayMs()).toBe(startDate);
+      expect(currentPilot().xp).toBe(0);
+      expect(store.getState().campaign!.finances.balance).toEqual(balance);
+      expect(store.getState().campaign!.name).toBe(
+        edited === 'money' ? 'T6 Coop Co.' : 'Edited',
+      );
+      expect(toastMessages()).toEqual([expect.stringContaining(words)]);
+    },
+  );
 
   it('does not run the day when those changes cannot be saved', async () => {
     const { store, server, startDate } = await buildWorld();

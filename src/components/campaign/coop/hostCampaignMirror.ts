@@ -179,6 +179,7 @@ function startHostCampaignMirror(
     cell.heard = undefined;
     const { state } = cell.current;
     cell.installed = state ?? undefined;
+    cell.installedRow = cell.rowFollowsLog;
     if (state)
       cell.builtOn = {
         balance: state.balance,

@@ -76,6 +76,8 @@ export interface ICampaignHostFoldCell {
   behind: boolean;
   /** The shared state last put on the host's campaign. */
   installed?: ICampaignAuthoritativeState;
+  /** That state included the saved row, and not only orders before it. */
+  installedRow?: boolean;
   /** The campaign shows events that no save of the host has carried yet. */
   unsaved?: boolean;
   /** The saved row stands beside the log, so neither goes on the other. */
@@ -197,6 +199,15 @@ export function noteCampaignLogHead(campaignId: string, head: number): void {
 export const heldCampaignHostFunds = (
   campaignId: string,
 ): SharedCampaignFunds | undefined => held.get(campaignId)?.cell.builtOn;
+
+/**
+ * Whether what the room put on the campaign last is only orders from before
+ * its saved row, in a log that the row joins.
+ */
+export const showsOrdersBeforeHostRow = (campaignId: string): boolean => {
+  const cell = held.get(campaignId)?.cell;
+  return cell !== undefined && !cell.installedRow && !cell.isApart;
+};
 
 /**
  * The page has this row of its host campaign, whose session is `copy`, and is

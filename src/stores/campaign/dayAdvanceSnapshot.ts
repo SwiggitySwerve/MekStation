@@ -14,12 +14,14 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IPilot } from '@/types/pilot';
 
+import { serializeCampaign } from '@/lib/campaign/persistence/serializeCampaign';
 import { usePilotStore } from '@/stores/usePilotStore';
 import {
   clearUnsavedPilotAwards,
   markUnsavedPilotAwards,
 } from '@/stores/usePilotStore.api';
 import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
+import { toCanonicalJson } from '@/utils/events/hashUtils';
 
 import type { CampaignGet, CampaignSet } from './useCampaignStore.types';
 
@@ -47,7 +49,8 @@ export function matchesSavedDay(live: ICampaign, sent: ICampaign): boolean {
 }
 
 export interface IDayAdvanceSnapshot {
-  readonly campaign: ICampaign;
+  /** What the day started from, with the orders an earlier save added. */
+  campaign: ICampaign;
   readonly pendingBattleOutcomes: ICombatOutcome[];
   readonly processedBattleIds: string[];
   readonly reviewedBattleIds: Record<string, number>;
@@ -60,8 +63,12 @@ export interface IDayAdvanceSnapshot {
   readonly missions: ReadonlyMap<string, IMission> | undefined;
   /** The version of the server's record the attempt started from. */
   readonly baseVersion: number;
+  /** The campaign had changes that no save had yet. */
+  readonly isUnsaved: boolean;
   /** What this attempt left in each place; starts as what was there. */
   appliedCampaign: ICampaign;
+  /** The last edit the attempt's save sent; a later one is not in it. */
+  appliedEditSeq: number;
   appliedRosterPilots: ICampaignRosterEntry[];
   /** The roster with the day's finished refits (installFinishedRefits). */
   appliedRosterUnits: IRosterUnitProjection[];
@@ -85,6 +92,7 @@ export function captureDayAdvanceSnapshot(
   const { pilots: rosterPilots, units: rosterUnits } =
     useCampaignRosterStore.getState();
   const vaultPilots = usePilotStore.getState().pilots;
+  const saves = useCampaignPersistenceStore.getState();
   return {
     campaign,
     pendingBattleOutcomes: state.pendingBattleOutcomes,
@@ -97,8 +105,10 @@ export function captureDayAdvanceSnapshot(
     rosterUnits,
     vaultPilots,
     missions: state.missionsStore?.getState().missions,
-    baseVersion: useCampaignPersistenceStore.getState().baseVersion,
+    baseVersion: saves.baseVersion,
+    isUnsaved: saves.dirty,
     appliedCampaign: campaign,
+    appliedEditSeq: saves.editSeq,
     appliedRosterPilots: rosterPilots,
     appliedRosterUnits: rosterUnits,
     appliedVaultPilots: vaultPilots,
@@ -127,6 +137,82 @@ export function recordStoredCampaign(
   campaign: ICampaign | null,
 ): void {
   if (campaign) snapshot.appliedCampaign = campaign;
+  snapshot.appliedEditSeq = useCampaignPersistenceStore.getState().editSeq;
+}
+
+/**
+ * An earlier save put orders of the shared log under the day, which made `to`
+ * of the open campaign `from`. The campaign a refusal goes back to gets them.
+ */
+export function recordAddedOrders(
+  snapshot: IDayAdvanceSnapshot,
+  add: (campaign: ICampaign) => ICampaign,
+  from: ICampaign,
+  to: ICampaign,
+): void {
+  if (from.id !== snapshot.campaign.id) return;
+  const { appliedCampaign } = snapshot;
+  snapshot.appliedCampaign =
+    from === appliedCampaign ? to : add(appliedCampaign);
+  snapshot.campaign = add(snapshot.campaign);
+}
+
+/** Every write renews the time; rollbackDayAdvance restores the battles. */
+const NOT_EDITS = new Set([
+  'updatedAt',
+  'pendingBattleOutcomes',
+  'processedBattleIds',
+]);
+
+/**
+ * Take back a day the server refused, from under the edits made since. What
+ * was edited stays unsaved; of the day itself nothing is left to save.
+ */
+export function takeBackRefusedDay(
+  set: CampaignSet,
+  get: CampaignGet,
+  snapshot: IDayAdvanceSnapshot,
+): { areEditsLost: boolean; undone: string | null } {
+  const persistence = useCampaignPersistenceStore.getState();
+  const isUnsaved =
+    snapshot.isUnsaved || persistence.editSeq !== snapshot.appliedEditSeq;
+  const areEditsLost = removeDayUnderEdits(set, get, snapshot);
+  if (get().campaign?.id === snapshot.campaign.id)
+    persistence.restoreDirtyAfterRollback(isUnsaved);
+  return { areEditsLost, undone: rollbackDayAdvance(set, get, snapshot) };
+}
+
+/**
+ * Put the edits on the campaign the day started from. A campaign with only the
+ * day is left to rollbackDayAdvance. An edit of a part the day changed as well
+ * can hold some of the day, so then none of the edits stays: true.
+ */
+function removeDayUnderEdits(
+  set: CampaignSet,
+  get: CampaignGet,
+  { campaign: before, appliedCampaign: day }: IDayAdvanceSnapshot,
+): boolean {
+  const live = get().campaign;
+  if (live?.id !== before.id || live === day) return false;
+  const [was, ran, now] = [before, day, live].map(
+    (campaign) =>
+      new Map(
+        Object.entries(serializeCampaign(campaign)).map(([part, value]) => [
+          part,
+          toCanonicalJson(value ?? null),
+        ]),
+      ),
+  );
+  const parts = Object.keys({ ...day, ...live });
+  const edited = parts.filter(
+    (part) => !NOT_EDITS.has(part) && now.get(part) !== ran.get(part),
+  );
+  const areLost = edited.some((part) => ran.get(part) !== was.get(part));
+  const kept = Object.fromEntries(
+    areLost ? [] : edited.map((part) => [part, live[part as keyof ICampaign]]),
+  );
+  writeIfRoom(() => set({ campaign: { ...before, ...kept } }));
+  return areLost;
 }
 
 /**

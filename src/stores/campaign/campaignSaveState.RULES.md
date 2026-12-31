@@ -467,9 +467,13 @@ save can come back with orders the page had not heard of. The page takes their
 money and days together with that version, under any change made since, or its
 next save would undo them. The money is added. The date is the later one, as
 for a state of the room, so a day the host ran meanwhile is not run again, and
-only the days it is moved over are owed. The page takes neither when it took a
-state of the room while the save was on its way, which can hold the same
-orders. If the first read failed, the next order opens the row again.
+only the days it is moved over are owed. The room can say some of those orders
+while the save is on its way and then fall silent. The page has these already
+and takes the rest. It takes nothing once the room's state includes the saved
+row: that can hold later orders too, and only the connection knows which. A
+later save, or a row stored beside the log, comes back without the orders the
+page heard meanwhile, so the page takes nothing then either. If the first read
+failed, the next order opens the row again.
 
 Equal amounts prove nothing: an order can cost what the host just paid. So a
 change of the host waits for its save or the row even where the room shows the
@@ -613,6 +617,25 @@ A conflict or an explicit rejection discards the day’s awards, even if a later
 refresh finds the same date and timestamp. A request to sign in again keeps the
 day pending until the host can save it.
 A blocked journal requires a healthy read before another save can succeed.
+
+The server can refuse the co-op host's day, for one while a guest is behind.
+[commitDay](campaignDayCommit.ts) owns what becomes of it:
+
+| State    | Event                                  | Next     | What changes                                                       |
+| -------- | -------------------------------------- | -------- | ------------------------------------------------------------------ |
+| computed | an earlier save adds orders of the log | computed | the day and the campaign it goes back to both get them             |
+| computed | saved                                  | saved    | the awards are sent                                                |
+| computed | refused for want of a sign-in          | computed | the day stays unsaved for the next save                            |
+| computed | refused otherwise                      | undone   | the day goes; orders and edits made since stay, edits stay unsaved |
+| computed | no answer, or a conflict               | undone   | as the save queue and the record that is read again decide         |
+| undone   | the answer of the same save            | undone   | nothing: a day is taken back once                                  |
+
+The save queue takes a refused day back before the next queued save runs, which
+would send it otherwise. An edit of a part of the campaign the day changed too,
+such as the money on a day with costs, can hold some of the day. Then all edits
+of the campaign made since go with it, a save queued for them reports so, and
+the player is told.
+
 When a day fails without a newer server row, its own snapshot undoes only
 the day's roster changes. Restoring the whole roster would also undo later
 changes to a pilot's XP or wounds.

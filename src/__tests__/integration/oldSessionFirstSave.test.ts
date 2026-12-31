@@ -92,6 +92,7 @@ const CODE = 'ABC234';
 const START = 5_000_000;
 const SPENT = 1_000;
 const PRICE = 1_663_640;
+const BILL = 300;
 const locust = UNIT_MARKET_DESIGNS.find(({ id }) => id === 'locust-lct-1v')!;
 const persistence = () => useCampaignPersistenceStore.getState();
 const live = () => campaignStore().getState().campaign!;
@@ -622,6 +623,9 @@ describe('the first save of an old co-op session', () => {
         mirror: jest.requireActual<
           typeof import('@/components/campaign/coop/hostCampaignMirror')
         >('@/components/campaign/coop/hostCampaignMirror'),
+        days: jest.requireActual<typeof import('@/lib/campaign/dayPipeline')>(
+          '@/lib/campaign/dayPipeline',
+        ),
       });
       let own!: ReturnType<typeof load>;
       jest.isolateModules(() => {
@@ -645,6 +649,21 @@ describe('the first save of an old co-op session', () => {
         campaign,
         roster: own.roster.useCampaignRosterStore,
         buy: () => own.market.buyUnit('umo-1'),
+        /** Every day costs `BILL` from now on. */
+        bill: () =>
+          own.days.getDayPipeline().register({
+            id: 'bill',
+            phase: own.days.DayPhase.FINANCES,
+            displayName: 'Bill',
+            process: (campaign) => {
+              const { finances } = campaign;
+              const balance = new Money(finances.balance.amount - BILL);
+              return {
+                campaign: { ...campaign, finances: { ...finances, balance } },
+                events: [],
+              };
+            },
+          }),
         balance: () => campaign().finances.balance.amount,
         units: () =>
           own.roster.useCampaignRosterStore.getState().units.length +
@@ -1351,6 +1370,292 @@ describe('the first save of an old co-op session', () => {
             expect(shown(await openAgain(page, true))).toEqual(all);
           },
         );
+
+        /** Every page and copy agrees, now and after the next save. */
+        async function expectSettled(page: Page, all: object, name: string) {
+          await guestCatchesUp();
+          expect(await saveNext(page)).toEqual(all);
+          const next = await openAgain(page, false);
+          expect(shown(next)).toEqual(all);
+          expect(next.campaign().name).toBe(name);
+        }
+
+        /** The host's day, which waits for the guest and is refused. */
+        async function refuseDay(
+          page: Page,
+          during?: (page: Page) => void | Promise<void>,
+        ) {
+          let letThrough = () => {};
+          const gate = new Promise<void>((done) => (letThrough = done));
+          const refused: number[] = [];
+          answer = async (method, send) => {
+            const response = await send();
+            if (method === 'PUT' && !response.ok) {
+              refused.push(response.status);
+              await gate;
+            }
+            return response;
+          };
+          const running = Promise.resolve(page.store.getState().advanceDay());
+          await waitFor(() => expect(refused).toEqual([403]));
+          await during?.(page);
+          letThrough();
+          expect(await running).toBeNull();
+          await settled();
+          expect(refused).toEqual([403]);
+          answer = (_method, send) => send();
+        }
+
+        const edits = [
+          ['nothing', undefined, 0, 'Never Saved'],
+          ['the name', rename, 0, 'Renamed'],
+          ['money', editMoney, EDIT, 'Renamed'],
+        ] as const;
+
+        it.each(
+          edits.flatMap((edit) =>
+            [true, false].map((isSpent) => [...edit, isSpent] as const),
+          ),
+        )(
+          'takes a refused day back that was run during the save, and not an edit of %s',
+          async (_name, edit, paid, name, isSpent) => {
+            const page = await openSilent(isSpent, 0);
+            const spent = isSpent ? SPENT : 0;
+            let running: Promise<unknown> | undefined;
+            await saveFirst(page, async () => {
+              running = Promise.resolve(page.store.getState().advanceDay());
+              await waitFor(() =>
+                expect(page.campaign().currentDate.getUTCDate()).toBe(3),
+              );
+              edit?.(page);
+            });
+            expect(await running).toBeNull();
+            await settled();
+            const all = onDay(2, [], START - spent - paid);
+            const stored = onDay(2, [], START - spent);
+            expect(shown(page)).toEqual({ ...stored, page: all.page });
+            expect(page.saves().dirty).toBe(edit !== undefined);
+            await expectSettled(page, all, name);
+          },
+        );
+
+        it.each(edits)(
+          'takes a refused day back on a saved campaign, and not an edit of %s',
+          async (_name, edit, paid, name) => {
+            const { page } = await openFirst(true);
+            await refuseDay(page, edit);
+            const all = onDay(2, [], START - paid);
+            expect(shown(page).page).toEqual(all.page);
+            expect(page.saves().dirty).toBe(edit !== undefined);
+            await expectSettled(page, all, name);
+          },
+        );
+
+        it('saves an edit made on a refused day without that day', async () => {
+          const { page } = await openFirst(true);
+          let saving: ReturnType<typeof saveNext> | undefined;
+          await refuseDay(page, () => {
+            rename(page);
+            saving = saveNext(page);
+          });
+          const all = onDay(2, [], START);
+          expect(await saving).toEqual(all);
+          await expectSettled(page, all, 'Renamed');
+        });
+
+        it('refunds a unit bought on a refused day', async () => {
+          const page = await openSilent(true, 0);
+          let running: Promise<unknown> | undefined;
+          let buying: ReturnType<Page['buy']> | undefined;
+          await saveFirst(page, async () => {
+            running = Promise.resolve(page.store.getState().advanceDay());
+            await waitFor(() =>
+              expect(page.campaign().currentDate.getUTCDate()).toBe(3),
+            );
+            buying = page.buy();
+          });
+          expect(await running).toBeNull();
+          expect((await buying)?.applied).toBe(false);
+          await settled();
+          expect(page.units()).toBe(0);
+          await expectSettled(page, onDay(2, [], START - SPENT), 'Never Saved');
+        });
+
+        it('keeps an order heard before the refusal of the day', async () => {
+          const { page } = await openFirst(true);
+          await refuseDay(page, async () => {
+            await spendAway(SPENT);
+            await settled();
+            expect(page.balance()).toBe(START - SPENT);
+          });
+          const all = onDay(2, [], START - SPENT);
+          expect(shown(page)).toEqual(all);
+          await expectSettled(page, all, 'Never Saved');
+        });
+
+        describe('that costs money', () => {
+          /** An edit of the money can hold a part of the day, so it goes too. */
+          it.each([
+            ['nothing', undefined, 'Never Saved'],
+            ['the name', rename, 'Renamed'],
+            ['money', editMoney, 'Never Saved'],
+          ] as const)(
+            'gives it back with an order the save added, under an edit of %s',
+            async (_name, edit, name) => {
+              const page = await openSilent(true, 0);
+              page.bill();
+              let running: Promise<unknown> | undefined;
+              await saveFirst(page, async () => {
+                running = Promise.resolve(page.store.getState().advanceDay());
+                await waitFor(() => expect(page.balance()).toBe(START - BILL));
+                edit?.(page);
+              });
+              expect(await running).toBeNull();
+              await settled();
+              const all = onDay(2, [], START - SPENT);
+              expect(shown(page)).toEqual(all);
+              expect(page.campaign().name).toBe(name);
+              await expectSettled(page, all, name);
+            },
+          );
+
+          it('does not call an edit saved that went with it', async () => {
+            const { page } = await openFirst(true);
+            page.bill();
+            let saving: ReturnType<ReturnType<Page['saves']>['saveCampaign']>;
+            await refuseDay(page, () => {
+              editMoney(page);
+              saving = page.saves().saveCampaign();
+            });
+            expect((await saving!).status).toBe('error');
+            const all = onDay(2, [], START);
+            expect(shown(page)).toEqual(all);
+            await expectSettled(page, all, 'Never Saved');
+          });
+
+          it('refunds a unit bought on it, once', async () => {
+            const { page } = await openFirst(true);
+            page.bill();
+            let buying: ReturnType<Page['buy']> | undefined;
+            await refuseDay(page, () => {
+              buying = page.buy();
+            });
+            expect((await buying)?.applied).toBe(false);
+            await settled();
+            const all = onDay(2, [], START);
+            expect(shown(page)).toEqual(all);
+            expect(page.units()).toBe(0);
+            await expectSettled(page, all, 'Never Saved');
+          });
+        });
+
+        const order = (amount: number, intentId: string) => async () => {
+          const again = await getCampaignHostRegistry().getOrCreate(MATCH);
+          expect(
+            await again!.host.applyHostIntent({
+              kind: 'SpendFunds',
+              campaignId: id,
+              intentId,
+              payload: { amount, reason: 'Ammo' },
+            }),
+          ).toMatchObject({ ok: true });
+        };
+        const later = order(2 * SPENT, 'later');
+        const day = (date: number) => () =>
+          advanceOnOlderPage(`3025-01-0${date}`);
+        it.each(
+          (
+            [
+              ['an order, then an order', later, onDay(2, [], START)],
+              ['an order, then a day', day(2), onDay(3, [2], START)],
+              ['a day, then an order', later, onDay(3, [2], START)],
+              ['a day, then a day', day(3), onDay(4, [2, 3], START)],
+            ] as const
+          ).flatMap((room) =>
+            (['no edit', 'before', 'after'] as const).map(
+              (when) => [...room, when] as const,
+            ),
+          ),
+        )(
+          'takes what the page missed of %s, of which it heard the first',
+          async (name, missed, { page: { date, owed } }, when) => {
+            const { page } = await openFirst(false);
+            let letThrough = () => {};
+            const gate = new Promise<void>((done) => (letThrough = done));
+            answer = async (_method, send) => {
+              await gate;
+              return send();
+            };
+            const saving = page.saves().saveCampaign();
+            await settled();
+            if (when === 'before') editMoney(page);
+            const isOrder = name.startsWith('an order');
+            await (isOrder ? order(SPENT, 'heard') : day(2))();
+            await settled();
+            page.mute();
+            await missed();
+            if (when === 'after') editMoney(page);
+            letThrough();
+            expect((await saving).status).toBe('saved');
+            answer = (_method, send) => send();
+            await settled();
+            const balance =
+              START -
+              (isOrder ? SPENT : 0) -
+              (missed === later ? 2 * SPENT : 0) -
+              (when === 'no edit' ? 0 : EDIT);
+            expect(shown(page).page).toEqual({ date, owed, balance });
+            const all = {
+              page: { date, owed, balance },
+              row: { date, owed, balance },
+              room: { day: Number(date.slice(8, 10)) - 1, balance },
+            };
+            await expectSettled(
+              page,
+              all,
+              when === 'no edit' ? 'Never Saved' : 'Renamed',
+            );
+          },
+        );
+
+        it('keeps an order it heard when the first save lands beside the log', async () => {
+          const { page } = await openFirst(false);
+          let letThrough = () => {};
+          const gate = new Promise<void>((done) => (letThrough = done));
+          answer = async (_method, send) => {
+            await gate;
+            return send();
+          };
+          const saving = page.saves().saveCampaign();
+          await settled();
+          await spendAway(SPENT);
+          await settled();
+          page.mute();
+          const db = getSQLiteService().getDatabase();
+          db.exec('DROP TRIGGER event_journal_events_no_update');
+          db.prepare(
+            "UPDATE event_journal_events SET payload_json = replace(payload_json, '5000000', '5000001') WHERE stream_id = ?",
+          ).run(id);
+          letThrough();
+          expect((await saving).status).toBe('saved');
+          await settled();
+          expect(row().body.finances.balance).toBe(START);
+          expect(page.balance()).toBe(START - SPENT);
+        });
+
+        it('charges an order once that came after the save and before its answer', async () => {
+          const { page } = await openFirst(false);
+          await saveFirst(page, async () => {
+            await settled();
+            await spendAway(SPENT);
+            await settled();
+            expect(page.balance()).toBe(START - SPENT);
+          });
+          await settled();
+          const all = onDay(2, [], START - SPENT);
+          expect(shown(page)).toEqual(all);
+          await expectSettled(page, all, 'Never Saved');
+        });
 
         it('does the work of that day once, and the next day is the next', async () => {
           const page = await openSilent(false);

@@ -30,6 +30,7 @@ import {
   heldCampaignHostState,
   noteCampaignHostRow,
   noteCampaignLogHead,
+  showsOrdersBeforeHostRow,
 } from '@/lib/campaign/coop/campaignHostFoldStore';
 import { campaignDateFrom } from '@/lib/campaign/coop/campaignMirrorProjection';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
@@ -271,6 +272,11 @@ export interface ICampaignSaveOptions {
    * it was computed on. For a save that got no answer.
    */
   readonly undoDay?: () => void;
+  /**
+   * Takes back the day in this save when the server refused it with `code`.
+   * True when edits made since went with it.
+   */
+  readonly undoRefusedDay?: (code: string) => boolean;
   /** The host's sign-in, for a session the campaign does not name yet. */
   readonly hostToken?: string;
 }
@@ -1324,27 +1330,59 @@ function applySavedRecord(
   });
 }
 
+type AddedOrders = (campaign: ICampaign) => ICampaign;
+type AddedOrdersFollower = (
+  add: AddedOrders,
+  from: ICampaign,
+  to: ICampaign,
+) => void;
+
+let ordersAdded: AddedOrdersFollower | null = null;
+
+/**
+ * Tells a day that waits for its own save which orders an earlier save put
+ * under it: a refusal takes the day back to a campaign that has them too. One
+ * day is saved at a time. Returns how to stop.
+ */
+export function followAddedOrders(follow: AddedOrdersFollower): () => void {
+  ordersAdded = follow;
+  return () => {
+    if (ordersAdded === follow) ordersAdded = null;
+  };
+}
+
 /**
  * The first save of a co-op campaign can come back with orders of the log that
  * the page had not heard of: the server adds their money and days to what was
  * sent. The page takes them with the version that has them, or its next save
  * would undo them. A copy nobody changed since is replaced by the record, one
  * with later changes gets the money added under them and moves to the record's
- * date, unless the host is there already. When the campaign took
- * anything else from the server since the save was sent, that can hold the same
- * orders already, and only the connection knows: false, and nothing is changed.
+ * date, unless the host is there already. Orders the room put on the campaign
+ * since the save was sent are there already, and only the rest is added. When
+ * the room's state can include the save itself, or the answer lacks its orders,
+ * only the connection knows what is missing: false, and nothing is changed.
  */
 function takeAddedOrders(
   record: SerializedCampaign,
   sent: ICampaign,
   /** What `sent` was built on, by identity. */
   builtOn: ReturnType<typeof heldCampaignHostFunds>,
+  /** Only the save that stores the row can come back with orders. */
+  isFirst: boolean,
   isUnchanged: boolean,
 ): boolean {
   if (sent.coopSession?.mode !== 'host') return true;
-  if (heldCampaignHostFunds(sent.id) !== builtOn) return false;
+  const heard = heldCampaignHostFunds(sent.id);
+  if (
+    heard !== builtOn &&
+    !(isFirst && builtOn && showsOrdersBeforeHostRow(sent.id))
+  )
+    return false;
   const { body } = record;
-  const added = body.finances.balance - sent.finances.balance.amount;
+  const added =
+    body.finances.balance -
+    sent.finances.balance.amount -
+    (heard && builtOn ? heard.balance - builtOn.balance : 0);
   const isLater = Date.parse(body.currentDate) !== sent.currentDate.getTime();
   if (added === 0 && !isLater) return true;
   // The copy goes to the browser's storage with what it is built on.
@@ -1358,13 +1396,17 @@ function takeAddedOrders(
     );
   } else if (live?.id === sent.id) {
     const store = getCampaignStoreForRoster();
-    const balance = new Money(live.finances.balance.amount + added);
-    if (store)
-      installProjectedServerCampaign(store, {
-        ...live,
-        ...campaignDateFrom(live, new Date(body.currentDate)),
-        finances: { ...live.finances, balance },
-      });
+    const change = (campaign: ICampaign): ICampaign => ({
+      ...campaign,
+      ...campaignDateFrom(campaign, new Date(body.currentDate)),
+      finances: {
+        ...campaign.finances,
+        balance: new Money(campaign.finances.balance.amount + added),
+      },
+    });
+    const changed = change(live);
+    ordersAdded?.(change, live, changed);
+    if (store) installProjectedServerCampaign(store, changed);
   }
   return true;
 }
@@ -1821,6 +1863,8 @@ async function runSave(
           type: 'save-refused',
           refusal: attempt.refusal,
         });
+        // Before a queued save can send the day.
+        if (options?.undoRefusedDay?.(attempt.refusal.code)) undoneDays += 1;
       } else tellCoopSaveFailure(campaign, attempt.refusal.message, options);
       return {
         status: 'error',
@@ -1899,6 +1943,7 @@ async function runSave(
           record,
           campaign,
           builtOn,
+          baseVersion === 0,
           held.editSeq === savedEditSeq &&
             readLiveCampaign() === campaign &&
             !rosterChanged,

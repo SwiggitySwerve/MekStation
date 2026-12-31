@@ -34,16 +34,25 @@ import { MAKE_ROOM, whatIsKept } from './campaignStorageFull';
 import {
   captureDayAdvanceSnapshot,
   matchesSavedDay,
+  recordAddedOrders,
 } from './dayAdvanceSnapshot';
 import { toastDayAlreadyAdvanced } from './hostClockTurn';
 import { readPilotsAfterLostDay } from './lostDayAwards';
 import { finishOwedDays } from './owedDayCommit';
-import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
+import {
+  followAddedOrders,
+  useCampaignPersistenceStore,
+} from './useCampaignPersistenceStore';
 
 /** What became of a day's save that did not commit. */
 type DaySaveFailure =
   /** The server took nothing; `code` names a typed refusal. */
-  | { readonly kind: 'refused'; readonly code?: string }
+  | {
+      readonly kind: 'refused';
+      readonly code?: string;
+      /** Edits made while the day was being saved went with it. */
+      readonly areEditsLost?: boolean;
+    }
   /** No answer came, and the record could not be read either. */
   | { readonly kind: 'unconfirmed' }
   /** The record had moved on; the server's copy is live now. */
@@ -100,10 +109,14 @@ export async function advanceCoopDay(
     (reason, restoreFailure) => {
       report = { reason, restoreFailure };
     },
-    (options) =>
-      saveDay(set, get, options, (why) => {
+    (options, undoRefusedDay) => {
+      const unfollow = followAddedOrders((add, from, to) =>
+        recordAddedOrders(snapshot, add, from, to),
+      );
+      return saveDay(set, get, options, undoRefusedDay, (why) => {
         failure = why;
-      }),
+      }).finally(unfollow);
+    },
   );
   if (!report) return saved;
   const { reason, restoreFailure } = report;
@@ -136,19 +149,24 @@ async function saveDay(
   set: CampaignSet,
   get: CampaignGet,
   options: IDaySaveOptions,
+  undoRefusedDay: () => boolean,
   failed: (why: DaySaveFailure) => void,
 ): Promise<CampaignCommitResult> {
-  const saving = get().saveCampaign({ ...options, quiet: true });
+  const saving = get().saveCampaign({
+    ...options,
+    quiet: true,
+    undoRefusedDay: (code) => !awaitsSignIn(code) && undoRefusedDay(),
+  });
   const sent = get().campaign;
   const result = await saving;
   if (result.committed) return result;
   const persistence = useCampaignPersistenceStore.getState();
   const { refusalCode } = result;
   if (refusalCode !== undefined) {
-    if (refusalCode.startsWith('HOST_SESSION')) return result;
-    // The day is taken back, so nothing of it is left to save.
-    persistence.restoreDirtyAfterRollback(false);
-    failed({ kind: 'refused', code: refusalCode });
+    if (awaitsSignIn(refusalCode)) return result;
+    // The save queue did so already, unless it refused without a request.
+    const areEditsLost = undoRefusedDay();
+    failed({ kind: 'refused', code: refusalCode, areEditsLost });
     return { committed: false, reason: result.reason, refusalCode };
   }
   if (!sent || get().campaign?.id !== sent.id) {
@@ -179,6 +197,10 @@ async function saveDay(
   );
   return result;
 }
+
+/** The day stands and is saved once the host has signed in again. */
+const awaitsSignIn = (refusalCode: string): boolean =>
+  refusalCode.startsWith('HOST_SESSION');
 
 /** Finish the work `campaign` owes, if it is live and owes any. */
 async function finishIfOwed(
@@ -268,11 +290,15 @@ function toastDayRefused(
     toastNotSaved(get, what, reason, null);
     return;
   }
+  const outcome =
+    failure.kind === 'refused' && failure.areEditsLost
+      ? 'What you changed meanwhile was taken back too.'
+      : 'Nothing was changed.';
   toast({
     message:
       code === 'SYSTEM_CLOSED'
-        ? 'The jump was refused: that system is closed to the company. Nothing was changed.'
-        : 'Co-op day advance was refused by the host: not every player has caught up with the campaign yet. Nothing was changed. Try again in a moment.',
+        ? `The jump was refused: that system is closed to the company. ${outcome}`
+        : `Co-op day advance was refused by the host: not every player has caught up with the campaign yet. ${outcome} Try again in a moment.`,
     variant: 'error',
     duration: 7000,
   });
