@@ -96,6 +96,10 @@ interface IAction {
   painted?: number;
   shown?: number;
   quietFrames: number;
+  /** The one frame this action waits for. */
+  frame?: number;
+  /** Writes its record down, once. */
+  finish?: () => void;
 }
 
 const STORE = 'mekstation-timing-records';
@@ -142,6 +146,8 @@ export function startRecorder(): void {
   if (window.mekstationTimings) return;
   let records = readStored();
   let action: IAction | null = null;
+  /** The last press, until its click. */
+  let pressed: IAction | null = null;
   const reports = readBrowserReports(performance.now());
 
   /** Records that wait for the browser's reports. */
@@ -198,7 +204,7 @@ export function startRecorder(): void {
     // Skip the whole shared board, including keyboard and portal interactions.
     // Even counting the presses can give away a sealed order.
     if (document.getElementById(SHARED_SCREEN_ID)) return;
-    const opened: IAction = {
+    watch({
       name,
       source,
       page: currentPage(),
@@ -211,7 +217,10 @@ export function startRecorder(): void {
       mutated: false,
       order: false,
       quietFrames: 0,
-    };
+    });
+  }
+
+  function watch(opened: IAction): void {
     action = opened;
     changes.observe(document, {
       attributes: true,
@@ -219,7 +228,19 @@ export function startRecorder(): void {
       characterData: true,
       subtree: true,
     });
-    requestAnimationFrame(() => frame(opened));
+    opened.frame = requestAnimationFrame(() => frame(opened));
+  }
+
+  /** An update came between a press and its click: the click takes over again. */
+  function resume(press: IAction): void {
+    // Assistive tools can click long after an unrelated press.
+    const old = performance.now() - press.start > LONGEST_MS;
+    if (press === action || old) return;
+    if (action) cut(action);
+    // The whole record replaces the one the update interrupted.
+    if (press.finish) waiting.delete(press.finish);
+    records = records.filter(({ errors }) => errors !== press.errors);
+    watch(press);
   }
 
   /** Looks after each painted frame whether the result is there. */
@@ -252,7 +273,7 @@ export function startRecorder(): void {
         close(watched);
     };
     port2.postMessage(null);
-    requestAnimationFrame(() => frame(watched));
+    watched.frame = requestAnimationFrame(() => frame(watched));
   }
 
   /** The player goes on: only what was still to come is missing. */
@@ -273,6 +294,7 @@ export function startRecorder(): void {
   ): void {
     action = null;
     changes.disconnect();
+    cancelAnimationFrame(closed.frame!);
     const { name, page, start, shown, painted, errors } = closed;
     // Keep even an unnamed press if a request can still fail after it.
     const brought = closed.source === 'update' ? closed.mutated : name || shown;
@@ -316,6 +338,7 @@ export function startRecorder(): void {
       performance.measure(record.action, { start, end, detail: record });
       keep(record);
     };
+    closed.finish = finish;
     waiting.add(finish);
     setTimeout(finish, REPORT_WAIT_MS);
   }
@@ -417,10 +440,15 @@ export function startRecorder(): void {
   Router.events.on('routeChangeError', turned);
 
   observePresses(
-    open,
+    (name, start) => {
+      open(name, start);
+      pressed = action;
+    },
     () => begin('press'),
     (name) => {
-      if (action?.source === 'press') action.name = name;
+      if (pressed) resume(pressed);
+      pressed = null;
+      if (name && action?.source === 'press') action.name = name;
     },
   );
 

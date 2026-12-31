@@ -361,6 +361,113 @@ describe('the records of a page', () => {
     expect(order.parts.press).toBeGreaterThan(0);
   });
 
+  it.each([
+    { hold: 'pointer', testid: 'volley-fire-button', name: 'Fire', wait: 200 },
+    { hold: 'pointer', testid: 'lobby-ready', name: 'Other Press', wait: 200 },
+    { hold: 'Space', testid: 'volley-fire-button', name: 'Fire', wait: 200 },
+    { hold: 'Space', testid: 'volley-fire-button', name: 'Fire', wait: 0 },
+  ])(
+    'gives $name its own press and reply when an update arrives $wait ms before the $hold hold ends',
+    async ({ hold, testid, name, wait }) => {
+      window.mekstationTimings!.clear();
+      const target = document.createElement('button');
+      target.dataset.testid = testid;
+      const timeStamp = performance.now() - 200;
+      const press = { isTrusted: true, key: ' ', button: 0, timeStamp, target };
+      if (hold === 'Space') keydown(press as unknown as KeyboardEvent);
+      else pointerdown(press as unknown as PointerEvent);
+      const receivedAt = Math.round(performance.timeOrigin + performance.now());
+      timed('update', () => document.body.append('other player ready'));
+      // After 200 ms the interrupted press has been written down.
+      await new Promise((resolve) => setTimeout(resolve, wait));
+
+      window.dispatchEvent(
+        hold === 'Space'
+          ? new KeyboardEvent('keyup', { key: ' ' })
+          : new Event('pointerup'),
+      );
+      click({ isTrusted: true, detail: 1, target } as unknown as MouseEvent);
+      const answerOrder = beginTiming('server');
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      answerOrder?.();
+      timed('update', () => document.body.append('own reply'));
+      await new Promise((resolve) => setTimeout(resolve, 75));
+      window.dispatchEvent(new Event('pagehide'));
+
+      const seen = window.mekstationTimings!.records();
+      expect(seen.map(({ action }) => action)).toEqual([
+        'Update from Server',
+        name,
+      ]);
+      const [update, order] = seen;
+      expect(update.at).toBeGreaterThanOrEqual(receivedAt);
+      expect(update.parts.server).toBe(0);
+      expect(order.at).toBe(Math.round(performance.timeOrigin + timeStamp));
+      expect(order.unfinished).toBeUndefined();
+      expect(order.parts.press).toBeGreaterThanOrEqual(wait * 0.9);
+      expect(order.parts.server).toBeGreaterThanOrEqual(80);
+    },
+  );
+
+  it('watches a press once when its update and click share a frame', async () => {
+    window.mekstationTimings!.clear();
+    const frames = jest.spyOn(window, 'requestAnimationFrame');
+    const target = document.createElement('button');
+    const timeStamp = performance.now();
+    pointerdown({
+      isTrusted: true,
+      timeStamp,
+      target,
+    } as unknown as PointerEvent);
+    timed('update', () => document.body.append('ready'));
+    window.dispatchEvent(new Event('pointerup'));
+    click({ isTrusted: true, detail: 1, target } as unknown as MouseEvent);
+    frames.mockClear();
+    let painted = 0;
+    for (; painted < 5; painted++)
+      await new Promise((resolve) => setTimeout(resolve, 17));
+    const asked = frames.mock.calls.length;
+    frames.mockRestore();
+    window.dispatchEvent(new Event('pagehide'));
+    // Two watchers would ask for twice as many frames as were painted.
+    expect(asked).toBeLessThanOrEqual(painted + 2);
+  });
+
+  it('does not tie a click without a press to one from long ago', async () => {
+    window.mekstationTimings!.clear();
+    pointerdown({
+      isTrusted: true,
+      timeStamp: performance.now() - 20_000,
+      target: document.body,
+    } as unknown as PointerEvent);
+    timed('update', () => document.body.append('ready'));
+    window.dispatchEvent(new Event('pointerup'));
+    await new Promise((resolve) => setTimeout(resolve, 75));
+    const target = document.createElement('button');
+    target.dataset.testid = 'volley-fire-button';
+    click({ isTrusted: true, detail: 0, target } as unknown as MouseEvent);
+    await new Promise((resolve) => setTimeout(resolve, 75));
+    window.dispatchEvent(new Event('pagehide'));
+    const seen = window.mekstationTimings!.records();
+    expect(seen.map(({ action }) => action)).toEqual(['Update from Server']);
+  });
+
+  it('leaves an update alone when the press before it never activates', async () => {
+    window.mekstationTimings!.clear();
+    pointerdown({
+      isTrusted: true,
+      timeStamp: performance.now(),
+      target: document.body,
+    } as unknown as PointerEvent);
+    timed('update', () => document.body.append('ready'));
+    window.dispatchEvent(new Event('pointercancel'));
+    await new Promise((resolve) => setTimeout(resolve, 75));
+    window.dispatchEvent(new Event('pagehide'));
+    const seen = window.mekstationTimings!.records();
+    expect(seen.map(({ action }) => action)).toEqual(['Update from Server']);
+    expect(seen[0].unfinished).toBeUndefined();
+  });
+
   it('keeps a painted update that moves only an SVG element', async () => {
     window.mekstationTimings!.clear();
     const token = document.createElementNS('http://www.w3.org/2000/svg', 'g');

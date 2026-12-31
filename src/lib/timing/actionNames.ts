@@ -34,7 +34,7 @@ export function actionName(target: EventTarget | null): string | undefined {
 export function observePresses(
   open: (name: string | undefined, start: number) => void,
   hold: () => () => void,
-  activate: (name: string) => void,
+  activate: (name: string | undefined) => void,
 ): void {
   // Both a pointer and Space can stay down well past the quiet window.
   let releasePointer: (() => void) | undefined;
@@ -75,9 +75,7 @@ export function observePresses(
   window.addEventListener(
     'click',
     (event) => {
-      if (!event.isTrusted) return;
-      const name = actionName(event.target);
-      if (name) activate(name);
+      if (event.isTrusted) activate(actionName(event.target));
     },
     true,
   );
