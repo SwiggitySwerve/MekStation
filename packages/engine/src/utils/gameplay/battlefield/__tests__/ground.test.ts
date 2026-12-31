@@ -253,7 +253,7 @@ describe('settle', () => {
 describe('makeGround', () => {
   it('throws for a landform it has no shape for', () => {
     expect(() =>
-      makeGround({ ...SITE, landform: 'plain' }, 5, new SeededRandom(1)),
+      makeGround({ ...SITE, landform: 'canyon' }, 5, new SeededRandom(1)),
     ).toThrow(RangeError);
   });
 

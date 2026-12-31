@@ -12,6 +12,7 @@ import {
   spreadFrom,
   withoutLoops,
   coordOf,
+  straightest,
 } from '../board';
 import { mixSeed } from '../mixSeed';
 
@@ -234,5 +235,41 @@ describe('mixSeed', () => {
       mixSeed(0, 1),
       mixSeed(4294967295, 7),
     ]).toEqual([301794027, 2980047484, 3140136926, 3610910960]);
+  });
+});
+
+describe('straightest', () => {
+  const board = boardOf(8);
+  const line = (hexes: readonly (readonly [number, number])[]) =>
+    hexes.map(([q, r]) => board.at(q, r));
+
+  it('is the whole of a line along a row, or zigzagging between two', () => {
+    const row = line([-3, -2, -1, 0, 1, 2, 3].map((q) => [q, 0] as const));
+    expect(straightest(board, row)).toBeCloseTo(6, 5);
+    // Down the board, to the left and right in turn.
+    const down = line([
+      [0, -2],
+      [0, -1],
+      [-1, 0],
+      [-1, 1],
+      [-2, 2],
+    ]);
+    expect(straightest(board, down)).toBeCloseTo(4 * 0.8660254, 5);
+  });
+
+  it('ends at a bend', () => {
+    const bent = line([
+      [-4, 0],
+      [-3, 0],
+      [-2, 0],
+      [-1, 0],
+      [0, 0],
+      [0, 1],
+      [0, 2],
+      [0, 3],
+      [0, 4],
+    ]);
+    expect(straightest(board, bent)).toBeLessThan(5.5);
+    expect(straightest(board, bent)).toBeGreaterThanOrEqual(4);
   });
 });

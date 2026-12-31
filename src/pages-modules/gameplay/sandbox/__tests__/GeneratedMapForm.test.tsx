@@ -3,7 +3,6 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import React, { useState } from 'react';
 
 import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
-import type { SiteWater } from '@/types/battlefield/SiteProfile';
 
 import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
@@ -137,38 +136,42 @@ it('shows a water that is the only one as text', () => {
   expect(water.querySelector('dd')).toHaveClass('text-sm');
 });
 
-describe('with more landforms than the valley', () => {
-  const stand = (landform: 'plain' | 'hills', waters: readonly SiteWater[]) =>
-    Object.fromEntries(
-      waters.map((water) => [
-        water,
-        { ...FIRST.site, landform, water, vegetation: 0, plants: 'none' },
-      ]),
-    );
+it('offers plain and hills, each dry, with a river and with a lake', () => {
+  render(<Form />);
+  const offered = (name: string) =>
+    Array.from(field(name).querySelectorAll('option'), (o) => o.textContent);
+  expect(offered('Landform')).toEqual(['Plain', 'Hills', 'Valley']);
+  for (const landform of ['plain', 'hills']) {
+    choose('Landform', landform);
+    expect(offered('Water')).toEqual(['None', 'River', 'Lake']);
+  }
+});
+
+it('keeps the water where it is offered, else takes the usual one', () => {
+  render(<Form />);
+  choose('Landform', 'hills');
+  expect(field('Water')).toHaveValue('river');
+  choose('Water', 'lake');
+  choose('Landform', 'plain');
+  expect(last().site).toEqual(trialSite('plain', 'lake', usual));
+  // A valley is offered with a river only.
+  choose('Landform', 'valley');
+  expect(last().site.water).toBe('river');
+});
+
+describe('where nothing grows', () => {
+  const plain = TRIAL_SITES.plain;
   beforeEach(() => {
-    TRIAL_SITES.hills = stand('hills', ['none', 'river', 'lake']);
-    TRIAL_SITES.plain = stand('plain', ['none', 'river']);
+    const bare = { ...FIRST.site, landform: 'plain', water: 'river' } as const;
+    TRIAL_SITES.plain = {
+      river: { ...bare, vegetation: 0, plants: 'none' },
+    };
   });
   afterEach(() => {
-    delete TRIAL_SITES.hills;
-    delete TRIAL_SITES.plain;
+    TRIAL_SITES.plain = plain;
   });
 
-  it('keeps the water where it is offered, else takes the usual one', () => {
-    render(<Form />);
-    choose('Landform', 'hills');
-    expect(field('Water')).toHaveValue('river');
-    choose('Water', 'lake');
-    choose('Landform', 'valley');
-    expect(last().site.water).toBe('river');
-    choose('Landform', 'hills');
-    expect(field('Water')).toHaveValue('river');
-    choose('Water', 'lake');
-    choose('Landform', 'plain');
-    expect(last().site.water).toBe('none');
-  });
-
-  it('disables Woods, with its reason, where nothing grows', () => {
+  it('disables Woods, with its reason', () => {
     render(<Form />);
     expect(field('Woods')).toBeEnabled();
     choose('Landform', 'plain');
