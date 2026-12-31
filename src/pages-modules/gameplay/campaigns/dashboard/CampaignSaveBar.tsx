@@ -6,7 +6,7 @@ import {
   saveDetailsLabel,
 } from '@/components/campaign/campaignSaveStatus';
 import {
-  type PageStatusAction,
+  type IPageStatusAction,
   PageStatusLink,
 } from '@/components/common/PageStatusLink';
 import { AppIcon, Button } from '@/components/ui';
@@ -45,7 +45,7 @@ export function CampaignSaveBar({
   layout: 'pair' | 'single' | 'saved' | 'plain';
   testId?: string;
   /** Save Now, for the app header while it covers this bar. */
-  headerAction?: PageStatusAction;
+  headerAction?: IPageStatusAction;
   children?: React.ReactNode;
 }): React.ReactElement {
   const [border, icon, color] = tones[status.variant];

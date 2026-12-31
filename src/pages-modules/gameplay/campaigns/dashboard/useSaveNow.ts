@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 
-import type { PageStatusAction } from '@/components/common/PageStatusLink';
+import type { IPageStatusAction } from '@/components/common/PageStatusLink';
 
 import { whileOpen } from '@/stores/campaign/campaignVisit';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -24,7 +24,7 @@ export function useSaveNow({
     React.ComponentProps<typeof SaveNowButton>,
     'ref' | 'saving' | 'inHeader' | 'onSave'
   >;
-  headerAction?: PageStatusAction;
+  headerAction?: IPageStatusAction;
 } {
   const saving = savingLabel !== undefined;
   const saveCampaign = useCampaignPersistenceStore((s) => s.saveCampaign);
@@ -45,7 +45,7 @@ export function useSaveNow({
   const [covered, setCovered] = useState(false);
   // Only while the button is the host's next step: a conflict or a failed save
   // needs its reason read first, so the header keeps the link to it.
-  const headerAction: PageStatusAction | undefined = inHostHeader
+  const headerAction: IPageStatusAction | undefined = inHostHeader
     ? {
         due: hostNeedsSave || saving,
         busy: saving,

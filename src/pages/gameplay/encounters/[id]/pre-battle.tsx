@@ -253,7 +253,7 @@ export function useNetworked1v1Launch({
 }
 
 type LaunchToast = Parameters<IPreBattleLaunchOptions['showToast']>[0];
-interface LaunchFailure extends LaunchToast {
+interface ILaunchFailure extends LaunchToast {
   /** Where the battle was started; the error is shown nowhere else. */
   readonly visit: IEncounterVisit;
   /** The error stands beside the start that failed. */
@@ -267,10 +267,10 @@ export default function PreBattlePage(): React.ReactElement {
     encounterRouteIdentityFromRouter(router);
   const { showToast } = useToast();
   const visit = useEncounterVisit(encounterId);
-  const [failure, setFailure] = useState<LaunchFailure | null>(null);
+  const [failure, setFailure] = useState<ILaunchFailure | null>(null);
   const launchError = failure?.visit === visit ? failure : null;
   const showLaunchToast = useCallback(
-    (of: LaunchFailure['of'], { action, ...toast }: LaunchToast) => {
+    (of: ILaunchFailure['of'], { action, ...toast }: LaunchToast) => {
       // An error stays on the page, with its way out; a toast would cover it.
       setFailure(
         toast.variant === 'error' ? { ...toast, action, visit, of } : null,

@@ -52,7 +52,7 @@ function Fact({
   );
 }
 
-interface QuickGameForceBalanceProps {
+interface IQuickGameForceBalanceProps {
   /** Another opponent is being drawn. */
   readonly drawing: boolean;
   /** The text that says why no other opponent can be drawn now, by its id. */
@@ -69,7 +69,7 @@ export function QuickGameForceBalance({
   failed,
   onDraw,
   onStop,
-}: QuickGameForceBalanceProps): React.ReactElement | null {
+}: IQuickGameForceBalanceProps): React.ReactElement | null {
   const playerLook = pickerLook('player');
   const opponentLook = pickerLook('opponent');
   const headingId = useId();

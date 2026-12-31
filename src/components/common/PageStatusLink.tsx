@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/Button';
 const READABLE = 0.75;
 
 /** The button of the page's own line, which moves to the header with it. */
-export interface PageStatusAction {
+export interface IPageStatusAction {
   /** Whether the button takes the place of the link. */
   readonly due: boolean;
   /** It runs: the button stays, and keeps the focus, but does nothing. */
@@ -49,7 +49,7 @@ export function PageStatusLink({
   readonly name: string;
   readonly icon: AppIconName;
   readonly color: string;
-  readonly action?: PageStatusAction;
+  readonly action?: IPageStatusAction;
 }): React.ReactElement | null {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [above, setAbove] = useState(false);

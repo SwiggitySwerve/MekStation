@@ -92,7 +92,7 @@ function Fact({
   );
 }
 
-interface HostProposalRowProps {
+interface IHostProposalRowProps {
   readonly entry: IPendingProposal;
   readonly proposer: string;
   readonly lifecycle?: IGmLifecyclePosture;
@@ -115,7 +115,7 @@ export function HostProposalRow({
   onDecide,
   onDecisionFocus,
   surfaceRef,
-}: HostProposalRowProps): React.ReactElement {
+}: IHostProposalRowProps): React.ReactElement {
   const { proposalId } = entry.proposal;
   const [asksVeto, setAsksVeto] = useState(false);
   const [sent, setSent] = useState<{
