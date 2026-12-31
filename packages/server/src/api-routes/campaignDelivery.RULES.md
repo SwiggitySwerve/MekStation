@@ -69,4 +69,6 @@ The source row writer wakes waiting windows after the outer SQLite transaction c
 
 While a room is open, an answer to its game master with a record names the last
 number of the log (`x-mekstation-campaign-log-head`), read after the record.
-Nobody else is told: a guest may not know of every event.
+Only the current game master may see it. Recheck the room after reading its
+position, before offering the position or further updates. If the room has
+closed, refuse a retry. A save already committed stays saved.

@@ -31,7 +31,11 @@ import {
   storeCoopCampaignToken,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { UNIT_MARKET_DESIGNS } from '@/lib/campaign/markets/unitMarketDesigns';
-import { CAMPAIGN_WRITE_ID_HEADER } from '@/lib/campaign/persistence/campaignDelivery';
+import {
+  CAMPAIGN_CHANGES_HEADER,
+  CAMPAIGN_LOG_HEAD_HEADER,
+  CAMPAIGN_WRITE_ID_HEADER,
+} from '@/lib/campaign/persistence/campaignDelivery';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
 import {
   MockWireSocket,
@@ -1807,6 +1811,53 @@ describe('the first save of an old co-op session', () => {
         expect(read).toHaveBeenCalled();
       });
 
+      it.each(['read', 'save', 'retry'])(
+        'withdraws the room position when the room closes during a %s',
+        async (operation) => {
+          const { page } = await openFirst(true);
+          const before = row().version;
+          const host = session();
+          const read = host.headRevision.bind(host);
+          const closing = jest
+            .spyOn(host, 'headRevision')
+            .mockImplementationOnce(async () => {
+              const head = await read();
+              getCampaignHostRegistry().dispose(MATCH);
+              return head;
+            });
+          const replies: Response[] = [];
+          answer = async (method, send) => {
+            const res = await send();
+            if (method === (operation === 'read' ? 'GET' : 'PUT'))
+              replies.push(res);
+            return res;
+          };
+          if (operation === 'read') {
+            await route(`/api/campaigns/${id}`, {
+              headers: { authorization: `Bearer ${gm.wire}` },
+            });
+          } else if (operation === 'save') {
+            await page.saves().saveCampaign();
+          } else {
+            const previous = jest
+              .mocked(global.fetch)
+              .mock.calls.filter(([, init]) => init?.method === 'PUT')
+              .at(-1);
+            expect(previous).toBeDefined();
+            await route(...previous!);
+          }
+          expect(closing).toHaveBeenCalled();
+          expect(replies).toHaveLength(1);
+          const [response] = replies;
+          expect(response.headers.has(CAMPAIGN_LOG_HEAD_HEADER)).toBe(false);
+          expect(response.headers.has(CAMPAIGN_CHANGES_HEADER)).toBe(false);
+          expect(response.status).toBe(operation === 'retry' ? 403 : 200);
+          expect(row().version).toBe(
+            operation === 'save' ? before + 1 : before,
+          );
+        },
+      );
+
       it('tells only the game master how far the log is', async () => {
         const { page } = await openFirst(true);
         await spendAway(SPENT);
@@ -1818,7 +1869,7 @@ describe('the first save of an old co-op session', () => {
           });
           await campaignHandler(req, res);
           expect(res._getStatusCode()).toBe(200);
-          return res.getHeader('x-mekstation-campaign-log-head');
+          return res.getHeader(CAMPAIGN_LOG_HEAD_HEADER);
         };
         expect(page.campaign().id).toBe(id);
         expect(await head(gm.wire)).toBe('2');

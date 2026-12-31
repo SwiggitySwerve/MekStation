@@ -381,12 +381,19 @@ export const config: PageConfig = { api: { bodyParser: false } };
  * an answer: a save must not wait between its checks and its write. A log that
  * cannot be read says nothing, and does not make a stored save fail.
  */
-async function sayLogHead(
+async function answerAsWriter(
   res: NextApiResponse,
-  live: ReturnType<ReturnType<typeof getCampaignHostRegistry>['liveEntryFor']>,
+  id: string,
+  live: ICampaignHostRegistryEntry | null,
+  answer: () => void,
+  changed?: () => void,
 ): Promise<void> {
-  const head = await live?.host.headRevision().catch(() => undefined);
-  if (head !== undefined) res.setHeader(CAMPAIGN_LOG_HEAD_HEADER, String(head));
+  const head = live && (await live.host.headRevision().catch(() => undefined));
+  // The room may have closed during the read. Check once, immediately before
+  // offering either the log position or delivery of future changes.
+  if (!stillCampaignWriter(id, live)) return changed?.();
+  if (head != null) res.setHeader(CAMPAIGN_LOG_HEAD_HEADER, String(head));
+  answer();
 }
 
 export default acceptPackedBody(CAMPAIGN_SAVE_BODY_LIMIT, handler);
@@ -505,13 +512,10 @@ async function answer(
         res.setHeader(NO_SHARED_LOG_HEADER, '1');
       if (!damage && !isDoorGuest(req)) {
         const live = getCampaignHostRegistry().liveEntryFor(id);
-        if (
-          !(await deliveryRefusal(req, live)) &&
-          stillCampaignWriter(id, live)
-        ) {
-          offerCampaignDelivery(req, res, result.record);
-          await sayLogHead(res, live);
-        }
+        if (!(await deliveryRefusal(req, live)))
+          await answerAsWriter(res, id, live, () =>
+            offerCampaignDelivery(req, res, result.record),
+          );
       }
       res.status(200).json(recordFor(req, result.record));
       return;
@@ -603,22 +607,21 @@ async function answer(
       // training or day check against the state that change produced.
       const answerFromStored = (
         current: SerializedCampaign,
-        conflict: boolean,
-      ): boolean => {
-        const version = write && readCampaignWrite(db, write, current);
+        version: ReturnType<typeof readCampaignWrite>,
+      ): void => {
         if (version === 'mismatch') {
           res.status(422).json({ error: new CampaignWriteIdInUse().message });
-          return true;
+          return;
         }
         if (write && version !== undefined) {
           if (version === current.version) {
             tellLog(current);
             offerCampaignDelivery(req, res, current, write);
             res.status(200).json(current);
-            return true;
+            return;
           }
           acknowledgeCampaignWrite(res, write.id, version);
-        } else if (!conflict) return false;
+        }
         tellLog(current);
         // A later edit is still a stale result, even with proof of this write.
         res.status(409).json({
@@ -629,7 +632,6 @@ async function answer(
           currentVersion: current.version,
           current,
         });
-        return true;
       };
       const refuseChangedSession = () => {
         const session = live ?? getCampaignHostRegistry().liveEntryFor(id);
@@ -641,14 +643,18 @@ async function answer(
         refuseChangedSession();
         return;
       }
-      if (
-        write &&
-        stored.kind === 'ok' &&
-        readCampaignWrite(db, write, stored.record) !== undefined
-      ) {
-        await sayLogHead(res, live);
-        answerFromStored(stored.record, false);
-        return;
+      if (write && stored.kind === 'ok') {
+        const receipt = readCampaignWrite(db, write, stored.record);
+        if (receipt !== undefined) {
+          await answerAsWriter(
+            res,
+            id,
+            live,
+            () => answerFromStored(stored.record, receipt),
+            refuseChangedSession,
+          );
+          return;
+        }
       }
       if (
         turn.known?.live === live &&
@@ -936,8 +942,17 @@ async function answer(
           ) {
             return;
           }
-          await sayLogHead(res, live);
-          answerFromStored(result.current, true);
+          await answerAsWriter(
+            res,
+            id,
+            live,
+            () =>
+              answerFromStored(
+                result.current,
+                write && readCampaignWrite(db, write, result.current),
+              ),
+            refuseChangedSession,
+          );
           return;
         }
         if (result.kind === 'refused' || result.kind === 'failed') {
@@ -949,9 +964,9 @@ async function answer(
         if (live !== null && stored.kind === 'ok')
           announceForceDetails(live, stored.record.body, result.record.body);
         tellLog(result.record);
-        if (stillCampaignWriter(id, host))
-          offerCampaignDelivery(req, res, result.record, write);
-        await sayLogHead(res, host);
+        await answerAsWriter(res, id, host, () =>
+          offerCampaignDelivery(req, res, result.record, write),
+        );
         res.status(200).json(result.record);
       } catch (error) {
         if (lateDayRefusal) {
