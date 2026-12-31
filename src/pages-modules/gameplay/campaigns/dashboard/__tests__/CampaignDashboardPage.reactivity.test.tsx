@@ -718,26 +718,63 @@ describe('CampaignDashboardPage reactivity', () => {
     expect(mockRouterPush).not.toHaveBeenCalled();
   });
 
-  it('blocks a custom selection before materializing a dashboard mission', async () => {
-    mockReadinessCanLaunch = true;
-    mockSelectedRosterUnits = [
-      {
-        unitId: 'unit-custom',
-        unitName: 'Custom Atlas',
-        unitRef: 'locust-lct-1v',
-        unitSource: 'custom',
-        pilotId: 'pilot-alpha',
-        readiness: 'Ready',
-      },
-    ];
-    render(<CampaignDashboardPage />);
-    await waitForLaunchReady();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Generate Mission' }),
-    );
-    expect(
-      await screen.findByTestId('generate-mission-error'),
-    ).toHaveTextContent('cannot launch yet');
-    expect(mockMaterializeCampaignMissionEncounter).not.toHaveBeenCalled();
-  });
+  it.each(['stays', 'switches', 'returns'])(
+    'keeps a late custom design refusal with its visit when the player %s',
+    async (destination) => {
+      const { fetchAssignedDesign } = jest.requireMock<{
+        fetchAssignedDesign: jest.Mock;
+      }>('@/lib/campaign/fetchAssignedDesign');
+      mockReadinessCanLaunch = true;
+      mockSelectedRosterUnits = [
+        {
+          unitId: 'unit-custom',
+          unitName: 'Custom Atlas',
+          unitRef: 'locust-lct-1v',
+          unitSource: 'custom',
+          pilotId: 'pilot-alpha',
+          readiness: 'Ready',
+        },
+      ];
+      const own = mockCampaignStore.getState().campaign!;
+      const other = {
+        ...own,
+        id: 'other',
+        name: 'Bravo Company',
+        missions: new Map(),
+      };
+      const page = render(<CampaignDashboardPage />);
+      await waitForLaunchReady();
+      const gate = Promise.withResolvers<void>();
+      fetchAssignedDesign.mockClear();
+      fetchAssignedDesign.mockImplementationOnce(async () => {
+        await gate.promise;
+        return { kind: 'unbound' };
+      });
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Generate Mission' }),
+      );
+      expect(fetchAssignedDesign).toHaveBeenCalledTimes(1);
+      const open = (next: typeof own, previous: typeof own) => {
+        noteOpenCampaign({ campaign: next }, { campaign: previous });
+        mockRouteCampaignId = next.id;
+        act(() => mockCampaignStore.setState({ campaign: next }));
+        page.rerender(<CampaignDashboardPage />);
+      };
+      if (destination !== 'stays') open(other, own);
+      if (destination === 'returns') open({ ...own }, other);
+      await act(async () => gate.resolve());
+      if (destination === 'stays') {
+        expect(screen.getByTestId('generate-mission-error')).toHaveTextContent(
+          'cannot launch yet',
+        );
+      } else {
+        expect(
+          screen.queryByTestId('generate-mission-error'),
+        ).not.toBeInTheDocument();
+      }
+      expect(mockMaterializeCampaignMissionEncounter).not.toHaveBeenCalled();
+      expect(mockPersistCampaign).not.toHaveBeenCalled();
+      expect(mockRouterPush).not.toHaveBeenCalled();
+    },
+  );
 });

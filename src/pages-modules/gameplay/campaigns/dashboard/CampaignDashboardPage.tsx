@@ -254,7 +254,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         currentCampaign.id,
         deployableUnits,
       );
-      if (blocked()) return;
+      if (blocked() || !isHere()) return;
       const launchGate = admitCampaignLaunch({
         snapshot: {
           campaignId: currentCampaign.id,
@@ -290,7 +290,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
           : { sessionId: currentCampaign.coopSession.matchId }),
       });
 
-      if (blocked()) return;
+      if (blocked() || !isHere()) return;
       const result = await materializeCampaignMissionEncounter({
         campaign: launchCampaign,
         missionId,
