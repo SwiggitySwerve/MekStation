@@ -2,39 +2,28 @@
  * Makes the stored board of a generated map. `missionBoard.ts` loads this file,
  * and the generator with it, when a battle needs a map.
  */
-import type {
-  BattlefieldRadius,
-  IBattlefieldOrigin,
-} from '@/types/battlefield/Battlefield';
+import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
-import type { IImportedBoard } from '@/types/encounter';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
-import { asImportedBoard } from '@/utils/gameplay/battlefield/asBoard';
-import { startRowsOf } from '@/utils/gameplay/battlefield/crossing';
 import {
   GENERATOR_VERSION,
   generateBattlefield,
 } from '@/utils/gameplay/battlefield/generate';
 import {
-  generatedMapName,
-  hashHexes,
+  type IStoredMap,
   originOf,
+  storedMapOf,
 } from '@/utils/gameplay/battlefield/origin';
-import { generatorNeeds } from '@/utils/gameplay/battlefield/prepare';
-import { hexagonOf } from '@/utils/gameplay/boardShape';
-import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
-import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
+import { encounterNeeds } from '@/utils/gameplay/battlefield/prepare';
 
 export { GENERATOR_VERSION, originOf };
 
 /** How many numbers are tried: at most 1 in 1,000 gives no map. */
 const NUMBERS = 4;
 
-export interface IGeneratedBoard {
-  readonly board: IImportedBoard;
-  /** Its recipe holds the number really used. */
-  readonly origin: IBattlefieldOrigin;
+/** The recipe of its origin holds the number really used. */
+export interface IGeneratedBoard extends IStoredMap {
   /** The site's settlement did not fit, so the map has none. */
   readonly settlementDropped?: true;
 }
@@ -49,7 +38,7 @@ export function generatedBoard({
   seed,
   radius,
   mission,
-  hidden = false,
+  hidden,
 }: {
   readonly site: ISiteProfile;
   readonly seed: number;
@@ -58,24 +47,18 @@ export function generatedBoard({
   /** The sides may not see each other, and so start further apart. */
   readonly hidden?: boolean;
 }): IGeneratedBoard | undefined {
-  const size = hexagonOf(radius);
-  const rows = startRowsOf(
-    size,
-    hidden ? hiddenDeployRow(radius) : convoyDeployRow(mission, radius),
-  );
+  const needs = encounterNeeds(radius, { mission, hidden });
   for (let next = 0; next < NUMBERS; next += 1) {
     const made = generateBattlefield(
       // After the largest number comes 0.
       { site, seed: (seed + next) >>> 0, radius },
-      generatorNeeds({ mission, rows }),
+      needs,
     );
     if (!made.ok) continue;
-    const { recipe, hexes, settlementDropped } = made.battlefield;
-    const board = asImportedBoard(hexes, size, generatedMapName(recipe.seed));
+    const { battlefield } = made;
     return {
-      board,
-      origin: { recipe, hexesHash: hashHexes(board) },
-      ...(settlementDropped && { settlementDropped }),
+      ...storedMapOf(battlefield),
+      ...(battlefield.settlementDropped && { settlementDropped: true }),
     };
   }
   return undefined;

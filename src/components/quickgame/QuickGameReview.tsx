@@ -17,11 +17,12 @@ import { resolveQuickGameEnemy } from '@/lib/quick-game/quickGameEnemyFaction';
 import { quickGameConditions } from '@/lib/quick-game/quickGameOpponent';
 import {
   quickGameConvoySide,
+  quickGameMapWords,
   quickGameScenario,
   type IQuickGameScenario,
 } from '@/lib/quick-game/quickGameScenarios';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
-import { type IQuickGameInstance } from '@/types/quickgame';
+import { isQuickGameMapMade, type IQuickGameInstance } from '@/types/quickgame';
 import { type IBattleModifier } from '@/types/scenario';
 import { plural } from '@/utils/formatting/plural';
 import {
@@ -34,6 +35,8 @@ import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 import { QuickGameError } from './QuickGameError';
 import { QuickGameForceBalance } from './QuickGameForceBalance';
 import { ForceDisplay } from './QuickGameForceDisplay';
+import { QuickGameMapCard } from './QuickGameMapCard';
+import { useQuickGameMap } from './useQuickGameMap';
 
 /** The mission's goal as the player has it. */
 function objectiveTitle({ mission }: IQuickGameScenario): string {
@@ -171,6 +174,7 @@ export function QuickGameReview(): React.ReactElement {
     (state) => state.startInteractiveSkirmish,
   );
   const isLoading = useQuickGameSelector((state) => state.isLoading);
+  const map = useQuickGameMap(game);
   const isStoringBattle = useQuickGameSelector(
     (state) => state.isStoringBattle,
   );
@@ -194,7 +198,14 @@ export function QuickGameReview(): React.ReactElement {
       : isLoading && start
         ? `Starting ${STARTS[start]}. Back to Configuration stops it.`
         : undefined;
-  const reason = waiting && statusId;
+  // No battle before its map is made.
+  const noMap =
+    game && (map.drawing || !isQuickGameMapMade(game))
+      ? map.failed
+        ? 'A battle needs a map. Choose New Map.'
+        : 'Waiting for the map.'
+      : undefined;
+  const reason = (waiting ?? noMap) && statusId;
 
   /** One of the starts: only the pressed one shows that it is under way. */
   const startButton = (
@@ -214,7 +225,7 @@ export function QuickGameReview(): React.ReactElement {
           begin();
         }}
         isLoading={running}
-        disabled={isLoading}
+        disabled={isLoading || !!noMap}
         aria-describedby={reason}
       >
         {running ? (isStoringBattle ? 'Saving…' : 'Starting…') : STARTS[mode]}
@@ -244,6 +255,16 @@ export function QuickGameReview(): React.ReactElement {
     ...chosenRules(game, scenario.turnLimit),
     ...(hidden ? [hidden] : []),
   ];
+  const generated = !!game.scenarioConfig.battlefield;
+  // A generated map is named once it is drawn, never after the preset.
+  const ground =
+    generated && !scenario.battlefield
+      ? {
+          name: 'Generated Map',
+          // The card below says that it is being drawn.
+          detail: map.failed ? 'Not made' : '',
+        }
+      : quickGameMapWords(scenario);
   const played = quickGameScenario(game.scenarioConfig);
   const convoySide = quickGameConvoySide(game.scenarioConfig);
 
@@ -259,10 +280,8 @@ export function QuickGameReview(): React.ReactElement {
           {scenario.template.name}
         </h3>
         <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Fact term="Map" value={scenario.mapPreset.name}>
-            <dd className={`${factDetail} capitalize`}>
-              {scenario.mapPreset.biome}
-            </dd>
+          <Fact term="Map" value={ground.name}>
+            <dd className={`${factDetail} capitalize`}>{ground.detail}</dd>
             <dd className={factDetail} data-testid="quick-game-conditions">
               {describeBattleConditions(quickGameConditions(game))}
             </dd>
@@ -315,9 +334,11 @@ export function QuickGameReview(): React.ReactElement {
         )}
       </Card>
 
+      {generated && <QuickGameMapCard game={game} map={map} busy={isLoading} />}
+
       <QuickGameForceBalance
         drawing={drawing}
-        lockedBy={reason}
+        lockedBy={waiting && statusId}
         failed={pressed === 'draw'}
         onDraw={() => {
           setPressed('draw');
@@ -357,7 +378,9 @@ export function QuickGameReview(): React.ReactElement {
             role="status"
             className="text-text-theme-secondary text-sm"
           >
-            {waiting ?? 'Watch it, skip to the result, or play it yourself.'}
+            {waiting ??
+              noMap ??
+              'Watch it, skip to the result, or play it yourself.'}
           </p>
           {/* Move Back to the second row only if focus can follow the grid. */}
           <div className="grid grid-cols-2 gap-2 max-sm:[reading-flow:grid-rows] sm:flex">

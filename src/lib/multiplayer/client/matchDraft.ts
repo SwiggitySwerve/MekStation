@@ -5,6 +5,8 @@
 import { useSyncExternalStore } from 'react';
 import { z } from 'zod';
 
+import type { IBattlefieldOrigin } from '@/types/battlefield/Battlefield';
+import type { IMapPlace } from '@/types/battlefield/MapChoice';
 import type { IEnvironmentalConditions } from '@/types/gameplay';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
@@ -19,6 +21,10 @@ import {
   MAX_SIDE_SEATS,
 } from '@/types/multiplayer/Lobby';
 import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
+
+/** Told apart from others where it is used, by the code that knows recipes. */
+const storedObject = <T extends object>() =>
+  z.custom<T>((value) => typeof value === 'object' && value !== null);
 
 const STORAGE_KEY = 'mekstation.multiplayer.matchDraft';
 
@@ -50,6 +56,10 @@ const draftSchema = z.object({
   mapNumber: mapNumberSchema.optional(),
   /** A loaded board; its size and ground replace the two above. */
   board: importedBoardSchema.optional(),
+  /** Of a generated `board`: how it was made. Kept here, never sent. */
+  origin: storedObject<IBattlefieldOrigin>().optional(),
+  /** The planet and date it was made for. Kept here, never sent. */
+  place: storedObject<IMapPlace>().optional(),
   turnLimit: z.number(),
   optionalRules: z.array(z.string()).readonly(),
   /** A Minefields select value; empty or absent is None. */
@@ -76,6 +86,8 @@ export interface IMatchDraft {
   readonly terrain?: TerrainPreset;
   readonly mapNumber?: number;
   readonly board?: IImportedBoard;
+  readonly origin?: IBattlefieldOrigin;
+  readonly place?: IMapPlace;
   readonly turnLimit: number;
   readonly optionalRules: readonly string[];
   readonly minefields?: string;
@@ -143,6 +155,18 @@ export function seatPlayer(
     (hostSeats(draft).includes(slotId) ? 'here' : 'invite')
   );
 }
+
+/**
+ * The board played on. A generated map is made for two rows of starts, so a
+ * free-for-all plays the preset; the map stays in the draft for two sides.
+ */
+export const playedBoard = ({
+  layout,
+  board,
+  origin,
+}: Pick<IMatchDraft, 'layout' | 'board' | 'origin'>):
+  | IImportedBoard
+  | undefined => (origin && !hasTwoSides(layout) ? undefined : board);
 
 /** A seat the layout does not have gives its saved pilot back. */
 function freePilots(draft: IMatchDraft): IMatchDraft['seats'] {

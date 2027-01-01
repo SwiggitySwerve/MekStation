@@ -9,9 +9,7 @@ import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 import type { IIntentPayload, IOwnPicks } from '@/types/multiplayer/Protocol';
 
 import { BattleViewer } from '@/components/gameplay/battleSidesContext';
-import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { Button } from '@/components/ui';
-import { Disclosure } from '@/components/ui/Disclosure';
 import { playerLabel } from '@/lib/multiplayer/playerLabel';
 import {
   canLaunch,
@@ -20,11 +18,10 @@ import {
 } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import { localSidesFromSeats } from '@/lib/multiplayer/turnOwnership';
-import { TerrainPreset } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
-import { hexagonOf } from '@/utils/gameplay/boardShape';
 
+import { LobbyMap } from './LobbyMap';
 import { LobbyNetwork } from './LobbyMenu';
 import { MatchActionBar } from './MatchActionBar';
 import { MatchRoles, MatchSummary, resultAuthority } from './MatchRoles';
@@ -44,6 +41,8 @@ export interface ILobbyPanelProps {
   readonly offline?: boolean;
   readonly sharing?: React.ReactNode;
   readonly pendingRequest?: boolean;
+  /** Reads the map of the match from the server. */
+  readonly wireToken?: string;
 }
 
 /**
@@ -445,19 +444,14 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
             </SidePanel>
           ))}
         </div>
-        {match && (match.terrain ?? match.mission) && (
-          <Disclosure title="Map" frame="box" className="max-w-xl">
-            <DeploymentZonePreview
-              size={hexagonOf(match.mapRadius)}
-              preset={match.terrain ?? TerrainPreset.Clear}
-              mapNumber={match.mapNumber}
-              mission={match.mission}
-              // The lobby says only that something is hidden; every level of
-              // it starts the sides on the same row.
-              hiddenInformation={match.hiddenInformation ? 'exact' : null}
-              serverStarts={grouped.size > 2 ? 'none' : 'compass'}
-            />
-          </Disclosure>
+        {match && (
+          <LobbyMap
+            matchId={lobbyState.matchId}
+            match={match}
+            sides={grouped.size}
+            takesPart={isHost || ownSeats.length > 0}
+            wireToken={props.wireToken}
+          />
         )}
         {isHost &&
           match?.hiddenInformation &&

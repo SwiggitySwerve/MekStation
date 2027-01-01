@@ -65,3 +65,20 @@ export function centeredScenarioTiles(
     },
   }));
 }
+
+/** Hexes counted from the middle as a generated map, which counts from a corner. */
+export function generatedMapOfHexes(
+  hexes: readonly IHexTerrain[],
+  radius: number,
+): IGeneratedMap {
+  return {
+    presetId: 'battlefield',
+    grid: hexes.map((tile) => ({
+      ...tile,
+      coordinate: {
+        q: tile.coordinate.q + radius,
+        r: tile.coordinate.r + radius,
+      },
+    })),
+  };
+}

@@ -22,7 +22,11 @@ import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignR
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import { customCombatVersionReader } from '@/services/units/customCombatVersionReader';
-import { GameSide, type IGameUnit } from '@/types/gameplay';
+import {
+  GameSide,
+  type IGameCreatedPayload,
+  type IGameUnit,
+} from '@/types/gameplay';
 import { assertFamilyInCampaign } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
@@ -267,7 +271,7 @@ function frozenCustomDefinition(
 /** The design's own name; undefined when the catalog does not list it. */
 async function designName(
   unitRef: string,
-  adapted: IAdaptedUnit | undefined,
+  adapted: Pick<IAdaptedUnit, 'customUnitDefinition'> | undefined,
 ): Promise<string | undefined> {
   // A small unit's file may say "model" where others say "variant".
   const custom:
@@ -283,6 +287,22 @@ async function designName(
     family ? { family } : {},
   );
   return index.find((entry) => entry.id === id)?.name;
+}
+
+/**
+ * The opening with each unit under its design's name, where the battle has its
+ * pilot's: for words about the unit itself. Nothing to record.
+ */
+export async function withDesignNames(
+  opening: IGameCreatedPayload,
+): Promise<IGameCreatedPayload> {
+  const units = await Promise.all(
+    opening.units.map(async (unit) => ({
+      ...unit,
+      name: (await designName(unit.unitRef, unit)) ?? unit.name,
+    })),
+  );
+  return { ...opening, units };
 }
 
 /**

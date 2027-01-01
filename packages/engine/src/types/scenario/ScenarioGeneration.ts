@@ -1,3 +1,5 @@
+import type { IBattlefieldOrigin } from '@/types/battlefield/Battlefield';
+import type { IImportedBoard } from '@/types/encounter';
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 import type { IGeneratedMap } from '@/types/gameplay/TerrainTypes';
 
@@ -15,6 +17,12 @@ export interface IScenarioReinforcements {
   readonly side: 'player' | 'opponent';
   readonly turn: number;
   readonly force: IOpForGeneratorResult;
+}
+
+/** A generated map as a scenario stores it: the finished hexes and their recipe. */
+export interface IScenarioBattlefield {
+  readonly board: IImportedBoard;
+  readonly origin: IBattlefieldOrigin;
 }
 
 export interface IGeneratedScenario {
@@ -42,6 +50,8 @@ export interface IGeneratedScenario {
    * the map for replay and debugging.
    */
   readonly generatedMap?: IGeneratedMap;
+  /** Fought on instead of the preset's map, where the player chose one. */
+  readonly battlefield?: IScenarioBattlefield;
 }
 
 /**

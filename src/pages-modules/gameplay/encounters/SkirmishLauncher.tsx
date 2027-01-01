@@ -8,7 +8,10 @@ import type {
   ISkirmishUnitSelection,
 } from '@/utils/gameplay/preBattleSessionBuilder';
 
-import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
+import {
+  DeploymentZonePreview,
+  type StartsOnMap,
+} from '@/components/gameplay/DeploymentZonePreview';
 import { PilotPicker } from '@/components/gameplay/PilotPicker';
 import { UnitPicker } from '@/components/gameplay/UnitPicker';
 import { Button } from '@/components/ui';
@@ -19,14 +22,11 @@ import {
   getSkirmishConfigError,
 } from '@/utils/gameplay/preBattleSessionBuilder';
 
-import { CHANGE_BEING_SAVED } from './battleStartHold';
-import { useSkirmishStarts } from './useSkirmishStarts';
-
 /**
  * Per-side cap on units. Phase 1 spec § 2.1 fixes this at 2 per side
  * for the canonical 2v2 skirmish.
  */
-const SLOTS_PER_SIDE = 2;
+export const SLOTS_PER_SIDE = 2;
 
 interface SkirmishLauncherProps {
   encounterId: string;
@@ -43,8 +43,14 @@ interface SkirmishLauncherProps {
   onAssignOpponentPilot: (unitId: string, pilot: IPilot | null) => void;
   onLaunch: (config: ISkirmishLaunchConfig) => void;
   isLaunching?: boolean;
-  /** A setting is still being saved: a battle would start with the old one. */
-  isSaving?: boolean;
+  /** Where the picked units start on the map. */
+  startsOn: StartsOnMap;
+  /** The map is drawn elsewhere on the page. */
+  hasOwnMap?: boolean;
+  /** Why the skirmish cannot start yet: a save, the map, a unit's start. */
+  hold?: string;
+  /** How the battle opens, where the player may know it. */
+  opening?: string;
   /** Why no battle can start and no setting change now, in words. */
   lockReason?: string | null;
   /** Why the last skirmish did not start, beside its button. */
@@ -54,12 +60,9 @@ interface SkirmishLauncherProps {
 }
 
 /**
- * Composes the per-side `UnitPicker` + `PilotPicker`, the
- * `DeploymentZonePreview`, and the validated "Launch Skirmish" button.
- *
- * Validation is performed by `getSkirmishConfigError` so the inline
- * message and the button-disabled state share a single source of truth
- * (spec § 8.1, § 8.2).
+ * Composes the per-side `UnitPicker` + `PilotPicker` and the
+ * `DeploymentZonePreview`. The page knows what holds the launch up
+ * (`useSkirmishCheck`).
  */
 export function SkirmishLauncher({
   encounterId,
@@ -76,7 +79,10 @@ export function SkirmishLauncher({
   onAssignOpponentPilot,
   onLaunch,
   isLaunching = false,
-  isSaving = false,
+  startsOn,
+  hasOwnMap = false,
+  hold,
+  opening,
   lockReason = null,
   failure,
   onNewMap,
@@ -90,15 +96,8 @@ export function SkirmishLauncher({
   };
 
   const reasonId = useId();
-  const startsOn = useSkirmishStarts(
-    playerUnits,
-    opponentUnits,
-    SLOTS_PER_SIDE,
-    mapConfig.hiddenInformation,
-  );
   const validationError = getSkirmishConfigError(config);
-  const reason =
-    lockReason ?? validationError ?? (isSaving ? CHANGE_BEING_SAVED : null);
+  const reason = lockReason ?? validationError ?? hold ?? null;
   const bv = computeBvTotals(config);
   const showBvWarning =
     bv.imbalanceRatio > BV_IMBALANCE_WARNING_THRESHOLD &&
@@ -160,7 +159,7 @@ export function SkirmishLauncher({
       {/* A narrow map, so that it and the button fit one screen. */}
       <div className="grid gap-4 lg:grid-cols-2">
         {/* No preview of an unreadable board: it would show open ground. */}
-        {!mapConfig.boardError && (
+        {!mapConfig.boardError && !hasOwnMap && (
           <fieldset
             className="w-full max-w-xl min-w-0"
             disabled={isLaunching || !!lockReason}
@@ -211,6 +210,14 @@ export function SkirmishLauncher({
               }
             >
               {reason}
+            </p>
+          )}
+          {!reason && opening && (
+            <p
+              className="text-text-theme-secondary min-w-0 text-sm"
+              data-testid="opening-figures"
+            >
+              {opening}
             </p>
           )}
           <Button

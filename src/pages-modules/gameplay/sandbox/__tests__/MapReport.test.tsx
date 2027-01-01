@@ -143,7 +143,7 @@ it('is one state, with its warnings counted and no line of reach', () => {
     );
     expect(checks()).toHaveTextContent('Playable, 2 Warnings');
     expect(checks()).toHaveTextContent(
-      `The ${settlement} did not fit, so there are no buildings.`,
+      `The ${settlement} did not fit, so the map has no buildings.`,
     );
   }
 });

@@ -39,6 +39,12 @@ export const SETTLEMENT_WORDS: Record<Settlement, string> = {
   spaceport: 'spaceport',
 };
 
+/** What the player reads of a map whose settlement was left out. */
+export const settlementDroppedText = ({
+  settlement,
+}: Pick<ISiteProfile, 'settlement'>): string =>
+  `The ${SETTLEMENT_WORDS[settlement]} did not fit, so the map has no buildings.`;
+
 /** "a lake", "an outpost"; words that take no article stand alone. */
 export const some = (word: string): string =>
   /^(hills|mountains|islands|farmland|dry ground|open country)$/.test(word)

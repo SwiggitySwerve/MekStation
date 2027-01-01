@@ -24,6 +24,12 @@ export const RATINGS = [
   },
 ] as const;
 
+/** How many maps are good and bad, e.g. "2 good, 1 bad"; a zero is left out. */
+export const ratedCounts = (good: number, bad: number): string =>
+  [good > 0 && `${good} good`, bad > 0 && `${bad} bad`]
+    .filter(Boolean)
+    .join(', ');
+
 /**
  * Writes a press of a rating: the one already given is taken away, any other
  * is kept with the note. Returns the mark that stands now, or undefined when
