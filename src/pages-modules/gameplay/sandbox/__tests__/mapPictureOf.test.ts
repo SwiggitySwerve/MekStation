@@ -2,9 +2,9 @@ import {
   GROUND_COLORS,
   type IMapPicture,
 } from '@/components/gameplay/battlefieldPicture.model';
+import { TRIAL_SITES } from '@/utils/gameplay/battlefield/__tests__/trialSites';
 import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
 import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
-import { TRIAL_SITES } from '@/utils/gameplay/battlefield/trialSites';
 
 import { mapPictureOf } from '../mapPictureOf';
 

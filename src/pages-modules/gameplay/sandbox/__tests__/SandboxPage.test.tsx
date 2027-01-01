@@ -18,10 +18,11 @@ import {
   readSandboxSetup,
   saveSandboxSetup,
 } from '@/lib/sandbox/sandboxSetup';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { TerrainPreset } from '@/types/encounter';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { trialSite } from '@/utils/gameplay/battlefield/__tests__/trialSites';
 import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 
 import SandboxPage from '../SandboxPage';
 
@@ -353,11 +354,11 @@ describe('generated maps', () => {
   });
   afterEach(() => jest.useRealTimers());
 
-  it('opens on map number 1 and holds Fight until it is drawn', async () => {
+  it('opens on the first map and holds Fight until it is drawn', async () => {
     render(<SandboxPage />);
     await drawn();
     generated();
-    expect(screen.getByLabelText('Map Number')).toHaveValue('1');
+    expect(screen.getByLabelText('Map Number')).toHaveValue('2');
     expect(screen.queryByLabelText('Terrain')).toBeNull();
     expect(fight()).toBeDisabled();
     expect(fight()).toHaveAccessibleDescription('Waiting for the map');
@@ -378,7 +379,7 @@ describe('generated maps', () => {
     fireEvent.click(fight());
     expect(storedMap()).toMatchObject({
       kind: 'generated',
-      recipe: { seed: 1, radius: 12 },
+      recipe: { seed: 2, radius: 12 },
     });
     expect(mockPush).toHaveBeenCalledWith('/gameplay/games/sandbox');
     first.unmount();
@@ -403,6 +404,38 @@ describe('generated maps', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Preset Maps' }));
     expect(screen.getByLabelText('Size')).toHaveValue('12');
     expect(storedMap()).toMatchObject({ kind: 'preset', radius: 12 });
+  });
+
+  it('keeps the planet, the woods chosen and the map over a reload', async () => {
+    await loadStarMap();
+    const first = render(<SandboxPage />);
+    await drawn();
+    generated();
+    const planet = () => screen.getByRole('combobox', { name: 'Planet' });
+    fireEvent.focus(planet());
+    await drawn();
+    fireEvent.change(planet(), { target: { value: 'Tharkad' } });
+    fireEvent.click(screen.getAllByRole('option')[0]!);
+    await drawn();
+    fireEvent.change(screen.getByLabelText('Woods'), {
+      target: { value: 'more' },
+    });
+    await drawn();
+    const place = { system: 'tharkad', date: '3025-01-01' };
+    const levels = { woods: 'more', hills: 'usual' };
+    const kept = storedMap();
+    expect(kept).toMatchObject({ kind: 'generated', place, levels });
+    first.unmount();
+    forgetHeldSandboxSetup();
+    render(<SandboxPage />);
+    await drawn();
+    expect(planet()).toHaveValue('Tharkad');
+    expect(screen.getByLabelText('Date')).toHaveValue('3025-01-01');
+    fireEvent.change(screen.getByLabelText('Size'), {
+      target: { value: '12' },
+    });
+    await drawn();
+    expect(storedMap()).toMatchObject({ place, levels });
   });
 
   it('draws once after the map number has been typed', async () => {
@@ -458,7 +491,7 @@ describe('generated maps', () => {
     expect(numberField()).toHaveValue(second);
     press('Previous Map');
     await drawn();
-    expect(numberField()).toHaveValue('1');
+    expect(numberField()).toHaveValue('2');
     expect(screen.queryByRole('button', { name: 'Previous Map' })).toBeNull();
     random.mockRestore();
   });
@@ -468,7 +501,7 @@ describe('generated maps', () => {
     expect(nextSwitch()).not.toBeChecked();
     press('Bad');
     await drawn();
-    expect(numberField()).toHaveValue('1');
+    expect(numberField()).toHaveValue('2');
   });
 
   it('shows the next map after a rating, with a way back', async () => {
@@ -480,16 +513,16 @@ describe('generated maps', () => {
     });
     press('Bad');
     await drawn();
-    expect(numberField()).not.toHaveValue('1');
-    expect(screen.getByText('Map 1 saved as Bad.')).toBeVisible();
+    expect(numberField()).not.toHaveValue('2');
+    expect(screen.getByText('Map 2 saved as Bad.')).toBeVisible();
     expect(pressed('Bad')).toBe('false');
     expect(screen.getByLabelText('Note')).toHaveValue('');
     press('Undo');
     await drawn();
-    expect(numberField()).toHaveValue('1');
+    expect(numberField()).toHaveValue('2');
     expect(pressed('Bad')).toBe('false');
     expect(screen.queryByText(/maps? rated/)).toBeNull();
-    expect(screen.queryByText('Map 1 saved as Bad.')).toBeNull();
+    expect(screen.queryByText('Map 2 saved as Bad.')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Previous Map' })).toBeNull();
     random.mockRestore();
   });
@@ -601,7 +634,7 @@ describe('generated maps', () => {
     await drawn();
     generated();
     await reload(first);
-    expect(screen.getByLabelText('Map Number')).toHaveValue('1');
+    expect(screen.getByLabelText('Map Number')).toHaveValue('2');
     cleanup();
     forgetHeldSandboxSetup();
     const second = render(<SandboxPage />);
@@ -619,7 +652,7 @@ describe('generated maps', () => {
     expect(sideOf('Your Units')).toHaveTextContent('atlas');
     expect(sideOf('Enemy Units')).toHaveTextContent('locust');
     expect(screen.getByText(REPLACED)).toBeVisible();
-    expect(numberField()).toHaveValue('1');
+    expect(numberField()).toHaveValue('2');
     expect(fight()).toBeEnabled();
     press('New Map');
     expect(screen.queryByText(REPLACED)).toBeNull();
@@ -875,11 +908,11 @@ it('shows in One Map the mark set in the sheet, and keeps it over a reload', asy
   fireEvent.click(
     await screen.findByRole(
       'button',
-      { name: 'Bad, Map 1' },
+      { name: 'Bad, Map 2' },
       { timeout: 8000 },
     ),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Open Map 1' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open Map 2' }));
   const bad = () => screen.findByRole('button', { name: 'Bad' });
   expect(await bad()).toHaveAttribute('aria-pressed', 'true');
   expect(screen.queryByTestId('many-maps')).toBeNull();
@@ -908,7 +941,7 @@ it('opens the pressed map, and returns to the same sheet', async () => {
   expect(
     await screen.findByRole(
       'button',
-      { name: 'Open Map 1' },
+      { name: 'Open Map 2' },
       { timeout: 8000 },
     ),
   ).toBeInTheDocument();

@@ -9,23 +9,27 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
+import type { IPlanets } from '@/components/gameplay/mapPicker/usePlanets';
 import type { IMadeMap } from '@/lib/sandbox/makeMap';
 import type {
   BattlefieldResult,
   IBattlefieldRecipe,
 } from '@/types/battlefield/Battlefield';
+import type { IMapPlace } from '@/types/battlefield/MapChoice';
 
 import { makeMap } from '@/lib/sandbox/makeMap';
 import { readMapMark, saveMapMark } from '@/lib/sandbox/mapMarks';
+import { trialSite } from '@/utils/gameplay/battlefield/__tests__/trialSites';
+import { siteProfile } from '@/utils/gameplay/battlefield/climate';
 import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 
 import { ManyMaps } from '../ManyMaps';
 import { MapReport } from '../MapReport';
 
 /** One run that the sheet asked for. */
 interface IRun {
+  readonly recipes: readonly IBattlefieldRecipe[];
   readonly seeds: readonly number[];
   readonly onMap: (map: IMadeMap) => void;
   stopped: boolean;
@@ -33,12 +37,15 @@ interface IRun {
 const mockRuns: IRun[] = [];
 jest.mock('@/lib/sandbox/mapBatch', () => ({
   makeMaps: (
-    _site: unknown,
-    _radius: unknown,
-    seeds: readonly number[],
+    recipes: readonly IBattlefieldRecipe[],
     onMap: (map: unknown) => void,
   ) => {
-    const run = { seeds, onMap, stopped: false };
+    const run = {
+      recipes,
+      seeds: recipes.map(({ seed }) => seed),
+      onMap,
+      stopped: false,
+    };
     mockRuns.push(run as never);
     return () => {
       run.stopped = true;
@@ -56,7 +63,7 @@ const recipe: IBattlefieldRecipe = {
   radius: 5,
   generatorVersion: GENERATOR_VERSION,
 };
-const real = makeMap(site, 5, 1);
+const real = makeMap(recipe);
 const battlefield = (() => {
   if (!real.result.ok) throw new Error('the first map must be playable');
   return real.result.battlefield;
@@ -102,13 +109,25 @@ const uncovered = {
 const onOpen = jest.fn();
 const onChange = jest.fn();
 const onFightOn = jest.fn();
+/** No planet is chosen or asked for. */
+const NO_PLANET: IPlanets = {
+  state: 'closed',
+  open: jest.fn(),
+  retry: jest.fn(),
+  systems: [],
+  factsOf: jest.fn(),
+  placeOf: () => undefined,
+};
 function Sheet(props: {
   readonly recipe?: IBattlefieldRecipe;
+  readonly place?: IMapPlace;
+  readonly planets?: IPlanets;
   readonly fightReason?: string;
 }) {
   return (
     <ManyMaps
-      recipe={props.recipe ?? recipe}
+      value={{ recipe: props.recipe ?? recipe, place: props.place }}
+      planets={props.planets ?? NO_PLANET}
       onChange={onChange}
       onOpen={onOpen}
       forces={{ player: [], opponent: [] }}
@@ -344,7 +363,7 @@ it('opens a pressed map with its recipe and the first seed of the sheet', () => 
   start();
   send(...all());
   fireEvent.click(button('Open Map 7'));
-  expect(onOpen).toHaveBeenCalledWith({ ...recipe, seed: 7 }, 1);
+  expect(onOpen).toHaveBeenCalledWith({ recipe: { ...recipe, seed: 7 } }, 1);
 });
 
 it('offers no Fight of its own on a tile', () => {
@@ -480,3 +499,57 @@ it('drops from the open comparison a map whose mark is taken back', () => {
 
 // The type keeps the answers above of the generator's own shape.
 const _typed: BattlefieldResult = real.result;
+
+it('gives every number a site of its own, on a planet once its facts are here', () => {
+  const facts = {
+    id: 'hot-springs',
+    celsius: 45,
+    water: 60,
+    life: 'mammals',
+    kind: 'terrestrial',
+  } as const;
+  const place = { system: 'hot-springs', date: '3025-01-01' };
+  const there: IBattlefieldRecipe = {
+    ...recipe,
+    site: siteProfile(facts, 1, {}, 5),
+  };
+  const view = render(
+    <Sheet
+      recipe={there}
+      place={place}
+      planets={{ ...NO_PLANET, state: 'loading' }}
+    />,
+  );
+  const runs = mockRuns.length;
+  start();
+  expect(mockRuns).toHaveLength(runs);
+  const sum = screen.getByTestId('sheet-sum');
+  expect(sum).toHaveTextContent('Waiting for the star map');
+  expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+  view.rerender(
+    <Sheet
+      recipe={there}
+      place={place}
+      planets={{ ...NO_PLANET, state: 'failed' }}
+    />,
+  );
+  start();
+  expect(mockRuns).toHaveLength(runs);
+  expect(sum).toHaveTextContent('No maps without the star map.');
+  expect(screen.queryByRole('button', { name: 'Next 24' })).toBeNull();
+  view.rerender(
+    <Sheet
+      recipe={there}
+      place={place}
+      planets={{ ...NO_PLANET, state: 'ready', facts }}
+    />,
+  );
+  start();
+  expect(run().recipes).toEqual(
+    Array.from({ length: 24 }, (_, at) => ({
+      ...recipe,
+      seed: at + 1,
+      site: siteProfile(facts, at + 1, {}, 5),
+    })),
+  );
+});

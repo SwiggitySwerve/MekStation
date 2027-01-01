@@ -1,6 +1,6 @@
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
-import { TRIAL_SITES, trialSite } from '../trialSites';
+import { TRIAL_SITES, trialSite } from './trialSites';
 
 const usual = TRIAL_SITES.valley!.river!;
 const of = (woods: 'less' | 'usual' | 'more', hills: typeof woods) =>
