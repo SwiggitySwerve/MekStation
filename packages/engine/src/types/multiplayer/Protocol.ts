@@ -845,8 +845,9 @@ const missionHostChoicesShape = {
   /** What is hidden of the enemy; absent: nothing, or an app that says less. */
   hidden: z.enum(FOG_DETAILS).optional().catch(undefined),
   /**
-   * The battle that `ground`, `climate` and `hidden` are about, as a contract
-   * can have several. Absent: a mission without them, or an older app.
+   * The battle the host is setting up, which `ground`, `climate` and `hidden`
+   * are about, as a contract can have several. Absent: a mission without them,
+   * or an older app.
    */
   battleId: z.string().min(1).optional(),
   /**

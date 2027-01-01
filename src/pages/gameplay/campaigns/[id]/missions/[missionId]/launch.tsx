@@ -168,7 +168,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     ground: ground ? chosenGroundWords(ground, ownBattle) : undefined,
     climate: ground && 'climate' in ground ? ground.climate : undefined,
     hidden: hosting ? fogOf(hidden) : undefined,
-    battleId: hosting && (ground || hidden) ? ownBattle?.id : undefined,
+    battleId: hosting ? ownBattle?.id : undefined,
     later: toTell,
   });
   const hostRecord = records.find((record) => record.role === 'host');

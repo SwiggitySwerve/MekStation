@@ -1401,6 +1401,31 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       }
     });
 
+    it('shows a guest who picked no battle the one the host sets up', async () => {
+      await guest();
+      const campaign = mockGetCampaign();
+      const contract = campaign.missions.get('mission-alpha')!;
+      const first = { ...contract.battles[0], strengthPercent: 51 };
+      const later = {
+        ...first,
+        id: 'scn-later',
+        strengthPercent: 77,
+        dueOn: '3999-01-01',
+      };
+      campaign.missions.set(contract.id, {
+        ...contract,
+        battles: [first, later],
+      });
+      await open();
+      const briefing = screen.getByTestId('coop-launch-battle');
+      expect(briefing).toHaveTextContent('51%');
+      await hostPicks('Heavy Woods', { battleId: 'scn-later' });
+      expect(briefing).toHaveTextContent('77%');
+      // Back on the offer the host still sets up the same battle.
+      await hostPicks(undefined, { battleId: 'scn-later' });
+      expect(briefing).toHaveTextContent('77%');
+    });
+
     it('draws the map for the start rows of Hidden Information', async () => {
       await host();
       await open();
@@ -2815,6 +2840,20 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     ]);
   });
 
+  it('names the battle the host sets up, though nothing is chosen for it', async () => {
+    mockGetCampaign.mockReturnValue({
+      ...makeTravelCampaign({}, false),
+      id: CAMPAIGN,
+      coopSession: createHostCoopSession('ABC234', MATCH),
+    });
+    await act(async () => render(<CoopMissionLaunchPage />));
+    await act(async () => sockets[0].open());
+    await settle();
+    expect(participations(sockets[0]).at(-1)).toMatchObject({
+      battleId: 'scn-1',
+    });
+  });
+
   it('sends nothing again after a drop when the server has answered', async () => {
     const { rootForce } = await mountHost();
     const [socket] = sockets;
@@ -3090,6 +3129,14 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     expect(facts()).not.toHaveTextContent('Unless');
     await act(async () => sockets[0].inject(hostPick));
     expect(facts()).toHaveTextContent('Clear, Unless the Host Changes It');
+
+    // The host can choose while the guest is away, so the guest asks again.
+    await act(async () => sockets[0].close());
+    await waitFor(() => expect(sockets).toHaveLength(2), { timeout: 5_000 });
+    await act(async () => sockets[1].open());
+    expect(participations(sockets[1])).toEqual([
+      expect.objectContaining({ asDefault: true }),
+    ]);
   });
 
   it('tells a guest that forces arrive later, and reads the results once', async () => {
