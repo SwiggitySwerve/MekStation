@@ -1,4 +1,6 @@
 /** Field works beside a town: they leave it alone and shut nobody in. */
+import type { Landform, Settlement } from '@/types/battlefield/SiteProfile';
+
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { hexagonOf } from '@/utils/gameplay/boardShape';
@@ -9,6 +11,7 @@ import { makeGround } from '../ground';
 import { guaranteeFaults } from '../guarantees';
 import { joinRows, openLanes } from '../lanes';
 import { mixSeed } from '../mixSeed';
+import { worksRefusal } from '../pairs';
 import { layOutSettlement } from '../settlement';
 import { pocketsOf } from '../settlement/pockets';
 import { newWork, Use } from '../settlement/site';
@@ -119,6 +122,35 @@ it('take a house for no way through the line, and a street for one', () => {
   expect(
     streets.filter((i) => !front.kept.has(i) || mayBuild(front, i)),
   ).toEqual([]);
+});
+
+it('need more room beside some settlements, and say so', () => {
+  const refusal = (
+    settlement: Settlement,
+    landform: Landform,
+    radius: number,
+  ) => worksRefusal({ landform, settlement }, hexagonOf(radius));
+  expect(refusal('town', 'valley', 8)).toBe(
+    'Ramparts in a valley with a town need a map of radius 12 or more.',
+  );
+  expect(refusal('farmland', 'hills', 8)).toBe(
+    'Ramparts on hills with farmland need a map of radius 12 or more.',
+  );
+  // Too small for the landform by itself.
+  expect(refusal('town', 'valley', 5)).toBe(
+    'Ramparts in a valley need a map of radius 12 or more.',
+  );
+  expect(refusal('town', 'valley', 12)).toBeUndefined();
+  expect(refusal('village', 'hills', 8)).toBeUndefined();
+  expect(refusal('town', 'plain', 5)).toBeUndefined();
+  const site = { ...TRIAL_SITES.valley!.river!, settlement: 'town' } as const;
+  const works = { kind: 'ramparts', holder: 'south' } as const;
+  expect(
+    generateBattlefield({ site, seed: 1, radius: 8, works }),
+  ).toMatchObject({
+    ok: false,
+    faults: [{ guarantee: 'board_format', text: refusal('town', 'valley', 8) }],
+  });
 });
 
 it('come on one map with a town, and keep every guarantee', () => {

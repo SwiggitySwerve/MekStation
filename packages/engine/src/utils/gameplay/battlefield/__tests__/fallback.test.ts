@@ -105,9 +105,11 @@ it('gives a town a stream of its own, so that houses never move a river', () => 
 it('leaves out works before the settlement, and says what it left out', () => {
   const works = { kind: 'ramparts', holder: 'south' } as const;
   jest.spyOn(KINDS.town!, 'build').mockReturnValue(['No room.']);
-  const town = { ...SITE, settlement: 'town' } as const;
-  const without = made(generateBattlefield(request));
-  const both = made(generateBattlefield({ ...request, site: town, works }));
+  // On a plain, where a town leaves room for works on a small map.
+  const plain = { ...request, site: TRIAL_SITES.plain!.none! };
+  const town = { ...plain.site, settlement: 'town' } as const;
+  const without = made(generateBattlefield(plain));
+  const both = made(generateBattlefield({ ...plain, site: town, works }));
   expect(both).toMatchObject({
     worksDropped: true,
     settlementDropped: true,

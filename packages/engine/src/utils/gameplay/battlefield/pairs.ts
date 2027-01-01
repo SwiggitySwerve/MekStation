@@ -111,14 +111,34 @@ const LEAST_WITH_WORKS: Partial<Record<Landform, BattlefieldRadius>> = {
   valley: 8,
 };
 
+/**
+ * The same beside a settlement, where that needs more room. Only a town in a wet
+ * valley is over the limit of 2% here, at every size: one map in ten says that
+ * its works did not fit.
+ */
+const LEAST_BESIDE: Partial<
+  Record<Settlement, Partial<Record<Landform, BattlefieldRadius>>>
+> = {
+  village: { valley: 12 },
+  farmland: { hills: 12, valley: 12 },
+  town: { hills: 12, valley: 12 },
+};
+
 /** Why works cannot be laid on a map like this, or nothing. */
 export function worksRefusal(
-  landform: Landform,
+  { landform, settlement }: Pick<ISiteProfile, 'landform' | 'settlement'>,
   { radius, halfWidth }: IBoardSize,
 ): string | undefined {
   if (halfWidth !== undefined) return 'A long map cannot have ramparts yet.';
-  const least = LEAST_WITH_WORKS[landform];
-  const place = `${landform === 'plain' || landform === 'hills' ? 'on' : 'in'} ${some(LANDFORM_WORDS[landform])}`;
+  const ofLand = LEAST_WITH_WORKS[landform];
+  const beside = LEAST_BESIDE[settlement]?.[landform];
+  const least = beside ?? ofLand;
+  // The settlement is named where it is the reason.
+  const company =
+    beside !== undefined && ofLand !== undefined && radius >= ofLand
+      ? ` with ${some(SETTLEMENT_WORDS[settlement])}`
+      : '';
+  const place = `${landform === 'plain' || landform === 'hills' ? 'on' : 'in'} ${some(LANDFORM_WORDS[landform])}${company}`;
   return least === undefined
     ? `Ramparts cannot be laid ${place} yet.`
     : tooSmall(`Ramparts ${place} need`, least, radius);

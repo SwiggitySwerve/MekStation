@@ -30,7 +30,10 @@ import { layWorks } from '../works';
 const PLACES = SITE_CLIMATES.flatMap((climate) => {
   const { landforms, waters } = CLIMATE_TABLE[climate];
   return (Object.keys(landforms) as Landform[])
-    .filter((landform) => !worksRefusal(landform, hexagonOf(8)))
+    .filter(
+      (landform) =>
+        !worksRefusal({ landform, settlement: 'none' }, hexagonOf(8)),
+    )
     .flatMap((landform) =>
       SITE_WATERS.filter((w) => waters[w] && canMake(landform, w)).map(
         (water): readonly [SiteClimate, Landform, SiteWater] => [
@@ -111,7 +114,7 @@ it.each(PLACES)(
           site: siteProfile(
             undefined,
             seed,
-            { climate, landform, water },
+            { climate, landform, water, settlement: 'none' },
             radius,
           ),
           seed,

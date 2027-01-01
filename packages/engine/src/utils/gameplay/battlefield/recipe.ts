@@ -72,8 +72,7 @@ export function siteRefusal(
       : undefined;
   return asked
     ? `This map code asks for ${asked}, which cannot be made yet.`
-    : (sizeRefusal(size, site) ??
-        (request.works && worksRefusal(landform, size)));
+    : (sizeRefusal(size, site) ?? (request.works && worksRefusal(site, size)));
 }
 
 /** The same map at another size: both numbers of the old one are replaced. */

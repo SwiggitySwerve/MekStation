@@ -426,8 +426,9 @@ describe('works', () => {
   });
 
   it('go along with another number, size, landform and level', () => {
-    expect(numberedMap(walled, 9).recipe).toEqual({
-      ...numberedMap({ recipe: FIRST }, 9).recipe,
+    // The site of number 4 has no settlement, beside which there is less room.
+    expect(numberedMap(walled, 4).recipe).toEqual({
+      ...numberedMap({ recipe: FIRST }, 4).recipe,
       works,
     });
     for (const change of [
@@ -440,7 +441,7 @@ describe('works', () => {
         works,
       });
     const old = withWorks({ recipe: OLD }, works);
-    expect(numberedMap(old, 9).recipe.works).toEqual(works);
+    expect(numberedMap(old, 4).recipe.works).toEqual(works);
     expect(
       changeSite(old, undefined, { size: { radius: 12 } }).recipe.works,
     ).toEqual(works);

@@ -356,7 +356,7 @@ export function MapSiteForm({
       />
     );
   };
-  const noWorks = worksRefusal(site.landform, sizeOf(recipe));
+  const noWorks = worksRefusal(site, sizeOf(recipe));
 
   return (
     <div className="flex flex-col gap-2">

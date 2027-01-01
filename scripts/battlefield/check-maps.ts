@@ -166,7 +166,7 @@ function checkSize(
   const size = sizeOf(stored);
   const { radius, halfWidth } = size;
   const sizeText = `r${radius}${halfWidth === undefined ? '' : ` half width ${halfWidth}`}`;
-  const refusal = holder && worksRefusal(landform, size);
+  const refusal = holder && worksRefusal({ landform, settlement }, size);
   if (refusal) {
     console.log(`${landform} ${water} ${sizeText}: ${refusal}`);
     return true;
