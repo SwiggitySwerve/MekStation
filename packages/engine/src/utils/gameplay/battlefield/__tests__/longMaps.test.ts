@@ -132,14 +132,15 @@ function bends(
 }
 
 describe('the river of a long map', () => {
-  const rivers = Array.from({ length: 40 }, (_, n) => {
-    const { board, rivers } = makeGround(
-      RIVER,
-      LONG,
-      new SeededRandom(mixSeed(n + 1, 0)),
-    );
-    return rivers[0]!.map((i) => ({ r: board.r[i]!, u: board.u[i]! }));
-  });
+  const groundOf = (size: IBoardSize) => (_: unknown, n: number) =>
+    makeGround(RIVER, size, new SeededRandom(mixSeed(n + 1, 0)));
+  const grounds = Array.from({ length: 40 }, groundOf(LONG));
+  const rivers = grounds.map(({ board, rivers }) =>
+    rivers[0]!.map((i) => ({ r: board.r[i]!, u: board.u[i]! })),
+  );
+  /** Of each map how many side streams it has, in order. */
+  const streamsOf = (all: typeof grounds) =>
+    all.map((ground) => ground.rivers.length - 1).toSorted((a, b) => a - b);
 
   it('runs from one end to the other', () => {
     for (const river of rivers)
@@ -165,6 +166,29 @@ describe('the river of a long map', () => {
     // Rows from the first bend to the last.
     const apart = often.map((found) => Math.abs(found[0]!.r - found.at(-1)!.r));
     expect(Math.min(...apart)).toBeGreaterThan(12);
+  });
+
+  it('has up to two side streams and five fords, a hexagon one and three', () => {
+    const hexagons = Array.from({ length: 40 }, groundOf(hexagonOf(17)));
+    expect(streamsOf(hexagons).at(-1)).toBe(1);
+    expect(streamsOf(grounds).at(-1)).toBe(2);
+    /** The least fords any of the rivers has. */
+    const fords = (all: typeof grounds) =>
+      Math.min(
+        ...all.map(
+          (ground) =>
+            ground.rivers[0]!.filter((i) => ground.fords.has(i)).length,
+        ),
+      );
+    expect([fords(hexagons), fords(grounds)]).toEqual([3, 5]);
+  });
+
+  it('keeps its side streams away from the ends', () => {
+    for (const { board, rivers } of grounds)
+      for (const stream of rivers.slice(1))
+        // The last hex is the river's own.
+        for (const i of stream.slice(0, -1))
+          expect(Math.abs(board.r[i]!)).toBeLessThan(15);
   });
 
   it('crosses the start rows and does not run along them', () => {

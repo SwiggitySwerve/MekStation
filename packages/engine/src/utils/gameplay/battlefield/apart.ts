@@ -9,8 +9,9 @@ const NEAR_START = 4;
 
 /**
  * The way across from north to south that keeps to one side of the board as
- * far as it goes, between the start rows and by steps that can be walked both
- * ways. Undefined when there is none.
+ * far as it goes, between the start rows. Undefined when there is none. It can
+ * be walked back as well: a walker starts only in hexes it could step into, and
+ * nothing else bars a walker one way only.
  *
  * At each hex it tries the neighbours in turn from the one it came from, first
  * those on its own side (the directions of AXIAL_DIRECTION_DELTAS run
@@ -46,8 +47,7 @@ function wayAlong(
         tried[next] ||
         board.r[next]! < rows.north ||
         board.r[next]! > rows.south ||
-        !steps[last.at * 6 + k] ||
-        !steps[next * 6 + back]
+        !steps[last.at * 6 + k]
       )
         continue;
       tried[next] = 1;

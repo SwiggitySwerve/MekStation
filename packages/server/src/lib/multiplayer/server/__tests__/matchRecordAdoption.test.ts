@@ -334,6 +334,32 @@ describe('keeping the record of a match another device leads', () => {
     expect(everythingIn(friend)).toEqual(before);
   });
 
+  it.each([
+    ['a null payload', { payload: null }],
+    ['no payload', { payload: undefined }],
+    ['no event', null],
+  ])('refuses a record whose opening has %s', (_, broken) => {
+    const { entries, ...rest } = offer();
+    const [first, ...others] = entries;
+    const event = broken && { ...first!.event, ...broken };
+    const before = everythingIn(friend);
+    expect(
+      friend.adoptMatchRecord({
+        ...rest,
+        entries: [
+          { ...first!, event: event as unknown as IGameEvent },
+          ...others,
+        ],
+      }),
+    ).toEqual({
+      kind: 'refused',
+      reason: 'changed',
+      sequence: 0,
+      message: 'Entry 0 holds an event this build cannot read.',
+    });
+    expect(everythingIn(friend)).toEqual(before);
+  });
+
   it('puts a whole record in place of its copy, or leaves the copy as it was', async () => {
     friend.adoptMatchRecord(offer());
     const kept = everythingIn(friend);
