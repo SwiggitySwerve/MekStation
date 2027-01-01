@@ -16,6 +16,7 @@ import {
   hasBridge,
   hasRoadSurface,
   reliefFor,
+  type ReliefGround,
   SUNLIT,
   terrainVariantIndex,
 } from '../terrain/TerrainCartography.model';
@@ -125,14 +126,19 @@ export function isHardBlock(
  * material shows as well on a peak as it does there. */
 const MOST_RELIEF = SUNLIT.opacity * 2.9;
 
-/** Ground whose heights stay cool (`reliefFor`). */
-export const isSnowy = (kind: TabletopSurfaceKind): boolean =>
-  kind === 'snow' || kind === 'ice';
+const isWater = (kind: TabletopSurfaceKind): boolean =>
+  kind === 'shallowWater' || kind === 'deepWater';
+
+/** Which colours the heights of a ground take (`reliefFor`). */
+export function reliefGroundFor(kind: TabletopSurfaceKind): ReliefGround {
+  if (isWater(kind)) return 'water';
+  return kind === 'snow' || kind === 'ice' ? 'snow' : 'bare';
+}
 
 /**
  * Muted top surface of a tile. Raised ground lightens toward warm light and
- * then turns to rock, sunken ground cools (the shared `reliefFor` wash), and a seeded tone
- * shift of ±1% stays smaller than the visible change at a single step.
+ * then turns to rock, sunken ground cools (the shared `reliefFor` wash), and a
+ * seeded tone shift of ±1% stays smaller than the visible change at a single step.
  */
 export function tabletopSurfaceFor(
   hex: IHexCoordinate,
@@ -140,7 +146,7 @@ export function tabletopSurfaceFor(
 ): ITabletopSurface {
   const features = terrain?.features ?? [];
   const { kind, fill } = surfaceKindFor(features);
-  const relief = reliefFor(terrain?.elevation ?? 0, isSnowy(kind));
+  const relief = reliefFor(terrain?.elevation ?? 0, reliefGroundFor(kind));
   const relieved = relief
     ? mixTabletopColor(
         fill,
@@ -154,7 +160,7 @@ export function tabletopSurfaceFor(
   return {
     kind,
     fill: shadeTabletopColor(relieved, tone),
-    water: kind === 'shallowWater' || kind === 'deepWater',
+    water: isWater(kind),
     road: hasRoadSurface(features),
     bridge: hasBridge(features),
   };

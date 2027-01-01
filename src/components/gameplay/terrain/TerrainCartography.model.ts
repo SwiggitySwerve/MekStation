@@ -203,14 +203,31 @@ export const SUNLIT = { level: 5, fill: '#fff6df', opacity: 0.24 } as const;
 /** Bare grey rock, no darker than low grass, so that marks and edges show as
  * well on it. Ground changes no further above this level. */
 const PEAK = { level: 20, fill: '#848f9e', opacity: 0.42 } as const;
-/** What lies between them, except under snow: that would look like sand. */
-const WARM_STONE = { level: 14, fill: '#c8967a' } as const;
+/** Ground whose heights have colours of their own. */
+export type ReliefGround = 'bare' | 'snow' | 'water';
 
-/** Above the sunlit levels the wash turns to stone and then to grey rock, so
- * that two terraces differ however high they are. */
-function highRelief(elevation: number, snowy: boolean): ITerrainRelief {
+/** The wash from level 5 up, by ground. Snow and ice skip the warm stone, which
+ * would look like sand, and open water stays blue. */
+const HIGH_WASH: Readonly<
+  Record<
+    ReliefGround,
+    readonly { readonly level: number; readonly fill: string }[]
+  >
+> = {
+  bare: [SUNLIT, { level: 14, fill: '#c8967a' }, PEAK],
+  snow: [SUNLIT, PEAK],
+  water: [
+    SUNLIT,
+    { level: 9, fill: '#a8cdd6' },
+    { level: PEAK.level, fill: '#5f90a6' },
+  ],
+};
+
+/** Above the sunlit levels the wash turns to grey rock, or to the blue of deep
+ * water, so that two terraces differ however high they are. */
+function highRelief(elevation: number, ground: ReliefGround): ITerrainRelief {
   const level = Math.min(elevation, PEAK.level);
-  const stops = snowy ? [SUNLIT, PEAK] : [SUNLIT, WARM_STONE, PEAK];
+  const stops = HIGH_WASH[ground];
   const next = stops.findIndex((stop) => level <= stop.level);
   const from = stops[next - 1];
   const to = stops[next];
@@ -227,12 +244,12 @@ function highRelief(elevation: number, snowy: boolean): ITerrainRelief {
 }
 
 /** Elevation relief wash: raised ground lightens up to level 5 and then turns
- * to rock, sunken ground darkens. `snowy` is ground under snow or ice. */
+ * to the colours of `HIGH_WASH`, sunken ground darkens. */
 export function reliefFor(
   elevation: number,
-  snowy = false,
+  ground: ReliefGround = 'bare',
 ): ITerrainRelief | null {
-  if (elevation > SUNLIT.level) return highRelief(elevation, snowy);
+  if (elevation > SUNLIT.level) return highRelief(elevation, ground);
   if (elevation > 0) {
     return {
       kind: 'raised',

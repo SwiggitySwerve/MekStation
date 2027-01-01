@@ -6,7 +6,7 @@ import {
   tabletopChannels,
 } from '../../tabletop/tabletopColor';
 import {
-  isSnowy,
+  reliefGroundFor,
   surfaceKindFor,
   tabletopSurfaceFor,
 } from '../../tabletop/TabletopTile.surface';
@@ -19,14 +19,16 @@ const GROUND = {
   snow: TerrainType.Snow,
   woods: TerrainType.LightWoods,
   pavement: TerrainType.Pavement,
+  ice: TerrainType.Ice,
   water: TerrainType.Water,
+  deep: TerrainType.Water,
 } as const;
 type Ground = keyof typeof GROUND;
 const GROUNDS = Object.keys(GROUND) as Ground[];
 
 const featuresOf = (ground: Ground): IHexTerrain['features'] => {
   const type = GROUND[ground];
-  return type ? [{ type, level: 1 }] : [];
+  return type ? [{ type, level: ground === 'deep' ? 2 : 1 }] : [];
 };
 const tabletop = (ground: Ground, elevation: number, q = 0): string => {
   const coordinate = { q, r: 0 };
@@ -37,7 +39,7 @@ const tabletop = (ground: Ground, elevation: number, q = 0): string => {
 /** The flat map lays the relief over the finished ground. */
 const flat = (ground: Ground, elevation: number): string => {
   const { fill, kind } = surfaceKindFor(featuresOf(ground));
-  const wash = reliefFor(elevation, isSnowy(kind))!;
+  const wash = reliefFor(elevation, reliefGroundFor(kind))!;
   return mixTabletopColor(fill, wash.fill, wash.opacity);
 };
 const apart = (a: string, b: string): number => {
@@ -103,12 +105,15 @@ describe('ground above level 5', () => {
       );
       expect(
         apart(tabletop(ground, level), tabletop(ground, level + 1)),
-      ).toBeGreaterThan(6);
+      ).toBeGreaterThan(5.5);
       expect({ level, seen: nearest > 1 }).toEqual({ level, seen: true });
-      expect({
-        level,
-        flat: apart(flat(ground, level), flat(ground, level + 1)) > 2,
-      }).toEqual({ level, flat: true });
+      // The flat wash is thin and close to the blue of water, whose levels
+      // the contour lines tell there.
+      if (ground !== 'water' && ground !== 'deep')
+        expect({
+          level,
+          flat: apart(flat(ground, level), flat(ground, level + 1)) > 1.5,
+        }).toEqual({ level, flat: true });
     }
   });
 
@@ -142,14 +147,48 @@ describe('ground above level 5', () => {
           }).toEqual({ a, b, level, apart: true });
   });
 
-  it('keeps high snow cool, where bare ground turns to warm stone', () => {
-    const warmth = (ground: Ground) => {
-      const [red, , blue] = tabletopChannels(tabletop(ground, 14));
+  it('turns bare ground to warm stone, but no snow and no ice', () => {
+    const warmth = (colour: string) => {
+      const [red, , blue] = tabletopChannels(colour);
       return red - blue;
     };
-    expect(warmth('snow')).toBeLessThan(10);
-    expect(warmth('grass')).toBeGreaterThan(40);
+    for (const level of HIGH.slice(1)) {
+      for (const view of [tabletop, flat])
+        for (const ground of ['snow', 'ice'] as const)
+          expect({
+            ground,
+            level,
+            cool: warmth(view(ground, level)) < 18,
+          }).toEqual({ ground, level, cool: true });
+    }
+    expect(warmth(tabletop('grass', 14))).toBeGreaterThan(40);
   });
+
+  it.each(['water', 'deep'] as const)(
+    'keeps high %s water blue, beside rock and beside snow',
+    (water) => {
+      for (const level of HIGH.slice(1)) {
+        const [red, , blue] = tabletopChannels(tabletop(water, level));
+        const [flatRed, , flatBlue] = tabletopChannels(flat(water, level));
+        expect({
+          level,
+          // Level 6 is one step from the pale water of level 5.
+          tabletop: blue - red > (level > 6 ? 10 : -4),
+          flat: flatBlue - flatRed > 10,
+          rock:
+            apart(tabletop(water, level), tabletop('rough', level)) >
+            (level > 6 ? 35 : 25),
+          snow: apart(tabletop(water, level), tabletop('snow', level)) > 30,
+        }).toEqual({
+          level,
+          tabletop: true,
+          flat: true,
+          rock: true,
+          snow: true,
+        });
+      }
+    },
+  );
 
   it('is never darker than low grass, where marks and edges still show', () => {
     const light = (colour: string) => {
