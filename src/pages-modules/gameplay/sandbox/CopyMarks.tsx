@@ -23,7 +23,7 @@ export function CopyMarks({
   };
   const copied = done?.text === text && !done.byHand;
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <>
       <Button type="button" variant="secondary" onClick={() => void copy()}>
         Copy All Marks
       </Button>
@@ -43,6 +43,6 @@ export function CopyMarks({
           />
         </div>
       )}
-    </div>
+    </>
   );
 }

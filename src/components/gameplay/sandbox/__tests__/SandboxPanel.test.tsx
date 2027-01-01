@@ -25,9 +25,9 @@ import {
 } from '@/lib/sandbox/sandboxSetup';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { TerrainPreset } from '@/types/encounter';
+import { trialSite } from '@/utils/gameplay/battlefield/__tests__/trialSites';
 import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 
 import type { IBattleFullscreen } from '../../compactBattle/useBattleFullscreen';
 

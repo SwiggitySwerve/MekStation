@@ -21,6 +21,7 @@ import {
   PUT_BACK,
   RESET_WORDS,
   resetsLine,
+  resetsShort,
   WHEN_LOST,
 } from '@/lib/sandbox/resetWords';
 
@@ -116,7 +117,7 @@ export function BattleOptions({
   const [read, setRead] = useState(false);
   useEffect(() => setRead(true), []);
   const shown = read ? resets : undefined;
-  const words = resetsLine(shown);
+  const words = `Options: ${resetsLine(shown)}`;
   const on =
     !!shown &&
     (shown.unitLost !== 'nothing' ||
@@ -127,11 +128,12 @@ export function BattleOptions({
       <Button
         type="button"
         variant="secondary"
-        // The words may be cut short on screen, so they are its name in full.
+        // A phone shows shorter words; the name says them all in full.
         aria-label={words}
         title="Battle Options"
         aria-haspopup="dialog"
-        className={`min-w-0 flex-1 basis-0 justify-start! md:flex-none md:basis-auto ${className}`}
+        // Wide enough for two lines of every reset, inside the button's height.
+        className={`min-w-0 flex-1 basis-52 justify-start! py-0! text-left leading-tight md:flex-none md:basis-auto ${className}`}
         onClick={() => setOpen(true)}
       >
         <AppIcon
@@ -139,7 +141,8 @@ export function BattleOptions({
           size="inline"
           className={`shrink-0 ${on ? 'text-accent' : ''}`}
         />
-        <span className="truncate">{words}</span>
+        <span className="md:hidden">{`Options: ${resetsShort(shown)}`}</span>
+        <span className="max-md:hidden">{words}</span>
       </Button>
       <Dialog
         isOpen={open}

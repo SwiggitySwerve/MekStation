@@ -12,7 +12,7 @@ import { generateBattlefield } from '../generate';
 import { GENERATOR_VERSION } from '../generatorVersion';
 import { canMake } from '../pairs';
 import { readRecipe, recipeText, siteRefusal } from '../recipe';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
 
 const PLAIN = TRIAL_SITES.plain!.none!;
 

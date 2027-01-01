@@ -1,38 +1,46 @@
 /**
- * The order of a finished sheet of maps: warned maps first, those with more
- * warnings ahead, then the one whose difference is nearest its warning; every
- * other map stays in the order of the numbers.
+ * The order of a finished sheet of maps: warned maps first, the one farthest
+ * over a limit ahead; every other map stays in the order of the numbers.
  */
+import type { IOpeningFigures } from '@/utils/gameplay/battlefield/opening';
+
 import {
-  type BattlefieldResult,
   FIGURE_WARNINGS,
-  type FigureWarning,
+  type IBattlefield,
 } from '@/types/battlefield/Battlefield';
+import { OPENING_HEIGHT_LIMIT } from '@/utils/gameplay/battlefield/opening';
+
+/**
+ * How far a map is over the limit it is farthest over, as a multiple of that
+ * limit: of its warned figures and of the height between the units. 0 where
+ * none is over, as for a warning without a measure.
+ */
+export function excessOf(
+  { warnings, figures }: Pick<IBattlefield, 'warnings' | 'figures'>,
+  opening?: IOpeningFigures,
+): number {
+  const height =
+    opening?.lower && opening.heightGap > OPENING_HEIGHT_LIMIT
+      ? opening.heightGap / OPENING_HEIGHT_LIMIT
+      : 0;
+  return Math.max(
+    height,
+    ...warnings.map((name) => figures[name] / FIGURE_WARNINGS[name]),
+  );
+}
 
 interface IRanked {
   readonly seed: number;
-  readonly result: BattlefieldResult;
   /** Every warning shown of the map. */
   readonly warnings: readonly string[];
-}
-
-/** How far from even a warned map is; nothing for one without a warning. */
-function unevennessOf({ result, warnings }: IRanked): number {
-  if (!result.ok || warnings.length === 0) return 0;
-  const { figures } = result.battlefield;
-  return Math.max(
-    ...(Object.keys(FIGURE_WARNINGS) as FigureWarning[]).map(
-      (name) => figures[name] / FIGURE_WARNINGS[name],
-    ),
-  );
+  /** `excessOf` the map. */
+  readonly excess: number;
 }
 
 /** A new list; the one given stays as it is. */
 export function warnedFirst<T extends IRanked>(maps: readonly T[]): T[] {
+  const warned = (map: T) => Number(map.warnings.length > 0);
   return [...maps].sort(
-    (a, b) =>
-      b.warnings.length - a.warnings.length ||
-      unevennessOf(b) - unevennessOf(a) ||
-      a.seed - b.seed,
+    (a, b) => warned(b) - warned(a) || b.excess - a.excess || a.seed - b.seed,
   );
 }

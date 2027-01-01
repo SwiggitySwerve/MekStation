@@ -7,14 +7,7 @@
  * `BattlefieldPicture` draws the hexes.
  */
 
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useId, useMemo, useRef, useState } from 'react';
 
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
@@ -54,6 +47,7 @@ import {
   pictureOf,
   type IKeyEntry,
 } from './battlefieldPicture.model';
+import { rowHexes, useLaidOutSize } from './battlefieldPicture.starts';
 
 // =============================================================================
 // Public Props
@@ -138,21 +132,6 @@ function startNames(
 const SMALLEST_DIGITS = 8;
 /** The size of a level number in the units of the picture. */
 const NUMBER_SIZE = 12;
-
-/** The size `ref` is laid out at; undefined until it has been measured. */
-function useLaidOutSize(ref: React.RefObject<HTMLElement | null>) {
-  const [size, setSize] = useState<{ width: number; height: number }>();
-  useEffect(() => {
-    if (!ref.current || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry!.contentRect;
-      setSize({ width, height });
-    });
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, [ref]);
-  return size;
-}
 
 /** What the levels of the map are, after its size. */
 function levelRange(levels: readonly { readonly level: number }[]): string {
@@ -283,11 +262,7 @@ export function DeploymentZonePreview({
           : row === undefined
             ? startRowOf('opponent', grid.config.radius)
             : -row;
-      return new Set(
-        Array.from(grid.hexes.values())
-          .filter((hex) => hex.coord.r === r)
-          .map((hex) => coordToKey(hex.coord)),
-      );
+      return rowHexes(grid, r);
     };
     return {
       player: { hexes: hexesFor(GameSide.Player), name: names.player },
@@ -470,7 +445,11 @@ export function DeploymentZonePreview({
                 aria-describedby={reasonId}
                 disabled={!!noNumbers}
                 className={`border-edge-press border disabled:opacity-50 ${pressedTint}`}
-                onClick={() => setShowLevels((shown) => !shown)}
+                onClick={() => {
+                  setShowLevels(!showLevels);
+                  // The numbers are read with the key, which a phone folds.
+                  if (!showLevels) setKeyOpen(true);
+                }}
               />
               {onNewMap && !board && preset !== TerrainPreset.Clear && (
                 <Button

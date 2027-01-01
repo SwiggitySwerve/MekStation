@@ -14,7 +14,7 @@ import { generateBattlefield } from '../generate';
 import { makeGround } from '../ground';
 import { guaranteeFaults } from '../guarantees';
 import { mainGround } from '../lanes';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 /** Read at run time, so that a missing site fails a test and not the file. */

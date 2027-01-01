@@ -16,8 +16,8 @@ import { playRunsInWorker } from '@/lib/encounters/playRunsInWorker';
 import { installCatalogJsonReader } from '@/services/units/CanonicalUnitService';
 import { playRun } from '@/simulation/QuickResolveService';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { trialSite } from '@/utils/gameplay/battlefield/__tests__/trialSites';
 import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 
 import { fightMap } from '../mapBattles';
 

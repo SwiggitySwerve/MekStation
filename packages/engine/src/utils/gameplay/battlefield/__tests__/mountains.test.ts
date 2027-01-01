@@ -34,8 +34,8 @@ import { LEAST_RADIUS } from '../pairs';
 import { readRecipe, recipeText } from '../recipe';
 import { ridgeFaults } from '../shapes/mountains';
 import { bankOf } from '../slopes';
-import { TRIAL_SITES } from '../trialSites';
 import { inFrontOfForces, straightRun } from '../water';
+import { TRIAL_SITES } from './trialSites';
 
 const WATERS: readonly SiteWater[] = ['none', 'river', 'lake'];
 const RADII = [8, 12, 17] as const;

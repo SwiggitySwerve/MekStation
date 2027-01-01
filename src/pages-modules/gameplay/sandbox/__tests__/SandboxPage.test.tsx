@@ -18,10 +18,11 @@ import {
   readSandboxSetup,
   saveSandboxSetup,
 } from '@/lib/sandbox/sandboxSetup';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { TerrainPreset } from '@/types/encounter';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { trialSite } from '@/utils/gameplay/battlefield/__tests__/trialSites';
 import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 
 import SandboxPage from '../SandboxPage';
 
@@ -353,11 +354,11 @@ describe('generated maps', () => {
   });
   afterEach(() => jest.useRealTimers());
 
-  it('opens on map number 1 and holds Fight until it is drawn', async () => {
+  it('opens on the first map and holds Fight until it is drawn', async () => {
     render(<SandboxPage />);
     await drawn();
     generated();
-    expect(screen.getByLabelText('Map Number')).toHaveValue('1');
+    expect(screen.getByLabelText('Map Number')).toHaveValue('2');
     expect(screen.queryByLabelText('Terrain')).toBeNull();
     expect(fight()).toBeDisabled();
     expect(fight()).toHaveAccessibleDescription('Waiting for the map');
@@ -398,7 +399,7 @@ describe('generated maps', () => {
     fireEvent.click(fight());
     expect(storedMap()).toMatchObject({
       kind: 'generated',
-      recipe: { seed: 1, radius: 12 },
+      recipe: { seed: 2, radius: 12 },
     });
     expect(mockPush).toHaveBeenCalledWith('/gameplay/games/sandbox');
     first.unmount();
@@ -423,6 +424,41 @@ describe('generated maps', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Preset Maps' }));
     expect(screen.getByLabelText('Size')).toHaveValue('12');
     expect(storedMap()).toMatchObject({ kind: 'preset', radius: 12 });
+  });
+
+  it('keeps the planet, the woods chosen and the map over a reload', async () => {
+    await loadStarMap();
+    const first = render(<SandboxPage />);
+    await drawn();
+    generated();
+    const planet = () => screen.getByRole('combobox', { name: 'Planet' });
+    fireEvent.focus(planet());
+    await drawn();
+    fireEvent.change(planet(), { target: { value: 'Tharkad' } });
+    // The planet's own list: the battle count is a list of options too.
+    fireEvent.click(
+      within(screen.getByRole('listbox')).getAllByRole('option')[0]!,
+    );
+    await drawn();
+    fireEvent.change(screen.getByLabelText('Woods'), {
+      target: { value: 'more' },
+    });
+    await drawn();
+    const place = { system: 'tharkad', date: '3025-01-01' };
+    const levels = { woods: 'more', hills: 'usual' };
+    const kept = storedMap();
+    expect(kept).toMatchObject({ kind: 'generated', place, levels });
+    first.unmount();
+    forgetHeldSandboxSetup();
+    render(<SandboxPage />);
+    await drawn();
+    expect(planet()).toHaveValue('Tharkad');
+    expect(screen.getByLabelText('Date')).toHaveValue('3025-01-01');
+    fireEvent.change(screen.getByLabelText('Size'), {
+      target: { value: '12' },
+    });
+    await drawn();
+    expect(storedMap()).toMatchObject({ place, levels });
   });
 
   it('draws once after the map number has been typed', async () => {
@@ -478,7 +514,7 @@ describe('generated maps', () => {
     expect(numberField()).toHaveValue(second);
     press('Previous Map');
     await drawn();
-    expect(numberField()).toHaveValue('1');
+    expect(numberField()).toHaveValue('2');
     expect(screen.queryByRole('button', { name: 'Previous Map' })).toBeNull();
     random.mockRestore();
   });
@@ -488,7 +524,7 @@ describe('generated maps', () => {
     expect(nextSwitch()).not.toBeChecked();
     press('Bad');
     await drawn();
-    expect(numberField()).toHaveValue('1');
+    expect(numberField()).toHaveValue('2');
   });
 
   it('shows the next map after a rating, with a way back', async () => {
@@ -500,16 +536,16 @@ describe('generated maps', () => {
     });
     press('Bad');
     await drawn();
-    expect(numberField()).not.toHaveValue('1');
-    expect(screen.getByText('Map 1 saved as Bad.')).toBeVisible();
+    expect(numberField()).not.toHaveValue('2');
+    expect(screen.getByText('Map 2 saved as Bad.')).toBeVisible();
     expect(pressed('Bad')).toBe('false');
     expect(screen.getByLabelText('Note')).toHaveValue('');
     press('Undo');
     await drawn();
-    expect(numberField()).toHaveValue('1');
+    expect(numberField()).toHaveValue('2');
     expect(pressed('Bad')).toBe('false');
     expect(screen.queryByText(/maps? rated/)).toBeNull();
-    expect(screen.queryByText('Map 1 saved as Bad.')).toBeNull();
+    expect(screen.queryByText('Map 2 saved as Bad.')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Previous Map' })).toBeNull();
     random.mockRestore();
   });
@@ -621,7 +657,7 @@ describe('generated maps', () => {
     await drawn();
     generated();
     await reload(first);
-    expect(screen.getByLabelText('Map Number')).toHaveValue('1');
+    expect(screen.getByLabelText('Map Number')).toHaveValue('2');
     cleanup();
     forgetHeldSandboxSetup();
     const second = render(<SandboxPage />);
@@ -639,7 +675,7 @@ describe('generated maps', () => {
     expect(sideOf('Your Units')).toHaveTextContent('atlas');
     expect(sideOf('Enemy Units')).toHaveTextContent('locust');
     expect(screen.getByText(REPLACED)).toBeVisible();
-    expect(numberField()).toHaveValue('1');
+    expect(numberField()).toHaveValue('2');
     expect(fight()).toBeEnabled();
     press('New Map');
     expect(screen.queryByText(REPLACED)).toBeNull();
@@ -652,6 +688,18 @@ describe('generated maps', () => {
     await drawn();
     expect(screen.queryByText(REPLACED)).toBeNull();
   });
+});
+
+it('takes no choice before the first map, whose picture makes the form anew', async () => {
+  jest.useFakeTimers();
+  render(<SandboxPage />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Generated Maps' }));
+  const held = () => screen.getByLabelText('Landform').closest('[inert]');
+  expect(held()).not.toBeNull();
+  await drawn();
+  expect(screen.getByRole('img', { name: 'Map preview' })).toBeVisible();
+  expect(held()).toBeNull();
+  jest.useRealTimers();
 });
 
 it('keeps the settings of a map open when the first map appears', async () => {
@@ -737,7 +785,7 @@ it('leaves them out of the bar of a phone beside one generated map', () => {
   fireEvent.click(screen.getByRole('tab', { name: 'Generated Maps' }));
   expect(values()).toHaveClass('max-md:hidden');
   // The heading names the map shown.
-  expect(screen.getByRole('heading', { name: 'Map 1' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Map 2' })).toBeInTheDocument();
 });
 
 it('says nothing there while a value is missing', () => {
@@ -899,13 +947,14 @@ it('offers One Map and Many Maps for generated maps alone', () => {
   expect(screen.queryByTestId('many-maps')).toBeNull();
 });
 
-it('holds Fight while many maps are shown, and says what to do', async () => {
+it('offers no Fight under many maps, only the options', async () => {
   render(<SandboxPage />);
   add('Your Units');
   add('Enemy Units');
   await openMany();
-  expect(fight()).toBeDisabled();
-  expect(screen.getByText('Open one map to fight on it.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Fight' })).toBeNull();
+  expect(screen.queryByText('Open one map to fight on it.')).toBeNull();
+  expect(resetsButton()).toBeInTheDocument();
 });
 
 it('shows in One Map the mark set in the sheet, and keeps it over a reload', async () => {
@@ -914,11 +963,11 @@ it('shows in One Map the mark set in the sheet, and keeps it over a reload', asy
   fireEvent.click(
     await screen.findByRole(
       'button',
-      { name: 'Bad, Map 1' },
+      { name: 'Bad, Map 2' },
       { timeout: 8000 },
     ),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Open Map 1' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open Map 2' }));
   const bad = () => screen.findByRole('button', { name: 'Bad' });
   expect(await bad()).toHaveAttribute('aria-pressed', 'true');
   expect(screen.queryByTestId('many-maps')).toBeNull();
@@ -948,7 +997,7 @@ it('opens the pressed map, and returns to the same sheet', async () => {
   expect(
     await screen.findByRole(
       'button',
-      { name: 'Open Map 1' },
+      { name: 'Open Map 2' },
       { timeout: 8000 },
     ),
   ).toBeInTheDocument();
@@ -971,9 +1020,9 @@ const RESETS = {
   unitLost: 'restart',
   eachTurn: { damage: true, heat: false, ammo: false },
 };
-const LINE = 'Damage Each Round, Restart on Unit Loss';
+const LINE = 'Options: Damage Each Round, Restart on Unit Loss';
 
-const NONE = 'No Resets';
+const NONE = 'Options: No Resets';
 const resetsButton = (name: string = NONE) =>
   screen.getByRole('button', { name });
 const form = () => screen.queryByRole('dialog', { name: 'Battle Options' });
@@ -989,7 +1038,11 @@ it('says beside Fight which resets are on, and starts nothing when pressed', () 
   render(<SandboxPage />);
   const line = resetsButton(LINE);
   expect(fight().parentElement).toContainElement(line);
-  expect(line).toHaveTextContent(LINE);
+  // A phone shows short words, each of them in the name.
+  expect(line.querySelector('.md\\:hidden')).toHaveTextContent(
+    'Options: Damage, Restart',
+  );
+  expect(line.querySelector('.max-md\\:hidden')).toHaveTextContent(LINE);
   expect(line).not.toHaveClass('underline');
   expect(signed(line)).toContain('text-accent');
   expect(form()).toBeNull();
@@ -1031,7 +1084,7 @@ it('saves a reset changed on the setup page at once, for the battle', () => {
   expect(readSandboxSetup()?.resets).toEqual(chosen);
   fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
   expect(
-    resetsButton('Heat Each Round, Respawn on Unit Loss'),
+    resetsButton('Options: Heat Each Round, Respawn on Unit Loss'),
   ).toBeInTheDocument();
   // Another choice and Fight keep it.
   fireEvent.change(screen.getByLabelText('Size'), { target: { value: '12' } });
@@ -1049,7 +1102,7 @@ it('takes a reset while Fight is off, before anything else is chosen', () => {
   cleanup();
   forgetHeldSandboxSetup();
   render(<SandboxPage />);
-  expect(resetsButton('Ammo Each Round')).toBeInTheDocument();
+  expect(resetsButton('Options: Ammo Each Round')).toBeInTheDocument();
 });
 
 it('shows on the setup page a reset changed in the battle', () => {
@@ -1058,7 +1111,7 @@ it('shows on the setup page a reset changed in the battle', () => {
   fireEvent.click(screen.getByRole('checkbox', { name: 'Damage' }));
   battle.unmount();
   render(<SandboxPage />);
-  expect(resetsButton('Restart on Unit Loss')).toBeInTheDocument();
+  expect(resetsButton('Options: Restart on Unit Loss')).toBeInTheDocument();
 });
 
 it('takes a reset in Many Maps', async () => {
@@ -1070,3 +1123,22 @@ it('takes a reset in Many Maps', async () => {
   fireEvent.click(box('Heat'));
   expect(readSandboxSetup()?.resets?.eachTurn.heat).toBe(true);
 });
+
+it('has the options once more among the marked maps, for a phone', async () => {
+  render(<SandboxPage />);
+  await openMany();
+  fireEvent.click(
+    await screen.findByRole(
+      'button',
+      { name: 'Good, Map 2' },
+      { timeout: 8000 },
+    ),
+  );
+  const list = screen.getByTestId('marked-maps') as HTMLDetailsElement;
+  act(() => {
+    list.open = true;
+    fireEvent(list, new Event('toggle'));
+  });
+  const options = within(list).getByRole('button', { name: NONE });
+  expect(options.closest('.md\\:hidden')).not.toBeNull();
+}, 20_000);

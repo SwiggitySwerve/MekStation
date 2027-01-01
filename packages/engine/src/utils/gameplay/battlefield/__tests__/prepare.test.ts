@@ -41,8 +41,8 @@ import {
   generateBattlefield,
 } from '../generate';
 import { prepareBattlefield } from '../prepare';
-import { TRIAL_SITES } from '../trialSites';
 import { ICE, mapOf, water } from './maps';
+import { TRIAL_SITES } from './trialSites';
 
 jest.mock('../convoyWay', () => {
   const real =

@@ -11,8 +11,8 @@ import React from 'react';
 import type { IMapBattles } from '@/lib/sandbox/mapBattles';
 import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 
+import { trialSite } from '@/utils/gameplay/battlefield/__tests__/trialSites';
 import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 
 import { MapBattles } from '../MapBattles';
 

@@ -12,14 +12,17 @@ import {
   useState,
 } from 'react';
 
+import type { IPlanets } from '@/components/gameplay/mapPicker/usePlanets';
+import type { IMapChoice } from '@/types/battlefield/MapChoice';
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 
 import { type IMadeMap } from '@/lib/sandbox/makeMap';
 import { makeMaps } from '@/lib/sandbox/mapBatch';
-import { type IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
+import { numberedMap } from '@/utils/gameplay/battlefield/siteChoice';
 import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
 
+import { excessOf } from './mapOrder';
 import { mapPictureOf } from './mapPictureOf';
 import { heightWarningOf, warningsOf } from './MapReport';
 
@@ -42,6 +45,7 @@ function tileOf(map: IMadeMap) {
     warnings: result.ok
       ? [...warningsOf(result.battlefield), ...heightWarningOf(opening)]
       : [],
+    excess: result.ok ? excessOf(result.battlefield, opening) : 0,
   };
 }
 export type Tile = ReturnType<typeof tileOf>;
@@ -68,24 +72,32 @@ const emptyOf = (run: string): ISheet => ({
 });
 
 export function useSheet({
-  recipe,
+  value: { recipe, place, levels },
+  first,
+  facts,
   typed,
   forces,
   kept,
 }: {
-  /** Its number is the first map of the sheet. */
-  readonly recipe: IBattlefieldRecipe;
+  /** The choice the maps are made of, each under its own number. */
+  readonly value: IMapChoice;
+  /** The first number of the sheet. */
+  readonly first: number;
+  /** The facts of the choice's planet; a planet without them makes no map. */
+  readonly facts?: IPlanets['facts'];
   readonly typed?: boolean;
   readonly forces: Pick<ISandboxSetup, 'player' | 'opponent'>;
   /** Where the page keeps a finished sheet while it is not shown. */
   readonly kept?: MutableRefObject<IKeptSheet | undefined>;
 }) {
-  const { site, radius, seed: first } = recipe;
+  /** Each number is another place of a planet: its facts come first. */
+  const waiting = !!place && !facts;
   // Only with both sides is there an opening to check.
   const units = hasBothSides(forces)
     ? JSON.stringify({ player: forces.player, opponent: forces.opponent })
     : '';
-  const run = `${recipeText(recipe)} ${units}`;
+  const choice = JSON.stringify([recipeText(recipe), levels, facts && place]);
+  const run = `${choice} ${first} ${units}`;
   const delay = typed ? TYPING_MS : 0;
   const [sheet, setSheet] = useState<ISheet>(() =>
     kept?.current?.run === run ? kept.current : emptyOf(run),
@@ -111,17 +123,17 @@ export function useSheet({
     }
     setSheet(emptyOf(run));
     marked.current = false;
+    if (waiting) return undefined;
     let end: (() => void) | undefined;
     let count = 0;
     const timer = setTimeout(() => {
-      const seeds = Array.from(
+      const recipes = Array.from(
         { length: SHEET },
-        (_, at) => (first + at) >>> 0,
+        (_, at) =>
+          numberedMap({ recipe, levels }, (first + at) >>> 0, facts).recipe,
       );
       end = makeMaps(
-        site,
-        radius,
-        seeds,
+        recipes,
         (map) => {
           const tile = tileOf(map);
           count += 1;
@@ -146,7 +158,7 @@ export function useSheet({
       end?.();
     };
     return () => stopMaking.current?.();
-  }, [run, site, radius, first, delay, checked, kept]);
+  }, [run, recipe, levels, facts, waiting, first, delay, checked, kept]);
 
   // Until the effect of a new choice has run, the sheet is of the old one.
   const now = sheet.run === run ? sheet : emptyOf(run);
@@ -156,6 +168,8 @@ export function useSheet({
   }, [kept, done, sheet]);
 
   return {
+    choice,
+    waiting,
     maps: now.maps,
     done,
     held: now.held,

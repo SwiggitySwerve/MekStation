@@ -9,23 +9,27 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
+import type { IPlanets } from '@/components/gameplay/mapPicker/usePlanets';
 import type { IMadeMap } from '@/lib/sandbox/makeMap';
 import type {
   BattlefieldResult,
   IBattlefieldRecipe,
 } from '@/types/battlefield/Battlefield';
+import type { IMapPlace } from '@/types/battlefield/MapChoice';
 
 import { makeMap } from '@/lib/sandbox/makeMap';
 import { readMapMark, saveMapMark } from '@/lib/sandbox/mapMarks';
+import { trialSite } from '@/utils/gameplay/battlefield/__tests__/trialSites';
+import { siteProfile } from '@/utils/gameplay/battlefield/climate';
 import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 
 import { type IKeptSheet, ManyMaps } from '../ManyMaps';
 import { MapReport } from '../MapReport';
 
 /** One run that the sheet asked for. */
 interface IRun {
+  readonly recipes: readonly IBattlefieldRecipe[];
   readonly seeds: readonly number[];
   readonly onMap: (map: IMadeMap) => void;
   /** The units its maps are checked with. */
@@ -35,13 +39,17 @@ interface IRun {
 const mockRuns: IRun[] = [];
 jest.mock('@/lib/sandbox/mapBatch', () => ({
   makeMaps: (
-    _site: unknown,
-    _radius: unknown,
-    seeds: readonly number[],
+    recipes: readonly IBattlefieldRecipe[],
     onMap: (map: unknown) => void,
     forces?: unknown,
   ) => {
-    const run = { seeds, onMap, forces, stopped: false };
+    const run = {
+      recipes,
+      seeds: recipes.map(({ seed }) => seed),
+      onMap,
+      forces,
+      stopped: false,
+    };
     mockRuns.push(run as never);
     return () => {
       run.stopped = true;
@@ -59,7 +67,7 @@ const recipe: IBattlefieldRecipe = {
   radius: 5,
   generatorVersion: GENERATOR_VERSION,
 };
-const real = makeMap(site, 5, 1);
+const real = makeMap(recipe);
 const battlefield = (() => {
   if (!real.result.ok) throw new Error('the first map must be playable');
   return real.result.battlefield;
@@ -113,8 +121,19 @@ const unit = (unitId: string) => ({
   pilot: null,
 });
 const BOTH = { player: [unit('a')], opponent: [unit('b')] };
+/** No planet is chosen or asked for. */
+const NO_PLANET: IPlanets = {
+  state: 'closed',
+  open: jest.fn(),
+  retry: jest.fn(),
+  systems: [],
+  factsOf: jest.fn(),
+  placeOf: () => undefined,
+};
 function Sheet(props: {
   readonly recipe?: IBattlefieldRecipe;
+  readonly place?: IMapPlace;
+  readonly planets?: IPlanets;
   readonly fightReason?: string;
   readonly forces?: typeof BOTH;
   readonly bar?: HTMLElement;
@@ -122,7 +141,8 @@ function Sheet(props: {
 }) {
   return (
     <ManyMaps
-      recipe={props.recipe ?? recipe}
+      value={{ recipe: props.recipe ?? recipe, place: props.place }}
+      planets={props.planets ?? NO_PLANET}
       onChange={onChange}
       onOpen={onOpen}
       forces={props.forces ?? { player: [], opponent: [] }}
@@ -221,7 +241,9 @@ it('puts a failed map in a folded list of one line each, and the others go on', 
   expect(numbers()).toEqual(['Map 1', 'Map 3']);
   const list = screen.getByTestId('failed-maps') as HTMLDetailsElement;
   expect(list).toHaveTextContent('1 without a playable map');
-  expect(failedRows()).toEqual(['Map 2: The north side has no room.']);
+  // The number stands in its own column.
+  expect(failedRows()).toEqual(['Map 2The north side has no room.']);
+  expect(within(list).getByText('Map 2')).toBeInTheDocument();
   expect(list.open).toBe(false);
   expect(within(list).queryByRole('img', { hidden: true })).toBeNull();
   send(...all().slice(3));
@@ -281,6 +303,7 @@ it('keeps the order under a map marked while they were made, and offers the othe
   expect(numbers()[0]).toBe('Map 1');
   fireEvent.click(button('Warnings First'));
   expect(numbers().slice(0, 2)).toEqual(['Map 24', 'Map 1']);
+  expect(button('Open Map 24')).toHaveFocus();
   expect(screen.queryByRole('button', { name: 'Warnings First' })).toBeNull();
 });
 
@@ -399,12 +422,15 @@ it('puts the count, Stop and Next 24 in the bar of a phone', () => {
   send(answer(1), answer(2));
   expect(bar).toHaveTextContent('2 of 24');
   expect(within(bar).getByRole('button', { name: 'Stop' })).toBeInTheDocument();
+  // The progress stands once: the line over the sheet leaves a phone.
+  expect(sum()).toHaveClass('max-md:hidden');
   send(...all().slice(2));
-  expect(bar).toHaveTextContent('24 maps');
-  expect(bar).not.toHaveTextContent('good');
+  // Once finished the line says how many, and the bar only the marks.
+  expect(sum()).not.toHaveClass('max-md:hidden');
+  expect(bar).toHaveTextContent(/^Next 24$/);
   fireEvent.click(button('Good, Map 1'));
   fireEvent.click(button('Bad, Map 2'));
-  expect(bar).toHaveTextContent('24 maps, 1 good, 1 bad');
+  expect(bar).toHaveTextContent(/^1 good, 1 badNext 24$/);
   expect(
     within(bar).getByRole('button', { name: 'Next 24' }),
   ).toBeInTheDocument();
@@ -424,6 +450,31 @@ it('offers Next 24 above the sheet and again under its last row', () => {
   expect(last.compareDocumentPosition(below!)).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
+});
+
+it('moves the focus from the lower Next 24 to the button over the sheet', () => {
+  render(<Sheet />);
+  start();
+  send(...all());
+  rest();
+  const below = screen.getAllByRole('button', { name: 'Next 24' })[1]!;
+  below.focus();
+  fireEvent.click(below);
+  expect(button('Stop')).toHaveFocus();
+});
+
+it('keeps the height of the old sheet while the next one is made', () => {
+  render(<Sheet />);
+  start();
+  send(...all());
+  rest();
+  const list = tiles()[0]!.parentElement!;
+  Object.defineProperty(list, 'offsetHeight', { value: 900 });
+  fireEvent.click(next());
+  start();
+  expect(list.style.minHeight).toBe('900px');
+  send(...all());
+  expect(list.style.minHeight).toBe('');
 });
 
 it('asks for the maps checked with the units of both sides, else without', () => {
@@ -579,7 +630,7 @@ it('opens a pressed map with its recipe and the first seed of the sheet', () => 
   start();
   send(...all());
   fireEvent.click(button('Open Map 7'));
-  expect(onOpen).toHaveBeenCalledWith({ ...recipe, seed: 7 }, 1);
+  expect(onOpen).toHaveBeenCalledWith({ recipe: { ...recipe, seed: 7 } }, 1);
 });
 
 it('offers no Fight of its own on a tile', () => {
@@ -649,6 +700,25 @@ it('shows each compared mark with the icon of the sheet', () => {
     compared()[side]!.querySelector(`[data-icon-name="${name}"]`);
   expect(icon(0, 'thumb-down')).not.toBeNull();
   expect(icon(1, 'thumb-up')).not.toBeNull();
+});
+
+it('marks both start rows on the compared pictures, not on the small ones', () => {
+  marked();
+  const [first] = compared();
+  for (const side of ['player', 'opponent'])
+    expect(
+      within(first!).getByTestId(`start-outline-${side}`).children.length,
+    ).toBeGreaterThan(0);
+  expect(screen.queryAllByTestId('start-outline-player')).toHaveLength(2);
+});
+
+it('sets Copy All Marks on the line of the totals', () => {
+  const { list } = marked();
+  const line = within(list)
+    .getByText('Valley: 1 good, 1 bad')
+    .closest('ul')!.parentElement!;
+  expect(line).toHaveClass('flex');
+  expect(line).toContainElement(button('Copy All Marks'));
 });
 
 it('fights on the compared map that was chosen', () => {
@@ -727,3 +797,57 @@ it('drops from the open comparison a map whose mark is taken back', () => {
 
 // The type keeps the answers above of the generator's own shape.
 const _typed: BattlefieldResult = real.result;
+
+it('gives every number a site of its own, on a planet once its facts are here', () => {
+  const facts = {
+    id: 'hot-springs',
+    celsius: 45,
+    water: 60,
+    life: 'mammals',
+    kind: 'terrestrial',
+  } as const;
+  const place = { system: 'hot-springs', date: '3025-01-01' };
+  const there: IBattlefieldRecipe = {
+    ...recipe,
+    site: siteProfile(facts, 1, {}, 5),
+  };
+  const view = render(
+    <Sheet
+      recipe={there}
+      place={place}
+      planets={{ ...NO_PLANET, state: 'loading' }}
+    />,
+  );
+  const runs = mockRuns.length;
+  start();
+  expect(mockRuns).toHaveLength(runs);
+  const sum = screen.getByTestId('sheet-sum');
+  expect(sum).toHaveTextContent('Waiting for the star map');
+  expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+  view.rerender(
+    <Sheet
+      recipe={there}
+      place={place}
+      planets={{ ...NO_PLANET, state: 'failed' }}
+    />,
+  );
+  start();
+  expect(mockRuns).toHaveLength(runs);
+  expect(sum).toHaveTextContent('No maps without the star map.');
+  expect(screen.queryByRole('button', { name: 'Next 24' })).toBeNull();
+  view.rerender(
+    <Sheet
+      recipe={there}
+      place={place}
+      planets={{ ...NO_PLANET, state: 'ready', facts }}
+    />,
+  );
+  start();
+  expect(run().recipes).toEqual(
+    Array.from({ length: 24 }, (_, at) => ({
+      ...recipe,
+      seed: at + 1,
+      site: siteProfile(facts, at + 1, {}, 5),
+    })),
+  );
+});
