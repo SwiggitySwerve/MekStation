@@ -9,17 +9,14 @@ import type { IScenarioBattlefield } from '@/types/scenario/ScenarioGeneration';
 
 import { getMapPresetsByBiome } from '@/constants/scenario/mapPresets';
 import { BiomeType } from '@/types/scenario';
-import { asImportedBoard } from '@/utils/gameplay/battlefield/asBoard';
 import { siteOptions, siteProfile } from '@/utils/gameplay/battlefield/climate';
 import { startRowsOf } from '@/utils/gameplay/battlefield/crossing';
 import {
   battlefieldOf,
   GENERATOR_VERSION,
 } from '@/utils/gameplay/battlefield/generate';
-import {
-  generatedMapName,
-  hashHexes,
-} from '@/utils/gameplay/battlefield/origin';
+import { storedMapOf } from '@/utils/gameplay/battlefield/origin';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 import { logger } from '@/utils/logger';
@@ -72,18 +69,13 @@ export function quickGameBattlefield(
     };
     const made = battlefieldOf(recipe, {
       rows: startRowsOf(
-        radius,
+        hexagonOf(radius),
         soloHiddenOpening(config.hiddenInformation, radius)?.deployRow,
       ),
       convoy: quickGameConvoySide(config),
     });
     if (!made.ok) return undefined;
-    const board = asImportedBoard(
-      made.battlefield.hexes,
-      radius,
-      generatedMapName(seed),
-    );
-    return { board, origin: { recipe, hexesHash: hashHexes(board) } };
+    return storedMapOf(made.battlefield);
   } catch (error) {
     logger.error('Map could not be generated:', error);
     return undefined;

@@ -33,8 +33,13 @@ interface IMarked extends IMapMark {
 const markText = ({ mark, note }: IMapMark): string =>
   `${titleWords(mark)}${note ? `: ${note}` : ''}`;
 
-const nameOf = ({ site, seed, radius }: IBattlefieldRecipe): string =>
-  `Map ${seed}, ${titleWords(site.landform)}, ${titleWords(site.water)}, Radius ${radius}`;
+const nameOf = ({
+  site,
+  seed,
+  radius,
+  halfWidth,
+}: IBattlefieldRecipe): string =>
+  `Map ${seed}, ${titleWords(site.landform)}, ${titleWords(site.water)}, ${halfWidth === undefined ? `Radius ${radius}` : 'Long'}`;
 
 function ComparedMap({
   marked,
@@ -63,7 +68,9 @@ function ComparedMap({
   const size = useLaidOutSize(frame);
   /** Under a pixel for each unit of the picture, the start marks are enlarged. */
   const small =
-    !!size?.width && !!drawn && size.width < frameOf(drawn.picture.hexes).width;
+    !!size?.width &&
+    !!drawn &&
+    size.width < frameOf(drawn.picture.hexes, drawn.picture.turn).width;
   const { player, opponent } = forces;
   const starts = useStartCheck(
     useMemo(

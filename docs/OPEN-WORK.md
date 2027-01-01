@@ -248,7 +248,7 @@ Waiting until the generated battlefields and the sandbox are built.
 - **A few MegaMek boards, credited,** for a landform that is still marked Bad after two rounds.
 - **A blind mix of official and generated maps.**
 - **The encounter launch route opens no map.** `POST /api/encounters/[id]/launch` builds its session without ground, also for an encounter with a loaded or generated board, and lays its mines on a blank grid. No page calls it. Give it the board's grid, refuse an encounter with a board, or remove the route. _Where:_ `launchEncounter` in `packages/server/src/services/encounter/EncounterService.ts`, `encounterApiLauncher.ts` in `packages/play/src/lib/campaign/encounter/`.
-- **A crater field in vacuum.** Its sandbox battle is fought in normal air, and the screen says so; vacuum and low gravity are not applied. _Where:_ `packages/engine/src/utils/gameplay/battlefield/trialSites.ts`.
+- **A crater field in vacuum.** Its sandbox battle is fought in normal air, and the screen says so; vacuum and low gravity are not applied. _Where:_ `packages/engine/src/utils/gameplay/battlefield/climate.ts`.
 
 ## Units, sheets and designs
 

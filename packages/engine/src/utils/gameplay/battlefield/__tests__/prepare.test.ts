@@ -18,6 +18,7 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainPreset } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay';
 import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -76,11 +77,11 @@ function drivenRoad(
   radius: number,
   row: number,
 ) {
-  const board = boardOf(radius);
+  const board = boardOf(hexagonOf(radius));
   const at = new Array<IHexTerrain>(board.count);
   for (const hex of hexes)
     at[board.at(hex.coordinate.q, hex.coordinate.r)] = hex;
-  const steps = stepsOn(hexes, radius, 'wheeled');
+  const steps = stepsOn(hexes, hexagonOf(radius), 'wheeled');
   const onRow = at.flatMap((hex, i) => (hex.coordinate.r === row ? [i] : []));
   const middle = onRow.toSorted(
     (a, b) => Math.abs(board.u[a]!) - Math.abs(board.u[b]!),
@@ -105,7 +106,10 @@ describe.each([5, 8, 12, 17] as const)(
       'drives the %s’s trucks from their row to the far edge',
       (attacker) => {
         const mission = convoyOf(attacker);
-        const rows = startRowsOf(radius, convoyDeployRow(mission, radius));
+        const rows = startRowsOf(
+          hexagonOf(radius),
+          convoyDeployRow(mission, radius),
+        );
         const row = attacker === 'player' ? rows.south : rows.north;
         let crossed = 0;
         for (const site of [RIVER, FROZEN])
@@ -165,7 +169,12 @@ it('starts the trucks of a generated map on its road', () => {
 
 /** Flat ground of radius 12 with the trucks of the south side on row 11. */
 const flat = () =>
-  newDraft(RIVER, 12, new SeededRandom(1), startRowsOf(12, 11));
+  newDraft(
+    RIVER,
+    hexagonOf(12),
+    new SeededRandom(1),
+    startRowsOf(hexagonOf(12), 11),
+  );
 
 it('cuts its road through a wall no truck could climb and bridges a river', () => {
   const draft = flat();
@@ -200,7 +209,7 @@ function recipeOf(seed: number, radius: BattlefieldRadius): IBattlefieldRecipe {
 /** The board as a player would load it. */
 const loaded = (hexes: readonly IHexTerrain[], radius: number): SandboxMap => ({
   kind: 'board',
-  board: asImportedBoard(hexes, radius, 'Loaded'),
+  board: asImportedBoard(hexes, hexagonOf(radius), 'Loaded'),
 });
 
 const hill = mapOf(12, (q, r) =>
@@ -252,7 +261,7 @@ it.each(CASES)(
     const needs: IBattlefieldNeeds = {
       radius,
       ...(mission && { mission }),
-      rows: startRowsOf(radius, row),
+      rows: startRowsOf(hexagonOf(radius), row),
     };
     const preview = prepareBattlefield(map, needs);
     const grid =
@@ -303,7 +312,7 @@ it.each(CASES)(
 
 const usual = (radius: number): IBattlefieldNeeds => ({
   radius,
-  rows: startRowsOf(radius),
+  rows: startRowsOf(hexagonOf(radius)),
 });
 const faultsOf = (hexes: readonly IHexTerrain[]) =>
   prepareBattlefield(loaded(hexes, 8), usual(8)).faults;
@@ -331,7 +340,7 @@ it('warns of a loaded board with no way across, on the rows of the battle', () =
   expect(faultsOf(walled)).toEqual([]);
   const hidden = prepareBattlefield(loaded(walled, 8), {
     radius: 8,
-    rows: startRowsOf(8, hiddenDeployRow(8)),
+    rows: startRowsOf(hexagonOf(8), hiddenDeployRow(8)),
   });
   expect(hidden.faults.map((fault) => fault.guarantee)).toContain(
     'wheeled_route',
@@ -341,7 +350,7 @@ it('warns of a loaded board with no way across, on the rows of the battle', () =
 it('says when the map of a recipe cannot be made', () => {
   const recipe = {
     ...recipeOf(1, 8),
-    site: { ...RIVER, landform: 'coast' as const },
+    site: { ...RIVER, landform: 'atoll' as never },
   };
   expect(() =>
     prepareBattlefield({ kind: 'generated', recipe }, usual(8)),
@@ -368,7 +377,7 @@ it('refuses the recipe of another version of the generator', () => {
 
 it('remembers the map with a convoy apart from the one without', () => {
   const recipe = recipeOf(7, 12);
-  const rows = startRowsOf(12, 11);
+  const rows = startRowsOf(hexagonOf(12), 11);
   const plain = battlefieldOf(recipe, { rows });
   const convoy = battlefieldOf(recipe, { rows, convoy: 'player' });
   expect(convoy).not.toEqual(plain);
@@ -400,7 +409,7 @@ it('refuses a try whose road cannot be driven', () => {
   const tries: string[][] = [];
   generateBattlefield(
     recipeOf(3, 12),
-    { rows: startRowsOf(12, 11), convoy: 'player' },
+    { rows: startRowsOf(hexagonOf(12), 11), convoy: 'player' },
     (faults) => tries.push(faults.map((fault) => fault.text)),
   );
   expect(tries[0]).toContain('The convoy cannot drive its road.');

@@ -14,6 +14,7 @@ import {
 } from '@/components/gameplay/DeploymentZonePreview';
 import { PilotPicker } from '@/components/gameplay/PilotPicker';
 import { UnitPicker } from '@/components/gameplay/UnitPicker';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { BV_IMBALANCE_WARNING_THRESHOLD } from '@/utils/gameplay/bvImbalance';
 import { computeBvTotals } from '@/utils/gameplay/preBattleSessionBuilder';
 
@@ -139,7 +140,7 @@ export function SkirmishLauncher({
       {/* No preview of an unreadable board: it would show open ground. */}
       {!mapConfig.boardError && !hasOwnMap && (
         <DeploymentZonePreview
-          radius={mapConfig.radius}
+          size={hexagonOf(mapConfig.radius)}
           preset={mapConfig.terrain}
           mapNumber={mapConfig.mapNumber}
           board={mapConfig.board}

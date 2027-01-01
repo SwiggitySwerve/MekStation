@@ -26,6 +26,7 @@ import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { validateBattleFlags } from './houseRules';
 import { identitySeed } from './identitySeed';
+import { opensOnRectangle } from './rectangleDoors';
 import { isUnsavedBattle } from './unsavedBattles';
 
 export {
@@ -126,7 +127,8 @@ export function isPublicHistoryFor(
     return events.every((event) => {
       if (
         event.gameId.startsWith(DEVELOPMENT_MATCH_PREFIX) ||
-        isUnsavedBattle(event.gameId)
+        isUnsavedBattle(event.gameId) ||
+        opensOnRectangle(event)
       )
         return false;
       if (event.type !== GameEventType.GameCreated) return true;

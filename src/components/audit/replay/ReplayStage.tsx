@@ -1,7 +1,14 @@
 import type React from 'react';
 
 import { BattleControlHint } from '@/components/gameplay/compactBattle/BattleControlHint';
-import { BattleNotifications } from '@/components/gameplay/compactBattle/BattleWindow';
+import {
+  BattleNotifications,
+  BattleWindow,
+} from '@/components/gameplay/compactBattle/BattleWindow';
+import {
+  opensOnRectangle,
+  SANDBOX_ONLY,
+} from '@/utils/gameplay/rectangleDoors';
 
 import { ReplayVisualization } from './GameReplayPage.visualization';
 
@@ -26,6 +33,11 @@ export function ReplayStage({
   ...visualization
 }: IReplayStageProps): React.ReactElement {
   const controlsOnMap = replayHasMap(visualization);
+  const refused = visualization.events.some(opensOnRectangle) && (
+    <BattleWindow at="playback" className="p-3 text-center" role="alert">
+      {SANDBOX_ONLY}
+    </BattleWindow>
+  );
   return (
     <div
       className="relative flex h-dvh min-h-0 min-w-0 flex-col overflow-hidden pt-[env(safe-area-inset-top)]"
@@ -38,9 +50,7 @@ export function ReplayStage({
         {sidebar}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden">
-            {!controlsOnMap && fallback ? (
-              fallback
-            ) : (
+            {refused || (!controlsOnMap && fallback) || (
               <ReplayVisualization
                 {...visualization}
                 overlay={
@@ -72,9 +82,15 @@ export function ReplayStage({
   );
 }
 
+/** Whether there is a map to show: not without units, nor of a rectangle. */
 export function replayHasMap({
   replay,
   hexMapState,
-}: Pick<IReplayStageProps, 'replay' | 'hexMapState'>): boolean {
-  return replay.totalEvents > 0 && hexMapState.tokens.length > 0;
+  events,
+}: Pick<IReplayStageProps, 'replay' | 'hexMapState' | 'events'>): boolean {
+  return (
+    replay.totalEvents > 0 &&
+    hexMapState.tokens.length > 0 &&
+    !events.some(opensOnRectangle)
+  );
 }

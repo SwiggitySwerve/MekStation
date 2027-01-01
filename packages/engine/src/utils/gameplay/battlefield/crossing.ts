@@ -7,6 +7,7 @@ import type { GroundMove, IStartRows } from '@/types/battlefield/Battlefield';
 import type { IGameUnit, IHexGrid } from '@/types/gameplay';
 import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 import type { MissionSide } from '@/types/scenario/BattleMission';
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import { GROUND_MOVES } from '@/types/battlefield/Battlefield';
 import { Facing, GameSide } from '@/types/gameplay';
@@ -20,7 +21,7 @@ import { getMovementStepCostBreakdown } from '@/utils/gameplay/movement/calculat
 import { strainsIce } from '@/utils/gameplay/movement/iceStep';
 import { OpenNodeHeap } from '@/utils/gameplay/movement/pathfinding';
 import { waterDepthFromFeatures } from '@/utils/gameplay/movement/terrainFeatureQueries';
-import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
+import { createGridWithTerrain } from '@/utils/gameplay/sessionTerrain';
 import { startNeeds } from '@/utils/gameplay/startHexes';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { isHeldAboveWater } from '@/utils/gameplay/waterDepth';
@@ -37,7 +38,7 @@ export interface ISides<T> {
 export type StartRows = IStartRows;
 
 /** The rows the sides start on unless a battle says otherwise. */
-export const usualRows = (radius: number): StartRows => boardOf(radius).rows;
+export const usualRows = (size: IBoardSize): StartRows => boardOf(size).rows;
 
 /** The start row of a side: the player starts in the south. */
 export const rowOfSide = (rows: StartRows, side: MissionSide): number =>
@@ -48,9 +49,9 @@ export const rowOfSide = (rows: StartRows, side: MissionSide): number =>
  * convoy), which the sides stand on either side of the middle; the usual rows
  * without one.
  */
-export function startRowsOf(radius: number, deployRow?: number): StartRows {
-  if (deployRow === undefined) return usualRows(radius);
-  const row = rowWithin(deployRow, radius);
+export function startRowsOf(size: IBoardSize, deployRow?: number): StartRows {
+  if (deployRow === undefined) return usualRows(size);
+  const row = rowWithin(deployRow, size.radius);
   return { north: 0 - row, south: row };
 }
 
@@ -140,9 +141,9 @@ function stepCosts(
 }
 
 /** A map as the engine's grid, with its tiles and features by board index. */
-function readMap(hexes: readonly IHexTerrain[], radius: number) {
-  const board = boardOf(radius);
-  const grid = createGridFromHexTerrain(radius, hexes);
+function readMap(hexes: readonly IHexTerrain[], size: IBoardSize) {
+  const board = boardOf(size);
+  const grid = createGridWithTerrain(size, hexes);
   const tiles = Array.from(
     { length: board.count },
     (_, i) => grid.hexes.get(coordToKey(coordOf(board, i)))!,
@@ -154,20 +155,20 @@ function readMap(hexes: readonly IHexTerrain[], radius: number) {
 /** The steps of one way of moving on a map. */
 export function stepsOn(
   hexes: readonly IHexTerrain[],
-  radius: number,
+  size: IBoardSize,
   move: GroundMove,
 ): StepCosts {
-  const { board, grid, features } = readMap(hexes, radius);
+  const { board, grid, features } = readMap(hexes, size);
   return stepCosts(board, grid, features, move);
 }
 
 /** Reads a map and, for each way of moving, its steps and start hexes. */
 export function crossingGround(
   hexes: readonly IHexTerrain[],
-  radius: number,
-  rows: StartRows = usualRows(radius),
+  size: IBoardSize,
+  rows: StartRows = usualRows(size),
 ): ICrossingGround {
-  const { board, grid, tiles, features } = readMap(hexes, radius);
+  const { board, grid, tiles, features } = readMap(hexes, size);
   // Only says that the unit stands on the ground, so one state serves every move.
   const state = createInitialUnitState(
     probeOf('walk'),
@@ -177,7 +178,7 @@ export function crossingGround(
 
   /** The hexes of a start row and of the two behind it, `behind` being away. */
   const bandOf = (row: number, behind: 1 | -1) => {
-    const first = rowWithin(row, radius);
+    const first = rowWithin(row, size.radius);
     return Array.from({ length: board.count }, (_, i) => ({
       i,
       back: (board.r[i]! - first) * behind,

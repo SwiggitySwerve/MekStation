@@ -8,6 +8,7 @@ import {
 import React from 'react';
 
 import { useCameraControls } from '@/hooks/useCameraControls';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import type { MapInteractionState } from '../useMapInteraction';
 
@@ -149,7 +150,7 @@ describe('map camera gesture preview', () => {
     const element = (cls: string): React.ReactElement => (
       <HexMapDisplay
         mapId="gesture-preview"
-        radius={3}
+        size={hexagonOf(3)}
         tokens={[]}
         selectedHex={null}
         className={cls}

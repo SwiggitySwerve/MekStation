@@ -4,6 +4,7 @@ import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
@@ -24,7 +25,8 @@ const make = (
   seed: number,
   radius: number,
   asked = site(),
-): IBattlefieldDraft => makeGround(asked, radius, new SeededRandom(seed));
+): IBattlefieldDraft =>
+  makeGround(asked, hexagonOf(radius), new SeededRandom(seed));
 
 const made = new Map<number, ReturnType<typeof finishedOf>>();
 const finishedOf = (radius: number) =>
@@ -54,7 +56,7 @@ const levelsOf = (radius: number, seed: number): number[] => {
  * higher: the card's hollows, as the prototype counted them.
  */
 const hollowsOf = (radius: number, levels: readonly number[]): number[][] => {
-  const board = boardOf(radius);
+  const board = boardOf(hexagonOf(radius));
   return parts(
     board,
     (i) =>
@@ -66,7 +68,7 @@ const hollows = (radius: number, levels: readonly number[]): number =>
   hollowsOf(radius, levels).length;
 
 const twoLevelSteps = (radius: number, levels: readonly number[]): number => {
-  const { near } = boardOf(radius);
+  const { near } = boardOf(hexagonOf(radius));
   let count = 0;
   near.forEach((beside, i) => {
     for (const n of beside)
@@ -114,7 +116,7 @@ describe.each(SUPPORTED_MAP_RADII)('crater field, radius %i', (radius) => {
   it('meets the guarantees on every map', () => {
     mapsOf(radius).forEach((result, at) => {
       const faults = result.ok
-        ? guaranteeFaults(result.battlefield.hexes, radius)
+        ? guaranteeFaults(result.battlefield.hexes, hexagonOf(radius))
         : result.faults;
       expect({ seed: at + 1, faults }).toEqual({ seed: at + 1, faults: [] });
     });
@@ -124,15 +126,15 @@ describe.each(SUPPORTED_MAP_RADII)('crater field, radius %i', (radius) => {
 // Each rimmed crater has a slide. Without them wheels are shut out of 24 of
 // these 455 floors, with them of 4 of 486.
 it('lets wheels in and out of nearly every large floor, at radius 17', () => {
-  const board = boardOf(17);
+  const board = boardOf(hexagonOf(17));
   let floors = 0;
   let shut = 0;
   for (const seed of SEEDS) {
     const result = mapsOf(17)[seed - 1]!;
     if (!result.ok) throw new Error(`seed ${seed} has no map`);
     const levels = levelsOf(17, seed);
-    const { steps } = crossingGround(result.battlefield.hexes, 17).moves
-      .wheeled;
+    const { steps } = crossingGround(result.battlefield.hexes, hexagonOf(17))
+      .moves.wheeled;
     const main = mainGround(board, steps);
     for (const floor of hollowsOf(17, levels))
       if (floor.length >= 7) {
@@ -153,7 +155,7 @@ it('lets wheels in and out of nearly every large floor, at radius 17', () => {
  */
 describe('crater field, on average, at radius 12', () => {
   const share = (is: (levels: readonly number[], i: number) => boolean) => {
-    const { count } = boardOf(12);
+    const { count } = boardOf(hexagonOf(12));
     return (
       SEEDS.reduce((sum, seed) => {
         const levels = levelsOf(12, seed);
@@ -163,7 +165,7 @@ describe('crater field, on average, at radius 12', () => {
   };
 
   it('has ringed craters', () => {
-    const { beside } = boardOf(12);
+    const { beside } = boardOf(hexagonOf(12));
     const ridge = share((levels, i) => {
       const lower = (k: number) => {
         const n = beside[i * 6 + k]!;
@@ -176,7 +178,7 @@ describe('crater field, on average, at radius 12', () => {
   });
 
   it('has much ground two levels below ground close by', () => {
-    const board = boardOf(12);
+    const board = boardOf(hexagonOf(12));
     const sunk = share((levels, i) => {
       let reach = new Set([i]);
       for (let step = 0; step < 3; step++)
@@ -196,27 +198,29 @@ describe('crater field, on average, at radius 12', () => {
  * in at least 5 of the 6 directions.
  */
 const hasWholeCrater = (radius: number, levels: readonly number[]): boolean => {
-  const { u, v, near, beside } = boardOf(radius);
+  const { u, v, near, beside } = boardOf(hexagonOf(radius));
   return Array.from(new Set(levels)).some((level) =>
-    parts(boardOf(radius), (i) => levels[i] === level).some((floor) => {
-      if (floor.length < 5 || floor.some((i) => near[i]!.length < 6))
-        return false;
-      const mean = (of: ArrayLike<number>) =>
-        floor.reduce((sum, i) => sum + of[i]!, 0) / floor.length;
-      const [x, y] = [mean(u), mean(v)];
-      const off = (i: number) => (u[i]! - x) ** 2 + (v[i]! - y) ** 2;
-      const middle = floor.reduce((a, b) => (off(b) < off(a) ? b : a));
-      const walled = [0, 1, 2, 3, 4, 5].filter((way) => {
-        let at = middle;
-        for (let step = 0; step < 4; step++) {
-          at = beside[at * 6 + way]!;
-          if (at < 0) return false;
-          if (levels[at]! >= level + 2) return true;
-        }
-        return false;
-      });
-      return walled.length >= 5;
-    }),
+    parts(boardOf(hexagonOf(radius)), (i) => levels[i] === level).some(
+      (floor) => {
+        if (floor.length < 5 || floor.some((i) => near[i]!.length < 6))
+          return false;
+        const mean = (of: ArrayLike<number>) =>
+          floor.reduce((sum, i) => sum + of[i]!, 0) / floor.length;
+        const [x, y] = [mean(u), mean(v)];
+        const off = (i: number) => (u[i]! - x) ** 2 + (v[i]! - y) ** 2;
+        const middle = floor.reduce((a, b) => (off(b) < off(a) ? b : a));
+        const walled = [0, 1, 2, 3, 4, 5].filter((way) => {
+          let at = middle;
+          for (let step = 0; step < 4; step++) {
+            at = beside[at * 6 + way]!;
+            if (at < 0) return false;
+            if (levels[at]! >= level + 2) return true;
+          }
+          return false;
+        });
+        return walled.length >= 5;
+      },
+    ),
   );
 };
 

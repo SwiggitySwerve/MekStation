@@ -41,6 +41,7 @@ import {
 } from '@/utils/gameplay/battlefield/__tests__/wetStarts';
 import { hasConvoyRoad } from '@/utils/gameplay/battlefield/convoyWay';
 import { rowOfSide, startRowsOf } from '@/utils/gameplay/battlefield/crossing';
+import { sizeOf } from '@/utils/gameplay/boardShape';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 import { findPath } from '@/utils/gameplay/movement/pathfinding';
@@ -184,7 +185,7 @@ describe.each([
     expect(hexes(battle.grid)).toEqual(shown);
     const side = quickGameConvoySide(game.scenarioConfig);
     if (side) {
-      const rows = startRowsOf(board.radius, battle.hidden?.deployRow);
+      const rows = startRowsOf(sizeOf(board), battle.hidden?.deployRow);
       expect(
         hasConvoyRoad(
           hexTerrainFromGrid(battle.grid!),

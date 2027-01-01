@@ -191,6 +191,7 @@ export function ManyMaps({
           value={value}
           planets={planets}
           onChange={onChange}
+          shapes
           open={open}
           onOpen={setOpen}
         />

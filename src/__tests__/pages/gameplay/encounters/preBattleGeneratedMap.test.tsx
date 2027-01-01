@@ -44,6 +44,7 @@ import {
 } from '@/utils/gameplay/battlefield/generate';
 import { guaranteeFaults } from '@/utils/gameplay/battlefield/guarantees';
 import { originOf, storedMapOf } from '@/utils/gameplay/battlefield/origin';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 
@@ -366,9 +367,9 @@ it('makes the map for the rows hidden forces start on, and says so', async () =>
   );
   const { board, origin } = stored.mapConfig;
   expect(origin!.recipe.seed).toBe(usual.origin!.recipe.seed);
-  const rows = startRowsOf(8, hiddenDeployRow(8));
-  expect(rows).not.toEqual(startRowsOf(8));
-  expect(guaranteeFaults(board!.hexes, 8, rows)).toEqual([]);
+  const rows = startRowsOf(hexagonOf(8), hiddenDeployRow(8));
+  expect(rows).not.toEqual(startRowsOf(hexagonOf(8)));
+  expect(guaranteeFaults(board!.hexes, hexagonOf(8), rows)).toEqual([]);
   expect(made.mock.calls.at(-1)![1]).toMatchObject({ rows });
   expect(origin!.hexesHash).not.toBe(usual.origin!.hexesHash);
   expect(screen.getByTestId('map-made-anew')).toHaveTextContent(

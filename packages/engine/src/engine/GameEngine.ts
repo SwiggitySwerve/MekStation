@@ -26,6 +26,7 @@ import { weaponsAboard } from '@/utils/gameplay/aerospace/podWeapons';
 import { resolveAirExposure } from '@/utils/gameplay/airExposure';
 import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
 import { lastSideStanding } from '@/utils/gameplay/battleSides';
+import { agreedSize, type IBoardSize } from '@/utils/gameplay/boardShape';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import { type D6Roller, diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
@@ -91,7 +92,7 @@ export { InteractiveSession };
 // Game Engine
 
 export class GameEngine {
-  private readonly mapRadius: number;
+  private readonly size: IBoardSize;
   private readonly turnLimit: number;
   private readonly victoryConditions: readonly string[];
   private readonly seed: number;
@@ -110,12 +111,15 @@ export class GameEngine {
   private readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 
   constructor(config: IGameEngineConfig = {}) {
-    this.mapRadius = config.mapRadius ?? config.grid?.config.radius ?? 7;
     this.turnLimit = config.turnLimit ?? 30;
     this.victoryConditions = [...(config.victoryConditions ?? ['elimination'])];
     this.seed = resolveBattleSeed(config.seed);
     this.random = new SeededRandom(this.seed);
-    this.grid = config.grid ?? createMinimalGrid(this.mapRadius);
+    this.grid = config.grid ?? createMinimalGrid(config.mapRadius ?? 7);
+    this.size = agreedSize(
+      config.mapRadius ?? this.grid.config.radius,
+      this.grid,
+    );
     this.opening = {
       sequencedTurns: config.sequencedTurns,
       houseRules: config.houseRules,
@@ -131,7 +135,7 @@ export class GameEngine {
           config.hidden?.deployRow ??
             convoyDeployRow(
               recordedMission(this.victoryConditions),
-              this.mapRadius,
+              this.size.radius,
             ),
         ),
     };
@@ -181,7 +185,7 @@ export class GameEngine {
       tonnageByUnit,
     } = buildInteractiveSessionUnitMaps(playerUnits, opponentUnits, gameUnits);
     const gameConfig = buildInteractiveSessionGameConfig(
-      this.mapRadius,
+      this.size,
       autoResolveTurnLimit,
       linkage,
       this.optionalRules,
@@ -399,7 +403,7 @@ export class GameEngine {
       new SeededRandom(this.seed),
     );
     return new InteractiveSession(
-      this.mapRadius,
+      this.size.radius,
       transient?.turnLimit ?? this.turnLimit,
       this.random,
       copySessionGrid(this.grid),

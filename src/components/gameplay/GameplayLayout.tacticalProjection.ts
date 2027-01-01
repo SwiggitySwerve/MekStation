@@ -20,6 +20,7 @@ import type {
 
 import { withSameHexMovementOptions } from '@/lib/battle-session/planning/movementRangeOptions';
 import { GamePhase } from '@/types/gameplay';
+import { type IBoardSize, boardHexes } from '@/utils/gameplay/boardShape';
 import { deriveSharedCombatRangeHexes } from '@/utils/gameplay/combatProjection.shared';
 import {
   combatProjectionStateInputs,
@@ -33,11 +34,11 @@ import {
 } from '@/utils/gameplay/tacticalMapProjection';
 import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
 
-import { generateHexesInRadius } from './HexMapDisplay/renderHelpers';
+import { useBoardSize } from './useBoardSize';
 
 export interface BuildGameplayTacticalProjectionFrameParams {
   readonly sessionId: string;
-  readonly mapRadius: number;
+  readonly boardSize: IBoardSize;
   readonly currentState: IGameState;
   readonly events?: readonly IGameEvent[];
   readonly selectedUnitId: string | null;
@@ -64,7 +65,7 @@ export interface BuildGameplayTacticalProjectionFrameParams {
  */
 export function useGameplayTacticalProjection({
   sessionId,
-  mapRadius,
+  boardSize: givenSize,
   currentState,
   events,
   selectedUnitId,
@@ -83,15 +84,16 @@ export function useGameplayTacticalProjection({
   readonly tacticalProjectionFrame: ITacticalMapProjectionFrame;
   readonly movementProjectionByHex: Readonly<Record<string, IMovementRangeHex>>;
 } {
+  const boardSize = useBoardSize(givenSize);
   const bareLookup = useMemo(
-    () => buildBareLookup(mapRadius, hexTerrain),
-    [mapRadius, hexTerrain],
+    () => buildBareLookup(boardSize, hexTerrain),
+    [boardSize, hexTerrain],
   );
   const restingFrame = useMemo(
     () =>
       buildGameplayTacticalProjectionFrame({
         sessionId,
-        mapRadius,
+        boardSize,
         currentState,
         events,
         selectedUnitId,
@@ -115,7 +117,7 @@ export function useGameplayTacticalProjection({
       environmentalConditions,
       grid,
       hexTerrain,
-      mapRadius,
+      boardSize,
       movementRange,
       optionalRules,
       playerSide,
@@ -140,7 +142,7 @@ export function useGameplayTacticalProjection({
 
 export function buildGameplayTacticalProjectionFrame({
   sessionId,
-  mapRadius,
+  boardSize,
   currentState,
   events,
   selectedUnitId,
@@ -157,7 +159,7 @@ export function buildGameplayTacticalProjectionFrame({
   environmentalConditions,
   bareLookup,
 }: BuildGameplayTacticalProjectionFrameParams): ITacticalMapProjectionFrame {
-  const hexes = generateHexesInRadius(mapRadius);
+  const hexes = boardHexes(boardSize);
   const terrainLookup = buildTerrainLookup(hexTerrain);
   const movementRangeLookup = buildMovementRangeLookup(movementRange);
   const combatRangeLookup = buildCombatRangeLookup({
@@ -191,11 +193,11 @@ export function buildGameplayTacticalProjectionFrame({
 }
 
 function buildBareLookup(
-  mapRadius: number,
+  boardSize: IBoardSize,
   hexTerrain: readonly IHexTerrain[],
 ): ReadonlyMap<string, ITacticalMapHexProjection> {
   return buildTacticalMapHexProjectionLookup({
-    hexes: generateHexesInRadius(mapRadius),
+    hexes: boardHexes(boardSize),
     terrainLookup: buildTerrainLookup(hexTerrain),
     movementRangeLookup: new Map(),
     combatRangeLookup: new Map(),

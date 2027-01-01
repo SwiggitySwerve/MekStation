@@ -96,7 +96,9 @@ const ofToday = (recipe: IBattlefieldRecipe): IBattlefieldRecipe => ({
 function firstMap(radius: number): IAskedMap {
   const size = SUPPORTED_MAP_RADII.find((one) => one === radius);
   const { recipe } = size
-    ? changeSite({ recipe: FIRST_RECIPE }, undefined, { radius: size })
+    ? changeSite({ recipe: FIRST_RECIPE }, undefined, {
+        size: { radius: size },
+      })
     : { recipe: FIRST_RECIPE };
   return { recipe };
 }

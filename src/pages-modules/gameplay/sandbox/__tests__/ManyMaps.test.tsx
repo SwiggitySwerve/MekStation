@@ -205,6 +205,20 @@ it('asks for 24 maps from the map number and shows each as it comes', () => {
   expect(button('Open Map 1')).toBeInTheDocument();
 });
 
+it('asks for maps of the whole size, and again when only the shape changes', () => {
+  const view = render(<Sheet recipe={{ ...recipe, radius: 19 }} />);
+  start();
+  expect(run().recipes[1]).toEqual({ ...recipe, seed: 2, radius: 19 });
+  view.rerender(<Sheet recipe={{ ...recipe, radius: 19, halfWidth: 11 }} />);
+  start();
+  expect(run().recipes[1]).toEqual({
+    ...recipe,
+    seed: 2,
+    radius: 19,
+    halfWidth: 11,
+  });
+});
+
 it('shows each picture to the eye only: its button has the name', () => {
   render(<Sheet />);
   start();

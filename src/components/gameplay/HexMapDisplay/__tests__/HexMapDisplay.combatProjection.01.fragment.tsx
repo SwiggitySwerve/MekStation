@@ -1,3 +1,5 @@
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import * as H from './HexMapDisplay.combatProjection.test-helpers';
 
 const {
@@ -23,7 +25,7 @@ describe('HexMapDisplay combat projection', () => {
     render(
       <HexMapDisplay
         mapId="combat-map"
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[selected]}
         selectedHex={null}
         attackRange={[{ q: 2, r: 0 }]}
@@ -55,7 +57,7 @@ describe('HexMapDisplay combat projection', () => {
     render(
       <HexMapDisplay
         mapId="legacy-combat-map"
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[selected]}
         selectedHex={null}
         attackRange={[{ q: 2, r: 0 }]}
@@ -140,7 +142,7 @@ describe('HexMapDisplay combat projection', () => {
     render(
       <HexMapDisplay
         mapId="combat-token-ring-map"
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[selected, enemy]}
         selectedHex={null}
         unitWeapons={{ selected: [makeWeapon()] }}
@@ -188,7 +190,7 @@ describe('HexMapDisplay combat projection', () => {
     render(
       <HexMapDisplay
         mapId="combat-token-ring-rejected-map"
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[selected, enemy]}
         selectedHex={null}
         unitWeapons={{
@@ -226,7 +228,7 @@ describe('HexMapDisplay combat projection', () => {
     render(
       <HexMapDisplay
         mapId="legacy-token-ring-map"
-        radius={1}
+        size={hexagonOf(1)}
         tokens={[enemy]}
         selectedHex={null}
       />,
@@ -256,7 +258,7 @@ describe('HexMapDisplay combat projection', () => {
     render(
       <HexMapDisplay
         mapId="combat-map"
-        radius={1}
+        size={hexagonOf(1)}
         tokens={[selected]}
         selectedHex={null}
         unitWeapons={{

@@ -1,10 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import { HexMapDisplay } from '../HexMapDisplay';
 
 describe('HexMapDisplay Orbit toggle and board override', () => {
   it('shows no Orbit toggle unless the host opts in', () => {
-    render(<HexMapDisplay radius={2} tokens={[]} selectedHex={null} />);
+    render(
+      <HexMapDisplay size={hexagonOf(2)} tokens={[]} selectedHex={null} />,
+    );
     expect(screen.queryByTestId('battle-view-3d-toggle')).toBeNull();
     expect(screen.getByTestId('hex-grid')).not.toHaveStyle({
       visibility: 'hidden',
@@ -15,7 +19,7 @@ describe('HexMapDisplay Orbit toggle and board override', () => {
     const onToggle = jest.fn();
     const { rerender } = render(
       <HexMapDisplay
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[]}
         selectedHex={null}
         view3dToggle={{ pressed: false, onToggle }}
@@ -28,7 +32,7 @@ describe('HexMapDisplay Orbit toggle and board override', () => {
 
     rerender(
       <HexMapDisplay
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[]}
         selectedHex={null}
         view3dToggle={{ pressed: true, onToggle }}
@@ -43,7 +47,7 @@ describe('HexMapDisplay Orbit toggle and board override', () => {
     const boardOverride = jest.fn(() => <div data-testid="board-override" />);
     render(
       <HexMapDisplay
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[]}
         selectedHex={null}
         view3dToggle={{ pressed: true, onToggle: jest.fn() }}
@@ -64,7 +68,7 @@ describe('HexMapDisplay Orbit toggle and board override', () => {
   it('keeps only the Orbit toggle, a hint and a return while the board is overridden', () => {
     render(
       <HexMapDisplay
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[]}
         selectedHex={null}
         view3dToggle={{ pressed: true, onToggle: jest.fn() }}
@@ -103,7 +107,7 @@ describe('HexMapDisplay Orbit toggle and board override', () => {
     proto.unpauseAnimations = unpause;
     try {
       const props = {
-        radius: 2,
+        size: hexagonOf(2),
         tokens: [],
         selectedHex: null,
         view3dToggle: { pressed: true, onToggle: jest.fn() },

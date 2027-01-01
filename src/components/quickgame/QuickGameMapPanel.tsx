@@ -3,6 +3,7 @@ import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePrevi
 import { TerrainPreset } from '@/types/encounter';
 import { type IQuickGameScenarioConfig } from '@/types/quickgame';
 import { type IScenarioBattlefield } from '@/types/scenario/ScenarioGeneration';
+import { sizeOf } from '@/utils/gameplay/boardShape';
 
 export default function QuickGameMapPanel({
   battlefield: { board },
@@ -18,7 +19,7 @@ export default function QuickGameMapPanel({
       {/* No mission: a Quick Game's convoy starts on the usual rows, and the
           board already has its road. */}
       <DeploymentZonePreview
-        radius={board.radius}
+        size={sizeOf(board)}
         preset={TerrainPreset.Clear}
         board={board}
         hiddenInformation={hiddenInformation}

@@ -16,6 +16,7 @@ import {
 } from '@/types/encounter';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 import { MINEFIELD_CHOICES } from '@/utils/gameplay/minefields/minefieldSetting';
+import { SANDBOX_ONLY } from '@/utils/gameplay/rectangleDoors';
 
 /** What the reloaded page holds: every setting differs from the match's. */
 const PAGE: IEncounter = {
@@ -132,4 +133,24 @@ it('gives no settings for an encounter whose stored board cannot be used', () =>
       mapConfig: { ...PAGE.mapConfig, boardError },
     }),
   ).toThrow(boardError);
+});
+
+it('gives no settings for an encounter on a long map', () => {
+  const board = {
+    name: 'Long',
+    radius: 19,
+    halfWidth: 11,
+    width: 23,
+    height: 39,
+    hexesOutside: 0,
+    hexes: [],
+    leftOut: [],
+    simplified: [],
+  };
+  expect(() =>
+    coopMissionMatchConfig({
+      ...PAGE,
+      mapConfig: { ...PAGE.mapConfig, radius: 19, board },
+    }),
+  ).toThrow(SANDBOX_ONLY);
 });

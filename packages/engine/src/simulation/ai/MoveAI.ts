@@ -4,6 +4,7 @@ import type {
   IUnitPosition,
   MovementType,
 } from '@/types/gameplay';
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
 import type { IMovementCostContext } from '@/utils/gameplay/movement';
 
 import { itemAt } from '@/utils/indexed';
@@ -53,6 +54,7 @@ export class MoveAI {
   selectMove(
     moves: readonly IMove[],
     random: SeededRandom,
+    size: IBoardSize,
     unit?: IAIUnitState,
     ctx?: IScoreMoveContext,
   ): IMove | null {
@@ -61,7 +63,7 @@ export class MoveAI {
     }
 
     if (unit?.isRetreating && unit.retreatTargetEdge) {
-      return selectRetreatMove(moves, random, {
+      return selectRetreatMove(moves, random, size, {
         ...unit,
         retreatTargetEdge: unit.retreatTargetEdge,
       });

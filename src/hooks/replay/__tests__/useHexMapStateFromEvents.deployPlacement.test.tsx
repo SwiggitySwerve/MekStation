@@ -12,6 +12,7 @@ import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { Facing, GameEventType, GameSide } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { deriveState } from '@/utils/gameplay/gameState';
 
@@ -128,7 +129,7 @@ describe('GameCreated seeds tokens at the engine deploy hex and facing', () => {
     render(
       <HexMapDisplay
         mapId="u37-deploy-placement"
-        radius={state.mapRadius}
+        size={hexagonOf(state.mapRadius)}
         tokens={state.tokens}
         hexTerrain={state.hexTerrain}
         events={events}

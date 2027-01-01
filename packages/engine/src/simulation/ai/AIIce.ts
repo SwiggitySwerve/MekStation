@@ -13,6 +13,7 @@ import type {
 } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
+import { sizeOfGrid } from '@/utils/gameplay/boardShape';
 import { coordToKey, hexDistance, hexEquals } from '@/utils/gameplay/hexMath';
 import { sinksUnder } from '@/utils/gameplay/iceBreak';
 import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
@@ -98,7 +99,10 @@ function aimOf(
     : missionGoal && 'edge' in missionGoal
       ? missionGoal.edge
       : undefined;
-  if (edge) return (at) => hasReachedEdge(at, edge, grid.config.radius);
+  if (edge) {
+    const size = sizeOfGrid(grid);
+    return (at) => hasReachedEdge(at, edge, size);
+  }
   if (missionGoal && 'hex' in missionGoal)
     return (at) => hexDistance(at, missionGoal.hex) <= CONTROL_RADIUS;
   const targets =
@@ -114,10 +118,10 @@ function aimOf(
 function straightScore(
   { isRetreating, missionGoal, retreatTargetEdge }: IAIUnitState,
   at: IHexCoordinate,
-  { config }: IHexGrid,
+  grid: IHexGrid,
 ): number {
   return isRetreating && retreatTargetEdge
-    ? -RETREAT_STEP * distanceToEdge(at, retreatTargetEdge, config.radius)
+    ? -RETREAT_STEP * distanceToEdge(at, retreatTargetEdge, sizeOfGrid(grid))
     : missionGoalScore(missionGoal, at);
 }
 

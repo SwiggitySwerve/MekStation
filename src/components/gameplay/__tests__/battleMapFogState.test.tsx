@@ -20,6 +20,7 @@ import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { UnitTokenForType } from '@/components/gameplay/UnitToken/UnitTokenForType';
 import { GameEventType, GameSide } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import {
   fogEventFactory,
@@ -230,7 +231,7 @@ describe('a selected last-known contact', () => {
     render(
       <HexMapDisplay
         mapId="fog-map"
-        radius={6}
+        size={hexagonOf(6)}
         selectedHex={null}
         tokens={[OWN, { ...ENEMY_GHOST, isSelected: true }]}
       />,
