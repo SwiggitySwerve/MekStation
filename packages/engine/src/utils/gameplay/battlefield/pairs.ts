@@ -5,6 +5,7 @@
  */
 import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
 import type {
+  CanyonRuns,
   ISiteProfile,
   Landform,
   Settlement,
@@ -42,6 +43,7 @@ const ON_RECTANGLES: ReadonlySet<Landform> = new Set([
   'plain',
   'hills',
   'valley',
+  'canyon',
   'mountain_side',
 ]);
 /** Of these the one a hexagon cannot be. */
@@ -122,6 +124,19 @@ export function worksRefusal(
     ? `Ramparts cannot be laid ${place} yet.`
     : tooSmall(`Ramparts ${place} need`, least, radius);
 }
+
+/**
+ * How a canyon runs on a board: from one force to the other, or between them.
+ * Nothing on a hexagon, whose canyon takes either way. Where the site does not
+ * say, the long side of the board decides.
+ */
+export const canyonRunsOn = (
+  { radius, halfWidth }: IBoardSize,
+  { canyonRuns }: Pick<ISiteProfile, 'canyonRuns'> = {},
+): CanyonRuns | undefined =>
+  halfWidth === undefined
+    ? undefined
+    : (canyonRuns ?? (radius > halfWidth ? 'along' : 'across'));
 
 /**
  * Why a site cannot be made on a board of this size, or nothing: `canMake` says

@@ -1,4 +1,7 @@
-import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
+import type {
+  IBattlefieldRecipe,
+  IBattlefieldSize,
+} from '@/types/battlefield/Battlefield';
 import type {
   IClimateFacts,
   SiteChoices,
@@ -11,7 +14,12 @@ import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 import { siteProfile } from '../climate';
 import { GENERATOR_VERSION } from '../generate';
 import { canMake, sizeRefusal } from '../pairs';
-import { battlefieldRecipeSchema, readRecipe, recipeText } from '../recipe';
+import {
+  battlefieldRecipeSchema,
+  readRecipe,
+  recipeText,
+  withSize,
+} from '../recipe';
 import {
   changeSite,
   choiceOptions,
@@ -503,9 +511,9 @@ describe('a landform that needs room', () => {
 
 describe('a long or wide map', () => {
   const { long: LONG, wide: WIDE } = RECTANGLE_SIZES;
-  const NO_CANYON = 'A long or wide map cannot be a canyon yet.';
+  const NO_MOUNTAINS = 'A long or wide map cannot be mountains yet.';
   const ANY = { climate: undefined, landform: undefined, water: undefined };
-  const CANYON = made({ landform: 'canyon' });
+  const MOUNTAINS = made({ landform: 'mountains' });
 
   it.each(Object.values(RECTANGLE_SIZES))(
     'keeps its shape under every number: %j',
@@ -543,9 +551,9 @@ describe('a long or wide map', () => {
   });
 
   it('gives up what it cannot have, and a hexagon takes its place again', () => {
-    const long = changeSite({ recipe: CANYON }, undefined, { size: LONG });
+    const long = changeSite({ recipe: MOUNTAINS }, undefined, { size: LONG });
     expect(long.dropped).toEqual([
-      { key: 'landform', value: 'canyon', reason: NO_CANYON },
+      { key: 'landform', value: 'mountains', reason: NO_MOUNTAINS },
     ]);
     const { recipe } = changeSite(long, undefined, { size: { radius: 12 } });
     expect(recipe.radius).toBe(12);
@@ -554,17 +562,17 @@ describe('a long or wide map', () => {
 
   it('is refused, and nothing changed, where the landform is locked', () => {
     const { refused, ...kept } = changeSite(
-      { recipe: CANYON },
+      { recipe: MOUNTAINS },
       undefined,
       { size: LONG },
       ['landform'],
     );
-    expect(refused).toBe(NO_CANYON);
-    expect(kept.recipe).toEqual(CANYON);
+    expect(refused).toBe(NO_MOUNTAINS);
+    expect(kept.recipe).toEqual(MOUNTAINS);
   });
 
   it('has a reason for each landform it cannot have, in every climate', () => {
-    const can = ['plain', 'hills', 'valley', 'mountain_side'];
+    const can = ['plain', 'hills', 'valley', 'canyon', 'mountain_side'];
     for (const size of [LONG, WIDE])
       for (const climate of SITE_CLIMATES)
         for (const { value, reason } of choiceOptions({ climate }, size)
@@ -646,5 +654,90 @@ describe('a mountain side', () => {
       levels: { woods: 'more' },
     });
     expect(changed.recipe.site.mountainOn).toBe('left');
+  });
+});
+
+describe('a canyon on a rectangle', () => {
+  const { long: LONG, wide: WIDE } = RECTANGLE_SIZES;
+  const canyon = (size: IBattlefieldSize, levels = {}) =>
+    changeSite({ recipe: FIRST }, undefined, {
+      choices: { landform: 'canyon', water: undefined },
+      levels,
+      size,
+    });
+  const ACROSS = canyon(LONG, { canyonRuns: 'across', canyonFloor: 'wide' });
+
+  it('says nothing of what is usual for its shape', () => {
+    for (const [size, usual] of [
+      [LONG, 'along'],
+      [WIDE, 'across'],
+    ] as const)
+      for (const levels of [{}, { canyonRuns: usual, canyonFloor: 'narrow' }]) {
+        const { site } = canyon(size, levels).recipe;
+        expect(site.landform).toBe('canyon');
+        expect(site).not.toHaveProperty('canyonRuns');
+        expect(site).not.toHaveProperty('canyonFloor');
+      }
+  });
+
+  it('keeps its choices through a number, woods and a code', () => {
+    const asked = { canyonRuns: 'across', canyonFloor: 'wide' };
+    expect(ACROSS.recipe.site).toMatchObject(asked);
+    const next = changeSite(numberedMap(ACROSS, 9), undefined, {
+      levels: { woods: 'more' },
+    });
+    const read = readRecipe(recipeText(next.recipe));
+    if (!('recipe' in read)) throw new Error(read.error);
+    expect(read.recipe).toEqual(next.recipe);
+    expect(readSite(read).levels).toEqual({
+      woods: 'more',
+      hills: 'usual',
+      ...asked,
+    });
+    expect(numberedMap(read, 10).recipe.site).toMatchObject(asked);
+  });
+
+  it('has them again after another shape, and a hexagon has none', () => {
+    const wide = changeSite(ACROSS, undefined, { size: WIDE });
+    expect(wide.recipe.site).not.toHaveProperty('canyonRuns');
+    const small = changeSite(wide, undefined, { size: { radius: 12 } });
+    expect(small.dropped).toEqual([]);
+    expect(small.recipe).toEqual(
+      changeSite({ recipe: FIRST }, undefined, {
+        choices: { landform: 'canyon', water: undefined },
+        size: { radius: 12 },
+      }).recipe,
+    );
+    expect(changeSite(small, undefined, { size: LONG }).recipe).toEqual(
+      ACROSS.recipe,
+    );
+  });
+
+  it('leaves them behind on a hexagon when its site is from elsewhere', () => {
+    const { recipe } = ACROSS;
+    const old = { ...recipe, site: { ...recipe.site, sources: {} } };
+    expect(readSite({ recipe: old }).levels).toBeUndefined();
+    const small = changeSite({ recipe: old }, undefined, {
+      size: { radius: 12 },
+    }).recipe;
+    expect(small.site).not.toHaveProperty('canyonRuns');
+    expect(readRecipe(recipeText(small))).toEqual({ recipe: small });
+  });
+
+  it('is refused in a code of a hexagon and of another landform', () => {
+    const { recipe } = ACROSS;
+    const wrong = [
+      withSize({ ...recipe, radius: 12 }, { radius: 12 }),
+      recipe,
+    ] as const;
+    const { canyonRuns } = recipe.site;
+    for (const value of [
+      { ...wrong[0], site: { ...wrong[0].site, canyonRuns } },
+      { ...recipe, site: { ...recipe.site, landform: 'valley' } },
+      { ...recipe, site: { ...recipe.site, canyonRuns: 'north' } },
+    ])
+      expect(readRecipe(recipeText(value as typeof recipe))).toHaveProperty(
+        'error',
+      );
   });
 });

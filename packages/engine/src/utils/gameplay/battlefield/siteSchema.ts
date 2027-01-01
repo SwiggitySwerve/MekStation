@@ -9,6 +9,8 @@ import type { IBattleSite } from '@/types/campaign/ContractBattle';
 import {
   type ISiteProfile,
   BUILDING_STYLES,
+  CANYON_FLOORS,
+  CANYON_RUNS,
   LANDFORMS,
   LATITUDES,
   MOUNTAIN_FLANKS,
@@ -52,6 +54,8 @@ const siteValues = {
     )
     .max(20),
   mountainOn: z.enum(MOUNTAIN_FLANKS).optional(),
+  canyonRuns: z.enum(CANYON_RUNS).optional(),
+  canyonFloor: z.enum(CANYON_FLOORS).optional(),
   settlement: z.enum(SETTLEMENTS),
   style: z.enum(BUILDING_STYLES),
   airless: z.boolean(),
@@ -70,6 +74,12 @@ export const siteProfileSchema: z.ZodType<ISiteProfile> = z
   .refine(
     ({ mountainOn, landform }) =>
       mountainOn === undefined || landform === 'mountain_side',
+  )
+  // And only a canyon a way to run and a floor; `recipe.ts` asks its board.
+  .refine(
+    ({ canyonRuns, canyonFloor, landform }) =>
+      (canyonRuns === undefined && canyonFloor === undefined) ||
+      landform === 'canyon',
   );
 
 /** The map number: an unsigned 32-bit integer. */

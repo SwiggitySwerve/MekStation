@@ -25,6 +25,13 @@ import {
   range,
 } from '../draft';
 
+/**
+ * Most levels between neighbours on a rectangle. The tilted table view sets the
+ * height of every level by the highest step of the map, so one higher cliff
+ * would flatten it all.
+ */
+export const CLIFF = 4;
+
 /** Along the rows, across them, and 30 degrees to either side of both. */
 export type Direction = readonly [number, number];
 export const ACROSS_THE_FIELD: readonly Direction[] = [
@@ -85,7 +92,9 @@ function turns(
  * A winding line of hexes from edge to edge: with two bends on a hexagon, and
  * on a rectangle with more the longer it is against its breadth. `extra` adds
  * to the price of a hex, so that the line can keep to low ground. The line
- * leaves the hexes for which `within` is true only where it has to.
+ * leaves the hexes for which `within` is true only where it has to. With a
+ * `plan` the line runs about a `middle` off that of the board and has that many
+ * `swings`, each of `bend` hexes at most, whatever `wiggle` says.
  */
 export function course(
   draft: IBattlefieldDraft,
@@ -93,20 +102,30 @@ export function course(
   wiggle: number,
   extra: (i: number) => number = () => 0,
   within: (i: number) => boolean = () => true,
+  plan?: {
+    readonly middle: number;
+    readonly swings: number;
+    readonly bend: number;
+  },
 ): number[] {
   const { board, random } = draft;
   const { halfWide, halfLong } = board;
   const noise = noiseField(board, random, 3);
-  const point = (along: number, off: number) =>
-    [
+  const middle = plan?.middle ?? 0;
+  const point = (along: number, aside: number) => {
+    const off = aside + middle;
+    return [
       along * du * halfWide - dv * off,
       along * dv * halfLong + du * off,
     ] as const;
+  };
   const way = random.next() < 0.5 ? 1 : -1;
   // What a course has to each side of it, and how often that goes into it.
   const room = Math.min(halfWide, halfLong);
   const run = Math.abs(dv) > Math.abs(du) ? halfLong : halfWide;
-  const bend = (random.next() < 0.5 ? 1 : -1) * wiggle * room;
+  const bend =
+    (random.next() < 0.5 ? 1 : -1) * (plan ? plan.bend : wiggle * room);
+  const swings = plan?.swings ?? Math.round((2 * run) / room);
   const edge = (along: number) =>
     nearestTo(
       board,
@@ -115,7 +134,7 @@ export function course(
     );
   const stops = [
     edge(way),
-    ...turns(random, way, Math.round((2 * run) / room), bend, room).map((at) =>
+    ...turns(random, way, swings, bend, room).map((at) =>
       nearestTo(board, ...point(...at), within),
     ),
     edge(-way),

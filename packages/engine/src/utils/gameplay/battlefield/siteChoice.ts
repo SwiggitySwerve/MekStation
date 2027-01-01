@@ -104,12 +104,13 @@ function readMade(
   // A code may ask for what no choice gives.
   if (choicesRefusal(choices, recipe, facts)) return { choices };
   const usual = siteProfile(facts, seed, choices, recipe);
-  const made = (levels: ISiteLevels) => withLevels(usual, levels);
+  const made = (levels: ISiteLevels) =>
+    withLevels(usual, levels, sizeOf(recipe));
   const own = recipeText(recipe);
   const fits = (levels: ISiteLevels) =>
     recipeText({ ...recipe, site: made(levels) }) === own;
   if (kept && fits(kept)) return { choices, levels: kept };
-  const { mountainOn } = site;
+  const { mountainOn, canyonRuns, canyonFloor } = site;
   const levels = {
     woods: LEVELS_TRIED.find(
       (woods) => made({ ...USUAL, woods }).vegetation === site.vegetation,
@@ -120,7 +121,13 @@ function readMade(
   };
   const { woods, hills } = levels;
   if (!woods || !hills) return { choices };
-  const found = { woods, hills, ...(mountainOn && { mountainOn }) };
+  const found = {
+    woods,
+    hills,
+    ...(mountainOn && { mountainOn }),
+    ...(canyonRuns && { canyonRuns }),
+    ...(canyonFloor && { canyonFloor }),
+  };
   return fits(found) ? { choices, levels: found } : { choices };
 }
 
@@ -141,14 +148,20 @@ const mapOf = (
   withWorks(
     {
       recipe: {
-        site: withLevels(siteProfile(facts, seed, choices, size), levels),
+        site: withLevels(
+          siteProfile(facts, seed, choices, size),
+          levels,
+          sizeOf(size),
+        ),
         seed,
         ...storedSize(size),
         generatorVersion: GENERATOR_VERSION,
       },
       ...((levels.woods !== 'usual' ||
         levels.hills !== 'usual' ||
-        levels.mountainOn) && { levels }),
+        levels.mountainOn ||
+        levels.canyonRuns ||
+        levels.canyonFloor) && { levels }),
     },
     works,
   );
@@ -340,6 +353,8 @@ export function changeSite(
           levels: {
             ...USUAL,
             mountainOn: site.mountainOn,
+            canyonRuns: site.canyonRuns,
+            canyonFloor: site.canyonFloor,
             ...levels,
             ...change.levels,
           },

@@ -1,16 +1,17 @@
 /** The shape of a canyon. */
-import { hexGap, noiseField, spreadFrom } from '../board';
-import { type IBattlefieldDraft, clamp, parts, pick } from '../draft';
+import { noiseField, spreadFrom } from '../board';
+import { type IBattlefieldDraft, clamp, pick } from '../draft';
+import { gorge } from './gorge';
+import { cutRavines, type RavineHex } from './ravines';
 import { ACROSS_THE_FIELD, SIDE_TO_SIDE, course } from './shapeTools';
 
-/** A step limit no board reaches, so that nothing is smoothed: a cliff. */
-const CLIFF = 99;
+/** A step limit no board reaches, so that nothing is smoothed. */
+const NO_LIMIT = 99;
 
 /** Heights of the canyon before the ravines: what a ravine is cut into. */
 interface IWalls {
-  /** Steps from the course, and the position on it of the nearest hex. */
+  /** Steps from the course. */
   readonly gap: Int16Array;
-  readonly owner: Int32Array;
   /** 1 for a wall or the plateau, 0 for the floor. */
   readonly wall: Uint8Array;
   /** Height of the plateau where its noise is level, and of a ledge. */
@@ -28,10 +29,11 @@ const DRAWS = 20;
  * Lays out the course of the main river or dry bed, then a floor along it at
  * height 0 on the course and 1 beside it, walls up to a plateau of 4 to 7
  * levels, here and there a ledge half way up, and on each bank ravines. Draws
- * again until each bank has two.
+ * again until each bank has two. A rectangle has its own (`gorge.ts`).
  */
 export function canyon(draft: IBattlefieldDraft): void {
   draft.walls = true;
+  if (draft.board.size.halfWidth !== undefined) return gorge(draft);
   for (let n = 1; !draw(draft) && n < DRAWS; n++);
 }
 
@@ -68,84 +70,40 @@ function draw(draft: IBattlefieldDraft): boolean {
           ? ledge
           : 1 + rim + clamp(plateau[i]!, R <= 5 ? 0 : -0.6, 1) * 1.2;
     wall[i] = out > 0 ? 1 : 0;
-    limit[i] = CLIFF;
+    limit[i] = NO_LIMIT;
   }
-  return ravines(draft, { gap, owner, wall, rim: rim + 1, ledge }) >= 2;
+  const walls: IWalls = { gap, wall, rim: rim + 1, ledge };
+  // On boards of radius 8 and below 2 ravines in each bank, 3 up to 12 and 5
+  // above.
+  const fewest = cutRavines(
+    draft,
+    { courses: [line], along: (i) => owner[i]! / line.length, wall },
+    {
+      wanted: R <= 8 ? 2 : R <= 12 ? 3 : 5,
+      spacing: R <= 5 ? 3 : R <= 8 ? 5 : R <= 12 ? 6 : 7,
+      lay: (mouth, may) => ravine(draft, walls, mouth, may),
+    },
+  );
+  return fewest >= 2;
 }
 
 /**
- * Cuts 2 ravines into each bank on boards of radius 8 and below, 3 up to 12 and
- * 5 above, one in each stretch of the course where it can, else wherever one
- * still fits. Ravines do not touch each other, and their mouths on one bank
- * stand apart where there is room, so that the wall is not cut like a comb.
- * Returns how many the bank with the fewest got.
+ * The ravine from a mouth: a way up one level for each hex. A ledge beside it
+ * would join it to the next ravine, so there is none.
  */
-function ravines(draft: IBattlefieldDraft, walls: IWalls): number {
-  const { board, random } = draft;
-  const line = draft.rivers[0]!;
-  const onLine = new Set(line);
-  const wanted = board.radius <= 8 ? 2 : board.radius <= 12 ? 3 : 5;
-  const wander = noiseField(board, random, 3);
-  // Least hexes between two mouths of one bank.
-  const spacing =
-    board.radius <= 5 ? 3 : board.radius <= 8 ? 5 : board.radius <= 12 ? 6 : 7;
-  const banks = parts(board, (i) => !onLine.has(i))
-    .toSorted((x, y) => y.length - x.length)
-    .slice(0, 2);
-  let fewest = banks.length < 2 ? 0 : wanted;
-  for (const bank of banks) {
-    /** Hexes of ravines already cut and those beside them. */
-    const taken = new Set<number>();
-    const used: number[] = [];
-    const mouths = bank
-      .filter(
-        (i) => walls.wall[i] && board.near[i]!.some((n) => !walls.wall[n]),
-      )
-      .toSorted((x, y) => wander[x]! - wander[y]! || x - y);
-    const open = new Set(bank);
-    let cut = 0;
-    const stretches = Array.from({ length: wanted }, (_, n) => n);
-    // A second round without stretches or spacing, for those that held no
-    // ravine.
-    const rounds = [spacing, 0].flatMap((apart) =>
-      stretches.map((stretch) => ({ apart, stretch })),
-    );
-    for (const { apart, stretch } of rounds) {
-      if (cut === wanted) break;
-      const inStretch = (i: number) =>
-        Math.floor((walls.owner[i]! / line.length) * wanted) === stretch;
-      for (const mouth of mouths) {
-        if (
-          taken.has(mouth) ||
-          (cut <= stretch && !inStretch(mouth)) ||
-          used.some((other) => hexGap(board, mouth, other) < apart)
-        )
-          continue;
-        const way = climb(
-          draft,
-          walls,
-          mouth,
-          (i) => open.has(i) && !taken.has(i),
-        );
-        if (!way) continue;
-        way.forEach((i, step) => {
-          draft.height[i] = Math.min(step + 1, walls.rim + 1);
-          taken.add(i);
-          for (const n of board.near[i]!) taken.add(n);
-        });
-        // A ledge beside a ravine would join it to the next one.
-        for (const i of way)
-          for (const n of board.near[i]!)
-            if (!way.includes(n) && draft.height[n] === walls.ledge)
-              draft.height[n] = walls.rim;
-        used.push(mouth);
-        cut++;
-        break;
-      }
-    }
-    fewest = Math.min(fewest, cut);
-  }
-  return fewest;
+function ravine(
+  draft: IBattlefieldDraft,
+  walls: IWalls,
+  mouth: number,
+  may: (i: number) => boolean,
+): readonly RavineHex[] | undefined {
+  const { board, height } = draft;
+  const way = climb(draft, walls, mouth, may);
+  if (!way) return undefined;
+  for (const i of way)
+    for (const n of board.near[i]!)
+      if (!way.includes(n) && height[n] === walls.ledge) height[n] = walls.rim;
+  return way.map((i, step) => [i, Math.min(step + 1, walls.rim + 1)]);
 }
 
 /**

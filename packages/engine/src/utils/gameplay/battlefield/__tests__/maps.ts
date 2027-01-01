@@ -44,3 +44,24 @@ export const WOODS: Ground = {
 export const ROUGH: Ground = {
   features: [{ type: TerrainType.Rough, level: 1 }],
 };
+
+/** The places at which a line turns back by `least` hexes or more. */
+export function bends(
+  line: readonly { readonly r: number; readonly u: number }[],
+  least: number,
+) {
+  const found: (typeof line)[number][] = [];
+  let farthest = line[0]!;
+  let to = 0;
+  for (const at of line) {
+    const gone = at.u - farthest.u;
+    if (to === 0 && Math.abs(gone) >= least) to = Math.sign(gone);
+    if (to !== 0 && gone * to >= 0) farthest = at;
+    else if (to !== 0 && Math.abs(gone) >= least) {
+      found.push(farthest);
+      to = -to;
+      farthest = at;
+    }
+  }
+  return found;
+}

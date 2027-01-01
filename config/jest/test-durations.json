@@ -2736,6 +2736,7 @@
   "packages/engine/src/utils/gameplay/battlefield/__tests__/works.test.ts": 110000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/canyon.test.ts": 70000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/plainHillsLakes.test.ts": 76000,
+  "packages/engine/src/utils/gameplay/battlefield/__tests__/gorge.test.ts": 36000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/greatMaps.test.ts": 12000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/longMaps.test.ts": 3300,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/mountainSide.test.ts": 30000,
