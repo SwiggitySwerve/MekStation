@@ -103,7 +103,6 @@ export function buildGameplayTokenProjection({
       currentState: viewerKnownCombatState(currentState, baseTokens),
       selectedUnitId,
       tokens: baseTokens,
-      mapRadius: config.mapRadius,
       grid: combatGrid,
       unitWeapons,
       selectedWeaponIds,

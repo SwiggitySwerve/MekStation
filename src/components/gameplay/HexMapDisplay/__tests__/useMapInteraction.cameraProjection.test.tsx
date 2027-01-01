@@ -19,6 +19,7 @@
 import { act, renderHook } from '@testing-library/react';
 
 import { hexToPixel } from '@/constants/hexMap';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { projectMapPoint } from '../projection';
 import { useMapInteraction } from '../useMapInteraction';
@@ -33,7 +34,7 @@ function setupInteraction(
   radius: number,
   mode: 'topDown' | 'isometric2d' = 'topDown',
 ) {
-  const result = renderHook(() => useMapInteraction(radius, mode));
+  const result = renderHook(() => useMapInteraction(hexagonOf(radius), mode));
   if (!result.result.current.viewportSizerRef.current) {
     (
       result.result.current

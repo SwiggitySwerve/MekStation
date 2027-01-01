@@ -36,36 +36,47 @@ export const FIRST_RECIPE: IBattlefieldRecipe = firstRecipe(
   2,
 );
 
+/** Said where a battle or the setup page meets a stored map it cannot draw. */
+export const UNREAD_MAP = 'Your saved map cannot be drawn by this version.';
+
 // The setup lives in the tab and the browser keeps a copy, so a full storage
 // or another tab's setup never changes the units of this tab's battle.
 let held: ISandboxSetup | null = null;
-let mapReplaced = false;
+/** The stored map this version cannot draw, until the player chooses one. */
+let unread: { readonly map: unknown } | null = null;
 
 /**
- * Whether the stored map could not be drawn and the first map stands in for
- * it, until a setup is saved.
+ * Whether the stored map could not be drawn. The setup page shows the first map
+ * in its place, and no battle is made until the player has chosen one.
  */
-export const savedMapWasReplaced = (): boolean => mapReplaced;
+export const savedMapIsUnread = (): boolean => unread !== null;
+
+/** The player has chosen a map: the next setup saved replaces the unread one. */
+export function sandboxMapChosen(): void {
+  unread = null;
+}
 
 /** Drops the tab's setup, as a reload does. */
 export function forgetHeldSandboxSetup(): void {
   held = null;
-  mapReplaced = false;
+  unread = null;
+}
+
+/** Why this version cannot draw a generated map; nothing for any other. */
+function mapRefusal(map: SandboxMap): string | undefined {
+  if (map.kind !== 'generated') return undefined;
+  const { recipe } = map;
+  return siteRefusal(recipe.site, recipe);
 }
 
 /**
  * A stored setup. Where only its map cannot be read or drawn (an older
- * generator, a site not offered), everything else is kept with the first map
+ * generator, a site or size not offered), everything else is kept with the first map
  * of its kind.
  */
 function fromStored(value: unknown): ISandboxSetup | null {
   const parsed = sandboxDraftSchema.safeParse(value);
-  if (
-    parsed.success &&
-    (parsed.data.map.kind !== 'generated' ||
-      !siteRefusal(parsed.data.map.recipe.site, parsed.data.map.recipe.radius))
-  )
-    return parsed.data;
+  if (parsed.success && !mapRefusal(parsed.data.map)) return parsed.data;
   if (typeof value !== 'object' || value === null) return null;
   const { map } = value as { map?: { kind?: unknown } };
   const repaired = sandboxDraftSchema.safeParse({
@@ -76,7 +87,7 @@ function fromStored(value: unknown): ISandboxSetup | null {
         : FIRST_PRESET,
   });
   if (!repaired.success) return null;
-  mapReplaced = true;
+  unread = { map };
   return repaired.data;
 }
 
@@ -92,18 +103,23 @@ export function readSandboxDraft(): ISandboxSetup | null {
   return held;
 }
 
-/** The setup a battle is made of; null when none is kept or a side is empty. */
+/**
+ * The setup a battle is made of; null when none is kept, a side is empty or its
+ * map could not be read and none has been chosen since.
+ */
 export function readSandboxSetup(): ISandboxSetup | null {
   const draft = readSandboxDraft();
-  return draft && hasBothSides(draft) ? draft : null;
+  return draft && !unread && hasBothSides(draft) ? draft : null;
 }
 
-/** Keeps the setup in the tab, and in the browser if it takes it. */
+/**
+ * Keeps the setup in the tab, and in the browser if it takes it. A stored map
+ * that could not be read stays stored until `sandboxMapChosen`.
+ */
 export function saveSandboxSetup(setup: ISandboxSetup): void {
   held = setup;
-  mapReplaced = false;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(setup));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...setup, ...unread }));
   } catch {
     // The tab still has it, until a reload.
   }

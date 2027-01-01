@@ -84,7 +84,7 @@ function session(
   const mover = adapted(file, GameSide.Player, 'mover');
   const foe = adapted(FOE, GameSide.Opponent, 'foe');
   const battle = new InteractiveSession(
-    20,
+    grid.config.radius,
     0,
     new SeededRandom(7),
     grid,

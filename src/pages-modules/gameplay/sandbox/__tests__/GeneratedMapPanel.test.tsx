@@ -75,6 +75,7 @@ function Panel({
       battlefield={useBattlefield(choice)}
       planets={planets}
       onChange={setChoice}
+      forces={{ player: [], opponent: [], finishCrippled: true }}
     />
   );
 }

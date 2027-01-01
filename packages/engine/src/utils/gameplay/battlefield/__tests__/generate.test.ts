@@ -2,6 +2,7 @@ import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
@@ -37,8 +38,8 @@ const joinedShares = (
   hexes: ReturnType<typeof make>['hexes'],
   radius: number,
 ) => {
-  const board = boardOf(radius);
-  const main = mainGround(board, stepsOn(hexes, radius, 'wheeled'));
+  const board = boardOf(hexagonOf(radius));
+  const main = mainGround(board, stepsOn(hexes, hexagonOf(radius), 'wheeled'));
   return [1, -1].map((side) => {
     const row = hexes
       .filter(
@@ -64,12 +65,15 @@ describe.each(SUPPORTED_MAP_RADII)(
         if (!battlefield.uneven) {
           // The ground of the try that won, as it was judged.
           const random = new SeededRandom(mixSeed(seed, tries - 1));
-          expect(uneven(makeGround(SITE, radius, random))).toBeLessThanOrEqual(
-            1,
-          );
+          expect(
+            uneven(makeGround(SITE, hexagonOf(radius), random)),
+          ).toBeLessThanOrEqual(1);
         }
-        expect(hexes).toHaveLength(boardOf(radius).count);
-        expect({ seed, faults: guaranteeFaults(hexes, radius) }).toEqual({
+        expect(hexes).toHaveLength(boardOf(hexagonOf(radius)).count);
+        expect({
+          seed,
+          faults: guaranteeFaults(hexes, hexagonOf(radius)),
+        }).toEqual({
           seed,
           faults: [],
         });

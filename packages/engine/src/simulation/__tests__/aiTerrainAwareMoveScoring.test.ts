@@ -12,6 +12,7 @@
 import type { IMovementCapability } from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { hexDistance, hexLine } from '@/utils/gameplay/hexMath';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 
@@ -89,7 +90,13 @@ describe('Veteran bot seeks cover', () => {
       capability: capability(4),
     };
 
-    const chosen = ai.selectMove(moves, new SeededRandom(1), attacker, ctx);
+    const chosen = ai.selectMove(
+      moves,
+      new SeededRandom(1),
+      hexagonOf(8),
+      attacker,
+      ctx,
+    );
     expect(chosen?.destination).toEqual(coverDest);
   });
 });
@@ -307,8 +314,20 @@ describe('Integration — terrain-aware routing by tier', () => {
       capability: capability(4),
     };
     const bot = new MoveAI({ ...DEFAULT_BEHAVIOR, tier: 'Veteran' });
-    const a = bot.selectMove(moves, new SeededRandom(99), attacker, ctx);
-    const b = bot.selectMove(moves, new SeededRandom(99), attacker, ctx);
+    const a = bot.selectMove(
+      moves,
+      new SeededRandom(99),
+      hexagonOf(8),
+      attacker,
+      ctx,
+    );
+    const b = bot.selectMove(
+      moves,
+      new SeededRandom(99),
+      hexagonOf(8),
+      attacker,
+      ctx,
+    );
     expect(a).toEqual(b);
   });
 });

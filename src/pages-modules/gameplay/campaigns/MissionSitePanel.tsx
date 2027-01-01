@@ -13,6 +13,7 @@ import { battleSetup } from '@/lib/campaign/encounter/buildEncounterFromScenario
 import { titleWords } from '@/utils/formatting/titleWords';
 import { previewGround } from '@/utils/gameplay/battlefield/previewGround';
 import { siteTitle } from '@/utils/gameplay/battlefield/siteWords';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import type { MissionGround } from './missionLaunchPage.helpers';
 import type { ILaunchGround } from './useLaunchGround';
@@ -186,7 +187,7 @@ export function MissionSitePanel({
       )}
       {pictured ? (
         <DeploymentZonePreview
-          radius={shown?.board.radius ?? map.radius}
+          size={hexagonOf(shown?.board.radius ?? map.radius)}
           preset={map.terrain}
           mapNumber={map.mapNumber}
           board={shown?.board ?? map.board}

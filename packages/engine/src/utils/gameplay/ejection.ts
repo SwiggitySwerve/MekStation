@@ -30,7 +30,7 @@ import { createPilotHitEvent, createUnitEjectedEvent } from './gameEvents';
 import { hexNeighbor } from './hexMath';
 import { maximumBuildingHeight } from './lineOfSight.terrain';
 import { UNIT_QUIRK_IDS, hasQuirk } from './quirkModifiers/catalog';
-import { createGridFromHexTerrain, terrainFeaturesAt } from './sessionTerrain';
+import { openingGrid, terrainFeaturesAt } from './sessionTerrain';
 import { rerollWithEdge } from './spaModifiers/edgeTriggers';
 import { applyTerrainOverridesToGrid } from './terrainState';
 import { getUnitOperability } from './unitOperability';
@@ -266,11 +266,11 @@ export function recordedBattlefield(
 ): Pick<IEjectionInput, 'conditions' | 'grid'> {
   const [opening] = events;
   if (opening?.type !== GameEventType.GameCreated) return {};
-  const { config, hexTerrain } = opening.payload as IGameCreatedPayload;
+  const created = opening.payload as IGameCreatedPayload;
   return {
-    conditions: config.environmentalConditions,
+    conditions: created.config.environmentalConditions,
     grid: applyTerrainOverridesToGrid(
-      createGridFromHexTerrain(config.mapRadius, hexTerrain ?? []),
+      openingGrid(created),
       state.terrainOverrides,
     ),
   };

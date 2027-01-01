@@ -1,38 +1,46 @@
 /**
- * The order of a sheet of maps, worst first: failed maps, then maps by their
- * number of warnings, then by the largest of the three differences divided by
- * its warning, then by seed.
+ * The order of a finished sheet of maps: warned maps first, the one farthest
+ * over a limit ahead; every other map stays in the order of the numbers.
  */
+import type { IOpeningFigures } from '@/utils/gameplay/battlefield/opening';
+
 import {
-  type BattlefieldResult,
   FIGURE_WARNINGS,
-  type FigureWarning,
+  type IBattlefield,
 } from '@/types/battlefield/Battlefield';
+import { OPENING_HEIGHT_LIMIT } from '@/utils/gameplay/battlefield/opening';
 
-import { warningsOf } from './MapReport';
-
-/** What a map is ranked by, the first part first; more is worse. */
-function rankOf(result: BattlefieldResult): readonly [number, number, number] {
-  if (!result.ok) return [1, 0, 0];
-  const { battlefield } = result;
-  const unevenness = (Object.keys(FIGURE_WARNINGS) as FigureWarning[]).map(
-    (name) => battlefield.figures[name] / FIGURE_WARNINGS[name],
+/**
+ * How far a map is over the limit it is farthest over, as a multiple of that
+ * limit: of its warned figures and of the height between the units. 0 where
+ * none is over, as for a warning without a measure.
+ */
+export function excessOf(
+  { warnings, figures }: Pick<IBattlefield, 'warnings' | 'figures'>,
+  opening?: IOpeningFigures,
+): number {
+  const height =
+    opening?.lower && opening.heightGap > OPENING_HEIGHT_LIMIT
+      ? opening.heightGap / OPENING_HEIGHT_LIMIT
+      : 0;
+  return Math.max(
+    height,
+    ...warnings.map((name) => figures[name] / FIGURE_WARNINGS[name]),
   );
-  return [0, warningsOf(battlefield).length, Math.max(...unevenness)];
 }
 
-/** A new list, worst first; the one given stays as it is. */
-export function worstFirst<
-  T extends { readonly seed: number; readonly result: BattlefieldResult },
->(maps: readonly T[]): T[] {
-  return maps
-    .map((map) => ({ map, rank: rankOf(map.result) }))
-    .sort(
-      (a, b) =>
-        b.rank[0] - a.rank[0] ||
-        b.rank[1] - a.rank[1] ||
-        b.rank[2] - a.rank[2] ||
-        a.map.seed - b.map.seed,
-    )
-    .map(({ map }) => map);
+interface IRanked {
+  readonly seed: number;
+  /** Every warning shown of the map. */
+  readonly warnings: readonly string[];
+  /** `excessOf` the map. */
+  readonly excess: number;
+}
+
+/** A new list; the one given stays as it is. */
+export function warnedFirst<T extends IRanked>(maps: readonly T[]): T[] {
+  const warned = (map: T) => Number(map.warnings.length > 0);
+  return [...maps].sort(
+    (a, b) => warned(b) - warned(a) || b.excess - a.excess || a.seed - b.seed,
+  );
 }

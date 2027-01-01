@@ -35,12 +35,13 @@ import type {
 import { GameSide } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
+import { boardHexes, type IBoardSize, sizeOfGrid } from '../boardShape';
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { CONVOY_TRUCK } from '../convoy/convoy';
 import { isUnitCrippled } from '../crippledUnit';
 import { startRowOf } from '../deployRows';
 import { hasReinforcementsComing } from '../gameState/reinforcementState';
-import { coordToKey, hexDistance, hexesInRange, keyToCoord } from '../hexMath';
+import { coordToKey, hexDistance, keyToCoord } from '../hexMath';
 import { hasReachedEdge } from '../mapEdge';
 import { unitsPresent } from '../transport/passengers';
 import { hasReachedTurnLimit } from '../turnLimitOutcome';
@@ -64,8 +65,8 @@ export function farEdge(side: MissionSide): 'north' | 'south' {
 }
 
 /** Points sit three fifths of the way from the middle to a side's own row. */
-function pointRow(side: MissionSide, radius: number): number {
-  return Math.round(startRowOf(side, radius) * 0.6);
+function pointRow(side: MissionSide, size: IBoardSize): number {
+  return Math.round(startRowOf(side, size) * 0.6);
 }
 
 function pointMarker(
@@ -91,10 +92,10 @@ function missionPoints(
   { kind, attacker }: IBattleMissionSetting,
   grid: IHexGrid,
 ): IObjectiveMarker[] {
-  const { radius } = grid.config;
+  const size = sizeOfGrid(grid);
   const taken = new Set<string>();
   const place = (side: MissionSide, across: number) => {
-    const r = pointRow(side, radius);
+    const r = pointRow(side, size);
     const coord = clearHexNearest(
       grid,
       { q: Math.round(across - r / 2), r },
@@ -109,7 +110,7 @@ function missionPoints(
     return coord ? [pointMarker('base', coord, defender, BASE_HOLD_TURNS)] : [];
   }
   if (kind !== 'control_points') return [];
-  const across = Math.max(1, Math.round(radius / 2));
+  const across = Math.max(1, Math.round(size.radius / 2));
   return (['player', 'opponent'] as const).flatMap((side) =>
     [-across, across].flatMap((offset, index) => {
       const coord = place(side, offset);
@@ -266,11 +267,9 @@ export function missionExitEdge(
 /** The hexes a way out leaves from. */
 export function missionExitHexes(
   edge: 'north' | 'south',
-  radius: number,
+  size: IBoardSize,
 ): readonly IHexCoordinate[] {
-  return hexesInRange({ q: 0, r: 0 }, radius).filter((hex) =>
-    hasReachedEdge(hex, edge, radius),
-  );
+  return boardHexes(size).filter((hex) => hasReachedEdge(hex, edge, size));
 }
 
 /** How a way out stands: who is through, who still can be, how many it takes. */

@@ -19,6 +19,7 @@ import { TERRAIN_COLORS } from '@/constants/terrain';
 import { TerrainPreset } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import {
   createEncounterGrid,
   createGridFromTerrainPreset,
@@ -69,14 +70,20 @@ const makeUnit = (): ISkirmishUnitSelection => ({
 describe('task 10.2 — radius change recalculates hex count', () => {
   it('renders 217 hexes for radius 8 and 469 for radius 12', () => {
     const { rerender } = render(
-      <DeploymentZonePreview radius={8} preset={TerrainPreset.Clear} />,
+      <DeploymentZonePreview
+        size={hexagonOf(8)}
+        preset={TerrainPreset.Clear}
+      />,
     );
     expect(screen.getByTestId('map-size')).toHaveTextContent(
       'Radius 8 · 217 Hexes',
     );
 
     rerender(
-      <DeploymentZonePreview radius={12} preset={TerrainPreset.Clear} />,
+      <DeploymentZonePreview
+        size={hexagonOf(12)}
+        preset={TerrainPreset.Clear}
+      />,
     );
     expect(screen.getByTestId('map-size')).toHaveTextContent(
       'Radius 12 · 469 Hexes',
@@ -96,7 +103,7 @@ describe('preview terrain matches the battle grid', () => {
       for (const radius of [5, 8]) {
         const grid = createGridFromTerrainPreset(radius, preset);
         const { unmount } = render(
-          <DeploymentZonePreview radius={radius} preset={preset} />,
+          <DeploymentZonePreview size={hexagonOf(radius)} preset={preset} />,
         );
 
         const hexes = Array.from(grid.hexes.values(), (hex) => ({
@@ -139,7 +146,7 @@ describe('preview of the map alone', () => {
     const draw = jest.mocked(createEncounterGrid);
     const preview = (attacker: 'player' | 'opponent') => (
       <DeploymentZonePreview
-        radius={5}
+        size={hexagonOf(5)}
         preset={TerrainPreset.Clear}
         mission={{ kind: 'convoy', attacker }}
       />
@@ -152,7 +159,12 @@ describe('preview of the map alone', () => {
   });
 
   it('marks no start hexes when no units are given', () => {
-    render(<DeploymentZonePreview radius={5} preset={TerrainPreset.Clear} />);
+    render(
+      <DeploymentZonePreview
+        size={hexagonOf(5)}
+        preset={TerrainPreset.Clear}
+      />,
+    );
     expect(
       screen.getByRole('img', { name: 'Map preview' }),
     ).toBeInTheDocument();
@@ -174,7 +186,7 @@ describe('preview start hexes', () => {
     render(
       <DeploymentZonePreview
         startsOn={startsOn}
-        radius={5}
+        size={hexagonOf(5)}
         preset={TerrainPreset.HeavyWoods}
         mission={{ kind: 'convoy', attacker: 'player' }}
       />,
