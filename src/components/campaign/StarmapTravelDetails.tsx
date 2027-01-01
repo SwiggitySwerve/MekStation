@@ -1,6 +1,7 @@
 /** What a journey costs and what waits at its end, beside the star map. */
 import React, { useState } from 'react';
 
+import type { IPlanetFactLine } from '@/lib/starmap/planetFactLines';
 import type { IStarmapSystemLens } from '@/lib/starmap/starmapTravelLenses';
 import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
 
@@ -159,11 +160,21 @@ const DAGGER = (
 );
 
 /**
- * On a phone the four facts of the system, all short, stand two to a row, so
- * that Approve Travel sits higher.
+ * On a phone the short facts of the system stand two to a row, so that Approve
+ * Travel sits higher. The faction, the people and the year can be too long.
  */
 const PHONE_COLUMNS =
-  'max-sm:grid-cols-2 max-sm:[&>div:nth-child(n+5)]:col-span-2';
+  'max-sm:grid-cols-2 max-sm:[&>div:first-child]:col-span-2 max-sm:[&>div:nth-child(n+6)]:col-span-2';
+
+const factRow = ({ label, text, unpublished }: IPlanetFactLine) => ({
+  label,
+  value: (
+    <>
+      {text}
+      {unpublished && DAGGER}
+    </>
+  ),
+});
 
 /** What waits in the selected system, and how far it is. */
 export function StarmapLensDetails({
@@ -216,6 +227,7 @@ export function StarmapLensDetails({
             label: 'Contracts',
             value: value(String(lens.contractCount), 'starmap-lens-contracts'),
           },
+          factRow(lens.hpg),
           {
             label: 'People',
             value: <span data-testid="starmap-lens-people">{lens.people}</span>,
@@ -247,24 +259,16 @@ export function StarmapLensDetails({
         <div
           className={`space-y-3 max-sm:mt-2 ${isPlanetOpen ? '' : 'max-sm:hidden'}`}
         >
-          <CampaignFactList
-            facts={lens.planet.map(({ label, text, unpublished }) => ({
-              label,
-              value: (
-                <>
-                  {text}
-                  {unpublished && DAGGER}
-                </>
-              ),
-            }))}
-          />
-          {lens.planet.some(({ unpublished }) => unpublished) && (
-            <p className="text-text-theme-secondary text-xs">
-              <span aria-hidden="true">†</span> Not from a published book.
-            </p>
-          )}
+          <CampaignFactList facts={lens.planet.map(factRow)} />
         </div>
       </div>
+      {[lens.hpg, ...lens.planet].some(({ unpublished }) => unpublished) && (
+        <p
+          className={`text-text-theme-secondary text-xs ${isPlanetOpen || lens.hpg.unpublished ? '' : 'max-sm:hidden'}`}
+        >
+          <span aria-hidden="true">†</span> Not from a published book.
+        </p>
+      )}
       <p className="text-text-theme-secondary text-xs">
         {isCurrentSystem
           ? ''
