@@ -244,6 +244,14 @@ async function createFreshHarness(): Promise<{
     finances: { balance: START_BALANCE, transactions: [] },
     missions: [],
     personnelMarket: OFFER_KEYS.map((key) => makeStoredOffer(OFFERS[key])),
+    rosterProjection: {
+      campaignId: CAMPAIGN_ID,
+      units: [],
+      pilots: [],
+      missions: [],
+      activeMissionId: null,
+      missionCount: 0,
+    },
   };
   const initialRecord = {
     campaignId: CAMPAIGN_ID,

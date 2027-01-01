@@ -1,3 +1,5 @@
+import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
+
 import type { LaunchCoopMissionResult } from '../launchCoopMission';
 
 import {
@@ -6,8 +8,12 @@ import {
   runCoopMissionLaunch,
 } from '../coopMissionLaunchAttempt';
 
+const [m1, m2] = [0, 1].map((fought) =>
+  coopMissionMatchId('campaign', 'session', 'mission', fought),
+);
+
 describe('recorded co-op encounter reuse', () => {
-  it('skips placeholders and drafts and returns only a recorded session link', async () => {
+  it('skips placeholders, drafts and single-player battles and returns only a hosted link', async () => {
     const fetchImpl = jest
       .fn()
       .mockResolvedValueOnce({ status: 404 })
@@ -18,18 +24,25 @@ describe('recorded co-op encounter reuse', () => {
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({
-          encounter: { id: 'linked', gameSessionId: 'session-1' },
+          encounter: { id: 'alone', gameSessionId: 'session-1' },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          encounter: { id: 'linked', gameSessionId: m1 },
         }),
       });
     expect(
       await readRecordedCoopEncounter(
-        ['placeholder', 'draft', 'linked', 'unused'],
+        ['placeholder', 'draft', 'alone', 'linked', 'unused'],
         fetchImpl,
       ),
     ).toBe('linked');
     expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([
       '/api/encounters/placeholder',
       '/api/encounters/draft',
+      '/api/encounters/alone',
       '/api/encounters/linked',
     ]);
   });
@@ -39,7 +52,7 @@ describe('recorded co-op encounter reuse', () => {
     {
       ok: true,
       json: async () => ({
-        encounter: { id: 'foreign', gameSessionId: 'session-1' },
+        encounter: { id: 'foreign', gameSessionId: m1 },
       }),
     },
   ])(
@@ -92,7 +105,7 @@ it('does not return an encounter whose battle the contract already counts', asyn
         json: async () => ({
           encounter: {
             id: String(input).split('/').pop(),
-            gameSessionId: String(input).endsWith('enc-1') ? 'm1' : 'm2',
+            gameSessionId: String(input).endsWith('enc-1') ? m1 : m2,
           },
         }),
       }) as Response,
@@ -100,8 +113,8 @@ it('does not return an encounter whose battle the contract already counts', asyn
   const read = (fought: readonly string[]) =>
     readRecordedCoopEncounter(['enc-1', 'enc-2'], fetchImpl, fought);
   expect(await read([])).toBe('enc-1');
-  expect(await read(['m1'])).toBe('enc-2');
-  expect(await read(['m1', 'm2'])).toBeNull();
+  expect(await read([m1])).toBe('enc-2');
+  expect(await read([m1, m2])).toBeNull();
 });
 
 describe('co-op mission launch attempt', () => {

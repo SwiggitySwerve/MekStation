@@ -15,6 +15,7 @@ import {
   uninstallCampaignPersistenceWiring,
 } from '@/stores/campaign/campaignPersistenceWiring';
 import {
+  isResultOnServer,
   RESULT_ROOM,
   resultBeingSent,
   whyResultHasNoPlace,
@@ -107,7 +108,14 @@ function serve(): void {
     };
     const version = server.record?.version ?? 0;
     if (baseVersion !== version)
-      return answer(409, { kind: 'conflict', current: server.record });
+      return answer(409, {
+        kind: 'conflict',
+        reason: 'base-state-unavailable',
+        recoveryAction: 'resync-to-active-head',
+        conflictingFields: [],
+        currentVersion: version,
+        current: server.record,
+      });
     server.record = { ...envelope, version: version + 1 };
     return answer(200, server.record);
   }) as unknown as typeof fetch;
@@ -211,6 +219,10 @@ const onServer = (): string[] =>
 const messages = (): string[] =>
   toast.mock.calls.map(([config]) => (config as { message: string }).message);
 
+/** Without the ordinary notice that a save failed. */
+const aboutStorage = (): string[] =>
+  messages().filter((one) => !/save failed/.test(one));
+
 beforeEach(() => {
   localStorage.clear();
   toast.mockClear();
@@ -218,6 +230,8 @@ beforeEach(() => {
   serve();
 });
 afterEach(() => {
+  // The page also remembers unsaved edits. The next test must not keep them.
+  localStorage.clear();
   reload();
   uninstallCampaignPersistenceWiring();
   jest.restoreAllMocks();
@@ -298,7 +312,7 @@ describe('a battle result offered while the browser storage is full', () => {
     await settled();
     expect(publish()).toBe(false);
     await settled();
-    expect(messages().filter((one) => /^The result/.test(one))).toEqual([
+    expect(aboutStorage()).toEqual([
       expect.stringMatching(
         /not stored yet.*storage is full.*MekStation did not answer.*leave this page.*make room/,
       ),
@@ -503,9 +517,9 @@ describe('applying a waiting result while the browser storage is full', () => {
       recent: [MATCH],
       waiting: [],
     });
-    expect(messages()).toContainEqual(
+    expect(aboutStorage()).toEqual([
       expect.stringMatching(/outcome was applied and is kept on the server/),
-    );
+    ]);
   });
 
   it.each([
@@ -524,6 +538,7 @@ describe('applying a waiting result while the browser storage is full', () => {
       expect(state.outcomeApplyErrors[MATCH]).toMatch(
         /outcome was not applied.*storage is full.*MekStation did not answer.*Nothing was changed/,
       );
+      expect(aboutStorage()).toEqual([]);
       expect(state.processedBattleIds).toEqual([]);
       expect(state.campaign?.processedBattleIds ?? []).toEqual([]);
       expect(state.reviewReady(MATCH)).toBe(true);
@@ -543,31 +558,136 @@ describe('applying a waiting result while the browser storage is full', () => {
 });
 
 describe('another campaign is opened while a result is on its way', () => {
-  it('gets nothing of it, and the player is told', async () => {
+  async function sendWhileFull(host = false) {
     const id = await openSavedCampaign();
     const other = 'campaign-other';
     const otherRecord = JSON.parse(
       JSON.stringify(server.record).split(id).join(other),
     ) as SerializedCampaign;
+    if (host) {
+      getCampaignStore().setState(({ campaign }) => ({
+        campaign: {
+          ...campaign!,
+          coopSession: createHostCoopSession('ROOM13', 'match-room'),
+        },
+      }));
+      expect((await persistence().saveCampaign()).status).toBe('saved');
+    }
     const ownServer = global.fetch;
-    let cutOff: () => void = () => undefined;
+    let release!: (lost: boolean) => void;
     const sent: string[] = [];
     global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
       const isOther = String(url).endsWith(other);
       if (init?.method === 'PUT') sent.push(isOther ? other : id);
       if (isOther && init?.method !== 'PUT') return answer(200, otherRecord);
       if (isOther || init?.method !== 'PUT') return ownServer(url as string);
-      await new Promise<void>((resolve) => (cutOff = resolve));
-      throw new TypeError('network down');
+      if (await new Promise<boolean>((resolve) => (release = resolve)))
+        throw new TypeError('network down');
+      return ownServer(url as string, init);
     }) as unknown as typeof fetch;
     limitStorage(100);
     expect(publish()).toBe(false);
-    await settled();
+    await until(() => sent.length > 0);
     expect(sent).toEqual([id]);
+    const sending = resultBeingSent(MATCH);
+    expect(sending).toBeDefined();
+    const releaseLatest = (lost: boolean) => release(lost);
+    return { id, other, sent, release, releaseLatest, sending };
+  }
+
+  it('keeps the only host result when leaving would discard it before a refusal', async () => {
+    const { id, other, sent, release, sending } = await sendWhileFull(true);
+    const left = await persistence().loadCampaign(other);
+    expect(left).toBe(false);
+    release(true);
+    expect(await sending).toBeTruthy();
+
+    expect(campaignStore().campaign?.id).toBe(id);
+    expect(matchIds(campaignStore().pendingBattleOutcomes)).toEqual([MATCH]);
+    expect(onServer()).toEqual([]);
+    expect(sent).toEqual([id]);
+    expect(messages()).toContainEqual(expect.stringMatching(/not stored yet/));
+
+    serve();
+    expect(publish()).toBe(false);
+    await until(() => isResultOnServer(MATCH));
+    expect(onServer()).toEqual([MATCH]);
+    expect(publish()).toBe(true);
+  });
+
+  it('counts a server receipt only for the campaign that sent the result', async () => {
+    const { other, release, sending } = await sendWhileFull();
+    release(false);
+    expect(await sending).toBeNull();
+    expect(isResultOnServer(MATCH)).toBe(true);
 
     expect(await persistence().loadCampaign(other)).toBe(true);
-    cutOff();
-    await settled();
+    expect(campaignStore().campaign?.id).toBe(other);
+    expect(isResultOnServer(MATCH)).toBe(false);
+  });
+
+  it('shares one answer across offers until the server has the result', async () => {
+    const { sent, release, sending } = await sendWhileFull();
+    expect(publish()).toBe(false);
+    expect(resultBeingSent(MATCH)).toBe(sending);
+    expect(isResultOnServer(MATCH)).toBe(false);
+    release(false);
+    expect(await sending).toBeNull();
+    expect(resultBeingSent(MATCH)).toBeUndefined();
+    expect(sent).toHaveLength(1);
+    expect(publish()).toBe(true);
+  });
+
+  it('keeps the new attempt when the earlier page gets a late refusal', async () => {
+    const { id, sent, release, releaseLatest, sending } = await sendWhileFull();
+    reload();
+    expect(await persistence().loadCampaign(id)).toBe(true);
+    expect(publish()).toBe(false);
+    await until(() => sent.length === 2);
+    const retry = resultBeingSent(MATCH);
+    expect(retry).toBeDefined();
+    expect(retry).not.toBe(sending);
+
+    release(true);
+    await sending;
+    const current = resultBeingSent(MATCH);
+    const warnings = messages();
+    releaseLatest(false);
+    expect(await retry).toBeNull();
+    expect(current).toBe(retry);
+    expect(warnings).not.toContainEqual(
+      expect.stringMatching(/not stored yet/),
+    );
+    expect(onServer()).toEqual([MATCH]);
+    expect(publish()).toBe(true);
+  });
+
+  it('keeps the only result on this page until the server takes it', async () => {
+    const { id, other, sent, release, sending } = await sendWhileFull();
+    expect(await persistence().loadCampaign(other)).toBe(false);
+    expect(persistence().errorMessage).toMatch(
+      /Full Storage Company.*storage is full/,
+    );
+    expect(campaignStore().campaign?.id).toBe(id);
+    expect(matchIds(campaignStore().pendingBattleOutcomes)).toEqual([MATCH]);
+    expect(onServer()).toEqual([]);
+    release(false);
+    expect(await sending).toBeNull();
+    expect(onServer()).toEqual([MATCH]);
+    expect(await persistence().loadCampaign(other)).toBe(true);
+    expect(campaignStore().campaign?.id).toBe(other);
+    expect(campaignStore().pendingBattleOutcomes).toEqual([]);
+    expect(sent).toEqual([id]);
+  });
+
+  it('gets nothing of it after the page is reloaded, and the player is told', async () => {
+    const { id, other, sent, release, sending } = await sendWhileFull();
+    // A forced reload can still take away the page's only copy. A late
+    // answer belongs to that visit, never the next campaign.
+    reload();
+    expect(await persistence().loadCampaign(other)).toBe(true);
+    release(true);
+    await sending;
 
     expect(campaignStore().campaign?.id).toBe(other);
     expect(campaignStore().pendingBattleOutcomes).toEqual([]);

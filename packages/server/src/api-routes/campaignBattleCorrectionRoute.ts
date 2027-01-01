@@ -9,8 +9,9 @@
  *        sentence for the game master when the correction cannot be made.
  *
  * While a co-op session is open, both are for its game master only (401 without
- * a usable sign-in, 403 for another player), and the players get the campaign
- * as it was with the corrected battle counted on it.
+ * a usable sign-in, 403 for another player or a game master whose seat is
+ * gone), and the players get the campaign as it was with the corrected battle
+ * counted on it.
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
@@ -37,6 +38,7 @@ import { settleSessionMissions } from '@/lib/multiplayer/server/coopBattleSettle
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { hostMayWrite } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
@@ -107,7 +109,7 @@ export default async function handler(
         });
         return;
       }
-      if (writer.kind === 'member') {
+      if (writer.kind === 'member' || !hostMayWrite(live)) {
         res.status(403).json({
           error: 'Only the game master can correct a battle.',
         });
@@ -141,7 +143,14 @@ export default async function handler(
     const request = { campaignId: id, ...body.data };
     const result = live
       ? await correctCoopBattle(getDefaultMatchStore(), live, request)
-      : await correctCountedBattle(request);
+      : // A host that opens reads the log before `liveEntryFor` can find it.
+        await registry.inTurnAfterHosts(id, async () => {
+          if (registry.liveEntryFor(id))
+            throw new BattleCorrectionError(
+              'The co-op session has changed. Load the page again.',
+            );
+          return correctCountedBattle(request);
+        });
     if (result.kind === 'ok') {
       res.status(200).json({ version: result.record.version });
       return;

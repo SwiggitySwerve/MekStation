@@ -7,19 +7,73 @@ import { readFileSync } from 'node:fs';
 
 import { ActionMenu } from '../ActionMenu';
 import { Button } from '../Button';
-import { Card } from '../Card';
+import { Card, PressCard } from '../Card';
 import { choiceClasses } from '../choice';
 import { EmptyState } from '../EmptyState';
 import { IconButton } from '../IconButton';
 import { Input, Select } from '../Input';
 import { Notice } from '../Notice';
 import { PageFrame, PageLayout } from '../PageLayout';
+import { Switch } from '../Switch';
 
 /** `rounded`, `rounded-md`, ...: the corner classes of an element. */
 const corners = (element: Element): string[] =>
   [...element.classList].filter((name) => /^rounded(-|$)/.test(name));
 
+/** Looks under the pointer that a control keeps while it is off. */
+const hoversWhileOff = (element: Element): string[] => {
+  const names = [...element.classList];
+  return names.filter((name) => {
+    const look = /^(?:group-)?hover:(bg|border|text)-/.exec(name)?.[1];
+    return (
+      look &&
+      !names.some((other) =>
+        new RegExp(`^(?:group-)?disabled:(?:hover:)?${look}-`).test(other),
+      )
+    );
+  });
+};
+
 describe('shared look', () => {
+  it('answers the pointer only where a control can be used', () => {
+    render(
+      <>
+        <PressCard disabled>Resolve</PressCard>
+        <Button disabled>Load</Button>
+        <Input aria-label="Turns" disabled />
+        <Select aria-label="Era" options={[]} disabled />
+        <Switch label="Fire" checked={false} disabled onChange={jest.fn()} />
+      </>,
+    );
+    const card = screen.getByRole('button', { name: 'Resolve' });
+    for (const part of [
+      card,
+      card.querySelector('[data-icon-name="chevron-right"]')!,
+      screen.getByRole('button', { name: 'Load' }),
+      screen.getByRole('textbox'),
+      screen.getByRole('combobox'),
+      screen.getByRole('switch'),
+    ])
+      expect(hoversWhileOff(part)).toEqual([]);
+  });
+
+  it('draws a switch as one box, with a knob that stands out on and off', () => {
+    render(
+      <>
+        <Switch label="On" checked onChange={jest.fn()} />
+        <Switch label="Off" checked={false} onChange={jest.fn()} />
+      </>,
+    );
+    for (const [name, colour] of [
+      ['On', 'bg-on-accent'],
+      ['Off', 'bg-white'],
+    ]) {
+      const knob = screen.getByRole('switch', { name }).firstElementChild!;
+      expect(knob.className).not.toMatch(/\bborder/);
+      expect(knob.className.match(/\bbg-\S+/g)).toEqual([colour]);
+    }
+  });
+
   it('gives every control in a row the same corner', () => {
     render(
       <>

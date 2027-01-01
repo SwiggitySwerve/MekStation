@@ -5,17 +5,26 @@
  * source instance. While journal authority is on, the adoption is
  * journal-native once it returns (`campaignLegacyAdoption`).
  *
- * A retried adoption appends nothing to the journal and still creates the
- * record, so an interrupted adoption finishes on the retry. An
- * already-present server record is `409`, never an overwrite.
+ * It decides and writes in the campaign's turn, the record and its log
+ * together, so an interrupted adoption leaves nothing and is simply sent
+ * again. An already-present server record is `409`, never an overwrite, and so
+ * is a campaign a live co-op host holds. A copy that names an ended co-op
+ * session is `422` and nothing is written: the page leaves the session first.
+ * When the server still has orders of this campaign that the copy may lack, it
+ * is `422` too.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import {
+  offerCampaignDelivery,
+  stillCampaignWriter,
+} from '@/api-routes/campaignDelivery';
 import { isCampaignEnvelope } from '@/api-routes/campaignEnvelope';
 import { refuseCampaignLifecycle } from '@/api-routes/campaignLifecycleGate';
+import { isDoorGuest } from '@/api-routes/doorGuest';
 import { SOLO_WORKSPACE_REFUSAL } from '@/api-routes/legacySoloWorkspaceGuard';
 import {
   initializeApiDatabase as initCampaignDb,
@@ -27,18 +36,12 @@ import {
   CAMPAIGN_ALREADY_ADOPTED_REASON,
   maybeAdoptLegacyCampaign,
 } from '@/lib/campaign/authority/campaignLegacyAdoption';
+import { UNSETTLED_LOG_MESSAGE } from '@/lib/campaign/authority/campaignLogWithoutMarker';
+import { endedRoomRefusal } from '@/lib/campaign/coop/coopParticipants';
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
 import { canLoadCampaignRecord } from '@/lib/campaign/persistence/serializeCampaign';
-import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
-import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import {
-  readCampaignMigrationMarker,
-  writeCampaignMigrationMarker,
-} from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
-import {
-  readCampaign,
-  adoptLegacyCampaignRecord,
-} from '@/services/campaignPersistence/CampaignPersistenceService';
+import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { newerCampaign } from '@/services/campaignPersistence/campaignVersion';
 import {
   CampaignAssignmentError,
@@ -46,6 +49,7 @@ import {
 } from '@/services/campaignPersistence/captureAssignedConstructions';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { getCoopMatchId } from '@/types/campaign/CoopSession';
 
 type AdoptErrorResponse =
   | { error: string }
@@ -54,7 +58,14 @@ type AdoptErrorResponse =
       kind: 'refused';
       reason: typeof CAMPAIGN_ALREADY_ADOPTED_REASON;
       current: SerializedCampaign;
-    };
+    }
+  | {
+      error: string;
+      kind: 'refused';
+      code: 'CAMPAIGN_LOG_UNSETTLED';
+      reason: 'unsettled-log';
+    }
+  | typeof endedRoomRefusal;
 
 interface AdoptBody {
   readonly envelope: SerializedCampaign;
@@ -73,9 +84,11 @@ export const config = {
   api: { bodyParser: { sizeLimit: '16mb' } },
 };
 
+type AdoptResponse = NextApiResponse<SerializedCampaign | AdoptErrorResponse>;
+
 export default async function handler(
   req: NextApiRequest,
-  res: NextApiResponse<SerializedCampaign | AdoptErrorResponse>,
+  res: AdoptResponse,
 ): Promise<void> {
   if (!initCampaignDb(res)) return;
 
@@ -100,6 +113,20 @@ export default async function handler(
     return;
   }
 
+  // A host that opens reads the log before `liveEntryFor` can find it, and a
+  // save or a delete may be under way: every check below holds until the write.
+  await getCampaignHostRegistry().inTurnAfterHosts(id, () =>
+    adopt(req, res, id, body.envelope),
+  );
+}
+
+/** Checks and stores the copy. Runs in the campaign's turn. */
+async function adopt(
+  req: NextApiRequest,
+  res: AdoptResponse,
+  id: string,
+  envelope: SerializedCampaign,
+): Promise<void> {
   try {
     // An enrolled workspace is never adopted, and the 409 below must not
     // hand its stored record to a legacy caller.
@@ -115,7 +142,7 @@ export default async function handler(
       refuseCampaignLifecycle(req, res, {
         operation: 'write',
         bodies: [
-          { source: 'incoming', body: body.envelope.body },
+          { source: 'incoming', body: envelope.body },
           ...(existing.kind === 'ok'
             ? [{ source: 'stored' as const, body: existing.record.body }]
             : []),
@@ -148,58 +175,59 @@ export default async function handler(
 
     if (
       newerCampaign(db, id) ||
-      body.envelope.schemaVersion > CURRENT_CAMPAIGN_SCHEMA_VERSION
+      envelope.schemaVersion > CURRENT_CAMPAIGN_SCHEMA_VERSION
     ) {
       res.status(409).json({
         error: NEWER_CAMPAIGN.detail,
       });
       return;
     }
-    if (!canLoadCampaignRecord(body.envelope, id)) {
+    if (!canLoadCampaignRecord(envelope, id)) {
       res.status(422).json({ error: 'The campaign cannot be read.' });
       return;
     }
-    // Validate before the journal import can publish a marker.
-    validateAssignmentClaims(body.envelope);
-    // Import BEFORE creating the record, so a failed import leaves the id
-    // untouched and a retry starts clean. The reverse order would leave a
-    // created-but-unimported record that the 409 above then refuses to
-    // finish - a campaign stuck half-adopted with no way through. The
-    // incoming envelope is what carries the imported revision; the record
-    // this server is about to write is a copy, not the source snapshot.
-    const adoption = await maybeAdoptLegacyCampaign({
-      enabled: isCampaignJournalAuthorityEnabled(),
-      envelope: body.envelope,
-      importedAt: new Date().toISOString(),
-      journal: () =>
-        new SQLiteEventJournal(getSQLiteService().getDatabase(), () =>
-          new Date().toISOString(),
-        ),
-      markerIo: {
-        // Only a readable marker counts as a prior import. A corrupt one
-        // cannot say what was imported, and this route is only reached
-        // when no record holds the id, so writing a fresh honest marker
-        // is the recovery rather than a rewrite of anything meaningful.
-        read: (campaignId) => {
-          const stored = readCampaignMigrationMarker(campaignId);
-          return stored.kind === 'ok' ? stored.marker : null;
-        },
-        write: writeCampaignMigrationMarker,
-      },
-    });
+    if (getCampaignHostRegistry().liveEntryFor(id)) {
+      res.status(409).json({
+        error: 'End the live co-op session before importing this campaign.',
+      });
+      return;
+    }
+    validateAssignmentClaims(envelope);
+    const room = getCoopMatchId(envelope.body.coopSession);
+    const saved = room
+      ? await getCampaignHostRegistry().withRoomAttachment(
+          room,
+          async (ended) =>
+            ended()
+              ? ({ kind: 'session-ended' } as const)
+              : maybeAdoptLegacyCampaign(envelope),
+        )
+      : await maybeAdoptLegacyCampaign(envelope);
     // An enrollment can win the race while the import is awaited.
     if (findSoloWorkspace(db, id)) {
       res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
       return;
     }
-    if (adoption.kind === 'invalid-campaign-projection') {
-      res
-        .status(500)
-        .json({ error: `campaign adoption failed: ${adoption.reason}` });
+    if (saved.kind === 'session-ended') {
+      res.status(422).json(endedRoomRefusal);
       return;
     }
-
-    const saved = adoptLegacyCampaignRecord(body.envelope);
+    if (saved.kind === 'invalid-campaign-projection') {
+      res
+        .status(500)
+        .json({ error: `campaign adoption failed: ${saved.reason}` });
+      return;
+    }
+    if (saved.kind === 'unsettled-log') {
+      // The page shows this sentence and keeps its copy.
+      res.status(422).json({
+        error: UNSETTLED_LOG_MESSAGE,
+        kind: 'refused',
+        code: 'CAMPAIGN_LOG_UNSETTLED',
+        reason: 'unsettled-log',
+      });
+      return;
+    }
     if (saved.kind !== 'ok') {
       // The not-found read above means a create; anything else here is a
       // race with a concurrent writer, reported rather than retried.
@@ -207,6 +235,9 @@ export default async function handler(
       return;
     }
 
+    // From here on it is an ordinary saved campaign, so its window may follow it.
+    if (!isDoorGuest(req) && stillCampaignWriter(id, null))
+      offerCampaignDelivery(req, res, saved.record);
     res.status(201).json(saved.record);
   } catch (error) {
     if (error instanceof CampaignAssignmentError) {

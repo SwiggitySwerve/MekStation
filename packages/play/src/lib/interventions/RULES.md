@@ -26,6 +26,14 @@ successful approvals.
 - Co-op freshness compares the caller's state before dispatch. Host-side journal
   version comparison requires a separate transport contract. These rules do not
   cover the local application path for co-op time corrections.
+- A funds correction on a co-op host has one of three outcomes: applied, refused, or not confirmed. Only an answer that
+  names its intent id decides which. An equal amount, reason or ledger row proves nothing, because two equal corrections
+  can both be meant.
+- The browser keeps the exact order before it is sent and until it has that answer (`unansweredCorrections.ts`). If it
+  cannot be kept, it is not sent. Every retry carries the same id, and only the game master starts one. Until then no
+  other correction is sent, and a notice always says what holds it back.
+- "Not confirmed" never advises a new preview: that would be a second payment. A copy that cannot be sent again (another
+  session, another player, or damaged by the protocol's own schema) can be dismissed after checking the balance.
 - Advance Phase is event-backed through `InteractiveSession.advancePhase`. Heat,
   the rounds of one ammunition bin, position/facing, damage at one location,
   initiative (winner and first mover), rescue and an objective's controller with

@@ -28,6 +28,9 @@
  * stranger is refused. A campaign with no co-op session has no seats, so
  * this route refuses every caller on one - which is correct here and is
  * the single-player boundary, not a gap to paper over with a weaker gate.
+ *
+ * While a co-op host holds the campaign the command runs through that host,
+ * under the admission its socket applies: see `runThroughLiveHost`.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -36,6 +39,7 @@ import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampai
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 
 import { refuseCampaignLifecycle } from '@/api-routes/campaignLifecycleGate';
+import { runThroughLiveHost } from '@/api-routes/liveCampaignCommand';
 import {
   initializeApiDatabase as initCampaignDb,
   rejectMissingQueryString as readCampaignId,
@@ -44,10 +48,15 @@ import {
 import { executeCampaignCommand } from '@/lib/campaign/authority/campaignCommandPipeline';
 import { checkCampaign } from '@/lib/campaign/authority/campaignHealth';
 import { expectedScopeForCampaign } from '@/lib/campaign/authority/campaignSessionScope';
+import { isSourceCommandId } from '@/lib/events/journal/SourceCommandIds';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
+import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
-import { isActiveCampaignSeat } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import {
+  isActiveCampaignGm,
+  isActiveCampaignSeat,
+} from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { parseCampaignIntent } from '@/types/campaign/campaignSyncSchemas';
 
@@ -153,10 +162,19 @@ export default async function handler(
     res.status(401).json({ error: `Unauthorized: ${auth.reason}` });
     return;
   }
-  if (!isActiveCampaignSeat(id, auth.playerId)) {
+  const refuseSeat = (): void =>
     res.status(403).json({
       error: 'cannot command this campaign',
       reason: 'not-campaign-participant',
+    });
+  if (!isActiveCampaignSeat(id, auth.playerId)) {
+    refuseSeat();
+    return;
+  }
+  if (isSourceCommandId(body.commandId)) {
+    res.status(400).json({
+      error: 'Choose a command id outside the source’s reserved prefixes.',
+      reason: 'reserved-command-id',
     });
     return;
   }
@@ -206,21 +224,40 @@ export default async function handler(
       return;
     }
 
-    const result = await executeCampaignCommand(
-      { journal, authority: { kind: hasLog ? 'journal' : 'snapshot' } },
-      {
-        campaignId: id,
-        intent,
-        authorPlayerId: auth.playerId,
-        commandId: body.commandId,
-        ts: new Date().toISOString(),
-        // Passed through unchanged, undefined included: the pipeline
-        // reads an absent claim as "at head".
-        expectedRevision: body.expectedRevision,
+    const result = await runThroughLiveHost(
+      { campaignId: id, actor: auth.playerId, intent },
+      async () => (await journal.getCommandReceipt(body.commandId)) !== null,
+      () => {
+        // Use the current room's host. A player can have a GM seat left
+        // over from another session of this campaign.
+        const live = getCampaignHostRegistry().liveEntryFor(id);
+        const isGm = live
+          ? live.hostPlayerId === auth.playerId
+          : isActiveCampaignGm(id, auth.playerId);
+        return executeCampaignCommand(
+          {
+            journal,
+            authority: { kind: hasLog ? 'journal' : 'snapshot' },
+            replyTo: { participantId: auth.playerId, isGm },
+          },
+          {
+            campaignId: id,
+            intent,
+            authorPlayerId: auth.playerId,
+            commandId: body.commandId,
+            ts: new Date().toISOString(),
+            // Passed through unchanged, undefined included: the pipeline
+            // reads an absent claim as "at head".
+            expectedRevision: body.expectedRevision,
+          },
+        );
       },
     );
 
     switch (result.kind) {
+      case 'not-seated':
+        refuseSeat();
+        return;
       case 'committed':
         res.status(200).json({
           kind: 'committed',

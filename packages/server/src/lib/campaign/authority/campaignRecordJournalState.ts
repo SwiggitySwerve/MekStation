@@ -45,7 +45,11 @@ import {
   CAMPAIGN_STREAM_TYPE,
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
-import { dayBetween } from './campaignSourceGenesis';
+import {
+  authoritativeStateFromSerializedCampaign,
+  dayBetween,
+} from './campaignSourceGenesis';
+import { bodyWithHires, HIRE_NOT_SAVED } from './hiredRecruitBody';
 import { bodyWithSignedContract } from './signedContractBody';
 
 /** Per campaign: the hash of its stored payloads up to a replayed snapshot. */
@@ -111,10 +115,13 @@ export function readCampaignJournalState(
  * date and roster readiness of the journal's post-append state and, when
  * `batch` carries a GM intervention id, that intervention's history entries
  * (`withGmInterventionEntries`). A batch that commits a journey also records
- * the journey the moved days belong to (`withOwedJourney`). Writes nothing when the campaign has no
+ * the journey the moved days belong to (`withOwedJourney`); one that hires puts
+ * the recruit and the payment of the saved offer in the record, once, because
+ * only its own events are read (`bodyWithHires`). Writes nothing when the campaign has no
  * saved record, or when its cutover marker is not in journal state (then the
  * record, not the journal, is the campaign's authority and a save does not
- * checkpoint over the journal).
+ * checkpoint over the journal). A hire needs both: it throws instead, or its
+ * money would go without a recruit.
  */
 export function rewriteCampaignRecordAfterCommand(
   db: Database.Database,
@@ -125,18 +132,23 @@ export function rewriteCampaignRecordAfterCommand(
     readonly travelToSystemId?: string;
   },
 ): void {
+  const leaveAsIs = (): void => {
+    if (batch?.events.some(({ type }) => type === 'PilotHired'))
+      throw new Error(HIRE_NOT_SAVED);
+  };
   const marker = readCampaignMigrationMarker(campaignId, db);
-  if (marker.kind !== 'ok' || marker.marker.state !== 'journal') return;
+  if (marker.kind !== 'ok' || marker.marker.state !== 'journal')
+    return leaveAsIs();
   const row = db
     .prepare('SELECT version, payload FROM campaigns WHERE id = ?')
     .get(campaignId) as
     | { readonly version: number; readonly payload: string }
     | undefined;
-  if (row === undefined) return;
+  if (row === undefined) return leaveAsIs();
   const stored = JSON.parse(row.payload) as SerializedCampaign;
   const record = withOwedJourney(
     recordAtJournalState(
-      stored,
+      { ...stored, body: bodyWithHires(stored.body, batch?.events ?? []) },
       row.version + 1,
       readCampaignJournalState(db, campaignId),
     ),
@@ -267,6 +279,29 @@ function withSignedContracts(
   return (body.contractMarket?.offers ?? [])
     .filter(({ id }) => state.contracts[id] !== undefined && !saved.has(id))
     .reduce(bodyWithSignedContract, body);
+}
+
+/**
+ * `record`, which has the orders of its log up to `sequence`, with what the
+ * later ones did to the money and the date added to its own. They can move
+ * nothing else in it before it is stored: hires, contracts and battles are
+ * judged by the stored record.
+ */
+export function withOrdersSince(
+  db: Database.Database,
+  record: SerializedCampaign,
+  sequence: number,
+  now: ICampaignAuthoritativeState,
+): SerializedCampaign {
+  const own = authoritativeStateFromSerializedCampaign(record);
+  const then = readCampaignJournalState(db, record.campaignId, sequence + 1);
+  return recordAtJournalState(record, record.version, {
+    ...own,
+    balance: own.balance + (now.balance - then.balance),
+    day: own.day + (now.day - then.day),
+    // The record says more about a unit than its state in the log.
+    rosterUnits: {},
+  });
 }
 
 /**

@@ -81,6 +81,8 @@ export function MobileBottomNav(): ReactElement {
         className="grid grid-cols-5 items-stretch"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
+        {/* The Preview badge sits under its label. It shares the same icon
+            and label baselines as the links on either side. */}
         {navItems.map((item) => {
           const active = isActive(item);
           return (
@@ -88,7 +90,7 @@ export function MobileBottomNav(): ReactElement {
               prefetch={false}
               key={item.href}
               href={item.href}
-              className={`relative flex min-h-[56px] min-w-0 flex-col items-center justify-center py-[4px] transition-colors duration-150 ${
+              className={`relative flex min-h-[56px] min-w-0 flex-col items-center justify-start py-1 transition-colors duration-150 ${
                 active
                   ? 'text-accent'
                   : 'text-text-theme-secondary active:text-text-theme-primary'
@@ -98,7 +100,7 @@ export function MobileBottomNav(): ReactElement {
               {active && (
                 <div className="bg-accent absolute top-0 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-full" />
               )}
-              <div className="mb-[4px] grid size-[24px] place-items-center">
+              <div className="mb-[2px] grid size-[24px] place-items-center">
                 {item.icon}
               </div>
               <span className="flex max-w-full flex-col items-center text-center text-xs leading-tight font-normal [overflow-wrap:anywhere] whitespace-normal">

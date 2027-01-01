@@ -12,6 +12,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 interface UseCampaignDayReportsOptions {
@@ -178,21 +179,21 @@ export function useOutcomeApplyErrors(): Readonly<Record<string, string>> {
 /**
  * The authoritative head this campaign may launch from.
  *
- * Read ONCE per campaign, at hydration, and held for the life of the
- * page. Deliberately not re-read at launch time: a head read a moment
- * before it is sent always matches, so the comparison it feeds would
- * prove nothing. The window between hydration and launch is exactly
- * where another client can advance the campaign, and catching that is
- * the point. A resync loads the server's campaign, which is a new hydration:
- * a higher `resyncs` reads the head again.
+ * Read once for each server record the page takes, by a load or by a save of
+ * its own, and held until the next. Deliberately not re-read at launch time: a
+ * head read a moment before it is sent always matches, so the comparison it
+ * feeds would prove nothing. The window between that record and launch is
+ * exactly where another client can advance the campaign, and catching that is
+ * the point.
  */
 export function useCampaignLaunchHead(
   campaignId: string | undefined,
-  resyncs = 0,
 ): CampaignLaunchHeadRead | null {
   const [launchHead, setLaunchHead] = useState<CampaignLaunchHeadRead | null>(
     null,
   );
+  // A new object with every load and save, even at the same version.
+  const record = useCampaignPersistenceStore((state) => state.metadata);
   useEffect(() => {
     if (!campaignId) return () => undefined;
     let cancelled = false;
@@ -202,6 +203,6 @@ export function useCampaignLaunchHead(
     return () => {
       cancelled = true;
     };
-  }, [campaignId, resyncs]);
+  }, [campaignId, record]);
   return launchHead;
 }

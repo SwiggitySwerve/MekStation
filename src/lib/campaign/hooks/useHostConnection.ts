@@ -4,13 +4,14 @@
  * The server pauses the session, and the battle with it, when the last
  * connection of the game master closes. A page opened by its address or
  * reloaded has none, so it opens one here with the stored sign-in and closes
- * it again when the page goes. A connection that is already open is left alone:
- * whoever opened it also closes it.
+ * it again when the page goes. Its mirror follows the same events as the
+ * co-op page. An existing connection stays with the page that opened it.
  */
 import { useEffect } from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { bindHostCampaignMirror } from '@/components/campaign/coop/hostCampaignMirror';
 import {
   connectStoredCampaignSyncTransport,
   getActiveCampaignSyncTransport,
@@ -31,7 +32,17 @@ export function useHostConnection(
       matchId: sessionId,
       role: 'host',
     });
-    return () => connection?.close();
+    if (!connection) return undefined;
+    const mirror = bindHostCampaignMirror({
+      campaignId,
+      matchId: sessionId,
+      transport: connection,
+      reused: false,
+    });
+    return () => {
+      connection.close();
+      mirror.release();
+    };
   }, [campaignId, sessionId]);
 }
 

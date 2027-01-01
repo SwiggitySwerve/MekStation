@@ -4,7 +4,11 @@ import { AppIcon, Badge } from '@/components/ui';
 import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
-import { campaignSaveHref, describeSaveState } from './campaignSaveStatus';
+import {
+  campaignSaveHref,
+  describeSaveState,
+  saveDetailsLabel,
+} from './campaignSaveStatus';
 import { HostOnly } from './coop/HostOnly';
 
 function useSaveIndicator(campaignId: string) {
@@ -38,16 +42,23 @@ function useSaveIndicator(campaignId: string) {
   };
 }
 
-/** Shared navigation status; the dashboard card owns recovery actions. */
+/**
+ * Shared navigation status; the dashboard card owns recovery actions. Where
+ * that card is in view, this only announces the state: the card is not a live
+ * region that outlasts every state.
+ */
 export function CampaignSaveIndicator({
   campaignId,
   className = 'min-h-11 px-3',
   withRecoveryNotice = false,
+  announceOnly = false,
 }: {
   campaignId: string;
   className?: string;
   /** The recovery notice owns the unsent-edit link when present. */
   withRecoveryNotice?: boolean;
+  /** The page shows the state itself, so there is nothing to see or open. */
+  announceOnly?: boolean;
 }): React.ReactElement | null {
   const { status, readOnly, conflict } = useSaveIndicator(campaignId);
   if (withRecoveryNotice && readOnly && status?.unsentDetail) return null;
@@ -58,12 +69,19 @@ export function CampaignSaveIndicator({
       aria-live="polite"
       aria-atomic="true"
     >
-      {status && (
+      {status && announceOnly && (
+        <span className="sr-only">
+          {status.unsentDetail
+            ? `${status.label}. ${status.unsentDetail}`
+            : status.label}
+        </span>
+      )}
+      {status && !announceOnly && (
         <Link
           prefetch={false}
           href={campaignSaveHref(campaignId)}
           className={`text-text-theme-secondary focus-visible:ring-accent rounded-control flex items-center gap-2 text-sm focus-visible:ring-2 focus-visible:outline-none ${className}`}
-          aria-label={`Campaign save: ${status.label}. ${status.unsentDetail ?? ''} View save details.`}
+          aria-label={saveDetailsLabel(status.label, status.unsentDetail)}
         >
           {readOnly && status.unsentDetail ? (
             <>

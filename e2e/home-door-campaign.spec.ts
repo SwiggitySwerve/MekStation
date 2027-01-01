@@ -102,9 +102,8 @@ test('a friend joins the co-op campaign over the home network', async ({
       friend.goto(door.url + launchPath),
     ]);
     for (const page of [host, friend])
-      await page
-        .getByRole('button', { name: 'I Have Reviewed These Rules' })
-        .click();
+      for (const name of ['Review Rules', 'I Have Reviewed These Rules'])
+        await page.getByRole('button', { name }).click();
     await expect(friend.getByTestId('mission-forces')).toContainText(
       /Mission Host \(Host\): .*The host cannot rewind while deployed, even in open play\./,
     );

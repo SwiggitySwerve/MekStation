@@ -77,6 +77,7 @@ test('plays without a password, and asks for one only by choice', async ({
       await page.goto(`${url}/gameplay/campaigns`);
       await expect(page.getByTestId('device-name')).toContainText('Rook');
       await page.getByTestId('create-coop-campaign-btn').click();
+      await page.getByTestId('create-coop-submit-btn').click();
       await expect(page.getByTestId('coop-session-badge')).toContainText(
         'Co-op session: Host',
         { timeout: 30_000 },
@@ -181,8 +182,9 @@ test('a password-protected identity signs in and reopens its lobby in another br
     );
     await other.context().close();
     await page.goto(own.url + '/gameplay/campaigns');
-    await page.getByTestId('create-coop-password-input').fill(PASSWORD);
     await page.getByTestId('create-coop-campaign-btn').click();
+    await page.getByTestId('create-coop-password-input').fill(PASSWORD);
+    await page.getByTestId('create-coop-submit-btn').click();
     await expect(page.getByTestId('coop-session-badge')).toContainText(
       'Co-op session: Host',
       { timeout: 30_000 },

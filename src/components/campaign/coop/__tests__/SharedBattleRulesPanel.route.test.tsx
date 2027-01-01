@@ -180,6 +180,7 @@ describe('SharedBattleRulesPanel through the battle-rules route', () => {
         name: 'Saved Rules for Future Battles',
       }),
     ).toHaveTextContent('Using defaults');
+    await userEvent.click(button('Review Rules'));
     expect(button('I Have Reviewed These Rules')).toBeEnabled();
     noButton('Edit Battle Rules');
     noButton(/confirm/i);
@@ -248,7 +249,7 @@ describe('SharedBattleRulesPanel through the battle-rules route', () => {
       }),
     ).toHaveTextContent('Using defaults');
     expect(
-      screen.getByText(/waiting for the GM to confirm/i),
+      screen.getByText(/waiting for the host to confirm/i),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /edit|confirm|review rule/i }),

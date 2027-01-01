@@ -1,5 +1,8 @@
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
+import type { ICampaignLaunchRecord } from '@/types/campaign/BattleUnitManifest';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+
+import { MATCH_TAKEN_ERROR } from '@/engine/InteractiveSession.host';
 
 export const MATCH_LOG_DB_NAME = 'mekstation-match-log';
 export const MATCH_LOG_DB_VERSION = 3;
@@ -30,6 +33,15 @@ export interface IMatchMetadataRecord {
   /** The computer plays every side; the player watches. */
   readonly watched?: true;
   readonly assignedCatalogUnits?: readonly IAssignedCatalogUnit[];
+  /** Of a battle fought in one go, whose campaign fetches the result. */
+  readonly campaignLaunch?: ICampaignLaunchRecord;
+  /**
+   * Of a battle fought in one go: false until the server is known to have
+   * linked it. One that was stored without this was linked before.
+   */
+  readonly linkConfirmed?: boolean;
+  /** Of a battle to play or watch, which publishes its own result. */
+  readonly playedLaunch?: ICampaignLaunchRecord;
   readonly matchId: string;
   readonly hostPeerId: string | null;
   readonly guestPeerId: string | null;
@@ -40,6 +52,9 @@ export interface IMatchMetadataRecord {
 export interface IMatchMetadataUpsert {
   readonly watched?: true;
   readonly assignedCatalogUnits?: readonly IAssignedCatalogUnit[];
+  readonly campaignLaunch?: ICampaignLaunchRecord;
+  readonly linkConfirmed?: boolean;
+  readonly playedLaunch?: ICampaignLaunchRecord;
   readonly matchId: string;
   readonly hostPeerId?: string | null;
   readonly guestPeerId?: string | null;
@@ -75,5 +90,16 @@ export class MatchLogStorageError extends Error {
     super(message);
     this.name = 'MatchLogStorageError';
     this.originalError = originalError;
+  }
+}
+
+/** Another tab has gone on with this match: its event holds the place. */
+export class MatchLogTakenError extends MatchLogStorageError {
+  constructor(
+    readonly matchId: string,
+    readonly sequence: number,
+  ) {
+    super('Another tab has saved other events of this match');
+    this.name = MATCH_TAKEN_ERROR;
   }
 }

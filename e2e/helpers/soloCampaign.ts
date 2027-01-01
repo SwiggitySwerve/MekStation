@@ -547,7 +547,7 @@ export async function resetRules(page: Page): Promise<IDesk> {
   await expect(
     page
       .getByTestId('battle-rules-editor')
-      .getByRole('heading', { name: 'Battle Rules', exact: true }),
+      .getByRole('heading', { name: 'Draft Rules', exact: true }),
   ).toBeFocused();
   await button(page, 'Review Rule Changes').click();
   const { desk } = await command(page, 'SetHouseRules', 'Save Battle Rules');

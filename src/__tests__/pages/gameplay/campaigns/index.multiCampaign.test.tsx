@@ -36,6 +36,7 @@ interface MockCampaign {
   readonly currentDate: Date;
   readonly forces: Map<string, unknown>;
   readonly missions: Map<string, unknown>;
+  readonly finances: { readonly balance: { readonly amount: number } };
 }
 
 const mockCampaignStoreState: {
@@ -69,9 +70,9 @@ jest.mock('@/stores/campaign/useCampaignRosterStore', () => ({
 const mockLoadCampaign = jest.fn<Promise<boolean>, [string]>(async () => true);
 jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => ({
   hasUnsettledCampaignPersistence: () => false,
-  useCampaignPersistenceStore: {
+  useCampaignPersistenceStore: Object.assign(() => null, {
     getState: () => ({ loadCampaign: mockLoadCampaign }),
-  },
+  }),
 }));
 
 import CampaignsListPage from '@/pages/gameplay/campaigns/index';
@@ -91,6 +92,7 @@ function localCampaign(): MockCampaign {
     currentDate: new Date('3025-03-01T00:00:00.000Z'),
     forces: new Map(),
     missions: new Map(),
+    finances: { balance: { amount: 750_000 } },
   };
 }
 
@@ -189,6 +191,44 @@ describe('CampaignsListPage multi-campaign backend list', () => {
       expect(mockRouterPush).not.toHaveBeenCalledWith(
         '/gameplay/campaigns/campaign-alpha',
       );
+    },
+  );
+
+  it.each([
+    ['reads the open campaign again for', { unsaved: true }, 1],
+    ['does not read it again without', { unsaved: false }, 0],
+  ] as const)(
+    '%s edits another window left of it',
+    async (_name, copy, reads) => {
+      localStorage.setItem(
+        'open-campaign-writer',
+        JSON.stringify({
+          window: 'another',
+          stamp: 'one',
+          campaignId: 'campaign-alpha',
+          rosterWindow: 'another',
+          ...copy,
+        }),
+      );
+      mockCampaignStoreState.campaign = {
+        ...localCampaign(),
+        id: 'campaign-alpha',
+      };
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => summaryPair(),
+      });
+      render(<CampaignsListPage />);
+      fireEvent.click(
+        await screen.findByTestId('campaign-card-campaign-alpha'),
+      );
+      await waitFor(() =>
+        expect(mockRouterPush).toHaveBeenCalledWith(
+          '/gameplay/campaigns/campaign-alpha',
+        ),
+      );
+      expect(mockLoadCampaign).toHaveBeenCalledTimes(reads);
+      localStorage.clear();
     },
   );
 
@@ -336,6 +376,7 @@ describe('CampaignsListPage multi-campaign backend list', () => {
       currentDate: new Date('3025-03-01T00:00:00.000Z'),
       forces: new Map(),
       missions: new Map(),
+      finances: { balance: { amount: 750_000 } },
     };
     (globalThis as unknown as { fetch: jest.Mock }).fetch = jest.fn(
       async () => ({
@@ -391,7 +432,7 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'The campaigns could not be loaded. Check that MekStation is running, then try again.',
+        'The server did not send the list. Check that MekStation is running, then try again.',
       ),
     ).toBeInTheDocument();
     expect(
@@ -421,7 +462,7 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     await screen.findByTestId('campaign-card-campaign-local');
     const notice = screen.getByRole('status');
     expect(notice.textContent?.match(/unavailable/gi)).toHaveLength(1);
-    expect(notice).toHaveTextContent('Server Campaign List');
+    expect(notice).toHaveTextContent('Campaigns Could Not Be Loaded');
     expect(notice).toHaveTextContent('Only the open campaign is shown.');
     expect(
       within(notice).getByRole('button', { name: 'Try Again' }),
@@ -445,7 +486,7 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'The campaigns could not be loaded. Check that MekStation is running, then try again.',
+        'The server did not send the list. Check that MekStation is running, then try again.',
       ),
     ).toBeInTheDocument();
     const asked = (global.fetch as jest.Mock).mock.calls.length;

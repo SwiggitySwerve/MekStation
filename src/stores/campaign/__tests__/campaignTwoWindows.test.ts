@@ -1,4 +1,7 @@
 /**
+ * @jest-environment-options {"storageQuota":500000}
+ */
+/**
  * One campaign browser, two windows: each window is its own module registry
  * (its own stores), both share the jsdom localStorage and one fake server
  * that refuses a PUT whose baseVersion is not the row's version.
@@ -23,25 +26,6 @@ import {
 } from './unreadCampaignCopies.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
-
-// Every window loads the app again, for stores of its own. These three modules
-// hold no campaign state and took a third of that time, so windows share them.
-const mockShared: Record<string, unknown> = {};
-jest.mock('zod', () => (mockShared.zod ??= jest.requireActual<object>('zod')));
-jest.mock(
-  '@/utils/construction/equipmentBVCatalogData',
-  () =>
-    (mockShared.catalog ??= jest.requireActual<object>(
-      '@/utils/construction/equipmentBVCatalogData',
-    )),
-);
-jest.mock(
-  '@/utils/construction/equipmentBV/nativeWeaponFlags',
-  () =>
-    (mockShared.flags ??= jest.requireActual<object>(
-      '@/utils/construction/equipmentBV/nativeWeaponFlags',
-    )),
-);
 
 const pilot = (name: string) =>
   ({
@@ -250,6 +234,461 @@ it('does not bother another window with edits already refused in this one', asyn
   await reopened.open(x);
   expect(reopened.persistence.getState().saveState).toBe('saved');
   expect(reopened.campaign.getState().campaign?.name).toBe('A carries on');
+});
+
+it.each(['a third window', 'this window'])(
+  'opens the newest edits in the same window and keeps those %s put aside',
+  async (whose) => {
+    const a = await newCampaign('A');
+    const b = await newCampaign('B');
+    localStorage.clear();
+    const [here, one, two] = [openWindow(), openWindow(), openWindow()];
+    for (const window of [here, one, two]) await window.open(a);
+    await editThatNeverLeft(whose === 'this window' ? here : two);
+    // An unsaved edit left for another campaign is put aside.
+    await here.open(b);
+    server.down = true;
+    one.rename('The newest');
+    server.down = false;
+    one.close();
+    two.close();
+
+    await here.open(a);
+    expect(here.campaign.getState().campaign?.name).toBe('The newest');
+    expect((await here.save()).status).toBe('saved');
+    here.close();
+    // The next page offers the other ones.
+    const next = openWindow();
+    await next.open(a);
+    expect(next.campaign.getState().campaign?.name).toBe(
+      'Typed while the server was down',
+    );
+    expect(next.persistence.getState().saveState).toBe('conflict');
+    next.close();
+  },
+);
+
+describe('unsaved edits that several windows have of one campaign', () => {
+  type Window = ReturnType<typeof openWindow>;
+  const nameIn = (w: Window) => w.campaign.getState().campaign?.name;
+
+  async function threeWindows() {
+    const a = await newCampaign('A');
+    const b = await newCampaign('B');
+    localStorage.clear();
+    const [here, one, two] = [openWindow(), openWindow(), openWindow()];
+    for (const window of [here, one, two]) await window.open(a);
+    return { a, b, here, one, two };
+  }
+
+  function renameOffline(window: Window, name: string) {
+    server.down = true;
+    window.rename(name);
+    server.down = false;
+  }
+
+  /**
+   * What a player finds who opens A, settles what is there, opens B, and comes
+   * back until A has nothing unsaved. Every step is one the pages offer.
+   */
+  async function settleAll(a: string, b: string) {
+    const found: (string | undefined)[] = [];
+    const page = openWindow();
+    await page.open(a);
+    while (page.persistence.getState().dirty) {
+      found.push(nameIn(page));
+      const { saveState, resolveConflictTakeServer } =
+        page.persistence.getState();
+      if (saveState === 'conflict') await resolveConflictTakeServer();
+      else expect((await page.save()).status).toBe('saved');
+      await page.open(b);
+      expect(nameIn(page)).toBe('B');
+      await page.open(a);
+    }
+    page.close();
+    expect(localStorage.getItem(`unsaved-campaign-${a}`)).toBeNull();
+    return found;
+  }
+
+  it.each(['open', 'create'])(
+    'keeps those of two closed windows when a page with another campaign is to %s one',
+    async (how) => {
+      const { a, b, here, one, two } = await threeWindows();
+      await here.open(b);
+      renameOffline(two, 'Window two');
+      renameOffline(one, 'Window one');
+      one.close();
+      two.close();
+      if (how === 'open') await here.open(await newCampaign('New'));
+      else here.campaign.getState().createCampaign('New', 'davion');
+      expect(nameIn(here)).toBe('New');
+      here.close();
+      expect(await settleAll(a, b)).toEqual(['Window one', 'Window two']);
+    },
+  );
+
+  it.each(['older', 'newer'])(
+    'keeps its own and %s ones when a page opens another campaign',
+    async (what) => {
+      const { a, b, here, one } = await threeWindows();
+      const names = [
+        [one, 'Window one'],
+        [here, 'This page'],
+      ] as const;
+      const inOrder = what === 'older' ? names : [...names].reverse();
+      for (const [window, name] of inOrder) renameOffline(window, name);
+      one.close();
+      await here.open(b);
+      expect(nameIn(here)).toBe('B');
+      here.close();
+      expect(await settleAll(a, b)).toEqual(
+        inOrder.map(([, name]) => name).reverse(),
+      );
+    },
+  );
+
+  it.each([false, true])(
+    'keeps its own refused ones and newer ones when it opens another campaign (the other window has left it: %s)',
+    async (left) => {
+      const { a, b, here, one, two } = await threeWindows();
+      two.rename('Saved first');
+      await two.save();
+      here.rename('This page');
+      await here.save();
+      expect(here.persistence.getState().saveState).toBe('conflict');
+      renameOffline(one, 'Window one');
+      if (left) await one.open(b);
+      one.close();
+      two.close();
+      await here.open(b);
+      here.close();
+      expect(await settleAll(a, b)).toEqual(['Window one', 'This page']);
+    },
+  );
+
+  it('keeps those of both when a third window edits the campaign too', async () => {
+    const { a, b, here, one, two } = await threeWindows();
+    renameOffline(two, 'Window two');
+    renameOffline(one, 'Window one');
+    // Its own second edit replaces its first, and no other window's.
+    renameOffline(here, 'This page');
+    renameOffline(one, 'Window one again');
+    renameOffline(here, 'This page again');
+    expect(localStorage.getItem(`unsaved-campaign-${a}`)).not.toContain(
+      'This page',
+    );
+    for (const window of [here, one, two]) window.close();
+    expect(await settleAll(a, b)).toEqual([
+      'This page again',
+      'Window one again',
+      'Window two',
+    ]);
+  });
+
+  it('goes on with the newest in a new tab, and gives each its own roster', async () => {
+    const { a, b, here, one, two } = await threeWindows();
+    for (const [window, name] of [
+      [two, 'two'],
+      [one, 'one'],
+    ] as const) {
+      server.down = true;
+      window.roster.getState().addPilot(pilot(name));
+      server.down = false;
+      renameOffline(window, `Window ${name}`);
+      window.close();
+    }
+    await here.open(b);
+    here.close();
+
+    const page = openWindow();
+    for (const name of ['one', 'two']) {
+      await page.open(a);
+      expect(nameIn(page)).toBe(`Window ${name}`);
+      expect(page.roster.getState().pilots).toMatchObject([
+        { pilotName: name },
+      ]);
+      await page.open(b);
+      if (name === 'two') break;
+      await page.open(a);
+      expect((await page.save()).status).toBe('saved');
+      await page.open(b);
+    }
+    page.close();
+  });
+
+  it('gives the newest edits their own roster from under the copy of another window', async () => {
+    const { a, b, here, one, two } = await threeWindows();
+    for (const [window, name] of [
+      [one, 'one'],
+      [two, 'two'],
+    ] as const) {
+      server.down = true;
+      window.roster.getState().addPilot(pilot(name));
+      server.down = false;
+      renameOffline(window, `Window ${name}`);
+      if (name === 'one') await here.open(b);
+    }
+    // B now takes both shared keys. Only the campaign of A comes back there.
+    here.rename('B edited');
+    await here.save();
+    renameOffline(one, 'Window one again');
+    for (const window of [here, one, two]) window.close();
+
+    const next = openWindow();
+    await next.open(a);
+    expect(nameIn(next)).toBe('Window one again');
+    expect(next.roster.getState().pilots).toMatchObject([{ pilotName: 'one' }]);
+    next.close();
+  });
+
+  it('keeps the older ones of a page that goes on with newer ones', async () => {
+    const { a, b, here, one } = await threeWindows();
+    renameOffline(here, 'This page');
+    await here.open(b);
+    renameOffline(one, 'Window one');
+    await one.open(b);
+    one.close();
+    await here.open(a);
+    expect(nameIn(here)).toBe('Window one');
+    expect((await here.save()).status).toBe('saved');
+    here.close();
+    expect(await settleAll(a, b)).toEqual(['This page']);
+  });
+
+  describe('after a reload without the server', () => {
+    /** The page is loaded again on its unsaved edits, beside another window. */
+    async function reloaded() {
+      const { a, b, here, one } = await threeWindows();
+      renameOffline(here, 'Before the reload');
+      const next = openWindow();
+      server.down = true;
+      await next.open(a);
+      server.down = false;
+      expect(nameIn(next)).toBe('Before the reload');
+      return { a, b, here, one, next };
+    }
+
+    it.each(['edits', 'saves'])(
+      'asks once about each when the page %s after another window did',
+      async (what) => {
+        const { a, b, here, one, next } = await reloaded();
+        here.close();
+        renameOffline(one, 'Window one');
+        await next.open(a);
+        expect(nameIn(next)).toBe('Before the reload');
+        if (what === 'edits') renameOffline(next, 'After the reload');
+        else expect((await next.save()).status).toBe('saved');
+        one.close();
+        next.close();
+        expect(await settleAll(a, b)).toEqual(
+          what === 'edits'
+            ? ['After the reload', 'Window one']
+            : ['Window one'],
+        );
+      },
+    );
+
+    it('keeps them when the page goes on with those of the other window', async () => {
+      const { a, b, here, one, next } = await reloaded();
+      here.close();
+      renameOffline(one, 'Window one');
+      await next.open(b);
+      await one.open(b);
+      one.close();
+      await next.open(a);
+      expect(nameIn(next)).toBe('Window one');
+      expect((await next.save()).status).toBe('saved');
+      next.close();
+      expect(await settleAll(a, b)).toEqual(['Before the reload']);
+    });
+
+    it('keeps later edits of the page it was a second tab of', async () => {
+      const { a, b, here, one, next } = await reloaded();
+      renameOffline(here, 'First tab, later');
+      renameOffline(one, 'Window one');
+      renameOffline(next, 'Second tab');
+      for (const window of [here, one, next]) window.close();
+      expect(await settleAll(a, b)).toEqual([
+        'Second tab',
+        'Window one',
+        'First tab, later',
+      ]);
+    });
+  });
+
+  describe('when they fill the browser storage', () => {
+    const FULL = "this browser's storage is full";
+    const spare = (id: string) =>
+      localStorage.getItem(`unsaved-campaign-${id}`);
+    const stored = () => ({ ...localStorage });
+
+    /** An unsaved edit of `size` characters, by a window that then closes. */
+    function fill(window: Window, name: string, size: number) {
+      server.down = true;
+      window.roster.getState().addPilot(pilot(name));
+      void window.campaign
+        .getState()
+        .updateCampaign({ name, description: 'x'.repeat(size) });
+      server.down = false;
+      window.close();
+    }
+
+    /** The page has A or B open, and there is no room to put more aside. */
+    async function full(windows: number, open: 'A' | 'B' = 'A') {
+      const link = await threeWindows();
+      if (open === 'B') await link.here.open(link.b);
+      if (windows === 1) fill(link.one, 'Window one', 300_000);
+      else {
+        fill(link.two, 'Window two', 170_000);
+        fill(link.one, 'Window one', 170_000);
+      }
+      link.here.toast.mockClear();
+      const all = ['Window one', 'Window two'].slice(0, windows);
+      return { ...link, all, before: stored() };
+    }
+
+    it.each([1, 2])(
+      'an edit waits on its page beside those of %s closed windows, says so, and is saved',
+      async (windows) => {
+        const { a, b, here, all, before } = await full(windows);
+        expect(() => renameOffline(here, 'This page')).toThrow(FULL);
+        server.down = false;
+        expect(() => here.rename('This page again')).toThrow(FULL);
+        await Promise.resolve();
+        expect(nameIn(here)).toBe('This page again');
+        expect(here.isEditOnlyHere(a)).toBe(true);
+        expect(stored()).toEqual(before);
+        expect(here.toast).toHaveBeenCalledTimes(1);
+        expect(here.toast).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: expect.stringMatching(
+              /only on this page.*Keep this page open until the campaign is saved/,
+            ),
+          }),
+        );
+
+        expect((await here.save()).status).toBe('saved');
+        expect(rows.get(a)?.body.name).toBe('This page again');
+        expect(here.isEditOnlyHere(a)).toBe(false);
+        expect(here.copies.holdsForeignEdits(a)).toBe(true);
+        here.close();
+        expect(await settleAll(a, b)).toEqual(all);
+      },
+    );
+
+    it('keeps each roster with its own edits', async () => {
+      const { a, b, here } = await full(2);
+      // As a hire does it: the roster changes, then the campaign is marked.
+      here.roster.getState().addPilot(pilot('here'));
+      here.persistence.getState().markDirty();
+      await Promise.resolve();
+      expect(here.toast).toHaveBeenCalledTimes(1);
+      expect((await here.save()).status).toBe('saved');
+      expect(rows.get(a)?.body.rosterProjection?.pilots).toMatchObject([
+        { pilotName: 'here' },
+      ]);
+      here.close();
+      const page = openWindow();
+      for (const name of ['Window one', 'Window two']) {
+        await page.open(a);
+        expect(page.roster.getState().pilots).toMatchObject([
+          { pilotName: name },
+        ]);
+        await page.persistence.getState().resolveConflictTakeServer();
+        expect(page.roster.getState().pilots).toMatchObject([
+          { pilotName: 'here' },
+        ]);
+        await page.open(b);
+      }
+      page.close();
+      expect(spare(a)).toBeNull();
+    });
+
+    it('an edit of another campaign leaves them alone', async () => {
+      const { a, b, here, all, before } = await full(2, 'B');
+      expect(() => here.rename('B')).toThrow(FULL);
+      expect(stored()).toEqual(before);
+      expect((await here.save()).status).toBe('saved');
+      expect(rows.get(b)?.version).toBe(2);
+      here.close();
+      expect(await settleAll(a, b)).toEqual(all);
+    });
+
+    it('says nothing of an edit that is taken back at once', async () => {
+      const { a, here } = await full(2);
+      here.campaign.setState({ dayAdvanceInFlight: true });
+      expect(() => here.rename('This page')).toThrow(FULL);
+      await Promise.resolve();
+      expect(here.toast).not.toHaveBeenCalled();
+      expect(spare(a)).toContain('Window two');
+      here.close();
+    });
+
+    it('opens no copy over the edits of a third campaign', async () => {
+      const { a, b, here, one, two } = await threeWindows();
+      fill(two, 'Window two', 170_000);
+      await one.open(b);
+      fill(one, 'B edited', 200_000);
+      const before = stored();
+      await here.open(a);
+      expect(here.persistence.getState().errorMessage).toMatch(
+        /^B edited has unsaved changes and this browser's storage is full/,
+      );
+      expect(stored()).toEqual(before);
+      here.close();
+    });
+  });
+
+  it('forgets all of them with a deleted campaign', async () => {
+    const { a, b, here, one, two } = await threeWindows();
+    renameOffline(two, 'Window two');
+    renameOffline(one, 'Window one');
+    await here.open(b);
+    expect(here.copies.keptCampaigns()).toMatchObject([
+      { id: a, name: 'Window one' },
+    ]);
+    here.copies.forgetUnsavedCopy(a);
+    expect(here.copies.holdsForeignEdits(a)).toBe(false);
+    expect(here.copies.keptCampaigns()).toEqual([]);
+    for (const window of [here, one, two]) window.close();
+  });
+});
+
+it('leaves another campaign its own roster when a trade beside it is not made', async () => {
+  const a = await newCampaign('A');
+  const b = await newCampaign('B');
+  localStorage.clear();
+  const here = openWindow();
+  await here.open(b);
+  const other = openWindow();
+  await other.open(a);
+  server.down = true;
+  other.roster.getState().addPilot(pilot('Ann'));
+  other.rename('A edited');
+  server.down = false;
+  // The shared roster is then B's, and stays so when only A's name changes.
+  here.roster.getState().addPilot(pilot('Bob'));
+  expect((await here.save()).status).toBe('saved');
+  server.down = true;
+  other.rename('A changed');
+  server.down = false;
+  const refused = await here.trade.saveTrade(() => ({
+    applied: false,
+    reason: 'Too expensive',
+  }));
+  expect(refused.reason).toBe('Too expensive');
+  other.close();
+  here.close();
+
+  const next = openWindow();
+  await next.open(a);
+  expect(next.campaign.getState().campaign?.name).toBe('A changed');
+  expect(next.roster.getState().pilots).toMatchObject([{ pilotName: 'Ann' }]);
+  expect((await next.save()).status).toBe('saved');
+  expect(rows.get(a)?.body.rosterProjection?.pilots).toMatchObject([
+    { pilotName: 'Ann' },
+  ]);
+  next.close();
 });
 
 describe('copies older versions left, with two windows', () => {

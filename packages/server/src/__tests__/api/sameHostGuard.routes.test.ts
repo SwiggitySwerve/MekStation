@@ -71,6 +71,7 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/campaigns/[id]/battle-corrections',
   '/api/campaigns/[id]/battle-rules',
   '/api/campaigns/[id]/battle-value',
+  '/api/campaigns/[id]/changes',
   '/api/campaigns/[id]/commands',
   '/api/campaigns/[id]/grants',
   '/api/campaigns/[id]/head',

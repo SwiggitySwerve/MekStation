@@ -35,7 +35,7 @@ import { logger } from '@/utils/logger';
 import type { OwnedForceMaterializationResult } from './campaignOwnedForceMaterialization';
 import type { MissionArrivals } from './missionArrivals';
 
-import { isBattleEncounter } from '../contracts/contractBattles';
+import { encountersOf } from '../contracts/contractBattles';
 import { enemyForceName, missionBattleTerms } from './battleOpponents';
 import { formatScenarioType } from './buildEncounterFromScenario';
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
@@ -258,14 +258,7 @@ export async function materializeCampaignMissionEncounter({
         ? ownedPlayerForceUnits(ownedForces.slots)
         : rosterUnitsToForceUnits(rosterUnits, arrivals);
     // A battle opens its own encounter, never one that belongs to another.
-    const reusable = battle
-      ? battle.encounterId
-        ? [battle.encounterId]
-        : []
-      : (mission?.scenarioIds ?? []).filter(
-          (id) => !isBattleEncounter(mission, id),
-        );
-    for (const scenarioId of reusable) {
+    for (const scenarioId of encountersOf(mission, battle)) {
       if (await encounterExists(scenarioId, fetchImpl)) {
         if (await encounterWasFought(scenarioId, fought, fetchImpl)) continue;
         const validation = await validateExistingEncounter(

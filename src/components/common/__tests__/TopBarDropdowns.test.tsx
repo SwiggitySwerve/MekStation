@@ -77,3 +77,20 @@ describe.each([
     expectOpen(false);
   });
 });
+
+it('keeps room for a page status while there is none, so the menu stays put', () => {
+  render(<TopBar />);
+  const status = document.getElementById('page-status')!;
+  expect(status).toBeEmptyDOMElement();
+  expect(status).not.toHaveClass('empty:hidden');
+  // Leave room for “Live with Host” beside the icon menu at 768 px.
+  expect(status).toHaveClass('md:w-32', 'lg:w-28', 'xl:w-36', 'justify-end');
+  // Just above 1024 px the labeled menu needs some of that room back. It must
+  // come out of the empty room, never out of the icons.
+  expect(status).toHaveClass('min-w-0');
+  expect(status.parentElement).toHaveClass('min-w-0');
+  expect(status.parentElement).not.toHaveClass('flex-shrink-0');
+  expect(
+    screen.getByRole('link', { name: 'Settings' }).parentElement,
+  ).toHaveClass('shrink-0');
+});

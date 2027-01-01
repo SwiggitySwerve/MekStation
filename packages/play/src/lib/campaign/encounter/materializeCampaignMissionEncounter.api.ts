@@ -231,9 +231,10 @@ export async function encounterWasFought(
 
 /**
  * Whether the encounter's player force is these roster units in their current
- * designs, arriving when they would now. The player may have chosen others
- * since it was made, and a refit leaves the old design in its force. A force with no roster unit in it was
- * put together by hand and is kept.
+ * designs with their current pilots, arriving when they would now. The player
+ * may have chosen others since it was made, and a refit or a change of pilot
+ * leaves the old one in its force, which is who would fight. A force with no
+ * roster unit in it was put together by hand and is kept.
  */
 export async function encounterFieldsUnits(
   encounterId: string,
@@ -259,11 +260,12 @@ export async function encounterFieldsUnits(
   return (
     held.length === 0 ||
     (held.length === wanted.size &&
-      held.every(({ id, rosterUnitId, unitId }) => {
+      held.every(({ id, rosterUnitId, unitId, pilotId }) => {
         const unit = wanted.get(rosterUnitId);
         return (
           unit?.unitRef === unitId &&
-          unit?.arrivesOnTurn === encounter.mapConfig?.arrivals?.[id]
+          unit.pilotRef === (pilotId ?? undefined) &&
+          unit.arrivesOnTurn === encounter.mapConfig?.arrivals?.[id]
         );
       }))
   );

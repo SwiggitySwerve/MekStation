@@ -19,5 +19,5 @@ export function CampaignHomeDoor({
   const matchId = getCoopMatchId(coopSession);
   const token = readCoopCampaignToken(matchId);
   if (!hosts || !token || !matchId || !coopSession?.roomCode) return null;
-  return <HomeDoorPanel matchId={matchId} auth={token} />;
+  return <HomeDoorPanel matchId={matchId} auth={token} inCampaign />;
 }

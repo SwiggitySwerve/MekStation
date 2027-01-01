@@ -60,9 +60,9 @@ function rowButtonIds(): (string | null)[] {
 // =============================================================================
 
 describe('the host dashboard review mount', () => {
-  it('renders Approve and Veto only', () => {
+  it('renders Veto, then Approve, and nothing else', () => {
     renderDashboardMount(jest.fn());
 
-    expect(rowButtonIds()).toEqual(['approve-p1', 'veto-p1']);
+    expect(rowButtonIds()).toEqual(['veto-p1', 'approve-p1']);
   });
 });

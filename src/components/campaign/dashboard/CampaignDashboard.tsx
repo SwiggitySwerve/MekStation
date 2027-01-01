@@ -10,6 +10,7 @@ import { useStore } from 'zustand';
 import { displayRowsFromCampaignActivityFeed } from '@/lib/campaign/activity/campaignActivityDisplay';
 import { useCampaignActivityFeed } from '@/lib/campaign/hooks/useCampaignActivityFeed';
 import { useCampaignDashboardSummary } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
+import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import {
@@ -35,6 +36,14 @@ export function CampaignDashboard({
     useCampaignStore(),
     ({ campaign }) => campaign?.campaignStartDate,
   );
+  const guest = useStore(
+    useCampaignStore(),
+    ({ campaign }) => campaign?.coopSession?.mode === 'guest',
+  );
+  // A damaged campaign takes no contract from its host either.
+  const isDamaged = useCampaignDamageStore(
+    ({ damaged }) => !!summary && !!damaged[summary.campaignId],
+  );
   const feed = useCampaignActivityFeed(summary?.campaignId ?? '');
   const activityRows = displayRowsFromCampaignActivityFeed(feed, startDate);
 
@@ -50,6 +59,7 @@ export function CampaignDashboard({
       <OperationsQueueCard
         summary={summary.operations}
         readOnly={readOnly}
+        waitsForHost={guest && !isDamaged}
         pendingInBanner={pendingInBanner}
       />
       <ActiveContractCard

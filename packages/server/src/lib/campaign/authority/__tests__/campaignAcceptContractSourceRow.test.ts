@@ -265,6 +265,69 @@ describe('accepted contract materializes into the source record', () => {
     ).toStrictEqual([remaining.id]);
   });
 
+  it.each([
+    [
+      'a retry',
+      AUTHOR,
+      STORED_ID,
+      { kind: 'duplicate', commandId: 'cmd-race' },
+    ],
+    [
+      'another author',
+      OTHER_AUTHOR,
+      STORED_ID,
+      { kind: 'rejected', reason: 'command-id-reused' },
+    ],
+    [
+      'another offer',
+      AUTHOR,
+      'other',
+      { kind: 'rejected', reason: 'command-id-reused' },
+    ],
+  ] as const)(
+    'answers %s racing the same acceptance id on a second connection',
+    async (_, authorPlayerId, offerId, expected) => {
+      seedSourceRecord({
+        missions: [],
+        contractMarket: { offers: [offer(STORED_ID)], declinedOfferIds: [] },
+      });
+      const db = new Database(databasePath);
+      try {
+        const other = new SQLiteEventJournal<ICampaignJournalEnvelope>(
+          db,
+          () => NOW,
+        );
+        const [first, second] = await Promise.all([
+          run(acceptContract(STORED_ID), 'cmd-race'),
+          executeCampaignCommand(
+            { journal: other, authority: JOURNAL_AUTHORITY },
+            {
+              campaignId: CAMPAIGN_ID,
+              intent: { ...acceptContract(offerId), intentId: 'retry' },
+              authorPlayerId,
+              commandId: 'cmd-race',
+              ts: '3025-01-03T00:00:01.000Z',
+            },
+          ),
+        ]);
+        expect(first.kind).toBe('committed');
+        expect(second).toEqual(expected);
+        const row = readRow(db);
+        expect(row.version).toBe(SEEDED_VERSION + 1);
+        expect(bodyOf(row).missions?.map(([id]) => id)).toEqual([STORED_ID]);
+        expect(bodyOf(row).contractMarket?.offers).toEqual([]);
+        expect(await other.getCommandReceipt('cmd-race')).not.toBeNull();
+        expect(await run(acceptContract(STORED_ID), 'cmd-race')).toEqual({
+          kind: 'duplicate',
+          commandId: 'cmd-race',
+        });
+        expect(readRow(db)).toEqual(row);
+      } finally {
+        db.close();
+      }
+    },
+  );
+
   it("(a5) books the employer's money for the journey once, in the ledger, the balance and the journal", async () => {
     const steps = { pay: 7, support: 5, transport: 7, salvage: 9, command: 7 };
     const stored: IContract = {

@@ -1,5 +1,5 @@
 /** Bargaining over an offer as a player does it, on the real campaign store. */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
@@ -26,6 +26,9 @@ const offer = {
 const state = () => campaignStore().getState();
 const saved = () =>
   (state().campaign as ICampaignWithCommand).contractMarket!.offers[0];
+const onChoose: React.ComponentProps<
+  typeof NegotiateDialog
+>['onChoose'] = async (choose) => (await choose()).applied;
 const press = (name: string) =>
   fireEvent.click(screen.getByRole('button', { name }));
 
@@ -53,13 +56,14 @@ function open(): jest.Mock {
       campaignId={state().campaign!.id}
       offer={offer}
       terms={offer.terms}
+      onChoose={onChoose}
       onClose={onClose}
     />,
   );
   return onClose;
 }
 
-it('trades transport for pay and saves only on Agree to Terms', () => {
+it('trades transport for pay and saves only on Agree to Terms', async () => {
   const onClose = open();
   press('Raise Pay');
   expect(screen.getByRole('alert')).toHaveTextContent(
@@ -72,6 +76,7 @@ it('trades transport for pay and saves only on Agree to Terms', () => {
   expect(screen.getByTestId('term-pay')).toHaveTextContent('110%');
   expect(saved().paymentTerms.basePayment.amount).toBe(1000);
   press('Agree to Terms');
+  await act(async () => {});
   expect(onClose).toHaveBeenCalled();
   expect(saved().paymentTerms.basePayment.amount).toBe(1100);
 });
@@ -99,7 +104,7 @@ function hire(reputationInBargaining: boolean): void {
   });
 }
 
-it('says which raise the reputation paid for', () => {
+it('says which raise the reputation paid for', async () => {
   hire(true);
   open();
   const budget = () => screen.getByTestId('reputation-raises');
@@ -113,6 +118,7 @@ it('says which raise the reputation paid for', () => {
     'One Raise Free From Reputation',
   );
   press('Agree to Terms');
+  await act(async () => {});
   expect(saved().paymentTerms.basePayment.amount).toBe(1100);
 });
 
@@ -154,6 +160,7 @@ it('brings the answer to the haggling into view', () => {
       campaignId={state().campaign!.id}
       offer={offer}
       terms={terms}
+      onChoose={onChoose}
       onClose={jest.fn()}
     />
   );
@@ -186,6 +193,7 @@ it('marks a non-negotiable term and lets neither button move it', () => {
       campaignId={state().campaign!.id}
       offer={offer}
       terms={{ ...offer.terms, locked: ['pay'] } as typeof offer.terms}
+      onChoose={onChoose}
       onClose={jest.fn()}
     />,
   );

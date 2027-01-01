@@ -216,7 +216,7 @@ export default function MechBayPage(): React.ReactElement {
         </>
       )}
       <div className="mt-4 flex justify-end empty:hidden">
-        <RentBaysButton units={units} />
+        <RentBaysButton key={campaign.id} units={units} />
       </div>
       <RefitOrdersPanel
         key={campaign.id}

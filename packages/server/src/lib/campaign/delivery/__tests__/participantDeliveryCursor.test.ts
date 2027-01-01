@@ -110,6 +110,48 @@ describe('durable participant delivery cursors', () => {
     });
   });
 
+  it('checks a live ACK with one mapping, independent of the length of the assigned stream', async () => {
+    const grant = await seed(0);
+    const epoch = await deliver(grant.grantId);
+    const count = 1200;
+    harness.deliveryStore.assignSequences(
+      epoch,
+      Array.from({ length: count }, (_, index) => `assigned-${index}`),
+    );
+    const read = harness.deliveryStore.readMappings.bind(harness.deliveryStore);
+    let rowsRead = 0;
+    const lookups = jest
+      .spyOn(harness.deliveryStore, 'readMappings')
+      .mockImplementation((...args) => {
+        const rows = read(...args);
+        rowsRead += rows.length;
+        return rows;
+      });
+
+    // Includes a partial prefix, a duplicate and a final ACK at the head.
+    expect((await ack(grant.grantId, epoch, 700)).kind).toBe('applied');
+    expect((await ack(grant.grantId, epoch, 700)).kind).toBe('stale');
+    expect((await ack(grant.grantId, epoch, count)).kind).toBe('applied');
+    expect({ rowsRead, lookups: lookups.mock.calls.length }).toEqual({
+      rowsRead: 2,
+      lookups: 2,
+    });
+    expect(await ack(grant.grantId, epoch, count + 1)).toEqual({
+      kind: 'gap',
+      highestAssigned: count,
+    });
+  });
+
+  it('accepts the zero cursor on an empty stream and reports the exact high water on a gap', async () => {
+    const grant = await seed(0);
+    const epoch = await deliver(grant.grantId);
+    expect((await ack(grant.grantId, epoch, 0)).kind).toBe('applied');
+    expect(await ack(grant.grantId, epoch, 1)).toEqual({
+      kind: 'gap',
+      highestAssigned: 0,
+    });
+  });
+
   it('refuses to run ahead of what was actually delivered', async () => {
     const grant = await seed(2);
     const epoch = await deliver(grant.grantId);

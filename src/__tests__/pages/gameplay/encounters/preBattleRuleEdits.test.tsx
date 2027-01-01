@@ -49,7 +49,6 @@ const answer = (body: unknown) =>
 
 beforeEach(() => {
   waiting = [];
-  storedForces = [];
   stored = {
     id: 'enc-1',
     name: 'Night Raid',
@@ -67,6 +66,24 @@ beforeEach(() => {
     createdAt: '2026-04-01T00:00:00.000Z',
     updatedAt: '2026-04-01T00:00:00.000Z',
   };
+  storedForces = ['Lance A', 'Lance B'].map((id) => ({
+    id,
+    name: id,
+    forceType: ForceType.Lance,
+    status: ForceStatus.Active,
+    childIds: [],
+    assignments: [],
+    stats: {
+      totalBV: 0,
+      totalTonnage: 0,
+      assignedPilots: 0,
+      assignedUnits: 0,
+      emptySlots: 0,
+      averageSkill: null,
+    },
+    createdAt: stored.createdAt,
+    updatedAt: stored.updatedAt,
+  }));
   global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
     if (init?.method === 'PATCH') {
       await new Promise<void>((resolve) => waiting.push(resolve));
@@ -160,24 +177,6 @@ it('does not offer hidden information for a battle that Solo operations fight', 
 });
 
 it('keeps one battle worker ready through the edits and closes it with the page', async () => {
-  storedForces = ['Lance A', 'Lance B'].map((id) => ({
-    id,
-    name: id,
-    forceType: ForceType.Lance,
-    status: ForceStatus.Active,
-    childIds: [],
-    assignments: [],
-    stats: {
-      totalBV: 0,
-      totalTonnage: 0,
-      assignedPilots: 0,
-      assignedUnits: 0,
-      emptySlots: 0,
-      averageSkill: null,
-    },
-    createdAt: stored.createdAt,
-    updatedAt: stored.updatedAt,
-  }));
   const started = jest.fn();
   const terminate = jest.fn();
   Object.defineProperty(globalThis, 'Worker', {

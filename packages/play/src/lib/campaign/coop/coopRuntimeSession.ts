@@ -181,7 +181,8 @@ export async function decideGuestProposal(
   if (!runtime) return null;
 
   const result = await runtime.arbiter.decide(proposalId, decision);
-  if (result) {
+  // Still pending: the save is unconfirmed, so the guest waits on.
+  if (result && result.status !== 'pending') {
     resolveGuestProposal(runtime, result);
   }
   return result;

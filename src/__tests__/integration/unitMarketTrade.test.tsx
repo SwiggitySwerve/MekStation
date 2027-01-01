@@ -16,14 +16,23 @@ import { purchaseUnit } from '@/lib/campaign/markets/unitMarket';
 import { BattleLossOffers } from '@/pages-modules/gameplay/campaigns/dashboard/BattleLossOffers';
 import UnitMarketPage from '@/pages/gameplay/campaigns/[id]/unit-market';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
+import { acknowledgeTradeSave } from '@/stores/campaign/__tests__/acknowledgeTradeSave.test-helpers';
+import { chooseBattleLoss } from '@/stores/campaign/battleLossActions';
+import { campaignDayFor } from '@/stores/campaign/campaignDayActivity';
 import { CAMPAIGN_LEFT } from '@/stores/campaign/campaignVisit';
-import { quoteUnitSale, sellUnit } from '@/stores/campaign/unitMarketActions';
+import { defaultOnLoan } from '@/stores/campaign/loanDefaultActions';
+import {
+  buyUnit,
+  quoteUnitSale,
+  sellUnit,
+} from '@/stores/campaign/unitMarketActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { createCampaign } from '@/types/campaign/Campaign';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import {
   UnitMarketRarity,
@@ -150,7 +159,7 @@ beforeEach(() => {
   useCampaignPersistenceStore.getState().reset();
   save = jest
     .spyOn(useCampaignPersistenceStore.getState(), 'saveCampaign')
-    .mockResolvedValue({ status: 'saved' } as never);
+    .mockImplementation(acknowledgeTradeSave);
   jest.mocked(fetchAssignedDesign).mockResolvedValue({
     kind: 'bound',
     unitSource: 'canonical',
@@ -159,6 +168,109 @@ beforeEach(() => {
   });
 });
 afterEach(() => jest.restoreAllMocks());
+
+async function finishAfterSwitch(
+  trade: () => Promise<{ readonly applied: boolean }>,
+  event: string,
+) {
+  const first = live();
+  const other = createCampaign('Other', 'mercenary');
+  const store = campaignStore();
+  store.setState({ activityLog: [] });
+  useCampaignPersistenceStore.setState({ dirty: false });
+  save.mockImplementationOnce(async () => {
+    store.getState().switchCampaign(other);
+    return { status: 'saved' };
+  });
+
+  expect(await trade()).toMatchObject({ applied: true });
+  expect(live().id).toBe(other.id);
+  expect(store.getState().activityLog).toMatchObject([
+    {
+      campaignId: first.id,
+      campaignDate: first.currentDate.toISOString().slice(0, 10),
+      campaignDay: campaignDayFor(first),
+      payload: { dayEventType: event },
+    },
+  ]);
+}
+
+it('logs a late purchase in the original campaign', async () => {
+  seed();
+  await finishAfterSwitch(() => buyUnit('umo-1'), 'purchase');
+});
+
+it('logs a late order for a future delivery in the original campaign', async () => {
+  seed();
+  campaignStore()
+    .getState()
+    .updateCampaign({
+      options: { ...live().options, instantUnitMarketDelivery: false },
+      unitMarket: [{ ...live().unitMarket![0], transitDays: 4 }],
+    } as Partial<ICampaignWithCommand>);
+  await finishAfterSwitch(() => buyUnit('umo-1'), 'purchase');
+});
+
+it('logs a late black market swindle in the original campaign', async () => {
+  const { id } = blackMarket(true);
+  await finishAfterSwitch(() => buyUnit(id), 'purchase');
+});
+
+it('logs a late sale in the original campaign', async () => {
+  own({ unitCombatStates: { 'unit-1': damage({}) } });
+  await finishAfterSwitch(() => sellUnit('unit-1', LOCUST_PRICE / 2), 'sale');
+});
+
+it('logs a late loan default in the original campaign', async () => {
+  seed({
+    loans: [
+      {
+        id: 'overdue',
+        principal: START * 10,
+        interestRate: 0.1,
+        termDays: 2,
+        dailyRepayment: START * 5,
+        remainingBalance: START * 10,
+        takenOnDate: '3025-01-01',
+        status: 'active',
+        overdue: true,
+      },
+    ],
+  });
+  await finishAfterSwitch(() => defaultOnLoan('overdue'), 'loan-default');
+});
+
+it('keeps one entry per campaign when a late trade has the same ID', async () => {
+  seed();
+  const first = live();
+  const other = createCampaign('Other', 'mercenary');
+  const store = campaignStore();
+  store.setState({ activityLog: [] });
+  useCampaignPersistenceStore.setState({ dirty: false });
+  save.mockImplementationOnce(async () => {
+    store.getState().switchCampaign(other);
+    const entry = {
+      id: 'act-unit-purchase-bought-umo-1',
+      category: 'acquisitions',
+      timestamp: new Date().toISOString(),
+      campaignDay: 0,
+      message: 'Other purchase',
+      payload: {
+        event: 'day-event',
+        dayEventType: 'purchase',
+        severity: 'info',
+      },
+    } as const;
+    store.getState().appendActivityLogEntry(entry, entry);
+    return { status: 'saved' };
+  });
+
+  expect(await buyUnit('umo-1')).toMatchObject({ applied: true });
+  expect(store.getState().activityLog).toMatchObject([
+    { campaignId: other.id, message: 'Other purchase' },
+    { campaignId: first.id, message: 'Bought Locust LCT-1V' },
+  ]);
+});
 
 it('buys an offered unit once: paid, on the roster, in the force, in its quality', async () => {
   seed();
@@ -461,6 +573,17 @@ describe('a wreck the employer offers money for', () => {
   }
   const show = () =>
     render(<BattleLossOffers campaign={live()} isAdvancing={false} />);
+
+  it.each(['money', 'wreck'] as const)(
+    'logs a late wreck choice in the original campaign (%s)',
+    async (choice) => {
+      lose();
+      await finishAfterSwitch(
+        () => chooseBattleLoss('unit-1', choice),
+        choice === 'money' ? 'wreck-paid' : 'wreck-kept',
+      );
+    },
+  );
 
   it('is not for sale before the choice', async () => {
     lose();

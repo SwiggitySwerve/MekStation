@@ -30,6 +30,7 @@ import { verifyCampaignGrantToken } from '@/lib/campaign/grants/campaignGrantTok
 import { mintVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
 import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
+import type { IBoundGrantSession } from './handleCampaignGrantAck';
 
 export interface ICampaignGrantChannelDeps {
   readonly projectDeps: IProjectCampaignStreamDeps;
@@ -61,11 +62,11 @@ export interface IHandleCampaignGrantJoinDeps {
   readonly liveSource: ICampaignGrantLiveSource;
   readonly send: (message: IServerMessage) => void;
   readonly closeTyped: (code: IErrorCode, reason: string) => void;
+  /** A later join or a disconnect can supersede token verification. */
+  readonly isCurrent?: () => boolean;
+  readonly membershipRevoked?: () => boolean;
   /** Records what this socket proved, for later acknowledgements. */
-  readonly onBound?: (
-    grantId: string,
-    session: { readonly campaignId: string; readonly participantId: string },
-  ) => void;
+  readonly onBound?: (grantId: string, session: IBoundGrantSession) => void;
 }
 
 /**
@@ -86,6 +87,7 @@ export async function handleCampaignGrantJoin(
     deps.grantChannel.projectDeps.grantStore,
     deps.grantChannel.nowMs(),
   );
+  if (deps.isCurrent && !deps.isCurrent()) return;
   if (!verified.ok) return refuse(grantTokenFailureFrame(verified.reason));
 
   const grant = verified.grant;
@@ -97,11 +99,6 @@ export async function handleCampaignGrantJoin(
     return refuse(grantCampaignMismatchFrame());
   if (deps.verifiedPlayerId !== grant.participantId)
     return refuse(grantParticipantMismatchFrame());
-
-  deps.onBound?.(grant.grantId, {
-    campaignId: grant.campaignId,
-    participantId: grant.participantId,
-  });
 
   await startCampaignGrantChannelSession(
     {
@@ -115,6 +112,16 @@ export async function handleCampaignGrantJoin(
       liveSource: deps.liveSource,
       cleanupFns: deps.cleanupFns,
       nowIso: deps.grantChannel.nowIso,
+      membershipRevoked: deps.membershipRevoked,
+      onSession:
+        deps.grantChannel.database && deps.onBound
+          ? (delivery) =>
+              deps.onBound?.(grant.grantId, {
+                campaignId: grant.campaignId,
+                participantId: grant.participantId,
+                delivery,
+              })
+          : undefined,
       nullCursorBackfill: deps.grantChannel.nullCursorBackfill ?? 'full-stream',
     },
     // A null cursor says the replica holds nothing, whatever it once

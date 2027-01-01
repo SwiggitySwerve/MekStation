@@ -87,6 +87,21 @@ function installCampaignServer(
   };
 }
 
+/**
+ * Every save gets a 500, which does not say whether it was stored. `spent` is
+ * the server ruling that out when it is asked; otherwise that fails as well.
+ */
+function failSaves({ fetchMock }: ServerHarness, answer?: 'spent'): void {
+  fetchMock.mockImplementation(async (_input, init) =>
+    answer && init?.method === 'PATCH'
+      ? jsonResponse(200, {
+          outcome: answer,
+          spend: JSON.parse(String(init.body)).spend,
+        })
+      : jsonResponse(500, { error: 'Offline.' }),
+  );
+}
+
 function seedHostCampaign(name: string): ICampaign {
   const store = useCampaignStore();
   store.getState().createCampaign(name, 'mercenary', undefined, {
@@ -441,9 +456,7 @@ describe('co-op host mutation persistence', () => {
   it('does not acknowledge a refit creation rolled back after a host save failure', async () => {
     const campaign = seedRefitCampaign();
     const server = await seedPersistedServer(campaign);
-    server.fetchMock.mockImplementation(async () =>
-      jsonResponse(500, { error: 'Offline.' }),
-    );
+    failSaves(server, 'spent');
     const result = await commitRefitOrder(refitParams);
     expect(result.applied).toBe(false);
     expect(useCampaignStore().getState().campaign?.refitOrders).toEqual([]);
@@ -454,9 +467,7 @@ describe('co-op host mutation persistence', () => {
     const campaign = seedRefitCampaign([refitOrder('in-progress')]);
     const server = await seedPersistedServer(campaign);
     const normalFetch = server.fetchMock.getMockImplementation()!;
-    server.fetchMock.mockImplementation(async () =>
-      jsonResponse(500, { error: 'Offline.' }),
-    );
+    failSaves(server, 'spent');
     expect(
       (await cancelCampaignRefitOrder(campaign.id, 'existing')).applied,
     ).toBe(false);
@@ -467,6 +478,40 @@ describe('co-op host mutation persistence', () => {
     expect(
       (await cancelCampaignRefitOrder(campaign.id, 'existing')).applied,
     ).toBe(true);
+    expect(server.getRecord().body.refitOrders?.[0].status).toBe('cancelled');
+  });
+
+  it('keeps a refit creation the host cannot confirm, and stores it once', async () => {
+    const campaign = seedRefitCampaign();
+    const server = await seedPersistedServer(campaign);
+    const normalFetch = server.fetchMock.getMockImplementation()!;
+    failSaves(server);
+    const result = await commitRefitOrder(refitParams);
+    expect(result.applied).toBe(false);
+    expect(result.reason).toMatch(/may already have stored/i);
+    const kept = useCampaignStore().getState().campaign?.refitOrders;
+    expect(kept).toHaveLength(1);
+    expect(server.getRecord().body.refitOrders).toEqual([]);
+    server.fetchMock.mockImplementation(normalFetch);
+    expect((await commitRefitOrder(refitParams)).applied).toBe(false);
+    await useCampaignPersistenceStore.getState().saveCampaign();
+    expect(server.getRecord().body.refitOrders).toEqual(kept);
+  });
+
+  it('keeps a cancellation the host cannot confirm, and stores it later', async () => {
+    const campaign = seedRefitCampaign([refitOrder('in-progress')]);
+    const server = await seedPersistedServer(campaign);
+    const normalFetch = server.fetchMock.getMockImplementation()!;
+    failSaves(server);
+    const result = await cancelCampaignRefitOrder(campaign.id, 'existing');
+    expect(result.applied).toBe(false);
+    expect(result.reason).toMatch(/may already have stored/i);
+    expect(
+      useCampaignStore().getState().campaign?.refitOrders?.[0].status,
+    ).toBe('cancelled');
+    expect(server.getRecord().body.refitOrders).toEqual(campaign.refitOrders);
+    server.fetchMock.mockImplementation(normalFetch);
+    await useCampaignPersistenceStore.getState().saveCampaign();
     expect(server.getRecord().body.refitOrders?.[0].status).toBe('cancelled');
   });
 

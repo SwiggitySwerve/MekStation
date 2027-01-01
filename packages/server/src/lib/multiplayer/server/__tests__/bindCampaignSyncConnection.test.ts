@@ -57,13 +57,13 @@ async function makeRegistry(
 }
 
 async function flushAsyncHandlers(): Promise<void> {
-  // 32, matching bindCampaignSyncConnection.reconcile.test.ts. This is a
+  // 64, as in bindCampaignSyncConnection.rebuild.test.ts. This is a
   // microtask DRAIN, not an assertion: it counts how far the harness
   // pumps the socket handler's promise chain before reading `sent`.
   // Projecting the join baseline (umbrella 12.1) reads the campaign log,
   // which put hydration past 8 ticks. Nothing about what the rows assert
   // changes - only how long the harness waits before asserting it.
-  for (let i = 0; i < 32; i += 1) {
+  for (let i = 0; i < 64; i += 1) {
     await Promise.resolve();
   }
 }
@@ -2126,6 +2126,503 @@ describe('bindCampaignSyncConnection', () => {
       return events.map(({ ts: _ts, ...rest }) => rest);
     }
 
+    // What a command was let through on can be out of date once the host's lock
+    // is free, so it is judged again there.
+    describe('judges a command that waited its turn again', () => {
+      type Host = NonNullable<ReturnType<CampaignHostRegistry['get']>>['host'];
+      type Doors = Parameters<Parameters<Host['runBatchExclusive']>[0]>[0];
+      type Kind = 'AdvanceDay' | 'SpendFunds';
+      type World = Awaited<ReturnType<typeof seated>>;
+
+      const ROUTES = ['host command', 'auto-approved proposal', 'approval'];
+      const COMMANDS = ROUTES.flatMap((route) =>
+        (['AdvanceDay', 'SpendFunds'] as const).map(
+          (kind) => [kind, route] as const,
+        ),
+      );
+      const COMMITTED = {
+        AdvanceDay: { day: 1, balance: 1_000_000 },
+        SpendFunds: { day: 0, balance: 950_000 },
+      };
+
+      const proposalOf = (kind: Kind) =>
+        kind === 'AdvanceDay'
+          ? advanceProposal('queued')
+          : spendGuestProposal();
+
+      /** Both seats joined, their memberships in one store. */
+      async function seated(route: string, kind: Kind = 'AdvanceDay') {
+        const membership = fakeMembership({
+          active: ['pid_host', 'pid_guest'],
+        });
+        const registry = await makeRegistry(
+          route === 'approval' ? 'host-review' : 'auto-approve',
+        );
+        const host = await bindPlayer(registry, 'pid_host', { membership });
+        const guest = await bindPlayer(registry, 'pid_guest', { membership });
+        joinAs(host, 'pid_host', 'host');
+        joinAs(guest, 'pid_guest', 'guest');
+        await flushAsyncHandlers();
+        const entry = registry.get('match-campaign');
+        assert.ok(entry);
+        const { proposalId } = proposalOf(kind).proposal;
+        if (route === 'approval') {
+          guest.inbound(proposalOf(kind));
+          await flushAsyncHandlers();
+          expect(entry.arbiter.getPendingProposals()).toHaveLength(1);
+        }
+        const asker = route === 'auto-approved proposal' ? guest : host;
+        asker.sent.length = 0;
+        return {
+          membership,
+          host,
+          guest,
+          asker,
+          entry,
+          route,
+          kind,
+          proposalId,
+        };
+      }
+
+      function decide(
+        { host, proposalId }: World,
+        decision: 'approve' | 'veto',
+      ): void {
+        host.inbound({
+          kind: 'CampaignDecision',
+          matchId: 'match-campaign',
+          ts: nowIso(),
+          playerId: 'pid_host',
+          proposalId,
+          decision,
+        });
+      }
+
+      function ask(world: World): void {
+        const { host, guest, route, kind } = world;
+        if (route === 'host command')
+          sendHostIntent(host, {
+            kind,
+            intentId: 'command-queued',
+            payload:
+              kind === 'AdvanceDay'
+                ? { days: 1 }
+                : { amount: 50_000, reason: 'Ammo' },
+          });
+        else if (route === 'approval') decide(world, 'approve');
+        else guest.inbound(proposalOf(kind));
+      }
+
+      /** `send` waits for the lock while `first` runs under it. */
+      async function behind(
+        { entry: { host } }: World,
+        send: () => unknown,
+        first: (doors: Doors) => unknown = () => undefined,
+      ): Promise<void> {
+        let release = (): void => undefined;
+        const held = host.runBatchExclusive(async (doors) => {
+          await new Promise<void>((resolve) => (release = resolve));
+          await first(doors);
+        });
+        await send();
+        await flushAsyncHandlers();
+        release();
+        await held;
+        await flushAsyncHandlers();
+        await flushAsyncHandlers();
+      }
+
+      const spendFirst = (doors: Doors) =>
+        doors.applyHostIntent({
+          kind: 'SpendFunds',
+          campaignId: 'campaign-sync',
+          intentId: 'spend-between',
+          payload: { amount: 1_000, reason: 'Parts' },
+        });
+
+      const remove = (host: MockWireSocket) =>
+        host.inbound({
+          kind: 'CampaignHostIntent',
+          matchId: 'match-campaign',
+          ts: nowIso(),
+          playerId: 'pid_host',
+          intent: {
+            kind: 'RemoveParticipant',
+            campaignId: 'campaign-sync',
+            intentId: 'remove-guest',
+            payload: { participantId: 'pid_guest' },
+          },
+        });
+
+      /** The removal is ahead of the command in the queue. */
+      const removeThenAsk = async (world: World): Promise<void> => {
+        remove(world.host);
+        await flushAsyncHandlers();
+        ask(world);
+      };
+
+      /** The refused command changed nothing and can be asked for again. */
+      function expectUntouched(
+        { entry, route, proposalId }: World,
+        before: unknown,
+      ): void {
+        expect(entry.host.getState()).toEqual(before);
+        expect(entry.arbiter.getPendingProposals()).toHaveLength(
+          route === 'approval' ? 1 : 0,
+        );
+        expect(entry.arbiter.hasSubmittedProposal(proposalId)).toBe(
+          route === 'approval',
+        );
+      }
+
+      it.each(ROUTES)(
+        'refuses the day of the %s once a player is behind, and takes it again later',
+        async (route) => {
+          const world = await seated(route);
+          const { asker, entry, guest } = world;
+
+          await behind(world, () => ask(world), spendFirst);
+
+          expect(sawNotConverged(asker, 'pid_guest')).toBe(true);
+          expect(entry.host.getState()).toMatchObject({
+            day: 0,
+            balance: 999_000,
+          });
+          expect(asker.sent.map(({ kind }) => kind)).not.toContain(
+            'CampaignDecision',
+          );
+
+          // Nothing was used up: the same request is good once they caught up.
+          sendCampaignAck(guest, 'pid_guest', latestGuestEventSequence(guest));
+          await flushAsyncHandlers();
+          ask(world);
+          await flushAsyncHandlers();
+          expect(entry.host.getState().day).toBe(1);
+        },
+      );
+
+      it.each(ROUTES)(
+        'holds back no other %s for a player who is behind',
+        async (route) => {
+          const world = await seated(route, 'SpendFunds');
+          await behind(world, () => ask(world), spendFirst);
+
+          expect(world.entry.host.getState().balance).toBe(949_000);
+        },
+      );
+
+      it.each(COMMANDS)(
+        'refuses the %s of the %s once the game master has gone',
+        async (kind, route) => {
+          const world = await seated(route, kind);
+          const { asker, entry, host } = world;
+          const before = entry.host.getState();
+
+          await behind(
+            world,
+            () => ask(world),
+            () => host.close(),
+          );
+
+          expect(entry.syncSession.isPaused()).toBe(true);
+          expectUntouched(world, before);
+          if (asker !== host)
+            expect(
+              sawError(asker, 'MATCH_PAUSED', 'campaign-paused-gm-absent'),
+            ).toBe(true);
+        },
+      );
+
+      it.each(COMMANDS)(
+        'refuses the %s of the %s once the seat of its sender is gone',
+        async (kind, route) => {
+          const world = await seated(route, kind);
+          const { asker, entry, guest, membership } = world;
+          const before = entry.host.getState();
+
+          await behind(
+            world,
+            () => ask(world),
+            () =>
+              membership.revoke({
+                participantId: asker === guest ? 'pid_guest' : 'pid_host',
+                revokedAt: nowIso(),
+              }),
+          );
+
+          expect(sawError(asker, 'AUTH_REJECTED', 'membership-revoked')).toBe(
+            true,
+          );
+          expectUntouched(world, before);
+        },
+      );
+
+      it.each(['AdvanceDay', 'SpendFunds'] as const)(
+        'takes no %s from a player removed just before it',
+        async (kind) => {
+          const world = await seated('auto-approved proposal', kind);
+          await behind(world, () => removeThenAsk(world));
+
+          expect(
+            sawError(world.guest, 'AUTH_REJECTED', 'membership-revoked'),
+          ).toBe(true);
+          expect(world.entry.host.getState()).toMatchObject({
+            day: 0,
+            balance: 1_000_000,
+          });
+        },
+      );
+
+      describe('approving the order of a player who was removed', () => {
+        const KINDS = ['AdvanceDay', 'SpendFunds'] as const;
+
+        function expectRejected({ entry, host, proposalId }: World): void {
+          expect(entry.host.getState()).toMatchObject({
+            day: 0,
+            balance: 1_000_000,
+          });
+          // Settled like any order that is no longer valid, so it leaves the
+          // game master's list.
+          expect(entry.arbiter.getPendingProposals()).toEqual([]);
+          expect(host.sent).toContainEqual(
+            expect.objectContaining({
+              kind: 'CampaignDecision',
+              proposalId,
+              result: expect.objectContaining({
+                status: 'mechanically-rejected',
+                reason: 'not-a-participant',
+              }),
+            }),
+          );
+        }
+
+        it.each(KINDS)('commits no %s', async (kind) => {
+          const world = await seated('approval', kind);
+          remove(world.host);
+          await flushAsyncHandlers();
+          ask(world);
+          await flushAsyncHandlers();
+          expectRejected(world);
+        });
+
+        it.each(KINDS)(
+          'commits no %s when the removal came while it waited',
+          async (kind) => {
+            const world = await seated('approval', kind);
+            await behind(world, () => removeThenAsk(world));
+            expectRejected(world);
+          },
+        );
+
+        it.each(KINDS)('commits the %s of one invited again', async (kind) => {
+          const world = await seated('approval', kind);
+          remove(world.host);
+          await flushAsyncHandlers();
+          world.membership.bind({ participantId: 'pid_guest', seat: 'player' });
+          ask(world);
+          await flushAsyncHandlers();
+          expect(world.entry.host.getState()).toMatchObject(COMMITTED[kind]);
+        });
+      });
+
+      it('waits for no player removed just before the day', async () => {
+        const world = await seated('host command');
+        await behind(world, () => removeThenAsk(world));
+
+        expect(sawError(world.host, 'CAMPAIGN_NOT_CONVERGED')).toBe(false);
+        expect(world.entry.host.getState().day).toBe(1);
+      });
+
+      it.each(COMMANDS)(
+        'commits the %s of the %s sent twice once',
+        async (kind, route) => {
+          const world = await seated(route, kind);
+          const { asker, entry } = world;
+          await behind(world, () => {
+            ask(world);
+            ask(world);
+          });
+
+          expect(sawError(asker, 'CAMPAIGN_NOT_CONVERGED')).toBe(false);
+          expect(entry.host.getState()).toMatchObject(COMMITTED[kind]);
+          // Both copies of a host command are acknowledged.
+          expect(
+            asker.sent.filter((frame) => frame.kind === 'IntentAck'),
+          ).toHaveLength(route === 'host command' ? 2 : 0);
+        },
+      );
+
+      describe('a force the game master picks for a player', () => {
+        const picksOf = ({ entry }: World) =>
+          entry.getParticipationRecords('mission-alpha');
+        const pickForGuest = ({ host }: World) =>
+          host.inbound({
+            kind: 'CampaignParticipation',
+            matchId: 'match-campaign',
+            ts: nowIso(),
+            playerId: 'pid_host',
+            forPlayerId: 'pid_guest',
+            participation: {
+              missionId: 'mission-alpha',
+              choice: 'deploy',
+              forceId: 'force-guest',
+            },
+          });
+        const PICKED = expect.objectContaining({
+          playerId: 'pid_guest',
+          force: expect.objectContaining({ id: 'force-guest' }),
+        });
+
+        it.each(['pid_host', 'pid_guest'])(
+          'is not recorded once the seat of %s is gone',
+          async (participantId) => {
+            const world = await seated('host command');
+            const { entry, guest, host, membership } = world;
+            const before = [picksOf(world), entry.host.getState()];
+            guest.sent.length = 0;
+
+            await behind(
+              world,
+              () => pickForGuest(world),
+              () => membership.revoke({ participantId, revokedAt: nowIso() }),
+            );
+
+            expect([picksOf(world), entry.host.getState()]).toEqual(before);
+            expect(sawError(host, 'INVALID_INTENT', 'not-a-participant')).toBe(
+              true,
+            );
+            expect(guest.sent).toEqual([]);
+          },
+        );
+
+        it('is recorded though the game master has gone meanwhile', async () => {
+          const world = await seated('host command');
+          await behind(
+            world,
+            () => pickForGuest(world),
+            () => world.host.close(),
+          );
+
+          expect(world.entry.syncSession.isPaused()).toBe(true);
+          expect(picksOf(world)).toContainEqual(PICKED);
+        });
+      });
+
+      describe('the ground the host sends with their own pick', () => {
+        const GROUND = 'Heavy Woods';
+        /** Picks for themselves: the headquarters, or a force. */
+        const choose = (
+          { host }: World,
+          participation: Record<string, unknown> = { choice: 'command-hq' },
+        ) =>
+          host.inbound({
+            kind: 'CampaignParticipation',
+            matchId: 'match-campaign',
+            ts: nowIso(),
+            playerId: 'pid_host',
+            ground: GROUND,
+            participation: { missionId: 'mission-alpha', ...participation },
+          });
+        const groundOf = ({ entry }: World) =>
+          entry.getHostChoices('mission-alpha').ground;
+        const heard = ({ guest }: World) =>
+          guest.sent.flatMap((frame) =>
+            frame.kind === 'CampaignParticipation' && frame.role === 'host'
+              ? [frame.ground]
+              : [],
+          );
+
+        /** The host stands at the headquarters, with nothing said of ground. */
+        async function standing(): Promise<World> {
+          const world = await seated('host command');
+          world.host.inbound({
+            kind: 'CampaignParticipation',
+            matchId: 'match-campaign',
+            ts: nowIso(),
+            playerId: 'pid_host',
+            participation: { missionId: 'mission-alpha', choice: 'command-hq' },
+          });
+          await flushAsyncHandlers();
+          world.guest.sent.length = 0;
+          world.host.sent.length = 0;
+          return world;
+        }
+
+        it('is dropped with a pick refused because their seat is gone', async () => {
+          const world = await standing();
+          const { host, membership } = world;
+          await behind(
+            world,
+            () => choose(world),
+            () =>
+              membership.revoke({
+                participantId: 'pid_host',
+                revokedAt: nowIso(),
+              }),
+          );
+
+          expect(sawError(host, 'INVALID_INTENT', 'not-a-participant')).toBe(
+            true,
+          );
+          expect(groundOf(world)).toBeUndefined();
+          expect(heard(world)).toEqual([]);
+        });
+
+        it('is dropped with a pick refused for its force, and kept with a good one', async () => {
+          const world = await standing();
+          choose(world, { choice: 'deploy', forceId: 'force-of-nobody' });
+          await flushAsyncHandlers();
+
+          expect(sawError(world.host, 'INVALID_INTENT', 'foreign-force')).toBe(
+            true,
+          );
+          expect(groundOf(world)).toBeUndefined();
+          expect(heard(world)).toEqual([]);
+
+          choose(world, { choice: 'deploy', forceId: 'force-host' });
+          await flushAsyncHandlers();
+          expect(groundOf(world)).toBe(GROUND);
+          expect(heard(world)).toEqual([GROUND]);
+        });
+
+        it.each([
+          ['their pick stays the same', () => undefined],
+          ['they have gone meanwhile', ({ host }: World) => host.close()],
+        ])('reaches the players though %s', async (_when, first) => {
+          const world = await standing();
+          const { entry } = world;
+          const log = entry.host.getEventLog();
+          const before = await log.getCampaignEvents(0);
+          await behind(
+            world,
+            () => choose(world),
+            () => first(world),
+          );
+
+          expect(groundOf(world)).toBe(GROUND);
+          expect(heard(world)).toEqual([GROUND]);
+          expect(await log.getCampaignEvents(0)).toEqual(before);
+        });
+      });
+
+      it.each(['AdvanceDay', 'SpendFunds'] as const)(
+        'leaves a %s vetoed while its approval waited vetoed',
+        async (kind) => {
+          const world = await seated('approval', kind);
+          const { entry, host } = world;
+          const before = entry.host.getState();
+          await behind(world, () => {
+            ask(world);
+            decide(world, 'veto');
+          });
+
+          expect(sawError(host, 'BAD_ENVELOPE', 'unknown-proposal')).toBe(true);
+          expect(entry.host.getState()).toEqual(before);
+        },
+      );
+    });
+
     describe('waits for an acknowledgement already in flight (2.3.45)', () => {
       it('commits the AdvanceDay when the behind guest acknowledges during the wait', async () => {
         const { registry, host, guest } = await openHostAndGuest();
@@ -2364,13 +2861,6 @@ describe('bindCampaignSyncConnection', () => {
           matchId: 'match-campaign',
           intentId: 'advance-dup',
         };
-        const refusal = (reason: string, intentId: string) => ({
-          kind: 'Error',
-          matchId: 'match-campaign',
-          code: 'CAMPAIGN_NOT_CONVERGED',
-          reason,
-          intentId,
-        });
 
         it('L1: the guest never acks the commit - acknowledged at once', async () => {
           const ctx = await committedAdvance();
@@ -2440,7 +2930,7 @@ describe('bindCampaignSyncConnection', () => {
           });
         });
 
-        it('a duplicate auto-approved AdvanceDay proposal is refused at once, as on main', async () => {
+        it('a duplicate auto-approved AdvanceDay proposal is answered at once, as it stands', async () => {
           const { registry, guest } = await openHostAndGuest('auto-approve');
           const propose = () =>
             guest.inbound(advanceProposal('auto-advance-dup'));
@@ -2448,7 +2938,8 @@ describe('bindCampaignSyncConnection', () => {
           await flushAsyncHandlers();
           expect(registry.get('match-campaign')?.host.getState().day).toBe(1);
           const events = await committedEvents(registry);
-          const reason = await currentRefusalReason(registry);
+          // The gate is closed, and would refuse a new day.
+          expect(await currentRefusalReason(registry)).toContain('pid_guest:0');
           const timers = jest.getTimerCount();
           const before = guest.sent.length;
 
@@ -2456,13 +2947,21 @@ describe('bindCampaignSyncConnection', () => {
           await flushAsyncHandlers();
 
           expect({
-            answer: strip(guest.sent.slice(before)).filter(
-              (frame) => frame.kind === 'Error',
-            ),
+            answer: strip(guest.sent.slice(before)),
             timers: jest.getTimerCount(),
             events: await committedEvents(registry),
           }).toEqual({
-            answer: [refusal(reason, 'proposal-auto-advance-dup')],
+            answer: [
+              {
+                kind: 'CampaignDecision',
+                matchId: 'match-campaign',
+                proposalId: 'proposal-auto-advance-dup',
+                result: expect.objectContaining({
+                  status: 'committed',
+                  proposalId: 'proposal-auto-advance-dup',
+                }),
+              },
+            ],
             timers,
             events,
           });

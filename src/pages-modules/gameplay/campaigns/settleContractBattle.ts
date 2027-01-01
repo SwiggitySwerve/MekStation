@@ -34,6 +34,7 @@ import { useForceStore } from '@/stores/useForceStore';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 
+import { requireSameSession, requireVisit } from './missionLaunchPage.guards';
 import { prepareSoloMissionEncounter } from './missionLaunchPage.solo';
 import { settlementRefusal } from './rosterUnitSelection';
 
@@ -109,7 +110,9 @@ export type SettlementLaunch = Omit<IPreBattleLaunchOptions, 'showToast'>;
 /**
  * Opens the battle's encounter with the chosen units and gathers what the
  * pre-battle page would launch it with. The units are read again here: one that
- * can no longer go refuses the whole selection, and so does the launch.
+ * can no longer go refuses the whole selection, and so does the launch. Throws
+ * once the visit `isHere` is over or the campaign is hosted, so that nobody
+ * fights the battle.
  */
 export async function prepareContractBattleSettlement({
   campaign,
@@ -117,6 +120,7 @@ export async function prepareContractBattleSettlement({
   battle,
   selectedRosterUnitIds,
   router,
+  isHere,
   onSilent,
   left,
 }: {
@@ -127,7 +131,7 @@ export async function prepareContractBattleSettlement({
   readonly router: IPreBattleLaunchOptions['router'];
 } & Pick<
   Parameters<typeof prepareSoloMissionEncounter>[0],
-  'onSilent' | 'left'
+  'isHere' | 'onSilent' | 'left'
 >): Promise<SettlementLaunch> {
   const roster = await readSettlementRoster(campaign, missionId, battle);
   const readinessProjection = roster(selectedRosterUnitIds);
@@ -147,6 +151,7 @@ export async function prepareContractBattleSettlement({
     battleKey: battle.id,
     readinessProjection,
     store: getCampaignStore(),
+    isHere,
     onSilent,
     left,
   });
@@ -164,6 +169,13 @@ export async function prepareContractBattleSettlement({
     campaignId: campaign.id,
     missionId,
   });
+  const reviewedRules = await fetchEncounterPreview(
+    encounterId,
+    campaign.id,
+    new AbortController().signal,
+  );
+  requireVisit(isHere);
+  requireSameSession(campaign, getCampaignStore().getState().campaign!);
   const gameplay = useGameplayStore.getState();
   return {
     playerForce: forceOf(encounter.playerForce?.forceId),
@@ -171,11 +183,7 @@ export async function prepareContractBattleSettlement({
     mapConfig: encounter.mapConfig,
     gameConfig: buildGameConfigFromEncounter(encounter, linkage),
     linkage,
-    reviewedRules: await fetchEncounterPreview(
-      encounterId,
-      campaign.id,
-      new AbortController().signal,
-    ),
+    reviewedRules,
     pilots: usePilotStore.getState().pilots,
     router,
     setSession: gameplay.setSession,

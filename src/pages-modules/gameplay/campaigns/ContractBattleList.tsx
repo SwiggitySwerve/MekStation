@@ -7,6 +7,7 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
+import { useHostChoice } from '@/components/campaign/useHostChoice';
 import { Button, buttonClasses, ConfirmDialog, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
@@ -41,7 +42,7 @@ export function ContractBattleList({
     useCampaignStore(),
     (state) => state.pendingBattleOutcomes,
   );
-  const [error, setError] = useState<string | null>(null);
+  const { busy, refusal, run } = useHostChoice();
   const [declining, setDeclining] = useState<string | null>(null);
   const battles = openBattles(contract);
   const {
@@ -51,7 +52,9 @@ export function ContractBattleList({
   } = useUnfinishedBattles({
     encounterIds: battles.flatMap(({ encounterId }) => encounterId ?? []),
   });
-  if (battles.length === 0) return null;
+  // The server's copy, open after a conflict, can lack the battle.
+  if (battles.length === 0)
+    return refusal ? <Notice className="mt-2">{refusal}</Notice> : null;
   const startedOf = ({ encounterId }: IContractBattle) =>
     running?.find((one) => encounterId && one.encounterId === encounterId);
   /** It was launched once, and the check for running battles failed. */
@@ -99,6 +102,7 @@ export function ContractBattleList({
               <div className="mt-2 flex flex-wrap justify-end gap-2">
                 {!guest && !fought && (
                   <Button
+                    disabled={busy}
                     onClick={() => setDeclining(battle.id)}
                     data-testid={`contract-battle-decline-${battle.id}`}
                   >
@@ -136,7 +140,7 @@ export function ContractBattleList({
           );
         })}
       </ul>
-      <Notice className="mt-2">{error}</Notice>
+      <Notice className="mt-2">{refusal}</Notice>
       <ConfirmDialog
         isOpen={declining !== null}
         title="Decline This Battle?"
@@ -144,8 +148,7 @@ export function ContractBattleList({
         confirmTestId="contract-battle-decline-confirm"
         onCancel={() => setDeclining(null)}
         onConfirm={() => {
-          const result = declineContractBattle(contract.id, declining!);
-          setError(result.applied ? null : (result.reason ?? null));
+          run(() => declineContractBattle(contract.id, declining!));
           setDeclining(null);
         }}
       >

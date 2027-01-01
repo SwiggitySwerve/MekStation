@@ -284,9 +284,15 @@ export function storedRow(campaignId: string): {
  */
 export async function createJournalNative(
   campaignId: string,
-  markets: Pick<
-    ICampaignWithCommand,
-    'personnelMarket' | 'contractMarket'
+  initial: Partial<
+    Pick<
+      ICampaignWithCommand,
+      | 'personnelMarket'
+      | 'contractMarket'
+      | 'currentSystemId'
+      | 'factionStandings'
+      | 'options'
+    >
   > = {},
 ): Promise<{
   readonly record: SerializedCampaign;
@@ -294,7 +300,7 @@ export async function createJournalNative(
 }> {
   const campaign: ICampaignWithCommand = {
     ...disjointCampaign(campaignId),
-    ...markets,
+    ...initial,
   };
   const created = await callId('PUT', campaignId, {
     envelope: envelopeOf(campaign, 0),

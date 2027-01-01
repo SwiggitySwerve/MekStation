@@ -14,14 +14,16 @@ import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { toast } from '@/components/shared/Toast';
+import { replaceCampaignHostCopy } from '@/lib/campaign/coop/campaignHostFoldStore';
 import { dueUnitDeliveries } from '@/lib/campaign/markets/unitDelivery';
 import { withoutSurplusCrew } from '@/lib/campaign/personnel/vehicleCrew';
 import { persistDayAwardGrants } from '@/lib/campaign/processors';
 import { rosterAfterRefits } from '@/lib/campaign/refit/refitDesign';
-import { isStorageFull } from '@/stores/utils/clientSafeStorage';
+import { isStorageFull, writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { ICampaign } from '@/types/campaign/Campaign';
 
 import type { IDayAdvanceSnapshot } from './dayAdvanceSnapshot';
+import type { ICampaignSaveOptions } from './useCampaignPersistenceStore';
 import type {
   CampaignCommitResult,
   CampaignGet,
@@ -40,11 +42,14 @@ import {
 import { campaignDayStores } from './campaignDayStores';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { MAKE_ROOM, whatIsKept } from './campaignStorageFull';
+import { whileOpen } from './campaignVisit';
+import { noteDayOnPage } from './campaignWindowCopies';
 import {
   captureDayAdvanceSnapshot,
   dayPilotRecords,
   recordStoredCampaign,
   rollbackDayAdvance,
+  takeBackRefusedDay,
 } from './dayAdvanceSnapshot';
 import { exportFinancialYears } from './financialYearExport';
 import { dropLostDayAwards, keepLostDayAwards } from './lostDayAwards';
@@ -52,27 +57,34 @@ import { isPromiseLike } from './maybePromise';
 import { addMissionsToStore } from './missionsStoreSync';
 import { deliverDueUnits } from './unitDeliveryActions';
 import { announceAwardGrants } from './useAwardNoticeStore';
+import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
+import { serializeCampaign } from './useCampaignStore.persistence';
 
 export const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+/** Follows what became of a day that took later edits with it. */
+export const EDITS_LOST = 'What you changed meanwhile was taken back too.';
+
 /**
  * Tell the player a day or a jump was not saved and what became of the
  * stores: `restoreFailure` is the message of the first restore that failed.
+ * `areEditsLost`: what was edited since went with it.
  */
 export function toastNotSaved(
   get: CampaignGet,
   what: string,
   reason: string,
   restoreFailure: string | null,
+  areEditsLost = false,
 ): void {
   toast({
     message: restoreFailure
       ? `The ${what} was not saved (${reason}), and restoring the campaign failed (${restoreFailure}). Reload the campaign before you go on.`
       : isStorageFull(reason)
         ? `The ${what} did not happen, because this browser's storage is full. The campaign is as it was before it. ${whatIsKept(get())} ${MAKE_ROOM} Then try again.`
-        : `The ${what} was not saved (${reason}). The campaign was restored; try again.`,
+        : `The ${what} was not saved (${reason}). The campaign was restored; try again.${areEditsLost ? ` ${EDITS_LOST}` : ''}`,
     variant: 'error',
     // Stays until it is closed: it tells the player what to do.
     duration: isStorageFull(reason) ? 0 : 7000,
@@ -87,6 +99,11 @@ export type DayNotSavedReporter = (
   reason: string,
   restoreFailure: string | null,
 ) => void;
+
+/** What the save of a day needs from it. */
+export type IDaySaveOptions = Required<
+  Pick<ICampaignSaveOptions, 'pilotRecords' | 'undoDay'>
+>;
 
 /** What the day wrote to the stores, ready to be committed or rolled back. */
 export interface IAppliedDay {
@@ -152,7 +169,10 @@ export function sendDayAwards(events: readonly IDayEvent[]): void {
  * to `snapshot` and reported with a toast. `save` puts the campaign in the
  * store as it is sent before it first waits, and sends what the day gave its
  * pilots with it. What a co-op save without an answer gave them is kept
- * (lostDayAwards).
+ * (lostDayAwards). The save queue can take the day back itself (`undoDay`), or
+ * only a day the server refused, from under the edits made since
+ * (`undoRefusedDay`, which returns whether those were lost with it). A day is
+ * taken back once; the answer of its save comes after that.
  */
 export function commitDay(
   set: CampaignSet,
@@ -161,12 +181,47 @@ export function commitDay(
   install: () => IAppliedDay,
   notSaved: DayNotSavedReporter,
   save: (
-    pilotRecords: readonly IDayPilotRecords[],
-  ) => MaybePromise<CampaignCommitResult> = (pilotRecords) =>
-    get().saveCampaign({ pilotRecords }),
+    options: IDaySaveOptions,
+    undoRefusedDay: () => boolean,
+  ) => MaybePromise<CampaignCommitResult> = (options) =>
+    get().saveCampaign(options),
 ): MaybePromise<DayReport | null> {
+  // Until it is saved or taken back, leaving the campaign leaves the day too.
+  const dayIsOver = noteDayOnPage({
+    isOpen: whileOpen(),
+    isOnPage: snapshot.isSameCopy,
+    isEdited: () =>
+      useCampaignPersistenceStore.getState().editSeq !==
+      snapshot.appliedEditSeq,
+    campaigns: () => [
+      serializeCampaign(snapshot.campaign),
+      serializeCampaign(snapshot.appliedCampaign),
+    ],
+  });
+  /** What rollbackDayAdvance returned, once the save queue has undone the day. */
+  let undone: string | null | undefined;
+  const undoDay = (): void => {
+    // Edits made since are on top of the day: put back the copy before both.
+    if (get().campaign !== snapshot.appliedCampaign) {
+      replaceCampaignHostCopy(snapshot.campaign, snapshot.hostPlace);
+      writeIfRoom(() => get().switchCampaign(snapshot.campaign));
+    }
+    undone = rollbackDayAdvance(set, get, snapshot);
+    dayIsOver();
+  };
+  let areEditsLost = false;
+  const undoRefusedDay = (): boolean => {
+    if (undone === undefined)
+      ({ areEditsLost, undone } = takeBackRefusedDay(set, get, snapshot));
+    dayIsOver();
+    return areEditsLost;
+  };
   const fail = (reason: string): null => {
-    notSaved(reason, rollbackDayAdvance(set, get, snapshot));
+    notSaved(
+      reason,
+      undone === undefined ? rollbackDayAdvance(set, get, snapshot) : undone,
+    );
+    dayIsOver();
     return null;
   };
   let day: IAppliedDay;
@@ -176,13 +231,17 @@ export function commitDay(
     day = install();
     pilotRecords = dayPilotRecords(snapshot);
     try {
-      saveResult = save(pilotRecords);
+      saveResult = save({ pilotRecords, undoDay }, undoRefusedDay);
     } finally {
       recordStoredCampaign(snapshot, get().campaign);
     }
   } catch (error) {
     return fail(errorMessage(error));
   }
+  // Orders an earlier save adds reach the snapshot, but not what was sent.
+  const sent = { ...snapshot };
+  const keepAwards = (): void =>
+    keepLostDayAwards(sent, pilotRecords, () => sendDayAwards(day.events));
   const settle = (
     result: CampaignCommitResult,
   ): MaybePromise<DayReport | null> => {
@@ -192,17 +251,17 @@ export function commitDay(
     // so no report is returned.
     if (!result.committed && !result.recoverable) {
       const failed = fail(result.reason ?? 'the save was refused');
-      if (!result.refusalCode && !result.isConflict)
-        keepLostDayAwards(snapshot, pilotRecords, () =>
-          sendDayAwards(day.events),
-        );
+      if (!result.refusalCode && !result.isConflict) keepAwards();
       return failed;
     }
+    dayIsOver();
     day.outcomeErrorToasts.forEach((message) =>
       toast({ message, variant: 'error' }),
     );
     dropLostDayAwards(snapshot.campaign.id);
-    sendDayAwards(day.events);
+    // Undone, then found on the server: the vault gets its awards back.
+    if (undone === undefined) sendDayAwards(day.events);
+    else keepAwards();
     exportFinancialYears(get().campaign, day.events);
     if (!result.committed) return null;
     day.saved?.();
