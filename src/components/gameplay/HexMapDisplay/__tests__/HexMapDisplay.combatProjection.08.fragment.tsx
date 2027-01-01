@@ -1,3 +1,5 @@
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import * as H from './HexMapDisplay.combatProjection.test-helpers';
 
 const {
@@ -28,7 +30,7 @@ describe('HexMapDisplay combat projection', () => {
     render(
       <HexMapDisplay
         mapId="combat-map"
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[selected, enemy]}
         selectedHex={null}
         hexTerrain={[

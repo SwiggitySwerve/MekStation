@@ -232,8 +232,13 @@ export interface IHex {
  * Hex grid map configuration.
  */
 export interface IHexGridConfig {
-  /** Radius of the hexagonal grid (number of rings from center) */
+  /** Rings around the middle hex; of a rectangle the rows north and south of it. */
   readonly radius: number;
+  /**
+   * Hexes from the middle to the west and east side of a rectangle. Left out,
+   * the grid is a hexagon. Read both with `sizeOfGrid` (`boardShape.ts`).
+   */
+  readonly halfWidth?: number | undefined;
 }
 
 export interface IMovementStackingDecision {

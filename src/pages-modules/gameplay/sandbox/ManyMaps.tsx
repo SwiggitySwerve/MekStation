@@ -1,247 +1,111 @@
 /**
  * The sheet of many maps: 24 small maps of the form's choices, made one after
- * the other and listed worst first, each to be rated Good or Bad. A press on a
+ * the other, warned ones first, each to be rated Good or Bad. A press on a
  * picture opens that map alone.
  */
 import React, {
-  startTransition,
+  type MutableRefObject,
   useCallback,
   useEffect,
   useRef,
   useState,
 } from 'react';
+import { createPortal, flushSync } from 'react-dom';
 
+import type { IPlanets } from '@/components/gameplay/mapPicker/usePlanets';
+import type { IMapChoice } from '@/types/battlefield/MapChoice';
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 
-import { BattlefieldPicture } from '@/components/gameplay/BattlefieldPicture';
-import { Button, IconButton, Textarea } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
-import { type IMadeMap } from '@/lib/sandbox/makeMap';
-import { makeMaps } from '@/lib/sandbox/mapBatch';
+import { MapSiteForm } from '@/components/gameplay/mapPicker/MapSiteForm';
+import { Button } from '@/components/ui';
 import { type IMapMark, readMapMarks } from '@/lib/sandbox/mapMarks';
-import { rateMap, RATINGS } from '@/lib/sandbox/mapRating';
+import { rateMap } from '@/lib/sandbox/mapRating';
 import { type IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 import { plural } from '@/utils/formatting/plural';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
+import { numberedMap } from '@/utils/gameplay/battlefield/siteChoice';
 
-import { GeneratedMapForm } from './GeneratedMapForm';
-import { worstFirst } from './mapOrder';
-import { mapPictureOf } from './mapPictureOf';
-import { NOT_SAVED, PRESSED, warningsOf } from './MapReport';
+import { warnedFirst } from './mapOrder';
+import { NOT_SAVED } from './MapReport';
 import { MarkedMaps } from './MarkedMaps';
+import { FailedMaps, MapTile } from './SheetMaps';
+import { type IKeptSheet, SHEET, type Tile, useSheet } from './useSheet';
 
-/** How many maps a sheet holds. */
-const SHEET = 24;
-/** A typed map number starts its sheet when the typing pauses. */
-const TYPING_MS = 300;
+export type { IKeptSheet };
 
-/** A made map with what the sheet shows of it, worked out once. */
-function tileOf(map: IMadeMap) {
-  const { result } = map;
-  const recipe = result.ok ? result.battlefield.recipe : result.recipe;
-  return {
-    ...map,
-    recipe,
-    code: recipeText(recipe),
-    picture: result.ok ? mapPictureOf(result.battlefield) : undefined,
-  };
-}
-type Tile = ReturnType<typeof tileOf>;
-
-/** One map of the sheet. */
-function MapTile({
-  tile: { seed, result, picture, code, recipe },
-  mark,
-  onRate,
-  onOpen,
-}: {
-  readonly tile: Tile;
-  readonly mark?: IMapMark['mark'];
-  readonly onRate: (code: string, pressed: IMapMark['mark']) => void;
-  readonly onOpen: (recipe: IBattlefieldRecipe) => void;
-}): React.ReactElement {
-  const name = `Map ${seed}`;
-  return (
-    <li data-testid="map-tile" className="flex min-w-0 flex-col gap-1">
-      {/* The button lies over the picture, which may not be inside one. */}
-      <div className="relative">
-        {picture ? (
-          <BattlefieldPicture picture={picture} label={name} still />
-        ) : (
-          <div className="bg-surface-raised border-edge-box rounded-tag flex aspect-[7/8] flex-col items-center justify-center gap-1 border p-2 text-center text-xs">
-            <AppIcon name="error" className="size-4 text-red-400" />
-            <p className="text-red-400">No playable map</p>
-            <p className="text-text-theme-secondary">
-              {(!result.ok && result.faults[0]?.text) ||
-                'The map could not be generated.'}
-            </p>
-          </div>
-        )}
-        <button
-          type="button"
-          aria-label={`Open ${name}`}
-          title="Open in One Map"
-          onClick={() => onOpen(recipe)}
-          className="rounded-tag focus-visible:ring-accent absolute inset-0 cursor-pointer hover:ring-1 hover:ring-white/60 focus-visible:ring-2 focus-visible:outline-none"
-        />
-      </div>
-      <div className="flex items-center justify-between gap-1">
-        <p
-          className="text-text-theme-primary min-w-0 truncate text-sm tabular-nums"
-          data-testid="map-tile-number"
-        >
-          {name}
-        </p>
-        <div className="flex shrink-0 gap-1">
-          {RATINGS.map((rating) => (
-            <IconButton
-              key={rating.mark}
-              icon={rating.icon}
-              label={`${rating.label}, ${name}`}
-              aria-pressed={mark === rating.mark}
-              className={`border-edge-press border transition-none ${PRESSED[rating.mark]}`}
-              onClick={() => onRate(code, rating.mark)}
-            />
-          ))}
-        </div>
-      </div>
-      {result.ok &&
-        warningsOf(result.battlefield).map((text) => (
-          <p key={text} className="text-text-theme-secondary text-xs">
-            <AppIcon
-              name="warning"
-              size="inline"
-              className="mr-1 inline text-amber-400"
-            />
-            {text}
-          </p>
-        ))}
-    </li>
-  );
-}
-
-/**
- * One line over the finished or stopped sheet, which is sorted: how many maps,
- * how many are not right, the time.
- */
+/** How many maps, and what is not right with some of them. */
 function sumOf(maps: readonly Tile[]): string {
   if (maps.length === 0) return 'No maps made.';
-  const warned = maps.filter(
-    ({ result }) => result.ok && warningsOf(result.battlefield).length,
-  ).length;
+  const warned = maps.filter(({ warnings }) => warnings.length).length;
   const failed = maps.filter(({ result }) => !result.ok).length;
-  const each = maps.reduce((sum, { ms }) => sum + ms, 0) / maps.length;
-  const order = maps.length > 1 ? ', worst first' : '';
-  return `${plural(maps.length, 'map')}${order}. ${warned} with warnings, ${failed} without a map, ${Math.round(each)} ms each.`;
+  return [
+    plural(maps.length, 'map'),
+    warned > 0 && `${warned} with warnings`,
+    failed > 0 && `${failed} without a playable map`,
+  ]
+    .filter(Boolean)
+    .join(', ');
 }
 
-/** Puts every mark on the clipboard, or shows the lines to copy by hand. */
-function CopyMarks({
-  marks,
-}: {
-  readonly marks: readonly IMapMark[];
-}): React.ReactElement {
-  const [done, setDone] = useState<{ text: string; byHand: boolean }>();
-  const text = marks
-    .map(({ recipe, mark, note }) => `${recipe}\t${mark}\t${note ?? ''}`)
-    .join('\n');
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setDone({ text, byHand: false });
-    } catch {
-      setDone({ text, byHand: true });
-    }
-  };
-  const copied = done?.text === text && !done.byHand;
-  return (
-    <>
-      <Button type="button" variant="secondary" onClick={() => void copy()}>
-        Copy All Marks
-      </Button>
-      <span role="status" className="text-text-theme-secondary text-sm">
-        {copied ? 'Copied' : ''}
-      </span>
-      {done?.byHand && (
-        <div className="w-full">
-          <Textarea
-            label="All Marks"
-            description="Copying is not allowed here. Select the lines and copy them by hand."
-            readOnly
-            rows={4}
-            className="break-all"
-            value={text}
-            onFocus={(event) => event.target.select()}
-          />
-        </div>
-      )}
-    </>
-  );
-}
+/** The time a map took on average, kept out of sight. */
+const timeOf = (maps: readonly Tile[]): string | undefined =>
+  maps.length
+    ? `${Math.round(maps.reduce((sum, { ms }) => sum + ms, 0) / maps.length)} ms each`
+    : undefined;
 
 export function ManyMaps({
-  recipe,
+  value,
+  planets,
+  from,
   typed,
   onChange,
   onOpen,
   forces,
   fightReason,
   onFightOn,
+  bar,
+  kept,
+  options,
 }: {
-  /** The form's choices; its number is the first map of the sheet. */
-  readonly recipe: IBattlefieldRecipe;
+  /** The form's choices; its number is the first map of the first sheet. */
+  readonly value: IMapChoice;
+  readonly planets: IPlanets;
+  /** The first map to open on, where that is a later sheet. */
+  readonly from?: number;
   /** The number is still being typed. */
   readonly typed?: boolean;
-  readonly onChange: (recipe: IBattlefieldRecipe, typed?: boolean) => void;
+  readonly onChange: (value: IMapChoice, typed?: boolean) => void;
   /** A picture was pressed; `first` is the first map of the sheet shown. */
-  readonly onOpen: (recipe: IBattlefieldRecipe, first: number) => void;
-  /** The units of both sides, for a fight on a compared map. */
+  readonly onOpen: (map: IMapChoice, first: number) => void;
+  /** The units of both sides, for the check of each start and for a fight. */
   readonly forces: Pick<ISandboxSetup, 'player' | 'opponent'>;
   readonly fightReason?: string;
   readonly onFightOn: (recipe: IBattlefieldRecipe) => void;
+  /** Where the page's bar takes what a phone keeps in reach. */
+  readonly bar?: HTMLElement | null;
+  readonly kept?: MutableRefObject<IKeptSheet | undefined>;
+  /** The battle options, shown again among the marked maps on a phone. */
+  readonly options?: React.ReactNode;
 }): React.ReactElement {
-  const { site, radius, seed } = recipe;
-  const choice = recipeText(recipe);
-  /** The sheets gone on from the first one of this choice. */
-  const [turned, setTurned] = useState({ of: choice, by: 0 });
-  const by = turned.of === choice ? turned.by : 0;
-  const first = (seed + by * SHEET) >>> 0;
-  const run = `${choice} ${by}`;
-  const delay = typed ? TYPING_MS : 0;
-  const [sheet, setSheet] = useState<{ run: string; maps: readonly Tile[] }>({
-    run,
-    maps: [],
+  const { seed } = value.recipe;
+  /** The first map of the sheet gone on to with this choice. */
+  const choice = JSON.stringify([
+    recipeText(value.recipe),
+    value.levels,
+    planets.facts && value.place,
+  ]);
+  const [turned, setTurned] = useState({ of: choice, first: from ?? seed });
+  const first = turned.of === choice ? turned.first : seed;
+  const sheet = useSheet({
+    value,
+    first,
+    facts: planets.facts,
+    typed,
+    forces,
+    kept,
   });
-  const [stopped, setStopped] = useState<string>();
-  const stop = useRef<() => void>(undefined);
+  const { maps, done, list, waiting } = sheet;
   const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    setSheet({ run, maps: [] });
-    setStopped(undefined);
-    let end: (() => void) | undefined;
-    const timer = setTimeout(() => {
-      const seeds = Array.from(
-        { length: SHEET },
-        (_, at) => (first + at) >>> 0,
-      );
-      end = makeMaps(site, radius, seeds, (map) => {
-        const tile = tileOf(map);
-        // A transition, so that a press is answered while a picture is drawn.
-        // A late answer of an earlier choice is not of this sheet.
-        startTransition(() =>
-          setSheet((now) =>
-            now.run === run ? { ...now, maps: [...now.maps, tile] } : now,
-          ),
-        );
-      });
-    }, delay);
-    stop.current = () => {
-      clearTimeout(timer);
-      end?.();
-    };
-    return () => stop.current?.();
-  }, [run, site, radius, first, delay]);
 
   const [marks, setMarks] = useState(readMapMarks);
   const [unsaved, setUnsaved] = useState(false);
@@ -251,91 +115,175 @@ export function ManyMaps({
     window.addEventListener('focus', reread);
     return () => window.removeEventListener('focus', reread);
   }, []);
+  const marking = useRef(sheet.mark);
+  marking.current = sheet.mark;
   const rate = useCallback((code: string, pressed: IMapMark['mark']) => {
+    marking.current();
     const given = readMapMarks().find((mark) => mark.recipe === code);
     const written = rateMap(code, given?.mark, pressed, given?.note ?? '');
     setUnsaved(!written);
     setMarks(readMapMarks());
   }, []);
 
-  // Until the effect of a new choice has run, the sheet is of the old one.
-  const made = sheet.run === run ? sheet.maps : [];
-  const done = made.length === SHEET || stopped === run;
-  const shown = done ? worstFirst(made) : made;
+  // Back from an opened map, it is shown again with the focus on it.
+  useEffect(() => {
+    const opened = kept?.current?.opened;
+    const at = list.current?.querySelector<HTMLElement>(
+      `[data-map="${opened}"]`,
+    );
+    if (!at || !kept?.current) return;
+    kept.current.opened = undefined;
+    at.scrollIntoView?.({ block: 'center' });
+    at.focus({ preventScroll: true });
+  }, [kept, list]);
+
+  const playable = maps.filter(({ result }) => result.ok);
+  const sorted = done ? warnedFirst(playable) : playable;
+  const shown = sheet.held ? playable : sorted;
+  const offered =
+    sheet.held && sorted.some((tile, at) => tile !== playable[at]);
   const markOf = new Map(marks.map((mark) => [mark.recipe, mark.mark]));
-  const given = shown.map((tile) => markOf.get(tile.code));
+  const given = maps.map((tile) => markOf.get(tile.code));
   const good = given.filter((mark) => mark === 'good').length;
   const bad = given.filter((mark) => mark === 'bad').length;
+  const rated = good + bad > 0 ? `${good} good, ${bad} bad` : '';
+  const made = `${maps.length} of ${SHEET}`;
+
+  /** The place of the button over the sheet. */
+  const above = useRef<HTMLDivElement>(null);
+  /** The height of the sheet gone on from, kept while the next one is made. */
+  const [floor, setFloor] = useState<{ of: string; px: number }>();
+  const goOn = (below: boolean) => {
+    if (!sheet.settled()) return;
+    // Without it the page would jump as the old maps leave it.
+    setFloor({
+      of: `${choice} ${(first + SHEET) >>> 0}`,
+      px: list.current?.offsetHeight ?? 0,
+    });
+    flushSync(() => setTurned({ of: choice, first: (first + SHEET) >>> 0 }));
+    // The button under the sheet has gone with its maps.
+    if (below) above.current?.querySelector('button')?.focus();
+  };
+  const warningsFirst = () => {
+    flushSync(sheet.release);
+    list.current?.querySelector<HTMLElement>('[data-map]')?.focus();
+  };
+
+  const next = (below = false) => (
+    <Button type="button" variant="secondary" onClick={() => goOn(below)}>
+      Next 24
+    </Button>
+  );
+  // Without the star map there is no sheet to stop or to go on from.
+  const step = waiting ? null : done ? (
+    next()
+  ) : (
+    <Button type="button" variant="secondary" onClick={sheet.stop}>
+      Stop
+    </Button>
+  );
 
   return (
     <div className="@container flex flex-col gap-3" data-testid="many-maps">
       {/* Narrow, so that the settings fold to one line at every width. */}
       <div className="@container max-w-md">
-        <GeneratedMapForm
-          recipe={recipe}
+        <MapSiteForm
+          value={value}
+          planets={planets}
           onChange={onChange}
+          shapes
           open={open}
           onOpen={setOpen}
         />
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Said once when a sheet starts and once when it ends. */}
+      <p role="status" className="sr-only">
+        {done ? sumOf(maps) : `Making ${SHEET} maps`}
+      </p>
+      {/* As tall as its buttons from the start, so that no map moves. */}
+      {/* On a phone it starts where the pictures do. */}
+      <div className="-mx-6 flex min-h-8 items-center gap-2 @2xl:mx-0 pointer-coarse:min-h-11">
         <p
-          className="text-text-theme-primary min-w-0 text-sm tabular-nums"
+          // While the sheet is made a phone has the count in its bar alone.
+          className={`text-text-theme-primary min-w-0 text-sm tabular-nums ${done || waiting ? '' : 'max-md:hidden'}`}
           data-testid="sheet-sum"
+          title={done ? timeOf(maps) : undefined}
         >
-          {done ? sumOf(made) : `${made.length} of ${SHEET}`}
+          {waiting
+            ? planets.state === 'failed'
+              ? 'No maps without the star map.'
+              : 'Waiting for the star map'
+            : done
+              ? sumOf(maps)
+              : made}
         </p>
-        {good + bad > 0 && (
-          <p className="text-text-theme-secondary text-sm tabular-nums">
-            {`${good} good, ${bad} bad`}
+        {rated && (
+          <p className="text-text-theme-secondary text-sm tabular-nums max-md:hidden">
+            {rated}
           </p>
         )}
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {marks.length > 0 && <CopyMarks marks={marks} />}
-          {done ? (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setTurned({ of: choice, by: by + 1 })}
-            >
-              Next 24
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => {
-                stop.current?.();
-                setStopped(run);
-              }}
-            >
-              Stop
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {offered && (
+            <Button type="button" variant="secondary" onClick={warningsFirst}>
+              Warnings First
             </Button>
           )}
+          <div ref={above} className="max-md:hidden">
+            {step}
+          </div>
         </div>
       </div>
+      {bar &&
+        createPortal(
+          <>
+            <p className="text-text-theme-primary min-w-0 flex-1 text-sm tabular-nums">
+              {/* A finished sheet says its count over the pictures. */}
+              {[done || waiting ? '' : made, rated].filter(Boolean).join(', ')}
+            </p>
+            {step}
+          </>,
+          bar,
+        )}
       {unsaved && (
         <p role="alert" className="text-sm text-red-400">
           {NOT_SAVED}
         </p>
       )}
       {/* The card's own padding is given up on a phone, for wider pictures. */}
-      <ul className="-mx-6 grid grid-cols-2 items-start gap-x-2 gap-y-3 @2xl:mx-0 @2xl:grid-cols-3 @2xl:gap-x-3 @3xl:grid-cols-4 @5xl:grid-cols-6">
+      <ul
+        ref={list}
+        style={{
+          minHeight:
+            !done && floor?.of === `${choice} ${first}` ? floor.px : undefined,
+        }}
+        className="-mx-6 grid grid-cols-2 content-start items-start gap-x-2 gap-y-3 @2xl:mx-0 @2xl:grid-cols-3 @2xl:gap-x-3 @3xl:grid-cols-4 @5xl:grid-cols-6"
+      >
         {shown.map((tile) => (
           <MapTile
             key={tile.code}
             tile={tile}
             mark={markOf.get(tile.code)}
             onRate={rate}
-            onOpen={(opened) => onOpen(opened, first)}
+            onOpen={(number) => {
+              if (kept?.current) kept.current.opened = number;
+              onOpen(numberedMap(value, number, planets.facts), first);
+            }}
           />
         ))}
       </ul>
+      <FailedMaps
+        maps={maps.filter(({ result }) => !result.ok)}
+        all={done && playable.length === 0}
+      />
+      {done && maps.length > 0 && (
+        <div className="flex justify-end max-md:hidden">{next(true)}</div>
+      )}
       <MarkedMaps
         marks={marks}
         forces={forces}
         fightReason={fightReason}
         onFightOn={onFightOn}
+        options={options}
       />
     </div>
   );

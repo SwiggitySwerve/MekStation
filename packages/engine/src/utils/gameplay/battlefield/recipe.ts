@@ -1,10 +1,16 @@
 /** A recipe as a short text a player can copy, and back. */
 import { z } from 'zod';
 
-import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
+import type {
+  BattlefieldRadius,
+  IBattlefieldRecipe,
+  IBattlefieldRequest,
+  IBattlefieldSize,
+} from '@/types/battlefield/Battlefield';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
-import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
+import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
+import { isOfferedSize } from '@/utils/gameplay/mapRadii';
 
 import { GENERATOR_VERSION } from './generatorVersion';
 import { canMake, sizeRefusal } from './pairs';
@@ -16,13 +22,15 @@ import {
   some,
 } from './siteWords';
 
-export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> =
-  z.strictObject({
+export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> = z
+  .strictObject({
     site: siteProfileSchema,
     seed: mapSeedSchema,
-    radius: z.literal([...SUPPORTED_MAP_RADII]),
+    radius: z.custom<BattlefieldRadius>(Number.isInteger),
+    halfWidth: z.number().optional(),
     generatorVersion: z.literal(GENERATOR_VERSION),
-  });
+  })
+  .refine((recipe) => isOfferedSize(sizeOf(recipe)));
 
 const PREFIX = 'mekmap1-';
 const NOT_A_CODE =
@@ -31,14 +39,14 @@ const OTHER_VERSION =
   'This map code was made by another version of the map generator. It cannot be drawn here.';
 
 /**
- * Why a site cannot be made at this radius, or nothing: `canMake` says which
- * landform, water and settlement go together, `sizeRefusal` how small a map of
- * the landform and settlement may be.
+ * Why a site cannot be made at this size, or nothing: `canMake` says which
+ * landform, water and settlement go together, `sizeRefusal` on which boards.
  */
 export function siteRefusal(
-  { landform, water, settlement }: ISiteProfile,
-  radius: number,
+  site: ISiteProfile,
+  size: IBattlefieldSize,
 ): string | undefined {
+  const { landform, water, settlement } = site;
   const asked = !canMake(landform, water)
     ? `${some(LANDFORM_WORDS[landform])} ${water === 'none' ? 'without water' : `with ${some(WATER_WORDS[water])}`}`
     : !canMake(landform, water, settlement)
@@ -48,7 +56,16 @@ export function siteRefusal(
       : undefined;
   return asked
     ? `This map code asks for ${asked}, which cannot be made yet.`
-    : sizeRefusal(landform, radius, settlement);
+    : sizeRefusal(sizeOf(size), site);
+}
+
+/** The same map at another size: both numbers of the old one are replaced. */
+export function withSize<T extends IBattlefieldRequest>(
+  request: T,
+  size: IBattlefieldSize,
+): T {
+  const { halfWidth: _old, ...rest } = request;
+  return { ...rest, ...storedSize(size) } as T;
 }
 
 /** For JSON: the keys of every object in the recipe by name, lists as they are. */
@@ -67,10 +84,12 @@ export function recipeText({
   site,
   seed,
   radius,
+  halfWidth,
   generatorVersion,
 }: IBattlefieldRecipe): string {
   const json = JSON.stringify(
-    { site, seed, radius, generatorVersion },
+    // JSON leaves out the half width a hexagon does not have.
+    { site, seed, radius, halfWidth, generatorVersion },
     keysByName,
   );
   const bytes = String.fromCharCode(...new TextEncoder().encode(json));
@@ -105,7 +124,7 @@ export function readRecipe(
     return { error: OTHER_VERSION };
   const parsed = battlefieldRecipeSchema.safeParse(value);
   if (!parsed.success) return { error: NOT_A_CODE };
-  const { site, radius } = parsed.data;
-  const refusal = siteRefusal(site, radius);
+  const { site } = parsed.data;
+  const refusal = siteRefusal(site, parsed.data);
   return refusal ? { error: refusal } : { recipe: parsed.data };
 }

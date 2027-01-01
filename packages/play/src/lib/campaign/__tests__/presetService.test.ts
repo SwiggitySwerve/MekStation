@@ -75,6 +75,7 @@ describe('presetService', () => {
         reinforcementsArriveLater: true,
         weatherFitsPlanet: true,
         planetMaps: true,
+        hpgStations: true,
         planetAffectsRepairs: true,
         populationLimitsRecruits: true,
         enemyAirSupport: 10,

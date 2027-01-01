@@ -43,12 +43,39 @@ describe('deriveValidWeaponTargetIds', () => {
       }),
       selectedUnitId: 'attacker',
       tokens: [attacker, visibleTarget, lastKnownTarget],
-      mapRadius: 3,
       grid,
       unitWeapons: { attacker: [makeWeapon()] },
     });
 
     expect(result).toEqual(['visible-target']);
+  });
+
+  it('finds a target on the flank of a rectangle', () => {
+    const grid = createHexGrid({ radius: 3, halfWidth: 9 });
+    const at = { attacker: { q: 5, r: 0 }, target: { q: 7, r: 0 } };
+    const result = deriveValidWeaponTargetIds({
+      currentState: makeCombatState({
+        attacker: { side: GameSide.Player, position: at.attacker },
+        target: { side: GameSide.Opponent, position: at.target },
+      }),
+      selectedUnitId: 'attacker',
+      tokens: [
+        makeToken({
+          unitId: 'attacker',
+          isSelected: true,
+          position: at.attacker,
+        }),
+        makeToken({
+          unitId: 'target',
+          side: GameSide.Opponent,
+          position: at.target,
+        }),
+      ],
+      grid,
+      unitWeapons: { attacker: [makeWeapon()] },
+    });
+
+    expect(result).toEqual(['target']);
   });
 
   it('filters valid targets by selected weapon ids when provided', () => {
@@ -75,7 +102,6 @@ describe('deriveValidWeaponTargetIds', () => {
       }),
       selectedUnitId: 'attacker',
       tokens: [attacker, visibleTarget],
-      mapRadius: 3,
       grid,
       unitWeapons: {
         attacker: [

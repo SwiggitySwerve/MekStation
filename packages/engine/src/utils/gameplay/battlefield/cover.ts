@@ -16,6 +16,7 @@ import {
   wetHexes,
 } from './draft';
 import { steepest } from './slopes';
+import { isSea } from './water';
 
 /** The `count`, rounded, of these hexes with the highest score. */
 function take(
@@ -30,13 +31,30 @@ function take(
     .map(({ i }) => i);
 }
 
+/**
+ * Where no jungle is planted: on the start rows and, in ragged patches, up to 3
+ * rows beside them, fewer of them the farther off. Jungle must go from the
+ * start rows, and left to stand beside them it would show two ruled lanes.
+ */
+function nearStartRows(draft: IBattlefieldDraft): (i: number) => boolean {
+  const { board, random } = draft;
+  const { north, south } = board.rows;
+  const ragged = noiseField(board, random, 3);
+  return (i) => {
+    const r = board.r[i]!;
+    const off = Math.min(Math.abs(r - north), Math.abs(r - south));
+    return off === 0 || (off <= 3 && ragged[i]! > (off - 2) * 0.3);
+  };
+}
+
 /** Share of the hexes with trees that start as heavy woods. */
 const HEAVY_SHARE = 0.38;
 
 /**
  * Lays trees on the site's share of the dry land, first in the grove the shape
  * asked for and never on ground it laid, thins large woods with clearings, and
- * lays the ground cover and ice. Islands get trees or rough. On the start rows
+ * lays the ground cover and ice. Jungle is not planted on the start rows nor in
+ * ragged patches beside them. A lake's islands get trees or rough. On the start rows
  * it then takes away jungle, turns heavy woods into light, removes rough, rubble
  * and swamp, and thins deep snow. On start rows of a battle's own (hidden
  * forces, a convoy) and behind them no tree is left.
@@ -63,12 +81,20 @@ export function cover(draft: IBattlefieldDraft): void {
       nearWater(i) * (1 - site.moisture) -
       Math.max(0, draft.level[i]! - 4) * 0.35 -
       Math.max(0, slope[i]! - 1) * 0.3;
+    // Only by a sea: the jungle maps of the other landforms stay as they were.
+    const bare =
+      isSea(site) && site.plants === 'jungle'
+        ? nearStartRows(draft)
+        : () => false;
     // The start row of a tiny canyon is six hexes and the river takes some:
     // trees there too often leave wheels no room, so they grow elsewhere.
     const tiny = draft.walls && board.radius <= 5;
     // No trees on a field of rough the shape laid.
     const soil = land.filter(
-      (i) => draft.ground[i] === undefined && !(tiny && isStart(board, i)),
+      (i) =>
+        draft.ground[i] === undefined &&
+        !bare(i) &&
+        !(tiny && isStart(board, i)),
     );
     take(soil, score, land.length * site.vegetation).forEach((i, rank, all) => {
       draft.woods[i] = rank < all.length * HEAVY_SHARE ? 2 : 1;
@@ -138,7 +164,7 @@ export function cover(draft: IBattlefieldDraft): void {
   // or deep snow there. Light woods, mud, water and ice stay.
   // Rows of a battle's own lie at the edge, with little ground behind them.
   const { north, south } = board.rows;
-  const usual = boardOf(board.radius).rows;
+  const usual = boardOf(board.size).rows;
   const own = north !== usual.north || south !== usual.south;
   for (let i = 0; i < board.count; i++) {
     if (own && (board.r[i]! <= north || board.r[i]! >= south))

@@ -47,6 +47,7 @@ import {
   seatLayoutSpec,
 } from '@/types/multiplayer/Lobby';
 import { titleWords } from '@/utils/formatting/titleWords';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import {
   hidesInformation,
   HIDDEN_INFORMATION_HELP,
@@ -273,7 +274,7 @@ export function CreateMatchForm({
           {/* A radius still being typed can be any number. */}
           {mapShown && radius >= MAP_RADIUS.min && radius <= MAP_RADIUS.max && (
             <DeploymentZonePreview
-              radius={radius}
+              size={hexagonOf(radius)}
               preset={draft.terrain ?? TerrainPreset.Clear}
               mapNumber={draft.mapNumber}
               board={board}

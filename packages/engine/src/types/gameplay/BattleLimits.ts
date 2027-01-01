@@ -11,6 +11,8 @@ export const battleRadiusSchema = z
   .int()
   .min(1)
   .max(MAX_BATTLE_RADIUS);
+/** Hexes from the middle of a rectangle to its side, as many at most. */
+export const battleHalfWidthSchema = battleRadiusSchema;
 export const battleSeedSchema = z.uint32();
 
 /** Which map of a ready-made terrain a battle is fought on. */

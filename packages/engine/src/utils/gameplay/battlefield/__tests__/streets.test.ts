@@ -3,6 +3,7 @@ import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { stepsOn } from '../crossing';
 import { hexesOf, newDraft, range } from '../draft';
@@ -24,13 +25,13 @@ import {
   meshPieces,
   streetsOf,
 } from '../settlement/streets';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
 
 const SITE: ISiteProfile = TRIAL_SITES.plain!.none!;
 
 const flat = (radius = 8, seed = 1): ISettlementWork => ({
   ...newWork(
-    newDraft(SITE, radius, new SeededRandom(1)),
+    newDraft(SITE, hexagonOf(radius), new SeededRandom(1)),
     new SeededRandom(seed),
   ),
   reach: 5,
@@ -145,7 +146,7 @@ describe('houses', () => {
       range(9).map((k) => at(work, k - 4, 0)),
       ROAD_LEVEL_PAVED,
     );
-    const steps = stepsOn(hexesOf(work.draft), 8, 'walk');
+    const steps = stepsOn(hexesOf(work.draft), hexagonOf(8), 'walk');
     fillLots(work, {
       lots: range(board.count).filter((i) => lot(work, i)),
       first: new Set(),
@@ -184,7 +185,10 @@ describe('houses', () => {
     for (const seed of range(20)) {
       const work = built(seed, [1, 2, 3]);
       const { board } = work.draft;
-      const main = mainGround(board, stepsOn(hexesOf(work.draft), 8, 'walk'));
+      const main = mainGround(
+        board,
+        stepsOn(hexesOf(work.draft), hexagonOf(8), 'walk'),
+      );
       const houses = range(board.count).filter(
         (i) => work.use[i] === Use.Building,
       );
@@ -211,7 +215,7 @@ describe('houses', () => {
       strength: { middle: 25, edge: 25 },
       fewer: 0,
       sizes: [1],
-      steps: stepsOn(hexesOf(work.draft), 8, 'walk'),
+      steps: stepsOn(hexesOf(work.draft), hexagonOf(8), 'walk'),
     });
     expect(ring.filter((i) => work.use[i] === Use.Building)).toHaveLength(5);
   });

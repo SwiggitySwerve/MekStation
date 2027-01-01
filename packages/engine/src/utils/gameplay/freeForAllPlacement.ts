@@ -50,7 +50,7 @@ function blockHex(
 }
 
 /**
- * Where each unit of a free-for-all battle starts: the sides stand evenly on a
+ * Where each unit of a free-for-all battle on a hexagon starts: the sides stand evenly on a
  * ring, the first one south, and every unit faces the middle. The ring grows
  * with the number of sides, so neighbours start about ten hexes apart where
  * the board has room. A unit whose hex is taken by a grounded DropShip gets

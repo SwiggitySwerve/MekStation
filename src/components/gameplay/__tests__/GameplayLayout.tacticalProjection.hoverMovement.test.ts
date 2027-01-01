@@ -20,6 +20,7 @@ import {
   MovementType,
   TerrainType,
 } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { buildTacticalMapHexProjectionLookup } from '@/utils/gameplay/tacticalMapProjection';
 
 import {
@@ -69,7 +70,7 @@ function projectedMovement(
 ): IMovementRangeHex | undefined {
   const frame = buildGameplayTacticalProjectionFrame({
     sessionId: 'hover-movement',
-    mapRadius: 8,
+    boardSize: hexagonOf(8),
     currentState: makeState({ phase: GamePhase.Movement, units: {} }),
     selectedUnitId: 'wolverine',
     activeTargetId: null,
@@ -197,7 +198,7 @@ describe('useGameplayTacticalProjection against a full rebuild', () => {
       (step: (typeof steps)[number]) =>
         useGameplayTacticalProjection({
           sessionId: 'hover-movement',
-          mapRadius: 8,
+          boardSize: hexagonOf(8),
           currentState,
           selectedUnitId: 'wolverine',
           activeTargetId: null,

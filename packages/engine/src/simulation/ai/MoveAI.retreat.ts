@@ -1,4 +1,5 @@
 import type { IHexCoordinate } from '@/types/gameplay';
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import {
   AXIAL_DIRECTION_DELTAS,
@@ -41,16 +42,16 @@ export function endingFacingTowardEdge(
 export function selectRetreatMove(
   moves: readonly IMove[],
   random: SeededRandom,
+  size: IBoardSize,
   unit: IAIUnitState & { readonly retreatTargetEdge: LockedRetreatEdge },
 ): IMove {
   const edge = unit.retreatTargetEdge;
-  // Only differences of distances to one edge are used, so any radius does.
-  const previousDistance = distanceToEdge(unit.position, edge, 0);
+  const previousDistance = distanceToEdge(unit.position, edge, size);
 
   let bestScore = -Infinity;
   let bestMoves: IMove[] = [];
   for (const move of moves) {
-    const newDistance = distanceToEdge(move.destination, edge, 0);
+    const newDistance = distanceToEdge(move.destination, edge, size);
     const progress = scoreRetreatMove({
       previousDistanceToEdge: previousDistance,
       newDistanceToEdge: newDistance,

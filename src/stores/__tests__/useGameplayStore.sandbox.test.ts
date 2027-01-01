@@ -5,11 +5,17 @@ import { IDBFactory } from 'fake-indexeddb';
 
 import { useMapPins } from '@/components/gameplay/HexMapDisplay/MapPins';
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
-import { forgetHeldSandboxSetup } from '@/lib/sandbox/sandboxSetup';
-import { saveSandboxSetup } from '@/lib/sandbox/sandboxSetup';
+import {
+  FIRST_RECIPE,
+  forgetHeldSandboxSetup,
+  readSandboxSetup,
+  saveSandboxSetup,
+} from '@/lib/sandbox/sandboxSetup';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { TerrainPreset } from '@/types/encounter';
 import { GameSide, MovementType } from '@/types/gameplay';
+import { withSize } from '@/utils/gameplay/battlefield/recipe';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { getById: async () => null },
@@ -65,6 +71,55 @@ it('says where to choose units when there is no setup', async () => {
   expect(state().error).toBe(
     'There is no sandbox battle yet. Choose units in Gameplay, Sandbox.',
   );
+});
+
+it('starts no battle on another map than the one that was saved', async () => {
+  store();
+  const key = 'mekstation.sandbox.setup';
+  const stored = JSON.parse(localStorage.getItem(key)!);
+  stored.map = { kind: 'generated', recipe: { generatorVersion: 0 } };
+  localStorage.setItem(key, JSON.stringify(stored));
+  forgetHeldSandboxSetup();
+
+  await load('sandbox');
+  expect(state().session).toBeNull();
+  expect(state().error).toBe(
+    'Your saved map cannot be drawn by this version. Choose a map in Gameplay, Sandbox.',
+  );
+});
+
+/** Every hex of the battle the store holds, with its ground. */
+const ground = () =>
+  Array.from(state().interactiveSession!.getGrid().hexes.values(), (hex) => [
+    hex.coord,
+    hex.terrain,
+    hex.elevation,
+  ]);
+
+it('resets a long battle on its own hexes, after a fresh page load too', async () => {
+  store();
+  saveSandboxSetup({
+    ...readSandboxSetup()!,
+    map: {
+      kind: 'generated',
+      recipe: withSize(FIRST_RECIPE, RECTANGLE_SIZES.long),
+    },
+  });
+  await load('sandbox');
+  expect(state().error).toBeNull();
+  const opened = ground();
+  expect(opened).toHaveLength(877);
+  await load('sandbox');
+  expect(ground()).toEqual(opened);
+
+  forgetHeldSandboxSetup();
+  state().reset();
+  await load('sandbox');
+  expect(ground()).toEqual(opened);
+  expect(state().session?.config).toMatchObject({
+    mapRadius: 19,
+    mapHalfWidth: 11,
+  });
 });
 
 it('opens the chosen units, and a second opening starts at turn 1', async () => {

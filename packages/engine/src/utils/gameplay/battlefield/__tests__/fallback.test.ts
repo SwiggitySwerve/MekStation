@@ -6,7 +6,7 @@ import { DRY } from '../draft';
 import { generateBattlefield, GENERATOR_VERSION } from '../generate';
 import { mixSeed } from '../mixSeed';
 import { KINDS } from '../settlement/kinds';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
 
 /**
  * With `all` every map has a split building out of a town's way, and so fails the
@@ -127,12 +127,13 @@ it('gives no map whose river has a gap', () => {
 });
 
 it('refuses a landform it cannot make yet, without throwing', () => {
-  const coast = { ...SITE, landform: 'coast' } as const;
-  expect(generateBattlefield({ ...request, site: coast })).toEqual({
+  // A name no landform has, so that no new shape takes this case away.
+  const atoll = { ...SITE, landform: 'atoll' as never };
+  expect(generateBattlefield({ ...request, site: atoll })).toEqual({
     ok: false,
-    recipe: { ...request, site: coast, generatorVersion: GENERATOR_VERSION },
+    recipe: { ...request, site: atoll, generatorVersion: GENERATOR_VERSION },
     faults: [
-      { guarantee: 'board_format', text: 'No coast map can be made yet.' },
+      { guarantee: 'board_format', text: 'No atoll map can be made yet.' },
     ],
   });
 });

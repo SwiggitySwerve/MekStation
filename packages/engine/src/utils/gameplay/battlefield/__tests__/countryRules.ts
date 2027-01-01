@@ -26,7 +26,7 @@ export const nameOf = (site: ISiteProfile, seed: number): string =>
 /** Hexes wheels reach on road, bridge and paved ground from the south edge. */
 export function network({ hexes }: IBattlefield, map: ITownMap): Set<number> {
   const { board, all, isRoad, is } = map;
-  const steps = stepsOn(hexes, board.radius, 'wheeled');
+  const steps = stepsOn(hexes, board.size, 'wheeled');
   const isWay = (i: number) => i >= 0 && (isRoad(i) || is(i, Pavement));
   const reached = new Set(
     all.filter((i) => board.r[i] === board.radius && isWay(i)),
@@ -48,7 +48,7 @@ export function countryWrongs(made: IBattlefield): string[] {
   const map = readTown(made);
   const { board, all, level, is, isRoad, buildings } = map;
   const { radius } = made.recipe;
-  const out = guaranteeFaults(made.hexes, radius).map(({ text }) => text);
+  const out = guaranteeFaults(made.hexes, board.size).map(({ text }) => text);
   const onRow = (i: number) => Math.abs(board.r[i]!) === board.rows.south;
   const ways = network(made, map);
   if (!Array.from(ways).some((i) => board.r[i] === -radius))
@@ -93,7 +93,7 @@ export function shutStarts(made: IBattlefield): string[] {
   const { radius } = made.recipe;
   const { board, all, is } = readTown(made);
   return (['wheeled', 'hover', 'tracked'] as const).flatMap((move) => {
-    const steps = stepsOn(made.hexes, radius, move);
+    const steps = stepsOn(made.hexes, board.size, move);
     return all
       .filter((i) => {
         if (Math.abs(board.r[i]!) !== board.rows.south) return false;

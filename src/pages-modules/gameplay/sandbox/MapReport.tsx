@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from 'react';
 
 import type { AppIconName } from '@/components/ui/AppIcon';
 
+import { STAR_MAP_STATE_ID } from '@/components/gameplay/mapPicker/PlanetField';
 import { Button, IconButton, Input } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
@@ -127,10 +128,28 @@ export function warningsOf({
 }
 
 /** The warning for units that start lower than the enemy's, if it is due. */
-function heightWarningOf(opening?: IOpeningFigures): readonly string[] {
+export function heightWarningOf(opening?: IOpeningFigures): readonly string[] {
   if (!opening?.lower || opening.heightGap <= OPENING_HEIGHT_LIMIT) return [];
   const { heightGap, lower } = opening;
   return [warningText(START_HEIGHT, heightGap, OPENING_HEIGHT_LIMIT, lower)];
+}
+
+/** A warning of a map in a list, with its sign. */
+export function MapWarning({
+  text,
+}: {
+  readonly text: string;
+}): React.ReactElement {
+  return (
+    <p className="text-text-theme-secondary text-xs">
+      <AppIcon
+        name="warning"
+        size="inline"
+        className="mr-1 inline text-amber-400"
+      />
+      {text}
+    </p>
+  );
 }
 
 /** How much of the two sides is in sight of the other: told, not warned. */
@@ -205,12 +224,18 @@ export const PRESSED = {
   bad: 'aria-pressed:border-red-600 aria-pressed:bg-red-600 aria-pressed:hover:bg-red-600 aria-pressed:text-white',
 } as const;
 
+/** The same colour under an icon that is not a button. */
+export const RATED_FILL = {
+  good: 'bg-green-700',
+  bad: 'bg-red-600',
+} as const;
+
 /** Said where the browser did not keep a mark or a note. */
 export const NOT_SAVED = 'Not saved: this browser did not store it.';
 
 /**
- * Calls `act` for G, B or N on a wide screen, unless a field, dialog or menu
- * has the focus, the key is held or a modifier is down.
+ * Calls `act` for G, B or N on a wide screen, unless a field, list, dialog or
+ * menu has the focus, the key is held or a modifier is down.
  */
 function useMarkingKeys(act: (key: string) => void): void {
   const latest = useRef(act);
@@ -223,7 +248,7 @@ function useMarkingKeys(act: (key: string) => void): void {
       const at = event.target instanceof Element ? event.target : null;
       if (
         at?.closest(
-          'input, textarea, select, [contenteditable], [role="dialog"], [role="menu"]',
+          'input, textarea, select, [contenteditable], [role="dialog"], [role="menu"], [role="combobox"]',
         )
       )
         return;
@@ -244,6 +269,7 @@ export function MapReport({
   result,
   opening,
   drawing,
+  waiting,
   onNewMap,
   onPrevious,
   onRated,
@@ -258,6 +284,8 @@ export function MapReport({
    * its result, mark and note are not shown.
    */
   readonly drawing?: number;
+  /** The star map is not here, so no other map can be asked for. */
+  readonly waiting?: boolean;
   readonly onNewMap: () => void;
   /** Absent: there is no earlier map. */
   readonly onPrevious?: () => void;
@@ -351,6 +379,8 @@ export function MapReport({
             className="whitespace-nowrap max-md:px-2"
             title="New Map (N)"
             aria-keyshortcuts="N"
+            disabled={waiting}
+            aria-describedby={waiting ? STAR_MAP_STATE_ID : undefined}
             onClick={onNewMap}
           >
             New Map

@@ -397,7 +397,6 @@ describe('F3 item 6: direct & spotter LOS through grounded DropShip occupied hex
       currentState: session.currentState,
       selectedUnitId: 'a1',
       tokens,
-      mapRadius: 7,
       grid,
       unitWeapons: { a1: weapons },
       optionalRules: session.config.optionalRules,

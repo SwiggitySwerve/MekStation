@@ -7,12 +7,8 @@ import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
 import { HEX_SIZE } from '@/constants/hexMap';
 import { MAP_OBJECTIVE_PAINT } from '@/constants/mapOverlays';
 import { GameSide } from '@/types/gameplay';
-import {
-  coordToKey,
-  hexDistance,
-  hexesInRange,
-  keyToCoord,
-} from '@/utils/gameplay/hexMath';
+import { type IBoardSize, isOnBoard } from '@/utils/gameplay/boardShape';
+import { coordToKey, hexesInRange, keyToCoord } from '@/utils/gameplay/hexMath';
 import { gameSideToObjectiveSide } from '@/utils/gameplay/objectives';
 import { CONTROL_RADIUS } from '@/utils/gameplay/objectives/battleMission';
 
@@ -35,7 +31,7 @@ interface ObjectiveMarkersLayerProps {
   readonly tokens: readonly IUnitToken[];
   /** The viewer's side; drives friendly vs. enemy styling. */
   readonly friendlySide: GameSide;
-  readonly radius: number;
+  readonly size: IBoardSize;
   /** Nobody is "you": name a point's owner by side. */
   readonly spectator?: boolean;
 }
@@ -71,7 +67,7 @@ export function ObjectiveMarkersLayer({
   objectives,
   tokens,
   friendlySide,
-  radius,
+  size,
   spectator,
 }: ObjectiveMarkersLayerProps): React.ReactElement {
   const friendlyObjectiveSide = gameSideToObjectiveSide(friendlySide);
@@ -114,8 +110,8 @@ export function ObjectiveMarkersLayer({
         // A mission's point is held from the hexes around it too.
         const reach =
           marker.controlRule === 'majority'
-            ? hexesInRange(coord, CONTROL_RADIUS).filter(
-                (hex) => hexDistance(hex, { q: 0, r: 0 }) <= radius,
+            ? hexesInRange(coord, CONTROL_RADIUS).filter((hex) =>
+                isOnBoard(size, hex),
               )
             : [];
 

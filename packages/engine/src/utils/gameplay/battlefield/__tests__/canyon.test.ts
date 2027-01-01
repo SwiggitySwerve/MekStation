@@ -4,6 +4,7 @@ import type { ISiteProfile, SiteWater } from '@/types/battlefield/SiteProfile';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
@@ -19,8 +20,8 @@ import { generateBattlefield } from '../generate';
 import { makeGround } from '../ground';
 import { guaranteeFaults } from '../guarantees';
 import { joinRows, openLanes } from '../lanes';
-import { TRIAL_SITES } from '../trialSites';
 import { waterFaults } from '../water';
+import { TRIAL_SITES } from './trialSites';
 
 const WATERS = ['dry_bed', 'river'] as const;
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
@@ -36,7 +37,7 @@ const mapsOf = (water: SiteWater, radius: number): IBattlefieldDraft[] => {
     made.get(key) ??
     SEEDS.map((seed) => {
       const random = new SeededRandom(seed);
-      const draft = makeGround(siteOf(water), radius, random);
+      const draft = makeGround(siteOf(water), hexagonOf(radius), random);
       openLanes(draft);
       joinRows(draft);
       return draft;
@@ -190,7 +191,11 @@ describe.each(SUPPORTED_MAP_RADII)('radius %i', (radius) => {
 
   it.each(WATERS)('gives trees their share, water %s', (water) => {
     for (const seed of SEEDS) {
-      const draft = makeGround(siteOf(water), radius, new SeededRandom(seed));
+      const draft = makeGround(
+        siteOf(water),
+        hexagonOf(radius),
+        new SeededRandom(seed),
+      );
       const land = range(draft).filter(
         (i) => draft.depth[i] === DRY && !draft.bed[i],
       );
@@ -206,7 +211,7 @@ describe.each(SUPPORTED_MAP_RADII)('radius %i', (radius) => {
       const site = siteOf(water);
       const result = generateBattlefield({ site, seed, radius });
       const faults = result.ok
-        ? guaranteeFaults(result.battlefield.hexes, radius)
+        ? guaranteeFaults(result.battlefield.hexes, hexagonOf(radius))
         : result.faults;
       expect({ seed, faults }).toEqual({ seed, faults: [] });
     }
@@ -219,7 +224,11 @@ it('is offered dry first, then with a river', () => {
 
 // The first canyon drawn for seed 237 leaves a bank without its two ravines.
 it('draws a canyon anew for a bank without room for its ravines', () => {
-  const draft = makeGround(siteOf('river'), 5, new SeededRandom(237));
+  const draft = makeGround(
+    siteOf('river'),
+    hexagonOf(5),
+    new SeededRandom(237),
+  );
   openLanes(draft);
   joinRows(draft);
   expect(Math.min(...ravines(draft))).toBeGreaterThanOrEqual(2);

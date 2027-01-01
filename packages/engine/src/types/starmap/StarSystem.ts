@@ -93,6 +93,14 @@ export const PLANET_PUBLISHABLE = [
 ] as const;
 export type PlanetPublishable = (typeof PLANET_PUBLISHABLE)[number];
 
+/**
+ * An HPG station's class, the least first (MekHQ e7adc2c6f HPGRating.java). A
+ * place in this list is the class's rank, and the enemy points it is worth
+ * (ChaosPlanetStrategicValue.java `hpgPoints`).
+ */
+export const HPG_CLASSES = ['none', 'D', 'C', 'B', 'A'] as const;
+export type HpgClass = (typeof HPG_CLASSES)[number];
+
 /** What the source knows about a system's main planet on one day. */
 export interface IPlanetFacts {
   /** In G. Absent when the source does not say. */

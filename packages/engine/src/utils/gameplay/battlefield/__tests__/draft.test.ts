@@ -2,6 +2,7 @@ import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { importedBoardError } from '@/utils/gameplay/importedBoard';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
@@ -39,11 +40,11 @@ const SITE: ISiteProfile = {
 };
 
 const draftOf = (radius = 5, site: ISiteProfile = SITE) =>
-  newDraft(site, radius, new SeededRandom(1));
+  newDraft(site, hexagonOf(radius), new SeededRandom(1));
 
 /** The error of these hexes as a loaded board, as the guarantees ask. */
 const boardError = (hexes: readonly IHexTerrain[], radius: number) =>
-  importedBoardError(asImportedBoard(hexes, radius, 'Draft'));
+  importedBoardError(asImportedBoard(hexes, hexagonOf(radius), 'Draft'));
 
 const featuresAt = (draft: IBattlefieldDraft, i: number) =>
   hexesOf(draft)[i]!.features;

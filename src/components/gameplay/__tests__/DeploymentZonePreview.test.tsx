@@ -9,6 +9,8 @@ import { hexToPixel } from '@/constants/hexMap';
 import { TerrainPreset } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 import {
   createEncounterGrid,
   createGridFromTerrainPreset,
@@ -54,7 +56,7 @@ const board: IImportedBoard = {
 const preview = () =>
   render(
     <DeploymentZonePreview
-      radius={2}
+      size={hexagonOf(2)}
       preset={TerrainPreset.Clear}
       board={board}
     />,
@@ -162,7 +164,7 @@ describe('preview of a board with a hill', () => {
     const levels = [-3, -2, -1, 0, 1, 2, 3, 4];
     render(
       <DeploymentZonePreview
-        radius={4}
+        size={hexagonOf(4)}
         preset={TerrainPreset.Clear}
         board={{
           ...board,
@@ -204,7 +206,12 @@ describe('preview of a board with a hill', () => {
   });
 
   it('says so when the whole map is level 0', () => {
-    render(<DeploymentZonePreview radius={5} preset={TerrainPreset.Clear} />);
+    render(
+      <DeploymentZonePreview
+        size={hexagonOf(5)}
+        preset={TerrainPreset.Clear}
+      />,
+    );
     expect(screen.getByTestId('key-group-steps')).toHaveTextContent(
       'Height StepsAll Level 0',
     );
@@ -251,7 +258,7 @@ describe('marks on the ground', () => {
   it('marks rough and ice, and hides ford dots under a level number', () => {
     render(
       <DeploymentZonePreview
-        radius={2}
+        size={hexagonOf(2)}
         preset={TerrainPreset.Clear}
         board={marked}
       />,
@@ -279,7 +286,7 @@ describe('start rows where the exact hexes are not known', () => {
   ) =>
     render(
       <DeploymentZonePreview
-        radius={8}
+        size={hexagonOf(8)}
         preset={TerrainPreset.Clear}
         {...props}
       />,
@@ -303,7 +310,7 @@ describe('start rows where the exact hexes are not known', () => {
   });
 
   it('uses the edge of a small map', () => {
-    show({ radius: 3 });
+    show({ size: hexagonOf(3) });
     expect(startRows('player').rows).toEqual([3]);
     expect(startRows('opponent').rows).toEqual([-3]);
   });
@@ -317,7 +324,7 @@ describe('start rows where the exact hexes are not known', () => {
   it('moves the rows when information is hidden after the map is drawn', () => {
     const of = (hiddenInformation: 'exact' | null) => (
       <DeploymentZonePreview
-        radius={8}
+        size={hexagonOf(8)}
         preset={TerrainPreset.Clear}
         serverStarts="compass"
         hiddenInformation={hiddenInformation}
@@ -331,7 +338,7 @@ describe('start rows where the exact hexes are not known', () => {
 
   it('puts the row of hidden information before the convoy row', () => {
     show({
-      radius: 6,
+      size: hexagonOf(6),
       mission: { kind: 'convoy', attacker: 'player' },
       hiddenInformation: 'exact',
     });
@@ -367,7 +374,7 @@ describe('start rows where the exact hexes are not known', () => {
       mission: convoy,
     });
     show({
-      radius: 6,
+      size: hexagonOf(6),
       preset: TerrainPreset.Rough,
       mission: convoy,
       hiddenInformation: 'exact',
@@ -389,7 +396,7 @@ describe('preview of each preset', () => {
     'keeps the terrain of every %s hex at radius 8',
     (preset) => {
       const grid = createGridFromTerrainPreset(8, preset);
-      render(<DeploymentZonePreview radius={8} preset={preset} />);
+      render(<DeploymentZonePreview size={hexagonOf(8)} preset={preset} />);
       for (const hex of grid.hexes.values()) {
         expect(
           screen.getByTestId(`hex-${hex.coord.q}-${hex.coord.r}`),
@@ -417,7 +424,7 @@ const hexAt = (
 const drawMap = (hexes: IImportedBoard['hexes'], radius = 2) =>
   render(
     <DeploymentZonePreview
-      radius={radius}
+      size={hexagonOf(radius)}
       preset={TerrainPreset.Clear}
       board={tiles(radius, hexes)}
     />,
@@ -750,7 +757,7 @@ describe('the outline of a lopsided start area', () => {
     ];
     render(
       <DeploymentZonePreview
-        radius={2}
+        size={hexagonOf(2)}
         preset={TerrainPreset.Clear}
         startsOn={() =>
           hexes.map((position) => ({ side: GameSide.Player, position }))
@@ -782,7 +789,10 @@ describe('inspecting a hex', () => {
     pictured.mockClear();
     named.mockClear();
     render(
-      <DeploymentZonePreview radius={5} preset={TerrainPreset.HeavyWoods} />,
+      <DeploymentZonePreview
+        size={hexagonOf(5)}
+        preset={TerrainPreset.HeavyWoods}
+      />,
     );
     expect(pictured).toHaveBeenCalledTimes(1);
     const drawn = named.mock.calls.length;
@@ -827,7 +837,10 @@ describe('the hex under the pointer', () => {
 describe('a hex of the map before', () => {
   it('is not inspected on the map that replaced it', () => {
     const of = (radius: number) => (
-      <DeploymentZonePreview radius={radius} preset={TerrainPreset.Rough} />
+      <DeploymentZonePreview
+        size={hexagonOf(radius)}
+        preset={TerrainPreset.Rough}
+      />
     );
     const { rerender } = render(of(8));
     fireEvent.mouseEnter(screen.getByTestId('hex-0-0'));
@@ -872,7 +885,7 @@ describe('the road of a battle the server does not open', () => {
     expect(terrain(6)).not.toEqual(terrain());
     render(
       <DeploymentZonePreview
-        radius={6}
+        size={hexagonOf(6)}
         preset={TerrainPreset.Rough}
         mission={convoy}
         hiddenInformation="exact"
@@ -881,6 +894,27 @@ describe('the road of a battle the server does not open', () => {
     expect(
       terrain(6).map(([id]) => [id, screen.getByTestId(id!).dataset.terrain]),
     ).toEqual(terrain(6));
+  });
+});
+
+describe('the folded key', () => {
+  it('opens with the level numbers, and closes on its own button', () => {
+    render(
+      <DeploymentZonePreview
+        size={hexagonOf(8)}
+        preset={TerrainPreset.Rough}
+        foldKey
+      />,
+    );
+    const key = screen.getByRole('button', { name: 'Key' });
+    const levels = screen.getByRole('button', { name: 'Levels' });
+    expect(key).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(levels);
+    expect(key).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(key);
+    expect(key).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(levels);
+    expect(key).toHaveAttribute('aria-expanded', 'false');
   });
 });
 
@@ -905,7 +939,12 @@ describe('the Levels button where it cannot help', () => {
   });
 
   it('is off on a flat map, with that as its reason', () => {
-    render(<DeploymentZonePreview radius={5} preset={TerrainPreset.Clear} />);
+    render(
+      <DeploymentZonePreview
+        size={hexagonOf(5)}
+        preset={TerrainPreset.Clear}
+      />,
+    );
     const button = screen.getByRole('button', {
       name: 'Levels: All Level 0',
     });
@@ -939,7 +978,7 @@ describe('the Levels button where it cannot help', () => {
     laidOut(292, 334);
     const of = (radius: number) => (
       <DeploymentZonePreview
-        radius={radius}
+        size={hexagonOf(radius)}
         preset={TerrainPreset.Clear}
         board={tiles(radius, [hexAt(0, 0, 1)])}
       />
@@ -985,7 +1024,7 @@ describe('the words round the map', () => {
   ) =>
     render(
       <DeploymentZonePreview
-        radius={8}
+        size={hexagonOf(8)}
         preset={TerrainPreset.Clear}
         {...props}
       />,
@@ -1048,7 +1087,7 @@ describe('the slot beside the map and the folded key', () => {
   const extra = (props: { beside?: React.ReactNode; foldKey?: boolean }) =>
     render(
       <DeploymentZonePreview
-        radius={2}
+        size={hexagonOf(2)}
         preset={TerrainPreset.Clear}
         board={board}
         {...props}
@@ -1088,7 +1127,7 @@ describe('preview beside a sandbox setup', () => {
   const shown = (sandbox: boolean) =>
     render(
       <DeploymentZonePreview
-        radius={5}
+        size={hexagonOf(5)}
         preset={TerrainPreset.Clear}
         sandbox={sandbox}
       />,
@@ -1117,5 +1156,90 @@ describe('preview beside a sandbox setup', () => {
     expect(screen.getByTestId('legend-zone-player')).toHaveTextContent(
       'Player Start Row',
     );
+  });
+});
+
+describe('a long map', () => {
+  const draw = () =>
+    render(
+      <DeploymentZonePreview
+        size={RECTANGLE_SIZES.long}
+        preset={TerrainPreset.Clear}
+        board={{
+          ...board,
+          ...RECTANGLE_SIZES.long,
+          hexes: [hexAt(0, 0, 2)],
+        }}
+      />,
+    );
+  /** The middle of a hex as drawn. */
+  const middle = (q: number, r: number) => {
+    const points = screen
+      .getByTestId(`hex-${q}-${r}`)
+      .querySelector('polygon')!
+      .getAttribute('points')!
+      .split(' ')
+      .map((point) => point.split(',').map(Number));
+    return {
+      x: points.reduce((sum, [x]) => sum + x!, 0) / 6,
+      y: points.reduce((sum, [, y]) => sum + y!, 0) / 6,
+    };
+  };
+
+  it('lies level, your start at the left and the enemy at the right', () => {
+    draw();
+    const mine = middle(-9, 17);
+    const theirs = middle(8, -17);
+    expect(theirs.x - mine.x).toBeGreaterThan(700);
+    expect(Math.abs(theirs.y - mine.y)).toBeLessThan(25);
+  });
+
+  it('draws each step on the side of its lower neighbour', () => {
+    draw();
+    const from = middle(0, 0);
+    for (const [q, r] of [
+      [1, 0],
+      [0, 1],
+      [-1, 1],
+      [-1, 0],
+      [0, -1],
+      [1, -1],
+    ] as const) {
+      const step = screen.getByTestId(`step-0,0-${q},${r}`);
+      const to = middle(q, r);
+      const towards = { x: to.x - from.x, y: to.y - from.y };
+      const edge = ends(within(step).getByTestId('edge-2'));
+      expect(
+        along(
+          {
+            x: (edge.from.x + edge.to.x) / 2 - from.x,
+            y: (edge.from.y + edge.to.y) / 2 - from.y,
+          },
+          towards,
+        ),
+      ).toBeGreaterThan(0.99);
+      for (const tick of within(step).getAllByTestId('tick')) {
+        const { from: start, to: end } = ends(tick);
+        expect(
+          along({ x: end.x - start.x, y: end.y - start.y }, towards),
+        ).toBeGreaterThan(0.99);
+      }
+    }
+  });
+
+  it('closes the outline of each start', () => {
+    draw();
+    for (const zone of ['player', 'opponent']) {
+      const met = new Map<string, number>();
+      for (const line of screen
+        .getByTestId(`start-outline-${zone}`)
+        .querySelectorAll('line'))
+        for (const { x, y } of Object.values(ends(line))) {
+          const at = `${Math.round(x)},${Math.round(y)}`;
+          met.set(at, (met.get(at) ?? 0) + 1);
+        }
+      expect(met.size).toBeGreaterThan(20);
+      expect([...met.values()].every((count) => count === 2)).toBe(true);
+    }
   });
 });

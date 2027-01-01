@@ -7,14 +7,7 @@
  * `BattlefieldPicture` draws the hexes.
  */
 
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useId, useMemo, useRef, useState } from 'react';
 
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
@@ -34,6 +27,11 @@ import { GameSide, type IHexCoordinate, type IHexGrid } from '@/types/gameplay';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { plural } from '@/utils/formatting/plural';
 import { type PreviewGround } from '@/utils/gameplay/battlefield/previewGround';
+import {
+  type IBoardSize,
+  sizeOfGrid,
+  storedSize,
+} from '@/utils/gameplay/boardShape';
 import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -54,6 +52,8 @@ import {
   pictureOf,
   type IKeyEntry,
 } from './battlefieldPicture.model';
+import { rowHexes, useLaidOutSize } from './battlefieldPicture.starts';
+import { useBoardSize } from './useBoardSize';
 
 // =============================================================================
 // Public Props
@@ -66,8 +66,8 @@ export type StartsOnMap = (
 ) => readonly { readonly side: GameSide; readonly position: IHexCoordinate }[];
 
 export interface DeploymentZonePreviewProps {
-  /** Map radius in hexes (5/8/12/17 per `MAP_RADIUS_OPTIONS`). */
-  radius: number;
+  /** The size of the map, and of `board` where one is given. */
+  size: IBoardSize;
   /** Terrain preset selected by the user. */
   preset: TerrainPreset;
   /** Another map of that terrain; absent: the usual one. */
@@ -138,21 +138,6 @@ function startNames(
 const SMALLEST_DIGITS = 8;
 /** The size of a level number in the units of the picture. */
 const NUMBER_SIZE = 12;
-
-/** The size `ref` is laid out at; undefined until it has been measured. */
-function useLaidOutSize(ref: React.RefObject<HTMLElement | null>) {
-  const [size, setSize] = useState<{ width: number; height: number }>();
-  useEffect(() => {
-    if (!ref.current || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry!.contentRect;
-      setSize({ width, height });
-    });
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, [ref]);
-  return size;
-}
 
 /** What the levels of the map are, after its size. */
 function levelRange(levels: readonly { readonly level: number }[]): string {
@@ -225,7 +210,7 @@ function KeyLine({
 // =============================================================================
 
 export function DeploymentZonePreview({
-  radius,
+  size: givenSize,
   preset,
   mapNumber,
   onNewMap,
@@ -251,22 +236,24 @@ export function DeploymentZonePreview({
     () => (kind && attacker ? { kind, attacker } : undefined),
     [kind, attacker],
   );
+  const boardSize = useBoardSize(givenSize);
+  const { radius } = boardSize;
   const hiddenRow = soloHiddenOpening(hiddenInformation, radius)?.deployRow;
   // The server builds its grid without the hidden row (matchUnitBootstrap).
   const roadRow = serverStarts ? undefined : hiddenRow;
-  // Recompute everything when radius, preset or board changes — this guarantees
+  // Recompute everything when size, preset or board changes — this guarantees
   // the spec's "preview updates within the same frame" requirement holds.
   const grid = useMemo(
     () =>
       createEncounterGrid({
-        radius,
+        ...storedSize(boardSize),
         terrain: preset,
         mapNumber,
         board,
         mission,
         deployRow: roadRow,
       }),
-    [radius, preset, mapNumber, board, mission, roadRow],
+    [boardSize, preset, mapNumber, board, mission, roadRow],
   );
   const picture = useMemo(() => pictureOf(grid, ground), [grid, ground]);
   const clear = GROUND_COLORS[ground].flat;
@@ -279,15 +266,11 @@ export function DeploymentZonePreview({
       const row = hiddenRow ?? convoyDeployRow(mission, grid.config.radius);
       const r =
         side === GameSide.Player
-          ? (row ?? startRowOf('player', grid.config.radius))
+          ? (row ?? startRowOf('player', sizeOfGrid(grid)))
           : row === undefined
-            ? startRowOf('opponent', grid.config.radius)
+            ? startRowOf('opponent', sizeOfGrid(grid))
             : -row;
-      return new Set(
-        Array.from(grid.hexes.values())
-          .filter((hex) => hex.coord.r === r)
-          .map((hex) => coordToKey(hex.coord)),
-      );
+      return rowHexes(grid, r);
     };
     return {
       player: { hexes: hexesFor(GameSide.Player), name: names.player },
@@ -311,7 +294,7 @@ export function DeploymentZonePreview({
   const inspected = pointed?.on === picture ? pointed.hex : undefined;
   const mapRef = useRef<HTMLDivElement>(null);
   const size = useLaidOutSize(mapRef);
-  const frame = useMemo(() => frameOf(picture.hexes), [picture]);
+  const frame = useMemo(() => frameOf(picture.hexes, picture.turn), [picture]);
 
   const grounds = picture.key.filter((entry) => entry.swatch.kind !== 'edge');
   const steps = picture.key.filter((entry) => entry.swatch.kind === 'edge');
@@ -470,7 +453,11 @@ export function DeploymentZonePreview({
                 aria-describedby={reasonId}
                 disabled={!!noNumbers}
                 className={`border-edge-press border disabled:opacity-50 ${pressedTint}`}
-                onClick={() => setShowLevels((shown) => !shown)}
+                onClick={() => {
+                  setShowLevels(!showLevels);
+                  // The numbers are read with the key, which a phone folds.
+                  if (!showLevels) setKeyOpen(true);
+                }}
               />
               {onNewMap && !board && preset !== TerrainPreset.Clear && (
                 <Button

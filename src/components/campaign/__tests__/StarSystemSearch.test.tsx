@@ -137,3 +137,27 @@ it('finds a renamed world by either name, and lists the name of the day', async 
     expect(options()).toEqual([listed]);
   }
 });
+
+it('opens above a field near the bottom of the page', async () => {
+  cleanup();
+  const user = userEvent.setup();
+  const box = (top: number, height: number) =>
+    ({ left: 16, right: 374, top, bottom: top + height, height }) as DOMRect;
+  jest
+    .spyOn(Element.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: Element) {
+      return this.tagName === 'MAIN' ? box(60, 600) : box(560, 60);
+    });
+  render(
+    <main>
+      <Search />
+    </main>,
+  );
+  await user.type(screen.getByRole('combobox'), 'zeta');
+  expect(screen.getByRole('listbox').parentElement).toHaveClass('bottom-full');
+  // From the top of the page to the field, less the gaps.
+  expect(screen.getByRole('listbox').parentElement).toHaveStyle({
+    maxHeight: '492px',
+  });
+  jest.restoreAllMocks();
+});

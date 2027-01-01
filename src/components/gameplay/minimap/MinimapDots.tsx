@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 
-import type { IUnitToken } from '@/types/gameplay';
+import type { IHexCoordinate, IUnitToken } from '@/types/gameplay';
 import type { UnitFogStatus } from '@/types/gameplay';
 
 import { hexToPixel } from '@/constants/hexMap';
@@ -11,7 +11,7 @@ import {
   isTokenVisibleToViewer,
   viewerKnownTokenPosition,
 } from '../fogVisibility';
-import { generateHexesInRadius, hexPath } from '../HexMapDisplay/renderHelpers';
+import { hexPath } from '../HexMapDisplay/renderHelpers';
 import { sideLook, sideName } from '../sideLook';
 import { SideSymbol } from '../SideSymbol';
 import {
@@ -152,32 +152,30 @@ export function MinimapDots({ dots }: MinimapDotsProps): React.ReactElement {
 }
 
 /**
- * The board's real silhouette: every cell of the radius board as one
+ * The board's real silhouette: every cell of the board as one
  * path in world units, scaled into the frame. Drawn twice so the first
  * pass's wide stroke survives only along the outer edge (the second pass
  * covers the inner seams), giving a crisp board outline.
  */
 export function MinimapBoard({
-  radius,
+  hexes,
   bounds,
   frame,
 }: {
-  readonly radius: number;
+  readonly hexes: readonly IHexCoordinate[];
   readonly bounds: IWorldBounds;
   readonly frame: { readonly width: number; readonly height: number };
 }): React.ReactElement {
-  const { d, hexCount } = useMemo(() => {
-    const hexes = generateHexesInRadius(radius);
-    return {
-      d: hexes
+  const d = useMemo(
+    () =>
+      hexes
         .map(({ q, r }) => {
           const { x, y } = hexToPixel(q, r);
           return hexPath(x, y);
         })
         .join(''),
-      hexCount: hexes.length,
-    };
-  }, [radius]);
+    [hexes],
+  );
   const scale = frame.width / bounds.width;
   const transform = `scale(${scale}) translate(${-bounds.minX} ${-bounds.minY})`;
   return (
@@ -198,7 +196,7 @@ export function MinimapBoard({
         vectorEffect="non-scaling-stroke"
         strokeLinejoin="round"
         data-testid="minimap-board"
-        data-hex-count={hexCount}
+        data-hex-count={hexes.length}
         data-world-width={bounds.width}
       />
     </g>

@@ -4,6 +4,7 @@ import type { Settlement } from '@/types/battlefield/SiteProfile';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { SITE_CLIMATES } from '@/types/battlefield/SiteProfile';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { siteOptions, siteProfile } from '../climate';
 import { CLIMATE_TABLE } from '../climateTable';
@@ -15,9 +16,9 @@ import { LEAST_FARMS } from '../settlement/farms';
 import { layFields } from '../settlement/fields';
 import { layRoad } from '../settlement/roads';
 import { Use, newWork } from '../settlement/site';
-import { TRIAL_SITES } from '../trialSites';
 import { countryWrongs, cropShare, cropsOf } from './countryRules';
 import { type ITownMap, madeMap, readTown, TOWN_SITES } from './townMap';
+import { TRIAL_SITES } from './trialSites';
 
 const PLAIN = { ...TRIAL_SITES.plain!.none!, settlement: 'farmland' } as const;
 const seeds = (n: number) => Array.from({ length: n }, (_, k) => k + 1);
@@ -112,7 +113,7 @@ it('leaves a town on a small map without fields, and gives a large one sound one
 it('lets wheels drive through a crop as over clear ground', () => {
   const made = madeMap(PLAIN, 1, 12);
   const map = readTown(made);
-  const steps = stepsOn(made.hexes, 12, 'wheeled');
+  const steps = stepsOn(made.hexes, hexagonOf(12), 'wheeled');
   let asked = 0;
   for (const field of cropsOf(map))
     for (const i of field)
@@ -142,9 +143,12 @@ it('is offered only where food grows, and not on the smallest map', () => {
   expect(
     siteOptions({}, 5).settlement.find((o) => o.value === 'farmland')!.reason,
   ).toBe('Farmland needs a map of radius 8 or more.');
-  expect(() =>
+  expect(
     generateBattlefield({ site: PLAIN, seed: 1, radius: 5 }),
-  ).toThrow('Farmland needs a map of radius 8 or more.');
+  ).toMatchObject({
+    ok: false,
+    faults: [{ text: 'Farmland needs a map of radius 8 or more.' }],
+  });
 });
 
 describe('laying fields', () => {
@@ -157,7 +161,10 @@ describe('laying fields', () => {
     long: [5],
   };
   const workOn = (site: Parameters<typeof newDraft>[0] = PLAIN) =>
-    newWork(newDraft(site, 8, new SeededRandom(1)), new SeededRandom(1));
+    newWork(
+      newDraft(site, hexagonOf(8), new SeededRandom(1)),
+      new SeededRandom(1),
+    );
 
   it('goes round roads, water, dry beds, start rows and what is built', () => {
     const work = workOn();
@@ -206,7 +213,7 @@ describe('laying fields', () => {
     let trees = 0;
     for (const seed of seeds(12)) {
       const work = newWork(
-        newDraft(PLAIN, 8, new SeededRandom(seed)),
+        newDraft(PLAIN, hexagonOf(8), new SeededRandom(seed)),
         new SeededRandom(seed),
       );
       const { board, depth, built } = work.draft;
@@ -215,7 +222,7 @@ describe('laying fields', () => {
         if (Math.abs(board.q[i]!) > 1) depth[i] = 2;
       layFields(work, { ...everywhere, share: 0, orchards: 1 });
       trees += built.size;
-      const steps = stepsOn(hexesOf(work.draft), board.radius, 'wheeled');
+      const steps = stepsOn(hexesOf(work.draft), board.size, 'wheeled');
       for (const q of [-1, 0, 1]) {
         const reached = new Set([board.at(q, 5)]);
         for (const i of reached)
@@ -231,14 +238,14 @@ describe('laying fields', () => {
 it('throws for farmland under a seal and says when there is no room', () => {
   const sealed = newDraft(
     { ...PLAIN, style: 'sealed' },
-    8,
+    hexagonOf(8),
     new SeededRandom(1),
   );
   expect(() => layOutSettlement(newWork(sealed, new SeededRandom(1)))).toThrow(
     RangeError,
   );
   const taken = newWork(
-    newDraft(PLAIN, 8, new SeededRandom(1)),
+    newDraft(PLAIN, hexagonOf(8), new SeededRandom(1)),
     new SeededRandom(1),
   );
   for (const i of range(taken.draft.board.count)) taken.draft.built.set(i, []);

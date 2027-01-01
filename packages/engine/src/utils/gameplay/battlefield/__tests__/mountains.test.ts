@@ -7,6 +7,7 @@ import type { ISiteProfile, SiteWater } from '@/types/battlefield/SiteProfile';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
@@ -34,8 +35,8 @@ import { LEAST_RADIUS } from '../pairs';
 import { readRecipe, recipeText } from '../recipe';
 import { ridgeFaults } from '../shapes/mountains';
 import { bankOf } from '../slopes';
-import { TRIAL_SITES } from '../trialSites';
 import { inFrontOfForces, straightRun } from '../water';
+import { TRIAL_SITES } from './trialSites';
 
 const WATERS: readonly SiteWater[] = ['none', 'river', 'lake'];
 const RADII = [8, 12, 17] as const;
@@ -49,7 +50,7 @@ const ground = (
   seed: number,
   radius: number,
 ): IBattlefieldDraft =>
-  makeGround(siteOf(water), radius, new SeededRandom(seed));
+  makeGround(siteOf(water), hexagonOf(radius), new SeededRandom(seed));
 
 const madeGround = new Map<string, IBattlefieldDraft[]>();
 
@@ -100,7 +101,7 @@ function finished(
   const wanted = JSON.stringify(hexes);
   for (let k = 0; k < 8; k++) {
     const random = new SeededRandom(mixSeed(seed, k));
-    const draft = makeGround(site, radius, random);
+    const draft = makeGround(site, hexagonOf(radius), random);
     openLanes(draft);
     joinRows(draft);
     if (fromZero(draft) === wanted)
@@ -128,7 +129,7 @@ function walksAcross(
   hexes: readonly IHexTerrain[],
   shut: ReadonlySet<number>,
 ): boolean {
-  const { board, moves } = crossingGround(hexes, radius);
+  const { board, moves } = crossingGround(hexes, hexagonOf(radius));
   const { steps } = moves.walk;
   const seen = new Set(
     range(board.count).filter((i) => board.r[i] === -radius && !shut.has(i)),
@@ -221,7 +222,7 @@ function gapsOf(draft: IBattlefieldDraft) {
 /** Share of the pairs of start hexes, one of each side, that see each other. */
 function inSight(radius: number, hexes: readonly IHexTerrain[]): number {
   const grid = createGridFromHexTerrain(radius, hexes);
-  const row = startRowOf('player', radius);
+  const row = startRowOf('player', hexagonOf(radius));
   const on = (r: number) => hexes.filter((hex) => hex.coordinate.r === r);
   const north = on(-row);
   const pairs = on(row).flatMap((a) =>
@@ -264,7 +265,7 @@ describe.each(RADII)('mountains at radius %i', (radius) => {
 
   it.each(WATERS)('let every ground move cross, water %s', (water) => {
     for (const { hexes } of finishedOf(water, radius)) {
-      const { board, moves } = crossingGround(hexes, radius);
+      const { board, moves } = crossingGround(hexes, hexagonOf(radius));
       for (const move of ['walk', 'tracked', 'wheeled', 'hover'] as const)
         expect(routesAcross(board, moves[move], 1)).toBe(1);
     }
@@ -368,7 +369,7 @@ describe.each(RADII)('mountains at radius %i', (radius) => {
       const { gap } = spreadFrom(board, Array.from(crest));
       expect(gap[spring]).toBeLessThanOrEqual(5);
       expect(Math.abs(board.r[spring]!)).toBeLessThan(
-        startRowOf('player', radius),
+        startRowOf('player', hexagonOf(radius)),
       );
       expect(board.onEdge[line.at(-1)!]).toBe(true);
       // No more than three hexes straight on.
@@ -533,7 +534,7 @@ describe('on average, at radius 12', () => {
       );
       const worst = walls.map(({ draft, hexes }) => {
         const passes = passesOf(draft);
-        const { board, moves } = crossingGround(hexes, radius);
+        const { board, moves } = crossingGround(hexes, hexagonOf(radius));
         const costs = passes.map((open) => {
           const shut = new Set(passes.filter((p) => p !== open).flat());
           const steps = moves.walk.steps.slice();
@@ -634,7 +635,7 @@ describe('more than one kind of range', () => {
     for (const draft of groundsOf('lake', 8)) {
       const { board } = draft;
       const behind = wetHexes(draft).filter(
-        (i) => Math.abs(board.r[i]!) > startRowOf('player', 8),
+        (i) => Math.abs(board.r[i]!) > startRowOf('player', hexagonOf(8)),
       );
       expect(behind).toEqual([]);
     }
@@ -649,9 +650,10 @@ describe('the site', () => {
   it('needs radius 8', () => {
     expect(LEAST_RADIUS.mountains).toBe(8);
     const site = siteOf('none');
-    expect(() => generateBattlefield({ site, seed: 1, radius: 5 })).toThrow(
-      RangeError,
-    );
+    expect(generateBattlefield({ site, seed: 1, radius: 5 })).toMatchObject({
+      ok: false,
+      faults: [{ text: 'Mountains need a map of radius 8 or more.' }],
+    });
     const code = recipeText({
       site,
       seed: 1,
@@ -667,12 +669,12 @@ describe('the site', () => {
 // Hidden forces start a hex in from the edges, so the ground behind the usual
 // rows lies between the sides.
 it('places river and pond by the start rows of the battle', () => {
-  const rows = startRowsOf(8, hiddenDeployRow(8));
-  const usual = startRowOf('player', 8);
+  const rows = startRowsOf(hexagonOf(8), hiddenDeployRow(8));
+  const usual = startRowOf('player', hexagonOf(8));
   const beyond = (water: SiteWater) =>
     SEEDS.flatMap((seed) => {
       const random = new SeededRandom(seed);
-      const draft = makeGround(siteOf(water), 8, random, rows);
+      const draft = makeGround(siteOf(water), hexagonOf(8), random, rows);
       return wetHexes(draft).filter(
         (i) =>
           Math.abs(draft.board.r[i]!) > usual &&
@@ -682,7 +684,12 @@ it('places river and pond by the start rows of the battle', () => {
     });
   expect(beyond('river').length).toBeGreaterThan(0);
   for (const seed of SEEDS) {
-    const draft = makeGround(siteOf('river'), 8, new SeededRandom(seed), rows);
+    const draft = makeGround(
+      siteOf('river'),
+      hexagonOf(8),
+      new SeededRandom(seed),
+      rows,
+    );
     expect(
       wetHexes(draft).filter((i) => inFrontOfForces(draft.board, i)),
     ).toEqual([]);

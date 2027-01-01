@@ -3,6 +3,7 @@ import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { AXIAL_DIRECTION_DELTAS } from '@/types/gameplay/HexGridInterfaces';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { getMovementStepCostBreakdown } from '@/utils/gameplay/movement/calculations';
 import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 
@@ -30,7 +31,7 @@ import {
   free,
   lot,
 } from '../settlement/site';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
 
 const SITE: ISiteProfile = TRIAL_SITES.valley!.river!;
 
@@ -48,7 +49,7 @@ const placeOn = (
 });
 
 /** A place in the middle of flat clear ground of radius 5. */
-const open = () => placeOn(newDraft(SITE, 5, new SeededRandom(1)));
+const open = () => placeOn(newDraft(SITE, hexagonOf(5), new SeededRandom(1)));
 
 const at = (work: ISettlementWork, q: number, r: number) =>
   work.draft.board.at(q, r);
@@ -640,7 +641,7 @@ describe('layTrunks', () => {
 describe('the roads of a town in a river valley of radius 12', () => {
   /** Roads of 40 valleys, laid from the dry hex nearest the middle. */
   const towns = range(40).map((n) => {
-    const draft = makeGround(SITE, 12, new SeededRandom(n + 1));
+    const draft = makeGround(SITE, hexagonOf(12), new SeededRandom(n + 1));
     const dry = (i: number) => draft.depth[i] === DRY;
     const work = placeOn(draft, nearestTo(draft.board, 0, 0, dry));
     const height = [...draft.level];
@@ -703,7 +704,7 @@ describe('roads out of a town', () => {
   /** Five roads from (q, 0) on flat ground, with an old road down the middle. */
   const trunks = (q: number, clearForks: boolean, apart: number) =>
     range(10).map((seed) => {
-      const draft = newDraft(SITE, 12, new SeededRandom(1));
+      const draft = newDraft(SITE, hexagonOf(12), new SeededRandom(1));
       const work = {
         ...placeOn(draft, draft.board.at(q, 0)),
         random: new SeededRandom(seed),

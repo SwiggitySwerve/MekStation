@@ -26,6 +26,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import {
   createMovementDeclaredEvent,
   createMovementLockedEvent,
@@ -178,7 +179,7 @@ function previewLosState(session: IGameSession, view: ShipView) {
     activeTargetId: 'target',
     tokens: viewerTokens(session, view),
     unitBindings: session.units,
-    mapRadius: 6,
+    boardSize: hexagonOf(6),
     grid: createRecoveredGridFromSession(session),
     unitWeapons: { attacker: [weapon] },
     hitChance: null,

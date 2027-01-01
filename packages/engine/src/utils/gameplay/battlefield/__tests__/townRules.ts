@@ -2,6 +2,7 @@
 import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { ROAD_LEVEL_DIRT } from '@/utils/gameplay/movement/terrainRules';
 
 import { hexGap } from '../board';
@@ -81,7 +82,9 @@ export const townsAt = (radius: BattlefieldRadius) =>
           found.push(
             ...[
               ...wrongs(map, radius),
-              ...guaranteeFaults(made.hexes, radius).map(({ text }) => text),
+              ...guaranteeFaults(made.hexes, hexagonOf(radius)).map(
+                ({ text }) => text,
+              ),
             ].map((what) => `${name}: ${what}`),
           );
           if (site.water === 'river') {

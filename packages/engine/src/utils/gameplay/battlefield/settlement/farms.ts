@@ -305,10 +305,7 @@ export function buildFarmland(work: ISettlementWork): string[] {
   const { board, site } = draft;
   if (site.style === 'sealed')
     throw new RangeError('Farmland cannot be laid out under a seal.');
-  const before = mainGround(
-    board,
-    stepsOn(hexesOf(draft), board.radius, 'walk'),
-  );
+  const before = mainGround(board, stepsOn(hexesOf(draft), board.size, 'walk'));
   const road = pick<RoadLevel>(random, [ROAD_LEVEL_DIRT, ROAD_LEVEL_GRAVEL]);
   const lane = countryLane(work);
   if (!lane) return ['No road fits on this ground.'];

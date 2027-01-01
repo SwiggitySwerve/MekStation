@@ -2,15 +2,16 @@
 import { createHash } from 'node:crypto';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 
 import { hexGap } from '../board';
 import { siteProfile } from '../climate';
 import { startRowsOf } from '../crossing';
 import { leastCottages } from '../settlement/village';
-import { TRIAL_SITES } from '../trialSites';
 import { cropShare, network, surveyed } from './countryRules';
 import { madeMap, middleOf, readTown, TOWN_SITES } from './townMap';
+import { TRIAL_SITES } from './trialSites';
 
 const PLAIN = { ...TRIAL_SITES.plain!.none!, settlement: 'village' } as const;
 const RIVER = { ...TRIAL_SITES.valley!.river!, settlement: 'village' } as const;
@@ -117,7 +118,7 @@ it.each(['player', 'opponent'] as const)(
   'lets a convoy of the %s through, and hidden forces start free of it',
   (convoy) => {
     for (const seed of seeds(8)) {
-      const rows = startRowsOf(12, hiddenDeployRow(12));
+      const rows = startRowsOf(hexagonOf(12), hiddenDeployRow(12));
       const made = madeMap(RIVER, seed, 12, { rows, convoy });
       expect(made.settlementDropped).toBe(false);
       const { buildings, board, all, is } = readTown(made);

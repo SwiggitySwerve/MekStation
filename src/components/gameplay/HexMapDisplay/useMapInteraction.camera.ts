@@ -9,6 +9,7 @@ import {
   HEX_WIDTH,
   MECH_SPRITE_DIAMETER,
 } from '@/constants/hexMap';
+import { type IBoardSize, boardHexes } from '@/utils/gameplay/boardShape';
 
 import { TABLETOP_PLINTH_DEPTH } from '../tabletop/TabletopTile.model';
 import { TABLETOP_DEPTH } from './projection';
@@ -53,12 +54,27 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-export function buildMapViewBox(radius: number): ViewBox {
+/**
+ * How far the centres of the outer hexes lie from the middle of the unturned
+ * board, across and down. Both are the radius on a hexagon.
+ */
+export function boardReach(size: IBoardSize): CameraPoint {
+  let columns = 0;
+  let rows = 0;
+  for (const { q, r } of boardHexes(size)) {
+    columns = Math.max(columns, Math.abs(q));
+    rows = Math.max(rows, Math.abs(r + q / 2));
+  }
+  return { x: columns * HEX_WIDTH * 0.75, y: rows * HEX_HEIGHT };
+}
+
+export function buildMapViewBox(size: IBoardSize): ViewBox {
   const padding = HEX_SIZE * 2;
-  const minX = -radius * HEX_WIDTH * 0.75 - padding;
-  const maxX = radius * HEX_WIDTH * 0.75 + padding;
-  const minY = -radius * HEX_HEIGHT - padding;
-  const maxY = radius * HEX_HEIGHT + padding;
+  const reach = boardReach(size);
+  const minX = -reach.x - padding;
+  const maxX = reach.x + padding;
+  const minY = -reach.y - padding;
+  const maxY = reach.y + padding;
   return {
     x: minX,
     y: minY,

@@ -17,6 +17,7 @@ import {
 } from '@/utils/gameplay/battlefield/generate';
 import { guaranteeFaults } from '@/utils/gameplay/battlefield/guarantees';
 import { originOf } from '@/utils/gameplay/battlefield/origin';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { CONVOY_INTERDICTION } from '@/utils/gameplay/convoy/convoy';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
@@ -206,13 +207,14 @@ it.each([8, 12, 17])(
   'keeps every guarantee on the rows hidden forces start on, radius %i',
   async (radius) => {
     const units = { 8: 4, 12: 12, 17: 20 }[radius]!;
-    const rows = startRowsOf(radius, hiddenDeployRow(radius));
+    const size = hexagonOf(radius);
+    const rows = startRowsOf(size, hiddenDeployRow(radius));
     const faulty: number[] = [];
     let moved = 0;
     for (let seed = 1; seed <= 25; seed += 1) {
       const battle = battleAt({ ...site, seed });
       const hidden = await made(battle, units, { hidden: true });
-      if (guaranteeFaults(opened(hidden), radius, rows).length > 0)
+      if (guaranteeFaults(opened(hidden), size, rows).length > 0)
         faulty.push(seed);
       if (seed > 3) continue;
       const { board } = await made(battle, units);
@@ -233,6 +235,7 @@ it('starts the road of a convoy on the row of its trucks, for the player as atta
   for (const hidden of [false, true]) {
     const map = await made(battle, 4, { hidden });
     const { radius } = map.board;
+    const size = hexagonOf(radius);
     expect(radius).toBe(12);
     // The enemy's trucks start in the north, a hex in from the edge.
     const hexes = opened(map, mission);
@@ -253,8 +256,8 @@ it('starts the road of a convoy on the row of its trucks, for the player as atta
     expect(hexes).toEqual(opened(map));
     // Wheels drive it from the trucks' row to the far one.
     expect(
-      crossingGround(hexes, radius, startRowsOf(radius, radius - 1)).moves
-        .wheeled.room.north,
+      crossingGround(hexes, size, startRowsOf(size, radius - 1)).moves.wheeled
+        .room.north,
     ).toBeGreaterThan(0);
   }
 });

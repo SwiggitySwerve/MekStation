@@ -378,7 +378,7 @@ export function roadsReach(
   rows: readonly number[],
 ): boolean {
   const { board } = draft;
-  const steps = stepsOn(hexesOf(draft), board.radius, 'wheeled');
+  const steps = stepsOn(hexesOf(draft), board.size, 'wheeled');
   const isPaved = (i: number) =>
     use[i] === Use.Road || use[i] === Use.Bridge || use[i] === Use.Paved;
   const reached = new Set([centre]);
@@ -411,7 +411,7 @@ export function wayFaults(
     faults.push(`The ${name} has no road to the edge behind each side.`);
   if (links.some(([x, y]) => Math.abs(level[x]! - level[y]!) > 1))
     faults.push(`A road of the ${name} is too steep.`);
-  const main = mainGround(board, stepsOn(hexesOf(draft), board.radius, 'walk'));
+  const main = mainGround(board, stepsOn(hexesOf(draft), board.size, 'walk'));
   if (
     Array.from(before).some(
       (i) => !main.has(i) && use[i] !== Use.Building && use[i] !== Use.Tank,
