@@ -1,4 +1,4 @@
-/** The picture of a Quick Game's generated map on Review, with New Map. */
+/** The picture of a Quick Game's generated map on Review. */
 import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { TerrainPreset } from '@/types/encounter';
 import { type IQuickGameScenarioConfig } from '@/types/quickgame';

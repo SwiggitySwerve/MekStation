@@ -4,6 +4,7 @@
  * battle mission it records and how the screen says it is won. The ids are
  * stored in saved setups.
  */
+import type { Landform } from '@/types/battlefield/SiteProfile';
 import type {
   IQuickGameInstance,
   IQuickGameScenarioConfig,
@@ -18,6 +19,7 @@ import {
   type IGeneratedScenario,
   ScenarioObjectiveType,
 } from '@/types/scenario';
+import { titleWords } from '@/utils/formatting/titleWords';
 import { LANDFORM_WORDS } from '@/utils/gameplay/battlefield/siteWords';
 
 export type QuickGameScenarioType = NonNullable<
@@ -166,8 +168,8 @@ export function quickGameMission({
   };
 }
 
-const titleCase = (words: string): string =>
-  words.replace(/\b\w/g, (letter) => letter.toUpperCase());
+export const quickGameLandformName = (landform: Landform): string =>
+  titleWords(LANDFORM_WORDS[landform]);
 
 /** What the map a scenario is fought on is called, and what ground it is. */
 export function quickGameMapWords({
@@ -181,6 +183,6 @@ export function quickGameMapWords({
   const { climate, landform } = battlefield.origin.recipe.site;
   return {
     name: battlefield.board.name,
-    detail: titleCase(`${climate} ${LANDFORM_WORDS[landform]}`),
+    detail: `${titleWords(climate)} ${quickGameLandformName(landform)}`,
   };
 }

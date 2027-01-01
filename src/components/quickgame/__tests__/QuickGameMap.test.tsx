@@ -14,13 +14,20 @@ import { quickGameBattlefield } from '@/lib/quick-game/quickGameBattlefield';
 import { quickGameScenarioRequest } from '@/lib/quick-game/quickGameOpponent';
 import { scenarioGenerator } from '@/services/generators';
 import { useQuickGameStore } from '@/stores/useQuickGameStore';
+import { TerrainPreset } from '@/types/encounter';
+import { TerrainType } from '@/types/gameplay';
 import {
   createQuickGameInstance,
   createQuickGameUnit,
   QuickGameStep,
   type IQuickGameScenarioConfig,
 } from '@/types/quickgame';
+import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
+import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
+import { getPrimaryTerrainFeatureFromTerrainTag } from '@/utils/gameplay/terrainMovementCost';
 
+import { deriveQuickGameResults } from '../quickGameResults.derived';
+import { ResultsTabPanels } from '../QuickGameResultsPanels';
 import { QuickGameReview } from '../QuickGameReview';
 import { ScenarioConfigStep } from '../QuickGameSetupScenarioConfig';
 
@@ -162,4 +169,101 @@ it('shows a preset scenario as before, with no map card', () => {
   render(<QuickGameReview />);
   expect(screen.queryByRole('button', { name: 'New Map' })).toBeNull();
   for (const button of play()) expect(button).toBeEnabled();
+});
+
+it('draws the stored map of a hidden convoy, with the starts of hidden rows', async () => {
+  setUp(QuickGameStep.Review, {
+    scenarioType: 'ConvoyRaid',
+    hiddenInformation: 'exact',
+    battlefield: {},
+  });
+  render(<QuickGameReview />);
+  await screen.findByRole('img', { name: 'Map preview' }, { timeout: 10_000 });
+  const { board } = map()!;
+
+  const drawn = new Map(
+    screen
+      .getAllByTestId(/^hex--?\d+--?\d+$/)
+      .map((hex) => [hex.dataset.testid, hex.dataset.terrain]),
+  );
+  const expected = createEncounterGrid({
+    radius: board.radius,
+    terrain: TerrainPreset.Clear,
+    board,
+  });
+  expect(drawn.size).toBe(expected.hexes.size);
+  for (const hex of Array.from(expected.hexes.values())) {
+    expect(drawn.get(`hex-${hex.coord.q}-${hex.coord.r}`)).toBe(
+      getPrimaryTerrainFeatureFromTerrainTag(hex.terrain)?.type ??
+        TerrainType.Clear,
+    );
+  }
+
+  // Each start mark names its hex; its row is the one hidden rules use.
+  const row = soloHiddenOpening('exact', board.radius)!.deployRow!;
+  for (const [side, r] of [
+    ['player', row],
+    ['opponent', -row],
+  ] as const) {
+    const marked = screen
+      .getAllByTestId(/^hex--?\d+--?\d+$/)
+      .filter((hex) =>
+        hex
+          .querySelector('title')!
+          .textContent!.endsWith(
+            side === 'player' ? 'Player Start Row' : 'Opponent Start Row',
+          ),
+      )
+      .map((hex) =>
+        Number(hex.dataset.testid!.match(/^hex--?\d+-(-?\d+)$/)![1]),
+      );
+    expect(marked.length).toBeGreaterThan(0);
+    expect(new Set(marked)).toEqual(new Set([r]));
+  }
+});
+
+it('takes the old map off when a new one cannot be made', async () => {
+  setUp(QuickGameStep.Review, { battlefield: {} });
+  render(<QuickGameReview />);
+  await screen.findByRole('img', { name: 'Map preview' }, { timeout: 10_000 });
+  for (const button of play()) expect(button).toBeEnabled();
+
+  jest.mocked(quickGameBattlefield).mockReturnValueOnce(undefined);
+  fireEvent.click(screen.getByRole('button', { name: 'New Map' }));
+  await screen.findByText(
+    'The map could not be made. Choose New Map to try another.',
+  );
+  expect(map()).toBeUndefined();
+  expect(screen.queryByRole('img', { name: 'Map preview' })).toBeNull();
+  for (const button of play()) expect(button).toBeDisabled();
+});
+
+it('names the generated map on the results, not the preset', () => {
+  setUp(QuickGameStep.Review, { battlefield: { landform: 'hills' } });
+  const { scenario, scenarioConfig } = useQuickGameStore.getState().game!;
+  const battlefield = quickGameBattlefield(
+    scenarioConfig,
+    scenario!.mapPreset.radius,
+    4711,
+  )!;
+  render(
+    <ResultsTabPanels
+      activeTab="summary"
+      onCloseReplay={() => {}}
+      gameId="game"
+      scenario={{ ...scenario!, battlefield }}
+      events={[]}
+      viewModel={deriveQuickGameResults(
+        null,
+        useQuickGameStore.getState().game,
+      )}
+      keyMoments={[]}
+    />,
+  );
+  expect(
+    screen.getByText(`${battlefield.board.name} - Temperate Hills`),
+  ).toBeVisible();
+  expect(
+    screen.queryByText(scenario!.mapPreset.name, { exact: false }),
+  ).toBeNull();
 });

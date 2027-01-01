@@ -10,14 +10,17 @@ import type { IHexGrid } from '@/types/gameplay';
 import type { IQuickGameScenarioConfig } from '@/types/quickgame';
 
 import { loadEnemyForces } from '@/constants/scenario/rats';
+import { createGridFromGeneratedMap } from '@/engine/GameEngine.helpers';
 import {
   quickGameBattlefield,
   quickGameLandforms,
   quickGameMapRadius,
 } from '@/lib/quick-game/quickGameBattlefield';
+import { withConvoyRoad } from '@/lib/quick-game/quickGameConvoyRoad';
 import { quickGameScenarioRequest } from '@/lib/quick-game/quickGameOpponent';
 import {
   quickGameConvoySide,
+  quickGameLandformName,
   quickGameMapWords,
 } from '@/lib/quick-game/quickGameScenarios';
 import { scenarioGenerator } from '@/services/generators';
@@ -205,6 +208,7 @@ it.each([
   ['escort', 'ConvoyEscort', undefined],
   ['hidden escort', 'ConvoyEscort', 'exact'],
   ['raid', 'ConvoyRaid', undefined],
+  ['hidden raid', 'ConvoyRaid', 'exact'],
 ] as const)(
   'starts every truck of a %s on the road, with a way off the map',
   async (_name, scenarioType, hiddenInformation) => {
@@ -300,21 +304,35 @@ it('keeps Start off until the chosen map is made', () => {
   expect(canStartGame(setUp({ battlefield: undefined }, false))).toBe(true);
 });
 
-it('opens a stored game without a generated map with equal hexes', async () => {
-  const game = setUp({ battlefield: undefined, biome: BiomeType.Forest });
-  const stored = JSON.parse(JSON.stringify(game)) as IQuickGameInstance;
-  expect(stored.scenario).not.toHaveProperty('battlefield');
-  const grid = async (of: IQuickGameInstance) =>
-    hexes(
-      automaticQuickGame(await prepareQuickGameBattle(of), SEED).engineConfig
-        .grid,
+it.each([
+  ['without a convoy', 'Annihilation'],
+  ['with a convoy', 'ConvoyRaid'],
+] as const)(
+  'fights a game without a generated map on its preset map and radius, %s',
+  async (_name, scenarioType) => {
+    const game = setUp({
+      battlefield: undefined,
+      biome: BiomeType.Forest,
+      scenarioType,
+    });
+    const { mapPreset, generatedMap } = game.scenario!;
+    const expected = createGridFromGeneratedMap(
+      mapPreset.radius,
+      withConvoyRoad(
+        generatedMap!,
+        mapPreset.radius,
+        game.scenarioConfig,
+        undefined,
+      ),
     );
-  expect(await grid(stored)).toEqual(await grid(game));
-  expect(
-    automaticQuickGame(await prepareQuickGameBattle(stored), SEED).engineConfig
-      .mapRadius,
-  ).toBe(game.scenario!.mapPreset.radius);
-});
+    const { engineConfig } = automaticQuickGame(
+      await prepareQuickGameBattle(game),
+      SEED,
+    );
+    expect(engineConfig.mapRadius).toBe(mapPreset.radius);
+    expect(hexes(engineConfig.grid)).toEqual(hexes(expected));
+  },
+);
 
 it('takes the smallest size that is not below the scenario’s', () => {
   expect([3, 5, 6, 8, 10, 12, 14, 17].map(quickGameMapRadius)).toEqual([
@@ -339,6 +357,8 @@ it('asks for plains modifiers and says the map, not the preset', () => {
 it('offers landforms that each make a map', () => {
   const offered = quickGameLandforms();
   expect(offered).toContain('plain');
+  // Temperate ground has no crater field; its label is asked for directly.
+  expect(quickGameLandformName('crater_field')).toBe('Crater Field');
   for (const landform of offered)
     expect(
       quickGameBattlefield(

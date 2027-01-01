@@ -7,8 +7,8 @@ import type { Landform } from '@/types/battlefield/SiteProfile';
 import type { IQuickGameScenarioConfig } from '@/types/quickgame';
 
 import { Select } from '@/components/ui';
+import { quickGameLandformName } from '@/lib/quick-game/quickGameScenarios';
 import { BiomeType } from '@/types/scenario';
-import { LANDFORM_WORDS } from '@/utils/gameplay/battlefield/siteWords';
 
 const BIOME_OPTIONS = Object.values(BiomeType).map((b) => ({
   value: b,
@@ -17,9 +17,6 @@ const BIOME_OPTIONS = Object.values(BiomeType).map((b) => ({
 
 /** The one entry of the biome list that is no biome. */
 const GENERATED_MAP = 'generated_map';
-
-const landformLabel = (value: Landform): string =>
-  LANDFORM_WORDS[value].replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 /** The landforms a generated map can have; their list comes with the generator. */
 function useLandforms(wanted: boolean): readonly Landform[] {
@@ -96,7 +93,7 @@ export function BiomeControl({
               { value: '', label: 'Any' },
               ...landforms.map((value) => ({
                 value,
-                label: landformLabel(value),
+                label: quickGameLandformName(value),
               })),
             ]}
           />
