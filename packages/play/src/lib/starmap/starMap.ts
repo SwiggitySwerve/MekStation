@@ -8,6 +8,7 @@
  * that needs the map loads it first.
  */
 import type {
+  HpgClass,
   IPlanetFacts,
   IStarSystem,
   PlanetaryRating,
@@ -17,6 +18,7 @@ import type {
 import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import {
   HiringHallLevel,
+  HPG_CLASSES,
   PLANET_KINDS,
   PLANET_LIFE,
   PLANET_PUBLISHABLE,
@@ -33,6 +35,16 @@ import { dayOf, valueOn } from './starMapFile';
 export interface IOwnerChange {
   readonly before: IStarSystem;
   readonly after: IStarSystem;
+}
+
+/** The HPG stations of a system on one day. */
+export interface IHpgStation {
+  /** The main planet's. */
+  readonly planet: HpgClass;
+  /** The best of any of the system's planets. */
+  readonly system: HpgClass;
+  /** Whether a book publishes what `planet` says. */
+  readonly published: boolean;
 }
 
 export interface IStarMap extends IJumpGraph, IFactionData {
@@ -86,6 +98,8 @@ export interface IStarMap extends IJumpGraph, IFactionData {
   abandonedSince(id: string, date: Date): number | undefined;
   /** The best hiring hall of any planet of the system with this id. */
   hiringHallOn(id: string, date: Date): HiringHallLevel;
+  /** The HPG stations of the system with this id. */
+  hpgOn(id: string, date: Date): IHpgStation;
 }
 
 /** `day`, as a timeline writes it, in milliseconds. */
@@ -220,6 +234,9 @@ function bodyFacts(
 function createStarMap(file: IStarMapFile): IStarMap {
   const rowById = new Map(file.worlds.map((row) => [row[0], row]));
   const hallsById = new Map(file.halls);
+  const hpgById = new Map(
+    file.hpg.map(([id, planet, system]) => [id, { planet, system }]),
+  );
   const idByName = new Map<string, string>();
   for (const [id, name, sourceName] of file.worlds) {
     if (typeof sourceName === 'string') idByName.set(sourceName, id);
@@ -397,6 +414,19 @@ function createStarMap(file: IStarMapFile): IStarMap {
     },
     hiringHallOn: (id, date) =>
       valueOn(hallsById.get(id) ?? [], dayOf(date)) ?? HiringHallLevel.NONE,
+    hpgOn(id, date) {
+      const day = dayOf(date);
+      const stations = hpgById.get(id);
+      const code = valueOn(stations?.planet ?? [], day) ?? 0;
+      const planet = itemAt(HPG_CLASSES, Math.floor(code / 2));
+      return {
+        planet,
+        system: stations?.system
+          ? itemAt(HPG_CLASSES, valueOn(stations.system, day) ?? 0)
+          : planet,
+        published: code % 2 === 1,
+      };
+    },
     resolveId: (idOrName) =>
       rowById.has(idOrName) ? idOrName : idByName.get(idOrName),
     systemPopulationOn(id, date) {

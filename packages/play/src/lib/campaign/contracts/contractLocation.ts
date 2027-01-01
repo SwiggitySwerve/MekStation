@@ -33,7 +33,10 @@ export interface ICompany {
   readonly currentDate: Date;
   /** Absent counts as a mercenary company. */
   readonly campaignType?: CampaignType;
-  readonly options?: { readonly contractSearchRadius?: number };
+  readonly options?: {
+    readonly contractSearchRadius?: number;
+    readonly hpgStations?: boolean;
+  };
 }
 
 /** How far from the company MekHQ looks (CampaignOption.java:1025-1026). */
@@ -251,15 +254,28 @@ function candidates(
   return pick(everywhere.length > 0 ? everywhere : from);
 }
 
+/** RandomFactionGenerator.java:913. */
+const MAJOR_HPG_BONUS = 3;
+
 /**
  * MekHQ favours populous worlds, and for some types industrial ones
- * (RandomFactionGenerator.java:933-1000). The map has no HPG ratings.
+ * (RandomFactionGenerator.java:933-1000). With `stations`, a system whose best
+ * HPG station is class A or B weighs 3 more (:973-982).
  */
-function weightOf(system: IStarSystem, profile: Profile, date: Date): number {
+function weightOf(
+  system: IStarSystem,
+  profile: Profile,
+  date: Date,
+  stations?: boolean,
+): number {
   if (!['interior', 'valuable', 'invasion'].includes(profile)) return 1;
   // The whole system's people (:975).
   const population = starMap().systemPopulationOn(system.id, date) ?? 0;
   let weight = 1 + (population > 0 ? Math.floor(Math.log10(population)) : 0);
+  if (stations) {
+    const best = starMap().hpgOn(system.id, date).system;
+    if (best === 'A' || best === 'B') weight += MAJOR_HPG_BONUS;
+  }
   if (profile !== 'interior') {
     const ratings = starMap().planetOn(system.id, date).ratings;
     for (const letter of [ratings?.industry, ratings?.output]) {
@@ -292,7 +308,7 @@ export function contractSystem(
     searchRadius(campaign),
   );
   const weights = found.systems.map((system) =>
-    weightOf(system, found.profile, date),
+    weightOf(system, found.profile, date, campaign.options?.hpgStations),
   );
   let left = roll * weights.reduce((sum, weight) => sum + weight, 0);
   const system =

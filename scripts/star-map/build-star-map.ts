@@ -485,6 +485,74 @@ function airOf(
   return recorded === 'standard' ? undefined : [recorded];
 }
 
+/** The source's letters of HPG_CLASSES, in its order. */
+const HPG_WORDS = ['X', 'D', 'C', 'B', 'A'];
+
+function hpgRank(word: string): number {
+  const rank = HPG_WORDS.indexOf(word);
+  if (rank === -1) throw new Error(`Unknown HPG station ${word}`);
+  return rank;
+}
+
+/**
+ * The system's HPG stations by day, as `IStarMapFile.hpg` keeps them: the main
+ * planet's, and the best of all its planets (MekHQ PlanetarySystem.java:
+ * 594-602) where that is another. Nothing where no planet ever has an entry
+ * that says more than the default, no station and no book.
+ */
+function stationsOf(
+  system: ISourceSystem,
+  main: ISourcePlanet | undefined,
+): IStarMapFile['hpg'][number] | undefined {
+  const planets = (system.planet ?? []).map((planet) => ({
+    planet,
+    changes: sortedEvents(planet).flatMap((event) => {
+      const word = valueOf(event.hpg);
+      return word === undefined
+        ? []
+        : [
+            {
+              day: dayNumber(event.date),
+              rank: hpgRank(word),
+              published: isPublished(event.hpg) ? 1 : 0,
+            },
+          ];
+    }),
+  }));
+  const own = planets.find(({ planet }) => planet === main)?.changes ?? [];
+  // A start of "none, no book" needs no entry.
+  const trimmed = (changes: number[]): number[] =>
+    changes[1] === 0 ? changes.slice(2) : changes;
+  const planet = trimmed(
+    timeline(
+      own.map(({ day, rank, published }) => [day, rank * 2 + published]),
+    ),
+  );
+  const ranks = trimmed(
+    timeline(own.map(({ day, rank }) => [day, rank] as const)),
+  );
+  const days = [
+    ...new Set(planets.flatMap(({ changes }) => changes.map(({ day }) => day))),
+  ].sort((a, b) => a - b);
+  const best = trimmed(
+    timeline(
+      days.map((day) => [
+        day,
+        Math.max(
+          0,
+          ...planets.map(
+            ({ changes }) =>
+              changes.findLast((change) => change.day <= day)?.rank ?? 0,
+          ),
+        ),
+      ]),
+    ),
+  );
+  const id = systemId(system.id);
+  if (JSON.stringify(best) !== JSON.stringify(ranks)) return [id, planet, best];
+  return planet.length > 0 ? [id, planet] : undefined;
+}
+
 /** The source's words, in the order of PLANET_LIFE and PLANET_KINDS. */
 const LIFE_WORDS = [
   'NONE',
@@ -856,6 +924,10 @@ export function buildStarMap(source: {
     halls: source.worlds.flatMap((system) => {
       const levels = hallChanges(system, tagsOf);
       return levels.length ? [[systemId(system.id), levels] as const] : [];
+    }),
+    hpg: source.worlds.flatMap((system) => {
+      const stations = stationsOf(system, primaryOf(system));
+      return stations ? [stations] : [];
     }),
   };
 }

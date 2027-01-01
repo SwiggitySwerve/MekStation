@@ -572,3 +572,60 @@ it('keeps the day a world was renamed, and no name it already had', () => {
     ['adhara', [30400101, 'Trip', 31500101, 'Adhara']],
   ]);
 });
+
+// Codes are twice the class (none 0, D 1, C 2, B 3, A 4), plus one where a
+// book publishes the entry.
+it('writes the main planet’s HPG station by day, published or not', () => {
+  const map = build(
+    system('A', [
+      { date: '2600-01-01', hpg: 'C' },
+      { date: '2900-02-02', hpg: { source: 'canon', value: 'A' } },
+      { date: '2950-03-03', hpg: 'A' },
+      { date: '3132-08-07', hpg: { source: 'canon', value: 'X' } },
+      { date: '3140-01-01', hpg: 'X' },
+      { date: '3150-01-01', hpg: { source: 'a book', value: 'D' } },
+    ]),
+    system('B', [{ date: '2900-01-01', faction: 'DC' }]),
+    system('C', [{ date: '2900-01-01', hpg: 'X' }]),
+  );
+  expect(map.hpg).toEqual([
+    [
+      'a',
+      [0, 4, 29000202, 9, 29500303, 8, 31320807, 1, 31400101, 0, 31500101, 3],
+    ],
+  ]);
+});
+
+it('keeps the best station of the system where it is not the main planet’s', () => {
+  const moon = (
+    event: NonNullable<ISourceSystem['planet']>[number]['event'],
+  ) => [{ name: 'moon', sysPos: 1, type: 'TERRESTRIAL', event }];
+  const map = build(
+    system(
+      'A',
+      [{ date: '2900-01-01', hpg: 'C' }],
+      moon([
+        { date: '3000-01-01', hpg: 'A' },
+        { date: '3132-08-07', hpg: 'X' },
+      ]),
+    ),
+    system('B', [], moon([{ date: '2900-01-01', hpg: 'B' }])),
+    system(
+      'C',
+      [{ date: '2900-01-01', hpg: 'A' }],
+      moon([{ date: '2900-01-01', hpg: 'B' }]),
+    ),
+  );
+  // The system's list holds classes alone.
+  expect(map.hpg).toEqual([
+    ['a', [29000101, 4], [29000101, 2, 30000101, 4, 31320807, 2]],
+    ['b', [], [29000101, 3]],
+    ['c', [29000101, 8]],
+  ]);
+});
+
+it('stops at a station class it does not know', () => {
+  expect(() => build(system('A', [{ date: '2900-01-01', hpg: 'E' }]))).toThrow(
+    'Unknown HPG station',
+  );
+});

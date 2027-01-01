@@ -156,6 +156,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       },
       { key: 'variableContractLength', ...on.contractsOffered },
       { key: 'contractSearchRadius', ...on.contractsOffered },
+      { key: 'hpgStations', whenAbsent: false, ...on.contractsOffered },
       { key: 'contractBasePayMultiplier', ...on.contractsOffered },
       {
         key: 'contractPayBasis',

@@ -74,6 +74,7 @@ describe('presetService', () => {
         unitMarketMethod: 'atb_monthly',
         reinforcementsArriveLater: true,
         weatherFitsPlanet: true,
+        hpgStations: true,
         planetAffectsRepairs: true,
         populationLimitsRecruits: true,
         enemyAirSupport: 10,

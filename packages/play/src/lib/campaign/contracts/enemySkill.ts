@@ -5,10 +5,11 @@
  * rolled: the faction, the year, the work and the world decide. The monthly
  * morale check reads the skill, and a battle draws its enemy by the equipment.
  *
- * Differences: the star map has no HPG class, so a world counts up to four
- * points of 22 less; an employer is the holder of systems or a mercenary
- * command, the only two kinds that hire here; and MekHQ's options for a more
- * skilled enemy and for scaling to the player do not exist here.
+ * Differences: a world's HPG station counts only with the option `hpgStations`,
+ * without which a world is worth up to four points of 22 less; an employer is
+ * the holder of systems or a mercenary command, the only two kinds that hire
+ * here; and MekHQ's options for a more skilled enemy and for scaling to the
+ * player do not exist here.
  *
  * Needs the star map (loadStarMap).
  */
@@ -21,6 +22,7 @@ import {
   AtBContractType,
   CONTRACT_TYPE_DEFINITIONS,
 } from '@/types/campaign/contracts/contractTypes';
+import { HPG_CLASSES } from '@/types/starmap/StarSystem';
 
 import { MERCENARY_EMPLOYERS } from './contractMarketConstants';
 
@@ -110,7 +112,12 @@ function populationPoints(population: number): number {
 const ratingPoints = (rating?: TechRating): number =>
   rating === undefined ? 0 : RATING_POINTS[rating];
 
-function worldPoints(name: string, date: Date): number {
+/**
+ * What a world adds to the importance of the work, 0 to 5
+ * (ChaosPlanetStrategicValue.java, ContractImportance.java:115-126). With
+ * `stations`, the main planet's HPG station counts too.
+ */
+function worldPoints(name: string, date: Date, stations?: boolean): number {
   const map = starMap();
   const systemId = map.resolveId(name) ?? name;
   const system = map.findSystem(systemId, date);
@@ -120,6 +127,8 @@ function worldPoints(name: string, date: Date): number {
     ratingPoints(ratings?.industry) +
     ratingPoints(ratings?.output) +
     populationPoints(system?.population ?? 0) +
+    // A class's points are its place in the list: A 4 down to none 0.
+    (stations ? HPG_CLASSES.indexOf(map.hpgOn(systemId, date).planet) : 0) +
     ((system?.factionCodes.length ?? 0) > 1 ? 2 : 0);
   return value <= 3 ? 0 : Math.min(5, Math.ceil((value - 3) / 4));
 }
@@ -129,15 +138,17 @@ interface IRatedOffer {
   readonly target: string;
   readonly system: string;
   readonly type: AtBContractType;
+  /** The campaign's option `hpgStations`. */
+  readonly hpgStations?: boolean;
 }
 
 /** What the enemy has over an average force, in skill as in equipment. */
 function qualityDelta(date: Date, offer: IRatedOffer): number {
-  const { employer, target, system, type } = offer;
+  const { employer, target, system, type, hpgStations } = offer;
   const score =
     (MERCENARY_EMPLOYERS.includes(employer) ? 1 : 3) +
     WORK_POINTS[type] +
-    worldPoints(system, date);
+    worldPoints(system, date, hpgStations);
   const importance = score <= 3 ? -1 : score <= 7 ? 0 : score <= 10 ? 1 : 2;
   const traits = enemyTraits(target);
   return (
