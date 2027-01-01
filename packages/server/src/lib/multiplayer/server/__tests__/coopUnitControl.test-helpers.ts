@@ -205,6 +205,17 @@ export class CrewBattle {
     return battle;
   }
 
+  /** Opened without a journal, then served by a process that keeps one. */
+  static async openWithoutJournal(teams: boolean): Promise<CrewBattle> {
+    const battle = await CrewBattle.open({ teams, authority: false });
+    _setCombatJournalAuthorityModeForTests('enabled');
+    await battle.restart();
+    expect(battle.host.isJournalAuthorityEnabled()).toBe(false);
+    for (const player of ['host', 'guest', 'ally', ...(teams ? ['rival'] : [])])
+      await battle.join(player);
+    return battle;
+  }
+
   private openStores(): void {
     resetSQLiteService();
     resetUnitRepository();

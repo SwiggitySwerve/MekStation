@@ -140,7 +140,14 @@ it('offers plain and hills, each dry, with a river and with a lake', () => {
   render(<Form />);
   const offered = (name: string) =>
     Array.from(field(name).querySelectorAll('option'), (o) => o.textContent);
-  expect(offered('Landform')).toEqual(['Plain', 'Hills', 'Valley']);
+  expect(offered('Landform')).toEqual([
+    'Plain',
+    'Hills',
+    'Valley',
+    'Mountains',
+    'Canyon',
+    'Crater Field',
+  ]);
   for (const landform of ['plain', 'hills']) {
     choose('Landform', landform);
     expect(offered('Water')).toEqual(['None', 'River', 'Lake']);
@@ -334,4 +341,92 @@ it('drops the code error once another code is typed', () => {
   expect(screen.getByRole('alert')).toBeInTheDocument();
   choose('Map Code', 'mekmap1-');
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('offers no tiny mountains and says why', () => {
+  render(<Form first={{ ...FIRST, radius: 5 }} />);
+  choose('Landform', 'mountains');
+  // A size mountains cannot have gives way to the smallest they can.
+  expect(last()).toMatchObject({ radius: 8 });
+  expect(last().site.landform).toBe('mountains');
+  expect(screen.getByRole('option', { name: 'Tiny, Radius 5' })).toBeDisabled();
+  expect(
+    screen.getByText('Mountains need a map of radius 8 or more.'),
+  ).toBeInTheDocument();
+  choose('Landform', 'valley');
+  expect(screen.getByRole('option', { name: 'Tiny, Radius 5' })).toBeEnabled();
+  expect(
+    screen.queryByText('Mountains need a map of radius 8 or more.'),
+  ).not.toBeInTheDocument();
+});
+
+it('names the dry bed of a canyon a dry river bed, everywhere it shows', () => {
+  render(<Form />);
+  choose('Landform', 'canyon');
+  expect(last().site).toEqual(trialSite('canyon', 'river', usual));
+  choose('Water', 'dry_bed');
+  expect(
+    Array.from(field('Water').querySelectorAll('option'), (o) => o.textContent),
+  ).toEqual(['Dry River Bed', 'River']);
+  expect(
+    screen.getByRole('button', { name: 'Canyon, Dry River Bed, Small' }),
+  ).toBeInTheDocument();
+});
+
+describe('Works', () => {
+  const NOTE = "Earth banks that cover 'Mechs, with bunkers for troops.";
+
+  it('lays ramparts for the player, and takes them away again', () => {
+    render(<Form />);
+    const works = field('Works');
+    expect(works).toHaveDisplayValue('None');
+    expect(
+      Array.from(works.querySelectorAll('option'), (o) => o.textContent),
+    ).toEqual(['None', 'Ramparts']);
+    expect(works).not.toHaveAccessibleDescription();
+
+    choose('Works', 'ramparts');
+    expect(last()).toEqual({
+      ...FIRST,
+      works: { kind: 'ramparts', holder: 'south' },
+    });
+    expect(field('Works')).toHaveAccessibleDescription(NOTE);
+
+    choose('Works', 'none');
+    expect(last()).toStrictEqual(FIRST);
+  });
+
+  it('offers none where they find no room, and says why', () => {
+    const reason = 'Ramparts in a valley need a map of radius 8 or more.';
+    render(<Form />);
+    choose('Works', 'ramparts');
+    choose('Size', '5');
+    expect(last()).toStrictEqual({ ...FIRST, radius: 5 });
+    expect(field('Works')).toBeDisabled();
+    expect(field('Works')).toHaveDisplayValue('None');
+    expect(field('Works')).toHaveAccessibleDescription(reason);
+    choose('Landform', 'plain');
+    expect(field('Works')).toBeEnabled();
+    choose('Works', 'ramparts');
+    choose('Landform', 'canyon');
+    expect(last()).not.toHaveProperty('works');
+    expect(field('Works')).toHaveAccessibleDescription(
+      'Ramparts cannot be laid in a canyon yet.',
+    );
+  });
+
+  it('keeps the choice when another setting changes, and names it', () => {
+    render(<Form />);
+    choose('Works', 'ramparts');
+    choose('Landform', 'plain');
+    choose('Woods', 'more');
+    choose('Size', '12');
+    choose('Map Number', '9');
+    expect(last().works).toEqual({ kind: 'ramparts', holder: 'south' });
+    expect(
+      screen.getByRole('button', {
+        name: 'Plain, River, Medium, More Woods, Ramparts',
+      }),
+    ).toBeInTheDocument();
+  });
 });

@@ -9,6 +9,7 @@ import { readMatchServerWork } from '@/lib/multiplayer/server/matchServerWork';
 import { restorePlayerNames } from '@/lib/multiplayer/server/restorePlayerNames';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
+export { watchTurnedOff } from './homeDoorRegistry';
 export { attachLateHomeDoor } from './lateHomeDoor';
 export {
   battlesBeforeApiRequest,

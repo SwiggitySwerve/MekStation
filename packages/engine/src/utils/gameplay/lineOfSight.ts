@@ -18,6 +18,7 @@ import type {
   IUnitSightLevel,
 } from './lineOfSight.types';
 
+import { INFANTRY_PROTECTED } from './attackRefusal';
 import { isFoliageType } from './foliage';
 import { coordToKey, hexEquals, hexLine } from './hexMath';
 import {
@@ -311,6 +312,7 @@ function stackedBlockingTerrainLabel(result: ILOSResult): string | undefined {
 }
 
 export function formatLOSBlockedDetails(result: ILOSResult): string {
+  if (result.infantryProtected) return INFANTRY_PROTECTED;
   const blockedBy = result.blockedBy;
   if (!blockedBy) return 'Line of sight blocked';
 

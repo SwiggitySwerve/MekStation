@@ -1,7 +1,9 @@
 /**
- * Whole mixed forces on generated river valleys, started with the wish for dry,
- * open ground.
+ * Whole mixed forces on generated river valleys, and on ground with ramparts and
+ * bunkers, started with the wish for dry, open ground.
  */
+import type { MapSide } from '@/types/battlefield/Battlefield';
+
 import {
   GameSide,
   type IGameCreatedPayload,
@@ -16,6 +18,7 @@ import {
   generateBattlefield,
   GENERATOR_VERSION,
 } from '../battlefield/generate';
+import { worksRefusal } from '../battlefield/pairs';
 import { trialSite } from '../battlefield/trialSites';
 import { readBattleDeployment } from '../deployPlacement';
 import { createGameSession } from '../gameSessionCore';
@@ -25,6 +28,9 @@ import { SUPPORTED_MAP_RADII } from '../mapRadii';
 import { getMovementStepCostBreakdown } from '../movement/calculations';
 import { createGridFromHexTerrain } from '../sessionTerrain';
 import { startNeeds, unitsWithoutStart } from '../startHexes';
+
+/** How a unit that is asked for its way out moves. */
+type Motive = 'walk' | 'tracked' | 'wheeled' | 'hover';
 
 /** Maps tried for each size. */
 const MAPS = 5;
@@ -70,12 +76,8 @@ const FORCES: readonly IGameUnit[] = [
 const isOpen = (grid: IHexGrid, hex: IHexCoordinate) =>
   !/water|woods|jungle/.test(getHex(grid, hex)?.terrain ?? '');
 
-/** The hexes a ground vehicle can drive to from `from`. */
-function driven(
-  grid: IHexGrid,
-  from: IHexCoordinate,
-  motive: 'tracked' | 'wheeled' | 'hover',
-) {
+/** The hexes a unit can walk or drive to from `from`. */
+function driven(grid: IHexGrid, from: IHexCoordinate, motive: Motive) {
   const enters = (to: IHexCoordinate, at?: IHexCoordinate) =>
     getHex(grid, to) !== undefined &&
     getMovementStepCostBreakdown(grid, to, motive, at).blockedReason ===
@@ -89,7 +91,7 @@ function driven(
 }
 
 /** Half of the largest connected ground. */
-function goodPart(grid: IHexGrid, motive: 'tracked' | 'wheeled' | 'hover') {
+function goodPart(grid: IHexGrid, motive: Motive) {
   const seen = new Set<string>();
   let largest = 0;
   for (const { coord } of grid.hexes.values()) {
@@ -101,17 +103,35 @@ function goodPart(grid: IHexGrid, motive: 'tracked' | 'wheeled' | 'hover') {
   return largest / 2;
 }
 
-it.each(SUPPORTED_MAP_RADII)(
-  'starts whole forces of 12 on open ground at radius %i',
-  (radius) => {
-    const site = trialSite('valley', 'river', {
-      woods: 'usual',
-      hills: 'usual',
-    });
+it.each([
+  // Jest hands its `done` to a row that is shorter than the parameters.
+  ...SUPPORTED_MAP_RADII.map(
+    (radius) => ['valley', 'river', radius, undefined] as const,
+  ),
+  ...SUPPORTED_MAP_RADII.map(
+    (radius) => ['plain', 'none', radius, 'south'] as const,
+  ),
+  ...SUPPORTED_MAP_RADII.filter((radius) => !worksRefusal('hills', radius)).map(
+    (radius) => ['hills', 'lake', radius, 'north'] as const,
+  ),
+])(
+  'starts whole forces of 12 on open ground: %s %s, radius %i, ramparts %s',
+  (landform, water, radius, holder?: MapSide) => {
+    const site = trialSite(landform, water, { woods: 'usual', hills: 'usual' });
+    // A boat has no start on dry ground, and may then share its hex.
+    const fielded = FORCES.filter(
+      ({ motionType }) =>
+        water !== 'none' || motionType !== GroundMotionType.NAVAL,
+    );
     const faults: string[] = [];
     let maps = 0;
     for (let seed = 1; seed <= MAPS; seed++) {
-      const made = generateBattlefield({ site, seed, radius });
+      const made = generateBattlefield({
+        site,
+        seed,
+        radius,
+        ...(holder && { works: { kind: 'ramparts', holder } }),
+      });
       if (!made.ok) continue;
       maps += 1;
       const grid = createGridFromHexTerrain(radius, made.battlefield.hexes);
@@ -131,10 +151,10 @@ it.each(SUPPORTED_MAP_RADII)(
         );
       // Without ground nothing moves but into ranks.
       const asked = readBattleDeployment(
-        create(FORCES).events[0]!.payload as IGameCreatedPayload,
+        create(fielded).events[0]!.payload as IGameCreatedPayload,
       ).placements;
-      const session = create(FORCES, made.battlefield.hexes);
-      const units = FORCES.map(({ id }) => session.currentState.units[id]!);
+      const session = create(fielded, made.battlefield.hexes);
+      const units = fielded.map(({ id }) => session.currentState.units[id]!);
       const stranded = new Set(
         unitsWithoutStart(
           session.events[0]!.payload as IGameCreatedPayload,
@@ -146,13 +166,13 @@ it.each(SUPPORTED_MAP_RADII)(
       const held = new Set(
         units.flatMap((state, at) => {
           const { position } = asked[at]!;
-          const { allows } = startNeeds(grid, FORCES[at]!, state);
+          const { allows } = startNeeds(grid, fielded[at]!, state);
           return allows(position) ? [coordToKey(position)] : [];
         }),
       );
       const goods = new Map<string, number>();
       units.forEach((state, at) => {
-        const unit = FORCES[at]!;
+        const unit = fielded[at]!;
         const from = asked[at]!.position;
         const name = `${seed}: ${unit.id} ${unit.motionType ?? unit.unitType}`;
         if (state.position.r * from.r <= 0) faults.push(`${name} crossed`);
@@ -175,11 +195,17 @@ it.each(SUPPORTED_MAP_RADII)(
         }
         if (stranded.has(unit.id)) faults.push(`${name} stranded`);
         const needs = startNeeds(grid, unit, state);
-        const motive = unit.motionType?.toLowerCase() as
-          | 'tracked'
-          | 'wheeled'
-          | 'hover'
-          | undefined;
+        const motive = (
+          unit.unitType === UnitType.BATTLEMECH
+            ? 'walk'
+            : unit.motionType?.toLowerCase()
+        ) as Motive | undefined;
+        // Troops may start in a bunker, nothing else fits.
+        if (
+          unit.unitType !== UnitType.BATTLE_ARMOR &&
+          getHex(grid, state.position)?.terrain.includes('building')
+        )
+          faults.push(`${name} in a bunker`);
         let good = 0;
         if (motive) {
           good = goods.get(motive) ?? goodPart(grid, motive);

@@ -104,7 +104,7 @@ const withMap = (change: object) => {
     woods: 'usual',
     hills: 'usual',
   });
-  const recipe = { site, seed: 9, radius: 12, generatorVersion: 1 };
+  const recipe = { ...FIRST_RECIPE, site, seed: 9, radius: 12 };
   return {
     ...setup,
     map: { kind: 'generated', recipe: { ...recipe, ...change } },
@@ -115,6 +115,10 @@ const siteOf = () => withMap({}).map.recipe.site;
 it.each([
   ['another version', { generatorVersion: 0 }],
   ['a site not offered', { site: { ...siteOf(), water: 'lake' } }],
+  [
+    'ramparts where none can be laid',
+    { radius: 5, works: { kind: 'ramparts', holder: 'south' } },
+  ],
 ])('keeps all but the map of %s', (_what, change) => {
   localStorage.setItem(KEY, JSON.stringify(withMap(change)));
 

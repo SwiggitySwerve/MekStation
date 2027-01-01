@@ -4,30 +4,39 @@
  */
 import type {
   BattlefieldResult,
+  IBattlefieldFigures,
   IBattlefieldRecipe,
   IBattlefieldRequest,
   IGeneratorNeeds,
   IGuaranteeFault,
+  IWorksRequest,
 } from '@/types/battlefield/Battlefield';
-import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 import type { IHexTerrain } from '@/types/gameplay/TerrainTypes';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 
-import { boardOf } from './board';
+import { boardOf, coordOf } from './board';
 import { layConvoyRoad } from './convoyWay';
-import { type IBattlefieldDraft, DRY, hexesOf, icedStarts } from './draft';
+import {
+  type IBattlefieldDraft,
+  DRY,
+  hexesOf,
+  icedStarts,
+  wetHexes,
+} from './draft';
 import { uneven } from './evenness';
 import { battlefieldFigures, figureWarnings } from './figures';
+import { GENERATOR_VERSION } from './generatorVersion';
 import { makeGround } from './ground';
 import { guaranteeFaults } from './guarantees';
 import { joinRows, openLanes } from './lanes';
 import { mixSeed } from './mixSeed';
-import { canMake } from './pairs';
-import { waterFaults } from './water';
+import { canMake, sizeRefusal, worksRefusal } from './pairs';
+import { ridgeFaults } from './shapes/mountains';
+import { isLake, waterFaults } from './water';
+import { layWorks } from './works';
 
-/** Raised when a change moves any hex of a map that may have been stored. */
-export const GENERATOR_VERSION = 1;
+export { GENERATOR_VERSION };
 
 /** One attempt at a map. */
 export interface ITry {
@@ -41,7 +50,9 @@ export interface ITry {
 }
 
 /** How many tries a map gets with its site. */
-export const TRIES = 8;
+const TRIES = 8;
+/** And with works, as small hills with a dry bed have room for them in one try of six. */
+const WORKS_TRIES = 24;
 
 /** How much a try is to be avoided: ice on a start row before unevenness. */
 const drawbacks = ({ iced, uneven }: ITry): number =>
@@ -72,10 +83,27 @@ export function pickTry(
   return { ...(kept && { found: kept }), tries: most, last };
 }
 
-/** Try `k` of a site: the ground now, lanes and guarantees when asked. */
+/** The step of a try's seed that makes the random stream of its works. */
+const WORKS_STREAM = 0x3a7;
+
+/** Lays the works of a try, or says that they do not fit. */
+function worksFaults(
+  draft: IBattlefieldDraft,
+  works: IWorksRequest | undefined,
+  random: () => SeededRandom,
+): readonly IGuaranteeFault[] {
+  if (!works) return [];
+  const before = hexesOf(draft);
+  const laid = layWorks(draft, works, random());
+  if (!laid)
+    return [{ guarantee: 'works', text: 'There is no room for the ramparts.' }];
+  draft.works = { ...laid, before };
+  return [];
+}
+
+/** Try `k` of a request: the ground now, lanes and guarantees when asked. */
 function tryOf(
-  site: ISiteProfile,
-  { seed, radius }: IBattlefieldRequest,
+  { site, seed, radius, works }: IBattlefieldRequest,
   { rows, convoy }: IGeneratorNeeds,
   k: number,
 ): ITry {
@@ -89,10 +117,19 @@ function tryOf(
       openLanes(draft);
       joinRows(draft);
       const drivable = convoy && layConvoyRoad(draft, convoy);
+      const unfit = worksFaults(
+        draft,
+        works,
+        () => new SeededRandom(mixSeed(mixSeed(seed, k), WORKS_STREAM)),
+      );
+      if (unfit.length > 0) return unfit;
       const water = Array.from(new Set(waterFaults(draft)), (what) => ({
         guarantee: 'water' as const,
         text: `The water breaks a rule of nature: ${what}.`,
       }));
+      // Beside a range there may be no room: then this try gives no lake.
+      const dry =
+        draft.ridge && isLake(draft.site) && wetHexes(draft).length === 0;
       const road =
         !drivable || drivable()
           ? []
@@ -104,6 +141,15 @@ function tryOf(
             ];
       return [
         ...water,
+        ...(dry
+          ? [
+              {
+                guarantee: 'water' as const,
+                text: 'There is no room for a lake.',
+              },
+            ]
+          : []),
+        ...ridgeFaults(draft),
         ...guaranteeFaults(hexesOf(draft), radius, draft.board.rows),
         ...road,
       ];
@@ -123,22 +169,70 @@ function hexesFromZero(draft: IBattlefieldDraft): IHexTerrain[] {
 }
 
 /**
- * Makes the map of a request: up to 8 tries with the site and, where that
- * gives none and the site has a settlement, 8 more without it. The same
- * request and needs give the same answer. `onTry` hears the faults of each try
- * that was finished.
+ * The figures of a finished map. The three that compare the sides are of the
+ * ground without its works: these favour their holder on purpose.
+ */
+function figuresOf(
+  { works }: IBattlefieldDraft,
+  hexes: readonly IHexTerrain[],
+  radius: number,
+  rows: IGeneratorNeeds['rows'],
+): IBattlefieldFigures {
+  const figures = battlefieldFigures(hexes, radius, rows);
+  if (!works) return figures;
+  const { walkDifference, coverDifference, heightDifference, behind } =
+    battlefieldFigures(works.before, radius, rows);
+  return {
+    ...figures,
+    walkDifference,
+    coverDifference,
+    heightDifference,
+    behind,
+  };
+}
+
+/** What can be left out of a request that gives no map, in this order. */
+const LEAVE_OUT = [
+  {
+    part: 'works',
+    asked: ({ works }: IBattlefieldRequest) => works !== undefined,
+    without: (request: IBattlefieldRequest): IBattlefieldRequest => ({
+      ...request,
+      works: undefined,
+    }),
+  },
+  {
+    part: 'settlement',
+    asked: ({ site }: IBattlefieldRequest) => site.settlement !== 'none',
+    without: (request: IBattlefieldRequest): IBattlefieldRequest => ({
+      ...request,
+      site: { ...request.site, settlement: 'none' },
+    }),
+  },
+] as const;
+
+/**
+ * Makes the map of a request: up to 8 tries with all it asks for, 24 with works,
+ * and, where those give none, 8 without the works, then 8 without its settlement
+ * too.
+ * The same request and needs give the same answer. `onTry` hears the faults of
+ * each try that was finished.
+ *
+ * @throws RangeError for a map below the smallest of a landform that can be
+ * made, and for works where none can be laid.
  */
 export function generateBattlefield(
   request: IBattlefieldRequest,
   needs: IGeneratorNeeds = {},
   onTry?: (faults: readonly IGuaranteeFault[]) => void,
 ): BattlefieldResult {
-  const { site, seed, radius } = request;
+  const { site, seed, radius, works } = request;
   const recipe: IBattlefieldRecipe = {
     site,
     seed,
     radius,
     generatorVersion: GENERATOR_VERSION,
+    ...(works && { works }),
   };
   if (!canMake(site.landform))
     return {
@@ -151,30 +245,44 @@ export function generateBattlefield(
         },
       ],
     };
-  const triesOf = (of: ISiteProfile) =>
-    pickTry((k) => {
-      const attempt = tryOf(of, request, needs, k);
-      return {
-        ...attempt,
-        faults: () => {
-          const faults = attempt.faults();
-          onTry?.(faults);
-          return faults;
-        },
-      };
-    });
+  const refusal =
+    sizeRefusal(site.landform, radius) ??
+    (works && worksRefusal(site.landform, radius));
+  if (refusal) throw new RangeError(refusal);
+  const triesOf = (of: IBattlefieldRequest) =>
+    pickTry(
+      (k) => {
+        const attempt = tryOf(of, needs, k);
+        return {
+          ...attempt,
+          faults: () => {
+            const faults = attempt.faults();
+            onTry?.(faults);
+            return faults;
+          },
+        };
+      },
+      of.works ? WORKS_TRIES : TRIES,
+    );
 
-  let picked = triesOf(site);
+  let asked = request;
+  let picked = triesOf(asked);
   let { tries } = picked;
-  const settlementDropped = !picked.found && site.settlement !== 'none';
-  if (settlementDropped) {
-    picked = triesOf({ ...site, settlement: 'none' });
+  const dropped = new Set<(typeof LEAVE_OUT)[number]['part']>();
+  for (const { part, asked: has, without } of LEAVE_OUT) {
+    if (picked.found || !has(asked)) continue;
+    dropped.add(part);
+    asked = without(asked);
+    picked = triesOf(asked);
     tries += picked.tries;
   }
   if (!picked.found) return { ok: false, recipe, faults: picked.last };
 
-  const hexes = hexesFromZero(picked.found.draft);
-  const figures = battlefieldFigures(hexes, radius, needs.rows);
+  const { draft, uneven } = picked.found;
+  const hexes = hexesFromZero(draft);
+  const figures = figuresOf(draft, hexes, radius, needs.rows);
+  const at = (hexesOfPart: readonly number[]) =>
+    hexesOfPart.map((i) => coordOf(draft.board, i));
   return {
     ok: true,
     battlefield: {
@@ -183,8 +291,16 @@ export function generateBattlefield(
       figures,
       warnings: figureWarnings(figures),
       tries,
-      uneven: picked.found.uneven,
-      settlementDropped,
+      uneven,
+      settlementDropped: dropped.has('settlement'),
+      ...(draft.works && {
+        works: {
+          ramparts: at(draft.works.ramparts),
+          bunkers: at(draft.works.bunkers),
+          gaps: at(draft.works.gaps),
+        },
+      }),
+      worksDropped: dropped.has('works'),
     },
   };
 }

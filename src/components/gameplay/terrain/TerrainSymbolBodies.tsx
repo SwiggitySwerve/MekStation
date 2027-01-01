@@ -158,6 +158,8 @@ export const renderSymbolBody: Record<
     renderBuildingBody('heavy-building', variant),
   'hardened-building': (variant = 0) =>
     renderBuildingBody('hardened-building', variant),
+  'bunker-building': (variant = 0) =>
+    renderBuildingBody('bunker-building', variant),
   'shallow-water': ShallowWaterBody,
   'deep-water': DeepWaterBody,
   rough: (variant = 0) => <RoughBody variant={variant} />,

@@ -20,7 +20,13 @@ import {
   lowerThirdPoints,
 } from './battlefieldPicture.geometry';
 import { StillGround, UNDER_ICE } from './battlefieldPicture.ground';
-import { FordDots, GroundMark, StartMark } from './battlefieldPicture.marks';
+import {
+  FordDots,
+  GroundMark,
+  StartMark,
+  TRENCH_BELOW,
+  WorksMark,
+} from './battlefieldPicture.marks';
 import {
   edgeStep,
   hexName,
@@ -109,13 +115,14 @@ export type SampleSwatch =
 /** The small hex beside a key entry, drawn as the map draws it. */
 export function KeySample({
   swatch,
+  clear = TERRAIN_COLORS[TerrainType.Clear],
 }: {
   swatch: SampleSwatch;
+  /** Clear ground, under the sample of a step or a start. */
+  clear?: string;
 }): React.ReactElement {
   const ground =
-    swatch.kind === 'edge' || swatch.kind === 'start'
-      ? TERRAIN_COLORS[TerrainType.Clear]
-      : swatch.color;
+    swatch.kind === 'edge' || swatch.kind === 'start' ? clear : swatch.color;
   return (
     <svg
       viewBox="-15 -13.5 30 27"
@@ -148,8 +155,11 @@ export function KeySample({
           <StartMark x={0} y={0} color={swatch.outline} />
         </>
       )}
-      {swatch.kind !== 'edge' && swatch.kind !== 'start' && swatch.mark && (
-        <GroundMark mark={swatch.mark} x={0} y={0} />
+      {'mark' in swatch && swatch.mark && (
+        <GroundMark mark={swatch.mark} x={0} y={0} under={ground} />
+      )}
+      {swatch.kind === 'works' && (
+        <WorksMark works={swatch.works} x={0} y={0} />
       )}
       {swatch.kind === 'ford' && <FordDots x={0} y={0} />}
       {swatch.kind === 'edge' && (
@@ -356,7 +366,19 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
               );
             }),
           )}
-          {/* A numbered hex shows its number only. */}
+          {placed.map(
+            ({ hex, x, y }) =>
+              hex.works && (
+                <WorksMark
+                  key={`${hex.q},${hex.r}`}
+                  works={hex.works}
+                  x={x}
+                  y={y}
+                  aboveTrench={hex.trench}
+                />
+              ),
+          )}
+          {/* A numbered hex shows its number, not its ground. */}
           {placed.map(
             ({ hex, x, y }) =>
               hex.mark &&
@@ -367,6 +389,19 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
                   x={x}
                   y={y}
                   level={hex.level}
+                  under={hex.fill}
+                  aboveTrench={hex.trench}
+                />
+              ),
+          )}
+          {placed.map(
+            ({ hex, x, y }) =>
+              hex.trench && (
+                <GroundMark
+                  key={`${hex.q},${hex.r}`}
+                  mark={TerrainType.Trench}
+                  x={x}
+                  y={hex.mark || hex.works ? y + TRENCH_BELOW : y}
                 />
               ),
           )}

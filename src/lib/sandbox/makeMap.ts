@@ -3,10 +3,9 @@
  * generator's answer for a seed and the time it took.
  */
 import type {
-  BattlefieldRadius,
   BattlefieldResult,
+  IBattlefieldRequest,
 } from '@/types/battlefield/Battlefield';
-import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
 import {
   GENERATOR_VERSION,
@@ -14,10 +13,8 @@ import {
 } from '@/utils/gameplay/battlefield/generate';
 import { logger } from '@/utils/logger';
 
-/** What a sheet asks for. */
-export interface IMapBatchRequest {
-  readonly site: ISiteProfile;
-  readonly radius: BattlefieldRadius;
+/** What a sheet asks for: the same map for each of its seeds. */
+export interface IMapBatchRequest extends Omit<IBattlefieldRequest, 'seed'> {
   readonly seeds: readonly number[];
 }
 
@@ -29,23 +26,19 @@ export interface IMadeMap {
   readonly ms: number;
 }
 
-/** The map of one seed. It never throws. */
-export function makeMap(
-  site: ISiteProfile,
-  radius: BattlefieldRadius,
-  seed: number,
-): IMadeMap {
+/** The map of one request. It never throws. */
+export function makeMap(request: IBattlefieldRequest): IMadeMap {
   const began = performance.now();
   let result: BattlefieldResult;
   try {
-    result = generateBattlefield({ site, radius, seed });
+    result = generateBattlefield(request);
   } catch (error) {
     logger.error('Map could not be generated:', error);
     result = {
       ok: false,
-      recipe: { site, radius, seed, generatorVersion: GENERATOR_VERSION },
+      recipe: { ...request, generatorVersion: GENERATOR_VERSION },
       faults: [],
     };
   }
-  return { seed, result, ms: performance.now() - began };
+  return { seed: request.seed, result, ms: performance.now() - began };
 }

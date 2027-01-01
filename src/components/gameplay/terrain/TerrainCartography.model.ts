@@ -36,6 +36,7 @@ const BUILDING_VISUAL_KEYS: ReadonlySet<TerrainVisualKey> = new Set([
   'medium-building',
   'heavy-building',
   'hardened-building',
+  'bunker-building',
 ]);
 
 /** Layouts drawn for terrain whose trees or stones would otherwise repeat.

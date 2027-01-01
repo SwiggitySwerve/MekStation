@@ -53,6 +53,9 @@ export function forgetHeldSandboxSetup(): void {
   mapReplaced = false;
 }
 
+const refusalOf = ({ site, radius, works }: IBattlefieldRecipe) =>
+  siteRefusal(site, radius, works);
+
 /**
  * A stored setup. Where only its map cannot be read or drawn (an older
  * generator, a site not offered), everything else is kept with the first map
@@ -62,8 +65,7 @@ function fromStored(value: unknown): ISandboxSetup | null {
   const parsed = sandboxDraftSchema.safeParse(value);
   if (
     parsed.success &&
-    (parsed.data.map.kind !== 'generated' ||
-      !siteRefusal(parsed.data.map.recipe.site))
+    (parsed.data.map.kind !== 'generated' || !refusalOf(parsed.data.map.recipe))
   )
     return parsed.data;
   if (typeof value !== 'object' || value === null) return null;

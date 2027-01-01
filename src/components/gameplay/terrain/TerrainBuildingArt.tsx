@@ -1,7 +1,7 @@
 /**
  * Terrain Building Art
  *
- * Illustrated rooftops for the four building classes. Each class has
+ * Illustrated rooftops for the four building classes and the bunker. Each class has
  * `BUILDING_VARIANT_COUNT` footprints so a city block does not repeat
  * one stamp; the hex picks its variant deterministically from its
  * coordinate. Heavier classes stand taller, so they cast longer shadows.
@@ -14,6 +14,7 @@ import React from 'react';
 import { ART_SHADOW, SymbolBody } from './TerrainArtPrimitives';
 import {
   type Block,
+  BunkerRoof,
   GableRoof,
   HardenedRoof,
   HeavyRoof,
@@ -105,6 +106,13 @@ const BUILDING_STYLES: Readonly<Record<BuildingVisualKey, BuildingStyle>> = {
       [[38, 54, 124, 92]],
     ],
     roof: (block) => HardenedRoof(block),
+  },
+  // Low, so its shadow is short.
+  'bunker-building': {
+    label: 'Bunker terrain',
+    shadow: 4,
+    footprints: [[[44, 58, 112, 84]], [[40, 62, 120, 76]], [[50, 54, 100, 92]]],
+    roof: (block) => BunkerRoof(block),
   },
 };
 

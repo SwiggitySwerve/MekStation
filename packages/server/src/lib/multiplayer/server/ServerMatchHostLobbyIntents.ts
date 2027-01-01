@@ -4,11 +4,14 @@ import type {
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
-import type { IServerMatchHostCaptureContext } from '@/lib/multiplayer/server/ServerMatchHostCaptureContext';
 import type { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
-import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
+import type {
+  IErrorCode,
+  IIntent,
+  IServerMessage,
+} from '@/types/multiplayer/Protocol';
 
 import { intentRefusalMessage } from '@/lib/multiplayer/server/intentRefusal';
 import {
@@ -36,6 +39,7 @@ import { nowIso } from '@/types/multiplayer/Protocol';
 import { oneSideEachRefusal } from '@/utils/gameplay/hiddenInformation';
 import { logger } from '@/utils/logger';
 
+import type { IntentAdmission } from './matchIntentIdentity';
 import type { IPlayerPresence } from './playerPresence';
 
 import { recordIsClosed } from './fogMatchAdmission';
@@ -59,7 +63,6 @@ import {
 } from './lobby/sealedPicks';
 import { updateMatchSeats, type SeatUpdateResult } from './lobby/seatUpdate';
 import { lobbyUpdate } from './lobbyUpdate';
-import { markMatchCompleted } from './matchCompletion';
 import { metaRevision } from './matchRoomCodes';
 import {
   handleAwayIntent,
@@ -67,7 +70,7 @@ import {
   type AwayIntent,
 } from './ServerMatchHostAway';
 
-export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureContext {
+export interface IServerMatchHostLobbyContext {
   readonly matchId: string;
   readonly store: IMatchStore;
   readonly session: InteractiveSession;
@@ -75,9 +78,6 @@ export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureCon
   readonly pendingPeers: PendingPeerTracker;
   readonly broadcast: (message: IServerMessage) => void;
   readonly sendRefusal: (message: IServerMessage) => void;
-  readonly broadcastEvent: (
-    message: IServerMessage & { kind: 'Event' },
-  ) => Promise<void>;
   readonly maybeResume: () => void;
   /** Hand the units of a player a co-op mission awaits to its host now. */
   readonly takeOverMissionUnits: (
@@ -87,7 +87,7 @@ export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureCon
   readonly handOver: (
     slotId: string,
     standIn: string,
-  ) => Promise<readonly IServerMessage[]>;
+  ) => Promise<readonly IServerMessage[] | null>;
   /** Pause or resume after a change of who is away, and tell everybody. */
   readonly refreshWait: () => Promise<void>;
   /** Every seat whose player the battle waits for. */
@@ -99,15 +99,21 @@ export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureCon
   readonly tellSide: (meta: IMatchMeta, side: string) => void;
   /** Asks a connected player; without an answer in time they are away. */
   readonly askWhetherHere: (playerId: string) => void;
-  /**
-   * Take `sides` out through the journal; none aborts the game. Resolves to
-   * null when this match does not use the journal.
-   */
-  readonly commitConcession: (
-    envelope: Pick<IIntent, 'playerId' | 'intentId'>,
-    sides: readonly GameSide[],
-  ) => Promise<readonly IServerMessage[] | null>;
+  /** Checks the id of a forfeit; only a new one may be decided. */
+  readonly admitForfeit: (envelope: IIntent) => Promise<ForfeitAdmission>;
 }
+
+export type ForfeitAdmission =
+  | Extract<IntentAdmission, { readonly kind: 'refused' }>
+  /** This very forfeit is saved: what its sender is answered. */
+  | { readonly kind: 'answered'; readonly messages: readonly IServerMessage[] }
+  | {
+      readonly kind: 'fresh';
+      /** Gives up the mission through the host's command transaction. */
+      readonly commit: (
+        sides: readonly GameSide[],
+      ) => Promise<readonly IServerMessage[]>;
+    };
 
 /** The battle of a lobby whose players chose their own units, built and not yet open. */
 export interface IPreparedBattle {
@@ -255,7 +261,7 @@ export async function handleLobbyIntent(
   const closed = recordIsClosed(meta);
 
   const reject = (
-    code: 'AUTH_REJECTED' | 'INVALID_INTENT' | 'STORE_FAILURE',
+    code: IErrorCode,
     reason: string,
     /** Words the sender may read in place of the general ones. */
     shown?: string,
@@ -291,8 +297,14 @@ export async function handleLobbyIntent(
   }
 
   // Forfeit ends the game through the engine rather than writing seats, so
-  // only it decides from this first read.
+  // only it decides from this first read. Its receipt comes before the status,
+  // which the forfeit itself has changed.
   if (intent.kind === 'ForfeitMatch') {
+    const admission = await ctx.admitForfeit(envelope);
+    if (admission.kind === 'refused')
+      return reject(admission.code, admission.diagnostic);
+    if (admission.kind === 'answered')
+      return endWaiting(ctx, admission.messages);
     if (!lobbyIntentAllowedInStatus(intent.kind, meta.status)) {
       return refuse(
         new LobbyStateError(
@@ -300,7 +312,7 @@ export async function handleLobbyIntent(
         ),
       );
     }
-    return handleMissionForfeit(ctx, meta, envelope);
+    return handleMissionForfeit(ctx, meta, envelope, admission.commit);
   }
 
   if (isAwayIntent(intent)) {
@@ -470,10 +482,10 @@ export async function handleLobbyIntent(
 async function handleMissionForfeit(
   ctx: IServerMatchHostLobbyContext,
   meta: IMatchMeta,
-  envelope: Pick<IIntent, 'playerId' | 'intentId'>,
+  envelope: IIntent,
+  commit: Extract<ForfeitAdmission, { readonly kind: 'fresh' }>['commit'],
 ): Promise<readonly IServerMessage[]> {
   const { intentId } = envelope;
-  const out: IServerMessage[] = [];
   const sides = meta.coopMission
     ? (sidesOfPlayer(
         meta.sideAssignments,
@@ -491,53 +503,17 @@ async function handleMissionForfeit(
     return [err];
   }
 
-  const committed = await ctx.commitConcession(envelope, sides);
-  if (committed !== null) {
-    if (!committed.some((message) => message.kind === 'Error'))
-      ctx.pendingPeers.clearAll();
-    return committed;
-  }
+  return endWaiting(ctx, await commit(sides));
+}
 
-  ctx.installFreshCapture();
-  try {
-    concedeSides(ctx.session, sides);
-  } catch (e) {
-    const err = intentRefusalMessage(
-      ctx,
-      'INVALID_INTENT',
-      e instanceof Error ? e.message : 'Forfeit rejected by engine',
-      intentId,
-    );
-    ctx.sendRefusal(err);
-    return [err];
-  }
-
-  const newEvents = ctx.stampRollsOnNewEvents(ctx.drainNewEvents());
-  for (const event of newEvents) {
-    try {
-      await ctx.store.appendEvent(ctx.matchId, event);
-    } catch (e) {
-      const err = intentRefusalMessage(
-        ctx,
-        'STORE_FAILURE',
-        e instanceof Error ? e.message : 'Store append failed',
-        intentId,
-      );
-      ctx.sendRefusal(err);
-      return [err];
-    }
-    const envelopeOut: IServerMessage = {
-      kind: 'Event',
-      matchId: ctx.matchId,
-      ts: nowIso(),
-      event,
-    };
-    await ctx.broadcastEvent(envelopeOut);
-    out.push(envelopeOut);
-  }
-  await markMatchCompleted(ctx.store, ctx.matchId, newEvents);
-  ctx.pendingPeers.clearAll();
-  return out;
+/** After a forfeit that stands nobody is waited for any more. */
+function endWaiting(
+  ctx: IServerMatchHostLobbyContext,
+  messages: readonly IServerMessage[],
+): readonly IServerMessage[] {
+  if (!messages.some((message) => message.kind === 'Error'))
+    ctx.pendingPeers.clearAll();
+  return messages;
 }
 
 /** Make each side lose. */

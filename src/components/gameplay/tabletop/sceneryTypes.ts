@@ -56,6 +56,8 @@ export interface ISceneryBlock extends ISceneryPropBase {
   readonly width: number;
   readonly depth: number;
   readonly tone: number;
+  /** Dark, with firing slits and a yellow edge round its roof. */
+  readonly bunker?: true;
 }
 
 export interface ISceneryRoundProp extends ISceneryPropBase {
@@ -80,6 +82,7 @@ export interface ISceneryPlanInput {
 }
 
 export type SceneryTheme =
+  | 'bunker'
   | 'lightUrban'
   | 'mediumUrban'
   | 'heavyUrban'

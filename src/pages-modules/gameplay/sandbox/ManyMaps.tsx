@@ -200,7 +200,7 @@ export function ManyMaps({
   readonly fightReason?: string;
   readonly onFightOn: (recipe: IBattlefieldRecipe) => void;
 }): React.ReactElement {
-  const { site, radius, seed } = recipe;
+  const { site, radius, seed, works } = recipe;
   const choice = recipeText(recipe);
   /** The sheets gone on from the first one of this choice. */
   const [turned, setTurned] = useState({ of: choice, by: 0 });
@@ -225,7 +225,7 @@ export function ManyMaps({
         { length: SHEET },
         (_, at) => (first + at) >>> 0,
       );
-      end = makeMaps(site, radius, seeds, (map) => {
+      end = makeMaps({ site, radius, seeds, works }, (map) => {
         const tile = tileOf(map);
         // A transition, so that a press is answered while a picture is drawn.
         // A late answer of an earlier choice is not of this sheet.
@@ -241,7 +241,7 @@ export function ManyMaps({
       end?.();
     };
     return () => stop.current?.();
-  }, [run, site, radius, first, delay]);
+  }, [run, site, radius, works, first, delay]);
 
   const [marks, setMarks] = useState(readMapMarks);
   const [unsaved, setUnsaved] = useState(false);

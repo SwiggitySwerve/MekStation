@@ -18,7 +18,10 @@ import { RECORDED_BATTLE_RELEASE } from '@/types/gameplay/ReplayFidelityVersion'
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { INFANTRY_PROTECTED } from '@/utils/gameplay/attackRefusal';
 import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
+import { roll2d6 } from '@/utils/gameplay/diceTypes';
+import { resolveAttack } from '@/utils/gameplay/gameSession';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { replayToSequence } from '@/utils/gameplay/gameSessionReplay';
 import {
@@ -31,6 +34,7 @@ import {
   seedHexTerrainFromGrid,
   terrainFeaturesAt,
 } from '@/utils/gameplay/sessionTerrain';
+import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 import { buildWeaponAttackTargetToHitState } from '@/utils/gameplay/toHit/stateHydration';
 import { trenchCoverModifier } from '@/utils/gameplay/toHit/targetCoverDefense';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
@@ -51,6 +55,7 @@ import {
   forecast,
   inputFor,
   payloads,
+  queue,
   resolveBoth,
   simulate,
 } from './rangedAttackAgreementFixtures';
@@ -104,8 +109,8 @@ function battle(target: Partial<IGameUnit>, board = trench): IGameSession {
   });
 }
 
-/** The shot as the player declares it, previews it, and each bot plans it. */
-function shot(
+/** The shot as the player declares it, previews it and a bot forecasts it. */
+function playersShot(
   target: Partial<IGameUnit>,
   weapon: IWeapon = laser,
   board = trench,
@@ -120,22 +125,32 @@ function shot(
     weaponAttacks: buildWeaponAttacks(input.weaponIds, [weapon]),
     targetHex: session.currentState.units.e1.position,
   });
-  const runner = declaration(
-    simulate(session, weapon, undefined, 1, board).events,
-  );
   expect({
     preview: preview?.toHitNumber,
     bot: forecast(session, weapon, board),
-    runner: runner.toHitNumber,
-  }).toEqual({
-    preview: declared.toHitNumber,
-    bot: declared.toHitNumber,
-    runner: declared.toHitNumber,
-  });
+  }).toEqual({ preview: declared.toHitNumber, bot: declared.toHitNumber });
   return {
     toHit: declared.toHitNumber,
     lines: declared.modifiers.filter(({ name }) => name === 'Trench'),
   };
+}
+
+/** The same, and as the simulator declares it. */
+function shot(
+  target: Partial<IGameUnit>,
+  weapon: IWeapon = laser,
+  board = trench,
+) {
+  const played = playersShot(target, weapon, board);
+  const { events } = simulate(
+    battle(target, board),
+    weapon,
+    undefined,
+    1,
+    board,
+  );
+  expect(declaration(events).toHitNumber).toBe(played.toHit);
+  return played;
 }
 
 describe('infantry in a trench', () => {
@@ -216,6 +231,87 @@ describe('infantry in a trench', () => {
     expect(open).toBeGreaterThan(0);
     expect(open).toBe(2 * losses(trench));
   });
+});
+
+/**
+ * A fortified hex may hold a building too. LosEffects.java:1047-1049,1200-1204
+ * bars every shot from outside, and ComputeTerrainMods.java:211-237 then adds
+ * its +2 to the shots left, those from inside. ServerHelper.java:97-118 counts
+ * both hexes as not in the open, so the trench changes no damage there.
+ */
+describe('infantry in a building that also has a trench', () => {
+  const NORTH = [0, -1, -2].map((r) => ({ q: 0, r }));
+  const building = (hexes: typeof NORTH, dug: boolean) =>
+    makeGrid(
+      8,
+      hexes.map((coord) => ({
+        coord,
+        terrain: terrainStringFromFeatures([
+          {
+            type: TerrainType.Building,
+            level: 3,
+            constructionFactor: 40,
+            buildingId: 'block',
+          },
+          ...(dug && coord.r === -2
+            ? [{ type: TerrainType.Trench, level: 1 }]
+            : []),
+        ]),
+      })),
+    );
+
+  // The simulator's computer fires at the building instead, the easier target.
+  it.each([
+    ['a platoon', platoon, 4, 6],
+    ['battle armor', squad, 5, 7],
+  ])('makes %s 2 harder to hit from inside', (_label, target, open, inside) => {
+    const plain = playersShot(target, laser, building(NORTH, false));
+    const dug = playersShot(target, laser, building(NORTH, true));
+    expect([plain.toHit, dug.toHit]).toEqual([open, inside]);
+    expect(dug.lines).toHaveLength(1);
+  });
+
+  it('does not change what a hit from inside does', () => {
+    const losses = (board: typeof trench) => {
+      const session = battle(platoon, board);
+      const declared = applyInteractiveSessionAttack(
+        inputFor(session, [laser], board),
+      );
+      const die = queue([6, 5, 3, 3, 3, 3]);
+      const fired = resolveAttack(
+        declared,
+        declared.events.find(
+          ({ type }) => type === GameEventType.AttackDeclared,
+        )!,
+        () => roll2d6(die),
+        die,
+        undefined,
+        board,
+      );
+      expectRebuild(fired.events, fired, 'e1');
+      return 28 - (fired.currentState.units.e1.structure.platoon ?? 0);
+    };
+    expect({
+      open: losses(clear),
+      trench: losses(trench),
+      building: losses(building(NORTH, false)),
+      both: losses(building(NORTH, true)),
+    }).toEqual({ open: 2, trench: 1, building: 1, both: 1 });
+  });
+
+  it.each([false, true])(
+    'bars every shot from outside, as without a trench (dug %s)',
+    (dug) => {
+      const board = building(NORTH.slice(2), dug);
+      const session = battle(platoon, board);
+      const input = inputFor(session, [laser], board);
+      const events = newEvents(session, applyInteractiveSessionAttack(input));
+      expect(payloads(events, GameEventType.AttackDeclared)).toEqual([]);
+      expect(payloads(events, GameEventType.AttackInvalid)).toEqual([
+        expect.objectContaining({ details: INFANTRY_PROTECTED }),
+      ]);
+    },
+  );
 });
 
 describe('the recording of a battle with a trench', () => {

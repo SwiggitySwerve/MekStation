@@ -1,6 +1,6 @@
 /**
- * The choices of a generated map: landform, water, size, woods, hills and map
- * number, and what `children` adds. On a narrow screen they fold to one line.
+ * The choices of a generated map: landform, water, size, woods, hills, works and
+ * map number, and what `children` adds. On a narrow screen they fold to one line.
  * The recipe is the state; every choice hands on a new one.
  */
 import React, { useEffect, useId, useState } from 'react';
@@ -8,6 +8,7 @@ import React, { useEffect, useId, useState } from 'react';
 import type {
   BattlefieldRadius,
   IBattlefieldRecipe,
+  IWorksRequest,
 } from '@/types/battlefield/Battlefield';
 import type {
   ISiteProfile,
@@ -30,6 +31,11 @@ import {
   SITE_LEVELS,
   type SiteLevel,
 } from '@/utils/gameplay/battlefield/levels';
+import {
+  LEAST_RADIUS,
+  sizeRefusal,
+  worksRefusal,
+} from '@/utils/gameplay/battlefield/pairs';
 import { readRecipe, recipeText } from '@/utils/gameplay/battlefield/recipe';
 import {
   TRIAL_SITES,
@@ -42,9 +48,22 @@ const SIZES: readonly { radius: BattlefieldRadius; label: string }[] = [
   { radius: 17, label: 'Large' },
   { radius: 5, label: 'Tiny' },
 ];
+/** A water as the player reads it. */
+const waterName = (water: SiteWater): string =>
+  water === 'dry_bed' ? 'Dry River Bed' : titleWords(water);
 const LARGEST_SEED = 0xffffffff;
 /** How long the copy icon stays a tick. */
 const COPIED_MS = 2000;
+
+/** The player starts in the south and holds the works. */
+const RAMPARTS: IWorksRequest = { kind: 'ramparts', holder: 'south' };
+const RAMPARTS_LABEL = 'Ramparts';
+/** Why no works are offered on a map like this, if they are not. */
+const noWorks = ({
+  site,
+  radius,
+}: Pick<IBattlefieldRecipe, 'site' | 'radius'>) =>
+  worksRefusal(site.landform, radius);
 
 interface ILevels {
   readonly woods?: SiteLevel;
@@ -109,10 +128,10 @@ function LevelSelect({
 
 /**
  * The settings in one line, e.g. "Valley, River, Small, More Woods". A usual
- * level is left out.
+ * level and no works are left out.
  */
 function summaryOf(
-  { site, radius }: IBattlefieldRecipe,
+  { site, radius, works }: IBattlefieldRecipe,
   { woods, hills }: ILevels,
 ): string {
   const levels =
@@ -127,9 +146,10 @@ function summaryOf(
       : ['From Code'];
   return [
     titleWords(site.landform),
-    titleWords(site.water),
+    waterName(site.water),
     SIZES.find((size) => size.radius === radius)?.label,
     ...levels,
+    ...(works ? [RAMPARTS_LABEL] : []),
   ].join(', ');
 }
 
@@ -221,20 +241,31 @@ export function GeneratedMapForm({
   }, [copied]);
 
   const change = (next: Partial<IBattlefieldRecipe>, typing?: boolean) => {
-    onChange({ ...recipe, ...next }, typing);
+    const { works, ...rest } = { ...recipe, ...next };
+    // A recipe without works does not name them.
+    const kept = works && !noWorks(rest);
+    onChange({ ...rest, ...(kept && { works }) }, typing);
   };
   const place = (
     landform: Landform,
     water: SiteWater,
     levels: ILevels = { woods, hills },
-  ) =>
+  ) => {
+    const least = LEAST_RADIUS[landform] ?? recipe.radius;
     change({
       site: trialSite(landform, water, {
         woods: levels.woods ?? 'usual',
         hills: levels.hills ?? 'usual',
       }),
+      // A landform that needs a size takes it from a smaller map.
+      radius: recipe.radius < least ? least : recipe.radius,
     });
+  };
   const waters = Object.keys(TRIAL_SITES[site.landform] ?? {}) as SiteWater[];
+  /** Why a size is greyed out for this landform, if one is. */
+  const tooSmall = SIZES.map((size) =>
+    sizeRefusal(site.landform, size.radius),
+  ).find(Boolean);
   const grows = site.plants !== 'none' || site.vegetation > 0;
 
   const copy = async () => {
@@ -291,14 +322,14 @@ export function GeneratedMapForm({
               }
               options={waters.map((water) => ({
                 value: water,
-                label: titleWords(water),
+                label: waterName(water),
               }))}
             />
           ) : (
             <dl>
               <dt className="text-text-theme-secondary mb-1 text-sm">Water</dt>
               <dd className="text-text-theme-primary flex min-h-8 items-center text-sm pointer-coarse:min-h-11">
-                {titleWords(site.water)}
+                {waterName(site.water)}
               </dd>
             </dl>
           )}
@@ -307,6 +338,7 @@ export function GeneratedMapForm({
           <Select
             label="Size"
             value={String(recipe.radius)}
+            description={tooSmall}
             onChange={(event) => {
               const size = SIZES.find(
                 ({ radius }) => String(radius) === event.target.value,
@@ -316,6 +348,7 @@ export function GeneratedMapForm({
             options={SIZES.map(({ radius, label }) => ({
               value: String(radius),
               label: `${label}, Radius ${radius}`,
+              disabled: !!sizeRefusal(site.landform, radius),
             }))}
           />
         </div>
@@ -335,6 +368,28 @@ export function GeneratedMapForm({
             place(site.landform, site.water, { woods, hills: level })
           }
         />
+        <div className="col-span-2">
+          <Select
+            label="Works"
+            value={recipe.works?.kind ?? 'none'}
+            disabled={!!noWorks(recipe)}
+            description={
+              noWorks(recipe) ??
+              (recipe.works &&
+                "Earth banks that cover 'Mechs, with bunkers for troops.")
+            }
+            onChange={(event) =>
+              change({
+                works:
+                  event.target.value === RAMPARTS.kind ? RAMPARTS : undefined,
+              })
+            }
+            options={[
+              { value: 'none', label: 'None' },
+              { value: RAMPARTS.kind, label: RAMPARTS_LABEL },
+            ]}
+          />
+        </div>
         <div className="col-span-2 flex items-start gap-2">
           {/* 12 characters and the field's own padding. */}
           <div className="w-[calc(12ch+1.75rem)] shrink-0">

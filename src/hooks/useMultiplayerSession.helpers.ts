@@ -19,7 +19,6 @@ import type {
 
 import { connect } from '@/lib/multiplayer/client';
 import { lastOrderStore, type ILastOrder } from '@/lib/multiplayer/lastOrder';
-import { MATCH_PAUSE_MESSAGES } from '@/lib/multiplayer/matchPauseCopy';
 import { isPrivateVote } from '@/lib/multiplayer/privateVote';
 import {
   isTacticalBranchRefusal,
@@ -28,11 +27,10 @@ import {
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { isReplayFidelityReloadRequired } from '@/types/gameplay/ReplayFidelityVersion';
 
+import type { MatchConnectionEvent } from './matchConnection';
 import type {
   IMatchClosedInfo,
-  IMatchPausedInfo,
   IMultiplayerError,
-  MultiplayerStatus,
 } from './useMultiplayerSession';
 
 import {
@@ -52,23 +50,20 @@ export interface IProjectionNotice {
 }
 
 interface MultiplayerSetters {
-  readonly setClosedInfo: Dispatch<SetStateAction<IMatchClosedInfo | null>>;
+  /** The only way to change the status and what belongs to it. */
+  readonly dispatchConnection: Dispatch<MatchConnectionEvent>;
   readonly setClientLifecycle: Dispatch<
     SetStateAction<IClientLifecycleSnapshot>
   >;
-  readonly setError: Dispatch<SetStateAction<IMultiplayerError | null>>;
   readonly setEvents: Dispatch<SetStateAction<readonly unknown[]>>;
   readonly setIntentError: Dispatch<SetStateAction<IMultiplayerError | null>>;
   readonly setLastSeq: Dispatch<SetStateAction<number>>;
   readonly setLobbyState: Dispatch<SetStateAction<ILobbyUpdated | null>>;
   readonly setMirrorLog: Dispatch<SetStateAction<readonly unknown[]>>;
-  readonly setOffersReconnect: Dispatch<SetStateAction<boolean>>;
   readonly setOwnPicks: Dispatch<SetStateAction<IOwnPicks | null>>;
-  readonly setPausedInfo: Dispatch<SetStateAction<IMatchPausedInfo | null>>;
   readonly setProjectionSignal: Dispatch<
     SetStateAction<IProjectionNotice | null>
   >;
-  readonly setStatus: Dispatch<SetStateAction<MultiplayerStatus>>;
   readonly setWentBackTo: Dispatch<SetStateAction<IWentBackTo | null>>;
 }
 
@@ -102,23 +97,16 @@ export const EMPTY_CLIENT_LIFECYCLE: IClientLifecycleState = {
 export function resetMultiplayerConnectionState(
   setters: Pick<
     MultiplayerSetters,
-    | 'setClosedInfo'
+    | 'dispatchConnection'
     | 'setClientLifecycle'
-    | 'setError'
     | 'setIntentError'
     | 'setMirrorLog'
-    | 'setOffersReconnect'
-    | 'setPausedInfo'
     | 'setProjectionSignal'
-    | 'setStatus'
     | 'setWentBackTo'
   >,
 ): void {
-  setters.setStatus('connecting');
-  clearMatchPause(setters);
+  setters.dispatchConnection({ type: 'connect' });
   setters.setIntentError(null);
-  setters.setClosedInfo(null);
-  setters.setOffersReconnect(false);
   // A reconnect re-reads history from the server; whatever rebuild the
   // previous connection was told about is not this connection's fact.
   setters.setProjectionSignal(null);
@@ -150,8 +138,8 @@ export function connectMultiplayerSession(
   const mirrorReplacement = { pending: false };
 
   const unsubReady = client.on('ready', () => {
-    handleMatchResumed(params);
-    params.setOffersReconnect(false);
+    const aborted = !resumeLocalMatch();
+    params.dispatchConnection({ type: 'ready', aborted });
     params.setLastSeq(client.lastSeq());
     // The rejected command can already be behind our applied cursor.
     // A successful empty resync also releases the stale-branch posture.
@@ -172,15 +160,19 @@ export function connectMultiplayerSession(
   const unsubError = client.on('error', (payload) =>
     handleClientError(payload, params),
   );
-  const unsubClose = client.on('close', createClientCloseHandler(params));
+  const unsubClose = client.on('close', (payload) =>
+    params.dispatchConnection({
+      type: 'closed',
+      closed: getClosedInfo(payload),
+    }),
+  );
   // Follows the `close` of a dropped connection: it is not the match's end.
-  const unsubReconnect = client.on('reconnect', (payload) => {
-    params.setStatus('connecting');
-    params.setClosedInfo(null);
-    params.setOffersReconnect(
-      (payload as { offersButton: boolean }).offersButton,
-    );
-  });
+  const unsubReconnect = client.on('reconnect', (payload) =>
+    params.dispatchConnection({
+      type: 'reconnecting',
+      offersReconnect: (payload as { offersButton: boolean }).offersButton,
+    }),
+  );
   const unsubLifecycle = client.on('lifecycle', () => {
     params.setClientLifecycle(client.lifecycle());
   });
@@ -248,7 +240,7 @@ function handleMultiplayerEvent(
     return;
   }
   if (kind === 'MatchResumed') {
-    handleMatchResumed(context);
+    if (resumeLocalMatch()) context.dispatchConnection({ type: 'resumed' });
     return;
   }
   if (kind === 'HostMigrated') {
@@ -309,7 +301,6 @@ function handleMatchPaused(
 ): void {
   const store = useGameplayStore.getState();
   if (store.localMatchStatus === 'aborted') return;
-  context.setStatus('paused');
   // Only a pending seat of a co-op mission has a reconnect grace. A GM or opponent-fault
   // pause with no pending seat must not invent one, and a snapshot that
   // no longer names a seat drops the earlier peer grace.
@@ -331,41 +322,25 @@ function handleMatchPaused(
   } else {
     store.setLocalMatchStatus('live');
   }
-  context.setPausedInfo({
-    reason: paused.reason,
-    pendingSlots: paused.pendingSlots,
-    graceRemainingMs: remainingMs,
-    pendingExpiresAtMs: peerPending
-      ? (paused.pendingExpiresAtMs ?? null)
-      : null,
-  });
-  context.setError({
-    code: 'MATCH_PAUSED',
-    reason:
-      paused.reason === 'peer-pending'
-        ? 'Waiting for a player to come back.'
-        : MATCH_PAUSE_MESSAGES[paused.reason],
+  context.dispatchConnection({
+    type: 'paused',
+    pause: {
+      reason: paused.reason,
+      pendingSlots: paused.pendingSlots,
+      graceRemainingMs: remainingMs,
+      pendingExpiresAtMs: peerPending
+        ? (paused.pendingExpiresAtMs ?? null)
+        : null,
+    },
   });
 }
 
-type MatchLifecycleSetters = Pick<
-  MultiplayerSetters,
-  'setStatus' | 'setError' | 'setPausedInfo'
->;
-
-function clearMatchPause(
-  context: Pick<MatchLifecycleSetters, 'setError' | 'setPausedInfo'>,
-): void {
-  context.setPausedInfo(null);
-  context.setError(null);
-}
-
-function handleMatchResumed(context: MatchLifecycleSetters): void {
+/** Marks the match live in this tab, unless it was aborted here: then false. */
+function resumeLocalMatch(): boolean {
   const store = useGameplayStore.getState();
-  if (store.localMatchStatus === 'aborted') return;
+  if (store.localMatchStatus === 'aborted') return false;
   store.setLocalMatchStatus('live');
-  context.setStatus('ready');
-  clearMatchPause(context);
+  return true;
 }
 
 /**
@@ -392,26 +367,27 @@ function handleClientError(
   payload: unknown,
   setters: Pick<
     MultiplayerSetters,
-    'setError' | 'setIntentError' | 'setProjectionSignal' | 'setStatus'
+    'dispatchConnection' | 'setIntentError' | 'setProjectionSignal'
   > &
     Pick<ConnectionOptions, 'onOrder'>,
 ): void {
   const err = payload as
     | { code?: string; reason?: string; privateVote?: IIntent }
     | Error;
+  const fail = (
+    error: IMultiplayerError,
+    status: 'error' | 'reload-required' = 'error',
+  ): void => setters.dispatchConnection({ type: 'failed', status, error });
   if (err instanceof Error) {
-    setters.setStatus('error');
-    setters.setError({ code: 'CLIENT_ERROR', reason: err.message });
+    fail({ code: 'CLIENT_ERROR', reason: err.message });
     return;
   }
   if (isReplayFidelityReloadRequired(err)) {
-    setters.setStatus('reload-required');
-    setters.setError({ code: 'reload-required', reason: err.reason });
+    fail({ code: 'reload-required', reason: err.reason }, 'reload-required');
     return;
   }
   if (err.code === 'INVALID_HISTORY') {
-    setters.setStatus('error');
-    setters.setError(err);
+    fail(err);
     return;
   }
   if (typeof err.code === 'string' && err.code !== 'CLIENT_ERROR') {
@@ -439,20 +415,7 @@ function handleClientError(
     } else setters.setIntentError({ code: err.code, reason: err.reason });
     return;
   }
-  setters.setStatus('error');
-  setters.setError({ code: err.code, reason: err.reason });
-}
-
-function createClientCloseHandler(
-  setters: MatchLifecycleSetters &
-    Pick<MultiplayerSetters, 'setClosedInfo' | 'setOffersReconnect'>,
-): (payload: unknown) => void {
-  return (payload) => {
-    setters.setStatus('closed');
-    setters.setOffersReconnect(false);
-    clearMatchPause(setters);
-    setters.setClosedInfo(getClosedInfo(payload));
-  };
+  fail({ code: err.code, reason: err.reason });
 }
 
 function getClosedInfo(payload: unknown): IMatchClosedInfo {

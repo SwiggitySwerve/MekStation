@@ -1119,3 +1119,43 @@ describe('preview beside a sandbox setup', () => {
     );
   });
 });
+
+it('draws the ramparts and the bunkers, and has both in the key', () => {
+  const works: IImportedBoard = {
+    ...board,
+    hexes: [
+      ...board.hexes,
+      {
+        coordinate: { q: -1, r: 0 },
+        elevation: 0,
+        features: [
+          {
+            type: TerrainType.Building,
+            level: 1,
+            constructionFactor: 120,
+            buildingId: 'bunker--1-0',
+          },
+        ],
+      },
+    ],
+  };
+  render(
+    <DeploymentZonePreview
+      radius={2}
+      preset={TerrainPreset.Clear}
+      board={works}
+      ramparts={[{ q: 0, r: 1 }]}
+    />,
+  );
+  const map = within(screen.getByTestId('deployment-zone-svg'));
+  expect(map.getAllByTestId('mark-rampart')).toHaveLength(1);
+  expect(map.getAllByTestId('mark-bunker')).toHaveLength(1);
+  expect(map.queryByTestId('mark-building')).toBeNull();
+  const key = within(screen.getByTestId('key-group-ground'));
+  expect(key.getByTestId('legend-works-rampart')).toHaveTextContent('Rampart');
+  expect(key.getByTestId('legend-works-bunker')).toHaveTextContent('Bunker');
+  expect(key.getByTestId('mark-rampart')).toBeInTheDocument();
+  // A numbered hex keeps the mark that says what it is.
+  fireEvent.click(screen.getByRole('button', { name: 'Levels' }));
+  expect(map.getAllByTestId('mark-rampart')).toHaveLength(1);
+});

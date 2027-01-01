@@ -151,6 +151,10 @@ export function buildReplaySurfaceReport(options: {
   const historicalVersions = Array.from(
     new Set(options.events.map((event) => event.type)),
   ).map((eventType) => ({ eventType, schemaVersion: 1 }));
+  // Bind the immutable texts now. A reader can reuse its array before
+  // asking for the digest, and a report need not keep the events alive.
+  const canonicalEvents = options.canonicalEvents.slice();
+  let stateDigest: string | undefined;
   return Object.freeze({
     surfaceId: options.surfaceId,
     formatId: options.formatId,
@@ -165,7 +169,12 @@ export function buildReplaySurfaceReport(options: {
     schemaPipelineFingerprint: registry.fingerprintPipeline(historicalVersions),
     projectorId: REPLAY_LIBRARY_CENSUS_PROJECTOR.projectorId,
     projectorVersion: REPLAY_LIBRARY_CENSUS_PROJECTOR.projectorVersion,
-    stateDigest: digestCanonicalText(`[${options.canonicalEvents.join(',')}]`),
+    // It covers the whole log, and a page that rebuilds its battle for every
+    // event reads none. The texts are fixed, so it is the same when read later.
+    get stateDigest() {
+      stateDigest ??= digestCanonicalText(`[${canonicalEvents.join(',')}]`);
+      return stateDigest;
+    },
     audienceSafeDigest: digestReplayCheckpointState(options.census),
   });
 }

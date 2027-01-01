@@ -29,6 +29,7 @@ import {
   publishCoopParticipation,
 } from '@/lib/campaign/coop/coopRuntimeSession';
 import { setCoopAccessEnded } from '@/lib/campaign/coop/coopSessionEnded';
+import { galateaSite } from '@/lib/campaign/encounter/__tests__/contractSite.test-helpers';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { createCampaign } from '@/types/campaign/Campaign';
@@ -903,6 +904,26 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
         'legend-terrain-road',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('shows no other map for a battle at a site until the host picks a ground', async () => {
+    rememberHostedCoopMatch('match-launch-1', 'host');
+    mockGetCampaign.mockReturnValue(
+      makeTravelCampaign({ site: await galateaSite() }),
+    );
+    await act(async () => {
+      render(<CoopMissionLaunchPage />);
+    });
+    const ground = within(screen.getByTestId('coop-mission-ground'));
+    expect(
+      ground.getByText(/is made when the mission launches/),
+    ).toBeInTheDocument();
+    expect(ground.queryByText(/^Radius /)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Terrain'), {
+      target: { value: 'heavy_woods' },
+    });
+    expect(ground.queryByText(/is made when the mission launches/)).toBeNull();
+    expect(ground.getByText(/^Radius /)).toBeInTheDocument();
   });
 
   it('counts the allies when it says a board is small', async () => {

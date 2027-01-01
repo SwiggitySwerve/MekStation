@@ -24,7 +24,11 @@ import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
 import { awayGuests } from '@/lib/server/homeDoorDevices';
-import { getHomeDoor } from '@/lib/server/homeDoorRegistry';
+import {
+  getHomeDoor,
+  TURNED_OFF_MEANWHILE,
+  watchTurnedOff,
+} from '@/lib/server/homeDoorRegistry';
 
 const CO_OP_MISSION_REFUSAL =
   'Let a friend join from the campaign page; its battles are included.';
@@ -56,6 +60,7 @@ async function open(
   req: NextApiRequest,
   res: NextApiResponse,
 ): Promise<void> {
+  const turnedOff = watchTurnedOff(req);
   const auth = await authenticateRequest(req);
   if (!auth.ok) {
     res.status(401).json({ error: 'Sign in as the host again.' });
@@ -118,13 +123,15 @@ async function open(
     res.status(409).json({ error: 'Only a running battle can be resumed.' });
     return;
   }
-  const opened = await door.open({
-    ...network,
-    matchId: meta.matchId,
-    // A running battle has no code any more; its page goes by the match id.
-    roomCode: meta.roomCode ?? meta.matchId,
-    campaignId: meta.coopCampaign?.campaignId,
-  });
+  const opened = turnedOff()
+    ? TURNED_OFF_MEANWHILE
+    : await door.open({
+        ...network,
+        matchId: meta.matchId,
+        // A running battle has no code any more; its page goes by the match id.
+        roomCode: meta.roomCode ?? meta.matchId,
+        campaignId: meta.coopCampaign?.campaignId,
+      });
   if (!opened.ok) {
     res.status(409).json({ error: opened.error });
     return;

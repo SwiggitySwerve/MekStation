@@ -6,6 +6,7 @@
 import { TERRAIN_COLORS } from '@/constants/terrain';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
+import { GROUND_COLORS, type WorksPart } from './battlefieldPicture.model';
 import { TRENCH_STROKES } from './terrain/TrenchLine';
 
 /** White dots round the middle of a ford. */
@@ -58,33 +59,47 @@ const MARKS: Partial<
 };
 
 /**
+ * How a mark shares its hex with a trench: smaller in the upper half, with
+ * the trench under it.
+ */
+const ABOVE_TRENCH = { lift: 5.5, ground: 0.85, works: 0.62 };
+export const TRENCH_BELOW = 4;
+
+/**
  * The mark of a ground: grey in a white casing; a crack in ice is white and a
  * trench amber in dark brown.
- * Rough and rubble are nearly black from level 1 up and from -2 down.
+ * Rough and rubble are nearly black from level 1 up and from -2 down, and on
+ * level rock, where the quiet grey has too little contrast.
  */
 export function GroundMark({
   mark,
   x,
   y,
   level = 0,
+  under,
+  aboveTrench,
 }: {
   mark: TerrainType;
   x: number;
   y: number;
   level?: number;
+  /** The fill it lies on. */
+  under?: string;
+  aboveTrench?: boolean;
 }): React.ReactElement | null {
   const drawing = MARKS[mark];
   if (!drawing) return null;
   const crack = mark === TerrainType.Ice;
   const quiet = QUIET.has(mark);
-  const shaded = level >= 1 || level <= -2;
+  const shaded = level >= 1 || level <= -2 || under === GROUND_COLORS.rock.flat;
   const grey = quiet ? (shaded ? DARK_GREY : QUIET_GREY) : MARK_GREY;
   const trench = mark === TerrainType.Trench;
+  const scale = (quiet ? 0.8 : 1) * (aboveTrench ? ABOVE_TRENCH.ground : 1);
   const ink = trench ? TERRAIN_COLORS[mark] : crack ? '#fff' : grey;
   return (
     <g
       data-testid={`mark-${mark}`}
-      transform={`translate(${x} ${y})${quiet ? ' scale(0.8)' : ''}`}
+      transform={`translate(${x} ${aboveTrench ? y - ABOVE_TRENCH.lift : y})${scale === 1 ? '' : ` scale(${scale})`}`}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -100,6 +115,65 @@ export function GroundMark({
         stroke={ink}
         strokeWidth={drawing.filled ? 0.5 : 1.4}
       />
+    </g>
+  );
+}
+
+/**
+ * Field works, large enough to be told apart on a phone: a rampart is a
+ * broad amber bank with its slope hatched, a bunker a black block with a yellow
+ * edge and a slit.
+ */
+export function WorksMark({
+  works,
+  x,
+  y,
+  aboveTrench,
+}: {
+  works: WorksPart;
+  x: number;
+  y: number;
+  aboveTrench?: boolean;
+}): React.ReactElement {
+  return (
+    <g
+      data-testid={`mark-${works}`}
+      transform={
+        aboveTrench
+          ? `translate(${x} ${y - ABOVE_TRENCH.lift}) scale(${ABOVE_TRENCH.works})`
+          : `translate(${x} ${y})`
+      }
+    >
+      {works === 'rampart' ? (
+        <>
+          <path
+            d="M-12.5 8L-7 -7.5H7L12.5 8Z"
+            fill="#f59e0b"
+            stroke="#451a03"
+            strokeWidth={2}
+            strokeLinejoin="round"
+          />
+          <path
+            d="M-5.5 -3L-7.5 4.5M0 -3V4.5M5.5 -3L7.5 4.5"
+            stroke="#451a03"
+            strokeWidth={2.2}
+            strokeLinecap="round"
+          />
+        </>
+      ) : (
+        <>
+          <rect
+            x={-9}
+            y={-7.5}
+            width={18}
+            height={15}
+            fill="#111827"
+            stroke="#facc15"
+            strokeWidth={2.4}
+          />
+          <path d="M-5.5 0h11" stroke="#facc15" strokeWidth={3} />
+        </>
+      )}
     </g>
   );
 }

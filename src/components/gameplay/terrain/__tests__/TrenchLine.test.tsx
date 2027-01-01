@@ -9,6 +9,7 @@ import type { IHexTerrain } from '@/types/gameplay';
 import { TERRAIN_COLORS } from '@/constants/terrain';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
+import { bunkerAt } from '@/utils/terrain/bunker';
 
 import { BattlefieldPicture } from '../../BattlefieldPicture';
 import { hexName, pictureOf } from '../../battlefieldPicture.model';
@@ -126,7 +127,6 @@ describe('the trench in the preview', () => {
     expect(middle(dugInSand)).toEqual({
       ...middle(sand),
       trench: true,
-      mark: TerrainType.Trench,
     });
     expect(drawn(dugInSand).key.map(({ label }) => label)).toEqual([
       'Clear',
@@ -137,6 +137,49 @@ describe('the trench in the preview', () => {
       'Clear',
       'Sand',
     ]);
+  });
+
+  it.each([
+    [TerrainType.Road, 'Road'],
+    [TerrainType.Pavement, 'Pavement'],
+    [TerrainType.Bridge, 'Bridge'],
+    [TerrainType.Building, 'Urban / Buildings'],
+  ])('leaves the mark of %s beside its own', (type, label) => {
+    const picture = drawn(tile(type, TerrainType.Trench));
+    expect(hexName(middle(tile(type, TerrainType.Trench)))).toBe(
+      `${label}, Trench`,
+    );
+    expect(picture.key.map((entry) => entry.label)).toEqual(
+      expect.arrayContaining([label, 'Trench']),
+    );
+    render(<BattlefieldPicture picture={picture} label="Map" showLevels />);
+    expect(screen.getByTestId(`mark-${type}`)).toBeInTheDocument();
+    expect(screen.getByTestId('mark-trench')).toBeInTheDocument();
+  });
+
+  it('is drawn with a bunker and a rampart, each with its own name', () => {
+    const bunker = {
+      ...trench,
+      features: [bunkerAt(0, 0), ...trench.features],
+    };
+    for (const [works, name, picture] of [
+      ['bunker', 'Bunker', drawn(bunker)],
+      [
+        'rampart',
+        'Rampart',
+        pictureOf(createGridFromHexTerrain(1, [trench]), 'grass', [hex]),
+      ],
+    ] as const) {
+      const dug = picture.hexes.find((h) => h.trench)!;
+      expect(hexName(dug)).toBe(`${name}, Trench`);
+      expect(picture.key.map(({ label }) => label)).toEqual(
+        expect.arrayContaining([name, 'Trench']),
+      );
+      const view = render(<BattlefieldPicture picture={picture} label="Map" />);
+      expect(screen.getByTestId(`mark-${works}`)).toBeInTheDocument();
+      expect(screen.getByTestId('mark-trench')).toBeInTheDocument();
+      view.unmount();
+    }
   });
 
   it('is named, with the ground it is dug in', () => {

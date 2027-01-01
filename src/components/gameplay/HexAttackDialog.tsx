@@ -29,8 +29,10 @@ import {
   specialRoundsAboard,
 } from '@/utils/gameplay/artillery/rounds';
 import { declaredWeaponIdsForTurn } from '@/utils/gameplay/attackLegality';
+import { INFANTRY_PROTECTED } from '@/utils/gameplay/attackRefusal';
 import { mayDropMicroBomb } from '@/utils/gameplay/battlearmor/microBombs';
 import { unitsUnderMicroBomb } from '@/utils/gameplay/bombAttack';
+import { isProtectedInfantry } from '@/utils/gameplay/buildingShelter';
 import {
   ARTILLERY_ONLY_AT_HEX,
   BOMB_RACK_ONLY_BELOW,
@@ -40,7 +42,7 @@ import {
   type IHexAttackPreview,
   type IHexWeaponOption,
 } from '@/utils/gameplay/hexAttack';
-import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
+import { coordToKey, hexDistance, hexEquals } from '@/utils/gameplay/hexMath';
 import { hexTargetKinds } from '@/utils/gameplay/hexTarget';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
@@ -296,6 +298,12 @@ export function HexAttackDialog({
       }
     >
       <div className="flex flex-col gap-1">
+        {kind === 'building' &&
+          hidesInfantry(session, grid, hex, attackerId) && (
+            <p role="note" className="text-text-theme-primary text-sm">
+              {INFANTRY_PROTECTED}
+            </p>
+          )}
         {kinds.length > 1 && (
           <Choices
             label="Target"
@@ -475,6 +483,28 @@ function enemiesNear(
       id,
       session.units.find((unit) => unit.id === id)?.name ?? id,
     ]);
+}
+
+/** Whether the player sees an enemy here that the building protects. */
+function hidesInfantry(
+  session: IGameSession,
+  grid: IHexGrid,
+  hex: IHexCoordinate,
+  attackerId: string,
+): boolean {
+  const { phase, turn, units } = session.currentState;
+  const own = units[attackerId];
+  const scene = { events: session.events, turn, phase, board: grid };
+  return (
+    own !== undefined &&
+    Object.values(viewerKnownSessionUnits(session, grid, own.side)).some(
+      (unit) =>
+        unit.side !== own.side &&
+        getUnitOperability(unit).onField &&
+        hexEquals(unit.position, hex) &&
+        isProtectedInfantry(scene, own, unit),
+    )
+  );
 }
 
 /** The enemies the player sees in the air over this hex. */

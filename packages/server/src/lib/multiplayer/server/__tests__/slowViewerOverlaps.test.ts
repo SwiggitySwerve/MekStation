@@ -265,7 +265,7 @@ it.each(['before the receipt', 'with the catch-up claimed'])(
   },
 );
 
-it('gives a tab the new battle whole when its own replay of a rewind failed', async () => {
+it('has a tab join the new battle again when its own replay of a rewind failed', async () => {
   battle = await CrewBattle.open({ teams: true });
   await battle.untilPhase(GamePhase.Movement);
   const target = battle.host.highestSeq();
@@ -288,12 +288,11 @@ it('gives a tab the new battle whole when its own replay of a rewind failed', as
       }
       return viewer;
     });
+  const closed = jest.spyOn(missed, 'close');
   const before = missed.frames.length;
   await battle.rewindTo(target);
   expect(failures).toBe(1);
-  expect(
-    missed.frames.slice(before).some((f) => f.kind === 'ReplayStart'),
-  ).toBe(false);
+  expect(closed).toHaveBeenCalled();
   const third = await openTab();
   await acknowledge(third);
   await order();
@@ -301,7 +300,9 @@ it('gives a tab the new battle whole when its own replay of a rewind failed', as
   expect(headOf(other.frames).streamGeneration).toBe(
     headOf(third.frames).streamGeneration,
   );
-  expect(held(missed.frames.slice(before))).toEqual(whole);
+  // The closed tab gets no event without the opening, and comes back whole.
+  expect(missed.frames.slice(before)).toEqual([]);
+  expect(held((await openTab(missed)).frames)).toEqual(whole);
 });
 
 describe('a slow connection whose receipts start no catch-up', () => {

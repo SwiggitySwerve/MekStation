@@ -9,6 +9,7 @@ import type { IWeaponStatus } from '@/types/gameplay';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { plural } from '@/utils/formatting/plural';
+import { INFANTRY_PROTECTED } from '@/utils/gameplay/attackRefusal';
 
 import type { IWeaponMenu } from './useWeaponMenu';
 import type { IMenuEnemy, IWeaponType } from './weaponMenu';
@@ -335,6 +336,7 @@ export function WeaponWheel(props: IWheelProps): React.ReactElement {
                       ' can reach' +
                       forecast(enemy),
                     enemy.aimed > 0 && `${enemy.aimed} aimed`,
+                    enemy.inBuilding && INFANTRY_PROTECTED,
                   ]
                     .filter(Boolean)
                     .join(', ')}
@@ -343,7 +345,8 @@ export function WeaponWheel(props: IWheelProps): React.ReactElement {
                     forecast(enemy) +
                     (enemy.aimed
                       ? `, ${enemy.aimed} aimed as the ${enemy.id === primary ? 'primary' : 'secondary'} target`
-                      : '')
+                      : '') +
+                    (enemy.inBuilding ? `. ${INFANTRY_PROTECTED}` : '')
                   }
                   onClick={() => {
                     browse(enemy.id);
@@ -356,6 +359,9 @@ export function WeaponWheel(props: IWheelProps): React.ReactElement {
                     name={names.get(enemy.id) ?? 'Target'}
                     number={numbers?.get(enemy.id)}
                   >
+                    {enemy.inBuilding && (
+                      <span className={styles.reading}>Inside a Building</span>
+                    )}
                     {enemy.forecast && (
                       <strong>{forecast(enemy).trim()}</strong>
                     )}
