@@ -12,6 +12,7 @@ import type { IPilot } from '@/types/pilot';
 
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { useLeaveSignal } from '@/hooks/useLeaveSignal';
+import { withDesignNames } from '@/lib/battle-session/preBattleSessionBuilder';
 import { resolveLaunchCampaign } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
 import { playBattleInWorker } from '@/lib/encounters/playRunsInWorker';
 import { noStartReason } from '@/lib/gameplay/noStartReason';
@@ -197,7 +198,11 @@ export async function launchPreBattle(
     if (!session) return;
     const noStart =
       choosesMap &&
-      noStartReason(session.events[0]!.payload as IGameCreatedPayload);
+      noStartReason(
+        await withDesignNames(
+          session.events[0]!.payload as IGameCreatedPayload,
+        ),
+      );
     if (noStart) throw new Error(noStart);
     const resume = createBattleLaunchCommit(
       session,

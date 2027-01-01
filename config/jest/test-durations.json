@@ -1856,6 +1856,7 @@
   "packages/server/src/lib/multiplayer/server/__tests__/hostedSiteBattle.test.ts": 2950,
   "src/__tests__/integration/soloSiteBattle.test.ts": 1130,
   "src/__tests__/integration/fastForwardSiteBattle.test.ts": 1400,
+  "src/__tests__/pages/gameplay/encounters/preBattleGeneratedMap.test.tsx": 20000,
   "src/__tests__/pages/gameplay/encounters/preBattleMovedStarts.test.tsx": 4010,
   "src/pages-modules/gameplay/campaigns/__tests__/missionLaunchPage.launch.test.ts": 930,
   "src/pages-modules/gameplay/campaigns/solo/__tests__/SoloOperationsScreen.test.tsx": 5310,

@@ -31,6 +31,7 @@ import {
 } from '@/types/encounter';
 import { ForceStatus, ForceType, type IForce } from '@/types/force';
 import { GameSide, type IGameCreatedPayload } from '@/types/gameplay';
+import { type IPilot, PilotStatus, PilotType } from '@/types/pilot';
 import { TRIAL_SITES } from '@/utils/gameplay/battlefield/__tests__/trialSites';
 import {
   wetStarts,
@@ -71,7 +72,9 @@ jest.mock('@/services/units/CustomUnitApiService', () => ({
 }));
 jest.mock('@/services/units/CanonicalUnitService', () => ({
   getCanonicalUnitService: () => ({
-    getIndex: async () => [],
+    getIndex: async () => [
+      { id: 'neptune-submarine', name: 'Neptune Submarine' },
+    ],
     getById: async (id: string) => {
       const data = [
         require('../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json'),
@@ -175,6 +178,18 @@ const encounterWith = (mapConfig: Partial<IMapConfiguration>): IEncounter => ({
   updatedAt: '2026-04-01T00:00:00.000Z',
 });
 
+const ana: IPilot = {
+  id: 'pilot-1',
+  name: 'Ana Kerr',
+  type: PilotType.Persistent,
+  status: PilotStatus.Active,
+  skills: { gunnery: 4, piloting: 5 },
+  wounds: 0,
+  abilities: [],
+  createdAt: '2026-04-01T00:00:00.000Z',
+  updatedAt: '2026-04-01T00:00:00.000Z',
+};
+
 const ridge: IImportedBoard = {
   name: 'Ridge',
   radius: 8,
@@ -218,7 +233,7 @@ beforeEach(() => {
     }
     return String(url) === '/api/encounters'
       ? answer({ encounters: [stored] })
-      : answer({ forces: storedForces, pilots: [], units: [] });
+      : answer({ forces: storedForces, pilots: [ana], units: [] });
   }) as typeof fetch;
 });
 afterEach(() => {
@@ -584,7 +599,7 @@ describe('set forces', () => {
       {
         id: `${id}-slot`,
         position: 'member' as never,
-        pilotId: null,
+        pilotId: 'pilot-1',
         unitId,
         slot: 1,
       },
@@ -628,12 +643,12 @@ describe('set forces', () => {
     );
   });
 
-  it('cannot launch with a unit that has no start', async () => {
+  it('cannot launch with a unit that has no start, named as a unit', async () => {
     const button = await open('neptune-submarine');
     await waitFor(
       () =>
         expect(button).toHaveAccessibleDescription(
-          /^neptune-submarine needs water, and your side of this map has none free\./,
+          /^Neptune Submarine needs water, and your side of this map has none free\./,
         ),
       SLOW,
     );

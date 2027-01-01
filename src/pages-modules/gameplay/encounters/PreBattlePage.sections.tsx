@@ -472,7 +472,8 @@ export function MapConfigEditor({
             <Tabs
               idBase="encounter-map"
               label="Kind of map"
-              className="mb-4"
+              // On a phone the three stand side by side, none cut off.
+              className="mb-4 max-sm:-mx-4 max-sm:[&>button]:px-2"
               tabs={MAP_KINDS}
               active={map.kind}
               onChange={(kind) => {

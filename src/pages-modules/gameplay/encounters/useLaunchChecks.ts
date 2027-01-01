@@ -15,6 +15,7 @@ import type {
 } from '@/utils/gameplay/preBattleSessionBuilder';
 
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
+import { withDesignNames } from '@/lib/battle-session/preBattleSessionBuilder';
 import {
   buildPreBattleLaunchLinkage,
   resolveLaunchCampaign,
@@ -145,7 +146,9 @@ async function battleOpening({
     prepared.opponentAdapted,
     prepared.gameUnits,
   );
-  return battle.getSession().events[0]!.payload as IGameCreatedPayload;
+  return withDesignNames(
+    battle.getSession().events[0]!.payload as IGameCreatedPayload,
+  );
 }
 
 /** The same for an encounter with set forces that the player fights. */

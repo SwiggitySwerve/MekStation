@@ -610,6 +610,9 @@ for (const [width, height, hasTouch] of [
 
         await page.getByRole('tab', { name: 'Generated Maps' }).click();
         await expect(
+          page.getByRole('tab', { name: 'Load Board' }),
+        ).toBeInViewport({ ratio: 1 });
+        await expect(
           page.getByRole('img', { name: 'Map preview' }),
         ).toBeVisible();
         if (hasTouch)
@@ -620,7 +623,7 @@ for (const [width, height, hasTouch] of [
         );
         await expect(launch).toBeEnabled();
         await expect(launch).toBeInViewport({ ratio: 1 });
-        // No tile of a choice is cut off, and the page does not scroll sideways.
+        // The page does not scroll sideways.
         expect(
           await page.evaluate(
             () =>
