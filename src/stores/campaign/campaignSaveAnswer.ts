@@ -24,7 +24,7 @@ export interface ISentCampaignSave {
 }
 
 /** House rules and previously unreadable logs are retained by the server. */
-function sameChange(
+export function sameChange(
   sent: SerializedCampaign,
   stored: SerializedCampaign,
 ): boolean {

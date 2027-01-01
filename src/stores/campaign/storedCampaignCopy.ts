@@ -30,6 +30,8 @@ export interface IPersistedCampaign extends IPersistedActivity {
     readonly name?: string;
     readonly rootForceId: string;
     readonly coopSession?: { readonly mode: string; readonly matchId?: string };
+    readonly pendingBattleOutcomes?: readonly { readonly matchId: string }[];
+    readonly processedBattleIds?: readonly string[];
   } | null;
   /** The server's record this copy started from; none when it has none. */
   readonly cachedCampaignKey?: ICampaignCacheKey | null;
@@ -162,6 +164,25 @@ function withHostBase<S extends IPersistedCampaign>(state: S): S {
   return based.copy as S;
 }
 
+/** The same host goes on in the same room from the very row it had before. */
+export function keepsHostBase(
+  { campaign: host, cachedCampaignKey: key }: IPersistedCampaign,
+  previous?: IPersistedCampaign,
+): boolean {
+  const before = previous?.campaign;
+  const base = previous?.pendingTradeBase ?? previous?.cachedCampaignKey;
+  return (
+    host?.coopSession?.mode === 'host' &&
+    before?.id === host.id &&
+    before.rootForceId === host.rootForceId &&
+    before.coopSession?.mode === 'host' &&
+    before.coopSession.matchId === host.coopSession.matchId &&
+    !!key &&
+    !!base &&
+    evaluateCampaignCache(base, key).kind === 'usable'
+  );
+}
+
 /** Replace the cache key during a trade so the quota check still tests the whole write. */
 export function storedCopy<S extends IPersistedCampaign>(
   state: S,
@@ -183,21 +204,12 @@ export function storedCopy<S extends IPersistedCampaign>(
           keptHostTrade: true as const,
         }),
     };
-  const host = state.campaign;
-  const base = previous?.pendingTradeBase ?? previous?.cachedCampaignKey;
   // An edit after the confirmation ended makes the provisional copy visible.
   // Keep the warning only while the same host still has that exact base.
   if (
-    host?.coopSession?.mode === 'host' &&
-    previous?.campaign?.id === host.id &&
-    previous.campaign.rootForceId === host.rootForceId &&
-    previous.campaign.coopSession?.mode === 'host' &&
-    previous.campaign.coopSession.matchId === host.coopSession.matchId &&
-    (previous.keptHostTrade === true ||
-      previous.pendingTradeBase !== undefined) &&
-    state.cachedCampaignKey &&
-    base &&
-    evaluateCampaignCache(base, state.cachedCampaignKey).kind === 'usable'
+    (previous?.keptHostTrade === true ||
+      previous?.pendingTradeBase !== undefined) &&
+    keepsHostBase(state, previous)
   )
     return { ...cached, keptHostTrade: true };
   return cached;

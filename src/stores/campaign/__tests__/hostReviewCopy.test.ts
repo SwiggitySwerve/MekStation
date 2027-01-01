@@ -21,6 +21,7 @@ import {
 import {
   newCampaign,
   openWindow,
+  reply,
   rows,
   server,
 } from './campaignWindows.test-helpers';
@@ -302,6 +303,186 @@ describe('a copy that needs no choice', () => {
     expect(page(w)).toMatchObject({ dirty: false, saveState: 'saved' });
     expect(w.copies.holdsForeignEdits(id)).toBe(false);
     expect(toasts(w)).toEqual([]);
+    w.close();
+  });
+});
+
+describe('a copy that is opened while a day is being saved', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const lost = () => new TypeError('Failed to fetch');
+  const refused = () =>
+    reply(403, {
+      kind: 'refused',
+      code: 'CAMPAIGN_NOT_CONVERGED',
+      reason: 'behind',
+      error: 'Not every player has caught up.',
+    });
+  const answers = [
+    ['refused', refused],
+    ['lost', lost],
+    ['stored', () => undefined],
+  ] as const;
+  const dateOf = (w: Window) =>
+    w.campaign.getState().campaign!.currentDate.getTime();
+  const rowDate = (id: string) => Date.parse(row(id).body.currentDate);
+
+  /** The other window's edits wait, on the row or, `behind`, on an older one. */
+  async function copyLeft(behind: boolean) {
+    if (behind) return editsLeft();
+    const all = await twoWindows();
+    all.other.campaign.getState().enqueueOutcome(emptyCombatOutcome('battle'));
+    describeAs(all.other, 'Other window');
+    all.other.close();
+    puts.length = 0;
+    all.w.toast.mockClear();
+    return all;
+  }
+
+  /** The page has its own campaign, and the other copy still waits whole. */
+  async function expectCopyStillWaits(w: Window, id: string) {
+    expect(text(w)).toBe(row(id).body.description);
+    expect(results(w)).toEqual([]);
+    expect(w.copies.holdsForeignEdits(id)).toBe(true);
+    await w.open(id);
+    expect({ text: text(w), results: results(w) }).toEqual({
+      text: 'Other window',
+      results: ['battle'],
+    });
+    expect(page(w).dirty).toBe(true);
+  }
+
+  describe.each([
+    ['on the saved row', false],
+    ['on an older row', true],
+  ])('and was made %s', (_where, behind) => {
+    it.each(answers)(
+      'waits when the day started before the read answered and is %s',
+      async (how, answer) => {
+        const { id, w } = await copyLeft(behind);
+        const start = dateOf(w);
+        const read = hold(id, 'GET');
+        const opening = w.open(id);
+        await read.reached;
+        const save = hold(id, 'PUT');
+        const day = w.campaign.getState().advanceDay();
+        await read.release();
+        await opening;
+        await save.reached;
+        await save.release(answer());
+        expect(Boolean(await day)).toBe(how === 'stored');
+        // The day counts exactly when the server has it.
+        expect(dateOf(w) - start).toBe(how === 'stored' ? DAY : 0);
+        expect(rowDate(id)).toBe(dateOf(w));
+        expect(puts).toHaveLength(1);
+        await expectCopyStillWaits(w, id);
+        w.close();
+      },
+    );
+
+    it.each(answers)(
+      'waits when it is opened under the day, which is then %s',
+      async (how, answer) => {
+        const { id, w } = await copyLeft(behind);
+        const start = dateOf(w);
+        const save = hold(id, 'PUT');
+        const day = w.campaign.getState().advanceDay();
+        await save.reached;
+        await w.open(id);
+        await save.release(answer());
+        expect(Boolean(await day)).toBe(how === 'stored');
+        expect(dateOf(w) - start).toBe(how === 'stored' ? DAY : 0);
+        expect(rowDate(id)).toBe(dateOf(w));
+        await expectCopyStillWaits(w, id);
+        w.close();
+      },
+    );
+  });
+
+  it.each([
+    ['is saved with the day when it opens before', true],
+    ['waits when it opens after', false],
+  ])('%s the pilots a day waits for', async (_what, isOpenFirst) => {
+    const { id, w } = await twoWindows();
+    w.roster.setState({
+      pilots: [{ pilotId: 'pilot', pilotName: 'Pilot' } as never],
+    });
+    expect((await w.save()).status).toBe('saved');
+    const other = openWindow();
+    await other.open(id);
+    describeAs(other, 'Other window');
+    other.close();
+    const start = dateOf(w);
+    const vault = hold('pilots', 'GET');
+    const day = w.campaign.getState().advanceDay();
+    await vault.reached;
+    // Nothing is sent yet, so the save card still offers the copy.
+    expect(page(w).saveState).toBe('saved');
+    expect(w.copies.holdsForeignEdits(id)).toBe(true);
+    const read = hold(id, 'GET');
+    const opening = w.open(id);
+    await read.reached;
+    if (isOpenFirst) await read.release();
+    await vault.release(reply(200, { pilots: [] }));
+    if (!isOpenFirst) await read.release();
+    await opening;
+    expect(await day).not.toBeNull();
+    expect(dateOf(w) - start).toBe(DAY);
+    expect(rowDate(id)).toBe(dateOf(w));
+    expect(row(id).body.description).toBe(
+      isOpenFirst ? 'Other window' : undefined,
+    );
+    expect(w.copies.holdsForeignEdits(id)).toBe(!isOpenFirst);
+    w.close();
+  });
+
+  it('waits when the read fails, and the day goes on', async () => {
+    const { id, w } = await copyLeft(false);
+    const start = dateOf(w);
+    const read = hold(id, 'GET');
+    const opening = w.open(id);
+    await read.reached;
+    const day = w.campaign.getState().advanceDay();
+    await read.release(lost());
+    await opening;
+    expect(await day).not.toBeNull();
+    expect(rowDate(id) - start).toBe(DAY);
+    await expectCopyStillWaits(w, id);
+    w.close();
+  });
+
+  it.each(answers)(
+    'opens when the host left and came back before the day is %s',
+    async (_how, answer) => {
+      const { id, solo, w } = await copyLeft(false);
+      const save = hold(id, 'PUT');
+      const day = w.campaign.getState().advanceDay();
+      await save.reached;
+      await w.open(solo);
+      await w.open(id);
+      await save.release(answer());
+      await day;
+      expect({ text: text(w), results: results(w) }).toEqual({
+        text: 'Other window',
+        results: ['battle'],
+      });
+      w.close();
+    },
+  );
+
+  it('opens when it is of another campaign than the day', async () => {
+    const { id, solo, w, other } = await twoWindows();
+    await other.open(solo);
+    describeAs(other, 'Other window');
+    other.close();
+    const save = hold(id, 'PUT');
+    const day = w.campaign.getState().advanceDay();
+    await save.reached;
+    await w.open(solo);
+    expect(openName(w)).toBe('Solo');
+    expect(text(w)).toBe('Other window');
+    await save.release();
+    await day;
+    expect(text(w)).toBe('Other window');
     w.close();
   });
 });

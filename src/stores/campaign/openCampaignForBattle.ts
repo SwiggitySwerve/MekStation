@@ -2,6 +2,7 @@ import { installCampaignPersistenceWiring } from './campaignPersistenceWiring';
 import {
   CAMPAIGN_LEFT,
   isOpeningAnother,
+  whileAsked,
   whileOpen,
   whileWanted,
 } from './campaignVisit';
@@ -45,6 +46,9 @@ async function open(
   campaignId: string,
   isWanted: () => boolean,
 ): Promise<boolean> {
+  // The campaign can be open again after the player left for another one. That
+  // is a new visit, which this battle was not asked for in.
+  const isAsked = whileAsked(campaignId);
   if (hasUnsettledCampaignPersistence()) {
     // Saved without its roster, the campaign would lose it.
     if (openId() === campaignId) return false;
@@ -54,14 +58,15 @@ async function open(
     // decide on its page.
     const saved = await useCampaignPersistenceStore.getState().saveCampaign();
     if (saved.status === 'conflict') return false;
-    if (isOpen(campaignId)) return true;
+    if (isOpen(campaignId)) return isAsked();
     // The player went on to another campaign or battle during that save.
     if (!isWanted()) return false;
   }
   installCampaignPersistenceWiring();
   return (
     (await useCampaignPersistenceStore.getState().loadCampaign(campaignId)) &&
-    isOpen(campaignId)
+    isOpen(campaignId) &&
+    isAsked()
   );
 }
 
@@ -69,8 +74,8 @@ async function open(
  * Opens the campaign a battle belongs to, whichever is open now: a battle's
  * own address can be the first page of the browser, or follow another
  * campaign. False when it could not be opened with its roster, or when the
- * player asked for something else before its read began. Everybody who asks for
- * the same campaign meanwhile gets the same answer.
+ * player asked for another campaign meanwhile, even if they came back.
+ * Everybody who asks for the same campaign meanwhile gets the same answer.
  */
 export function openCampaignForBattle(campaignId: string): Promise<boolean> {
   if (isOpen(campaignId)) {

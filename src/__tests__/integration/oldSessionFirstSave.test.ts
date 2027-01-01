@@ -1622,6 +1622,35 @@ describe('the first save of an old co-op session', () => {
           await expectSettled(page, onDay(2, [], START - SPENT), 'Never Saved');
         });
 
+        it.each(
+          [true, false].flatMap((costs) =>
+            [true, false].flatMap((isReopened) =>
+              [undefined, rename].map(
+                (edit) => [costs, isReopened, edit] as const,
+              ),
+            ),
+          ),
+        )(
+          'leaves a copy with an order alone that was read before the refusal (day costs: %s, opened again: %s, edit: %p)',
+          async (costs, isReopened, edit) => {
+            const { page } = await openFirst(true);
+            if (costs) page.bill();
+            await refuseDay(page, async () => {
+              page.mute();
+              await spendAway(SPENT);
+              await settled();
+              if (isReopened) page.store.setState({ campaign: null } as never);
+              await page.saves().loadCampaign(id);
+              expect(page.balance()).toBe(START - SPENT);
+              edit?.(page);
+            });
+            const all = onDay(2, [], START - SPENT);
+            expect(shown(page)).toEqual(all);
+            expect(page.saves().dirty).toBe(edit !== undefined);
+            await expectSettled(page, all, edit ? 'Renamed' : 'Never Saved');
+          },
+        );
+
         it('keeps an order heard before the refusal of the day', async () => {
           const { page } = await openFirst(true);
           await refuseDay(page, async () => {

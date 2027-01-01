@@ -50,6 +50,15 @@ export function toastEditOnlyHere({
   });
 }
 
+/** Tell the player that edits made on a day went with it when they left. */
+export function toastDayEditsLost(name = 'the campaign you left'): void {
+  toast({
+    message: `What you changed in ${name} while its day was being saved was not kept, because you opened another campaign first. Open it again and make those changes again.`,
+    variant: 'warning',
+    duration: 0,
+  });
+}
+
 /** Whether a queued battle result is missing from the browser's copy. */
 export function lacksStoredResult({
   campaign,

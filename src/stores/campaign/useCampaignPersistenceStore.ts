@@ -117,6 +117,7 @@ import { announceCampaignSave } from './campaignSaveAnnouncements';
 import {
   campaignSaveAnswer,
   type ISentCampaignSave,
+  sameChange,
 } from './campaignSaveAnswer';
 import {
   releaseOnAbort,
@@ -163,13 +164,18 @@ import {
   dropCopyUnderStoredTrade,
   bringsBackOtherWindow,
   forgetHostTrade,
+  forgetSentSave,
   type ICopyAtSave,
   hasLeftCopy,
+  isDayFollowedByEdits,
+  isDayOnPage,
+  isDayRosterOnPage,
   noteEditsRefused,
   noteEditsSaved,
   reopenedHostTrade,
   keepUnsavedCopiesBefore,
   restoreUnsavedCopy,
+  followsSave,
   startedWithForeignRoster,
 } from './campaignWindowCopies';
 import {
@@ -442,6 +448,16 @@ let undoneDays = 0;
 
 /** Changes when what a queued save was asked for is no longer on the page. */
 const editsTakenBack = (): number => installedCopy + undoneDays;
+
+/**
+ * Stay on the copy that is open now, with every edit made on it. It ends when
+ * another copy of the campaign is installed or its visit ends (`whileOpen`).
+ */
+export function whileThisCopy(): () => boolean {
+  const copy = installedCopy;
+  const isOpen = whileOpen();
+  return () => copy === installedCopy && isOpen();
+}
 
 export function tradeConfirmation(
   isOpen: () => boolean,
@@ -739,9 +755,9 @@ interface IHostCopyReplaced {
  * row, or the last saved campaign after a refused save (without a `source`).
  * Nothing of a host's unsaved copy is merged into it but the battle results it
  * has neither waiting nor counted. Those wait for review on it, for the host to
- * save. A day under way puts back what it counted itself, so a refused save only
- * leaves the results that still wait. Null when this is not a host's unsaved
- * copy, or when a day reads the row: it keeps its own queue.
+ * save. A day on the copy puts back what it counted itself, so only the results
+ * that still wait stay. Null when this is not a host's unsaved copy, or when a
+ * row takes the place of a day that nothing was changed on since.
  */
 function replaceLiveCampaign(
   campaign: ICampaign,
@@ -753,15 +769,16 @@ function replaceLiveCampaign(
     writeLiveCampaign(campaign, source);
     return null;
   }
-  if (state.dayAdvanceInFlight) {
-    writeLiveCampaign(campaign, source);
-    if (source) return null;
+  if (isDayOnPage()) {
     const { pendingBattleOutcomes } = state;
-    const waits = battlesOnlyHere(
-      { ...campaign, pendingBattleOutcomes },
-      campaign,
+    const queued = { ...campaign, pendingBattleOutcomes };
+    const waiting = battlesOnlyHere(queued, campaign).kept.length > 0;
+    const isFollowed = isDayFollowedByEdits();
+    writeLiveCampaign(
+      source ? withBattlesOnlyHere(campaign, queued) : campaign,
+      source,
     );
-    return { waiting: waits.kept.length > 0, lost: false };
+    return source && !isFollowed ? null : { waiting, lost: false };
   }
   const { kept, lost } = battlesOnlyHere(here, campaign);
   // What a battle did only in the old copy goes with it, so nothing merges.
@@ -803,26 +820,20 @@ function tellHostCopyReplaced({ waiting, lost }: IHostCopyReplaced): void {
  * time, and what a row does not have yet is empty: its roster, its battles.
  */
 function isLiveCopyOf(record: SerializedCampaign): boolean {
+  const { campaignId, body } = record;
   const live = readLiveCampaign();
   return (
-    live?.id === record.campaignId &&
-    isCopyOf(record, live, readLiveRosterSnapshot(record.campaignId))
-  );
-}
-
-function isCopyOf(
-  { campaignId, body }: SerializedCampaign,
-  campaign: ICampaign,
-  roster: SerializedCampaignRosterState | undefined,
-): boolean {
-  return (
-    campaign.id === campaignId &&
-    matchesFlushedCopy({ ...campaign, updatedAt: body.updatedAt }, roster, {
-      ...body,
-      pendingBattleOutcomes: body.pendingBattleOutcomes ?? [],
-      processedBattleIds: body.processedBattleIds ?? [],
-      rosterProjection: savedRosterOrEmpty(campaignId, body.rosterProjection),
-    })
+    live?.id === campaignId &&
+    matchesFlushedCopy(
+      { ...live, updatedAt: body.updatedAt },
+      readLiveRosterSnapshot(campaignId),
+      {
+        ...body,
+        pendingBattleOutcomes: body.pendingBattleOutcomes ?? [],
+        processedBattleIds: body.processedBattleIds ?? [],
+        rosterProjection: savedRosterOrEmpty(campaignId, body.rosterProjection),
+      },
+    )
   );
 }
 
@@ -922,6 +933,7 @@ function restoreRosterProjection(
   rosterProjection: SerializedCampaignRosterState | undefined,
   units?: IRosterUnitProjection[],
 ): void {
+  forgetSentSave();
   if (!rosterProjection) {
     const roster = useCampaignRosterStore.getState();
     if (roster.campaignId !== campaignId) {
@@ -962,24 +974,14 @@ function rosterOf(
  */
 const rowsOfLoaded = new WeakMap<ICampaign, ICampaign>();
 
-/**
- * The copy the host reopened on this row, before any later edits. A late
- * answer can advance the base of those edits only if it saved that copy.
- */
-const reopenedHosts = new WeakMap<
-  ICampaign,
-  {
-    readonly campaign: ICampaign;
-    readonly roster: SerializedCampaignRosterState;
-  }
->();
-
 /** The open co-op campaign of this host differs from its row only in the roster. */
-export function hostChangedOnlyRoster(campaignId: string): boolean {
+export function hostChangedOnlyRoster(
+  campaignId: string,
+  roster: CampaignRosterState = useCampaignRosterStore.getState(),
+): boolean {
   const { lastPersistedCampaign, lastPersistedRoster } =
     useCampaignPersistenceStore.getState();
   const campaign = readLiveCampaign();
-  const roster = useCampaignRosterStore.getState();
   if (
     campaign?.id !== campaignId ||
     campaign.coopSession?.mode !== 'host' ||
@@ -1002,15 +1004,20 @@ export function hostChangedOnlyRoster(campaignId: string): boolean {
 }
 
 /**
- * What a read of `row` leaves of the unsaved roster of a co-op host: null when
- * there is no comparison, `unchanged` for a shared update without a local
- * change to lose, `replaced` when the row must win over roster edits. A day
- * or a trade that is still being settled answers for the roster itself.
+ * What a read of `row` leaves of the unsaved roster of a co-op host:
+ * - null when more than the roster can be lost: the campaign was changed too,
+ *   or nothing here says what was saved. A day or a trade that is still being
+ *   settled answers for the roster itself.
+ * - `unchanged` when the host has no change of its own to lose: all that differs
+ *   is what the room sent, or the edits were undone or are in the row.
+ * - `replaced` when the row wins over edits of the roster alone.
+ * - that roster, when `mayKeep` lets it go on top of the row.
  */
 function hostRosterOver(
   row: SerializedCampaign,
   { coopSession }: ICampaign,
   { dirty, baseVersion, metadata, lastPersistedRoster }: CampaignSaveSnapshot,
+  mayKeep: boolean,
 ): ReturnType<typeof withReadinessOf> | 'replaced' | 'unchanged' | null {
   const id = row.campaignId;
   const live = readLiveCampaign();
@@ -1021,20 +1028,26 @@ function hostRosterOver(
     live?.id !== id ||
     live.coopSession?.mode !== 'host' ||
     mine.campaignId !== id ||
-    getCampaignStoreForRoster()?.getState().dayAdvanceInFlight ||
     reopenedHostTrade(id) ||
-    carriedTrades(baseVersion).length > 0
+    carriedTrades(baseVersion).length > 0 ||
+    !hostChangedOnlyRoster(id)
   )
     return null;
   const before = rosterOf(id, savedRosterOrEmpty(id, lastPersistedRoster));
-  const read = rosterOf(id, savedRosterOrEmpty(id, row.body.rosterProjection));
+  if (isDayRosterOnPage())
+    return !isDayOnPage() && hostChangedOnlyRoster(id, before)
+      ? 'unchanged'
+      : null;
+  // restoreRosterProjection keeps the roster of this campaign when the
+  // server has never stored one. Only a real projection can replace it.
+  if (!row.body.rosterProjection) return 'unchanged';
+  const read = rosterOf(id, row.body.rosterProjection);
   if (isSameRoster(mine, before) || isSameRoster(mine, read))
-    return hostChangedOnlyRoster(id) ? 'unchanged' : null;
-  const merged = withSavedRecruits(before, read, mine);
+    return 'unchanged';
+  const merged = mayKeep && withSavedRecruits(before, read, mine);
   return merged &&
     metadata.instanceId === row.instanceId &&
-    getCoopMatchId(live.coopSession) === getCoopMatchId(coopSession) &&
-    hostChangedOnlyRoster(id)
+    getCoopMatchId(live.coopSession) === getCoopMatchId(coopSession)
     ? withReadinessOf(read, merged)
     : 'replaced';
 }
@@ -1725,13 +1738,16 @@ function adoptOwnRefusingRow(
  * pending-write marker. A copy the server did not have before has no marker:
  * an edit made in it after the save was sent goes on from the new record. When
  * another writer has changed that record since (`superseded`), such an edit is
- * based on the row this save wrote and conflicts with the newer one.
+ * based on the row this save wrote and conflicts with the newer one. A host's
+ * copy has no marker either: `followsSave` tells whether it goes on from `sent`.
  */
 async function settleLeftSave(
   set: PersistenceSet,
   get: PersistenceGet,
   record: SerializedCampaign,
   sent: ICopyAtSave,
+  /** The whole copy that was sent. The record can hold more. */
+  { body }: SerializedCampaign,
   superseded = false,
 ): Promise<void> {
   const { campaignId, version } = record;
@@ -1748,7 +1764,9 @@ async function settleLeftSave(
     sent.baseVersion === 0 && editSeq > sent.editSeq
       ? { campaignId, baseVersion: base.version, editSeq }
       : null;
-  noteEditsSaved(campaignId, sent, campaignCacheKeyOf(base), later);
+  const landed =
+    version === sent.baseVersion + 1 && sameChange({ ...record, body }, record);
+  noteEditsSaved(campaignId, sent, campaignCacheKeyOf(base), later, landed);
   const { baseVersion, refreshAfterCommittedCommand } = get();
   const live = readLiveCampaign();
   if (
@@ -1778,26 +1796,9 @@ async function settleLeftSave(
     return;
   }
   if (baseVersion >= version) return;
-  // A host has no solo pending-write marker. Confirm just the base of the
-  // copy it reopened. A later edit, including a roster change during the
-  // read, must still be saved by the player.
-  const state = get();
-  const opened =
-    state.lastPersistedCampaign &&
-    reopenedHosts.get(state.lastPersistedCampaign);
-  if (
-    opened &&
-    state.dirty &&
-    !superseded &&
-    baseVersion === sent.baseVersion &&
-    version === baseVersion + 1 &&
-    state.campaignId === campaignId &&
-    state.metadata.instanceId === record.instanceId &&
-    live?.id === campaignId &&
-    live.coopSession?.mode === 'host' &&
-    live.coopSession.matchId === opened.campaign.coopSession?.matchId &&
-    isCopyOf(record, opened.campaign, opened.roster)
-  ) {
+  // Confirm just the base of the copy. A later edit, including a roster change
+  // during the read, must still be saved by the player.
+  if (landed && maySaveOver(get(), record, sent)) {
     writeCachedCampaignKey(record, true);
     dispatchSaveEvent(set, {
       type: 'record-loaded',
@@ -1807,11 +1808,31 @@ async function settleLeftSave(
       keepsUnsaved: true,
     });
   }
-  if (!mayReadBack(get, record)) return;
+  // A newer row has all that was sent. The copy owes nothing if it is still
+  // that, or if it has heard what the row has besides.
+  const saved =
+    superseded && !isLiveCopyOf(record) ? { ...record, body } : record;
+  if (!mayReadBack(get, saved)) return;
   const generation = loadGeneration;
   void refreshAfterCommittedCommand(
     { kind: 'committed', state: { campaignId } },
-    { isCurrent: () => generation === loadGeneration, savedCopy: record },
+    { isCurrent: () => generation === loadGeneration, savedCopy: saved },
+  );
+}
+
+/** Whether the open copy is still the one of `sent`, on the row it was sent to,
+ * with edits that a save can now put over `record`. */
+function maySaveOver(
+  { dirty, campaignId, baseVersion, metadata }: CampaignSaveSnapshot,
+  record: SerializedCampaign,
+  sent: ICopyAtSave,
+): boolean {
+  return (
+    dirty &&
+    campaignId === record.campaignId &&
+    baseVersion === sent.baseVersion &&
+    metadata.instanceId === record.instanceId &&
+    followsSave(campaignId, sent)
   );
 }
 
@@ -2131,7 +2152,20 @@ async function runSave(
     if (attempt.status === 'saved') {
       queue.storedCopy = { at: copiedAt, takenBack, record: attempt.record };
       if (!isOpen()) {
-        void settleLeftSave(set, get, attempt.record, sent, attempt.superseded);
+        const envelope = buildSerializedCampaign(
+          campaign,
+          getDeviceId(),
+          baseVersion + 1,
+          snapshotCampaignRoster(campaignId, rosterAtSave),
+        );
+        void settleLeftSave(
+          set,
+          get,
+          attempt.record,
+          sent,
+          envelope,
+          attempt.superseded,
+        );
         return { status: 'saved', record: attempt.record };
       }
       restartSaveRetries();
@@ -2498,11 +2532,16 @@ function holdForReview(record: SerializedCampaign): void {
     installProjectedServerCampaign(store, { ...live, coopSession });
 }
 
-/** Puts the copy kept aside for `id`, if there is one, back on the page. */
+/**
+ * Puts the copy kept aside for `id`, if there is one, back on the page. Under a
+ * day of `id` that is not saved yet it stays aside: the save of the day would
+ * send that copy, or taking the day back would change it.
+ */
 function openUnsavedCopy(id: string, record?: SerializedCampaign): void {
+  const before = readLiveCampaign();
+  if (before?.id === id && isDayOnPage()) return;
   if (record)
     dropCopyUnderStoredTrade(record, () => storedEnvelopeDigest(record));
-  const before = readLiveCampaign();
   const owesNothing =
     before?.id === id
       ? getCampaignStoreForRoster()?.getState().hostEdits !== id
@@ -2781,18 +2820,25 @@ async function runLoad(
         reloadedHost ||
         useCampaignRosterStore.getState().campaignId === id) &&
       liveCampaign.coopSession?.mode !== 'guest';
-    const hostOwes =
-      !savedCopy &&
-      !!liveCampaign &&
-      getCampaignStoreForRoster()?.getState().hostEdits === id &&
-      !isLiveCopyOf(migrated);
+    // What the row would take from a host's own unsaved copy as it is now. A
+    // late save has all of the copy it replaces. A roster never saved counts
+    // too, although nothing marks the copy.
+    const judgeHostCopy = () => ({
+      owes:
+        !savedCopy &&
+        !!readLiveCampaign() &&
+        getCampaignStoreForRoster()?.getState().hostEdits === id &&
+        !isLiveCopyOf(migrated),
+      roster:
+        savedCopy || cacheStands
+          ? null
+          : hostRosterOver(migrated, serverCampaign, get(), refresh && !guard),
+    });
+    let hostCopy = judgeHostCopy();
+    const keptRoster =
+      typeof hostCopy.roster === 'object' ? hostCopy.roster : null;
     let replaced: IHostCopyReplaced | null = null;
     let loadedCampaign = cacheStands ? liveCampaign : serverCampaign;
-    const hostRoster =
-      refresh && !guard && !cacheStands
-        ? hostRosterOver(migrated, serverCampaign, get())
-        : null;
-    const keepsRoster = hostRoster !== null && typeof hostRoster === 'object';
     if (cacheStands) {
       if (!guard && !refresh && !get().dirty && startedWithForeignRoster()) {
         restoreRosterProjection(id, migrated.body.rosterProjection);
@@ -2815,13 +2861,15 @@ async function runLoad(
         ),
       };
       if (!canInstall()) return false;
+      // The host can have made a change while the limits were read.
+      hostCopy = judgeHostCopy();
       replaced = replaceLiveCampaign(loadedCampaign, 'server');
       if (!current()) return false;
       restoreRosterProjection(id, projection, [...units]);
     } else {
-      if (keepsRoster) {
+      if (keptRoster) {
         writeLiveCampaign(loadedCampaign, 'server', true);
-        writeIfRoom(() => useCampaignRosterStore.setState(hostRoster));
+        writeIfRoom(() => useCampaignRosterStore.setState(keptRoster));
       } else {
         replaced = replaceLiveCampaign(loadedCampaign, 'server');
         restoreRosterProjection(id, migrated.body.rosterProjection);
@@ -2840,7 +2888,7 @@ async function runLoad(
     const hostHasEdits =
       cacheStands &&
       liveCampaign.coopSession?.mode === 'host' &&
-      (hostOwes ||
+      (hostCopy.owes ||
         ((reloadedHost || carriedTrades(migrated.version).length > 0) &&
           !isLiveCopyOf(migrated)));
     // A commit refresh that read the row this client already holds (a
@@ -2848,11 +2896,6 @@ async function runLoad(
     // adopted nothing, so a fold the row lacks is still unsaved (2.3.61).
     noteCampaignChangesSupport(migrated, response);
     rowsOfLoaded.set(loadedCampaign, serverCampaign);
-    if (hostHasEdits) {
-      const roster = readLiveRosterSnapshot(id);
-      if (roster)
-        reopenedHosts.set(serverCampaign, { campaign: loadedCampaign, roster });
-    }
     dispatchSaveEvent(set, {
       type: 'record-loaded',
       campaignId: id,
@@ -2861,15 +2904,17 @@ async function runLoad(
       keepsUnsaved:
         hostHasEdits ||
         replaced?.waiting ||
-        keepsRoster ||
+        keptRoster !== null ||
         (refresh && cacheStands && get().dirty),
     });
     if (
       replaced &&
-      (replaced.waiting || replaced.lost || (hostOwes && hostRoster === null))
+      (replaced.waiting ||
+        replaced.lost ||
+        (hostCopy.owes && hostCopy.roster === null))
     )
       tellHostCopyReplaced(replaced);
-    else if (hostRoster === 'replaced')
+    else if (hostCopy.roster === 'replaced')
       toast({
         message:
           'The saved campaign was changed too, so your unsaved roster changes were replaced. Check the roster and make them again.',
@@ -2987,7 +3032,7 @@ async function runAdoptLegacyCampaign(
       .json()
       .catch(saveUnanswered)) as SerializedCampaign;
     if (!isOpen()) {
-      void settleLeftSave(set, get, record, sent);
+      void settleLeftSave(set, get, record, sent, envelope);
       return true;
     }
     noteCampaignChangesSupport(record, response);

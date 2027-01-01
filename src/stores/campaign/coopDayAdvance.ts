@@ -24,6 +24,7 @@ import type {
 import { mergeBattleOutcomeState } from './campaignBattleOutcomeState';
 import {
   commitDay,
+  EDITS_LOST,
   errorMessage,
   installDays,
   toastNotSaved,
@@ -285,15 +286,15 @@ function toastDayRefused(
   reason: string,
   failure: DaySaveFailure,
 ): void {
-  const code = failure.kind === 'refused' ? failure.code : undefined;
+  const { code, areEditsLost } =
+    failure.kind === 'refused'
+      ? failure
+      : { code: undefined, areEditsLost: undefined };
   if (code !== 'CAMPAIGN_NOT_CONVERGED' && code !== 'SYSTEM_CLOSED') {
-    toastNotSaved(get, what, reason, null);
+    toastNotSaved(get, what, reason, null, areEditsLost);
     return;
   }
-  const outcome =
-    failure.kind === 'refused' && failure.areEditsLost
-      ? 'What you changed meanwhile was taken back too.'
-      : 'Nothing was changed.';
+  const outcome = areEditsLost ? EDITS_LOST : 'Nothing was changed.';
   toast({
     message:
       code === 'SYSTEM_CLOSED'

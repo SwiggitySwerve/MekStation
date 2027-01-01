@@ -71,14 +71,23 @@ export const isOpeningAnother = (id: string): boolean =>
   askedFor !== null && askedFor !== id;
 
 /**
+ * The player asks for `id`: true until they ask for another campaign, also if
+ * that one does not open or `id` is asked for again after it.
+ */
+export function whileAsked(id: string): () => boolean {
+  noteWanted(id);
+  const asked = turn;
+  return () => asked === turn;
+}
+
+/**
  * The player asks for `id`, which opens after a wait: true until they ask for
  * another campaign. Only the read already under way may still arrive first.
  */
 export function whileWanted(id: string): () => boolean {
-  noteWanted(id);
-  const asked = turn;
+  const isAsked = whileAsked(id);
   const isHere = whileOpen(askedFor ?? undefined);
-  return () => asked === turn && isHere();
+  return () => isAsked() && isHere();
 }
 
 /**

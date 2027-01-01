@@ -8,6 +8,12 @@ import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { resetCampaignStore, useCampaignStore } from '../useCampaignStore';
 
+/** What the last step of every load, after its campaign opened, waits for. */
+let mockLoadEnd: Promise<void> | undefined;
+jest.mock('../campaignCombatStateMigration', () => ({
+  ensureCampaignCombatStateMigration: () => mockLoadEnd ?? Promise.resolve(),
+}));
+
 const usual = global.fetch;
 const calls: string[] = [];
 let saveStatus = 200;
@@ -33,7 +39,7 @@ const record = (id: string) =>
 beforeEach(async () => {
   saveStatus = 200;
   saveAnswer = undefined;
-  thirdAnswer = secondAnswer = undefined;
+  thirdAnswer = secondAnswer = mockLoadEnd = undefined;
   thirdStatus = 200;
   global.fetch = jest.fn(async (url: string, init?: RequestInit) => {
     const id = String(url).split('/').at(-1) ?? '';
@@ -189,6 +195,27 @@ describe('a battle that waits for the save of the open campaign', () => {
     expect(calls).not.toContain('GET second');
   });
 
+  it.each([200, 500])(
+    'does not come back with its campaign after another one (answer %i)',
+    async (status) => {
+      const { answer, battle } = await waitingBattle();
+      thirdStatus = status;
+      expect(await load('third')).toBe(status === 200);
+      expect(await load('second')).toBe(true);
+      answer();
+      expect(await battle).toBe(false);
+      expect(openId()).toBe('second');
+    },
+  );
+
+  it('goes on when its campaign was opened on its own page meanwhile', async () => {
+    const { answer, battle } = await waitingBattle();
+    expect(await load('second')).toBe(true);
+    answer();
+    expect(await battle).toBe(true);
+    expect(openId()).toBe('second');
+  });
+
   it('still opens when the open campaign was read again meanwhile', async () => {
     const { answer, battle } = await waitingBattle();
     expect(await load('first')).toBe(true);
@@ -209,6 +236,26 @@ describe('a battle that waits for the save of the open campaign', () => {
     ]);
     expect(openId()).toBe('second');
   });
+});
+
+it('does not come back with its campaign while its own load ends', async () => {
+  let end!: () => void;
+  mockLoadEnd = new Promise((resolve) => (end = resolve));
+  const opens = async (id: string) => {
+    for (let turn = 0; turn < 1000 && openId() !== id; turn += 1)
+      await Promise.resolve();
+    expect(openId()).toBe(id);
+  };
+  const battle = openCampaignForBattle('second');
+  await opens('second');
+  const { loadCampaign } = useCampaignPersistenceStore.getState();
+  const third = loadCampaign('third');
+  await opens('third');
+  const back = loadCampaign('second');
+  await opens('second');
+  end();
+  expect(await battle).toBe(false);
+  await Promise.all([third, back]);
 });
 
 describe('the open campaign is asked for while a battle reads another one', () => {

@@ -42,6 +42,8 @@ import {
 import { campaignDayStores } from './campaignDayStores';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { MAKE_ROOM, whatIsKept } from './campaignStorageFull';
+import { whileOpen } from './campaignVisit';
+import { noteDayOnPage } from './campaignWindowCopies';
 import {
   captureDayAdvanceSnapshot,
   dayPilotRecords,
@@ -55,27 +57,34 @@ import { isPromiseLike } from './maybePromise';
 import { addMissionsToStore } from './missionsStoreSync';
 import { deliverDueUnits } from './unitDeliveryActions';
 import { announceAwardGrants } from './useAwardNoticeStore';
+import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
+import { serializeCampaign } from './useCampaignStore.persistence';
 
 export const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+/** Follows what became of a day that took later edits with it. */
+export const EDITS_LOST = 'What you changed meanwhile was taken back too.';
+
 /**
  * Tell the player a day or a jump was not saved and what became of the
  * stores: `restoreFailure` is the message of the first restore that failed.
+ * `areEditsLost`: what was edited since went with it.
  */
 export function toastNotSaved(
   get: CampaignGet,
   what: string,
   reason: string,
   restoreFailure: string | null,
+  areEditsLost = false,
 ): void {
   toast({
     message: restoreFailure
       ? `The ${what} was not saved (${reason}), and restoring the campaign failed (${restoreFailure}). Reload the campaign before you go on.`
       : isStorageFull(reason)
         ? `The ${what} did not happen, because this browser's storage is full. The campaign is as it was before it. ${whatIsKept(get())} ${MAKE_ROOM} Then try again.`
-        : `The ${what} was not saved (${reason}). The campaign was restored; try again.`,
+        : `The ${what} was not saved (${reason}). The campaign was restored; try again.${areEditsLost ? ` ${EDITS_LOST}` : ''}`,
     variant: 'error',
     // Stays until it is closed: it tells the player what to do.
     duration: isStorageFull(reason) ? 0 : 7000,
@@ -177,6 +186,18 @@ export function commitDay(
   ) => MaybePromise<CampaignCommitResult> = (options) =>
     get().saveCampaign(options),
 ): MaybePromise<DayReport | null> {
+  // Until it is saved or taken back, leaving the campaign leaves the day too.
+  const dayIsOver = noteDayOnPage({
+    isOpen: whileOpen(),
+    isOnPage: snapshot.isSameCopy,
+    isEdited: () =>
+      useCampaignPersistenceStore.getState().editSeq !==
+      snapshot.appliedEditSeq,
+    campaigns: () => [
+      serializeCampaign(snapshot.campaign),
+      serializeCampaign(snapshot.appliedCampaign),
+    ],
+  });
   /** What rollbackDayAdvance returned, once the save queue has undone the day. */
   let undone: string | null | undefined;
   const undoDay = (): void => {
@@ -186,11 +207,13 @@ export function commitDay(
       writeIfRoom(() => get().switchCampaign(snapshot.campaign));
     }
     undone = rollbackDayAdvance(set, get, snapshot);
+    dayIsOver();
   };
   let areEditsLost = false;
   const undoRefusedDay = (): boolean => {
     if (undone === undefined)
       ({ areEditsLost, undone } = takeBackRefusedDay(set, get, snapshot));
+    dayIsOver();
     return areEditsLost;
   };
   const fail = (reason: string): null => {
@@ -198,6 +221,7 @@ export function commitDay(
       reason,
       undone === undefined ? rollbackDayAdvance(set, get, snapshot) : undone,
     );
+    dayIsOver();
     return null;
   };
   let day: IAppliedDay;
@@ -230,6 +254,7 @@ export function commitDay(
       if (!result.refusalCode && !result.isConflict) keepAwards();
       return failed;
     }
+    dayIsOver();
     day.outcomeErrorToasts.forEach((message) =>
       toast({ message, variant: 'error' }),
     );

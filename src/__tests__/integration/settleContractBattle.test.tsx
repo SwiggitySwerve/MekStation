@@ -1776,6 +1776,55 @@ describe('a settlement whose campaign another window saves meanwhile', () => {
       expect(mockPush).toHaveBeenCalledTimes(1);
     }, 60_000);
 
+    it.each([
+      ['its own page', [], true],
+      ['another campaign and back', ['third'], false],
+    ] as const)(
+      'after a slow save and %s it settles the waiting battle: %#',
+      async (_way, visits, goesOn) => {
+        const { campaignId, contract, started } = await prepareSeededBattle();
+        // A battle that was really fought and waits to be applied.
+        expect(await start(started, 'auto')).toEqual([]);
+        const state = () => useCampaignStore().getState();
+        const [waiting] = state().pendingBattleOutcomes;
+        const saves = () => useCampaignPersistenceStore.getState();
+        expect((await saves().saveCampaign()).status).toBe('saved');
+        for (const id of ['other', 'third'])
+          establishFastForwardCampaign({
+            ...state().campaign!,
+            id,
+            pendingBattleOutcomes: [],
+          });
+        expect(await saves().loadCampaign('other')).toBe(true);
+        state().updateCampaign({ name: 'Changed here' });
+        const held = holdRequest(/^\/api\/campaigns\/other$/, 'PUT');
+        mockPush.mockClear();
+
+        const launched = start(started);
+        await held.asked;
+        for (const id of [...visits, campaignId])
+          expect(await saves().loadCampaign(id)).toBe(true);
+        expect(state().pendingBattleOutcomes).toEqual([waiting]);
+        held.letGo();
+        const messages = await launched;
+
+        expect(state().campaign!.id).toBe(campaignId);
+        const results = () => war(contract.id).lifecycle?.results ?? [];
+        if (!goesOn) {
+          expect(messages).toHaveLength(1);
+          expect(mockPush).not.toHaveBeenCalled();
+          expect(state().pendingBattleOutcomes).toEqual([waiting]);
+          expect(state().processedBattleIds).not.toContain(waiting.matchId);
+          expect(results()).toEqual([]);
+          await settleQueuedBattles();
+        }
+        expect(state().pendingBattleOutcomes).not.toContainEqual(waiting);
+        expect(state().processedBattleIds).toEqual([waiting.matchId]);
+        expect(results()).toHaveLength(1);
+      },
+      120_000,
+    );
+
     it.each(
       (['auto', 'interactive', 'spectator'] as const).flatMap((mode) =>
         Object.keys(CHANGES).map((change) => [mode, change] as const),

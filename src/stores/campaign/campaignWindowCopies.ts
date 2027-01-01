@@ -49,12 +49,14 @@ import {
   type IPersistedActivity,
 } from './campaignActivityEntries';
 import { noteEditOnlyHere } from './campaignOnlyHere';
-import { unsavedCopyStays } from './campaignStorageFull';
+import { toastDayEditsLost, unsavedCopyStays } from './campaignStorageFull';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
+import { editsSinceDay } from './dayEdits';
 import {
   type IPersistedCampaign,
   isUnsaved,
   keepLaterTradeEdit,
+  keepsHostBase,
   leftCopy,
   readableCopy,
   retainedTradeCopy,
@@ -92,6 +94,8 @@ interface IUnsavedCopy {
   readonly underTrade?: true;
   /** The write it is a copy of, if it was the latest one. */
   readonly stamp?: string;
+  /** The last save of a host that this copy goes on from. See `followsSave`. */
+  readonly sentSave?: string;
 }
 
 /** What the key of a campaign holds: the newest copy, with the others in it. */
@@ -145,8 +149,12 @@ let startedFrom = inherited?.stamp;
 /** The campaign state this document read or wrote last, and who wrote it. */
 let held: {
   readonly value: StorageValue<IPersistedCampaign>;
+  /** The last save of a host that took this copy, with any edits since. */
+  readonly sentSave?: string;
   readonly window: string;
   readonly reopenedTrade?: boolean;
+  /** The day in this copy, while it is not saved. */
+  readonly day?: IDayOverCopy;
 } | null = null;
 
 /** Only a new document or a restored copy lacks the original write IDs. */
@@ -552,29 +560,106 @@ function unsavedPart(
   return unsaved && !answered ? 'edits' : 'nothing';
 }
 
-/**
- * While a host's day is being saved: the copy it started from. A day that is
- * not saved is taken back with its pilots' awards, also after its campaign was
- * left, so the page leaves the campaign as it was before that day.
- */
-let beforeDay: {
+/** A day that was put on the open campaign and is not saved yet. */
+interface IDayOnPage {
+  /** The campaign was not left since. */
+  readonly isOpen: () => boolean;
+  /** The page still has the copy the day was put on. */
+  readonly isOnPage: () => boolean;
+  /** The player changed the campaign after the day was put on it. */
+  readonly isEdited: () => boolean;
+  /** The campaign without the day, and with it, as they are stored. */
+  readonly campaigns: () => readonly [before: object, day: object];
+}
+
+/** A day with the copy from before it. */
+type IDayOverCopy = IDayOnPage & {
   readonly value: StorageValue<IPersistedCampaign>;
   readonly roster: string | null;
-} | null = null;
+  /** Edits that hold some of the day did not go into the copy put aside. */
+  areEditsLost?: boolean;
+};
+let dayUnderWay: IDayOverCopy | null = null;
+
+/** Called before a day is put on the page. The returned function ends it: the
+ * day was saved or taken back, or waits as an edit of the player. Ending it
+ * again changes nothing. */
+export function noteDayOnPage(day: IDayOnPage): () => void {
+  if (!held) return () => {};
+  const { value } = held;
+  const noted: IDayOverCopy = { ...day, value, roster: heldRoster };
+  dayUnderWay = noted;
+  return () => {
+    if (dayUnderWay === noted) dayUnderWay = null;
+    if (held?.day === noted) held = { ...held, day: undefined };
+    // The page left it. While it stays, the day tells of its edits itself.
+    else if (noted.areEditsLost) toastDayEditsLost(value.state.campaign?.name);
+    noted.areEditsLost = false;
+  };
+}
+
+/** Whether the open campaign has a day that is not saved yet. A day of a
+ * campaign, or of a copy, that is no longer open is none of it. */
+export const isDayOnPage = (): boolean => held?.day !== undefined;
+
+/** Whether the roster on the page can still be that of a day. A save without
+ * an answer puts the campaign back at once, and the roster of its day last. */
+export const isDayRosterOnPage = (): boolean => dayUnderWay?.isOpen() === true;
 
 /**
- * Called with each campaign write. The first one of a day only starts it. What
- * was unsaved then is saved before the day runs, and that copy takes its place.
+ * What to put aside of a copy with a day on it. A day that is not saved is
+ * taken back with its pilots' awards, also after its campaign was left, so that
+ * is the copy from before the day, with what came since: battle results, and
+ * the edits that hold nothing of the day.
  */
-function noteDay(value: StorageValue<IPersistedCampaign>): void {
-  if (!getCampaignStoreForRoster()?.getState().dayAdvanceInFlight)
-    beforeDay = null;
-  else if (
-    value.state.campaign?.coopSession?.mode === 'host' &&
-    (!beforeDay || !isUnsaved(value.state))
-  )
-    beforeDay = { value, roster: heldRoster };
+function copyWithoutDay(
+  { state: now }: StorageValue<IPersistedCampaign>,
+  day: IDayOverCopy,
+): {
+  readonly value: StorageValue<IPersistedCampaign>;
+  readonly roster: string | null;
+  readonly hasLater: boolean;
+  readonly areEditsLost: boolean;
+} {
+  const { value, roster } = day;
+  const { campaign: before } = value.state;
+  const live = now.campaign;
+  if (!before || !live)
+    return { value, roster, hasLater: false, areEditsLost: false };
+  const { edited, areLost } = day.isEdited()
+    ? editsSinceDay(...day.campaigns(), live)
+    : { edited: [], areLost: false };
+  const queued = before.pendingBattleOutcomes ?? [];
+  const known = new Set([
+    ...queued.map(({ matchId }) => matchId),
+    ...(live.processedBattleIds ?? []),
+  ]);
+  const results = (live.pendingBattleOutcomes ?? []).filter(
+    ({ matchId }) => !known.has(matchId),
+  );
+  const kept = areLost ? [] : edited;
+  const hasLater = results.length > 0 || edited.length > 0;
+  if (results.length === 0 && kept.length === 0)
+    return { value, roster, hasLater, areEditsLost: areLost };
+  const campaign = {
+    ...before,
+    ...Object.fromEntries(
+      kept.map((part) => [part, live[part as keyof typeof live]]),
+    ),
+    pendingBattleOutcomes: [...queued, ...results],
+  };
+  const state = { ...value.state, campaign, hostEdits: campaign.id };
+  return {
+    value: { ...value, state },
+    roster,
+    hasLater,
+    areEditsLost: areLost,
+  };
 }
+
+/** Whether results or edits came after the day that is on the page. */
+export const isDayFollowedByEdits = (): boolean =>
+  held?.day !== undefined && copyWithoutDay(held.value, held.day).hasLater;
 
 /**
  * Puts aside, before a write for `nextCampaignId`, what that write would lose.
@@ -595,10 +680,17 @@ function keepUnsavedCopies(
   required = false,
 ): boolean {
   const left = held?.value.state.campaign?.id;
+  const sentSave = held?.sentSave;
   if (held && left && left !== nextCampaignId) {
-    const { window } = held;
-    const day = beforeDay?.value.state.campaign?.id === left ? beforeDay : null;
-    const { value: last, roster } = day ?? { ...held, roster: heldRoster };
+    const { window, day } = held;
+    const {
+      value: last,
+      roster,
+      areEditsLost,
+    } = day
+      ? copyWithoutDay(held.value, day)
+      : { value: held.value, roster: heldRoster, areEditsLost: false };
+    if (day) day.areEditsLost = areEditsLost;
     const value = { ...last, state: leftCopy(last.state) };
     if (!required) held = null;
     // A later writer may already have left this campaign too. Its copy
@@ -612,6 +704,8 @@ function keepUnsavedCopies(
         campaign: JSON.stringify(value),
         roster,
         ...(current && !day && { stamp: writer.stamp }),
+        // The save of a day is not in the copy from before that day.
+        ...(!day && sentSave && { sentSave }),
       };
       const all = current ? [copy, ...others] : [...others, copy];
       try {
@@ -791,14 +885,17 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
         } catch (error) {
           refusal = error;
         }
-        noteDay(copy);
         if (tradeAlone?.editSeq !== undefined && !isUnsaved(copy.state))
           tradeAlone = null;
         held = {
           value: copy,
+          sentSave: keepsHostBase(state, held?.value.state)
+            ? held?.sentSave
+            : undefined,
           window: thisWindow,
           reopenedTrade:
             held?.reopenedTrade && copy.state.keptHostTrade === true,
+          ...(dayUnderWay?.isOnPage() && { day: dayUnderWay }),
         };
         if (
           copy.state.pendingTradeBase !== undefined &&
@@ -955,6 +1052,9 @@ export function restoreUnsavedCopy(
   } satisfies IWriter);
   openCopyOf(campaignId, copy.window);
   rehydrate();
+  // Another window's copy can hold other edits: it proves nothing here.
+  if (isOwnCopy(copy) && held?.value.state.campaign?.id === campaignId)
+    held = { ...held, sentSave: copy.sentSave };
   return true;
 }
 
@@ -1097,6 +1197,8 @@ export interface ICopyAtSave extends Pick<
 > {
   readonly campaign: IPersistedCampaign['campaign'];
   readonly roster: string | null;
+  /** Names this save of a host. See `followsSave`. */
+  readonly save?: string;
 }
 
 /**
@@ -1105,12 +1207,30 @@ export interface ICopyAtSave extends Pick<
  * marker through later edits. Compare the contents only on a late answer.
  */
 export function copyAtSave(baseVersion: number, editSeq: number): ICopyAtSave {
-  return {
-    baseVersion,
-    editSeq,
-    campaign: held?.value.state.campaign,
-    roster: heldRoster,
-  };
+  const campaign = held?.value.state.campaign;
+  const save = campaign?.coopSession?.mode === 'host' ? newId() : undefined;
+  if (held) held = { ...held, sentSave: save };
+  return { baseVersion, editSeq, campaign, roster: heldRoster, save };
+}
+
+/**
+ * Whether the open copy is the one `sent` took, with nothing but edits since. A
+ * host has no solo pending-write marker to tell this after a late answer. The
+ * mark stays with the copy while it is put aside, brought back or read again on
+ * the same row. Another row, another room and another window do not have it.
+ */
+export const followsSave = (
+  campaignId: string,
+  { save }: ICopyAtSave,
+): boolean =>
+  save !== undefined &&
+  held?.sentSave === save &&
+  held.value.state.campaign?.id === campaignId;
+
+/** The page took the roster of a row, with or without its campaign: what it has
+ * now is not what was sent. */
+export function forgetSentSave(): void {
+  if (held?.sentSave) held = { ...held, sentSave: undefined };
 }
 
 /**
@@ -1118,12 +1238,15 @@ export function copyAtSave(baseVersion: number, editSeq: number): ICopyAtSave {
  * The copy put aside goes, unless it holds an edit newer than that save. A copy
  * the server did not have before says nothing about its edits: `later` is then
  * the marker of an edit made since, and `key` names the record it is based on.
+ * A host's copy goes on from that record too when it `landed`: the server has
+ * just what was sent, as the next version.
  */
 export function noteEditsSaved(
   campaignId: string,
   sent: ICopyAtSave,
   key: ICampaignCacheKey,
   later: IPendingWrite | null,
+  landed: boolean,
 ): void {
   const copy = copiesOf(campaignId).find(isOwnCopy);
   if (!copy) return;
@@ -1150,6 +1273,15 @@ export function noteEditsSaved(
     JSON.stringify(sent.campaign) === JSON.stringify(stored.state.campaign)
   ) {
     settle(null);
+  } else if (landed && sent.save && copy.sentSave === sent.save) {
+    // A trade that was kept undecided is in the record as well.
+    const { keptHostTrade: _, ...rest } = stored.state;
+    const state = { ...rest, cachedCampaignKey: key };
+    settle({
+      ...copy,
+      sentSave: undefined,
+      campaign: JSON.stringify({ ...stored, state }),
+    });
   }
 }
 

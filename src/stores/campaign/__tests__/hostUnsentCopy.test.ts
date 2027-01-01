@@ -21,6 +21,7 @@ import {
 import {
   newCampaign,
   openWindow,
+  reply,
   rows,
   server,
 } from './campaignWindows.test-helpers';
@@ -434,6 +435,32 @@ describe('an unsent result when the host opens another campaign in the same page
     host.close();
   });
 
+  it('says nothing of a saved roster change when another writer was faster than that read', async () => {
+    const { b, id, host } = await hosting();
+    host.roster.setState({ missionCount: 3 });
+    page(host).markDirty();
+    const save = hold(id, 'PUT');
+    const saving = host.save();
+    await save.reached;
+    await host.open(b);
+    await host.open(id);
+    expect(page(host).dirty).toBe(true);
+    host.toast.mockClear();
+    const read = hold(id, 'GET');
+    await save.release();
+    expect((await saving).status).toBe('saved');
+    await read.reached;
+    expect(row(id).body.rosterProjection?.missionCount).toBe(3);
+    moveRow(id, {
+      rosterProjection: { ...row(id).body.rosterProjection, missionCount: 7 },
+    });
+    await read.release();
+    expect(host.roster.getState().missionCount).toBe(7);
+    expect(page(host)).toMatchObject({ dirty: false, saveState: 'saved' });
+    expect(toasts(host)).toEqual([]);
+    host.close();
+  });
+
   it('keeps an edit made while reading back a late save', async () => {
     const { id, host, read } = await awaitingSavedCopy();
     host.campaign.setState((state) => ({
@@ -637,6 +664,208 @@ describe('an unsent result when the host opens another campaign in the same page
     expect(results(host)).toEqual(['battle']);
     expect(page(host)).toMatchObject({ dirty: false, saveState: 'saved' });
     expect(toasts(host)).toEqual([]);
+    host.close();
+  });
+});
+
+describe('a campaign that is left while its day is being saved', () => {
+  const refused = () =>
+    reply(403, {
+      kind: 'refused',
+      code: 'CAMPAIGN_NOT_CONVERGED',
+      reason: 'behind',
+      error: 'Not every player has caught up.',
+    });
+  const answers = [
+    ['refused', refused],
+    ['lost', () => new TypeError('Failed to fetch')],
+    ['stored', () => undefined],
+  ] as const;
+  const describeAs = (w: Window, description: string) =>
+    w.campaign.setState(({ campaign }) => ({
+      campaign: { ...campaign!, description },
+    }));
+  const queue = (w: Window, id: string) =>
+    w.campaign.getState().enqueueOutcome(emptyCombatOutcome(id));
+  /** What the page shows of the open campaign, and whether it is to save. */
+  const shown = (w: Window) => ({
+    text: w.campaign.getState().campaign?.description,
+    results: results(w),
+    dirty: page(w).dirty,
+  });
+  /** A guest's order moves the row on. */
+  const guestSaves = (id: string) => {
+    const { version, body, ...rest } = row(id);
+    const named = { ...body, name: 'By a guest' };
+    rows.set(id, { ...rest, version: version + 1, body: named });
+  };
+  /** The day of the open campaign `id`, sent and not answered. */
+  async function dayOnItsWay(host: Window, id: string) {
+    const save = hold(id, 'PUT');
+    const day = host.campaign.getState().advanceDay();
+    await save.reached;
+    host.toast.mockClear();
+    return async (answer?: Parameters<typeof save.release>[0]) => {
+      await save.release(answer);
+      await day;
+    };
+  }
+  /** `hosting`, with another saved campaign of the same host. */
+  async function hostingTwo() {
+    const all = await hosting();
+    const other = all.host.campaign.getState().createCampaign(
+      'Other',
+      'davion',
+      {},
+      {
+        coopSession: createHostCoopSession('XYZ789', 'match-2'),
+      },
+    );
+    all.host.roster.getState().initRoster(other);
+    expect((await all.host.save()).status).toBe('saved');
+    await all.host.open(all.id);
+    return { ...all, other };
+  }
+
+  it.each(answers)(
+    'keeps a result and an edit that came after a day that is %s',
+    async (how, answer) => {
+      const { b, id, host } = await hosting();
+      const before = host.campaign.getState().campaign!.currentDate.getTime();
+      const answered = await dayOnItsWay(host, id);
+      queue(host, 'battle');
+      describeAs(host, 'Later');
+      await host.open(b);
+      await answered(answer());
+      host.toast.mockClear();
+      await host.open(id);
+
+      const isStored = how === 'stored';
+      const date = host.campaign.getState().campaign!.currentDate.getTime();
+      expect(date - before).toBe(isStored ? 24 * 60 * 60 * 1000 : 0);
+      // The row has moved on, so only the result is taken along, in words.
+      expect(shown(host)).toEqual({
+        text: isStored ? undefined : 'Later',
+        results: ['battle'],
+        dirty: true,
+      });
+      expect(toasts(host)).toEqual(
+        isStored ? [expect.stringMatching(/make any other changes again/)] : [],
+      );
+      expect((await host.save()).status).toBe('saved');
+      expect(sentResults(id)).toHaveLength(1);
+      expect(aside(id)).toBeNull();
+      host.close();
+    },
+  );
+
+  it('puts nothing aside of a day that nothing came after', async () => {
+    const { b, id, host } = await hosting();
+    const answered = await dayOnItsWay(host, id);
+    await host.open(b);
+    expect(aside(id)).toBeNull();
+    await answered(refused());
+    host.close();
+  });
+
+  it('keeps a result that came while the changes from before it were saved', async () => {
+    const { b, id, host } = await hosting();
+    queue(host, 'battle');
+    const answered = await dayOnItsWay(host, id);
+    queue(host, 'second');
+    await host.open(b);
+    await answered(new TypeError('Failed to fetch'));
+    await host.open(id);
+    expect(results(host)).toEqual(['battle', 'second']);
+    expect(page(host).dirty).toBe(true);
+    host.close();
+  });
+
+  it.each([false, true])(
+    'keeps what is changed in another campaign meanwhile (its row moved: %s)',
+    async (isMoved) => {
+      const { id, other, host } = await hostingTwo();
+      const answered = await dayOnItsWay(host, id);
+      await host.open(other);
+      queue(host, 'battle');
+      describeAs(host, 'Other');
+      await host.open(id);
+      expect(aside(other)).not.toBeNull();
+      if (isMoved) {
+        const { version, body, ...rest } = row(other);
+        rows.set(other, { ...rest, version: version + 1, body });
+      }
+      host.toast.mockClear();
+      await host.open(other);
+      const kept = {
+        text: isMoved ? undefined : 'Other',
+        results: ['battle'],
+        dirty: true,
+      };
+      expect(shown(host)).toEqual(kept);
+      expect(toasts(host)).toEqual(
+        isMoved ? [expect.stringMatching(/waits for review/)] : [],
+      );
+      await answered();
+      expect(shown(host)).toEqual(kept);
+      host.close();
+    },
+  );
+
+  it.each(answers)(
+    'keeps what is changed in its next visit when the day is %s',
+    async (how, answer) => {
+      const { b, id, host } = await hosting();
+      const answered = await dayOnItsWay(host, id);
+      await host.open(b);
+      await host.open(id);
+      queue(host, 'battle');
+      describeAs(host, 'Second visit');
+      await host.open(b);
+      await answered(answer());
+      await host.open(id);
+      expect(shown(host)).toEqual({
+        text: how === 'stored' ? undefined : 'Second visit',
+        results: ['battle'],
+        dirty: true,
+      });
+      host.close();
+    },
+  );
+
+  it.each([false, true])(
+    'keeps a result when the row is read again under the day (edited: %s)',
+    async (isEdited) => {
+      const { id, host } = await hosting();
+      const answered = await dayOnItsWay(host, id);
+      queue(host, 'battle');
+      if (isEdited) describeAs(host, 'Later');
+      guestSaves(id);
+      await host.open(id);
+      expect(openName(host)).toBe('By a guest');
+      expect(toasts(host)).toEqual([
+        expect.stringMatching(/waits for review.*any other changes again/),
+      ]);
+      await answered(refused());
+      expect(openName(host)).toBe('By a guest');
+      expect(shown(host)).toEqual({
+        text: undefined,
+        results: ['battle'],
+        dirty: true,
+      });
+      host.close();
+    },
+  );
+
+  it('says nothing when the row is read again under a day that nothing came after', async () => {
+    const { id, host } = await hosting();
+    const answered = await dayOnItsWay(host, id);
+    guestSaves(id);
+    await host.open(id);
+    expect(openName(host)).toBe('By a guest');
+    expect(toasts(host)).toEqual([]);
+    expect(page(host).dirty).toBe(false);
+    await answered(refused());
     host.close();
   });
 });

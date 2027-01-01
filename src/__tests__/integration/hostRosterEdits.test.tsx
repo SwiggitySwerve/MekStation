@@ -31,6 +31,7 @@ import {
 import { sendCoopGmIntervention } from '@/lib/campaign/coop/coopGmIntervention';
 import { useCampaignHostConnection } from '@/lib/campaign/hooks/useHostConnection';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
 import {
   MockWireSocket,
@@ -67,6 +68,7 @@ import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
+import { RefitClass, type IRefitOrder } from '@/types/campaign/Refit';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
 // The page's own runtime session is not the server these cases talk to.
@@ -109,7 +111,11 @@ const seat = () => roster().units[0]?.pilotId;
 const savedSeat = () => row.body.rosterProjection?.units[0]?.pilotId;
 const person = (id: string) =>
   roster().pilots.find(({ pilotId }) => pilotId === id)!;
-const told = () => (toast as jest.Mock).mock.calls.length;
+const notices = (): string[] =>
+  (toast as jest.Mock).mock.calls.map(([{ message }]) => message);
+const told = () => notices().length;
+const CAMPAIGN_REPLACED = expect.stringMatching(/newer than your unsaved/);
+const ROSTER_REPLACED = expect.stringMatching(/your unsaved roster changes/);
 
 async function pass(ms = 0): Promise<void> {
   await act(async () => {
@@ -195,6 +201,63 @@ function holdRead(): (isAnswered?: boolean) => Promise<void> {
     await act(async () => give?.(isAnswered));
     await pass();
   };
+}
+
+/** Holds the next such request, until it is answered or fails. */
+function holdRequest(
+  method: string,
+  path: string,
+): (isAnswered?: boolean) => Promise<void> {
+  let give: ((isAnswered: boolean) => void) | undefined;
+  globalThis.fetch = ((url: string, init?: RequestInit) => {
+    if ((init?.method ?? 'GET') !== method || !url.startsWith(path))
+      return campaignsRow(url, init);
+    globalThis.fetch = campaignsRow as typeof fetch;
+    return new Promise((resolve, reject) => {
+      give = (isAnswered) =>
+        isAnswered
+          ? resolve(campaignsRow(url, init))
+          : reject(new TypeError('Failed to fetch'));
+    });
+  }) as typeof fetch;
+  return async (isAnswered = true) => {
+    expect(give).toBeDefined();
+    await act(async () => give?.(isAnswered));
+    await pass(50);
+  };
+}
+
+/** A refit of the roster's Atlas that the next day finishes. */
+const ATLAS_REFIT: IRefitOrder = {
+  id: 'refit-1',
+  unitId: 'one',
+  targetConfiguration: STANDARD_50_TON_CONFIGURATION,
+  targetDesign: {
+    unitRef: 'custom-atlas',
+    sourceVersion: 1,
+    chassis: 'Atlas',
+    variant: 'Refit',
+    limits: {
+      unitId: 'one',
+      maxArmorPerLocation: { left_arm: 30 },
+      maxStructurePerLocation: { left_arm: 17 },
+      maxAmmoPerBin: {},
+    },
+  },
+  refitClass: RefitClass.VariantUpgrade,
+  estimatedCost: 1,
+  estimatedHours: 1,
+  hoursCompleted: 0,
+  status: 'in-progress',
+  createdAt: '3025-01-01T00:00:00.000Z',
+};
+
+/** The clock runs until its save is answered. */
+async function startDay(withoutPilotRecords = true): Promise<void> {
+  await act(async () => {
+    void useCampaignStore().getState().advanceDay(withoutPilotRecords);
+  });
+  await pass(50);
 }
 
 const assign = () => fireEvent.click(screen.getByTestId('assign-button-one'));
@@ -636,6 +699,17 @@ describe('a roster change the host has not saved', () => {
     await expectKept(4_999_000);
   });
 
+  it('outlasts a guest purchase while a day waits for the pilot records', async () => {
+    await openPage();
+    assign();
+    const answered = holdRequest('GET', '/api/pilots');
+    await startDay(false);
+    expect(useCampaignStore().getState().dayAdvanceInFlight).toBe(true);
+    await spend();
+    await answered();
+    await expectKept(4_999_000);
+  });
+
   it('takes the readiness a command gave its unit', async () => {
     await openPage();
     assign();
@@ -666,7 +740,7 @@ describe('the saved roster stands', () => {
     expect(seat()).toBeUndefined();
     expect(person('ann').rankIndex).toBe(3);
     expect(persistence().dirty).toBe(false);
-    expect(told()).toBe(1);
+    expect(notices()).toEqual([ROSTER_REPLACED]);
   });
 
   it('when a hire is not all that changed in it, and the host is told', async () => {
@@ -753,14 +827,63 @@ describe('the saved roster stands', () => {
     },
   );
 
-  it('over the roster of a day that is still being worked out', async () => {
-    await openPage();
-    assign();
-    act(() => useCampaignStore().setState({ dayAdvanceInFlight: true }));
-    await spend();
-    act(() => useCampaignStore().setState({ dayAdvanceInFlight: false }));
-    expect(seat()).toBeUndefined();
-  });
+  it.each([
+    ['runs again on it', true, false],
+    ['is not saved', false, false],
+    ['finishes a refit and is not saved', false, true],
+  ])(
+    'over the roster of a day that %s when a guest buys meanwhile',
+    async (_what, isAnswered, isRefit) => {
+      rowRoster(({ pilots }) => ({
+        pilots: pilots.map((pilot) => ({
+          ...pilot,
+          status: CampaignPilotStatus.Wounded,
+          wounds: 1,
+          recoveryTime: 5,
+        })),
+      }));
+      const refitOrders = isRefit ? [ATLAS_REFIT] : [];
+      row = {
+        ...row,
+        version: row.version + 1,
+        body: { ...row.body, refitOrders },
+      };
+      await persistence().loadCampaign(CAMPAIGN_ID);
+      await openPage();
+      const start = campaign().currentDate.getTime();
+      const page = () => ({
+        days: (campaign().currentDate.getTime() - start) / 86_400_000,
+        balance: balance(),
+        recoveryTime: person('ann').recoveryTime,
+        design: roster().units[0]?.unitRef,
+      });
+      const design = 'atlas-as7-d';
+      const answered = holdRequest('PUT', ITEM_URL);
+      await startDay();
+      // A day costs 100.
+      expect(page()).toEqual({
+        days: 1,
+        balance: 4_999_900,
+        recoveryTime: 4,
+        design: isRefit ? 'custom-atlas' : design,
+      });
+      await spend();
+      await answered(isAnswered);
+      expect(page()).toEqual(
+        isAnswered
+          ? { days: 1, balance: 4_998_900, recoveryTime: 4, design }
+          : { days: 0, balance: 4_999_000, recoveryTime: 5, design },
+      );
+      expect(
+        (toast as jest.Mock).mock.calls.map(([{ message }]) => message),
+      ).toEqual(
+        isAnswered
+          ? []
+          : [expect.stringMatching(/^The day advance was not saved/)],
+      );
+      expect(persistence().dirty).toBe(false);
+    },
+  );
 
   it('over a trade that is not confirmed yet', async () => {
     await openPage();
@@ -940,7 +1063,315 @@ describe('a read that keeps the roster of the host', () => {
       expect(campaign().description).not.toBe('Changed here');
       expect(seat()).toBeUndefined();
       expect(persistence().dirty).toBe(false);
-      expect(told()).toBe(1);
+      expect(notices()).toEqual([CAMPAIGN_REPLACED]);
+    },
+  );
+
+  const describeHere = (): void =>
+    act(() =>
+      useCampaignStore().setState({
+        campaign: { ...campaign(), description: 'Changed here' },
+      }),
+    );
+  const unassign = (): void =>
+    act(() => {
+      roster().unassignPilot('ann');
+      persistence().markDirty();
+    });
+  /** The purchase of a guest, which only the page and the room have so far. */
+  const buyBesideRow = async (): Promise<void> => {
+    rowFollowsLog = false;
+    await spend();
+    expect({ balance: balance(), dirty: persistence().dirty }).toEqual({
+      balance: 4_999_000,
+      dirty: true,
+    });
+  };
+  const readAfterCommand = (
+    ...context: [] | [{ isCurrent: () => boolean }]
+  ): Promise<boolean> =>
+    persistence().refreshAfterCommittedCommand(
+      { kind: 'committed', state: { campaignId: CAMPAIGN_ID } },
+      ...context,
+    );
+
+  describe.each([
+    ['opening it again', () => persistence().loadCampaign(CAMPAIGN_ID)],
+    ['a read after a command', () => readAfterCommand()],
+    [
+      'a guarded read after a command',
+      () => readAfterCommand({ isCurrent: () => true }),
+    ],
+  ])('and reads the row by %s', (_how, read) => {
+    const takeRow = async (): Promise<void> => {
+      await act(async () => expect(await read()).toBe(true));
+      await pass();
+      expect(campaign().name).toBe('The other window');
+    };
+
+    it.each<[string, () => void | Promise<void>]>([
+      [
+        'a seat given and taken back',
+        () => {
+          assign();
+          unassign();
+        },
+      ],
+      ['the purchase of a guest', buyBesideRow],
+      [
+        'both',
+        async () => {
+          assign();
+          await buyBesideRow();
+          unassign();
+        },
+      ],
+      [
+        'a seat taken back while another window changed the roster',
+        () => {
+          assign();
+          unassign();
+          rowRoster(({ pilots }) => ({
+            pilots: pilots.map((pilot) => ({ ...pilot, rankIndex: 3 })),
+          }));
+        },
+      ],
+      [
+        'a seat the row has too',
+        () => {
+          assign();
+          rowRoster(() => ({
+            ...JSON.parse(
+              JSON.stringify(snapshotCampaignRoster(CAMPAIGN_ID, roster())),
+            ),
+          }));
+        },
+      ],
+    ])('says nothing over %s', async (_what, change) => {
+      await openPage();
+      await change();
+      expect(persistence().dirty).toBe(true);
+      saveElsewhere({ name: 'The other window' });
+      await takeRow();
+      expect(notices()).toEqual([]);
+    });
+
+    it.each<[string, () => void | Promise<void>]>([
+      ['a new description', describeHere],
+      [
+        'a new description and a seat',
+        () => {
+          describeHere();
+          assign();
+        },
+      ],
+      [
+        'a new description beside a seat taken back',
+        () => {
+          assign();
+          describeHere();
+          unassign();
+        },
+      ],
+      [
+        'a new description beside the purchase of a guest',
+        async () => {
+          await buyBesideRow();
+          describeHere();
+        },
+      ],
+    ])('names the whole campaign over %s', async (_what, change) => {
+      await openPage();
+      await change();
+      saveElsewhere({ name: 'The other window' });
+      await takeRow();
+      expect(campaign().description).not.toBe('Changed here');
+      expect(notices()).toEqual([CAMPAIGN_REPLACED]);
+    });
+
+    it('keeps the roster without warning when the new row still has none', async () => {
+      const { rosterProjection: _people, ...body } = row.body;
+      row = { ...row, version: row.version + 1, body };
+      await act(async () => {
+        expect(await persistence().loadCampaign(CAMPAIGN_ID)).toBe(true);
+      });
+      await openPage();
+      const original = roster().units;
+      expect(original).toHaveLength(1);
+      saveElsewhere({ name: 'The other window' });
+      await takeRow();
+      expect(roster().units).toEqual(original);
+      expect(notices()).toEqual([]);
+    });
+
+    it('says nothing of a seat that stays because the row is the same', async () => {
+      await openPage();
+      assign();
+      await act(async () => expect(await read()).toBe(true));
+      await pass();
+      expect(seat()).toBe('ann');
+      expect(persistence().dirty).toBe(true);
+      expect(notices()).toEqual([]);
+    });
+
+    it('still tells of a battle result beside a seat taken back', async () => {
+      await openPage();
+      act(() =>
+        useCampaignStore().setState({
+          campaign: {
+            ...campaign(),
+            pendingBattleOutcomes: [{ matchId: 'battle' }] as never,
+          },
+        }),
+      );
+      assign();
+      unassign();
+      saveElsewhere({ name: 'The other window' });
+      await takeRow();
+      expect(notices()).toEqual([expect.stringMatching(/battle result/)]);
+    });
+
+    it('names the roster when a seat goes beside the purchase of a guest', async () => {
+      await openPage();
+      await buyBesideRow();
+      assign();
+      rowRoster(({ pilots }) => ({
+        pilots: pilots.map((pilot) => ({ ...pilot, rankIndex: 3 })),
+      }));
+      saveElsewhere({ name: 'The other window' });
+      await takeRow();
+      expect(seat()).toBeUndefined();
+      expect(notices()).toEqual([ROSTER_REPLACED]);
+    });
+  });
+
+  it('is told of when opening replaces a roster that was never saved', async () => {
+    const { rosterProjection: people, ...body } = row.body;
+    row = { ...row, version: row.version + 1, body };
+    await act(async () => {
+      expect(await persistence().loadCampaign(CAMPAIGN_ID)).toBe(true);
+    });
+    await openPage();
+    expect(roster().units).toHaveLength(1);
+    expect(persistence().dirty).toBe(false);
+    saveElsewhere({
+      rosterProjection: {
+        ...people!,
+        units: [],
+        pilots: [{ ...people!.pilots[0], pilotId: 'hired-offer' }],
+      },
+    });
+    await act(async () => {
+      expect(await persistence().loadCampaign(CAMPAIGN_ID)).toBe(true);
+    });
+    expect(roster().units).toEqual([]);
+    expect(notices()).toEqual([ROSTER_REPLACED]);
+  });
+
+  describe.each([
+    ['a clean page', () => undefined],
+    ['the purchase of a guest', buyBesideRow],
+  ])('and looks up the limits of units over %s', (_what, before) => {
+    const seatAnn = (): void => {
+      roster().assignPilot('one', 'ann');
+      persistence().markDirty();
+    };
+    const change = (changes: object): void =>
+      useCampaignStore().setState({
+        campaign: { ...campaign(), ...changes },
+      });
+    const describeNow = (): void => change({ description: 'Changed here' });
+
+    /** Reads a newer row, and `edit` is made while the limits are looked up. */
+    const readWhile = async (
+      edit: () => void,
+      isCurrent = () => true,
+    ): Promise<boolean> => {
+      await openPage();
+      await before();
+      saveElsewhere({ name: 'The other window' });
+      let isMade = false;
+      globalThis.fetch = ((url: string, init?: RequestInit) => {
+        if (url !== ITEM_URL && !isMade) {
+          isMade = true;
+          edit();
+          expect(persistence().dirty).toBe(true);
+        }
+        return campaignsRow(url, init);
+      }) as typeof fetch;
+      let isRead = false;
+      await act(async () => {
+        isRead = await readAfterCommand({ isCurrent });
+      });
+      expect(isMade).toBe(true);
+      return isRead;
+    };
+
+    it.each<[string, () => void, unknown[]]>([
+      ['a seat', seatAnn, [ROSTER_REPLACED]],
+      ['a new description', describeNow, [CAMPAIGN_REPLACED]],
+      [
+        'a new description and a seat',
+        () => {
+          describeNow();
+          seatAnn();
+        },
+        [CAMPAIGN_REPLACED],
+      ],
+      [
+        'a battle result',
+        () => change({ pendingBattleOutcomes: [{ matchId: 'battle' }] }),
+        [expect.stringMatching(/battle result/)],
+      ],
+      [
+        'nothing of a seat given and taken back',
+        () => {
+          seatAnn();
+          roster().unassignPilot('ann');
+          persistence().markDirty();
+        },
+        [],
+      ],
+    ])('tells of %s made meanwhile', async (_edit, edit, expected) => {
+      expect(await readWhile(edit)).toBe(true);
+      expect(campaign()).toMatchObject({ name: 'The other window' });
+      expect(campaign().description).not.toBe('Changed here');
+      expect(seat()).toBeUndefined();
+      expect(notices()).toEqual(expected);
+    });
+
+    it('says nothing when it gives way to the change', async () => {
+      const isRead = await readWhile(
+        () => {
+          describeNow();
+          seatAnn();
+        },
+        () => campaign().description !== 'Changed here',
+      );
+      expect(isRead).toBe(false);
+      expect(campaign()).toMatchObject({
+        name: 'GM Campaign',
+        description: 'Changed here',
+      });
+      expect(seat()).toBe('ann');
+      expect(persistence().dirty).toBe(true);
+      expect(notices()).toEqual([]);
+    });
+  });
+
+  it.each([
+    ['a seat', assign],
+    ['a new description', describeHere],
+  ])(
+    'warns of %s after a reload, when the page has no saved copy to compare',
+    async (_what, change) => {
+      await openPage();
+      await change();
+      saveElsewhere({ name: 'The other window' });
+      await reloadPage();
+      expect(campaign().name).toBe('The other window');
+      expect(seat()).toBeUndefined();
+      expect(notices()).toEqual([CAMPAIGN_REPLACED]);
     },
   );
 

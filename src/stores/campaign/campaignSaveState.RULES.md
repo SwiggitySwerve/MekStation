@@ -143,7 +143,9 @@ version, journal revision, or replay fence.
   (`isOpeningAnother`). A battle result that no storage holds still does, and
   so does entering a battle, which has to open the campaign it belongs to. A
   battle that first waits for the save of the open campaign opens nothing once
-  the player asked for something else (`whileWanted`). The last campaign asked
+  the player asked for something else (`whileWanted`). Coming back to the
+  battle's campaign does not revive it: that visit gets neither the battle nor
+  the results it would settle first (`whileAsked`). The last campaign asked
   for counts even when it could not be read. Going back to the open campaign, by
   its page or its battle, stops the read of another one (`stopOpeningAnother`)
   and shows the save status from before it. A co-op launch or join answered
@@ -308,7 +310,9 @@ version, journal revision, or replay fence.
   last row, apart from the shared log, on the same server and in the same room.
   Otherwise an edit can have another half (a trade, a refit, a correction), or
   another window changed the roster: the row stands and the host is told. A day
-  or a trade still being settled answers for the roster itself.
+  or a trade still being settled answers for the roster itself. A save without
+  an answer puts the campaign back first and the roster of its day last
+  (`isDayRosterOnPage`): until then that roster is no edit of the host.
 - **A refused save of the very same change.** When the row named in the 409
   holds the content that was sent ([time stamps and house rules apart](campaignFlushedCopy.ts)),
   the row is adopted as this save's answer. Nothing is merged otherwise.
@@ -462,7 +466,11 @@ A co-op host has no solo pending marker. The copy names its campaign in
 opens another campaign puts such a copy aside first, its own or one another page
 left, or refuses when it does not fit. While a day is being saved it leaves the
 copy from before that day: a day that is not saved is taken back with its
-pilots' awards. The mark saves nothing by itself. After a reload with the same
+pilots' awards. The battle results that came in since go into that copy, and so
+do edits, unless one can hold some of the day: then none does, and the host is
+told once the day is answered. The day belongs to the copy it was put on
+(`noteDayOnPage`), not to the clock's lock: another campaign, a later visit or
+a row read again has no day, and is left and replaced like any other. The mark saves nothing by itself. After a reload with the same
 campaign and cache key, restore a missing browser roster from that row
 without replacing the host's campaign. Compare the campaign and roster
 with the server row. Keep a real change unsaved for the host to confirm with
@@ -474,9 +482,10 @@ against an empty roster and restore it on refusal.
 When a late save succeeds after the host has returned, check for new edits
 again just before installing the answer. Accept only that revision or a later
 one from the same source. Install its campaign, roster and revision together.
-A change already saved needs no warning. When the host reopens a copy before
-its save is confirmed, compare the campaign and roster as reopened with the
-accepted row. Only an exact match on the same source, host session and next
+A change already saved needs no warning. A copy
+[follows a save](campaignWindowCopies.ts) while it is what that save sent and
+nothing but edits since, however often the host leaves, returns or reads the row
+again. If the server has just what was sent, as the next version, that new
 revision advances the base of later edits. Those edits wait for **Save Now**.
 A read to confirm that save never starts a timer to write the host's edits,
 even if the read fails or the room has changed again.
@@ -484,9 +493,17 @@ A different copy in another window cannot borrow the new revision.
 
 When the host reopens a campaign with a newer server row, the browser carries
 over only the battle results of the page's own copy. During live play, `hostRosterOver` can also keep
-an independent roster edit across a command. A refresh that only catches up
-with a shared update has no local change to warn about. Opening a newer save
-that replaces an unsaved seat assignment still warns the host.
+an independent roster edit across a command. It also decides what the host is
+told of a row put over the copy, on opening and on any refresh. The copy is
+compared with the last row and the shared state put on it, in the same step in
+which it is replaced: the host can make a change while a guarded refresh looks
+up the limits of units. When the copy only has a shared update, an edit that was
+undone or one the row has too, there is nothing to lose and nothing to say.
+A row with no roster keeps the open campaign's roster and gives no roster
+warning. When only the roster was replaced, the notice names the roster.
+When the campaign was changed too, or there is no last row to compare with (after a
+reload), the notice names the whole campaign. A read that gives way to the
+change replaces nothing and says nothing.
 `replaceLiveCampaign` is the one way a row, or
 the last saved campaign after a refused save, takes the place of such a copy.
 Results that are neither waiting nor counted there
@@ -584,6 +601,10 @@ built on, asks nothing. While the mark stands:
 - the copy has the co-op session of the row, never an earlier room of its own.
 - only **Use Server Version** and its confirmation discard the copy. The battle
   results it alone has stay for review. Cancel keeps everything.
+
+While a day of the campaign is on the page and not saved, no read opens the
+copy, whether the read or the day started first. The copy stays aside and the
+save card offers it again once the day is saved.
 
 ## Confirming a trade
 
@@ -717,20 +738,30 @@ A blocked journal requires a healthy read before another save can succeed.
 The server can refuse the co-op host's day, for one while a guest is behind.
 [commitDay](campaignDayCommit.ts) owns what becomes of it:
 
-| State    | Event                                  | Next     | What changes                                                       |
-| -------- | -------------------------------------- | -------- | ------------------------------------------------------------------ |
-| computed | an earlier save adds orders of the log | computed | the day and the campaign it goes back to both get them             |
-| computed | saved                                  | saved    | the awards are sent                                                |
-| computed | refused for want of a sign-in          | computed | the day stays unsaved for the next save                            |
-| computed | refused otherwise                      | undone   | the day goes; orders and edits made since stay, edits stay unsaved |
-| computed | no answer, or a conflict               | undone   | as the save queue and the record that is read again decide         |
-| undone   | the answer of the same save            | undone   | nothing: a day is taken back once                                  |
+| State    | Event                                  | Next     | What changes                                                     |
+| -------- | -------------------------------------- | -------- | ---------------------------------------------------------------- |
+| computed | an earlier save adds orders of the log | computed | the day and the campaign it goes back to both get them           |
+| computed | another copy is installed or opened    | replaced | that copy has no day; unsaved edits of the old one are gone      |
+| computed | saved                                  | saved    | the awards are sent                                              |
+| computed | refused for want of a sign-in          | computed | the day stays unsaved for the next save                          |
+| computed | refused otherwise                      | undone   | the day goes; orders and edits on it stay, edits stay unsaved    |
+| computed | no answer, or a conflict               | undone   | as the save queue and the record that is read again decide       |
+| replaced | refused                                | undone   | only what is left of the day itself; the new copy stays as it is |
+| undone   | the answer of the same save            | undone   | nothing: a day is taken back once                                |
 
 The save queue takes a refused day back before the next queued save runs, which
 would send it otherwise. An edit of a part of the campaign the day changed too,
 such as the money on a day with costs, can hold some of the day. Then all edits
-of the campaign made since go with it, a save queued for them reports so, and
-the player is told.
+of the campaign made since go with it, its forces and missions too, a save
+queued for them reports so, and the player is told, whatever the refusal was.
+The roster is judged for each pilot and unit: the fields the day wrote go back,
+and one whose same field was edited goes back whole.
+
+`whileThisCopy` tells `replaced` from `computed`. The campaign ID and date do
+not: the row can be read again on the same date, or have moved to the date of
+the day. A guest's order has the host read the row, which replaces unsaved edits
+of the campaign. Under a day the host is told, and the results that came in
+since the day wait for review on the row.
 
 When a day fails without a newer server row, its own snapshot undoes only
 the day's roster changes. Restoring the whole roster would also undo later
