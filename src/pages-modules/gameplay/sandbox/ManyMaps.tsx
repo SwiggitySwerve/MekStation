@@ -19,7 +19,7 @@ import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 import { MapSiteForm } from '@/components/gameplay/mapPicker/MapSiteForm';
 import { Button } from '@/components/ui';
 import { type IMapMark, readMapMarks } from '@/lib/sandbox/mapMarks';
-import { rateMap } from '@/lib/sandbox/mapRating';
+import { ratedCounts, rateMap } from '@/lib/sandbox/mapRating';
 import { type IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 import { plural } from '@/utils/formatting/plural';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
@@ -146,7 +146,7 @@ export function ManyMaps({
   const given = maps.map((tile) => markOf.get(tile.code));
   const good = given.filter((mark) => mark === 'good').length;
   const bad = given.filter((mark) => mark === 'bad').length;
-  const rated = good + bad > 0 ? `${good} good, ${bad} bad` : '';
+  const rated = ratedCounts(good, bad);
   const made = `${maps.length} of ${SHEET}`;
 
   /** The place of the button over the sheet. */

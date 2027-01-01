@@ -255,6 +255,16 @@ test.describe('Quick Play Unit Selection', () => {
         await expect(
           page.getByRole('img', { name: 'Map preview' }),
         ).toBeVisible({ timeout: 20_000 });
+        // The step before was scrolled; this one opens at its top.
+        await expect(
+          page.getByRole('heading', { name: 'Quick Game', exact: true }),
+        ).toBeInViewport({ ratio: 1 });
+        expect(
+          await page
+            .locator('main')
+            .first()
+            .evaluate((main) => main.scrollTop),
+        ).toBe(0);
         for (const id of [
           'watch-ai-battle-btn',
           'interactive-skirmish-btn',
