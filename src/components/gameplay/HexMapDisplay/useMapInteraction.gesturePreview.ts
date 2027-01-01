@@ -66,7 +66,8 @@ export interface ViewportSize {
  * the layout effect below then finds rendered == live and clears the
  * transform in the same frame the new viewBox paints. A gesture that
  * would move past the overscan commits early (one repaint) instead of
- * showing a blank edge.
+ * showing a blank edge. A commit that far out, as of an ease to a distant
+ * unit, leaves the old picture until that repaint.
  */
 export interface MapGesturePreview {
   /** The wrapper `<div>` around the svg; the transform goes here. */
@@ -85,7 +86,8 @@ export interface MapGesturePreview {
   /**
    * Write the live camera to React state (gesture end, or any camera
    * action): cancels a pending `commitSoon` and redraws the preview
-   * first, so the board is right even when the state doesn't change.
+   * first, so the board is right even when the state doesn't change. A
+   * camera beyond the overscan waits for the render, which it always causes.
    */
   readonly commit: () => void;
   /** `commit()` once no further call arrives for WHEEL_COMMIT_DELAY_MS. */
@@ -176,9 +178,10 @@ export function useMapGesturePreview({
     setEaseFrom((from) => (easing ? (from ?? rendered) : null));
   }, [cancelPendingCommit, easeRafRef, panRef, setPan, setZoom, zoomRef]);
 
-  // Draws the live camera; returns true when it committed instead.
+  // Draws the live camera. One that leaves part of the viewport empty is
+  // drawn and committed (returns true), drawn only, or left to the render.
   const apply = useCallback(
-    (rebaseIfUncovered: boolean): boolean => {
+    (uncovered: 'commit' | 'draw' | 'wait'): boolean => {
       const layer = cameraLayerRef.current;
       const rect = viewportRect();
       if (!layer || !rect) return false;
@@ -193,6 +196,10 @@ export function useMapGesturePreview({
           cameraViewBox(live),
           rect,
         ) ?? IDENTITY_SCREEN_TRANSFORM;
+      const margin = overscanRef.current;
+      const isCovered =
+        margin === 0 || overscanCoversViewport(next, rect, margin);
+      if (!isCovered && uncovered === 'wait') return false;
       const isIdentity =
         Math.abs(next.x) < 0.01 &&
         Math.abs(next.y) < 0.01 &&
@@ -204,26 +211,19 @@ export function useMapGesturePreview({
       // Own compositor layer only while a preview is drawn: at rest it would
       // cost the board and the controls over it LCD text antialiasing.
       layer.style.willChange = isIdentity ? '' : 'transform';
-      const margin = overscanRef.current;
-      if (
-        rebaseIfUncovered &&
-        margin > 0 &&
-        !overscanCoversViewport(next, rect, margin)
-      ) {
-        writeState();
-        return true;
-      }
-      return false;
+      if (isCovered || uncovered !== 'commit') return false;
+      writeState();
+      return true;
     },
     [panRef, viewBoxRef, viewportRect, writeState, zoomRef],
   );
 
-  const show = useCallback(() => apply(true), [apply]);
+  const show = useCallback(() => apply('commit'), [apply]);
 
   const commit = useCallback(() => {
     // If the state write changes nothing React skips the render and the
     // layout effect below, so draw the live camera here first.
-    apply(false);
+    apply('wait');
     writeState();
   }, [apply, writeState]);
 
@@ -245,7 +245,7 @@ export function useMapGesturePreview({
     ) {
       return;
     }
-    apply(false);
+    apply('draw');
   }, [pan, zoom, viewBox, apply, panRef, zoomRef]);
 
   const takeViewportSize = useCallback((box: ViewportSize) => {

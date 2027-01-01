@@ -59,6 +59,7 @@ import {
   buildMapViewBox,
   cameraViewBox,
   fitBoardCamera,
+  furtherZoom,
   type BoardFraming,
   formatViewBox,
   overscanViewBox,
@@ -251,7 +252,9 @@ export function useMapInteraction(
     setZoom: setZoomState,
   });
   const { cameraLayerRef, viewportSizerRef } = preview;
-  const zoomLimit = framing === 'standard' ? ZOOM_MAX : COMPACT_ZOOM_MAX;
+  const zoomLimit =
+    (framing === 'standard' ? ZOOM_MAX : COMPACT_ZOOM_MAX) *
+    furtherZoom(viewBox);
 
   const {
     clampPan,
