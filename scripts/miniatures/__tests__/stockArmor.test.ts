@@ -47,18 +47,20 @@ it('makes the stock armor the default and preserves each selectable print', () =
   const wrong: string[] = [];
   for (const row of bodies) {
     const body = modelBody(row.referenceId)!;
-    const id = row.default!;
-    if (
-      body.defaultModel !== id ||
-      !body.models.find((m) => m.id === id)?.unarmed ||
-      !unarmedBodyCuts(id)?.length
-    )
-      wrong.push(id);
-    for (const design of body.variantIds) {
-      if (
-        stockModel(design, undefined, body.tonnage, body.referenceId)?.id !== id
-      )
-        wrong.push(design);
+    if (row.default && body.defaultModel !== row.default)
+      wrong.push(row.default);
+    for (const entry of row.models) {
+      if (!entry.stockArmor) continue;
+      const asset = body.models.find((m) => m.id === entry.id);
+      if (!asset?.unarmed || !unarmedBodyCuts(entry.id)?.length)
+        wrong.push(entry.id);
+      expect(asset?.automaticFor).toEqual(entry.automaticFor);
+      for (const design of entry.automaticFor ?? [])
+        if (
+          stockModel(design, undefined, body.tonnage, body.referenceId)?.id !==
+          entry.id
+        )
+          wrong.push(design);
     }
     for (const m of body.models) {
       if (stockModel(body.referenceId, m.id)?.id !== m.id) wrong.push(m.id);

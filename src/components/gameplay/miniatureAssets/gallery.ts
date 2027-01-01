@@ -39,14 +39,19 @@ export function modelBody(
   return body;
 }
 /** @spec docs/miniature-weapon-mounts.md
- * An unarmed default represents the whole weight profile, including designs
- * with a dedicated print. Other profiles keep their design-specific defaults. */
+ * A reviewed alternate fits the listed designs. Other versions share the
+ * unarmed default. A saved appearance is handled first by stockModel. */
 export function automaticModel(
   body: IMiniatureBody,
   designId: string,
 ): IMiniatureAsset | undefined {
   const preferred = body.models.find((m) => m.id === body.defaultModel);
-  if (preferred?.unarmed) return preferred;
+  if (preferred?.unarmed)
+    return (
+      body.models.find(
+        (m) => m.unarmed && m.automaticFor?.includes(designId),
+      ) ?? preferred
+    );
   return body.models.find((m) => m.designId === designId) ?? preferred;
 }
 
