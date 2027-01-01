@@ -8,12 +8,19 @@ import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missi
  * the authority reported, and classify a refusal as a typed conflict.
  * These rows pin the same contract on `launchMissionFromPage`.
  */
+import type {
+  IBattleSite,
+  IContractBattle,
+} from '@/types/campaign/ContractBattle';
 import type { IForce } from '@/types/campaign/Force';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IEncounter } from '@/types/encounter';
 
+import { toast } from '@/components/shared/Toast';
 import { launchCoopMission } from '@/lib/campaign/coop/launchCoopMission';
+import { galateaSite } from '@/lib/campaign/encounter/__tests__/contractSite.test-helpers';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import { missionMap } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.helpers';
 import {
   type CampaignPageStore,
   launchMissionFromPage,
@@ -32,6 +39,11 @@ import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
+import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
+import { TerrainPreset } from '@/types/encounter';
+import { generateBattlefield } from '@/utils/gameplay/battlefield/generate';
+
+import { BOARD } from './lakesBoard.test-support';
 
 // Stored copies have their own suite (*.assignedDesign.test.ts); these
 // units are unbound, so launch keeps the catalog rules this suite pins.
@@ -70,6 +82,23 @@ jest.mock('@/lib/campaign/readiness/canonicalCatalogAdmission', () => {
     ),
   };
 });
+
+jest.mock('@/utils/gameplay/battlefield/generate', () => {
+  const actual = jest.requireActual<
+    typeof import('@/utils/gameplay/battlefield/generate')
+  >('@/utils/gameplay/battlefield/generate');
+  return {
+    ...actual,
+    generateBattlefield: jest.fn(actual.generateBattlefield),
+  };
+});
+
+jest.mock('@/components/shared/Toast', () => ({
+  ...jest.requireActual<typeof import('@/components/shared/Toast')>(
+    '@/components/shared/Toast',
+  ),
+  toast: jest.fn(),
+}));
 
 const SEQUENCE_NEXT = 3;
 const SERVER_HEAD = {
@@ -542,6 +571,146 @@ describe('launchMissionFromPage', () => {
     await launchMissionFromPage(input);
     expect(launchCoopMissionMock).toHaveBeenCalledTimes(1);
     expect(input.router.push).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a contract battle that names its site', () => {
+    let galatea: IBattleSite;
+    beforeAll(async () => {
+      galatea = await galateaSite();
+    });
+    const siteInput = (site: Partial<IBattleSite> | null = {}) => {
+      const input = coopInput();
+      const battle: IContractBattle = {
+        id: 'scn-1',
+        forceId: 'force-root',
+        role: CombatRole.PATROL,
+        enemy: 'Liao',
+        scenarioType: 'probe',
+        conditions: { weather: 'sandstorm' },
+        strengthPercent: 100,
+        offeredOn: '3025-01-03',
+        dueOn: '3025-01-10',
+        ...(site && { site: { ...galatea, ...site } }),
+      };
+      const mission = { ...makeMission(), battles: [battle] };
+      const missions = new Map([[mission.id, mission]]);
+      const campaign = { ...input.campaign, missions };
+      input.state.campaign = campaign;
+      return { ...input, campaign, battleKey: battle.id };
+    };
+    const sent = () =>
+      launchCoopMissionMock.mock.calls.map(([encounter]) => encounter);
+
+    beforeEach(() => {
+      answerLaunchAuthority();
+      jest.mocked(generateBattlefield).mockClear();
+      jest.mocked(toast).mockClear();
+    });
+
+    it('is hosted on the map of the site, and is not made again for a retry', async () => {
+      const input = siteInput();
+      launchCoopMissionMock.mockResolvedValueOnce({
+        ok: false,
+        retryable: true,
+        error: 'no answer',
+      });
+      await launchMissionFromPage(input);
+      await launchMissionFromPage(input);
+      const [first, second] = sent();
+      expect(first.mapConfig).toMatchObject({
+        radius: 8,
+        terrain: TerrainPreset.Rough,
+        board: { radius: 8, name: 'Generated Map 4711' },
+        origin: { recipe: { seed: 4711 } },
+      });
+      expect(second).toBe(first);
+      expect(generateBattlefield).toHaveBeenCalledTimes(1);
+      expect(input.router.push).toHaveBeenCalledTimes(1);
+      expect(toast).not.toHaveBeenCalled();
+    });
+
+    it('makes room for the employer’s units, as a solo launch does', async () => {
+      const input = siteInput();
+      const mission = input.campaign.missions.get(input.missionKey)!;
+      const griffin = { unitRef: 'griffin-grf-1n', name: 'Griffin GRF-1N' };
+      const allies = Array(8).fill(griffin);
+      input.campaign.missions.set(mission.id, {
+        ...mission,
+        battles: mission.battles.map((battle) => ({ ...battle, allies })),
+      });
+      await launchMissionFromPage(input);
+      expect(sent()[0].mapConfig).toMatchObject({
+        radius: 12,
+        board: { radius: 12 },
+      });
+    });
+
+    it('starts the sides further apart with hidden information', async () => {
+      await launchMissionFromPage({ ...siteInput(), hidden: 'contact' });
+      const [, needs] = jest.mocked(generateBattlefield).mock.calls[0];
+      expect(needs?.rows).toEqual({ north: -7, south: 7 });
+      expect(sent()[0].mapConfig).toHaveProperty('board');
+    });
+
+    it.each([
+      ['a terrain', { terrain: TerrainPreset.Urban }],
+      ['a board', { board: BOARD }],
+    ])('is fought on %s when the host chose it', async (_name, ground) => {
+      await launchMissionFromPage({ ...siteInput(), ground });
+      expect(sent()[0].mapConfig).toMatchObject(ground);
+      expect(sent()[0].mapConfig).not.toHaveProperty('origin');
+      expect(generateBattlefield).not.toHaveBeenCalled();
+    });
+
+    it('sends a battle without a site as before', async () => {
+      await launchMissionFromPage(siteInput(null));
+      expect(sent()[0].mapConfig).toEqual(
+        missionMap(
+          siteInput(null).campaign.missions.get('mission-1')?.battles[0],
+          null,
+          2,
+        ),
+      );
+      expect(generateBattlefield).not.toHaveBeenCalled();
+    });
+
+    it('tells the host once it is launched that the map can look different', async () => {
+      launchCoopMissionMock.mockResolvedValueOnce({ ok: false, error: 'no' });
+      const input = siteInput({ generatorVersion: 0 });
+      await launchMissionFromPage(input);
+      expect(toast).not.toHaveBeenCalled();
+      await launchMissionFromPage(input);
+      expect(jest.mocked(toast).mock.calls).toEqual([
+        [
+          {
+            message: expect.stringContaining('makes maps differently'),
+            variant: 'warning',
+            duration: 0,
+          },
+        ],
+      ]);
+    });
+  });
+
+  it('tells a solo player what the launch says about the map', async () => {
+    answerHeadAndAuthority();
+    answerSavesAsSaved();
+    jest.mocked(toast).mockClear();
+    await launchSolo();
+    expect(toast).not.toHaveBeenCalled();
+    materializeMock.mockResolvedValue({
+      encounterId: 'enc-sp-1',
+      reused: false,
+      missionScenarioIds: [],
+      mapNote: 'No map of this site could be made.',
+    });
+    const { router } = await launchSolo();
+    expect(toast).toHaveBeenCalledWith({
+      message: 'No map of this site could be made.',
+      variant: 'warning',
+      duration: 0,
+    });
+    expect(router.push).toHaveBeenCalled();
   });
 
   it('a guest refreshes and joins the recorded encounter without launch or save', async () => {
