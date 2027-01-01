@@ -411,16 +411,21 @@ async function chooseShapedMap(
   page: Page,
   phone: boolean,
   shape: 'Long' | 'Wide' = 'Long',
-  landform: 'Valley' | 'Mountain Side' = 'Valley',
+  landform: 'Valley' | 'Mountain Side' | 'Canyon' = 'Valley',
 ): Promise<Locator> {
   await page.goto('/gameplay/sandbox');
   await page.getByRole('tab', { name: 'Generated Maps' }).click();
   if (phone) await page.getByRole('button', { name: /^Valley, River/ }).click();
   await page.getByLabel('Map Shape').selectOption(shape);
-  if (landform === 'Mountain Side') {
+  if (landform !== 'Valley') {
     await page.getByRole('combobox', { name: 'Landform' }).click();
     await page.getByRole('option', { name: landform }).click();
+  }
+  if (landform === 'Mountain Side')
     await page.getByLabel('Mountain On').selectOption('Left');
+  if (landform === 'Canyon') {
+    await page.getByLabel('Canyon Runs').selectOption('Across');
+    await page.getByLabel('Floor').selectOption('Wide');
   }
   await expect(
     page.getByText(
@@ -559,6 +564,31 @@ test.describe('a great long map on a phone', () => {
     const again = await boardBattle(page);
     expect(again.recorded).toEqual([23, 16]);
     expect(again.positions).toEqual(opened.positions);
+  });
+});
+
+test.describe('a canyon on a long map on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('runs as chosen after a reload and in the battle', async ({ page }) => {
+    const fight = await chooseShapedMap(page, true, 'Long', 'Canyon');
+    const summary = page.getByRole('button', {
+      name: /Canyon, .*, Long, Across, Wide Floor$/,
+    });
+    await expect(summary).toBeVisible();
+    await page.reload();
+    await summary.click();
+    await expect(page.getByLabel('Canyon Runs')).toHaveValue('across');
+    await expect(page.getByLabel('Floor')).toHaveValue('wide');
+    await expect(fight).toBeEnabled();
+    await fight.click();
+    await expect(page.locator('[data-battle-root]')).toBeVisible({
+      timeout: 30_000,
+    });
+    expect(await boardBattle(page)).toMatchObject({
+      recorded: [19, 11],
+      drawn: 877,
+    });
   });
 });
 

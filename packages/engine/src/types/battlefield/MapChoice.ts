@@ -2,7 +2,7 @@
 import type { SiteLevel } from '@/utils/gameplay/battlefield/levels';
 
 import type { IBattlefieldRecipe, IWorksRequest } from './Battlefield';
-import type { MountainFlank } from './SiteProfile';
+import type { CanyonFloor, CanyonRuns, MountainFlank } from './SiteProfile';
 
 /** A planet on a day. */
 export interface IMapPlace {
@@ -12,12 +12,19 @@ export interface IMapPlace {
   readonly date: string;
 }
 
-/** How much of woods and of hills the player asks for, and where the mountain. */
+/**
+ * How much of woods and of hills the player asks for, where the mountain
+ * stands and how the canyon runs.
+ */
 export interface ISiteLevels {
   readonly woods: SiteLevel;
   readonly hills: SiteLevel;
   /** Read by a mountain side only. Absent: either. */
   readonly mountainOn?: MountainFlank;
+  /** Read by a canyon on a rectangle only. Absent: as its shape has it. */
+  readonly canyonRuns?: CanyonRuns;
+  /** Read by a canyon on a rectangle only. Absent: narrow. */
+  readonly canyonFloor?: CanyonFloor;
 }
 
 /**

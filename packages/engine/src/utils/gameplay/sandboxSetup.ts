@@ -3,7 +3,11 @@ import { z } from 'zod';
 
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 
-import { MOUNTAIN_FLANKS } from '@/types/battlefield/SiteProfile';
+import {
+  CANYON_FLOORS,
+  CANYON_RUNS,
+  MOUNTAIN_FLANKS,
+} from '@/types/battlefield/SiteProfile';
 import { TerrainPreset } from '@/types/encounter';
 import {
   battleSeedSchema,
@@ -62,6 +66,8 @@ export const sandboxDraftSchema: z.ZodType<ISandboxSetup> = z.strictObject({
           woods: z.enum(SITE_LEVELS),
           hills: z.enum(SITE_LEVELS),
           mountainOn: z.enum(MOUNTAIN_FLANKS).optional(),
+          canyonRuns: z.enum(CANYON_RUNS).optional(),
+          canyonFloor: z.enum(CANYON_FLOORS).optional(),
         })
         .optional(),
       works: worksRequestSchema.optional(),

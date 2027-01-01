@@ -17,12 +17,7 @@ import {
   pick,
   range,
 } from '../draft';
-
-/**
- * Most levels between neighbours. The tilted table view sets the height of every
- * level by the highest step of the map, so one higher cliff would flatten it all.
- */
-const CLIFF = 4;
+import { CLIFF } from './shapeTools';
 
 /** What a hex belongs to, from the low ground up. */
 const LOW = 0;

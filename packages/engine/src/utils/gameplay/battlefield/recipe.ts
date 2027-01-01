@@ -14,8 +14,8 @@ import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 import { isOfferedSize } from '@/utils/gameplay/mapRadii';
 
 import { GENERATOR_VERSION } from './generatorVersion';
-import { canMake, sizeRefusal, worksRefusal } from './pairs';
-import { mapSeedSchema, siteProfileSchema } from './siteSchema';
+import { canMake, canyonRunsOn, sizeRefusal, worksRefusal } from './pairs';
+import { mapSeedSchema, siteProfileSchema, toldAs } from './siteSchema';
 import {
   LANDFORM_WORDS,
   SETTLEMENT_WORDS,
@@ -37,7 +37,27 @@ export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> = z
     generatorVersion: z.literal(GENERATOR_VERSION),
     works: worksRequestSchema.optional(),
   })
-  .refine((recipe) => isOfferedSize(sizeOf(recipe)));
+  .refine((recipe) => isOfferedSize(sizeOf(recipe)))
+  // A canyon on a hexagon has no such choice.
+  .refine(
+    ({ site, halfWidth }) =>
+      halfWidth !== undefined ||
+      (site.canyonRuns === undefined && site.canyonFloor === undefined),
+    toldAs(
+      'Only a canyon on a long or wide map has a direction and a floor to choose. This map code asks for them on a hexagon.',
+    ),
+  )
+  // What is usual is left out, so that a map has one code.
+  .refine(
+    ({ site: { canyonRuns, canyonFloor }, ...size }) =>
+      size.halfWidth === undefined ||
+      (canyonFloor !== 'narrow' &&
+        (canyonRuns === undefined ||
+          canyonRuns !== canyonRunsOn(sizeOf(size)))),
+    toldAs(
+      'This map code names the usual direction or floor of its canyon. A code leaves out what is usual.',
+    ),
+  );
 
 const PREFIX = 'mekmap1-';
 const NOT_A_CODE =
@@ -76,13 +96,21 @@ export function siteRefusal(
         (request.works && worksRefusal(landform, size)));
 }
 
-/** The same map at another size: both numbers of the old one are replaced. */
+/**
+ * The same map at another size: both numbers of the old one are replaced. A
+ * canyon on a hexagon loses what only a rectangle can have.
+ */
 export function withSize<T extends IBattlefieldRequest>(
   request: T,
   size: IBattlefieldSize,
 ): T {
-  const { halfWidth: _old, ...rest } = request;
-  return { ...rest, ...storedSize(size) } as T;
+  const { halfWidth: _old, site, ...rest } = request;
+  const { canyonRuns: _runs, canyonFloor: _floor, ...bare } = site;
+  return {
+    ...rest,
+    site: size.halfWidth === undefined ? bare : site,
+    ...storedSize(size),
+  } as T;
 }
 
 /** For JSON: the keys of every object in the recipe by name, lists as they are. */
@@ -144,7 +172,13 @@ export function readRecipe(
   if (typeof version === 'number' && version !== GENERATOR_VERSION)
     return { error: OTHER_VERSION };
   const parsed = battlefieldRecipeSchema.safeParse(value);
-  if (!parsed.success) return { error: NOT_A_CODE };
+  if (!parsed.success) {
+    const { issues } = parsed.error;
+    const isTold = issues.every(
+      (issue) => issue.code === 'custom' && issue.params?.told,
+    );
+    return { error: isTold ? issues[0]!.message : NOT_A_CODE };
+  }
   const { site } = parsed.data;
   const refusal = siteRefusal(site, parsed.data);
   return refusal ? { error: refusal } : { recipe: parsed.data };

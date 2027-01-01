@@ -35,6 +35,7 @@ import { joinRows, openLanes } from './lanes';
 import { mixSeed } from './mixSeed';
 import { canMake, sizeRefusal, worksRefusal } from './pairs';
 import { ridgeFaults } from './shapes/mountains';
+import { clearPillars } from './slopes';
 import { isLake, waterFaults } from './water';
 import { layWorks } from './works';
 
@@ -122,6 +123,8 @@ function tryOf(
     faults: () => {
       openLanes(draft);
       joinRows(draft);
+      // A lane through the walls may leave a hex of them standing alone.
+      if (draft.walls && size.halfWidth !== undefined) clearPillars(draft);
       const drivable = convoy && layConvoyRoad(draft, convoy);
       const unfit = worksFaults(
         draft,

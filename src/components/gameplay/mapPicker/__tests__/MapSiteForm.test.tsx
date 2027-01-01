@@ -248,12 +248,12 @@ it('takes the code of a great map', () => {
 });
 
 it('gives up the landform for a long map and says so', () => {
-  render(<Form shapes first={made({ landform: 'canyon' })} />);
+  render(<Form shapes first={made({ landform: 'mountains' })} />);
   choose('Map Shape', 'long');
-  expect(last().site.landform).not.toBe('canyon');
+  expect(last().site.landform).not.toBe('mountains');
   expect(
     screen.getByText(
-      'Landform is now Any: a long or wide map cannot be a canyon yet.',
+      'Landform is now Any: a long or wide map cannot be mountains yet.',
     ),
   ).toBeVisible();
 });
@@ -364,6 +364,53 @@ describe('a mountain side', () => {
     expect(field('Mountain On')).toHaveDisplayValue(
       words.replace('Mountain ', ''),
     );
+  });
+});
+
+describe('a canyon', () => {
+  it('asks how it runs and for its floor on a rectangle only', () => {
+    render(<Form shapes first={made({ landform: 'canyon' })} />);
+    expect(screen.queryByLabelText('Canyon Runs')).toBeNull();
+    expect(screen.queryByLabelText('Floor')).toBeNull();
+    choose('Map Shape', 'long');
+    expect(last().site.landform).toBe('canyon');
+    expect(field('Canyon Runs')).toHaveDisplayValue('Along');
+    expect(
+      screen.getByText('The canyon runs from one force to the other.'),
+    ).toBeInTheDocument();
+    expect(field('Floor')).toHaveDisplayValue('Narrow');
+    expect(field('Hills')).toBeEnabled();
+    choose('Map Shape', 'wide');
+    expect(field('Canyon Runs')).toHaveDisplayValue('Across');
+    expect(
+      screen.getByText('The canyon lies between the two forces.'),
+    ).toBeInTheDocument();
+    pick('Landform', 'Hills');
+    expect(screen.queryByLabelText('Canyon Runs')).toBeNull();
+  });
+
+  it('hands on what was chosen, and the folded line names it', () => {
+    render(<Form shapes first={made({ landform: 'canyon' })} />);
+    choose('Map Shape', 'long');
+    pick('Water', 'River');
+    choose('Canyon Runs', 'across');
+    choose('Floor', 'wide');
+    expect(last().site).toMatchObject({
+      canyonRuns: 'across',
+      canyonFloor: 'wide',
+    });
+    expect(
+      screen.getByRole('button', {
+        name: /Canyon, River, Long, Across, Wide Floor$/,
+      }),
+    ).toBeInTheDocument();
+    choose('Floor', 'narrow');
+    choose('Canyon Runs', 'along');
+    expect(last().site).not.toHaveProperty('canyonRuns');
+    expect(last().site).not.toHaveProperty('canyonFloor');
+    // Back at the usual way of this shape, so the next one has its own.
+    choose('Map Shape', 'wide');
+    expect(field('Canyon Runs')).toHaveDisplayValue('Across');
   });
 });
 

@@ -717,6 +717,34 @@ it('names a marked long or wide map by its shape', () => {
   ).toHaveAccessibleName('Map 1, Valley, River, Long');
 });
 
+it('names what is not usual of a marked canyon', () => {
+  const site = trialSite('canyon', 'river', { woods: 'usual', hills: 'usual' });
+  for (const unusual of [
+    {},
+    { canyonRuns: 'across', canyonFloor: 'wide' },
+  ] as const)
+    saveMapMark({
+      recipe: recipeText({
+        ...recipe,
+        ...RECTANGLE_SIZES.long,
+        site: { ...site, ...unusual },
+      }),
+      mark: 'good',
+    });
+  render(<Sheet />);
+  openMarked();
+  expect(
+    compared().map((map) =>
+      within(map)
+        .getByRole('img', { hidden: false })
+        .getAttribute('aria-label'),
+    ),
+  ).toEqual([
+    'Map 1, Canyon, River, Long, Across, Wide Floor',
+    'Map 1, Canyon, River, Long',
+  ]);
+});
+
 it('opens two marked maps side by side, the newest two first', () => {
   const { codes } = marked();
   expect(compared()).toHaveLength(2);
