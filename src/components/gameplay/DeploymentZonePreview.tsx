@@ -231,6 +231,8 @@ export function DeploymentZonePreview({
     [kind, attacker],
   );
   const hiddenRow = soloHiddenOpening(hiddenInformation, radius)?.deployRow;
+  // With Hidden Information the exact hexes would tell where the enemy starts.
+  const exactStarts = hiddenRow === undefined ? startsOn : undefined;
   // The server builds its grid without the hidden row (matchUnitBootstrap).
   const roadRow = serverStarts ? undefined : hiddenRow;
   // Recompute everything when radius, preset or board changes — this guarantees
@@ -250,8 +252,12 @@ export function DeploymentZonePreview({
   const picture = useMemo(() => pictureOf(grid, ground), [grid, ground]);
   const clear = GROUND_COLORS[ground].flat;
   const zones = useMemo(() => {
-    const names = startNames(!!startsOn, serverStarts === 'compass', sandbox);
-    const starts = startsOn?.(grid, mission);
+    const names = startNames(
+      !!exactStarts,
+      serverStarts === 'compass',
+      sandbox,
+    );
+    const starts = exactStarts?.(grid, mission);
     if (!starts && serverStarts === 'none') return undefined;
     const hexesFor = (side: GameSide) => {
       if (starts) return hexesOf(side, starts);
@@ -268,7 +274,7 @@ export function DeploymentZonePreview({
       player: { hexes: hexesFor(GameSide.Player), name: names.player },
       opponent: { hexes: hexesFor(GameSide.Opponent), name: names.opponent },
     };
-  }, [startsOn, grid, mission, serverStarts, hiddenRow, sandbox]);
+  }, [exactStarts, grid, mission, serverStarts, hiddenRow, sandbox]);
   const zoneColors = useZoneColors();
   const [showLevels, setShowLevels] = useState(false);
   const [pointed, setPointed] = useState<{
@@ -346,7 +352,7 @@ export function DeploymentZonePreview({
                 />
               ))}
             </ul>
-            {!startsOn && (
+            {!exactStarts && (
               <p className="mt-1">
                 {hiddenRow === undefined
                   ? 'Units start side by side on or near this row.'

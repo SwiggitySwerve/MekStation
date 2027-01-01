@@ -375,8 +375,9 @@ it('makes the map for the rows hidden forces start on, and says so', async () =>
     /was made anew, because the sides now start on other rows\./,
   );
 
-  // Neither the picture nor the words tell where the enemy stands.
-  expect(picture().startsOn).toBeUndefined();
+  // Neither the picture nor the words tell where the enemy stands: told of
+  // Hidden Information, the preview marks the rows alone (its own test).
+  expect(picture().hiddenInformation).toBe('exact');
   expect(screen.queryByTestId('opening-figures')).toBeNull();
   await click(launchButton());
   expect(openingOf().config.deployRow).toBe(hiddenDeployRow(8));

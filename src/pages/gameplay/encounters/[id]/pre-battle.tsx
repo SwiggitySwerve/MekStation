@@ -626,9 +626,8 @@ export default function PreBattlePage(): React.ReactElement {
           soloOperation={encounter.soloOperation}
           mission={mission}
           map={choosesMap ? map : undefined}
-          // The rows alone where the units of the set forces start, and where
-          // the exact hexes would tell of a hidden enemy.
-          startsOn={hidden || (hasBothForces && !picked) ? undefined : startsOn}
+          // The rows alone where the units of the set forces start.
+          startsOn={hasBothForces && !picked ? undefined : startsOn}
           onChange={saveMap}
         />
 
