@@ -6,6 +6,7 @@ import type { StepCosts } from '../crossing';
 import { type IBattlefieldBoard, hexGap } from '../board';
 import { pick } from '../draft';
 import { mainGround } from '../lanes';
+import { pocketsOf } from './pockets';
 import { type ISettlementWork, Use, free, lot, near, strip } from './site';
 
 /** How the buildings of a place are. */
@@ -121,7 +122,7 @@ function without(
  * Builds along the streets: tall, strong and dense in the middle, less with the
  * square of the way out (MegaMek 48fcb2f64 CityBuilder.java:139-146). A
  * building that would shut in any ground a walking 'Mech can reach is left out,
- * so no yard is closed.
+ * so no yard is closed, and so is one beside a pocket of any vehicle.
  */
 export function fillLots(work: ISettlementWork, houses: IHouses): void {
   const { random } = work;
@@ -129,6 +130,7 @@ export function fillLots(work: ISettlementWork, houses: IHouses): void {
   const { lots, first, middle, reach, density, floors, strength } = houses;
   let steps = houses.steps;
   let open = mainGround(board, steps).size;
+  const pockets = pocketsOf(work);
   const isLot = (i: number) => known.has(i) && lot(work, i);
   const known = new Set(lots);
   const ordered = lots
@@ -153,6 +155,7 @@ export function fillLots(work: ISettlementWork, houses: IHouses): void {
     const left = mainGround(board, around).size;
     // Lots off the main ground are no part of either count.
     if (left + cells.length < open) continue;
+    if (!pockets.close(cells, 'building')) continue;
     steps = around;
     open = left;
     stamp(
@@ -168,7 +171,8 @@ const GARDEN = [{ type: TerrainType.LightWoods, level: 1 }];
 
 /**
  * Clears wild trees and rough ground beside streets and buildings, and plants a
- * share of those hexes with light woods.
+ * share of those hexes with light woods. Where either would leave a vehicle in a
+ * pocket beside a building, it is left as it was.
  */
 export function layGardens(
   work: ISettlementWork,
@@ -176,13 +180,31 @@ export function layGardens(
   share: number,
 ): void {
   const { use, draft, random } = work;
-  for (const i of hexes) {
-    if (!free(work, i) || !near(work, i, (j) => use[j] !== Use.Free)) continue;
-    draft.woods[i] = 0;
-    if (draft.ground[i] === TerrainType.Rough) draft.ground[i] = undefined;
-    if (lot(work, i) && random.next() < share) {
-      strip(work, i);
-      draft.built.set(i, GARDEN);
-    }
+  const { woods, ground } = draft;
+  const beds = hexes
+    .filter((i) => free(work, i) && near(work, i, (j) => use[j] !== Use.Free))
+    .map((i) => ({ i, trees: woods[i]!, cover: ground[i] }));
+  for (const { i, cover } of beds) {
+    woods[i] = 0;
+    if (cover === TerrainType.Rough) ground[i] = undefined;
+  }
+  const cleared = pocketsOf(work);
+  const wild = beds.filter(
+    ({ i, trees, cover }) =>
+      (trees > 0 || cover === TerrainType.Rough) &&
+      near(work, i, (j) => use[j] === Use.Building) &&
+      cleared.holds(i),
+  );
+  for (const { i, trees, cover } of wild) {
+    woods[i] = trees;
+    ground[i] = cover;
+  }
+  const pockets = wild.length > 0 ? pocketsOf(work) : cleared;
+  for (const bed of beds) {
+    const { i } = bed;
+    if (!lot(work, i) || random.next() >= share || wild.includes(bed)) continue;
+    if (!pockets.close([i], 'trees')) continue;
+    strip(work, i);
+    draft.built.set(i, GARDEN);
   }
 }
