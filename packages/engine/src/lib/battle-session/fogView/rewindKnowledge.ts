@@ -12,7 +12,9 @@ import type {
   IHexAttackResolvedPayload,
   IHexCoordinate,
   IMinefieldChangedPayload,
+  ITunnelExitChosenPayload,
   IUnitArrivedPayload,
+  IUnitCameUpPayload,
   IUnitOrderGivenPayload,
   IUnitRevealedPayload,
 } from '@/types/gameplay';
@@ -116,6 +118,15 @@ class SecretsAtPoint {
         });
       else this.arrivals.delete(unitId);
     }
+    if (type === GameEventType.TunnelExitChosen)
+      this.arrivals.set(unitId, {
+        kind: 'arrival',
+        unitId,
+        hex: (payload as ITunnelExitChosenPayload).exit,
+        given: given(event),
+      });
+    // A unit may go in again, so the order it carried out is over.
+    if (type === GameEventType.UnitCameUp) this.arrivals.delete(unitId);
     if (
       type === GameEventType.UnitOrderGiven &&
       isDemolitionOrder((payload as IUnitOrderGivenPayload).order)
@@ -146,8 +157,13 @@ class SecretsAtPoint {
         ? undefined
         : this.shells.get(shell(attackerId, weaponId, firedTurn));
     }
-    if (event.type === GameEventType.UnitArrived) {
-      const { unitId, position } = event.payload as IUnitArrivedPayload;
+    if (
+      event.type === GameEventType.UnitArrived ||
+      event.type === GameEventType.UnitCameUp
+    ) {
+      const { unitId, position } = event.payload as
+        | IUnitArrivedPayload
+        | IUnitCameUpPayload;
       const order = this.arrivals.get(unitId);
       return order?.hex && hexEquals(order.hex, position) ? order : undefined;
     }

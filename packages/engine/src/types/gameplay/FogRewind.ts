@@ -18,7 +18,8 @@ export interface ILearnedUnit {
 /**
  * Something given or laid before the point that the side did not know of then:
  * a sealed order, artillery in the air, work on demolition charges, the hex a
- * unit is to arrive in, or a hidden minefield.
+ * unit is to arrive in, from off the map or out of a tunnel, or a hidden
+ * minefield.
  */
 export interface ILearnedSecret {
   readonly kind: 'order' | 'artillery' | 'charges' | 'arrival' | 'minefield';

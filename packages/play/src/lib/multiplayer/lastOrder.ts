@@ -47,6 +47,7 @@ const ORDER_NAMES: Partial<Record<IIntentPayload['kind'], string>> = {
   Fly: 'Fly',
   ChooseC3Network: 'C3 Network',
   ChooseArrivalHex: 'Arrival Hex',
+  EnterTunnel: 'Enter Tunnel',
   Attack: 'Weapon Attack',
   HexAttack: 'Attack on a Hex',
   Strafe: 'Strafe',

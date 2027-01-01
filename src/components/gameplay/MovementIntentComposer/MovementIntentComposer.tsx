@@ -19,7 +19,11 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { IMovementIntentState, PostureActionType } from '@/types/gameplay';
+import type {
+  IMovementIntentState,
+  PostureActionType,
+  TacticalActionHandler,
+} from '@/types/gameplay';
 
 import {
   intentToMovementDeclaration,
@@ -80,6 +84,8 @@ function lockInHint(
 
 export interface MovementIntentComposerProps {
   readonly context: IMovementComposerContext;
+  /** Takes the orders of a battle that a server runs. */
+  readonly onAction?: TacticalActionHandler;
 }
 
 // The draft lives in memory only, so it is "kept", not "saved". No engine
@@ -95,6 +101,7 @@ interface IDeclinedLockIn {
 
 export function MovementIntentComposer({
   context,
+  onAction,
 }: MovementIntentComposerProps): React.ReactElement | null {
   const surface = useBattleSurface();
   const remote = !!surface?.serverMode;
@@ -386,9 +393,9 @@ export function MovementIntentComposer({
           session={session}
           unitId={unit.id}
           capability={capability}
-          disabled={blocked || remote}
+          disabled={blocked}
           onEnter={(hex) =>
-            handleAction('enter-tunnel', { unitId: unit.id, hex })
+            (onAction ?? handleAction)('enter-tunnel', { unitId: unit.id, hex })
           }
         />
       )}

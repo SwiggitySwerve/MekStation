@@ -487,6 +487,8 @@ function ProjectedBattle({
             unitId: payload.unitId,
             hex: payload.hex,
           });
+        if (id === 'enter-tunnel' && actor && isHexCoordinate(payload?.hex))
+          send({ kind: 'EnterTunnel', unitId: actor, exit: payload.hex });
         if (id === 'unit-order' && actor && order)
           send({
             kind: 'UnitOrder',

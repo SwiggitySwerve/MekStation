@@ -294,6 +294,13 @@ export const ArrivalHexIntentSchema = z.object({
   hex: orderHex.strict().nullable(),
 });
 
+/** Into the tunnel under the unit; only its side is told of the exit. */
+export const EnterTunnelIntentSchema = z.object({
+  kind: z.literal('EnterTunnel'),
+  unitId: z.string().min(1),
+  exit: orderHex.strict(),
+});
+
 export const SwitchEquipmentIntentSchema = z.object({
   kind: z.literal('SwitchEquipment'),
   unitId: z.string().min(1),
@@ -618,6 +625,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   FlyIntentSchema,
   C3NetworkIntentSchema,
   ArrivalHexIntentSchema,
+  EnterTunnelIntentSchema,
   AttackIntentSchema,
   HexAttackIntentSchema,
   StrafeIntentSchema,
