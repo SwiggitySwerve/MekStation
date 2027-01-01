@@ -2515,6 +2515,7 @@ describe('bindCampaignSyncConnection', () => {
         const choose = (
           { host }: World,
           participation: Record<string, unknown> = { choice: 'command-hq' },
+          more: Record<string, unknown> = {},
         ) =>
           host.inbound({
             kind: 'CampaignParticipation',
@@ -2522,6 +2523,7 @@ describe('bindCampaignSyncConnection', () => {
             ts: nowIso(),
             playerId: 'pid_host',
             ground: GROUND,
+            ...more,
             participation: { missionId: 'mission-alpha', ...participation },
           });
         const groundOf = ({ entry }: World) =>
@@ -2584,6 +2586,22 @@ describe('bindCampaignSyncConnection', () => {
           await flushAsyncHandlers();
           expect(groundOf(world)).toBe(GROUND);
           expect(heard(world)).toEqual([GROUND]);
+        });
+
+        it.each([
+          ['climate', 'frozen'],
+          ['hidden', 'contact'],
+        ] as const)('tells the players a new %s alone', async (word, value) => {
+          const world = await standing();
+          choose(world);
+          await flushAsyncHandlers();
+          world.guest.sent.length = 0;
+          const told = { [word]: value };
+          choose(world, undefined, told);
+          await flushAsyncHandlers();
+          expect(world.guest.sent).toContainEqual(
+            expect.objectContaining({ role: 'host', ground: GROUND, ...told }),
+          );
         });
 
         it.each([

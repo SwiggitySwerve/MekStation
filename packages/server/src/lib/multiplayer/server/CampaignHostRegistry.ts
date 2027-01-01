@@ -263,12 +263,21 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
 
   setHostChoices = (
     missionId: string,
-    { ground, later }: MissionHostChoices,
+    { ground, climate, hidden, battleId, later }: MissionHostChoices,
   ): boolean => {
     const before = this.getHostChoices(missionId);
-    this.hostChoices.set(missionId, { ground, later });
+    this.hostChoices.set(missionId, {
+      ground,
+      climate,
+      hidden,
+      battleId,
+      later,
+    });
     return (
       before.ground !== ground ||
+      before.climate !== climate ||
+      before.hidden !== hidden ||
+      before.battleId !== battleId ||
       JSON.stringify(before.later) !== JSON.stringify(later)
     );
   };

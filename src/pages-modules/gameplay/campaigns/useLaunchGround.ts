@@ -1,6 +1,7 @@
 /**
  * The battle of the launch page on the ground its host chose. Only a host
- * chooses one; for everybody else the battle stays the one offered.
+ * chooses one. A guest gives the climate their host told, and gets that battle;
+ * without one the battle stays the one offered.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -22,7 +23,7 @@ const NO_STAR_MAP = 'The star map could not be loaded.';
 export interface ILaunchGround {
   /** The battle the page shows and the launch fights. */
   readonly battle: IContractBattle | undefined;
-  /** What the launch gets; null where the choice is none or cannot be. */
+  /** What a host's launch gets; null where the choice is none or cannot be. */
   readonly ground: MissionGround | null;
   /** The star map is being read for a climate chosen before. */
   readonly pending: boolean;
@@ -49,7 +50,7 @@ export function useLaunchGround(
   const { map, retry: readAgain } = useStarMap(!!systemId);
   const here = typeof map === 'object';
   const climate =
-    hosting && offered?.site && systemId && chosen && 'climate' in chosen
+    offered?.site && systemId && chosen && 'climate' in chosen
       ? chosen
       : undefined;
   const on = useMemo(

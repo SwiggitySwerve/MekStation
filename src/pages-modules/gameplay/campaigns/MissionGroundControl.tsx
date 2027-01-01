@@ -134,6 +134,7 @@ export function MissionGroundControl({
             mission={mission}
             hiddenInformation={fogOf(hidden)}
             serverStarts="sides"
+            enemy
             onNewMap={(mapNumber) =>
               onChange({ terrain: map.terrain, mapNumber })
             }

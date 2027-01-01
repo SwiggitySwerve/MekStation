@@ -112,8 +112,8 @@ function MapPlace({
           </div>
         </div>
         <div className="flex min-w-0 flex-col gap-3 @2xl:w-96">
-          {beside}
           <div className={`mb-2 ${CONTROL_HEIGHT} @2xl:hidden`} />
+          {beside}
         </div>
       </div>
     </div>
@@ -203,7 +203,7 @@ export function MissionSitePanel({
   // Where no map of the site is possible, the battle is on its preset.
   const own = profile && !failed ? siteTitle(profile) : titleWords(map.terrain);
   const offered = guest
-    ? `${own}, Unless the Host Changes It or Hides Forces`
+    ? `${own}, Unless the Host Changes It${hidden ? '' : ' or Hides Forces'}`
     : own;
   const onSite = !other && !unseen;
 
@@ -271,7 +271,8 @@ export function MissionSitePanel({
           // The site of the map drawn, not of the climate still being drawn.
           ground={shown && previewGround(shown.origin.recipe.site)}
           beside={beside}
-          foldKey
+          foldKey="first"
+          enemy
         />
       ) : !unseen && (drawn.drawing || kept?.reading) ? (
         <MapPlace
