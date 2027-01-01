@@ -47,7 +47,7 @@ export interface IMatchCommandBatch extends IMatchRequestIdentity {
   readonly journalAuthorityCommand?: true;
   /** First journal-authority command only; a second write fails. */
   readonly journalAuthorityStarted?: IMatchJournalAuthorityStarted;
-  /** Terminal journal-authority command only; a second write fails. */
+  /** Only the command that ends the battle may write this, once. */
   readonly combatOutcome?: IMatchCombatOutcomeOutboxInput;
 }
 

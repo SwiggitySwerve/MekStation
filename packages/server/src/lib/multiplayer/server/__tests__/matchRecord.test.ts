@@ -366,14 +366,12 @@ describe('the signed record of a hosted match', () => {
     );
   });
 
-  // The journaled host answers a failed write and stays open; the older
-  // host, without a journal, closes the match.
-  it.each<[string, 'enabled' | 'off', number]>([
-    ['a journaled battle', 'enabled', 1],
-    ['a battle without a journal', 'off', 0],
+  it.each<[string, 'enabled' | 'off']>([
+    ['a journaled battle', 'enabled'],
+    ['a battle without a journal', 'off'],
   ])(
     'leaves no half entry when the write is cut off, %s',
-    async (_host, mode, stillOpen) => {
+    async (_host, mode) => {
       _setCombatJournalAuthorityModeForTests(mode);
       if (mode === 'off') {
         // A match file alone, as a battle begun before the journal has.
@@ -389,9 +387,8 @@ describe('the signed record of a hosted match', () => {
 
       expect(rows()).toEqual(before);
       expect(store.checkMatchRecord(MATCH)).toMatchObject({ kind: 'intact' });
-      const again = (await restart()).hosts;
-      // Either way the record is whole.
-      expect(again.size).toBe(stillOpen);
+      // The battle was not closed by the failed write, and goes on.
+      expect((await restart()).hosts.size).toBe(1);
     },
   );
 
