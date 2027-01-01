@@ -1,4 +1,5 @@
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
+import type { ICampaignLaunchRecord } from '@/types/campaign/BattleUnitManifest';
 
 import {
   gateReplaySurfaceHistory,
@@ -17,6 +18,7 @@ import { logger } from '@/utils/logger';
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
 
 import {
+  createPendingOutcomePublication,
   getSessionTerminalEvent,
   type IPendingOutcomePublication,
   type IOutcomePublicationRecord,
@@ -135,20 +137,40 @@ export async function persistInteractiveLaunchRecoveryLog(
   assignedCatalogUnits?: readonly IAssignedCatalogUnit[],
   /** The computer plays every side. */
   watched?: true,
+  /**
+   * The campaign the battle is for. The result of one that is over is stored
+   * as still owed, in one write with the last event, until that campaign has
+   * it, and its link as not confirmed. One still to be played publishes its
+   * own result.
+   */
+  campaignLaunch?: ICampaignLaunchRecord,
 ): Promise<void> {
   const matchId = session.matchId ?? session.id;
   const writes: Promise<unknown>[] = [];
   try {
+    const last = campaignLaunch && getSessionTerminalEvent(session);
     // Do not expose recoverable events without the construction they require,
     // or a watched battle as one to play.
-    if (assignedCatalogUnits?.length || watched)
+    if (assignedCatalogUnits?.length || watched || campaignLaunch)
       await storage.upsertMatchMetadata({
         matchId,
         ...(assignedCatalogUnits?.length && { assignedCatalogUnits }),
         ...(watched && { watched }),
+        ...(campaignLaunch &&
+          (last
+            ? { campaignLaunch, linkConfirmed: false }
+            : { playedLaunch: campaignLaunch })),
       });
     for (const event of session.events) {
-      writes.push(storage.appendEvent(matchId, event));
+      writes.push(
+        event === last
+          ? storage.appendEvent(
+              matchId,
+              event,
+              createPendingOutcomePublication(matchId, event),
+            )
+          : storage.appendEvent(matchId, event),
+      );
     }
     await storage.flushPendingWrites();
     await Promise.all(writes);

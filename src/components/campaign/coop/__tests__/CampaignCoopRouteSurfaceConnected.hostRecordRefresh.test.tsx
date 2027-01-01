@@ -19,17 +19,35 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 import { describeSaveState } from '@/components/campaign/campaignSaveStatus';
 import { toast } from '@/components/shared/Toast';
 import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthority';
-import { connectStoredCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
+import {
+  _resetCampaignSyncTransportsForTest,
+  connectStoredCampaignSyncTransport,
+  registerCampaignSyncTransport,
+} from '@/lib/campaign/coop/campaignSyncTransport';
 import {
   rememberHostedCoopMatch,
   storeCoopCampaignToken,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  _resetDayPipeline,
+  DayPhase,
+  getDayPipeline,
+} from '@/lib/campaign/dayPipeline';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import { emptyCombatOutcome } from '@/stores/campaign/__tests__/emptyCombatOutcome.test-helpers';
+import {
+  commitDay,
+  type IAppliedDay,
+} from '@/stores/campaign/campaignDayCommit';
 import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
 } from '@/stores/campaign/campaignPersistenceWiring';
+import {
+  captureDayAdvanceSnapshot,
+  recordStoredCampaign,
+} from '@/stores/campaign/dayAdvanceSnapshot';
 import {
   __resetCampaignPersistenceCoordinationForTests,
   useCampaignPersistenceStore,
@@ -103,6 +121,7 @@ type EmitFrame = (message: IServerMessage) => void;
 function installTransport(role: 'host' | 'guest'): EmitFrame {
   const handlers = new Set<CampaignSyncFrameHandler>();
   const transport: ICampaignSyncTransport = {
+    campaignId: CAMPAIGN_ID,
     matchId: MATCH_ID,
     playerId: role === 'host' ? 'host-player' : 'guest-player',
     role,
@@ -136,6 +155,7 @@ function baselineFrame(
   savedThrough?: number,
   balance = START_BALANCE,
   day = 0,
+  rowFollowsLog?: boolean,
 ): IServerMessage {
   return {
     kind: 'CampaignSnapshot',
@@ -152,6 +172,7 @@ function baselineFrame(
         matchId: MATCH_ID,
         revision,
         ...(savedThrough === undefined ? {} : { savedThrough }),
+        ...(rowFollowsLog === undefined ? {} : { rowFollowsLog }),
         state: {
           ...createEmptyCampaignState(CAMPAIGN_ID),
           balance,
@@ -510,8 +531,10 @@ async function hostStartsRename(
  * server's baseline frame delivered unless `baseline` is off.
  */
 async function mountLoadedHost({ baseline = true } = {}) {
-  const row = installCampaignsRow(loadedRecord(hostCampaign()));
-  await loadAs(hostCampaign());
+  // The row and the page hold the same campaign, root force id included.
+  const campaign = hostCampaign();
+  const row = installCampaignsRow(loadedRecord(campaign));
+  await loadAs(campaign);
   const emit = installTransport('host');
   mountSurface();
   await settle();
@@ -519,8 +542,12 @@ async function mountLoadedHost({ baseline = true } = {}) {
   return { row, emit };
 }
 
-// This browser hosts the session, as one that started it does.
-beforeEach(() => rememberHostedCoopMatch(MATCH_ID, 'host-player'));
+beforeEach(() => {
+  // A browser copy left by the case before would make this load a reload of it.
+  window.localStorage.clear();
+  // This browser hosts the session, as one that started it does.
+  rememberHostedCoopMatch(MATCH_ID, 'host-player');
+});
 
 describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record after a co-op commit', () => {
   beforeEach(() => {
@@ -809,7 +836,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
           balance: put.envelope?.body.finances.balance,
         })),
       }).toEqual({
-        afterFold: { dirty: true, label: 'Unsaved changes' },
+        afterFold: { dirty: true, label: 'Unsaved Changes' },
         liveName: 'Edited Before Fold',
         committed: true,
         puts: [
@@ -863,7 +890,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
           })),
         }).toEqual({
           armed: false,
-          afterFold: { dirty: true, label: 'Unsaved changes' },
+          afterFold: { dirty: true, label: 'Unsaved Changes' },
           committed: true,
           puts: [{ status: 200, name: 'Edited During Fold' }],
         });
@@ -918,7 +945,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
     });
   });
 
-  describe('2.3.61: the host reads "Unsaved changes" while its saved row is behind the server log', () => {
+  describe('2.3.61: the host reads "Unsaved Changes" while its saved row is behind the server log', () => {
     /** The PUTs after the first `from` requests, as the server judged them. */
     const putsSince = (row: IFakeCampaignsRow, from: number) =>
       requestsSince(row, from, 'PUT').map((put) => ({
@@ -943,7 +970,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
         puts: putsSince(row, beforeFold),
         afterSave: saveSnapshot(),
       }).toEqual({
-        afterBaseline: { dirty: true, label: 'Unsaved changes' },
+        afterBaseline: { dirty: true, label: 'Unsaved Changes' },
         liveBalance: START_BALANCE,
         committed: true,
         puts: [{ status: 200, foldSequence: 3, balance: START_BALANCE }],
@@ -972,7 +999,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
       });
     });
 
-    it('(c) snapshot authority: after a committed fold the refresh keeps "Unsaved changes" until the next save', async () => {
+    it('(c) snapshot authority: after a committed fold the refresh keeps "Unsaved Changes" until the next save', async () => {
       const { row, emit } = await mountLoadedHost({ baseline: false });
       await deliver(emit, baselineFrame(0, 0));
       const beforeCommit = row.requests.length;
@@ -995,7 +1022,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
         toasts: toastMessages(),
       }).toEqual({
         afterRefresh: {
-          save: { dirty: true, label: 'Unsaved changes' },
+          save: { dirty: true, label: 'Unsaved Changes' },
           reads: 1,
           liveBalance: SPENT_BALANCE,
           baseVersion: LOADED_VERSION,
@@ -1047,6 +1074,92 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
         save: { dirty: false, label: 'Saved' },
         liveBalance: START_BALANCE,
         requests: [],
+      });
+    });
+
+    describe('after a reload with a change the server never got', () => {
+      /** The page goes away with `change` unsaved, and opens its own copy. */
+      async function reloadedWith(change: (now: ICampaign) => ICampaign) {
+        const { row } = await mountLoadedHost();
+        const store = useCampaignStore();
+        act(() => {
+          store.setState({ campaign: change(store.getState().campaign!) });
+        });
+        cleanup();
+        uninstallCampaignPersistenceWiring();
+        useCampaignPersistenceStore.getState().reset();
+        __resetCampaignPersistenceCoordinationForTests();
+        resetCampaignStore();
+        const emit = installTransport('host');
+        useCampaignStore();
+        installCampaignPersistenceWiring();
+        await act(async () => {
+          await useCampaignPersistenceStore
+            .getState()
+            .loadCampaign(CAMPAIGN_ID);
+        });
+        expect(saveSnapshot().dirty).toBe(true);
+        mountSurface();
+        await settle();
+        return { row, emit, from: row.requests.length };
+      }
+      const rename = (now: ICampaign) => ({ ...now, name: 'New Name' });
+      const pay = (now: ICampaign) => ({
+        ...now,
+        finances: { ...now.finances, balance: new Money(997_000) },
+      });
+      const page = () => ({
+        name: useCampaignStore().getState().campaign?.name,
+        balance: liveBalance(),
+      });
+
+      it('takes the baseline under a new name, and the first save names its revision', async () => {
+        const { row, emit, from } = await reloadedWith(rename);
+        await deliver(emit, baselineFrame(3, 1, SPENT_BALANCE));
+        expect(page()).toEqual({ name: 'New Name', balance: SPENT_BALANCE });
+        await hostSaves();
+        expect(putsSince(row, from)).toEqual([
+          { status: 200, foldSequence: 3, balance: SPENT_BALANCE },
+        ]);
+        expect(row.record.body.name).toBe('New Name');
+        expect(saveSnapshot()).toEqual({ dirty: false, label: 'Saved' });
+      });
+
+      it('takes a spend under a new name, and the first save has both once', async () => {
+        const { row, emit, from } = await reloadedWith(rename);
+        await deliver(emit, baselineFrame(0, 0));
+        await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+        expect(page()).toEqual({ name: 'New Name', balance: SPENT_BALANCE });
+        await hostSaves();
+        expect(putsSince(row, from)).toEqual([
+          { status: 200, foldSequence: 1, balance: SPENT_BALANCE },
+        ]);
+        expect(row.record.body.name).toBe('New Name');
+        expect(saveSnapshot()).toEqual({ dirty: false, label: 'Saved' });
+      });
+
+      it('keeps the money of a newer row that refuses the save of a new name', async () => {
+        const { row, emit } = await reloadedWith(rename);
+        await deliver(emit, baselineFrame(0, 0));
+        const { body, version } = row.record;
+        row.record = {
+          ...row.record,
+          version: version + 1,
+          body: { ...body, finances: { ...body.finances, balance: 990_000 } },
+        };
+        await hostSaves();
+        expect(page()).toEqual({ name: 'GM Campaign', balance: 990_000 });
+        await hostSaves();
+        expect(row.record.body.finances.balance).toBe(990_000);
+      });
+
+      it('keeps a payment of the host until it is saved', async () => {
+        const { row, emit, from } = await reloadedWith(pay);
+        await deliver(emit, baselineFrame(0, 0));
+        await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+        expect(page().balance).toBe(997_000);
+        await hostSaves();
+        expect(putsSince(row, from)[0]).toMatchObject({ balance: 997_000 });
       });
     });
   });
@@ -1105,6 +1218,573 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
       committed: true,
       storedBalance: SPENT_BALANCE,
       toasts: [],
+    });
+  });
+
+  describe('a saved row newer than the page is read after a co-op commit', () => {
+    /** Another tab of the host saved `body` over the row. */
+    function otherTabSaves(
+      row: IFakeCampaignsRow,
+      body: Partial<SerializedCampaign['body']>,
+    ): void {
+      row.record = {
+        ...row.record,
+        version: row.record.version + 1,
+        body: { ...row.record.body, ...body },
+      };
+    }
+    async function mountedOn(rowFollowsLog: boolean) {
+      const host = await mountLoadedHost({ baseline: false });
+      await deliver(
+        host.emit,
+        baselineFrame(0, 0, START_BALANCE, 0, rowFollowsLog),
+      );
+      return host;
+    }
+    const saved = (row: IFakeCampaignsRow) => ({
+      version: row.record.version,
+      name: row.record.body.name,
+      balance: row.record.body.finances.balance,
+      date: row.record.body.currentDate,
+    });
+
+    it('(q1) snapshot authority: the row lacks the spend, which stays on the page, unsaved, and is in the next save', async () => {
+      const { row, emit } = await mountedOn(false);
+      otherTabSaves(row, { name: 'Other Tab' });
+      await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+
+      expect(liveBalance()).toBe(SPENT_BALANCE);
+      expect(saveSnapshot()).toEqual({ dirty: true, label: 'Unsaved Changes' });
+      await hostSaves();
+      expect(saved(row)).toEqual({
+        version: LOADED_VERSION + 2,
+        name: 'Other Tab',
+        balance: SPENT_BALANCE,
+        date: START_DATE,
+      });
+      expect(saveSnapshot().dirty).toBe(false);
+    });
+
+    it('(q2) snapshot authority: a save refused because of the newer row takes back the edit, not the spend', async () => {
+      const { row, emit } = await mountedOn(false);
+      await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+      otherTabSaves(row, { name: 'Other Tab' });
+      await hostEdits({ name: 'Refused Edit' });
+      await hostSaves();
+
+      expect(liveBalance()).toBe(SPENT_BALANCE);
+      await hostSaves();
+      expect(saved(row)).toMatchObject({
+        name: 'Other Tab',
+        balance: SPENT_BALANCE,
+      });
+    });
+
+    it('(q3) snapshot authority: a day the row lacks stays on the page', async () => {
+      const { row, emit } = await mountedOn(false);
+      otherTabSaves(row, { name: 'Other Tab' });
+      await deliver(emit, dayAdvancedFrame(1, 1));
+      await hostSaves();
+      expect(saved(row)).toMatchObject({
+        name: 'Other Tab',
+        date: '3025-01-02T00:00:00.000Z',
+      });
+    });
+
+    it('(q4) journal-native: the row holds a later command already, and its balance stays', async () => {
+      const { row, emit } = await mountedOn(true);
+      const later = SPENT_BALANCE - 7_000;
+      commitCoopCommand(row, { balance: SPENT_BALANCE });
+      commitCoopCommand(row, { balance: later });
+      await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+
+      expect(liveBalance()).toBe(later);
+      expect(saveSnapshot().dirty).toBe(false);
+      await deliver(emit, fundsChangedFrame(2, later));
+      expect(liveBalance()).toBe(later);
+    });
+
+    it('(q5) snapshot authority: money the host changed and saved after the spend is not put back', async () => {
+      const { row, emit } = await mountedOn(false);
+      await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+      const own = SPENT_BALANCE - 3_000;
+      const { finances } = useCampaignStore().getState().campaign!;
+      await hostEdits({ finances: { ...finances, balance: new Money(own) } });
+      await hostSaves();
+      otherTabSaves(row, { name: 'Other Tab' });
+      await act(async () => {
+        await useCampaignPersistenceStore
+          .getState()
+          .refreshAfterCommittedCommand({
+            kind: 'committed',
+            state: { campaignId: CAMPAIGN_ID },
+          });
+      });
+      await settle();
+
+      expect(useCampaignStore().getState().campaign?.name).toBe('Other Tab');
+      expect(liveBalance()).toBe(own);
+      expect(saveSnapshot().dirty).toBe(false);
+    });
+
+    it('(q6) snapshot authority: an edit made as soon as the row is read stays with the spend', async () => {
+      const { row, emit } = await mountedOn(false);
+      otherTabSaves(row, { name: 'Other Tab' });
+      const store = useCampaignStore();
+      const off = store.subscribe(({ campaign }) => {
+        if (campaign?.name !== 'Other Tab') return;
+        off();
+        store.setState({ campaign: { ...campaign, name: 'Edited Then' } });
+      });
+      await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+      await hostSaves();
+      expect(saved(row)).toMatchObject({
+        name: 'Edited Then',
+        balance: SPENT_BALANCE,
+      });
+    });
+
+    it('(q8) snapshot authority: a failed save takes back the edit, not the spend', async () => {
+      const { row, emit } = await mountedOn(false);
+      await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+      jest.mocked(globalThis.fetch).mockImplementationOnce(() =>
+        Promise.resolve({
+          ok: false,
+          status: 400,
+          json: async () => ({ error: 'refused' }),
+        } as Response),
+      );
+      await hostEdits({ name: 'Refused Edit' });
+      expect((await hostSaves()).committed).toBe(true);
+      expect(saved(row)).toMatchObject({
+        name: 'GM Campaign',
+        balance: SPENT_BALANCE,
+      });
+    });
+
+    describe('snapshot authority: what the page takes back also leaves its save', () => {
+      /** An edit whose own save has not been asked for yet. */
+      const edits = (change: (campaign: ICampaign) => Partial<ICampaign>) =>
+        act(() => {
+          const store = useCampaignStore();
+          const campaign = store.getState().campaign!;
+          store.setState({ campaign: { ...campaign, ...change(campaign) } });
+        });
+      const renames = (name: string) => edits(() => ({ name }));
+      const pays = (amount: number) =>
+        edits(({ finances }) => ({
+          finances: {
+            ...finances,
+            balance: new Money(finances.balance.amount - amount),
+          },
+        }));
+      const ORDER = START_BALANCE - SPENT_BALANCE;
+
+      /** The page leaves, and its connection closes. */
+      function leaveRoom(): void {
+        cleanup();
+        _resetCampaignSyncTransportsForTest();
+      }
+      async function join(...frames: IServerMessage[]): Promise<EmitFrame> {
+        const emit = installTransport('host');
+        mountSurface();
+        await settle();
+        for (const frame of frames) await deliver(emit, frame);
+        return emit;
+      }
+      const readsRow = () =>
+        act(async () => {
+          await useCampaignPersistenceStore
+            .getState()
+            .refreshAfterCommittedCommand({
+              kind: 'committed',
+              state: { campaignId: CAMPAIGN_ID },
+            });
+        });
+      /** The server answers nothing until the returned function runs. */
+      function serverFails(): () => void {
+        const fetch = jest.mocked(globalThis.fetch);
+        const serve = fetch.getMockImplementation()!;
+        fetch.mockImplementation(() =>
+          Promise.resolve({
+            ok: false,
+            status: 503,
+            json: async () => ({}),
+          } as Response),
+        );
+        return () => fetch.mockImplementation(serve);
+      }
+      const claims = (row: IFakeCampaignsRow, from: number) =>
+        requestsSince(row, from, 'PUT').map((put) => [
+          put.foldSequence,
+          put.envelope?.body.finances.balance,
+        ]);
+
+      it.each([
+        ['the same connection', 'a failed save'],
+        ['a new connection', 'a failed save'],
+        ['the same connection', 'a newer row that refused the save'],
+        ['a new connection', 'a newer row that refused the save'],
+        ['the same connection', 'a read of the row'],
+        ['a new connection', 'a read of the row'],
+      ])(
+        '(q10) an order installed on %s and taken back by %s after it closed is charged once',
+        async (where, how) => {
+          const host = await mountedOn(false);
+          let { emit } = host;
+          const { row } = host;
+          if (where === 'a new connection') {
+            leaveRoom();
+            renames('Unsaved Name');
+            emit = await join(baselineFrame(0, 0, START_BALANCE, 0, false));
+          }
+          // The read that follows an order fails too, so the row stays the last
+          // saved copy.
+          const serverWorks =
+            how === 'a failed save' ? serverFails() : () => undefined;
+          await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+          expect(liveBalance()).toBe(SPENT_BALANCE);
+          leaveRoom();
+
+          if (how === 'a failed save') {
+            expect((await hostSaves()).committed).toBe(false);
+            serverWorks();
+          } else {
+            otherTabSaves(row, { name: 'Other Tab' });
+            if (how === 'a read of the row') await readsRow();
+            else expect((await hostSaves()).committed).toBe(false);
+          }
+          expect(liveBalance()).toBe(START_BALANCE);
+
+          // The page lacks the order now, so its save must not claim it.
+          let from = row.requests.length;
+          renames('Next');
+          expect((await hostSaves()).committed).toBe(true);
+          expect(claims(row, from)).toEqual([[undefined, START_BALANCE]]);
+
+          // The server still counts it as owed, and the room brings it back.
+          await join(baselineFrame(1, 0, SPENT_BALANCE, 0, false));
+          expect(liveBalance()).toBe(SPENT_BALANCE);
+          // An equal payment of the host is another payment.
+          pays(ORDER);
+          from = row.requests.length;
+          expect((await hostSaves()).committed).toBe(true);
+          expect(claims(row, from)).toEqual([[1, SPENT_BALANCE - ORDER]]);
+          expect(saved(row).name).toBe('Next');
+        },
+      );
+
+      it('(q11) an order after the page took one back does not claim that one', async () => {
+        const { row, emit } = await mountedOn(false);
+        await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+        leaveRoom();
+        otherTabSaves(row, { name: 'Other Tab' });
+        await readsRow();
+        // The server recorded nothing, and a baseline brings both orders.
+        await join(baselineFrame(2, 0, SPENT_BALANCE - ORDER, 0, false));
+        const from = row.requests.length;
+        expect((await hostSaves()).committed).toBe(true);
+        expect(claims(row, from)).toEqual([[2, SPENT_BALANCE - ORDER]]);
+      });
+
+      it.each([[[]], [['battle']]])(
+        '(q14) a failed save after the page read its unmoved row again claims no order, with %j waiting',
+        async (battles) => {
+          const { row, emit } = await mountedOn(false);
+          // The page reads the row it has, and keeps its own copy with the order.
+          await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+          leaveRoom();
+          const waiting = () =>
+            useCampaignStore()
+              .getState()
+              .pendingBattleOutcomes.map(({ matchId }) => matchId);
+          for (const battle of battles)
+            act(() =>
+              useCampaignStore()
+                .getState()
+                .enqueueOutcome(emptyCombatOutcome(battle)),
+            );
+          renames('Refused');
+          const serverWorks = serverFails();
+          expect((await hostSaves()).committed).toBe(false);
+          serverWorks();
+          // It goes back to the row, which lacks the order.
+          expect([liveBalance(), waiting()]).toEqual([START_BALANCE, battles]);
+          let from = row.requests.length;
+          renames('Next');
+          expect((await hostSaves()).committed).toBe(true);
+          expect(claims(row, from)).toEqual([[undefined, START_BALANCE]]);
+
+          await join(baselineFrame(1, 0, SPENT_BALANCE, 0, false));
+          expect([liveBalance(), waiting()]).toEqual([SPENT_BALANCE, battles]);
+          from = row.requests.length;
+          expect((await hostSaves()).committed).toBe(true);
+          expect(claims(row, from)).toEqual([[1, SPENT_BALANCE]]);
+        },
+      );
+
+      it.each([
+        ['a server that says the row stands beside the log', false],
+        ['an older server', undefined],
+      ])(
+        '(q16) with %s, a connection that puts an order back also puts its revision back',
+        async (_server, rowFollowsLog) => {
+          const { row, emit } = await mountLoadedHost({ baseline: false });
+          await deliver(
+            emit,
+            baselineFrame(0, 0, START_BALANCE, 0, rowFollowsLog),
+          );
+          renames('Refused');
+          const serverWorks = serverFails();
+          await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+          expect((await hostSaves()).committed).toBe(false);
+          serverWorks();
+          expect(useCampaignStore().getState().campaign?.name).toBe(
+            'GM Campaign',
+          );
+          expect(liveBalance()).toBe(SPENT_BALANCE);
+          const from = row.requests.length;
+          expect((await hostSaves()).committed).toBe(true);
+          expect(claims(row, from)).toEqual([[1, SPENT_BALANCE]]);
+        },
+      );
+
+      it('(q17) a page that comes back to its connection puts an order back with its revision', async () => {
+        const { row, emit } = await mountLoadedHost();
+        const leave = registerCampaignSyncTransport(
+          connectMock.mock.results.at(-1)!.value as ICampaignSyncTransport,
+        );
+        await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+        otherTabSaves(row, { name: 'Other Tab' });
+        await readsRow();
+        await settle();
+        expect(liveBalance()).toBe(START_BALANCE);
+        cleanup();
+        mountSurface();
+        await settle();
+        leave();
+        expect(liveBalance()).toBe(SPENT_BALANCE);
+        const from = row.requests.length;
+        renames('Next');
+        expect((await hostSaves()).committed).toBe(true);
+        expect(claims(row, from)).toEqual([[1, SPENT_BALANCE]]);
+      });
+
+      it('(q18) after a failed save an order shows at once under the next unsaved name', async () => {
+        const { emit } = await mountedOn(false);
+        const serverWorks = serverFails();
+        await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+        leaveRoom();
+        expect((await hostSaves()).committed).toBe(false);
+        expect(liveBalance()).toBe(START_BALANCE);
+        renames('Next');
+        await join(baselineFrame(1, 0, SPENT_BALANCE, 0, false));
+        serverWorks();
+        expect(useCampaignStore().getState().campaign?.name).toBe('Next');
+        expect(liveBalance()).toBe(SPENT_BALANCE);
+      });
+
+      it('(q15) an event that changes nothing does not claim an order the page lacks', async () => {
+        // A server that does not say whether the row follows the log.
+        const { row, emit } = await mountLoadedHost();
+        await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+        otherTabSaves(row, { name: 'Other Tab' });
+        await readsRow();
+        await settle();
+        expect(liveBalance()).toBe(START_BALANCE);
+        const serverWorks = serverFails();
+        await deliver(emit, dayAdvancedFrame(2, 0));
+        serverWorks();
+        const from = row.requests.length;
+        renames('Next');
+        expect((await hostSaves()).committed).toBe(true);
+        expect(claims(row, from)).toEqual([[undefined, START_BALANCE]]);
+      });
+
+      describe('with a day', () => {
+        afterEach(() => _resetDayPipeline());
+
+        it.each([
+          'stays connected',
+          'has lost its connection',
+          'has lost another connection since',
+        ])(
+          '(q12) a refused day that takes an order and an edit back leaves both out, and the page %s',
+          async (how) => {
+            const { row, emit } = await mountedOn(false);
+            // The day and the edit change the same part, so the edit goes too.
+            getDayPipeline().register({
+              id: 'q12-name',
+              phase: DayPhase.EVENTS,
+              displayName: 'Name',
+              process: (campaign) => ({
+                campaign: { ...campaign, name: 'Name of the Day' },
+                events: [],
+              }),
+            });
+            const serve = jest
+              .mocked(globalThis.fetch)
+              .getMockImplementation()!;
+            let refuse = () => {};
+            jest.mocked(globalThis.fetch).mockImplementation((input, init) =>
+              init?.method === 'PUT'
+                ? new Promise<Response>((resolve) => {
+                    refuse = () =>
+                      resolve({
+                        ok: false,
+                        status: 403,
+                        json: async () => ({
+                          error: 'refused',
+                          kind: 'refused',
+                          code: 'CAMPAIGN_NOT_CONVERGED',
+                          reason: 'campaign-not-converged',
+                        }),
+                      } as Response);
+                  })
+                : serve(input, init),
+            );
+            let day: unknown;
+            await act(async () => {
+              day = useCampaignStore().getState().advanceDay(true);
+            });
+            await settle();
+            expect(useCampaignStore().getState().campaign?.name).toBe(
+              'Name of the Day',
+            );
+            await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+            expect(liveBalance()).toBe(SPENT_BALANCE);
+            renames('Edited');
+            if (how !== 'stays connected') leaveRoom();
+            if (how === 'has lost another connection since') {
+              // The server was restored, and its numbers mean other orders.
+              await join(baselineFrame(1, 0, SPENT_BALANCE + 20_000, 0, false));
+              leaveRoom();
+            }
+            await act(async () => {
+              refuse();
+              expect(await day).toBeNull();
+            });
+            await settle();
+            jest.mocked(globalThis.fetch).mockImplementation(serve);
+
+            const campaign = useCampaignStore().getState().campaign!;
+            expect(campaign.name).toBe('GM Campaign');
+            expect(campaign.currentDate).toEqual(new Date(START_DATE));
+            const isLive = how === 'stays connected';
+            // The connection puts the order back; without one it stays owed.
+            const balance = isLive ? SPENT_BALANCE : START_BALANCE;
+            expect(liveBalance()).toBe(balance);
+            const from = row.requests.length;
+            renames('Next');
+            expect((await hostSaves()).committed).toBe(true);
+            const claimed = {
+              'stays connected': 1,
+              'has lost its connection': 0,
+              'has lost another connection since': undefined,
+            }[how];
+            expect(claims(row, from)).toEqual([[claimed, balance]]);
+          },
+        );
+
+        it('(q13) a day the save queue takes back from under an order leaves the order to be put back', async () => {
+          const { row, emit } = await mountedOn(false);
+          const store = useCampaignStore();
+          const { getState: get, setState: set } = store;
+          const snapshot = captureDayAdvanceSnapshot(get, get().campaign!);
+          let taken: number | undefined;
+          await act(async () => {
+            await commitDay(
+              set,
+              get,
+              snapshot,
+              () => {
+                set({
+                  campaign: {
+                    ...get().campaign!,
+                    currentDate: new Date(NEXT_DAY),
+                  },
+                });
+                recordStoredCampaign(snapshot, get().campaign);
+                return {
+                  committedReport: {},
+                  outcomeErrorToasts: [],
+                  events: [],
+                } as unknown as IAppliedDay;
+              },
+              () => undefined,
+              async ({ undoDay }) => {
+                await Promise.resolve();
+                emit(fundsChangedFrame(1, SPENT_BALANCE));
+                expect(liveBalance()).toBe(SPENT_BALANCE);
+                undoDay();
+                taken = liveBalance();
+                return { committed: false, reason: 'no answer' };
+              },
+            );
+          });
+          await settle();
+          expect(taken).toBe(START_BALANCE);
+          expect(get().campaign!.currentDate).toEqual(new Date(START_DATE));
+          expect(liveBalance()).toBe(SPENT_BALANCE);
+          const from = row.requests.length;
+          renames('Next');
+          expect((await hostSaves()).committed).toBe(true);
+          expect(claims(row, from)).toEqual([[1, SPENT_BALANCE]]);
+        });
+      });
+    });
+
+    it('(q9) snapshot authority: money another tab changed stays when the page owes the row no event', async () => {
+      const { row } = await mountedOn(false);
+      const store = useCampaignStore();
+      act(() => {
+        const campaign = store.getState().campaign!;
+        store.setState({ campaign: { ...campaign, name: 'Unsaved Name' } });
+      });
+      const { finances } = row.record.body;
+      otherTabSaves(row, { finances: { ...finances, balance: 990_000 } });
+      await act(async () => {
+        await useCampaignPersistenceStore
+          .getState()
+          .refreshAfterCommittedCommand({
+            kind: 'committed',
+            state: { campaignId: CAMPAIGN_ID },
+          });
+      });
+      await settle();
+      expect(liveBalance()).toBe(990_000);
+      expect(saveSnapshot().dirty).toBe(false);
+    });
+
+    it('(q7) snapshot authority: a row read while another page was open does not cost the spend', async () => {
+      const { row, emit } = await mountedOn(false);
+      // The live connection, which a page that comes back continues on.
+      const leave = registerCampaignSyncTransport(
+        connectMock.mock.results.at(-1)!.value as ICampaignSyncTransport,
+      );
+      await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+      cleanup();
+      otherTabSaves(row, { name: 'Other Tab' });
+      await act(async () => {
+        await useCampaignPersistenceStore
+          .getState()
+          .refreshAfterCommittedCommand({
+            kind: 'committed',
+            state: { campaignId: CAMPAIGN_ID },
+          });
+      });
+      // The connection puts the spend back without waiting for the page.
+      expect(liveBalance()).toBe(SPENT_BALANCE);
+      mountSurface();
+      await settle();
+      leave();
+      expect(liveBalance()).toBe(SPENT_BALANCE);
+      expect(saveSnapshot().dirty).toBe(true);
+      await hostSaves();
+      expect(saved(row)).toMatchObject({
+        name: 'Other Tab',
+        balance: SPENT_BALANCE,
+      });
     });
   });
 

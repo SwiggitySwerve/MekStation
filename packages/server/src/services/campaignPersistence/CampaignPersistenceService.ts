@@ -30,6 +30,7 @@ import {
 } from '@/lib/campaign/authority/campaignAuthority';
 import { hydrateCampaignRecord } from '@/lib/campaign/authority/campaignAuthorityHydrate';
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
+import { notifyAfterCampaignWrite } from '@/lib/campaign/delivery/campaignSaveNotices';
 import { withoutCampaignHouseRules } from '@/lib/campaign/persistence/campaignEnvelope';
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
 import { campaignRecordTag } from '@/lib/campaign/persistence/campaignRecordTag';
@@ -239,6 +240,8 @@ export const campaignRecordRow = {
       stored.originDeviceId,
       JSON.stringify(stored),
     );
+    if (origin !== 'replica')
+      notifyAfterCampaignWrite(db, stored.campaignId, stored.version);
   },
 };
 
@@ -334,7 +337,10 @@ export function deleteCampaign(
       return { kind: 'blocked', reason: 'active-solo-battle' };
     deleteCampaignUnitConstructions(db, id);
     dropBattleSaves(db, id);
-    db.prepare('DELETE FROM campaigns WHERE id = ?').run(id);
+    const { changes } = db
+      .prepare('DELETE FROM campaigns WHERE id = ?')
+      .run(id);
+    if (changes) notifyAfterCampaignWrite(db, id, undefined);
     return { kind: 'ok' };
   });
   const row = readCampaignPayloadRow(db, id);

@@ -9,6 +9,7 @@
 import {
   decidePendingWrite,
   derivePendingWrite,
+  lastEditSeq,
   parsePendingWrite,
   pendingWritesEqual,
   type IPendingWrite,
@@ -46,6 +47,7 @@ function decide(
     cachedInstanceId: INSTANCE,
     editedBeforeLoad: false,
     localCopyMatchesFlush: () => true,
+    localLedgerMatches: () => true,
     ...overrides,
     digestOf,
     record: {
@@ -57,6 +59,22 @@ function decide(
   });
   return { decision, digestOf };
 }
+
+describe('lastEditSeq', () => {
+  it('continues after every delivery attempt recorded over an older copy', () => {
+    const write = (editSeq: number) => ({ ...flushed.flush!, editSeq });
+    expect(lastEditSeq(marker)).toBe(3);
+    expect(lastEditSeq({ ...marker, flush: write(4) })).toBe(4);
+    expect(lastEditSeq({ ...flushed, save: write(6) })).toBe(6);
+    expect(
+      lastEditSeq({
+        ...flushed,
+        save: write(5),
+        earlier: [write(8), write(4)],
+      }),
+    ).toBe(8);
+  });
+});
 
 describe('decidePendingWrite', () => {
   describe('nothing owed: existing behaviour', () => {
@@ -82,6 +100,17 @@ describe('decidePendingWrite', () => {
     it('ignores a marker on a co-op copy, whose writer is the session', () => {
       expect(decide({ liveIsCoop: true }).decision).toEqual({ kind: 'none' });
     });
+
+    it.each([7, 8])(
+      'holds a copy the host still reviews at version %s, whatever the session',
+      (version) => {
+        const review = parsePendingWrite({ ...marker, review: true });
+        for (const liveIsCoop of [true, false])
+          expect(
+            decide({ marker: review, liveIsCoop, version }).decision,
+          ).toMatchObject({ kind: 'conflict', localBaseVersion: 7 });
+      },
+    );
   });
 
   describe('the server is still where the edits were built (local is newer)', () => {
@@ -144,6 +173,22 @@ describe('decidePendingWrite', () => {
   });
 
   describe('anything else is a conflict: no push and no replace', () => {
+    it.each([
+      { version: 7, marker },
+      { version: 8, marker: { ...flushed, editSeq: 4 } },
+    ])(
+      'holds a local copy missing a saved payment at version $version',
+      (source) => {
+        expect(
+          decide({ ...source, localLedgerMatches: () => false }).decision,
+        ).toEqual({
+          kind: 'conflict',
+          cause: 'ledger-diverged',
+          localBaseVersion: 7,
+        });
+      },
+    );
+
     it('refuses a version that merely LOOKS like our flush (digest mismatch)', () => {
       const { decision } = decide({
         marker: flushed,
@@ -213,6 +258,32 @@ describe('decidePendingWrite', () => {
     expect(digestOf).not.toHaveBeenCalled();
     expect(decide({ version: 8 }).digestOf).not.toHaveBeenCalled();
   });
+
+  it('holds an earlier payment even when this browser sent the very first save', () => {
+    expect(
+      decide({
+        marker: {
+          ...marker,
+          baseVersion: 0,
+          save: { baseVersion: 0, editSeq: 2, digest: FLUSH_DIGEST },
+        },
+        cachedInstanceId: null,
+        version: 1,
+        localLedgerMatches: () => false,
+      }).decision,
+    ).toMatchObject({ kind: 'conflict', cause: 'ledger-diverged' });
+  });
+
+  it('compares ledgers only when the local copy could be sent', () => {
+    const localLedgerMatches = jest.fn(() => true);
+    decide({ marker: null, localLedgerMatches });
+    decide({ liveIsCoop: true, localLedgerMatches });
+    decide({ version: 8, localLedgerMatches });
+    decide({ marker: flushed, version: 8, localLedgerMatches });
+    expect(localLedgerMatches).not.toHaveBeenCalled();
+    decide({ localLedgerMatches });
+    expect(localLedgerMatches).toHaveBeenCalledTimes(1);
+  });
 });
 
 const source: IPendingWriteSource = {
@@ -226,6 +297,24 @@ const source: IPendingWriteSource = {
 };
 
 describe('derivePendingWrite', () => {
+  it.each([null, 'second'])(
+    'keeps unread solo edits while the wizard resets for %s',
+    (campaignId) => {
+      const unread = { ...source, campaignId, dirty: false };
+      expect(derivePendingWrite(unread, flushed)).toBeUndefined();
+      expect(derivePendingWrite(unread, null)).toBeNull();
+      expect(
+        derivePendingWrite({ ...unread, liveIsCoop: true }, flushed),
+      ).toBeNull();
+      expect(
+        derivePendingWrite({ ...unread, legacyUnadopted: true }, flushed),
+      ).toBeNull();
+      expect(
+        derivePendingWrite({ ...unread, liveCampaignId: 'elsewhere' }, flushed),
+      ).toBeNull();
+    },
+  );
+
   it('writes {campaignId, baseVersion, editSeq} while dirty', () => {
     expect(derivePendingWrite(source, null)).toEqual(marker);
   });
@@ -241,6 +330,21 @@ describe('derivePendingWrite', () => {
     ['no campaign at all', { campaignId: null, liveCampaignId: null }],
   ])('writes none for a %s', (_name, patch) => {
     expect(derivePendingWrite({ ...source, ...patch }, marker)).toBeNull();
+  });
+
+  it('leaves an open review of a host alone until its campaign is clean', () => {
+    const review = { ...marker, review: true as const };
+    const host = { ...source, liveIsCoop: true };
+    expect(derivePendingWrite(host, review)).toBeUndefined();
+    // A page that has not read the campaign, or starts another one.
+    for (const campaignId of [null, 'second'])
+      expect(
+        derivePendingWrite({ ...host, campaignId, dirty: false }, review),
+      ).toBeUndefined();
+    expect(derivePendingWrite({ ...host, dirty: false }, review)).toBeNull();
+    expect(
+      derivePendingWrite({ ...host, liveCampaignId: 'elsewhere' }, review),
+    ).toBeNull();
   });
 
   it('leaves the stored marker alone until the document has read a row', () => {
@@ -464,5 +568,52 @@ describe('every unanswered write against the base', () => {
     ],
   ])('drops what is malformed in %s', (_name, earlier, expected) => {
     expect(parsePendingWrite({ ...marker, earlier })).toStrictEqual(expected);
+  });
+});
+
+describe('edits made before the first server answer', () => {
+  const first = { baseVersion: 0, editSeq: 2, digest: FLUSH_DIGEST };
+  const pending = { ...marker, baseVersion: 0, save: first };
+  const opening = { marker: pending, cachedInstanceId: null, version: 1 };
+
+  it('can recover only the exact first save, without a prior server key', () => {
+    expect(decide(opening).decision).toEqual({
+      kind: 'keep-local',
+      viaFlush: true,
+    });
+  });
+
+  it.each([
+    { digestOf: () => 'not-this-write' },
+    { version: 2 },
+    { instanceId: null },
+    { version: 0 },
+    { cachedInstanceId: 'other-host' },
+    { marker: { ...pending, save: undefined } },
+    { marker: { ...pending, baseVersion: 7 } },
+  ])('holds the copy when a first save cannot be proved (%#)', (change) => {
+    expect(decide({ ...opening, ...change }).decision).toMatchObject({
+      kind: 'conflict',
+    });
+  });
+
+  it('keeps the first request beside further edits and requests at base zero', () => {
+    const unsaved = { ...source, baseVersion: 0 };
+    const claim = derivePendingWrite(unsaved, null, { save: first });
+    expect(claim).toEqual(pending);
+    const again = { ...first, editSeq: 4, digest: 'later' };
+    expect(
+      derivePendingWrite({ ...unsaved, editSeq: 4 }, claim!, { save: again }),
+    ).toEqual({ ...pending, editSeq: 4, save: again, earlier: [first] });
+  });
+
+  it('does not reclassify the first edit on a cached campaign as a new creation', () => {
+    expect(
+      derivePendingWrite(
+        { ...source, baseVersion: 0, cachedBaseVersion: 7 },
+        null,
+        { save: first },
+      ),
+    ).toEqual(marker);
   });
 });

@@ -9,6 +9,7 @@ import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -22,7 +23,15 @@ import type { ICoopMissionEntryPorts } from '@/pages-modules/gameplay/encounters
 import { createDemoSession } from '@/__fixtures__/gameplay';
 import { openMatchDetails } from '@/components/multiplayer/__tests__/matchDetails.test-support';
 import { CoopMissionTacticalPanel } from '@/pages-modules/gameplay/encounters/CoopMissionTacticalPanel';
+import { useCoopMissionEntry } from '@/pages-modules/gameplay/encounters/useCoopMissionEntry';
+import {
+  isOpeningAnother,
+  noteAskedFor,
+} from '@/stores/campaign/campaignVisit';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { useEncounterStore } from '@/stores/useEncounterStore';
+import { createCampaign } from '@/types/campaign/Campaign';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 import { GameSide, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -52,7 +61,7 @@ jest.mock('@/pages-modules/multiplayer/useHostedMovementCapabilities', () => ({
 
 const recordOutcome = jest.fn(async (..._args: unknown[]) => 'recorded');
 jest.mock('@/stores/campaign/coopMissionOutcomes', () => ({
-  recordCoopMissionOutcome: (...args: unknown[]) => recordOutcome(...args),
+  recordCoopBattle: (...args: unknown[]) => recordOutcome(...args),
 }));
 
 jest.mock('@/hooks/useMultiplayerSession', () => ({
@@ -103,7 +112,7 @@ jest.mock('@/lib/campaign/coop/campaignSyncTransport', () => ({
   getActiveCampaignSyncTransport: () => (mockLive ? {} : null),
   connectStoredCampaignSyncTransport: (options: unknown) => {
     mockConnect(options);
-    return { close: mockClose };
+    return { close: mockClose, onFrame: () => () => undefined };
   },
 }));
 
@@ -605,7 +614,7 @@ describe('CoopMissionTacticalPanel', () => {
     await waitFor(() =>
       expect(recordOutcome).toHaveBeenCalledWith(
         'campaign-1',
-        'mission-1',
+        { missionId: 'mission-1', matchId: MATCH_ID },
         p.fetchImpl,
       ),
     );
@@ -661,5 +670,59 @@ describe('CoopMissionTacticalPanel', () => {
     renderPanel({ ports: p });
     expect(await screen.findByTestId('coop-mission-completed')).toBeVisible();
     await waitFor(() => expect(recordOutcome).toHaveBeenCalledTimes(1));
+    expect(recordOutcome.mock.calls[0][1]).toEqual({
+      missionId: 'mission-1',
+      matchId: MATCH_ID,
+    });
+  });
+});
+
+describe('the campaign a mission page opens by itself', () => {
+  const usual = useCampaignPersistenceStore.getState().loadCampaign;
+  const loadCampaign = jest.fn(async () => false);
+  const enter = () =>
+    renderHook(() =>
+      useCoopMissionEntry({
+        gameSessionId: MATCH_ID,
+        encounterCampaignId: 'campaign-1',
+        routeCampaignId: 'campaign-1',
+        routeMissionId: 'mission-1',
+      }),
+    );
+
+  beforeEach(() => {
+    loadCampaign.mockClear();
+    useCampaignPersistenceStore.setState({ loadCampaign });
+  });
+  afterEach(() => {
+    noteAskedFor(null);
+    useCampaignPersistenceStore.setState({ loadCampaign: usual });
+    useCampaignStore().setState({ campaign: null });
+  });
+
+  it.each([
+    ['is opened', false, 1],
+    ['is not opened once the player left while the page was loading', true, 0],
+  ])('%s', async (_name, leaves, times) => {
+    const { result, unmount } = enter();
+    if (leaves) {
+      unmount();
+      // As long as the code of the page takes, and then some.
+      for (let i = 0; i < 20; i += 1)
+        await act(async () => new Promise((resolve) => setTimeout(resolve)));
+    } else
+      await waitFor(() => expect(result.current.state.kind).toBe('refused'));
+    expect(loadCampaign).toHaveBeenCalledTimes(times);
+  });
+
+  it('stays open when another one was being read', async () => {
+    useCampaignStore().setState({
+      campaign: { ...createCampaign('Held', 'mercenary'), id: 'campaign-1' },
+    });
+    noteAskedFor('elsewhere', 'campaign-1');
+    const { result } = enter();
+    await waitFor(() => expect(result.current.state.kind).toBe('refused'));
+    expect(isOpeningAnother('campaign-1')).toBe(false);
+    expect(loadCampaign).not.toHaveBeenCalled();
   });
 });

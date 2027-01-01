@@ -4,12 +4,17 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import React from 'react';
 
 import type { IBattleModifier } from '@/types/scenario';
 
-import { AMBUSH, NIGHT_BATTLE } from '@/constants/scenario/modifiers';
+import {
+  AMBUSH,
+  BATTLE_MODIFIERS,
+  NIGHT_BATTLE,
+} from '@/constants/scenario/modifiers';
 
 const mockStartGame = jest.fn<boolean, []>();
 const mockStartBattle = jest.fn<Promise<void>, []>();
@@ -125,6 +130,55 @@ describe('QuickGameReview play options', () => {
     expect(screen.getByText(NIGHT_BATTLE.description)).toBeInTheDocument();
   });
 
+  it('says whom each modifier helps, and calls what meets every unit both sides', () => {
+    mockQuickGameState.game.scenario.modifiers = [...BATTLE_MODIFIERS];
+    render(<QuickGameReview />);
+    mockQuickGameState.game.scenario.modifiers = [];
+
+    const side = (name: string) =>
+      screen.getByText(name, { exact: true }).nextElementSibling?.textContent;
+    expect(
+      Object.fromEntries(
+        [
+          'Extreme Heat',
+          'Freezing Conditions',
+          'Night Battle',
+          'Minefield',
+          'Time Pressure',
+          'Enemy Artillery',
+          'Enemy Reinforcements',
+          'Artillery Support',
+        ].map((name) => [name, side(name)]),
+      ),
+    ).toEqual({
+      'Extreme Heat': 'Both Sides',
+      'Freezing Conditions': 'Both Sides',
+      'Night Battle': 'Both Sides',
+      Minefield: 'Both Sides',
+      'Time Pressure': 'Both Sides',
+      'Enemy Artillery': 'Against You',
+      'Enemy Reinforcements': 'Against You',
+      'Artillery Support': 'For You',
+    });
+  });
+
+  it('keeps the ways to fight in the bar, playing it oneself last and marked', () => {
+    render(<QuickGameReview />);
+    const bar = screen
+      .getByTestId('interactive-skirmish-btn')
+      .closest<HTMLElement>('[data-action-bar]')!;
+    const buttons = within(bar).getAllByRole('button');
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      'Back to Configuration',
+      'Watch AI Battle',
+      'Auto-Resolve',
+      'Interactive Skirmish',
+    ]);
+    expect(
+      buttons.filter((button) => button.classList.contains('bg-accent')),
+    ).toEqual([buttons[3]]);
+  });
+
   it('names what really ends the battle, not the template objective', () => {
     render(<QuickGameReview />);
 
@@ -134,6 +188,8 @@ describe('QuickGameReview play options', () => {
         'After turn 10 the battle is a draw if both sides still stand.',
       ),
     ).toBeInTheDocument();
+    // The objective and the turn limit already say it all.
+    expect(screen.queryByText('Victory Conditions')).not.toBeInTheDocument();
   });
 
   it('shows the convoy trucks and how the mission is won', () => {
@@ -143,7 +199,10 @@ describe('QuickGameReview play options', () => {
 
     expect(screen.getByText('4 Convoy Trucks')).toBeInTheDocument();
     expect(screen.getByText('Escort the Convoy')).toBeInTheDocument();
-    expect(screen.getByText(/3 of them must leave/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Victory Conditions' }),
+    ).toHaveTextContent(/3 of them must leave/);
+    expect(screen.queryByText(/forced off the map/)).not.toBeInTheDocument();
     expect(screen.queryByText(/a draw if both sides/)).not.toBeInTheDocument();
   });
 

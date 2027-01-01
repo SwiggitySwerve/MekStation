@@ -211,7 +211,7 @@ test('a surviving document takes the ordinary debounced save, exactly once @camp
     await expect(
       page
         .getByTestId('campaign-save-status-card')
-        .getByText('Unsaved changes'),
+        .getByText('Unsaved Changes'),
     ).toBeHidden();
   });
 });
@@ -238,7 +238,7 @@ test('a hidden transition flushes without acknowledging, and returning re-arms a
     await expect(
       page
         .getByTestId('campaign-save-status-card')
-        .getByText('Unsaved changes'),
+        .getByText('Unsaved Changes'),
     ).toBeVisible();
     await setDocumentVisibility(page, 'visible');
     const reconciled = await waitForCampaignPut(page, campaignId);
@@ -253,7 +253,7 @@ test('a hidden transition flushes without acknowledging, and returning re-arms a
     await expect(
       page
         .getByTestId('campaign-save-status-card')
-        .getByText('Unsaved changes'),
+        .getByText('Unsaved Changes'),
     ).toBeHidden();
     await expect(page.getByText('Save refused')).toBeHidden();
   });

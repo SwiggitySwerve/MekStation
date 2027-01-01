@@ -3,7 +3,13 @@
  * stays private until the owner confirms the exact comparison; a fresh head
  * invalidates that comparison but preserves the draft.
  */
-import { useId, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import type { SetHouseRules, SoloHead } from '@/types/campaign/SoloCampaign';
 import type { HouseRulesDraft } from '@/types/gameplay/HouseRules';
@@ -11,6 +17,7 @@ import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { Button } from '@/components/ui';
+import { plural } from '@/utils/formatting/plural';
 
 import { BattleRulesEditor } from './BattleRulesEditor';
 import { draftOf, reviewDraft, ruleDefinition, ruleKeys } from './ruleDisplay';
@@ -33,6 +40,10 @@ export interface IBattleRulesDraftFlowProps {
   readonly staleNotice?: string;
   /** Extra controls beside the edit button while no draft is open. */
   readonly idleActions?: ReactNode;
+  /** Above the editor. */
+  readonly draftNote?: ReactNode;
+  /** Told when a draft opens and when it is saved, cancelled or gone. */
+  readonly onDraftChange?: (drafting: boolean) => void;
 }
 
 export function BattleRulesDraftFlow({
@@ -47,10 +58,18 @@ export function BattleRulesDraftFlow({
   savedMessage,
   staleNotice,
   idleActions,
+  draftNote,
+  onDraftChange,
 }: IBattleRulesDraftFlowProps): ReactElement {
   const [draft, setDraft] = useState<HouseRulesDraft>();
   const [review, setReview] = useState<SetHouseRules>();
   const [message, setMessage] = useState('');
+  const drafting = draft !== undefined;
+  useEffect(() => {
+    if (!drafting) return undefined;
+    onDraftChange?.(true);
+    return () => onDraftChange?.(false);
+  }, [drafting, onDraftChange]);
   const proposed = draft && reviewDraft(draft);
   const changes = proposed?.ok
     ? ruleKeys.filter(
@@ -86,7 +105,7 @@ export function BattleRulesDraftFlow({
     <>
       {!draft ? (
         idleActions ? (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 max-sm:flex-col">
             {editButton}
             {idleActions}
           </div>
@@ -95,66 +114,94 @@ export function BattleRulesDraftFlow({
         )
       ) : (
         <>
-          <BattleRulesEditor value={draft} onChange={edit} disabled={busy} />
-          {confirm && proposed?.ok && (
-            <CampaignPanel level={3} title={changesTitle} className="text-sm">
-              {changes.length === 0 ? (
-                <p>No changes. The rules above are confirmed as shown.</p>
-              ) : (
-                <ul>
-                  {changes.map((key) => (
-                    <li key={key}>
-                      {ruleDefinition(key).label}{' '}
-                      <ValueChange
-                        from={saved.recorded.values[key]}
-                        to={proposed.review.recorded.values[key]}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CampaignPanel>
-          )}
-          {staleNotice && review && !confirm && (
-            <p role="status" className="text-text-theme-secondary text-sm">
-              {staleNotice}
-            </p>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="ghost" disabled={busy} onClick={() => edit()}>
-              Cancel Rule Changes
-            </Button>
-            {confirm ? (
-              <Button
-                // A pending choice is the page's next step; a change is not.
-                variant={allowUnchanged ? 'primary' : 'secondary'}
-                disabled={busy || unsavable}
-                onClick={() => void save(confirm)}
-              >
-                {saveLabel}
-              </Button>
-            ) : (
-              <Button
-                disabled={busy || unsavable}
-                aria-describedby={unchanged ? unchangedId : undefined}
-                onClick={() =>
-                  setReview({
-                    kind: 'SetHouseRules',
-                    expected: head,
-                    commandId: crypto.randomUUID(),
-                    selection: draftOf(draft),
-                  })
-                }
-              >
-                Review Rule Changes
-              </Button>
-            )}
-            {unchanged && (
-              <p id={unchangedId} className="text-text-theme-secondary text-sm">
-                Change a rule to review it.
-              </p>
-            )}
-          </div>
+          {draftNote}
+          <BattleRulesEditor
+            value={draft}
+            onChange={edit}
+            disabled={busy}
+            finish={
+              <>
+                {confirm && proposed?.ok && (
+                  <CampaignPanel
+                    level={3}
+                    title={changesTitle}
+                    className="text-sm"
+                  >
+                    {changes.length === 0 ? (
+                      <p>No changes. The rules above are confirmed as shown.</p>
+                    ) : (
+                      <ul>
+                        {changes.map((key) => (
+                          <li key={key}>
+                            {ruleDefinition(key).label}{' '}
+                            <ValueChange
+                              from={saved.recorded.values[key]}
+                              to={proposed.review.recorded.values[key]}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </CampaignPanel>
+                )}
+                {staleNotice && review && !confirm && (
+                  <p
+                    role="status"
+                    className="text-text-theme-secondary text-sm"
+                  >
+                    {staleNotice}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {confirm ? (
+                    <Button
+                      // A pending choice is the page's next step; a change is not.
+                      variant={allowUnchanged ? 'primary' : 'secondary'}
+                      disabled={busy || unsavable}
+                      onClick={() => void save(confirm)}
+                    >
+                      {saveLabel}
+                    </Button>
+                  ) : (
+                    <Button
+                      disabled={busy || unsavable}
+                      aria-describedby={unchanged ? unchangedId : undefined}
+                      onClick={() =>
+                        setReview({
+                          kind: 'SetHouseRules',
+                          expected: head,
+                          commandId: crypto.randomUUID(),
+                          selection: draftOf(draft),
+                        })
+                      }
+                    >
+                      Review Rule Changes
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => edit()}
+                  >
+                    Cancel Rule Changes
+                  </Button>
+                  {!allowUnchanged && changes.length > 0 && (
+                    <p className="text-text-theme-primary text-sm">
+                      {plural(changes.length, 'change')} not saved.
+                    </p>
+                  )}
+                  {unchanged && (
+                    <p
+                      id={unchangedId}
+                      className="text-text-theme-secondary text-sm"
+                    >
+                      Change a rule to review it.
+                    </p>
+                  )}
+                </div>
+              </>
+            }
+          />
         </>
       )}
       {message && (

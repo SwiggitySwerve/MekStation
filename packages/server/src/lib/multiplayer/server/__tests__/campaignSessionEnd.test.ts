@@ -10,9 +10,17 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { setImmediate as microtasksDone } from 'node:timers/promises';
 
+import type { ICampaignEventStore } from '@/lib/campaign/sync/ICampaignEventStore';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
+import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
+import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { JournalCampaignEventStore } from '@/lib/campaign/sync/JournalCampaignEventStore';
+import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
+import { saveCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -189,6 +197,27 @@ describe('the host ends a co-op campaign session', () => {
     expect((await store.getMatchMeta(MATCH_ID)).status).toBe('lobby');
   });
 
+  it('waits for a launch already admitted to the host before checking for battles', async () => {
+    const { registry, entry, store } = await openSession();
+    const held = Promise.withResolvers<void>();
+    const admitted = Promise.withResolvers<void>();
+    const launching = entry.host.runBatchExclusive(async () => {
+      admitted.resolve();
+      await held.promise;
+      await store.createMatch(battleMeta('active'));
+    });
+    await admitted.promise;
+    const ending = registry.endSession(MATCH_ID);
+    await microtasksDone();
+    held.resolve();
+    await launching;
+    expect(await ending).toBe('battle-in-progress');
+    expect(entry.host.isClosed()).toBe(false);
+    expect(
+      (await store.getMatchMeta(MATCH_ID)).coopSessionEndedAt,
+    ).toBeUndefined();
+  });
+
   it('still reopens a session whose match was closed for age, not ended', async () => {
     const { registry, store } = await openSession();
     registry.dispose(MATCH_ID);
@@ -196,6 +225,112 @@ describe('the host ends a co-op campaign session', () => {
 
     expect(await registry.getOrCreate(MATCH_ID)).not.toBeNull();
   });
+});
+
+describe('a co-op campaign session whose log is damaged', () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), 'campaign-session-damaged-'));
+    resetSQLiteService();
+    getSQLiteService({ path: path.join(dir, 'session.db') }).initialize();
+  });
+
+  afterEach(async () => {
+    jest.restoreAllMocks();
+    resetSQLiteService();
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
+
+  const spend = (intentId: string) =>
+    ({
+      kind: 'SpendFunds',
+      campaignId: CAMPAIGN_ID,
+      intentId,
+      payload: { amount: 1, reason: 'repairs' },
+    }) as const;
+
+  const FAULTS = {
+    'cannot be read': (store: Required<ICampaignEventStore>) =>
+      jest.spyOn(store, 'getEvents').mockRejectedValue(new Error('disk')),
+    'cannot be proved': (store: Required<ICampaignEventStore>) =>
+      jest
+        .spyOn(store, 'getRecordedStateDigest')
+        .mockResolvedValue('0'.repeat(64)),
+  };
+  const faults = Object.entries(FAULTS);
+
+  /** Another process saved an order that this host fails to take over. */
+  async function openDamaged(
+    damage: (typeof faults)[number][1],
+    ...others: IMatchMeta[]
+  ) {
+    const opened = await openSession(...others);
+    const { host } = opened.entry;
+    const elsewhere = new CampaignMatchHost({
+      campaignId: CAMPAIGN_ID,
+      hostPlayerId: 'pid_host',
+      eventStore: new JournalCampaignEventStore(
+        new SQLiteEventJournal(getSQLiteService().getDatabase(), nowIso),
+      ),
+      initialState: host.getState(),
+    });
+    await elsewhere.open();
+    expect((await elsewhere.applyHostIntent(spend('elsewhere'))).ok).toBe(true);
+    damage(
+      (host as unknown as { eventStore: Required<ICampaignEventStore> })
+        .eventStore,
+    );
+    await expect(host.applyHostIntent(spend('here'))).rejects.toThrow();
+    return opened;
+  }
+
+  it.each(faults)('can be ended when it %s', async (_name, damage) => {
+    const { registry, entry, store } = await openDamaged(damage);
+    const guest = await connect(registry, 'pid_guest');
+
+    expect(await registry.endSession(MATCH_ID)).toBe('ended');
+
+    expect(closeCodes(guest)).toEqual(['CAMPAIGN_SESSION_ENDED']);
+    expect(entry.host.isClosed()).toBe(true);
+    expect(registry.size()).toBe(0);
+    expect((await store.getMatchMeta(MATCH_ID)).coopSessionEndedAt).toEqual(
+      expect.any(String),
+    );
+  });
+
+  it.each(faults)(
+    'waits for a battle still being fought when it %s',
+    async (_name, damage) => {
+      const { registry, entry, store } = await openDamaged(
+        damage,
+        battleMeta('active'),
+      );
+
+      expect(await registry.endSession(MATCH_ID)).toBe('battle-in-progress');
+
+      expect(entry.host.isClosed()).toBe(false);
+      expect(
+        (await store.getMatchMeta(MATCH_ID)).coopSessionEndedAt,
+      ).toBeUndefined();
+    },
+  );
+
+  it.each(faults)(
+    'ends for its creator only while unused when it %s',
+    async (_name, damage) => {
+      const { registry } = await openDamaged(damage);
+      const campaign = { ...buildPopulatedCampaign(), id: CAMPAIGN_ID };
+      expect(
+        saveCampaign(buildSerializedCampaign(campaign, 'device', 1), 0).kind,
+      ).toBe('ok');
+      const socket = await connect(registry);
+      expect(await registry.endUnusedSession(MATCH_ID)).toBe('in-use');
+
+      socket.close();
+      expect(await registry.endUnusedSession(MATCH_ID)).toBe('ended');
+    },
+  );
 });
 
 describe('a co-op campaign session nobody is connected to', () => {

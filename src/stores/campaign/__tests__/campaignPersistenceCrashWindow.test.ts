@@ -92,6 +92,14 @@ function savedResponse(): Response {
  * advanced `baseVersion`.
  */
 function conflictResponse(): Response {
+  const campaign = registeredStore.getState().campaign!;
+  const current = buildSerializedCampaign(
+    { ...campaign, name: 'Another writer' },
+    'device',
+    BASE_VERSION + 1,
+    undefined,
+    { instanceId: HOST_INSTANCE_ID },
+  );
   return {
     ok: false,
     status: 409,
@@ -100,15 +108,8 @@ function conflictResponse(): Response {
       reason: 'base-state-unavailable',
       recoveryAction: 'resync-to-active-head',
       conflictingFields: [],
-      currentVersion: BASE_VERSION + 1,
-      current: {
-        schemaVersion: 1,
-        campaignId: 'flushed-campaign',
-        savedAt: new Date().toISOString(),
-        originDeviceId: 'device',
-        version: BASE_VERSION + 1,
-        body: {},
-      },
+      currentVersion: current.version,
+      current,
     }),
   } as Response;
 }

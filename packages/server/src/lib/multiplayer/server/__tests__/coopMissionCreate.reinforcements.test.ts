@@ -12,7 +12,10 @@ import type {
 } from '@/types/campaign/ContractBattle';
 import type { IContract } from '@/types/campaign/Mission';
 
-import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
+import {
+  newContractRules,
+  recordContractResult,
+} from '@/lib/campaign/contracts/contractCompletion';
 import { climateFactsOf } from '@/lib/starmap/climateFacts';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import {
@@ -38,6 +41,7 @@ import {
   openRevisionFixture,
   post,
 } from './coopMissionCreate.revisionFixture';
+import { saveMission } from './saveMission.test-helpers';
 
 const GUEST_FORCE = 'force-guest';
 
@@ -128,8 +132,10 @@ async function openBattle(
         ] as (typeof record.body.missions)[number],
     ),
   });
+  // The dice also depend on the campaign's random id. A late force that got away
+  // is the rarest result, one battle in 460: 3,000 held none once in 650 runs.
   const battles = Array.from(
-    { length: 3000 },
+    { length: 20_000 },
     (_, index): IContractBattle => ({
       id: `scn-${index}`,
       forceId: 'force-host',
@@ -231,6 +237,28 @@ it('rolls once, saves the result and opens the battle on the next launch', async
   const again = await opened(await post(request, fixture!.host));
   expect(again.matchId).toBe(matchId);
   expect(savedBattles()[0].reinforcements).toEqual(rolled.reinforcements);
+});
+
+it('rolls nothing for a battle that is fought under an earlier number', async () => {
+  const { id } = await openBattle('late');
+  // The first launch starts every force on the map, so it rolls nothing.
+  await opened(await launch(id, false));
+  const contract = savedBody().body.missions.find(
+    ([mission]) => mission === 'mission-1',
+  )?.[1] as IContract;
+  saveMission(
+    fixture!.campaignId,
+    recordContractResult(contract, {
+      matchId: 'fought-alone',
+      appliedOn: '3025-07-05T12:00:00.000Z',
+      result: 'victory',
+    }),
+  );
+  expect(await launch(id)).toMatchObject({
+    status: 409,
+    body: { code: 'COOP_MISSION_BATTLE_RUNNING' },
+  });
+  expect(savedBattles()[0].reinforcements).toBeUndefined();
 });
 
 it('answers two launches at once with one roll', async () => {

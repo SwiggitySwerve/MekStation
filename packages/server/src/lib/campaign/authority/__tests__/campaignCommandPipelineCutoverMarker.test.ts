@@ -139,6 +139,22 @@ describe('command pipeline records the first journal-authority command', () => {
     expect(storedMarker().firstJournalAuthorityCommandId).toBe('cmd-first');
   });
 
+  it('acknowledges only one new debit when identical orders reach SQLite together', async () => {
+    await migrateToJournalAuthority();
+    const pay = () => run(spend(250_000), 'cmd-same');
+    const replies = await Promise.all([pay(), pay()]);
+    expect(replies.map(({ kind }) => kind).sort()).toEqual([
+      'committed',
+      'duplicate',
+    ]);
+    expect(storedMarker().firstJournalAuthorityCommandId).toBe('cmd-same');
+    const later = await run(spend(1, 'intent-2'), 'cmd-next');
+    expect(later).toMatchObject({
+      kind: 'committed',
+      state: { balance: OPENING_BALANCE - 250_001 },
+    });
+  });
+
   it('records only the FIRST command, not the latest one', async () => {
     // The field is provenance, not a cursor. Overwriting it with each
     // commit would make a campaign look freshly cut over forever.

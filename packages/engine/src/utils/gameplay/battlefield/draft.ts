@@ -3,7 +3,7 @@
  * and the hexes it amounts to.
  */
 import type { SeededRandom } from '@/simulation/core/SeededRandom';
-import type { IStartRows } from '@/types/battlefield/Battlefield';
+import type { IFieldWorks, IStartRows } from '@/types/battlefield/Battlefield';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
@@ -55,9 +55,21 @@ export interface IBattlefieldDraft {
   ridge?: IRidge;
   /** Set by the canyon only: the ground has cliffs that are to stay. */
   walls?: boolean;
+  /** Set where field works were laid. */
+  works?: IDraftWorks;
   /** Roads and buildings, laid after the ground is finished. */
   readonly built: Map<number, readonly IBuiltFeature[]>;
 }
+
+/** Field works by hex index, and the map as it was before them. */
+export interface IDraftWorks extends ILaidWorks {
+  readonly before: readonly IHexTerrain[];
+}
+
+/** The hexes of field works by index. */
+export type ILaidWorks = {
+  readonly [part in keyof IFieldWorks]: readonly number[];
+};
 
 /** What is laid on a hex on top of the ground: road, bridge, building, fuel tank. */
 export type IBuiltFeature = IHexTerrain['features'][number];
@@ -141,6 +153,10 @@ export const between = (
 /** One entry of a list that is not empty. One draw. */
 export const pick = <T>(random: SeededRandom, of: readonly T[]): T =>
   of[random.nextInt(of.length)]!;
+
+/** Whether a hex is water, ice or the bed of a dry river. */
+export const isWet = ({ depth, bed }: IBattlefieldDraft, i: number): boolean =>
+  depth[i] !== DRY || bed[i] === 1;
 
 /** 0 up to but not including `n`. */
 export const range = (n: number): number[] =>

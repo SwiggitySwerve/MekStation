@@ -22,6 +22,10 @@ import {
   open,
   type HeldRequest,
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
+import { CAMPAIGN_LEFT } from '@/stores/campaign/campaignVisit';
+import { applyReviewedOutcome } from '@/stores/campaign/reviewedOutcome';
+import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 
@@ -97,6 +101,87 @@ describe('an outcome applied before the vault loaded loads it first', () => {
     expect(recordIds(pilotId)).toEqual({ vault: [BATTLE], sqlite: [BATTLE] });
     expect(pilotPuts(held, pilotId)).toHaveLength(1);
   });
+
+  it.each(['retry', 'review', 'settle'])(
+    '%s leaves the result queued when the campaign reopens while pilots load',
+    async (action) => {
+      const { store, held, outcome, pilotId } = await buildUnloadedWorld();
+      const before = store.getState().campaign!;
+      const pending =
+        action === 'retry'
+          ? store.getState().retryOutcomeApplication(BATTLE)
+          : action === 'review'
+            ? applyReviewedOutcome(store, outcome)
+            : settleQueuedBattles().then(
+                () => 'settled',
+                (error: Error) => error.message,
+              );
+
+      await flush();
+      expect(open(held, 'GET')).toHaveLength(1);
+      store.setState({ campaign: { ...before, id: 'elsewhere' } });
+      const reopened = { ...before };
+      store.setState({ campaign: reopened });
+      await drain(held);
+
+      expect(await pending).toEqual(
+        action === 'retry'
+          ? false
+          : action === 'review'
+            ? { failure: CAMPAIGN_LEFT }
+            : CAMPAIGN_LEFT,
+      );
+      const state = store.getState();
+      expect(state.campaign).toBe(reopened);
+      expect(state.pendingBattleOutcomes).toEqual([outcome]);
+      expect(state.processedBattleIds).not.toContain(BATTLE);
+      expect(state.reviewedBattleIds[BATTLE]).toBeUndefined();
+      expect(state.outcomeApplyErrors[BATTLE]).toBeUndefined();
+      expect(roster(pilotId).campaignMissions).toBe(0);
+      expect(recordIds(pilotId)).toEqual({ vault: [], sqlite: [] });
+      expect(pilotPuts(held, pilotId)).toEqual([]);
+
+      expect(await state.retryOutcomeApplication(BATTLE)).toBe(true);
+      await drain(held);
+      expect(roster(pilotId).campaignMissions).toBe(1);
+      expect(recordIds(pilotId)).toEqual({ vault: [BATTLE], sqlite: [BATTLE] });
+      expect(pilotPuts(held, pilotId)).toHaveLength(1);
+    },
+  );
+
+  it.each(['retry', 'review'])(
+    '%s does not start a pilot read after leaving during the server read',
+    async (action) => {
+      const { store, held, outcome, pilotId } = await buildUnloadedWorld();
+      const before = store.getState().campaign!;
+      store.setState({ rehydratedCampaignId: before.id });
+      const read = Promise.withResolvers<boolean>();
+      const load = jest
+        .spyOn(useCampaignPersistenceStore.getState(), 'loadCampaign')
+        .mockReturnValueOnce(read.promise);
+      const pending =
+        action === 'retry'
+          ? store.getState().retryOutcomeApplication(BATTLE)
+          : applyReviewedOutcome(store, outcome);
+      expect(load).toHaveBeenCalledWith(before.id);
+      store.setState({ campaign: { ...before, id: 'elsewhere' } });
+      const reopened = { ...before };
+      store.setState({ campaign: reopened });
+      read.resolve(true);
+      await drain(held);
+
+      expect(held.filter((request) => request.method === 'GET')).toHaveLength(
+        0,
+      );
+      expect(await pending).toEqual(
+        action === 'retry' ? false : { failure: CAMPAIGN_LEFT },
+      );
+      expect(store.getState().campaign).toBe(reopened);
+      expect(store.getState().pendingBattleOutcomes).toEqual([outcome]);
+      expect(recordIds(pilotId)).toEqual({ vault: [], sqlite: [] });
+      expect(roster(pilotId).campaignMissions).toBe(0);
+    },
+  );
 
   it('the roster XP is the scenario and kill XP either way; the vault holds no XP to lose', async () => {
     const { store, held, pilotId } = await buildUnloadedWorld();

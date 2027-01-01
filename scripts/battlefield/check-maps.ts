@@ -9,9 +9,12 @@
  *
  * Each seed has its own site, drawn without a planet, of the climate (`--climate frozen`, temperate unless asked) and
  * the landform; the waters are those of the climate that can be made of the landform.
+ * With `--works south` each map is asked to have ramparts held by that side, and the maps they were left out of
+ * are counted.
  */
 import type {
   Guarantee,
+  MapSide,
   IBattlefieldSize,
 } from '@/types/battlefield/Battlefield';
 
@@ -28,7 +31,11 @@ import { CLIMATE_TABLE } from '@/utils/gameplay/battlefield/climateTable';
 import { startRowsOf } from '@/utils/gameplay/battlefield/crossing';
 import { generateBattlefield } from '@/utils/gameplay/battlefield/generate';
 import { guaranteeFaults } from '@/utils/gameplay/battlefield/guarantees';
-import { canMake, sizeRefusal } from '@/utils/gameplay/battlefield/pairs';
+import {
+  canMake,
+  sizeRefusal,
+  worksRefusal,
+} from '@/utils/gameplay/battlefield/pairs';
 import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import {
@@ -45,6 +52,8 @@ interface ICheckArgs {
   readonly from: number;
   /** The rows of an ordinary battle, or those of one with hidden forces. */
   readonly rows: 'usual' | 'hidden';
+  /** Who holds the ramparts; absent: there are none. */
+  readonly works?: MapSide;
 }
 
 /** The options of the command line, with their defaults. Throws on any other. */
@@ -58,6 +67,7 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
   let seeds = 1000;
   let from = 1;
   let rows: ICheckArgs['rows'] = 'usual';
+  let works: MapSide | undefined;
   for (let at = 0; at < argv.length; at += 2) {
     const [name, value = ''] = [argv[at], argv[at + 1]];
     const bad = () => new Error(`Cannot use ${name} ${value}`);
@@ -91,6 +101,9 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
     else if (name === '--rows') {
       if (value !== 'usual' && value !== 'hidden') throw bad();
       rows = value;
+    } else if (name === '--works') {
+      if (value !== 'north' && value !== 'south') throw bad();
+      works = value;
     } else throw bad();
   }
   // Asked here, as the landform may stand after the water.
@@ -113,6 +126,7 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
     seeds,
     from,
     rows,
+    ...(works && { works }),
   };
 }
 
@@ -124,12 +138,18 @@ const byName = (counts: ReadonlyMap<Guarantee, number>): string =>
  * passed.
  */
 function checkSize(
-  { landform, climate, seeds, from, rows: kind }: ICheckArgs,
+  { landform, climate, seeds, from, rows: kind, works: holder }: ICheckArgs,
   water: SiteWater,
   stored: IBattlefieldSize,
 ): boolean {
   const size = sizeOf(stored);
   const { radius, halfWidth } = size;
+  const sizeText = `r${radius}${halfWidth === undefined ? '' : ` half width ${halfWidth}`}`;
+  const refusal = holder && worksRefusal(landform, size);
+  if (refusal) {
+    console.log(`${landform} ${water} ${sizeText}: ${refusal}`);
+    return true;
+  }
   const rows = startRowsOf(
     size,
     kind === 'hidden' ? hiddenDeployRow(radius) : undefined,
@@ -144,6 +164,7 @@ function checkSize(
   let noMap = 0;
   let unevenMaps = 0;
   let tries = 0;
+  let dropped = 0;
   let wrong = false;
   const count = (
     into: Map<Guarantee, number>,
@@ -157,6 +178,7 @@ function checkSize(
       site: siteOf(seed),
       seed,
       ...storedSize(stored),
+      ...(holder && { works: { kind: 'ramparts', holder } as const }),
     };
     const started = performance.now();
     const result = generateBattlefield(request, { rows }, (faults) =>
@@ -179,6 +201,7 @@ function checkSize(
     maps++;
     tries += result.battlefield.tries;
     if (uneven) unevenMaps++;
+    if (result.battlefield.worksDropped) dropped++;
     const faults = guaranteeFaults(hexes, size, rows);
     if (faults.length > 0) {
       wrong = true;
@@ -190,8 +213,9 @@ function checkSize(
   const at = (share: number) =>
     Math.round(times[Math.floor((times.length - 1) * share)]!);
   console.log(
-    `${climate} ${landform} ${water} r${radius}${halfWidth === undefined ? '' : ` half width ${halfWidth}`} rows ${rows.south} seeds ${from}-${from + seeds - 1}: maps ${maps}, ` +
+    `${climate} ${landform} ${water} ${sizeText} rows ${rows.south} seeds ${from}-${from + seeds - 1}: maps ${maps}, ` +
       `no map ${noMap}, uneven ${unevenMaps}, ` +
+      (holder ? `works of the ${holder} dropped ${dropped}, ` : '') +
       `average tries ${(tries / Math.max(1, maps)).toFixed(2)}, ` +
       `faults in returned maps: ${byName(returned)}, ` +
       `failed tries: ${byName(failedTries)}, ` +

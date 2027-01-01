@@ -13,6 +13,7 @@ import type {
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
+import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { noStartReason } from '@/lib/gameplay/noStartReason';
 import { linkEncounterSession } from '@/services/encounter/encounterLifecycleClient';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
@@ -38,11 +39,13 @@ import {
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 import { logger } from '@/utils/logger';
 
+import { battleFailureToast, type IBattleToast } from './openCampaignConflict';
+
 interface UsePreBattleSkirmishOptions {
   encounter: IEncounter | undefined;
   router: NextRouter;
   setInteractiveSession: (session: InteractiveSession) => void;
-  showToast: (toast: { message: string; variant: 'success' | 'error' }) => void;
+  showToast: (toast: IBattleToast) => void;
   /**
    * Debug `?seed=N` override parsed by the pre-battle page (design D5).
    * When present it replaces `Date.now()` as the skirmish engine's dice
@@ -269,6 +272,7 @@ export function usePreBattleSkirmish({
   >([]);
   const [isLaunching, setIsLaunching] = useState(false);
   const launchInFlightRef = useRef(false);
+  const untilLeft = useLeaveSignal(encounter?.id);
 
   const assignPilotMoving = useCallback(
     (targetSide: SkirmishSide, unitId: string, pilot: IPilot | null) => {
@@ -330,12 +334,14 @@ export function usePreBattleSkirmish({
 
       launchInFlightRef.current = true;
       setIsLaunching(true);
+      const left = untilLeft();
       try {
         const interactiveSession = await createInteractiveSkirmishSession(
           config,
           encounter,
           seedOverride,
         );
+        if (left.aborted) return;
         const liveSession = interactiveSession.getSession();
         const noStart = noStartReason(
           liveSession.events[0]!.payload as IGameCreatedPayload,
@@ -344,6 +350,8 @@ export function usePreBattleSkirmish({
 
         await persistInteractiveLaunchRecoveryLog(liveSession);
         await linkEncounterSession(liveSession, { restart: true });
+        // It is stored; the player has gone on to another page or battle.
+        if (left.aborted) return;
         setInteractiveSession(interactiveSession);
         logger.info('Skirmish session launched', {
           sessionId: liveSession.id,
@@ -357,17 +365,21 @@ export function usePreBattleSkirmish({
         if (navigated === false) throw new Error('Failed to launch skirmish');
       } catch (err) {
         logger.error('Skirmish launch failed:', err);
-        showToast({
-          message:
-            err instanceof Error ? err.message : 'Failed to launch skirmish',
-          variant: 'error',
-        });
+        if (left.aborted) return;
+        showToast(battleFailureToast(err, 'Failed to launch skirmish', router));
       } finally {
         launchInFlightRef.current = false;
         setIsLaunching(false);
       }
     },
-    [encounter, router, setInteractiveSession, showToast, seedOverride],
+    [
+      encounter,
+      router,
+      setInteractiveSession,
+      showToast,
+      seedOverride,
+      untilLeft,
+    ],
   );
 
   return {

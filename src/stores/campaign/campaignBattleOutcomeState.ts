@@ -1,6 +1,8 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { lostBattleIds } from '@/types/campaign/BattleCorrection';
+
 import type { CampaignStore } from './useCampaignStore.types';
 
 /** The campaign's record of battle results, waiting and applied. */
@@ -23,6 +25,21 @@ export function isOutcomeApplied(
   return (
     (store.processedBattleIds ?? []).includes(matchId) ||
     (campaign?.processedBattleIds ?? []).includes(matchId)
+  );
+}
+
+/**
+ * Whether a result has nothing left to change: it was applied, or the campaign
+ * went back to a save from before it, which took it off for good.
+ */
+export function isOutcomeDecided(
+  store: IBattleOutcomeLedgers,
+  campaign: ICampaign | null,
+  matchId: string,
+): boolean {
+  return (
+    isOutcomeApplied(store, campaign, matchId) ||
+    (campaign !== null && lostBattleIds(campaign).includes(matchId))
   );
 }
 

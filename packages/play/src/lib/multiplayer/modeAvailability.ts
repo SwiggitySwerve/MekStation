@@ -20,7 +20,7 @@ export const modeAvailability: Readonly<
     status: 'preview',
     label: 'Preview',
     sentence:
-      'Co-op missions may fail to launch or record results. You can lose changes after saving or reloading.',
+      'Co-op missions may fail to launch. Co-op changes, including battle results, can be lost even after a campaign is saved or reloaded.',
   },
   p2p: {
     status: 'disabled',

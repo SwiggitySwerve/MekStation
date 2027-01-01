@@ -80,6 +80,8 @@ export interface IMembershipSource {
   lookupMembership(
     principalId: string,
     campaignSessionId: string,
+    /** Only campaign grants have one; other sources ignore it. */
+    grantId?: string,
   ): Promise<IMembershipRecord | null>;
 }
 
@@ -181,6 +183,14 @@ export function isAuthorizedViewer(
 
 export class AuthorizedViewerResolver {
   public constructor(private readonly source: IMembershipSource) {}
+
+  /** This resolver for a channel that serves one campaign grant. */
+  public forGrant(grantId: string): AuthorizedViewerResolver {
+    return new AuthorizedViewerResolver({
+      lookupMembership: (principalId, campaignSessionId) =>
+        this.source.lookupMembership(principalId, campaignSessionId, grantId),
+    });
+  }
 
   /**
    * Resolves the ONLY viewer context: server-verified identity plus an

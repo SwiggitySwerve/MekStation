@@ -6,6 +6,11 @@ const UNSENT_DETAIL = 'Changes stay local and unsent.';
 
 export const CAMPAIGN_SAVE_CARD_ID = 'campaign-save-status';
 
+/** Name of the way back to the save bar, wherever it is shown. */
+export function saveDetailsLabel(label: string, detail?: string): string {
+  return `Campaign save: ${label}.${detail ? ' ' + detail : ''} View save details.`;
+}
+
 /** Where the player settles what a campaign's save could not. */
 export const campaignSaveHref = (campaignId: string): string =>
   `/gameplay/campaigns/${campaignId}#${CAMPAIGN_SAVE_CARD_ID}`;
@@ -54,13 +59,13 @@ export function describeSaveState(
   if (state.saveState === 'saving')
     return { label: 'Saving…', variant: 'info', showInNavigation: true };
   if (state.saveState === 'error') {
-    return { label: 'Save failed', variant: 'warning', showInNavigation: true };
+    return { label: 'Save Failed', variant: 'warning', showInNavigation: true };
   }
   if (state.dirty) {
     return {
       label: state.recoveredPendingWrite
-        ? 'Recovered unsaved changes'
-        : 'Unsaved changes',
+        ? 'Recovered Unsaved Changes'
+        : 'Unsaved Changes',
       variant: 'warning',
       showInNavigation: true,
     };

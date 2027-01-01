@@ -6,6 +6,7 @@ import type {
   IBattlefieldRecipe,
   IBattlefieldRequest,
   IBattlefieldSize,
+  IWorksRequest,
 } from '@/types/battlefield/Battlefield';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
@@ -13,7 +14,7 @@ import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 import { isOfferedSize } from '@/utils/gameplay/mapRadii';
 
 import { GENERATOR_VERSION } from './generatorVersion';
-import { canMake, sizeRefusal } from './pairs';
+import { canMake, sizeRefusal, worksRefusal } from './pairs';
 import { mapSeedSchema, siteProfileSchema } from './siteSchema';
 import {
   LANDFORM_WORDS,
@@ -22,6 +23,11 @@ import {
   some,
 } from './siteWords';
 
+export const worksRequestSchema: z.ZodType<IWorksRequest> = z.strictObject({
+  kind: z.literal('ramparts'),
+  holder: z.enum(['north', 'south']),
+});
+
 export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> = z
   .strictObject({
     site: siteProfileSchema,
@@ -29,6 +35,7 @@ export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> = z
     radius: z.custom<BattlefieldRadius>(Number.isInteger),
     halfWidth: z.number().optional(),
     generatorVersion: z.literal(GENERATOR_VERSION),
+    works: worksRequestSchema.optional(),
   })
   .refine((recipe) => isOfferedSize(sizeOf(recipe)));
 
@@ -39,14 +46,23 @@ const OTHER_VERSION =
   'This map code was made by another version of the map generator. It cannot be drawn here.';
 
 /**
- * Why a site cannot be made at this size, or nothing: `canMake` says which
- * landform, water and settlement go together, `sizeRefusal` on which boards.
+ * What any battle but a sandbox's says of a map with works: nobody there would
+ * be told who holds them, or that they were left out.
+ */
+export const WORKS_ELSEWHERE =
+  'Ramparts can only be laid in the sandbox for now.';
+
+/**
+ * Why a site cannot be made at this size, or not with the works asked for, or
+ * nothing: `canMake` says which landform, water and settlement go together,
+ * `sizeRefusal` and `worksRefusal` on which boards.
  */
 export function siteRefusal(
   site: ISiteProfile,
-  size: IBattlefieldSize,
+  request: IBattlefieldSize & Pick<IBattlefieldRequest, 'works'>,
 ): string | undefined {
   const { landform, water, settlement } = site;
+  const size = sizeOf(request);
   const asked = !canMake(landform, water)
     ? `${some(LANDFORM_WORDS[landform])} ${water === 'none' ? 'without water' : `with ${some(WATER_WORDS[water])}`}`
     : !canMake(landform, water, settlement)
@@ -56,7 +72,8 @@ export function siteRefusal(
       : undefined;
   return asked
     ? `This map code asks for ${asked}, which cannot be made yet.`
-    : sizeRefusal(sizeOf(size), site);
+    : (sizeRefusal(size, site) ??
+        (request.works && worksRefusal(landform, size)));
 }
 
 /** The same map at another size: both numbers of the old one are replaced. */
@@ -79,17 +96,21 @@ const keysByName = (key: string, value: unknown): unknown =>
       )
     : value;
 
-/** `mekmap1-` and base64url of the recipe's JSON, its keys in a fixed order. */
+/**
+ * `mekmap1-` and base64url of the recipe's JSON, its keys in a fixed order.
+ * Works are in it only where there are some.
+ */
 export function recipeText({
   site,
   seed,
   radius,
   halfWidth,
   generatorVersion,
+  works,
 }: IBattlefieldRecipe): string {
   const json = JSON.stringify(
     // JSON leaves out the half width a hexagon does not have.
-    { site, seed, radius, halfWidth, generatorVersion },
+    { site, seed, radius, halfWidth, generatorVersion, works },
     keysByName,
   );
   const bytes = String.fromCharCode(...new TextEncoder().encode(json));

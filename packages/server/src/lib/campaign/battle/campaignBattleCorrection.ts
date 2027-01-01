@@ -329,6 +329,8 @@ export async function goBackToSave({
     });
     if (result.kind === 'invalid-campaign-projection')
       throw new Error(`The earlier save does not fit: ${result.reason}`);
+    if (result.kind === 'unsettled-log')
+      throw new Error('Only a new campaign can find an unsettled log');
     return result;
   }
   return db

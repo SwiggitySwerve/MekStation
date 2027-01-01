@@ -1,37 +1,26 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
-import { Button, Input, Select } from '@/components/ui';
+import { Button, Input } from '@/components/ui';
 import { getActiveCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
 import {
   forgetCoopCredential,
-  isCoopCredentialChoice,
-  listLocalSeats,
   LocalSeatRequestError,
-  readCoopCredentialChoice,
   readCoopCredentialStatus,
   replaceCoopCredential,
   RENEWAL_WINDOW_MS,
-  seatIdFor,
-  writeCoopCredentialChoice,
   type CoopCredentialChoice,
-  type ILocalSeatPublic,
 } from '@/lib/campaign/coop/localSeatCredentialStore';
 import { signInPasswordLimit } from '@/services/vault/identityLimits';
 import { signInToCoop } from '@/stores/campaign/coopSessionActions';
 import { useAsksPassword } from '@/stores/useIdentityStore';
 
-const names: Record<CoopCredentialChoice, string> = {
+export const names: Record<CoopCredentialChoice, string> = {
   primary: 'Primary vault identity',
   seat1: 'Local Seat 1',
   seat2: 'Local Seat 2',
 };
 
-const seatNames: Readonly<Record<string, string>> = {
-  'local-seat-1': names.seat1,
-  'local-seat-2': names.seat2,
-};
-
-function errorText(error: unknown): string {
+export function errorText(error: unknown): string {
   return error instanceof LocalSeatRequestError
     ? error.message
     : 'Unable to complete this action. Retry explicitly when ready.';
@@ -48,147 +37,6 @@ function CredentialDisclosure(): React.ReactElement {
       seats: at most one hour), including existing sockets. Old campaign
       membership remains until removed by the GM.
     </p>
-  );
-}
-
-/** Next-join preference only; opening or changing this control never mints. */
-export function LocalSeatCredentialPanel({
-  onChoice,
-}: {
-  /** Hears the choice, also the remembered one. */
-  readonly onChoice?: (choice: CoopCredentialChoice) => void;
-}): React.ReactElement {
-  const [choice, setChoice] = useState<CoopCredentialChoice | null>(null);
-  const [seats, setSeats] = useState<ILocalSeatPublic[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  const working = useRef(false);
-  const mounted = useRef(false);
-  useEffect(() => {
-    mounted.current = true;
-    try {
-      setChoice(readCoopCredentialChoice());
-    } catch (error) {
-      setMessage(errorText(error));
-    }
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (choice) onChoice?.(choice);
-  }, [choice, onChoice]);
-
-  async function refresh() {
-    if (working.current) return;
-    working.current = true;
-    setBusy(true);
-    setMessage('');
-    try {
-      const snapshot = await listLocalSeats();
-      if (!mounted.current) return;
-      setSeats(snapshot);
-      setLoaded(true);
-    } catch (error) {
-      if (mounted.current) setMessage(errorText(error));
-    } finally {
-      working.current = false;
-      if (mounted.current) setBusy(false);
-    }
-  }
-
-  function choose(value: string) {
-    if (working.current || !isCoopCredentialChoice(value)) return;
-    try {
-      writeCoopCredentialChoice(value);
-      setChoice(value);
-      setMessage(
-        'Choice saved for the next join. Existing matches keep their joined credential.',
-      );
-    } catch (error) {
-      setMessage(errorText(error));
-    }
-  }
-
-  const selectedSeat =
-    choice === 'seat1' || choice === 'seat2'
-      ? seats.find((seat) => seat.seatId === seatIdFor(choice))
-      : undefined;
-  return (
-    <section
-      aria-label="Co-op credential choice"
-      className="border-edge-box bg-surface-deep/50 rounded-control mb-6 border px-4 py-3"
-    >
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="max-w-xs">
-          <Select
-            label="This Browser Profile Joins As"
-            variant="compact"
-            value={choice ?? ''}
-            disabled={busy || choice === null}
-            onChange={(event) => choose(event.target.value)}
-            placeholder={
-              choice === null ? 'Credential choice unavailable' : undefined
-            }
-            options={Object.entries(names).map(([value, label]) => ({
-              value,
-              label,
-            }))}
-          />
-        </div>
-        <Button disabled={busy} onClick={() => void refresh()}>
-          {busy
-            ? 'Loading local seats…'
-            : 'Show / Refresh Local Seat Availability'}
-        </Button>
-      </div>
-      {loaded && (
-        <ul className="mt-2" aria-label="Public local seat availability">
-          {seats.map((seat) => (
-            <li key={seat.seatId}>
-              {seatNames[seat.seatId] ?? seat.seatId}: {seat.label ?? 'Unnamed'}{' '}
-              — {seat.status}
-              {seat.lockedUntil ? ' — temporarily locked' : ''}
-            </li>
-          ))}
-        </ul>
-      )}
-      {selectedSeat && selectedSeat.status !== 'active' && (
-        <p role="alert">
-          Ask the operator to provision this seat before signing in.
-        </p>
-      )}
-      <p className="text-text-theme-secondary mt-2 text-sm">
-        This public preference persists in this browser profile. Passwords are
-        entered only when joining or renewing. Use a separate browser profile
-        for each player. Forgetting this preference does not sign out a match;
-        use its “Forget Choice and Match Sign-In” control to remove its bearer.
-      </p>
-      <Button
-        className="mt-2"
-        disabled={busy}
-        onClick={() => {
-          if (working.current) return;
-          try {
-            forgetCoopCredential();
-            setChoice('primary');
-            setMessage(
-              'Next-join choice forgotten. Primary is the default. Match sign-ins were not removed.',
-            );
-          } catch (error) {
-            setMessage(errorText(error));
-          }
-        }}
-      >
-        Forget Next-Join Choice
-      </Button>
-      <CredentialDisclosure />
-      <p role="status" aria-live="polite" className="mt-2">
-        {message}
-      </p>
-    </section>
   );
 }
 

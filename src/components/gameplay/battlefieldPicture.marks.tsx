@@ -5,7 +5,7 @@
  */
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
-import { GROUND_COLORS } from './battlefieldPicture.model';
+import { GROUND_COLORS, type WorksPart } from './battlefieldPicture.model';
 
 /** White dots round the middle of a ford. */
 const FORD_DOTS = [
@@ -100,6 +100,56 @@ export function GroundMark({
         stroke={ink}
         strokeWidth={drawing.filled ? 0.5 : 1.4}
       />
+    </g>
+  );
+}
+
+/**
+ * Field works, large enough to be told apart on a phone: a rampart is a
+ * broad amber bank with its slope hatched, a bunker a black block with a yellow
+ * edge and a slit.
+ */
+export function WorksMark({
+  works,
+  x,
+  y,
+}: {
+  works: WorksPart;
+  x: number;
+  y: number;
+}): React.ReactElement {
+  return (
+    <g data-testid={`mark-${works}`} transform={`translate(${x} ${y})`}>
+      {works === 'rampart' ? (
+        <>
+          <path
+            d="M-12.5 8L-7 -7.5H7L12.5 8Z"
+            fill="#f59e0b"
+            stroke="#451a03"
+            strokeWidth={2}
+            strokeLinejoin="round"
+          />
+          <path
+            d="M-5.5 -3L-7.5 4.5M0 -3V4.5M5.5 -3L7.5 4.5"
+            stroke="#451a03"
+            strokeWidth={2.2}
+            strokeLinecap="round"
+          />
+        </>
+      ) : (
+        <>
+          <rect
+            x={-9}
+            y={-7.5}
+            width={18}
+            height={15}
+            fill="#111827"
+            stroke="#facc15"
+            strokeWidth={2.4}
+          />
+          <path d="M-5.5 0h11" stroke="#facc15" strokeWidth={3} />
+        </>
+      )}
     </g>
   );
 }

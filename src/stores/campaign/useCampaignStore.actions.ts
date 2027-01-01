@@ -3,7 +3,6 @@ import { applyAuthoritativeStateToGuestCampaign } from '@/lib/campaign/coop/camp
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
 import { reconcileMissionCopy } from '@/lib/campaign/missionStatusMachine';
 import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
-import { ACTIVITY_LOG_MAX_ENTRIES } from '@/types/campaign/ActivityLog';
 import {
   ICampaign,
   createCampaign as createCampaignEntity,
@@ -24,11 +23,14 @@ import type {
   IGuestMirrorSnapshot,
 } from './useCampaignStore.types';
 
+import { appendActivity } from './campaignActivityEntries';
 import {
   hydrateCampaignBattleState,
   mergeBattleOutcomeState,
 } from './campaignBattleOutcomeState';
-import { whileOpen } from './campaignVisit';
+import { tradeBeforeSave } from './campaignTradeConfirmation';
+import { CAMPAIGN_LEFT, whileOpen } from './campaignVisit';
+import { keepUnsavedCopiesBefore } from './campaignWindowCopies';
 import {
   CAMPAIGN_BLOCKED,
   hasUnsettledCampaignPersistence,
@@ -170,6 +172,7 @@ function resetPersistenceForCreatedCampaign(campaignId: string): void {
       'Your current campaign is still saving. Try again in a moment.',
     );
   }
+  keepUnsavedCopiesBefore(campaignId);
   useCampaignPersistenceStore.getState().reset();
   useCampaignPersistenceStore.getState().initializeCreatedCampaign(campaignId);
 }
@@ -285,6 +288,13 @@ function saveCampaignAction(
     if (!campaign) {
       return { committed: false, reason: 'no campaign loaded' };
     }
+    const trade = tradeBeforeSave(options);
+    if (trade)
+      return trade.settled.then(() =>
+        trade.current()
+          ? get().saveCampaign(options)
+          : { committed: false, reason: CAMPAIGN_LEFT },
+      );
     const { forces, missions } = collectCampaignForcesAndMissions(
       get,
       campaign,
@@ -312,7 +322,7 @@ function updateCampaignAction(
   set: CampaignSet,
   get: CampaignGet,
 ): CampaignStore['updateCampaign'] {
-  return (updates) => {
+  return (updates, options) => {
     const { campaign } = get();
     if (!campaign) {
       return;
@@ -325,16 +335,19 @@ function updateCampaignAction(
       },
     });
     const nextCampaign = get().campaign;
-    if (nextCampaign?.coopSession) {
+    if (nextCampaign?.coopSession && !options?.saveWithTrade) {
       const isOpen = whileOpen();
       const persistence = useCampaignPersistenceStore;
       const { baseVersion } = persistence.getState();
-      return Promise.resolve(get().saveCampaign()).then((result) => {
-        // Taken back only where the change still is: the campaign can have been
-        // left, or read again at a newer version, which a conflict also does.
+      const saving = get().saveCampaign();
+      const attempted = get().campaign;
+      return Promise.resolve(saving).then((result) => {
+        // A queued save may have lost the edit to a rollback even when the
+        // server record still has the same version. Keep that record intact.
         if (
           !result.committed &&
           isOpen() &&
+          get().campaign === attempted &&
           persistence.getState().baseVersion === baseVersion
         ) {
           set({ campaign });
@@ -355,10 +368,10 @@ function appendActivityLogEntryAction(
     const { campaign } = get();
     let { activityLog } = get();
     for (const entry of entries) {
-      const isOpenCampaign =
-        campaign && (entry.campaignId ?? campaign.id) === campaign.id;
-      activityLog = [
-        ...activityLog.filter((e) => e.id !== entry.id),
+      const campaignId = entry.campaignId ?? campaign?.id;
+      const isOpenCampaign = campaign && campaignId === campaign.id;
+      activityLog = appendActivity(
+        activityLog,
         isOpenCampaign
           ? {
               campaignId: campaign.id,
@@ -366,7 +379,8 @@ function appendActivityLogEntryAction(
               ...entry,
             }
           : entry,
-      ].slice(-ACTIVITY_LOG_MAX_ENTRIES);
+        campaignId,
+      );
     }
     set({ activityLog });
   };

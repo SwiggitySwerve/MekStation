@@ -4,7 +4,8 @@ import { useStore } from 'zustand';
 
 import type { IContract } from '@/types/campaign/Mission';
 
-import { ConfirmDialog, Button, Select } from '@/components/ui';
+import { useHostChoice } from '@/components/campaign/useHostChoice';
+import { ConfirmDialog, Button, Notice, Select } from '@/components/ui';
 import { interdictionForces } from '@/lib/campaign/contracts/convoyInterdiction';
 import { INTERDICTION } from '@/lib/quick-game/quickGameScenarios';
 import { orderConvoyInterdiction } from '@/stores/campaign/contractBattleActions';
@@ -17,15 +18,15 @@ export function InterdictConvoyButton({
 }): React.ReactElement | null {
   const campaign = useStore(useCampaignStore(), (state) => state.campaign);
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [chosen, setChosen] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const { busy, refusal, run, clearRefusal } = useHostChoice();
   if (!campaign || campaign.coopSession?.mode === 'guest') return null;
   const forces = interdictionForces(campaign, contract).map(({ forceId }) => ({
     value: forceId,
     label: campaign.forces.get(forceId)?.name ?? forceId,
   }));
-  if (forces.length === 0) return null;
+  if (forces.length === 0)
+    return refusal ? <Notice className="w-full">{refusal}</Notice> : null;
   const forceId =
     forces.find(({ value }) => value === chosen)?.value ?? forces[0].value;
 
@@ -33,7 +34,7 @@ export function InterdictConvoyButton({
     <>
       <Button
         onClick={() => {
-          setError(null);
+          clearRefusal();
           setOpen(true);
         }}
         data-testid={`contract-interdict-${contract.id}`}
@@ -47,18 +48,16 @@ export function InterdictConvoyButton({
         confirmTestId="contract-interdict-confirm"
         tone="primary"
         busy={busy}
-        error={error}
+        error={refusal}
         onCancel={() => setOpen(false)}
-        onConfirm={() => {
-          setBusy(true);
-          void orderConvoyInterdiction(contract.id, forceId)
-            .then(({ applied, reason }) => {
-              setError(applied ? null : (reason ?? null));
+        onConfirm={() =>
+          run(
+            () => orderConvoyInterdiction(contract.id, forceId),
+            ({ applied }) => {
               if (applied) setOpen(false);
-            })
-            .catch(() => setError('The star map could not be loaded.'))
-            .finally(() => setBusy(false));
-        }}
+            },
+          )
+        }
       >
         <p className="mb-3">{INTERDICTION.summary}</p>
         <Select

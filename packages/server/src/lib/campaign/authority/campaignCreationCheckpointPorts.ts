@@ -38,6 +38,8 @@ export function campaignCreationCheckpointPorts(): ICampaignCreationCheckpointPo
     },
     bindParticipant: bindCampaignSessionParticipant,
     claimForce: claimCampaignSessionForce,
+    atOnce: (write) =>
+      getSQLiteService().getDatabase().transaction(write).immediate(),
     resolveCustomUnit: (unitRef) => getUnitRepository().getById(unitRef),
     resolveCustomUnitVersion: (unitRef, version) =>
       getVersionRepository().getVersion(unitRef, version),

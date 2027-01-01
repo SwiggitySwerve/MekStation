@@ -40,24 +40,25 @@ type ResponseBody =
   | { readonly campaignId: string }
   | { readonly error: string };
 
+const RUNNING_SESSION =
+  'A co-op session of this campaign is running. End it before repairing the campaign.';
+
 /**
  * Ends the sessions of the campaign that nobody is connected to. The sentence
  * says why one cannot be ended; null when all are.
  */
 async function endSessionsOf(campaignId: string): Promise<string | null> {
   const registry = getCampaignHostRegistry();
-  const running =
-    'A co-op session of this campaign is running. End it before repairing the campaign.';
   const matches = await getDefaultMatchStore().listMatches();
-  if (registry.liveEntryFor(campaignId)) return running;
+  if (registry.hasOpeningOrLiveSession(campaignId)) return RUNNING_SESSION;
   for (const { matchId, coopCampaign, coopSessionEndedAt } of matches) {
     if (coopCampaign?.campaignId !== campaignId || coopSessionEndedAt) continue;
     const ended = await registry.endIdleSession(matchId, campaignId);
-    if (ended === 'live') return running;
+    if (ended === 'live') return RUNNING_SESSION;
     if (ended === 'battle-in-progress')
       return 'A battle of this campaign is still being fought. Finish or end it first.';
   }
-  return registry.liveEntryFor(campaignId) ? running : null;
+  return null;
 }
 
 export default async function handler(
@@ -95,7 +96,18 @@ export default async function handler(
         res.status(409).json({ error: open });
         return;
       }
-      const result = await repairCampaign(id, body.data);
+      // Ending idle sessions can wait on the host. Only then take the turn
+      // and recheck for a host that was still opening during the first check.
+      const registry = getCampaignHostRegistry();
+      const result = await registry.inTurnAfterHosts(id, async () =>
+        registry.hasOpeningOrLiveSession(id)
+          ? null
+          : repairCampaign(id, body.data),
+      );
+      if (!result) {
+        res.status(409).json({ error: RUNNING_SESSION });
+        return;
+      }
       if (result.kind === 'ok') {
         res.status(200).json({ campaignId: result.campaignId });
         return;

@@ -65,3 +65,14 @@ export interface IPendingBattleUnitManifest {
   /** ISO campaign date (not wall clock) the session was created on. */
   readonly recordedOn: string;
 }
+
+/**
+ * Which campaign a battle was launched for, stored with the battle's own log
+ * and, when it was fought in one go, before the server hears that it is over.
+ * Only that campaign may take the result, whichever is open by then.
+ */
+export interface ICampaignLaunchRecord {
+  readonly campaignId: string;
+  /** Absent when that campaign was not open to make it from. */
+  readonly manifest?: IPendingBattleUnitManifest;
+}

@@ -60,6 +60,7 @@ function Form({
   facts,
   planets,
   locked,
+  offersWorks,
   shapes,
 }: {
   readonly first?: IBattlefieldRecipe;
@@ -67,6 +68,7 @@ function Form({
   readonly facts?: IClimateFacts;
   readonly planets?: IPlanets;
   readonly locked?: MapLocks;
+  readonly offersWorks?: boolean;
   readonly shapes?: boolean;
 }) {
   const [value, setValue] = useState<IMapChoice>({ recipe: first, place });
@@ -81,6 +83,7 @@ function Form({
       facts={facts}
       planets={planets}
       locked={locked}
+      offersWorks={offersWorks}
       shapes={shapes}
       open={open}
       onOpen={setOpen}
@@ -917,4 +920,96 @@ it('names a dry bed a dry river bed, in the list, the field and the summary', ()
       name: 'Desert, Canyon, Dry River Bed, Small',
     }),
   ).toBeInTheDocument();
+});
+
+describe('Works', () => {
+  const NOTE = "Earth banks that cover 'Mechs, with bunkers for troops.";
+  const works = { kind: 'ramparts', holder: 'south' } as const;
+
+  it('lays ramparts for the player, and takes them away again', () => {
+    render(<Form offersWorks />);
+    expect(field('Works')).toHaveDisplayValue('None');
+    expect(
+      Array.from(
+        field('Works').querySelectorAll('option'),
+        (o) => o.textContent,
+      ),
+    ).toEqual(['None', 'Ramparts']);
+    expect(field('Works')).not.toHaveAccessibleDescription();
+
+    choose('Works', 'ramparts');
+    expect(last()).toEqual({ ...FIRST, works });
+    expect(field('Works')).toHaveAccessibleDescription(NOTE);
+
+    choose('Works', 'none');
+    expect(last()).toStrictEqual(FIRST);
+  });
+
+  it('has none where they find no room, says why, and gives them back', () => {
+    render(<Form offersWorks />);
+    choose('Works', 'ramparts');
+    choose('Size', '5');
+    expect(last()).not.toHaveProperty('works');
+    expect(field('Works')).toBeDisabled();
+    expect(field('Works')).toHaveDisplayValue('None');
+    expect(field('Works')).toHaveAccessibleDescription(
+      'Ramparts in a valley need a map of radius 8 or more.',
+    );
+    pick('Landform', 'Plain');
+    expect(field('Works')).toBeEnabled();
+    expect(last().works).toEqual(works);
+    choose('Size', '8');
+    pick('Landform', 'Canyon');
+    expect(last()).not.toHaveProperty('works');
+    expect(field('Works')).toHaveAccessibleDescription(
+      'Ramparts cannot be laid in a canyon yet.',
+    );
+  });
+
+  it('has none on a long map, and gives them back to a hexagon', () => {
+    render(<Form offersWorks shapes />);
+    choose('Works', 'ramparts');
+    choose('Map Shape', 'long');
+    expect(last()).not.toHaveProperty('works');
+    expect(field('Works')).toBeDisabled();
+    expect(field('Works')).toHaveAccessibleDescription(
+      'A long or wide map cannot have ramparts yet.',
+    );
+    choose('Map Shape', 'hexagon');
+    expect(last()).toEqual({ ...FIRST, works });
+  });
+
+  it('keeps the choice when another setting changes, and names it', () => {
+    render(<Form offersWorks />);
+    choose('Works', 'ramparts');
+    pick('Landform', 'Plain');
+    choose('Woods', 'more');
+    choose('Size', '12');
+    choose('Map Number', '9');
+    expect(last().works).toEqual(works);
+    expect(
+      screen.getByRole('button', {
+        name: 'Plain, River, Medium, More Woods, Ramparts',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('takes a code with ramparts where they are offered', () => {
+    render(<Form offersWorks />);
+    openCodeDialog();
+    useCode(recipeText({ ...FIRST, works }));
+    expect(last()).toEqual({ ...FIRST, works });
+    expect(field('Works')).toHaveDisplayValue('Ramparts');
+  });
+
+  it('is not offered elsewhere, and a code with ramparts is refused there', () => {
+    render(<Form />);
+    expect(screen.queryByLabelText('Works')).toBeNull();
+    openCodeDialog();
+    useCode(recipeText({ ...FIRST, works }));
+    expect(field('Map Code')).toHaveAccessibleDescription(
+      'Ramparts can only be laid in the sandbox for now.',
+    );
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

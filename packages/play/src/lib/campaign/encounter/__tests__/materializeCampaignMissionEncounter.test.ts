@@ -556,7 +556,13 @@ describe('materializeCampaignMissionEncounter', () => {
         if (url === '/api/forces/force-old')
           return jsonResponse({
             force: {
-              assignments: [{ rosterUnitId: unit.unitId, unitId: fieldedRef }],
+              assignments: [
+                {
+                  rosterUnitId: unit.unitId,
+                  unitId: fieldedRef,
+                  pilotId: unit.pilotId,
+                },
+              ],
             },
           });
         return materializeFetch(input, init);

@@ -136,6 +136,27 @@ describe('useGuestProposals — proposal lifecycle', () => {
     expect(result.current.proposals[0].status).toBe('committed');
   });
 
+  it('says nothing changed when the save failed, and lets the guest propose again', async () => {
+    const { result } = renderHook(() =>
+      useGuestProposals(
+        async ({ proposalId }) => ({
+          status: 'mechanically-rejected',
+          proposalId,
+          code: 'INVALID_CAMPAIGN_INTENT',
+          reason: 'not-saved',
+        }),
+        'guest-1',
+      ),
+    );
+    await act(async () => {
+      await result.current.submit(SPEND_INTENT);
+    });
+    expect(result.current.proposals[0]?.outcomeLabel).toBe(
+      'The campaign could not be saved, so nothing changed. Propose it again',
+    );
+    expect(result.current.isPending('SpendFunds')).toBe(false);
+  });
+
   it('disables a duplicate submit while a proposal of the same kind is pending', async () => {
     const { transport } = deferredTransport();
     const { result } = renderHook(() =>

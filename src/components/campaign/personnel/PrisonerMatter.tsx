@@ -87,11 +87,14 @@ export function PrisonerMatter({
   campaign,
   decision,
   capacity,
+  busy = false,
   onAnswer,
 }: {
   readonly campaign: ICampaign;
   readonly decision: IPrisonerDecision;
   readonly capacity: number;
+  /** An answer is being saved. */
+  readonly busy?: boolean;
   readonly onAnswer: (answerId: string) => void;
 }): React.ReactElement {
   const [executing, setExecuting] = useState<IAnswer | null>(null);
@@ -115,7 +118,9 @@ export function PrisonerMatter({
         {answers.map((answer) => (
           <li key={answer.id} className="flex flex-wrap items-center gap-2">
             {!guest && (
-              <Button onClick={() => choose(answer)}>{answer.label}</Button>
+              <Button disabled={busy} onClick={() => choose(answer)}>
+                {answer.label}
+              </Button>
             )}
             <span className="text-text-theme-secondary text-xs">
               {guest ? `${answer.label}: ${answer.terms}` : answer.terms}

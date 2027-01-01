@@ -30,6 +30,7 @@ import type {
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import { CAMPAIGN_MIGRATION_AUTHOR_ID } from '@/lib/campaign/sync/campaignViewerProjection';
+import { SourceCommandPrefix } from '@/lib/events/journal/SourceCommandIds';
 import {
   CAMPAIGN_BASELINE_EVENT_TYPES,
   CAMPAIGN_BASELINE_SCHEMA_PACK,
@@ -134,7 +135,7 @@ export async function importCampaignBaseline(
   },
 ): Promise<BaselineImportResult> {
   const sourceSnapshotDigest = computeCampaignStateDigest(input.state);
-  const baselineCommandId = `campaign-baseline:${input.campaignId}`;
+  const baselineCommandId = `${SourceCommandPrefix.Baseline}${input.campaignId}`;
   const baselineEvent: ICampaignEvent<'CampaignSnapshotPublished'> =
     freezeCampaignEvent({
       sequence: 0,

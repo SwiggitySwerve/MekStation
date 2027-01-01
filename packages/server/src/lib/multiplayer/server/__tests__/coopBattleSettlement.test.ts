@@ -29,12 +29,20 @@ import {
   deriveCoopBattleConsequences,
   reconcileCoopBattle,
 } from '@/lib/campaign/coop/reconcileCoopBattle';
+import {
+  applyGrantItems,
+  issueDeviceGrant,
+} from '@/lib/campaign/delivery/__tests__/appliedGrant.test-helpers';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { TACTICAL_SEAT_LIMIT } from '@/lib/events/storeCapabilityPorts';
+import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
 import correctionHandler from '@/pages/api/campaigns/[id]/battle-corrections';
 import launchAuthority from '@/pages/api/campaigns/[id]/launch-authority';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
-import { bindCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import {
+  bindCampaignSessionParticipant,
+  revokeCampaignSessionParticipant,
+} from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
@@ -75,6 +83,17 @@ jest.mock('@/lib/campaign/contracts/interception', () => {
     typeof import('@/lib/campaign/contracts/interception')
   >('@/lib/campaign/contracts/interception');
   return { ...actual, enemyKeepsField: jest.fn(actual.enemyKeepsField) };
+});
+jest.mock('@/lib/interventions/GmCampaignArtifactUseDurable', () => {
+  const actual = jest.requireActual<
+    typeof import('@/lib/interventions/GmCampaignArtifactUseDurable')
+  >('@/lib/interventions/GmCampaignArtifactUseDurable');
+  return {
+    ...actual,
+    readDurableCampaignArtifactUse: jest.fn(
+      actual.readDurableCampaignArtifactUse,
+    ),
+  };
 });
 jest.mock('../coopMissionOutcome', () => {
   const actual = jest.requireActual<typeof import('../coopMissionOutcome')>(
@@ -328,6 +347,46 @@ it('counts it once however often, and however many at a time, it is asked for', 
 
   expect(record()).toEqual(after);
   expect(await fixture.entry.host.getEventLog().nextSequence()).toBe(sequence);
+});
+
+it('does not count a battle sealed while its result waited, until it no longer is', async () => {
+  jest.spyOn(logger, 'error').mockImplementation(() => undefined);
+  jest
+    .mocked(readCoopMissionOutcome)
+    .mockRejectedValueOnce(new Error('the server stopped here'));
+  await finish();
+  const meta = await fixture.store.getMatchMeta(missionMatch);
+  const before = record();
+  const isSealed = jest.mocked(readDurableCampaignArtifactUse);
+  const readSeal = isSealed.getMockImplementation();
+  isSealed.mockClear();
+  let release = (): void => undefined;
+  const held = fixture.entry.host.runBatchExclusive(
+    () => new Promise<void>((resolve) => (release = resolve)),
+  );
+
+  const settled = settleCoopMission(fixture.store, meta);
+  // The battle was asked about once, and its result is in the queue.
+  while (isSealed.mock.calls.length === 0)
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  isSealed.mockReturnValue({
+    kind: 'invalidated-artifact',
+    artifactKind: 'salvage',
+    artifactId: missionMatch,
+    branchId: 'corrected',
+    revision: 3,
+  });
+  release();
+  await held;
+  const isCounted = await settled;
+  isSealed.mockReset();
+  isSealed.mockImplementation(readSeal);
+
+  expect(isCounted).toBe(false);
+  expect(record()).toEqual(before);
+  expect(await settleCoopMission(fixture.store, meta)).toBe(true);
+  expect(record().body.processedBattleIds).toEqual([missionMatch]);
+  expect(await results()).toHaveLength(1);
 });
 
 it('finishes the job when the session is opened again after the server stopped', async () => {
@@ -614,6 +673,97 @@ describe('the game master corrects a counted battle', () => {
       body: { error: expect.stringContaining('still being fought') },
     });
     expect(record()).toEqual(fighting);
+  });
+
+  describe('while the seat of the game master', () => {
+    const forgetSeat = (playerId: string) =>
+      getSQLiteService()
+        .getDatabase()
+        .prepare(
+          `DELETE FROM campaign_session_participant WHERE participant_id = ?`,
+        )
+        .run(playerId);
+    const revoke = () =>
+      revokeCampaignSessionParticipant({
+        campaignId: fixture.entry.campaignId,
+        sessionId: fixture.entry.matchId,
+        participantId: fixture.host.playerId,
+        revokedAt: nowIso(),
+      });
+    const correct = async (version: number) =>
+      call('POST', request(missionMatch, version, { winner: GameSide.Player }));
+    /** The correction waits for the lock while `first` runs under it. */
+    async function correctBehind(first: () => unknown) {
+      const { host } = fixture.entry;
+      const { version } = await list();
+      const asked = jest.spyOn(host, 'adoptSavedCheckpoint');
+      let release = (): void => undefined;
+      const held = host.runBatchExclusive(async () => {
+        await new Promise<void>((resolve) => (release = resolve));
+        first();
+      });
+      const answer = correct(version);
+      while (asked.mock.calls.length === 0)
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      release();
+      await held;
+      return answer;
+    }
+    const saved = async () => [
+      record(),
+      await fixture.entry.host.getEventLog().getCampaignEvents(0),
+    ];
+    const REFUSED = {
+      status: 403,
+      body: { error: 'Only the game master can correct a battle.' },
+    };
+
+    beforeEach(finish);
+
+    it('is gone, refuses it and does not list the battles', async () => {
+      const { version } = await list();
+      const before = await saved();
+      revoke();
+
+      expect(await correct(version)).toEqual(REFUSED);
+      expect(await call('GET')).toEqual(REFUSED);
+      // Nor is a game master without players a new one.
+      forgetSeat(fixture.guest.playerId);
+      expect(await correct(version)).toEqual(REFUSED);
+      expect(await saved()).toEqual(before);
+    });
+
+    it('goes while it waits, refuses it', async () => {
+      const before = await saved();
+
+      expect(await correctBehind(revoke)).toEqual({
+        status: 422,
+        body: { error: 'The co-op session has changed. Load the page again.' },
+      });
+      expect(await saved()).toEqual(before);
+    });
+
+    it('stands, takes one that waited, once', async () => {
+      expect(await correctBehind(() => undefined)).toMatchObject({
+        status: 200,
+      });
+      const { body } = record();
+      expect(body.processedBattleIds).toEqual([missionMatch]);
+      expect(body.battleCorrections).toHaveLength(1);
+      expect(body.recentlyAppliedOutcomes?.[0].report.winner).toBe(
+        GameSide.Player,
+      );
+    });
+
+    it('was never given: takes it only from a host who has no players yet', async () => {
+      const { version } = await list();
+      forgetSeat(fixture.host.playerId);
+      expect(await correct(version)).toEqual(REFUSED);
+
+      forgetSeat(fixture.guest.playerId);
+      expect(await correct(version)).toMatchObject({ status: 200 });
+      expect(record().body.battleCorrections).toHaveLength(1);
+    });
   });
 
   it('takes back the salvage of a lost battle that ended at the same moment', async () => {
@@ -1017,21 +1167,7 @@ describe('three players deploy', () => {
     assert.ok(head.kind === 'head');
     // Both players have seen everything, which the launch requires.
     for (const participantId of [fixture.guest.playerId, fixture.ally.playerId])
-      getSQLiteService()
-        .getDatabase()
-        .prepare(
-          `INSERT INTO campaign_participant_cursor
-             (campaign_id, grant_id, participant_id, delivery_epoch_id,
-              acked_sequence, updated_at)
-           VALUES (?, ?, ?, 'epoch-1', ?, ?)`,
-        )
-        .run(
-          entry.campaignId,
-          `grant-${participantId}`,
-          participantId,
-          head.revision,
-          nowIso(),
-        );
+      await applyGrantItems(issueDeviceGrant(entry.campaignId, participantId));
     const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
       method: 'POST',
       query: { id: entry.campaignId },

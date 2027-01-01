@@ -100,7 +100,10 @@ function describeResolution(result: GuestProposalResult): {
     case 'mechanically-rejected':
       return {
         status: 'mechanically-rejected',
-        label: `Not possible — ${result.reason}`,
+        label:
+          result.reason === 'not-saved'
+            ? 'The campaign could not be saved, so nothing changed. Propose it again'
+            : `Not possible — ${result.reason}`,
       };
     case 'pending':
       return { status: 'pending', label: '' };

@@ -54,6 +54,7 @@ export async function deliverDueUnits(get: CampaignGet): Promise<void> {
           pilots,
         }),
         next,
+        true,
       );
       if (!result.committed) {
         notAdded(result.reason ?? 'the save was refused');

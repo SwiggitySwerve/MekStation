@@ -8,6 +8,10 @@ import { z } from 'zod';
 
 import type { IPilot } from '@/types/pilot';
 
+import {
+  getOrCreateHostInstanceId,
+  readHostInstanceId,
+} from '@/lib/campaign/authority/campaignHostInstance';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
 import { buyOnce, purchaseIdSchema } from '@/services/pilots/pilotPurchase';
@@ -33,7 +37,11 @@ export const priceTermsSchema = xpTermsSchema
   .extend({ useTradeSkills: z.boolean().optional() })
   .default({});
 
-const purchaseSchema = z.object({ purchaseId: purchaseIdSchema });
+const purchaseSchema = z.object({
+  purchaseId: purchaseIdSchema,
+  campaignId: z.string().min(1).optional(),
+  rootForceId: z.string().min(1).optional(),
+});
 
 /**
  * What every purchase from a pilot's record checks before reading its body.
@@ -83,18 +91,38 @@ export function spendPilotXp<T extends object>(
   const opened = openPilotPurchase(req, res);
   if (!opened) return;
   const { id, refuse } = opened;
-  const body = sale.schema.safeParse(req.body);
-  const purchase = purchaseSchema.safeParse(req.body);
+  // A page coming back asks only for a receipt. Nest the whole request so
+  // even a server from before receipt checks cannot mistake it for a sale.
+  const checking = req.body != null && Object.hasOwn(req.body, 'receipt');
+  const request = checking ? req.body.receipt : req.body;
+  const body = sale.schema.safeParse(request);
+  const purchase = purchaseSchema.safeParse(request);
   if (!body.success || !purchase.success) return refuse(400, sale.invalid);
+  const { purchaseId, campaignId, rootForceId } = purchase.data;
+  if (checking && (!purchaseId || !campaignId))
+    return refuse(400, sale.invalid);
 
   const repository = getPilotRepository();
   const refused = (error: string) =>
     ({ success: false, status: 400, error }) as const;
   const bought = buyOnce(
     id,
-    purchase.data.purchaseId,
-    { what: sale.what, ...body.data },
+    purchaseId,
+    {
+      what: sale.what,
+      ...body.data,
+      ...(campaignId && { campaignId }),
+      // A purchase can predate the first campaign save. Bind it to the
+      // server that took the XP even when the browser does not know it yet.
+      ...(rootForceId && {
+        rootForceId,
+        instanceId: checking
+          ? readHostInstanceId(getSQLiteService().getDatabase())
+          : getOrCreateHostInstanceId(),
+      }),
+    },
     () => {
+      if (checking) return refused('There is no receipt for this training.');
       const pilot = repository.getById(id);
       if (!pilot) return refused(sale.failed);
       const price = sale.price(body.data, pilot);
@@ -106,6 +134,12 @@ export function spendPilotXp<T extends object>(
     },
   );
   if (!bought.success) return refuse(bought.status, bought.error);
+  if (checking) {
+    res
+      .status(200)
+      .json({ success: true, receipt: purchaseId, request: body.data });
+    return;
+  }
   const updated = repository.getById(id);
   res.status(200).json({
     success: true,

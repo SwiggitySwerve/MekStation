@@ -20,6 +20,8 @@ import {
   type V3,
 } from './sceneryFacets';
 import {
+  SCENERY_BUNKER,
+  SCENERY_BUNKER_EDGE,
   SCENERY_CONCRETE,
   SCENERY_GLASS,
   SCENERY_LAMP,
@@ -235,20 +237,61 @@ export function buildingFaces(
   return ctx.faces;
 }
 
-/** Visible facets of a plain concrete block (rubble chunk or shed). */
+/** One long firing slit in each wall in view, and the roof inside its edge. */
+function bunkerFaces(
+  ctx: IMeshContext,
+  block: ISceneryBlock,
+  lit: readonly { from: V3; to: V3 }[],
+): void {
+  const { height } = block;
+  const detail = (points: readonly V3[], fill: string) =>
+    ctx.faces.push({
+      kind: 'detail',
+      points: format(points, ctx.step),
+      fill,
+      brightness: 1,
+    });
+  for (const { from, to } of lit) {
+    const at = (along: number, up: number): V3 => [
+      from[0] + (to[0] - from[0]) * along,
+      from[1] + (to[1] - from[1]) * along,
+      height * up,
+    ];
+    detail(
+      [at(0.15, 0.4), at(0.85, 0.4), at(0.85, 0.7), at(0.15, 0.7)],
+      SCENERY_BUNKER.slit,
+    );
+  }
+  const roof = boxFrame(
+    block.x,
+    block.y,
+    block.width - 2 * SCENERY_BUNKER_EDGE,
+    block.depth - 2 * SCENERY_BUNKER_EDGE,
+    block.yaw,
+  );
+  detail(
+    roof.corners.map((corner) => lift(corner, height)),
+    SCENERY_BUNKER.roof,
+  );
+}
+
+/** Visible facets of a concrete block: a rubble chunk, a shed or a bunker. */
 export function blockFaces(block: ISceneryBlock, step: number): ISceneryFace[] {
   const ctx = context(step);
   const frame = boxFrame(block.x, block.y, block.width, block.depth, block.yaw);
-  const base = SCENERY_CONCRETE[block.tone % SCENERY_CONCRETE.length];
+  const base = block.bunker
+    ? SCENERY_BUNKER.wall
+    : SCENERY_CONCRETE[block.tone % SCENERY_CONCRETE.length];
   const center: V3 = [block.x, block.y, block.height / 2];
   const h = block.height;
-  walls(ctx, frame.corners, [h, h, h, h], center, base);
+  const lit = walls(ctx, frame.corners, [h, h, h, h], center, base);
   facet(
     ctx,
     frame.corners.map((c) => lift(c, h)),
     center,
-    base,
+    block.bunker ? SCENERY_BUNKER.edge : base,
     'roof',
   );
+  if (block.bunker) bunkerFaces(ctx, block, lit);
   return ctx.faces;
 }

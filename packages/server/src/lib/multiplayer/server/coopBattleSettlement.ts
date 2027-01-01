@@ -8,12 +8,15 @@
  * as processed is not touched again, and the save that counts it brings its
  * salvage to the campaign log (`countedBattles`).
  */
+import type Database from 'better-sqlite3';
+
 import type {
   IMatchMeta,
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { campaignHealthForSettlement } from '@/lib/campaign/authority/campaignHealth';
 import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
 import {
   creditBattlePilots,
@@ -34,7 +37,12 @@ import type { DurableMatchStore } from './DurableMatchStore';
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
 import { saveCoopRecord, writableCoopRecord } from './coopCampaignRecord';
 import { readCoopMissionOutcome } from './coopMissionOutcome';
-import { listUnrecordedMissions } from './unrecordedMissions';
+import {
+  correctedOutcome,
+  hasUnreadableMissionRecord,
+  type IUnrecordedMission,
+  listUnrecordedMissions,
+} from './unrecordedMissions';
 
 /** Plan the battle on the record as it is now, and save both as one. */
 async function saveBattle(
@@ -62,18 +70,27 @@ async function saveBattle(
   return true;
 }
 
+/** Whether the game master withdrew the battle's result. Then it is not counted. */
+export const isWithdrawnBattle = (
+  campaignId: string,
+  matchId: string,
+): boolean =>
+  readDurableCampaignArtifactUse(campaignStreamRef(campaignId), {
+    artifactKind: 'salvage',
+    artifactId: matchId,
+  }) !== null;
+
 async function settle(
   entry: ICampaignHostRegistryEntry,
   outcome: ICombatOutcome,
 ): Promise<boolean> {
   const { campaignId, host } = entry;
-  const invalidated = readDurableCampaignArtifactUse(
-    campaignStreamRef(campaignId),
-    { artifactKind: 'salvage', artifactId: outcome.matchId },
-  );
-  if (invalidated !== null) return false;
+  const isSealed = (): boolean =>
+    isWithdrawnBattle(campaignId, outcome.matchId);
+  if (isSealed()) return false;
   return host.adoptSavedCheckpoint(
-    () => saveBattle(campaignId, outcome),
+    // Again under the lock: it can be sealed while this waits.
+    async () => !isSealed() && saveBattle(campaignId, outcome),
     undefined,
     (saved) => saved,
   );
@@ -95,13 +112,9 @@ export async function settleCoopMission(
     const record = writableCoopRecord(campaignId);
     if (!record) return false;
     if (isBattleOutcomeApplied(record.body, meta.matchId)) return true;
-    // A corrected result waits on the record and replaces what was fought. One
-    // a browser sent without its log was never corrected here.
     const outcome =
-      record.body.pendingBattleOutcomes?.find(
-        ({ matchId, unreadableLog }) =>
-          matchId === meta.matchId && unreadableLog === undefined,
-      ) ?? (await readCoopMissionOutcome(store, meta));
+      correctedOutcome(record.body.pendingBattleOutcomes, meta.matchId) ??
+      (await readCoopMissionOutcome(store, meta));
     if (!outcome) return false;
     const entry = await getCampaignHostRegistry().getOrCreate(sessionId);
     return entry ? await settle(entry, outcome) : false;
@@ -137,6 +150,86 @@ export async function settleSessionMissions(
   }
 }
 
+/** The match database. Only the durable store has one. */
+const matchDatabase = (store: IMatchStore): Database.Database | undefined =>
+  (store as Partial<Pick<DurableMatchStore, 'getDatabase'>>).getDatabase?.();
+
+/** The missions campaigns wait for. Only the durable store keeps any. */
+function waitingMissions(
+  store: IMatchStore,
+  sessionId?: string,
+): ReturnType<typeof listUnrecordedMissions> {
+  const matches = matchDatabase(store);
+  return matches && getSQLiteService().isInitialized()
+    ? listUnrecordedMissions(
+        matches,
+        getSQLiteService().getDatabase(),
+        sessionId,
+      )
+    : [];
+}
+
+/**
+ * A host must be able to end the session before repairing a damaged campaign.
+ * A damaged or unreadable battle record also leaves nothing to count unless a
+ * corrected result waits. Keep the session for a newer save, a temporary
+ * read failure or a journal that disagrees with the match.
+ */
+function hasNoUsableResult(
+  store: IMatchStore,
+  { matchId, campaignId }: IUnrecordedMission,
+): boolean {
+  try {
+    const health = campaignHealthForSettlement(campaignId);
+    if (health !== 'intact') return health === 'damaged';
+    const { recheckMatchRecord } = store as Partial<
+      Pick<DurableMatchStore, 'recheckMatchRecord'>
+    >;
+    const matches = matchDatabase(store);
+    if (
+      !(matches && hasUnreadableMissionRecord(matches, matchId)) &&
+      !recheckMatchRecord?.(matchId)
+    )
+      return false;
+    const record = writableCoopRecord(campaignId);
+    return (
+      record !== null &&
+      !correctedOutcome(record.body.pendingBattleOutcomes, matchId)
+    );
+  } catch (error) {
+    logger.error(
+      `[coopBattleSettlement] the record of ${matchId} was not read`,
+      error,
+    );
+    return false;
+  }
+}
+
+/**
+ * Whether a session has a finished mission that is not on its campaign, usable
+ * or not. Until such a session is ended, a start counts what was restored.
+ */
+export function hasUncountedMission(
+  store: IMatchStore,
+  sessionId: string,
+): boolean {
+  return waitingMissions(store, sessionId).length > 0;
+}
+
+/**
+ * Whether the campaign still waits for a finished mission of a session. One
+ * without a usable result keeps no session open. It stays as it is stored,
+ * uncounted, and an ended session does not settle it later.
+ */
+export function hasWaitingMission(
+  store: IMatchStore,
+  sessionId: string,
+): boolean {
+  return waitingMissions(store, sessionId).some(
+    (mission) => !hasNoUsableResult(store, mission),
+  );
+}
+
 /**
  * Settles, at the server's start, every finished mission its campaign still
  * waits for. A session opened for this is let go again: an open one makes the
@@ -145,15 +238,9 @@ export async function settleSessionMissions(
 export async function settleUnrecordedMissions(
   store: IMatchStore,
 ): Promise<void> {
-  // Only the durable store has matches from before this start.
-  const matches = (
-    store as Partial<Pick<DurableMatchStore, 'getDatabase'>>
-  ).getDatabase?.();
-  if (!matches || !getSQLiteService().isInitialized()) return;
   try {
     const registry = getCampaignHostRegistry();
-    const main = getSQLiteService().getDatabase();
-    for (const waiting of listUnrecordedMissions(matches, main)) {
+    for (const waiting of waitingMissions(store)) {
       const wasOpen = registry.get(waiting.sessionId) !== null;
       await settleCoopMission(store, await store.getMatchMeta(waiting.matchId));
       if (!wasOpen) registry.releaseUnattended(waiting.sessionId);

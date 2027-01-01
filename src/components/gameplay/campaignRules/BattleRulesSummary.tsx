@@ -41,9 +41,22 @@ export interface IBattleRulesSummaryProps {
   readonly compactTitle?: string;
   /** Campaign maps show the change count first and keep the version in the disclosure. */
   readonly compactDetail?: 'version' | 'changes';
+  /** The campaign page supplies its own control. The map uses BattleAction. */
+  readonly renderPageToggle?: (props: {
+    label: string;
+    icon: 'chevron-up' | 'chevron-down';
+    'aria-expanded': boolean;
+    'aria-controls': string;
+    onClick: () => void;
+  }) => ReactElement;
   readonly heading?: 'h2' | 'h3';
-  /** What belongs to these rules: their scope and how to change them. */
-  readonly children?: ReactNode;
+  /** Above the full list while it is shown. */
+  readonly expandedNote?: ReactNode;
+  /**
+   * What belongs to these rules: their scope and how to change them. A function
+   * is told whether every rule is in view.
+   */
+  readonly children?: ReactNode | ((allShown: boolean) => ReactNode);
 }
 
 export function BattleRulesSummary({
@@ -52,9 +65,12 @@ export function BattleRulesSummary({
   title = 'Battle Rules',
   compactTitle,
   compactDetail = 'version',
+  renderPageToggle: pageToggle,
   heading = 'h3',
+  expandedNote,
   children,
 }: IBattleRulesSummaryProps): ReactElement {
+  const [expanded, setExpanded] = useState(false);
   const parsed =
     rules === undefined ? undefined : recordedHouseRulesSchema.safeParse(rules);
   const record = parsed?.success ? parsed.data : undefined;
@@ -67,7 +83,13 @@ export function BattleRulesSummary({
     : undefined;
 
   const Heading = heading;
+  const renderPageToggle = compactTitle ? undefined : pageToggle;
   const showChanges = compactTitle && compactDetail === 'changes';
+  const readable = record && review?.ok;
+  const below =
+    typeof children === 'function'
+      ? children(!!readable && expanded)
+      : children;
   const version = record && (
     <span className="text-xs">
       {formatBaseName(record.baseId, record.baseVersion)}
@@ -98,7 +120,7 @@ export function BattleRulesSummary({
       aria-label={title}
       data-testid="battle-rules-summary"
     >
-      {(!compactTitle || !review?.ok) && (
+      {((!compactTitle && !renderPageToggle) || !review?.ok) && (
         <BattleRow>{headingContent}</BattleRow>
       )}
       {rules === undefined ? (
@@ -111,13 +133,24 @@ export function BattleRulesSummary({
       ) : (
         <RecordedRules
           record={record}
+          expanded={expanded}
+          onToggle={() => setExpanded((open) => !open)}
           inlineHeading={compactTitle && headingContent}
           expandedVersion={showChanges && version}
+          expandedNote={expandedNote}
+          renderPageToggle={renderPageToggle}
+          pageHeading={
+            renderPageToggle && (
+              <Heading className="text-text-theme-primary text-sm font-semibold">
+                {title}
+              </Heading>
+            )
+          }
           changes={review.review.changes}
           chosen={changedRuleLabels(chosen)}
         />
       )}
-      {children && <div className="mt-3 space-y-3">{children}</div>}
+      {below && <div className="mt-3 space-y-3">{below}</div>}
     </BattleSection>
   );
 }
@@ -125,32 +158,59 @@ export function BattleRulesSummary({
 function RecordedRules({
   inlineHeading,
   expandedVersion,
+  expandedNote,
+  pageHeading,
+  renderPageToggle,
   record,
+  expanded,
+  onToggle,
   changes,
   chosen,
 }: {
   readonly inlineHeading?: ReactNode;
   readonly expandedVersion?: ReactNode;
+  readonly expandedNote?: ReactNode;
+  readonly pageHeading?: ReactNode;
+  readonly renderPageToggle?: IBattleRulesSummaryProps['renderPageToggle'];
   readonly record: RecordedHouseRules;
+  readonly expanded: boolean;
+  readonly onToggle: () => void;
   readonly changes: IHouseRuleReview['changes'];
   /** The names of the other rules this battle changes. */
   readonly chosen: readonly string[];
 }): ReactElement {
-  const [expanded, setExpanded] = useState(false);
   const panelId = useId();
   const count = changes.length + chosen.length;
   const changedKeys = new Set(changes.map((change) => change.key));
-  const toggle = (
-    <BattleAction
-      icon={expanded ? 'chevron-up' : 'chevron-down'}
-      label={expanded ? 'Hide All Rules' : 'Show All Rules'}
-      aria-expanded={expanded}
-      aria-controls={panelId}
-      onClick={() => setExpanded((open) => !open)}
-    />
+  const chevron = expanded ? 'chevron-up' : 'chevron-down';
+  const toggleLabel = expanded ? 'Hide All Rules' : 'Show All Rules';
+  const toggleProps = {
+    'aria-expanded': expanded,
+    'aria-controls': panelId,
+    onClick: onToggle,
+  };
+  const toggle = renderPageToggle ? (
+    renderPageToggle({ label: toggleLabel, icon: chevron, ...toggleProps })
+  ) : (
+    <BattleAction icon={chevron} label={toggleLabel} {...toggleProps} />
   );
+  const changeCount =
+    chosen.length === 0
+      ? formatChangeCount(changes.length)
+      : `${plural(count, 'rule')} changed`;
   return (
     <>
+      {pageHeading && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            {pageHeading}
+            <p className="text-text-theme-secondary text-sm">
+              {`${changeCount} · ${formatBaseName(record.baseId, record.baseVersion)}`}
+            </p>
+          </div>
+          {toggle}
+        </div>
+      )}
       {inlineHeading && (
         <BattleRow>
           {inlineHeading}
@@ -165,17 +225,23 @@ function RecordedRules({
       {(!inlineHeading || expanded) && (
         <>
           {expandedVersion}
-          <p className="text-text-theme-secondary text-sm font-normal">
-            {chosen.length === 0
-              ? formatChangeCount(changes.length)
-              : `${plural(count, 'rule')} changed`}
-          </p>
+          {!pageHeading && (
+            <p className="text-text-theme-secondary text-sm font-normal">
+              {changeCount}
+            </p>
+          )}
           {count > 0 && (
             <ul aria-label="Changed Rules" className="mt-1 space-y-1">
               {changes.map((change) => (
                 <li key={change.key} className={CHANGED_RULE}>
                   {change.label},{' '}
                   <ValueChange from={change.defaultValue} to={change.value} />
+                  {/* The full list below says it too, once it is open. */}
+                  {pageHeading && !expanded && (
+                    <span className="text-text-theme-secondary block">
+                      {ruleDefinition(change.key).description}
+                    </span>
+                  )}
                 </li>
               ))}
               {chosen.map((label) => (
@@ -187,7 +253,8 @@ function RecordedRules({
           )}
         </>
       )}
-      {!inlineHeading && toggle}
+      {!inlineHeading && !pageHeading && toggle}
+      {expanded && expandedNote}
       <ul
         id={panelId}
         hidden={!expanded}

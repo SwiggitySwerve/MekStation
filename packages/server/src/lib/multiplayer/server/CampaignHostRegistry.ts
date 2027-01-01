@@ -14,19 +14,29 @@ import {
   type MissionForces,
 } from '@/lib/campaign/coop/missionForces';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
+import { readCampaign } from '@/services/campaignPersistence/CampaignReads';
+import {
+  listActiveCampaignSessionParticipants,
+  listCampaignSeats,
+} from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import {
   readCampaignSessionState,
   writeCampaignSessionActiveBranch,
   writeCampaignSessionReadinessRevision,
 } from '@/services/campaignPersistence/CampaignSessionStateStore';
+import { isDeletedCampaign } from '@/services/campaignPersistence/campaignTraces';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { parseCampaignCoopSnapshot } from '@/types/campaign/campaignCoopSnapshot';
+import { getCoopMatchId } from '@/types/campaign/CoopSession';
 
 function sqliteReady(): boolean {
   return getSQLiteService().isInitialized();
 }
 
-import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
+import type {
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
 
 import { CampaignGmArbiter } from '@/lib/multiplayer/server/CampaignGmArbiter';
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
@@ -48,11 +58,63 @@ import {
 
 const MAX_RECONCILED_BATTLE_IDS = 2048;
 
+/** The campaign was stored here and has been deleted, so it has no host. */
+class CampaignDeletedError extends Error {
+  constructor() {
+    super('This campaign was deleted, so it cannot be hosted.');
+  }
+}
+
 /** How long a session with nobody connected stays in memory. */
 export const IDLE_SESSION_MS = 30 * 60 * 1000;
 
-/** `battle-in-progress`: a battle launched from the session is unfinished. */
-export type EndCampaignSessionResult = 'ended' | 'battle-in-progress';
+/** How often a host somebody is connected to looks for another process's orders. */
+export const FOLLOW_LOG_MS = 1000;
+
+export type EndCampaignSessionResult =
+  | 'ended'
+  | 'battle-in-progress'
+  | 'battle-not-recorded';
+
+export const BATTLE_NOT_RECORDED =
+  'The last battle could not be recorded on this campaign. Check that the campaign can be saved, then try again.';
+
+const HOSTED = {
+  CAMPAIGN_ALREADY_HOSTED:
+    'This campaign is already open for other players. Go on in that session, or end it first.',
+  CAMPAIGN_BATTLE_IN_PROGRESS:
+    'A battle from an earlier session of this campaign is still being fought. Finish it first.',
+  CAMPAIGN_BATTLE_NOT_RECORDED: BATTLE_NOT_RECORDED,
+} as const;
+
+/** Another session of the campaign keeps this one from opening. */
+export class CampaignHostedError extends Error {
+  constructor(readonly code: keyof typeof HOSTED) {
+    super(HOSTED[code]);
+    this.name = 'CampaignHostedError';
+  }
+}
+
+/** By name: the registry can come from another module graph than the caller. */
+export function isCampaignHosted(error: unknown): error is CampaignHostedError {
+  return error instanceof Error && error.name === 'CampaignHostedError';
+}
+
+/**
+ * Whether the creation of a stored co-op session was finished; see
+ * `coopOpensWithSeat`. A seat that was revoked since still says that it was.
+ */
+function wasOpened(
+  { coopOpensWithSeat, matchId }: IMatchMeta,
+  campaignId: string,
+): boolean {
+  return (
+    !coopOpensWithSeat ||
+    listCampaignSeats(campaignId).some(
+      ({ seat, sessionId }) => seat === 'gm' && sessionId === matchId,
+    )
+  );
+}
 
 export interface ICampaignHostRegistrationSnapshot {
   readonly campaignId: string;
@@ -110,8 +172,11 @@ export interface ICampaignHostRegistryEntry {
    * session is let go IDLE_SESSION_MS after the last one left.
    */
   readonly connect: () => () => void;
-  /** Hear that the host ended this session, before its host closes. */
-  readonly subscribeEnded: (listener: () => void) => () => void;
+  /**
+   * Hear that the host ended this session, before its host closes, or with a
+   * `refusal` that the campaign takes no co-op for now; see `stopUnsettled`.
+   */
+  readonly subscribeEnded: (listener: (refusal?: string) => void) => () => void;
   readonly close: () => void;
 }
 
@@ -130,9 +195,10 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
   private currentActiveBranch: string | null;
   private readonly hostChoices = new Map<string, MissionHostChoices>();
   private readonly reconciledBattleIds = new Set<string>();
-  private readonly endedListeners = new Set<() => void>();
+  private readonly endedListeners = new Set<(refusal?: string) => void>();
   private connections = 0;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  private followTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly onIdle: () => void;
 
   constructor(input: {
@@ -254,24 +320,26 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
   connect = (): (() => void) => {
     this.connections += 1;
     this.stopIdleTimer();
+    if (this.followTimer === null) this.follow();
     let released = false;
     return () => {
       if (released) return;
       released = true;
       this.connections -= 1;
+      if (this.isUnattended()) this.stopFollowing();
       this.startIdleTimer();
     };
   };
 
-  subscribeEnded = (listener: () => void): (() => void) => {
+  subscribeEnded = (listener: (refusal?: string) => void): (() => void) => {
     this.endedListeners.add(listener);
     return () => {
       this.endedListeners.delete(listener);
     };
   };
 
-  announceEnded = (): void => {
-    Array.from(this.endedListeners).forEach((listener) => listener());
+  announceEnded = (refusal?: string): void => {
+    Array.from(this.endedListeners).forEach((listener) => listener(refusal));
   };
 
   isUnattended = (): boolean => this.connections === 0;
@@ -290,8 +358,32 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     this.idleTimer = null;
   }
 
+  /**
+   * Look into the log again and again, each time FOLLOW_LOG_MS after the last
+   * look was done. A log in memory has no second process.
+   */
+  private follow(): void {
+    if (this.host.isClosed() || this.eventStoreDurability !== 'journal') return;
+    const timer = setTimeout(() => {
+      void this.host
+        .followLog()
+        .catch(() => undefined)
+        .then(() => {
+          if (this.followTimer === timer) this.follow();
+        });
+    }, FOLLOW_LOG_MS);
+    if (typeof timer === 'object') timer.unref();
+    this.followTimer = timer;
+  }
+
+  private stopFollowing(): void {
+    if (this.followTimer !== null) clearTimeout(this.followTimer);
+    this.followTimer = null;
+  }
+
   close = (): void => {
     this.stopIdleTimer();
+    this.stopFollowing();
     this.endedListeners.clear();
     this.arbiter.close();
     this.host.close();
@@ -299,23 +391,102 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
   };
 }
 
+interface IOpenOptions {
+  readonly rebuilt?: boolean;
+  /**
+   * Checks the campaign in the opening's turn, before its host exists, so no
+   * save or delete comes between. What it returns makes the session count: it
+   * runs last, when the host is ready and before anybody can find it. When
+   * either throws, nobody ever does.
+   */
+  readonly prepare?: () => Promise<(() => void) | undefined>;
+}
+
+interface IRoomEnd {
+  users: number;
+  writes: number;
+  ended: boolean;
+}
+
 export class CampaignHostRegistry {
   private readonly endingIdle = new Set<string>();
+  /** Only rooms with an attachment or an end in flight. */
+  private readonly roomEnds = new Map<string, IRoomEnd>();
+  /** Campaigns a new session is being created for; see `reserveStart`. */
+  private readonly starting = new Set<string>();
   private readonly entries = new Map<string, CampaignHostRegistryEntry>();
   private readonly inFlight = new Map<
     string,
     Promise<ICampaignHostRegistryEntry | null>
   >();
+  /** Each campaign's last turn, while one is under way; see `inTurn`. */
+  private readonly turns = new Map<string, Promise<void>>();
+  /** Until the hosts let go of, per campaign, have finished their orders. */
+  private readonly finishing = new Map<string, Promise<void>>();
   private readonly matchStore?: IMatchStore;
 
   constructor(deps: { readonly matchStore?: IMatchStore } = {}) {
     this.matchStore = deps.matchStore;
   }
 
-  register = async (
+  /**
+   * Runs `work` alone among a campaign's turns, in the order asked. A host
+   * opens in one, because it reads the log before `liveEntryFor` can find it:
+   * whoever writes the log outside a host's own doors decides that there is no
+   * host, and writes, in one turn. Under a host's lock a turn may be asked for;
+   * within a turn, neither another turn nor the lock of a host in the registry.
+   */
+  inTurn = async <T>(
+    campaignId: string,
+    work: () => Promise<T>,
+  ): Promise<T> => {
+    const before = this.turns.get(campaignId);
+    let finish = (): void => undefined;
+    const turn = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    this.turns.set(campaignId, turn);
+    try {
+      await before;
+      return await work();
+    } finally {
+      finish();
+      if (this.turns.get(campaignId) === turn) this.turns.delete(campaignId);
+    }
+  };
+
+  /**
+   * `inTurn` for whoever opens a host or writes with none: first a host that
+   * was let go of finishes the order it is on, which it can still write to the
+   * log. Not under a host's lock, nor within a turn: that order can itself be
+   * waiting for a turn. One let go of before this turn came is waited for too.
+   */
+  inTurnAfterHosts = async <T>(
+    campaignId: string,
+    work: () => Promise<T>,
+  ): Promise<T> => {
+    for (;;) {
+      await this.finishing.get(campaignId);
+      const done = await this.inTurn(campaignId, async () =>
+        this.finishing.has(campaignId) ? null : { value: await work() },
+      );
+      if (done) return done.value;
+    }
+  };
+
+  register = (
     matchId: string,
     snapshot: ICampaignHostRegistrationSnapshot,
-    options: { readonly rebuilt?: boolean } = {},
+    options: IOpenOptions = {},
+  ): Promise<ICampaignHostRegistryEntry> =>
+    this.inTurnAfterHosts(snapshot.campaignId, () =>
+      this.openEntry(matchId, snapshot, options),
+    );
+
+  private openEntry = async (
+    matchId: string,
+    snapshot: ICampaignHostRegistrationSnapshot,
+    options: IOpenOptions,
   ): Promise<ICampaignHostRegistryEntry> => {
     const parsed = parseCampaignCoopSnapshot({
       campaignId: snapshot.campaignId,
@@ -333,6 +504,32 @@ export class CampaignHostRegistry {
       }
       return existing;
     }
+    // Each host judges orders by its own state, so a second one would undo what
+    // the first wrote. The turn makes this check and the opening one step.
+    if (this.liveEntryFor(snapshot.campaignId))
+      throw new CampaignHostedError('CAMPAIGN_ALREADY_HOSTED');
+    // Asked in the turn: a delete can have had the one before. A campaign that
+    // was never stored here is hosted all the same, from `snapshot.state`.
+    if (
+      sqliteReady() &&
+      isDeletedCampaign(getSQLiteService().getDatabase(), snapshot.campaignId)
+    )
+      throw new CampaignDeletedError();
+
+    if (sqliteReady()) {
+      // Loaded on demand: the log's module asks this registry back.
+      const { requireIntactCampaign, requireSharedLog } =
+        await import('@/lib/campaign/authority/sharedLogForOldCampaign');
+      requireIntactCampaign(snapshot.campaignId);
+      // A new session has its log already: hosting is refused without one.
+      if (options.rebuilt)
+        await requireSharedLog(
+          snapshot.campaignId,
+          () => this.liveEntryFor(snapshot.campaignId) !== null,
+        );
+    }
+
+    const commit = await options.prepare?.();
 
     // The environment decides which log this campaign writes to, and it
     // says which one it picked. A process that promised durability and
@@ -409,6 +606,7 @@ export class CampaignHostRegistry {
     if (options.rebuilt === true) {
       syncSession.pauseUntilGmReturns();
     }
+    commit?.();
     this.entries.set(matchId, entry);
     entry.startIdleTimer();
     return entry;
@@ -431,6 +629,10 @@ export class CampaignHostRegistry {
     );
     return live ?? null;
   };
+
+  /** A start owns its slot even before it has written the session. */
+  hasOpeningOrLiveSession = (campaignId: string): boolean =>
+    this.starting.has(campaignId) || this.liveEntryFor(campaignId) !== null;
 
   getOrCreate = (
     matchId: string | undefined,
@@ -462,7 +664,11 @@ export class CampaignHostRegistry {
       if (isMatchNotFound(error)) return null;
       throw error;
     }
-    if (!meta.coopCampaign || meta.coopSessionEndedAt) {
+    if (
+      !meta.coopCampaign ||
+      meta.coopSessionEndedAt ||
+      !wasOpened(meta, meta.coopCampaign.campaignId)
+    ) {
       return null;
     }
 
@@ -484,7 +690,12 @@ export class CampaignHostRegistry {
       // Rebuilt, not created: this path runs when the entry was already
       // gone - a restart, or an eviction - and nobody is connected to it.
       { rebuilt: true },
-    );
+    ).catch((error: unknown) => {
+      // Like a match nobody knows. A retry asks again.
+      if (error instanceof CampaignDeletedError) return null;
+      throw error;
+    });
+    if (!entry) return null;
     // A server that stopped right after a battle ended has not put it on the
     // campaign yet. Loaded on demand: settlement asks this registry back.
     const { settleSessionMissions } = await import('./coopBattleSettlement');
@@ -498,17 +709,27 @@ export class CampaignHostRegistry {
    * session across the asynchronous metadata write. No battle settlement
    * may write to the damaged campaign here.
    */
-  endIdleSession = async (
+  endIdleSession = (matchId: string, campaignId: string) =>
+    this.endStoredSession(matchId, campaignId, 'repair');
+
+  private endStoredSession = async (
     matchId: string,
     campaignId: string,
+    reason: 'repair' | 'replace',
   ): Promise<EndCampaignSessionResult | 'live'> => {
+    const { hasWaitingMission } = await import('./coopBattleSettlement');
     if (await this.hasActiveBattle(matchId)) return 'battle-in-progress';
     if (
+      (reason === 'repair' && this.starting.has(campaignId)) ||
       this.liveEntryFor(campaignId) ||
       this.inFlight.has(matchId) ||
       this.endingIdle.has(matchId)
     )
       return 'live';
+    // Repair reads a damaged save using its own recovery rules. A new host
+    // must not fight the same mission again before its first result counts.
+    if (reason === 'replace' && hasWaitingMission(this.matches(), matchId))
+      return 'battle-not-recorded';
     this.endingIdle.add(matchId);
     try {
       await this.markEnded(matchId);
@@ -518,13 +739,153 @@ export class CampaignHostRegistry {
     }
   };
 
-  private markEnded = async (matchId: string): Promise<void> => {
-    await this.matches().updateMatchMeta(matchId, {
-      status: 'completed',
-      roomCode: null,
-      coopSessionEndedAt: new Date().toISOString(),
-    });
+  /**
+   * Make room for a new session of a campaign and keep it until the returned
+   * release is called. Asked before the session is stored: a refusal, thrown as
+   * `CampaignHostedError`, leaves no match, seat or claim behind. A live session
+   * is never ended for it, attended or not: its page can be about to connect.
+   */
+  reserveStart = async (
+    campaignId: string,
+    hostPlayerId: string,
+  ): Promise<() => void> => {
+    if (this.starting.has(campaignId))
+      throw new CampaignHostedError('CAMPAIGN_ALREADY_HOSTED');
+    this.starting.add(campaignId);
+    try {
+      await this.retireStoredSessions(campaignId, hostPlayerId);
+      if (this.liveEntryFor(campaignId))
+        throw new CampaignHostedError('CAMPAIGN_ALREADY_HOSTED');
+    } catch (error) {
+      this.starting.delete(campaignId);
+      throw error;
+    }
+    return () => {
+      this.starting.delete(campaignId);
+    };
   };
+
+  /**
+   * End the sessions `hostPlayerId` left stored and nobody has open. Whoever
+   * reconnects first keeps theirs, and another player's is never ended. One
+   * whose last battle cannot be put on the campaign now stays for that.
+   */
+  private retireStoredSessions = async (
+    campaignId: string,
+    hostPlayerId: string,
+  ): Promise<void> => {
+    const { hasUncountedMission, settleSessionMissions } =
+      await import('./coopBattleSettlement');
+    const matches = await this.openedMatches(campaignId);
+    const fighting = new Set(
+      matches.flatMap((meta) =>
+        meta.status === 'active' && meta.coopMission
+          ? [meta.coopMission.sessionId]
+          : [],
+      ),
+    );
+    const stored = matches.filter(
+      (meta) =>
+        meta.coopCampaign?.campaignId === campaignId &&
+        !meta.coopSessionEndedAt &&
+        // A closed invite can still have a battle in progress or waiting.
+        (meta.status !== 'completed' ||
+          fighting.has(meta.matchId) ||
+          hasUncountedMission(this.matches(), meta.matchId)),
+    );
+    if (
+      this.liveEntryFor(campaignId) ||
+      stored.some((meta) => meta.hostPlayerId !== hostPlayerId)
+    )
+      throw new CampaignHostedError('CAMPAIGN_ALREADY_HOSTED');
+    for (const { matchId } of stored) {
+      // Settling opens the session's host, which is let go again. No turn is
+      // held here, so the host can take the ones it needs.
+      await settleSessionMissions(this.matches(), matchId);
+      await this.entries.get(matchId)?.host.whenIdle();
+      this.releaseUnattended(matchId);
+      const ended = await this.endStoredSession(matchId, campaignId, 'replace');
+      if (ended === 'ended') continue;
+      if (ended === 'battle-not-recorded')
+        throw new CampaignHostedError('CAMPAIGN_BATTLE_NOT_RECORDED');
+      throw new CampaignHostedError(
+        ended === 'live'
+          ? 'CAMPAIGN_ALREADY_HOSTED'
+          : 'CAMPAIGN_BATTLE_IN_PROGRESS',
+      );
+    }
+  };
+
+  /**
+   * The stored matches without the sessions of the campaign that never opened,
+   * which it ends. They are of starts that failed or were cut short: only
+   * `reserveStart` asks, and it lets no other start run. Nothing opens them
+   * either way, so an end that cannot be written is left to the next start.
+   */
+  private openedMatches = async (
+    campaignId: string,
+  ): Promise<readonly IMatchMeta[]> => {
+    const opened: IMatchMeta[] = [];
+    for (const meta of await this.matches().listMatches()) {
+      if (
+        meta.coopCampaign?.campaignId !== campaignId ||
+        meta.coopSessionEndedAt ||
+        wasOpened(meta, campaignId)
+      )
+        opened.push(meta);
+      else await this.markEnded(meta.matchId).catch(() => undefined);
+    }
+    return opened;
+  };
+
+  /** Share an end only with overlapping writes. Later saves read the store. */
+  private trackRoomEnd = async <T>(
+    matchId: string,
+    work: (end: IRoomEnd) => Promise<T>,
+  ): Promise<T> => {
+    const end = this.roomEnds.get(matchId) ?? {
+      users: 0,
+      writes: 0,
+      ended: false,
+    };
+    this.roomEnds.set(matchId, end);
+    end.users += 1;
+    try {
+      return await work(end);
+    } finally {
+      end.users -= 1;
+      if (!end.users) this.roomEnds.delete(matchId);
+    }
+  };
+
+  /** Write that a session is over before any later save can attach it. */
+  markEnded = (matchId: string): Promise<void> =>
+    this.trackRoomEnd(matchId, async (end) => {
+      end.writes += 1;
+      try {
+        await this.matches().updateMatchMeta(matchId, {
+          status: 'completed',
+          roomCode: null,
+          coopSessionEndedAt: new Date().toISOString(),
+        });
+        end.ended = true;
+      } finally {
+        end.writes -= 1;
+      }
+    });
+
+  /**
+   * A session without an open host can end while the save waits for the
+   * stored answer. Check both again, synchronously, at the write boundary.
+   */
+  withRoomAttachment = <T>(
+    matchId: string,
+    save: (ended: () => boolean) => Promise<T>,
+  ): Promise<T> =>
+    this.trackRoomEnd(matchId, async (end) => {
+      const stored = await this.hasEnded(matchId);
+      return save(() => stored || end.ended || end.writes > 0);
+    });
 
   /**
    * End a co-op campaign session for good, as its host asked. The match
@@ -535,16 +896,105 @@ export class CampaignHostRegistry {
    */
   endSession = async (matchId: string): Promise<EndCampaignSessionResult> => {
     // An ended session is not opened again, so a battle that waits goes first.
-    const { settleSessionMissions } = await import('./coopBattleSettlement');
+    const { settleSessionMissions, hasWaitingMission } =
+      await import('./coopBattleSettlement');
     await settleSessionMissions(this.matches(), matchId);
-    // Last before the write: a mission can be launched while that settles.
-    if (await this.hasActiveBattle(matchId)) return 'battle-in-progress';
+    // A rebuild may need the host's lock for settlement. Once none is
+    // pending, reserve the close without yielding to a fresh reconnect.
+    let rebuilding = this.inFlight.get(matchId);
+    while (rebuilding) {
+      await rebuilding.catch(() => null);
+      rebuilding = this.inFlight.get(matchId);
+    }
+    const close = async (): Promise<EndCampaignSessionResult> => {
+      if (await this.hasActiveBattle(matchId)) return 'battle-in-progress';
+      if (hasWaitingMission(this.matches(), matchId))
+        return 'battle-not-recorded';
+      return this.closeForGood(matchId);
+    };
+    // Serialize the final read and close with mission admission. Without
+    // a host, prevent a rebuild until the close has finished. Nothing here
+    // reads the campaign log, so a damaged one does not keep a session open.
+    const entry = this.entries.get(matchId);
+    if (entry) return entry.host.runWithoutLog(close);
+    this.endingIdle.add(matchId);
+    try {
+      return await close();
+    } finally {
+      this.endingIdle.delete(matchId);
+    }
+  };
+
+  private closeForGood = async (matchId: string): Promise<'ended'> => {
     await this.markEnded(matchId);
-    // A rebuild that read the match before the write above still registers.
-    await this.inFlight.get(matchId)?.catch(() => null);
     this.entries.get(matchId)?.announceEnded();
     this.dispose(matchId);
     return 'ended';
+  };
+
+  /**
+   * Close the open host of a campaign whose save now stands beside a log it
+   * could not join, and tell everybody connected why. The session is not
+   * ended: opening it again is refused for the same reason, as after a
+   * restart. Under the host's lock, so that no order comes between the save
+   * and this.
+   */
+  stopUnsettled = (matchId: string, refusal: string): void => {
+    this.entries.get(matchId)?.announceEnded(refusal);
+    this.dispose(matchId);
+  };
+
+  /**
+   * End a session its creator could not put on the campaign, unless it is in
+   * use; see `isInUse`. Asked under the host's lock, after the saves and
+   * battle launches that came before.
+   */
+  endUnusedSession = async (matchId: string): Promise<'ended' | 'in-use'> => {
+    const entry = this.entries.get(matchId);
+    const close = async (): Promise<'ended' | 'in-use'> => {
+      const matches = await this.matches().listMatches();
+      const meta = matches.find((match) => match.matchId === matchId);
+      if (meta?.coopSessionEndedAt) return 'ended';
+      // Nothing waits between this check and the stored end, so whoever joins
+      // or saves is either seen here or finds the session over.
+      if (
+        !meta ||
+        this.entries.get(matchId) !== entry ||
+        matches.some(({ coopMission }) => coopMission?.sessionId === matchId) ||
+        this.isInUse(meta)
+      )
+        return 'in-use';
+      return this.closeForGood(matchId);
+    };
+    return entry ? entry.host.runWithoutLog(close) : close();
+  };
+
+  /**
+   * Whether anybody is connected to the session, is coming back to it or has a
+   * seat in it besides its host, or its saved campaign names it. A campaign
+   * that cannot be read may name it.
+   */
+  private isInUse = ({
+    matchId,
+    hostPlayerId,
+    coopCampaign,
+  }: IMatchMeta): boolean => {
+    if (
+      this.inFlight.has(matchId) ||
+      this.entries.get(matchId)?.isUnattended() === false ||
+      !coopCampaign ||
+      !sqliteReady()
+    )
+      return true;
+    const { campaignId } = coopCampaign;
+    const saved = readCampaign(campaignId);
+    return (
+      saved.kind !== 'ok' ||
+      getCoopMatchId(saved.record.body.coopSession) === matchId ||
+      listActiveCampaignSessionParticipants(campaignId, matchId).some(
+        ({ participantId }) => participantId !== hostPlayerId,
+      )
+    );
   };
 
   /** Whether the host ended this session; false for a match nobody knows. */
@@ -571,16 +1021,25 @@ export class CampaignHostRegistry {
       entry.eventStoreDurability !== 'journal' ||
       (await this.hasActiveBattle(entry.matchId).catch(() => true));
     if (this.entries.get(entry.matchId) !== entry) return;
-    if (keep || !entry.isUnattended()) {
+    // An order under way can need this very session, as a launch does.
+    if (keep || !this.canRelease(entry)) {
       entry.startIdleTimer();
       return;
     }
     this.dispose(entry.matchId);
   };
 
-  /** Let go of a session opened for a moment, unless somebody has joined it. */
+  // A rebuilding host can ask for itself to count the last battle. Disposing
+  // it first would leave that lookup waiting on its own unfinished promise.
+  private canRelease = (entry: CampaignHostRegistryEntry): boolean =>
+    !this.inFlight.has(entry.matchId) &&
+    entry.isUnattended() &&
+    !entry.host.isWorking();
+
+  /** Release a temporary host once nobody is joining or using it. */
   releaseUnattended = (matchId: string): void => {
-    if (this.entries.get(matchId)?.isUnattended()) this.dispose(matchId);
+    const entry = this.entries.get(matchId);
+    if (entry && this.canRelease(entry)) this.dispose(matchId);
   };
 
   private hasActiveBattle = async (sessionId: string): Promise<boolean> =>
@@ -596,15 +1055,24 @@ export class CampaignHostRegistry {
     if (!entry) return;
     entry.close();
     this.entries.delete(matchId);
+    const { campaignId, host } = entry;
+    if (!host.isWorking()) return;
+    const finished = Promise.all([
+      this.finishing.get(campaignId),
+      host.whenIdle(),
+    ]).then(() => {
+      if (this.finishing.get(campaignId) === finished)
+        this.finishing.delete(campaignId);
+    });
+    this.finishing.set(campaignId, finished);
   };
 
   /** Resolves when no campaign has a commit under way. */
   whenIdle = async (): Promise<void> => {
-    await Promise.all(
-      Array.from(this.entries.values(), ({ host }) =>
-        host.runBatchExclusive(async () => undefined),
-      ),
-    );
+    await Promise.all([
+      ...this.finishing.values(),
+      ...Array.from(this.entries.values(), ({ host }) => host.whenIdle()),
+    ]);
   };
 
   size = (): number => this.entries.size;

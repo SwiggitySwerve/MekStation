@@ -24,7 +24,10 @@ import { useBattleWorkerEarly } from '@/hooks/useBattleWorkerEarly';
 import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { waitingResult } from '@/lib/campaign/contracts/contractBattles';
 import { whyResultHasNoPlace } from '@/stores/campaign/campaignResultKeeping';
+import { whileStaying } from '@/stores/campaign/campaignVisit';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { useGameplayStore } from '@/stores/useGameplayStore';
 
 import type {
   SettlementLaunch,
@@ -112,15 +115,37 @@ export function SettleBattleButton({
     setBusy(true);
     setError(null);
     const left = untilLeft();
+    const isHere = whileStaying(campaign.id);
+    // Now, not after a wait: the refusal shown by then is another launch's.
+    if (!pending.current)
+      useCampaignPersistenceStore.getState().clearLaunchConflict();
     try {
       // Loaded on demand: both bring the battle engine.
-      const [{ prepareContractBattleSettlement }, { launchPreBattle }] =
-        await Promise.all([
-          import('./settleContractBattle'),
-          import('@/pages-modules/gameplay/encounters/usePreBattleLaunch'),
-        ]);
+      const [
+        { prepareContractBattleSettlement },
+        { launchPreBattle, openFoughtBattle },
+      ] = await Promise.all([
+        import('./settleContractBattle'),
+        import('@/pages-modules/gameplay/encounters/usePreBattleLaunch'),
+      ]);
       // A battle that already started is finished, never prepared again.
       if (!pending.current || !launch.current) {
+        const fought = {
+          campaignId: campaign.id,
+          contractId: contract.id,
+          encounterId: battle.encounterId,
+        };
+        const { setSession } = useGameplayStore.getState();
+        if (
+          await openFoughtBattle(
+            fought,
+            { router, setSession, showToast },
+            left,
+          )
+        ) {
+          setAsking(false);
+          return;
+        }
         const refusal = await whyResultHasNoPlace();
         if (refusal) throw new Error(refusal);
         launch.current = await prepareContractBattleSettlement({
@@ -129,6 +154,7 @@ export function SettleBattleButton({
           battle,
           selectedRosterUnitIds,
           router,
+          isHere,
           onSilent: setError,
           left,
         });

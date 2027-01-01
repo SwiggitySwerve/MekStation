@@ -176,10 +176,17 @@ export function averageHarmInside(
   attack: IAttackOnBuilding,
   unit: IUnitGameState,
 ): number {
-  const points = groupsReaching(log, attack, unit, () => 3.5).reduce(
-    (sum, group) => sum + group,
-    0,
+  return averageLosses(
+    unit,
+    groupsReaching(log, attack, unit, () => 3.5).reduce(
+      (sum, group) => sum + group,
+      0,
+    ),
   );
+}
+
+/** Damage to infantry in a building: troopers of a platoon, or a squad's points. */
+function averageLosses(unit: IUnitGameState, points: number): number {
   return unit.combatState?.kind === 'platoon'
     ? Math.min(
         unit.combatState.state.survivingTroopers,
@@ -279,6 +286,23 @@ export function collapseDamage(
   return Math.ceil((constructionFactor * (floors - floor)) / 10);
 }
 
+/** Infantry's multiple of the damage of a building that falls on it. */
+const infantryMultiple = (combat: IUnitGameState['combatState']): number =>
+  combat?.kind === 'platoon' && !combat.state.mechanized ? 3 : 2;
+
+/** What infantry inside loses on average when the building comes down. */
+export function averageCollapseHarm(
+  unit: IUnitGameState,
+  building: Omit<ICollapse, 'hex'>,
+): number {
+  const combat = unit.combatState;
+  if (combat?.kind === 'squad' && combat.state.swarmingUnitId) return 0;
+  return averageLosses(
+    unit,
+    collapseDamage(unit, building) * infantryMultiple(combat),
+  );
+}
+
 function standingBridgeOf(terrain: string | undefined) {
   return terrainFeaturesFromString(terrain ?? '').find(isStandingBridge);
 }
@@ -298,14 +322,14 @@ function crush<Log extends ICombatLog>(
 
   const blow = { targetId: unit.id, sourceId: unit.id };
   if (combat?.kind === 'platoon') {
-    const damage = base * (combat.state.mechanized ? 2 : 3);
+    const damage = base * infantryMultiple(combat);
     return strikeInfantry(log, { ...blow, groups: [damage] }, d6Roller, grid);
   }
   if (combat?.kind === 'squad') {
     if (combat.state.swarmingUnitId) return log;
     return strikeInfantry(
       log,
-      { ...blow, groups: damageGroups(base * 2, GROUP) },
+      { ...blow, groups: damageGroups(base * infantryMultiple(combat), GROUP) },
       d6Roller,
       grid,
     );

@@ -25,6 +25,7 @@ export type GmControl =
   | IGmControlOf<'applied'>
   | (IGmControlOf<'refused'> & { readonly reason: string })
   | (IGmControlOf<'blocked'> & { readonly reason: string })
+  | (IGmControlOf<'unconfirmed'> & { readonly reason: string })
   | (IGmControlOf<'failed'> & { readonly reason: string });
 
 export type GmControlKind = GmControl['kind'];
@@ -41,6 +42,11 @@ export type GmControlAction =
   | { readonly type: 'approve-applied'; readonly token: number }
   | {
       readonly type: 'approve-refused';
+      readonly token: number;
+      readonly reason: string;
+    }
+  | {
+      readonly type: 'approve-unconfirmed';
       readonly token: number;
       readonly reason: string;
     }
@@ -66,6 +72,8 @@ export const INITIAL_GM_CONTROL_PLANE_STATE: IGmControlPlaneState = {
  * answer, so neither a second approve nor a new preview can start while an
  * apply is in flight. `failed` is terminal for its preview: the apply may
  * have landed before it threw, so the GM generates a fresh preview first.
+ * `unconfirmed` is terminal too, but a fresh preview is no way to repeat it:
+ * that would be a second correction. Its reason says where it is settled.
  */
 export const GM_CONTROL_TRANSITIONS: Readonly<
   Record<GmControlKind, readonly GmControlAction['type'][]>
@@ -77,7 +85,12 @@ export const GM_CONTROL_TRANSITIONS: Readonly<
     'approve-started',
     'approve-blocked',
   ],
-  approving: ['approve-applied', 'approve-refused', 'approve-failed'],
+  approving: [
+    'approve-applied',
+    'approve-refused',
+    'approve-unconfirmed',
+    'approve-failed',
+  ],
   applied: ['preview-generated'],
   refused: [
     'preview-generated',
@@ -86,6 +99,7 @@ export const GM_CONTROL_TRANSITIONS: Readonly<
     'approve-blocked',
   ],
   blocked: ['preview-generated', 'inputs-changed'],
+  unconfirmed: ['preview-generated'],
   failed: ['preview-generated'],
 };
 
@@ -127,6 +141,11 @@ export function reduceGmControlPlane(
       return {
         ...state,
         control: { kind: 'refused', token, preview, reason: action.reason },
+      };
+    case 'approve-unconfirmed':
+      return {
+        ...state,
+        control: { kind: 'unconfirmed', token, preview, reason: action.reason },
       };
     case 'approve-failed':
       return {
@@ -189,6 +208,12 @@ export function viewGmControl(control: GmControl): IGmControlView {
       };
     case 'blocked':
       return { ...base, status: 'Approval blocked.', reason: control.reason };
+    case 'unconfirmed':
+      return {
+        ...base,
+        status: 'Not confirmed by the co-op host.',
+        reason: control.reason,
+      };
     case 'failed':
       return {
         ...base,

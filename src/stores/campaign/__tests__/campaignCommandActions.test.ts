@@ -505,9 +505,9 @@ describe('campaignCommandActions', () => {
       expect(lent.collateral).toBe(1_525_000);
     });
 
-    it('rejects a non-positive principal', () => {
+    it('rejects a non-positive principal', async () => {
       seedCampaign();
-      const result = takeLoan({
+      const result = await takeLoan({
         principal: 0,
         interestRate: 0.1,
         termDays: 100,
@@ -515,9 +515,9 @@ describe('campaignCommandActions', () => {
       expect(result.applied).toBe(false);
     });
 
-    it('rejects a non-positive term', () => {
+    it('rejects a non-positive term', async () => {
       seedCampaign();
-      const result = takeLoan({
+      const result = await takeLoan({
         principal: 100_000,
         interestRate: 0.1,
         termDays: 0,
@@ -531,10 +531,10 @@ describe('campaignCommandActions', () => {
   // ===========================================================================
 
   describe('acceptContractOffer', () => {
-    it('refuses a declined offer and cannot decline an accepted legacy offer', () => {
+    it('refuses a declined offer and cannot decline an accepted legacy offer', async () => {
       seedCampaign();
       const offer = SAMPLE_OFFERS[0];
-      expect(declineContractOffer(offer.id).applied).toBe(true);
+      expect((await declineContractOffer(offer.id)).applied).toBe(true);
       expect(acceptContractOffer(offer.id).applied).toBe(false);
       expect(currentCampaign().missions.has(offer.id)).toBe(false);
       useCampaignStore()
@@ -548,7 +548,7 @@ describe('campaignCommandActions', () => {
         .updateCampaign({
           contractMarket: { offers: SAMPLE_OFFERS, declinedOfferIds: [] },
         } as Partial<ICampaign>);
-      expect(declineContractOffer(offer.id).applied).toBe(false);
+      expect((await declineContractOffer(offer.id)).applied).toBe(false);
       expect(acceptContractOffer(offer.id).applied).toBe(false);
     });
     it('adds the contract to campaign missions and removes the offer', () => {
@@ -593,10 +593,10 @@ describe('campaignCommandActions', () => {
   // ===========================================================================
 
   describe('declineContractOffer', () => {
-    it('hides the offer from the visible contract market', () => {
+    it('hides the offer from the visible contract market', async () => {
       seedCampaign();
       const offer = SAMPLE_OFFERS[1];
-      const result = declineContractOffer(offer.id);
+      const result = await declineContractOffer(offer.id);
 
       expect(result.applied).toBe(true);
       const visible = selectVisibleContractOffers(currentCampaign());
@@ -624,7 +624,7 @@ describe('campaignCommandActions', () => {
   describe('local market admission', () => {
     it.each(['host', 'guest', 'advancing'] as const)(
       'refuses local market actions while %s without changing any state',
-      (mode) => {
+      async (mode) => {
         seedCampaign();
         const store = useCampaignStore();
         if (mode === 'advancing') store.setState({ dayAdvanceInFlight: true });
@@ -647,7 +647,7 @@ describe('campaignCommandActions', () => {
           // The host's decline is its own save (coopUnitTrade.test.tsx).
           ...(mode === 'host' ? [] : [decline]),
         ]) {
-          const result = run();
+          const result = await run();
           expect(result.applied).toBe(false);
           expect(result.reason).toBe(
             mode === 'advancing'

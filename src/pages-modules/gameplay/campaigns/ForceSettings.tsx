@@ -50,7 +50,7 @@ export function ForceSettings({
     <Disclosure title={line} data-testid={`force-settings-${force.id}`}>
       <div className="flex flex-wrap items-start gap-3 pt-1">
         <ForceCommand campaign={campaign} force={force} view={view} />
-        <ForceRolePicker campaign={campaign} force={force} />
+        <ForceRolePicker key={campaign.id} campaign={campaign} force={force} />
       </div>
     </Disclosure>
   );

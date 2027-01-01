@@ -9,6 +9,7 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import { toast } from '@/components/shared/Toast';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
+import { CAMPAIGN_WRITE_ID_HEADER } from '@/lib/campaign/persistence/campaignDelivery';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import {
@@ -214,8 +215,7 @@ describe('useCampaignPersistenceStore', () => {
     useCampaignPersistenceStore.getState().markDirty();
     expect(fetchMock).not.toHaveBeenCalled();
 
-    jest.advanceTimersByTime(AUTO_SAVE_DEBOUNCE_MS);
-    await flushPromises();
+    await jest.advanceTimersByTimeAsync(AUTO_SAVE_DEBOUNCE_MS);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(useCampaignPersistenceStore.getState().saveState).toBe('saved');
@@ -874,10 +874,11 @@ describe('useCampaignPersistenceStore', () => {
 
       useCampaignPersistenceStore.getState().markDirty();
       await useCampaignPersistenceStore.getState().saveCampaign();
-      // No bearer; the reader level (S1b) is the only other header.
+      // A receipt id is not a session bearer.
       expect(lastPutHeaders(fetchMock)).toEqual({
         'Content-Type': 'application/json',
         'X-MekStation-Lifecycle-Rules': '3',
+        [CAMPAIGN_WRITE_ID_HEADER]: expect.any(String),
       });
 
       window.sessionStorage.clear();
@@ -887,10 +888,11 @@ describe('useCampaignPersistenceStore', () => {
       });
       useCampaignPersistenceStore.getState().markDirty();
       await useCampaignPersistenceStore.getState().saveCampaign();
-      // No bearer; the reader level (S1b) is the only other header.
+      // No valid sign-in was found, so the host sends no bearer either.
       expect(lastPutHeaders(fetchMock)).toEqual({
         'Content-Type': 'application/json',
         'X-MekStation-Lifecycle-Rules': '3',
+        [CAMPAIGN_WRITE_ID_HEADER]: expect.any(String),
       });
     });
 

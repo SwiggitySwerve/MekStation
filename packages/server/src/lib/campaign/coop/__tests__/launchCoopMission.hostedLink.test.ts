@@ -7,9 +7,11 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks, type RequestMethod } from 'node-mocks-http';
 
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IForce } from '@/types/campaign/Force';
 
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
+import { ALREADY_FOUGHT } from '@/lib/campaign/contracts/contractBattles';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
   launchCoopMission,
@@ -32,6 +34,7 @@ import {
   resetEncounterRepository,
 } from '@/services/encounter/EncounterRepository';
 import { resetEncounterService } from '@/services/encounter/EncounterService';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -526,6 +529,20 @@ describe('launchCoopMission through the real routes', () => {
   async function reloadedLaunch(
     scenarioId = 'scenario-a',
     battleIds: readonly string[] = [],
+    /** Battles the contract counts, and results that wait on the page. */
+    {
+      counted = [],
+      waiting = [],
+      scenarioIds = [],
+      linked = {},
+    }: {
+      /** The encounters of the mission, the newest first. */
+      readonly scenarioIds?: readonly string[];
+      /** What each battle holds of its encounters. */
+      readonly linked?: Readonly<Record<string, Partial<IContractBattle>>>;
+      readonly counted?: readonly string[];
+      readonly waiting?: readonly { readonly scenarioId: string }[];
+    } = {},
   ) {
     const { campaignId, sessionId, missionId } = fixture.request.coopCampaign;
     const mission = createContract({
@@ -544,7 +561,18 @@ describe('launchCoopMission through the real routes', () => {
             missionId,
             {
               ...mission,
+              lifecycle: {
+                termDays: 90,
+                results: counted.map((id) => ({
+                  matchId: id,
+                  appliedOn: '3025-01-05T12:00:00.000Z',
+                  result: 'victory' as const,
+                })),
+                installments: { paidThrough: 0, creditedCents: 0 },
+              },
+              scenarioIds,
               battles: battleIds.map((id) => ({
+                ...linked[id],
                 id,
                 name: id,
                 dueOn: '3025-02-01',
@@ -559,6 +587,7 @@ describe('launchCoopMission through the real routes', () => {
       contributions: [],
       selectedUnits: [],
       roster: { units: [], pilots: [] },
+      waitingResults: () => waiting,
       beforeLaunch: () => undefined,
       launch: launchCoopMission,
     });
@@ -707,6 +736,130 @@ describe('launchCoopMission through the real routes', () => {
         ok: true,
         encounterId: before[0]?.id,
       });
+    });
+  });
+
+  it('opens a battle that runs since before another one was counted', async () => {
+    const battles = ['battle-a', 'battle-b'];
+    const counted = ['fought-alone'];
+    await withRoutes(1, async (fetchImpl) => {
+      await startMission(fetchImpl, launchEncounterFor('battle-a'));
+      const [running] = (await fixture.store.listMatches()).filter(
+        (row) => row.coopMission,
+      );
+
+      // The other battle is a launch of its own; nobody is sent to it here.
+      expect(
+        await reloadedLaunch('battle-b', battles, { counted }),
+      ).toMatchObject({ compositionRejection: 'no-contributions' });
+      expect(
+        await reloadedLaunch('battle-a', battles, { counted }),
+      ).toMatchObject({ ok: true, gameSessionId: running.matchId });
+    });
+  });
+
+  describe('with encounters saved on the mission', () => {
+    const LAUNCHES = { compositionRejection: 'no-contributions' };
+    const battles = ['battle-a', 'battle-b'];
+
+    it('launches a battle while the encounter of another one is running', async () => {
+      await withRoutes(0, async (fetchImpl) => {
+        const a = await startMission(fetchImpl, launchEncounterFor('battle-a'));
+        if (!a.ok || !a.encounterId) throw new Error('not launched');
+        const { encounterId } = a;
+        const mission = {
+          counted: ['fought-alone'],
+          scenarioIds: ['solo-b', encounterId],
+          linked: {
+            'battle-a': { encounterId },
+            'battle-b': { encounterId: 'solo-b' },
+          },
+        };
+        expect(
+          await reloadedLaunch('battle-b', battles, mission),
+        ).toMatchObject(LAUNCHES);
+        expect(
+          await reloadedLaunch('battle-a', battles, mission),
+        ).toMatchObject({ ok: true, encounterId });
+        // Neither is it an engagement of the player's own.
+        expect(
+          await reloadedLaunch('mission-1', [], {
+            counted: ['fought-alone'],
+          }),
+        ).toMatchObject({ ok: true, gameSessionId: a.missionMatchId });
+      });
+    });
+
+    it.each([
+      ['its own', { encounterId: 'solo-a' }],
+      ['replaced', { encounterId: 'new', replacedEncounterIds: ['solo-a'] }],
+    ])(
+      'opens no single-player encounter that was begun (%s) as the hosted battle',
+      async (_how, link) => {
+        getEncounterRepository().createEncounter({ id: 'solo-a', name: 'A' });
+        getSQLiteService()
+          .getDatabase()
+          .prepare(
+            "UPDATE encounters SET status = 'launched', game_session_id = 'alone' WHERE id = 'solo-a'",
+          )
+          .run();
+        await withRoutes(0, async () => {
+          expect(
+            await reloadedLaunch('battle-a', battles, {
+              scenarioIds: ['solo-a'],
+              linked: { 'battle-a': link },
+            }),
+          ).toMatchObject(LAUNCHES);
+          expect(
+            await reloadedLaunch('mission-1', [], { scenarioIds: ['solo-a'] }),
+          ).toMatchObject(LAUNCHES);
+        });
+      },
+    );
+
+    it('opens no encounter whose match was closed under an earlier number', async () => {
+      await withRoutes(0, async (fetchImpl) => {
+        const a = await startMission(fetchImpl, launchEncounterFor('battle-a'));
+        if (!a.ok || !a.encounterId) throw new Error('not launched');
+        await getMatchHostRegistry().closeMatch(a.missionMatchId ?? '');
+        expect(
+          await reloadedLaunch('battle-a', battles, {
+            counted: ['fought-alone'],
+            scenarioIds: [a.encounterId],
+            linked: { 'battle-a': { encounterId: a.encounterId } },
+          }),
+        ).toMatchObject(LAUNCHES);
+      });
+    });
+  });
+
+  it('opens an engagement that runs since before another one was counted', async () => {
+    await withRoutes(1, async (fetchImpl) => {
+      await startMission(fetchImpl, launchEncounterFor('mission-1'));
+      const [running] = (await fixture.store.listMatches()).filter(
+        (row) => row.coopMission,
+      );
+      expect(
+        await reloadedLaunch('mission-1', [], { counted: ['fought-alone'] }),
+      ).toMatchObject({ ok: true, gameSessionId: running.matchId });
+    });
+  });
+
+  it('launches no battle whose result waits on the page, but opens one that runs', async () => {
+    const battles = ['battle-a', 'battle-b'];
+    const waiting = [{ scenarioId: 'battle-a' }];
+    await withRoutes(1, async (fetchImpl) => {
+      await expect(
+        reloadedLaunch('battle-a', battles, { waiting }),
+      ).rejects.toThrow(ALREADY_FOUGHT);
+      expect(
+        await reloadedLaunch('battle-b', battles, { waiting }),
+      ).toMatchObject({ compositionRejection: 'no-contributions' });
+
+      await startMission(fetchImpl, launchEncounterFor('battle-a'));
+      expect(
+        await reloadedLaunch('battle-a', battles, { waiting }),
+      ).toMatchObject({ ok: true });
     });
   });
 

@@ -83,7 +83,6 @@ it('selects aerospace despite an identically named selected Mech and keeps the f
     expect.objectContaining({ unitId: 'aerospace:tomahawk-c' }),
   );
   expect(mockGetIndex).toHaveBeenLastCalledWith({ family: 'aerospace' });
-  expect(screen.getByText(/capital ships.*read.only/i)).toBeInTheDocument();
 });
 
 it('changes families without showing stale catalog rows', async () => {

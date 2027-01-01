@@ -1,15 +1,62 @@
 import { useEffect, useState } from 'react';
+import { useStore } from 'zustand';
+
+import type { NoticeTone } from '@/components/ui/Notice';
 
 import { Button, Notice } from '@/components/ui';
+import {
+  endedRoomRefusal,
+  sameHostedRoom,
+} from '@/lib/campaign/coop/coopParticipants';
 import { isLifecycleRefusalCode } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { whileOpen } from '@/stores/campaign/campaignVisit';
+import { leaveEndedCoopSession } from '@/stores/campaign/coopSessionActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 interface IAdoptionProblem {
+  readonly title: string;
   readonly message: string;
   readonly tone: 'error' | 'warning';
   readonly blocked?: boolean;
+}
+
+/** Under the facts, as wide as the card: its arrow is on the title's line. */
+const PLACE = 'mt-3 -mr-4';
+/** The icon stands on the title's line. */
+const TITLED_PLACE = `${PLACE} [&>svg]:mt-0.5 [&>svg]:self-start`;
+/** Open takes the place of Save: a line of its own on a phone, else beside the text. */
+const BUTTON_PLACE = 'min-w-32 max-md:w-full';
+const RISK = "Clearing this browser's data would delete this copy.";
+
+/** The co-op copy it is, for the open campaign. A copy put aside does not say. */
+type CopyKind = 'hosted' | 'joined' | undefined;
+
+/**
+ * Before the save. The server stores a copy with its session unless that has
+ * ended (`api/campaigns/[id]/adopt`), and saving never ends one.
+ */
+const OFFERED: Readonly<Record<NonNullable<CopyKind>, string>> = {
+  hosted: `${RISK} Saving keeps an active co-op session. If the session has ended, save again as single-player.`,
+  joined: `A co-op campaign you joined. ${RISK}`,
+};
+
+/** After it. A session the server does not know is stored too, so not "open". */
+const SAVED: Partial<Record<NonNullable<CopyKind>, string>> = {
+  hosted: 'It keeps its co-op session.',
+};
+
+/** Keeps "co-op" on one line. */
+function Words({ children }: { readonly children: string }) {
+  return children.split(/(co-op)/i).map((part, index) =>
+    index % 2 ? (
+      <span key={index} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
 }
 
 /** Keep the result beside the campaign, even if the refreshed list reorders it. */
@@ -18,17 +65,30 @@ export function CampaignAdoptionNotice({
   offered,
   listed,
   checking,
+  primary = true,
   onSettled,
 }: {
   readonly id: string;
   readonly offered: boolean;
   readonly listed: boolean;
   readonly checking: boolean;
-  readonly onSettled: () => void;
+  /** Whether its button is the page's next step. */
+  readonly primary?: boolean;
+  /** `refused`: pressing Save again cannot help. */
+  readonly onSettled: (refused: boolean) => void;
 }): React.ReactElement | null {
   const store = useCampaignStore();
   const [adopting, setAdopting] = useState(false);
   const [attempted, setAttempted] = useState(false);
+  const kind = useStore(store, ({ campaign }): CopyKind => {
+    if (campaign?.id !== id || !campaign.coopSession) return undefined;
+    if (campaign.coopSession.mode === 'guest') return 'joined';
+    return campaign.coopSession.matchId ? 'hosted' : undefined;
+  });
+  // The server took this copy, not just some copy of the same campaign.
+  const [saved, setSaved] = useState(false);
+  // This card left an ended room, so the campaign is single-player since.
+  const [ended, setEnded] = useState(false);
   const [problem, setProblem] = useState<IAdoptionProblem | null>(null);
   const busy = adopting || (attempted && checking);
 
@@ -46,17 +106,37 @@ export function CampaignAdoptionNotice({
       current.setCachedCampaignKey(null);
   }, [id, offered, store]);
 
+  const variant = primary ? 'primary' : 'secondary';
+
   if (!offered) {
-    return attempted && listed ? (
-      <Notice tone="success" className="mt-3">
-        Available on this server.
+    if (!attempted || !listed) return null;
+    const text = !saved
+      ? 'This campaign is on the server.'
+      : ended
+        ? 'Its co-op session has ended, so it is now single-player.'
+        : kind && SAVED[kind];
+    return (
+      <Notice
+        tone="success"
+        title={saved ? 'Saved to the Server' : undefined}
+        className={TITLED_PLACE}
+        action={
+          // The press goes on to the card, which opens the campaign.
+          <Button variant={variant} className={`relative z-10 ${BUTTON_PLACE}`}>
+            Open
+          </Button>
+        }
+      >
+        {text && <Words>{text}</Words>}
       </Notice>
-    ) : null;
+    );
   }
 
   async function adopt(): Promise<void> {
     setProblem(null);
+    setSaved(false);
     setAdopting(true);
+    let refused = false;
     const saves = useCampaignPersistenceStore.getState();
     const isHere = () => store.getState().campaign?.id === id;
     try {
@@ -69,66 +149,112 @@ export function CampaignAdoptionNotice({
       if (!isHere()) {
         setProblem({
           tone: 'error',
-          message: 'Could not open this campaign. Try Adopt again.',
+          title: 'Not Saved',
+          message: 'Could not open this campaign. Use Save to Server again.',
         });
         return;
       }
       const isOpen = whileOpen();
-      if ((await saves.adoptLegacyCampaign()) || !isOpen()) return;
+      const sessionBefore = store.getState().campaign?.coopSession;
+      const adopted = await saves.adoptLegacyCampaign();
+      setSaved(adopted);
+      if (adopted || !isOpen()) return;
       const { saveRefusal, errorMessage } =
         useCampaignPersistenceStore.getState();
-      if (saveRefusal) {
-        setProblem({
-          tone: 'error',
-          message: saveRefusal.message,
-          blocked: isLifecycleRefusalCode(saveRefusal.code),
-        });
-      } else {
-        const why =
-          errorMessage?.replace(/\.$/, '') ?? 'Adoption was not confirmed';
+      const matchId = sameHostedRoom(
+        sessionBefore,
+        store.getState().campaign?.coopSession,
+      );
+      if (saveRefusal?.code === endedRoomRefusal.code && matchId) {
+        // The refusal marked the copy as unadopted, so leaving does not save it.
+        await leaveEndedCoopSession(matchId);
+        if (!isOpen()) return;
+        setEnded(true);
         setProblem({
           tone: 'warning',
-          message: `${why}. Try Adopt again.`,
+          title: 'Co-op Session Ended',
+          message: `It ended for everyone. This campaign is now single-player, but not on the server yet. ${RISK}`,
+        });
+        return;
+      }
+      if (saveRefusal) {
+        refused = isLifecycleRefusalCode(saveRefusal.code);
+        setProblem({
+          tone: 'error',
+          title: 'Not Saved',
+          message:
+            saveRefusal.code === endedRoomRefusal.code &&
+            sessionBefore?.mode === 'guest'
+              ? 'The co-op session you joined has ended.'
+              : saveRefusal.message,
+          blocked: refused,
+        });
+      } else {
+        const why = errorMessage ? `${errorMessage.replace(/\.$/, '')}. ` : '';
+        setProblem({
+          tone: 'warning',
+          title: 'Save Not Confirmed',
+          message: `${why}Use Save to Server again.`,
         });
       }
     } finally {
       // A lost reply can still mean the campaign is now on the server.
       setAttempted(true);
-      onSettled();
+      onSettled(refused);
       setAdopting(false);
     }
   }
 
+  // There is always a title, so the button does not move while it saves.
+  const {
+    tone,
+    title,
+    message,
+  }: { tone: NoticeTone; title: string; message: string } = adopting
+    ? { tone: 'info', title: 'Saving', message: 'Waiting for the server…' }
+    : busy
+      ? {
+          tone: 'info',
+          title: 'Checking the Server',
+          message: 'Looking for this campaign…',
+        }
+      : (problem ?? {
+          // The only copy is at risk until the server has it.
+          tone: 'warning',
+          title: 'Only in This Browser',
+          message: kind ? OFFERED[kind] : RISK,
+        });
   return (
     <Notice
-      tone={busy ? 'info' : (problem?.tone ?? 'info')}
-      className="mt-3"
+      tone={tone}
+      className={TITLED_PLACE}
+      quietWarning
       data-testid={`campaign-legacy-${id}`}
       action={
         // Keep a second press off the card even while the button is disabled.
         <span
-          className="relative z-10"
+          className="relative z-10 max-md:w-full"
           onClick={(event) => event.stopPropagation()}
         >
           <Button
-            variant="secondary"
-            className="min-w-16 [&_svg]:text-sky-400"
+            variant={variant}
+            className={BUTTON_PLACE}
             data-testid={`campaign-adopt-${id}`}
             isLoading={busy}
             disabled={problem?.blocked}
             aria-busy={busy}
             onClick={() => void adopt()}
           >
-            {busy ? <span className="sr-only">Adopting…</span> : 'Adopt'}
+            {busy ? <span className="sr-only">Saving…</span> : 'Save to Server'}
           </Button>
         </span>
       }
     >
-      {busy
-        ? adopting
-          ? 'Adopting… Waiting for the server.'
-          : 'Checking the server for this campaign…'
-        : (problem?.message ?? 'Only in this browser. Adopt to share.')}
+      {/* In the normal text colour, unlike the title that Notice draws. */}
+      <p className="font-semibold">{title}</p>
+      <p>
+        <Words>{message}</Words>
+      </p>
     </Notice>
   );
 }

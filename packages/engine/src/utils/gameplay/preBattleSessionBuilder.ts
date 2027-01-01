@@ -147,10 +147,10 @@ function validateSkirmishConfig(config: ISkirmishLaunchConfig): void {
 
   // Each side must have at least one unit
   if (config.player.units.length === 0) {
-    throw new Error('Player force is empty — pick at least one unit');
+    throw new Error('Pick at least one player unit for the skirmish.');
   }
   if (config.opponent.units.length === 0) {
-    throw new Error('Opponent force is empty — pick at least one unit');
+    throw new Error('Pick at least one opponent unit for the skirmish.');
   }
 
   // Every unit must have a pilot assigned (spec § 3.4)

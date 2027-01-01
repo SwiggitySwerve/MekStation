@@ -8,6 +8,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 
 import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState';
+import type { CampaignActions } from './useCampaignStore.types';
 import type { ForcesStore } from './useForcesStore';
 import type { MissionsStore } from './useMissionsStore';
 
@@ -23,10 +24,13 @@ interface CampaignStoreForRosterState {
   /** The unsaved-edit marker (`campaignPendingWrite`). */
   pendingWrite?: IPendingWrite | null;
   setPendingWrite?: (marker: IPendingWrite | null) => void;
+  /** A host's campaign with edits the server lacks. */
+  hostEdits?: string | null;
+  setHostEdits?: (campaignId: string | null) => void;
   /** The battle results it holds. */
   pendingBattleOutcomes?: ICampaign['pendingBattleOutcomes'];
   processedBattleIds?: ICampaign['processedBattleIds'];
-  updateCampaign: (updates: Partial<ICampaign>) => void;
+  updateCampaign: CampaignActions['updateCampaign'];
   switchCampaign: (
     campaign: ICampaign,
     pendingSource?: CampaignPendingOutcomeSource,

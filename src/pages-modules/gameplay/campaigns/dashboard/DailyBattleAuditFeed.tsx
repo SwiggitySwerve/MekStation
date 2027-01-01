@@ -15,6 +15,7 @@ import Link from 'next/link';
 
 import type { IDailyBattleAuditEntry } from '@/types/campaign/IDailyBattleAuditEntry';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { LogHeading } from '@/components/ui/Log';
 import {
   KindLogRow,
@@ -92,13 +93,12 @@ export function DailyBattleAuditFeed({
   const visible = [...entries].reverse().slice(0, MAX_ENTRIES);
 
   return (
-    <div
-      className="border-edge-box bg-surface-raised rounded-box mb-6 border p-4"
+    <CampaignPanel
+      level={3}
+      title="Recent Battles"
+      className="mb-6"
       data-testid="daily-battle-audit-feed"
     >
-      <h3 className="text-text-theme-primary text-card mb-3">
-        Battle Audit Feed
-      </h3>
       {visible.map((entry) => (
         <div
           key={entry.date + ':' + entry.matches.map((m) => m.matchId).join(',')}
@@ -169,6 +169,6 @@ export function DailyBattleAuditFeed({
           Showing {visible.length} of {entries.length} entries.
         </p>
       )}
-    </div>
+    </CampaignPanel>
   );
 }

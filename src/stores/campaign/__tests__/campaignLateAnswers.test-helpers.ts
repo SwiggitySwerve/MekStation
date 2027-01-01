@@ -67,6 +67,7 @@ export function installDelayedServer(): void {
     localStorage.clear();
     rows.clear();
     server.down = false;
+    server.receipts = false;
     holds = [];
     puts.length = 0;
     asked.length = 0;
