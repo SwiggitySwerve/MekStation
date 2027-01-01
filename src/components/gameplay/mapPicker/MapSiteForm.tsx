@@ -49,6 +49,7 @@ import {
   type MapShape,
   RECTANGLE_SIZES,
   shapeOf,
+  SUPPORTED_MAP_RADII,
 } from '@/utils/gameplay/mapRadii';
 
 import type { IPlanets } from './usePlanets';
@@ -69,8 +70,31 @@ const SIZES: readonly IMapSize[] = [
   { radius: 5, label: 'Tiny' },
 ];
 const SHAPES: readonly MapShape[] = ['hexagon', 'long', 'wide'];
-/** The last hexagon shown where there are shapes, to come back to. */
-let hexagonBefore: BattlefieldRadius = SIZES[0]!.radius;
+/** Where this browser keeps the last hexagon shown where there are shapes. */
+const HEXAGON_KEY = 'mekstation.sandbox.hexagon';
+
+/** The hexagon to come back to from another shape; small where none is kept. */
+function hexagonBefore(): BattlefieldRadius {
+  let kept: string | null = null;
+  try {
+    kept = localStorage.getItem(HEXAGON_KEY);
+  } catch {
+    // No storage, no memory.
+  }
+  return (
+    SUPPORTED_MAP_RADII.find((radius) => String(radius) === kept) ??
+    SIZES[0]!.radius
+  );
+}
+
+/** Keeps the hexagon shown, if the browser takes it. */
+function keepHexagon(radius: BattlefieldRadius): void {
+  try {
+    localStorage.setItem(HEXAGON_KEY, String(radius));
+  } catch {
+    // Small it is then.
+  }
+}
 
 /** A size in words, e.g. "Small, Radius 8" or "39 by 23 Hexes", the longer side first. */
 function sizeName(
@@ -259,7 +283,7 @@ export function MapSiteForm({
   const shape = shapeOf(recipe);
   const mountain = site.landform === 'mountain_side';
   useEffect(() => {
-    if (shapes && shape === 'hexagon') hexagonBefore = radius;
+    if (shapes && shape === 'hexagon') keepHexagon(radius);
   }, [shapes, shape, radius]);
   const facts = planets ? planets.facts : given;
   /** The planet's facts are not here, so nothing can be asked of it. */
@@ -433,7 +457,7 @@ export function MapSiteForm({
               const to = event.target.value as MapShape;
               const size =
                 to === 'hexagon'
-                  ? { radius: hexagonBefore }
+                  ? { radius: hexagonBefore() }
                   : RECTANGLE_SIZES[to];
               apply({ size }, place);
             }}

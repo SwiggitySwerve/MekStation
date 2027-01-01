@@ -105,7 +105,10 @@ const entry = (name: string, label: string) =>
 const pick = (name: string, label: string) =>
   fireEvent.click(entry(name, label));
 
-beforeEach(() => onChange.mockReset());
+beforeEach(() => {
+  onChange.mockReset();
+  localStorage.clear();
+});
 
 it('offers the landforms, sizes and levels, starting from the recipe', () => {
   render(<Form />);
@@ -218,6 +221,26 @@ it('goes back to the hexagon before, one that came by a code too', () => {
   expect(field('Map Shape')).toHaveValue('long');
   choose('Map Shape', 'hexagon');
   expect(field('Size')).toHaveValue('17');
+});
+
+it('keeps the size of the last hexagon for a reload', () => {
+  const { unmount } = render(<Form shapes />);
+  choose('Size', '17');
+  choose('Map Shape', 'wide');
+  const wide = last();
+  unmount();
+  // After a reload only what the browser keeps is left.
+  const kept = { ...localStorage };
+  const reloaded = (size: string) => {
+    const form = render(<Form shapes first={wide} />);
+    choose('Map Shape', 'hexagon');
+    expect(field('Size')).toHaveValue(size);
+    form.unmount();
+  };
+  localStorage.clear();
+  reloaded('8');
+  Object.assign(localStorage, kept);
+  reloaded('17');
 });
 
 describe('a mountain side', () => {
