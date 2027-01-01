@@ -16,6 +16,7 @@ import { combatProjectionStateInputs } from '../../combatProjection.state';
 import { selectCombatProjectionWeapons } from '../../combatProjection.weaponSelection';
 import { deriveValidWeaponTargetIds } from '../../combatTargetIds';
 import { hexesInRange } from '../../hexMath';
+import { viewerKnownTokenPosition } from '../../viewerTokenVisibility';
 import {
   BOARD_KINDS,
   allHexes,
@@ -272,5 +273,31 @@ describe('shared whole-map combat projection (perf P5)', () => {
     expect(hexComparisons).toBeGreaterThanOrEqual(
       projections * hexesInRange({ q: 0, r: 0 }, RADIUS).length,
     );
+  });
+
+  it('looks for targets only in the hexes where a contact stands', () => {
+    const rng = seededRng(5);
+    const grid = makeBoard(BOARD_KINDS[0], rng, RADIUS);
+    const units = makeUnits(rng, RADIUS);
+    const tokens = tokensFor(units, 'attacker');
+    const enemies = new Set(
+      tokens
+        .filter((token) => token.side === GameSide.Opponent)
+        .flatMap((token) => viewerKnownTokenPosition(token) ?? [])
+        .map(coordToKey),
+    );
+    coreProjection.mockClear();
+    deriveValidWeaponTargetIds({
+      currentState: makeCombatState(units),
+      selectedUnitId: 'attacker',
+      tokens,
+      grid,
+      unitWeapons: { attacker: makeWeapons(rng) },
+    });
+    const asked = coreProjection.mock.calls.flatMap(([input]) =>
+      input.hexes.map(coordToKey),
+    );
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.filter((key) => !enemies.has(key))).toEqual([]);
   });
 });

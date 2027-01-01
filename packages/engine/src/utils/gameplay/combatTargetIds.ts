@@ -9,8 +9,9 @@ import type {
 import { GamePhase } from '@/types/gameplay';
 
 import { boardHexes, sizeOfGrid } from './boardShape';
-import { deriveSharedCombatRangeHexes } from './combatProjection.shared';
+import { deriveCombatRangeHexes } from './combatProjection.rangeHex';
 import { combatProjectionStateInputs } from './combatProjection.state';
+import { targetIdsAtHex } from './combatProjection.targeting';
 import { selectCombatProjectionWeapons } from './combatProjection.weaponSelection';
 
 interface IDeriveValidWeaponTargetIdsParams {
@@ -50,9 +51,14 @@ export function deriveValidWeaponTargetIds({
     unitWeapons[selectedUnitId] ?? [],
     selectedWeaponIds,
   );
-  for (const projection of deriveSharedCombatRangeHexes({
+  // Only a hex with a contact can name a target. The ranges of the whole
+  // board are the map's to work out, once.
+  const contactHexes = boardHexes(sizeOfGrid(grid)).filter(
+    (hex) => targetIdsAtHex(hex, attacker, tokens).length > 0,
+  );
+  for (const projection of deriveCombatRangeHexes({
     attacker,
-    hexes: boardHexes(sizeOfGrid(grid)),
+    hexes: contactHexes,
     grid,
     tokens,
     weapons: projectedWeapons,
