@@ -169,7 +169,12 @@ function openSeats(
         },
       ];
     })
-    .sort((a, b) => a.cost - b.cost);
+    .sort(
+      (a, b) =>
+        a.cost - b.cost ||
+        Number(b.seat.id === mount.preferredPoint) -
+          Number(a.seat.id === mount.preferredPoint),
+    );
 }
 
 export function fitWeapons(

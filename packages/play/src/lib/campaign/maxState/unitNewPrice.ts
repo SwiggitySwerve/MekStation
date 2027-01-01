@@ -7,6 +7,7 @@ import type { IUnitNewPrice } from '@/types/campaign/UnitCombatState';
 
 import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
 import { unknownPlatoonGuns } from '@/lib/unit-cost/infantryCost';
+import { withCostSlots } from '@/lib/unit-cost/mechCostSlots';
 import { ratedEngineName } from '@/lib/unit-cost/ratedEngine';
 import { SUIT_ARMOR, suitPartName } from '@/lib/unit-cost/smallUnitParts';
 import { spareNames } from '@/lib/unit-cost/spareSystem';
@@ -78,8 +79,9 @@ function unitPartPrices(
  * Other parts without a known price add nothing, as they do when the unit is
  * sold.
  */
-export function unitNewPrice(design: unknown): IUnitNewPrice | undefined {
-  if (!design || typeof design !== 'object') return;
+export function unitNewPrice(source: unknown): IUnitNewPrice | undefined {
+  if (!source || typeof source !== 'object') return;
+  const design = withCostSlots(source);
   const { techBase, techBaseMode } = design as {
     readonly techBase?: unknown;
     readonly techBaseMode?: unknown;
