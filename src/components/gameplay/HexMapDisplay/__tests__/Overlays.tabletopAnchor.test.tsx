@@ -14,6 +14,7 @@ import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import { HEX_HEIGHT, HEX_SIZE } from '@/constants/hexMap';
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import type { ITabletopProjection } from '../tabletopProjection';
 
@@ -230,7 +231,7 @@ describe('per-hex overlays in tabletop mode', () => {
     } as IObjectiveMarker;
     const { getByTestId } = renderSvg(
       <ObjectiveMarkersLayer
-        radius={5}
+        size={hexagonOf(5)}
         objectives={{ '2,-1': marker }}
         tokens={[]}
         friendlySide={GameSide.Player}

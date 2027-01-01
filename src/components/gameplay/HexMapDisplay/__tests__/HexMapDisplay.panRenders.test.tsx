@@ -4,6 +4,7 @@ import React from 'react';
 import type { IUnitToken } from '@/types/gameplay';
 
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import type { MapInteractionState } from '../useMapInteraction';
 
@@ -46,7 +47,7 @@ describe.each(['isometric2d', 'topDown'] as const)(
       render(
         <HexMapDisplay
           mapId="pan-cost"
-          radius={6}
+          size={hexagonOf(6)}
           tokens={[token('a', -2, 1), token('b', 2, -1), token('c', 0, 3)]}
           selectedHex={null}
           projectionMode={projectionMode}

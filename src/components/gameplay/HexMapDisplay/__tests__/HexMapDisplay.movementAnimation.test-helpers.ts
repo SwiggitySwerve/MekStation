@@ -15,6 +15,7 @@ import {
   TokenUnitType,
   VehicleMotionType,
 } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { HexMapDisplay } from '../HexMapDisplay';
 import { makeMapToken as makeToken } from './mapTokens.test-helpers';
@@ -107,7 +108,7 @@ function renderDelayedKillShot(targetName = 'Unit'): void {
   const map = (log: readonly IGameEvent[]) =>
     createElement(HexMapDisplay, {
       mapId: 'map-1',
-      radius: 1,
+      size: hexagonOf(1),
       tokens: [attacker, target],
       events: log,
       selectedHex: null,

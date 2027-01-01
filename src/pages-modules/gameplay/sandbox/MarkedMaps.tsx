@@ -27,8 +27,13 @@ interface IMarked extends IMapMark {
 const markText = ({ mark, note }: IMapMark): string =>
   `${titleWords(mark)}${note ? `: ${note}` : ''}`;
 
-const nameOf = ({ site, seed, radius }: IBattlefieldRecipe): string =>
-  `Map ${seed}, ${titleWords(site.landform)}, ${titleWords(site.water)}, Radius ${radius}`;
+const nameOf = ({
+  site,
+  seed,
+  radius,
+  halfWidth,
+}: IBattlefieldRecipe): string =>
+  `Map ${seed}, ${titleWords(site.landform)}, ${titleWords(site.water)}, ${halfWidth === undefined ? `Radius ${radius}` : 'Long'}`;
 
 function ComparedMap({
   marked,

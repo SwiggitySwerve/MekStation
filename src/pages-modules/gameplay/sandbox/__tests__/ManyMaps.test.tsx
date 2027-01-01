@@ -26,6 +26,7 @@ import { MapReport } from '../MapReport';
 
 /** One run that the sheet asked for. */
 interface IRun {
+  readonly size: unknown;
   readonly seeds: readonly number[];
   readonly onMap: (map: IMadeMap) => void;
   stopped: boolean;
@@ -34,11 +35,11 @@ const mockRuns: IRun[] = [];
 jest.mock('@/lib/sandbox/mapBatch', () => ({
   makeMaps: (
     _site: unknown,
-    _radius: unknown,
+    size: unknown,
     seeds: readonly number[],
     onMap: (map: unknown) => void,
   ) => {
-    const run = { seeds, onMap, stopped: false };
+    const run = { size, seeds, onMap, stopped: false };
     mockRuns.push(run as never);
     return () => {
       run.stopped = true;
@@ -56,7 +57,7 @@ const recipe: IBattlefieldRecipe = {
   radius: 5,
   generatorVersion: GENERATOR_VERSION,
 };
-const real = makeMap(site, 5, 1);
+const real = makeMap(site, { radius: 5 }, 1);
 const battlefield = (() => {
   if (!real.result.ok) throw new Error('the first map must be playable');
   return real.result.battlefield;
@@ -158,6 +159,15 @@ it('asks for 24 maps from the map number and shows each as it comes', () => {
   expect(screen.getByText('2 of 24')).toBeInTheDocument();
   expect(numbers()).toEqual(['Map 1', 'Map 2']);
   expect(screen.getByRole('img', { name: 'Map 1' })).toBeInTheDocument();
+});
+
+it('asks for maps of the whole size, and again when only the shape changes', () => {
+  const view = render(<Sheet recipe={{ ...recipe, radius: 19 }} />);
+  start();
+  expect(run().size).toEqual({ radius: 19 });
+  view.rerender(<Sheet recipe={{ ...recipe, radius: 19, halfWidth: 11 }} />);
+  start();
+  expect(run().size).toEqual({ radius: 19, halfWidth: 11 });
 });
 
 it('shows a failed map in its place with a reason, and the others go on', () => {

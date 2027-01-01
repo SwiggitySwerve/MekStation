@@ -5,6 +5,7 @@ import type { IUnitToken } from '@/types/gameplay';
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
 import { HEX_WIDTH, hexToPixel } from '@/constants/hexMap';
 import { GameSide, MovementType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { hexDistance, hexesInRange } from '@/utils/gameplay/hexMath';
 
 import type { MapInteractionState } from '../useMapInteraction';
@@ -65,7 +66,7 @@ function expectedFitViewBox(
   tokens: readonly IUnitToken[],
   viewport: { width: number; height: number } = VIEWPORT,
 ): string {
-  const viewBox = buildMapViewBox(RADIUS);
+  const viewBox = buildMapViewBox(hexagonOf(RADIUS));
   const camera = fitCameraToHexes({
     hexes: viewerKnownTokenHexes(tokens),
     layers: { projectionMode: 'topDown', isometricRotationStep: 0 },
@@ -76,7 +77,7 @@ function expectedFitViewBox(
   return formatViewBox(cameraViewBox({ ...camera, viewBox }));
 }
 
-const WHOLE_BOARD = formatViewBox(buildMapViewBox(RADIUS));
+const WHOLE_BOARD = formatViewBox(buildMapViewBox(hexagonOf(RADIUS)));
 
 function renderMap(
   tokens: readonly IUnitToken[],
@@ -92,7 +93,7 @@ function renderMap(
       mapId="fit-to-units-map"
       defaultFrameKey={key}
       edgeControls={edgeControls}
-      radius={RADIUS}
+      size={hexagonOf(RADIUS)}
       tokens={nextTokens as IUnitToken[]}
       selectedHex={null}
       onInteractionReady={onReady}
@@ -189,7 +190,7 @@ describe('HexMapDisplay fit-to-units default camera', () => {
           }
         >
           <HexMapDisplay
-            radius={10}
+            size={hexagonOf(10)}
             tokens={tokens}
             projectionMode="tabletop"
             selectedHex={null}
@@ -247,7 +248,7 @@ describe('HexMapDisplay fit-to-units default camera', () => {
         }
       >
         <HexMapDisplay
-          radius={RADIUS}
+          size={hexagonOf(RADIUS)}
           tokens={tokens}
           projectionMode="tabletop"
           selectedHex={null}
@@ -419,7 +420,7 @@ describe('HexMapDisplay fit-to-units default camera', () => {
           }
         >
           <HexMapDisplay
-            radius={RADIUS}
+            size={hexagonOf(RADIUS)}
             tokens={tokens}
             projectionMode="tabletop"
             selectedHex={null}
@@ -632,7 +633,7 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     render(
       <HexMapDisplay
         mapId="fit-insets-map"
-        radius={PHONE_RADIUS}
+        size={hexagonOf(PHONE_RADIUS)}
         tokens={column}
         selectedHex={null}
         onInteractionReady={(next) => {
@@ -653,7 +654,7 @@ describe('HexMapDisplay fit-to-units default camera', () => {
       expect(inside(centre, rowRect)).toBe(false);
     }
     // Without the panel inset the north-west unit would sit under the panel.
-    const board = buildMapViewBox(PHONE_RADIUS);
+    const board = buildMapViewBox(hexagonOf(PHONE_RADIUS));
     const rowOnly = fitCameraToHexes({
       hexes: column.map((t) => t.position),
       layers: { projectionMode: 'topDown', isometricRotationStep: 0 },

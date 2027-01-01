@@ -5,6 +5,8 @@
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import type { MapInteractionState } from '../useMapInteraction';
 
 import { HexMapDisplay } from '../HexMapDisplay';
@@ -26,7 +28,7 @@ const LOUD_ACTIVE_HUES = /\bbg-(blue|sky|green|rose|amber)-\d{3}\b/;
 function renderMap(): void {
   render(
     <HexMapDisplay
-      radius={2}
+      size={hexagonOf(2)}
       tokens={[]}
       selectedHex={null}
       view3dToggle={{ pressed: false, onToggle: jest.fn() }}
@@ -188,7 +190,7 @@ function renderZoomMap(): () => MapInteractionState {
   let interaction: MapInteractionState | null = null;
   render(
     <HexMapDisplay
-      radius={2}
+      size={hexagonOf(2)}
       tokens={[]}
       selectedHex={null}
       onInteractionReady={(next) => {

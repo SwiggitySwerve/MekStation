@@ -43,10 +43,13 @@ import type {
   MapIsometricRotationStep,
   MapProjectionMode,
 } from '@/types/gameplay';
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import type { CameraTarget } from './useMapInteraction.actions';
 import type { ViewportFrame } from './useMapInteraction.fitInsets';
 
+import { useBoardSize } from '../useBoardSize';
+import { homeHeading } from './projection';
 import {
   createTabletopProjection,
   type ITabletopSurface,
@@ -157,7 +160,7 @@ export interface MapInteractionState
     opts?: { animate?: boolean; bumpLowZoom?: boolean },
   ) => void;
   /**
-   * Back to the default camera (Reset View): a fresh fit, from heading 0, on
+   * Back to the default camera (Reset View): a fresh fit, from `homeHeading`, on
    * the units the viewer may know about, or the whole board with none.
    */
   resetView: () => void;
@@ -177,13 +180,13 @@ interface IMapInteractionOptions extends IControlInsetOptions {
 }
 
 /**
- * Hook — owns camera state for the hex map. `radius` is the map
- * radius in hexes; the world-space viewBox is derived from it.
+ * Hook — owns camera state for the hex map. The world-space viewBox is
+ * derived from the board's size, and so is the heading it opens on.
  * `fitHexes` are the hexes the default camera frames (the units the
  * viewer may know about); with none it shows the whole board.
  */
 export function useMapInteraction(
-  radius: number,
+  givenSize: IBoardSize,
   initialProjectionMode: MapProjectionMode = 'topDown',
   fitHexes: readonly IHexCoordinate[] = NO_FIT_HEXES,
   surface?: ITabletopSurface,
@@ -201,7 +204,9 @@ export function useMapInteraction(
 ): MapInteractionState {
   // Derived, not state: the first render already has the board's
   // viewBox (an effect used to set it, costing a second full render).
-  const viewBox = useMemo<ViewBox>(() => buildMapViewBox(radius), [radius]);
+  const size = useBoardSize(givenSize);
+  const viewBox = useMemo<ViewBox>(() => buildMapViewBox(size), [size]);
+  const home = homeHeading(size);
   const [pan, setPanState] = useState<CameraPoint>({ x: 0, y: 0 });
   const [zoom, setZoomState] = useState(1);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -209,7 +214,12 @@ export function useMapInteraction(
     layers: layerInteraction,
     fitHeading,
     manualHeading,
-  } = useMapLayerState(initialProjectionMode, initialFiringArcs, automaticArcs);
+  } = useMapLayerState(
+    initialProjectionMode,
+    home,
+    initialFiringArcs,
+    automaticArcs,
+  );
   const { projectionMode, isometricRotationStep } = layerInteraction;
   const hexes = surface?.hexes;
   const terrainLookup = surface?.terrainLookup;
@@ -303,7 +313,11 @@ export function useMapInteraction(
           insets: insetsForFit(rect),
           aiming: !!insetOptions.fitActivation && framing !== 'focus',
         },
-        framing === 'adaptive' && manualHeading && !reset ? 'fixed' : framing,
+        // Only a hexagon is turned to suit the units: a rectangle lies level.
+        framing === 'adaptive' &&
+          (size.halfWidth !== undefined || (manualHeading && !reset))
+          ? 'fixed'
+          : framing,
       );
     },
     [
@@ -317,6 +331,7 @@ export function useMapInteraction(
       insetsForFit,
       insetOptions.fitActivation,
       manualHeading,
+      size,
     ],
   );
 
@@ -324,7 +339,7 @@ export function useMapInteraction(
   // laid-out viewport) first arrive. A layout effect, so the fit commits in
   // the same pre-paint pass that measures the viewport and the whole board
   // never paints first. Unit moves never re-fit, and neither does a new map
-  // (a radius change) on the same mount: it keeps the current camera. A
+  // (a change of size) on the same mount: it keeps the current camera. A
   // viewport or control resize, projection change or new order re-fits a
   // default camera, so a
   // rotated phone or resized window doesn't keep a framing made for another
@@ -471,11 +486,11 @@ export function useMapInteraction(
 
   const resetView = useCallback(() => {
     const rect = viewportRect();
-    const fit = fitInputs.current.fittedCamera(0, true);
-    fitHeading(fit?.rotation ?? 0);
+    const fit = fitInputs.current.fittedCamera(home, true);
+    fitHeading(fit?.rotation ?? home);
     if (fit && rect) applyFit(fit.target, rect, fit.rotation);
     else setCamera({ pan: { x: 0, y: 0 }, zoom: 1 });
-  }, [applyFit, fitHeading, setCamera, viewportRect]);
+  }, [applyFit, fitHeading, home, setCamera, viewportRect]);
 
   // Audit 2026-06-09 G (W5.1a): React 17+ registers its synthetic
   // wheel/touch listeners as PASSIVE at the root, so calling

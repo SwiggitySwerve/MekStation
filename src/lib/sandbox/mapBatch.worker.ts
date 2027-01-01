@@ -7,6 +7,6 @@ const scope = globalThis as unknown as {
   postMessage: (answer: IMadeMap) => void;
 };
 
-scope.onmessage = ({ data: { site, radius, seeds } }) => {
-  for (const seed of seeds) scope.postMessage(makeMap(site, radius, seed));
+scope.onmessage = ({ data: { site, size, seeds } }) => {
+  for (const seed of seeds) scope.postMessage(makeMap(site, size, seed));
 };

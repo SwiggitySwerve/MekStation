@@ -11,6 +11,7 @@ import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { GameSide } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import type { MapInteractionState } from '../useMapInteraction';
 
@@ -311,7 +312,7 @@ describe('HexMapDisplay objective and sensor layers', () => {
   it('passes layer availability to the map controls', () => {
     render(
       <HexMapDisplay
-        radius={3}
+        size={hexagonOf(3)}
         tokens={[token({ sensorRange: 3 })]}
         selectedHex={null}
         objectives={{ '0,0': OBJECTIVE }}
@@ -325,7 +326,11 @@ describe('HexMapDisplay objective and sensor layers', () => {
 
   it('reports no availability for a map without that content', () => {
     render(
-      <HexMapDisplay radius={3} tokens={[token({})]} selectedHex={null} />,
+      <HexMapDisplay
+        size={hexagonOf(3)}
+        tokens={[token({})]}
+        selectedHex={null}
+      />,
     );
     expect(lastControlsProps().layerAvailability).toEqual({
       objectives: false,
@@ -336,7 +341,7 @@ describe('HexMapDisplay objective and sensor layers', () => {
   it('draws objectives and sensor rings only while their layers are visible', () => {
     render(
       <HexMapDisplay
-        radius={3}
+        size={hexagonOf(3)}
         tokens={[token({ unitId: 'scout', sensorRange: 3 })]}
         selectedHex={null}
         objectives={{ '0,0': OBJECTIVE }}

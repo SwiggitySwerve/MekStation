@@ -189,12 +189,13 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
   onHoverZone,
   still,
 }: BattlefieldPictureProps): React.ReactElement {
-  const { hexes } = picture;
+  // A turned board keeps its hexes upright: an edge moves on one corner a turn.
+  const { hexes, turn } = picture;
   const zoneColors = useZoneColors();
 
   const { placed, viewBox, width, height } = useMemo(
-    () => frameOf(hexes),
-    [hexes],
+    () => frameOf(hexes, turn),
+    [hexes, turn],
   );
 
   const zoneOf = (hex: IPictureHex): PictureZone | null => {
@@ -219,8 +220,8 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
             ),
         )
         .map((edge) => {
-          const from = corner(x, y, HEX_SIZE, edge);
-          const to = corner(x, y, HEX_SIZE, edge + 1);
+          const from = corner(x, y, HEX_SIZE, edge + turn);
+          const to = corner(x, y, HEX_SIZE, edge + turn + 1);
           return (
             <line
               key={`${hex.q},${hex.r},${edge}`}
@@ -316,12 +317,12 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
               const { stroke, width } = EDGE_LINES[step];
               // Inside the higher hex, so a thick line stays on its side.
               const inner = HEX_SIZE - width / 2;
-              const from = corner(x, y, inner, edge);
-              const to = corner(x, y, inner, edge + 1);
+              const from = corner(x, y, inner, edge + turn);
+              const to = corner(x, y, inner, edge + turn + 1);
               // Ticks run from the edge into the lower hex.
-              const a = corner(x, y, HEX_SIZE, edge);
-              const b = corner(x, y, HEX_SIZE, edge + 1);
-              const out = corner(0, 0, TICK_LENGTH, edge + 0.5);
+              const a = corner(x, y, HEX_SIZE, edge + turn);
+              const b = corner(x, y, HEX_SIZE, edge + turn + 1);
+              const out = corner(0, 0, TICK_LENGTH, edge + turn + 0.5);
               const lower = hexNeighbors(hex)[tabletopDirectionForEdge(edge)]!;
               return (
                 <g
@@ -426,8 +427,11 @@ export function InspectedHex({
   q: number;
   r: number;
 }): React.ReactElement {
-  const { viewBox } = useMemo(() => frameOf(picture.hexes), [picture]);
-  const { x, y } = frameOf([{ q, r }]).placed[0]!;
+  const { viewBox } = useMemo(
+    () => frameOf(picture.hexes, picture.turn),
+    [picture],
+  );
+  const { x, y } = frameOf([{ q, r }], picture.turn).placed[0]!;
   return (
     // Inside the picture's 1px border, to lie exactly on its hexes.
     <svg

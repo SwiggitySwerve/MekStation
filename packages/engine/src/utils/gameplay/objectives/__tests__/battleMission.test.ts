@@ -18,7 +18,7 @@ import { hexDistance, keyToCoord } from '@/utils/gameplay/hexMath';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import { CONVOY_TRUCK } from '../../convoy/convoy';
-import { battleMissionOpening } from '../battleMission';
+import { battleMissionOpening, missionExitHexes } from '../battleMission';
 import { missionStanding } from '../battleMissionStanding';
 import { battleGoal } from '../crippleVictory';
 import { missionResult } from '../missionResult';
@@ -88,6 +88,15 @@ const at = (session: Session, id: string) => ({
 const outcome = ({ currentState }: Session) =>
   evaluateObjectiveOutcome(currentState, 6);
 const LAST = { turn: 7, phase: GamePhase.End } as const;
+
+it.each([
+  ['north', -19],
+  ['south', 19],
+] as const)('a way out %s is the end row of a long board', (edge, row) => {
+  const exit = missionExitHexes(edge, RECTANGLE_SIZES.long);
+  expect(exit).toHaveLength(22);
+  expect(exit.every(({ r }) => r === row)).toBe(true);
+});
 
 describe('a base', () => {
   it('stands on the defending side and starts in its hands', () => {

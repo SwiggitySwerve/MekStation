@@ -3,6 +3,7 @@ import type { IHexCoordinate, IUnitToken } from '@/types/gameplay';
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
 import { HEX_SIZE, hexToPixel, MECH_SPRITE_DIAMETER } from '@/constants/hexMap';
 import { GameSide } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { projectMapPoint } from '../projection';
 import {
@@ -21,7 +22,7 @@ const TOP_DOWN: CameraLayerProjection = {
   isometricRotationStep: 0,
 };
 const VIEWPORT = { width: 900, height: 600 };
-const BOARD = buildMapViewBox(7);
+const BOARD = buildMapViewBox(hexagonOf(7));
 
 /** The world rectangle a viewport-sized svg shows (xMidYMid meet). */
 function visibleWorld(
@@ -120,7 +121,7 @@ describe('fitCameraToHexes', () => {
   it('never zooms out past the whole board to honour the token cap', () => {
     // A radius-2 board in a big viewport: at zoom 1 a token is already
     // larger than the cap, so the cap must not push the camera out.
-    const small = buildMapViewBox(2);
+    const small = buildMapViewBox(hexagonOf(2));
     const big = { width: 1150, height: 1273 };
     const camera = fitCameraToHexes({
       hexes: [{ q: 1, r: 0 }],

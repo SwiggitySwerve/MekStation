@@ -1,5 +1,7 @@
 import type { ComponentProps } from 'react';
 
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import * as H from './HexMapDisplay.combatProjection.test-helpers';
 
 const {
@@ -37,7 +39,7 @@ function renderC3Map(
   render(
     <HexMapDisplay
       mapId="combat-map"
-      radius={6}
+      size={hexagonOf(6)}
       tokens={[selected, spotter, enemy]}
       selectedHex={null}
       combatState={makeC3CombatState()}

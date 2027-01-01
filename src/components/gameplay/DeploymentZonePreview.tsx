@@ -33,7 +33,11 @@ import {
 import { GameSide, type IHexCoordinate, type IHexGrid } from '@/types/gameplay';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { plural } from '@/utils/formatting/plural';
-import { sizeOfGrid } from '@/utils/gameplay/boardShape';
+import {
+  type IBoardSize,
+  sizeOfGrid,
+  storedSize,
+} from '@/utils/gameplay/boardShape';
 import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -50,6 +54,7 @@ import {
 } from './BattlefieldPicture';
 import { frameOf } from './battlefieldPicture.geometry';
 import { pictureOf, type IKeyEntry } from './battlefieldPicture.model';
+import { useBoardSize } from './useBoardSize';
 
 // =============================================================================
 // Public Props
@@ -62,8 +67,8 @@ export type StartsOnMap = (
 ) => readonly { readonly side: GameSide; readonly position: IHexCoordinate }[];
 
 export interface DeploymentZonePreviewProps {
-  /** Map radius in hexes (5/8/12/17 per `MAP_RADIUS_OPTIONS`). */
-  radius: number;
+  /** The size of the map, and of `board` where one is given. */
+  size: IBoardSize;
   /** Terrain preset selected by the user. */
   preset: TerrainPreset;
   /** Another map of that terrain; absent: the usual one. */
@@ -215,7 +220,7 @@ function KeyLine({
 // =============================================================================
 
 export function DeploymentZonePreview({
-  radius,
+  size: givenSize,
   preset,
   mapNumber,
   onNewMap,
@@ -239,22 +244,24 @@ export function DeploymentZonePreview({
     () => (kind && attacker ? { kind, attacker } : undefined),
     [kind, attacker],
   );
+  const boardSize = useBoardSize(givenSize);
+  const { radius } = boardSize;
   const hiddenRow = soloHiddenOpening(hiddenInformation, radius)?.deployRow;
   // The server builds its grid without the hidden row (matchUnitBootstrap).
   const roadRow = serverStarts ? undefined : hiddenRow;
-  // Recompute everything when radius, preset or board changes — this guarantees
+  // Recompute everything when size, preset or board changes — this guarantees
   // the spec's "preview updates within the same frame" requirement holds.
   const grid = useMemo(
     () =>
       createEncounterGrid({
-        radius,
+        ...storedSize(boardSize),
         terrain: preset,
         mapNumber,
         board,
         mission,
         deployRow: roadRow,
       }),
-    [radius, preset, mapNumber, board, mission, roadRow],
+    [boardSize, preset, mapNumber, board, mission, roadRow],
   );
   const picture = useMemo(() => pictureOf(grid), [grid]);
   const zones = useMemo(() => {
@@ -298,7 +305,7 @@ export function DeploymentZonePreview({
   const inspected = pointed?.on === picture ? pointed.hex : undefined;
   const mapRef = useRef<HTMLDivElement>(null);
   const size = useLaidOutSize(mapRef);
-  const frame = useMemo(() => frameOf(picture.hexes), [picture]);
+  const frame = useMemo(() => frameOf(picture.hexes, picture.turn), [picture]);
 
   const grounds = picture.key.filter((entry) => entry.swatch.kind !== 'edge');
   const steps = picture.key.filter((entry) => entry.swatch.kind === 'edge');

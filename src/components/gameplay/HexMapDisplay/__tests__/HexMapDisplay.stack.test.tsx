@@ -5,6 +5,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { IUnitToken } from '@/types/gameplay';
 
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import {
   buildBoard3D,
@@ -46,7 +47,7 @@ function mount(
   render(
     <HexMapDisplay
       projectionMode={projectionMode}
-      radius={2}
+      size={hexagonOf(2)}
       selectedHex={null}
       tokens={tokens}
       hexTerrain={[]}
