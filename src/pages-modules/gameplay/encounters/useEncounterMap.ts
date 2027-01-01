@@ -4,6 +4,7 @@ import type { IAskedMap } from '@/components/gameplay/mapPicker/useBattlefield';
 import type {
   BattlefieldRadius,
   IBattlefield,
+  IBattlefieldOrigin,
   IBattlefieldRecipe,
   IGeneratorNeeds,
 } from '@/types/battlefield/Battlefield';
@@ -57,7 +58,7 @@ interface IVisit {
   readonly presetRadius?: number;
   /** A loaded board that another kind of map took the place of. */
   readonly aside?: IImportedBoard;
-  /** The hash and recipe of the map last sent to be stored. */
+  /** The `codeOf` the map last sent to be stored. */
   readonly sent?: string;
   /** Said of that map. */
   readonly note?: string;
@@ -103,12 +104,22 @@ function firstMap(radius: number): IAskedMap {
   return { recipe };
 }
 
+/** A map and its planet: the same text, nothing to store anew. */
+const codeOf = (
+  { hexesHash, recipe }: IBattlefieldOrigin,
+  place: IMapConfiguration['place'],
+): string =>
+  [hexesHash, recipeText(recipe), place?.system, place?.date].join(' ');
+
 /** Why the map of the same number is another one than that stored before. */
 function anewNote(
-  before: IBattlefieldRecipe | undefined,
-  now: IBattlefieldRecipe,
+  stored: IBattlefieldOrigin | undefined,
+  made: IBattlefieldOrigin,
 ): string | undefined {
-  if (!before || before.seed !== now.seed) return undefined;
+  if (!stored || stored.hexesHash === made.hexesHash) return undefined;
+  const { recipe: before } = stored;
+  const { recipe: now } = made;
+  if (before.seed !== now.seed) return undefined;
   if (before.radius !== now.radius)
     return `Map ${now.seed} was made anew for the new size.`;
   if (recipeText(ofToday(before)) !== recipeText(now)) return undefined;
@@ -198,25 +209,20 @@ export function useEncounterMap({
         : undefined,
     [isShown, isKept, drawing, result],
   );
-  const code = made && made.origin.hexesHash + recipeText(made.origin.recipe);
   const place = asked?.place;
-  const isStored =
-    !!code &&
-    !!own &&
-    own.hexesHash + recipeText(own.recipe) === code &&
-    config?.place?.system === place?.system &&
-    config?.place?.date === place?.date;
+  const code = made && codeOf(made.origin, place);
+  const isStored = !!code && !!own && codeOf(own, config?.place) === code;
   const isSent = !!code && visit.sent === code;
 
-  const latest = useRef({ save, before: own?.recipe });
-  latest.current = { save, before: own?.recipe };
+  const latest = useRef({ save, before: own });
+  latest.current = { save, before: own };
   useEffect(() => {
     if (!made || isStored || isSent) return;
     const { board: next, origin: from } = made;
     setVisit((now) => ({
       ...now,
       sent: code,
-      note: anewNote(latest.current.before, from.recipe),
+      note: anewNote(latest.current.before, from),
     }));
     latest.current.save({
       radius: next.radius,

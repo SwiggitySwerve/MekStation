@@ -10,12 +10,14 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
 import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { FIRST_RECIPE } from '@/lib/sandbox/sandboxSetup';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import PreBattlePage from '@/pages/gameplay/encounters/[id]/pre-battle';
 import { useEncounterStore } from '@/stores/useEncounterStore';
 import { useGameplayStore } from '@/stores/useGameplayStore';
@@ -37,6 +39,7 @@ import {
   wetStarts,
   wetValley,
 } from '@/utils/gameplay/battlefield/__tests__/wetStarts';
+import { hasConvoyRoad } from '@/utils/gameplay/battlefield/convoyWay';
 import { startRowsOf } from '@/utils/gameplay/battlefield/crossing';
 import {
   GENERATOR_VERSION,
@@ -44,6 +47,7 @@ import {
 } from '@/utils/gameplay/battlefield/generate';
 import { guaranteeFaults } from '@/utils/gameplay/battlefield/guarantees';
 import { originOf, storedMapOf } from '@/utils/gameplay/battlefield/origin';
+import { encounterNeeds } from '@/utils/gameplay/battlefield/prepare';
 import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
@@ -385,6 +389,58 @@ it('makes the map for the rows hidden forces start on, and says so', async () =>
   expect(byHex(openingOf().hexTerrain)).toEqual(byHex(board!.hexes));
 });
 
+it('makes the map for the road and the rows of a convoy', async () => {
+  stored = {
+    ...stored,
+    victoryConditions: [
+      {
+        type: VictoryConditionType.Mission,
+        mission: { kind: 'convoy', attacker: 'player' },
+      },
+    ],
+  };
+  await openPicked();
+  await choose('Generated Maps');
+  await canLaunch();
+  const needs = encounterNeeds(8, {
+    mission: { kind: 'convoy', attacker: 'player' },
+  });
+  expect(made.mock.calls.at(-1)![1]).toEqual(needs);
+  const { hexes } = stored.mapConfig.board!;
+  expect(hasConvoyRoad(hexes, 8, needs.rows!.south)).toBe(true);
+});
+
+it('stores the planet with the map, and another day on the same map', async () => {
+  await loadStarMap();
+  await openPicked();
+  await choose('Generated Maps');
+  await canLaunch();
+  const planet = screen.getByRole('combobox', { name: 'Planet' });
+  await act(async () => fireEvent.focus(planet));
+  await act(async () => {
+    fireEvent.change(planet, { target: { value: 'Tharkad' } });
+  });
+  await click(within(screen.getByRole('listbox')).getAllByRole('option')[0]!);
+  const placed = (date: string) =>
+    waitFor(
+      () => expect(stored.mapConfig.place).toEqual({ system: 'tharkad', date }),
+      SLOW,
+    );
+  await placed('3025-01-01');
+  await canLaunch();
+
+  const { hexesHash } = stored.mapConfig.origin!;
+  await act(async () => {
+    fireEvent.change(screen.getByLabelText('Date'), {
+      target: { value: '3026-01-01' },
+    });
+  });
+  await placed('3026-01-01');
+  await canLaunch();
+  expect(stored.mapConfig.origin!.hexesHash).toBe(hexesHash);
+  expect(screen.getByTestId('map-made-anew')).toBeEmptyDOMElement();
+});
+
 it('stores the last of two maps chosen quickly, one save at a time', async () => {
   await openPicked();
   waiting = [];
@@ -656,5 +712,19 @@ describe('set forces', () => {
     );
     expect(button).toBeDisabled();
     expect(screen.getByTestId('auto-resolve-btn')).toBeDisabled();
+  });
+
+  it("leaves the computer's battles on when only the hidden start is missing", async () => {
+    // They hide nothing and start on other rows.
+    const button = await open('neptune-submarine', {
+      ...dryMap(),
+      hiddenInformation: 'exact',
+    });
+    await waitFor(
+      () => expect(button).toHaveAccessibleDescription(/needs water/),
+      SLOW,
+    );
+    expect(button).toBeDisabled();
+    expect(screen.getByTestId('auto-resolve-btn')).toBeEnabled();
   });
 });
