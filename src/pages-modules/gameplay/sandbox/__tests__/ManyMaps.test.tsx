@@ -21,13 +21,15 @@ import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 
-import { ManyMaps } from '../ManyMaps';
+import { type IKeptSheet, ManyMaps } from '../ManyMaps';
 import { MapReport } from '../MapReport';
 
 /** One run that the sheet asked for. */
 interface IRun {
   readonly seeds: readonly number[];
   readonly onMap: (map: IMadeMap) => void;
+  /** The units its maps are checked with. */
+  readonly forces?: unknown;
   stopped: boolean;
 }
 const mockRuns: IRun[] = [];
@@ -37,8 +39,9 @@ jest.mock('@/lib/sandbox/mapBatch', () => ({
     _radius: unknown,
     seeds: readonly number[],
     onMap: (map: unknown) => void,
+    forces?: unknown,
   ) => {
-    const run = { seeds, onMap, stopped: false };
+    const run = { seeds, onMap, forces, stopped: false };
     mockRuns.push(run as never);
     return () => {
       run.stopped = true;
@@ -102,16 +105,29 @@ const uncovered = {
 const onOpen = jest.fn();
 const onChange = jest.fn();
 const onFightOn = jest.fn();
+const unit = (unitId: string) => ({
+  unitId,
+  designation: unitId,
+  tonnage: 50,
+  bv: 1,
+  pilot: null,
+});
+const BOTH = { player: [unit('a')], opponent: [unit('b')] };
 function Sheet(props: {
   readonly recipe?: IBattlefieldRecipe;
   readonly fightReason?: string;
+  readonly forces?: typeof BOTH;
+  readonly bar?: HTMLElement;
+  readonly kept?: React.MutableRefObject<IKeptSheet | undefined>;
 }) {
   return (
     <ManyMaps
       recipe={props.recipe ?? recipe}
       onChange={onChange}
       onOpen={onOpen}
-      forces={{ player: [], opponent: [] }}
+      forces={props.forces ?? { player: [], opponent: [] }}
+      bar={props.bar}
+      kept={props.kept}
       fightReason={props.fightReason}
       onFightOn={onFightOn}
     />
@@ -149,28 +165,80 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+const sum = () => screen.getByTestId('sheet-sum');
+const failedRows = () =>
+  within(screen.getByTestId('failed-maps'))
+    .queryAllByRole('listitem')
+    .map((row) => row.textContent);
+const next = () => screen.getAllByRole('button', { name: 'Next 24' })[0]!;
+/** Past the half second in which Next takes no press. */
+const rest = () => act(() => jest.advanceTimersByTime(500));
+
 it('asks for 24 maps from the map number and shows each as it comes', () => {
   render(<Sheet />);
   start();
   expect(run().seeds).toEqual(Array.from({ length: 24 }, (_, i) => i + 1));
-  expect(screen.getByText('0 of 24')).toBeInTheDocument();
+  expect(sum()).toHaveTextContent('0 of 24');
   send(answer(1), answer(2));
-  expect(screen.getByText('2 of 24')).toBeInTheDocument();
+  expect(sum()).toHaveTextContent('2 of 24');
   expect(numbers()).toEqual(['Map 1', 'Map 2']);
-  expect(screen.getByRole('img', { name: 'Map 1' })).toBeInTheDocument();
+  expect(button('Open Map 1')).toBeInTheDocument();
 });
 
-it('shows a failed map in its place with a reason, and the others go on', () => {
+it('shows each picture to the eye only: its button has the name', () => {
+  render(<Sheet />);
+  start();
+  send(answer(1));
+  expect(screen.queryByRole('img', { name: 'Map 1' })).toBeNull();
+  expect(
+    screen.getByRole('img', { name: 'Map 1', hidden: true }),
+  ).toBeInTheDocument();
+  expect(
+    button('Open Map 1').querySelector('[data-icon-name="fullscreen"]'),
+  ).not.toBeNull();
+});
+
+it('says once that it is making maps, then the sum, and not each map', () => {
+  render(<Sheet />);
+  start();
+  const said = () =>
+    screen
+      .getAllByRole('status')
+      .map((line) => line.textContent)
+      .filter(Boolean);
+  send(answer(1));
+  expect(said()).toEqual(['Making 24 maps']);
+  send(answer(2));
+  expect(said()).toEqual(['Making 24 maps']);
+  send(...all().slice(2));
+  expect(said()).toEqual(['24 maps']);
+});
+
+it('puts a failed map in a folded list of one line each, and the others go on', () => {
   render(<Sheet />);
   start();
   send(answer(1), failed(2), answer(3));
-  expect(numbers()).toEqual(['Map 1', 'Map 2', 'Map 3']);
-  expect(tile(2)).toHaveTextContent('No playable map');
-  expect(tile(2)).toHaveTextContent('The north side has no room.');
-  expect(screen.getByRole('img', { name: 'Map 3' })).toBeInTheDocument();
+  expect(numbers()).toEqual(['Map 1', 'Map 3']);
+  const list = screen.getByTestId('failed-maps') as HTMLDetailsElement;
+  expect(list).toHaveTextContent('1 without a playable map');
+  expect(failedRows()).toEqual(['Map 2: The north side has no room.']);
+  expect(list.open).toBe(false);
+  expect(within(list).queryByRole('img', { hidden: true })).toBeNull();
+  send(...all().slice(3));
+  expect(list.open).toBe(false);
 });
 
-it('lists the worst first once all are made, and sums them up', () => {
+it('opens the list of failed maps by itself when every map failed', () => {
+  render(<Sheet />);
+  start();
+  send(...run().seeds.map(failed));
+  const list = screen.getByTestId('failed-maps') as HTMLDetailsElement;
+  expect(list.open).toBe(true);
+  expect(failedRows()).toHaveLength(24);
+  expect(sum()).toHaveTextContent('24 maps, 24 without a playable map');
+});
+
+it('puts maps with warnings first once all are made, and the rest by number', () => {
   render(<Sheet />);
   start();
   send(
@@ -182,12 +250,48 @@ it('lists the worst first once all are made, and sums them up', () => {
           : map,
     ),
   );
-  expect(numbers().slice(0, 2)).toEqual(['Map 20', 'Map 9']);
-  expect(
-    screen.getByText(
-      '24 maps, worst first. 1 with warnings, 1 without a map, 40 ms each.',
-    ),
-  ).toBeInTheDocument();
+  expect(numbers().slice(0, 4)).toEqual(['Map 9', 'Map 1', 'Map 2', 'Map 3']);
+  expect(sum().textContent).toBe(
+    '24 maps, 1 with warnings, 1 without a playable map',
+  );
+  expect(sum()).toHaveAttribute('title', '40 ms each');
+  expect(screen.queryByRole('button', { name: 'Warnings First' })).toBeNull();
+});
+
+it('keeps the order of the numbers, and says nothing of worst, when no map warns', () => {
+  render(<Sheet />);
+  start();
+  send(...all());
+  expect(numbers()[0]).toBe('Map 1');
+  expect(numbers()[23]).toBe('Map 24');
+  expect(sum().textContent).toBe('24 maps');
+  expect(screen.getByTestId('many-maps')).not.toHaveTextContent(/worst/i);
+  expect(screen.queryByRole('button', { name: 'Warnings First' })).toBeNull();
+});
+
+const lastWarns = () =>
+  all().map((map) => (map.seed === 24 ? answer(24, uncovered) : map));
+
+it('keeps the order under a map marked while they were made, and offers the other', () => {
+  render(<Sheet />);
+  start();
+  send(...lastWarns().slice(0, 3));
+  fireEvent.click(button('Good, Map 2'));
+  send(...lastWarns().slice(3));
+  expect(numbers()[0]).toBe('Map 1');
+  fireEvent.click(button('Warnings First'));
+  expect(numbers().slice(0, 2)).toEqual(['Map 24', 'Map 1']);
+  expect(screen.queryByRole('button', { name: 'Warnings First' })).toBeNull();
+});
+
+it('keeps the order under the focus when the last map arrives', () => {
+  render(<Sheet />);
+  start();
+  send(...lastWarns().slice(0, 3));
+  button('Open Map 2').focus();
+  send(...lastWarns().slice(3));
+  expect(numbers()[0]).toBe('Map 1');
+  expect(button('Warnings First')).toBeInTheDocument();
 });
 
 it('words a warning as the report of one map does', () => {
@@ -240,29 +344,155 @@ it('keeps what is there on Stop, and makes the following seeds on Next 24', () =
   fireEvent.click(button('Stop'));
   expect(run().stopped).toBe(true);
   expect(numbers()).toEqual(['Map 1', 'Map 2']);
-  expect(screen.getByTestId('sheet-sum')).toHaveTextContent(
-    '2 maps, worst first. 0 with warnings, 0 without a map, 40 ms each.',
-  );
+  expect(sum().textContent).toBe('2 maps');
   expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
-  fireEvent.click(button('Next 24'));
+  rest();
+  fireEvent.click(next());
   start();
   expect(run().seeds[0]).toBe(25);
   expect(run().seeds).toHaveLength(24);
   expect(tiles()).toHaveLength(0);
 });
 
-it('claims no order for one map or none', () => {
+it('takes no press on Next for half a second after it stood where Stop did', () => {
   render(<Sheet />);
   start();
   send(answer(1));
   fireEvent.click(button('Stop'));
-  expect(screen.getByTestId('sheet-sum').textContent).toBe(
-    '1 map. 0 with warnings, 0 without a map, 40 ms each.',
-  );
-  fireEvent.click(button('Next 24'));
+  const made = mockRuns.length;
+  act(() => jest.advanceTimersByTime(400));
+  fireEvent.click(next());
+  start();
+  expect(mockRuns).toHaveLength(made);
+  fireEvent.click(next());
+  start();
+  expect(mockRuns).toHaveLength(made + 1);
+});
+
+it('takes no press on Next just after the last map arrived', () => {
+  render(<Sheet />);
+  start();
+  send(...all());
+  const made = mockRuns.length;
+  fireEvent.click(next());
+  start();
+  expect(mockRuns).toHaveLength(made);
+});
+
+it('sums one map and none', () => {
+  render(<Sheet />);
+  start();
+  send(answer(1));
+  fireEvent.click(button('Stop'));
+  expect(sum().textContent).toBe('1 map');
+  rest();
+  fireEvent.click(next());
   start();
   fireEvent.click(button('Stop'));
-  expect(screen.getByTestId('sheet-sum').textContent).toBe('No maps made.');
+  expect(sum().textContent).toBe('No maps made.');
+});
+
+it('puts the count, Stop and Next 24 in the bar of a phone', () => {
+  const bar = document.body.appendChild(document.createElement('div'));
+  render(<Sheet bar={bar} />);
+  start();
+  send(answer(1), answer(2));
+  expect(bar).toHaveTextContent('2 of 24');
+  expect(within(bar).getByRole('button', { name: 'Stop' })).toBeInTheDocument();
+  send(...all().slice(2));
+  expect(bar).toHaveTextContent('24 maps');
+  expect(bar).not.toHaveTextContent('good');
+  fireEvent.click(button('Good, Map 1'));
+  fireEvent.click(button('Bad, Map 2'));
+  expect(bar).toHaveTextContent('24 maps, 1 good, 1 bad');
+  expect(
+    within(bar).getByRole('button', { name: 'Next 24' }),
+  ).toBeInTheDocument();
+  cleanup();
+  bar.remove();
+});
+
+it('offers Next 24 above the sheet and again under its last row', () => {
+  render(<Sheet />);
+  start();
+  send(...all());
+  const [above, below] = screen.getAllByRole('button', { name: 'Next 24' });
+  const last = tiles().at(-1)!;
+  expect(above!.compareDocumentPosition(tiles()[0]!)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  expect(last.compareDocumentPosition(below!)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+});
+
+it('asks for the maps checked with the units of both sides, else without', () => {
+  const view = render(<Sheet forces={BOTH} />);
+  start();
+  expect(run().forces).toEqual(BOTH);
+  view.rerender(<Sheet forces={{ ...BOTH, opponent: [] }} />);
+  start();
+  expect(run().forces).toBeUndefined();
+  view.rerender(<Sheet forces={{ ...BOTH, opponent: [unit('c')] }} />);
+  start();
+  expect(run().forces).toEqual({ ...BOTH, opponent: [unit('c')] });
+});
+
+it('warns of units that start lower, as the report of one map does', () => {
+  const opening = {
+    heightGap: 3,
+    lower: 'south' as const,
+    seen: 0,
+    pairs: 1,
+  };
+  const map = { ...answer(2), opening };
+  render(
+    <MapReport
+      result={map.result}
+      opening={opening}
+      onNewMap={jest.fn()}
+      onRated={jest.fn()}
+    />,
+  );
+  const said = screen.getByText(/units start/).textContent!;
+  cleanup();
+  render(<Sheet forces={BOTH} />);
+  start();
+  send(...all().map((one) => (one.seed === 2 ? map : one)));
+  expect(tile(2)).toHaveTextContent(said);
+  expect(numbers()[0]).toBe('Map 2');
+  expect(sum().textContent).toBe('24 maps, 1 with warnings');
+});
+
+it('keeps a finished sheet for the way back, with the focus on the opened map', () => {
+  const kept: React.MutableRefObject<IKeptSheet | undefined> = {
+    current: undefined,
+  };
+  const view = render(<Sheet kept={kept} />);
+  start();
+  send(...all());
+  fireEvent.click(button('Open Map 21'));
+  view.unmount();
+  const made = mockRuns.length;
+  render(<Sheet kept={kept} />);
+  start();
+  expect(mockRuns).toHaveLength(made);
+  expect(tiles()).toHaveLength(24);
+  expect(button('Open Map 21')).toHaveFocus();
+});
+
+it('makes the maps again for another choice than the kept one', () => {
+  const kept: React.MutableRefObject<IKeptSheet | undefined> = {
+    current: undefined,
+  };
+  const view = render(<Sheet kept={kept} />);
+  start();
+  send(...all());
+  view.unmount();
+  render(<Sheet kept={kept} recipe={{ ...recipe, seed: 7 }} />);
+  start();
+  expect(tiles()).toHaveLength(0);
+  expect(run().seeds[0]).toBe(7);
 });
 
 it('draws a tile with no words for each hex, and leaves it undrawn out of view', () => {
@@ -318,24 +548,29 @@ it('keeps the note of a map whose rating it changes', () => {
 it('copies one line for each marked map: recipe, mark, note', async () => {
   const writeText = jest.fn().mockResolvedValue(undefined);
   Object.assign(navigator, { clipboard: { writeText } });
-  saveMapMark({ recipe: 'mekmap1-a', mark: 'good', note: 'wide ford' });
+  saveMapMark({ recipe: recipeText(recipe), mark: 'good', note: 'wide ford' });
   saveMapMark({ recipe: 'mekmap1-b', mark: 'bad' });
   render(<Sheet />);
+  const list = openMarked();
+  // It stands with the marked maps, not over the sheet.
+  expect(list).toContainElement(button('Copy All Marks'));
   await act(async () => fireEvent.click(button('Copy All Marks')));
   expect(writeText).toHaveBeenCalledWith(
-    'mekmap1-a\tgood\twide ford\nmekmap1-b\tbad\t',
+    `${recipeText(recipe)}\tgood\twide ford\nmekmap1-b\tbad\t`,
   );
+  expect(list).toHaveTextContent('Copied');
 });
 
 it('shows the lines to copy by hand where copying is not allowed', async () => {
   Object.assign(navigator, {
     clipboard: { writeText: jest.fn().mockRejectedValue(new Error('no')) },
   });
-  saveMapMark({ recipe: 'mekmap1-a', mark: 'good' });
+  saveMapMark({ recipe: recipeText(recipe), mark: 'good' });
   render(<Sheet />);
+  openMarked();
   await act(async () => fireEvent.click(button('Copy All Marks')));
   expect(screen.getByRole('textbox', { name: 'All Marks' })).toHaveValue(
-    'mekmap1-a\tgood\t',
+    `${recipeText(recipe)}\tgood\t`,
   );
 });
 
@@ -400,8 +635,20 @@ it('opens two marked maps side by side, the newest two first', () => {
   fireEvent.change(screen.getByLabelText('Second Map'), {
     target: { value: codes[0] },
   });
-  expect(compared()[1]).toHaveTextContent('Map 1, Plain, None, Radius 5');
-  expect(compared()[0]).toHaveTextContent('Map 2, Valley, River, Radius 5');
+  const picture = (side: number) =>
+    within(compared()[side]!).getByRole('img', { hidden: false });
+  expect(picture(1)).toHaveAccessibleName('Map 1, Plain, None, Radius 5');
+  expect(picture(0)).toHaveAccessibleName('Map 2, Valley, River, Radius 5');
+  // The name stands once, in the choice over the picture.
+  expect(compared()[1]).not.toHaveTextContent('Map 1, Plain');
+});
+
+it('shows each compared mark with the icon of the sheet', () => {
+  marked();
+  const icon = (side: number, name: string) =>
+    compared()[side]!.querySelector(`[data-icon-name="${name}"]`);
+  expect(icon(0, 'thumb-down')).not.toBeNull();
+  expect(icon(1, 'thumb-up')).not.toBeNull();
 });
 
 it('fights on the compared map that was chosen', () => {
