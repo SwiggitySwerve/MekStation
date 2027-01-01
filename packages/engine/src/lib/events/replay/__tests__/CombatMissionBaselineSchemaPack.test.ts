@@ -112,6 +112,16 @@ const MUTATIONS: Readonly<
     (p) => (p['room'] = 0),
     (p) => (p['facing'] = 'south'),
   ],
+  unit_went_below: [
+    (p) => delete p['exit'],
+    (p) => (p['turn'] = 4),
+    (p) => (p['due'] = 'soon'),
+  ],
+  unit_came_up: [
+    (p) => delete p['position'],
+    (p) => (p['tunnelId'] = 'north'),
+    (p) => (p['facing'] = 'south'),
+  ],
   victory_proposal_changed: [
     (p) => delete p['winner'],
     (p) => (p['turn'] = 4),

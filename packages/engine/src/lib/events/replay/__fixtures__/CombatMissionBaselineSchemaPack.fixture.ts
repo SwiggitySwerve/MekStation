@@ -114,6 +114,19 @@ export const VALID_COMBAT_MISSION_EVENT_PAYLOADS: Readonly<
     turn: 4,
     escapeRoll: 3,
   },
+  unit_went_below: {
+    unitId: 'player-3-foot-platoon',
+    tunnelId: 'north',
+    entrance: { q: 1, r: 2 },
+    exit: { q: 1, r: -8 },
+    due: 5,
+  },
+  unit_came_up: {
+    unitId: 'player-3-foot-platoon',
+    position: { q: 1, r: -8 },
+    facing: 0,
+    turn: 5,
+  },
   unit_ejected: {
     unitId: 'opponent-2-warhammer-whm-6r',
     turn: 5,

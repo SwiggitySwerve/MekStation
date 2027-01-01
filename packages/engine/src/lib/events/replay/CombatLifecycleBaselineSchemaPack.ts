@@ -44,6 +44,7 @@ import {
   objectiveMarkerSchema,
   representedGroundObjectStateSchema,
   representedMinefieldStateSchema,
+  tunnelSchema,
 } from './CombatLifecycleSharedSchemas';
 
 /** The eight lifecycle/initiative discriminants this pack owns. */
@@ -282,6 +283,7 @@ export const battlefieldGameCreatedSchema = recordedGameCreatedSchema.extend({
   replayFidelityVersion: z.literal(BATTLEFIELD_RELEASE.writer),
   turnSequence: z.enum(['alternating', 'six-phase']),
   hexTerrain: z.array(hexTerrainSchema).optional(),
+  tunnels: z.array(tunnelSchema).min(1).optional(),
 });
 
 /** The eight runtime discriminant values this pack registers. */

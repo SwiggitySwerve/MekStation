@@ -78,11 +78,12 @@ export function battleConfigForRecording(
  */
 export function openingStamp({
   hexTerrain,
+  tunnels,
   sequencedTurns,
-}: Pick<IGameCreatedPayload, 'config' | 'hexTerrain'> & {
+}: Pick<IGameCreatedPayload, 'config' | 'hexTerrain' | 'tunnels'> & {
   readonly sequencedTurns: boolean;
 }): Pick<IGameCreatedPayload, 'replayFidelityVersion' | 'turnSequence'> {
-  if (hasFieldWorks(hexTerrain))
+  if (hasFieldWorks(hexTerrain) || tunnels)
     return {
       replayFidelityVersion: BATTLEFIELD_RELEASE.writer,
       turnSequence: sequencedTurns ? 'alternating' : 'six-phase',

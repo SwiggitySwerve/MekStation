@@ -58,6 +58,11 @@ export const BATTLEFIELD_RELEASE = Object.freeze({
       definition:
         'A hex with the trench terrain is a fortified hex: infantry and battle armor in it are 2 harder to hit except by flamers and area-effect weapons, and a conventional platoon in it is not in the open.',
     }),
+    infantryTunnels: Object.freeze({
+      introducedIn: 5,
+      definition:
+        "MekStation's own rule: the opening names tunnels between bunkers. A foot, jump or motorized platoon or battle armor enters at the start of its movement, is off the board, and comes up at the entrance it named in the End phase of a later turn.",
+    }),
   }),
 } as const);
 export type ReplayFidelityVersion =

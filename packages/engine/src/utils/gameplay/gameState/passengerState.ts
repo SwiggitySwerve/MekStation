@@ -5,6 +5,7 @@
  * as for a unit on the board.
  */
 import type {
+  IBelow,
   IGameState,
   IPassenger,
   IUnitGameState,
@@ -19,6 +20,7 @@ import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 
 import { passengersOf, type Aboard } from '../transport/passengers';
 import { getUnitOperability } from '../unitOperability';
+import { withBelow } from './belowState';
 
 /** The units, each carrier with the number it now has aboard. */
 function withCounts(
@@ -102,22 +104,26 @@ export function applyUnitGotOff(
 }
 
 /**
- * Applies `reduce` with the passengers among the units, then takes them out
- * again. One that is destroyed or has left the battle stays among the units,
- * in the hex of its carrier, where a lost unit is looked for.
+ * Applies `reduce` with the passengers and the units in tunnels among the
+ * units, then takes them out again. One that is destroyed or has left the battle
+ * stays among the units, in the hex of its carrier or of the entrance it went
+ * in by, where a lost unit is looked for.
  */
 export function reduceWithPassengers(
   state: IGameState,
   reduce: (state: IGameState) => IGameState,
 ): IGameState {
-  const { passengers } = state;
-  if (!passengers) return reduce(state);
-  const aboard = Object.entries(passengers);
+  const { passengers, below } = state;
+  if (!passengers && !below) return reduce(state);
+  const aboard = Object.entries(passengers ?? {});
+  const under = Object.entries(below ?? {});
   const next = reduce({
     ...state,
     units: {
       ...state.units,
-      ...Object.fromEntries(aboard.map(([id, { unit }]) => [id, unit])),
+      ...Object.fromEntries(
+        [...aboard, ...under].map(([id, { unit }]) => [id, unit]),
+      ),
     },
   });
   const units = { ...next.units };
@@ -139,5 +145,12 @@ export function reduceWithPassengers(
       };
     }
   }
-  return withPassengers({ ...next, units }, still);
+  const stillUnder: Record<string, IBelow> = {};
+  for (const [id, held] of under) {
+    const unit = units[id];
+    if (!unit || !getUnitOperability(unit).onField) continue;
+    delete units[id];
+    stillUnder[id] = { ...held, unit };
+  }
+  return withBelow(withPassengers({ ...next, units }, still), stillUnder);
 }

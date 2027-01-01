@@ -2,6 +2,7 @@
  * Game session lifecycle event payloads
  */
 
+import type { ITunnel } from '@/types/battlefield/Tunnel';
 import type { IBattleMission } from '@/types/scenario/BattleMission';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { IC3NetworkState } from '@/utils/gameplay/c3Network';
@@ -114,6 +115,8 @@ export interface IGameCreatedPayload {
    * clear maps so legacy/event-light sessions keep their compact seed.
    */
   readonly hexTerrain?: readonly IHexTerrain[];
+  /** Only in a battle with the rule `mekstation_tunnels` on a map that has some. */
+  readonly tunnels?: readonly ITunnel[];
   /**
    * Explicit session-authored C3/C3i network snapshot. Carried on the seed
    * event so replay/deriveState can reconstruct authored network formation

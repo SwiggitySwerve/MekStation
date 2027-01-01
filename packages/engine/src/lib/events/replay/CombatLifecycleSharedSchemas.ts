@@ -102,6 +102,16 @@ export const hexTerrainSchema = z
   })
   .strict();
 
+/** A tunnel for infantry (ITunnel); where it may lie is checked apart. */
+export const tunnelSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    size: z.literal('hatch'),
+    entrances: z.array(hexCoordinateSchema).min(2),
+  })
+  .strict();
+
 /** Ground as producers 1 to 4 record it: they know no field works. */
 export const groundWithoutFieldWorksSchema = hexTerrainSchema.refine(
   (hex) => !hasFieldWorks([hex]),

@@ -172,10 +172,10 @@ it('keeps the name of six phases out of versions 3 and 4', () => {
   }
 });
 
-it('introduces exactly one rule', () => {
+it('introduces exactly these rules', () => {
   expect(
     Object.keys(BATTLEFIELD_RELEASE.rules).filter(
       (name) => !Object.hasOwn(LIVE_TURN_RELEASE.rules, name),
     ),
-  ).toEqual(['infantryTrenches']);
+  ).toEqual(['infantryTrenches', 'infantryTunnels']);
 });

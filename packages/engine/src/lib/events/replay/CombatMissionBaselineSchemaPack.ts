@@ -44,6 +44,8 @@ export type CombatMissionEventType =
   | GameEventType.UnitArrived
   | GameEventType.UnitBoarded
   | GameEventType.UnitGotOff
+  | GameEventType.UnitWentBelow
+  | GameEventType.UnitCameUp
   | GameEventType.UnitEjected
   | GameEventType.ObjectiveCaptured
   | GameEventType.ObjectiveLost
@@ -304,6 +306,23 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       facing: z.nativeEnum(Facing),
       turn: finiteNumber,
       escapeRoll: finiteNumber.optional(),
+    })
+    .strict(),
+  [GameEventType.UnitWentBelow]: z
+    .object({
+      unitId: z.string(),
+      tunnelId: z.string(),
+      entrance: hexCoordinateSchema,
+      exit: hexCoordinateSchema,
+      due: finiteNumber,
+    })
+    .strict(),
+  [GameEventType.UnitCameUp]: z
+    .object({
+      unitId: z.string(),
+      position: hexCoordinateSchema,
+      facing: z.nativeEnum(Facing),
+      turn: finiteNumber,
     })
     .strict(),
   [GameEventType.UnitEjected]: z

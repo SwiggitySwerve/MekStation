@@ -214,6 +214,10 @@ export enum GameEventType {
   UnitBoarded = 'unit_boarded',
   /** A unit aboard is back on the board. */
   UnitGotOff = 'unit_got_off',
+  /** A platoon or squad went into a tunnel. */
+  UnitWentBelow = 'unit_went_below',
+  /** A unit in a tunnel is back on the board. */
+  UnitCameUp = 'unit_came_up',
   /**
    * Fired when a pilot ejects from a unit. The unit leaves active combat
    * immediately without being marked destroyed and without mutating
@@ -403,6 +407,13 @@ export enum GameSide {
   Sixth = 'side-6',
   Seventh = 'side-7',
   Eighth = 'side-8',
+}
+
+/** Whether a third side or later is among these: everyone against everyone. */
+export function isFreeForAll(sides: readonly GameSide[]): boolean {
+  return sides.some(
+    (side) => side !== GameSide.Player && side !== GameSide.Opponent,
+  );
 }
 
 /** A side of a battle between two, the only kind with a mission or a custom objective. */

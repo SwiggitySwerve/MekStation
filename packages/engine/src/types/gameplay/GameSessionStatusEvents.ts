@@ -469,6 +469,25 @@ export interface IUnitGotOffPayload {
   readonly escapeRoll?: number;
 }
 
+/** `UnitWentBelow` payload: the tunnel, the way through it and when it ends. */
+export interface IUnitWentBelowPayload {
+  readonly unitId: string;
+  readonly tunnelId: string;
+  readonly entrance: IHexCoordinate;
+  /** The entrance it comes up at, if that stands and has room then. */
+  readonly exit: IHexCoordinate;
+  /** The turn at whose end it comes up. */
+  readonly due: number;
+}
+
+/** `UnitCameUp` payload: where the unit stands now. */
+export interface IUnitCameUpPayload {
+  readonly unitId: string;
+  readonly position: IHexCoordinate;
+  readonly facing: Facing;
+  readonly turn: number;
+}
+
 /**
  * Pilot ejection removes a unit from active combat without damaging the
  * chassis. Reducers keep armor/structure intact and leave `destroyed=false`.
@@ -1164,6 +1183,8 @@ export type GameEventPayload =
   | IUnitArrivedPayload
   | IUnitBoardedPayload
   | IUnitGotOffPayload
+  | IUnitWentBelowPayload
+  | IUnitCameUpPayload
   | IUnitEjectedPayload
   | INeuralInterfaceStateChangedPayload
   | IMotiveDamagedPayload
