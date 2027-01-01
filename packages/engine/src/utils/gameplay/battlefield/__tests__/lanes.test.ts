@@ -120,7 +120,7 @@ describe('openLanes', () => {
     });
     // Also a crest on the middle of the south start row.
     crest.add(draft.board.at(-2, 5));
-    draft.ridge = { crest, passes: new Set([gap]), foot: [] };
+    draft.ridge = { across: true, crest, passes: new Set([gap]), foot: [] };
     openLanes(draft);
     expect(draft.lanes.flat().filter((i) => crest.has(i))).toEqual([]);
     expect([...crest].filter((i) => draft.level[i] === 4)).toHaveLength(
@@ -143,7 +143,7 @@ describe('the ends of a lane', () => {
     const high = flat(8);
     const crest = new Set<number>();
     onRow(high, row, (i) => crest.add(i));
-    high.ridge = { crest, passes: new Set(), foot: [] };
+    high.ridge = { across: true, crest, passes: new Set(), foot: [] };
     openLanes(high);
     expect(high.lanes).toEqual([]);
   });

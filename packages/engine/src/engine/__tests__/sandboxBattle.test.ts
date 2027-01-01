@@ -18,12 +18,15 @@ import {
   TRIAL_SITES,
   trialSite,
 } from '@/utils/gameplay/battlefield/__tests__/trialSites';
+import { crossingGround } from '@/utils/gameplay/battlefield/crossing';
 import {
   GENERATOR_VERSION,
   generateBattlefield,
 } from '@/utils/gameplay/battlefield/generate';
+import { mainGround } from '@/utils/gameplay/battlefield/lanes';
 import { openingFigures } from '@/utils/gameplay/battlefield/opening';
 import { sizeOf } from '@/utils/gameplay/boardShape';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 import {
   hasBothSides,
@@ -466,34 +469,78 @@ it('leaves units in the woods of a preset map', async () => {
     expect(unit).not.toHaveProperty('startHex');
 });
 
-it('fights on the generated Long map, and the record and the opening figures keep it', async () => {
-  const made = generateBattlefield({
-    site: TRIAL_SITES.valley!.river!,
-    seed: 7,
-    ...RECTANGLE_SIZES.long,
-  });
-  if (!made.ok) throw new Error('no map');
-  const { recipe, hexes } = made.battlefield;
-  const battle = await createSandboxBattle({
-    ...setup,
-    map: { kind: 'generated', recipe },
-  });
-  const ground = (grid: IHexGrid) =>
-    [...grid.hexes].map(([key, { terrain, elevation }]) => [
-      key,
-      terrain,
-      elevation,
-    ]);
-  const live = battle.getGrid();
-  const session = battle.getSession();
-  expect(live.hexes.size).toBe(877);
-  expect(ground(live)).toEqual(
-    ground(createGridWithTerrain(sizeOf(recipe), hexes)),
-  );
-  expect(ground(createRecoveredGridFromSession(session))).toEqual(ground(live));
-  const payload = opening(session.events);
-  // Two units against one, all of them found on the rebuilt board.
-  expect(openingFigures(payload)?.pairs).toBe(2);
-  for (const { position } of Object.values(battle.getState().units))
-    expect(live.hexes.has(`${position.q},${position.r}`)).toBe(true);
-});
+it.each([
+  ['Long', TRIAL_SITES.valley!.river!, RECTANGLE_SIZES.long, 877],
+  ['Wide', TRIAL_SITES.mountain_side!.none!, RECTANGLE_SIZES.wide, 851],
+] as const)(
+  'fights on the generated %s map, and the record and the opening figures keep it',
+  async (_shape, site, size, count) => {
+    const made = generateBattlefield({
+      site,
+      seed: 7,
+      ...size,
+    });
+    if (!made.ok) throw new Error('no map');
+    const { recipe, hexes } = made.battlefield;
+    const battle = await createSandboxBattle({
+      ...setup,
+      map: { kind: 'generated', recipe },
+    });
+    const ground = (grid: IHexGrid) =>
+      [...grid.hexes].map(([key, { terrain, elevation }]) => [
+        key,
+        terrain,
+        elevation,
+      ]);
+    const live = battle.getGrid();
+    const session = battle.getSession();
+    expect(live.hexes.size).toBe(count);
+    expect(ground(live)).toEqual(
+      ground(createGridWithTerrain(sizeOf(recipe), hexes)),
+    );
+    expect(ground(createRecoveredGridFromSession(session))).toEqual(
+      ground(live),
+    );
+    const payload = opening(session.events);
+    // Two units against one, all of them found on the rebuilt board.
+    expect(openingFigures(payload)?.pairs).toBe(2);
+    for (const { position } of Object.values(battle.getState().units))
+      expect(live.hexes.has(`${position.q},${position.r}`)).toBe(true);
+  },
+);
+
+it.each(['long', 'wide'] as const)(
+  'starts both forces off the wall of a %s mountain side, where a walker can leave',
+  async (shape) => {
+    const size = RECTANGLE_SIZES[shape];
+    for (let seed = 1; seed <= 6; seed++) {
+      const made = generateBattlefield({
+        site: TRIAL_SITES.mountain_side!.none!,
+        seed,
+        ...size,
+      });
+      if (!made.ok) throw new Error('no map');
+      const { recipe, hexes } = made.battlefield;
+      const battle = await createSandboxBattle({
+        ...setup,
+        player: [atlas, locust, atlas, locust],
+        opponent: [atlas, locust, atlas, locust],
+        map: { kind: 'generated', recipe },
+      });
+      const { board, moves } = crossingGround(hexes, size);
+      const walk = mainGround(board, moves.walk.steps);
+      const grid = battle.getGrid();
+      const shut = Object.values(battle.getState().units).filter(
+        ({ position }) =>
+          // The shelf ends at level 5.
+          grid.hexes.get(coordToKey(position))!.elevation > 5 ||
+          !walk.has(board.at(position.q, position.r)),
+      );
+      expect({ seed, shut: shut.map(({ id }) => id) }).toEqual({
+        seed,
+        shut: [],
+      });
+    }
+  },
+  30_000,
+);

@@ -161,7 +161,7 @@ describe('route', () => {
           (q[i] === 0 && r[i]! >= 0 && r[i]! < 5),
       )
       .forEach((i) => crest.add(i));
-    work.draft.ridge = { crest, passes: new Set(), foot: [] };
+    work.draft.ridge = { across: true, crest, passes: new Set(), foot: [] };
     const way = wayTo(work, to, from);
     expect(way.filter((i) => crest.has(i))).toEqual([]);
     expect(way.length - 1).toBeGreaterThanOrEqual(
@@ -546,6 +546,7 @@ describe('a crossing', () => {
     ].map(([q, r]) => at(work, q!, r!));
     work.draft.depth[path[1]!] = 0;
     work.draft.ridge = {
+      across: true,
       crest: new Set(
         range(work.draft.board.count).filter((i) => !path.includes(i)),
       ),

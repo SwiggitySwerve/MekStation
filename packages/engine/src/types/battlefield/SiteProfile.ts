@@ -25,8 +25,13 @@ export const LANDFORMS = [
   'coast',
   'islands',
   'crater_field',
+  'mountain_side',
 ] as const;
 export type Landform = (typeof LANDFORMS)[number];
+
+/** The flank a mountain side stands on, as the player in the south looks north. */
+export const MOUNTAIN_FLANKS = ['left', 'right'] as const;
+export type MountainFlank = (typeof MOUNTAIN_FLANKS)[number];
 
 export const SITE_WATERS = [
   'none',
@@ -85,7 +90,10 @@ export interface IGroundCover {
   readonly level?: 1 | 2;
 }
 
-/** Everything the generator needs to know about a place. No field is optional. */
+/**
+ * Everything the generator needs to know about a place. Only what a single
+ * landform has is optional, so that the codes of the others stay as they were.
+ */
 export interface ISiteProfile {
   readonly version: 1;
   readonly climate: SiteClimate;
@@ -103,6 +111,8 @@ export interface ISiteProfile {
   /** Share of the dry hexes to give trees, 0 to 1. */
   readonly vegetation: number;
   readonly groundCover: readonly IGroundCover[];
+  /** Of a mountain side only. Absent: either, drawn with the map. */
+  readonly mountainOn?: MountainFlank;
   readonly settlement: Settlement;
   readonly style: BuildingStyle;
   /** Airless ground: no plants and no open water, whatever the climate says. */

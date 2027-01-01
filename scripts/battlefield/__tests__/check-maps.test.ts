@@ -48,6 +48,15 @@ it('takes a rectangle by its name', () => {
   ]);
 });
 
+it('takes a landform the sandbox does not offer yet', () => {
+  const argv = ['--landform', 'mountain_side', '--shape', 'wide'];
+  expect(parseArgs(argv)).toMatchObject({
+    landform: 'mountain_side',
+    waters: ['none'],
+    sizes: [{ radius: 10, halfWidth: 20 }],
+  });
+});
+
 it('has a default for each', () => {
   expect(parseArgs([])).toEqual({
     landform: 'valley',

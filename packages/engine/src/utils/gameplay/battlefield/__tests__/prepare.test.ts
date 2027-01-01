@@ -204,7 +204,7 @@ it('says that there is no road where a ridge closes the way', () => {
       (i) => draft.board.r[i] === 0,
     ),
   );
-  draft.ridge = { crest, passes: new Set(), foot: [] };
+  draft.ridge = { across: true, crest, passes: new Set(), foot: [] };
   expect(layConvoyRoad(work, 'player')()).toBe(false);
 });
 

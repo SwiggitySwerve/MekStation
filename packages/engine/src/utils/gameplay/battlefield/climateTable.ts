@@ -47,6 +47,7 @@ const LAND = {
   valley: 15,
   mountains: 15,
   canyon: 5,
+  mountain_side: 10,
   coast: 1,
   islands: 1,
 } as const;
@@ -54,7 +55,14 @@ const LAND = {
 export const CLIMATE_TABLE: Readonly<Record<SiteClimate, IClimate>> = {
   scorched: {
     when: { celsius: [51, 1000], moisture: [0, 100] },
-    landforms: { plain: 30, hills: 25, mountains: 15, canyon: 30, coast: 1 },
+    landforms: {
+      plain: 30,
+      hills: 25,
+      mountains: 15,
+      canyon: 30,
+      mountain_side: 10,
+      coast: 1,
+    },
     waters: { none: 60, dry_bed: 40, sea: 1 },
     plants: 'none',
     vegetation: 0,
@@ -71,6 +79,7 @@ export const CLIMATE_TABLE: Readonly<Record<SiteClimate, IClimate>> = {
       hills: 25,
       valley: 10,
       mountains: 25,
+      mountain_side: 15,
       coast: 1,
       islands: 1,
     },
@@ -107,7 +116,14 @@ export const CLIMATE_TABLE: Readonly<Record<SiteClimate, IClimate>> = {
   },
   desert: {
     when: { celsius: [18, 50], moisture: [0, 19] },
-    landforms: { plain: 40, hills: 20, mountains: 15, canyon: 25, coast: 1 },
+    landforms: {
+      plain: 40,
+      hills: 20,
+      mountains: 15,
+      canyon: 25,
+      mountain_side: 10,
+      coast: 1,
+    },
     waters: { none: 65, dry_bed: 30, river: 5, sea: 1 },
     plants: 'woods',
     vegetation: 3,
@@ -171,6 +187,7 @@ export const CLIMATE_TABLE: Readonly<Record<SiteClimate, IClimate>> = {
       hills: 15,
       mountains: 10,
       canyon: 10,
+      mountain_side: 5,
     },
     waters: { none: 1 },
     plants: 'none',
@@ -185,6 +202,7 @@ export const CLIMATE_TABLE: Readonly<Record<SiteClimate, IClimate>> = {
       mountains: 15,
       canyon: 15,
       crater_field: 15,
+      mountain_side: 10,
       coast: 1,
     },
     waters: { none: 60, lake: 15, river: 10, dry_bed: 15, sea: 1 },
@@ -199,6 +217,7 @@ export const CLIMATE_TABLE: Readonly<Record<SiteClimate, IClimate>> = {
   volcanic: {
     landforms: {
       mountains: 50,
+      mountain_side: 30,
       hills: 30,
       valley: 10,
       crater_field: 10,
@@ -274,6 +293,7 @@ export const RELIEF: Readonly<Record<Landform, number>> = {
   coast: 25,
   islands: 35,
   crater_field: 35,
+  mountain_side: 50,
 };
 
 /** How often each settlement comes where it may come. */

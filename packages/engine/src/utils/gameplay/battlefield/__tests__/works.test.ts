@@ -709,7 +709,7 @@ describe('the recipe', () => {
   );
 
   it('are refused on a long map, which can be made without them', () => {
-    const text = 'A long map cannot have ramparts yet.';
+    const text = 'A long or wide map cannot have ramparts yet.';
     const site = TRIAL_SITES.valley!.river!;
     const long = { site, seed: 1, ...RECTANGLE_SIZES.long };
     const asked = { ...long, works: ramparts('south') };

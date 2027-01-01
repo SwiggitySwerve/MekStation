@@ -2745,6 +2745,7 @@
   "packages/engine/src/utils/gameplay/battlefield/__tests__/townLarge.test.ts": 85000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/townPlaces.test.ts": 35000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/longMaps.test.ts": 3300,
+  "packages/engine/src/utils/gameplay/battlefield/__tests__/mountainSide.test.ts": 30000,
   "src/pages-modules/gameplay/sandbox/__tests__/mapPictureOf.test.ts": 1000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/climateLandforms.test.ts": 56000,
   "packages/engine/src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.test.ts": 3980,

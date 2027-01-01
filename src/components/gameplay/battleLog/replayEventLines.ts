@@ -12,6 +12,7 @@ import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
 import { actingOrderAfter } from '@/components/gameplay/turnSequence/initiativeLine';
 import { GameEventType } from '@/types/gameplay';
 import { isHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
+import { boardOfBattle } from '@/utils/gameplay/boardShape';
 
 import { recordedSides } from './recordedSides';
 import { replayShotSentence } from './replayShotSentence';
@@ -76,14 +77,12 @@ function logSentence(
   units: Record<string, string>,
 ): IFormattedEvent | undefined {
   try {
-    const config =
-      events[index].type === GameEventType.InitiativeRolled
-        ? recordedOpening(events)?.config
-        : undefined;
+    const config = recordedOpening(events)?.config;
     const formatted = formatEvent(events[index], {}, units, {
       openBattle: !!config && config.fogOfWar !== true,
       sides: recordedSides(events),
       order: actingOrderAfter(events, index),
+      board: config && boardOfBattle(config),
     });
     return isCompleteSentence(formatted.text) ? formatted : undefined;
   } catch {

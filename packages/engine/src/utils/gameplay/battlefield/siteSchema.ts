@@ -11,6 +11,7 @@ import {
   BUILDING_STYLES,
   LANDFORMS,
   LATITUDES,
+  MOUNTAIN_FLANKS,
   SETTLEMENTS,
   SITE_CLIMATES,
   SITE_WATERS,
@@ -50,19 +51,26 @@ const siteValues = {
       }),
     )
     .max(20),
+  mountainOn: z.enum(MOUNTAIN_FLANKS).optional(),
   settlement: z.enum(SETTLEMENTS),
   style: z.enum(BUILDING_STYLES),
   airless: z.boolean(),
 };
 
-export const siteProfileSchema: z.ZodType<ISiteProfile> = z.strictObject({
-  version: z.literal(1),
-  ...siteValues,
-  sources: z.partialRecord(
-    z.enum(Object.keys(siteValues) as (keyof typeof siteValues)[]),
-    z.enum(VALUE_SOURCES),
-  ),
-});
+export const siteProfileSchema: z.ZodType<ISiteProfile> = z
+  .strictObject({
+    version: z.literal(1),
+    ...siteValues,
+    sources: z.partialRecord(
+      z.enum(Object.keys(siteValues) as (keyof typeof siteValues)[]),
+      z.enum(VALUE_SOURCES),
+    ),
+  })
+  // Only a mountain side has a flank to name.
+  .refine(
+    ({ mountainOn, landform }) =>
+      mountainOn === undefined || landform === 'mountain_side',
+  );
 
 /** The map number: an unsigned 32-bit integer. */
 export const mapSeedSchema = z.number().int().min(0).max(0xffffffff);

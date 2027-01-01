@@ -108,8 +108,9 @@ export function deployOccupancyFor(
  * every legal placement and fit overflow on the same half of the `board` given.
  * More than two sides stand on a ring instead (`freeForAllPlacements`).
  * With `deployRow`
- * (recorded when a match hides information, see `hiddenDeployRow`) the sides
- * stand on rows +/-deployRow instead, in the middle of the row.
+ * (recorded when a match hides information, see `hiddenDeployRow`, and for every
+ * rectangle) the sides stand on rows +/-deployRow instead, in the middle of the
+ * row; on a rectangle spread over its middle half (`eastInLine`).
  * A unit whose opening records a `startHex` stands there instead
  * (`startHexes.ts`). A unit that starts inside another takes no place of its own
  * and has that of its carrier; a sandbox spare takes none either and has that of
@@ -161,6 +162,16 @@ export function takesPlace({
   return !aboard && !isSpare({ turn: arrivesOnTurn });
 }
 
+/**
+ * Hexes east of the middle for a unit in a line of `count` on the start row of a
+ * rectangle: evenly over the middle half of the row, 1 hex apart at the least
+ * and never more than a sixth of the row.
+ */
+function eastInLine(col: number, count: number, halfWidth: number): number {
+  const apart = Math.max(1, Math.floor(halfWidth / Math.max(3, count - 1)));
+  return (col - (count - 1) / 2) * apart;
+}
+
 /** The start hexes by side and order alone, whatever the ground is. */
 function usualPlacements(
   units: readonly Pick<IGameUnit, 'side'>[],
@@ -178,6 +189,7 @@ function usualPlacements(
       deployRow,
     );
   }
+  const players = units.filter(({ side }) => side === GameSide.Player).length;
   let playerIndex = 0;
   let opponentIndex = 0;
   const preferred = units.map((unit) => {
@@ -187,8 +199,15 @@ function usualPlacements(
     const r = deployRow === undefined ? row : Math.sign(row) * deployRow;
     // The middle column of row r is -r / 2.
     const middle = deployRow === undefined ? 0 : Math.trunc(r / 2);
+    const count = isPlayer ? players : units.length - players;
     return {
-      position: { q: col - 2 - middle, r },
+      position: {
+        q:
+          board?.halfWidth === undefined
+            ? col - 2 - middle
+            : Math.round(eastInLine(col, count, board.halfWidth) - r / 2),
+        r,
+      },
       facing: isPlayer ? Facing.North : Facing.South,
     };
   });

@@ -22,6 +22,7 @@ import {
   parts,
   pick,
   range,
+  rangeOf,
   wetHexes,
 } from './draft';
 import { tarns } from './shapes/mountains';
@@ -121,12 +122,13 @@ function body(
   middle?: readonly [number, number],
 ): Set<number> {
   const { board, random } = draft;
-  const R = board.radius;
   const centre =
     middle ??
     ([
-      (random.next() < 0.5 ? 1 : -1) * between(random, 0.35, 0.65) * R,
-      between(random, -0.2, 0.2) * R,
+      (random.next() < 0.5 ? 1 : -1) *
+        between(random, 0.35, 0.65) *
+        board.halfWide,
+      between(random, -0.2, 0.2) * board.halfLong,
     ] as const);
   const axis = bearing(random);
   const stretch = between(random, 1, 3.5);
@@ -224,19 +226,19 @@ const RISE = 0.4;
 /**
  * Cuts the straight way between the starts where the lake lies to a side of it:
  * on most such maps with a wooded spur or a broken rise, on the rest not. The
- * way is the middle third of the rows, a fifth of the radius to each side.
+ * way is the middle third of the rows, a fifth of the half width to each side.
  */
 function screen(draft: IBattlefieldDraft): void {
   const { board, random } = draft;
-  const R = board.radius;
-  const rows = Math.floor(R / 3);
+  const rows = Math.floor(board.halfLong / 3);
   const onTheWay = (i: number) =>
-    Math.abs(board.r[i]!) <= rows && Math.abs(board.u[i]!) <= Math.floor(R / 5);
+    Math.abs(board.r[i]!) <= rows &&
+    Math.abs(board.u[i]!) <= Math.floor(board.halfWide / 5);
   if (wetHexes(draft).some(onTheWay)) return;
   const choice = random.next();
   if (choice >= SPUR + RISE) return;
   const at = [
-    between(random, -0.15, 0.15) * R,
+    between(random, -0.15, 0.15) * board.halfWide,
     between(random, -0.6, 0.6) * rows,
   ] as const;
   const dry = (i: number) =>
@@ -261,7 +263,8 @@ function screen(draft: IBattlefieldDraft): void {
 export function lake(draft: IBattlefieldDraft): void {
   const { board, random } = draft;
   let count = Math.round(board.count * between(random, 0.05, 0.18));
-  const tarn = draft.ridge && tarns(board, draft.ridge);
+  const ridge = rangeOf(draft);
+  const tarn = ridge && tarns(board, ridge);
   const open = new Set(tarn);
   const rules = shoreRules(draft, tarn && ((i) => open.has(i)));
   let middle: readonly [number, number] | undefined;
@@ -304,5 +307,5 @@ export function lake(draft: IBattlefieldDraft): void {
   gradeBottom(draft, Array.from(water));
   const channel = Array.from(draft.fords);
   if (channel.length > 0) ford(draft, channel);
-  if (!draft.ridge) screen(draft);
+  if (!ridge) screen(draft);
 }

@@ -1,3 +1,5 @@
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
+
 import {
   logEndReason,
   roundLabel,
@@ -87,6 +89,8 @@ interface IEventFormatContext {
   readonly openBattle?: boolean;
   /** Free-for-all acting order, for the initiative line. */
   readonly order?: readonly GameSide[];
+  /** The board of the battle, which says what its edges are called. */
+  readonly board?: IBoardSize;
 }
 
 interface IEventFormatParts {
@@ -824,11 +828,11 @@ export function formatEvent(
   weaponLookup: Record<string, string> = {},
   actorLookup: Record<string, string> = {},
   battle: Partial<
-    Pick<IEventFormatContext, 'sides' | 'order' | 'openBattle'>
+    Pick<IEventFormatContext, 'sides' | 'order' | 'openBattle' | 'board'>
   > = {},
 ): IFormattedEvent {
   const unitName = (unitId: string): string => actorLookup[unitId] ?? unitId;
-  const { sides = [], order, openBattle } = battle;
+  const { sides = [], order, openBattle, board } = battle;
   const formatter = EVENT_FORMATTERS[event.type];
   const formatted: IEventFormatParts = formatter
     ? formatter(event, { weaponLookup, unitName, sides, order, openBattle })
@@ -836,6 +840,7 @@ export function formatEvent(
         event,
         (unitId) => actorLookup[unitId] ?? 'an unidentified unit',
         sides,
+        board,
       ) ?? {
         text:
           event.type.charAt(0).toUpperCase() +

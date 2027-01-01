@@ -13,7 +13,7 @@ const BARE_VEGETATION = 0.02;
  */
 function ridges(draft: IBattlefieldDraft): void {
   const { board, random, height } = draft;
-  const R = board.radius;
+  const R = board.halfWide;
   const row = startRowOf('player', board.size);
   if (random.next() < 0.15) return;
   const count = random.next() < 0.25 ? 2 : 1;
@@ -50,9 +50,9 @@ export function hills(draft: IBattlefieldDraft): void {
   const { board, site } = draft;
   addHills(
     draft,
-    board.radius <= 8 ? 4 : board.radius <= 12 ? 8 : 14,
+    board.sizeClass <= 8 ? 4 : board.sizeClass <= 12 ? 8 : 14,
     2 + site.relief * 3.5,
-    board.radius <= 8 ? 3.5 : 4.5,
+    board.sizeClass <= 8 ? 3.5 : 4.5,
   );
   addNoise(draft, 5, 0.6);
   const dry = site.water === 'none' || site.water === 'dry_bed';
