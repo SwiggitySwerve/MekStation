@@ -331,13 +331,16 @@ for (const [width, height, hasTouch] of [
       ).toBeVisible();
       await page.getByLabel('Map Number').fill('4');
       await expect(page.getByTestId('map-checks')).toHaveText(/^Playable/);
+      // The report of the map before stays while the new one is drawn.
+      const fight = page.getByRole('button', { name: 'Fight', exact: true });
+      await expect(fight).toBeEnabled();
       // The picture lies as the battle will: wider than high.
       const picture = (await page
         .getByRole('img', { name: 'Map preview' })
         .boundingBox())!;
       expect(picture.width).toBeGreaterThan(picture.height * 1.2);
 
-      await page.getByRole('button', { name: 'Fight', exact: true }).click();
+      await fight.click();
       await expect(page.locator('[data-battle-root]')).toBeVisible({
         timeout: 30_000,
       });
