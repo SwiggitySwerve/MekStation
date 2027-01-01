@@ -20,6 +20,7 @@ import {
   MovementType,
   TokenUnitType,
 } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 const FRAME_BUDGET_MS = 40;
 const perfResults = new Map<string, number>();
@@ -156,7 +157,7 @@ describe('Phase 7 gameplay perf budgets', () => {
     const { unmount } = render(
       <HexMapDisplay
         mapId="perf-map"
-        radius={15}
+        size={hexagonOf(15)}
         tokens={tokens}
         selectedHex={null}
       />,

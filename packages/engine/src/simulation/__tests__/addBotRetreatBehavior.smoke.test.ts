@@ -20,6 +20,7 @@ import {
   scoreRetreatMove,
 } from '@/simulation/ai/RetreatAI';
 import { Facing, MovementType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 const baseBehavior: IBotBehavior = {
   retreatEdge: 'nearest',
@@ -46,14 +47,14 @@ describe('add-bot-retreat-behavior — smoke test', () => {
         resolveEdge(
           { ...baseBehavior, retreatEdge: 'north' },
           { q: 0, r: 0 },
-          5,
+          hexagonOf(5),
         ),
       ).toBe('north');
       expect(
         resolveEdge(
           { ...baseBehavior, retreatEdge: 'south' },
           { q: 0, r: 0 },
-          5,
+          hexagonOf(5),
         ),
       ).toBe('south');
     });
@@ -63,7 +64,7 @@ describe('add-bot-retreat-behavior — smoke test', () => {
         resolveEdge(
           { ...baseBehavior, retreatEdge: 'none' },
           { q: 0, r: 0 },
-          5,
+          hexagonOf(5),
         ),
       ).toBeNull();
     });
@@ -72,13 +73,13 @@ describe('add-bot-retreat-behavior — smoke test', () => {
       // Unit close to the south edge (positive r, the bottom of the board):
       // r=4, mapRadius=5 → dNorth=1, dSouth=9, dEast=5, dWest=5 → south
       // (Unit far from north).
-      const result = resolveEdge(baseBehavior, { q: 0, r: 4 }, 5);
+      const result = resolveEdge(baseBehavior, { q: 0, r: 4 }, hexagonOf(5));
       expect(result).toBe('south');
     });
 
     it('breaks ties in canonical order (south → east → north → west)', () => {
       // Center of map: equidistant from all 4 edges → south wins
-      const result = resolveEdge(baseBehavior, { q: 0, r: 0 }, 5);
+      const result = resolveEdge(baseBehavior, { q: 0, r: 0 }, hexagonOf(5));
       expect(result).toBe('south');
     });
   });

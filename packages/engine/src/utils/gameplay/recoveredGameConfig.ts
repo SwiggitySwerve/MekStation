@@ -1,5 +1,7 @@
 import type { IGameConfig } from '@/types/gameplay/GameSessionInterfaces';
 
+import { boardOfBattle, recordOfSize } from './boardShape';
+
 export function copyStringList(
   values: readonly string[] | undefined,
   fallback: readonly string[],
@@ -22,7 +24,7 @@ export function cloneRecoveredGameConfig(
     config.environmentalConditions ?? fallback?.environmentalConditions;
   return {
     ...(config.houseRules ? { houseRules: config.houseRules } : {}),
-    mapRadius: config.mapRadius,
+    ...recordOfSize(boardOfBattle(config)),
     turnLimit: config.turnLimit,
     victoryConditions: copyStringList(
       config.victoryConditions,

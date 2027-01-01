@@ -1,12 +1,38 @@
+/**
+ * The picture of a generated map has the hexes the battle has, on the ground
+ * of its site.
+ */
 import {
   GROUND_COLORS,
   type IMapPicture,
 } from '@/components/gameplay/battlefieldPicture.model';
-import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
-import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
-import { TRIAL_SITES } from '@/utils/gameplay/battlefield/trialSites';
+import { TRIAL_SITES } from '@/utils/gameplay/battlefield/__tests__/trialSites';
+import {
+  GENERATOR_VERSION,
+  battlefieldOf,
+  generateBattlefield,
+} from '@/utils/gameplay/battlefield/generate';
 
-import { mapPictureOf } from '../mapPictureOf';
+import { mapPictureOf, startZonesOf } from '../mapPictureOf';
+
+it.each([
+  [{ radius: 8 }, 217],
+  [{ radius: 19, halfWidth: 11 }, 877],
+] as const)('draws every hex of %j', (size, count) => {
+  const site = TRIAL_SITES.valley!.river!;
+  const result = generateBattlefield({ site, seed: 3, ...size });
+  if (!result.ok) throw new Error('no map');
+  expect(mapPictureOf(result.battlefield).hexes).toHaveLength(count);
+  // A whole row on each side, as far apart as the forces start.
+  const { player, opponent } = startZonesOf(result.battlefield);
+  const row = (zone: typeof player) =>
+    new Set(Array.from(zone.hexes, (key) => key.split(',')[1]));
+  const start = size.radius === 19 ? 17 : 5;
+  expect([row(player), row(opponent)]).toEqual([
+    new Set([`${start}`]),
+    new Set([`${-start}`]),
+  ]);
+});
 
 const flatOf = (picture: IMapPicture) =>
   picture.levels.find(({ level }) => level === 0)?.fill;

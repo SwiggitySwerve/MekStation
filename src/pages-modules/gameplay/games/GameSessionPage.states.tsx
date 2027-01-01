@@ -5,7 +5,12 @@ import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 
 import { CompletedVolley } from '@/components/gameplay/turnSequence/LocalTurnBar';
 import { Button, buttonClasses, LoadingState, Notice } from '@/components/ui';
-import { readSandboxSetup, SANDBOX_ROUTE } from '@/lib/sandbox/sandboxSetup';
+import {
+  readSandboxSetup,
+  SANDBOX_ROUTE,
+  savedMapIsUnread,
+  UNREAD_MAP,
+} from '@/lib/sandbox/sandboxSetup';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { GameSide } from '@/types/gameplay';
 import {
@@ -29,6 +34,7 @@ export function GameLoading(): React.ReactElement {
 }
 
 function NoSandboxBattle(): React.ReactElement {
+  const unread = savedMapIsUnread();
   return (
     <div
       className="bg-surface-deep flex h-screen items-center justify-center p-8"
@@ -36,7 +42,7 @@ function NoSandboxBattle(): React.ReactElement {
     >
       <Notice
         tone="info"
-        title="No Sandbox Battle Yet"
+        title={unread ? 'Choose a Map First' : 'No Sandbox Battle Yet'}
         asPageHeading
         className="max-w-md"
         action={
@@ -49,7 +55,9 @@ function NoSandboxBattle(): React.ReactElement {
           </Link>
         }
       >
-        Choose units for both sides and a map to start one.
+        {unread
+          ? `${UNREAD_MAP} Choose one in the sandbox. Your units are kept.`
+          : 'Choose units for both sides and a map to start one.'}
       </Notice>
     </div>
   );

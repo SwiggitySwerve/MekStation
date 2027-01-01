@@ -24,6 +24,7 @@ import { TerrainPreset } from '@/types/encounter';
 import { normalizeUnitReferenceSafe } from '@/types/unit/UnitReference';
 import { plural } from '@/utils/formatting/plural';
 import { titleWords } from '@/utils/formatting/titleWords';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import {
   MINEFIELD_HELP,
   MINEFIELD_OPTIONS,
@@ -416,7 +417,7 @@ export function MapConfigEditor({
           {showMap && !mapConfig.boardError && (
             <Disclosure title="Map" frame="line" className="mt-3">
               <DeploymentZonePreview
-                radius={mapConfig.radius}
+                size={hexagonOf(mapConfig.radius)}
                 preset={mapConfig.terrain}
                 mapNumber={mapConfig.mapNumber}
                 board={mapConfig.board}

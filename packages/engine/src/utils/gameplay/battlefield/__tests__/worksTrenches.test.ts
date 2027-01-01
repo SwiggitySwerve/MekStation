@@ -1,6 +1,5 @@
 /** Infantry trenches on generated maps: where they are dug, and that nothing else moves. */
 import type {
-  BattlefieldRadius,
   IBattlefield,
   IWorksRequest,
   MapSide,
@@ -12,6 +11,7 @@ import {
   type SiteWater,
 } from '@/types/battlefield/SiteProfile';
 import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
@@ -22,10 +22,12 @@ import { GENERATOR_VERSION, generateBattlefield } from '../generate';
 import { guaranteeFaults } from '../guarantees';
 import { worksRefusal } from '../pairs';
 import { readRecipe, recipeText } from '../recipe';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
+
+type HexagonRadius = (typeof SUPPORTED_MAP_RADII)[number];
 
 const SITES = Object.entries(TRIAL_SITES)
-  .filter(([landform]) => !worksRefusal(landform as Landform, 8))
+  .filter(([landform]) => !worksRefusal(landform as Landform, hexagonOf(8)))
   .flatMap(([landform, waters]) =>
     Object.entries(waters).map(
       ([water, site]) => [`${landform} ${water}`, () => site] as const,
@@ -51,7 +53,7 @@ const sideOf = (seed: number): MapSide => (seed % 2 ? 'south' : 'north');
 const make = (
   site: ReturnType<(typeof COLD)[number][1]>,
   seed: number,
-  radius: BattlefieldRadius,
+  radius: HexagonRadius,
   kind: IWorksRequest['kind'],
 ): IBattlefield => {
   const works = { kind, holder: sideOf(seed) };
@@ -68,7 +70,7 @@ const key = ({ q, r }: { q: number; r: number }) => `${q},${r}`;
 const dig = (
   siteOf: (typeof COLD)[number][1],
   seed: number,
-  radius: BattlefieldRadius,
+  radius: HexagonRadius,
 ) => {
   const site = siteOf(seed, radius);
   const bare = make(site, seed, radius, 'ramparts');
@@ -90,8 +92,8 @@ describe.each([...SITES, ...COLD])('trenches on %s', (_, siteOf) => {
   it.each(SUPPORTED_MAP_RADII)(
     'change only their own hexes, radius %i',
     (radius) => {
-      if (worksRefusal(siteOf(1, radius)!.landform, radius)) return;
-      const { rows } = boardOf(radius);
+      if (worksRefusal(siteOf(1, radius)!.landform, hexagonOf(radius))) return;
+      const { rows } = boardOf(hexagonOf(radius));
       for (
         let seed = 1;
         seed <= { 5: 12, 8: 6, 12: 2, 17: 1 }[radius];
@@ -154,7 +156,7 @@ describe.each([...SITES, ...COLD])('trenches on %s', (_, siteOf) => {
             before: true,
           });
         });
-        expect(guaranteeFaults(dug.hexes, radius)).toEqual([]);
+        expect(guaranteeFaults(dug.hexes, hexagonOf(radius))).toEqual([]);
         const works = [...ramparts, ...bunkers];
         const line = [...works, ...gaps];
         for (const piece of pieces) {
@@ -184,8 +186,12 @@ describe.each([...SITES, ...COLD])('trenches on %s', (_, siteOf) => {
 });
 
 // Counted over the sites above; the pieces of a line may touch where it bends.
+it('are dug on every ground works are laid on', () => {
+  expect(SITES).toHaveLength(7);
+});
+
 it('are short pieces, and more of them on a larger map', () => {
-  const of = (radius: BattlefieldRadius) => {
+  const of = (radius: HexagonRadius) => {
     const maps = Array.from({ length: 16 }, (_, k) =>
       dig(SITES[0]![1] as never, k + 1, radius),
     );

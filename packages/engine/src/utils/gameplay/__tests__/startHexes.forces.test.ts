@@ -14,12 +14,13 @@ import {
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import { trialSite } from '../battlefield/__tests__/trialSites';
 import {
   generateBattlefield,
   GENERATOR_VERSION,
 } from '../battlefield/generate';
 import { worksRefusal } from '../battlefield/pairs';
-import { trialSite } from '../battlefield/trialSites';
+import { hexagonOf } from '../boardShape';
 import { readBattleDeployment } from '../deployPlacement';
 import { createGameSession } from '../gameSessionCore';
 import { getHex } from '../hexGrid';
@@ -111,9 +112,9 @@ it.each([
   ...SUPPORTED_MAP_RADII.map(
     (radius) => ['plain', 'none', radius, 'south'] as const,
   ),
-  ...SUPPORTED_MAP_RADII.filter((radius) => !worksRefusal('hills', radius)).map(
-    (radius) => ['hills', 'lake', radius, 'north'] as const,
-  ),
+  ...SUPPORTED_MAP_RADII.filter(
+    (radius) => !worksRefusal('hills', hexagonOf(radius)),
+  ).map((radius) => ['hills', 'lake', radius, 'north'] as const),
 ])(
   'starts whole forces of 12 on open ground: %s %s, radius %i, ramparts %s',
   (landform, water, radius, holder?: MapSide) => {

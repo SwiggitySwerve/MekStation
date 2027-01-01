@@ -2,6 +2,7 @@
 import type { IImportedBoard } from '@/types/encounter';
 
 import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
+import { type IBoardSize, storedSize } from '@/utils/gameplay/boardShape';
 
 /**
  * The hexes as a board that is stored and checked like an imported one. Plain
@@ -9,13 +10,13 @@ import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
  */
 export const asImportedBoard = (
   hexes: readonly IHexTerrain[],
-  radius: number,
+  size: IBoardSize,
   name: string,
 ): IImportedBoard => ({
   name,
-  radius,
-  width: 2 * radius + 1,
-  height: 2 * radius + 1,
+  ...storedSize(size),
+  width: 2 * (size.halfWidth ?? size.radius) + 1,
+  height: 2 * size.radius + 1,
   hexesOutside: 0,
   hexes: hexes.filter(
     ({ elevation, features }) =>

@@ -13,7 +13,8 @@ interface FieldTexts {
   error?: string;
 }
 
-const accentFocusClasses: Record<InputAccent, string> = {
+/** For the parts of this folder that stand among the fields. */
+export const accentFocusClasses: Record<InputAccent, string> = {
   amber: 'focus:border-accent',
   cyan: 'focus:border-cyan-500',
 };
@@ -23,21 +24,28 @@ const errorClasses =
   '!border-red-500 focus:!shadow-[0_0_0_3px_rgb(239_68_68/0.3)]';
 
 /** `compact` is for dense editors and as high as a button. */
-const variantClasses: Record<InputVariant, string> = {
+export const variantClasses: Record<InputVariant, string> = {
   default: `px-3 py-0.5 rounded-control ${CONTROL_HEIGHT}`,
   large: 'px-4 py-3 rounded-control min-h-[44px]',
   compact: `px-2 py-1 rounded-control text-sm ${CONTROL_HEIGHT}`,
 };
 
-const controlClasses =
+export const controlClasses =
   'w-full bg-surface-raised/50 border border-[var(--field-border,var(--border-default))] hover:border-border-theme-strong text-text-theme-primary placeholder-text-theme-secondary focus:outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-60';
 
 /** The ids and ARIA links between a control and the texts around it. */
-function useFieldIds(
+export function useFieldIds(
   { label, description, error }: FieldTexts,
   id: string | undefined,
   describedBy: string | undefined,
-) {
+): {
+  readonly descriptionId: string;
+  readonly errorId: string;
+  readonly control: Pick<
+    React.AriaAttributes & { id?: string },
+    'id' | 'aria-describedby' | 'aria-invalid'
+  >;
+} {
   const generated = useId();
   const controlId = id || (label ? generated : undefined);
   const descriptionId = `${generated}-description`;
@@ -58,7 +66,7 @@ function useFieldIds(
   };
 }
 
-function Field({
+export function Field({
   texts: { label, description, error },
   compact,
   ids,

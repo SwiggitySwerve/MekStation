@@ -7,6 +7,7 @@
 import { ForceType, getDefaultSlotCount } from '@/types/force';
 import { GameSide } from '@/types/gameplay';
 import { battleRadiusSchema } from '@/types/gameplay/BattleLimits';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
 import { itemAt } from '@/utils/indexed';
 
@@ -45,7 +46,7 @@ function sidesFit(count: number, radius: number): boolean {
     Array.from({ length: count }, () => ({ side })),
   );
   try {
-    deployPlacementsFor(units, radius);
+    deployPlacementsFor(units, hexagonOf(radius));
     return true;
   } catch {
     return false;

@@ -13,6 +13,7 @@ import { DamagePlayheadContext } from '@/components/gameplay/DamageFloater';
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { selectReplayEventsUpToSequence } from '@/utils/gameplay/replayEventCursor';
 
 import type { ReplayProjection } from './GameReplayPage.types';
@@ -85,7 +86,9 @@ export function ReplayVisualization({
                 ? 'h-full w-full [--map-controls-top:3rem]'
                 : 'h-full w-full'
             }
-            radius={hexMapState.mapRadius > 0 ? hexMapState.mapRadius : 9}
+            size={hexagonOf(
+              hexMapState.mapRadius > 0 ? hexMapState.mapRadius : 9,
+            )}
             tokens={hexMapState.tokens}
             hexTerrain={hexMapState.hexTerrain}
             objectives={hexMapState.objectives}

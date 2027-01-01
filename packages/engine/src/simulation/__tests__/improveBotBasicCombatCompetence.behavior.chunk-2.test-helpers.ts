@@ -16,6 +16,7 @@ import { MoveAI, scoreMove } from '@/simulation/ai/MoveAI';
 import { DEFAULT_BEHAVIOR, type IMove } from '@/simulation/ai/types';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { Facing, MovementType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import {
   makeGrid,
@@ -317,8 +318,20 @@ describe('Task 7.4 — determinism across seeded runs', () => {
       highestThreatTarget: enemy,
     };
 
-    const a = ai.selectMove(moves, new SeededRandom(999), attacker, ctx);
-    const b = ai.selectMove(moves, new SeededRandom(999), attacker, ctx);
+    const a = ai.selectMove(
+      moves,
+      new SeededRandom(999),
+      hexagonOf(8),
+      attacker,
+      ctx,
+    );
+    const b = ai.selectMove(
+      moves,
+      new SeededRandom(999),
+      hexagonOf(8),
+      attacker,
+      ctx,
+    );
     expect(a).toEqual(b);
   });
 });

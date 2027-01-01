@@ -11,11 +11,13 @@ import {
 import { type IHexCoordinate, type IHexGrid } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { type PreviewGround } from '@/utils/gameplay/battlefield/previewGround';
+import { sizeOfGrid } from '@/utils/gameplay/boardShape';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { getPrimaryTerrainFeatureFromTerrainTag } from '@/utils/gameplay/terrainMovementCost';
 import { isBunker } from '@/utils/terrain/bunker';
 
+import { homeHeading } from './HexMapDisplay/projection';
 import { mixTabletopColor } from './tabletop/tabletopColor';
 import { tabletopDirectionForEdge } from './tabletop/TabletopTile.model';
 import { hasTrench } from './terrain/TrenchLine';
@@ -74,6 +76,8 @@ export interface IKeyEntry {
 
 export interface IMapPicture {
   readonly hexes: readonly IPictureHex[];
+  /** Turns of 60 degrees the board is drawn with, as the battle opens on it. */
+  readonly turn: number;
   readonly key: readonly IKeyEntry[];
   /** The levels on the map, lowest first, each with its shade of clear ground. */
   readonly levels: readonly {
@@ -298,7 +302,10 @@ function keyEntries(hexes: readonly IPictureHex[], clear: string): IKeyEntry[] {
         : !hex.works && (hex.frozen ? TerrainType.Ice : hex.terrain) === type,
     );
     if (type === TerrainType.Water) {
-      const depths = Array.from(new Set(here.map((hex) => hex.depth ?? 1)));
+      // Depths of 3 and more are drawn alike and keyed once.
+      const depths = Array.from(
+        new Set(here.map((hex) => Math.min(hex.depth ?? 1, 3))),
+      );
       return depths
         .sort((a, b) => a - b)
         .map((depth) =>
@@ -307,8 +314,8 @@ function keyEntries(hexes: readonly IPictureHex[], clear: string): IKeyEntry[] {
             : entry(
                 // Plain `water` is depth 1 and keeps the id it always had.
                 depth === 1 ? 'terrain-water' : `terrain-water-${depth}`,
-                `Water, Depth ${depth}`,
-                WATER_DEPTH_COLORS[Math.min(depth, 3)]!,
+                `Water, Depth ${depth < 3 ? depth : '3+'}`,
+                WATER_DEPTH_COLORS[depth]!,
               ),
         );
     }
@@ -390,5 +397,10 @@ export function pictureOf(
     level,
     fill: shaded(flat, level, top, ground),
   }));
-  return { hexes, key: keyEntries(hexes, flat), levels };
+  return {
+    hexes,
+    turn: homeHeading(sizeOfGrid(grid)),
+    key: keyEntries(hexes, flat),
+    levels,
+  };
 }

@@ -5,8 +5,9 @@ it('reads the landforms, radii and seeds', () => {
     parseArgs(['--radius', '8,12', '--seeds', '250', '--from', '751']),
   ).toEqual({
     landform: 'valley',
+    climate: 'temperate',
     waters: ['river'],
-    radii: [8, 12],
+    sizes: [{ radius: 8 }, { radius: 12 }],
     seeds: 250,
     from: 751,
     rows: 'usual',
@@ -22,11 +23,18 @@ it('reads who holds ramparts', () => {
   expect(parseArgs([])).not.toHaveProperty('works');
 });
 
+it('takes a rectangle by its name', () => {
+  expect(parseArgs(['--shape', 'long']).sizes).toEqual([
+    { radius: 19, halfWidth: 11 },
+  ]);
+});
+
 it('has a default for each', () => {
   expect(parseArgs([])).toEqual({
     landform: 'valley',
+    climate: 'temperate',
     waters: ['river'],
-    radii: [5, 8, 12, 17],
+    sizes: [{ radius: 5 }, { radius: 8 }, { radius: 12 }, { radius: 17 }],
     seeds: 1000,
     from: 1,
     rows: 'usual',
@@ -36,8 +44,8 @@ it('has a default for each', () => {
 it('takes every water of the landform, or the one asked for', () => {
   expect(parseArgs(['--landform', 'hills']).waters).toEqual([
     'none',
-    'river',
     'lake',
+    'river',
   ]);
   // In either order.
   expect(parseArgs(['--water', 'lake', '--landform', 'plain']).waters).toEqual([
@@ -50,6 +58,8 @@ it.each([
   // The valley is offered with a river only.
   ['--water', 'lake'],
   ['--radius', '9'],
+  ['--radius', '19'],
+  ['--shape', 'square'],
   ['--seeds', '0'],
   ['--seeds', 'many'],
   ['--from', '1.5'],
@@ -62,6 +72,16 @@ it.each([
 ])('refuses %s %s', (name, value) => {
   expect(() => parseArgs(value === undefined ? [name] : [name, value])).toThrow(
     Error,
+  );
+});
+
+it('leaves out the sizes a landform cannot be made on', () => {
+  const radiiOf = (landform: string) =>
+    parseArgs(['--landform', landform]).sizes.map(({ radius }) => radius);
+  expect(radiiOf('coast')).toEqual([8, 12, 17]);
+  expect(radiiOf('islands')).toEqual([8, 12, 17]);
+  expect(() => parseArgs(['--landform', 'islands', '--radius', '5'])).toThrow(
+    'Islands need a map of radius 8 or more.',
   );
 });
 

@@ -20,6 +20,7 @@ import {
   type IWeaponStatus,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
@@ -44,7 +45,7 @@ function buildLayoutPreviewInputs(
         Parameters<typeof buildPhysicalAttackOptionsByTargetId>[0],
       | 'events'
       | 'unitBindings'
-      | 'mapRadius'
+      | 'boardSize'
       | 'unitWeapons'
       | 'selectedWeaponIds'
       | 'optionalRules'
@@ -247,7 +248,7 @@ function buildAdjacentAttackPreview({
       }),
     ],
     unitBindings,
-    mapRadius: 3,
+    boardSize: hexagonOf(3),
     grid,
     unitWeapons: {},
     hitChance: null,

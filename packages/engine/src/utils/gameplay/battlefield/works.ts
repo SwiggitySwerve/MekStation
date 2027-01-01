@@ -4,10 +4,8 @@
  * change.
  */
 import type { SeededRandom } from '@/simulation/core/SeededRandom';
-import type {
-  BattlefieldRadius,
-  IWorksRequest,
-} from '@/types/battlefield/Battlefield';
+import type { IWorksRequest } from '@/types/battlefield/Battlefield';
+import type { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { bunkerAt } from '@/utils/terrain/bunker';
@@ -18,13 +16,16 @@ import { findLine, frontOf, type ILine, mayBuild } from './worksLine';
 import { canRaise, placeRamparts, viewsOf } from './worksRamparts';
 import { placeTrenches } from './worksTrenches';
 
+/** `worksRefusal` lets only hexagons through. */
+type HexagonRadius = (typeof SUPPORTED_MAP_RADII)[number];
+
 /**
  * How many hexes of the line are held and ways through it left open, the fewest
  * and the most ramparts on it, its bunkers, and how many hexes the trenches may
  * run on at each end.
  */
 const AMOUNTS: Record<
-  BattlefieldRadius,
+  HexagonRadius,
   {
     readonly held: number;
     readonly gaps: number;
@@ -66,7 +67,7 @@ export function layWorks(
   random: SeededRandom,
 ): ILaidWorks | undefined {
   const { board, level } = draft;
-  const amounts = AMOUNTS[board.radius as BattlefieldRadius];
+  const amounts = AMOUNTS[board.radius as HexagonRadius];
   const front = frontOf(draft, holder);
   const [fewest, most] = amounts.ramparts;
   const wanted = random.next() < 0.5 ? fewest : most;
@@ -115,7 +116,7 @@ export function digTrenches(
     frontOf(draft, holder),
     works,
     new Set([...works.ramparts, ...works.bunkers]),
-    AMOUNTS[draft.board.radius as BattlefieldRadius].beyond,
+    AMOUNTS[draft.board.radius as HexagonRadius].beyond,
     random,
   );
   for (const i of trenches) {

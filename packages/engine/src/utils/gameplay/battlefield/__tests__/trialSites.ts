@@ -1,5 +1,7 @@
-/** The sites the sandbox offers until a planet can describe its own. */
-import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
+/**
+ * Fixed sites for the tests that pin maps: the ones the sandbox offered before
+ * it asked the climates.
+ */
 import type {
   ISiteProfile,
   Landform,
@@ -8,7 +10,7 @@ import type {
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
-import { type SiteLevel, withLevels } from './levels';
+import { type SiteLevel, withLevels } from '../levels';
 
 /** What every trial site shares: a temperate place without a settlement. */
 const TEMPERATE = {
@@ -54,6 +56,33 @@ const HILLS: ISiteProfile = {
   moisture: 0.6,
   vegetation: 0.3,
   groundCover: [{ terrain: TerrainType.Rough, share: 0.05 }],
+};
+
+const COAST: ISiteProfile = {
+  ...TEMPERATE,
+  landform: 'coast',
+  water: 'sea',
+  relief: 0.3,
+  moisture: 0.5,
+  vegetation: 0.2,
+  groundCover: [
+    { terrain: TerrainType.Sand, share: 0.16 },
+    { terrain: TerrainType.Rough, share: 0.05 },
+  ],
+};
+
+const ISLANDS: ISiteProfile = {
+  ...TEMPERATE,
+  climate: 'tropical',
+  latitude: 'tropical',
+  celsius: 28,
+  plants: 'jungle',
+  landform: 'islands',
+  water: 'sea',
+  relief: 0.35,
+  moisture: 0.7,
+  vegetation: 0.35,
+  groundCover: [{ terrain: TerrainType.Sand, share: 0.25 }],
 };
 
 const MOUNTAINS: ISiteProfile = {
@@ -139,6 +168,8 @@ export const TRIAL_SITES: Partial<
     lake: { ...MOUNTAINS, water: 'lake' },
   },
   canyon: { dry_bed: DRY_CANYON, river: CANYON },
+  coast: { sea: COAST },
+  islands: { sea: ISLANDS },
   crater_field: { none: CRATER_FIELD },
 };
 

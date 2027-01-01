@@ -11,6 +11,7 @@ import { createRoot } from 'react-dom/client';
 import type { IUnitToken } from '@/types/gameplay';
 
 import { GameSide, MovementType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { HexMapDisplay } from '../HexMapDisplay';
 import { generateHexesInRadius } from '../renderHelpers';
@@ -70,7 +71,7 @@ const map = (
   <HexMapDisplay
     {...props}
     mapId="opening-renders"
-    radius={RADIUS}
+    size={hexagonOf(RADIUS)}
     tokens={tokens}
     selectedHex={null}
     projectionMode="tabletop"

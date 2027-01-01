@@ -1,4 +1,5 @@
 import { Facing, MovementType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { MoveAI } from '../ai/MoveAI';
 import { DEFAULT_BEHAVIOR, type IMove } from '../ai/types';
@@ -10,7 +11,7 @@ describe('MoveAI', () => {
       const moveAI = new MoveAI(DEFAULT_BEHAVIOR);
       const random = new SeededRandom(12345);
 
-      const selected = moveAI.selectMove([], random);
+      const selected = moveAI.selectMove([], random, hexagonOf(8));
 
       expect(selected).toBeNull();
     });
@@ -59,8 +60,8 @@ describe('MoveAI', () => {
       const random1 = new SeededRandom(54321);
       const random2 = new SeededRandom(54321);
 
-      const selected1 = moveAI.selectMove(moves, random1);
-      const selected2 = moveAI.selectMove(moves, random2);
+      const selected1 = moveAI.selectMove(moves, random1, hexagonOf(8));
+      const selected2 = moveAI.selectMove(moves, random2, hexagonOf(8));
 
       expect(selected1).toEqual(selected2);
     });
@@ -79,7 +80,7 @@ describe('MoveAI', () => {
       const results = new Set<number>();
       for (let seed = 0; seed < 100; seed++) {
         const random = new SeededRandom(seed);
-        const selected = moveAI.selectMove(moves, random);
+        const selected = moveAI.selectMove(moves, random, hexagonOf(8));
         if (selected) {
           results.add(selected.destination.q);
         }
@@ -102,7 +103,7 @@ describe('MoveAI', () => {
         },
       ];
 
-      const selected = moveAI.selectMove(moves, random);
+      const selected = moveAI.selectMove(moves, random, hexagonOf(8));
 
       expect(selected).toEqual(moves[0]);
     });

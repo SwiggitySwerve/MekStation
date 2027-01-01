@@ -90,6 +90,14 @@ it('keeps an origin of another generator version and reads no nonsense', () => {
     { ...origin, recipe: { seed: 773832 } },
     { ...origin, recipe: { ...origin.recipe, generatorVersion: 0 } },
     { ...origin, more: true },
+    // A map made anew for other start rows would lose them.
+    {
+      ...origin,
+      recipe: {
+        ...origin.recipe,
+        works: { kind: 'ramparts', holder: 'south' },
+      },
+    },
   ])
     expect(battlefieldOriginSchema.safeParse(nonsense).success).toBe(false);
 });

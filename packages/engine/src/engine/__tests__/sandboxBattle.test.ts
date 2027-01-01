@@ -11,14 +11,21 @@ import {
   GameStatus,
   type IGameCreatedPayload,
   type IGameEvent,
+  type IHexGrid,
 } from '@/types/gameplay';
 import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
 import { AI_FINISHES_CRIPPLED as ID } from '@/utils/gameplay/aiFinishesCrippledId';
 import {
+  TRIAL_SITES,
+  trialSite,
+} from '@/utils/gameplay/battlefield/__tests__/trialSites';
+import {
   GENERATOR_VERSION,
   generateBattlefield,
 } from '@/utils/gameplay/battlefield/generate';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
+import { openingFigures } from '@/utils/gameplay/battlefield/opening';
+import { sizeOf } from '@/utils/gameplay/boardShape';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 import {
   hasBothSides,
   sandboxSetupSchema,
@@ -26,6 +33,8 @@ import {
 import {
   createEncounterGrid,
   createGridFromHexTerrain,
+  createGridWithTerrain,
+  createRecoveredGridFromSession,
 } from '@/utils/gameplay/sessionTerrain';
 
 import type { InteractiveSession } from '../GameEngine';
@@ -476,4 +485,36 @@ it('leaves units in the woods of a preset map', async () => {
   expect(wetOrWooded(battle).length).toBeGreaterThan(0);
   for (const unit of opening(battle.getSession().events).units)
     expect(unit).not.toHaveProperty('startHex');
+});
+
+it('fights on the generated Long map, and the record and the opening figures keep it', async () => {
+  const made = generateBattlefield({
+    site: TRIAL_SITES.valley!.river!,
+    seed: 7,
+    ...RECTANGLE_SIZES.long,
+  });
+  if (!made.ok) throw new Error('no map');
+  const { recipe, hexes } = made.battlefield;
+  const battle = await createSandboxBattle({
+    ...setup,
+    map: { kind: 'generated', recipe },
+  });
+  const ground = (grid: IHexGrid) =>
+    [...grid.hexes].map(([key, { terrain, elevation }]) => [
+      key,
+      terrain,
+      elevation,
+    ]);
+  const live = battle.getGrid();
+  const session = battle.getSession();
+  expect(live.hexes.size).toBe(877);
+  expect(ground(live)).toEqual(
+    ground(createGridWithTerrain(sizeOf(recipe), hexes)),
+  );
+  expect(ground(createRecoveredGridFromSession(session))).toEqual(ground(live));
+  const payload = opening(session.events);
+  // Two units against one, all of them found on the rebuilt board.
+  expect(openingFigures(payload)?.pairs).toBe(2);
+  for (const { position } of Object.values(battle.getState().units))
+    expect(live.hexes.has(`${position.q},${position.r}`)).toBe(true);
 });

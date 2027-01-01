@@ -11,6 +11,7 @@ import {
   TacticalMapHarnessLayout,
 } from '@/pages-modules/test-pages/tactical-map.e2e-harness-config';
 import { tacticalMapTabletopUrbanViewProps } from '@/testing/tactical-map.tabletop-urban-scenario';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 // The standard card keeps every existing scenario's 680px frame; the
 // full-viewport frame gives street-scale boards the whole 1920x1080 window
@@ -46,7 +47,7 @@ export default function TacticalMapE2EHarness(): React.JSX.Element {
       className="bg-surface-deep text-text-theme-primary min-h-screen p-4"
       data-testid="tactical-map-e2e-harness"
       data-badge-min-zoom={ELEVATION_BADGE_MIN_ZOOM}
-      data-board-width={buildMapViewBox(config.mapRadius).width}
+      data-board-width={buildMapViewBox(hexagonOf(config.mapRadius)).width}
     >
       <section className={frameClasses.section}>
         <h1 className="text-lg font-semibold">Tactical Map E2E Harness</h1>
@@ -62,7 +63,7 @@ export default function TacticalMapE2EHarness(): React.JSX.Element {
             <HexMapDisplay
               className="h-full w-full"
               mapId="tactical-map-e2e"
-              radius={config.mapRadius}
+              size={hexagonOf(config.mapRadius)}
               tokens={config.tokens}
               selectedHex={config.selectedHex}
               targetUnitId={config.targetUnitId}

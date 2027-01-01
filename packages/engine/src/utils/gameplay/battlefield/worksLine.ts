@@ -6,8 +6,9 @@ import type { SeededRandom } from '@/simulation/core/SeededRandom';
 import type { MapSide } from '@/types/battlefield/Battlefield';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { rowsFromFront } from '@/utils/gameplay/deployRows';
 
-import { cheapestWay, noiseField, withoutLoops } from './board';
+import { cheapestWay, coordOf, noiseField, withoutLoops } from './board';
 import {
   type IBattlefieldDraft,
   between,
@@ -22,6 +23,8 @@ import {
 export interface IFront {
   readonly draft: IBattlefieldDraft;
   readonly holder: MapSide;
+  /** Rows from the front, the middle of the map, on the holder's half. */
+  readonly fromFront: (i: number) => number;
   /** Rows a hex lies before the holder's start row; below 0 behind it. */
   readonly out: (i: number) => number;
   /** The hexes `rows` nearer to the enemy, in a cone of 60 degrees. */
@@ -37,14 +40,16 @@ export interface IFront {
 /** Looks at a draft from the side of the holder. */
 export function frontOf(draft: IBattlefieldDraft, holder: MapSide): IFront {
   const { board, lanes, built, depth, ice } = draft;
-  const row = board.rows[holder];
+  const side = holder === 'south' ? 1 : -1;
   // What one row nearer to the enemy adds to `r`.
-  const s = holder === 'south' ? -1 : 1;
+  const s = -side;
   const beside = (i: number, steps: readonly (readonly [number, number])[]) =>
     steps
       .map(([q, r]) => board.at(board.q[i]! + q, board.r[i]! + r))
       .filter((j) => j >= 0);
-  const out = (i: number) => (board.r[i]! - row) * s;
+  const fromFront = (i: number) => rowsFromFront(side, coordOf(board, i));
+  const start = rowsFromFront(side, { q: 0, r: board.rows[holder] });
+  const out = (i: number) => start - fromFront(i);
   const isLand = (i: number) => depth[i]! <= 0 || ice[i] === 1;
   const land = new Set(
     range(board.count).filter((i) => out(i) <= 0 && isLand(i)),
@@ -55,6 +60,7 @@ export function frontOf(draft: IBattlefieldDraft, holder: MapSide): IFront {
   return {
     draft,
     holder,
+    fromFront,
     out,
     ahead: (i, rows) =>
       beside(
@@ -106,7 +112,7 @@ const BAND = 4;
  * the enemy, its flanks bent back, and a little ragged.
  */
 function groundPrice(
-  { draft, holder, out, ahead, behind, kept }: IFront,
+  { draft, fromFront, out, ahead, behind, kept }: IFront,
   random: SeededRandom,
   half: number,
 ): Float64Array {
@@ -119,8 +125,7 @@ function groundPrice(
   for (let i = 0; i < board.count; i++) {
     const rows = out(i);
     // Never over the middle of the map.
-    if (rows < 1 || rows > BAND || board.r[i]! * board.rows[holder] <= 0)
-      continue;
+    if (rows < 1 || rows > BAND || fromFront(i) <= 0) continue;
     const aside = board.u[i]! / half;
     const wish = 1.5 + bow * (1 - aside * aside) + lean * aside;
     let cost = 3 + Math.abs(rows - wish) * 0.9 + ragged[i]! * 1.3;

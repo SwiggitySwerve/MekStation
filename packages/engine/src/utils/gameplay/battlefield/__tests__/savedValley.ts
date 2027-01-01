@@ -2,10 +2,12 @@
 import type { IBattlefieldOrigin } from '@/types/battlefield/Battlefield';
 import type { IImportedBoard } from '@/types/encounter';
 
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import { asImportedBoard } from '../asBoard';
 import { generateBattlefield } from '../generate';
 import { generatedMapName, hashHexes } from '../origin';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
 
 export function savedValley(): {
   readonly board: IImportedBoard;
@@ -20,7 +22,9 @@ export function savedValley(): {
   const { recipe, hexes } = result.battlefield;
   // Through JSON, as a stored board is read.
   const board = JSON.parse(
-    JSON.stringify(asImportedBoard(hexes, 17, generatedMapName(recipe.seed))),
+    JSON.stringify(
+      asImportedBoard(hexes, hexagonOf(17), generatedMapName(recipe.seed)),
+    ),
   ) as IImportedBoard;
   return { board, origin: { recipe, hexesHash: hashHexes(board) } };
 }

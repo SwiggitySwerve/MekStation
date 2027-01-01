@@ -10,6 +10,7 @@ import {
   SITE_WATERS,
 } from '@/types/battlefield/SiteProfile';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 import { coordOf } from '../board';
@@ -28,7 +29,7 @@ import { layWorks } from '../works';
 const PLACES = SITE_CLIMATES.flatMap((climate) => {
   const { landforms, waters } = CLIMATE_TABLE[climate];
   return (Object.keys(landforms) as Landform[])
-    .filter((landform) => !worksRefusal(landform, 8))
+    .filter((landform) => !worksRefusal(landform, hexagonOf(8)))
     .flatMap((landform) =>
       SITE_WATERS.filter((w) => waters[w] && canMake(landform, w)).map(
         (water): readonly [SiteClimate, Landform, SiteWater] => [
@@ -61,7 +62,7 @@ it.each(PLACES)(
         );
         const draft = makeGround(
           site,
-          radius,
+          hexagonOf(radius),
           new SeededRandom(mixSeed(seed, 0)),
         );
         openLanes(draft);
@@ -118,7 +119,7 @@ it.each(PLACES)(
         });
         if (!result.ok) throw new Error(JSON.stringify(result.faults));
         const { hexes } = result.battlefield;
-        expect(guaranteeFaults(hexes, radius)).toEqual([]);
+        expect(guaranteeFaults(hexes, hexagonOf(radius))).toEqual([]);
       }
   },
 );

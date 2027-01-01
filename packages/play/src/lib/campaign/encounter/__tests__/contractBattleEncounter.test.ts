@@ -309,6 +309,26 @@ it('opens a battle that names its site on the map made there for every unit', as
   expect(result).not.toHaveProperty('mapNote');
 });
 
+it('gives a convoy at a site the larger map and the goal of a convoy', async () => {
+  const site = await galateaSite();
+  const convoy = { ...BATTLE, scenarioType: 'convoy_interdiction' };
+  const plain = settingsOf((await launched(4, undefined, convoy)).calls);
+  const { calls } = await launched(4, undefined, { ...convoy, site });
+  const { board } = (await missionBoard(
+    { ...convoy, site },
+    4,
+  )) as IMissionBoard;
+  expect(board.radius).toBeGreaterThan(
+    ((await missionBoard({ ...BATTLE, site }, 4)) as IMissionBoard).board
+      .radius,
+  );
+  expect(settingsOf(calls)).toMatchObject({
+    mapConfig: { board, conditions: FELT },
+    victoryConditions: (plain as { victoryConditions: object })
+      .victoryConditions,
+  });
+});
+
 it.each([
   ['no map', undefined, 'No map of this site could be made. '],
   [

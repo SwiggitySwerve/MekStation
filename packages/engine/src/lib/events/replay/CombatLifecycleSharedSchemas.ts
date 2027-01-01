@@ -32,6 +32,7 @@ import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import {
+  battleHalfWidthSchema,
   battleRadiusSchema,
   battleSeedSchema,
   battleTurnLimitSchema,
@@ -279,6 +280,7 @@ export const representedMinefieldStateSchema = z
 export const gameConfigSchema = z
   .object({
     mapRadius: finiteNumber,
+    mapHalfWidth: battleHalfWidthSchema.optional(),
     turnLimit: finiteNumber,
     victoryConditions: z.array(z.string()),
     optionalRules: z.array(z.string()),

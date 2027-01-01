@@ -13,6 +13,7 @@ import type {
   IGameplaySessionIntents,
   IGameplaySessionPort,
 } from '@/types/gameplay/GameplaySessionPort';
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
@@ -48,7 +49,7 @@ export const noopInteraction: MapActions = {
 };
 
 interface MapOverlayChildrenProps {
-  readonly mapRadius: number;
+  readonly size: IBoardSize;
   readonly tokens: Parameters<typeof Minimap>[0]['tokens'];
   readonly onCenterAt: (world: { x: number; y: number }) => void;
   readonly onDragPan: (worldDelta: { x: number; y: number }) => void;
@@ -56,7 +57,7 @@ interface MapOverlayChildrenProps {
 }
 
 export function MapOverlayChildren({
-  mapRadius,
+  size,
   tokens,
   onCenterAt,
   onDragPan,
@@ -65,7 +66,7 @@ export function MapOverlayChildren({
   const camera = useContext(MapCameraContext);
   return (
     <Minimap
-      radius={mapRadius}
+      size={size}
       tokens={tokens}
       camera={camera}
       onCenterAt={onCenterAt}

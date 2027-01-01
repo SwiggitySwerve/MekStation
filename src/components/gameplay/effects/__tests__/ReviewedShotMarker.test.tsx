@@ -17,6 +17,7 @@ import {
   VolleyReview,
 } from '@/components/gameplay/turnSequence/TurnReadout';
 import { Facing, GamePhase, GameSide, GameStatus } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { createAttackResolvedEvent } from '@/utils/gameplay/gameEvents';
 
 import { ReviewedShotMarker } from '../ReviewedShotMarker';
@@ -111,7 +112,7 @@ it.each([110, 335])(
   'keeps a finished roll beside its target at x=%i when the 390 × 480 shot panel blocks the bottom',
   (x) => {
     const target = { ...makeToken('whm', hex), name: 'Warhammer WHM-6R' };
-    const scale = 390 / buildMapViewBox(4).width;
+    const scale = 390 / buildMapViewBox(hexagonOf(4)).width;
     const projection = createTabletopProjection([hex], new Map(), 0);
     // Map footprints are relative to the projected origin at the target.
     const y = 307;

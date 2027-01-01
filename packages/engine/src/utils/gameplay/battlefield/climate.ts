@@ -27,6 +27,11 @@ import {
   SITE_WATERS,
 } from '@/types/battlefield/SiteProfile';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import {
+  type IBoardSize,
+  type SizeLike,
+  sizeFrom,
+} from '@/utils/gameplay/boardShape';
 
 import {
   type Asked,
@@ -34,7 +39,7 @@ import {
   clamp,
   fitting,
   isCoastal,
-  kindOf,
+  kindsOfPlaces,
   openPlace,
   openPlaces,
   pick,
@@ -55,25 +60,37 @@ import {
   SETTLEMENT_WEIGHTS,
 } from './climateTable';
 
+/** Without a planet the latitude changes nothing, so it is not asked. */
+const asChosen = (choices: SiteChoices, facts?: IClimateFacts): SiteChoices =>
+  facts ? choices : { ...choices, latitude: undefined };
+
+/** Why no site has all of these choices; nothing when `siteProfile` makes one. */
+export const choicesRefusal = (
+  choices: SiteChoices,
+  size: SizeLike,
+  facts?: IClimateFacts,
+): string | undefined =>
+  refusalOf(
+    kindsOfPlaces(choices, facts),
+    asChosen(choices, facts),
+    sizeFrom(size),
+    new Map(),
+  );
+
 /**
- * What can be chosen for a map of this radius, on this world or on any
+ * What can be chosen for a map of this size, on this world or on any
  * (without `facts`), given the other choices. An entry the generator cannot
  * make is left out; one the world, the climate, the size or another choice
  * rules out has its reason.
  */
 export function siteOptions(
   choices: SiteChoices,
-  radius: number,
+  size: SizeLike,
   facts?: IClimateFacts,
 ): ISiteOptions {
-  const all = facts
-    ? worldsOf(facts).flatMap(placesOf)
-    : openPlaces(choices.latitude ?? 'temperate');
-  // Places of one kind at one latitude answer alike.
-  const places = Array.from(
-    new Map(all.map((p) => [`${p.latitude} ${kindOf(p)}`, p])).values(),
-  );
+  const places = kindsOfPlaces(choices, facts);
   const asked: Asked = new Map();
+  const board = sizeFrom(size);
   const list = <K extends keyof SiteChoices>(
     key: K,
     values: readonly NonNullable<SiteChoices[K]>[],
@@ -83,9 +100,8 @@ export function siteOptions(
       .map((value) => {
         const reason = refusalOf(
           places,
-          // Without a planet the latitude changes nothing.
-          { ...choices, ...(!facts && { latitude: undefined }), [key]: value },
-          radius,
+          asChosen({ ...choices, [key]: value }, facts),
+          board,
           asked,
         );
         return reason ? { value, reason } : { value };
@@ -131,7 +147,7 @@ function planetPlace(
   facts: IClimateFacts,
   drawn: Draw,
   choices: SiteChoices,
-  radius: number,
+  size: IBoardSize,
   asked: Asked,
 ): IPlace {
   const [world, ...others] = worldsOf(facts);
@@ -152,7 +168,7 @@ function planetPlace(
   const wanted = (place: IPlace): boolean =>
     (!choices.climate || place.climate === choices.climate) &&
     (!choices.latitude || place.latitude === choices.latitude) &&
-    fitting(place, choices, radius, asked).sites.length > 0;
+    fitting(place, choices, size, asked).sites.length > 0;
   const possible = !unmade(choices);
   if (possible && wanted(own)) return own;
   let places = possible ? placesOf(world).filter(wanted) : [];
@@ -161,7 +177,7 @@ function planetPlace(
   // No place has all of the choices: say which rule is in the way.
   if (places.length === 0)
     throw new RangeError(
-      refusalOf([world, ...others].flatMap(placesOf), choices, radius, asked),
+      refusalOf([world, ...others].flatMap(placesOf), choices, size, asked),
     );
   const random = drawn('fitting');
   const found =
@@ -196,7 +212,7 @@ function planetPlace(
 function openSite(
   drawn: Draw,
   choices: SiteChoices,
-  radius: number,
+  size: IBoardSize,
   asked: Asked,
 ): IPlace {
   const latitude =
@@ -215,16 +231,14 @@ function openSite(
     between(CHOSEN[climate].moisture, 'moisture'),
   );
   const wanted = (place: IPlace): boolean =>
-    fitting(place, choices, radius, asked).sites.length > 0;
+    fitting(place, choices, size, asked).sites.length > 0;
   const possible = !unmade(choices);
   if (possible && wanted(own)) return own;
   const places = possible
     ? openPlaces(latitude, choices.climate).filter(wanted)
     : [];
   if (places.length === 0)
-    throw new RangeError(
-      refusalOf(openPlaces(latitude), choices, radius, asked),
-    );
+    throw new RangeError(refusalOf(openPlaces(latitude), choices, size, asked));
   const random = drawn('fitting');
   const climates = Array.from(new Set(places.map((place) => place.climate)));
   const other = climates[random.nextInt(climates.length)]!;
@@ -283,9 +297,31 @@ function waterlessCover(
   ];
 }
 
+/** The least share of the land of a coast or of islands that is beach. */
+const BEACH: Partial<Record<Landform, number>> = { coast: 0.16, islands: 0.25 };
+
+/**
+ * The ground of a climate, on a coast and on islands with a beach before all
+ * else: `cover` lays sand there only within 2 hexes of the sea.
+ */
+function withBeach(
+  ground: ISiteProfile['groundCover'],
+  landform: Landform,
+): ISiteProfile['groundCover'] {
+  const least = BEACH[landform];
+  if (least === undefined) return ground;
+  const isSand = ({ terrain }: { readonly terrain: TerrainType }) =>
+    terrain === TerrainType.Sand;
+  const share = Math.max(least, ground.find(isSand)?.share ?? 0);
+  return [
+    { terrain: TerrainType.Sand, share },
+    ...ground.filter((cover) => !isSand(cover)),
+  ];
+}
+
 /**
  * Site number `site` of a world, or without `facts` of no world, on a map of
- * `radius`. The same world, number, choices and radius always give the same
+ * `size`. The same world, number, choices and size always give the same
  * site. Every entry `siteOptions` offers can be chosen; one it gives a reason
  * for throws a `RangeError` with that sentence.
  */
@@ -293,16 +329,17 @@ export function siteProfile(
   facts: IClimateFacts | undefined,
   site: number,
   choices: SiteChoices,
-  radius: number,
+  size: SizeLike,
 ): ISiteProfile {
   const drawn: Draw = (what) => streamOf(facts?.id ?? 'no planet', site, what);
   const asked: Asked = new Map();
+  const board = sizeFrom(size);
   const place = facts
-    ? planetPlace(facts, drawn, choices, radius, asked)
-    : openSite(drawn, choices, radius, asked);
+    ? planetPlace(facts, drawn, choices, board, asked)
+    : openSite(drawn, choices, board, asked);
   const { climate, airless, celsius, moisture, latitude, world } = place;
   const row = CLIMATE_TABLE[climate];
-  const { sites } = fitting(place, choices, radius, asked);
+  const { sites } = fitting(place, choices, board, asked);
   // Half the surface is under water where there is no planet.
   const share = world?.share ?? 50;
   const forms = Array.from(new Set(sites.map(([form]) => form)));
@@ -431,7 +468,10 @@ export function siteProfile(
     moisture: moisture / 100,
     plants: vegetation ? row.plants : 'none',
     vegetation,
-    groundCover: facts?.water === 0 ? waterlessCover(row.ground) : row.ground,
+    groundCover:
+      facts?.water === 0
+        ? waterlessCover(row.ground)
+        : withBeach(row.ground, landform),
     settlement,
     style:
       airless || climate === 'toxic'

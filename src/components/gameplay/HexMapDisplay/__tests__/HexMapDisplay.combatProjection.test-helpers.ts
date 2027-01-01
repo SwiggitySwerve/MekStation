@@ -15,6 +15,7 @@ import {
   TokenUnitType,
 } from '@/types/gameplay';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import {
   addC3Network,
   createC3MasterSlaveNetwork,
@@ -521,7 +522,7 @@ function renderLrmSpotterMap({
   render(
     createElement(HexMapDisplay, {
       mapId: 'combat-map',
-      radius: 5,
+      size: hexagonOf(5),
       tokens: [selected, spotter, enemy],
       selectedHex: null,
       movementRange,

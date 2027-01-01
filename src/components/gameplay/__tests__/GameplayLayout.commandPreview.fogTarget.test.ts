@@ -12,6 +12,7 @@ import type { IGameSession, IUnitToken, IWeaponStatus } from '@/types/gameplay';
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { GamePhase, GameSide } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { createGameSession } from '@/utils/gameplay/gameSession';
 import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 
@@ -84,7 +85,7 @@ function previewHex(targetView: 'visible' | 'lastKnown') {
     activeTargetId: 'target',
     tokens: tokensFor(session, targetView),
     unitBindings: session.units,
-    mapRadius: 6,
+    boardSize: hexagonOf(6),
     grid: createRecoveredGridFromSession(session),
     unitWeapons: { attacker: [weapon] },
     hitChance: null,
@@ -117,7 +118,7 @@ describe('physical command preview visibility', () => {
         selectedUnitId: 'attacker',
         activeTargetId: null,
         tokens: visibility === 'missing' ? tokens.slice(0, 1) : tokens,
-        mapRadius: 6,
+        boardSize: hexagonOf(6),
         grid: null,
         unitWeapons: {},
         hitChance: null,

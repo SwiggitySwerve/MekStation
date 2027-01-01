@@ -1,19 +1,19 @@
 /** Field works on generated maps: where they lie, what they shelter, what they leave alone. */
-import type {
-  BattlefieldRadius,
-  IBattlefield,
-  MapSide,
-} from '@/types/battlefield/Battlefield';
+import type { IBattlefield, MapSide } from '@/types/battlefield/Battlefield';
 import type { ISiteProfile, Landform } from '@/types/battlefield/SiteProfile';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
-import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
+import {
+  RECTANGLE_SIZES,
+  SUPPORTED_MAP_RADII,
+} from '@/utils/gameplay/mapRadii';
 import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 import { getTargetCoverInfo } from '@/utils/gameplay/terrainCover';
 import { isBunker } from '@/utils/terrain/bunker';
@@ -29,12 +29,14 @@ import { joinRows, openLanes } from '../lanes';
 import { mixSeed } from '../mixSeed';
 import { worksRefusal } from '../pairs';
 import { readRecipe, recipeText } from '../recipe';
-import { TRIAL_SITES } from '../trialSites';
 import { layWorks } from '../works';
 import { findLine, frontOf, mayBuild } from '../worksLine';
+import { TRIAL_SITES } from './trialSites';
+
+type HexagonRadius = (typeof SUPPORTED_MAP_RADII)[number];
 
 const SITES = Object.entries(TRIAL_SITES)
-  .filter(([landform]) => !worksRefusal(landform as Landform, 8))
+  .filter(([landform]) => !worksRefusal(landform as Landform, hexagonOf(8)))
   .flatMap(([landform, waters]) =>
     Object.entries(waters).map(
       ([water, site]) => [`${landform} ${water}`, site] as const,
@@ -45,7 +47,7 @@ const ramparts = (holder: MapSide) => ({ kind: 'ramparts', holder }) as const;
 const make = (
   site: ISiteProfile,
   seed: number,
-  radius: BattlefieldRadius,
+  radius: HexagonRadius,
   holder?: MapSide,
 ): IBattlefield => {
   const result = generateBattlefield({
@@ -87,11 +89,15 @@ const piecesOf = (
 const laid = (
   site: ISiteProfile,
   seed: number,
-  radius: BattlefieldRadius,
+  radius: HexagonRadius,
   holder: MapSide,
   k = 0,
 ) => {
-  const draft = makeGround(site, radius, new SeededRandom(mixSeed(seed, k)));
+  const draft = makeGround(
+    site,
+    hexagonOf(radius),
+    new SeededRandom(mixSeed(seed, k)),
+  );
   openLanes(draft);
   joinRows(draft);
   const level = Int16Array.from(draft.level);
@@ -112,16 +118,19 @@ describe.each(SITES)('ramparts on %s', (_, site) => {
   it.each(SUPPORTED_MAP_RADII)(
     'keeps every guarantee and lies before its holder, radius %i',
     (radius) => {
-      if (worksRefusal(site.landform, radius)) return;
+      if (worksRefusal(site.landform, hexagonOf(radius))) return;
       const { ramparts: most, gaps, bunkers } = AMOUNTS[radius];
-      const { north, south } = boardOf(radius).rows;
+      const { north, south } = boardOf(hexagonOf(radius)).rows;
       const seeds = radius > 8 ? 12 : 40;
       for (let seed = 1; seed <= seeds; seed++) {
         const holder = sideOf(seed);
         const { works, worksDropped, hexes } = make(site, seed, radius, holder);
         const at = `${seed} ${holder}`;
         if (worksDropped) continue;
-        expect({ at, faults: guaranteeFaults(hexes, radius) }).toEqual({
+        expect({
+          at,
+          faults: guaranteeFaults(hexes, hexagonOf(radius)),
+        }).toEqual({
           at,
           faults: [],
         });
@@ -134,7 +143,7 @@ describe.each(SITES)('ramparts on %s', (_, site) => {
           }).toMatchObject({ fits: true });
         expect(works!.bunkers).toHaveLength(bunkers);
         expect(works!.gaps.length).toBeGreaterThanOrEqual(gaps);
-        const board = boardOf(radius);
+        const board = boardOf(hexagonOf(radius));
         const pieces = piecesOf(
           works!.ramparts.map(({ q, r }) => board.at(q, r)),
           board,
@@ -337,9 +346,14 @@ it.each(
     SITES.map(([name, site]) => [name, radius, site] as const),
   ),
 )('fits before start rows near the edge: %s, radius %i', (_, radius, site) => {
-  const hidden = { rows: startRowsOf(radius, hiddenDeployRow(radius)) };
+  const hidden = {
+    rows: startRowsOf(hexagonOf(radius), hiddenDeployRow(radius)),
+  };
   const row = convoyDeployRow({ kind: 'convoy', attacker: 'player' }, radius);
-  const convoy = { rows: startRowsOf(radius, row), convoy: 'player' } as const;
+  const convoy = {
+    rows: startRowsOf(hexagonOf(radius), row),
+    convoy: 'player',
+  } as const;
   const dropped = [hidden, convoy].flatMap((needs) =>
     (['north', 'south'] as const).flatMap((holder) =>
       [1, 2].flatMap((seed) => {
@@ -349,7 +363,9 @@ it.each(
         );
         if (!result.ok) throw new Error(JSON.stringify(result.faults));
         const { works, hexes } = result.battlefield;
-        expect(guaranteeFaults(hexes, radius, needs.rows)).toEqual([]);
+        expect(guaranteeFaults(hexes, hexagonOf(radius), needs.rows)).toEqual(
+          [],
+        );
         const start = needs.rows[holder];
         for (const { r } of works?.ramparts ?? [])
           expect(r * start > 0 && Math.abs(r) < Math.abs(start)).toBe(true);
@@ -387,12 +403,12 @@ it('builds nothing on an island', () => {
 });
 
 /** The line on the ground of a first try, before anything is built on it. */
-const lineOn = (
-  site: ISiteProfile,
-  seed: number,
-  radius: BattlefieldRadius,
-) => {
-  const draft = makeGround(site, radius, new SeededRandom(mixSeed(seed, 0)));
+const lineOn = (site: ISiteProfile, seed: number, radius: HexagonRadius) => {
+  const draft = makeGround(
+    site,
+    hexagonOf(radius),
+    new SeededRandom(mixSeed(seed, 0)),
+  );
   openLanes(draft);
   joinRows(draft);
   const front = frontOf(draft, sideOf(seed));
@@ -477,7 +493,7 @@ const ahead = { north: 1, south: -1 } as const;
  */
 function sheltered(
   hexes: readonly IHexTerrain[],
-  radius: BattlefieldRadius,
+  radius: HexagonRadius,
   holder: MapSide,
   banks: readonly { q: number; r: number }[],
 ): number {
@@ -607,7 +623,7 @@ it.each(SITES)('shelters, watches and bends on %s', (name, site) => {
 });
 
 it('has more ramparts on a larger plain', () => {
-  const average = (radius: BattlefieldRadius) => {
+  const average = (radius: HexagonRadius) => {
     const numbers = range(20).flatMap((k) => {
       const { draft, works } = laid(SITES[0]![1], k + 1, radius, sideOf(k));
       return works ? [piecesOf(works.ramparts, draft.board).length] : [];
@@ -670,8 +686,11 @@ describe('the recipe', () => {
         water,
       };
       const asked = { site, seed: 1, radius, works: ramparts('south') };
-      expect(worksRefusal(landform, radius)).toBe(text);
-      expect(() => generateBattlefield(asked)).toThrow(new RangeError(text));
+      expect(worksRefusal(landform, hexagonOf(radius))).toBe(text);
+      expect(generateBattlefield(asked)).toMatchObject({
+        ok: false,
+        faults: [{ guarantee: 'board_format', text }],
+      });
       expect(
         readRecipe(
           recipeText({ ...asked, generatorVersion: GENERATOR_VERSION }),
@@ -684,11 +703,29 @@ describe('the recipe', () => {
     },
   );
 
+  it('are refused on a long map, which can be made without them', () => {
+    const text = 'A long map cannot have ramparts yet.';
+    const site = TRIAL_SITES.valley!.river!;
+    const long = { site, seed: 1, ...RECTANGLE_SIZES.long };
+    const asked = { ...long, works: ramparts('south') };
+    expect(worksRefusal('valley', RECTANGLE_SIZES.long)).toBe(text);
+    expect(generateBattlefield(asked)).toMatchObject({
+      ok: false,
+      faults: [{ guarantee: 'board_format', text }],
+    });
+    expect(
+      readRecipe(recipeText({ ...asked, generatorVersion: GENERATOR_VERSION })),
+    ).toEqual({ error: text });
+    expect(generateBattlefield(long)).toHaveProperty('ok', true);
+  });
+
   it('are laid on plains of every size, on larger hills and valleys', () => {
     for (const radius of SUPPORTED_MAP_RADII) {
-      expect(worksRefusal('plain', radius)).toBeUndefined();
+      expect(worksRefusal('plain', hexagonOf(radius))).toBeUndefined();
       for (const landform of ['hills', 'valley'] as const)
-        expect(worksRefusal(landform, radius) === undefined).toBe(radius >= 8);
+        expect(worksRefusal(landform, hexagonOf(radius)) === undefined).toBe(
+          radius >= 8,
+        );
     }
   });
 });

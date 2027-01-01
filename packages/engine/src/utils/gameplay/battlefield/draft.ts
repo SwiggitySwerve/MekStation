@@ -5,6 +5,7 @@
 import type { SeededRandom } from '@/simulation/core/SeededRandom';
 import type { IFieldWorks, IStartRows } from '@/types/battlefield/Battlefield';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import {
   type IHexTerrain,
@@ -90,11 +91,11 @@ export interface IRidge {
  */
 export function newDraft(
   site: ISiteProfile,
-  radius: number,
+  size: IBoardSize,
   random: SeededRandom,
   rows?: IStartRows,
 ): IBattlefieldDraft {
-  const usual = boardOf(radius);
+  const usual = boardOf(size);
   const board = rows ? { ...usual, rows } : usual;
   return {
     board,
@@ -180,6 +181,18 @@ export const icedStarts = (draft: IBattlefieldDraft): number =>
   isFrozen(draft.site)
     ? wetHexes(draft).filter((i) => isStart(draft.board, i)).length
     : 0;
+
+/**
+ * A hex of a rectangle on a start row, behind one or on the two rows before
+ * one. Its start rows are short, so water there should cross them and not run
+ * along them. Never true on a hexagon.
+ */
+export const isNearEnd = (
+  { size, rows, r }: IBattlefieldBoard,
+  i: number,
+): boolean =>
+  size.halfWidth !== undefined &&
+  (r[i]! <= rows.north + 2 || r[i]! >= rows.south - 2);
 
 /** A hex of a start row: of both with `side` 0, else of the row at `side` 1 or -1. */
 export const isStart = (

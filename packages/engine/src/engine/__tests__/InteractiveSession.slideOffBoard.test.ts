@@ -156,8 +156,11 @@ function place(
 }
 
 /** A paved board, the two player units and one enemy, in the Movement phase. */
-function battle(players: Readonly<Record<string, IHexCoordinate>>) {
-  const bare = createHexGrid({ radius: RADIUS });
+function battle(
+  players: Readonly<Record<string, IHexCoordinate>>,
+  size: IHexGrid['config'] = { radius: RADIUS },
+) {
+  const bare = createHexGrid(size);
   const grid: IHexGrid = {
     config: bare.config,
     hexes: new Map(
@@ -168,7 +171,7 @@ function battle(players: Readonly<Record<string, IHexCoordinate>>) {
     ),
   };
   const session = new InteractiveSession(
-    RADIUS,
+    size.radius,
     30,
     new SeededRandom(7),
     grid,
@@ -185,9 +188,9 @@ function battle(players: Readonly<Record<string, IHexCoordinate>>) {
   session.advancePhase();
   /** Run to the north edge, turn there and run on: the skid goes off it. */
   const skidOff = (id: string) => {
-    const q = COLUMN[id]!;
-    const path = [-2, -3, -4, -5, -6].map((r) => ({ q, r }));
-    const to = { q: q + 1, r: -6 };
+    const { q, r: from } = players[id]!;
+    const path = [0, 1, 2, 3, 4].map((step) => ({ q, r: from - step }));
+    const to = { q: q + 1, r: from - 4 };
     session.applyMovement(id, to, Facing.Southeast, MovementType.Run, [
       ...path,
       to,
@@ -248,6 +251,20 @@ describe.each(['m1', 'v1'])('%s skids off the board', (id) => {
     ).toEqual(['InvalidTarget', 'InvalidTarget']);
     expectReplay(session);
   });
+});
+
+it('slides off the end of a wide rectangle, not its side', () => {
+  // A hexagon of this radius ends before column 12.
+  const { session, skidOff } = battle(
+    { m1: { q: 12, r: -6 }, v1: { q: 0, r: -6 } },
+    { radius: 10, halfWidth: 20 },
+  );
+  skidOff('m1');
+
+  expect(session.getState().units.m1!.position).toEqual({ q: 12, r: -10 });
+  expect(
+    ofType(session, GameEventType.UnitRetreated).map(({ payload }) => payload),
+  ).toEqual([expect.objectContaining({ unitId: 'm1', retreatEdge: 'north' })]);
 });
 
 describe('the last units of a side', () => {

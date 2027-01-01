@@ -9,15 +9,16 @@ import type {
 } from '@/types/battlefield/Battlefield';
 import type { IOpeningFigures } from '@/utils/gameplay/battlefield/opening';
 
+import { ReasonSelect } from '@/components/ui';
 import {
   readMapMark,
   removeMapMark,
   saveMapMark,
 } from '@/lib/sandbox/mapMarks';
+import { trialSite } from '@/utils/gameplay/battlefield/__tests__/trialSites';
 import { figureWarnings } from '@/utils/gameplay/battlefield/figures';
 import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 
 import { MapReport } from '../MapReport';
 
@@ -59,7 +60,6 @@ const made = (
     tries: 1,
     uneven: false,
     settlementDropped: false,
-    worksDropped: false,
     ...extra,
   },
 });
@@ -328,6 +328,7 @@ it('rates and draws with G, B and N, named in the tooltips', () => {
 it('leaves the keys alone in a field, with a modifier and when narrow', () => {
   const view = render(<Report result={made()} />);
   fireEvent.keyDown(note(), { key: 'g' });
+  expect(stored()).toBeUndefined();
   // Checked one by one: two ratings in a row would take each other back.
   for (const held of ['ctrlKey', 'metaKey', 'altKey', 'repeat']) {
     fireEvent.keyDown(document.body, { key: 'g', [held]: true });
@@ -339,6 +340,28 @@ it('leaves the keys alone in a field, with a modifier and when narrow', () => {
   expect(stored()).toBeUndefined();
   expect(onNewMap).not.toHaveBeenCalled();
   view.unmount();
+});
+
+it('leaves the keys to a list, open or closed', () => {
+  render(
+    <>
+      <Report result={made()} />
+      <ReasonSelect
+        label="Landform"
+        options={[{ value: 'a', label: 'Anything' }]}
+        value="a"
+        onChange={jest.fn()}
+      />
+    </>,
+  );
+  const list = screen.getByRole('combobox', { name: 'Landform' });
+  for (const open of ['false', 'true']) {
+    expect(list).toHaveAttribute('aria-expanded', open);
+    for (const key of ['g', 'b', 'n']) fireEvent.keyDown(list, { key });
+    expect(stored()).toBeUndefined();
+    expect(onNewMap).not.toHaveBeenCalled();
+    fireEvent.click(list);
+  }
 });
 
 it('shows what was saved with a way back', () => {
@@ -487,5 +510,17 @@ it('says that the ramparts were left out', () => {
   render(<Report result={made({}, { worksDropped: true })} />);
   expect(checks()).toHaveTextContent(
     'Playable, 1 WarningThe ramparts did not fit, so they were left out.',
+  );
+});
+
+it('says that the trenches were left out with them', () => {
+  const works = { kind: 'ramparts_and_trenches', holder: 'south' } as const;
+  render(
+    <Report
+      result={made({}, { recipe: { ...recipe, works }, worksDropped: true })}
+    />,
+  );
+  expect(checks()).toHaveTextContent(
+    'The ramparts and trenches did not fit, so they were left out.',
   );
 });

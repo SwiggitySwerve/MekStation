@@ -10,6 +10,10 @@ interface StarSystemSearchProps {
   readonly systems: readonly IStarSystem[];
   readonly selected?: IStarSystem;
   readonly onSelect: (id: string) => void;
+  /** What stands in the empty field; else how to use it. */
+  readonly placeholder?: string;
+  /** What to say while no system can be found. */
+  readonly noMatch?: string;
 }
 
 export function StarSystemSearch({
@@ -17,6 +21,8 @@ export function StarSystemSearch({
   systems,
   selected,
   onSelect,
+  placeholder = "Type a system's name",
+  noMatch = 'No system has that name.',
 }: StarSystemSearchProps): React.ReactElement {
   const items = useMemo(
     () =>
@@ -36,8 +42,8 @@ export function StarSystemSearch({
       items={items}
       selected={selected}
       onSelect={onSelect}
-      placeholder="Type a system's name"
-      noMatch="No system has that name."
+      placeholder={placeholder}
+      noMatch={noMatch}
       testId="starmap-destination-search"
     />
   );

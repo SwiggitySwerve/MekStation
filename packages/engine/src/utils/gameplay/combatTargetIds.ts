@@ -8,16 +8,15 @@ import type {
 
 import { GamePhase } from '@/types/gameplay';
 
+import { boardHexes, sizeOfGrid } from './boardShape';
 import { deriveSharedCombatRangeHexes } from './combatProjection.shared';
 import { combatProjectionStateInputs } from './combatProjection.state';
 import { selectCombatProjectionWeapons } from './combatProjection.weaponSelection';
-import { hexesInRange } from './hexMath';
 
 interface IDeriveValidWeaponTargetIdsParams {
   readonly currentState: IGameSession['currentState'];
   readonly selectedUnitId: string | null;
   readonly tokens: readonly IUnitToken[];
-  readonly mapRadius: number;
   readonly grid: IHexGrid | null;
   readonly unitWeapons: Record<string, readonly IWeaponStatus[]>;
   readonly selectedWeaponIds?: readonly string[];
@@ -29,7 +28,6 @@ export function deriveValidWeaponTargetIds({
   currentState,
   selectedUnitId,
   tokens,
-  mapRadius,
   grid,
   unitWeapons,
   selectedWeaponIds,
@@ -54,7 +52,7 @@ export function deriveValidWeaponTargetIds({
   );
   for (const projection of deriveSharedCombatRangeHexes({
     attacker,
-    hexes: hexesInRange({ q: 0, r: 0 }, mapRadius),
+    hexes: boardHexes(sizeOfGrid(grid)),
     grid,
     tokens,
     weapons: projectedWeapons,

@@ -2,7 +2,7 @@
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import { generateBattlefield, GENERATOR_VERSION } from '../generate';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
 
 /**
  * Which sites get a split building, and so fail the real guarantees; `gap` gives
@@ -69,7 +69,7 @@ it('leaves out works before the settlement, and says what it left out', () => {
   expect(both.hexes).toEqual(without.hexes);
   expect(both).not.toHaveProperty('works');
   expect(both.recipe.works).toEqual(works);
-  expect(without.worksDropped).toBe(false);
+  expect(without).not.toHaveProperty('worksDropped');
 });
 
 it('gives no map, but the recipe and the faults, when every try fails', () => {
@@ -97,12 +97,13 @@ it('gives no map whose river has a gap', () => {
 });
 
 it('refuses a landform it cannot make yet, without throwing', () => {
-  const coast = { ...SITE, landform: 'coast' } as const;
-  expect(generateBattlefield({ ...request, site: coast })).toEqual({
+  // A name no landform has, so that no new shape takes this case away.
+  const atoll = { ...SITE, landform: 'atoll' as never };
+  expect(generateBattlefield({ ...request, site: atoll })).toEqual({
     ok: false,
-    recipe: { ...request, site: coast, generatorVersion: GENERATOR_VERSION },
+    recipe: { ...request, site: atoll, generatorVersion: GENERATOR_VERSION },
     faults: [
-      { guarantee: 'board_format', text: 'No coast map can be made yet.' },
+      { guarantee: 'board_format', text: 'No atoll map can be made yet.' },
     ],
   });
 });

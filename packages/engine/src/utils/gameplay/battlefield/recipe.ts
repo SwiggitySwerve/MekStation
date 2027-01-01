@@ -4,11 +4,15 @@ import { z } from 'zod';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
 import {
+  type BattlefieldRadius,
   type IBattlefieldRecipe,
+  type IBattlefieldRequest,
+  type IBattlefieldSize,
   type IWorksRequest,
   WORKS_KINDS,
 } from '@/types/battlefield/Battlefield';
-import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
+import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
+import { isOfferedSize } from '@/utils/gameplay/mapRadii';
 
 import { GENERATOR_VERSION } from './generatorVersion';
 import { canMake, sizeRefusal, worksRefusal } from './pairs';
@@ -20,19 +24,21 @@ import {
   some,
 } from './siteWords';
 
-export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> =
-  z.strictObject({
+export const worksRequestSchema: z.ZodType<IWorksRequest> = z.strictObject({
+  kind: z.enum(WORKS_KINDS),
+  holder: z.enum(['north', 'south']),
+});
+
+export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> = z
+  .strictObject({
     site: siteProfileSchema,
     seed: mapSeedSchema,
-    radius: z.literal([...SUPPORTED_MAP_RADII]),
+    radius: z.custom<BattlefieldRadius>(Number.isInteger),
+    halfWidth: z.number().optional(),
     generatorVersion: z.literal(GENERATOR_VERSION),
-    works: z
-      .strictObject({
-        kind: z.enum(WORKS_KINDS),
-        holder: z.enum(['north', 'south']),
-      })
-      .optional(),
-  });
+    works: worksRequestSchema.optional(),
+  })
+  .refine((recipe) => isOfferedSize(sizeOf(recipe)));
 
 const PREFIX = 'mekmap1-';
 const NOT_A_CODE =
@@ -41,15 +47,23 @@ const OTHER_VERSION =
   'This map code was made by another version of the map generator. It cannot be drawn here.';
 
 /**
- * Why a site cannot be made at this radius, or not with the works asked for, or
- * nothing: `pairs.ts` says what goes together and how small a map of the
- * landform may be.
+ * What any battle but a sandbox's says of a map with works: nobody there would
+ * be told who holds them, or that they were left out.
+ */
+export const WORKS_ELSEWHERE =
+  'Ramparts can only be laid in the sandbox for now.';
+
+/**
+ * Why a site cannot be made at this size, or not with the works asked for, or
+ * nothing: `canMake` says which landform, water and settlement go together,
+ * `sizeRefusal` and `worksRefusal` on which boards.
  */
 export function siteRefusal(
-  { landform, water, settlement }: ISiteProfile,
-  radius: number,
-  works?: IWorksRequest,
+  site: ISiteProfile,
+  request: IBattlefieldSize & Pick<IBattlefieldRequest, 'works'>,
 ): string | undefined {
+  const { landform, water, settlement } = site;
+  const size = sizeOf(request);
   const asked = !canMake(landform, water)
     ? `${some(LANDFORM_WORDS[landform])} ${water === 'none' ? 'without water' : `with ${some(WATER_WORDS[water])}`}`
     : !canMake(landform, water, settlement)
@@ -59,8 +73,17 @@ export function siteRefusal(
       : undefined;
   return asked
     ? `This map code asks for ${asked}, which cannot be made yet.`
-    : (sizeRefusal(landform, radius) ??
-        (works && worksRefusal(landform, radius)));
+    : (sizeRefusal(size, site) ??
+        (request.works && worksRefusal(landform, size)));
+}
+
+/** The same map at another size: both numbers of the old one are replaced. */
+export function withSize<T extends IBattlefieldRequest>(
+  request: T,
+  size: IBattlefieldSize,
+): T {
+  const { halfWidth: _old, ...rest } = request;
+  return { ...rest, ...storedSize(size) } as T;
 }
 
 /** For JSON: the keys of every object in the recipe by name, lists as they are. */
@@ -82,11 +105,13 @@ export function recipeText({
   site,
   seed,
   radius,
+  halfWidth,
   generatorVersion,
   works,
 }: IBattlefieldRecipe): string {
   const json = JSON.stringify(
-    { site, seed, radius, generatorVersion, works },
+    // JSON leaves out the half width a hexagon does not have.
+    { site, seed, radius, halfWidth, generatorVersion, works },
     keysByName,
   );
   const bytes = String.fromCharCode(...new TextEncoder().encode(json));
@@ -121,7 +146,7 @@ export function readRecipe(
     return { error: OTHER_VERSION };
   const parsed = battlefieldRecipeSchema.safeParse(value);
   if (!parsed.success) return { error: NOT_A_CODE };
-  const { site, radius, works } = parsed.data;
-  const refusal = siteRefusal(site, radius, works);
+  const { site } = parsed.data;
+  const refusal = siteRefusal(site, parsed.data);
   return refusal ? { error: refusal } : { recipe: parsed.data };
 }

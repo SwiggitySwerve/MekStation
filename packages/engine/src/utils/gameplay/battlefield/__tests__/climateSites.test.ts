@@ -6,13 +6,14 @@ import type {
 } from '@/types/battlefield/SiteProfile';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 
 import { generateBattlefield } from '../generate';
 import { GENERATOR_VERSION } from '../generatorVersion';
 import { canMake } from '../pairs';
 import { readRecipe, recipeText, siteRefusal } from '../recipe';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
 
 const PLAIN = TRIAL_SITES.plain!.none!;
 
@@ -21,12 +22,14 @@ describe('the pairs that can be made', () => {
     plain: ['none', 'dry_bed', 'river', 'lake', 'frozen_river', 'frozen_lake'],
     hills: ['none', 'dry_bed', 'river', 'lake', 'frozen_river', 'frozen_lake'],
     valley: ['river', 'dry_bed', 'frozen_river'],
+    coast: ['sea'],
+    islands: ['sea'],
   };
   it.each(Object.entries(made))('%s', (landform, waters) => {
     for (const water of waters) {
       expect(canMake(landform as Landform, water)).toBe(true);
       const site = { ...PLAIN, landform: landform as Landform, water };
-      expect(siteRefusal(site, 12)).toBeUndefined();
+      expect(siteRefusal(site, { radius: 12 })).toBeUndefined();
       expect(canMake(landform as Landform, water, 'town')).toBe(false);
     }
   });
@@ -40,7 +43,7 @@ describe('the pairs that can be made', () => {
   it('makes no other', () => {
     expect(canMake('valley', 'lake')).toBe(false);
     expect(canMake('plain', 'sea')).toBe(false);
-    expect(canMake('coast', 'sea')).toBe(false);
+    expect(canMake('coast', 'frozen_sea')).toBe(false);
   });
 
   it('reads the code of a site with ice on its ground', () => {
@@ -64,7 +67,7 @@ const iced = (
   radius: 8 | 12,
 ): (readonly [number, number])[] => {
   const site = { ...PLAIN, landform, water, celsius: -20, relief: 0.4 };
-  const row = startRowOf('player', radius);
+  const row = startRowOf('player', hexagonOf(radius));
   return Array.from({ length: 60 }, (_, i) => {
     const made = generateBattlefield({ site, seed: i + 1, radius });
     if (!made.ok) throw new Error(`No map for seed ${i + 1}`);

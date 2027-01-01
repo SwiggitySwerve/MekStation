@@ -1,7 +1,7 @@
 /** Where the bunkers of a line of works stand: by what is seen from them. */
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
-import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
+import { createGridWithTerrain } from '@/utils/gameplay/sessionTerrain';
 
 import { coordOf, hexGap } from './board';
 import { hexesOf, range } from './draft';
@@ -32,7 +32,7 @@ export function placeBunkers(
 ): readonly number[] {
   const { draft, out, ahead, behind } = front;
   const { board, level } = draft;
-  const grid = createGridFromHexTerrain(board.radius, hexesOf(draft));
+  const grid = createGridWithTerrain(board.size, hexesOf(draft));
   const line = new Set(way);
   const dear = new Set([
     ...draft.lanes.flat(),
