@@ -261,8 +261,11 @@ it('offers no ramparts, and refuses a map code with them', async () => {
   fireEvent.click(screen.getByRole('menuitem', { name: 'Use Map Code' }));
   const code = screen.getByLabelText('Map Code');
   const works = { kind: 'ramparts', holder: 'south' } as const;
+  const { recipe } = draft.origin!;
+  // Beside a town this size would be refused before the page is asked.
+  const site = { ...recipe.site, settlement: 'none' } as const;
   fireEvent.change(code, {
-    target: { value: recipeText({ ...draft.origin!.recipe, works }) },
+    target: { value: recipeText({ ...recipe, site, works }) },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Use Code' }));
   expect(code).toHaveAccessibleDescription(

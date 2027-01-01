@@ -9,7 +9,10 @@ import type { IImportedBoard, IMapConfiguration } from '@/types/encounter';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
 import { titleWords } from '@/utils/formatting/titleWords';
+import { settlementDroppedText } from '@/utils/gameplay/battlefield/siteWords';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
+
+import type { IGeneratedBoard } from './generatedBoard';
 
 import { battleSetup } from './buildEncounterFromScenario';
 
@@ -18,7 +21,16 @@ export interface IMissionBoard {
   readonly origin: IBattlefieldOrigin;
   /** Said when another version of the generator made the site's offer. */
   readonly changed?: string;
+  /** Said when the site's settlement did not fit. */
+  readonly dropped?: string;
 }
+
+/** All the player should be told about a map, if anything. */
+export const mapNote = ({
+  dropped,
+  changed,
+}: IMissionBoard): string | undefined =>
+  [dropped, changed].filter(Boolean).join(' ') || undefined;
 
 /** Why there is no generated map, in a sentence for the player. */
 export interface INoMissionBoard {
@@ -39,8 +51,18 @@ const CHANGED =
 export const loadGenerator = (): Promise<typeof import('./generatedBoard')> =>
   import('./generatedBoard');
 
-const changedSince = (offered: number, now: number) =>
-  offered !== now && { changed: CHANGED };
+/** A generated map with what should be said about it. */
+const told = (
+  { settlementDropped, ...map }: IGeneratedBoard,
+  offered: number,
+  now: number,
+): IMissionBoard => ({
+  ...map,
+  ...(offered !== now && { changed: CHANGED }),
+  ...(settlementDropped && {
+    dropped: settlementDroppedText(map.origin.recipe.site),
+  }),
+});
 
 /** What the map of a battle is made from. */
 type IBattleGround = Pick<IContractBattle, 'site'> &
@@ -118,10 +140,7 @@ export async function missionBoard(
     radius,
   });
   if (!made) return { failed: `No map of this site could be made. ${instead}` };
-  return {
-    ...made,
-    ...changedSince(site.generatorVersion, GENERATOR_VERSION),
-  };
+  return told(made, site.generatorVersion, GENERATOR_VERSION);
 }
 
 /**
@@ -135,10 +154,10 @@ export async function onItsSite(
   const made = await missionBoard(...asked);
   if (!made) return { mapConfig };
   if ('failed' in made) return { mapConfig, note: made.failed };
-  const { board, origin, changed: note } = made;
+  const { board, origin } = made;
   return {
     mapConfig: { ...mapConfig, radius: board.radius, board, origin },
-    note,
+    note: mapNote(made),
   };
 }
 
@@ -164,8 +183,5 @@ export async function movedStartsBoard(
   if (!recipe) return undefined;
   const made = generatedBoard({ ...recipe, mission, hidden });
   if (!made) return { failed: MAP_STAYS };
-  return {
-    ...made,
-    ...changedSince(recipe.generatorVersion, GENERATOR_VERSION),
-  };
+  return told(made, recipe.generatorVersion, GENERATOR_VERSION);
 }

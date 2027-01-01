@@ -484,9 +484,14 @@ it('puts Any first, and leaves the value to the map number with it', () => {
   expect(landforms.size).toBeGreaterThan(2);
 });
 
-it('offers no settlement while none can be made', () => {
+it('offers a town where one can stand, and names it in the folded line', () => {
   render(<Form />);
-  expect(screen.queryByLabelText('Settlement')).toBeNull();
+  pick('Settlement', 'Town');
+  expect(last().site.settlement).toBe('town');
+  expect(screen.getByRole('button', { name: /, Town, / })).toBeVisible();
+  pick('Landform', 'Mountains');
+  expect(last().site.settlement).toBe('none');
+  expect(screen.getByText(/^Town dropped: /)).toBeVisible();
 });
 
 const MOON: IClimateFacts = {
@@ -1026,6 +1031,7 @@ describe('Works', () => {
     render(<Form offersWorks />);
     choose('Works', 'ramparts');
     pick('Landform', 'Plain');
+    pick('Settlement', 'None');
     choose('Woods', 'more');
     choose('Size', '12');
     choose('Map Number', '9');

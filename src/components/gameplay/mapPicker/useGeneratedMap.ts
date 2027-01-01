@@ -17,6 +17,7 @@ import { originOf, storedMapOf } from '@/utils/gameplay/battlefield/origin';
 import { encounterNeeds } from '@/utils/gameplay/battlefield/prepare';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import { changeSite } from '@/utils/gameplay/battlefield/siteChoice';
+import { settlementDroppedText } from '@/utils/gameplay/battlefield/siteWords';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 import { MAP_NOT_SAVED, NO_MAP, WAITING_FOR_MAP } from './mapKinds';
@@ -57,7 +58,7 @@ export interface IGeneratedMap {
   readonly battlefield: Omit<IDrawnMap, 'shown'> & {
     readonly shown?: Pick<IBattlefield, 'recipe' | 'hexes' | 'works'>;
   };
-  /** Why the map was made anew, for the player. */
+  /** Why the map was made anew and what did not fit on it, for the player. */
   readonly note?: string;
   /** Stores the map again, after a save that failed. */
   readonly saveAgain?: () => void;
@@ -251,7 +252,16 @@ export function useGeneratedMap({
         (isKept ? undefined : battlefield.shown) ??
         (own && board ? { recipe: own.recipe, hexes: board.hexes } : undefined),
     },
-    note: (isSent ? visit.note : undefined) ?? visit.resized,
+    note:
+      [
+        (isSent ? visit.note : undefined) ?? visit.resized,
+        made &&
+          result?.ok &&
+          result.battlefield.settlementDropped &&
+          settlementDroppedText(result.battlefield.recipe.site),
+      ]
+        .filter(Boolean)
+        .join(' ') || undefined,
     saveAgain: notSaved ? () => change({ sent: undefined }) : undefined,
     reason: reasonOf(),
   };

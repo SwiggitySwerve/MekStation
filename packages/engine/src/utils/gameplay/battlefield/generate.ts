@@ -34,6 +34,8 @@ import { guaranteeFaults } from './guarantees';
 import { joinRows, openLanes } from './lanes';
 import { mixSeed } from './mixSeed';
 import { canMake, sizeRefusal, worksRefusal } from './pairs';
+import { layOutSettlement } from './settlement';
+import { type ISettlementWork, newWork } from './settlement/site';
 import { ridgeFaults } from './shapes/mountains';
 import { isLake, waterFaults } from './water';
 import { layWorks } from './works';
@@ -49,6 +51,11 @@ export interface ITry {
   readonly iced?: boolean;
   /** Finishes the map and says what it lacks. To be called once. */
   faults(): readonly IGuaranteeFault[];
+  /**
+   * Whether the finished map favours one side, asked once it has no fault. Only
+   * a town asks: it can stand in one side's way.
+   */
+  readonly lopsided?: () => boolean;
 }
 
 /** How many tries a map gets with its site. */
@@ -56,7 +63,13 @@ const TRIES = 8;
 /** And with works, as small hills with a dry bed have room for them in one try of six. */
 const WORKS_TRIES = 24;
 
-/** How much a try is to be avoided: ice on a start row before unevenness. */
+/** The step of `mixSeed` for the stream of a settlement. */
+const SETTLEMENT = 0x5e7;
+
+/**
+ * How much a try is to be avoided before it is finished: ice on a start row
+ * before unevenness. A lopsided town adds as much as unevenness.
+ */
 const drawbacks = ({ iced, uneven }: ITry): number =>
   (iced ? 2 : 0) + (uneven ? 1 : 0);
 
@@ -71,18 +84,19 @@ export function pickTry(
   // Uneven and iced starts are preferences and no conditions: as a condition 105 of 25,065
   // measured seeds had no map, as a preference 6 had none, all of them coast at
   // radius 5, which is not offered.
-  let kept: ITry | undefined;
+  let kept: { readonly attempt: ITry; readonly toAvoid: number } | undefined;
   let last: readonly IGuaranteeFault[] = [];
   for (let k = 0; k < most; k++) {
     const attempt = makeTry(k);
     // Only a try with less to be avoided can still win over the kept one.
-    if (kept && drawbacks(attempt) >= drawbacks(kept)) continue;
+    if (kept && drawbacks(attempt) >= kept.toAvoid) continue;
     last = attempt.faults();
     if (last.length > 0) continue;
-    if (drawbacks(attempt) === 0) return { found: attempt, tries: k + 1, last };
-    kept = attempt;
+    const toAvoid = drawbacks(attempt) + (attempt.lopsided?.() ? 1 : 0);
+    if (toAvoid === 0) return { found: attempt, tries: k + 1, last };
+    if (!kept || toAvoid < kept.toAvoid) kept = { attempt, toAvoid };
   }
-  return { ...(kept && { found: kept }), tries: most, last };
+  return { ...(kept && { found: kept.attempt }), tries: most, last };
 }
 
 /** The step of a try's seed that makes the random stream of its works. */
@@ -90,13 +104,14 @@ const WORKS_STREAM = 0x3a7;
 
 /** Lays the works of a try, or says that they do not fit. */
 function worksFaults(
-  draft: IBattlefieldDraft,
+  work: ISettlementWork,
   works: IWorksRequest | undefined,
   random: () => SeededRandom,
 ): readonly IGuaranteeFault[] {
   if (!works) return [];
+  const { draft } = work;
   const before = hexesOf(draft);
-  const laid = layWorks(draft, works, random());
+  const laid = layWorks(work, works, random());
   if (!laid)
     return [{ guarantee: 'works', text: 'There is no room for the ramparts.' }];
   draft.works = { ...laid, before };
@@ -122,13 +137,20 @@ function tryOf(
     faults: () => {
       openLanes(draft);
       joinRows(draft);
-      const drivable = convoy && layConvoyRoad(draft, convoy);
-      const unfit = worksFaults(
+      // Roads and houses draw from their own stream and share one network.
+      const work = newWork(
         draft,
+        new SeededRandom(mixSeed(mixSeed(seed, k), SETTLEMENT)),
+      );
+      const drivable = convoy && layConvoyRoad(work, convoy);
+      const place = layOutSettlement(work);
+      const unfit = worksFaults(
+        work,
         works,
         () => new SeededRandom(mixSeed(mixSeed(seed, k), WORKS_STREAM)),
       );
-      if (unfit.length > 0) return unfit;
+      if (unfit.length > 0) return [...place, ...unfit];
+      // Levelling a road can cut a bank below its water, so this comes after.
       const water = Array.from(new Set(waterFaults(draft)), (what) => ({
         guarantee: 'water' as const,
         text: `The water breaks a rule of nature: ${what}.`,
@@ -147,6 +169,7 @@ function tryOf(
             ];
       return [
         ...water,
+        ...place,
         ...(dry
           ? [
               {
@@ -160,6 +183,11 @@ function tryOf(
         ...road,
       ];
     },
+    ...(site.settlement !== 'none' && {
+      lopsided: () =>
+        figureWarnings(figuresOf(draft, hexesOf(draft), draft.board.rows))
+          .length > 0,
+    }),
   };
 }
 
@@ -238,7 +266,7 @@ export function generateBattlefield(
   };
   const refusal = canMake(site.landform)
     ? (sizeRefusal(size, site, needs.convoy !== undefined) ??
-      (works && worksRefusal(site.landform, size)))
+      (works && worksRefusal(site, size)))
     : `No ${site.landform} map can be made yet.`;
   if (refusal !== undefined)
     return {

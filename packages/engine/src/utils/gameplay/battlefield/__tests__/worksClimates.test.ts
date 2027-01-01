@@ -23,13 +23,17 @@ import { guaranteeFaults } from '../guarantees';
 import { joinRows, openLanes } from '../lanes';
 import { mixSeed } from '../mixSeed';
 import { canMake, worksRefusal } from '../pairs';
+import { newWork } from '../settlement/site';
 import { layWorks } from '../works';
 
 /** Every climate with the landforms and waters it has and works are laid on. */
 const PLACES = SITE_CLIMATES.flatMap((climate) => {
   const { landforms, waters } = CLIMATE_TABLE[climate];
   return (Object.keys(landforms) as Landform[])
-    .filter((landform) => !worksRefusal(landform, hexagonOf(8)))
+    .filter(
+      (landform) =>
+        !worksRefusal({ landform, settlement: 'none' }, hexagonOf(8)),
+    )
     .flatMap((landform) =>
       SITE_WATERS.filter((w) => waters[w] && canMake(landform, w)).map(
         (water): readonly [SiteClimate, Landform, SiteWater] => [
@@ -69,7 +73,7 @@ it.each(PLACES)(
         joinRows(draft);
         const before = hexesOf(draft);
         const works = layWorks(
-          draft,
+          newWork(draft, new SeededRandom(0)),
           { kind: 'ramparts', holder: sideOf(seed) },
           new SeededRandom(mixSeed(mixSeed(seed, 0), 0x3a7)),
         );
@@ -110,7 +114,7 @@ it.each(PLACES)(
           site: siteProfile(
             undefined,
             seed,
-            { climate, landform, water },
+            { climate, landform, water, settlement: 'none' },
             radius,
           ),
           seed,

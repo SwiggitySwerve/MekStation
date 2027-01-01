@@ -1012,8 +1012,12 @@ describe('launchMissionFromPage', () => {
     });
 
     it('sends the ground, heat and weather of another climate together', async () => {
-      // A scorched site has no river.
-      const profile = { ...galatea.profile, water: 'none' as const };
+      // A scorched site has neither a river nor a town.
+      const profile = {
+        ...galatea.profile,
+        water: 'none',
+        settlement: 'none',
+      } as const;
       const input = siteInput({ profile });
       const mission = input.campaign.missions.get(input.missionKey)!;
       const before = JSON.stringify(mission.battles);

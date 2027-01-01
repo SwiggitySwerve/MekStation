@@ -34,12 +34,20 @@ it.each([
   expect(isRead(value)).toBe(false);
 });
 
-it('names a site by its climate, landform and water', () => {
+it('names a site by its climate, landform, water and settlement', () => {
   const at = (change: Partial<IBattleSite['profile']>) =>
-    siteTitle({ ...SITE.profile, ...change });
+    siteTitle({ ...SITE.profile, settlement: 'none', ...change });
   expect(at({ climate: 'temperate', landform: 'hills', water: 'river' })).toBe(
     'Temperate Hills, River',
   );
+  expect(
+    at({
+      climate: 'temperate',
+      landform: 'hills',
+      water: 'river',
+      settlement: 'town',
+    }),
+  ).toBe('Temperate Hills, River, Town');
   expect(
     at({ climate: 'airless', landform: 'crater_field', water: 'none' }),
   ).toBe('Airless Crater Field');
