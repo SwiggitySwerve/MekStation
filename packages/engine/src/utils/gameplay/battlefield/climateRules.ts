@@ -7,6 +7,7 @@ import type {
   IClimateFacts,
   SiteChoices,
 } from '@/types/battlefield/SiteOptions';
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
@@ -33,7 +34,7 @@ import {
   USUAL_CELSIUS,
   USUAL_WATER,
 } from './climateTable';
-import { canMake, hexagonRefusal, LEAST_RADIUS, tooSmallFor } from './pairs';
+import { canMake, sizeRefusal } from './pairs';
 import {
   LANDFORM_WORDS,
   SETTLEMENT_WORDS,
@@ -288,10 +289,10 @@ function broken(
   landform: Landform,
   water: SiteWater,
   settlement: Settlement,
-  radius: number,
+  size: IBoardSize,
 ): IBroken | undefined {
-  if (radius < (LEAST_RADIUS[landform] ?? 0))
-    return { rank: 1, reason: () => tooSmallFor(landform, radius)! };
+  const tooSmall = sizeRefusal(size, { landform, settlement });
+  if (tooSmall) return { rank: 1, reason: () => tooSmall };
   if (isCoastal(landform) !== isSea(water))
     return {
       rank: 2,
@@ -321,6 +322,19 @@ function broken(
 export const kindOf = (place: IPlace): string =>
   `${place.climate} ${place.airless} ${place.world?.waterless ?? false} ${[-5, 0, 100].filter((c) => place.celsius >= c).length}`;
 
+/** One place of each kind at each latitude: the others answer alike. */
+export function kindsOfPlaces(
+  choices: SiteChoices,
+  facts?: IClimateFacts,
+): readonly IPlace[] {
+  const all = facts
+    ? worldsOf(facts).flatMap(placesOf)
+    : openPlaces(choices.latitude ?? 'temperate');
+  return Array.from(
+    new Map(all.map((p) => [`${p.latitude} ${kindOf(p)}`, p])).values(),
+  );
+}
+
 type Site = readonly [Landform, SiteWater, Settlement];
 /** Every combination asked at the places of a kind, kept for one question. */
 export type Asked = Map<
@@ -332,14 +346,14 @@ export type Asked = Map<
 export function fitting(
   place: IPlace,
   choices: SiteChoices,
-  radius: number,
+  size: IBoardSize,
   asked: Asked,
 ): {
   readonly sites: readonly Site[];
   /** The rule that the nearest miss broke. */
   readonly nearest?: IBroken;
 } {
-  const key = `${kindOf(place)} ${radius}`;
+  const key = `${kindOf(place)} ${size.radius} ${size.halfWidth}`;
   let all = asked.get(key);
   if (!all) {
     // What cannot be made anywhere is never chosen, and no reason may come from it.
@@ -349,7 +363,7 @@ export function fitting(
         SITE_WATERS.filter((w) => !unmade({ water: w })).flatMap((water) =>
           settlements.map((settlement) => ({
             site: [landform, water, settlement] as const,
-            miss: broken(place, landform, water, settlement, radius),
+            miss: broken(place, landform, water, settlement, size),
           })),
         ),
     );
@@ -371,7 +385,7 @@ export function fitting(
   return { sites, nearest };
 }
 
-/** A choice the generator cannot make on any hexagon, as a sentence. */
+/** A choice the generator cannot make on any map, as a sentence. */
 export function unmade({
   landform,
   water,
@@ -380,9 +394,6 @@ export function unmade({
   const no = (word: string) => `${capital(some(word))} cannot be made yet.`;
   if (landform && !SITE_WATERS.some((w) => canMake(landform, w)))
     return no(LANDFORM_WORDS[landform]);
-  // The climates know no rectangle yet.
-  const refused = landform && hexagonRefusal(landform);
-  if (refused) return refused;
   if (water && !LANDFORMS.some((l) => canMake(l, water)))
     return no(WATER_WORDS[water]);
   if (
@@ -400,7 +411,7 @@ export function unmade({
 export function refusalOf(
   places: readonly IPlace[],
   choices: SiteChoices,
-  radius: number,
+  size: IBoardSize,
   asked: Asked,
 ): string | undefined {
   const notYet = unmade(choices);
@@ -415,7 +426,7 @@ export function refusalOf(
     if (latitude && place.latitude !== latitude) continue;
     if (seen.has(kindOf(place))) continue;
     seen.add(kindOf(place));
-    const found = fitting(place, choices, radius, asked);
+    const found = fitting(place, choices, size, asked);
     if (found.sites.length > 0) return undefined;
     if (found.nearest && found.nearest.rank > (nearest?.rank ?? 0))
       nearest = found.nearest;
@@ -426,7 +437,7 @@ export function refusalOf(
   const { lacks } = nearest;
   // The world alone may have the value: then an earlier choice is in the way.
   const others = Object.values(choices).filter(Boolean).length > 1;
-  if (lacks && !climate && others && !refusalOf(places, lacks, radius, asked))
+  if (lacks && !climate && others && !refusalOf(places, lacks, size, asked))
     return nearest
       .reason()
       .replace(OF_THIS_WORLD, 'No site with these choices');

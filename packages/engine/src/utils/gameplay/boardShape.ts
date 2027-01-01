@@ -24,6 +24,14 @@ export const hexagonOf = (radius: number): IBoardSize => ({
   halfWidth: undefined,
 });
 
+/** A size as a caller has it: a number is the radius of a hexagon. */
+export type SizeLike =
+  | number
+  | { readonly radius: number; readonly halfWidth?: number };
+
+export const sizeFrom = (size: SizeLike): IBoardSize =>
+  typeof size === 'number' ? hexagonOf(size) : sizeOf(size);
+
 /** The size of what stores one. Without a half width it is a hexagon. */
 export const sizeOf = ({
   radius,

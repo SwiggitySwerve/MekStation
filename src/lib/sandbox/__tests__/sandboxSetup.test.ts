@@ -1,8 +1,7 @@
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 
 import { TerrainPreset } from '@/types/encounter';
-import { withMountainOn } from '@/utils/gameplay/battlefield/levels';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
+import { trialSite } from '@/utils/gameplay/battlefield/__tests__/trialSites';
 
 import {
   FIRST_RECIPE,
@@ -117,10 +116,10 @@ const siteOf = () => withMap({}).map.recipe.site;
 const LONG = { radius: 19, halfWidth: 11 };
 const WIDE = { radius: 10, halfWidth: 20 };
 const usual = { woods: 'usual', hills: 'usual' } as const;
-const MOUNTAIN = withMountainOn(
-  trialSite('mountain_side', 'none', usual),
-  'left',
-);
+const MOUNTAIN = {
+  ...trialSite('mountain_side', 'none', usual),
+  mountainOn: 'left',
+} as const;
 
 it.each([
   ['another version', { generatorVersion: 0 }],
@@ -175,6 +174,14 @@ it.each([
   expect(savedMapIsUnread()).toBe(false);
 });
 
+it('gives back the flank kept beside a map of another landform', () => {
+  const stored = withMap({});
+  const levels = { ...usual, mountainOn: 'right' } as const;
+  const map = { ...stored.map, levels };
+  localStorage.setItem(KEY, JSON.stringify({ ...stored, map }));
+  expect(readSandboxSetup()?.map).toEqual(map);
+});
+
 it('reads nothing where more than the map is wrong', () => {
   const broken = { ...withMap({ generatorVersion: 0 }), seed: -1 };
   localStorage.setItem(KEY, JSON.stringify(broken));
@@ -193,4 +200,28 @@ it('gives back the resets, and opens a setup stored without any', () => {
   saveSandboxSetup({ ...setup, resets });
   reload();
   expect(readSandboxSetup()?.resets).toEqual(resets);
+});
+
+it('keeps the planet of a generated map beside its recipe', () => {
+  const there = {
+    ...setup,
+    map: {
+      kind: 'generated' as const,
+      recipe: FIRST_RECIPE,
+      place: { system: 'tharkad', date: '3025-01-01' },
+    },
+  };
+  saveSandboxSetup(there);
+  reload();
+  expect(readSandboxSetup()).toEqual(there);
+});
+
+it('opens a map stored before the planets with the hexes it had', () => {
+  const recipe = {
+    ...FIRST_RECIPE,
+    site: trialSite('hills', 'lake', { woods: 'more', hills: 'less' }),
+  };
+  saveSandboxSetup({ ...setup, map: { kind: 'generated', recipe } });
+  reload();
+  expect(readSandboxSetup()!.map).toEqual({ kind: 'generated', recipe });
 });

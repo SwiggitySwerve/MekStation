@@ -15,7 +15,7 @@ import {
   type IBattleSurface,
 } from '../../compactBattle/BattleSurface';
 import { HexMapDisplay } from '../HexMapDisplay';
-import { projectMapPoint } from '../projection';
+import { homeHeading, projectMapPoint } from '../projection';
 import {
   buildMapViewBox,
   cameraViewBox,
@@ -154,9 +154,14 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     expect(layerTransform()).toBe('');
   });
 
-  it.each(['hosted', 'campaign'])(
+  it.each([
+    ['hosted', 'hosted', hexagonOf(10), 44],
+    ['campaign', 'campaign', hexagonOf(10), 44],
+    // As close as the zoom limit lets a board of this length come.
+    ['long map', undefined, { radius: 19, halfWidth: 11 }, 29],
+  ] as const)(
     'opens %s phone movement on the local command and respects manual zoom',
-    (serverMode) => {
+    (_name, serverMode, size, least) => {
       sizerBox = { width: 320, height: 568 };
       const own = token({ unitId: 'mine', position: { q: 0, r: 5 } });
       const tokens = [
@@ -190,7 +195,7 @@ describe('HexMapDisplay fit-to-units default camera', () => {
           }
         >
           <HexMapDisplay
-            size={hexagonOf(10)}
+            size={size}
             tokens={tokens}
             projectionMode="tabletop"
             selectedHex={null}
@@ -207,9 +212,9 @@ describe('HexMapDisplay fit-to-units default camera', () => {
       const center = projectMapPoint(
         hexToPixel(own.position.q, own.position.r),
         'tabletop',
-        0,
+        homeHeading(size),
       );
-      expect(HEX_WIDTH * scale).toBeGreaterThanOrEqual(44);
+      expect(HEX_WIDTH * scale).toBeGreaterThanOrEqual(least);
       expect(Math.abs((center.x - x - width / 2) * scale)).toBeLessThan(80);
       expect(Math.abs((center.y - y - height / 2) * scale)).toBeLessThan(140);
       act(() => camera!.zoomTo(1.35));

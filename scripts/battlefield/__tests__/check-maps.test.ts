@@ -5,6 +5,7 @@ it('reads the landforms, radii and seeds', () => {
     parseArgs(['--radius', '8,12', '--seeds', '250', '--from', '751']),
   ).toEqual({
     landform: 'valley',
+    climate: 'temperate',
     waters: ['river'],
     sizes: [{ radius: 8 }, { radius: 12 }],
     seeds: 250,
@@ -35,6 +36,7 @@ it('takes a landform the sandbox does not offer yet', () => {
 it('has a default for each', () => {
   expect(parseArgs([])).toEqual({
     landform: 'valley',
+    climate: 'temperate',
     waters: ['river'],
     sizes: [{ radius: 5 }, { radius: 8 }, { radius: 12 }, { radius: 17 }],
     seeds: 1000,
@@ -46,8 +48,8 @@ it('has a default for each', () => {
 it('takes every water of the landform, or the one asked for', () => {
   expect(parseArgs(['--landform', 'hills']).waters).toEqual([
     'none',
-    'river',
     'lake',
+    'river',
   ]);
   // In either order.
   expect(parseArgs(['--water', 'lake', '--landform', 'plain']).waters).toEqual([

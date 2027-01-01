@@ -1,9 +1,17 @@
 /** Finds one of thousands of named things by typing part of the name. */
-import React, { useId, useMemo, useRef, useState } from 'react';
+import React, {
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
-import { Input } from '@/components/ui';
+import { type IListPlace, Input, placeOfList } from '@/components/ui';
 
 const MAX_MATCHES = 12;
+/** The list at its highest, with the line under it. */
+const LIST_HEIGHT = 352;
 
 export interface INamedItem {
   readonly id: string;
@@ -101,6 +109,13 @@ export function NameSearch({
     return other ? `${name} (Also ${other})` : name;
   };
   const isOpen = query !== null;
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<IListPlace>();
+  useLayoutEffect(() => {
+    if (!isOpen || !fieldRef.current) return;
+    const { offsetWidth: width } = fieldRef.current;
+    setPlace(placeOfList(fieldRef.current, { width, height: LIST_HEIGHT }));
+  }, [isOpen]);
 
   const choose = (item: INamedItem | undefined): void => {
     if (!item) return;
@@ -130,7 +145,7 @@ export function NameSearch({
   };
 
   return (
-    <div className="relative text-sm">
+    <div ref={fieldRef} className="relative text-sm">
       <Input
         ref={inputRef}
         id={`${id}-input`}
@@ -158,12 +173,15 @@ export function NameSearch({
         data-testid={testId}
       />
       {isOpen ? (
-        <div className="border-edge-box bg-surface-raised rounded-control absolute top-full right-0 left-0 z-20 mt-1 border shadow-lg">
+        <div
+          style={{ maxHeight: place?.height }}
+          className={`border-edge-box bg-surface-raised rounded-control absolute right-0 left-0 z-20 flex flex-col border shadow-lg ${place?.above ? 'bottom-full mb-1' : 'top-full mt-1'}`}
+        >
           <ul
             id={`${id}-list`}
             role="listbox"
             aria-label={label}
-            className="max-h-80 overflow-y-auto py-1"
+            className="max-h-80 min-h-0 overflow-y-auto py-1"
           >
             {shown.map((item, index) => (
               // The input keeps the focus and takes the keys.

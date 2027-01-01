@@ -24,7 +24,7 @@ import {
   free,
   lot,
 } from '../settlement/site';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
 
 const SITE: ISiteProfile = TRIAL_SITES.valley!.river!;
 

@@ -20,8 +20,8 @@ import { generateBattlefield } from '../generate';
 import { makeGround } from '../ground';
 import { guaranteeFaults } from '../guarantees';
 import { joinRows, openLanes } from '../lanes';
-import { TRIAL_SITES } from '../trialSites';
 import { waterFaults } from '../water';
+import { TRIAL_SITES } from './trialSites';
 
 const WATERS = ['dry_bed', 'river'] as const;
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);

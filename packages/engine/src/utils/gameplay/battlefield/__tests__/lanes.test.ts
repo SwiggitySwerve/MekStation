@@ -13,8 +13,8 @@ import {
 } from '../draft';
 import { uneven } from '../evenness';
 import { joinRows, openingPrice, openLanes } from '../lanes';
-import { TRIAL_SITES } from '../trialSites';
 import { waterFaults } from '../water';
+import { TRIAL_SITES } from './trialSites';
 
 /** Flat ground on which cliffs may stand, so that only a lane takes them down. */
 const flat = (radius: number) => {

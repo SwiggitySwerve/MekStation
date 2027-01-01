@@ -32,8 +32,8 @@ import { generateBattlefield } from '../generate';
 import { makeGround } from '../ground';
 import { guaranteeFaults } from '../guarantees';
 import { hills } from '../shapes/hills';
-import { TRIAL_SITES } from '../trialSites';
 import { waterFaults } from '../water';
+import { TRIAL_SITES } from './trialSites';
 
 const LANDFORMS = ['plain', 'hills'] as const;
 const WATERS: readonly SiteWater[] = ['none', 'river', 'lake'];

@@ -2,10 +2,17 @@
 import { createHash } from 'node:crypto';
 
 import type { IBattlefield } from '@/types/battlefield/Battlefield';
-import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
+import type {
+  ISiteProfile,
+  MountainFlank,
+} from '@/types/battlefield/SiteProfile';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
+import { SITE_CLIMATES } from '@/types/battlefield/SiteProfile';
+import {
+  RECTANGLE_SIZES,
+  SUPPORTED_MAP_RADII,
+} from '@/utils/gameplay/mapRadii';
 
 import type { IBattlefieldBoard } from '../board';
 
@@ -17,10 +24,10 @@ import { GENERATOR_VERSION } from '../generatorVersion';
 import { makeGround } from '../ground';
 import { guaranteeFaults } from '../guarantees';
 import { joinRows, mainGround, openLanes } from '../lanes';
-import { withLevels, withMountainOn } from '../levels';
+import { withLevels } from '../levels';
 import { readRecipe, recipeText } from '../recipe';
 import { closeRange, ridgeFaults } from '../shapes/mountains';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
 
 const MOUNTAIN = TRIAL_SITES.mountain_side!.none!;
 const SHAPES = ['long', 'wide'] as const;
@@ -287,6 +294,11 @@ it('the wall of a mountain side is left whole by the lanes', () => {
   expect(lowered).toBeLessThan(1);
 });
 
+const USUAL = { woods: 'usual', hills: 'usual' } as const;
+/** The mountain side with its mountain on one flank, or without one on either. */
+const on = (mountainOn?: MountainFlank) =>
+  withLevels(MOUNTAIN, { ...USUAL, mountainOn });
+
 describe('the choices of a mountain side', () => {
   const six = (site: ISiteProfile, shape: Shape = 'long') =>
     seeds(6).map((seed) => make(site, shape, seed));
@@ -296,21 +308,16 @@ describe('the choices of a mountain side', () => {
   it('put the mountain on the left or the right of the player', () => {
     for (const shape of SHAPES)
       for (const flank of ['left', 'right'] as const)
-        expect(
-          new Set(sides(six(withMountainOn(MOUNTAIN, flank), shape))),
-        ).toEqual(new Set([flank]));
+        expect(new Set(sides(six(on(flank), shape)))).toEqual(new Set([flank]));
   });
 
   it('draw the side where either will do, and then make the same map', () => {
-    const either = six(withMountainOn(MOUNTAIN, 'either'));
+    const either = six(on());
     const drawn = sides(either);
     expect(new Set(drawn).size).toBe(2);
-    expect(
-      make(withMountainOn(MOUNTAIN, drawn[0]!), 'long', 1).map.hexes,
-    ).toEqual(either[0]!.map.hexes);
-    expect(
-      withMountainOn(withMountainOn(MOUNTAIN, 'left'), 'either'),
-    ).toStrictEqual(MOUNTAIN);
+    expect(make(on(drawn[0]!), 'long', 1).map.hexes).toEqual(
+      either[0]!.map.hexes,
+    );
   });
 
   it('grow fewer or more woods', () => {
@@ -325,7 +332,7 @@ describe('the choices of a mountain side', () => {
 
   it('are kept in the map code, the side on this landform only', () => {
     const recipe = {
-      site: withMountainOn(MOUNTAIN, 'right'),
+      site: on('right'),
       seed: 4,
       ...RECTANGLE_SIZES.wide,
       generatorVersion: GENERATOR_VERSION,
@@ -344,14 +351,40 @@ describe('the choices of a mountain side', () => {
       );
   });
 
-  it('are not offered for a planet yet, whose battles are on hexagons', () => {
-    const offered = siteOptions({}, 17).landform.map(({ value }) => value);
-    expect(offered).toContain('hills');
-    expect(offered).not.toContain('mountain_side');
-    for (const seed of seeds(200))
-      expect(siteProfile(undefined, seed, {}, 17).landform).not.toBe(
-        'mountain_side',
-      );
+  it.each(SUPPORTED_MAP_RADII)(
+    'are refused on a hexagon of radius %i, and never drawn there',
+    (radius) => {
+      for (const climate of SITE_CLIMATES) {
+        const entry = siteOptions({ climate }, radius).landform.find(
+          ({ value }) => value === 'mountain_side',
+        );
+        expect(entry?.reason).toBe('A mountain side needs a long or wide map.');
+      }
+      for (const seed of seeds(200))
+        expect(siteProfile(undefined, seed, {}, radius).landform).not.toBe(
+          'mountain_side',
+        );
+    },
+  );
+
+  it('can be chosen on a rectangle in every climate, and make a map', () => {
+    for (const shape of SHAPES)
+      for (const climate of SITE_CLIMATES) {
+        const size = RECTANGLE_SIZES[shape];
+        const entry = siteOptions({ climate }, size).landform.find(
+          ({ value }) => value === 'mountain_side',
+        );
+        expect(entry).toEqual({ value: 'mountain_side' });
+        const choices = { climate, landform: 'mountain_side' } as const;
+        make(siteProfile(undefined, 3, choices, size), shape, 3);
+      }
+  });
+
+  it('may be drawn on a rectangle', () => {
+    const drawn = seeds(100).map(
+      (seed) => siteProfile(undefined, seed, {}, RECTANGLE_SIZES.long).landform,
+    );
+    expect(drawn).toContain('mountain_side');
   });
 });
 

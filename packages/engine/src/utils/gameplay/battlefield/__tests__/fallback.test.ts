@@ -2,7 +2,7 @@
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import { generateBattlefield, GENERATOR_VERSION } from '../generate';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
 
 /**
  * Which sites get a split building, and so fail the real guarantees; `gap` gives

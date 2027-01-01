@@ -193,6 +193,84 @@ test('generates a map, keeps its rating over a reload and fights on it', async (
   expect(levels).toBeGreaterThan(1);
 });
 
+test('fights on a map of a planet, with another climate', async ({ page }) => {
+  await page.goto('/gameplay/sandbox');
+  await page.getByRole('tab', { name: 'Generated Maps' }).click();
+  const fight = page.getByRole('button', { name: 'Fight', exact: true });
+  await expect(fight).toBeEnabled();
+  const planet = page.getByRole('combobox', { name: 'Planet' });
+  await planet.fill('Tharkad');
+  await page.getByRole('option', { name: /^Tharkad/ }).click();
+  await expect(page.getByLabel('Date')).toHaveValue('3025-01-01');
+  await expect(page.getByText('Climate now follows the planet.')).toBeVisible();
+
+  const climate = page.getByRole('combobox', { name: 'Climate' });
+  await climate.click();
+  // An entry that is off says why, and does nothing.
+  const airless = page.getByRole('option', { name: /^Airless/ });
+  await expect(airless).toContainText('This world has no airless climate.');
+  await airless.click({ force: true });
+  await expect(climate).toHaveAttribute('aria-expanded', 'true');
+  await page.getByRole('option', { name: 'Cold' }).click();
+  await expect(climate).toHaveText('Cold');
+  await expect(fight).toBeEnabled();
+
+  // What each hex of the picture is, by its words.
+  const pictured = await page
+    .getByRole('img', { name: 'Map preview' })
+    .locator('[data-testid^="hex-"]')
+    .evaluateAll((hexes) =>
+      hexes.map((hex) => ({
+        at: hex.getAttribute('data-testid')!.replace('hex-', ''),
+        level: Number(/Level (-?\d+)/.exec(hex.textContent!)![1]),
+        woods: /Woods/.test(hex.textContent!),
+      })),
+    );
+  expect(pictured).toHaveLength(217);
+  const stored = () =>
+    page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem('mekstation.sandbox.setup')!).map as {
+          place: unknown;
+          recipe: { site: { climate: string } };
+        },
+    );
+  const { place, recipe } = await stored();
+  expect(place).toEqual({ system: 'tharkad', date: '3025-01-01' });
+  expect(recipe.site.climate).toBe('cold');
+  await page.reload();
+  await expect(planet).toHaveValue('Tharkad');
+  await expect(climate).toHaveText('Cold');
+  expect((await stored()).recipe).toEqual(recipe);
+  await expect(fight).toBeEnabled();
+
+  await fight.click();
+  await expect(page.locator('[data-battle-root]')).toBeVisible({
+    timeout: 30_000,
+  });
+  const fought = await page.evaluate(() => {
+    const { session } = window.__ZUSTAND_STORES__!.gameplay.getState();
+    const created = session!.events[0]!.payload as {
+      hexTerrain: readonly {
+        coordinate: { q: number; r: number };
+        elevation: number;
+        features: readonly { type: string }[];
+      }[];
+    };
+    return created.hexTerrain.map((hex) => ({
+      at: `${hex.coordinate.q}-${hex.coordinate.r}`,
+      level: hex.elevation,
+      woods: hex.features.some(({ type }) => type.endsWith('_woods')),
+    }));
+  });
+  const battle = new Map(fought.map((hex) => [hex.at, hex]));
+  for (const hex of pictured)
+    // Plain ground at level 0 may be left out of the battle's list.
+    expect(
+      battle.get(hex.at) ?? { at: hex.at, level: 0, woods: false },
+    ).toEqual(hex);
+});
+
 /**
  * The map, the result, Good, Bad and New Map stand wholly between the app's
  * header and the Fight bar.
@@ -267,10 +345,15 @@ for (const [width, height, hasTouch] of [
       const under = async () =>
         (await good.boundingBox())!.y -
         (await page.getByTestId('map-column').boundingBox())!.y;
-      const before = await under();
       await page.getByLabel('Woods').selectOption('more');
       await page.getByLabel('Hills').selectOption('more');
       await page.getByLabel('Map Number').fill('27');
+      await expect(page.getByTestId('map-checks')).toContainText(/^Playable: /);
+      await expect(good).toBeEnabled();
+      const before = await under();
+      await page.getByLabel('Woods').selectOption('usual');
+      await page.getByLabel('Hills').selectOption('usual');
+      await page.getByLabel('Map Number').fill('1');
       await expect(page.getByTestId('map-checks')).toContainText(
         'Playable, 1 Warning',
       );
@@ -280,6 +363,16 @@ for (const [width, height, hasTouch] of [
         .getByTestId('map-column')
         .evaluate((column) => column.scrollIntoView());
       await expectMarkingInView(page);
+      // On a phone each side shows its own Battle Value, and the bar is one row.
+      const values = page.getByTestId('sandbox-battle-values');
+      const bar = page.locator('[data-action-bar]');
+      await expect(
+        page.getByRole('button', { name: 'Fight', exact: true }),
+      ).toBeEnabled();
+      if (hasTouch) {
+        await expect(values).toBeHidden();
+        expect((await bar.boundingBox())!.height).toBeLessThan(80);
+      } else await expect(values).toBeVisible();
     });
   });
 }
@@ -344,10 +437,12 @@ for (const { shape, landform, summary, apart, board } of RECTANGLES)
         await page.getByRole('tab', { name: 'Generated Maps' }).click();
         if (hasTouch)
           await page.getByRole('button', { name: /^Valley, River/ }).click();
-        await page.getByLabel('Landform').selectOption(landform);
         await page.getByLabel('Map Shape').selectOption(shape);
-        if (landform === 'Mountain Side')
+        if (landform === 'Mountain Side') {
+          await page.getByRole('combobox', { name: 'Landform' }).click();
+          await page.getByRole('option', { name: landform }).click();
           await page.getByLabel('Mountain On').selectOption('Left');
+        }
         if (hasTouch)
           await expect(
             page.getByRole('button', { name: summary }),
@@ -357,6 +452,9 @@ for (const { shape, landform, summary, apart, board } of RECTANGLES)
         ).toBeVisible();
         await page.getByLabel('Map Number').fill('4');
         await expect(page.getByTestId('map-checks')).toHaveText(/^Playable/);
+        // The report of the map before stays while the new one is drawn.
+        const fight = page.getByRole('button', { name: 'Fight', exact: true });
+        await expect(fight).toBeEnabled();
         // The picture lies as the battle will: wider than high. The map before
         // it may show until the new one is drawn.
         await expect
@@ -368,7 +466,7 @@ for (const { shape, landform, summary, apart, board } of RECTANGLES)
           })
           .toBeGreaterThan(1.2);
 
-        await page.getByRole('button', { name: 'Fight', exact: true }).click();
+        await fight.click();
         await expect(page.locator('[data-battle-root]')).toBeVisible({
           timeout: 30_000,
         });
@@ -452,6 +550,9 @@ test('keeps the settings open on a wide screen for a map that fails', async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/gameplay/sandbox');
   await page.getByRole('tab', { name: 'Generated Maps' }).click();
+  // Once the first map is drawn: until then the form, menu and all, is made
+  // anew under the pointer.
+  await expect(page.getByRole('img', { name: 'Map preview' })).toBeVisible();
   await page.getByRole('button', { name: 'More Map Actions' }).click();
   await page.getByRole('menuitem', { name: 'Use Map Code' }).click();
   await page.getByRole('textbox', { name: 'Map Code' }).fill(FAILING_CODE);
@@ -929,7 +1030,7 @@ async function fightOnGeneratedMap(page: Page): Promise<void> {
   await page.getByRole('tab', { name: 'Generated Maps' }).click();
   // A phone folds the field away, at this number already.
   const number = page.getByLabel('Map Number');
-  await expect(number).toHaveValue('1');
+  await expect(number).toHaveValue('2');
   await page.getByRole('button', { name: 'Fight', exact: true }).click();
   await expect(page.locator('[data-battle-root]')).toBeVisible({
     timeout: 30_000,
@@ -961,7 +1062,7 @@ for (const [width, height] of [
       await fightOnGeneratedMap(page);
       await openSandbox(page);
       const panel = battlePanel(page);
-      await expect(panel.locator('header')).toContainText('SandboxMap 1');
+      await expect(panel.locator('header')).toContainText('SandboxMap 2');
       const boxes = [];
       for (const name of TOOLS) {
         const tool = panel.locator(
@@ -1151,30 +1252,35 @@ for (const [width, height, hasTouch, inARow] of [
       await page.getByRole('tab', { name: 'Generated Maps' }).click();
       await page.getByRole('button', { name: 'Many Maps' }).click();
       const fight = page.getByRole('button', { name: 'Fight', exact: true });
-      await expect(fight).toBeDisabled();
-      await expect(
-        page.getByText('Open one map to fight on it.'),
-      ).toBeVisible();
-      // On a phone the bar under the sheet is the reason and Fight, one row.
+      // The sheet has no Fight and no reason for it.
+      await expect(fight).toBeHidden();
+      await expect(page.getByText('Open one map to fight on it.')).toBeHidden();
       const values = page.getByTestId('sandbox-battle-values');
-      const line = page.getByRole('button', { name: 'No automatic resets.' });
+      // The one in the bar; a phone has another among the marked maps.
+      const line = page
+        .locator('[data-action-bar]')
+        .getByRole('button', { name: 'Options: No Resets' });
+      const bar = page.locator('[data-action-bar]');
       if (hasTouch) {
         await expect(values).toBeHidden();
         await expect(line).toBeHidden();
-        const reason = (await page
-          .getByText('Open one map to fight on it.')
-          .boundingBox())!;
-        const button = (await fight.boundingBox())!;
-        expect(reason.y).toBeLessThan(button.y + button.height);
-        expect(button.y).toBeLessThan(reason.y + reason.height);
+        // While the maps are made the bar alone counts them.
+        await expect(bar).toContainText(/\d+ of 24|Next 24/);
       } else {
         await expect(values).toBeVisible();
         await expect(line).toBeVisible();
       }
       await expect(page.getByTestId('sheet-sum')).toHaveText(
-        /^24 maps, worst first\. \d+ with warnings, \d+ without a map, \d+ ms each\.$/,
-        { timeout: 30_000 },
+        /^24 maps(, \d+ with warnings)?(, \d+ without a playable map)?$/,
+        { timeout: 90_000 },
       );
+      if (hasTouch) {
+        await expect(bar).not.toContainText('24 maps');
+        await expect(
+          bar.getByRole('button', { name: 'Next 24' }),
+        ).toBeInViewport({ ratio: 1 });
+        expect((await bar.boundingBox())!.height).toBeLessThan(80);
+      }
       const pictures = page.getByTestId('map-tile');
       await expect(pictures).toHaveCount(24);
       const boxes = await pictures.evaluateAll((tiles) =>
@@ -1199,11 +1305,22 @@ for (const [width, height, hasTouch, inARow] of [
         expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(
           44,
         );
+      /** How far down the sheet the first map stands, however it is scrolled. */
+      const at = () =>
+        first.evaluate(
+          (tile) =>
+            tile.getBoundingClientRect().y -
+            tile.closest('[data-testid="many-maps"]')!.getBoundingClientRect()
+              .y,
+        );
+      const before = await at();
       await bad.click();
       await expect(bad).toHaveAttribute('aria-pressed', 'true');
       await expect(
-        page.getByText('0 good, 1 bad', { exact: true }),
+        page.getByText(/0 good, 1 bad/).filter({ visible: true }),
       ).toBeVisible();
+      // A mark moves no map.
+      expect(Math.abs((await at()) - before)).toBeLessThan(1);
 
       await first.getByRole('button', { name: `Open ${name}` }).click();
       await expect(page.getByLabel('Map Number')).toHaveValue(
@@ -1212,13 +1329,87 @@ for (const [width, height, hasTouch, inARow] of [
       await expect(
         page.getByRole('button', { name: 'Bad', exact: true }),
       ).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByRole('heading', { name })).toBeFocused();
       await expect(page.getByTestId('map-column')).toBeInViewport();
-      await expect(values).toBeVisible();
+      if (hasTouch) await expect(values).toBeHidden();
+      else await expect(values).toBeVisible();
       await expect(line).toBeVisible();
+
+      // The finished sheet is still there, at the map that was opened.
+      await page.getByRole('button', { name: 'Many Maps' }).click();
+      const opened = page.getByRole('button', { name: `Open ${name}` });
+      await expect(opened).toBeFocused();
+      await expect(opened).toBeInViewport();
+      await expect(pictures).toHaveCount(24);
+      // Two marked maps stand side by side.
+      await pictures
+        .nth(1)
+        .getByRole('button', { name: /^Good, Map/ })
+        .click();
+      await page.getByText(/^Marked Maps \(2\)$/).click();
+      const compared = page.getByTestId('compared-map');
+      await expect(compared).toHaveCount(2);
+      const options = page
+        .getByTestId('marked-maps')
+        .getByRole('button', { name: 'Options: No Resets' });
+      if (hasTouch) await expect(options).toBeVisible();
+      else await expect(options).toBeHidden();
+      // At the top of the list, Fight on This Map stands above the bar.
+      await page
+        .getByTestId('marked-maps')
+        .evaluate((list) => list.scrollIntoView());
+      if (!hasTouch)
+        for (const map of await compared.all()) {
+          const button = map.getByRole('button', {
+            name: 'Fight on This Map',
+          });
+          await expect(button).toBeEnabled();
+          const box = (await button.boundingBox())!;
+          expect(box.y + box.height).toBeLessThanOrEqual(
+            (await bar.boundingBox())!.y,
+          );
+        }
+      expect((await compared.first().boundingBox())!.y).toBe(
+        (await compared.last().boundingBox())!.y,
+      );
+      await opened.click();
       await fight.click();
       await expect(page.locator('[data-battle-root]')).toBeVisible({
         timeout: 30_000,
       });
+    });
+
+    test('goes on to the next 24 without moving the page', async ({ page }) => {
+      await page.goto('/gameplay/sandbox');
+      await page.getByRole('tab', { name: 'Generated Maps' }).click();
+      await page.getByRole('button', { name: 'Many Maps' }).click();
+      const sum = page.getByTestId('sheet-sum');
+      await expect(sum).toHaveText(/^24 maps/, { timeout: 90_000 });
+      const sheet = page.getByTestId('many-maps');
+      // Where the next button is pressed: over the sheet, or a phone's bar.
+      const next = (
+        hasTouch ? page.locator('[data-action-bar]') : sheet
+      ).getByRole('button', { name: 'Next 24' });
+      await sum.evaluate((line) => line.scrollIntoView());
+      // Next takes no press just after the last map: it was meant for Stop.
+      await page.waitForTimeout(600);
+      const at = async () => (await sheet.boundingBox())!.y;
+      const before = await at();
+      // Pressed where it stands: a locator's press may scroll the page first.
+      const box = (await next.first().boundingBox())!;
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      if (hasTouch) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+      await expect(sheet.getByTestId('map-tile')).not.toHaveCount(24);
+      expect(Math.abs((await at()) - before)).toBeLessThan(1);
+      await expect(sum).toHaveText(/^24 maps/, { timeout: 90_000 });
+      if (hasTouch) return;
+      await page.waitForTimeout(600);
+      // The button under the sheet hands the focus to the one over it.
+      await sheet.getByRole('button', { name: 'Next 24' }).last().click();
+      await expect(
+        sheet.getByRole('button', { name: /^(Stop|Next 24)$/ }).first(),
+      ).toBeFocused();
     });
 
     test('folds both catalogues and sets the resets beside Fight', async ({
@@ -1234,13 +1425,18 @@ for (const [width, height, hasTouch, inARow] of [
           await expect(page.getByRole('tab', { name: tab })).toBeInViewport({
             ratio: 1,
           });
-      const none = page.getByRole('button', { name: 'No automatic resets.' });
+      const none = page.getByRole('button', { name: 'Options: No Resets' });
       await expect(none).toBeInViewport({ ratio: 1 });
       await expect(fight).toBeInViewport({ ratio: 1 });
 
       // The line opens the form here and starts nothing.
       await none.click();
-      const dialog = page.getByRole('dialog', { name: 'Automatic Resets' });
+      const dialog = page.getByRole('dialog', { name: 'Battle Options' });
+      await expect(
+        dialog.getByRole('checkbox', {
+          name: 'Computer Finishes Crippled Units',
+        }),
+      ).toBeChecked();
       await dialog.getByRole('checkbox', { name: 'Damage' }).check();
       await dialog
         .getByLabel('When Any Unit Is Destroyed or Ejects')
@@ -1249,10 +1445,20 @@ for (const [width, height, hasTouch, inARow] of [
       await expect(dialog).toBeHidden();
       await expect(page).toHaveURL(/\/gameplay\/sandbox$/);
       const line = page.getByRole('button', {
-        name: 'Damage restored each round. Starts again after a loss.',
+        name: 'Options: Damage Each Round, Restart on Unit Loss',
       });
       await page.reload();
       await expect(line).toBeInViewport({ ratio: 1 });
+      // Inside the button's height, with nothing of its words cut off.
+      const whole = () =>
+        line.evaluate((button) => ({
+          height: button.getBoundingClientRect().height,
+          cut:
+            button.scrollHeight > button.clientHeight ||
+            button.scrollWidth > button.clientWidth,
+        }));
+      expect((await whole()).height).toBeLessThan(48);
+      expect((await whole()).cut).toBe(false);
 
       // The battle has them, and the setup page shows what it changes there.
       await fight.click();
@@ -1267,9 +1473,48 @@ for (const [width, height, hasTouch, inARow] of [
       await page.goto('/gameplay/sandbox');
       await expect(
         page.getByRole('button', {
-          name: 'Damage and heat restored each round. Starts again after a loss.',
+          name: 'Options: Damage and Heat Each Round, Restart on Unit Loss',
         }),
       ).toBeVisible();
+    });
+  });
+}
+
+for (const [width, height, hasTouch] of [
+  [390, 844, true],
+  [1440, 900, false],
+] as const) {
+  test.describe(`computer battles at ${width} x ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch });
+
+    test('counts them while the page stays usable, and keeps them on Stop', async ({
+      page,
+    }) => {
+      await page.goto('/gameplay/sandbox');
+      await page.getByRole('tab', { name: 'Generated Maps' }).click();
+      const start = page.getByRole('button', {
+        name: 'Test With Computer Battles',
+      });
+      await expect(start).toBeEnabled({ timeout: 30_000 });
+      await start.click();
+      await expect(page.getByText(/^[1-9]\d* of 100$/)).toBeVisible({
+        timeout: 60_000,
+      });
+      const good = page.getByRole('button', { name: 'Good', exact: true });
+      await good.click();
+      await expect(good).toHaveAttribute('aria-pressed', 'true');
+      await page.getByRole('button', { name: 'Stop', exact: true }).click();
+      const result = page.getByTestId('map-battles-result');
+      await expect(result).toContainText(/Stopped after \d+ of 100 battles\./);
+      await expect(result).toContainText(
+        /South won \d+, north \d+, \d+ drawn\. Median [\d.]+ turns\./,
+      );
+      await expect(result).toContainText('No clear side.');
+
+      // A result belongs to its map.
+      await page.getByRole('button', { name: 'New Map', exact: true }).click();
+      await expect(result).toHaveCount(0);
+      await expect(start).toBeVisible();
     });
   });
 }

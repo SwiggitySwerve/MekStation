@@ -73,6 +73,7 @@ export function buildStarmapSystemLens(
     planet: planetFactLines(
       map.planetOn(systemId, campaign.currentDate),
       contractPlanet({ systemId }, campaign.currentDate).conditions,
+      map.hpgOn(systemId, campaign.currentDate),
     ),
     abandonedSince: map.abandonedSince(systemId, campaign.currentDate),
   };

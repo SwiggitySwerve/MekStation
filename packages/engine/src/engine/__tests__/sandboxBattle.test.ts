@@ -14,6 +14,10 @@ import {
 } from '@/types/gameplay';
 import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
 import { AI_FINISHES_CRIPPLED as ID } from '@/utils/gameplay/aiFinishesCrippledId';
+import {
+  TRIAL_SITES,
+  trialSite,
+} from '@/utils/gameplay/battlefield/__tests__/trialSites';
 import { crossingGround } from '@/utils/gameplay/battlefield/crossing';
 import {
   GENERATOR_VERSION,
@@ -21,10 +25,6 @@ import {
 } from '@/utils/gameplay/battlefield/generate';
 import { mainGround } from '@/utils/gameplay/battlefield/lanes';
 import { openingFigures } from '@/utils/gameplay/battlefield/opening';
-import {
-  TRIAL_SITES,
-  trialSite,
-} from '@/utils/gameplay/battlefield/trialSites';
 import { sizeOf } from '@/utils/gameplay/boardShape';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';

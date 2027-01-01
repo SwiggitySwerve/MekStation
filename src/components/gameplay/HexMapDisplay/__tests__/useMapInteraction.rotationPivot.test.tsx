@@ -188,6 +188,18 @@ describe('camera rotation pivot', () => {
     expect(result.current.pan).toEqual({ x: 0, y: 0 });
     expect(result.current.zoom).toBe(1);
   });
+
+  it('turns a long board back to the heading it opened on', () => {
+    const { result } = renderHook(() =>
+      useMapInteraction({ radius: 8, halfWidth: 5 }, 'tabletop'),
+    );
+    expect(result.current.isometricRotationStep).toBe(1);
+    act(() => result.current.rotateIsometricRight());
+    act(() => result.current.rotateIsometricRight());
+    expect(result.current.isometricRotationStep).toBe(3);
+    act(() => result.current.resetView());
+    expect(result.current.isometricRotationStep).toBe(1);
+  });
 });
 
 describe('camera keys and motion preference', () => {

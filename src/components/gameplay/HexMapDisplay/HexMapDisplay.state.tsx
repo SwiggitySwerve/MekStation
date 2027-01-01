@@ -116,9 +116,12 @@ export function useHexMapDisplayState({
   // The round battle controls can stay the same size across activations.
   // Refit once when the mover's choices arrive.
   const overviewId = movementRange.length ? overviewMoverId(compact) : null;
+  // Down a long board the enemy starts out of sight: with both sides in view a
+  // phone would show a thin strip.
+  const isLong = size.halfWidth !== undefined && size.radius > size.halfWidth;
   const openingCommand =
     compact?.phone &&
-    compact.serverMode &&
+    (compact.serverMode || isLong) &&
     !spectator &&
     !compact.gmTools &&
     !compact.finished &&

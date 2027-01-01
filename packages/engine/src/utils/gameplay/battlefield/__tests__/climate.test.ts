@@ -91,6 +91,8 @@ describe('which entries are listed', () => {
       'valley',
       'canyon',
       'crater_field',
+      // On a hexagon it has its reason.
+      'mountain_side',
     ]);
     expect(values('water')).toEqual([
       'none',
@@ -105,10 +107,7 @@ describe('which entries are listed', () => {
 
   it('lists every entry once everything can be made', () => {
     const options = siteOptions({}, 12);
-    // The climates choose for hexagons, on which there is no mountain side.
-    expect(options.landform.map((o) => o.value)).toEqual(
-      LANDFORMS.filter((landform) => landform !== 'mountain_side'),
-    );
+    expect(options.landform.map((o) => o.value)).toEqual([...LANDFORMS]);
     expect(options.water.map((o) => o.value)).toEqual([...SITE_WATERS]);
     expect(options.settlement.map((o) => o.value)).toEqual([...SETTLEMENTS]);
   });
