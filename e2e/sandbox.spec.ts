@@ -872,7 +872,7 @@ async function fightOnGeneratedMap(page: Page): Promise<void> {
   await page.getByRole('tab', { name: 'Generated Maps' }).click();
   // A phone folds the field away, at this number already.
   const number = page.getByLabel('Map Number');
-  await expect(number).toHaveValue('1');
+  await expect(number).toHaveValue('2');
   await page.getByRole('button', { name: 'Fight', exact: true }).click();
   await expect(page.locator('[data-battle-root]')).toBeVisible({
     timeout: 30_000,
@@ -904,7 +904,7 @@ for (const [width, height] of [
       await fightOnGeneratedMap(page);
       await openSandbox(page);
       const panel = battlePanel(page);
-      await expect(panel.locator('header')).toContainText('SandboxMap 1');
+      await expect(panel.locator('header')).toContainText('SandboxMap 2');
       const boxes = [];
       for (const name of TOOLS) {
         const tool = panel.locator(
