@@ -14,6 +14,7 @@ import { Button, Notice, Select } from '@/components/ui';
 import { DataTable, type DataColumn } from '@/components/ui/DataTable';
 import { UnitEndSign } from '@/components/ui/LogKind';
 import { useSharedReplayPlayer } from '@/hooks/replay';
+import { boardOfBattle } from '@/utils/gameplay/boardShape';
 
 import { BattleLogRow } from '../battleLog/BattleLogRow';
 import { replayLog } from '../battleLog/replayLogRows';
@@ -92,7 +93,11 @@ function ReplayCursor({
     () => [...new Set(session.events.map((event) => event.turn))],
     [session.events],
   );
-  const rows = reviewUnitRows(replay.currentState, session.units);
+  const rows = reviewUnitRows(
+    replay.currentState,
+    session.units,
+    boardOfBattle(session.config),
+  );
   const people = pilotColumn(rows.map((row) => row.pilotOrCrew));
   const columns: readonly DataColumn<(typeof rows)[number]>[] = [
     { key: 'unit', header: 'Unit', cell: (row) => row.name, rowHeader: true },

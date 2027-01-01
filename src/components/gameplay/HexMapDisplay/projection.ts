@@ -1,4 +1,5 @@
 import type {
+  Facing,
   IHexCoordinate,
   IHexTerrain,
   ITerrainFeature,
@@ -6,8 +7,10 @@ import type {
   MapIsometricRotationStep,
   MapProjectionMode,
 } from '@/types/gameplay';
+import type { MapEdge } from '@/types/gameplay/GameSessionStatusEvents';
 import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
+import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { TerrainType } from '@/types/gameplay';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { viewerKnownTokenPosition } from '@/utils/gameplay/viewerTokenVisibility';
@@ -47,6 +50,39 @@ export const homeHeading = ({
   halfWidth,
 }: IBoardSize): MapIsometricRotationStep =>
   halfWidth !== undefined && radius > halfWidth ? 1 : 0;
+
+/**
+ * The quarter turn nearest to a heading. Floating-point noise is rounded away
+ * first, so that an exact tie always goes clockwise.
+ */
+export const quarterTurns = (step: number): number =>
+  Math.round(Math.round(step * 60 * 1e6) / 90e6);
+
+/** Clockwise, as they lie on a board that is not turned. */
+const EDGES: readonly MapEdge[] = ['north', 'east', 'south', 'west'];
+
+/**
+ * What an edge is called to people: where it lies on the board as it opens, up
+ * being north. A record, an order and a test id keep the recorded edge. Turning
+ * the camera changes no name. Without a size it is called as on a hexagon, and
+ * what is no edge comes back as it is.
+ */
+export function edgeName(edge: MapEdge, size?: IBoardSize): MapEdge {
+  const at = EDGES.indexOf(edge);
+  if (!size || at < 0) return edge;
+  return EDGES[(at + quarterTurns(homeHeading(size))) % EDGES.length];
+}
+
+/**
+ * The facing whose word says where `facing` points on the board as it opens.
+ * It is for a list of names alone: an order, a record and an arrow take the
+ * facing itself. Without a size it is called as on a hexagon, and what is no
+ * facing comes back as it is.
+ */
+export function shownFacing(facing: Facing, size?: IBoardSize): Facing {
+  if (!size || !(facing in HEX6_LABELS)) return facing;
+  return ((facing + homeHeading(size)) % HEX6_LABELS.length) as Facing;
+}
 
 /** Wraps any count of 60-degree turns into the six camera headings. */
 export function normalizeRotationStep(step: number): MapIsometricRotationStep {

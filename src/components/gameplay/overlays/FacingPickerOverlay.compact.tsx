@@ -21,6 +21,8 @@ import type { IMovementSteps } from '../battleMovement/useIntentComposerMap';
 
 import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { PAD_ARM, PAD_GRID, PAD_KEY } from '../compactBattle/directionPad';
+import { useNamedBoard } from '../HexMapDisplay/BoardDirections';
+import { shownFacing } from '../HexMapDisplay/projection';
 import { CompactFacingGlyphIcon } from './CompactFacingGlyphIcon';
 
 export interface CompactFacingBubbleProps {
@@ -143,7 +145,8 @@ export function CompactFacingBubble({
     }
   };
 
-  const name = `${label} ${FACING_LABELS[selected]}`;
+  const facing = FACING_LABELS[shownFacing(selected, useNamedBoard())];
+  const name = `${label} ${facing}`;
 
   return (
     <div
@@ -183,7 +186,7 @@ export function CompactFacingBubble({
         </span>
       )}
       <span className="sr-only" data-testid="facing-picker-selection">
-        {FACING_LABELS[selected]}
+        {facing}
       </span>
       <button
         ref={triggerRef}

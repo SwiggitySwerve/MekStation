@@ -4,6 +4,9 @@ import { getFacingName } from '@/utils/gameplay/unitPosition';
 
 import type { IFoggedContact } from './fogVisibility';
 
+import { useNamedBoard } from './HexMapDisplay/BoardDirections';
+import { shownFacing } from './HexMapDisplay/projection';
+
 export const FOGGED_CONTACT_LABEL = 'Last Known: Not in Line of Sight';
 
 interface IContactWords {
@@ -74,6 +77,7 @@ export function FoggedContactPanel({
 }: FoggedContactPanelProps): React.ReactElement {
   const { lastKnown, seenOnTurn, told, inSight } = contact;
   const words = contactWords(contact);
+  const board = useNamedBoard();
   return (
     <div className="flex flex-col gap-2 p-3" data-testid="fogged-contact-panel">
       <div className="border-b border-red-900 pb-2">
@@ -102,7 +106,7 @@ export function FoggedContactPanel({
             label={`${words.place}Facing`}
             testId="fogged-contact-facing"
           >
-            {getFacingName(lastKnown.facing)}
+            {getFacingName(shownFacing(lastKnown.facing, board))}
           </ContactRow>
         </>
       ) : (
