@@ -24,6 +24,8 @@ import {
   visualKeyFor,
 } from '@/utils/terrain/terrainVisualMap';
 
+import { mixTabletopColor } from '../tabletop/tabletopColor';
+
 /** Rooftop layouts drawn for each building class. */
 export const BUILDING_VARIANT_COUNT = 3;
 
@@ -196,13 +198,63 @@ export function needsIllustratedGround(
   return hasRoadSurface(features) || featureTextureTypes(features).length > 0;
 }
 
-/** Elevation relief wash: raised ground lightens, sunken ground darkens. */
-export function reliefFor(elevation: number): ITerrainRelief | null {
+/** Sunlit ground, the wash of every level up to this one. */
+export const SUNLIT = { level: 5, fill: '#fff6df', opacity: 0.24 } as const;
+/** Bare grey rock, no darker than low grass, so that marks and edges show as
+ * well on it. Ground changes no further above this level. */
+const PEAK = { level: 20, fill: '#848f9e', opacity: 0.42 } as const;
+/** Ground whose heights have colours of their own. */
+export type ReliefGround = 'bare' | 'snow' | 'water';
+
+/** The wash from level 5 up, by ground. Snow and ice skip the warm stone, which
+ * would look like sand, and open water stays blue. */
+const HIGH_WASH: Readonly<
+  Record<
+    ReliefGround,
+    readonly { readonly level: number; readonly fill: string }[]
+  >
+> = {
+  bare: [SUNLIT, { level: 14, fill: '#c8967a' }, PEAK],
+  snow: [SUNLIT, PEAK],
+  water: [
+    SUNLIT,
+    { level: 9, fill: '#a8cdd6' },
+    { level: PEAK.level, fill: '#5f90a6' },
+  ],
+};
+
+/** Above the sunlit levels the wash turns to grey rock, or to the blue of deep
+ * water, so that two terraces differ however high they are. */
+function highRelief(elevation: number, ground: ReliefGround): ITerrainRelief {
+  const level = Math.min(elevation, PEAK.level);
+  const stops = HIGH_WASH[ground];
+  const next = stops.findIndex((stop) => level <= stop.level);
+  const from = stops[next - 1];
+  const to = stops[next];
+  const climbed = (level - SUNLIT.level) / (PEAK.level - SUNLIT.level);
+  return {
+    kind: 'raised',
+    fill: mixTabletopColor(
+      from.fill,
+      to.fill,
+      (level - from.level) / (to.level - from.level),
+    ),
+    opacity: SUNLIT.opacity + (PEAK.opacity - SUNLIT.opacity) * climbed,
+  };
+}
+
+/** Elevation relief wash: raised ground lightens up to level 5 and then turns
+ * to the colours of `HIGH_WASH`, sunken ground darkens. */
+export function reliefFor(
+  elevation: number,
+  ground: ReliefGround = 'bare',
+): ITerrainRelief | null {
+  if (elevation > SUNLIT.level) return highRelief(elevation, ground);
   if (elevation > 0) {
     return {
       kind: 'raised',
-      fill: '#fff6df',
-      opacity: Math.min(0.05 * elevation, 0.24),
+      fill: SUNLIT.fill,
+      opacity: Math.min(0.05 * elevation, SUNLIT.opacity),
     };
   }
   if (elevation < 0) {
