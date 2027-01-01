@@ -293,8 +293,9 @@ export function ridgeFaults({
 /**
  * Where a mountain lake may lie: at the foot of the gentle slope, three to six
  * hexes from the crest, off the passes and off the side of the cliff. Up to
- * radius 8 it lies two hexes from the crest or more, and in front of the start
- * rows or at a flank, where it is of use to the battle.
+ * radius 8 it lies two hexes from the crest or more, and never behind a start
+ * row: in front of the rows, or on one at a flank, where it is of use to the
+ * battle.
  */
 export function tarns(board: IBattlefieldBoard, ridge: IRidge): number[] {
   const steep = cliffSide(board, ridge);
@@ -309,6 +310,7 @@ export function tarns(board: IBattlefieldBoard, ridge: IRidge): number[] {
       !steep.has(i) &&
       (!small ||
         Math.abs(board.r[i]!) < row ||
-        Math.abs(board.u[i]!) > board.radius * 0.6),
+        (Math.abs(board.r[i]!) === row &&
+          Math.abs(board.u[i]!) > board.radius * 0.45)),
   );
 }

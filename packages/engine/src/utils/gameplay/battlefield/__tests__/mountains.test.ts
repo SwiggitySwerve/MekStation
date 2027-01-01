@@ -630,9 +630,7 @@ describe('more than one kind of range', () => {
     for (const draft of groundsOf('lake', 8)) {
       const { board } = draft;
       const behind = wetHexes(draft).filter(
-        (i) =>
-          Math.abs(board.r[i]!) > startRowOf('player', 8) &&
-          Math.abs(board.u[i]!) <= 4.8,
+        (i) => Math.abs(board.r[i]!) > startRowOf('player', 8),
       );
       expect(behind).toEqual([]);
     }
@@ -670,7 +668,7 @@ it.each([
   ['none', 12, [862139820, 99581744]],
   ['river', 8, [675961167, 3243895031]],
   ['river', 12, [86387217, 3591799203]],
-  ['lake', 8, [1738886301, 3665296353]],
+  ['lake', 8, [1421800622, 3665296353]],
   ['lake', 12, [3315034301, 3802991942]],
 ] as const)('makes the pinned maps: %s, radius %i', (water, radius, hashes) => {
   expect(
