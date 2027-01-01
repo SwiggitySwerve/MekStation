@@ -114,7 +114,7 @@ describe('missionLaunchPage.helpers', () => {
         missions: new Map([['c', contract]]),
         options: {},
       } as unknown as ICampaign;
-      return buildLaunchEncounter(campaign, 'c', 'b', null, sent).mapConfig
+      return buildLaunchEncounter(campaign, 'c', battle, null, sent).mapConfig
         .radius;
     };
     expect(radius(8, 0)).toBe(8);

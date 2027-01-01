@@ -6,6 +6,7 @@
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { AppIcon } from './AppIcon';
+import { CONTROL_HEIGHT } from './controlSize';
 import {
   accentFocusClasses,
   controlClasses,
@@ -241,7 +242,7 @@ export function ReasonSelect({
                     setActive(at);
                     choose(option);
                   }}
-                  className={`flex min-h-8 items-start gap-2 px-3 py-1 pointer-coarse:min-h-11 pointer-coarse:py-3 ${option.reason ? 'cursor-not-allowed' : 'cursor-pointer'} ${at === active ? 'bg-surface-base' : ''}`}
+                  className={`flex ${CONTROL_HEIGHT} items-start gap-2 px-3 py-3 md:pointer-fine:py-1 ${option.reason ? 'cursor-not-allowed' : 'cursor-pointer'} ${at === active ? 'bg-surface-base' : ''}`}
                 >
                   <span className="min-w-0 flex-1">
                     <span

@@ -7,7 +7,8 @@
  * At the end the host corrects a damaged unit, the date and the money while the
  * guest looks on. A second campaign's battle is settled without anyone playing it,
  * and a third one's is fought with hidden information, beside a unit of the
- * employer.
+ * employer. On a phone, both see the map of a fourth one's battle before they
+ * fight on it, in the climate the host chose.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -24,6 +25,7 @@ import {
   takeFirstTurn,
 } from './helpers/coopMission';
 import { ALLY, offerBattleBesideAlly } from './helpers/employerBattle';
+import { groundOf, HILL_SITE, shownGround } from './helpers/missionGround';
 import { expectClearBoard } from './helpers/mobileBattle';
 import {
   battlePhase,
@@ -524,6 +526,72 @@ test('the host has the server settle a co-op battle, and it counts for both', as
     await expect(record).toHaveText(`${wins} / ${losses}`);
     await expect(record).toBeVisible();
     await expect(result.getByTestId(/^casualty-status-/)).toHaveCount(1);
+  } finally {
+    await Promise.all([host.context().close(), guest.context().close()]);
+  }
+});
+
+test('the host and the guest see the ground of a battle before they fight there', async ({
+  browser,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const phone = { viewport: { width: 390, height: 844 }, hasTouch: true };
+  const host = await (await browser.newContext(phone)).newPage();
+  const guest = await (await browser.newContext(phone)).newPage();
+  // The ground of the battle as the server tells the guest.
+  const told: string[] = [];
+  guest.on('websocket', (socket) =>
+    socket.on('framereceived', ({ payload }) => told.push(payload.toString())),
+  );
+  try {
+    const { campaignId, launchPath, missionsPath } =
+      await startCoopMissionCampaign(host, guest, request, 'Co-op Ground');
+    await host.goto(`/gameplay/campaigns/${campaignId}/forces`);
+    await expect(host.getByLabel('New Force Name')).toBeVisible();
+    await offerBattleBesideAlly(host, 100, HILL_SITE);
+    await pickForces(host, guest, launchPath);
+
+    const hosts = host.getByTestId('coop-mission-ground');
+    const guests = guest.getByTestId('mission-site');
+    const map = 'deployment-zone-svg';
+    await expect(hosts.getByTestId(map)).toBeVisible();
+    await expect(guests.getByTestId(map)).toBeVisible();
+    await expect(guests).toContainText(
+      'Temperate Hills, Unless the Host Changes It or Hides Forces',
+    );
+    const offered = await shownGround(hosts);
+    expect(offered.length).toBeGreaterThan(0);
+    expect(await shownGround(guests)).toEqual(offered);
+
+    await hosts.getByRole('combobox', { name: 'Climate' }).click();
+    const tropical = hosts.getByRole('option', { name: /^Tropical/ });
+    expect((await tropical.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await tropical.click();
+    await expect(hosts).toContainText('The climate is Tropical now.');
+    await expect(guests).toContainText(/Tropical Hills, \d+ °C/);
+    await expect(guests.getByTestId(map)).toHaveCount(0);
+    const chosen = await shownGround(hosts);
+    expect(chosen).not.toEqual(offered);
+
+    const asked = host.waitForRequest(
+      (sent) =>
+        sent.url().endsWith('/api/multiplayer/matches') &&
+        sent.method() === 'POST',
+    );
+    await launchAndWatch(host);
+    const { config } = (await asked).postDataJSON();
+    expect(groundOf(config.board.hexes)).toEqual(chosen);
+    await guest.goto(missionsPath);
+    await takeFirstTurn(guest);
+    const fought: Parameters<typeof groundOf>[0][] = [];
+    for (const text of told)
+      JSON.parse(text, (key, value) => {
+        if (key === 'hexTerrain') fought.push(value);
+        return value;
+      });
+    expect(fought.length).toBeGreaterThan(0);
+    expect(groundOf(fought[0])).toEqual(chosen);
   } finally {
     await Promise.all([host.context().close(), guest.context().close()]);
   }

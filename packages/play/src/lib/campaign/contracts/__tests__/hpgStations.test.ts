@@ -300,7 +300,7 @@ describe('the option HPG Stations', () => {
     expect(ECONOMY_OPTIONS.hpgStations).toMatchObject({
       label: 'HPG Stations',
       description:
-        'Worlds with a large interstellar radio station draw more important work and better enemies.',
+        'Worlds with a class A or B interstellar radio station draw more important work. The better the class, the tougher the enemies.',
       defaultValue: false,
     });
     const contracts = CAMPAIGN_OPTION_SECTIONS.find(

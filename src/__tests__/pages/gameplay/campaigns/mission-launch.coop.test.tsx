@@ -9,12 +9,15 @@ import {
 import React from 'react';
 
 import type { ICampaignSyncWebSocket } from '@/lib/campaign/coop/campaignSyncTransport';
+import type { IMissionBoard } from '@/lib/campaign/encounter/missionBoard';
 import type { ReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IForce } from '@/types/campaign/Force';
 import type { IContract } from '@/types/campaign/Mission';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
+import type { IMapConfiguration } from '@/types/encounter';
 
+import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import {
   _resetCampaignSyncTransportsForTest,
   connectCampaignSyncTransport,
@@ -30,6 +33,13 @@ import {
 } from '@/lib/campaign/coop/coopRuntimeSession';
 import { setCoopAccessEnded } from '@/lib/campaign/coop/coopSessionEnded';
 import { galateaSite } from '@/lib/campaign/encounter/__tests__/contractSite.test-helpers';
+import { missionBoard } from '@/lib/campaign/encounter/missionBoard';
+import { profileOn } from '@/lib/campaign/scenario/battleSite';
+import {
+  type IStarMap,
+  isStarMapLoaded,
+  loadStarMap,
+} from '@/lib/starmap/starMap';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { createCampaign } from '@/types/campaign/Campaign';
@@ -43,6 +53,7 @@ import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract, createMission } from '@/types/campaign/Mission';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
+import { generateBattlefield } from '@/utils/gameplay/battlefield/generate';
 
 const mockRouterPush = jest.fn();
 const mockLaunchCoopMission = jest.fn();
@@ -103,6 +114,40 @@ jest.mock('@/lib/campaign/readiness/canonicalCatalogAdmission', () => {
     fetchCanonicalCatalogSnapshot: jest.fn(async () =>
       actual.readyCanonicalCatalog(mockCanonicalUnitRefs, mockCustomCombatRefs),
     ),
+  };
+});
+
+// The picture as it is, with what it was given to draw.
+jest.mock('@/components/gameplay/DeploymentZonePreview', () => {
+  const actual = jest.requireActual<
+    typeof import('@/components/gameplay/DeploymentZonePreview')
+  >('@/components/gameplay/DeploymentZonePreview');
+  return { DeploymentZonePreview: jest.fn(actual.DeploymentZonePreview) };
+});
+// Both as they are, unless a test holds their answer back.
+jest.mock('@/lib/campaign/encounter/missionBoard', () => {
+  const actual = jest.requireActual<
+    typeof import('@/lib/campaign/encounter/missionBoard')
+  >('@/lib/campaign/encounter/missionBoard');
+  return { ...actual, missionBoard: jest.fn(actual.missionBoard) };
+});
+jest.mock('@/lib/starmap/starMap', () => {
+  const actual = jest.requireActual<typeof import('@/lib/starmap/starMap')>(
+    '@/lib/starmap/starMap',
+  );
+  return {
+    ...actual,
+    isStarMapLoaded: jest.fn(actual.isStarMapLoaded),
+    loadStarMap: jest.fn(actual.loadStarMap),
+  };
+});
+jest.mock('@/utils/gameplay/battlefield/generate', () => {
+  const actual = jest.requireActual<
+    typeof import('@/utils/gameplay/battlefield/generate')
+  >('@/utils/gameplay/battlefield/generate');
+  return {
+    ...actual,
+    generateBattlefield: jest.fn(actual.generateBattlefield),
   };
 });
 
@@ -915,24 +960,661 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows no other map for a battle at a site until the host picks a ground', async () => {
-    rememberHostedCoopMatch('match-launch-1', 'host');
-    mockGetCampaign.mockReturnValue(
-      makeTravelCampaign({ site: await galateaSite() }),
+  describe('a battle that names its site', () => {
+    const shown = () =>
+      jest.mocked(DeploymentZonePreview).mock.lastCall?.[0].board;
+    const drawn = () =>
+      waitFor(
+        () =>
+          expect(screen.queryByText('Drawing the map')).not.toBeInTheDocument(),
+        // The largest map, with a town, takes over a second on a busy machine.
+        { timeout: 10_000 },
+      );
+    const open = async () => {
+      let page!: ReturnType<typeof render>;
+      await act(async () => {
+        page = render(<CoopMissionLaunchPage />);
+      });
+      return page;
+    };
+    /** The page of the host, whose guest deploys too. */
+    const host = async (
+      battle: Partial<IContractBattle> = {},
+      systemId = 'Galatea',
+    ) => {
+      rememberHostedCoopMatch('match-launch-1', 'host');
+      const campaign = makeTravelCampaign(
+        { site: await galateaSite(), ...battle },
+        false,
+      );
+      const contract = campaign.missions.get('mission-alpha')!;
+      campaign.missions.set(contract.id, { ...contract, systemId });
+      mockGetCampaign.mockReturnValue(campaign);
+      publishCoopParticipation({
+        matchId: 'match-launch-1',
+        missionId: 'mission-alpha',
+        playerId: 'guest',
+        role: 'guest',
+        choice: 'deploy',
+        forceId: 'force-guest',
+      });
+      return campaign;
+    };
+    const solo = async (battle: Partial<IContractBattle> = {}) => {
+      const campaign = await host(battle);
+      mockGetCampaign.mockReturnValue({ ...campaign, coopSession: undefined });
+    };
+    const guest = async (battle: Partial<IContractBattle> = {}) => {
+      const campaign = await host(battle);
+      mockGetCampaign.mockReturnValue({
+        ...campaign,
+        coopSession: createGuestCoopSession('match-launch-1', 'ABC234'),
+      });
+    };
+    /** What the page of the host tells the guest's. */
+    const hostPicks = (ground?: string) =>
+      act(async () =>
+        publishCoopParticipation({
+          matchId: 'match-launch-1',
+          missionId: 'mission-alpha',
+          playerId: 'host',
+          role: 'host',
+          choice: 'deploy',
+          forceId: 'force-host',
+          ground,
+        }),
+      );
+    /** The value of each locked row, which has no control. */
+    const locked = (panel: HTMLElement) =>
+      Object.fromEntries(
+        within(panel)
+          .getAllByRole('img', { name: 'Locked' })
+          .map((lock) => {
+            const row = lock.closest('dl > div')!;
+            expect(
+              row.querySelector('button, input, select, a, [tabindex]'),
+            ).toBeNull();
+            return [
+              row.querySelector('dt')!.textContent,
+              row.querySelector('dd')!.textContent,
+            ];
+          }),
+      );
+    const GALATEA = {
+      Planet: 'Galatea',
+      Climate: 'Tropical, 35 °C',
+      Landform: 'Plain',
+      Water: 'River',
+      Settlement: expect.any(String),
+      'Map Number': '4711',
+    };
+    beforeEach(() => jest.mocked(DeploymentZonePreview).mockClear());
+
+    it('shows a solo player the map the launch then gets', async () => {
+      await solo();
+      await open();
+      const panel = screen.getByTestId('mission-site');
+      const launch = screen.getByTestId('launch-mission-direct');
+      expect(launch).toBeDisabled();
+      // Nothing on the page calls it ready, and the place of the map is held.
+      expect(screen.getAllByText('Waiting for the map')).toHaveLength(3);
+      expect(screen.queryByText(/ready to launch|launch ready/i)).toBeNull();
+      expect(within(panel).getByTestId('map-place')).toBeInTheDocument();
+      await drawn();
+      expect(screen.queryByText('Waiting for the map')).toBeNull();
+      expect(screen.queryByTestId('map-place')).toBeNull();
+      expect(screen.getByText('Launch ready')).toBeInTheDocument();
+      expect(panel).toHaveTextContent('Set by the contract.');
+      expect(locked(panel)).toEqual(GALATEA);
+      expect(screen.queryByLabelText('Terrain')).toBeNull();
+      expect(panel).not.toHaveTextContent('Your Choice');
+      expect(screen.getByRole('link', { name: 'See the Map' })).toHaveAttribute(
+        'href',
+        `#${within(panel).getByRole('heading', { name: 'Ground' }).id}`,
+      );
+      const board = shown();
+      expect(board?.hexes.length).toBeGreaterThan(0);
+      await waitFor(() => expect(launch).toBeEnabled());
+      await act(async () => launch.click());
+      await waitFor(() =>
+        expect(mockMaterializeCampaignMissionEncounter).toHaveBeenCalled(),
+      );
+      const [input] = mockMaterializeCampaignMissionEncounter.mock.calls[0];
+      expect(input.map.answer.board).toBe(board);
+    });
+
+    it('launches the host on the map shown', async () => {
+      await host();
+      await open();
+      const launch = screen.getByTestId('coop-launch-mission');
+      expect(launch).toBeDisabled();
+      expect(screen.getByTestId('coop-settle')).toBeDisabled();
+      await drawn();
+      const panel = screen.getByTestId('coop-mission-ground');
+      const { Climate: _, ...fixed } = GALATEA;
+      // One grid of what the contract fixed; the climate is a choice.
+      expect(locked(panel)).toEqual(fixed);
+      expect(
+        panel.querySelectorAll('dl:has([aria-label="Locked"])'),
+      ).toHaveLength(1);
+      const choices = within(panel).getByRole('region', {
+        name: 'Your Choice',
+      });
+      expect(
+        within(choices).getByRole('combobox', { name: /^Climate/ }),
+      ).toBeEnabled();
+      expect(choices).toHaveTextContent('Other Ground');
+      for (const button of ['Back to Tropical', 'Use Contract Ground'])
+        expect(screen.queryByRole('button', { name: button })).toBeNull();
+      const board = shown();
+      await waitFor(() => expect(launch).toBeEnabled());
+      await act(async () => launch.click());
+      expect(mockLaunchCoopMission.mock.calls[0][0].mapConfig.board).toBe(
+        board,
+      );
+    });
+
+    it('draws today’s picture for a terrain, and the site again after it', async () => {
+      await host();
+      await open();
+      await drawn();
+      const site = shown();
+      const terrain = screen.getByLabelText('Terrain');
+      expect(
+        within(terrain).getByText(
+          'From the Mission (Tropical Plain, River, Town)',
+        ),
+      ).toBeInTheDocument();
+      fireEvent.change(terrain, { target: { value: 'heavy_woods' } });
+      const panel = screen.getByTestId('coop-mission-ground');
+      expect(panel).toHaveTextContent('Other Ground · Heavy Woods');
+      expect(shown()).toBeUndefined();
+      expect(locked(panel)).toEqual({ Planet: 'Galatea' });
+      expect(screen.queryByText('Waiting for the map')).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Use Contract Ground' }),
+      );
+      await drawn();
+      expect(shown()).toEqual(site);
+      expect(terrain).toHaveValue('');
+      expect(
+        screen.queryByRole('button', { name: 'Use Contract Ground' }),
+      ).toBeNull();
+    });
+
+    it('bars the units another climate kills, until the first is back', async () => {
+      const disk = getNodeCanonicalUnitService();
+      const read = jest
+        .spyOn(getCanonicalUnitService(), 'getById')
+        .mockImplementation((id, options) => disk.getById(id, options));
+      const profile = profileOn(
+        { systemId: 'arluna' },
+        new Date('3025-01-03T00:00:00.000Z'),
+        1,
+        {
+          climate: 'temperate',
+          landform: 'hills',
+          water: 'none',
+          settlement: 'none',
+        },
+      )!;
+      const campaign = await host(
+        {
+          offeredOn: '3025-01-03',
+          site: { ...(await galateaSite()), profile },
+          conditions: { temperature: profile.celsius },
+        },
+        'arluna',
+      );
+      const before = JSON.stringify(
+        campaign.missions.get('mission-alpha')!.battles,
+      );
+      const platoon = mockRosterUnits.find(
+        ({ unitId }) => unitId === 'u-guest-1',
+      )!;
+      Object.assign(platoon, {
+        unitRef: 'infantry:foot-platoon-rifle',
+        unitName: 'Foot Platoon',
+      });
+      mockRosterUnits.push({ ...platoon, unitId: 'u-guest-2' });
+      campaign.forces.set(
+        'force-guest',
+        makeForce('force-guest', ['u-guest-1', 'u-guest-2']),
+      );
+      mockCanonicalUnitRefs = ['atlas-as7-d', 'infantry:foot-platoon-rifle'];
+      const pickClimate = async (name: RegExp) => {
+        fireEvent.click(screen.getByRole('combobox', { name: /^Climate/ }));
+        await act(async () =>
+          fireEvent.click(screen.getByRole('option', { name })),
+        );
+        await drawn();
+      };
+      try {
+        const page = await open();
+        await drawn();
+        const launch = () => screen.getByTestId('coop-launch-mission');
+        await waitFor(() => expect(launch()).toBeEnabled());
+
+        await pickClimate(/^Frozen/);
+        expect(
+          await screen.findByTestId('coop-launch-air-bars-force'),
+        ).toHaveTextContent(/^Foot Platoon \(2\) cannot fight/);
+        expect(launch()).toBeDisabled();
+        for (const button of [launch(), screen.getByTestId('coop-settle')])
+          expect(button).toHaveAccessibleDescription(
+            /^Foot Platoon \(2\) cannot fight/,
+          );
+        expect(screen.getByTestId('mission-forces')).toHaveTextContent(
+          /Foot Platoon \(2\): Cannot fight in extreme cold.*Choose Another Climate/,
+        );
+        expect(
+          screen.getByTestId('coop-launch-air-bars-force'),
+        ).toHaveTextContent(/choose another climate, or move the unit out/);
+        // What the climate does stands at its field, with the way back.
+        const climate = within(screen.getByTestId('mission-climate'));
+        expect(
+          climate.getByText('Foot Platoon (2) cannot fight in this climate.'),
+        ).toBeVisible();
+        fireEvent.click(
+          climate.getByRole('button', { name: 'Back to Temperate' }),
+        );
+        await drawn();
+        await waitFor(() => expect(launch()).toBeEnabled());
+        expect(
+          screen.queryByRole('button', { name: 'Back to Temperate' }),
+        ).toBeNull();
+        await pickClimate(/^Frozen/);
+        expect(screen.getByText('The climate is Frozen now.')).toBeVisible();
+        const ice = shown();
+
+        // With nobody left to fight, another climate is a way out as well.
+        page.unmount();
+        const roster = mockRosterUnits;
+        mockRosterUnits = roster.map((unit) => ({
+          ...unit,
+          unitRef: platoon.unitRef,
+          unitName: platoon.unitName,
+        }));
+        const barred = await open();
+        expect(
+          await screen.findByTestId('launch-nobody-can-fight'),
+        ).toHaveTextContent(/Choose another climate, or bring a unit that can/);
+        barred.unmount();
+        mockRosterUnits = roster;
+
+        // The choice outlives a reload, and the map is the same one.
+        await open();
+        await drawn();
+        expect(
+          screen.getByRole('combobox', { name: /^Climate/ }),
+        ).toHaveTextContent(/Frozen, -32 °C/);
+        await waitFor(() => expect(shown()).toEqual(ice));
+        expect(
+          await screen.findByTestId('coop-launch-air-bars-force'),
+        ).toBeInTheDocument();
+
+        await pickClimate(/^Temperate/);
+        await waitFor(() => expect(launch()).toBeEnabled());
+        expect(screen.queryByTestId('coop-launch-air-bars-force')).toBeNull();
+        await act(async () => launch().click());
+        const [{ mapConfig }] = mockLaunchCoopMission.mock.calls[0];
+        expect(mapConfig.board).toBe(shown());
+        expect(mapConfig.origin.recipe.site).toEqual(profile);
+        expect(
+          JSON.stringify(campaign.missions.get('mission-alpha')!.battles),
+        ).toBe(before);
+      } finally {
+        read.mockRestore();
+      }
+    });
+
+    it('shows a guest the map of the offer until the host names another ground', async () => {
+      await guest();
+      await open();
+      await drawn();
+      const panel = screen.getByTestId('mission-site');
+      expect(panel).toHaveTextContent(
+        'Tropical Plain, River, Town, Unless the Host Changes It or Hides Forces',
+      );
+      // The host can change the climate, so it has no padlock.
+      const { Climate, ...fixed } = GALATEA;
+      expect(locked(panel)).toEqual(fixed);
+      expect(panel).toHaveTextContent(`Climate${Climate}`);
+      expect(screen.queryByLabelText('Terrain')).toBeNull();
+      expect(within(panel).getByTestId('map-size')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'See the Map' })).toBeVisible();
+
+      await hostPicks('Frozen Plain, River, -32 °C');
+      expect(panel).toHaveTextContent('Frozen Plain, River, -32 °C');
+      expect(panel).toHaveTextContent(
+        'The host chose another ground: its map comes with the battle, and the conditions can differ from the briefing.',
+      );
+      expect(screen.queryByRole('link', { name: 'See the Map' })).toBeNull();
+      expect(panel).not.toHaveTextContent('Tropical');
+      expect(within(panel).queryByTestId('map-size')).toBeNull();
+
+      await hostPicks();
+      await drawn();
+      expect(within(panel).getByTestId('map-size')).toBeInTheDocument();
+    });
+
+    it('draws the map for the start rows of Hidden Information', async () => {
+      await host();
+      await open();
+      await drawn();
+      const before = shown();
+      fireEvent.change(screen.getByLabelText('Hidden Information'), {
+        target: { value: 'contact' },
+      });
+      expect(screen.getByTestId('coop-launch-mission')).toBeDisabled();
+      await drawn();
+      const board = shown();
+      expect(board).not.toEqual(before);
+      const launch = screen.getByTestId('coop-launch-mission');
+      await waitFor(() => expect(launch).toBeEnabled());
+      await inSharedCampaign(async () => launch.click());
+      expect(mockLaunchCoopMission.mock.calls[0][0].mapConfig.board).toBe(
+        board,
+      );
+    });
+
+    it('goes on from a reinforcement roll only with the map of who is left', async () => {
+      const campaign = await host();
+      const crowd = Array.from({ length: 14 }, (_, at) => `u-guest-${at + 1}`);
+      const withOption = (battle: Partial<IContractBattle> = {}) => {
+        const contract = campaign.missions.get('mission-alpha')!;
+        return {
+          ...campaign,
+          options: { ...campaign.options, reinforcementsArriveLater: true },
+          forces: new Map(campaign.forces).set(
+            'force-guest',
+            makeForce('force-guest', crowd),
+          ),
+          missions: new Map([
+            [
+              contract.id,
+              {
+                ...contract,
+                battles: contract.battles!.map((each) => ({
+                  ...each,
+                  ...battle,
+                })),
+              },
+            ],
+          ]),
+        };
+      };
+      mockGetCampaign.mockReturnValue(withOption());
+      await open();
+      await drawn();
+      fireEvent.change(screen.getByLabelText('Arrival'), {
+        target: { value: 'later' },
+      });
+      const launch = screen.getByTestId('coop-launch-mission');
+      await waitFor(() => expect(launch).toBeEnabled());
+      mockLaunchCoopMission.mockResolvedValueOnce({
+        ok: false,
+        retryable: false,
+        rolled: ['force-guest'],
+        error: 'The reinforcements have rolled.',
+      });
+      mockLoadPersistedCampaign.mockImplementation(async () => {
+        mockGetCampaign.mockReturnValue(
+          withOption({
+            reinforcements: {
+              'force-guest': { result: 'turnedBack', unitIds: crowd },
+            },
+          }),
+        );
+        mockCampaignStoreApi = { ...mockCampaignStoreApi };
+        return true;
+      });
+      let answer!: () => void;
+      const { missionBoard: real } = jest.requireActual<
+        typeof import('@/lib/campaign/encounter/missionBoard')
+      >('@/lib/campaign/encounter/missionBoard');
+      jest.mocked(missionBoard).mockImplementationOnce(async (...asked) => {
+        await new Promise<void>((resolve) => (answer = resolve));
+        return real(...asked);
+      });
+      await inSharedCampaign(async () => launch.click());
+      const go = await screen.findByRole('button', { name: 'Go to Battle' });
+      expect(go).toBeDisabled();
+      await waitFor(() => expect(answer).toBeDefined());
+      await act(async () => answer());
+      await waitFor(() => expect(go).toBeEnabled());
+    });
+
+    it('launches a climate chosen before only once the star map is here', async () => {
+      const campaign = await host({
+        site: {
+          ...(await galateaSite()),
+          // Scorched country has neither a river nor a town.
+          profile: {
+            ...(await galateaSite()).profile,
+            water: 'none',
+            settlement: 'none',
+          },
+        },
+      });
+      window.sessionStorage.setItem(
+        'mekstation.campaign.missionGround',
+        JSON.stringify({
+          battle: JSON.stringify(['campaign-coop-1', 'mission-alpha', null]),
+          ground: { climate: 'scorched' },
+        }),
+      );
+      expect(campaign.id).toBe('campaign-coop-1');
+      const map = await loadStarMap();
+      let arrive!: (map: IStarMap) => void;
+      jest.mocked(isStarMapLoaded).mockReturnValue(false);
+      jest
+        .mocked(loadStarMap)
+        .mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+      try {
+        await open();
+        await drawn();
+        const launch = screen.getByTestId('coop-launch-mission');
+        expect(shown()).toBeDefined();
+        expect(launch).toBeDisabled();
+        expect(screen.getByText('Waiting for the map')).toBeInTheDocument();
+        await act(async () => arrive(map));
+        await drawn();
+        await waitFor(() => expect(launch).toBeEnabled());
+        expect(
+          screen.getByRole('combobox', { name: /^Climate/ }),
+        ).toHaveTextContent(/^Scorched/);
+      } finally {
+        const actual = jest.requireActual<
+          typeof import('@/lib/starmap/starMap')
+        >('@/lib/starmap/starMap');
+        jest.mocked(isStarMapLoaded).mockImplementation(actual.isStarMapLoaded);
+        jest.mocked(loadStarMap).mockImplementation(actual.loadStarMap);
+      }
+    });
+
+    it('bars none of a guest’s units by the air of a ground the host replaced', async () => {
+      const disk = getNodeCanonicalUnitService();
+      const read = jest
+        .spyOn(getCanonicalUnitService(), 'getById')
+        .mockImplementation((id, options) => disk.getById(id, options));
+      try {
+        await guest({ conditions: { taint: 'toxic' } });
+        Object.assign(
+          mockRosterUnits.find(({ unitId }) => unitId === 'u-guest-1')!,
+          {
+            unitRef: 'infantry:foot-platoon-rifle',
+            unitName: 'Foot Platoon',
+          },
+        );
+        await open();
+        expect(
+          await screen.findByText(/Foot Platoon: Cannot fight/),
+        ).toBeInTheDocument();
+        await hostPicks('Frozen Plain, River, -32 °C');
+        expect(screen.queryByText(/Cannot fight/)).toBeNull();
+        await hostPicks();
+        expect(
+          await screen.findByText(/Foot Platoon: Cannot fight/),
+        ).toBeInTheDocument();
+      } finally {
+        read.mockRestore();
+      }
+    });
+
+    describe('opened before, with its encounter stored', () => {
+      /** The stored map, and the page of a battle that holds it. */
+      const stored = async (change: (map: IMapConfiguration) => object) => {
+        await solo({ encounterId: 'enc-1' });
+        const made = (await missionBoard(
+          {
+            scenarioType: 'standup',
+            conditions: {},
+            site: await galateaSite(),
+          },
+          3,
+        )) as IMissionBoard;
+        const mapConfig = {
+          radius: made.board.radius,
+          terrain: 'clear',
+          playerDeploymentZone: 'south',
+          opponentDeploymentZone: 'north',
+          board: made.board,
+          origin: made.origin,
+        } as IMapConfiguration;
+        const kept = { ...mapConfig, ...change(mapConfig) };
+        const answers: Record<string, object> = {
+          '/api/encounters/enc-1': {
+            encounter: {
+              id: 'enc-1',
+              playerForce: { forceId: 'f-1' },
+              mapConfig: kept,
+            },
+          },
+          '/api/encounters/enc-1/validate': {
+            validation: { valid: true, errors: [], warnings: [] },
+          },
+          '/api/forces/f-1': {
+            force: {
+              assignments: mockRosterUnits.map((unit) => ({
+                id: `slot-${unit.unitId}`,
+                rosterUnitId: unit.unitId,
+                unitId: unit.unitRef,
+                pilotId: unit.pilotId ?? null,
+              })),
+            },
+          },
+        };
+        const answer = global.fetch;
+        const spy = jest.fn(async (url: RequestInfo | URL, init) => {
+          const body = answers[String(url)];
+          return body
+            ? ({ ok: true, status: 200, json: async () => body } as Response)
+            : answer(url, init);
+        });
+        global.fetch = spy as typeof fetch;
+        jest.mocked(missionBoard).mockClear();
+        return {
+          kept,
+          asked: spy,
+          restore: () => {
+            global.fetch = answer;
+          },
+        };
+      };
+      const launchable = () =>
+        waitFor(() =>
+          expect(screen.getByTestId('launch-mission-direct')).toBeEnabled(),
+        );
+
+      it('shows the map the player edited, and a new one only for other units', async () => {
+        const { kept, asked, restore } = await stored(({ board }) => ({
+          board: { ...board!, name: 'My Hill', hexes: board!.hexes.slice(1) },
+        }));
+        try {
+          await open();
+          await launchable();
+          const panel = screen.getByTestId('mission-site');
+          expect(shown()).toEqual(kept.board);
+          expect(missionBoard).not.toHaveBeenCalled();
+          expect(panel).toHaveTextContent('My Hill');
+          expect(panel).toHaveTextContent(
+            'You opened this battle before, so its map is kept.',
+          );
+          // The contract did not set this ground.
+          expect(locked(panel)).toEqual({ Planet: 'Galatea' });
+
+          const atlas = screen.getByRole('checkbox', { name: 'Deploy Atlas' });
+          fireEvent.click(atlas);
+          await waitFor(() => expect(missionBoard).toHaveBeenCalled());
+          await launchable();
+          expect(shown()).not.toEqual(kept.board);
+          expect(locked(panel)).toEqual(GALATEA);
+          expect(panel).not.toHaveTextContent('so its map is kept');
+
+          fireEvent.click(atlas);
+          await waitFor(() => expect(shown()).toEqual(kept.board));
+          expect(asked.mock.calls.every(([, init]) => !init?.method)).toBe(
+            true,
+          );
+        } finally {
+          restore();
+        }
+      });
+
+      it('names the contract’s ground while the stored map is still its own', async () => {
+        const { kept, restore } = await stored(() => ({}));
+        try {
+          await open();
+          await launchable();
+          expect(shown()).toEqual(kept.board);
+          expect(missionBoard).not.toHaveBeenCalled();
+          expect(locked(screen.getByTestId('mission-site'))).toEqual(GALATEA);
+        } finally {
+          restore();
+        }
+      });
+    });
+
+    it.each([
+      ['a solo player', solo, 'mission-site', 'launch-mission-direct'],
+      ['the host', host, 'coop-mission-ground', 'coop-launch-mission'],
+      ['a guest', guest, 'mission-site', 'coop-join-mission'],
+    ])(
+      'tells %s before the launch that no map is possible',
+      async (_who, as, panelId, button) => {
+        await as({
+          allies: Array(80).fill({ unitRef: 'griffin-grf-1n', name: 'Ally' }),
+        });
+        await open();
+        await drawn();
+        const panel = screen.getByTestId(panelId);
+        expect(panel).toHaveTextContent(
+          /A map for \d+ units is too large to generate from this site\. The battle is on Clear ground instead\./,
+        );
+        expect(panel).not.toHaveTextContent('Tropical Plain');
+        expect(shown()).toBeUndefined();
+        await waitFor(() => expect(screen.getByTestId(button)).toBeEnabled());
+      },
     );
-    await act(async () => {
-      render(<CoopMissionLaunchPage />);
+
+    it('can try a map again that broke off', async () => {
+      await host();
+      jest.mocked(generateBattlefield).mockImplementationOnce(() => {
+        throw new Error('broken');
+      });
+      await open();
+      await drawn();
+      const panel = screen.getByTestId('coop-mission-ground');
+      expect(panel).toHaveTextContent(/could not be drawn/);
+      await waitFor(() =>
+        expect(screen.getByTestId('coop-launch-mission')).toBeEnabled(),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+      await drawn();
+      expect(panel).not.toHaveTextContent(/could not be drawn/);
+      expect(shown()).toBeDefined();
     });
-    const ground = within(screen.getByTestId('coop-mission-ground'));
-    expect(
-      ground.getByText(/is made when the mission launches/),
-    ).toBeInTheDocument();
-    expect(ground.queryByText(/^Radius /)).toBeNull();
-    fireEvent.change(screen.getByLabelText('Terrain'), {
-      target: { value: 'heavy_woods' },
-    });
-    expect(ground.queryByText(/is made when the mission launches/)).toBeNull();
-    expect(ground.getByText(/^Radius /)).toBeInTheDocument();
   });
 
   it('counts the allies when it says a board is small', async () => {

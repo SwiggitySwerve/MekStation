@@ -1,29 +1,24 @@
 import type { NextRouter } from 'next/router';
 
+import type { MissionGround } from '@/lib/campaign/scenario/battleOnGround';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IMission } from '@/types/campaign/Mission';
-import type {
-  IEncounter,
-  IImportedBoard,
-  IMapConfiguration,
-} from '@/types/encounter';
+import type { IEncounter, IMapConfiguration } from '@/types/encounter';
 
-import {
-  battleToFight,
-  linkBattleEncounter,
-} from '@/lib/campaign/contracts/contractBattles';
+import { linkBattleEncounter } from '@/lib/campaign/contracts/contractBattles';
 import {
   battleSetup,
   clearMissionMap,
 } from '@/lib/campaign/encounter/buildEncounterFromScenario';
 import { missionOptionalRules } from '@/lib/campaign/encounter/enemyAirSupport';
-import { EncounterStatus, TerrainPreset } from '@/types/encounter';
+import { EncounterStatus } from '@/types/encounter';
 import { decodePathSegment, routeParam } from '@/utils/routeSegments';
 
 import { COOP_MISSION_PLACEHOLDER } from '../coopMissionDescription';
 
 export { routeParam };
+export type { MissionGround };
 
 export function missionRouteIdFromPath(asPath: string): string | null {
   const segments = asPath
@@ -78,12 +73,6 @@ function browserSearchParam(name: string): string | null {
   return searchParam(window.location.search, name);
 }
 
-/** What the host fights on instead of the ground the weather gives. */
-export type MissionGround =
-  | { readonly terrain: TerrainPreset; readonly mapNumber?: number }
-  | { readonly board: IImportedBoard };
-
-/** The map of a mission: the battle's own, with the host's ground if chosen. */
 /** The units on the players' side of the map: theirs and the employer's. */
 export function unitsOnMap(
   battle: IContractBattle | undefined,
@@ -92,6 +81,10 @@ export function unitsOnMap(
   return playerUnits + (battle?.allies?.length ?? 0);
 }
 
+/**
+ * The map of a mission: the battle's own, with the host's terrain or board if
+ * chosen. Another climate comes with the battle (`battleOnGround`).
+ */
 export function missionMap(
   battle: IContractBattle | undefined,
   ground?: MissionGround | null,
@@ -99,22 +92,26 @@ export function missionMap(
   playerUnits = 0,
 ): IMapConfiguration {
   const units = unitsOnMap(battle, playerUnits);
+  const own = battle
+    ? battleSetup(battle, units).mapConfig
+    : clearMissionMap(units);
+  if (!ground || 'climate' in ground) return own;
   return {
-    ...(battle ? battleSetup(battle, units).mapConfig : clearMissionMap(units)),
+    ...own,
     ...ground,
-    ...(ground && 'board' in ground && { radius: ground.board.radius }),
+    ...('board' in ground && { radius: ground.board.radius }),
   };
 }
 
 export function buildLaunchEncounter(
   campaign: ICampaign,
   missionId: string,
-  battleId?: string | null,
+  /** On the ground chosen for it (`battleOnGround`). */
+  battle: IContractBattle | undefined,
   ground?: MissionGround | null,
   playerUnits = 0,
 ): IEncounter {
   const mission = campaign.missions.get(missionId);
-  const battle = battleToFight(mission, battleId);
   const mapConfig = missionMap(battle, ground, playerUnits);
   return {
     id: `enc-${missionId}`,

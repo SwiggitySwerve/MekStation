@@ -46,12 +46,8 @@ export function useLeftMap({
         if (left || !made || 'failed' in made) return;
         // An edit made meanwhile has looked after the map itself.
         if (latest.current.config?.board !== stored!.board) return;
-        const { board, origin } = made;
-        const before = stored!.origin!;
-        if (
-          origin.recipe.generatorVersion === before.recipe.generatorVersion &&
-          origin.hexesHash !== before.hexesHash
-        )
+        const { board, origin, changed } = made;
+        if (!changed && origin.hexesHash !== stored!.origin!.hexesHash)
           latest.current.save({ board, origin });
       })
       .catch((error: unknown) =>
