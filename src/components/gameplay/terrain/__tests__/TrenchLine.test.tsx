@@ -7,9 +7,9 @@ import '@testing-library/jest-dom';
 import type { IHexTerrain } from '@/types/gameplay';
 
 import { TERRAIN_COLORS } from '@/constants/terrain';
+import { bunkerAt } from '@/types/gameplay/Bunker';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
-import { bunkerAt } from '@/utils/terrain/bunker';
 
 import { BattlefieldPicture } from '../../BattlefieldPicture';
 import { hexName, pictureOf } from '../../battlefieldPicture.model';

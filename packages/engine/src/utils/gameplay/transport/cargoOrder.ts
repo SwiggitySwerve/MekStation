@@ -36,9 +36,6 @@ import { freeRoomFor } from './troopRoom';
 
 const NOT_ON_BOARD = 'That unit is not on the board';
 
-/** What the rules of an order read beside the state. */
-export type ICargoField = IStandField;
-
 /** Why no unit gets on or off this carrier now, whoever it is. */
 function carrierRefusal(carrier: IUnitGameState): string | undefined {
   const refusal = carriesNobody(carrier);
@@ -89,7 +86,7 @@ export function getOffRefusal(
   state: IGameState,
   carrier: IUnitGameState,
   unitId: string,
-  field: ICargoField,
+  field: IStandField,
 ): string | undefined {
   const passenger = state.passengers?.[unitId];
   if (passenger?.carrierId !== carrier.id) return 'That unit is not aboard';
@@ -116,7 +113,7 @@ function cargoSteps(
   state: IGameState,
   carrierId: string,
   { kind, unitIds }: ICargoOrder,
-  field: ICargoField,
+  field: IStandField,
 ): readonly CargoStep[] | string {
   const steps: CargoStep[] = [];
   let now = state;
@@ -151,7 +148,7 @@ export function cargoMpCost(order: ICargoOrder | undefined): number {
 }
 
 /** The end of a move with an order. */
-interface ICargoMove extends Pick<ICargoField, 'grid' | 'movementByUnit'> {
+interface ICargoMove extends Pick<IStandField, 'grid' | 'movementByUnit'> {
   readonly session: IGameSession;
   readonly unitId: string;
   readonly to: IHexCoordinate;
@@ -223,7 +220,7 @@ function cargoOrderRefusal(
   carrierId: string,
   to: IHexCoordinate,
   order: ICargoOrder,
-  field: ICargoField,
+  field: IStandField,
 ): string | undefined {
   const carrier = state.units[carrierId];
   if (!carrier) return 'This unit carries no infantry';

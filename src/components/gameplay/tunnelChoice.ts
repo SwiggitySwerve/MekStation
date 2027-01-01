@@ -36,6 +36,8 @@ interface ITunnelChoice {
   readonly exits: readonly IExitChoice[];
   /** The exit picked: at once where there is only one. */
   readonly exit?: IHexCoordinate;
+  /** The exit last picked in the list, which may lie out of view. */
+  readonly show?: IHexCoordinate;
 }
 
 export const useTunnelChoice = create<{
@@ -48,6 +50,12 @@ export const leaveTunnelChoice = (): void =>
 export const pickTunnelExit = (exit: IHexCoordinate): void =>
   useTunnelChoice.setState(({ choice }) => ({
     choice: choice && { ...choice, exit },
+  }));
+
+/** Picks an exit in the list, which also brings it into view on the map. */
+export const pickListedExit = (exit: IHexCoordinate): void =>
+  useTunnelChoice.setState(({ choice }) => ({
+    choice: choice && { ...choice, exit, show: { ...exit } },
   }));
 
 /** Opens the choice. The ways over the ground are searched here, once. */
@@ -97,6 +105,7 @@ export function useTunnelPick(battleId: string): IOutsidePick | undefined {
               refusal ? [] : [hex],
             ),
             prompt: `Choose where ${choice.name} comes up.`,
+            ...(choice.show && { show: choice.show }),
             place: pickTunnelExit,
             cancel: leaveTunnelChoice,
           }

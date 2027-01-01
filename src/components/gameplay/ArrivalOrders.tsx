@@ -35,6 +35,8 @@ export interface IOutsidePick {
   readonly hexes: readonly IHexCoordinate[];
   /** What to say over the map, in place of the plain request. */
   readonly prompt?: string;
+  /** The hex to bring into view, anew with each new object. */
+  readonly show?: IHexCoordinate;
   readonly place: (hex: IHexCoordinate) => void;
   readonly cancel: () => void;
 }
@@ -51,6 +53,7 @@ export interface IArrivalPick {
     /** The hex is not asked for an arriving unit (`IOutsidePick`). */
     readonly outside?: true;
     readonly prompt?: string;
+    readonly show?: IHexCoordinate;
   };
   readonly pick: (unitId: string | null) => void;
   readonly clear: (unitId: string) => void;
@@ -129,6 +132,7 @@ export function useArrivalPick({
             hexes: outside.hexes,
             outside: true as const,
             ...(outside.prompt && { prompt: outside.prompt }),
+            ...(outside.show && { show: outside.show }),
           }
         : order &&
           grid && {

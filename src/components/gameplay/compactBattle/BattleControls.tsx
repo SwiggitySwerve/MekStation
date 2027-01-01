@@ -137,6 +137,14 @@ export function BattleControls({
       <div className={`${styles.row} ${styles.bottom}`}>
         <div className={styles.crew} data-testid="compact-unit-controls">
           {secondary}
+          {surface?.phone && (
+            <div
+              ref={panels.setShortcut}
+              className={styles.systems}
+              hidden={choosing || !!panel}
+              data-map-fit-inset
+            />
+          )}
           <BattleUnitChip view={view} panel={panel} show={show} />
         </div>
       </div>

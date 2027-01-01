@@ -11,12 +11,11 @@
  * Water level 0..1 -> shallow, 2+ -> deep.
  */
 
+import { isBunker } from '@/types/gameplay/Bunker';
 import {
   type ITerrainFeature,
   TerrainType,
 } from '@/types/gameplay/TerrainTypes';
-
-import { isBunker } from './bunker';
 
 /**
  * All visual keys this project ships art for. Exhaustive list used by

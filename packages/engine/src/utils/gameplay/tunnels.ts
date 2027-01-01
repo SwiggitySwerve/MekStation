@@ -37,13 +37,14 @@ import { createEventBase } from './gameEvents/base';
 import { GameplayActionRefused } from './gameSessionActivation';
 import { lockMovement } from './gameSessionCore';
 import { appendEvent } from './gameSessionEvents';
+import { isBurning } from './hexFire';
 import { coordToKey, hexDistance, hexEquals, hexRing } from './hexMath';
 import { calculatePathMovementCost } from './movement/calculations';
 import { movementCostContextForCapability } from './movement/costContext';
 import { movementModeForPath } from './movement/mode';
 import { findPath } from './movement/pathfinding';
 import { standRefusal, type IStandField } from './movement/standRoom';
-import { effectiveSessionGrid } from './sessionTerrain';
+import { effectiveSessionGrid, terrainFeaturesAt } from './sessionTerrain';
 import { getUnitOperability } from './unitOperability';
 
 /** Hexes a unit gets along under the ground in a turn. */
@@ -138,7 +139,8 @@ function unitRefusal(
 ): string | undefined {
   const { phase, units } = session.currentState;
   const entry = session.units.find(({ id }) => id === unit.id);
-  if (!entry || !fitsHatch(entry)) return 'Only infantry on foot fits in';
+  if (!entry || !fitsHatch(entry))
+    return 'Only foot, jump and motorized platoons and battle armor fit in';
   if (phase !== GamePhase.Movement) return 'It can go in when it moves';
   if (unit.cameOffHost) return 'It got off a carrier this turn';
   if (unit.lockState !== LockState.Pending || unit.hexesMovedThisTurn > 0)
@@ -304,8 +306,9 @@ export function enterTunnel(
  * Where a unit comes up that is `late` turns over its time. On time it needs a
  * standing exit with room. One turn later it digs itself out, and it takes the
  * nearest hex with room when the exit has none: each turn one ring farther out,
- * always in the same order round the exit. Enemies in the hex do not matter,
- * only the number of units.
+ * always in the same order round the exit. Such a hex must not burn and lies at
+ * most one level above or below the exit; the exit itself may burn. Enemies in
+ * the hex do not matter, only the number of units.
  */
 function surfaceAt(
   state: IGameState,
@@ -316,10 +319,17 @@ function surfaceAt(
 ): IHexCoordinate | undefined {
   const free = (position: IHexCoordinate) =>
     standRefusal(state.units, { ...unit, position }, field) === undefined;
+  const levelOf = (hex: IHexCoordinate) =>
+    field.grid.hexes.get(coordToKey(hex))?.elevation ?? 0;
+  const fit = (hex: IHexCoordinate) =>
+    Math.abs(levelOf(hex) - levelOf(exit)) <= 1 &&
+    !isBurning(terrainFeaturesAt(field.grid, hex)) &&
+    free(hex);
   if (late === 0)
     return buildingAt(field.grid, exit) && free(exit) ? exit : undefined;
-  for (let ring = 0; ring <= late; ring++) {
-    const hex = hexRing(exit, ring).find(free);
+  if (free(exit)) return exit;
+  for (let ring = 1; ring <= late; ring++) {
+    const hex = hexRing(exit, ring).find(fit);
     if (hex) return hex;
   }
   return undefined;

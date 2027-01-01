@@ -11,8 +11,8 @@ import type { IHexTerrain } from '@/types/gameplay/TerrainTypes';
 import { readBattleOpening } from '@/lib/events/replay/RecordedBattleOpening';
 import { MEKSTATION_TUNNELS } from '@/types/battlefield/Tunnel';
 import { GameSide } from '@/types/gameplay';
+import { bunkerAt } from '@/types/gameplay/Bunker';
 import { isReplayLogAboveReaderMax } from '@/types/gameplay/ReplayFidelityVersion';
-import { bunkerAt } from '@/utils/terrain/bunker';
 
 import { createGameSession } from '../gameSession';
 import { cold } from './sequenced.test-helpers';

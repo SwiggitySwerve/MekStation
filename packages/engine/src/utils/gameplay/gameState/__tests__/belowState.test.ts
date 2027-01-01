@@ -1,11 +1,14 @@
 /** A unit in a tunnel, as every reader of the battle's units finds it. */
-import type { IGameEvent, IGameState } from '@/types/gameplay';
+import type { IGameConfig, IGameEvent, IGameState } from '@/types/gameplay';
 
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
+import { calculateGameOutcome } from '@/lib/battle-session/GameOutcomeCalculator';
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 
 import { lastSideStanding, sidesStanding } from '../../battleSides';
+import { heaviestUnitIdForSide } from '../../morale/moraleShift';
+import { evaluateCrippleVictory } from '../../objectives/crippleVictory';
 import { evaluateRetreatVictory } from '../../objectives/retreatVictory';
 import { unitsLeftTo, unitsPresent } from '../../transport/passengers';
 import { applyEvent } from '../eventDispatch';
@@ -121,6 +124,35 @@ it('keeps its side in the battle', () => {
   });
   expect(sidesStanding(lost)).toEqual([GameSide.Player, GameSide.Opponent]);
   expect(lastSideStanding(lost)).toBeNull();
+});
+
+it('counts for morale, cripple victory and the units left at the end', () => {
+  const { state } = inTunnel();
+  const alone: IGameState = {
+    ...state,
+    units: { target: state.units['target']! },
+  };
+  expect(heaviestUnitIdForSide(alone, GameSide.Player)).toBe('attacker');
+  expect(
+    calculateGameOutcome({
+      state: alone,
+      events: [],
+      config: { turnLimit: 0 } as IGameConfig,
+      startedAt: '2027-01-01T00:00:00.000Z',
+      endedAt: '2027-01-01T00:00:00.000Z',
+    }),
+  ).toMatchObject({ playerUnitsSurviving: 1, opponentUnitsSurviving: 1 });
+  const { friend, target } = state.units;
+  const judged: IGameState = {
+    ...state,
+    crippleVictory: { threshold: 100, crippledAtStart: [] },
+    units: { friend: { ...friend!, pilotWounds: 4 }, target: target! },
+  };
+  expect(evaluateCrippleVictory(judged)).toBeNull();
+  const { below: _below, ...without } = judged;
+  expect(evaluateCrippleVictory(without as IGameState)).toMatchObject({
+    winningSide: GameSide.Opponent,
+  });
 });
 
 it('answers for itself when the enemy is to be driven off', () => {

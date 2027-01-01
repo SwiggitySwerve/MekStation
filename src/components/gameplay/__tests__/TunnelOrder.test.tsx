@@ -1,5 +1,13 @@
 /** Going into a tunnel from the movement bar: the order, the map and the log. */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from '@testing-library/react';
 
 import { place } from '@/engine/__tests__/catalogBattle';
 import {
@@ -15,9 +23,10 @@ import {
 } from '@/engine/__tests__/tunnelBattle.test-helpers';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import { bunkerAt } from '@/types/gameplay/Bunker';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { bunkerAt } from '@/utils/terrain/bunker';
 
+import { BattleSurface } from '../compactBattle/BattleSurface';
 import { withoutEnemySecrets } from '../GameplayLayout.fogEvents';
 import {
   MapTunnelsLayer,
@@ -26,7 +35,8 @@ import {
 } from '../HexMapDisplay/MapTunnels';
 import { TunnelExitLayer } from '../HexMapDisplay/TunnelExitLayer';
 import { MovementIntentComposer } from '../MovementIntentComposer/MovementIntentComposer';
-import { leaveTunnelChoice } from '../tunnelChoice';
+import { leaveTunnelChoice, useTunnelPick } from '../tunnelChoice';
+import { TunnelOrder } from '../TunnelOrder';
 import { UnitsBelow } from '../UnitsBelow';
 
 type Battle = ReturnType<typeof tunnelBattle>['battle'];
@@ -115,6 +125,50 @@ it('offers each exit with its turns below and above ground, and goes in', () => 
     'Up at the End of Round 2',
   );
   expect(screen.getByTestId('tunnel-exit-of-mole')).toHaveTextContent('R2');
+});
+
+it('brings an exit picked in the list into view, and none tapped on the map', () => {
+  const { battle, exits } = ready(THREE);
+  show(battle);
+  fireEvent.click(order());
+  const { result } = renderHook(() => useTunnelPick(battle.getSession().id));
+  act(() => result.current!.place(exits[0]!));
+  expect(screen.getByTestId('tunnel-exit-2')).toBeChecked();
+  expect(result.current).not.toHaveProperty('show');
+  fireEvent.click(screen.getByTestId('tunnel-exit-3'));
+  expect(result.current).toMatchObject({ show: exits[1] });
+});
+
+it('stands beside the unit on a phone only while it can be given', () => {
+  const { battle, exits } = ready();
+  const [shortcut, systems] = [
+    document.createElement('div'),
+    document.createElement('div'),
+  ];
+  const showPanel = jest.fn();
+  const draw = () =>
+    render(
+      <BattleSurface.Provider
+        value={{ phone: true, shortcut, systems, showPanel } as never}
+      >
+        <TunnelOrder
+          session={battle.getSession()}
+          unitId="mole"
+          capability={battle.getMovementCapability('mole')}
+          onEnter={jest.fn()}
+        />
+      </BattleSurface.Provider>,
+    );
+  const { unmount } = draw();
+  const button = within(shortcut).getByRole('button', { name: 'Enter Tunnel' });
+  fireEvent.click(button);
+  expect(showPanel).toHaveBeenCalledWith('equipment', button);
+  expect(within(systems).getByTestId('tunnel-exits')).toBeTruthy();
+  unmount();
+  collapse(battle, exits[0]!);
+  draw();
+  expect(shortcut).toBeEmptyDOMElement();
+  expect(within(systems).getByTestId('tunnel-refusal')).toBeTruthy();
 });
 
 it('records nothing when the choice is taken back', () => {

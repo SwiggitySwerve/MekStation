@@ -9,6 +9,7 @@ import {
   type IUnitCameUpPayload,
   type IUnitWentBelowPayload,
 } from '@/types/gameplay';
+import { bunkerAt } from '@/types/gameplay/Bunker';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 import { deriveState } from '@/utils/gameplay/gameState';
@@ -81,7 +82,10 @@ describe('who may go in', () => {
     place(battle, { mole: home });
     const refusal = offerOf(battle)?.refusal;
     if (may) expect(refusal).toBeUndefined();
-    else expect(refusal).toBe('Only infantry on foot fits in');
+    else
+      expect(refusal).toBe(
+        'Only foot, jump and motorized platoons and battle armor fit in',
+      );
   });
 
   it('only a unit that stands in an entrance, in a battle with the rule', () => {
@@ -333,6 +337,80 @@ describe('the exit', () => {
     ]);
   });
 
+  /** What the hexes round the exit are, one after another; the rest is water. */
+  const round = (
+    battle: InteractiveSession,
+    exit: { q: number; r: number },
+    hexes: readonly { readonly terrain: string; readonly elevation?: number }[],
+  ) =>
+    hexRing(exit, 1).forEach(({ q, r }, index) =>
+      happens(battle, GameEventType.TerrainChanged, {
+        hex: { q, r },
+        reason: 'melted',
+        ...(hexes[index] ?? DEEP),
+      }),
+    );
+  const DEEP = {
+    terrain: terrainStringFromFeatures([{ type: TerrainType.Water, level: 2 }]),
+  };
+  const FIRE = {
+    terrain: terrainStringFromFeatures([
+      { type: TerrainType.LightWoods, level: 1 },
+      { type: TerrainType.Fire, level: 1 },
+    ]),
+  };
+
+  it('that is blocked lets nobody out into a fire or over a cliff', () => {
+    const { battle, exits } = below(CROWDED);
+    const exit = exits[0]!;
+    crowd(battle, exit);
+    round(battle, exit, [
+      FIRE,
+      { terrain: 'clear', elevation: 2 },
+      { terrain: 'clear', elevation: -2 },
+      { terrain: 'clear', elevation: 1 },
+    ]);
+    toTurn(battle, 4);
+    expect(cameUp(battle)).toMatchObject([
+      { turn: 3, position: hexRing(exit, 1)[3] },
+    ]);
+  });
+
+  it('with only fires and cliffs beside it sends the unit farther out a turn later', () => {
+    const { battle, exits } = below(CROWDED);
+    const exit = exits[0]!;
+    crowd(battle, exit);
+    round(battle, exit, [
+      FIRE,
+      FIRE,
+      { terrain: 'clear', elevation: 9 },
+      { terrain: 'clear', elevation: 2 },
+      { terrain: 'clear', elevation: -2 },
+      FIRE,
+    ]);
+    toTurn(battle, 4);
+    expect(cameUp(battle)).toEqual([]);
+    toTurn(battle, 5);
+    expect(cameUp(battle)).toMatchObject([
+      { turn: 4, position: hexRing(exit, 2)[0] },
+    ]);
+  });
+
+  it('that burns lets the unit out all the same', () => {
+    const { battle, exits } = below();
+    const { q, r } = exits[0]!;
+    happens(battle, GameEventType.TerrainChanged, {
+      hex: { q, r },
+      terrain: terrainStringFromFeatures([
+        bunkerAt(q, r),
+        { type: TerrainType.Fire, level: 1 },
+      ]),
+      reason: 'fire_started',
+    });
+    toTurn(battle, 3);
+    expect(cameUp(battle)).toMatchObject([{ turn: 2, position: exits[0] }]);
+  });
+
   it('that has collapsed costs one turn, once, and is dug out', () => {
     const { battle, exits } = below();
     collapse(battle, exits[0]!);
@@ -354,6 +432,29 @@ describe('the exit', () => {
     place(battle, { target: exits[0]! });
     toTurn(battle, 3);
     expect(cameUp(battle)).toMatchObject([{ turn: 2, position: exits[0] }]);
+  });
+
+  it('takes the one that went in first, though the battle lists it last', () => {
+    const { battle, exits } = ready({
+      player: { next: FOOT, mole: FOOT, friend: MECH },
+      exits: [
+        { q: 0, r: -20 },
+        { q: 0, r: -10 },
+      ],
+    });
+    const [far, middle] = exits;
+    battle.enterTunnel('mole', far!);
+    toMoveOf(battle, 'next', 2);
+    place(battle, { next: middle! });
+    battle.enterTunnel('next', far!);
+    expect(
+      Object.values(stateOf(battle).below!).map(({ comesUp }) => comesUp?.due),
+    ).toEqual([3, 3]);
+    toTurn(battle, 4);
+    expect(cameUp(battle)).toMatchObject([
+      { turn: 3, unitId: 'mole' },
+      { turn: 3, unitId: 'next' },
+    ]);
   });
 
   it('shared by several takes the one that went in first, then by the list', () => {

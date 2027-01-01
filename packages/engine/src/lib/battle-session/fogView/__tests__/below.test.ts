@@ -71,6 +71,17 @@ it('tells who saw it go in where, and neither the exit nor the time', () => {
   expect(JSON.stringify(stateOf(fold))).not.toContain('"due"');
 });
 
+it('keeps the mark of a unit lost from sight when it goes in', () => {
+  const fold = foldWhen(
+    GameSide.Player,
+    (at) => contactIn(at)?.seen === false && !!contactIn(at)?.lastKnown,
+  );
+  const mark = stateOf(fold).units[MOLE];
+  expect(mark).toBeDefined();
+  expect(fold.next(goesIn)).toBeNull();
+  expect(stateOf(fold).units[MOLE]).toEqual(mark);
+});
+
 it('tells its own side everything', () => {
   const fold = foldWhen(GameSide.Opponent, () => true);
   for (const event of [goesIn, choosesExit])

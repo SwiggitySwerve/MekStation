@@ -4,13 +4,13 @@ import type { IGameEvent, IGameState, IHexCoordinate } from '@/types/gameplay';
 
 import { MEKSTATION_TUNNELS } from '@/types/battlefield/Tunnel';
 import { GameEventType, GameSide, GameStatus } from '@/types/gameplay';
+import { bunkerAt } from '@/types/gameplay/Bunker';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { coordToKey, hexAdd } from '@/utils/gameplay/hexMath';
 import { createMinimalGrid } from '@/utils/gameplay/sessionTerrain';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
-import { bunkerAt } from '@/utils/terrain/bunker';
 
 import type { InteractiveSession } from '../InteractiveSession';
 import type { IGameEngineConfig } from '../types';

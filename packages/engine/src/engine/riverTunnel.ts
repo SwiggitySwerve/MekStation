@@ -12,10 +12,10 @@ import {
   type ITerrainFeature,
   TerrainType,
 } from '@/types/gameplay';
+import { bunkerAt } from '@/types/gameplay/Bunker';
 import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { createGridWithTerrain } from '@/utils/gameplay/sessionTerrain';
-import { bunkerAt } from '@/utils/terrain/bunker';
 
 /** Catalog references of the units it is made for, the platoon first. */
 export const RIVER_TUNNEL_UNITS = {

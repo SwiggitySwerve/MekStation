@@ -9,13 +9,13 @@ import {
   WATER_DEPTH_COLORS,
 } from '@/constants/terrain';
 import { type IHexCoordinate, type IHexGrid } from '@/types/gameplay';
+import { isBunker } from '@/types/gameplay/Bunker';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { type PreviewGround } from '@/utils/gameplay/battlefield/previewGround';
 import { sizeOfGrid } from '@/utils/gameplay/boardShape';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { getPrimaryTerrainFeatureFromTerrainTag } from '@/utils/gameplay/terrainMovementCost';
-import { isBunker } from '@/utils/terrain/bunker';
 
 import { homeHeading } from './HexMapDisplay/projection';
 import { mixTabletopColor } from './tabletop/tabletopColor';

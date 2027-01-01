@@ -3,6 +3,7 @@ import type { IBattlefield, MapSide } from '@/types/battlefield/Battlefield';
 import type { ISiteProfile, Landform } from '@/types/battlefield/SiteProfile';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { isBunker } from '@/types/gameplay/Bunker';
 import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
 import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
@@ -16,7 +17,6 @@ import {
 } from '@/utils/gameplay/mapRadii';
 import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 import { getTargetCoverInfo } from '@/utils/gameplay/terrainCover';
-import { isBunker } from '@/utils/terrain/bunker';
 
 import { boardOf, coordOf } from '../board';
 import { startRowsOf } from '../crossing';

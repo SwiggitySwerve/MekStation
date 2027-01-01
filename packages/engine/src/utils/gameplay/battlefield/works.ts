@@ -7,8 +7,8 @@ import type { SeededRandom } from '@/simulation/core/SeededRandom';
 import type { IWorksRequest } from '@/types/battlefield/Battlefield';
 import type { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
+import { bunkerAt } from '@/types/gameplay/Bunker';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { bunkerAt } from '@/utils/terrain/bunker';
 
 import { type IBattlefieldDraft, type ILaidWorks, range } from './draft';
 import { placeBunkers } from './worksBunkers';

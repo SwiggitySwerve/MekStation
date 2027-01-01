@@ -8,9 +8,9 @@ import type { ITunnel } from '@/types/battlefield/Tunnel';
 import type { IHexTerrain } from '@/types/gameplay';
 
 import { MAP_TUNNEL_PAINT } from '@/constants/mapOverlays';
+import { isBunker } from '@/types/gameplay/Bunker';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { entranceAt } from '@/utils/gameplay/tunnels';
-import { isBunker } from '@/utils/terrain/bunker';
 
 import { MapHexTab } from './MapHexTab';
 

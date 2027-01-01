@@ -2,8 +2,8 @@ import type { IHexTerrain, ITerrainFeature } from '@/types/gameplay';
 
 import { HEX_SIZE } from '@/constants/hexMap';
 import { TerrainType } from '@/types/gameplay';
+import { bunkerAt } from '@/types/gameplay/Bunker';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
-import { bunkerAt } from '@/utils/terrain/bunker';
 
 import {
   buildSceneryPlan,
