@@ -215,6 +215,24 @@ it('gives up only what the climate forbids', () => {
   expect(list('Climate')).toHaveTextContent(/^Frozen$/);
 });
 
+it('says each choice that one change gives up, and none given up before', () => {
+  const said = () =>
+    screen.queryAllByText(/dropped:/).map((line) => line.textContent);
+  const { unmount } = render(<Form />);
+  pick('Climate', 'Scorched');
+  expect(said()).toEqual([
+    'River dropped: a scorched site has no river.',
+    'Valley dropped: a scorched site has no valley.',
+  ]);
+  unmount();
+
+  // Frozen has let the river go already, so Scorched has only the valley to say.
+  render(<Form />);
+  pick('Climate', 'Frozen');
+  pick('Climate', 'Scorched');
+  expect(said()).toEqual(['Valley dropped: a scorched site has no valley.']);
+});
+
 it('keeps an entry that is off in the list, with its reason, and closed', () => {
   render(<Form />);
   const lake = entry('Water', 'Lake');
@@ -296,6 +314,18 @@ it('disables Woods where nothing grows, with its reason', () => {
       screen.getByText('Nothing grows here.'),
     ) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
+});
+
+it('leaves woods out of the folded line where nothing grows', () => {
+  render(<Form />);
+  choose('Woods', 'more');
+  choose('Hills', 'more');
+  pick('Climate', 'Scorched');
+  expect(
+    screen.getByRole('button', {
+      name: 'Scorched, Hills, Dry River Bed, Small, More Hills',
+    }),
+  ).toBeInTheDocument();
 });
 
 it('keeps the woods chosen where nothing grows, and gives them back', () => {

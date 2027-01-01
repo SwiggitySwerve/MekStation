@@ -731,6 +731,18 @@ it('fights on the compared map that was chosen', () => {
   expect(onFightOn).toHaveBeenCalledWith({ ...recipe, seed: 1 });
 });
 
+it('sets Fight on This Map right under the mark, over any warning', () => {
+  marked();
+  for (const map of compared()) {
+    const mark = within(map)
+      .getByText(/^(Good|Bad)/)
+      .closest('p')!;
+    expect(mark.nextElementSibling).toContainElement(
+      within(map).getByRole('button', { name: 'Fight on This Map' }),
+    );
+  }
+});
+
 it('holds Fight on This Map while a side has no unit, and says why', () => {
   saveMapMark({ recipe: recipeText(recipe), mark: 'good' });
   render(<Sheet fightReason="Choose at least one unit for each side." />);

@@ -13,7 +13,10 @@ import type {
   ISiteLevels,
 } from '@/types/battlefield/MapChoice';
 import type { IClimateFacts } from '@/types/battlefield/SiteOptions';
-import type { ValueSource } from '@/types/battlefield/SiteProfile';
+import type {
+  ISiteProfile,
+  ValueSource,
+} from '@/types/battlefield/SiteProfile';
 
 import { Button, ReasonSelect, Select } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -143,6 +146,10 @@ function LevelSelect({
   );
 }
 
+/** Whether the Woods setting does anything on this site. */
+const grows = (site: ISiteProfile): boolean =>
+  site.plants !== 'none' || site.vegetation > 0;
+
 /**
  * The settings in one line, e.g. "Valley, River, Small, More Woods". What is
  * usual is left out: woods, hills and a temperate climate without a planet.
@@ -163,7 +170,7 @@ function summaryOf(
     sizes.find((size) => size.radius === radius)?.label,
     ...(levels
       ? (['woods', 'hills'] as const).map((key) =>
-          levels[key] === 'usual'
+          levels[key] === 'usual' || (key === 'woods' && !grows(site))
             ? undefined
             : `${titleWords(levels[key])} ${titleWords(key)}`,
         )
@@ -270,7 +277,6 @@ export function MapSiteForm({
         : undefined,
     );
   };
-  const grows = site.plants !== 'none' || site.vegetation > 0;
   const lines = said?.of === recipeText(recipe) ? said.lines : [];
 
   /** One of the lists that `choiceOptions` gives. */
@@ -314,7 +320,7 @@ export function MapSiteForm({
           {levels ? titleWords(levels[key]) : 'From Code'}
         </LockedValue>
       );
-    const bare = key === 'woods' && !grows;
+    const bare = key === 'woods' && !grows(site);
     return (
       <LevelSelect
         label={titleWords(key)}

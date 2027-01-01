@@ -109,11 +109,7 @@ function ComparedMap({
         </span>
         <span className="min-w-0 break-words">{markText(marked)}</span>
       </p>
-      {result.ok &&
-        [
-          ...warningsOf(result.battlefield),
-          ...heightWarningOf(starts.opening),
-        ].map((text) => <MapWarning key={text} text={text} />)}
+      {/* Over the warnings, so that the buttons of both maps stand level. */}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
@@ -131,6 +127,11 @@ function ComparedMap({
           </p>
         )}
       </div>
+      {result.ok &&
+        [
+          ...warningsOf(result.battlefield),
+          ...heightWarningOf(starts.opening),
+        ].map((text) => <MapWarning key={text} text={text} />)}
     </div>
   );
 }
