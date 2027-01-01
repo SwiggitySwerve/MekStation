@@ -489,6 +489,7 @@ export function CoopMissionLaunchSurface({
                 )?.mission
               }
               hidden={hidden}
+              atSite={!!battle?.site}
               units={unitsOnMap(battle, playerUnits)}
               disabled={isLaunching}
               onChange={onGroundChange}

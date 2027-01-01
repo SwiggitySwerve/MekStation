@@ -45,6 +45,7 @@ import {
   requirePilotRecords,
   surfacePageLaunchFailure,
 } from './missionLaunchPage.guards';
+import { sayAboutTheMap } from './missionLaunchPage.site';
 
 interface ISinglePlayerLaunchMissionInput extends ILaunchMissionInput {
   readonly campaign: ICampaign;
@@ -244,6 +245,7 @@ export async function prepareSoloMissionEncounter({
     onSilent,
     left,
   });
+  sayAboutTheMap(result.mapNote);
   const mission = campaign.missions.get(missionKey);
   await syncLaunchedMission(
     mission && battle
