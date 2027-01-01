@@ -1,5 +1,5 @@
 /** HPG stations of the committed map, and the planet panel's row for them. */
-import { planetFactLines } from '../planetFactLines';
+import { hpgFactLine } from '../planetFactLines';
 import { loadStarMap, starMap } from '../starMap';
 
 const on = (date: string): Date => new Date(`${date}T00:00:00.000Z`);
@@ -51,13 +51,7 @@ it.each([
   ['3132-08-06', 'Class A'],
   ['3132-08-07', 'None'],
 ])('rows the station of Terra on %s as %s', (day, text) => {
-  const date = on(day);
-  const rows = planetFactLines(
-    starMap().planetOn('terra', date),
-    { atmosphere: 'standard' },
-    starMap().hpgOn('terra', date),
-  );
-  expect(rows.at(-1)).toEqual({
+  expect(hpgFactLine(starMap().hpgOn('terra', on(day)))).toEqual({
     label: 'HPG Station',
     text,
     unpublished: false,
@@ -65,12 +59,7 @@ it.each([
 });
 
 it('marks a station no book publishes', () => {
-  const rows = planetFactLines(
-    {},
-    { atmosphere: 'standard' },
-    { hpgClass: 'B', published: false },
-  );
-  expect(rows.at(-1)).toEqual({
+  expect(hpgFactLine({ hpgClass: 'B', published: false })).toEqual({
     label: 'HPG Station',
     text: 'Class B',
     unpublished: true,

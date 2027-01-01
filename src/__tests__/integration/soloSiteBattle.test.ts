@@ -9,10 +9,14 @@ import type { IForce } from '@/types/force';
 import { GameEngine } from '@/engine/GameEngine';
 import { galateaSite } from '@/lib/campaign/encounter/__tests__/contractSite.test-helpers';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import { rosterUnitsToForceUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
 import {
+  type IMadeMissionMap,
   type IMissionBoard,
+  mapQuestion,
   missionBoard,
 } from '@/lib/campaign/encounter/missionBoard';
+import { storedMissionMap } from '@/lib/campaign/encounter/reusableEncounter';
 import {
   createInProcessApiFetch,
   initializeInProcessApiDatabase,
@@ -44,6 +48,17 @@ afterAll(() => {
   globalThis.fetch = browserFetch;
 });
 
+const ROSTER = (pilotId?: string) => [
+  {
+    unitId: 'u1',
+    unitName: 'Marauder',
+    chassisVariant: 'MAD-3R',
+    pilotId,
+    unitRef: 'marauder-mad-3r',
+    readiness: 'Ready' as const,
+  },
+];
+
 it('fights a contract battle on the map of its site, and only on that one', async () => {
   initializeInProcessApiDatabase();
   const api = createInProcessApiFetch();
@@ -65,7 +80,7 @@ it('fights a contract battle on the map of its site, and only on that one', asyn
     dueOn: '3025-01-10',
     site: await galateaSite(),
   } as const;
-  const launch = (encounterId?: string) => {
+  const launch = (encounterId?: string, map?: IMadeMissionMap) => {
     const opened = { ...battle, ...(encounterId && { encounterId }) };
     const contract = createContract({
       id: 'contract-1',
@@ -85,18 +100,10 @@ it('fights a contract battle on the map of its site, and only on that one', asyn
       },
       missionId: contract.id,
       battle: opened,
-      rosterUnits: [
-        {
-          unitId: 'u1',
-          unitName: 'Marauder',
-          chassisVariant: 'MAD-3R',
-          pilotId,
-          unitRef: 'marauder-mad-3r',
-          readiness: 'Ready',
-        },
-      ],
+      rosterUnits: ROSTER(pilotId),
       catalog: readyCanonicalCatalog(['marauder-mad-3r']),
       fetchImpl: api,
+      map,
     });
   };
   const encounterOf = async (id: string) =>
@@ -112,6 +119,54 @@ it('fights a contract battle on the map of its site, and only on that one', asyn
     board,
     origin,
   });
+  // The map the player was shown is stored as it is; the name tells them apart.
+  const shownBoard = { ...board, name: 'Shown Before' };
+  const question = mapQuestion(battle, 1)!;
+  const shown = await launch(undefined, {
+    question,
+    answer: { board: shownBoard, origin },
+  });
+  expect((await encounterOf(shown.encounterId)).mapConfig.board).toEqual(
+    shownBoard,
+  );
+
+  // The page shows what the next launch opens: the map as the player left it.
+  const held = (
+    units = rosterUnitsToForceUnits(ROSTER(pilotId)),
+    encounterId = first.encounterId,
+    site = battle.site,
+  ) =>
+    storedMissionMap({
+      campaign: { id: 'campaign-1', missions: new Map() },
+      missionId: 'contract-1',
+      battle: { ...battle, site, encounterId },
+      units,
+      fetchImpl: api,
+    });
+  expect(await held()).toEqual({ mapConfig: encounter.mapConfig, origin });
+  expect(await held([])).toBeUndefined();
+  // A map with other hexes, or of another site, is not the contract's own.
+  const other = { ...battle.site, seed: battle.site.seed + 100 };
+  expect(await held(undefined, undefined, other)).toEqual({
+    mapConfig: encounter.mapConfig,
+  });
+  const edited = {
+    ...encounter.mapConfig,
+    board: {
+      ...board,
+      hexes: board.hexes.map((hex, at) =>
+        at ? hex : { ...hex, elevation: 9 },
+      ),
+    },
+  };
+  await api(`/api/encounters/${shown.encounterId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mapConfig: edited }),
+  });
+  const kept = await held(undefined, shown.encounterId);
+  expect(kept?.mapConfig.board).toEqual(edited.board);
+  expect(kept?.origin).toBeUndefined();
 
   const again = await launch(first.encounterId);
   expect(again).toMatchObject({

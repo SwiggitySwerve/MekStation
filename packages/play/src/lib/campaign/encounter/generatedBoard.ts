@@ -2,10 +2,15 @@
  * Makes the stored board of a generated map. `missionBoard.ts` loads this file,
  * and the generator with it, when a battle needs a map.
  */
-import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
+import type {
+  BattlefieldRadius,
+  IBattlefieldOrigin,
+} from '@/types/battlefield/Battlefield';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
+import type { IImportedBoard } from '@/types/encounter';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
+import { toCanonicalJson } from '@/utils/events/hashUtils';
 import {
   GENERATOR_VERSION,
   generateBattlefield,
@@ -24,6 +29,20 @@ const NUMBERS = 4;
 
 /** The recipe of its origin holds the number really used. */
 export type IGeneratedBoard = IStoredMap;
+
+/** Whether `board` is, hex for hex, a map `generatedBoard` made of this site. */
+export function isMapOfSite(
+  board: IImportedBoard,
+  origin: IBattlefieldOrigin,
+  { profile, seed }: { readonly profile: ISiteProfile; readonly seed: number },
+): boolean {
+  const recipe = originOf(board, origin)?.recipe;
+  return (
+    !!recipe &&
+    (recipe.seed - seed) >>> 0 < NUMBERS &&
+    toCanonicalJson(recipe.site) === toCanonicalJson(profile)
+  );
+}
 
 /**
  * The map of a site for the rows this battle starts on and its convoy. When the

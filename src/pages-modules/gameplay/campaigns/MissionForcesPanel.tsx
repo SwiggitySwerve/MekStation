@@ -10,6 +10,8 @@ import { Select } from '@/components/ui';
 
 import type { MissionForcePick } from './useMissionForces';
 
+import { countedNames } from './countedNames';
+
 const COMMAND_HQ = 'command-hq';
 
 /** One player of the session and, once known, what they bring. */
@@ -31,8 +33,12 @@ interface IMissionForcesPanelProps {
   readonly hostChoice?: MissionForcePick['choice'];
   readonly hidden: string;
   readonly customObjective: boolean;
-  /** "Name: why" for a unit that damage or the battle's air keeps home. */
-  readonly whyStaysHome: (unitId: string) => string | undefined;
+  /** The name of a unit that damage or the battle's air keeps home, and why. */
+  readonly whyStaysHome: (
+    unitId: string,
+  ) => { readonly name: string; readonly why: string } | undefined;
+  /** Another way to let them go than moving them between forces. */
+  readonly otherWay?: React.ReactNode;
   readonly onChoose: (playerId: string, pick: MissionForcePick) => void;
 }
 
@@ -58,6 +64,7 @@ export function MissionForcesPanel({
   hidden,
   customObjective,
   whyStaysHome,
+  otherWay,
   onChoose,
 }: IMissionForcesPanelProps): React.ReactElement {
   const holders = new Map<string, { playerId: string; name: string }>();
@@ -66,11 +73,11 @@ export function MissionForcesPanel({
   for (const { playerId, name, record } of others)
     if (record?.forceId) holders.set(record.forceId, { playerId, name });
 
-  const held = new Map<string, readonly { id: string; why: string }[]>();
+  const held = new Map<string, readonly { name: string; why: string }[]>();
   for (const force of forces) {
     const home = force.unitIds.flatMap((id) => {
       const why = whyStaysHome(id);
-      return why ? [{ id, why }] : [];
+      return why ?? [];
     });
     if (home.length > 0) held.set(force.id, home);
   }
@@ -114,12 +121,16 @@ export function MissionForcesPanel({
       data-testid="mission-force-stays-home"
       className="text-text-theme-secondary space-y-1 text-sm break-words"
     >
-      {Array.from(held.values())
-        .flat()
-        .map(({ id, why }) => (
-          <p key={id}>{why}</p>
-        ))}
+      {Array.from(
+        Map.groupBy(Array.from(held.values()).flat(), ({ why }) => why),
+        ([why, units]) => (
+          <p key={why}>
+            {countedNames(units.map(({ name }) => name)).join(', ')}: {why}
+          </p>
+        ),
+      )}
       <p>{forcesLink}</p>
+      {otherWay && <p>{otherWay}</p>}
     </div>
   );
   const canDeploy =

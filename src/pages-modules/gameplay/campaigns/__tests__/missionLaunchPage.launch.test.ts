@@ -20,7 +20,14 @@ import { toast } from '@/components/shared/Toast';
 import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { launchCoopMission } from '@/lib/campaign/coop/launchCoopMission';
 import { galateaSite } from '@/lib/campaign/encounter/__tests__/contractSite.test-helpers';
+import { battleSetup } from '@/lib/campaign/encounter/buildEncounterFromScenario';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import {
+  type IMissionBoard,
+  mapQuestion,
+  missionBoard,
+} from '@/lib/campaign/encounter/missionBoard';
+import { battleOnGround } from '@/lib/campaign/scenario/battleOnGround';
 import { missionMap } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.helpers';
 import {
   type CampaignPageStore,
@@ -563,6 +570,91 @@ describe('launchMissionFromPage', () => {
     expect(input.state.saveCampaign).toHaveBeenCalledTimes(2);
   });
 
+  describe('a retry after an answer that never came', () => {
+    const noAnswer = {
+      ok: false,
+      retryable: true,
+      error: 'no answer',
+    } as const;
+    const sentHidden = () =>
+      launchCoopMissionMock.mock.calls.map(
+        ([, , , admission]) => admission?.mission?.hidden,
+      );
+    beforeEach(() => {
+      answerLaunchAuthority();
+      launchCoopMissionMock.mockResolvedValueOnce(noAnswer);
+    });
+
+    it('sends the very same launch again while nothing was changed', async () => {
+      const input = { ...coopInput(), hidden: 'contact' };
+      await launchMissionFromPage(input);
+      await launchMissionFromPage({
+        ...input,
+        contributions: input.contributions.map((each) => ({ ...each })),
+      });
+      const [first, second] = launchCoopMissionMock.mock.calls;
+      expect(second).toEqual(first);
+      // One receipt for both, so the match created first is not created again.
+      expect(second![4]).toBe(first![4]);
+    });
+
+    it('sends the Hidden Information chosen since', async () => {
+      const input = coopInput();
+      await launchMissionFromPage(input);
+      await launchMissionFromPage({ ...input, hidden: 'contact' });
+      expect(sentHidden()).toEqual([
+        undefined,
+        expect.objectContaining({ fogOfWar: true }),
+      ]);
+    });
+
+    const other = { ...makeForce('force-2'), unitIds: ['u-1', 'u-2'] };
+    it.each([
+      ['who stays at headquarters', { participation: 'command-hq' as const }],
+      ['the force', { force: { ...other, unitIds: ['u-1'] } }],
+      ['the units of the force', { force: { ...other, id: 'force-root' } }],
+      ['the player', { playerId: 'guest-2' }],
+    ])('sends %s chosen since', async (_what, change) => {
+      const input = coopInput();
+      useCampaignRosterStore.setState(({ units }) => ({
+        units: [...units, { ...units[0]!, unitId: 'u-2' }],
+      }));
+      const [own, theirs] = input.contributions;
+      const contributions = [own!, { ...theirs!, ...change }];
+      await launchMissionFromPage(input);
+      await launchMissionFromPage({ ...input, contributions });
+      expect(launchCoopMissionMock.mock.calls[1]?.[1]).toEqual(contributions);
+    });
+
+    it('launches nothing more once the battle is there, whatever was changed', async () => {
+      launchCoopMissionMock.mockReset().mockResolvedValue(okCoopLaunch());
+      const input = coopInput();
+      input.state.saveCampaign = jest
+        .fn()
+        .mockResolvedValueOnce({ committed: false, reason: 'save failed' })
+        .mockResolvedValue({ committed: true });
+      await launchMissionFromPage(input);
+      expect(input.router.push).not.toHaveBeenCalled();
+      await launchMissionFromPage({
+        ...input,
+        hidden: 'contact',
+        ground: { terrain: TerrainPreset.Urban },
+      });
+      expect(launchCoopMissionMock).toHaveBeenCalledTimes(1);
+      expect(input.router.push).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts no second launch while the first is on its way', async () => {
+      launchCoopMissionMock.mockReset().mockResolvedValue(okCoopLaunch());
+      const input = coopInput();
+      await Promise.all([
+        launchMissionFromPage(input),
+        launchMissionFromPage({ ...input, hidden: 'contact' }),
+      ]);
+      expect(launchCoopMissionMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('lets another campaign open that was asked for during the launch', async () => {
     answerLaunchAuthority();
     const input = coopInput();
@@ -901,6 +993,43 @@ describe('launchMissionFromPage', () => {
       expect(sent()[0].mapConfig).toMatchObject(ground);
       expect(sent()[0].mapConfig).not.toHaveProperty('origin');
       expect(generateBattlefield).not.toHaveBeenCalled();
+    });
+
+    it('takes the very map the page shows, and another one only if that is not it', async () => {
+      const input = siteInput();
+      const [battle] = input.campaign.missions.get(input.missionKey)!.battles;
+      const map = {
+        question: mapQuestion(battle!, 2)!,
+        answer: (await missionBoard(battle!, 2)) as IMissionBoard,
+      };
+      jest.mocked(generateBattlefield).mockClear();
+      await launchMissionFromPage({ ...input, map });
+      expect(sent()[0].mapConfig.board).toBe(map.answer.board);
+      expect(generateBattlefield).not.toHaveBeenCalled();
+      await launchMissionFromPage({ ...siteInput(), map, hidden: 'contact' });
+      expect(generateBattlefield).toHaveBeenCalled();
+      expect(sent()[1].mapConfig.board).not.toEqual(map.answer.board);
+    });
+
+    it('sends the ground, heat and weather of another climate together', async () => {
+      // A scorched site has no river.
+      const profile = { ...galatea.profile, water: 'none' as const };
+      const input = siteInput({ profile });
+      const mission = input.campaign.missions.get(input.missionKey)!;
+      const before = JSON.stringify(mission.battles);
+      const systemId = 'Galatea';
+      input.campaign.missions.set(mission.id, { ...mission, systemId });
+      const ground = { climate: 'scorched' as const };
+      await launchMissionFromPage({ ...input, ground });
+      const { battle } = battleOnGround(mission.battles[0]!, systemId, ground);
+      expect(battle.site!.profile.climate).toBe('scorched');
+      expect(sent()[0].mapConfig).toEqual({
+        ...battleSetup(battle, 2).mapConfig,
+        ...((await missionBoard(battle, 2)) as IMissionBoard),
+      });
+      expect(sent()[0].mapConfig).not.toHaveProperty('climate');
+      expect(sent()[0].mapConfig.conditions?.temperature).toBe('extreme_heat');
+      expect(JSON.stringify(mission.battles)).toBe(before);
     });
 
     it('sends a battle without a site as before', async () => {

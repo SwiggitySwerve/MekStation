@@ -1,6 +1,6 @@
 /** How the reinforcement rolls of a launch ended, before the battle opens. */
 import Link from 'next/link';
-import React from 'react';
+import React, { useId } from 'react';
 
 import type { IMissionReadinessUnitProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { ArrivalOf } from '@/lib/campaign/readiness/useMissionArrivals';
@@ -15,6 +15,8 @@ import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { interceptionId } from '@/lib/campaign/contracts/interception';
 import { fatigueOptions } from '@/lib/campaign/fatigue/fatigue';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+
+import { WaitingForMap } from './WaitingForMap';
 
 interface IRolledForce extends IReinforcementResult {
   readonly id: string;
@@ -165,6 +167,7 @@ export function ReinforcementResults({
   arrivalOf,
   units,
   canLaunch,
+  waitingForMap,
   battleHref,
   onClose,
   onLaunch,
@@ -177,11 +180,14 @@ export function ReinforcementResults({
   readonly units: readonly IMissionReadinessUnitProjection[];
   /** Whether the units that are left can still go. */
   readonly canLaunch: boolean;
+  /** Another number of units can need another map. */
+  readonly waitingForMap: boolean;
   /** The launch page of another battle of the contract. */
   readonly battleHref: (battleId: string) => string;
   readonly onClose: () => void;
   readonly onLaunch: () => void;
 }): React.ReactElement {
+  const waitingId = useId();
   return (
     <Dialog
       isOpen={ids.some((id) => battle?.reinforcements?.[id])}
@@ -197,6 +203,8 @@ export function ReinforcementResults({
           {canLaunch && (
             <Button
               variant="primary"
+              disabled={waitingForMap}
+              aria-describedby={waitingForMap ? waitingId : undefined}
               onClick={() => {
                 onClose();
                 onLaunch();
@@ -216,6 +224,7 @@ export function ReinforcementResults({
         units={units}
         battleHref={battleHref}
       />
+      {canLaunch && waitingForMap && <WaitingForMap id={waitingId} />}
     </Dialog>
   );
 }

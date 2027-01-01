@@ -38,20 +38,28 @@ function readinessStatusGlyph(
 
 function launchReadinessVariant(
   projection: IMissionReadinessProjection,
-): 'success' | 'warning' | 'red' {
+  waitingForMap: boolean,
+): 'success' | 'warning' | 'red' | 'muted' {
   if (!projection.canLaunch) return 'red';
+  if (waitingForMap) return 'muted';
   return projection.warnings.length > 0 ? 'warning' : 'success';
 }
 
 function launchReadinessGlyph(
   projection: IMissionReadinessProjection,
+  waitingForMap: boolean,
 ): AppIconName {
   if (!projection.canLaunch) return 'close';
+  if (waitingForMap) return 'clock';
   return projection.warnings.length === 0 ? 'check' : 'warning';
 }
 
-function launchReadinessLabel(projection: IMissionReadinessProjection): string {
+function launchReadinessLabel(
+  projection: IMissionReadinessProjection,
+  waitingForMap: boolean,
+): string {
   if (!projection.canLaunch) return 'Launch blocked';
+  if (waitingForMap) return 'Waiting for the map';
   if (projection.warnings.length === 0) return 'Launch ready';
   return `Ready with warnings (${projection.warnings.length})`;
 }
@@ -169,12 +177,15 @@ export function MissionReadinessPanel({
   arrivalOf,
   buildCustomizeHref,
   projection,
+  waitingForMap = false,
   onToggleUnit,
 }: {
   /** Absent when everybody starts on the map. */
   readonly arrivalOf?: ArrivalOf;
   readonly buildCustomizeHref?: (unitId: string) => string;
   readonly projection: IMissionReadinessProjection;
+  /** The launch waits until the map it is fought on is made. */
+  readonly waitingForMap?: boolean;
   readonly onToggleUnit: (unitId: string) => void;
 }): React.ReactElement {
   if (projection.loading) {
@@ -190,15 +201,15 @@ export function MissionReadinessPanel({
       note={`${projection.missionName}: ${projection.selectedUnits.length} selected, ${MISSION_UNIT_LIMIT} at most / ${projection.units.length} available`}
       actions={
         <Badge
-          variant={launchReadinessVariant(projection)}
+          variant={launchReadinessVariant(projection, waitingForMap)}
           data-testid="mission-readiness-status"
         >
           <AppIcon
-            name={launchReadinessGlyph(projection)}
+            name={launchReadinessGlyph(projection, waitingForMap)}
             size="inline"
             aria-hidden="true"
           />
-          {launchReadinessLabel(projection)}
+          {launchReadinessLabel(projection, waitingForMap)}
         </Badge>
       }
     >
@@ -318,9 +329,11 @@ export function MissionReadinessPanel({
         </li>
         <li>{plural(projection.warnings.length + tooLate, 'warning')}</li>
         <li>
-          {projection.canLaunch
-            ? 'Ready to launch'
-            : 'Launch blocked until blockers clear'}
+          {!projection.canLaunch
+            ? 'Launch blocked until blockers clear'
+            : waitingForMap
+              ? 'Waiting for the map'
+              : 'Ready to launch'}
         </li>
       </ul>
     </CampaignPanel>
