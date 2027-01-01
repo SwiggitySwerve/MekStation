@@ -8,8 +8,8 @@ import { z } from 'zod';
 import type { IImportedBoard } from '@/types/encounter';
 
 import { hexTerrainSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
-import { hexDistance } from '@/utils/gameplay/hexMath';
-import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
+import { boardHexes, isOnBoard, sizeOf } from '@/utils/gameplay/boardShape';
+import { isOfferedSize, SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 import { SANDBOX_ONLY } from '@/utils/gameplay/rectangleDoors';
 
 export const BOARD_NAME_LIMIT = 100;
@@ -39,41 +39,72 @@ const boardHexSchema = hexTerrainSchema.extend({
     .max(20),
 });
 
+const boardFields = {
+  name: z.string().min(1).max(BOARD_NAME_LIMIT),
+  width: side,
+  height: side,
+  hexesOutside: count,
+  leftOut: names,
+  simplified: names,
+};
+const TOO_MANY = 'the board has too many hexes';
+const OUTSIDE = { message: 'a hex lies outside the map', path: ['hexes'] };
+
+/** Whether every hex of a board is one of its shape. */
+const liesOnItsShape = (
+  board: Pick<IImportedBoard, 'radius' | 'halfWidth' | 'hexes'>,
+): boolean =>
+  board.hexes.every(
+    ({ coordinate }) =>
+      Number.isInteger(coordinate.q) &&
+      Number.isInteger(coordinate.r) &&
+      isOnBoard(sizeOf(board), coordinate),
+  );
+
+/** A board an encounter or a match may carry: a hexagon. */
 export const importedBoardSchema: z.ZodType<IImportedBoard> = z
   .strictObject({
-    name: z.string().min(1).max(BOARD_NAME_LIMIT),
+    ...boardFields,
     radius: z.literal([...SUPPORTED_MAP_RADII]),
     halfWidth: z.never(SANDBOX_ONLY).optional(),
-    width: side,
-    height: side,
-    hexesOutside: count,
-    hexes: z
-      .array(boardHexSchema)
-      .max(3 * 17 * 18 + 1, 'the board has too many hexes'),
-    leftOut: names,
-    simplified: names,
+    hexes: z.array(boardHexSchema).max(3 * 17 * 18 + 1, TOO_MANY),
   })
-  .refine(
-    ({ radius, hexes }) =>
-      hexes.every(
-        ({ coordinate }) =>
-          Number.isInteger(coordinate.q) &&
-          Number.isInteger(coordinate.r) &&
-          hexDistance(coordinate, { q: 0, r: 0 }) <= radius,
-      ),
-    { message: 'a hex lies outside the map', path: ['hexes'] },
-  );
+  .refine(liesOnItsShape, OUTSIDE);
+
+/** A board the map generator may make: any size on offer. */
+const generatedBoardSchema: z.ZodType<IImportedBoard> = z
+  .strictObject({
+    ...boardFields,
+    radius: count,
+    halfWidth: count.optional(),
+    hexes: z.array(boardHexSchema),
+  })
+  .refine((board) => isOfferedSize(sizeOf(board)), {
+    message: 'no map of this size is on offer',
+    path: ['radius'],
+    abort: true,
+  })
+  .refine((board) => board.hexes.length <= boardHexes(sizeOf(board)).length, {
+    message: TOO_MANY,
+    path: ['hexes'],
+  })
+  .refine(liesOnItsShape, OUTSIDE);
+
+/** The first thing wrong with a board, as a sentence. */
+const issueText = (issue: z.core.$ZodIssue | undefined): string | undefined =>
+  issue &&
+  `The board cannot be used (${issue.path.join('.') || 'board'}: ${issue.message}).`;
+
+/** Why a generated map is no board, or undefined when it is one. */
+export const generatedBoardError = (board: unknown): string | undefined =>
+  issueText(generatedBoardSchema.safeParse(board).error?.issues[0]);
 
 /** Why `board` cannot be used, or undefined when it can. */
 export function importedBoardError(board: unknown): string | undefined {
   const issues = importedBoardSchema.safeParse(board).error?.issues;
   // Said before anything else a rectangle has that a hexagon may not.
   if (issues?.some(({ path }) => path[0] === 'halfWidth')) return SANDBOX_ONLY;
-  const issue = issues?.[0];
-  return (
-    issue &&
-    `The board cannot be used (${issue.path.join('.') || 'board'}: ${issue.message}).`
-  );
+  return issueText(issues?.[0]);
 }
 
 /**

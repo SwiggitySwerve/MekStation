@@ -19,6 +19,7 @@ import {
 import { hasConvoyRoad } from './battlefield/convoyWay';
 import { rowOfSide, startRowsOf } from './battlefield/crossing';
 import { prepareBattlefield } from './battlefield/prepare';
+import { hexagonOf } from './boardShape';
 import { convoyDeployRow, convoyRoad } from './convoy/convoy';
 import { createHexGrid } from './hexGrid';
 import { coordToKey } from './hexMath';
@@ -67,7 +68,14 @@ export function createGridFromHexTerrain(
   radius: number,
   terrain: readonly IHexTerrain[],
 ): IHexGrid {
-  const grid = createMinimalGrid(radius);
+  return layHexTerrain(createMinimalGrid(radius), terrain);
+}
+
+/** Lays recorded hexes on a new grid; those that are not on it are left out. */
+export function layHexTerrain(
+  grid: IHexGrid,
+  terrain: readonly IHexTerrain[],
+): IHexGrid {
   for (const tile of terrain) {
     const key = coordToKey(tile.coordinate);
     const existing = grid.hexes.get(key);
@@ -122,7 +130,7 @@ export function createEncounterGrid({
   if (recipe && !board) {
     const { hexes } = prepareBattlefield(
       { kind: 'generated', recipe },
-      { radius, mission, rows: startRowsOf(radius, deployRow) },
+      { radius, mission, rows: startRowsOf(hexagonOf(radius), deployRow) },
     );
     return createGridFromHexTerrain(radius, hexes);
   }
@@ -131,7 +139,7 @@ export function createEncounterGrid({
     : createGridFromTerrainPreset(radius, terrain, mapNumber);
   if (mission?.kind !== 'convoy') return grid;
   // A stored map of a generated convoy has its road.
-  const rows = startRowsOf(radius, deployRow);
+  const rows = startRowsOf(hexagonOf(radius), deployRow);
   if (
     board &&
     hasConvoyRoad(

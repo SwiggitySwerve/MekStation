@@ -8,8 +8,10 @@ import type { IGameCreatedPayload } from '@/types/gameplay';
 
 import { GameSide } from '@/types/gameplay';
 import { battleSides, isFreeForAll } from '@/utils/gameplay/battleSides';
+import { sizeOf } from '@/utils/gameplay/boardShape';
 import { createInitialGameState } from '@/utils/gameplay/gameState/initialization';
 import { applyGameCreated } from '@/utils/gameplay/gameState/lifecycle';
+import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { topLevel } from '@/utils/gameplay/lineOfSight';
 import {
@@ -17,7 +19,7 @@ import {
   resolveOccupiedLineOfSightContext,
 } from '@/utils/gameplay/lineOfSight.occupied';
 import { unitSightLevel } from '@/utils/gameplay/movement/stacking';
-import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
+import { layHexTerrain } from '@/utils/gameplay/sessionTerrain';
 
 /** A gap in mean height of more than this many levels is warned about. */
 export const OPENING_HEIGHT_LIMIT = 2;
@@ -45,8 +47,12 @@ export function openingFigures(
 ): IOpeningFigures | undefined {
   if (isFreeForAll(battleSides(payload.units))) return undefined;
   const { units } = applyGameCreated(createInitialGameState(''), payload);
-  const grid = createGridFromHexTerrain(
-    payload.config.mapRadius,
+  const { mapRadius: radius, mapHalfWidth: halfWidth } =
+    payload.config as typeof payload.config & {
+      readonly mapHalfWidth?: number;
+    };
+  const grid = layHexTerrain(
+    createHexGrid(sizeOf({ radius, halfWidth })),
     payload.hexTerrain ?? [],
   );
   const sides = [GameSide.Player, GameSide.Opponent].map((side) =>

@@ -3,6 +3,7 @@ import { noiseField, spreadFrom } from '../board';
 import { type IBattlefieldDraft, pick } from '../draft';
 import {
   ACROSS_THE_FIELD,
+  DOWN_THE_LENGTH,
   SIDE_TO_SIDE,
   addNoise,
   course,
@@ -15,11 +16,20 @@ import {
  */
 export function valley(draft: IBattlefieldDraft): void {
   const { board, random, site } = draft;
-  const R = board.radius;
+  const narrow = board.halfWide <= 8;
+  // On a board longer than wide the river runs its whole length.
+  const long = board.halfLong > board.halfWide;
   const line = course(
     draft,
-    pick(random, random.next() < 0.6 ? ACROSS_THE_FIELD : SIDE_TO_SIDE),
-    0.32,
+    pick(
+      random,
+      long
+        ? DOWN_THE_LENGTH
+        : random.next() < 0.6
+          ? ACROSS_THE_FIELD
+          : SIDE_TO_SIDE,
+    ),
+    long ? 0.65 : 0.32,
   );
   draft.rivers.push(line);
   const { gap } = spreadFrom(board, line);
@@ -27,8 +37,8 @@ export function valley(draft: IBattlefieldDraft): void {
   const top = 2 + site.relief * 5;
   const spurs = noiseField(board, random, 5);
   for (let i = 0; i < board.count; i++) {
-    const wide = (R <= 8 ? 1.8 : 2.8) + floor[i]! * 1.6;
-    const slope = Math.max(0, gap[i]! - wide) * (R <= 8 ? 0.8 : 0.6);
+    const wide = (narrow ? 1.8 : 2.8) + floor[i]! * 1.6;
+    const slope = Math.max(0, gap[i]! - wide) * (narrow ? 0.8 : 0.6);
     draft.height[i] = 1 + Math.min(top * (0.75 + 0.5 * spurs[i]!), slope);
   }
   addNoise(draft, 4, 0.55);

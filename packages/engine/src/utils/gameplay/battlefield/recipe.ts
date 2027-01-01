@@ -1,7 +1,12 @@
 /** A recipe as a short text a player can copy, and back. */
 import { z } from 'zod';
 
-import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
+import type {
+  BattlefieldRadius,
+  IBattlefieldRecipe,
+  IBattlefieldRequest,
+  IBattlefieldSize,
+} from '@/types/battlefield/Battlefield';
 
 import {
   type ISiteProfile,
@@ -14,10 +19,11 @@ import {
   VALUE_SOURCES,
 } from '@/types/battlefield/SiteProfile';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
+import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
+import { isOfferedSize } from '@/utils/gameplay/mapRadii';
 
 import { GENERATOR_VERSION } from './generate';
-import { canMake } from './pairs';
+import { canMake, sizeRefusal } from './pairs';
 import {
   LANDFORM_WORDS,
   SETTLEMENT_WORDS,
@@ -62,8 +68,8 @@ const siteValues = {
   airless: z.boolean(),
 };
 
-export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> =
-  z.strictObject({
+export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> = z
+  .strictObject({
     site: z.strictObject({
       version: z.literal(1),
       ...siteValues,
@@ -73,9 +79,11 @@ export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> =
       ),
     }),
     seed: z.number().int().min(0).max(0xffffffff),
-    radius: z.literal([...SUPPORTED_MAP_RADII]),
+    radius: z.custom<BattlefieldRadius>(Number.isInteger),
+    halfWidth: z.number().optional(),
     generatorVersion: z.literal(GENERATOR_VERSION),
-  });
+  })
+  .refine((recipe) => isOfferedSize(sizeOf(recipe)));
 
 const PREFIX = 'mekmap1-';
 const NOT_A_CODE =
@@ -102,6 +110,15 @@ export function siteRefusal({
   return asked && `This map code asks for ${asked}, which cannot be made yet.`;
 }
 
+/** The same map at another size: both numbers of the old one are replaced. */
+export function withSize<T extends IBattlefieldRequest>(
+  request: T,
+  size: IBattlefieldSize,
+): T {
+  const { halfWidth: _old, ...rest } = request;
+  return { ...rest, ...storedSize(size) } as T;
+}
+
 /** For JSON: the keys of every object in the recipe by name, lists as they are. */
 const keysByName = (key: string, value: unknown): unknown =>
   key !== '' &&
@@ -118,10 +135,12 @@ export function recipeText({
   site,
   seed,
   radius,
+  halfWidth,
   generatorVersion,
 }: IBattlefieldRecipe): string {
   const json = JSON.stringify(
-    { site, seed, radius, generatorVersion },
+    // JSON leaves out the half width a hexagon does not have.
+    { site, seed, radius, halfWidth, generatorVersion },
     keysByName,
   );
   const bytes = String.fromCharCode(...new TextEncoder().encode(json));
@@ -156,6 +175,7 @@ export function readRecipe(
     return { error: OTHER_VERSION };
   const parsed = battlefieldRecipeSchema.safeParse(value);
   if (!parsed.success) return { error: NOT_A_CODE };
-  const refusal = siteRefusal(parsed.data.site);
+  const { site } = parsed.data;
+  const refusal = siteRefusal(site) ?? sizeRefusal(sizeOf(parsed.data), site);
   return refusal ? { error: refusal } : { recipe: parsed.data };
 }

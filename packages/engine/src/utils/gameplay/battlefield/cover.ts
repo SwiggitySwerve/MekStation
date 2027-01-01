@@ -133,7 +133,7 @@ export function cover(draft: IBattlefieldDraft): void {
   // or deep snow there. Light woods, mud, water and ice stay.
   // Rows of a battle's own lie at the edge, with little ground behind them.
   const { north, south } = board.rows;
-  const usual = boardOf(board.radius).rows;
+  const usual = boardOf(board.size).rows;
   const own = north !== usual.north || south !== usual.south;
   for (let i = 0; i < board.count; i++) {
     if (own && (board.r[i]! <= north || board.r[i]! >= south))
