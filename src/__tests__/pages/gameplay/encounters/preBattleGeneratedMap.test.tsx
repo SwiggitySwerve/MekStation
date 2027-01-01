@@ -723,6 +723,9 @@ describe('set forces', () => {
       SLOW,
     );
     expect(button).toBeDisabled();
+    // Said once, over the cards.
+    expect(button).toHaveTextContent(/You command each turn/);
+    expect(button).not.toHaveTextContent(/needs water/);
     expect(screen.getByTestId('auto-resolve-btn')).toBeDisabled();
   });
 
@@ -732,7 +735,10 @@ describe('set forces', () => {
       ...dryMap(),
       hiddenInformation: 'exact',
     });
+    // The line over the cards speaks for all of them, so the card says it.
     await waitFor(() => expect(button).toHaveTextContent(/needs water/), SLOW);
+    expect(button).not.toHaveAccessibleDescription();
+    expect(button).not.toHaveTextContent(/You command each turn/);
     expect(button).toBeDisabled();
     expect(screen.getByTestId('auto-resolve-btn')).toBeEnabled();
   });
