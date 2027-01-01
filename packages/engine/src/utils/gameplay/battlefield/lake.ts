@@ -17,6 +17,7 @@ import {
   DRY,
   between,
   grows,
+  isFrozen,
   isStart,
   parts,
   pick,
@@ -40,9 +41,10 @@ const VARIED_FROM = 24;
 
 /**
  * Which hexes may be under the lake: none next to the middle of the map and no
- * more than a third of a start row. `inside` says whether a pool may start at a
- * hex, between the rows; `may` is asked as each hex joins, and counts those on
- * a start row.
+ * more than a third of a start row. A frozen lake keeps between the rows, so
+ * that no start hex lies on its ice: there is room there on every board.
+ * `inside` says whether a pool may start at a hex, between the rows; `may` is
+ * asked as each hex joins, and counts those on a start row.
  */
 function shoreRules(draft: IBattlefieldDraft) {
   const { board } = draft;
@@ -58,6 +60,7 @@ function shoreRules(draft: IBattlefieldDraft) {
     inside: (i: number) => Math.abs(board.r[i]!) < row && offMiddle(i),
     may: (i: number) => {
       if (!offMiddle(i)) return false;
+      if (isFrozen(draft.site)) return Math.abs(board.r[i]!) < row;
       if (Math.abs(board.r[i]!) !== row) return true;
       const side = board.r[i]! > 0 ? 0 : 1;
       if (left[side]! === 0) return false;
@@ -84,6 +87,13 @@ function body(
   const twin = count >= VARIED_FROM && random.next() < 0.2;
   // Bays and points: noise on the price of each hex.
   const shore = noiseField(board, random, 3);
+  // A frozen lake may not reach the start rows. The three rows before each cost
+  // more, more or less by the noise, so that its shore does not run along them.
+  const row = startRowOf('player', R);
+  const nearRow = (i: number) =>
+    isFrozen(draft.site)
+      ? Math.max(0, Math.abs(board.r[i]!) - (row - 4) + shore[i]! * 3) * 0.7
+      : 0;
   const pool = (
     at: readonly [number, number],
     size: number,
@@ -96,7 +106,7 @@ function body(
       board,
       from,
       size,
-      (i) => price(i) + shore[i]! * 0.6,
+      (i) => price(i) + shore[i]! * 0.6 + nearRow(i),
       (i) => open(i) && may(i),
     );
   };
