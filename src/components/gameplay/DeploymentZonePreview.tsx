@@ -33,6 +33,7 @@ import {
 import { GameSide, type IHexCoordinate, type IHexGrid } from '@/types/gameplay';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { plural } from '@/utils/formatting/plural';
+import { type PreviewGround } from '@/utils/gameplay/battlefield/previewGround';
 import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -48,7 +49,11 @@ import {
   type SampleSwatch,
 } from './BattlefieldPicture';
 import { frameOf } from './battlefieldPicture.geometry';
-import { pictureOf, type IKeyEntry } from './battlefieldPicture.model';
+import {
+  GROUND_COLORS,
+  pictureOf,
+  type IKeyEntry,
+} from './battlefieldPicture.model';
 
 // =============================================================================
 // Public Props
@@ -98,6 +103,10 @@ export interface DeploymentZonePreviewProps {
   sandbox?: boolean;
   /** The map drawn is not yet the one chosen: it is dimmed. */
   stale?: boolean;
+  /** What clear ground looks like here; absent: grass. */
+  ground?: PreviewGround;
+  /** A line under the map about the battle on it. */
+  note?: string;
 }
 
 // =============================================================================
@@ -196,14 +205,16 @@ function KeyLine({
   id,
   label,
   swatch,
+  clear,
 }: {
   id: string;
   label: string;
   swatch: SampleSwatch;
+  clear: string;
 }): React.ReactElement {
   return (
     <li className="flex items-center gap-2" data-testid={`legend-${id}`}>
-      <KeySample swatch={swatch} />
+      <KeySample swatch={swatch} clear={clear} />
       <span className="whitespace-nowrap">{label}</span>
     </li>
   );
@@ -228,6 +239,8 @@ export function DeploymentZonePreview({
   foldKey = false,
   sandbox = false,
   stale = false,
+  ground = 'grass',
+  note,
 }: DeploymentZonePreviewProps): React.ReactElement {
   const [keyOpen, setKeyOpen] = useState(false);
   const folded = foldKey && !keyOpen;
@@ -255,7 +268,8 @@ export function DeploymentZonePreview({
       }),
     [radius, preset, mapNumber, board, mission, roadRow],
   );
-  const picture = useMemo(() => pictureOf(grid), [grid]);
+  const picture = useMemo(() => pictureOf(grid, ground), [grid, ground]);
+  const clear = GROUND_COLORS[ground].flat;
   const zones = useMemo(() => {
     const names = startNames(!!startsOn, serverStarts === 'compass', sandbox);
     const starts = startsOn?.(grid, mission);
@@ -353,6 +367,7 @@ export function DeploymentZonePreview({
                   id={`zone-${side}`}
                   label={zones[side].name}
                   swatch={{ kind: 'start', ...zoneColors[side] }}
+                  clear={clear}
                 />
               ))}
             </ul>
@@ -368,7 +383,7 @@ export function DeploymentZonePreview({
         <KeyGroup id="steps" title="Height Steps">
           <ul className="space-y-1">
             {steps.map((entry) => (
-              <KeyLine key={entry.id} {...entry} />
+              <KeyLine key={entry.id} {...entry} clear={clear} />
             ))}
           </ul>
           {flat ? (
@@ -403,7 +418,7 @@ export function DeploymentZonePreview({
               <li key={family[0]!.id} className="mb-1 break-inside-avoid">
                 <ul className="space-y-1">
                   {family.map((entry) => (
-                    <KeyLine key={entry.id} {...entry} />
+                    <KeyLine key={entry.id} {...entry} clear={clear} />
                   ))}
                 </ul>
               </li>
@@ -493,6 +508,9 @@ export function DeploymentZonePreview({
               <InspectedHex picture={picture} q={inspected.q} r={inspected.r} />
             )}
           </div>
+          {note && (
+            <p className="text-text-theme-secondary mt-2 text-xs">{note}</p>
+          )}
         </div>
 
         {beside ? (

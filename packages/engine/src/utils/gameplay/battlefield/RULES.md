@@ -18,3 +18,5 @@ The same site, seed and radius give the same hexes on every machine.
 - `pairs.ts` owns which landform, water and settlement can be made (`canMake`). The ground, the recipe, the generator and `siteOptions` ask it, so a new landform or settlement is added there and then appears. It imports no shape, so the climate table loads without the generator. The generator itself asks only for the landform: whoever builds a site from a planet asks `siteRefusal` first.
 - On a frozen site a try with ice over water on a start row is used only when no try without it has a map.
 - `scripts/battlefield/check-maps.ts` makes many maps and checks them; a step that changes the generator runs it.
+- A site without air grows nothing and holds no open water, whatever else it says (`ground.ts`, `grows` in `draft.ts`). `previewGround.ts` only paints a map's preview.
+- `shapes/craterField.ts` cuts the large craters first; each rimmed one hands a slide to `lanes.ts`, which lowers and clears it so that wheels get in and out. Up to radius 8 the first large crater is held near the middle, so that the edge leaves one whole. The site's relief deepens or flattens the large craters.

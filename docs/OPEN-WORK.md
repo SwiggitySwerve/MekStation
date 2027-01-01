@@ -246,6 +246,7 @@ Waiting until the generated battlefields and the sandbox are built.
 - **Building heights on the tabletop map** that follow the building's levels.
 - **A few MegaMek boards, credited,** for a landform that is still marked Bad after two rounds.
 - **A blind mix of official and generated maps.**
+- **A crater field in vacuum.** Its sandbox battle is fought in normal air, and the screen says so; vacuum and low gravity are not applied. _Where:_ `packages/engine/src/utils/gameplay/battlefield/trialSites.ts`.
 
 ## Units, sheets and designs
 

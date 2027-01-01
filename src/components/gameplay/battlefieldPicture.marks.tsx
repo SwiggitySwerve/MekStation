@@ -5,6 +5,8 @@
  */
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
+import { GROUND_COLORS } from './battlefieldPicture.model';
+
 /** White dots round the middle of a ford. */
 const FORD_DOTS = [
   [-8, 3],
@@ -55,24 +57,28 @@ const MARKS: Partial<
 
 /**
  * The mark of a ground: grey in a white casing; a crack in ice is white.
- * Rough and rubble are nearly black from level 1 up and from -2 down.
+ * Rough and rubble are nearly black from level 1 up and from -2 down, and on
+ * level rock, where the quiet grey has too little contrast.
  */
 export function GroundMark({
   mark,
   x,
   y,
   level = 0,
+  under,
 }: {
   mark: TerrainType;
   x: number;
   y: number;
   level?: number;
+  /** The fill it lies on. */
+  under?: string;
 }): React.ReactElement | null {
   const drawing = MARKS[mark];
   if (!drawing) return null;
   const crack = mark === TerrainType.Ice;
   const quiet = QUIET.has(mark);
-  const shaded = level >= 1 || level <= -2;
+  const shaded = level >= 1 || level <= -2 || under === GROUND_COLORS.rock.flat;
   const grey = quiet ? (shaded ? DARK_GREY : QUIET_GREY) : MARK_GREY;
   const ink = crack ? '#fff' : grey;
   return (
