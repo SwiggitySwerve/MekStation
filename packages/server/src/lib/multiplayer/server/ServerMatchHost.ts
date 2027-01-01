@@ -169,6 +169,7 @@ import {
 } from './lobby/sealedPicks';
 import { updateMatchSeats } from './lobby/seatUpdate';
 import { lobbyUpdate } from './lobbyUpdate';
+import { admitMatchIntent } from './matchIntentIdentity';
 import {
   deriveMatchJournalAuthorityStartedHead,
   type IMatchJournalAuthorityStartedHead,
@@ -221,6 +222,7 @@ import { commitLegacyCommand } from './ServerMatchHostLegacyCommand';
 import {
   concedeSides,
   handleLobbyIntent as handleLobbyIntentWithContext,
+  type ForfeitAdmission,
   type IPreparedBattle,
 } from './ServerMatchHostLobbyIntents';
 import { resumePendingPublications } from './ServerMatchHostPublication';
@@ -1216,23 +1218,70 @@ export class ServerMatchHost {
     );
   }
 
+  /**
+   * A forfeit takes the admission of every other order, or a used id would
+   * reach the store as a conflict, which ends the battle without a result.
+   * Only its viewer head is left out: the host gives up the battle as it is.
+   * The journal's context is asked in an older battle too, because a repeat
+   * of a forfeit gets its receipt in both.
+   */
+  private async admitForfeit(
+    envelope: IIntent,
+    connectionKey?: string,
+  ): Promise<ForfeitAdmission> {
+    const ctx = buildIntentContext(this.internals(true, connectionKey));
+    const admission = await admitMatchIntent(ctx, {
+      ...envelope,
+      expectedHead: undefined,
+    });
+    if (admission.kind === 'refused') return admission;
+    if (admission.kind === 'committed') {
+      const { messages } = await resumeCommittedCommand(
+        ctx,
+        ctx.journalAuthority!,
+        envelope,
+        admission.receipt,
+      );
+      return { kind: 'answered', messages };
+    }
+    return {
+      kind: 'fresh',
+      commit: (sides) =>
+        this.commitConcession(
+          envelope,
+          sides,
+          admission.intentFingerprint,
+          connectionKey,
+        ),
+    };
+  }
+
   /** Commit a server-made end of the game like any other order. */
   private async commitConcession(
     envelope: IIntent,
     sides: readonly GameSide[],
+    intentFingerprint?: string,
     connectionKey?: string,
   ): Promise<readonly IServerMessage[]> {
     const ctx = buildIntentContext(this.internals(false, connectionKey));
     if (!ctx.journalAuthority)
-      return commitLegacyCommand(ctx, envelope, () =>
-        concedeSides(ctx.session, sides),
+      return commitLegacyCommand(
+        ctx,
+        envelope,
+        () => concedeSides(ctx.session, sides),
+        undefined,
+        intentFingerprint,
       );
-    const result = await commitJournalAuthorityCommand(ctx, envelope, (deps) =>
-      decideCommandBatch(
-        this.session,
-        (scratch) => concedeSides(scratch, sides),
-        deps,
-      ),
+    const result = await commitJournalAuthorityCommand(
+      ctx,
+      envelope,
+      (deps) =>
+        decideCommandBatch(
+          this.session,
+          (scratch) => concedeSides(scratch, sides),
+          deps,
+        ),
+      intentFingerprint,
     );
     return result.messages;
   }
@@ -2721,8 +2770,7 @@ export class ServerMatchHost {
       handOver: this.letPlay,
       refreshWait: this.refreshWait,
       awaitedSlots: this.awaitedSlots,
-      commitConcession: (envelope, sides) =>
-        this.commitConcession(envelope, sides, connectionKey),
+      admitForfeit: (envelope) => this.admitForfeit(envelope, connectionKey),
       prepareBattle: this.prepareBattle,
       presence: this.presence,
       tellSide: this.tellSide,

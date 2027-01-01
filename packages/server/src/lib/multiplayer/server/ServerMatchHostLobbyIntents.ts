@@ -7,7 +7,11 @@ import type { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/P
 import type { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
-import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
+import type {
+  IErrorCode,
+  IIntent,
+  IServerMessage,
+} from '@/types/multiplayer/Protocol';
 
 import { intentRefusalMessage } from '@/lib/multiplayer/server/intentRefusal';
 import {
@@ -35,6 +39,7 @@ import { nowIso } from '@/types/multiplayer/Protocol';
 import { oneSideEachRefusal } from '@/utils/gameplay/hiddenInformation';
 import { logger } from '@/utils/logger';
 
+import type { IntentAdmission } from './matchIntentIdentity';
 import type { IPlayerPresence } from './playerPresence';
 
 import { recordIsClosed } from './fogMatchAdmission';
@@ -94,12 +99,21 @@ export interface IServerMatchHostLobbyContext {
   readonly tellSide: (meta: IMatchMeta, side: string) => void;
   /** Asks a connected player; without an answer in time they are away. */
   readonly askWhetherHere: (playerId: string) => void;
-  /** Give up the mission through the host's command transaction. */
-  readonly commitConcession: (
-    envelope: IIntent,
-    sides: readonly GameSide[],
-  ) => Promise<readonly IServerMessage[]>;
+  /** Checks the id of a forfeit; only a new one may be decided. */
+  readonly admitForfeit: (envelope: IIntent) => Promise<ForfeitAdmission>;
 }
+
+export type ForfeitAdmission =
+  | Extract<IntentAdmission, { readonly kind: 'refused' }>
+  /** This very forfeit is saved: what its sender is answered. */
+  | { readonly kind: 'answered'; readonly messages: readonly IServerMessage[] }
+  | {
+      readonly kind: 'fresh';
+      /** Gives up the mission through the host's command transaction. */
+      readonly commit: (
+        sides: readonly GameSide[],
+      ) => Promise<readonly IServerMessage[]>;
+    };
 
 /** The battle of a lobby whose players chose their own units, built and not yet open. */
 export interface IPreparedBattle {
@@ -247,7 +261,7 @@ export async function handleLobbyIntent(
   const closed = recordIsClosed(meta);
 
   const reject = (
-    code: 'AUTH_REJECTED' | 'INVALID_INTENT' | 'STORE_FAILURE',
+    code: IErrorCode,
     reason: string,
     /** Words the sender may read in place of the general ones. */
     shown?: string,
@@ -283,8 +297,14 @@ export async function handleLobbyIntent(
   }
 
   // Forfeit ends the game through the engine rather than writing seats, so
-  // only it decides from this first read.
+  // only it decides from this first read. Its receipt comes before the status,
+  // which the forfeit itself has changed.
   if (intent.kind === 'ForfeitMatch') {
+    const admission = await ctx.admitForfeit(envelope);
+    if (admission.kind === 'refused')
+      return reject(admission.code, admission.diagnostic);
+    if (admission.kind === 'answered')
+      return endWaiting(ctx, admission.messages);
     if (!lobbyIntentAllowedInStatus(intent.kind, meta.status)) {
       return refuse(
         new LobbyStateError(
@@ -292,7 +312,7 @@ export async function handleLobbyIntent(
         ),
       );
     }
-    return handleMissionForfeit(ctx, meta, envelope);
+    return handleMissionForfeit(ctx, meta, envelope, admission.commit);
   }
 
   if (isAwayIntent(intent)) {
@@ -463,6 +483,7 @@ async function handleMissionForfeit(
   ctx: IServerMatchHostLobbyContext,
   meta: IMatchMeta,
   envelope: IIntent,
+  commit: Extract<ForfeitAdmission, { readonly kind: 'fresh' }>['commit'],
 ): Promise<readonly IServerMessage[]> {
   const { intentId } = envelope;
   const sides = meta.coopMission
@@ -482,10 +503,17 @@ async function handleMissionForfeit(
     return [err];
   }
 
-  const committed = await ctx.commitConcession(envelope, sides);
-  if (!committed.some((message) => message.kind === 'Error'))
+  return endWaiting(ctx, await commit(sides));
+}
+
+/** After a forfeit that stands nobody is waited for any more. */
+function endWaiting(
+  ctx: IServerMatchHostLobbyContext,
+  messages: readonly IServerMessage[],
+): readonly IServerMessage[] {
+  if (!messages.some((message) => message.kind === 'Error'))
     ctx.pendingPeers.clearAll();
-  return committed;
+  return messages;
 }
 
 /** Make each side lose. */

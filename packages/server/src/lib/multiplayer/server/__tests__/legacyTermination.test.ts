@@ -1,5 +1,9 @@
-/** A battle started before the journal still has a transactional event store. */
-import { subscribeToCombatOutcome } from '@/engine/combatOutcomeBus';
+/** A battle started before the journal still has a transactional event store.
+ * What holds for the end of a battle with a journal too is asked of both. */
+import {
+  _resetCombatOutcomeBus,
+  subscribeToCombatOutcome,
+} from '@/engine/combatOutcomeBus';
 import { logger } from '@/utils/logger';
 
 import {
@@ -13,11 +17,16 @@ let battle: CrewBattle;
 let outcomes: string[];
 let stop: () => void;
 
-beforeEach(async () => {
+async function open(journal: boolean): Promise<void> {
+  battle = journal
+    ? await CrewBattle.open()
+    : await CrewBattle.openWithoutJournal(false);
+  fakeTimeouts();
+}
+
+beforeEach(() => {
   for (const level of ['warn', 'error'] as const)
     jest.spyOn(logger, level).mockImplementation(() => undefined);
-  battle = await CrewBattle.openWithoutJournal(false);
-  fakeTimeouts();
   outcomes = [];
   stop = subscribeToCombatOutcome(({ matchId }) => {
     outcomes.push(matchId);
@@ -25,7 +34,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  stop();
+  _resetCombatOutcomeBus();
   jest.useRealTimers();
   jest.restoreAllMocks();
   await battle.dispose();
@@ -39,6 +48,7 @@ describe.each([
   { kind: 'ForfeitMatch' },
 ] as const)('$kind', (order) => {
   const finish = () => battle.order('host', order, { intentId: 'end' });
+  beforeEach(() => open(false));
 
   it('saves the result with the ending before telling the campaign', async () => {
     const append = battle.store.appendCommandBatch.bind(battle.store);
@@ -160,5 +170,99 @@ describe.each([
     expect((await result())?.publishedAt).toEqual(expect.any(String));
     await battle.host.closeMatch();
     expect(outcomes).toEqual([CREW_MATCH]);
+  });
+});
+
+const forfeit = (intentId: string) =>
+  battle.order('host', { kind: 'ForfeitMatch' }, { intentId });
+
+describe.each([
+  ['with a journal', true],
+  ['without a journal', false],
+])('a battle %s', (_name, journal) => {
+  beforeEach(() => open(journal));
+
+  it.each(['host', 'guest'])(
+    'refuses a forfeit under the id of an order of the %s and plays on',
+    async (player) => {
+      const unitId = `unit-${player}`;
+      await battle.untilActive(unitId);
+      const pass = { kind: 'Pass', unitId } as const;
+      expect(
+        refusals(await battle.order(player, pass, { intentId: 'used' })),
+      ).toEqual([]);
+      await battle.drop('ally');
+      await battle.awayTimeCounts();
+      expect(battle.host.isPausedForReconnect()).toBe(true);
+      const awaited = battle.host.getAwaitedSlotsForTests();
+      const events = await saved();
+
+      expect(refusals(await forfeit('used'))).toEqual([
+        'INVALID_INTENT: That order is not possible now.',
+      ]);
+
+      expect(battle.host.isClosed()).toBe(false);
+      expect((await battle.store.getMatchMeta(CREW_MATCH)).status).toBe(
+        'active',
+      );
+      expect(await saved()).toEqual(events);
+      expect(battle.host.isPausedForReconnect()).toBe(true);
+      expect(battle.host.getAwaitedSlotsForTests()).toEqual(awaited);
+      // The reconnect time still runs: when it is over, somebody takes over.
+      await battle.graceExpires();
+      expect(battle.commander('unit-ally')).not.toBe('ally');
+      expect(refusals(await forfeit('unused'))).toEqual([]);
+      expect(outcomes).toEqual([CREW_MATCH]);
+    },
+  );
+
+  it('answers an exact repeat of a forfeit with its receipt', async () => {
+    const answers = jest.fn();
+    Reflect.get(battle.host, 'intentConnections').set('host-connection', {
+      readyState: 1,
+      send: (data: string) => answers(JSON.parse(data)),
+      close: () => undefined,
+    });
+    expect(refusals(await forfeit('end'))).toEqual([]);
+    const receipt = expect.objectContaining({
+      kind: 'IntentAck',
+      intentId: 'end',
+    });
+    expect(answers.mock.calls).toEqual([[receipt]]);
+    const events = await saved();
+
+    expect(refusals(await forfeit('end'))).toEqual([]);
+
+    expect(answers.mock.calls).toEqual([[receipt], [receipt]]);
+    expect(await saved()).toEqual(events);
+    expect(outcomes).toEqual([CREW_MATCH]);
+    // Nobody but the host learns whether an order with that id exists.
+    expect(
+      refusals(
+        await battle.order(
+          'guest',
+          { kind: 'ForfeitMatch' },
+          { intentId: 'end' },
+        ),
+      ),
+    ).toEqual(['AUTH_REJECTED: Intent is not authorized.']);
+  });
+
+  it('takes a forfeit from a page that lags behind the battle', async () => {
+    const answer = await battle.host.handleIntent(
+      {
+        kind: 'Intent',
+        matchId: CREW_MATCH,
+        ts: new Date().toISOString(),
+        playerId: 'host',
+        intentId: 'end',
+        expectedHead: { streamGeneration: 'an-older-view', deliveryCursor: 0 },
+        intent: { kind: 'ForfeitMatch' },
+      },
+      'host-connection',
+      'host',
+    );
+    expect(refusals(answer)).toEqual([]);
+    expect(await battle.ended()).toBe(true);
   });
 });

@@ -74,7 +74,7 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly handOver: IServerMatchHostLobbyContext['handOver'];
   readonly refreshWait: IServerMatchHostLobbyContext['refreshWait'];
   readonly awaitedSlots: IServerMatchHostLobbyContext['awaitedSlots'];
-  readonly commitConcession: IServerMatchHostLobbyContext['commitConcession'];
+  readonly admitForfeit: IServerMatchHostLobbyContext['admitForfeit'];
   readonly prepareBattle: IServerMatchHostLobbyContext['prepareBattle'];
   readonly presence: IPlayerPresence;
   readonly tellSide: IServerMatchHostLobbyContext['tellSide'];
@@ -215,7 +215,7 @@ export function buildLobbyContext(
     handOver: host.handOver,
     refreshWait: host.refreshWait,
     awaitedSlots: host.awaitedSlots,
-    commitConcession: host.commitConcession,
+    admitForfeit: host.admitForfeit,
     prepareBattle: host.prepareBattle,
     presence: host.presence,
     tellSide: host.tellSide,

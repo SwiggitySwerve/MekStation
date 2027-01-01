@@ -1,6 +1,6 @@
 # Hosted combat orders and recovery
 
-[Admission](matchIntentIdentity.ts) decides whether a human combat request is new, already committed or refused. [The match host](ServerMatchHost.ts) serializes commands, joins and history changes. Lobby messages and generated opponent commands have separate handlers.
+[Admission](matchIntentIdentity.ts) decides whether a human combat request is new, already committed or refused. [The match host](ServerMatchHost.ts) serializes commands, joins and history changes. Lobby messages and generated opponent commands have separate handlers. A mission forfeit arrives with the lobby messages but is an order, so once its sender is known to be the host it takes the same admission, in a battle with or without a journal. An exact repeat gets its receipt, and a used id is refused before anything is decided: the battle, its pause and the reconnect times stay. A forfeit quotes no viewer head, because the host gives up the battle as it stands.
 
 ## Which history the player saw
 
