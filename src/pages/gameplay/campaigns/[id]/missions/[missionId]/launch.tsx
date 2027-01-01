@@ -63,6 +63,7 @@ import {
   type IMissionPlayer,
   MissionForcesPanel,
 } from '@/pages-modules/gameplay/campaigns/MissionForcesPanel';
+import { fogOf } from '@/pages-modules/gameplay/campaigns/MissionGroundControl';
 import {
   missionGroundKey,
   readMissionGround,
@@ -140,7 +141,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   const choice = useLaunchGround(
     battleToFight(mission, battleKey ?? rolled?.battleId),
     mission?.systemId,
-    chosenGround,
+    hosting ? chosenGround : null,
     hosting,
   );
   // A refusal names the contract's system, from the map once it is here.
@@ -165,14 +166,37 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     choose,
   } = useMissionForces(campaign, missionKey, {
     ground: ground ? chosenGroundWords(ground, ownBattle) : undefined,
+    climate: ground && 'climate' in ground ? ground.climate : undefined,
+    hidden: hosting ? fogOf(hidden) : undefined,
+    battleId: hosting ? ownBattle?.id : undefined,
     later: toTell,
   });
   const hostRecord = records.find((record) => record.role === 'host');
   const hostLater = hosting ? undefined : hostRecord?.later;
-  const battle =
-    hostLater && !battleKey
-      ? battleToFight(mission, hostLater.battleId)
+  // A guest who picked no battle is shown the one the host is setting up.
+  const hostBattleId = hosting
+    ? undefined
+    : (hostLater?.battleId ?? hostRecord?.battleId);
+  const offered =
+    hostBattleId && !battleKey
+      ? battleToFight(mission, hostBattleId)
       : ownBattle;
+  /** What the host chose for the battle shown, not for another one. */
+  const hostChose =
+    hosting || (hostRecord?.battleId && hostRecord.battleId !== offered?.id)
+      ? undefined
+      : hostRecord;
+  // A guest reads the battle in the climate the host chose; one that this app
+  // cannot work out leaves the words of the host alone.
+  const hostClimate = hostChose?.climate;
+  const told = useLaunchGround(
+    offered,
+    mission?.systemId,
+    useMemo(() => hostClimate && { climate: hostClimate }, [hostClimate]) ??
+      null,
+    false,
+  );
+  const battle = told.battle;
   useHostRolls(campaign, battle, hostLater);
   useGuestForces(campaign);
   // A guest waits here for the launch; the host's page goes on by itself.
@@ -203,21 +227,27 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     catalog,
   );
   const battleId = battle?.id;
-  /** For a guest: the ground the host chose, in words; its air is not told. */
-  const hostGround = guestSession && hostRecord?.ground;
+  /** For a guest: another ground the host chose, in words; its air is not told. */
+  const hostGround =
+    guestSession &&
+    (!hostClimate || !battle?.site || told.pending || told.refused)
+      ? hostChose?.ground
+      : undefined;
+  /** What the host hides of the enemy; empty for nothing. */
+  const hiddenHere = hosting ? hidden : (hostChose?.hidden ?? '');
   const airRefusals = useAirRefusals(
     rosterUnits,
     harmfulBattleAir(hostGround ? undefined : battle),
   );
-  const told =
+  const toldLater =
     battle && hostLater?.battleId === battle.id ? hostLater : undefined;
   const { terms, unreachable, committed } = useReinforcementTerms(
     campaign,
     missionKey,
     battle,
     rosterUnits,
-    hosting ? chosenLater : !!told,
-    told,
+    hosting ? chosenLater : !!toldLater,
+    toldLater,
   );
   const [selectedRosterUnitIds, setSelectedRosterUnitIds] = useState<
     readonly string[] | null
@@ -415,7 +445,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     !matchId && readinessProjection.loading
       ? undefined
       : unitsOnMap(battle, unitsSent),
-    hosting && hidesInformation({ hiddenInformation: hidden }),
+    !!matchId && hidesInformation({ hiddenInformation: hiddenHere }),
   );
   const waitingForMap = siteMap.drawing || keptMap.reading || choice.pending;
 
@@ -551,7 +581,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       barred={barredAmong(rosterUnits.map(({ unitId }) => unitId))}
       hostGround={hostGround}
       battleOpen={!!guestSession && battleOpen}
-      hidden={hosting ? hidden : undefined}
+      hidden={hiddenHere}
       units={unitsOnMap(battle, unitsSent)}
       disabled={isLaunching}
       onChange={(next) => {
@@ -616,7 +646,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
         (sum, { force }) => sum + force.unitIds.length,
         0,
       )}
-      hidden={hidden}
+      hidden={hiddenHere}
       onHiddenChange={(next) => {
         setLaunchError(null);
         changeHidden(next);
@@ -644,7 +674,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
           </p>
         ))
       }
-      hostGround={hostRecord?.ground}
+      hostGround={hostGround}
       breadcrumbs={shell.breadcrumbs}
       isLaunching={isLaunching}
       dayAdvanceInFlight={dayAdvanceInFlight}
@@ -727,7 +757,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
           battle={battle}
           campaign={loadedCampaign}
           arrivalOf={arrivalOf}
-          numbersKnown={hosting || !!told}
+          numbersKnown={hosting || !!toldLater}
           units={readinessProjection.units}
           battleHref={battleHref}
         />

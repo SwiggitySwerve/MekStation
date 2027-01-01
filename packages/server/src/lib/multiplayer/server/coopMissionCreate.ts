@@ -283,6 +283,6 @@ export async function createCoopMissionMatch(
     throw error;
   }
   // The mission's next battle has its own ground and arrivals.
-  entry.setHostChoices(mission.missionId, {});
+  entry.forgetHostChoices(mission.missionId);
   return created;
 }

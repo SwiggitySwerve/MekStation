@@ -569,10 +569,42 @@ test('the host and the guest see the ground of a battle before they fight there'
     expect((await tropical.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await tropical.click();
     await expect(hosts).toContainText('The climate is Tropical now.');
-    await expect(guests).toContainText(/Tropical Hills, \d+ °C/);
-    await expect(guests.getByTestId(map)).toHaveCount(0);
+    await expect(guests).toContainText('The climate is Tropical now.');
+    await expect(guests).toContainText(/Tropical, \d+ °C/);
     const chosen = await shownGround(hosts);
     expect(chosen).not.toEqual(offered);
+    expect(await shownGround(guests)).toEqual(chosen);
+
+    // The sides start farther apart, on another map, and the guest sees it.
+    const hide = host.getByTestId('coop-mission-hidden');
+    await hide.locator('summary').click();
+    await hide.getByLabel('Hidden Information').selectOption('contact');
+    await expect(hosts).toContainText('The sides start farther apart now');
+    await expect(guests).toContainText('The sides start farther apart now');
+    await expect(guest.getByTestId('coop-guest-hidden')).toBeVisible();
+    const hidden = await shownGround(hosts);
+    expect(hidden).not.toEqual(chosen);
+    expect(await shownGround(guests)).toEqual(hidden);
+    await hide.getByLabel('Hidden Information').selectOption('');
+    await expect(hosts).toContainText('The sides start closer together now');
+    await expect(guests).toContainText('The sides start closer together now');
+    await expect(guest.getByTestId('coop-guest-hidden')).toHaveCount(0);
+    expect(await shownGround(hosts)).toEqual(chosen);
+    expect(await shownGround(guests)).toEqual(chosen);
+
+    // On a phone the button of the key stands right under the map.
+    for (const ground of [hosts, guests]) {
+      const button = ground.getByRole('button', { name: 'Key' });
+      const under = (await ground.getByTestId(map).boundingBox())!;
+      const gap = (await button.boundingBox())!.y - (under.y + under.height);
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(40);
+      await button.click();
+      await expect(ground.getByTestId('legend-zone-opponent')).toHaveText(
+        'Enemy Start Row',
+      );
+      await button.click();
+    }
 
     const asked = host.waitForRequest(
       (sent) =>

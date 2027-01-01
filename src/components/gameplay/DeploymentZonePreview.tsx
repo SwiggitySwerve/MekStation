@@ -98,8 +98,13 @@ export interface DeploymentZonePreviewProps {
    * the key.
    */
   beside?: React.ReactNode;
-  /** Where the key is under the map, it opens with a button. */
-  foldKey?: boolean;
+  /**
+   * Where the key is under the map, it opens with a button; `first` puts that
+   * right under the map, before `beside`.
+   */
+  foldKey?: boolean | 'first';
+  /** The other side is the enemy of a mission, not another player. */
+  enemy?: boolean;
   /**
    * The sandbox's: the reader is the player, and the size is chosen beside
    * the map, so its line says the levels alone.
@@ -130,6 +135,7 @@ function startNames(
   exact: boolean,
   compass: boolean,
   sandbox: boolean,
+  enemy: boolean,
   size: IBoardSize,
 ): Record<'player' | 'opponent', string> {
   const word = exact ? 'Start' : 'Start Row';
@@ -139,7 +145,10 @@ function startNames(
         player: `${titleWords(edgeName('south', size))} ${word}`,
         opponent: `${titleWords(edgeName('north', size))} ${word}`,
       }
-    : { player: `Player ${word}`, opponent: `Opponent ${word}` };
+    : {
+        player: `Player ${word}`,
+        opponent: `${enemy ? 'Enemy' : 'Opponent'} ${word}`,
+      };
 }
 
 /** A level number in digits smaller than this, in pixels, is not readable. */
@@ -231,13 +240,14 @@ export function DeploymentZonePreview({
   serverStarts,
   beside,
   foldKey = false,
+  enemy = false,
   sandbox = false,
   stale = false,
   ground = 'grass',
   note,
 }: DeploymentZonePreviewProps): React.ReactElement {
   const [keyOpen, setKeyOpen] = useState(false);
-  const folded = foldKey && !keyOpen;
+  const folded = !!foldKey && !keyOpen;
   // A page may hand over a new object for the same mission at every render.
   const kind = given?.kind;
   const attacker = given?.attacker;
@@ -276,6 +286,7 @@ export function DeploymentZonePreview({
       !!exactStarts,
       serverStarts === 'compass',
       sandbox,
+      enemy,
       sizeOfGrid(grid),
     );
     const starts = exactStarts?.(grid, mission);
@@ -295,7 +306,7 @@ export function DeploymentZonePreview({
       player: { hexes: hexesFor(GameSide.Player), name: names.player },
       opponent: { hexes: hexesFor(GameSide.Opponent), name: names.opponent },
     };
-  }, [exactStarts, grid, mission, serverStarts, hiddenRow, sandbox]);
+  }, [exactStarts, grid, mission, serverStarts, hiddenRow, sandbox, enemy]);
   const zoneColors = useZoneColors();
   const [showLevels, setShowLevels] = useState(false);
   const [pointed, setPointed] = useState<{
@@ -336,7 +347,7 @@ export function DeploymentZonePreview({
 
   const key = (
     <aside
-      className="text-text-theme-secondary text-xs"
+      className={`text-text-theme-secondary text-xs ${foldKey === 'first' ? '@2xl:order-last' : ''}`}
       data-testid="deployment-zone-legend"
     >
       {foldKey && (
@@ -522,8 +533,11 @@ export function DeploymentZonePreview({
 
         {beside ? (
           <div className="flex min-w-0 flex-col gap-3 @2xl:w-96">
+            {/* The key beside the map holds nothing to tab to, so its order on
+                screen can differ there from the order read. */}
+            {foldKey === 'first' && key}
             {beside}
-            {key}
+            {foldKey !== 'first' && key}
           </div>
         ) : (
           key

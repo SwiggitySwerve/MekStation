@@ -156,11 +156,13 @@ export interface ICampaignHostRegistryEntry {
    * host's page holds the choices and says them again when it connects.
    */
   readonly getHostChoices: (missionId: string) => MissionHostChoices;
-  /** Returns whether they changed. */
+  /** Returns whether they changed, or are the first of a battle. */
   readonly setHostChoices: (
     missionId: string,
     choices: MissionHostChoices,
   ) => boolean;
+  /** For a mission just launched: its next battle has its own choices. */
+  readonly forgetHostChoices: (missionId: string) => void;
   readonly advanceRevision: (next: number) => void;
   readonly setActiveBranch: (next: string | null) => void;
   readonly hasReconciledBattle: (matchId: string) => boolean;
@@ -263,14 +265,28 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
 
   setHostChoices = (
     missionId: string,
-    { ground, later }: MissionHostChoices,
+    { ground, climate, hidden, battleId, later }: MissionHostChoices,
   ): boolean => {
-    const before = this.getHostChoices(missionId);
-    this.hostChoices.set(missionId, { ground, later });
+    const before = this.hostChoices.get(missionId);
+    this.hostChoices.set(missionId, {
+      ground,
+      climate,
+      hidden,
+      battleId,
+      later,
+    });
     return (
+      !before ||
       before.ground !== ground ||
+      before.climate !== climate ||
+      before.hidden !== hidden ||
+      before.battleId !== battleId ||
       JSON.stringify(before.later) !== JSON.stringify(later)
     );
+  };
+
+  forgetHostChoices = (missionId: string): void => {
+    this.hostChoices.delete(missionId);
   };
 
   advanceRevision = (next: number): void => {
