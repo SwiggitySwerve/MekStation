@@ -9,8 +9,9 @@ import type { IGameCreatedPayload } from '@/types/gameplay';
 
 import { createSandboxBattle } from '@/engine/sandboxBattle';
 import { installCatalogJsonReader } from '@/services/units/CanonicalUnitService';
+import { trialSite } from '@/utils/gameplay/battlefield/__tests__/trialSites';
+import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
 import { openingFigures } from '@/utils/gameplay/battlefield/opening';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 
 import { loadSheetForce, makeSheetMap } from '../sheetMap';
 
@@ -19,6 +20,12 @@ installCatalogJsonReader(async (sitePath) =>
 );
 
 const site = trialSite('hills', 'none', { woods: 'usual', hills: 'more' });
+const recipe = (seed: number) => ({
+  site,
+  seed,
+  radius: 8 as const,
+  generatorVersion: GENERATOR_VERSION,
+});
 const unit = (unitId: string) => ({
   unitId,
   designation: unitId,
@@ -34,7 +41,7 @@ const forces = {
 it('reads of each map what the battle opened on it would', async () => {
   const force = await loadSheetForce(forces);
   for (const seed of [1, 2, 3]) {
-    const made = makeSheetMap(site, 8, seed, force);
+    const made = makeSheetMap(recipe(seed), force);
     if (!made.result.ok) throw new Error(`map ${seed} must be playable`);
     const battle = await createSandboxBattle({
       ...forces,
@@ -50,7 +57,7 @@ it('reads of each map what the battle opened on it would', async () => {
 });
 
 it('reads nothing without the units of both sides', async () => {
-  expect(makeSheetMap(site, 8, 1).opening).toBeUndefined();
+  expect(makeSheetMap(recipe(1)).opening).toBeUndefined();
 });
 
 it('gives no force for a unit that cannot be loaded', async () => {

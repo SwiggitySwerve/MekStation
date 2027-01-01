@@ -310,6 +310,15 @@ const ECONOMY: readonly ICampaignOptionMeta[] = [
     'How many light years around the company new offers are drawn from.',
     { min: 100, max: 5000, step: 50 },
   ),
+  {
+    ...toggle(
+      'hpgStations',
+      'HPG Stations',
+      'Worlds with a large interstellar radio station draw more important work and better enemies.',
+    ),
+    // Absent in the defaults, which a save without it reads.
+    defaultValue: defaults.hpgStations ?? false,
+  },
 ];
 
 export const ECONOMY_OPTIONS = byKey(ECONOMY);

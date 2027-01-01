@@ -18,7 +18,7 @@ import { makeGround } from '../ground';
 import { guaranteeFaults } from '../guarantees';
 import { mainGround } from '../lanes';
 import { mixSeed } from '../mixSeed';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
 
 const SITE = TRIAL_SITES.valley!.river!;
 

@@ -4,9 +4,8 @@
  * makes each map and builds the battle on it.
  */
 import type { IAdaptedUnit } from '@/engine/types';
-import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
+import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
-import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 import type { IGameUnit } from '@/types/gameplay';
 
 import {
@@ -41,14 +40,12 @@ export async function loadSheetForce({
   }
 }
 
-/** The map of one seed and, with a force, its opening. It never throws. */
+/** The map of one recipe and, with a force, its opening. It never throws. */
 export function makeSheetMap(
-  site: ISiteProfile,
-  radius: BattlefieldRadius,
-  seed: number,
+  asked: IBattlefieldRecipe,
   force?: ISheetForce,
 ): IMadeMap {
-  const made = makeMap(site, radius, seed);
+  const made = makeMap(asked);
   if (!force || !made.result.ok) return made;
   const { recipe } = made.result.battlefield;
   try {

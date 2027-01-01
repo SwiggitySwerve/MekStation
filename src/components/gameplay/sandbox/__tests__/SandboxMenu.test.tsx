@@ -1,16 +1,30 @@
 import '@testing-library/jest-dom';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import React from 'react';
 
 import type { IGameSession } from '@/types/gameplay';
 
 import { forgetHeldSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import { readSandboxSetup, saveSandboxSetup } from '@/lib/sandbox/sandboxSetup';
+import { climateFactsOf } from '@/lib/starmap/climateFacts';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { TerrainPreset } from '@/types/encounter';
 import { GameStatus } from '@/types/gameplay';
+import { trialSite } from '@/utils/gameplay/battlefield/__tests__/trialSites';
+import { siteProfile } from '@/utils/gameplay/battlefield/climate';
 import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
+import {
+  changeSite,
+  firstRecipe,
+  numberedMap,
+} from '@/utils/gameplay/battlefield/siteChoice';
 
 import type { IBattleFullscreen } from '../../compactBattle/useBattleFullscreen';
 
@@ -196,6 +210,68 @@ it('gives a generated map a new seed', () => {
   expect(readSandboxSetup()?.map).toEqual({
     kind: 'generated',
     recipe: { ...recipe, seed: 500000 },
+  });
+  jest.restoreAllMocks();
+});
+
+it('goes to another place of the planet with a new map', async () => {
+  await loadStarMap();
+  const date = '3025-01-01';
+  const facts = climateFactsOf('tharkad', new Date(date));
+  const recipe = {
+    site: siteProfile(facts, 7, {}, 12),
+    seed: 7,
+    radius: 12 as const,
+    generatorVersion: GENERATOR_VERSION,
+  };
+  const place = { system: 'tharkad', date };
+  saveSandboxSetup({
+    version: 1,
+    player: [pick],
+    opponent: [pick],
+    map: { kind: 'generated', recipe, place },
+    seed: 5,
+  });
+  jest.spyOn(Math, 'random').mockReturnValue(0.5);
+  open('sandbox');
+  render(menu());
+  press('New Map');
+  fireEvent.click(screen.getByTestId('sandbox-new-map-confirm'));
+  await waitFor(() => expect(loadSession).toHaveBeenCalledWith('sandbox'));
+  expect(readSandboxSetup()?.map).toEqual({
+    kind: 'generated',
+    place,
+    recipe: {
+      ...recipe,
+      seed: 500000,
+      site: siteProfile(facts, 500000, {}, 12),
+    },
+  });
+  jest.restoreAllMocks();
+});
+
+it('keeps the woods chosen with a new map, also from a bare place', () => {
+  const chosen = changeSite({ recipe: firstRecipe({}) }, undefined, {
+    levels: { woods: 'more' },
+  });
+  const bare = Array.from({ length: 200 }, (_, at) =>
+    numberedMap(chosen, at + 1),
+  ).find(({ recipe }) => recipe.site.vegetation === 0)!;
+  saveSandboxSetup({
+    version: 1,
+    player: [pick],
+    opponent: [pick],
+    map: { kind: 'generated', ...bare },
+    seed: 5,
+  });
+  jest.spyOn(Math, 'random').mockReturnValue(0.5);
+  open('sandbox');
+  render(menu());
+  press('New Map');
+  fireEvent.click(screen.getByTestId('sandbox-new-map-confirm'));
+  expect(readSandboxSetup()?.map).toEqual({
+    kind: 'generated',
+    ...numberedMap(chosen, 500000),
   });
   jest.restoreAllMocks();
 });

@@ -4,7 +4,7 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 
 import { newDraft } from '../draft';
 import { type ITry, pickTry } from '../generate';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
 
 const FAULT: IGuaranteeFault = { guarantee: 'water', text: 'Made up.' };
 const DRAFT = newDraft(TRIAL_SITES.valley!.river!, 5, new SeededRandom(1));

@@ -9,7 +9,6 @@ import { Disclosure, IconButton } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { type IMapMark } from '@/lib/sandbox/mapMarks';
 import { RATINGS } from '@/lib/sandbox/mapRating';
-import { type IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 
 import type { Tile } from './useSheet';
 
@@ -17,7 +16,7 @@ import { MapWarning, PRESSED } from './MapReport';
 
 /** One map of the sheet. */
 export function MapTile({
-  tile: { seed, picture, code, recipe, warnings },
+  tile: { seed, picture, code, warnings },
   mark,
   onRate,
   onOpen,
@@ -25,7 +24,7 @@ export function MapTile({
   readonly tile: Tile;
   readonly mark?: IMapMark['mark'];
   readonly onRate: (code: string, pressed: IMapMark['mark']) => void;
-  readonly onOpen: (recipe: IBattlefieldRecipe, seed: number) => void;
+  readonly onOpen: (seed: number) => void;
 }): React.ReactElement {
   const name = `Map ${seed}`;
   return (
@@ -43,7 +42,7 @@ export function MapTile({
           aria-label={`Open ${name}`}
           title="Open in One Map"
           data-map={seed}
-          onClick={() => onOpen(recipe, seed)}
+          onClick={() => onOpen(seed)}
           className="rounded-tag focus-visible:ring-accent absolute inset-0 cursor-pointer scroll-my-20 hover:ring-1 hover:ring-white/60 focus-visible:ring-2 focus-visible:outline-none"
         >
           <span className="rounded-tag absolute top-1 right-1 flex size-6 items-center justify-center bg-black/75 text-white">

@@ -34,7 +34,7 @@ import {
   clamp,
   fitting,
   isCoastal,
-  kindOf,
+  kindsOfPlaces,
   openPlace,
   openPlaces,
   pick,
@@ -55,6 +55,23 @@ import {
   SETTLEMENT_WEIGHTS,
 } from './climateTable';
 
+/** Without a planet the latitude changes nothing, so it is not asked. */
+const asChosen = (choices: SiteChoices, facts?: IClimateFacts): SiteChoices =>
+  facts ? choices : { ...choices, latitude: undefined };
+
+/** Why no site has all of these choices; nothing when `siteProfile` makes one. */
+export const choicesRefusal = (
+  choices: SiteChoices,
+  radius: number,
+  facts?: IClimateFacts,
+): string | undefined =>
+  refusalOf(
+    kindsOfPlaces(choices, facts),
+    asChosen(choices, facts),
+    radius,
+    new Map(),
+  );
+
 /**
  * What can be chosen for a map of this radius, on this world or on any
  * (without `facts`), given the other choices. An entry the generator cannot
@@ -66,13 +83,7 @@ export function siteOptions(
   radius: number,
   facts?: IClimateFacts,
 ): ISiteOptions {
-  const all = facts
-    ? worldsOf(facts).flatMap(placesOf)
-    : openPlaces(choices.latitude ?? 'temperate');
-  // Places of one kind at one latitude answer alike.
-  const places = Array.from(
-    new Map(all.map((p) => [`${p.latitude} ${kindOf(p)}`, p])).values(),
-  );
+  const places = kindsOfPlaces(choices, facts);
   const asked: Asked = new Map();
   const list = <K extends keyof SiteChoices>(
     key: K,
@@ -83,8 +94,7 @@ export function siteOptions(
       .map((value) => {
         const reason = refusalOf(
           places,
-          // Without a planet the latitude changes nothing.
-          { ...choices, ...(!facts && { latitude: undefined }), [key]: value },
+          asChosen({ ...choices, [key]: value }, facts),
           radius,
           asked,
         );
