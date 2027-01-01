@@ -26,10 +26,11 @@ import { hasTrench } from './terrain/TrenchLine';
 export type EdgeStep = 1 | 2 | 3;
 
 /** Field works, drawn with a mark of their own. */
-export type WorksPart = 'rampart' | 'bunker';
+export type WorksPart = 'rampart' | 'bunker' | 'tunnel';
 const WORKS_LABELS: Readonly<Record<WorksPart, string>> = {
   rampart: 'Rampart',
   bunker: 'Bunker',
+  tunnel: 'Tunnel Entrance',
 };
 
 export interface IPictureHex {
@@ -216,6 +217,9 @@ function pictureHexes(
   ramparts: ReadonlySet<string>,
 ): IPictureHex[] {
   const { flat } = GROUND_COLORS[ground];
+  const entrances = new Set(
+    grid.tunnels?.flatMap((tunnel) => tunnel.entrances.map(coordToKey)),
+  );
   return Array.from(grid.hexes.values(), (hex) => {
     const features = terrainFeaturesFromString(hex.terrain);
     const main =
@@ -237,7 +241,9 @@ function pictureHexes(
     // Woods and buildings above ice are drawn as themselves.
     const frozen = ice && TERRAIN_LAYER_ORDER[terrain] <= 1;
     const works = features.some(isBunker)
-      ? 'bunker'
+      ? entrances.has(coordToKey(hex.coord))
+        ? 'tunnel'
+        : 'bunker'
       : ramparts.has(coordToKey(hex.coord))
         ? 'rampart'
         : undefined;
@@ -347,7 +353,7 @@ function keyEntries(hexes: readonly IPictureHex[], clear: string): IKeyEntry[] {
       ),
     );
   }
-  for (const works of ['rampart', 'bunker'] as const) {
+  for (const works of ['rampart', 'bunker', 'tunnel'] as const) {
     if (!hexes.some((hex) => hex.works === works)) continue;
     entries.push({
       id: `works-${works}`,

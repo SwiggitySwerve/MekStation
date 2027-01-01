@@ -63,6 +63,11 @@ export const BATTLEFIELD_RELEASE = Object.freeze({
       definition:
         'A configuration with mapHalfWidth is fought on a rectangle: the hexes whose r is at most mapRadius and whose q + r / 2 is at most mapHalfWidth from zero. Without it the board is the hexagon of mapRadius.',
     }),
+    infantryTunnels: Object.freeze({
+      introducedIn: 5,
+      definition:
+        "MekStation's own rule: the opening names tunnels between bunkers. A foot, jump or motorized platoon or battle armor enters at the start of its movement, is off the board, and comes up at the entrance it named in the End phase of a later turn.",
+    }),
   }),
 } as const);
 export type ReplayFidelityVersion =

@@ -99,7 +99,7 @@ export function withoutEnemySecrets(
   const reader = { audience: viewerSide, sides: battleSides(units) };
   const shown = events.flatMap((event) => {
     if (enemy(event))
-      return isSecretOrder(event) ? [] : [withoutGhostTarget(event)];
+      return isSecretOrder(event) ? [] : withoutGhostTarget(event);
     return minefieldEventFor(event, reader) ?? [];
   });
   const same =

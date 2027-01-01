@@ -175,6 +175,8 @@ export function takeAway(
   const session = battle.getSession();
   if (session.currentState.passengers?.[now.unitId])
     return `${nameOf(session, now.unitId)} is aboard another unit.`;
+  if (session.currentState.below?.[now.unitId])
+    return `${nameOf(session, now.unitId)} is in a tunnel.`;
   const correction = { family: 'rescue', unitId: now.unitId } as const;
   const refusal = battle.getGmCorrectionRefusal(correction);
   if (!refusal) battle.applyGmCorrection(correction);

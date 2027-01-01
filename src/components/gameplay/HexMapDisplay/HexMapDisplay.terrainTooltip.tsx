@@ -36,6 +36,7 @@ import {
   terrainBuildingIdsAttribute,
   terrainBuildingLevelsAttribute,
 } from './HexMapDisplay.terrainMetadata';
+import { TunnelRow } from './MapTunnels';
 import { featureCoverLevel } from './renderHelpers';
 
 function terrainElevationSourceAttributes(
@@ -177,6 +178,7 @@ function TerrainFeatureRows({
   return (
     <>
       <TrenchRow terrain={terrain} />
+      <TunnelRow terrain={terrain} />
       {buildingDetailLabel && (
         <div
           data-testid={buildingTestId}
@@ -366,6 +368,7 @@ export function CompactTerrainRows({
         </div>
       )}
       {terrain && <TrenchRow terrain={terrain} />}
+      {terrain && <TunnelRow terrain={terrain} />}
       {building && (
         <div data-testid={`${testIdPrefix}-building-context`}>{building}</div>
       )}

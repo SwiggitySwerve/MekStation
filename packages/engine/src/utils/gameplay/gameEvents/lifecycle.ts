@@ -1,6 +1,7 @@
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { IC3NetworkState } from '@/utils/gameplay/c3Network';
 
+import { MEKSTATION_TUNNELS } from '@/types/battlefield/Tunnel';
 import {
   GameEventType,
   GamePhase,
@@ -38,6 +39,7 @@ interface ICreateGameCreatedEventInput {
   readonly objectives?: Record<string, IObjectiveMarker>;
   readonly mission?: IGameCreatedPayload['mission'];
   readonly hexTerrain?: readonly IHexTerrain[];
+  readonly tunnels?: IGameCreatedPayload['tunnels'];
   readonly c3Network?: IC3NetworkState;
   readonly groundObjects?: Record<string, IRepresentedGroundObjectState>;
   readonly minefields?: Readonly<Record<string, IRepresentedMinefieldState>>;
@@ -55,10 +57,15 @@ export function createGameCreatedEvent(
   input: ICreateGameCreatedEventInput,
 ): IGameEvent {
   const config = battleConfigForRecording(input.config, input.gameId);
+  const tunnels =
+    input.tunnels?.length && config.optionalRules.includes(MEKSTATION_TUNNELS)
+      ? { tunnels: input.tunnels }
+      : {};
   const opening: IGameCreatedPayload = {
     ...openingStamp({
       config,
       hexTerrain: input.hexTerrain,
+      ...tunnels,
       sequencedTurns: input.sequencedTurns ?? false,
     }),
     ...(input.sequencedTurns ? {} : { meleeDamageOnce: true as const }),
@@ -76,6 +83,7 @@ export function createGameCreatedEvent(
     ...(input.hexTerrain !== undefined && input.hexTerrain.length > 0
       ? { hexTerrain: input.hexTerrain }
       : {}),
+    ...tunnels,
     ...(input.objectives !== undefined &&
     Object.keys(input.objectives).length > 0
       ? { objectives: input.objectives }

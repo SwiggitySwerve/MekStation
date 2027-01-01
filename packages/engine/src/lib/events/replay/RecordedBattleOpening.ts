@@ -18,12 +18,14 @@ import {
   liveGameCreatedSchema,
 } from './CombatLifecycleBaselineSchemaPack';
 import { deepFreeze, eventStorageCopy, isCanonicalImage } from './eventValues';
+import { assertTunnelsFit } from './recordedTunnels';
 
 const verifiedOpenings = new WeakSet<IGameCreatedPayload>();
 
 function hasPrivateBattleFields(payload: IGameCreatedPayload): boolean {
   return (
     Object.hasOwn(payload, 'turnSequence') ||
+    Object.hasOwn(payload, 'tunnels') ||
     Object.hasOwn(payload.config ?? {}, 'houseRules') ||
     Object.hasOwn(payload.config ?? {}, 'mapHalfWidth') ||
     (payload.units?.some(
@@ -62,7 +64,7 @@ export function readBattleOpening(
   if (!battleRuleEnabled(payload, 'recordedHouseRules')) {
     if (hasPrivateBattleFields(payload))
       throw new Error(
-        'houseRules, mapHalfWidth, campaignCondition, crewFatigue, arrivesOnTurn, playedBy, startHex, aboard and turnSequence require a recorded battle opening',
+        'houseRules, mapHalfWidth, campaignCondition, crewFatigue, arrivesOnTurn, playedBy, startHex, aboard, tunnels and turnSequence require a recorded battle opening',
       );
     if (hasFieldWorks(payload.hexTerrain))
       throw new Error('A trench requires replay producer 5.');
@@ -81,6 +83,7 @@ export function readBattleOpening(
       : recordedGameCreatedSchema;
   schema.parse(detached);
   validateBattleFlags(detached.config.optionalRules);
+  assertTunnelsFit(detached);
   deepFreeze(detached);
   verifiedOpenings.add(detached);
   return detached;

@@ -291,6 +291,20 @@ export interface IPassenger extends IPlaceAboard {
   readonly unit: IUnitGameState;
 }
 
+/** A unit in a tunnel, as it went in. */
+export interface IBelow {
+  readonly tunnelId: string;
+  readonly entrance: IHexCoordinate;
+  /** The turn it went in. */
+  readonly since: number;
+  /**
+   * Where it is to come up, and the turn at whose end. Absent for a reader who
+   * was not told (`TunnelExitChosen`).
+   */
+  readonly comesUp?: { readonly exit: IHexCoordinate; readonly due: number };
+  readonly unit: IUnitGameState;
+}
+
 /**
  * What a taser or Electric Discharge armor still does to a unit. Every count is
  * the turns left, this one included.
@@ -1282,6 +1296,10 @@ export interface IGameState {
    * it is needed. Absent when none is. Owner: `gameState/passengerState.ts`.
    */
   readonly passengers?: Readonly<Record<string, IPassenger>>;
+  /**
+   * Units in tunnels. Absent when none is. Owner: `gameState/belowState.ts`.
+   */
+  readonly below?: Readonly<Record<string, IBelow>>;
   /** Victory points so far, in a battle for control points. */
   readonly victoryPoints?: Readonly<Record<MissionSide, number>>;
   /** Only in a fogged battle's view on a player's device. */

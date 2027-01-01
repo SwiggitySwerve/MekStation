@@ -80,12 +80,14 @@ export function battleConfigForRecording(
 export function openingStamp({
   config,
   hexTerrain,
+  tunnels,
   sequencedTurns,
-}: Pick<IGameCreatedPayload, 'config' | 'hexTerrain'> & {
+}: Pick<IGameCreatedPayload, 'config' | 'hexTerrain' | 'tunnels'> & {
   readonly sequencedTurns: boolean;
 }): Pick<IGameCreatedPayload, 'replayFidelityVersion' | 'turnSequence'> {
   if (
     hasFieldWorks(hexTerrain) ||
+    tunnels ||
     boardOfBattle(config).halfWidth !== undefined
   )
     return {

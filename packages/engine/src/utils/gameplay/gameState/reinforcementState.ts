@@ -42,26 +42,31 @@ export function holdReinforcements(
   };
 }
 
-type Roster = Pick<IGameState, 'units' | 'reinforcements' | 'passengers'>;
+type Roster = Pick<
+  IGameState,
+  'units' | 'reinforcements' | 'passengers' | 'below'
+>;
 
-/** A unit of the battle: on the board, aboard another or still on its way. */
+/** A unit of the battle: on the board, aboard another, in a tunnel or on its way. */
 export const battleUnit = (
-  { units, reinforcements, passengers }: Roster,
+  { units, reinforcements, passengers, below }: Roster,
   unitId: string,
 ): IUnitGameState | undefined =>
-  units[unitId] ?? passengers?.[unitId]?.unit ?? reinforcements?.[unitId]?.unit;
+  units[unitId] ??
+  (passengers?.[unitId] ?? below?.[unitId] ?? reinforcements?.[unitId])?.unit;
 
-/** Every unit of the battle, also those aboard another and on their way. */
+/** Every unit of the battle, also those aboard, in tunnels and on their way. */
 export function battleUnits({
   units,
   reinforcements,
   passengers,
+  below,
 }: Roster): IGameState['units'] {
-  if (!reinforcements && !passengers) return units;
+  if (!reinforcements && !passengers && !below) return units;
   return {
     ...units,
     ...Object.fromEntries(
-      Object.entries({ ...passengers, ...reinforcements }).map(
+      Object.entries({ ...passengers, ...below, ...reinforcements }).map(
         ([id, { unit }]) => [id, unit],
       ),
     ),
@@ -69,16 +74,18 @@ export function battleUnits({
 }
 
 /**
- * Whether a side still has units coming. It is not beaten until they have
- * fought: MegaMek counts undeployed units as alive (`Game.java:777-789`).
+ * Whether a side still has units coming, from off the map or out of a tunnel. It
+ * is not beaten until they have fought: MegaMek counts undeployed units as alive
+ * (`Game.java:777-789`).
  */
 export function hasReinforcementsComing(
-  state: Pick<IGameState, 'reinforcements'>,
+  { reinforcements, below }: Pick<IGameState, 'reinforcements' | 'below'>,
   side: `${GameSide}`,
 ): boolean {
-  return Object.values(state.reinforcements ?? {}).some(
-    ({ unit }) => `${unit.side}` === side,
-  );
+  return [
+    ...Object.values(reinforcements ?? {}),
+    ...Object.values(below ?? {}),
+  ].some(({ unit }) => `${unit.side}` === side);
 }
 
 /** Keeps the hex with the unit until it arrives; null forgets it. */

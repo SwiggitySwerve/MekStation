@@ -11,6 +11,7 @@ import {
   type IGameSession,
   type IGameState,
   type IPhaseChangedPayload,
+  type IUnitCameUpPayload,
   type IUnitGameState,
 } from '@/types/gameplay';
 
@@ -67,12 +68,16 @@ export function isShelteredFromAir(
   );
 }
 
-/** How many earlier End Phases found each of the units sheltered. */
+/**
+ * How many earlier End Phases found each of the units sheltered. The bad air
+ * does not reach into a tunnel, so the turn a unit comes up counts as well.
+ */
 function turnsSheltered(
   { id, events }: IGameSession,
   unitIds: readonly string[],
 ): ReadonlyMap<string, number> {
   const turns = new Map<string, number>();
+  const cameUp = new Set<string>();
   let state: IGameState = createInitialGameState(id);
   for (const [index, event] of events.entries()) {
     if (
@@ -83,10 +88,17 @@ function turnsSheltered(
       const present = unitsPresent(state);
       for (const unitId of unitIds) {
         const unit = present[unitId];
-        if (unit && isShelteredFromAir(then, unit))
+        if (
+          state.below?.[unitId] ||
+          cameUp.has(unitId) ||
+          (unit && isShelteredFromAir(then, unit))
+        )
           turns.set(unitId, (turns.get(unitId) ?? 0) + 1);
       }
+      cameUp.clear();
     }
+    if (event.type === GameEventType.UnitCameUp)
+      cameUp.add((event.payload as IUnitCameUpPayload).unitId);
     state = applyEvent(state, event);
   }
   return turns;

@@ -177,5 +177,5 @@ it('introduces exactly the rules of a battlefield', () => {
     Object.keys(BATTLEFIELD_RELEASE.rules).filter(
       (name) => !Object.hasOwn(LIVE_TURN_RELEASE.rules, name),
     ),
-  ).toEqual(['infantryTrenches', 'rectangularBoards']);
+  ).toEqual(['infantryTrenches', 'rectangularBoards', 'infantryTunnels']);
 });

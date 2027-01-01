@@ -105,6 +105,7 @@ import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
 import { seedHexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
 import { withPassengerLosses } from '@/utils/gameplay/transport/passengerLosses';
+import { enterTunnel } from '@/utils/gameplay/tunnels';
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 import { mayOrderWeaponJamCleared } from '@/utils/gameplay/vehicleWeaponJam';
@@ -374,6 +375,7 @@ export class InteractiveSession
       encounterMeta: linkage.encounterMeta,
       quickMeta: linkage.quickMeta,
       hexTerrain: seedHexTerrainFromGrid(this.grid),
+      tunnels: this.grid.tunnels,
     });
     this.gameConfig = this.session.config;
     this.session = startGame(this.session, GameSide.Player);
@@ -985,6 +987,14 @@ export class InteractiveSession
     this.assertActiveForAction();
     this.runtimeContext.setSession(
       chooseArrivalHex(this.session, this.grid, unitId, hex),
+    );
+  };
+
+  /** Spends the unit's movement on going into the tunnel under it (`tunnels`). */
+  enterTunnel = (unitId: string, exit: IHexCoordinate): void => {
+    this.assertActiveForAction();
+    this.runtimeContext.setSession(
+      enterTunnel(this.session, this.grid, unitId, exit),
     );
   };
 
