@@ -73,9 +73,10 @@ export interface ICampaignSourcePersonnelRead {
  *
  * `null` means the source holds nothing a hire can be judged against: no
  * row, an unreadable body, a non-source row (D2's source-mutation gate), a
- * body with no readable clock, or a market or ledger in a shape the row
- * write could not put back faithfully. An ABSENT market is an empty one:
- * the offer is then simply not found.
+ * body with no readable clock, a market or ledger in a shape the row
+ * write could not put back faithfully, or no roster. Campaigns were once saved
+ * without theirs, so the company is unknown until its page saves it. An ABSENT
+ * market is an empty one: the offer is then simply not found.
  */
 export function readCampaignSourcePersonnelMarket(
   db: Database.Database,
@@ -93,6 +94,7 @@ export function readCampaignSourcePersonnelMarket(
   }
   const storedFinances = asRecord(storedBody.finances);
   if (storedFinances === null) return null;
+  if (asRecord(storedBody.rosterProjection) === null) return null;
   const transactions = storedFinances.transactions ?? [];
   if (!Array.isArray(transactions)) return null;
   const market = storedBody.personnelMarket ?? [];

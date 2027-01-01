@@ -21,6 +21,7 @@ import {
   useCampaignLoadStatus,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { saveBeforeCoopHire } from '@/stores/campaign/saveBeforeTrade';
 import { hireFromMarket } from '@/stores/campaign/saveTrade';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
@@ -73,12 +74,18 @@ export default function HiringPage(): React.ReactElement {
   /**
    * A co-op host's Hire goes to the campaign host as `HireOffer`; the hire
    * reaches this page through the ledger, which hides the consumed offer.
-   * Nothing is written locally, and the button stays held until the host
-   * answers.
+   * Changes that are not saved yet go first. The hire writes nothing locally,
+   * and the button stays held until the host answers.
    */
   const handleCoopHire = async (offerId: string): Promise<void> => {
     setActionError(null);
     setHiringOfferId(offerId);
+    const unsaved = await saveBeforeCoopHire();
+    if (unsaved) {
+      setActionError(unsaved);
+      setHiringOfferId(null);
+      return;
+    }
     const answer = await sendCoopHireOffer(campaign, offerId);
     if (answer.kind === 'accepted') {
       await useCampaignPersistenceStore

@@ -313,6 +313,14 @@ version, journal revision, or replay fence.
   or a trade still being settled answers for the roster itself. A save without
   an answer puts the campaign back first and the roster of its day last
   (`isDayRosterOnPage`): until then that roster is no edit of the host.
+- **A saved campaign without a roster.** Campaigns were once saved without
+  theirs, so the company can be in one browser alone. No server write may start
+  one: a hire is refused before anything is taken. The Hiring page
+  [saves first](saveBeforeTrade.ts), as signing a contract does. That save
+  carries the page's roster, a new campaign's first save an empty one. A page
+  with nobody, although the forces have units, sends none and cannot hire.
+  A failed save, or a row that stands over later changes, goes back to the
+  roster the page opened that row with, never to an empty one.
 - **A refused save of the very same change.** When the row named in the 409
   holds the content that was sent ([time stamps and house rules apart](campaignFlushedCopy.ts)),
   the row is adopted as this save's answer. Nothing is merged otherwise.

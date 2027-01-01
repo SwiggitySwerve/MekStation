@@ -9,6 +9,7 @@ import { bindCampaignSessionParticipant } from '@/services/campaignPersistence/C
 import {
   createJournalNative,
   eventTypes,
+  fixtureOffer,
   postCommand,
   storedRow,
   useTempCampaignDatabase,
@@ -22,7 +23,11 @@ const spend = repairsSpend(id);
 async function company() {
   const gm = await mintHolder('command-gm');
   const player = await mintHolder('command-player');
-  const { record } = await createJournalNative(id);
+  const { record } = await createJournalNative(id, {
+    personnelMarket: ['secret', 'theirs', 'mine'].map((offerId) =>
+      fixtureOffer(offerId, offerId),
+    ),
+  });
   function seat(
     participantId: string,
     role: 'gm' | 'player',
@@ -60,7 +65,7 @@ describe('who receives the result of a campaign command', () => {
       const { gm, player, entry, post, seat } = await company();
       if (formerHost) seat(player.playerId, 'gm', 'older-room');
       const before = entry.host.getState().balance;
-      for (const [pilotId, scope] of [
+      for (const [name, scope] of [
         ['secret', 'gm'],
         ['theirs', `player:${gm.playerId}`],
         ['mine', `player:${player.playerId}`],
@@ -72,7 +77,7 @@ describe('who receives the result of a campaign command', () => {
             authorPlayerId: gm.playerId,
             ts: '2026-12-31T00:00:00.000Z',
             scope,
-            payload: { pilot: { pilotId, name: pilotId }, cost: 0 },
+            payload: { pilot: { pilotId: `hired-${name}`, name }, cost: 0 },
           },
         ]);
       }
@@ -82,7 +87,10 @@ describe('who receives the result of a campaign command', () => {
         json: {
           kind: 'committed',
           events: [{ type: 'FundsChanged' }],
-          state: { balance: before - 1, pilots: { mine: { pilotId: 'mine' } } },
+          state: {
+            balance: before - 1,
+            pilots: { 'hired-mine': { pilotId: 'hired-mine' } },
+          },
         },
       });
       expect(JSON.stringify(answer.json)).not.toContain('secret');
@@ -96,9 +104,9 @@ describe('who receives the result of a campaign command', () => {
       expect(host.json.state).toMatchObject({
         balance: before - 2,
         pilots: {
-          secret: { pilotId: 'secret' },
-          theirs: { pilotId: 'theirs' },
-          mine: { pilotId: 'mine' },
+          'hired-secret': { pilotId: 'hired-secret' },
+          'hired-theirs': { pilotId: 'hired-theirs' },
+          'hired-mine': { pilotId: 'hired-mine' },
         },
       });
     },

@@ -211,8 +211,9 @@ it('recognizes the unchanged co-op host copy on reload', async () => {
   });
 });
 
-// The co-op entry page creates and saves the host before the roster exists.
-async function createHostWithoutRoster() {
+// The co-op entry page creates and saves the host before the page starts its
+// roster. An older build saved no roster then; a new one saves an empty one.
+async function createHostWithoutRoster(build: string) {
   roster().reset();
   const preset = CampaignPreset.STANDARD;
   const faction = CampaignType.MERCENARY;
@@ -228,61 +229,85 @@ async function createHostWithoutRoster() {
     name: 'Co-op Campaign ROOM01',
     coopSession: createHostCoopSession('ROOM01', 'match-1'),
   });
-  expect(rows.get(id)?.version).toBe(2);
-  expect(rows.get(id)?.body.rosterProjection).toBeUndefined();
+  const row = rows.get(id)!;
+  expect(row.version).toBe(2);
+  expect(row.body.rosterProjection).toMatchObject({ units: [], pilots: [] });
+  if (build === 'older')
+    rows.set(id, {
+      ...row,
+      body: { ...row.body, rosterProjection: undefined },
+    });
 }
 
-it('opens a fresh co-op campaign in another window without a save before its first day', async () => {
-  await createHostWithoutRoster();
-  const next = await reload();
-  expect(next.campaign.getState().campaign?.coopSession?.mode).toBe('host');
-  expect(next.roster.getState().campaignId).toBe(id);
-  expect(next.persistence.getState()).toMatchObject({
-    dirty: false,
-    saveState: 'saved',
-  });
-  expect(rows.get(id)?.version).toBe(2);
-});
+it.each(['older', 'new'])(
+  'opens a fresh co-op campaign in another window without a save before its first day (%s build)',
+  async (build) => {
+    await createHostWithoutRoster(build);
+    const next = await reload();
+    expect(next.campaign.getState().campaign?.coopSession?.mode).toBe('host');
+    expect(next.roster.getState().campaignId).toBe(id);
+    expect(next.persistence.getState()).toMatchObject({
+      dirty: false,
+      saveState: 'saved',
+    });
+    expect(rows.get(id)?.version).toBe(2);
+  },
+);
 
-it('does not save a host again just because the server stamped a different time', async () => {
-  await createHostWithoutRoster();
-  const saved = rows.get(id)!;
-  rows.set(id, {
-    ...saved,
-    body: { ...saved.body, updatedAt: '2026-12-31T00:00:00.000Z' },
-  });
-  const next = await reload();
-  expect(next.persistence.getState()).toMatchObject({
-    dirty: false,
-    saveState: 'saved',
-  });
-  expect(rows.get(id)?.version).toBe(2);
-});
+it.each(['older', 'new'])(
+  'does not save a host again just because the server stamped a different time (%s build)',
+  async (build) => {
+    await createHostWithoutRoster(build);
+    const saved = rows.get(id)!;
+    rows.set(id, {
+      ...saved,
+      body: { ...saved.body, updatedAt: '2026-12-31T00:00:00.000Z' },
+    });
+    const next = await reload();
+    expect(next.persistence.getState()).toMatchObject({
+      dirty: false,
+      saveState: 'saved',
+    });
+    expect(rows.get(id)?.version).toBe(2);
+  },
+);
 
-it('removes the first unsaved pilot if the host save is refused on reload', async () => {
-  await createHostWithoutRoster();
-  roster().initRoster(id);
-  roster().addPilot(battleRosterEntry(pilotId));
-  const next = await reload();
-  expect(next.persistence.getState().dirty).toBe(true);
-  jest.mocked(global.fetch).mockRejectedValueOnce(new TypeError('offline'));
-  expect((await next.save()).status).toBe('error');
-  expect(next.persistence.getState().dirty).toBe(false);
-  expect(next.roster.getState().pilots).toEqual([]);
-  expect(rows.get(id)?.body.rosterProjection).toBeUndefined();
-});
+it.each(['older', 'new'])(
+  'takes back a refused host save after a reload (%s build)',
+  async (build) => {
+    await createHostWithoutRoster(build);
+    roster().initRoster(id);
+    roster().addPilot(battleRosterEntry(pilotId));
+    const next = await reload();
+    expect(next.persistence.getState().dirty).toBe(true);
+    jest.mocked(global.fetch).mockRejectedValueOnce(new TypeError('offline'));
+    expect((await next.save()).status).toBe('error');
+    expect(next.persistence.getState().dirty).toBe(false);
+    // Without a saved roster nobody can tell which people were saved, so the
+    // page keeps those it opened with.
+    expect(next.roster.getState().pilots).toHaveLength(
+      build === 'older' ? 1 : 0,
+    );
+    expect(rows.get(id)?.body.rosterProjection?.pilots ?? []).toEqual([]);
+  },
+);
 
-it('keeps the first pilot added before a host has ever saved a roster', async () => {
-  await createHostWithoutRoster();
-  roster().initRoster(id);
-  roster().addPilot(battleRosterEntry(pilotId));
-  const next = await reload();
-  expect(next.roster.getState().pilots[0]?.pilotId).toBe(pilotId);
-  expect(next.persistence.getState().dirty).toBe(true);
-  expect(rows.get(id)?.version).toBe(2);
-  expect((await next.save()).status).toBe('saved');
-  expect(rows.get(id)?.body.rosterProjection?.pilots[0]?.pilotId).toBe(pilotId);
-});
+it.each(['older', 'new'])(
+  'keeps the first pilot added before a host has ever saved a roster (%s build)',
+  async (build) => {
+    await createHostWithoutRoster(build);
+    roster().initRoster(id);
+    roster().addPilot(battleRosterEntry(pilotId));
+    const next = await reload();
+    expect(next.roster.getState().pilots[0]?.pilotId).toBe(pilotId);
+    expect(next.persistence.getState().dirty).toBe(true);
+    expect(rows.get(id)?.version).toBe(2);
+    expect((await next.save()).status).toBe('saved');
+    expect(rows.get(id)?.body.rosterProjection?.pilots[0]?.pilotId).toBe(
+      pilotId,
+    );
+  },
+);
 
 const xp = () => serverPilot(pilotId)!.career!.xp;
 const savedPilot = () => rows.get(id)!.body.rosterProjection!.pilots[0];

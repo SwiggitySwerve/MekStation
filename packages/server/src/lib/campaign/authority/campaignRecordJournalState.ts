@@ -49,7 +49,7 @@ import {
   authoritativeStateFromSerializedCampaign,
   dayBetween,
 } from './campaignSourceGenesis';
-import { bodyWithHires } from './hiredRecruitBody';
+import { bodyWithHires, HIRE_NOT_SAVED } from './hiredRecruitBody';
 import { bodyWithSignedContract } from './signedContractBody';
 
 /** Per campaign: the hash of its stored payloads up to a replayed snapshot. */
@@ -120,7 +120,8 @@ export function readCampaignJournalState(
  * only its own events are read (`bodyWithHires`). Writes nothing when the campaign has no
  * saved record, or when its cutover marker is not in journal state (then the
  * record, not the journal, is the campaign's authority and a save does not
- * checkpoint over the journal).
+ * checkpoint over the journal). A hire needs both: it throws instead, or its
+ * money would go without a recruit.
  */
 export function rewriteCampaignRecordAfterCommand(
   db: Database.Database,
@@ -131,14 +132,19 @@ export function rewriteCampaignRecordAfterCommand(
     readonly travelToSystemId?: string;
   },
 ): void {
+  const leaveAsIs = (): void => {
+    if (batch?.events.some(({ type }) => type === 'PilotHired'))
+      throw new Error(HIRE_NOT_SAVED);
+  };
   const marker = readCampaignMigrationMarker(campaignId, db);
-  if (marker.kind !== 'ok' || marker.marker.state !== 'journal') return;
+  if (marker.kind !== 'ok' || marker.marker.state !== 'journal')
+    return leaveAsIs();
   const row = db
     .prepare('SELECT version, payload FROM campaigns WHERE id = ?')
     .get(campaignId) as
     | { readonly version: number; readonly payload: string }
     | undefined;
-  if (row === undefined) return;
+  if (row === undefined) return leaveAsIs();
   const stored = JSON.parse(row.payload) as SerializedCampaign;
   const record = withOwedJourney(
     recordAtJournalState(

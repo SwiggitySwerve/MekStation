@@ -357,6 +357,14 @@ describe('campaign commands route', () => {
         personnelMarket: [
           OFFER,
         ] as unknown as SerializedCampaign['body']['personnelMarket'],
+        rosterProjection: {
+          campaignId: CAMPAIGN_ID,
+          units: [],
+          pilots: [],
+          missions: [],
+          activeMissionId: null,
+          missionCount: 0,
+        },
       });
     });
 

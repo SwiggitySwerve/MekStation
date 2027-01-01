@@ -19,31 +19,26 @@ import {
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 
+export const HIRE_NOT_SAVED =
+  'The saved campaign cannot take this hire, so it was taken back';
+
 /**
  * `body` with the offer behind `hire` moved out of the market: the recruit
  * joins the roster, and a paid hire's expense, the amount the journal took,
  * joins the ledger under the id `isPersonnelOfferConsumed` reads. The balance
- * is left to the caller, who has the journal's. A new co-op campaign is saved
- * before it has a roster, so the first recruit starts it: a page learns of the
- * hire from this body alone. A body without the offer is returned as it is.
+ * is left to the caller, who has the journal's. Throws for a body without the
+ * offer or without a roster, which takes the hire back: a roster started here
+ * would stand for a company that only the host's page may still have.
  */
 function bodyWithHire(
   body: SerializedCampaignBody,
-  campaignId: string,
   { pilot, cost }: IPilotHiredPayload,
 ): SerializedCampaignBody {
-  const offer = body.personnelMarket?.find(
-    ({ id }) => hiredPilotId(id) === pilot.pilotId,
-  );
-  if (!offer) return body;
-  const roster = body.rosterProjection ?? {
-    campaignId,
-    units: [],
-    pilots: [],
-    missions: [],
-    activeMissionId: null,
-    missionCount: 0,
-  };
+  const { personnelMarket: offers, rosterProjection: roster } = body;
+  const isHired = ({ id }: { readonly id: string }) =>
+    hiredPilotId(id) === pilot.pilotId;
+  const offer = offers?.find(isHired);
+  if (!offer || !roster) throw new Error(HIRE_NOT_SAVED);
   // An older saved offer may lack the skills.
   const recruit = recruitRosterEntry(
     { ...offer, skills: offer.skills ?? {} },
@@ -51,7 +46,7 @@ function bodyWithHire(
   );
   return {
     ...body,
-    personnelMarket: body.personnelMarket?.filter((one) => one !== offer),
+    personnelMarket: offers?.filter((one) => !isHired(one)),
     // A free hire has no ledger entry.
     ...(cost > 0 && {
       finances: {
@@ -85,9 +80,7 @@ export function bodyWithHires(
 ): SerializedCampaignBody {
   return events.reduce(
     (next, event) =>
-      event.type === 'PilotHired'
-        ? bodyWithHire(next, event.campaignId, event.payload)
-        : next,
+      event.type === 'PilotHired' ? bodyWithHire(next, event.payload) : next,
     body,
   );
 }

@@ -14,6 +14,7 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import {
   createJournalNative,
   disjointCampaign,
+  eventTypes,
   fixtureOffer,
   intentOf,
   openCoopHost,
@@ -274,22 +275,50 @@ describe('a hire in the saved campaign', () => {
       );
     });
 
-    it('starts the roster of a campaign saved before it had one', async () => {
-      await campaignWith('no-roster');
+    it('is refused before anything is taken while the save has no roster', async () => {
+      const { body } = await campaignWith('no-roster');
       expect(
         await save('no-roster', () => ({ rosterProjection: undefined })),
       ).toBe(200);
-      const door = await open(saved('no-roster'));
+      const before = saved('no-roster');
+      const events = eventTypes('no-roster');
+      const door = await open(before);
 
-      expect(await door.hire('anna')).toBe('hired');
-      expect(hiresIn('no-roster')).toMatchObject({
+      expect(await door.hire('anna')).toBe('offer-source-unavailable');
+      expect(saved('no-roster')).toEqual(before);
+      expect(eventTypes('no-roster')).toEqual(events);
+
+      // Its owner's page saves the company, and the same order goes through.
+      const company = body.rosterProjection!;
+      expect(company.units).not.toEqual([]);
+      expect(
+        await save('no-roster', () => ({ rosterProjection: company })),
+      ).toBe(200);
+      const next = await open(saved('no-roster'));
+      expect(await next.hire('anna', 'second')).toBe('hired');
+      expect(hiresIn('no-roster')).toEqual({
         people: ['hired-anna'],
         paid: [['tx-hire-anna', 12_000]],
+        offers: ['boris'],
+        balance: body.finances.balance - 12_000,
       });
-      expect(saved('no-roster').body.rosterProjection).toMatchObject({
-        campaignId: 'no-roster',
-        units: [],
-        missions: [],
+      expect(saved('no-roster').body.rosterProjection?.units).toEqual(
+        company.units,
+      );
+    });
+
+    it('takes every copy of its offer off the market', async () => {
+      const door = await open(
+        await campaignWith('copies', {
+          personnelMarket: [ANNA, BORIS, { ...ANNA, hireCost: 1 }],
+        }),
+      );
+
+      expect(await door.hire('anna')).toBe('hired');
+      expect(hiresIn('copies')).toMatchObject({
+        people: ['hired-anna'],
+        paid: [['tx-hire-anna', 12_000]],
+        offers: ['boris'],
       });
     });
 
@@ -342,6 +371,57 @@ describe('a hire in the saved campaign', () => {
         paid: [['tx-hire-anna', 12_000]],
       });
     });
+  });
+
+  it.each([
+    ['the offer', { personnelMarket: [BORIS] }],
+    ['the roster', { rosterProjection: undefined }],
+  ])(
+    'takes no money in a room when the row lacks %s at the commit',
+    async (what, lost) => {
+      const id = `lacks-${what.slice(4)}`;
+      const record = await campaignWith(id);
+      const room = await roomOn(record, async () => {
+        // Not a save, which would move the log and refuse the order by itself.
+        const { body, ...rest } = saved(id);
+        getSQLiteService()
+          .getDatabase()
+          .prepare('UPDATE campaigns SET payload = ? WHERE id = ?')
+          .run(JSON.stringify({ ...rest, body: { ...body, ...lost } }), id);
+      });
+
+      await expect(room.hire('anna')).rejects.toThrow('hire');
+      expect(hiresIn(id)).toMatchObject({
+        paid: [],
+        balance: record.body.finances.balance,
+      });
+      expect(await replayed(id)).toMatchObject({
+        pilots: {},
+        balance: record.body.finances.balance,
+      });
+    },
+  );
+
+  it('takes no money in a room whose saved row does not follow the log', async () => {
+    const record = await campaignWith('apart');
+    const room = await roomOn(record);
+    getSQLiteService()
+      .getDatabase()
+      .prepare('DELETE FROM campaign_authority_migration')
+      .run();
+
+    await expect(room.hire('anna')).rejects.toThrow('hire');
+    expect(saved('apart')).toEqual(record);
+    expect((await replayed('apart')).pilots).toEqual({});
+  });
+
+  it('takes no money in a room whose campaign is deleted before the commit', async () => {
+    const room = await roomOn(await campaignWith('deleted'), async () => {
+      getSQLiteService().getDatabase().prepare('DELETE FROM campaigns').run();
+    });
+
+    await expect(room.hire('anna')).rejects.toThrow('hire');
+    expect((await replayed('deleted')).pilots).toEqual({});
   });
 
   it.each([

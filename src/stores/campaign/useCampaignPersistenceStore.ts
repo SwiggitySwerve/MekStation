@@ -937,6 +937,61 @@ function savedRosterOrEmpty(
   return projection ?? { campaignId, ...emptyRoster() };
 }
 
+/**
+ * What the page held when it opened a row without a roster. The company can be
+ * in this browser alone, so taking later changes back goes back to this.
+ */
+let rosterWithoutRow: SerializedCampaignRosterState | undefined;
+
+/** The roster of a row, or for one without any what the page opened it with. */
+function savedRosterOrOpened(
+  campaignId: string,
+  projection: SerializedCampaignRosterState | undefined,
+): SerializedCampaignRosterState {
+  return savedRosterOrEmpty(
+    campaignId,
+    projection ??
+      (rosterWithoutRow?.campaignId === campaignId
+        ? rosterWithoutRow
+        : undefined),
+  );
+}
+
+/**
+ * The roster a save sends: the page's. A campaign just created is saved before
+ * the page starts its roster, so its first save starts an empty one and the
+ * next ones repeat that of the last row. None is sent for a row without one
+ * when the forces have units and the page's roster is untouched: that company
+ * is in another browser, and an empty roster would replace it there.
+ */
+function rosterToSave(
+  campaign: ICampaign,
+  {
+    baseVersion,
+    lastPersistedCampaign,
+    lastPersistedRoster,
+  }: CampaignSaveSnapshot,
+): SerializedCampaignRosterState | undefined {
+  const saved =
+    lastPersistedCampaign?.id === campaign.id ? lastPersistedRoster : undefined;
+  const mine = readLiveRosterSnapshot(campaign.id);
+  const isUntouched =
+    !mine?.units.length &&
+    !mine?.pilots.length &&
+    !mine?.missions.length &&
+    !mine?.missionCount;
+  const isElsewhere =
+    !saved &&
+    isUntouched &&
+    Array.from(campaign.forces.values()).some(({ unitIds }) => unitIds.length);
+  if (isElsewhere) return undefined;
+  return (
+    mine ??
+    saved ??
+    (baseVersion === 0 ? savedRosterOrEmpty(campaign.id, undefined) : undefined)
+  );
+}
+
 /** The server has this roster, so it is shown although its copy does not fit. */
 function restoreRosterProjection(
   campaignId: string,
@@ -1241,7 +1296,7 @@ async function putLiveCampaign(
         campaign,
         getDeviceId(),
         baseVersion + 1,
-        readLiveRosterSnapshot(campaign.id),
+        rosterToSave(campaign, state),
       ),
       state.sourceReplayFence,
     ),
@@ -1661,7 +1716,7 @@ function rollbackCoopCampaign(
     if (migrated || !dayOwnsRoster)
       restoreRosterProjection(
         rollbackCampaign.id,
-        savedRosterOrEmpty(
+        savedRosterOrOpened(
           rollbackCampaign.id,
           migrated ? migrated.body.rosterProjection : lastPersistedRoster,
         ),
@@ -2954,6 +3009,13 @@ async function runLoad(
         reloadedHost ||
         useCampaignRosterStore.getState().campaignId === id) &&
       liveCampaign.coopSession?.mode !== 'guest';
+    // Noted before this row replaces anything. A read after a command finds
+    // later changes on the page, too, so only the first one counts.
+    if (
+      !migrated.body.rosterProjection &&
+      (!refresh || rosterWithoutRow?.campaignId !== id)
+    )
+      rosterWithoutRow = readLiveRosterSnapshot(id);
     // What the row would take from a host's own unsaved copy as it is now. A
     // late save has all of the copy it replaces. A roster never saved counts
     // too, although nothing marks the copy.
@@ -3005,8 +3067,21 @@ async function runLoad(
         writeLiveCampaign(loadedCampaign, 'server', true);
         writeIfRoom(() => useCampaignRosterStore.setState(keptRoster));
       } else {
+        // Changes of the campaign and its roster go together. A day or a trade
+        // that is still being settled answers for its own roster.
+        const isTakenBack =
+          hostCopy.owes &&
+          hostCopy.roster === null &&
+          !isDayRosterOnPage() &&
+          !reopenedHostTrade(id) &&
+          carriedTrades(get().baseVersion).length === 0;
         replaced = replaceLiveCampaign(loadedCampaign, 'server');
-        restoreRosterProjection(id, migrated.body.rosterProjection);
+        restoreRosterProjection(
+          id,
+          isTakenBack
+            ? savedRosterOrOpened(id, migrated.body.rosterProjection)
+            : migrated.body.rosterProjection,
+        );
       }
     }
     if (!current()) return false;
@@ -3314,7 +3389,7 @@ function flushPendingMutationsAction(
           campaign,
           getDeviceId(),
           baseVersion + 1,
-          readLiveRosterSnapshot(campaign.id),
+          rosterToSave(campaign, state),
         ),
         state.sourceReplayFence,
       ),

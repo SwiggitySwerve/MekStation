@@ -115,6 +115,14 @@ describe('durable hire-offer command', () => {
       currentDate: NOW,
       finances: { balance: 500_000, transactions: [] },
       missions: [],
+      rosterProjection: {
+        campaignId: CAMPAIGN_ID,
+        units: [],
+        pilots: [],
+        missions: [],
+        activeMissionId: null,
+        missionCount: 0,
+      },
       ...bodyPatch,
     };
     const record = {

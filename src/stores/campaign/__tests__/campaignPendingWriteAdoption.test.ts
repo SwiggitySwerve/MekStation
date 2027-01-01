@@ -503,20 +503,21 @@ describe('a reloaded document that owes the server edits', () => {
     it('keeps later roster edits when the campaign and the edit counter still match', async () => {
       editInOldDocument();
       useCampaignRosterStore.getState().initRoster(local.id);
+      useCampaignRosterStore.setState({ missionCount: 1 });
       pagehide();
       server.record = landed(puts()[0]);
-      expect(server.record.body.rosterProjection?.missionCount).toBe(0);
+      expect(server.record.body.rosterProjection?.missionCount).toBe(1);
       reloadDocument();
-      useCampaignRosterStore.setState({ missionCount: 1 });
+      useCampaignRosterStore.setState({ missionCount: 2 });
 
       await expect(persistence().loadCampaign(local.id)).resolves.toBe(true);
 
-      expect(useCampaignRosterStore.getState().missionCount).toBe(1);
+      expect(useCampaignRosterStore.getState().missionCount).toBe(2);
       expect(persistence().dirty).toBe(true);
       await tickDebounce();
       expect(puts()).toHaveLength(2);
       expect(putBody(1).baseVersion).toBe(BASE + 1);
-      expect(putBody(1).envelope.body.rosterProjection?.missionCount).toBe(1);
+      expect(putBody(1).envelope.body.rosterProjection?.missionCount).toBe(2);
     });
 
     it('restores a missing roster from the proven flush before saving later campaign edits', async () => {
@@ -778,11 +779,14 @@ describe('a reloaded document that owes the server edits', () => {
         });
         expect(puts()).toHaveLength(1);
         const sent = putBody(0).envelope.body;
-        const expected = hasRoster ? ['saved'] : [];
+        // Without a saved roster none is sent: the forces still name units.
         expect({
           chosen: chosen.pilots.map(({ pilotId }) => pilotId),
           sent: sent.rosterProjection?.pilots.map(({ pilotId }) => pilotId),
-        }).toEqual({ chosen: expected, sent: expected });
+        }).toEqual({
+          chosen: hasRoster ? ['saved'] : [],
+          sent: hasRoster ? ['saved'] : undefined,
+        });
       },
     );
 
@@ -1177,6 +1181,14 @@ describe('a reloaded document that owes the server edits', () => {
   });
 
   describe('a verified record without a roster projection', () => {
+    it('gets none from a closing page that lacks the company', () => {
+      editInOldDocument();
+      useCampaignRosterStore.getState().initRoster(local.id);
+      pagehide();
+      expect(puts()).toHaveLength(1);
+      expect(putBody(0).envelope.body.rosterProjection).toBeUndefined();
+    });
+
     it.each([
       { pending: true, matches: false },
       { pending: false, matches: false },
@@ -1224,7 +1236,10 @@ describe('a reloaded document that owes the server edits', () => {
         }
         expect(puts()).toHaveLength(1);
         expect(putBody(0).baseVersion).toBe(BASE);
-        expect(putBody(0).envelope.body.rosterProjection).toEqual(expected);
+        // An empty roster is not sent for forces that name units.
+        expect(putBody(0).envelope.body.rosterProjection).toEqual(
+          matches ? expected : undefined,
+        );
       },
     );
 

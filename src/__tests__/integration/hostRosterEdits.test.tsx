@@ -807,6 +807,47 @@ describe('the saved roster stands', () => {
     expect(told()).toBeGreaterThan(0);
   });
 
+  /** The page has the company of a row that has no roster. */
+  async function openWithoutSavedRoster(): Promise<void> {
+    const { rosterProjection: _people, ...body } = row.body;
+    row = { ...row, version: row.version + 1, body };
+    await act(async () => {
+      expect(await persistence().loadCampaign(CAMPAIGN_ID)).toBe(true);
+    });
+    await openPage();
+  }
+
+  it('without an assignment whose save fails, when no save has had a roster', async () => {
+    await openWithoutSavedRoster();
+    assign();
+    await spend();
+    expect(seat()).toBe('ann');
+    globalThis.fetch = (async (url: string, init?: RequestInit) =>
+      init?.method === 'PUT'
+        ? json({}, 400)
+        : campaignsRow(url, init)) as typeof fetch;
+    await save();
+    expect(seat()).toBeUndefined();
+    expect(roster().units).toHaveLength(1);
+    expect(roster().pilots).toHaveLength(2);
+  });
+
+  it('without a unit whose payment is lost, when no save has had a roster', async () => {
+    await openWithoutSavedRoster();
+    act(() => {
+      roster().addUnit({ ...roster().units[0], unitId: 'two' });
+      useCampaignStore().setState({
+        campaign: { ...campaign(), name: 'With a second Atlas' },
+      });
+      persistence().markDirty();
+    });
+    await spend();
+    expect(campaign().name).toBe('GM Campaign');
+    expect(roster().units.map(({ unitId }) => unitId)).toEqual(['one']);
+    expect(roster().pilots).toHaveLength(2);
+    expect(told()).toBeGreaterThan(0);
+  });
+
   it.each([1, 2])(
     'over a purchase whose payment is lost to a slow read, with %s guests buying',
     async (guests) => {
