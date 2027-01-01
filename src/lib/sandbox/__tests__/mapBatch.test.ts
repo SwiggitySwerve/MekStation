@@ -4,6 +4,18 @@ import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 import type { IMadeMap } from '../makeMap';
 
 import { makeMaps } from '../mapBatch';
+import { loadSheetForce, makeSheetMap } from '../sheetMap';
+
+const mockForce = { units: [], designs: [] };
+const FORCE = mockForce;
+jest.mock('../sheetMap', () => ({
+  loadSheetForce: jest.fn(async () => mockForce),
+  makeSheetMap: jest.fn((_site, _radius, seed) => ({
+    seed,
+    result: {},
+    ms: 1,
+  })),
+}));
 
 const site = trialSite('valley', 'river', { woods: 'usual', hills: 'usual' });
 const SEEDS = [5, 6, 7];
@@ -138,4 +150,28 @@ it('answers a map that throws with a failed one, and goes on', async () => {
   );
   await settle();
   expect(got.map((map) => map.result.ok)).toEqual([false, false]);
+});
+
+describe('with units', () => {
+  const forces = { player: [], opponent: [] };
+  const checkedWith = () => jest.mocked(makeSheetMap).mock.calls;
+  beforeEach(() => jest.mocked(makeSheetMap).mockClear());
+
+  it('reads the start of each map, with the units loaded once', async () => {
+    const got: IMadeMap[] = [];
+    makeMaps(site, 5, SEEDS, (map) => got.push(map), forces);
+    await settle();
+    expect(got.map((map) => map.seed)).toEqual(SEEDS);
+    expect(checkedWith().map((call) => call[3])).toEqual([FORCE, FORCE, FORCE]);
+    expect(loadSheetForce).toHaveBeenCalledWith(forces);
+  });
+
+  it('starts nothing for a sheet stopped while its units load', async () => {
+    Object.assign(globalThis, { Worker: FakeWorker });
+    const onMap = jest.fn();
+    makeMaps(site, 5, SEEDS, onMap, forces)();
+    await settle();
+    expect(FakeWorker.all).toHaveLength(0);
+    expect(onMap).not.toHaveBeenCalled();
+  });
 });

@@ -7,6 +7,15 @@ const scope = globalThis as unknown as {
   postMessage: (answer: IMadeMap) => void;
 };
 
-scope.onmessage = ({ data: { site, radius, seeds } }) => {
-  for (const seed of seeds) scope.postMessage(makeMap(site, radius, seed));
+scope.onmessage = ({ data: { site, radius, seeds, force } }) => {
+  const make = (seed: number) => makeMap(site, radius, seed);
+  if (!force) {
+    for (const seed of seeds) scope.postMessage(make(seed));
+    return;
+  }
+  // The engine, which the check needs, is loaded only then.
+  void import('./sheetMap').then(({ makeSheetMap }) => {
+    for (const seed of seeds)
+      scope.postMessage(makeSheetMap(site, radius, seed, force));
+  });
 };

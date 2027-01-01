@@ -36,7 +36,7 @@ jest.mock('@/utils/gameplay/battlefield/generate', () => {
     battlefieldOf: (recipe: IBattlefieldRecipe) =>
       mockHexes
         ? { ok: true, battlefield: { recipe, hexes: mockHexes } }
-        : real.battlefieldOf(recipe),
+        : real.battlefieldOf(recipe, undefined),
   };
 });
 

@@ -252,7 +252,7 @@ export function GeneratedMapForm({
       <Button
         type="button"
         variant="secondary"
-        className="flex items-center justify-between gap-2 text-left @2xl:hidden"
+        className="flex items-center justify-between! gap-2 text-left @2xl:hidden"
         aria-expanded={open}
         onClick={() => onOpen(!open)}
       >

@@ -356,7 +356,8 @@ it('still asks before leaving a finished ordinary battle', () => {
 });
 
 const STAYS = 'Lost torsos and some critical hits stay.';
-const NEW_DICE = 'Same map and units, new dice.';
+const NEW_DICE =
+  'Starts again when any unit is lost. Same map and units, new dice.';
 
 describe('Automatic Resets', () => {
   const form = () => screen.queryByRole('group', { name: 'Automatic Resets' });

@@ -144,7 +144,18 @@ export async function createSandboxBattle(
   if (!hasBothSides(setup))
     throw new Error('Choose at least one unit for each side.');
   const gameUnits = sandboxGameUnits(setup.player, setup.opponent);
-  const designs = await loadSandboxUnits(gameUnits);
+  return sandboxSession(setup, gameUnits, await loadSandboxUnits(gameUnits));
+}
+
+/**
+ * That battle from units already loaded, `designs` in the order of `gameUnits`.
+ * It reads no file, so a worker can build it.
+ */
+export function sandboxSession(
+  setup: Pick<ISandboxSetup, 'map' | 'seed' | 'finishCrippled'>,
+  gameUnits: readonly IGameUnit[],
+  designs: readonly IAdaptedUnit[],
+): InteractiveSession {
   const { radius, grid } = sandboxGround(setup.map);
   const engine = createLiveBattleEngine({
     seed: setup.seed,

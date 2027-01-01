@@ -168,3 +168,13 @@ it('says why no battle could be fought', async () => {
   await act(async () => asked().fail(new Error("Couldn't load a.")));
   expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load a.");
 });
+
+it('shows a short name on a phone and keeps the full one as its name', () => {
+  render(view());
+  const button = screen.getByRole('button', {
+    name: 'Test With Computer Battles',
+  });
+  expect(button.querySelector('.md\\:hidden')).toHaveTextContent(
+    'Test Battles',
+  );
+});

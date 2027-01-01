@@ -118,11 +118,14 @@ export function MapBattles({
             <Button
               type="button"
               variant="secondary"
+              // The full name is kept where a phone shows a shorter one.
+              aria-label="Test With Computer Battles"
               disabled={!!reason}
               aria-describedby={reason ? 'sandbox-fight-reason' : undefined}
               onClick={() => void start()}
             >
-              Test With Computer Battles
+              <span className="md:hidden">Test Battles</span>
+              <span className="max-md:hidden">Test With Computer Battles</span>
             </Button>
             <div className="w-40">
               <Select
