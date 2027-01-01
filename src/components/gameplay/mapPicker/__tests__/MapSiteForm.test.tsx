@@ -190,26 +190,26 @@ it('keeps the water where it is offered, else draws it and says why', () => {
   pick('Water', 'Lake');
   pick('Landform', 'Plain');
   expect(last()).toEqual(made({ landform: 'plain', water: 'lake' }));
-  expect(screen.queryByText(/is now Any/)).toBeNull();
+  expect(screen.queryByText(/is now random/)).toBeNull();
   pick('Landform', 'Valley');
   expect(
-    screen.getByText('Water is now Any: a valley cannot have a lake.'),
+    screen.getByText('Water is now random: a valley cannot have a lake.'),
   ).toBeVisible();
-  expect(list('Water')).toHaveTextContent('Drawn');
+  expect(list('Water')).toHaveTextContent('Random');
   expect(readSite({ recipe: last() }).choices).toEqual({
     climate: 'temperate',
     landform: 'valley',
   });
   // Said of that change, and of no other.
   choose('Woods', 'more');
-  expect(screen.queryByText(/is now Any/)).toBeNull();
+  expect(screen.queryByText(/is now random/)).toBeNull();
 });
 
 it('gives up only what the climate forbids', () => {
   render(<Form />);
   pick('Climate', 'Frozen');
   expect(
-    screen.getByText('Water is now Any: rivers freeze below 0 °C.'),
+    screen.getByText('Water is now random: rivers freeze below 0 °C.'),
   ).toBeVisible();
   expect(list('Landform')).toHaveTextContent(/^Valley$/);
   expect(list('Climate')).toHaveTextContent(/^Frozen$/);
@@ -269,9 +269,9 @@ it('says where a value comes from, and explains the word in the list', () => {
   });
   render(<Form first={there.recipe} facts={MOON} />);
   expect(list('Climate')).toHaveTextContent('AirlessPlanet, Unpublished');
-  expect(list('Landform')).toHaveTextContent('Drawn');
+  expect(list('Landform')).toHaveTextContent('Random');
   expect(list('Landform')).toHaveAccessibleDescription(
-    'Drawn: the map number decides it.',
+    'Random: the map number decides it.',
   );
   expect(entry('Water', 'River')).toHaveTextContent(
     'There is no water without air.',
@@ -645,7 +645,7 @@ it('gives up mountains for a tiny map and says so', () => {
   expect(last().site.landform).not.toBe('mountains');
   expect(
     screen.getByText(
-      'Landform is now Any: mountains need a map of radius 8 or more.',
+      'Landform is now random: mountains need a map of radius 8 or more.',
     ),
   ).toBeInTheDocument();
 });

@@ -5,6 +5,7 @@
 
 import { useId } from 'react';
 
+import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
 import { Button, Card } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
@@ -216,7 +217,7 @@ export function QuickGameReview(): React.ReactElement {
   const convoySide = quickGameConvoySide(game.scenarioConfig);
 
   return (
-    <div className="mx-auto max-w-4xl p-4">
+    <div className="mx-auto max-w-4xl p-4 sm:max-md:px-6">
       <div className="mb-6">
         <h2 className="text-text-theme-primary text-section mb-2">
           Review Scenario
@@ -336,24 +337,21 @@ export function QuickGameReview(): React.ReactElement {
         </div>
       </Card>
 
-      {/* A button that is off stands beside its reason. */}
-      {noMap && (
-        <p
-          id={noMapReason}
-          className="text-text-theme-muted mb-2 text-right text-sm"
-        >
-          {map.failed
-            ? 'A battle needs a map. Choose New Map.'
-            : 'Waiting for the map.'}
-        </p>
-      )}
+      <Button variant="secondary" onClick={previousStep} className="mb-6">
+        Back to Configuration
+      </Button>
 
-      {/* Navigation */}
-      <div className="flex flex-wrap justify-between gap-3">
-        <Button variant="secondary" onClick={previousStep}>
-          Back to Configuration
-        </Button>
-        <div className="flex flex-wrap gap-3">
+      {/* In view from the start: with a map the page is several screens long. */}
+      <MatchActionBar data-testid="quick-game-start-bar">
+        {/* A button that is off stands beside its reason. */}
+        {noMap && (
+          <p id={noMapReason} className="text-text-theme-muted text-sm">
+            {map.failed
+              ? 'A battle needs a map. Choose New Map.'
+              : 'Waiting for the map.'}
+          </p>
+        )}
+        <div className="flex flex-wrap justify-end gap-3 md:ml-auto">
           <Button
             variant="secondary"
             onClick={() => void startSpectatorMode()}
@@ -382,7 +380,7 @@ export function QuickGameReview(): React.ReactElement {
             Auto-Resolve
           </Button>
         </div>
-      </div>
+      </MatchActionBar>
     </div>
   );
 }

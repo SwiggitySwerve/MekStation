@@ -79,7 +79,7 @@ const SOURCE_NOTES: Partial<
     word: 'Planet, Unpublished',
     text: 'Planet, Unpublished: in the data of this world, but no published book gives it.',
   },
-  drawn: { word: 'Drawn', text: 'Drawn: the map number decides it.' },
+  drawn: { word: 'Random', text: 'Random: the map number decides it.' },
   assumed: {
     word: 'Usual',
     text: 'Usual: nobody recorded it, so the usual value stands.',
@@ -163,7 +163,7 @@ function saidOf({ dropped, refused }: IChangedSite): readonly string[] {
   if (refused) return [`Not changed. ${refused}`];
   return dropped.map(
     ({ key, reason }) =>
-      `${titleWords(key)} is now Any: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`,
+      `${titleWords(key)} is now random: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`,
   );
 }
 
