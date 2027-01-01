@@ -115,6 +115,7 @@ export async function createConfiguredEncounter({
   mission,
   name,
   battle,
+  site,
   playerUnits,
   arrivals,
   aboard,
@@ -126,6 +127,8 @@ export async function createConfiguredEncounter({
   readonly mission: IMission | undefined;
   readonly name: string;
   readonly battle?: IContractBattle;
+  /** The site of a battle handed over without `battle`; it gives only the map. */
+  readonly site?: IContractBattle['site'];
   /** How many units the player sends; a large force gets a larger map. */
   readonly playerUnits: number;
   /** The player's late units (`IMapConfiguration.arrivals`). */
@@ -141,8 +144,9 @@ export async function createConfiguredEncounter({
         mapConfig: clearMissionMap(playerUnits),
         victoryConditions: [{ type: VictoryConditionType.DestroyAll }],
       };
-  const { mapConfig, note } = battle
-    ? await onItsSite(usualMap, battle, playerUnits)
+  const ground = battle ?? (site && { site, scenarioType: '', conditions: {} });
+  const { mapConfig, note } = ground
+    ? await onItsSite(usualMap, ground, playerUnits)
     : { mapConfig: usualMap };
   const id = newRecordId('encounter');
   const { encounter } = await createOnce<{

@@ -209,6 +209,8 @@ const ALLOWED: Record<string, string> = {
     'when the units of a battle its caller launches arrive; never writes',
   'lib/campaign/contracts/interception.ts':
     'adds a battle beside one its caller launches; openBattles offers none of an inert contract',
+  'lib/campaign/fastForward/fastForwardCombatRunner.ts':
+    'reads the site of a battle the day offered; scenario generation offers only for selectActiveContracts',
   'lib/campaign/fastForward/fastForwardFixture.ts': 'test fixture builder',
   'stores/campaign/contractBattleActions.ts':
     'asks interdictionForces, which offers only for selectActiveContracts',
