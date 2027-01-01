@@ -21,6 +21,7 @@ import {
 import { TerrainPreset } from '@/types/encounter';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
+import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 
 import SandboxPage from '../SandboxPage';
@@ -536,7 +537,7 @@ describe('generated maps', () => {
     await drawn();
   };
   const REPLACED =
-    'Your saved map cannot be drawn by this version, so the first map is shown. Your units are kept.';
+    'Your saved map cannot be drawn by this version. Choose a map, or use the one shown. Your units are kept.';
 
   it('holds Fight on a map that fails its checks', async () => {
     saveSandboxSetup(stored(FAILING));
@@ -620,9 +621,75 @@ describe('generated maps', () => {
     expect(sideOf('Enemy Units')).toHaveTextContent('locust');
     expect(screen.getByText(REPLACED)).toBeVisible();
     expect(numberField()).toHaveValue('1');
-    expect(fight()).toBeEnabled();
+    expect(fight()).toBeDisabled();
+    expect(fight()).toHaveAccessibleDescription('Choose a map first.');
     press('New Map');
+    await drawn();
     expect(screen.queryByText(REPLACED)).toBeNull();
+    expect(fight()).toBeEnabled();
+  });
+
+  it('waits for a map over a changed unit and a reload, until one is used', async () => {
+    const old = stored({ ...FAILING, generatorVersion: 0 });
+    localStorage.setItem('mekstation.sandbox.setup', JSON.stringify(old));
+    const first = render(<SandboxPage />);
+    await drawn();
+    press('Add to Your Units');
+    await reload(first);
+    expect(sideOf('Your Units')).toHaveTextContent('atlas, player unit');
+    expect(screen.getByText(REPLACED)).toBeVisible();
+    expect(fight()).toBeDisabled();
+    expect(readSandboxSetup()).toBeNull();
+
+    press('Use This Map');
+    expect(screen.queryByText(REPLACED)).toBeNull();
+    expect(fight()).toBeEnabled();
+    expect(readSandboxSetup()?.map).toMatchObject({ recipe: { seed: 1 } });
+  });
+
+  it('draws the same hexes again for a long map by code, by undo and as a hexagon', async () => {
+    const shape = (value: string) =>
+      fireEvent.change(screen.getByLabelText('Map Shape'), {
+        target: { value },
+      });
+    const picture = () =>
+      screen.getByTestId('deployment-zone-svg').querySelectorAll('polygon')
+        .length
+        ? screen.getByTestId('deployment-zone-svg').innerHTML
+        : '';
+    await openGenerated();
+    const hexagon = picture();
+    shape('long');
+    await drawn();
+    expect(drawnHexes()).toBe(877);
+    const long = picture();
+    const code = recipeText(
+      (readSandboxDraft()!.map as { recipe: IBattlefieldRecipe }).recipe,
+    );
+
+    // A rating brings up the next long map, and Undo this one again.
+    fireEvent.click(nextSwitch());
+    press('Good');
+    await drawn();
+    expect(drawnHexes()).toBe(877);
+    expect(picture()).not.toBe(long);
+    press('Undo');
+    await drawn();
+    expect(picture()).toBe(long);
+    expect(countMapMarks()).toBe(0);
+
+    shape('hexagon');
+    await drawn();
+    expect(picture()).toBe(hexagon);
+
+    press('More Map Actions');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Use Map Code' }));
+    fireEvent.change(screen.getByLabelText('Map Code'), {
+      target: { value: code },
+    });
+    press('Use Code');
+    await drawn();
+    expect(picture()).toBe(long);
   });
 
   it('says nothing of a saved map that can be drawn', async () => {

@@ -1067,6 +1067,7 @@
   "src/components/gameplay/__tests__/attackComposer.singleAuthority.test.tsx": 3250,
   "src/components/gameplay/__tests__/attackConditions.uiParity.test.tsx": 5760,
   "src/components/gameplay/__tests__/battleFoggedSelectionPanels.test.tsx": 15340,
+  "src/components/gameplay/__tests__/battleMapHexes.test.tsx": 10600,
   "src/components/gameplay/__tests__/battleMapFogBoards.test.tsx": 5150,
   "src/components/gameplay/__tests__/battleMapFogEffects.test.tsx": 1440,
   "src/components/gameplay/__tests__/battleMapFogState.test.tsx": 2460,

@@ -10,6 +10,7 @@ import { TerrainPreset } from '@/types/encounter';
 import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { plural } from '@/utils/formatting/plural';
 import { titleWords } from '@/utils/formatting/titleWords';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { boardWords } from '@/utils/gameplay/terrainSummary';
 
 import type { MissionGround } from './missionLaunchPage.helpers';
@@ -85,7 +86,7 @@ export function MissionGroundControl({
             onChange={(next) => onChange(next && { board: next })}
           />
           <DeploymentZonePreview
-            radius={map.radius}
+            size={hexagonOf(map.radius)}
             preset={map.terrain}
             mapNumber={map.mapNumber}
             board={map.board}

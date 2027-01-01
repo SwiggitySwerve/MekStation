@@ -10,6 +10,8 @@ import { within } from '@testing-library/react';
 
 import type { IUnitToken } from '@/types/gameplay';
 
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import type { HexMapDisplayProps } from '../HexMapDisplay.types';
 
 import {
@@ -54,7 +56,7 @@ function renderMap(
   const view = render(
     <HexMapDisplay
       mapId="touch-los"
-      radius={4}
+      size={hexagonOf(4)}
       tokens={tokens('alpha')}
       selectedHex={null}
       combatState={combatState}
@@ -110,7 +112,7 @@ describe('HexMapDisplay touch tap LOS', () => {
     rerender(
       <HexMapDisplay
         mapId="touch-los"
-        radius={4}
+        size={hexagonOf(4)}
         tokens={tokens('bravo')}
         selectedHex={null}
         combatState={combatState}
@@ -151,7 +153,7 @@ describe('HexMapDisplay touch tap LOS', () => {
     rerender(
       <HexMapDisplay
         mapId="touch-los"
-        radius={4}
+        size={hexagonOf(4)}
         tokens={tokens('bravo')}
         selectedHex={null}
         combatState={combatState}
@@ -188,14 +190,14 @@ describe('HexMapDisplay touch tap LOS', () => {
       <>
         <HexMapDisplay
           mapId="touch-los-a"
-          radius={4}
+          size={hexagonOf(4)}
           tokens={tokens('alpha')}
           selectedHex={null}
           combatState={combatState}
         />
         <HexMapDisplay
           mapId="touch-los-b"
-          radius={4}
+          size={hexagonOf(4)}
           tokens={tokens('alpha')}
           selectedHex={null}
           combatState={combatState}

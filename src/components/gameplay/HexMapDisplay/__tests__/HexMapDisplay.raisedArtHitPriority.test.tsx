@@ -26,6 +26,7 @@ import {
   MovementType,
   TokenUnitType,
 } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import type { IBattleMiniature } from '../../battleMiniatures/types';
@@ -131,7 +132,7 @@ function mount(movementRange: readonly IMovementRangeHex[]) {
     <BattleMiniatureContext.Provider value={ARTIST_MODELS}>
       <HexMapDisplay
         projectionMode="tabletop"
-        radius={3}
+        size={hexagonOf(3)}
         selectedHex={atlas.position}
         tokens={[atlas, enemy]}
         hexTerrain={terrain}

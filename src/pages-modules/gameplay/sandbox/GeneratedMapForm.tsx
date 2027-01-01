@@ -1,5 +1,5 @@
 /**
- * The choices of a generated map: landform, water, size, woods, hills and map
+ * The choices of a generated map: shape, landform, water, size, woods, hills and map
  * number, and what `children` adds. On a narrow screen they fold to one line.
  * The recipe is the state; every choice hands on a new one.
  */
@@ -8,6 +8,7 @@ import React, { useEffect, useId, useState } from 'react';
 import type {
   BattlefieldRadius,
   IBattlefieldRecipe,
+  IBattlefieldSize,
 } from '@/types/battlefield/Battlefield';
 import type {
   ISiteProfile,
@@ -30,11 +31,19 @@ import {
   SITE_LEVELS,
   type SiteLevel,
 } from '@/utils/gameplay/battlefield/levels';
-import { readRecipe, recipeText } from '@/utils/gameplay/battlefield/recipe';
+import { sizeRefusal } from '@/utils/gameplay/battlefield/pairs';
+import {
+  readRecipe,
+  recipeText,
+  withSize,
+} from '@/utils/gameplay/battlefield/recipe';
 import {
   TRIAL_SITES,
   trialSite,
 } from '@/utils/gameplay/battlefield/trialSites';
+import { type IBoardSize, sizeOf } from '@/utils/gameplay/boardShape';
+import { startRowOf } from '@/utils/gameplay/deployRows';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 const SIZES: readonly { radius: BattlefieldRadius; label: string }[] = [
   { radius: 8, label: 'Small' },
@@ -42,6 +51,14 @@ const SIZES: readonly { radius: BattlefieldRadius; label: string }[] = [
   { radius: 17, label: 'Large' },
   { radius: 5, label: 'Tiny' },
 ];
+const { long: LONG } = RECTANGLE_SIZES;
+/** The hexagon that was made long last, to come back to. */
+let hexagonBefore: BattlefieldRadius = SIZES[0]!.radius;
+
+/** Steps between the start rows of the two sides, at the least. */
+const startsApart = (size: IBoardSize): number =>
+  startRowOf('player', size) - startRowOf('opponent', size);
+
 const LARGEST_SEED = 0xffffffff;
 /** How long the copy icon stays a tick. */
 const COPIED_MS = 2000;
@@ -70,6 +87,24 @@ function levelsOf(site: ISiteProfile): ILevels {
       (hills) => made({ woods: 'usual', hills }).relief === site.relief,
     ),
   };
+}
+
+/** A setting with one choice only, as text where its select would stand. */
+function OnlyChoice({
+  label,
+  value,
+}: {
+  readonly label: string;
+  readonly value: string;
+}): React.ReactElement {
+  return (
+    <dl>
+      <dt className="text-text-theme-secondary mb-1 text-sm">{label}</dt>
+      <dd className="text-text-theme-primary flex min-h-8 items-center text-sm pointer-coarse:min-h-11">
+        {value}
+      </dd>
+    </dl>
+  );
 }
 
 /** Woods or Hills; a site no choice makes reads "From Code". */
@@ -112,7 +147,7 @@ function LevelSelect({
  * level is left out.
  */
 function summaryOf(
-  { site, radius }: IBattlefieldRecipe,
+  { site, radius, halfWidth }: IBattlefieldRecipe,
   { woods, hills }: ILevels,
 ): string {
   const levels =
@@ -128,7 +163,9 @@ function summaryOf(
   return [
     titleWords(site.landform),
     titleWords(site.water),
-    SIZES.find((size) => size.radius === radius)?.label,
+    halfWidth === undefined
+      ? SIZES.find((size) => size.radius === radius)?.label
+      : 'Long',
     ...levels,
   ].join(', ');
 }
@@ -205,6 +242,20 @@ export function GeneratedMapForm({
   readonly children?: React.ReactNode;
 }): React.ReactElement {
   const { site } = recipe;
+  const size = sizeOf(recipe);
+  const long = size.halfWidth !== undefined;
+  const resize = (next: IBattlefieldSize) => onChange(withSize(recipe, next));
+  /** Why the present site cannot be long; a long map's own is never refused. */
+  const noLong = sizeRefusal(sizeOf(LONG), site);
+  const landforms = (Object.keys(TRIAL_SITES) as Landform[]).map(
+    (landform) => ({
+      landform,
+      refusal: sizeRefusal(size, { ...site, landform }),
+    }),
+  );
+  /** Why a landform is not offered on a board of this size. */
+  const notOffered = landforms.find(({ refusal }) => refusal)?.refusal;
+  const reasonId = useId();
   const { woods, hills } = levelsOf(site);
   // What is in the number field while it is being typed, for the seed it made;
   // a seed set any other way shows itself.
@@ -264,8 +315,50 @@ export function GeneratedMapForm({
         className={`${open ? 'grid' : 'hidden @2xl:grid'} grid-cols-2 items-start gap-2`}
       >
         <Select
+          label="Map Shape"
+          value={long ? 'long' : 'hexagon'}
+          aria-describedby={noLong && reasonId}
+          onChange={(event) => {
+            if (event.target.value === 'long') {
+              hexagonBefore = recipe.radius;
+              resize(LONG);
+            } else resize({ radius: hexagonBefore });
+          }}
+          options={[
+            { value: 'hexagon', label: 'Hexagon' },
+            { value: 'long', label: 'Long', disabled: !!noLong },
+          ]}
+        />
+        {long ? (
+          <OnlyChoice
+            label="Size"
+            value={`${2 * size.radius + 1} by ${2 * LONG.halfWidth + 1} Hexes`}
+          />
+        ) : (
+          <Select
+            label="Size"
+            value={String(recipe.radius)}
+            onChange={(event) => {
+              const chosen = SIZES.find(
+                ({ radius }) => String(radius) === event.target.value,
+              );
+              if (chosen) resize({ radius: chosen.radius });
+            }}
+            options={SIZES.map(({ radius, label }) => ({
+              value: String(radius),
+              label: `${label}, Radius ${radius}`,
+            }))}
+          />
+        )}
+        {/* Under Map Shape and over Landform, whose options the reason is for. */}
+        <p className="text-text-theme-secondary col-span-2 text-xs">
+          {`The forces start ${startsApart(size)} hexes apart. `}
+          <span id={reasonId}>{noLong ?? notOffered}</span>
+        </p>
+        <Select
           label="Landform"
           value={site.landform}
+          aria-describedby={notOffered && reasonId}
           onChange={(event) => {
             const landform = event.target.value as Landform;
             const offered = Object.keys(
@@ -276,9 +369,10 @@ export function GeneratedMapForm({
               : offered[0];
             if (water) place(landform, water);
           }}
-          options={(Object.keys(TRIAL_SITES) as Landform[]).map((landform) => ({
+          options={landforms.map(({ landform, refusal }) => ({
             value: landform,
             label: titleWords(landform),
+            disabled: !!refusal,
           }))}
         />
         <div data-testid="generated-water">
@@ -295,29 +389,8 @@ export function GeneratedMapForm({
               }))}
             />
           ) : (
-            <dl>
-              <dt className="text-text-theme-secondary mb-1 text-sm">Water</dt>
-              <dd className="text-text-theme-primary flex min-h-8 items-center text-sm pointer-coarse:min-h-11">
-                {titleWords(site.water)}
-              </dd>
-            </dl>
+            <OnlyChoice label="Water" value={titleWords(site.water)} />
           )}
-        </div>
-        <div className="col-span-2">
-          <Select
-            label="Size"
-            value={String(recipe.radius)}
-            onChange={(event) => {
-              const size = SIZES.find(
-                ({ radius }) => String(radius) === event.target.value,
-              );
-              if (size) change({ radius: size.radius });
-            }}
-            options={SIZES.map(({ radius, label }) => ({
-              value: String(radius),
-              label: `${label}, Radius ${radius}`,
-            }))}
-          />
         </div>
         <LevelSelect
           label="Woods"

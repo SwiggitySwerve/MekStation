@@ -8,14 +8,15 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 import { generateHexesInRadius } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { GameSide, type IUnitToken } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { Minimap } from '../Minimap';
 import {
   MINIMAP_HOST_FRACTION,
-  minimapBoundsForRadius,
+  minimapBoundsOf,
   minimapFrameSize,
   viewportRectOnMinimap,
-  worldBoundsForRadius,
+  worldBoundsOf,
 } from '../minimapGeometry';
 import {
   COMPACT_INSET_BOX,
@@ -28,7 +29,7 @@ function renderMinimap(tokens: readonly IUnitToken[] = []): void {
   render(
     <div data-testid="host">
       <Minimap
-        radius={7}
+        size={hexagonOf(7)}
         tokens={tokens}
         camera={{ zoom: 1, pan: { x: 0, y: 0 } }}
         onCenterAt={jest.fn()}
@@ -58,7 +59,7 @@ function stubRect(el: Element, rect: Rect): void {
 
 describe('Minimap frame and board', () => {
   it('fits its frame to the board, not a fixed square', () => {
-    const { frame } = compactInsetPlacement(minimapBoundsForRadius(7))!;
+    const { frame } = compactInsetPlacement(minimapBoundsOf(hexagonOf(7)))!;
     expect(frame.height).toBeCloseTo(COMPACT_INSET_BOX.height, 5);
     expect(frame.width).toBeLessThan(frame.height);
 
@@ -81,8 +82,8 @@ describe('Minimap frame and board', () => {
   });
 
   it('trims the camera padding: the locator bounds sit inside the camera bounds', () => {
-    const tight = minimapBoundsForRadius(7);
-    const camera = worldBoundsForRadius(7);
+    const tight = minimapBoundsOf(hexagonOf(7));
+    const camera = worldBoundsOf(hexagonOf(7));
     expect(tight.width).toBeLessThan(camera.width);
     expect(tight.height).toBeLessThan(camera.height);
   });
@@ -90,10 +91,10 @@ describe('Minimap frame and board', () => {
 
 describe('Minimap viewport rectangle', () => {
   it('widens to the viewport aspect the main map letterboxes into', () => {
-    const bounds = minimapBoundsForRadius(7);
+    const bounds = minimapBoundsOf(hexagonOf(7));
     const frame = minimapFrameSize(bounds);
     const camera = {
-      viewBox: worldBoundsForRadius(7),
+      viewBox: worldBoundsOf(hexagonOf(7)),
       zoom: 2,
       pan: { x: 0, y: 0 },
     };
@@ -239,7 +240,7 @@ describe('Minimap fits small map areas', () => {
         COMPACT_INSET_BOX.width,
     );
     // The board keeps its aspect: one scale for both axes.
-    const full = minimapFrameSize(minimapBoundsForRadius(7));
+    const full = minimapFrameSize(minimapBoundsOf(hexagonOf(7)));
     expect(width / height).toBeCloseTo(full.width / full.height, 5);
     expect(minimap).not.toHaveAttribute('data-minimap-yielded');
   });
@@ -294,7 +295,7 @@ describe('Minimap viewport drag', () => {
     const panned: number[] = [];
     render(
       <Minimap
-        radius={7}
+        size={hexagonOf(7)}
         tokens={[]}
         camera={{ zoom: 1, pan: { x: 0, y: 0 } }}
         onCenterAt={jest.fn()}
@@ -302,7 +303,7 @@ describe('Minimap viewport drag', () => {
       />,
     );
     const svg = screen.getByTestId('minimap-svg');
-    const { frame } = compactInsetPlacement(minimapBoundsForRadius(7))!;
+    const { frame } = compactInsetPlacement(minimapBoundsOf(hexagonOf(7)))!;
     stubRect(svg, {
       left: 0,
       top: 0,

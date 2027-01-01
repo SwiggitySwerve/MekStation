@@ -205,9 +205,15 @@ export function GeneratedMapPanel({
     );
   return (
     // No wider than a map that fits the window's height, and its column.
-    <div className="max-w-[min(64rem,calc((100dvh_-_15rem)*0.87_+_25rem))] max-md:max-w-none">
+    <div
+      className={`max-md:max-w-none ${
+        board.halfWidth === undefined
+          ? 'max-w-[min(64rem,calc((100dvh_-_15rem)*0.87_+_25rem))]'
+          : 'max-w-[calc((100dvh_-_15rem)*1.45_+_25rem)]'
+      }`}
+    >
       <DeploymentZonePreview
-        radius={board.radius}
+        size={sizeOf(board)}
         preset={TerrainPreset.Clear}
         board={board}
         beside={beside}

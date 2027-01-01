@@ -419,15 +419,19 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
       async (id) => {
         if (id === DEMO_BATTLE_ID)
           return (await import('@/engine/demoBattle')).createDemoBattle();
-        const [{ readSandboxSetup }, { createSandboxBattle }] =
-          await Promise.all([
-            import('@/lib/sandbox/sandboxSetup'),
-            import('@/engine/sandboxBattle'),
-          ]);
+        const [
+          { readSandboxSetup, UNREAD_MAP, savedMapIsUnread },
+          { createSandboxBattle },
+        ] = await Promise.all([
+          import('@/lib/sandbox/sandboxSetup'),
+          import('@/engine/sandboxBattle'),
+        ]);
         const setup = readSandboxSetup();
         if (!setup)
           throw new Error(
-            'There is no sandbox battle yet. Choose units in Gameplay, Sandbox.',
+            savedMapIsUnread()
+              ? UNREAD_MAP + ' Choose a map in Gameplay, Sandbox.'
+              : 'There is no sandbox battle yet. Choose units in Gameplay, Sandbox.',
           );
         return createSandboxBattle(setup);
       },

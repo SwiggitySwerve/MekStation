@@ -3,8 +3,8 @@
  * generator's answer for a seed and the time it took.
  */
 import type {
-  BattlefieldRadius,
   BattlefieldResult,
+  IBattlefieldSize,
 } from '@/types/battlefield/Battlefield';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
@@ -12,12 +12,13 @@ import {
   GENERATOR_VERSION,
   generateBattlefield,
 } from '@/utils/gameplay/battlefield/generate';
+import { storedSize } from '@/utils/gameplay/boardShape';
 import { logger } from '@/utils/logger';
 
 /** What a sheet asks for. */
 export interface IMapBatchRequest {
   readonly site: ISiteProfile;
-  readonly radius: BattlefieldRadius;
+  readonly size: IBattlefieldSize;
   readonly seeds: readonly number[];
 }
 
@@ -32,18 +33,19 @@ export interface IMadeMap {
 /** The map of one seed. It never throws. */
 export function makeMap(
   site: ISiteProfile,
-  radius: BattlefieldRadius,
+  size: IBattlefieldSize,
   seed: number,
 ): IMadeMap {
+  const request = { site, seed, ...storedSize(size) };
   const began = performance.now();
   let result: BattlefieldResult;
   try {
-    result = generateBattlefield({ site, radius, seed });
+    result = generateBattlefield(request);
   } catch (error) {
     logger.error('Map could not be generated:', error);
     result = {
       ok: false,
-      recipe: { site, radius, seed, generatorVersion: GENERATOR_VERSION },
+      recipe: { ...request, generatorVersion: GENERATOR_VERSION },
       faults: [],
     };
   }

@@ -21,25 +21,25 @@ import { QuickGameReplayPanel } from '../QuickGameReplayPanel';
 // =============================================================================
 // Mock the heavy HexMapDisplay component so the test stays fast and
 // asserts only the wiring contract — that QuickGameReplayPanel passes a
-// non-empty token set + hex terrain + radius into the map.
+// non-empty token set + hex terrain + size into the map.
 // =============================================================================
 
 jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => ({
   HexMapDisplay: ({
     mapId,
-    radius,
+    size,
     tokens,
     overlayChildren,
   }: {
     overlayChildren?: React.ReactNode;
     mapId?: string;
-    radius: number;
+    size: { radius: number };
     tokens: readonly { unitId: string }[];
   }) => (
     <div
       data-testid="hex-map-display-mock"
       data-map-id={mapId}
-      data-radius={radius}
+      data-radius={size.radius}
       data-token-count={tokens.length}
     >
       {overlayChildren}

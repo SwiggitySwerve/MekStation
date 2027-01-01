@@ -2,6 +2,7 @@
 import { render, screen } from '@testing-library/react';
 
 import { GameSide, type IGameState } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { createInitialGameState } from '@/utils/gameplay/gameState';
 import { applyMinefieldChanged } from '@/utils/gameplay/gameState/terrainReducer';
 import { minefieldAfterDetonation } from '@/utils/gameplay/minefields/mineState';
@@ -35,7 +36,7 @@ function goesOff(state: IGameState): IGameState {
 const board = (state: IGameState) =>
   render(
     <HexMapDisplay
-      radius={2}
+      size={hexagonOf(2)}
       tokens={[]}
       selectedHex={null}
       combatState={state}

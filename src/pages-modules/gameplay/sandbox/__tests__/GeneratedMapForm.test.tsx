@@ -69,6 +69,64 @@ it('changes the size and keeps the landform and the number', () => {
   expect(last()).toEqual({ ...FIRST, seed: 77, radius: 12 });
 });
 
+const LONG = { ...FIRST, radius: 19, halfWidth: 11 } as const;
+const optionsOf = (name: string) =>
+  Array.from(field(name).querySelectorAll('option'), (option) => [
+    option.textContent,
+    option.disabled,
+  ]);
+
+it('makes the map long and a hexagon again, both numbers at once', () => {
+  render(<Form />);
+  choose('Size', '12');
+  const medium = last();
+  expect(screen.getByText('The forces start 10 hexes apart.')).toBeVisible();
+
+  choose('Map Shape', 'long');
+  expect(last()).toEqual({ ...LONG });
+  expect(screen.getByText('The forces start 34 hexes apart.')).toBeVisible();
+  // There is one long size, so there is nothing to choose.
+  expect(screen.queryByLabelText('Size')).toBeNull();
+  expect(screen.getByText('39 by 23 Hexes')).toBeVisible();
+
+  choose('Map Shape', 'hexagon');
+  expect(last()).toEqual(medium);
+  expect(recipeText(last())).toBe(recipeText(medium));
+  expect(field('Size')).toHaveValue('12');
+});
+
+it('offers a long map only the landforms it can have, and says why', () => {
+  render(<Form first={LONG} />);
+  expect(optionsOf('Landform')).toEqual([
+    ['Plain', true],
+    ['Hills', true],
+    ['Valley', false],
+  ]);
+  expect(field('Landform')).toHaveAccessibleDescription(
+    'A long map can only be a valley so far.',
+  );
+});
+
+it('does not offer Long for a landform it cannot have, and says why', () => {
+  render(<Form />);
+  expect(optionsOf('Map Shape')).toEqual([
+    ['Hexagon', false],
+    ['Long', false],
+  ]);
+  choose('Landform', 'hills');
+  expect(optionsOf('Map Shape')[1]).toEqual(['Long', true]);
+  expect(field('Map Shape')).toHaveAccessibleDescription(
+    'A long map can only be a valley so far.',
+  );
+});
+
+it('names a long map in the folded line', () => {
+  render(<Form first={LONG} />);
+  expect(
+    screen.getByRole('button', { name: 'Valley, River, Long' }),
+  ).toBeInTheDocument();
+});
+
 it('builds the site of the woods and hills chosen', () => {
   render(<Form />);
   choose('Woods', 'more');

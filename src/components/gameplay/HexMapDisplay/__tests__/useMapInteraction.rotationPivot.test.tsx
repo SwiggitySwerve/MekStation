@@ -14,6 +14,7 @@ import type {
 
 import { hexToPixel } from '@/constants/hexMap';
 import { useAccessibilityStore } from '@/stores/useAccessibilityStore';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { projectMapPoint } from '../projection';
@@ -36,7 +37,7 @@ const surface = {
   hexes: generateHexesInRadius(RADIUS),
   terrainLookup: new Map([[coordToKey(hill), terrain]]),
 };
-const viewBox = buildMapViewBox(RADIUS);
+const viewBox = buildMapViewBox(hexagonOf(RADIUS));
 const VIEWPORT = { width: 720, height: 360 };
 
 function mount(
@@ -46,7 +47,9 @@ function mount(
 ) {
   const hook = renderHook(
     ({ fit }: { fit: readonly IHexCoordinate[] }) =>
-      useMapInteraction(RADIUS, mode, fit, surface, undefined, { framing }),
+      useMapInteraction(hexagonOf(RADIUS), mode, fit, surface, undefined, {
+        framing,
+      }),
     { initialProps: { fit: fitHexes } },
   );
   (

@@ -126,6 +126,7 @@ jest.mock('@/utils/gameplay/tacticalMapProjection', () => {
   };
 });
 
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 // Import AFTER the mocks so HexMapDisplay picks up the counted cell and
 // the spied projection/occlusion sweeps.
 // eslint-disable-next-line import/first
@@ -166,7 +167,7 @@ describe('HexCell memo stability across camera events', () => {
     const tokens = [makeToken()];
     const board = (label: string) => (
       <HexMapDisplay
-        radius={2}
+        size={hexagonOf(2)}
         tokens={tokens}
         selectedHex={null}
         // A page hands the map new handlers and drawings with each redraw.
@@ -192,7 +193,7 @@ describe('HexCell memo stability across camera events', () => {
   it('draws no hex again when a unit moves, only the tiles it leaves and enters', () => {
     const board = (q: number) => (
       <HexMapDisplay
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[makeToken({ position: { q, r: 0 } })]}
         selectedHex={null}
         projectionMode="tabletop"
@@ -209,7 +210,7 @@ describe('HexCell memo stability across camera events', () => {
     let interaction: MapInteractionState | null = null;
     render(
       <HexMapDisplay
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[makeToken()]}
         selectedHex={null}
         onInteractionReady={(state) => {
@@ -234,7 +235,9 @@ describe('HexCell memo stability across camera events', () => {
   });
 
   it('re-renders only the exited and entered hexes when hover moves on a large map', () => {
-    render(<HexMapDisplay radius={18} tokens={[]} selectedHex={null} />);
+    render(
+      <HexMapDisplay size={hexagonOf(18)} tokens={[]} selectedHex={null} />,
+    );
 
     const firstHoverTarget = screen.getByTestId('hex-0-0');
     const secondHoverTarget = screen.getByTestId('hex-1-0');
@@ -262,7 +265,9 @@ describe('HexCell memo stability across camera events', () => {
         typeof buildTacticalMapHexProjectionLookup
       >;
 
-    render(<HexMapDisplay radius={18} tokens={[]} selectedHex={null} />);
+    render(
+      <HexMapDisplay size={hexagonOf(18)} tokens={[]} selectedHex={null} />,
+    );
 
     expect(projectionBuilder).toHaveBeenCalledTimes(1);
 
@@ -284,7 +289,7 @@ describe('isometric occlusion sweep consolidation', () => {
 
     render(
       <HexMapDisplay
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[makeToken()]}
         selectedHex={null}
         projectionMode="isometric2d"
@@ -302,7 +307,7 @@ describe('non-passive native wheel/touch listeners', () => {
     let interaction: MapInteractionState | null = null;
     render(
       <HexMapDisplay
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[]}
         selectedHex={null}
         onInteractionReady={(state) => {
@@ -332,7 +337,9 @@ describe('non-passive native wheel/touch listeners', () => {
   });
 
   it('cancels the default scroll on touchmove events over the map', () => {
-    render(<HexMapDisplay radius={2} tokens={[]} selectedHex={null} />);
+    render(
+      <HexMapDisplay size={hexagonOf(2)} tokens={[]} selectedHex={null} />,
+    );
     const svg = screen.getByTestId('hex-grid');
 
     // jsdom has no TouchEvent constructor by default — synthesize a

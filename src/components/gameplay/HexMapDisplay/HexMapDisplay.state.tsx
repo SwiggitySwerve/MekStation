@@ -8,6 +8,7 @@ import { useScreenShake } from '@/hooks/useScreenShake';
 import { useSandboxPlacingIn } from '@/lib/sandbox/sandboxPlacing';
 import { useMovementAnimations } from '@/stores/useAnimationQueue';
 import { GamePhase, GameSide } from '@/types/gameplay';
+import { boardHexes } from '@/utils/gameplay/boardShape';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { buildTacticalMapHexProjectionLookup } from '@/utils/gameplay/tacticalMapProjection';
 
@@ -15,6 +16,7 @@ import type { HexMapDisplayState } from './HexMapDisplay.stateTypes';
 import type { HexMapDisplayProps } from './HexMapDisplay.types';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { useBoardSize } from '../useBoardSize';
 import { useCellInteractions } from './HexMapDisplay.cellInteractions';
 import {
   useHasActiveMovementAnimation,
@@ -54,7 +56,6 @@ import {
   useSelectedWeaponVisibleFiringArcs,
 } from './HexMapDisplay.weaponStateHooks';
 import { getMapProjectionTransform, isIsometricProjection } from './projection';
-import { generateHexesInRadius } from './renderHelpers';
 import { overviewMoverId, overviewHexes, unitFocusHexes } from './unitFocus';
 import { useMapInteraction } from './useMapInteraction';
 
@@ -65,7 +66,7 @@ export function useHexMapDisplayState({
   edgeControls = false,
   initialFiringArcs,
   defaultFrameKey,
-  radius,
+  size: givenSize,
   tokens: suppliedTokens,
   events = EMPTY_EVENTS,
   selectedHex,
@@ -95,7 +96,8 @@ export function useHexMapDisplayState({
   showCoordinates = false,
 }: HexMapDisplayProps): HexMapDisplayState {
   const activeAnimations = useMovementAnimations('active');
-  const hexes = useMemo(() => generateHexesInRadius(radius), [radius]);
+  const size = useBoardSize(givenSize);
+  const hexes = useMemo(() => boardHexes(size), [size]);
   const effectiveHexTerrain = useMemo(
     () =>
       buildEffectiveHexTerrainFromProjectionFrame(
@@ -164,7 +166,7 @@ export function useHexMapDisplayState({
   const boardFrame =
     holdFrame && !(compact?.phone && overviewId) ? 'fixed' : 'adaptive';
   const interaction = useMapInteraction(
-    radius,
+    size,
     projectionMode,
     focusHexes.length ? focusHexes : cameraFitHexes,
     { hexes, terrainLookup },
@@ -210,7 +212,7 @@ export function useHexMapDisplayState({
     interaction.zoom >= ELEVATION_BADGE_MIN_ZOOM;
   const movementRangeLookup = useMovementRangeLookup(movementRange);
   const highlightPathIndexLookup = useHighlightPathLookup(highlightPath);
-  const hexGrid = useHexGrid(effectiveHexTerrain, hexes, radius);
+  const hexGrid = useHexGrid(effectiveHexTerrain, hexes, size);
 
   const renderedHexes = useRenderedHexes({
     hexes,
@@ -375,7 +377,7 @@ export function useHexMapDisplayState({
     operationalWeapons,
     selectedUnitPosition,
     attackRange,
-    radius,
+    hexes,
   });
   const visibleFiringArcs = useSelectedWeaponVisibleFiringArcs({
     hasConfiguredWeaponList,
