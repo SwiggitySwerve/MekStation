@@ -17,7 +17,7 @@ const RIVER = { ...TRIAL_SITES.valley!.river!, settlement: 'village' } as const;
 const seeds = (n: number) => Array.from({ length: n }, (_, k) => k + 1);
 
 describe.each([5, 8, 12] as const)('a village at radius %i', (radius) => {
-  const { found, shutIn, maps, dropped, twins } = surveyed(
+  const { found, shutIn, stuck, maps, dropped, twins } = surveyed(
     'village',
     radius,
     radius === 12 ? 10 : 20,
@@ -35,6 +35,10 @@ describe.each([5, 8, 12] as const)('a village at radius %i', (radius) => {
   it('shuts in no ground that is open without it', () => {
     expect(twins).toBeGreaterThan(5);
     expect(shutIn).toEqual([]);
+  });
+
+  it('shuts in no vehicle that could drive away without it', () => {
+    expect(stuck).toEqual([]);
   });
 });
 
@@ -144,31 +148,31 @@ it('gives the same village for the same seed', () => {
 [
   "plain none 8 1 d227e10cfbe6a2cf",
   "plain none 8 2 f755ac59b95832c4",
-  "plain none 12 1 a1ddd92e8d7dab9d",
-  "plain none 12 2 3c59fcaf59d66e66",
+  "plain none 12 1 ae8852c1b4b84326",
+  "plain none 12 2 ffb6743bc7d86e01",
   "plain river 8 1 9a99203603a7b549",
-  "plain river 8 2 ad8af83026ba46a5",
-  "plain river 12 1 217ad05eaba231f9",
+  "plain river 8 2 103509b48663cb7f",
+  "plain river 12 1 8d877b10faa20c15",
   "plain river 12 2 7349728794651474",
-  "plain lake 8 1 cf175974b5d91a2b",
-  "plain lake 8 2 36fe074bd45d72f5",
+  "plain lake 8 1 e8f9686b05b76a17",
+  "plain lake 8 2 1e7f1440c8cf4044",
   "plain lake 12 1 f17eb20d08ff9c54",
-  "plain lake 12 2 08dca5a765416b82",
-  "hills none 8 1 d69ff8eb6405cb60",
-  "hills none 8 2 33997ea6d2c31e35",
-  "hills none 12 1 e5be9756c8add7be",
+  "plain lake 12 2 8a232318e337c5c8",
+  "hills none 8 1 e01446a71e382921",
+  "hills none 8 2 ca1244196c8b48b2",
+  "hills none 12 1 20b3f002f85f7561",
   "hills none 12 2 1bff0e2ea8c0d82b",
-  "hills river 8 1 3dd0473067ef6ac6",
+  "hills river 8 1 555ffdc9c5d38da7",
   "hills river 8 2 a7331f1d934ef7c0",
-  "hills river 12 1 2b7e6fa2a651c901",
-  "hills river 12 2 7a97c2cec209919a",
+  "hills river 12 1 1fda0f3846d3a2a3",
+  "hills river 12 2 7efc5ea809d9232c",
   "hills lake 8 1 496416c171c1e571",
   "hills lake 8 2 9fce424dc9f80fb4",
   "hills lake 12 1 1a958c61b7344a6c",
-  "hills lake 12 2 c0a9bb88bd962932",
+  "hills lake 12 2 df997ee716b520f6",
   "valley river 8 1 9c4033776d8739b9",
   "valley river 8 2 26e9238b5b459207",
-  "valley river 12 1 26f0b1b0c139f0f2",
+  "valley river 12 1 caf4df753c61e6f8",
   "valley river 12 2 1a1250040d14c836",
 ]
 `);

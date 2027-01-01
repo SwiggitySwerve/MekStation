@@ -8,7 +8,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { siteOptions, siteProfile } from '../climate';
 import { CLIMATE_TABLE } from '../climateTable';
 import { stepsOn } from '../crossing';
-import { newDraft } from '../draft';
+import { hexesOf, newDraft, range } from '../draft';
 import { generateBattlefield } from '../generate';
 import { layOutSettlement } from '../settlement';
 import { LEAST_FARMS } from '../settlement/farms';
@@ -182,6 +182,31 @@ describe('laying fields', () => {
       expect(lanes[0]).not.toContain(i);
       expect(Math.abs(Math.abs(board.r[i]!) - 5)).toBeGreaterThan(2);
     }
+  });
+
+  it('plants no orchard that leaves wheels at a start row in a pocket', () => {
+    let trees = 0;
+    for (const seed of seeds(12)) {
+      const work = newWork(
+        newDraft(PLAIN, 8, new SeededRandom(seed)),
+        new SeededRandom(seed),
+      );
+      const { board, depth, built } = work.draft;
+      // Water but for one strip, three hexes wide, that leads across.
+      for (const i of range(board.count))
+        if (Math.abs(board.q[i]!) > 1) depth[i] = 2;
+      layFields(work, { ...everywhere, share: 0, orchards: 1 });
+      trees += built.size;
+      const steps = stepsOn(hexesOf(work.draft), board.radius, 'wheeled');
+      for (const q of [-1, 0, 1]) {
+        const reached = new Set([board.at(q, 5)]);
+        for (const i of reached)
+          for (let k = 0; k < 6; k++)
+            if (steps[i * 6 + k]) reached.add(board.beside[i * 6 + k]!);
+        expect(reached.size).toBeGreaterThanOrEqual(20);
+      }
+    }
+    expect(trees).toBeGreaterThan(10);
   });
 });
 

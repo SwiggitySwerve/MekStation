@@ -2,6 +2,7 @@
 import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { ROAD_LEVEL_DIRT } from '@/utils/gameplay/movement/terrainRules';
 
 import { hexGap } from '../board';
 import { guaranteeFaults } from '../guarantees';
@@ -108,7 +109,9 @@ export const townsAt = (radius: BattlefieldRadius) =>
               ),
             );
           for (const i of all) {
-            if (depth(made, i) !== depth(bare, i))
+            // The dirt track of a farm may ford a shallow.
+            const track = map.roadLevel(i) === ROAD_LEVEL_DIRT;
+            if (!track && depth(made, i) !== depth(bare, i))
               twinWrongs.push(`${name}: water moved at ${i}`);
             if (isRoad(i)) continue;
             if (level[i]! - twin.level[i]! !== shift)

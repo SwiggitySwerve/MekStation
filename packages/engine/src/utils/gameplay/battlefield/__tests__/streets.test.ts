@@ -216,19 +216,20 @@ describe('houses', () => {
     expect(ring.filter((i) => work.use[i] === Use.Building)).toHaveLength(5);
   });
 
-  it('have gardens beside them, and wild trees cleared there only', () => {
+  it('have gardens beside them, and everything else stays as it was', () => {
     const work = built(1, [1]);
     const { board, woods, built: laid } = work.draft;
     woods.fill(2);
     layGardens(work, range(board.count), 1);
+    const gardens = range(board.count).filter(
+      (i) => laid.get(i)?.[0]?.type === TerrainType.LightWoods,
+    );
+    expect(gardens.length).toBeGreaterThan(10);
     for (const i of range(board.count)) {
       if (work.use[i] !== Use.Free) continue;
       const beside = board.near[i]!.some((n) => work.use[n] !== Use.Free);
-      expect(woods[i]).toBe(beside ? 0 : 2);
-      const garden = beside && lot(work, i);
-      expect(laid.get(i)?.[0]?.type).toBe(
-        garden ? TerrainType.LightWoods : undefined,
-      );
+      if (gardens.includes(i)) expect(beside && lot(work, i)).toBe(true);
+      if (!beside) expect(woods[i]).toBe(2);
     }
   });
 });

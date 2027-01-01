@@ -8,8 +8,8 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import { type IBattlefieldBoard, hexGap } from '../board';
 import { type IBuiltFeature, grows, parts, pick, range } from '../draft';
-import { startsStayOpen } from './drivers';
 import { GARDEN } from './houses';
+import { pocketsOf } from './pockets';
 import { type ISettlementWork, Use, around, lot, rowsOff, strip } from './site';
 
 /** Where fields lie and how large they are. */
@@ -225,7 +225,8 @@ export function layFields(work: ISettlementWork, fields: IFields): void {
   }
   // Trees come last, on the finished ground, and only where vehicles that start
   // here still get away.
-  const staysOpen = startsStayOpen(work);
+  const pockets = pocketsOf(work);
   for (const trees of plantings)
-    if (staysOpen(trees, 'trees')) for (const i of trees) built.set(i, GARDEN);
+    if (pockets.close(trees, 'trees'))
+      for (const i of trees) built.set(i, GARDEN);
 }

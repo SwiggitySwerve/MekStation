@@ -14,9 +14,9 @@ import { stepsOn } from '../crossing';
 import { hexesOf, isStart, pick, range } from '../draft';
 import { mainGround } from '../lanes';
 import { chooseCentres, isBetween } from './centre';
-import { startsStayOpen } from './drivers';
 import { layFields } from './fields';
 import { stamp } from './houses';
+import { pocketsOf } from './pockets';
 import {
   type RoadLevel,
   grade,
@@ -208,7 +208,7 @@ export function layFarms(
   const { draft, random, use } = work;
   const { board } = draft;
   const yards: number[] = [];
-  const staysOpen = startsStayOpen(work);
+  let pockets = pocketsOf(work);
   const ringOf = (yard: number, track: readonly number[]) =>
     board.near[yard]!.filter((i) => !track.includes(i));
   const spots = range(board.count)
@@ -229,13 +229,14 @@ export function layFarms(
       const barns = barnsOf(work, yard, track);
       if (barns.length === 0) continue;
       // The whole ring as if built on, whatever of it stays open.
-      if (!staysOpen(ringOf(yard, track), 'building')) continue;
+      if (!pockets.close(ringOf(yard, track), 'building')) continue;
       layRoad(work, track, ROAD_LEVEL_DIRT);
       buildYard(work, yard, barns);
       const beside = track
         .slice(0, -1)
         .filter((i) => !isWater(work, i) && inTriangle(work, i));
       paveGround(work, beside);
+      pockets = pocketsOf(work);
       yards.push(yard);
     }
   return yards;

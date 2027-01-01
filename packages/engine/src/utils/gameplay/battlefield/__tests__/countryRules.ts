@@ -89,7 +89,7 @@ export function countryWrongs(made: IBattlefield): string[] {
  * The vehicles that reach fewer than 15 hexes from a start hex without going
  * through a building, each as its way of moving and the hex.
  */
-export function pocketsOf(made: IBattlefield): string[] {
+export function shutStarts(made: IBattlefield): string[] {
   const { radius } = made.recipe;
   const { board, all, is } = readTown(made);
   return (['wheeled', 'hover', 'tracked'] as const).flatMap((move) => {
@@ -131,12 +131,12 @@ export function surveyed(
       found.push(
         ...countryWrongs(made).map((what) => `${nameOf(site, seed)}: ${what}`),
       );
-      const pockets = pocketsOf(made);
+      const pockets = shutStarts(made);
       if (seed > 3 && pockets.length === 0) continue;
       const bare = madeMap(site, seed, radius);
       // Another try is another ground.
       if (bare.tries !== made.tries) continue;
-      const known = pocketsOf(bare);
+      const known = shutStarts(bare);
       for (const pocket of pockets)
         if (!known.includes(pocket))
           stuck.push(`${nameOf(site, seed)}: ${pocket}`);
