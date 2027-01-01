@@ -66,6 +66,15 @@ describe('where a shared mission starts', () => {
     expect(wetStarts(events)).toContain('unit-host');
   });
 
+  it('takes the word in the mission only, not in the settings of a match', async () => {
+    const body = request(false);
+    const response = await post(
+      { ...body, config: { ...body.config, onGeneratedMap: true } },
+      fixture.host,
+    );
+    assert.equal(response.status, 400, JSON.stringify(response.body));
+  });
+
   it('opens the same battle again when it was launched without the word', async () => {
     const first = await launch(request(false));
     const again = await launch(request(true));

@@ -10,6 +10,8 @@ export interface TabItem<Id extends string = string> {
   icon?: AppIconName;
   /** How many entries the tab holds. */
   count?: number;
+  /** Off: it stays in the row, for a page that says why. */
+  disabled?: boolean;
   'data-testid'?: string;
 }
 
@@ -34,8 +36,10 @@ export function Tabs<Id extends string>({
   className = '',
 }: TabsProps<Id>): React.ReactElement {
   const row = useRef<HTMLDivElement>(null);
-  const onKeyDown = useTabKeyboardNavigation(tabs, active, (id) =>
-    onChange(id as Id),
+  const onKeyDown = useTabKeyboardNavigation(
+    tabs.filter((tab) => !tab.disabled),
+    active,
+    (id) => onChange(id as Id),
   );
   useEffect(() => {
     const list = row.current;
@@ -69,14 +73,19 @@ export function Tabs<Id extends string>({
             role="tab"
             id={`${idBase}-tab-${tab.id}`}
             aria-selected={selected}
+            aria-disabled={tab.disabled || undefined}
             aria-controls={`${idBase}-panel`}
             tabIndex={selected ? 0 : -1}
-            onClick={() => onChange(tab.id)}
+            onClick={() => {
+              if (!tab.disabled) onChange(tab.id);
+            }}
             data-testid={tab['data-testid']}
             className={`focus-visible:ring-accent flex min-h-[44px] shrink-0 items-center gap-2 rounded-none border-b-2 px-3 py-1 whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset md:pointer-fine:min-h-9 ${
-              selected
-                ? 'border-accent text-accent'
-                : 'text-text-theme-secondary hover:text-text-theme-primary border-transparent'
+              tab.disabled
+                ? 'text-text-theme-secondary cursor-not-allowed border-transparent opacity-50'
+                : selected
+                  ? 'border-accent text-accent'
+                  : 'text-text-theme-secondary hover:text-text-theme-primary border-transparent'
             }`}
           >
             {tab.icon && <AppIcon name={tab.icon} size="inline" />}

@@ -6,22 +6,11 @@
  * Sizes come from the layout table the server seats players by, and the
  * limits under a field from the values its control enforces.
  */
-import dynamic from 'next/dynamic';
-import { useState } from 'react';
-
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { CoreRuleFolds } from '@/components/gameplay/CoreRuleFolds';
-import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
-import {
-  Button,
-  Checkbox,
-  Input,
-  LoadingState,
-  Notice,
-  Select,
-} from '@/components/ui';
+import { Button, Checkbox, Input, Notice, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import {
@@ -37,8 +26,7 @@ import {
   unitsFit,
 } from '@/lib/multiplayer/client/matchDraft';
 import { MAX_SPECTATORS_PER_MATCH } from '@/lib/multiplayer/server/lobby/spectatorSeats';
-import { CUSTOM_OBJECTIVE_MAX_LENGTH, TerrainPreset } from '@/types/encounter';
-import { FOG_DETAILS } from '@/types/gameplay/FogView';
+import { CUSTOM_OBJECTIVE_MAX_LENGTH } from '@/types/encounter';
 import {
   defaultSeats,
   hasTwoSides,
@@ -46,8 +34,6 @@ import {
   MAX_SIDE_SEATS,
   seatLayoutSpec,
 } from '@/types/multiplayer/Lobby';
-import { titleWords } from '@/utils/formatting/titleWords';
-import { hexagonOf } from '@/utils/gameplay/boardShape';
 import {
   hidesInformation,
   HIDDEN_INFORMATION_HELP,
@@ -60,6 +46,7 @@ import {
   minefieldSummary,
 } from '@/utils/gameplay/minefields/minefieldSetting';
 
+import { MatchBattlefield } from './MatchBattlefield';
 import {
   CUSTOM_OBJECTIVE,
   OBJECTIVE_NEEDS_TWO_SIDES,
@@ -68,30 +55,7 @@ import {
   playedObjective,
 } from './matchObjective';
 import { teamSize } from './teamSize';
-
-/** The drawing brings the battle map and rules code, so it comes when opened. */
-const DeploymentZonePreview = dynamic(
-  () =>
-    import('@/components/gameplay/DeploymentZonePreview').then(
-      (module) => module.DeploymentZonePreview,
-    ),
-  {
-    loading: ({ error, retry }) =>
-      error ? (
-        <Notice
-          action={
-            <Button type="button" variant="secondary" onClick={retry}>
-              Try Again
-            </Button>
-          }
-        >
-          The map preview could not be loaded.
-        </Notice>
-      ) : (
-        <LoadingState message="Loading map preview..." />
-      ),
-  },
-);
+import { useMatchMap } from './useMatchMap';
 
 export interface ICreateMatchFormProps {
   readonly draft: IMatchDraft;
@@ -131,12 +95,6 @@ function tooManyUnits(draft: IMatchDraft): string {
   return `${players} ${players === 1 ? 'player' : 'players'} with ${units} units each bring ${players * units}, but a side holds ${MAX_SIDE_SEATS}. Choose fewer players or units.`;
 }
 
-const TERRAIN_OPTIONS = Object.values(TerrainPreset).map((value) => ({
-  value,
-  label: titleWords(value),
-}));
-
-const MAP_RADIUS = { min: 4, max: 20 };
 const TURN_LIMIT = { min: 5, max: 50 };
 
 /** The heading of the folded conditions, with what is set in them. */
@@ -159,11 +117,10 @@ export function CreateMatchForm({
   defaultName = 'MechWarrior',
   secondary,
 }: ICreateMatchFormProps): React.ReactElement {
-  const { layout, mapRadius, board, turnLimit, optionalRules } = draft;
-  const [mapShown, setMapShown] = useState(false);
+  const { layout, turnLimit, optionalRules } = draft;
+  const map = useMatchMap(draft, onChange);
   const objective = playedObjective(draft);
   const fits = unitsFit(draft);
-  const radius = board?.radius ?? mapRadius;
   const ruleBox = (rule: IBattleSetupRule) => (
     <Checkbox
       key={rule.id}
@@ -226,68 +183,16 @@ export function CreateMatchForm({
           {fits ? PLAYER_LIMITS : tooManyUnits(draft)}
         </p>
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <Input
-          id="cm-mapRadius"
-          label="Map Radius"
-          description={`${MAP_RADIUS.min} to ${MAP_RADIUS.max} hexes`}
-          variant="compact"
-          type="number"
-          {...MAP_RADIUS}
-          disabled={!!board}
-          value={radius}
-          onChange={(e) => onChange({ mapRadius: Number(e.target.value) })}
-        />
-        <Input
-          id="cm-turnLimit"
-          label="Turn Limit"
-          description={`${TURN_LIMIT.min} to ${TURN_LIMIT.max} turns`}
-          variant="compact"
-          type="number"
-          {...TURN_LIMIT}
-          value={turnLimit}
-          onChange={(e) => onChange({ turnLimit: Number(e.target.value) })}
-        />
-      </div>
-      <Select
-        id="cm-terrain"
-        label="Terrain"
+      <Input
+        id="cm-turnLimit"
+        label="Turn Limit"
+        description={`${TURN_LIMIT.min} to ${TURN_LIMIT.max} turns`}
         variant="compact"
-        disabled={!!board}
-        value={draft.terrain ?? TerrainPreset.Clear}
-        onChange={(e) => onChange({ terrain: e.target.value as TerrainPreset })}
-        options={TERRAIN_OPTIONS}
+        type="number"
+        {...TURN_LIMIT}
+        value={turnLimit}
+        onChange={(e) => onChange({ turnLimit: Number(e.target.value) })}
       />
-      <Disclosure
-        title={['Map Board', ...(board ? [board.name] : [])].join(' · ')}
-        onOpenChange={setMapShown}
-      >
-        <div className="space-y-2">
-          <p className="text-text-theme-secondary text-sm">
-            A MegaMek board replaces the map radius and the terrain.
-          </p>
-          <MapBoardControl
-            board={board}
-            disabled={!!busy}
-            onChange={(next) => onChange({ board: next ?? undefined })}
-          />
-          {/* A radius still being typed can be any number. */}
-          {mapShown && radius >= MAP_RADIUS.min && radius <= MAP_RADIUS.max && (
-            <DeploymentZonePreview
-              size={hexagonOf(radius)}
-              preset={draft.terrain ?? TerrainPreset.Clear}
-              mapNumber={draft.mapNumber}
-              board={board}
-              hiddenInformation={FOG_DETAILS.find(
-                (detail) => detail === draft.hiddenInformation,
-              )}
-              serverStarts={hasTwoSides(layout) ? 'compass' : 'none'}
-              onNewMap={(mapNumber) => onChange({ mapNumber })}
-              disabled={busy}
-            />
-          )}
-        </div>
-      </Disclosure>
       <Select
         id="cm-objective"
         label="Objective"
@@ -316,6 +221,12 @@ export function CreateMatchForm({
           onChange={(e) => onChange({ customObjective: e.target.value })}
         />
       )}
+      <MatchBattlefield
+        draft={draft}
+        onChange={onChange}
+        map={map}
+        disabled={!!busy}
+      />
       <Disclosure title={conditionsTitle(draft)}>
         <div className="space-y-4">
           <Select
@@ -361,11 +272,20 @@ export function CreateMatchForm({
         type="submit"
         variant={secondary ? 'secondary' : 'primary'}
         fullWidth
-        disabled={busy || !fits}
-        aria-describedby={fits ? undefined : 'cm-player-limits'}
+        disabled={busy || !fits || !!map.reason}
+        aria-describedby={
+          !fits ? 'cm-player-limits' : map.reason ? 'cm-map-reason' : undefined
+        }
       >
         {hidesInformation(draft) ? 'Create Match' : 'Choose Units'}
       </Button>
+      <p
+        id="cm-map-reason"
+        aria-live="polite"
+        className="text-text-theme-secondary text-sm empty:hidden"
+      >
+        {map.reason}
+      </p>
     </form>
   );
 }

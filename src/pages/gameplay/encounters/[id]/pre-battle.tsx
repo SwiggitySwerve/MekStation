@@ -13,6 +13,7 @@ import type { IPilot } from '@/types/pilot';
 import type { IForceSummary } from '@/utils/gameplay/forceSummary';
 
 import { ForceComparisonPanel } from '@/components/gameplay/ForceComparisonPanel';
+import { WAITING_FOR_MAP } from '@/components/gameplay/mapPicker/mapKinds';
 import { openingText } from '@/components/gameplay/mapPicker/openingWords';
 import { useToast } from '@/components/shared/Toast';
 import {
@@ -79,10 +80,7 @@ import {
 } from '@/pages-modules/gameplay/encounters/SkirmishLauncher';
 import { ArrivalNote } from '@/pages-modules/gameplay/encounters/SlotArrival';
 import { useEncounterEdits } from '@/pages-modules/gameplay/encounters/useEncounterEdits';
-import {
-  useEncounterMap,
-  WAITING_FOR_MAP,
-} from '@/pages-modules/gameplay/encounters/useEncounterMap';
+import { useEncounterMap } from '@/pages-modules/gameplay/encounters/useEncounterMap';
 import {
   useBegunInVisit,
   useEncounterVisit,

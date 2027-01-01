@@ -22,7 +22,10 @@ interface ModeSelectionProps {
   startingMode?: BattleMode | null;
   /** What a battle has to wait for, in words: a save, or the map. */
   waitsFor?: string;
-  /** Why only the battle the player fights cannot start. */
+  /**
+   * Why the battle the player fights cannot start. Its card says so, unless
+   * the line over the cards speaks.
+   */
   cannotPlay?: string;
   /** How the battle opens, where the player may know it. */
   opening?: string;
@@ -189,7 +192,8 @@ export function ModeSelection({
             className={waits}
             data-testid={testId}
           >
-            {(mode === 'interactive' && cannotPlay) || does}
+            {/* Not beside the same words in the line above. */}
+            {(!hold && mode === 'interactive' && cannotPlay) || does}
           </ModeCard>
         ))}
         {networkedAvailable && (

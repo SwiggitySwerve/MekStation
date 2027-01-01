@@ -160,6 +160,7 @@ const MatchConfigSchema = z
     terrain: z.enum(TerrainPreset).optional(),
     mapNumber: mapNumberSchema.optional(),
     board: importedBoardSchema.optional(),
+    onGeneratedMap: z.literal(true).optional(),
     turnLimit: battleTurnLimitSchema(1),
     crippleThreshold: z.number().int().min(1).max(100).optional(),
     forceRetreat: z.literal(true).optional(),
@@ -179,6 +180,10 @@ const MatchConfigSchema = z
   .refine(({ board, mapRadius }) => !board || board.radius === mapRadius, {
     message: 'The board does not have the size of the map',
     path: ['board'],
+  })
+  .refine(({ board, onGeneratedMap }) => !onGeneratedMap || board, {
+    message: 'A generated map comes with its board',
+    path: ['onGeneratedMap'],
   });
 
 const CampaignRosterUnitSchema = z
@@ -409,6 +414,9 @@ export const CreateCoopMissionMatchBodySchema =
           .max(MISSION_DEPLOY_LIMIT),
       })
       .strict(),
+  }).refine(({ config }) => !config.onGeneratedMap, {
+    message: 'A mission says this in coopCampaign',
+    path: ['config', 'onGeneratedMap'],
   });
 
 export type CreateCoopMissionMatchBody = z.infer<

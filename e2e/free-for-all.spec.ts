@@ -11,6 +11,7 @@ import {
   type TestInfo,
 } from '@playwright/test';
 
+import { setMapRadius } from './helpers/createMatch';
 import {
   connectLobby,
   deleteIdentities,
@@ -261,7 +262,7 @@ test('three friends at one computer fight until one side is left', async ({
     await page.getByLabel('Vault Password').fill(PASSWORD);
     await page.getByLabel('Display name').fill('Dana');
     await page.getByLabel('Team Size').selectOption('ffa-3');
-    await page.getByLabel('Map radius').fill('4');
+    await setMapRadius(page, 4);
     await page.getByRole('button', { name: 'Choose Units' }).click();
     for (const seat of ['Bravo 1', 'Charlie 1'])
       await page
@@ -379,7 +380,7 @@ test('one person fights three computers without waiting for anybody', async ({
     await page.getByRole('link', { name: 'New Free-for-All' }).click();
     await page.getByLabel('Vault Password').fill(PASSWORD);
     await expect(page.getByLabel('Team Size')).toHaveValue('ffa-4');
-    await page.getByLabel('Map radius').fill('4');
+    await setMapRadius(page, 4);
     await picture('create');
     await page.getByRole('button', { name: 'Choose Units' }).click();
     for (const seat of ['Bravo 1', 'Charlie 1', 'Delta 1'])
