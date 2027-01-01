@@ -35,7 +35,7 @@ import { mixSeed } from './mixSeed';
 import { canMake, sizeRefusal, worksRefusal } from './pairs';
 import { ridgeFaults } from './shapes/mountains';
 import { isLake, waterFaults } from './water';
-import { layWorks } from './works';
+import { digTrenches, layWorks } from './works';
 
 export { GENERATOR_VERSION };
 
@@ -86,6 +86,8 @@ export function pickTry(
 
 /** The step of a try's seed that makes the random stream of its works. */
 const WORKS_STREAM = 0x3a7;
+/** And that of its trenches. */
+const TRENCH_STREAM = 0x7d1;
 
 /** Lays the works of a try, or says that they do not fit. */
 function worksFaults(
@@ -122,11 +124,9 @@ function tryOf(
       openLanes(draft);
       joinRows(draft);
       const drivable = convoy && layConvoyRoad(draft, convoy);
-      const unfit = worksFaults(
-        draft,
-        works,
-        () => new SeededRandom(mixSeed(mixSeed(seed, k), WORKS_STREAM)),
-      );
+      const stream = (step: number) =>
+        new SeededRandom(mixSeed(mixSeed(seed, k), step));
+      const unfit = worksFaults(draft, works, () => stream(WORKS_STREAM));
       if (unfit.length > 0) return unfit;
       const water = Array.from(new Set(waterFaults(draft)), (what) => ({
         guarantee: 'water' as const,
@@ -144,7 +144,7 @@ function tryOf(
                 text: 'The convoy cannot drive its road.',
               },
             ];
-      return [
+      const faults = [
         ...water,
         ...(dry
           ? [
@@ -158,6 +158,15 @@ function tryOf(
         ...guaranteeFaults(hexesOf(draft), size, draft.board.rows),
         ...road,
       ];
+      // Dug on a map that passed without them, so that the trees they clear cannot
+      // change which try is taken: its other works lie as without trenches.
+      if (
+        faults.length === 0 &&
+        draft.works &&
+        works?.kind === 'ramparts_and_trenches'
+      )
+        digTrenches(draft, draft.works, works, stream(TRENCH_STREAM));
+      return faults;
     },
   };
 }

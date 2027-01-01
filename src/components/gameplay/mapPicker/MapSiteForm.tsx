@@ -21,6 +21,7 @@ import type { ValueSource } from '@/types/battlefield/SiteProfile';
 
 import { Button, ReasonSelect, Select } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { WORKS_KINDS } from '@/types/battlefield/Battlefield';
 import { titleWords } from '@/utils/formatting/titleWords';
 import {
   SITE_LEVELS,
@@ -61,9 +62,16 @@ const SIZES: readonly IMapSize[] = [
   { radius: 17, label: 'Large' },
   { radius: 5, label: 'Tiny' },
 ];
-/** The player starts in the south and holds the works. */
-const RAMPARTS: IWorksRequest = { kind: 'ramparts', holder: 'south' };
-const RAMPARTS_LABEL = 'Ramparts';
+/** The works on offer as the player reads them. */
+export const WORKS_LABELS: Readonly<Record<IWorksRequest['kind'], string>> = {
+  ramparts: 'Ramparts',
+  ramparts_and_trenches: 'Ramparts and Trenches',
+};
+const WORKS_NOTES: typeof WORKS_LABELS = {
+  ramparts: "Earth banks that cover 'Mechs, with bunkers for troops.",
+  ramparts_and_trenches:
+    "Earth banks that cover 'Mechs, with bunkers and trenches for troops.",
+};
 const { long: LONG } = RECTANGLE_SIZES;
 /** The hexagon that was made long last, to come back to. */
 let hexagonBefore: BattlefieldRadius = SIZES[0]!.radius;
@@ -189,7 +197,7 @@ function summaryOf(
             : `${titleWords(levels[key])} ${titleWords(key)}`,
         )
       : [place ? undefined : 'From Code']),
-    works && RAMPARTS_LABEL,
+    works && WORKS_LABELS[works.kind],
   ]
     .filter(Boolean)
     .join(', ');
@@ -462,21 +470,19 @@ export function MapSiteForm({
               value={recipe.works?.kind ?? 'none'}
               disabled={unread || !!noWorks}
               description={
-                noWorks ??
-                (recipe.works &&
-                  "Earth banks that cover 'Mechs, with bunkers for troops.")
+                noWorks ?? (recipe.works && WORKS_NOTES[recipe.works.kind])
               }
-              onChange={(event) =>
-                onChange(
-                  withWorks(
-                    value,
-                    event.target.value === RAMPARTS.kind ? RAMPARTS : undefined,
-                  ),
-                )
-              }
+              onChange={(event) => {
+                const kind = WORKS_KINDS.find((k) => k === event.target.value);
+                // The player starts in the south and holds the works.
+                onChange(withWorks(value, kind && { kind, holder: 'south' }));
+              }}
               options={[
                 { value: 'none', label: 'None' },
-                { value: RAMPARTS.kind, label: RAMPARTS_LABEL },
+                ...WORKS_KINDS.map((kind) => ({
+                  value: kind,
+                  label: WORKS_LABELS[kind],
+                })),
               ]}
             />
           </div>

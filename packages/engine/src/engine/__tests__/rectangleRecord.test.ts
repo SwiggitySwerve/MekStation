@@ -30,7 +30,10 @@ import {
   sequencedConfig,
   turnUnit,
 } from '@/utils/gameplay/__tests__/sequencedRoster';
-import { readBattleOpening } from '@/utils/gameplay/battleOpening';
+import {
+  isPublishedBattleHistory,
+  readBattleOpening,
+} from '@/utils/gameplay/battleOpening';
 import {
   boardOfBattle,
   hexagonOf,
@@ -367,6 +370,46 @@ describe('the record of the shape', () => {
     expect(Object.keys(hexagon)).not.toContain('mapHalfWidth');
     expect(Object.keys(hexagon)).not.toContain('deployRow');
     expect(boardOfBattle(hexagon)).toEqual({ radius: 8, halfWidth: undefined });
+  });
+});
+
+// The trench makes the record producer 5; the shape is read from it all the same.
+describe('a trench on a board of any shape', () => {
+  const TRENCH = terrainStringFromFeatures([
+    { type: TerrainType.Trench, level: 1 },
+  ]);
+  const dug = (size: Parameters<typeof groundOn>[0]) => {
+    const grid = groundOn(size, 'plain');
+    const hexes = new Map(grid.hexes);
+    for (const q of [-1, 0, 1]) {
+      const at = coordToKey({ q, r: 0 });
+      hexes.set(at, { ...hexes.get(at)!, terrain: TRENCH });
+    }
+    return battleOn({ ...grid, hexes }, 2);
+  };
+
+  it.each(BOARDS)('is recorded and rebuilt on $name', ({ size }) => {
+    const battle = dug(size);
+    for (let turn = 0; turn < 2; turn++) runSpectatorTurn(battle);
+
+    const opening = openingOf(battle.getSession());
+    expect(opening).toMatchObject({
+      replayFidelityVersion: 5,
+      turnSequence: 'alternating',
+      config: { mapRadius: size.radius, mapHalfWidth: size.halfWidth },
+    });
+    expect(boardOfBattle(readBattleOpening(opening).config)).toEqual(size);
+    expect(battle.getGrid().hexes.get('0,0')!.terrain).toBe(TRENCH);
+    expectSameBoards(battle);
+  });
+
+  it('is published from a hexagon only', () => {
+    const published = (size: Parameters<typeof groundOn>[0]) => {
+      const { id, events } = dug(size).getSession();
+      return isPublishedBattleHistory(id, events);
+    };
+    expect(published({ radius: 8 })).toBe(true);
+    for (const { size } of BOARDS) expect(published(size)).toBe(false);
   });
 });
 

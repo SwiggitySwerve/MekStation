@@ -1,24 +1,28 @@
 /**
- * Field works on a finished map: ramparts for 'Mechs and bunkers for troops on
- * the line its holder defends. Only the hexes of these change.
+ * Field works on a finished map: ramparts for 'Mechs, bunkers for troops and
+ * trenches for infantry on the line its holder defends. Only the hexes of these
+ * change.
  */
 import type { SeededRandom } from '@/simulation/core/SeededRandom';
 import type { IWorksRequest } from '@/types/battlefield/Battlefield';
 import type { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { bunkerAt } from '@/utils/terrain/bunker';
 
 import { type IBattlefieldDraft, type ILaidWorks, range } from './draft';
 import { placeBunkers } from './worksBunkers';
 import { findLine, frontOf, type ILine, mayBuild } from './worksLine';
 import { canRaise, placeRamparts, viewsOf } from './worksRamparts';
+import { placeTrenches } from './worksTrenches';
 
 /** `worksRefusal` lets only hexagons through. */
 type HexagonRadius = (typeof SUPPORTED_MAP_RADII)[number];
 
 /**
  * How many hexes of the line are held and ways through it left open, the fewest
- * and the most ramparts on it, and its bunkers.
+ * and the most ramparts on it, its bunkers, and how many hexes the trenches may
+ * run on at each end.
  */
 const AMOUNTS: Record<
   HexagonRadius,
@@ -27,12 +31,13 @@ const AMOUNTS: Record<
     readonly gaps: number;
     readonly ramparts: readonly [number, number];
     readonly bunkers: number;
+    readonly beyond: number;
   }
 > = {
-  5: { held: 4, gaps: 1, ramparts: [1, 1], bunkers: 1 },
-  8: { held: 7, gaps: 2, ramparts: [1, 2], bunkers: 2 },
-  12: { held: 11, gaps: 2, ramparts: [2, 3], bunkers: 3 },
-  17: { held: 15, gaps: 2, ramparts: [3, 4], bunkers: 4 },
+  5: { held: 4, gaps: 1, ramparts: [1, 1], bunkers: 1, beyond: 2 },
+  8: { held: 7, gaps: 2, ramparts: [1, 2], bunkers: 2, beyond: 2 },
+  12: { held: 11, gaps: 2, ramparts: [2, 3], bunkers: 3, beyond: 3 },
+  17: { held: 15, gaps: 2, ramparts: [3, 4], bunkers: 4, beyond: 4 },
 };
 
 /**
@@ -41,6 +46,13 @@ const AMOUNTS: Record<
  */
 const LINES = 8;
 const WISH = 1;
+
+/** Takes trees and ground cover off a hex. */
+function strip(draft: IBattlefieldDraft, i: number): void {
+  draft.woods[i] = 0;
+  draft.ground[i] = undefined;
+  draft.groundLevel[i] = 1;
+}
 
 /**
  * Lays the works in front of the holder's start row and returns their hexes, or
@@ -57,11 +69,6 @@ export function layWorks(
   const { board, level } = draft;
   const amounts = AMOUNTS[board.radius as HexagonRadius];
   const front = frontOf(draft, holder);
-  const strip = (i: number) => {
-    draft.woods[i] = 0;
-    draft.ground[i] = undefined;
-    draft.groundLevel[i] = 1;
-  };
   const [fewest, most] = amounts.ramparts;
   const wanted = random.next() < 0.5 ? fewest : most;
   const raisable = new Set(
@@ -83,14 +90,37 @@ export function layWorks(
   const { line, pieces } = best;
   const ramparts = pieces.flat();
   for (const i of ramparts) {
-    strip(i);
+    strip(draft, i);
     level[i]!++;
   }
   const bunkers = placeBunkers(front, line, ramparts, amounts.bunkers);
   if (bunkers.length < amounts.bunkers) return undefined;
   for (const i of bunkers) {
-    strip(i);
+    strip(draft, i);
     draft.built.set(i, [bunkerAt(board.q[i]!, board.r[i]!)]);
   }
-  return { ramparts, bunkers, gaps: line.gaps };
+  return { ramparts, bunkers, ...line };
+}
+
+/**
+ * Digs the trenches of a map that has its other works, and takes trees and
+ * ground cover from their hexes. Nothing else moves, and no height does.
+ */
+export function digTrenches(
+  draft: IBattlefieldDraft,
+  works: ILaidWorks,
+  { holder }: IWorksRequest,
+  random: SeededRandom,
+): void {
+  const trenches = placeTrenches(
+    frontOf(draft, holder),
+    works,
+    new Set([...works.ramparts, ...works.bunkers]),
+    AMOUNTS[draft.board.radius as HexagonRadius].beyond,
+    random,
+  );
+  for (const i of trenches) {
+    strip(draft, i);
+    draft.built.set(i, [{ type: TerrainType.Trench, level: 1 }]);
+  }
 }

@@ -67,6 +67,7 @@ it.each([
   ['--color', 'red'],
   ['--rows', 'edge'],
   ['--works', 'east'],
+  ['--kind', 'trenches'],
   ['--seeds', undefined],
 ])('refuses %s %s', (name, value) => {
   expect(() => parseArgs(value === undefined ? [name] : [name, value])).toThrow(

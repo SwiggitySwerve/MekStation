@@ -9,6 +9,7 @@ import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 import { BattlefieldPicture } from '@/components/gameplay/BattlefieldPicture';
 import { frameOf } from '@/components/gameplay/battlefieldPicture.geometry';
 import { useLaidOutSize } from '@/components/gameplay/battlefieldPicture.starts';
+import { WORKS_LABELS } from '@/components/gameplay/mapPicker/MapSiteForm';
 import { Button, Disclosure, Select } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { type IMapMark } from '@/lib/sandbox/mapMarks';
@@ -44,7 +45,7 @@ const nameOf = ({
   halfWidth,
   works,
 }: IBattlefieldRecipe): string =>
-  `Map ${seed}, ${titleWords(site.landform)}, ${titleWords(site.water)}, ${halfWidth === undefined ? `Radius ${radius}` : 'Long'}${works ? ', Ramparts' : ''}`;
+  `Map ${seed}, ${titleWords(site.landform)}, ${titleWords(site.water)}, ${halfWidth === undefined ? `Radius ${radius}` : 'Long'}${works ? `, ${WORKS_LABELS[works.kind]}` : ''}`;
 
 function ComparedMap({
   marked,

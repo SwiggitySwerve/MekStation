@@ -512,3 +512,15 @@ it('says that the ramparts were left out', () => {
     'Playable, 1 WarningThe ramparts did not fit, so they were left out.',
   );
 });
+
+it('says that the trenches were left out with them', () => {
+  const works = { kind: 'ramparts_and_trenches', holder: 'south' } as const;
+  render(
+    <Report
+      result={made({}, { recipe: { ...recipe, works }, worksDropped: true })}
+    />,
+  );
+  expect(checks()).toHaveTextContent(
+    'The ramparts and trenches did not fit, so they were left out.',
+  );
+});

@@ -102,6 +102,7 @@ function warningText(
 
 /** What was found on a playable map that the player should know. */
 export function warningsOf({
+  recipe,
   tries,
   uneven,
   settlementDropped,
@@ -119,7 +120,9 @@ export function warningsOf({
       ? ['The town did not fit, so there are no buildings.']
       : []),
     ...(worksDropped
-      ? ['The ramparts did not fit, so they were left out.']
+      ? [
+          `The ${recipe.works?.kind === 'ramparts_and_trenches' ? 'ramparts and trenches' : 'ramparts'} did not fit, so they were left out.`,
+        ]
       : []),
     ...warnings.map((name) =>
       warningText(

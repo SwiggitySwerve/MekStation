@@ -10,14 +10,17 @@
  * Each seed has its own site, drawn without a planet, of the climate (`--climate frozen`, temperate unless asked) and
  * the landform; the waters are those of the climate that can be made of the landform.
  * With `--works south` each map is asked to have ramparts held by that side, and the maps they were left out of
- * are counted.
+ * are counted. `--kind ramparts_and_trenches` asks for infantry trenches too and prints their average number of
+ * hexes, and on how many maps with works there are none.
  */
 import type {
   Guarantee,
+  IWorksRequest,
   MapSide,
   IBattlefieldSize,
 } from '@/types/battlefield/Battlefield';
 
+import { WORKS_KINDS } from '@/types/battlefield/Battlefield';
 import {
   type Landform,
   type SiteClimate,
@@ -26,6 +29,7 @@ import {
   SITE_CLIMATES,
   SITE_WATERS,
 } from '@/types/battlefield/SiteProfile';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { siteProfile } from '@/utils/gameplay/battlefield/climate';
 import { CLIMATE_TABLE } from '@/utils/gameplay/battlefield/climateTable';
 import { startRowsOf } from '@/utils/gameplay/battlefield/crossing';
@@ -54,6 +58,8 @@ interface ICheckArgs {
   readonly rows: 'usual' | 'hidden';
   /** Who holds the ramparts; absent: there are none. */
   readonly works?: MapSide;
+  /** Which works these are; ramparts unless given. */
+  readonly kind?: IWorksRequest['kind'];
 }
 
 /** The options of the command line, with their defaults. Throws on any other. */
@@ -68,6 +74,7 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
   let from = 1;
   let rows: ICheckArgs['rows'] = 'usual';
   let works: MapSide | undefined;
+  let kind: ICheckArgs['kind'];
   for (let at = 0; at < argv.length; at += 2) {
     const [name, value = ''] = [argv[at], argv[at + 1]];
     const bad = () => new Error(`Cannot use ${name} ${value}`);
@@ -104,6 +111,10 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
     } else if (name === '--works') {
       if (value !== 'north' && value !== 'south') throw bad();
       works = value;
+    } else if (name === '--kind') {
+      const known = WORKS_KINDS.find((one) => one === value);
+      if (!known) throw bad();
+      kind = known;
     } else throw bad();
   }
   // Asked here, as the landform may stand after the water.
@@ -126,6 +137,7 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
     seeds,
     from,
     rows,
+    ...(kind && { kind }),
     ...(works && { works }),
   };
 }
@@ -138,7 +150,15 @@ const byName = (counts: ReadonlyMap<Guarantee, number>): string =>
  * passed.
  */
 function checkSize(
-  { landform, climate, seeds, from, rows: kind, works: holder }: ICheckArgs,
+  {
+    landform,
+    climate,
+    seeds,
+    from,
+    rows: asked,
+    works: holder,
+    kind = 'ramparts',
+  }: ICheckArgs,
   water: SiteWater,
   stored: IBattlefieldSize,
 ): boolean {
@@ -152,7 +172,7 @@ function checkSize(
   }
   const rows = startRowsOf(
     size,
-    kind === 'hidden' ? hiddenDeployRow(radius) : undefined,
+    asked === 'hidden' ? hiddenDeployRow(radius) : undefined,
   );
   const siteOf = (seed: number) =>
     siteProfile(undefined, seed, { climate, landform, water }, size);
@@ -165,6 +185,8 @@ function checkSize(
   let unevenMaps = 0;
   let tries = 0;
   let dropped = 0;
+  let dug = 0;
+  let undug = 0;
   let wrong = false;
   const count = (
     into: Map<Guarantee, number>,
@@ -178,7 +200,7 @@ function checkSize(
       site: siteOf(seed),
       seed,
       ...storedSize(stored),
-      ...(holder && { works: { kind: 'ramparts', holder } as const }),
+      ...(holder && { works: { kind, holder } }),
     };
     const started = performance.now();
     const result = generateBattlefield(request, { rows }, (faults) =>
@@ -202,6 +224,13 @@ function checkSize(
     tries += result.battlefield.tries;
     if (uneven) unevenMaps++;
     if (result.battlefield.worksDropped) dropped++;
+    else {
+      const trenches = hexes.filter(({ features }) =>
+        features.some(({ type }) => type === TerrainType.Trench),
+      ).length;
+      dug += trenches;
+      if (trenches === 0) undug++;
+    }
     const faults = guaranteeFaults(hexes, size, rows);
     if (faults.length > 0) {
       wrong = true;
@@ -216,6 +245,9 @@ function checkSize(
     `${climate} ${landform} ${water} ${sizeText} rows ${rows.south} seeds ${from}-${from + seeds - 1}: maps ${maps}, ` +
       `no map ${noMap}, uneven ${unevenMaps}, ` +
       (holder ? `works of the ${holder} dropped ${dropped}, ` : '') +
+      (holder && kind === 'ramparts_and_trenches'
+        ? `trench hexes ${(dug / Math.max(1, maps - dropped)).toFixed(1)}, maps without a trench ${undug}, `
+        : '') +
       `average tries ${(tries / Math.max(1, maps)).toFixed(2)}, ` +
       `faults in returned maps: ${byName(returned)}, ` +
       `failed tries: ${byName(failedTries)}, ` +
