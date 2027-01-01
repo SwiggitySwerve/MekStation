@@ -244,6 +244,8 @@ describe('a co-op save that is answered after another campaign was opened', () =
   ])(
     'keeps what another device saved when the save ends in %s',
     async (_what, leave, answer) => {
+      // The server can tell that the row is not the save under way.
+      server.receipts = true;
       const { a, b, w } = await twoCampaigns();
       await w.campaign.getState().updateCampaign({
         coopSession: createHostCoopSession('match-1', 'ROOM01'),

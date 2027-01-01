@@ -55,7 +55,12 @@ import {
   campaignCacheKeyOf,
   evaluateCampaignCache,
 } from '@/lib/campaign/persistence/campaignCacheKey';
-import { CAMPAIGN_LOG_HEAD_HEADER } from '@/lib/campaign/persistence/campaignDelivery';
+import {
+  CAMPAIGN_LOG_HEAD_HEADER,
+  CAMPAIGN_WRITE_DIGEST_HEADER,
+  CAMPAIGN_WRITE_ID_HEADER,
+  campaignWriteDigest,
+} from '@/lib/campaign/persistence/campaignDelivery';
 import {
   decidePendingWrite,
   derivePendingWrite,
@@ -164,22 +169,27 @@ import {
   dropCopyUnderStoredTrade,
   bringsBackOtherWindow,
   forgetHostTrade,
+  forgetRefusedSave,
   forgetSentSave,
   type ICopyAtSave,
+  type IHostSaveProof,
   hasLeftCopy,
   isDayFollowedByEdits,
   isDayOnPage,
   isDayRosterOnPage,
   noteEditsRefused,
   noteEditsSaved,
+  noteSentSave,
   reopenedHostTrade,
   keepUnsavedCopiesBefore,
   restoreUnsavedCopy,
   followsSave,
+  sentSaveOf,
   startedWithForeignRoster,
 } from './campaignWindowCopies';
 import {
   askCampaignWrites,
+  campaignWriteEvidence,
   campaignWriteFor,
   checkCampaignWrite,
   isSettlingWrites,
@@ -1218,6 +1228,7 @@ async function putLiveCampaign(
   baseVersion: number,
   state: CampaignSaveSnapshot,
   command: object,
+  { save }: ICopyAtSave,
   options?: ICampaignSaveOptions,
 ): Promise<SaveAttemptResult> {
   const campaign = readLiveCampaign();
@@ -1265,7 +1276,20 @@ async function putLiveCampaign(
     if (carried !== options?.confirmTrade)
       noteTradeCarrier(carried, id, saveQueue.tail);
   const envelope = { ...current, savedAt };
-  // Before the request leaves: the document may close before the answer.
+  // Before the request leaves: the document may close before the answer. A day
+  // and a trade settle their own save.
+  const digest =
+    save && !options?.pilotRecords && !options?.confirmTrade
+      ? campaignWriteDigest(json)
+      : undefined;
+  if (save && digest)
+    noteSentSave(save, {
+      id,
+      digest,
+      envelope: sentEnvelopeDigest(envelope),
+      baseVersion,
+      matchId: getCoopMatchId(campaign.coopSession),
+    });
   if (!isCoopCampaign(campaign)) {
     const editSeq = state.editSeq;
     const evidence = (): ISentWrite => {
@@ -1308,6 +1332,7 @@ async function putLiveCampaign(
     json,
     {
       id,
+      digest,
       campaignId,
       baseVersion,
       instanceId: sent.instanceId,
@@ -1404,8 +1429,11 @@ function noteLogOfAnswer(campaignId: string, response: Response): void {
 export async function fetchCampaignRecord(
   id: string,
   signal?: AbortSignal,
+  /** A save to ask a receipt for, also while another campaign is open. */
+  sent?: IHostSaveProof,
 ): Promise<Response> {
   const live = readLiveCampaign();
+  const host = sent && readCoopCampaignToken(sent.matchId);
   const response = await fetch(`/api/campaigns/${encodeURIComponent(id)}`, {
     cache: 'no-store',
     headers: {
@@ -1413,6 +1441,11 @@ export async function fetchCampaignRecord(
       ...(live?.id === id &&
         live.coopSession?.mode === 'host' &&
         coopRecordAuthHeaders(live)),
+      ...(host && { Authorization: `Bearer ${host.wireToken}` }),
+      ...(sent && {
+        [CAMPAIGN_WRITE_ID_HEADER]: sent.id,
+        [CAMPAIGN_WRITE_DIGEST_HEADER]: sent.digest,
+      }),
     },
     signal,
   });
@@ -1799,6 +1832,7 @@ async function settleLeftSave(
   // Confirm just the base of the copy. A later edit, including a roster change
   // during the read, must still be saved by the player.
   if (landed && maySaveOver(get(), record, sent)) {
+    endReview(campaignId);
     writeCachedCampaignKey(record, true);
     dispatchSaveEvent(set, {
       type: 'record-loaded',
@@ -1821,17 +1855,20 @@ async function settleLeftSave(
 }
 
 /** Whether the open copy is still the one of `sent`, on the row it was sent to,
- * with edits that a save can now put over `record`. */
+ * with edits that a save can now put over `record`. A copy that waits for the
+ * player's choice names that row only in its key. */
 function maySaveOver(
-  { dirty, campaignId, baseVersion, metadata }: CampaignSaveSnapshot,
+  { dirty, campaignId, conflictServerRecord }: CampaignSaveSnapshot,
   record: SerializedCampaign,
   sent: ICopyAtSave,
 ): boolean {
+  const key = readCachedCampaignKey();
   return (
     dirty &&
     campaignId === record.campaignId &&
-    baseVersion === sent.baseVersion &&
-    metadata.instanceId === record.instanceId &&
+    key?.revision === sent.baseVersion &&
+    key.instanceId === record.instanceId &&
+    (conflictServerRecord?.version ?? 0) <= record.version &&
     followsSave(campaignId, sent)
   );
 }
@@ -2054,7 +2091,7 @@ async function runSave(
   // The read that shows the server's version failed, so the choice is still open.
   if (isReviewOpen(readLiveCampaign()?.id)) {
     const errorMessage =
-      'These changes are from another window. Reload the page to compare them with the server version.';
+      'These changes wait for your choice. Reload the page to compare them with the server version.';
     dispatchSaveEvent(set, { type: 'operation-failed', message: errorMessage });
     return { status: 'error', errorMessage };
   }
@@ -2119,6 +2156,7 @@ async function runSave(
       baseVersion,
       get(),
       command,
+      sent,
       options,
     );
     if (
@@ -2128,6 +2166,12 @@ async function runSave(
       !options.confirmTrade.current()
     )
       return { status: 'skipped' };
+    if (attempt.status !== 'saved') {
+      // The row that this copy waits for a choice about is another writer's.
+      if (attempt.status === 'conflict' && followsSave(campaignId, sent))
+        endReview(campaignId);
+      forgetRefusedSave(campaignId, sent);
+    }
     if (attempt.status === 'refused') {
       // Not rolled back and not cleared: the server holds nothing newer, so
       // the local change is still the player's and stays pending (dirty) for
@@ -2185,6 +2229,25 @@ async function runSave(
         return { status: 'saved', record: attempt.record };
       }
       const { record } = attempt;
+      const follows = followsSave(campaignId, sent);
+      // A read brought this very row first and decided what stays on top of it,
+      // or it brought a newer one, which waits for the player's choice.
+      if (
+        campaign.coopSession?.mode === 'host' &&
+        !attempt.superseded &&
+        !options?.confirmTrade &&
+        baseVersion < record.version &&
+        held.campaignId === record.campaignId &&
+        (held.baseVersion === record.version ||
+          (follows &&
+            isReviewOpen(campaignId) &&
+            (held.conflictServerRecord?.version ?? 0) > record.version))
+      ) {
+        noteStoredCopy(copiedAt);
+        if (held.baseVersion === record.version)
+          dispatchSaveEvent(set, { type: 'older-save-acknowledged' });
+        return { status: 'saved', record };
+      }
       if (attempt.response.ok)
         noteCampaignChangesSupport(record, attempt.response);
       const rosterChanged = useCampaignRosterStore.getState() !== rosterAtSave;
@@ -2239,7 +2302,16 @@ async function runSave(
             readLiveCampaign() === campaign &&
             !rosterChanged,
         );
+      if (follows && !attempt.superseded) endReview(campaignId);
       applySavedRecord(set, record, savedEditSeq, keepsCopy);
+      // A read during the save can end what is known of a roster edit.
+      if (
+        follows &&
+        generation !== loadGeneration &&
+        !get().dirty &&
+        !isLiveCopyOf(record)
+      )
+        get().markDirty();
       noteStoredCopy(copiedAt);
       if (!attempt.elsewhere) dropUnreadCopies(record, () => heldBody(record));
       return { status: 'saved', record };
@@ -2318,10 +2390,13 @@ async function runSave(
         errorMessage: message,
         temporary: 'unanswered',
       };
+    // The copy waits for the player's choice, so nothing of it is taken back.
+    const isHeld = open && isReviewOpen(campaignId);
     if (!confirming) {
       let effect: CoopSaveEffect | undefined;
       const reopened = reopenedHostTrade(campaignId);
-      if (
+      if (isHeld) effect = 'unsaved';
+      else if (
         open &&
         isCoopCampaign(campaign) &&
         options?.undoDay &&
@@ -2380,7 +2455,7 @@ async function runSave(
       !isCoopCampaign(campaign) &&
       get().dirty &&
       generation === loadGeneration;
-    if (open)
+    if (open && !isHeld)
       dispatchSaveEvent(set, {
         type: 'operation-failed',
         message,
@@ -2532,6 +2607,51 @@ function holdForReview(record: SerializedCampaign): void {
     installProjectedServerCampaign(store, { ...live, coopSession });
 }
 
+/** The choice about the open copy is made, or was never needed. */
+function endReview(id: string): void {
+  if (isReviewOpen(id))
+    getCampaignStoreForRoster()?.getState().setPendingWrite?.(null);
+}
+
+/**
+ * What a read `row` says of the save the open copy of a host goes on from, when
+ * that save has no answer yet:
+ * - `landed`: the row is that very save, by its time, device and whole content,
+ *   so the copy stands on it with the edits made since;
+ * - `other`: the server names another write as the next one, or put more in the
+ *   row than was sent. Such a row wins over the edits, as always;
+ * - `unknown`: nothing proves either. The player chooses.
+ * `asked` is the save the server was asked a receipt for.
+ */
+function fateOfSentSave(
+  row: SerializedCampaign,
+  response: Response,
+  asked: IHostSaveProof | undefined,
+): 'landed' | 'other' | 'unknown' {
+  const live = readLiveCampaign();
+  const sent = sentSaveOf(row.campaignId)?.proof;
+  const instanceId = readCachedCampaignKey()?.instanceId;
+  if (
+    !sent ||
+    !instanceId ||
+    live?.id !== row.campaignId ||
+    row.version !== sent.baseVersion + 1 ||
+    !matchesCampaignWriteSource(row, {
+      campaignId: live.id,
+      rootForceId: live.rootForceId,
+      instanceId,
+    })
+  )
+    return 'other';
+  const receipt = campaignWriteEvidence(response, asked?.id, row.version);
+  if (receipt === 'invalid') return 'unknown';
+  if (storedEnvelopeDigest(row) === sent.envelope) return 'landed';
+  return asked?.id === sent.id &&
+    (receipt === 'verified' || offersCampaignChanges(response))
+    ? 'other'
+    : 'unknown';
+}
+
 /**
  * Puts the copy kept aside for `id`, if there is one, back on the page. Under a
  * day of `id` that is not saved yet it stays aside: the save of the day would
@@ -2628,7 +2748,8 @@ async function runLoad(
   if (!guard && !asksHost())
     dispatchSaveEvent(set, { type: 'operation-started' });
   try {
-    const response = await fetchCampaignRecord(id, signal);
+    const asked = savedCopy ? undefined : sentSaveOf(id)?.proof;
+    const response = await fetchCampaignRecord(id, signal, asked);
     // Discard a superseded read or an unusable background reply without
     // leaving its request open or replacing the last playable copy.
     if (
@@ -2720,6 +2841,19 @@ async function runLoad(
     // The roster stored beside the campaign can be older than the server's.
     if (!guard && rosterCopyLag() === 'server')
       restoreRosterProjection(id, migrated.body.rosterProjection);
+    // This read can come before the answer to a save the copy goes on from.
+    const fate = savedCopy
+      ? 'other'
+      : fateOfSentSave(migrated, response, asked);
+    if (fate === 'landed') {
+      endReview(id);
+      writeCachedCampaignKey(migrated, true);
+    } else if (
+      fate === 'unknown' &&
+      !isReviewOpen(id) &&
+      getCampaignStoreForRoster()?.getState().hostEdits === id
+    )
+      holdForReview(migrated);
     // A copy that still owes the server edits is decided BEFORE the cache
     // verdict, which answers "is this the server's record?" and knows
     // nothing about "is this newer than it?". Either of its answers loses
@@ -2889,7 +3023,9 @@ async function runLoad(
       cacheStands &&
       liveCampaign.coopSession?.mode === 'host' &&
       (hostCopy.owes ||
-        ((reloadedHost || carriedTrades(migrated.version).length > 0) &&
+        ((reloadedHost ||
+          fate === 'landed' ||
+          carriedTrades(migrated.version).length > 0) &&
           !isLiveCopyOf(migrated)));
     // A commit refresh that read the row this client already holds (a
     // snapshot-authority row, which a co-op command does not move)

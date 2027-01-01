@@ -491,6 +491,15 @@ A read to confirm that save never starts a timer to write the host's edits,
 even if the read fails or the room has changed again.
 A different copy in another window cannot borrow the new revision.
 
+A read can show that save before its answer comes, also after a reload. The
+copy keeps the ID and digests of the save it follows, and the read asks for the
+receipt (`fateOfSentSave`). The next row with exactly what was sent is that save:
+the edits stand on it. When the server names another write, or the row has more
+than was sent, the row replaces the edits with the usual notice. When nothing
+proves either, both are kept for the player's choice, and the late answer can
+still settle it. Equal money, text or version alone prove nothing. A day, a
+trade that is being confirmed and the first save of a campaign keep no proof.
+
 When the host reopens a campaign with a newer server row, the browser carries
 over only the battle results of the page's own copy. During live play, `hostRosterOver` can also keep
 an independent roster edit across a command. It also decides what the host is

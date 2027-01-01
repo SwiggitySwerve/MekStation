@@ -84,6 +84,26 @@ interface IWriter {
   readonly unsaved: boolean | null;
   /** The window that wrote the roster key last. */
   readonly rosterWindow: string;
+  /** The last save of a host that the stored copy goes on from. */
+  readonly sentSave?: ISentHostSave;
+}
+
+/** A save of a host that a copy goes on from. See `followsSave`. */
+export interface ISentHostSave {
+  readonly name: string;
+  /** What the server can recognize it by. None before it is sent. */
+  readonly proof?: IHostSaveProof;
+}
+
+export interface IHostSaveProof {
+  /** The write ID and the digest of its request, for a receipt. */
+  readonly id: string;
+  readonly digest: string;
+  /** The digest of the record it makes (`sentEnvelopeDigest`). */
+  readonly envelope: string;
+  readonly baseVersion: number;
+  /** Its room: the server gives a receipt only to that host. */
+  readonly matchId?: string;
 }
 
 interface IUnsavedCopy {
@@ -95,7 +115,7 @@ interface IUnsavedCopy {
   /** The write it is a copy of, if it was the latest one. */
   readonly stamp?: string;
   /** The last save of a host that this copy goes on from. See `followsSave`. */
-  readonly sentSave?: string;
+  readonly sentSave?: ISentHostSave;
 }
 
 /** What the key of a campaign holds: the newest copy, with the others in it. */
@@ -150,7 +170,7 @@ let startedFrom = inherited?.stamp;
 let held: {
   readonly value: StorageValue<IPersistedCampaign>;
   /** The last save of a host that took this copy, with any edits since. */
-  readonly sentSave?: string;
+  readonly sentSave?: ISentHostSave;
   readonly window: string;
   readonly reopenedTrade?: boolean;
   /** The day in this copy, while it is not saved. */
@@ -775,6 +795,7 @@ function noteCampaignWrite(state: IPersistedCampaign): void {
     stamp: newId(),
     campaignId,
     unsaved,
+    sentSave: provableSave(),
     rosterWindow:
       last === null || (isOwn(last) && last.rosterWindow === last.window)
         ? thisWindow
@@ -847,10 +868,20 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
         const visible = readableCopy(stored);
         noteReadRosterLag(visible?.state.rosterLag);
         activity.read(visible?.state);
+        const writer = read<IWriter>(WRITER_KEY);
         held = visible && {
           value: visible,
+          // Only with the roster it was written with.
+          sentSave:
+            writer &&
+            isOwn(writer) &&
+            writer.rosterWindow === writer.window &&
+            writer.campaignId === visible.state.campaign?.id &&
+            !visible.state.rosterLag
+              ? writer.sentSave
+              : undefined,
           reopenedTrade: visible.state.keptHostTrade === true,
-          window: read<IWriter>(WRITER_KEY)?.window ?? thisWindow,
+          window: writer?.window ?? thisWindow,
         };
         return visible;
       },
@@ -996,6 +1027,8 @@ function takeOverSharedCopy(campaignId: string, writer: IWriter): void {
     ...writer,
     window: thisWindow,
     rosterWindow: thisWindow,
+    // Its page can still be open and answer for that save itself.
+    sentSave: undefined,
   } satisfies IWriter);
   // What this page has of the campaign it leaves.
   keepUnsavedCopies(campaignId);
@@ -1054,7 +1087,7 @@ export function restoreUnsavedCopy(
   rehydrate();
   // Another window's copy can hold other edits: it proves nothing here.
   if (isOwnCopy(copy) && held?.value.state.campaign?.id === campaignId)
-    held = { ...held, sentSave: copy.sentSave };
+    setSentSave(copy.sentSave);
   return true;
 }
 
@@ -1209,7 +1242,7 @@ export interface ICopyAtSave extends Pick<
 export function copyAtSave(baseVersion: number, editSeq: number): ICopyAtSave {
   const campaign = held?.value.state.campaign;
   const save = campaign?.coopSession?.mode === 'host' ? newId() : undefined;
-  if (held) held = { ...held, sentSave: save };
+  setSentSave(save === undefined ? undefined : { name: save });
   return { baseVersion, editSeq, campaign, roster: heldRoster, save };
 }
 
@@ -1224,13 +1257,63 @@ export const followsSave = (
   { save }: ICopyAtSave,
 ): boolean =>
   save !== undefined &&
-  held?.sentSave === save &&
+  held?.sentSave?.name === save &&
   held.value.state.campaign?.id === campaignId;
+
+/** The save a read can prove for the open copy. A day or a trade that is still
+ * being settled answers for its own save. */
+const provableSave = (): ISentHostSave | undefined =>
+  held?.day || held?.value.state.pendingTradeBase !== undefined
+    ? undefined
+    : held?.sentSave;
+
+/** Also in the note beside the stored copy, for the page after a reload. */
+function setSentSave(sentSave: ISentHostSave | undefined): void {
+  if (!held || held.sentSave === sentSave) return;
+  held = { ...held, sentSave };
+  const writer = read<IWriter>(WRITER_KEY);
+  if (
+    !writer ||
+    !isOwn(writer) ||
+    writer.campaignId !== held.value.state.campaign?.id
+  )
+    return;
+  // The storage can lack edits that were sent. It then proves nothing.
+  const stored =
+    campaignMissing || isRosterMissing() ? undefined : provableSave();
+  if (writer.sentSave || stored?.proof)
+    writeIfRoom(() => write(WRITER_KEY, { ...writer, sentSave: stored }));
+}
+
+/** The save named `save` leaves now. Its page can close before the answer. */
+export function noteSentSave(save: string, proof: IHostSaveProof): void {
+  if (held?.sentSave?.name === save) setSentSave({ name: save, proof });
+}
+
+/** The unanswered save that the copy a load of this campaign opens goes on
+ * from: the open copy, or else the newest one put aside, if it is our own. */
+export function sentSaveOf(campaignId: string): ISentHostSave | undefined {
+  if (held?.value.state.campaign?.id === campaignId) return provableSave();
+  const [copy] = copiesOf(campaignId);
+  return copy && isOwnCopy(copy) ? copy.sentSave : undefined;
+}
 
 /** The page took the roster of a row, with or without its campaign: what it has
  * now is not what was sent. */
 export function forgetSentSave(): void {
-  if (held?.sentSave) held = { ...held, sentSave: undefined };
+  setSentSave(undefined);
+}
+
+/** The server has not stored this save as it was sent, and never will. */
+export function forgetRefusedSave(
+  campaignId: string,
+  { save }: ICopyAtSave,
+): void {
+  if (save === undefined) return;
+  if (held?.sentSave?.name === save) setSentSave(undefined);
+  changeCopies(campaignId, (copy) =>
+    copy.sentSave?.name === save ? { ...copy, sentSave: undefined } : copy,
+  );
 }
 
 /**
@@ -1273,10 +1356,15 @@ export function noteEditsSaved(
     JSON.stringify(sent.campaign) === JSON.stringify(stored.state.campaign)
   ) {
     settle(null);
-  } else if (landed && sent.save && copy.sentSave === sent.save) {
-    // A trade that was kept undecided is in the record as well.
+  } else if (landed && sent.save && copy.sentSave?.name === sent.save) {
+    // A trade that was kept undecided is in the record as well. A choice between
+    // the copy and that record is no longer needed.
     const { keptHostTrade: _, ...rest } = stored.state;
-    const state = { ...rest, cachedCampaignKey: key };
+    const state = {
+      ...rest,
+      cachedCampaignKey: key,
+      ...(marker?.review && { pendingWrite: null }),
+    };
     settle({
       ...copy,
       sentSave: undefined,

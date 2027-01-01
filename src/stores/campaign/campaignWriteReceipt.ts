@@ -213,6 +213,8 @@ export async function checkCampaignWrite<T>(
 interface IWriteOptions<T> extends IWriteSource {
   /** From `campaignWriteFor`; a new ID without it. */
   readonly id?: string;
+  /** The digest of the request, if it is already known. */
+  readonly digest?: string;
   readonly baseVersion: number;
   readonly readResponse: (
     response: Response,
@@ -291,7 +293,7 @@ export async function putCampaignWithReceipt<T>(
   const writeVersion = baseVersion + 1;
   const id = options.id ?? generateUUID();
   const put = new AbortController();
-  let digest: string | undefined;
+  let { digest } = options;
   // A first save has no earlier row to advertise support. For an existing
   // row wait for the source to offer proof before starting automatic reads.
   let mayCheck =

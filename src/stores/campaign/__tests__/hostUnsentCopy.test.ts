@@ -1014,6 +1014,8 @@ describe('an unsent result on a row that another writer changed', () => {
 
   it('waits for review again when only the lost copy had counted it', async () => {
     const { id, host } = await hosting();
+    // The server can tell that the row is not the save under way.
+    server.receipts = true;
     host.campaign.getState().enqueueOutcome(result);
     const save = hold(id, 'PUT');
     void host.campaign.getState().retryOutcomeApplication('battle');

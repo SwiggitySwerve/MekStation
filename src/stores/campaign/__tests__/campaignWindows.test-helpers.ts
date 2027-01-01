@@ -6,6 +6,13 @@
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthority';
+import {
+  CAMPAIGN_CHANGES_HEADER,
+  CAMPAIGN_WRITE_DIGEST_HEADER,
+  CAMPAIGN_WRITE_ID_HEADER,
+  CAMPAIGN_WRITE_VERSION_HEADER,
+  campaignWriteDigest,
+} from '@/lib/campaign/persistence/campaignDelivery';
 
 // All documents in a suite read the same equipment tables and Zod schemas, which
 // nothing changes after they are built. Each still loads its campaign stores and
@@ -88,10 +95,20 @@ export class FakeChannel {
 
 /** What the server holds. */
 export const rows = new Map<string, SerializedCampaign>();
-export const server = { down: false };
+export const server = {
+  down: false,
+  /** Answers like a server that keeps a receipt of every save. */
+  receipts: false,
+};
+const receipts = new Map<string, { digest: string; version: number }>();
 
-export function reply(status: number, body: unknown): Response {
+export function reply(
+  status: number,
+  body: unknown,
+  headers?: Record<string, string>,
+): Response {
   return {
+    ...(headers && { headers: new Headers(headers) }),
     ok: status >= 200 && status < 300,
     status,
     json: async () => JSON.parse(JSON.stringify(body)),
@@ -106,8 +123,29 @@ export async function fakeServer(
   if (server.down) throw new TypeError('Failed to fetch');
   const id = decodeURIComponent(String(input).split('/api/campaigns/')[1]);
   const row = rows.get(id);
+  const sent = new Headers(init?.headers);
+  const writeId = sent.get(CAMPAIGN_WRITE_ID_HEADER) ?? '';
+  const answer = (record: SerializedCampaign, digest: string | null) => {
+    const receipt = receipts.get(writeId);
+    return reply(
+      200,
+      record,
+      server.receipts
+        ? {
+            [CAMPAIGN_CHANGES_HEADER]: '1',
+            ...(receipt &&
+              receipt.digest === digest && {
+                [CAMPAIGN_WRITE_ID_HEADER]: writeId,
+                [CAMPAIGN_WRITE_VERSION_HEADER]: String(receipt.version),
+              }),
+          }
+        : undefined,
+    );
+  };
   if (init?.method !== 'PUT') {
-    return row ? reply(200, row) : reply(404, {});
+    return row
+      ? answer(row, sent.get(CAMPAIGN_WRITE_DIGEST_HEADER))
+      : reply(404, {});
   }
   const { envelope, baseVersion } = JSON.parse(String(init.body)) as {
     envelope: SerializedCampaign;
@@ -131,7 +169,9 @@ export async function fakeServer(
     authority: sourceCampaignAuthority(),
   };
   rows.set(id, stored);
-  return reply(200, stored);
+  const digest = campaignWriteDigest(String(init.body));
+  receipts.set(writeId, { digest, version: stored.version });
+  return answer(stored, digest);
 }
 
 type StoreModule = typeof import('../useCampaignStore');
