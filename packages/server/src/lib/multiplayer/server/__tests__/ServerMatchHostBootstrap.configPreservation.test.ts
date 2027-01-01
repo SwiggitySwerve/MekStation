@@ -66,14 +66,31 @@ function withBoundRules(overrides: Partial<IMatchMeta>): IMatchMeta {
 }
 
 describe('R4a server host bootstrap config preservation and trust boundary', () => {
-  it('refuses a match with infantry tunnels', async () => {
-    const meta = makeMatchMeta();
-    await expect(
-      buildMatchHostBootstrapFromMeta({
+  it('takes infantry tunnels where two sides fight and each unit has a player', async () => {
+    const open = (overrides: Partial<IMatchMeta> = {}) => {
+      const meta = makeMatchMeta(overrides);
+      return buildMatchHostBootstrapFromMeta({
         ...meta,
         config: { ...meta.config, optionalRules: [MEKSTATION_TUNNELS] },
+      });
+    };
+    await expect(open()).resolves.toMatchObject({
+      optionalRules: [MEKSTATION_TUNNELS],
+    });
+    await expect(
+      open({
+        unitBootstrap: [GameSide.Player, GameSide.Opponent, GameSide.Third].map(
+          (side) => ({
+            unitId: side,
+            unitRef: 'atlas-as7-d',
+            side,
+          }),
+        ),
       }),
-    ).rejects.toThrow('cannot be played with tunnels yet');
+    ).rejects.toThrow('Tunnels need a battle of two sides.');
+    await expect(
+      open({ coopCampaign: { campaignId: 'campaign-coop-1' } as never }),
+    ).rejects.toThrow('Tunnels need a player for every unit.');
   });
 
   it('preserves authorized optionalRules and linkage from meta through bootstrap and GameCreated', async () => {

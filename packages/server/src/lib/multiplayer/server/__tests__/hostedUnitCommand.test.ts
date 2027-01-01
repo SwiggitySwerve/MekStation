@@ -105,6 +105,11 @@ const UNIT_ORDERS: {
     unitId,
     hex: null,
   }),
+  EnterTunnel: (unitId) => ({
+    kind: 'EnterTunnel',
+    unitId,
+    exit: { q: 0, r: 0 },
+  }),
   UnitOrder: (unitId) => ({
     kind: 'UnitOrder',
     unitId,

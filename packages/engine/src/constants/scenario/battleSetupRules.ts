@@ -342,8 +342,9 @@ export const FUEL_COUNTS: IBattleSetupRule = {
 };
 
 /**
- * Only for a battle on one computer between two sides, on a map that has
- * tunnels: no setup page offers it yet, and a hosted match refuses it.
+ * Only for a battle between two sides, on a map that has tunnels, and in a
+ * hosted match only where every unit has its own player. No setup page offers
+ * it yet, because no map one can pick there has tunnels.
  */
 export const INFANTRY_TUNNELS: IBattleSetupRule = {
   id: MEKSTATION_TUNNELS,

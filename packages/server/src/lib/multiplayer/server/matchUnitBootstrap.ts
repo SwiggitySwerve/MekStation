@@ -265,6 +265,20 @@ function parseBoundHouseRules(
 }
 
 /**
+ * Going into a tunnel is an order of the player whose unit it is, and its exit
+ * a secret of one side from one other. A co-op campaign session names no owners
+ * of its units, so there any player could send a teammate's below.
+ */
+function assertTunnelsAllowed(
+  { coopCampaign }: IMatchMeta,
+  freeForAll: boolean,
+): void {
+  if (freeForAll) throw new TypeError('Tunnels need a battle of two sides.');
+  if (coopCampaign)
+    throw new TypeError('Tunnels need a player for every unit.');
+}
+
+/**
  * `pinnedCustomVersions` (unit id -> library version), `assignedDesigns`
  * (unit id -> verified stored copy) and `unitRecords` (unit id -> saved
  * condition) come only from server admission; a pinned unit reads that exact
@@ -284,8 +298,6 @@ export async function buildMatchHostBootstrapFromMeta(
     meta.config.environmentalConditions,
   );
   const optionalRules = copyAuthorizedOptionalRules(meta.config.optionalRules);
-  if (optionalRules.includes(MEKSTATION_TUNNELS))
-    throw new TypeError('A hosted match cannot be played with tunnels yet.');
   const houseRules = parseBoundHouseRules(meta.config, optionalRules);
   const entries = meta.unitBootstrap ?? [];
   // Admission records points for every player unit of a fatigue campaign.
@@ -293,6 +305,8 @@ export async function buildMatchHostBootstrapFromMeta(
     (record) => record.fatiguePoints !== undefined,
   );
   const freeForAll = isFreeForAll(entries.map(({ side }) => side as GameSide));
+  if (optionalRules.includes(MEKSTATION_TUNNELS))
+    assertTunnelsAllowed(meta, freeForAll);
   const adapted = await Promise.all(
     entries.map((entry) =>
       adaptBootstrapUnit(

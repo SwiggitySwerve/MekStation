@@ -468,6 +468,7 @@ export const GAME_INTENT_TYPES = [
   'fly',
   'chooseC3Network',
   'chooseArrivalHex',
+  'enterTunnel',
   'declareAttack',
   'declareHexAttack',
   'strafe',
