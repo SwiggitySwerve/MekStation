@@ -1,7 +1,7 @@
 /**
  * The rivers of a map: their course cut into the ground, a side stream and
- * fords. Also what every water of a map keeps to: how a ford is made and the
- * check that water obeys nature.
+ * fords. Also the sea of a coast or of islands, and what every water of a map
+ * keeps to: how a ford is made and the check that water obeys nature.
  */
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
@@ -24,16 +24,55 @@ import {
   type IRidge,
   DRY,
   between,
+  clamp,
   isFrozen,
   isStart,
+  parts,
   pick,
   range,
+  wetHexes,
 } from './draft';
 import { ACROSS_THE_FIELD, SIDE_TO_SIDE, course } from './shapes/shapeTools';
 
 /** Whether the site has a river: flowing, frozen or a dry bed. */
 export const isRiver = ({ water }: ISiteProfile): boolean =>
   water === 'river' || water === 'frozen_river' || water === 'dry_bed';
+
+/** A body of sea of fewer hexes than this is a pond, and becomes land. */
+const POND = 6;
+/** A speck of fewer dry hexes than this goes under the sea. */
+const SPECK = 3;
+
+/**
+ * Lays the sea, at level 0, on the hexes `isSea` says. A body of fewer than
+ * POND of them stays land and a piece of fewer than SPECK dry hexes goes under.
+ * The water is 1 deep beside land and one level deeper for every two hexes
+ * farther from it, at most 4.
+ */
+export function sea(
+  draft: IBattlefieldDraft,
+  isSea: (i: number) => boolean,
+): void {
+  const { board, depth } = draft;
+  for (let i = 0; i < board.count; i++) if (isSea(i)) depth[i] = 1;
+  for (const pond of parts(board, (i) => depth[i] !== DRY))
+    if (pond.length < POND) for (const i of pond) depth[i] = DRY;
+  for (const speck of parts(board, (i) => depth[i] === DRY))
+    if (speck.length < SPECK) for (const i of speck) depth[i] = 1;
+  const { gap } = spreadFrom(
+    board,
+    range(board.count).filter((i) => depth[i] === DRY),
+  );
+  for (const i of wetHexes(draft)) {
+    depth[i] = clamp(Math.floor((gap[i]! + 1) / 2), 1, 4);
+    draft.height[i] = 0;
+    draft.limit[i] = 1;
+  }
+}
+
+/** Whether the site lies by a sea, open or frozen. */
+export const isSea = ({ water }: ISiteProfile): boolean =>
+  water === 'sea' || water === 'frozen_sea';
 
 /** Whether the site has a lake, open or frozen. */
 export const isLake = ({ water }: ISiteProfile): boolean =>

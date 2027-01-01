@@ -341,7 +341,7 @@ it('warns of a loaded board with no way across, on the rows of the battle', () =
 it('says when the map of a recipe cannot be made', () => {
   const recipe = {
     ...recipeOf(1, 8),
-    site: { ...RIVER, landform: 'coast' as const },
+    site: { ...RIVER, landform: 'atoll' as never },
   };
   expect(() =>
     prepareBattlefield({ kind: 'generated', recipe }, usual(8)),
