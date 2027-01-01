@@ -16,6 +16,20 @@ construction factor (CF) does any of this.
   ProtoMech's frenzy are lowered too (`TWGameManager.java:12514`, `:16116`,
   `:13259`). A flamer set to heat is
   not, and plasma heat still lands when the damage is stopped.
+- Infantry inside, platoon or battle armor, is no target from outside: shoot at
+  the building (`sightOfShot`, `LosEffects.java:1168-1205` and `:1047-1049`,
+  `ComputeToHitIsImpossible.java:520-523`, `BattleArmor.java:69`). A shooter wholly
+  inside the same building may, if no hex of the line leaves it. On a line
+  between two hexes both sides must stay inside, as the comment at
+  `LosEffects.java:1200-1204` says; the code there refuses every such shot. The
+  infantry is still seen (`LosEffects.java:933-939`): only the shot is
+  stopped, so sight, spotting distance and hidden information do not change.
+- An indirect shot follows the spotter's line (`ComputeToHit.java:405-477`): it
+  needs a spotter inside, or a Narc beacon on the target. A TAG mark from
+  outside or a mortar without a spotter does not serve. Fire at the hex or the
+  building, artillery and bombs never ask. Orders, forecasts, the computer and the automatic simulator
+  read the same check, and it is made again when a shot resolves, for an order
+  left open in a battle saved before the rule.
 - An attack on the building itself, by fire or in melee, also reaches each infantry unit inside: 75,
   50, 25 and 0 percent for light, medium, heavy and hardened
   (`IBuilding.java:349-371`, `BuildingOccupantDamageHandler.java:88-200`). The
@@ -75,7 +89,9 @@ construction factor (CF) does any of this.
   above each hex's own ground and leaves such a unit, shoved or skidding, on the
   ground floor (`TWGameManager.java:24848-24865`).
 
-Limits. The board records no building armor and no hangar, fortress or gun
+Limits. MegaMek also refuses melee from outside at any unit inside
+(`PhysicalAttackAction.java:145-158`); here such a blow lands, lowered as above.
+The board records no building armor and no hangar, fortress or gun
 emplacement, so no armor and no damage scaling (`IBuilding.java:304-321`,
 `TWGameManager.java:29040`). It records no basements,
 and battles record no floor a unit stands on, so everyone but a flying vehicle
@@ -95,8 +111,10 @@ the building instead when that costs the infantry inside more than its best
 volley costs anyone (`aiShelterFire.ts`, `Princess.java:3952-3975`). Next door a
 'Mech also strikes it ([hexTarget.RULES.md](hexTarget.RULES.md)). It turns its torso, turrets,
 arms and directional mounts for that shot as for any other
-(`FireControl.java:3085-3155`). It does not count a collapse; MegaMek's
-Princess does not either.
+(`FireControl.java:3085-3155`). Each point off the building also
+counts for its part of what the collapse would cost those inside now, so
+the computer wears down a hardened building that lets nothing through, too.
+Princess does not count that.
 The computer weighs the walls on its way when it picks where to go
 (`simulation/ai/AIWalls.ts`): the chance to fail, the damage and a building it
 brings down on itself. Where its MP reach the same hex and facing round the

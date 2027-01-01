@@ -14,6 +14,7 @@ import type { ILiveWeaponCandidate } from './attackLegality';
 
 import { consumeShotAmmo, firesWithoutAmmo } from './ammoTracking';
 import { platoonAmmunition } from './ammoTracking/weapons';
+import { INFANTRY_PROTECTED } from './attackRefusal';
 import {
   findBoundIndirectSpotter,
   getDeclaredAttackLifecycle,
@@ -28,6 +29,7 @@ import {
 } from './autocannonJam';
 import { lbxAmmunition, shotsOfMode } from './autocannonModes';
 import { dislodgeFromDownedFlyers } from './battlearmor/swarmDislodge';
+import { isProtectedInfantry } from './buildingShelter';
 import { struckArc } from './calledShots';
 import { missSpendsAmmoAndHeat, roundsPerShot } from './clusterWeapons';
 import { shotMode } from './damage/targetHeat';
@@ -65,6 +67,7 @@ import { roll2d6 as rollDice } from './hitLocation';
 import { mmlAmmunition } from './mmlRounds';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { hasGunneryAptitude, rollSkillCheck } from './naturalAptitude';
+import { effectiveSessionGrid } from './sessionTerrain';
 import { sessionThroughFlight } from './sessionThroughFlight';
 import { sessionCombatState } from './unitRosterTypes';
 
@@ -200,6 +203,21 @@ function resolveDeclaration(
     return invalidSameHexSession;
   }
 
+  // A shot declared before this rule may still wait in a saved battle.
+  const { phase, turn, units } = currentSession.currentState;
+  const board = effectiveSessionGrid(currentSession, grid);
+  const attacker = units[attackerId];
+  const target = units[targetId];
+  const isProtected =
+    !!board &&
+    !!attacker &&
+    !!target &&
+    isProtectedInfantry(
+      { events: currentSession.events, turn, phase, board },
+      attacker,
+      target,
+    );
+
   for (const slot of pendingSlots) {
     const weaponId = slot.weaponId;
     const weaponData = weaponDataMap.get(weaponId);
@@ -209,12 +227,24 @@ function resolveDeclaration(
       );
       continue;
     }
+    const isIndirect = isExplicitIndirectWeapon(payload, weaponData, weaponId);
+    if (isProtected && !isIndirect) {
+      currentSession = appendAttackInvalid(
+        currentSession,
+        attackerId,
+        targetId,
+        'NoLineOfSight',
+        INFANTRY_PROTECTED,
+        weaponId,
+      );
+      continue;
+    }
     const weaponName = weaponData.weaponName;
     const marked = markedToHitNumber(
       currentSession,
       attackEvent,
       weaponId,
-      isExplicitIndirectWeapon(payload, weaponData, weaponId),
+      isIndirect,
     );
 
     let ammoBinIdForResolved: string | null = null;
@@ -391,7 +421,7 @@ function resolveDeclaration(
       currentSession.events,
       attackEvent,
       weaponId,
-      isExplicitIndirectWeapon(payload, weaponData, weaponId),
+      isIndirect,
     );
     if (boundSpotter) {
       const spotterUnit =

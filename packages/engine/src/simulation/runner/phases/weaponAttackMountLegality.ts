@@ -45,10 +45,6 @@ import {
   hullDownVehicleFrontWeaponBlockedReason,
   isRepresentedVehicleAttacker,
 } from '@/utils/gameplay/hullDownRestrictions';
-import {
-  calculateOccupiedLOS,
-  resolveOccupiedLineOfSightContext,
-} from '@/utils/gameplay/lineOfSight.occupied';
 import { loadedWeapon } from '@/utils/gameplay/mmlRounds';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import {
@@ -72,6 +68,7 @@ import {
   attackerArcContextFromUnitState,
   evaluateWeaponMountArc,
 } from '@/utils/gameplay/weaponMountFiringArc';
+import { prepareWeaponSight } from '@/utils/gameplay/weaponSight';
 
 import type { IAttackEvent } from '../../ai/AIPlayerEvents';
 import type { IWeapon } from '../../ai/types';
@@ -293,18 +290,16 @@ export function evaluateRunnerMountPreShotLegality(options: {
   const checkDirectLos = (): boolean => {
     if (cachedDirectLos === undefined) {
       cachedDirectLos = grid
-        ? calculateOccupiedLOS(
-            resolveOccupiedLineOfSightContext({
-              grid,
-              units: currentState.units,
-              optionalRules,
-            }),
-            attackerNow.position,
-            targetNow.position,
-            attackerNow.id,
-            targetNow.id,
-            currentState.units,
-          ).hasLOS
+        ? prepareWeaponSight({
+            currentState,
+            events: options.events,
+            grid,
+            optionalRules,
+            unitId: attackerNow.id,
+            targetId: targetNow.id,
+            attackerPosition: attackerNow.position,
+            targetPosition: targetNow.position,
+          }).directLosResult.hasLOS
         : true;
     }
     return cachedDirectLos;

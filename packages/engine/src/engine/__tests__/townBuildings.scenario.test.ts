@@ -98,8 +98,9 @@ it('shelter a squad from a shot that hurts it in the open', () => {
     return battle;
   });
   expect(damageTaken(outside!)).toBe(5);
-  expect(damageTaken(inside!)).toBe(1);
-  expect(factorAt(inside!, 'target')).toBe(36);
+  // From outside it is no target at all (`infantryInBuilding.scenario.test.ts`).
+  expect(damageTaken(inside!)).toBe(0);
+  expect(factorAt(inside!, 'target')).toBe(40);
 });
 
 it('are damaged by the charges of a platoon', () => {
