@@ -11,9 +11,9 @@ import type {
   IGuaranteeFault,
   IWorksRequest,
 } from '@/types/battlefield/Battlefield';
-import type { IHexTerrain } from '@/types/gameplay/TerrainTypes';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
 import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 
 import { boardOf, coordOf } from './board';
@@ -286,6 +286,12 @@ export function generateBattlefield(
   const { draft, uneven } = picked.found;
   const hexes = hexesFromZero(draft);
   const figures = figuresOf(draft, hexes, needs.rows);
+  const undug =
+    draft.works !== undefined &&
+    works?.kind === 'ramparts_and_trenches' &&
+    !hexes.some(({ features }) =>
+      features.some(({ type }) => type === TerrainType.Trench),
+    );
   const at = (hexesOfPart: readonly number[]) =>
     hexesOfPart.map((i) => coordOf(draft.board, i));
   return {
@@ -306,6 +312,7 @@ export function generateBattlefield(
         },
       }),
       ...(dropped.has('works') && { worksDropped: true as const }),
+      ...(undug && { trenchesDropped: true as const }),
     },
   };
 }

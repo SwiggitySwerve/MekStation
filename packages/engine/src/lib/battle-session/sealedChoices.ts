@@ -307,7 +307,7 @@ function closesOffering(
   return closeReoffersEarlierOrders(phase) ? later : later.slice(0, 1);
 }
 
-/** Version-4 openings alone commit a move at its unit's lock. */
+/** Only battles of alternating turns (version 4, or 5 in that order) commit a move at its unit's lock. */
 function hasUnitLockReveal(events: readonly IWireEvent[]): boolean {
   const opening = events.find(
     (event) => event.type === GameEventType.GameCreated,

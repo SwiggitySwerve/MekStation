@@ -210,6 +210,65 @@ it('are short pieces, and more of them on a larger map', () => {
   expect(large!.average).toBeGreaterThan(medium!.average);
 });
 
+/** The hexes around the end of one trench: how high, and what lies there. */
+const around = (
+  site: ReturnType<(typeof COLD)[number][1]>,
+  seed: number,
+  at: readonly string[],
+) => {
+  const { hexes } = make(site, seed, 8, 'ramparts_and_trenches');
+  return at.map((name) => {
+    const hex = hexes.find(({ coordinate }) => key(coordinate) === name)!;
+    return [hex.elevation, hex.features[0]!.type];
+  });
+};
+
+it('end before a step of two levels', () => {
+  const site = TRIAL_SITES.plain!.none!;
+  // From the first hex the way goes level to the third, not up to the second.
+  expect(around(site, 9, ['5,2', '6,2', '5,3'])).toEqual([
+    [0, TerrainType.Trench],
+    [2, TerrainType.Rough],
+    [0, TerrainType.Trench],
+  ]);
+});
+
+it('end at water, also at a ford', () => {
+  const site = TRIAL_SITES.valley!.river!;
+  // Two dry hexes wait beyond the ford; the trench bends back before it instead.
+  expect(around(site, 4, ['1,-2', '-1,-2', '-2,-2', '-3,-2', '0,-3'])).toEqual([
+    [1, TerrainType.Trench],
+    [0, TerrainType.Water],
+    [1, TerrainType.Clear],
+    [1, TerrainType.Clear],
+    [1, TerrainType.Trench],
+  ]);
+});
+
+it('are reported as left out where a map has no room for one', () => {
+  const site = COLD.find(([name]) => name === 'desert plain dry_bed')![1];
+  const asked = (kind: IWorksRequest['kind']) => {
+    const works = { kind, holder: 'north' } as const;
+    const result = generateBattlefield({
+      site: site(2565, 5),
+      seed: 2565,
+      radius: 5,
+      works,
+    });
+    if (!result.ok) throw new Error(JSON.stringify(result.faults));
+    return result.battlefield;
+  };
+  const undug = asked('ramparts_and_trenches');
+  const bare = asked('ramparts');
+  expect(undug.works).toBeDefined();
+  // The map without trenches, and the word that they are missing.
+  expect(undug).toEqual({
+    ...bare,
+    recipe: undug.recipe,
+    trenchesDropped: true,
+  });
+});
+
 it('are asked for in the map code, and change no code without them', () => {
   const recipe = {
     site: SITES[0]![1]()!,

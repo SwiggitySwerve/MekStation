@@ -30,15 +30,14 @@ function longer(
     let crossed = 0;
     while (left > 0 && crossed <= CROSSED) {
       const end = side < 0 ? on[0]! : on.at(-1)!;
-      const step = (n: number) => Math.abs(level[n]! - level[end]!);
       const [next] = board.near[end]!.filter(
         (n) =>
           (board.u[n]! - board.u[end]!) * side > 0 &&
           out(n) >= 1 &&
           out(n) <= out(end) &&
-          step(n) <= 1 &&
+          Math.abs(level[n]! - level[end]!) <= 1 &&
           (mayBuild(front, n) || (kept.has(n) && !isWet(draft, n))),
-      ).toSorted((a, b) => step(a) - step(b) || out(b) - out(a));
+      ).toSorted((a, b) => out(b) - out(a));
       if (next === undefined) break;
       if (side < 0) on.unshift(next);
       else on.push(next);

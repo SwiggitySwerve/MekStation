@@ -47,13 +47,6 @@ const AMOUNTS: Record<
 const LINES = 8;
 const WISH = 1;
 
-/** Takes trees and ground cover off a hex. */
-function strip(draft: IBattlefieldDraft, i: number): void {
-  draft.woods[i] = 0;
-  draft.ground[i] = undefined;
-  draft.groundLevel[i] = 1;
-}
-
 /**
  * Lays the works in front of the holder's start row and returns their hexes, or
  * nothing where no line, no rampart or too few bunkers fit; the draft is then of
@@ -69,6 +62,11 @@ export function layWorks(
   const { board, level } = draft;
   const amounts = AMOUNTS[board.radius as HexagonRadius];
   const front = frontOf(draft, holder);
+  const strip = (i: number) => {
+    draft.woods[i] = 0;
+    draft.ground[i] = undefined;
+    draft.groundLevel[i] = 1;
+  };
   const [fewest, most] = amounts.ramparts;
   const wanted = random.next() < 0.5 ? fewest : most;
   const raisable = new Set(
@@ -90,21 +88,22 @@ export function layWorks(
   const { line, pieces } = best;
   const ramparts = pieces.flat();
   for (const i of ramparts) {
-    strip(draft, i);
+    strip(i);
     level[i]!++;
   }
   const bunkers = placeBunkers(front, line, ramparts, amounts.bunkers);
   if (bunkers.length < amounts.bunkers) return undefined;
   for (const i of bunkers) {
-    strip(draft, i);
+    strip(i);
     draft.built.set(i, [bunkerAt(board.q[i]!, board.r[i]!)]);
   }
   return { ramparts, bunkers, ...line };
 }
 
 /**
- * Digs the trenches of a map that has its other works, and takes trees and
- * ground cover from their hexes. Nothing else moves, and no height does.
+ * Digs the trenches of a map that has its other works, if it has room for any.
+ * Like all that is built they take the place of trees and ground cover. Nothing
+ * else moves, and no height does.
  */
 export function digTrenches(
   draft: IBattlefieldDraft,
@@ -119,8 +118,6 @@ export function digTrenches(
     AMOUNTS[draft.board.radius as HexagonRadius].beyond,
     random,
   );
-  for (const i of trenches) {
-    strip(draft, i);
+  for (const i of trenches)
     draft.built.set(i, [{ type: TerrainType.Trench, level: 1 }]);
-  }
 }

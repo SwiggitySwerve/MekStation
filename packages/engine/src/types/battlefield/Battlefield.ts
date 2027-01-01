@@ -196,6 +196,8 @@ export interface IBattlefield {
   readonly works?: IFieldWorks;
   /** The works did not fit, so the ground stands without them. Else absent. */
   readonly worksDropped?: true;
+  /** The ramparts were laid, but no trench asked for with them fitted. Else absent. */
+  readonly trenchesDropped?: true;
 }
 
 export type BattlefieldResult =
