@@ -1,7 +1,7 @@
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 
 import { TerrainPreset } from '@/types/encounter';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
+import { trialSite } from '@/utils/gameplay/battlefield/__tests__/trialSites';
 
 import {
   FIRST_RECIPE,
@@ -145,4 +145,28 @@ it('gives back the resets, and opens a setup stored without any', () => {
   saveSandboxSetup({ ...setup, resets });
   reload();
   expect(readSandboxSetup()?.resets).toEqual(resets);
+});
+
+it('keeps the planet of a generated map beside its recipe', () => {
+  const there = {
+    ...setup,
+    map: {
+      kind: 'generated' as const,
+      recipe: FIRST_RECIPE,
+      place: { system: 'tharkad', date: '3025-01-01' },
+    },
+  };
+  saveSandboxSetup(there);
+  reload();
+  expect(readSandboxSetup()).toEqual(there);
+});
+
+it('opens a map stored before the planets with the hexes it had', () => {
+  const recipe = {
+    ...FIRST_RECIPE,
+    site: trialSite('hills', 'lake', { woods: 'more', hills: 'less' }),
+  };
+  saveSandboxSetup({ ...setup, map: { kind: 'generated', recipe } });
+  reload();
+  expect(readSandboxSetup()!.map).toEqual({ kind: 'generated', recipe });
 });

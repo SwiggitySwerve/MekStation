@@ -1,0 +1,35 @@
+/** The value of the map picker: a map, and the planet it was chosen on. */
+import type { SiteLevel } from '@/utils/gameplay/battlefield/levels';
+
+import type { IBattlefieldRecipe } from './Battlefield';
+
+/** A planet on a day. */
+export interface IMapPlace {
+  /** The id of its star system. */
+  readonly system: string;
+  /** `YYYY-MM-DD`: who lives there and what they build changes. */
+  readonly date: string;
+}
+
+/** How much of woods and of hills the player asks for. */
+export interface ISiteLevels {
+  readonly woods: SiteLevel;
+  readonly hills: SiteLevel;
+}
+
+/**
+ * The recipe holds a finished site and says nothing of planets, so the planet
+ * stands beside it. What the player fixed is read from the site itself
+ * (`siteChoice.ts`), but for the levels: a place where nothing grows does not
+ * say how many woods were asked for.
+ */
+export interface IMapChoice {
+  readonly recipe: IBattlefieldRecipe;
+  /** Absent: no planet. */
+  readonly place?: IMapPlace;
+  /**
+   * They count only while the site made with them is the recipe's. Absent: both
+   * usual, or read from the site.
+   */
+  readonly levels?: ISiteLevels;
+}
