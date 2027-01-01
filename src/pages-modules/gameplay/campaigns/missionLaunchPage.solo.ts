@@ -1,5 +1,6 @@
 /** Launching a mission of a solo campaign. */
 import type { OnSilent } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.api';
+import type { IMadeMissionMap } from '@/lib/campaign/encounter/missionBoard';
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
@@ -64,6 +65,7 @@ export async function launchSinglePlayerMissionFromPage({
   setLaunchError,
   store,
   onReinforcementsRolled,
+  map,
   left,
 }: ISinglePlayerLaunchMissionInput): Promise<void> {
   setIsLaunching(true);
@@ -98,6 +100,7 @@ export async function launchSinglePlayerMissionFromPage({
       readinessProjection,
       store,
       onSilent: setLaunchError,
+      map,
       left,
     });
     if (left.aborted) return;
@@ -193,9 +196,12 @@ function fitLanceOf(
  */
 export async function prepareSoloMissionEncounter({
   onSilent,
+  map,
   left,
   ...launch
 }: SoloLaunch & {
+  /** The map the player was shown; without it the launch makes one. */
+  readonly map?: IMadeMissionMap;
   readonly onSilent: OnSilent;
   readonly left: AbortSignal;
 }): Promise<string> {
@@ -243,6 +249,7 @@ export async function prepareSoloMissionEncounter({
     assignedDesigns,
     ...(ownedForces === undefined ? {} : { ownedForces }),
     onSilent,
+    map,
     left,
   });
   sayAboutTheMap(result.mapNote);

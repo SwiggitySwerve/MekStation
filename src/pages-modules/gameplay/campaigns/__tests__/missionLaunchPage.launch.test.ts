@@ -19,7 +19,14 @@ import type { IEncounter } from '@/types/encounter';
 import { toast } from '@/components/shared/Toast';
 import { launchCoopMission } from '@/lib/campaign/coop/launchCoopMission';
 import { galateaSite } from '@/lib/campaign/encounter/__tests__/contractSite.test-helpers';
+import { battleSetup } from '@/lib/campaign/encounter/buildEncounterFromScenario';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import {
+  type IMissionBoard,
+  mapQuestion,
+  missionBoard,
+} from '@/lib/campaign/encounter/missionBoard';
+import { battleOnGround } from '@/lib/campaign/scenario/battleOnGround';
 import { missionMap } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.helpers';
 import {
   type CampaignPageStore,
@@ -660,6 +667,43 @@ describe('launchMissionFromPage', () => {
       expect(sent()[0].mapConfig).toMatchObject(ground);
       expect(sent()[0].mapConfig).not.toHaveProperty('origin');
       expect(generateBattlefield).not.toHaveBeenCalled();
+    });
+
+    it('takes the very map the page shows, and another one only if that is not it', async () => {
+      const input = siteInput();
+      const [battle] = input.campaign.missions.get(input.missionKey)!.battles;
+      const map = {
+        question: mapQuestion(battle!, 2)!,
+        answer: (await missionBoard(battle!, 2)) as IMissionBoard,
+      };
+      jest.mocked(generateBattlefield).mockClear();
+      await launchMissionFromPage({ ...input, map });
+      expect(sent()[0].mapConfig.board).toBe(map.answer.board);
+      expect(generateBattlefield).not.toHaveBeenCalled();
+      await launchMissionFromPage({ ...siteInput(), map, hidden: 'contact' });
+      expect(generateBattlefield).toHaveBeenCalled();
+      expect(sent()[1].mapConfig.board).not.toEqual(map.answer.board);
+    });
+
+    it('sends the ground, heat and weather of another climate together', async () => {
+      // A scorched site has no river.
+      const profile = { ...galatea.profile, water: 'none' as const };
+      const input = siteInput({ profile });
+      const mission = input.campaign.missions.get(input.missionKey)!;
+      const before = JSON.stringify(mission.battles);
+      const systemId = 'Galatea';
+      input.campaign.missions.set(mission.id, { ...mission, systemId });
+      const ground = { climate: 'scorched' as const };
+      await launchMissionFromPage({ ...input, ground });
+      const { battle } = battleOnGround(mission.battles[0]!, systemId, ground);
+      expect(battle.site!.profile.climate).toBe('scorched');
+      expect(sent()[0].mapConfig).toEqual({
+        ...battleSetup(battle, 2).mapConfig,
+        ...((await missionBoard(battle, 2)) as IMissionBoard),
+      });
+      expect(sent()[0].mapConfig).not.toHaveProperty('climate');
+      expect(sent()[0].mapConfig.conditions?.temperature).toBe('extreme_heat');
+      expect(JSON.stringify(mission.battles)).toBe(before);
     });
 
     it('sends a battle without a site as before', async () => {

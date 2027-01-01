@@ -34,6 +34,7 @@ import { logger } from '@/utils/logger';
 
 import type { OwnedForceMaterializationResult } from './campaignOwnedForceMaterialization';
 import type { MissionArrivals } from './missionArrivals';
+import type { IMadeMissionMap } from './missionBoard';
 
 import { isBattleEncounter } from '../contracts/contractBattles';
 import { enemyForceName, missionBattleTerms } from './battleOpponents';
@@ -74,6 +75,8 @@ interface MaterializeInput {
   readonly battle?: IContractBattle;
   /** The site of a battle handed over without `battle`; it gives only the map. */
   readonly site?: IContractBattle['site'];
+  /** The map the player was shown; used if it is the one of this battle. */
+  readonly map?: IMadeMissionMap;
   readonly rosterUnits: readonly IRosterUnitProjection[];
   /** Units of a solo battle that arrive later; omit to start all on the map. */
   readonly arrivals?: MissionArrivals;
@@ -177,6 +180,7 @@ export async function materializeCampaignMissionEncounter({
   missionId,
   battle,
   site,
+  map,
   rosterUnits,
   arrivals,
   ownLance = [],
@@ -377,6 +381,7 @@ export async function materializeCampaignMissionEncounter({
       name: encounterName,
       battle,
       site,
+      map,
       // The employer's units need room on the map too.
       playerUnits: playerUnits.length + (battle?.allies?.length ?? 0),
       arrivals: playerForce.arrivals,

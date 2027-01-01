@@ -10,7 +10,9 @@ import { GameEngine } from '@/engine/GameEngine';
 import { galateaSite } from '@/lib/campaign/encounter/__tests__/contractSite.test-helpers';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import {
+  type IMadeMissionMap,
   type IMissionBoard,
+  mapQuestion,
   missionBoard,
 } from '@/lib/campaign/encounter/missionBoard';
 import {
@@ -61,7 +63,7 @@ it('fights a contract battle on the map of its site, and only on that one', asyn
     dueOn: '3025-01-10',
     site: await galateaSite(),
   } as const;
-  const launch = (encounterId?: string) => {
+  const launch = (encounterId?: string, map?: IMadeMissionMap) => {
     const opened = { ...battle, ...(encounterId && { encounterId }) };
     const contract = createContract({
       id: 'contract-1',
@@ -93,6 +95,7 @@ it('fights a contract battle on the map of its site, and only on that one', asyn
       ],
       catalog: readyCanonicalCatalog(['marauder-mad-3r']),
       fetchImpl: api,
+      map,
     });
   };
   const encounterOf = async (id: string) =>
@@ -108,6 +111,16 @@ it('fights a contract battle on the map of its site, and only on that one', asyn
     board,
     origin,
   });
+  // The map the player was shown is stored as it is; the name tells them apart.
+  const shownBoard = { ...board, name: 'Shown Before' };
+  const question = mapQuestion(battle, 1)!;
+  const shown = await launch(undefined, {
+    question,
+    answer: { board: shownBoard, origin },
+  });
+  expect((await encounterOf(shown.encounterId)).mapConfig.board).toEqual(
+    shownBoard,
+  );
 
   const again = await launch(first.encounterId);
   expect(again).toMatchObject({

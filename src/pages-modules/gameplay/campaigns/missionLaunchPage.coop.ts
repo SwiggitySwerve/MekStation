@@ -2,11 +2,14 @@ import type {
   CoopMissionLaunchReceipt,
   CoopMissionLaunchOperation,
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
 import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
 import { readRecordedCoopEncounter } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
+import { battleOnGround } from '@/lib/campaign/scenario/battleOnGround';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
@@ -95,6 +98,23 @@ export async function joinRecordedCoopMission(
   }
 }
 
+/** The battle to launch, as the page shows it: on the ground the host chose. */
+async function battleOfLaunch({
+  campaign,
+  missionKey,
+  battleKey,
+  ground,
+}: ICoopLaunchMissionInput): Promise<IContractBattle | undefined> {
+  const mission = campaign.missions.get(missionKey);
+  const offered = battleToFight(mission, battleKey);
+  if (!offered || !mission?.systemId || !ground || !('climate' in ground))
+    return offered;
+  await loadStarMap();
+  const { battle, refused } = battleOnGround(offered, mission.systemId, ground);
+  if (refused) throw new Error(refused);
+  return battle;
+}
+
 export async function prepareCoopMission(
   input: ICoopLaunchMissionInput,
 ): Promise<CoopMissionLaunchOperation> {
@@ -107,10 +127,7 @@ export async function prepareCoopMission(
   const units = contributions
     .filter(({ participation }) => participation === 'deploy')
     .reduce((sum, { force }) => sum + force.unitIds.length, 0);
-  const battle = battleToFight(
-    campaign.missions.get(missionKey),
-    input.battleKey,
-  );
+  const battle = await battleOfLaunch(input);
   return prepareCoopMissionLaunch({
     campaign,
     missionKey,
@@ -118,7 +135,7 @@ export async function prepareCoopMission(
     encounter: buildLaunchEncounter(
       campaign,
       missionKey,
-      input.battleKey,
+      battle,
       input.ground,
       units,
     ),
@@ -126,12 +143,15 @@ export async function prepareCoopMission(
     selectedUnits: roster.units,
     roster,
     launch:
-      battle?.site && !input.ground
+      battle?.site && (!input.ground || 'climate' in input.ground)
         ? launchOnItsSite(
             launchCoopMission,
             battle,
             unitsOnMap(battle, units),
-            { hidden: hidesInformation({ hiddenInformation: input.hidden }) },
+            {
+              hidden: hidesInformation({ hiddenInformation: input.hidden }),
+              map: input.map,
+            },
           )
         : launchCoopMission,
     forcesArriveLater: input.forcesArriveLater,

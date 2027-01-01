@@ -27,9 +27,12 @@ import {
 
 import { battleSetup } from '../buildEncounterFromScenario';
 import {
+  brokenMap,
   type IMissionBoard,
+  mapQuestion,
   missionBoard,
   movedStartsBoard,
+  onItsSite,
 } from '../missionBoard';
 import { galateaSite } from './contractSite.test-helpers';
 
@@ -276,5 +279,85 @@ describe('moving the starts of a map already made', () => {
       failed:
         'No map of this site could be made for those start rows, so the map stays as it was.',
     });
+  });
+});
+
+describe('a map made before the launch', () => {
+  /** What the launch page keeps of the map it shows. */
+  const shown = async (
+    battle: IContractBattle,
+    units: number,
+    hidden?: boolean,
+  ) => ({
+    question: mapQuestion(battle, units, hidden)!,
+    answer: await made(battle, units, { hidden }),
+  });
+
+  it('is the very board of a battle that asks for the same', async () => {
+    const battle = battleAt(site);
+    const map = await shown(battle, 4);
+    generate.mockClear();
+    // A fifth unit changes no size, and a hidden one is asked for as not hidden.
+    for (const units of [4, 5])
+      expect(await missionBoard(battle, units, { map, hidden: false })).toBe(
+        map.answer,
+      );
+    const usual = battleSetup(battle, 4).mapConfig;
+    const { mapConfig } = await onItsSite(usual, battle, 4, { map });
+    expect(mapConfig.board).toBe(map.answer.board);
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it.each<
+    [string, number, boolean, (battle: IContractBattle) => IContractBattle]
+  >([
+    ['more units', 12, false, (battle) => battle],
+    ['hidden forces', 4, true, (battle) => battle],
+    [
+      'another climate',
+      4,
+      false,
+      (battle) => ({
+        ...battle,
+        site: {
+          ...battle.site!,
+          profile: { ...battle.site!.profile, vegetation: 0.9 },
+        },
+      }),
+    ],
+    [
+      'a convoy',
+      4,
+      false,
+      (battle) => ({
+        ...battle,
+        scenarioType: CONVOY_INTERDICTION,
+        isAttacker: true,
+      }),
+    ],
+  ])('is not used for %s', async (_name, units, hidden, changed) => {
+    const battle = changed(battleAt(site));
+    const map = await shown(battleAt(site), 4);
+    expect(await missionBoard(battle, units, { map, hidden })).toEqual(
+      await missionBoard(battle, units, { hidden }),
+    );
+    expect(await missionBoard(battle, units, { map, hidden })).not.toEqual(
+      map.answer,
+    );
+  });
+
+  it('hands on why there is none, for a launch on the same ground', async () => {
+    const battle = battleAt(site);
+    const answer = brokenMap(battle, 4);
+    expect(answer.failed).toBe(
+      'The map of this site could not be drawn. The battle is on Rough ground instead.',
+    );
+    const map = { question: mapQuestion(battle, 4)!, answer };
+    const usual = battleSetup(battle, 4).mapConfig;
+    expect(await onItsSite(usual, battle, 4, { map })).toEqual({
+      mapConfig: usual,
+      note: answer.failed,
+    });
+    expect(mapQuestion(battleAt(undefined), 4)).toBeUndefined();
   });
 });

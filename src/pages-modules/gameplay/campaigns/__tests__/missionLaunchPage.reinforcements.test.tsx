@@ -409,6 +409,7 @@ describe('a force the enemy caught', () => {
         campaign={mission.campaign()}
         units={after.units}
         canLaunch={after.canLaunch}
+        waitingForMap={false}
         battleHref={(id) => id}
         onClose={jest.fn()}
         onLaunch={jest.fn()}
@@ -513,6 +514,7 @@ describe('what the player reads', () => {
         arrivalOf={() => ({ turn: 9, delayed: result.result === 'late' })}
         units={[]}
         canLaunch={canLaunch}
+        waitingForMap={false}
         battleHref={(id) => `/launch?battle=${id}`}
         onClose={jest.fn()}
         onLaunch={onLaunch}

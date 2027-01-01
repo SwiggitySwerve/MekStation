@@ -9,7 +9,7 @@
  * window has saved, takes the server's version and applies the result again. A
  * fourth signs a contract far away, travels there and fights only then. A fifth
  * fights with hidden information until an enemy is found. A sixth orders a convoy
- * stopped and fights on the map of the site the offer names.
+ * stopped on a phone, sees the map of the site the offer names and fights on it.
  *
  * @tags @campaign @economy @strict
  */
@@ -28,6 +28,7 @@ import {
 import { ALLY, offerBattleBesideAlly } from './helpers/employerBattle';
 import { goFirst } from './helpers/gmTwoPlayerTurns';
 import { playStep, readHiddenBattle } from './helpers/hiddenBattle';
+import { groundOf, shownGround } from './helpers/missionGround';
 import { placeOffers } from './helpers/offerPlace';
 import { sentText } from './helpers/sentBody';
 import {
@@ -39,7 +40,7 @@ import { readCampaignRecord } from './helpers/unloadFlushEvidence';
 
 test.setTimeout(90_000);
 
-async function createCampaignViaWizard(page: Page): Promise<string> {
+async function createCampaignViaWizard(page: Page, units = 1): Promise<string> {
   const campaignName = `E2E Organic Contract ${Date.now()}`;
 
   await page.goto('/gameplay/campaigns/create');
@@ -58,12 +59,14 @@ async function createCampaignViaWizard(page: Page): Promise<string> {
 
   await page.getByTestId('wizard-next-btn').click();
   await expect(page.getByText('Configure Roster')).toBeVisible();
-  await page.getByTestId('add-unit-light-mech').click();
-  await page.getByTestId('add-pilot-btn').click();
-  await page
-    .getByLabel(/^Assign pilot to /)
-    .first()
-    .selectOption({ index: 1 });
+  for (let unit = 0; unit < units; unit += 1) {
+    await page.getByTestId('add-unit-light-mech').click();
+    await page.getByTestId('add-pilot-btn').click();
+    await page
+      .getByLabel(/^Assign pilot to /)
+      .nth(unit)
+      .selectOption({ index: unit + 1 });
+  }
 
   await page.getByTestId('wizard-next-btn').click();
   await expect(page.getByText('Review Campaign')).toBeVisible();
@@ -80,7 +83,7 @@ async function createCampaignViaWizard(page: Page): Promise<string> {
   // add-unit-light-mech deterministically adds Locust LCT-1V (pinned by
   // CreateCampaignPage.RosterStep.test.tsx).
   await expect(page.getByTestId('roster-unit-card')).toContainText(
-    'Locust LCT-1V',
+    Array(units).fill('Locust LCT-1V'),
   );
 
   const match = page.url().match(/\/gameplay\/campaigns\/([^/?#]+)/);
@@ -463,7 +466,8 @@ test.describe('organic campaign contract acceptance', () => {
     'fights a battle on the ground its offer names, also after a reload',
     { tag: ['@campaign', '@strict'] },
     async ({ page }) => {
-      const campaignId = await createCampaignViaWizard(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      const campaignId = await createCampaignViaWizard(page, 2);
       await page.goto(`/gameplay/campaigns/${campaignId}/contract-market`);
       const accept = page.locator('[data-testid^="offer-accept-"]').first();
       await expect(accept).toBeVisible();
@@ -482,6 +486,23 @@ test.describe('organic campaign contract acceptance', () => {
       await saveCampaignInContext(page);
 
       await page.locator('[data-testid^="mission-launch-"]').click();
+      // The map is on the page before the launch, a tap from the goal.
+      const site = page.getByTestId('mission-site');
+      const map = site.getByTestId('deployment-zone-svg');
+      await expect(map).toBeVisible();
+      await expect(site).toContainText('Set by the contract.');
+      await page.getByRole('link', { name: 'Ground', exact: true }).click();
+      await expect(map).toBeInViewport();
+      const second = page
+        .getByTestId('mission-readiness-panel')
+        .getByRole('checkbox')
+        .nth(1);
+      await second.uncheck();
+      await expect(page.getByText('1 / 2')).toBeVisible();
+      await second.check();
+      await expect(page.getByText('2 / 2')).toBeVisible();
+      await expect(page.getByTestId('launch-waiting-for-map')).toHaveCount(0);
+      const seen = await shownGround(site);
       await page.getByTestId('launch-mission-direct').click();
       await page.waitForURL(/\/gameplay\/encounters\//, { timeout: 30_000 });
       const encounterId = page.url().match(/encounters\/([^/?#]+)/)![1];
@@ -491,6 +512,7 @@ test.describe('organic campaign contract acceptance', () => {
       const { board, origin } = encounter.mapConfig;
       expect(board.hexes.length).toBeGreaterThan(0);
       expect(origin.recipe.radius).toBe(board.radius);
+      expect(groundOf(board.hexes)).toEqual(seen);
 
       await page.getByTestId('play-manually-btn').click();
       await page.waitForURL(/\/gameplay\/games\//, { timeout: 30_000 });
