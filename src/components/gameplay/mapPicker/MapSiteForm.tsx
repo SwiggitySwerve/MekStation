@@ -24,6 +24,7 @@ import {
   CANYON_FLOORS,
   CANYON_RUNS,
   type CanyonRuns,
+  type ISiteProfile,
   type Landform,
   MOUNTAIN_FLANKS,
   type MountainFlank,
@@ -166,6 +167,14 @@ const RUNS_NOTES: Readonly<Record<CanyonRuns, string>> = {
   along: 'The canyon runs from one force to the other.',
   across: 'The canyon lies between the two forces.',
 };
+/** What is not usual of a canyon, e.g. "Across" and "Wide Floor". */
+export const canyonNames = ({
+  canyonRuns,
+  canyonFloor,
+}: Pick<ISiteProfile, 'canyonRuns' | 'canyonFloor'>): readonly string[] => [
+  ...(canyonRuns ? [titleWords(canyonRuns)] : []),
+  ...(canyonFloor ? [`${titleWords(canyonFloor)} Floor`] : []),
+];
 /** The entry that leaves a value to the map number. */
 const ANY = '';
 
@@ -264,8 +273,7 @@ function summaryOf(
       ? sizes.find((size) => size.radius === radius)?.label
       : rectangleName({ radius, halfWidth }),
     site.mountainOn && `Mountain ${flankName(site.mountainOn, shape)}`,
-    site.canyonRuns && titleWords(site.canyonRuns),
-    site.canyonFloor && `${titleWords(site.canyonFloor)} Floor`,
+    ...canyonNames(site),
     ...(levels
       ? (['woods', 'hills'] as const).map((key) =>
           levels[key] === 'usual' || (key === 'hills' && mountain)

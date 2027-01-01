@@ -119,6 +119,18 @@ const MOUNTAIN = {
   mountainOn: 'left',
 } as const;
 
+it('keeps a canyon with its direction, floor and levels over a reload', () => {
+  const unusual = { canyonRuns: 'across', canyonFloor: 'wide' } as const;
+  const site = { ...trialSite('canyon', 'river', USUAL), ...unusual };
+  const { map } = withMap({ ...LONG, site });
+  const stored = {
+    ...setup,
+    map: { ...map, levels: { ...USUAL, ...unusual } },
+  };
+  localStorage.setItem(KEY, JSON.stringify(stored));
+  expect(readSandboxDraft()).toEqual(stored);
+});
+
 it.each([
   ['another version', { generatorVersion: 0 }],
   ['a site not offered', { site: { ...siteOf(), water: 'lake' } }],
