@@ -6,6 +6,7 @@ import type { MissionSide } from '@/types/scenario/BattleMission';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 
 import { hexGap } from '../board';
@@ -15,8 +16,8 @@ import { DRY, hexesOf, newDraft } from '../draft';
 import { layOutSettlement } from '../settlement';
 import { layRoad } from '../settlement/roads';
 import { Use, newWork } from '../settlement/site';
-import { TRIAL_SITES } from '../trialSites';
 import { madeMap, readTown, townFigures, TOWN_SITES } from './townMap';
+import { TRIAL_SITES } from './trialSites';
 
 const townOn = (site: ISiteProfile): ISiteProfile => ({
   ...site,
@@ -103,14 +104,14 @@ describe.each(['player', 'opponent'] as const)(
   (attacker: MissionSide) => {
     it.each([8, 12] as const)('drives to the far edge, radius %i', (radius) => {
       // The row a battle against a convoy records.
-      const rows = startRowsOf(radius, radius - 1);
+      const rows = startRowsOf(hexagonOf(radius), radius - 1);
       const from = rowOfSide(rows, attacker);
       for (const site of [PLAIN, RIVER])
         for (const seed of seeds(12)) {
           const made = madeMap(site, seed, radius, { rows, convoy: attacker });
           expect(made.settlementDropped).toBe(false);
           const { board, all, isRoad, buildings } = readTown(made);
-          const steps = stepsOn(made.hexes, radius, 'wheeled');
+          const steps = stepsOn(made.hexes, hexagonOf(radius), 'wheeled');
           const starts = all.filter((i) => board.r[i] === from && isRoad(i));
           const reached = new Set(starts);
           for (const i of reached)
@@ -132,7 +133,7 @@ describe.each(['player', 'opponent'] as const)(
 
 it('builds nothing on the start rows of hidden forces or behind them', () => {
   for (const radius of [8, 12, 17] as const) {
-    const rows = startRowsOf(radius, hiddenDeployRow(radius));
+    const rows = startRowsOf(hexagonOf(radius), hiddenDeployRow(radius));
     for (const seed of seeds(12)) {
       const map = readTown(madeMap(RIVER, seed, radius, { rows }));
       const houses = Array.from(map.buildings.values()).flat();
@@ -164,7 +165,7 @@ it('lets the trucks of a town cross a frozen river on its bridge', () => {
       (i) => isRoad(i) && is(i, TerrainType.Ice) && !is(i, TerrainType.Bridge),
     );
     expect(onIce).toEqual([]);
-    const steps = stepsOn(made.hexes, 12, 'wheeled');
+    const steps = stepsOn(made.hexes, hexagonOf(12), 'wheeled');
     const south = all.filter((i) => board.r[i] === 12 && isRoad(i));
     const reached = new Set(south);
     for (const i of reached)
@@ -196,7 +197,10 @@ it('plants light woods in the gardens of a jungle town', () => {
 
 describe('laying out a settlement', () => {
   const workOn = (site: ISiteProfile, radius = 8) =>
-    newWork(newDraft(site, radius, new SeededRandom(1)), new SeededRandom(1));
+    newWork(
+      newDraft(site, hexagonOf(radius), new SeededRandom(1)),
+      new SeededRandom(1),
+    );
 
   it('does nothing on a site without one', () => {
     const work = workOn({ ...PLAIN, settlement: 'none' });

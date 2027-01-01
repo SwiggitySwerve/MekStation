@@ -89,6 +89,7 @@ const STATE_KEYS = {
 const CONFIG_KEYS = {
   houseRules: 'open',
   mapRadius: 'open',
+  mapHalfWidth: 'open',
   turnLimit: 'open',
   victoryConditions: 'open',
   optionalRules: 'open',

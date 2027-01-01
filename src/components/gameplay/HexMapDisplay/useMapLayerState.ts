@@ -42,6 +42,7 @@ export interface IMapLayerInteractionState {
 
 export function useMapLayerState(
   initialProjectionMode: MapProjectionMode,
+  initialHeading: MapIsometricRotationStep,
   initialFiringArcs?: boolean,
   automaticArcs = true,
 ): {
@@ -56,7 +57,7 @@ export function useMapLayerState(
   // heading and who chose it together so these never look like user turns.
   const [{ step: isometricRotationStep, manual: manualHeading }, setHeading] =
     useState<{ step: MapIsometricRotationStep; manual: boolean }>({
-      step: 0,
+      step: initialHeading,
       manual: false,
     });
   const fitHeading = useCallback((step: MapIsometricRotationStep) => {

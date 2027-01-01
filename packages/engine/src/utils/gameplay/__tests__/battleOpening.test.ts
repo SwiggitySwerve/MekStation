@@ -306,3 +306,15 @@ it('never publishes the sandbox battle, by match id or by event', () => {
   expect(isPublishedBattleHistory(match.id, [match.events[1]])).toBe(true);
   expect(isPublishedBattleHistory(match.id, [sandbox[1]])).toBe(false);
 });
+
+it('publishes no battle on a long map, whatever its id', () => {
+  const battle = (size: { mapRadius: number; mapHalfWidth?: number }) =>
+    createGameSession(
+      prepareUnlinkedBattle({ ...config, ...size }, config.seed),
+      [],
+    );
+  const hexagon = battle({ mapRadius: 17 });
+  const long = battle({ mapRadius: 19, mapHalfWidth: 11 });
+  expect(isPublishedBattleHistory(hexagon.id, hexagon.events)).toBe(true);
+  expect(isPublishedBattleHistory(long.id, long.events)).toBe(false);
+});

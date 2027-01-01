@@ -364,7 +364,7 @@ export function roadsReach(
   rows: readonly number[],
 ): boolean {
   const { board } = draft;
-  const steps = stepsOn(hexesOf(draft), board.radius, 'wheeled');
+  const steps = stepsOn(hexesOf(draft), board.size, 'wheeled');
   const isPaved = (i: number) =>
     use[i] === Use.Road || use[i] === Use.Bridge || use[i] === Use.Paved;
   const reached = new Set([centre]);

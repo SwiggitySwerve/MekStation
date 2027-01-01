@@ -19,6 +19,10 @@ import type {
 
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
+import {
+  opensOnRectangle,
+  SANDBOX_ONLY,
+} from '@/utils/gameplay/rectangleDoors';
 
 import type {
   IProvenEntryRow,
@@ -96,6 +100,8 @@ export function asRows(
   const rows: IProvenEntryRow[] = [];
   for (const entry of entries) {
     try {
+      if (opensOnRectangle(entry.event))
+        return refused('changed', entry.sequence, SANDBOX_ONLY);
       const eventJson = serializeEvent(entry.event, 'match-broadcast');
       rows.push({ ...entry, eventJson, event: JSON.parse(eventJson) });
     } catch {

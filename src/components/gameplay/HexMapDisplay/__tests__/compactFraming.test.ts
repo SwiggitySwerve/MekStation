@@ -1,6 +1,7 @@
 import type { MapIsometricRotationStep } from '@/types/gameplay';
 
 import { HEX_WIDTH, HEX_HEIGHT, hexToPixel } from '@/constants/hexMap';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { projectMapPoint, TABLETOP_DEPTH } from '../projection';
 import { generateHexesInRadius } from '../renderHelpers';
@@ -54,7 +55,7 @@ const hexes = [
   { q: 1, r: 5 },
 ];
 const viewport = { width: 720, height: 320 };
-const viewBox = buildMapViewBox(9);
+const viewBox = buildMapViewBox(hexagonOf(9));
 const layers = {
   projectionMode: 'tabletop',
   isometricRotationStep: 0,
@@ -213,7 +214,7 @@ it.each([
         {
           hexes: cells.map(([q, r]) => ({ q, r })),
           viewport: { width: 1440, height: 780 },
-          viewBox: buildMapViewBox(radius),
+          viewBox: buildMapViewBox(hexagonOf(radius)),
           insets: open ? [panel] : [],
           aiming: open,
           layers: {
@@ -244,7 +245,7 @@ it('keeps every hex clear when aiming at the pan limit and prefers north when fr
       { q: 0, r: -2 },
     ],
     viewport: { width: 320, height: 568 },
-    viewBox: buildMapViewBox(10),
+    viewBox: buildMapViewBox(hexagonOf(10)),
     layers: { projectionMode: 'tabletop', isometricRotationStep: 5 },
     insets: [
       { x: 4, y: 4, width: 44, height: 176 },
@@ -270,7 +271,7 @@ it('keeps every hex clear when aiming at the pan limit and prefers north when fr
   });
   expectClearHexes(input, adaptive);
   // On a smaller board the whole-board fallback must respect the same limit.
-  const small = { ...input, viewBox: buildMapViewBox(6) };
+  const small = { ...input, viewBox: buildMapViewBox(hexagonOf(6)) };
   const overview = fitBoardCamera(small, 'fixed')!;
   expectClearHexes(small, overview);
 });
@@ -288,7 +289,7 @@ it.each([1, 5] as const)(
   'slides a minimum-zoom draft clear of the dial at heading %i',
   (heading) => {
     const size = { width: 740, height: 360 };
-    const box = buildMapViewBox(4);
+    const box = buildMapViewBox(hexagonOf(4));
     const cells = [
       { q: -2, r: 4 },
       { q: -2, r: -2 },
@@ -344,7 +345,7 @@ it.each([1, 5] as const)(
 
 it('moves a fully on-screen hosted destination out from under the round controls', () => {
   const size = { width: 1440, height: 850 };
-  const box = buildMapViewBox(5);
+  const box = buildMapViewBox(hexagonOf(5));
   const header = { x: 636, y: 8, width: 256, height: 44 };
   const destination = { q: 0, r: -5, fitRole: CameraFitRole.Destination };
   const fit = fitBoardCamera(
@@ -452,7 +453,7 @@ it.each([
   'keeps both pieces clear of the finished sheet at height $height on a radius $radius map ($hexes)',
   ({ height, radius, hexes }) => {
     const viewport = { width: 390, height };
-    const viewBox = buildMapViewBox(radius);
+    const viewBox = buildMapViewBox(hexagonOf(radius));
     const insets = height > 600 ? guestInsets : hostInsets(height);
     const input = { hexes, viewBox, viewport, layers, insets };
     const fit = fitBoardCamera(input, 'fixed')!;
@@ -476,7 +477,7 @@ it('keeps the whole board when a full overlay leaves no placement at any scale',
 it('fits the last playable row above the wide turn controls when the board fits the screen', () => {
   const board = generateHexesInRadius(5);
   const viewport = { width: 1440, height: 900 };
-  const viewBox = buildMapViewBox(5);
+  const viewBox = buildMapViewBox(hexagonOf(5));
   const turn = { x: 674, y: 848, width: 92, height: 44 };
   const top = { x: 630, y: 8, width: 180, height: 44 };
   const pieces = [

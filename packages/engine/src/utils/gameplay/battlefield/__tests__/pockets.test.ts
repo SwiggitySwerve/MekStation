@@ -8,6 +8,7 @@ import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 
 import { boardOf } from '../board';
@@ -16,8 +17,8 @@ import { hexesOf, newDraft, range } from '../draft';
 import { fillLots, layGardens } from '../settlement/houses';
 import { pocketsOf } from '../settlement/pockets';
 import { type ISettlementWork, Use, newWork } from '../settlement/site';
-import { TRIAL_SITES } from '../trialSites';
 import { madeMap } from './townMap';
+import { TRIAL_SITES } from './trialSites';
 
 const MOVES = {
   wheeled: GroundMotionType.WHEELED,
@@ -63,9 +64,9 @@ function shutIn(
     force,
     { hexTerrain: hexes },
   );
-  const board = boardOf(radius);
+  const board = boardOf(hexagonOf(radius));
   // No step goes into a building.
-  const steps = stepsOn(hexes, radius, move);
+  const steps = stepsOn(hexes, hexagonOf(radius), move);
   return Object.values(currentState.units).flatMap(({ position: { q, r } }) => {
     const reached = new Set([board.at(q, r)]);
     for (const i of reached)
@@ -102,7 +103,7 @@ describe('the vehicles of a battle', () => {
 /** Flat clear ground of radius 5, by axial coordinates. */
 const flat = () => {
   const work: ISettlementWork = newWork(
-    newDraft(TRIAL_SITES.plain!.none!, 5, new SeededRandom(1)),
+    newDraft(TRIAL_SITES.plain!.none!, hexagonOf(5), new SeededRandom(1)),
     new SeededRandom(1),
   );
   const at = (q: number, r: number) => work.draft.board.at(q, r);
@@ -162,7 +163,7 @@ const houses = (work: ISettlementWork, lots: readonly number[]) => ({
   strength: { middle: 25, edge: 25 },
   fewer: 0,
   sizes: [1],
-  steps: stepsOn(hexesOf(work.draft), 5, 'walk'),
+  steps: stepsOn(hexesOf(work.draft), hexagonOf(5), 'walk'),
 });
 
 it('leaves out a house beside a clearing in the woods', () => {

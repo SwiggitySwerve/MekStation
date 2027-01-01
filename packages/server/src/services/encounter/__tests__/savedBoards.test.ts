@@ -16,6 +16,7 @@ import {
 } from '@/types/encounter';
 import { savedValley } from '@/utils/gameplay/battlefield/__tests__/savedValley';
 import { MINEFIELD_CHOICES } from '@/utils/gameplay/minefields/minefieldSetting';
+import { SANDBOX_ONLY } from '@/utils/gameplay/rectangleDoors';
 import { logger } from '@/utils/logger';
 
 import {
@@ -237,4 +238,36 @@ it('sends no origin in the settings of a hosted match', () => {
   expect(JSON.stringify(settings)).not.toContain('origin');
   expect(JSON.stringify(settings)).not.toContain('hexesHash');
   expect(repository().getEncounterById(id)!.status).toBe(EncounterStatus.Draft);
+});
+
+describe('a long map', () => {
+  const long = { ...board, radius: 19, halfWidth: 11, hexes: [] };
+
+  it('is refused by an encounter', () => {
+    const id = newEncounter();
+    expect(
+      getEncounterService().updateEncounter(id, { mapConfig: { board: long } }),
+    ).toEqual({ success: false, error: SANDBOX_ONLY });
+    expect(mapOf(id)).not.toHaveProperty('board');
+  });
+
+  it('is refused by an encounter as a size without a board', () => {
+    const id = newEncounter();
+    const before = storedText(id);
+    const mapConfig = { radius: 19, halfWidth: 11 };
+    expect(getEncounterService().updateEncounter(id, { mapConfig })).toEqual({
+      success: false,
+      error: SANDBOX_ONLY,
+    });
+    expect(storedText(id)).toBe(before);
+  });
+
+  it('is never fought as open ground when one is stored', () => {
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const id = newEncounter();
+    write(id, { ...mapOf(id), board: long });
+    expect(mapOf(id).board).toBeUndefined();
+    expect(mapOf(id).boardError).toBe(REFUSAL);
+    warn.mockRestore();
+  });
 });

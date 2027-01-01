@@ -1,5 +1,6 @@
-/** The board edge a breakthrough or a convoy has to leave over. */
 import React from 'react';
+
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import { HEX_SIZE } from '@/constants/hexMap';
 import { MAP_EXIT_PAINT } from '@/constants/mapOverlays';
@@ -12,15 +13,16 @@ import {
 } from './Overlays.tabletopAnchor';
 import { hexPath } from './renderHelpers';
 
+/** The board edge a breakthrough or a convoy has to leave over. */
 export function MissionExitLayer({
   edge,
-  radius,
+  size,
 }: {
   readonly edge: 'north' | 'south';
-  readonly radius: number;
+  readonly size: IBoardSize;
 }): React.ReactElement {
   const projection = useOverlayTabletopProjection();
-  const hexes = missionExitHexes(edge, radius);
+  const hexes = missionExitHexes(edge, size);
   const middle = hexes[Math.floor(hexes.length / 2)];
   return (
     <g

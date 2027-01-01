@@ -9,6 +9,7 @@ import React, { useCallback, useMemo } from 'react';
 import { BattleControlHint } from '@/components/gameplay/compactBattle/BattleControlHint';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { GameSide } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import type { IDemoClock, IDemoScenario, IDemoStep } from './types';
 
@@ -79,7 +80,7 @@ export function DemoBoard({
         mapId={DEMO_BOARD_MAP_ID}
         edgeControls="guided"
         projectionMode="tabletop"
-        radius={scenario.radius}
+        size={hexagonOf(scenario.radius)}
         hexTerrain={scenario.terrain}
         tokens={tokens}
         selectedHex={null}

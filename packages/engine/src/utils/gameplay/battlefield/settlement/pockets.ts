@@ -31,7 +31,7 @@ export interface IPockets {
  */
 export function pocketsOf({ draft }: ISettlementWork): IPockets {
   const { board } = draft;
-  const pricesOf = stepPrices(hexesOf(draft), board.radius);
+  const pricesOf = stepPrices(hexesOf(draft), board.size);
   const grounds = (['wheeled', 'hover', 'tracked'] as const).map((move) => ({
     move,
     price: pricesOf(move),

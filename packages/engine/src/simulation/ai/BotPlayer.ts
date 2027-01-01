@@ -8,6 +8,7 @@ import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext
 
 import { GameEventType, MovementType } from '@/types/gameplay';
 import { airSupportIsOver } from '@/utils/gameplay/aerospace/airSupport';
+import { boardOfBattle, sizeOfGrid } from '@/utils/gameplay/boardShape';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { hexDistance } from '@/utils/gameplay/hexMath';
@@ -152,7 +153,7 @@ export class BotPlayer implements IAIPlayer {
 
     const edge =
       missionExitEdge(currentState, unit.unitId) ??
-      resolveEdge(this.behavior, unit.position, config.mapRadius);
+      resolveEdge(this.behavior, unit.position, boardOfBattle(config));
     if (!edge) return null;
     return {
       type: GameEventType.RetreatTriggered,
@@ -334,6 +335,7 @@ export class BotPlayer implements IAIPlayer {
     const selectedMove = this.moveAI.selectMove(
       nonStationaryMoves,
       this.random,
+      sizeOfGrid(grid),
       unit,
       ctx,
     );

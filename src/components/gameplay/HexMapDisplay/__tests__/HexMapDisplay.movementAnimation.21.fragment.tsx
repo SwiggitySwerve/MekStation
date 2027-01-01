@@ -1,3 +1,5 @@
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import * as H from './HexMapDisplay.movementAnimation.test-helpers';
 
 const {
@@ -38,7 +40,7 @@ describe('HexMapDisplay tactical visual layers', () => {
     const { unmount } = render(
       <HexMapDisplay
         mapId="map-1"
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[hiddenContact, lastKnownContact]}
         selectedHex={null}
         hexTerrain={[
@@ -151,7 +153,7 @@ describe('HexMapDisplay tactical visual layers', () => {
     const { unmount } = render(
       <HexMapDisplay
         mapId="map-1"
-        radius={1}
+        size={hexagonOf(1)}
         tokens={[selected]}
         selectedHex={null}
       />,
@@ -193,7 +195,7 @@ describe('HexMapDisplay tactical visual layers', () => {
     const { unmount } = render(
       <HexMapDisplay
         mapId="map-1"
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[selected, target]}
         selectedHex={null}
         unitWeapons={{ selected: [makeWeapon()] }}

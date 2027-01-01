@@ -164,7 +164,13 @@ export function generateAtBContracts(
       durationDays,
     });
 
-    const rated = { employer, target, system, type: atbType };
+    const rated = {
+      employer,
+      target,
+      system,
+      type: atbType,
+      hpgStations: campaign.options.hpgStations,
+    };
     // Add AtB-specific fields
     const atbContract: IContract = {
       ...contract,

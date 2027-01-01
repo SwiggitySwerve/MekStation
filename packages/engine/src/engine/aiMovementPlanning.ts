@@ -18,6 +18,7 @@ import { openingOf } from '@/simulation/ai/AIUnitProjection';
 import { boardAsPlanned } from '@/simulation/ai/AIWays';
 import { requestAIMovement, type IAIPlayer } from '@/simulation/ai/IAIPlayer';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { boardOfBattle } from '@/utils/gameplay/boardShape';
 import { pendingAltitudeControlMovementCost } from '@/utils/gameplay/movement/altitudeControlAccounting';
 import {
   backwardCapability,
@@ -148,7 +149,7 @@ export function chooseAIMovement(
     session.currentState,
     known,
     unit,
-    session.config.mapRadius,
+    boardOfBattle(session.config),
   );
   const spared = sparedBy(session, side);
   const enemies = visibleOpponents(

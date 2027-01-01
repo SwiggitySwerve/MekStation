@@ -133,7 +133,11 @@ export function GameReplayScreen({
 
   if (loading) return <ReplayLoading />;
 
-  const controlsOnMap = replayHasMap({ replay, hexMapState });
+  const controlsOnMap = replayHasMap({
+    replay,
+    hexMapState,
+    events: directEvents,
+  });
   const header = (
     <ReplayHeader
       gameId={gameId}

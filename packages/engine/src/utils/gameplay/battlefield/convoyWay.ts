@@ -5,6 +5,7 @@
 import type { MissionSide } from '@/types/scenario/BattleMission';
 
 import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import type { ISettlementWork } from './settlement/site';
 
@@ -18,7 +19,7 @@ function wheelsTake(
   hexes: readonly IHexTerrain[],
   board: IBattlefieldBoard,
 ): (from: number, to: number) => boolean {
-  const steps = stepsOn(hexes, board.radius, 'wheeled');
+  const steps = stepsOn(hexes, board.size, 'wheeled');
   return (from, to) => {
     const k = board.beside.subarray(from * 6, from * 6 + 6).indexOf(to);
     return steps[from * 6 + k]! > 0;
@@ -26,7 +27,7 @@ function wheelsTake(
 }
 
 /**
- * Whether these hexes have the road of a convoy that starts on `row`: every hex
+ * Whether a hexagon has the road of a convoy that starts on `row`: every hex
  * of the row that is on the map is road or bridge, and from there wheels get to
  * the far edge on road and bridge alone.
  */
@@ -35,7 +36,7 @@ export function hasConvoyRoad(
   radius: number,
   row: number,
 ): boolean {
-  const board = boardOf(radius);
+  const board = boardOf(hexagonOf(radius));
   const paved = new Set(
     hexes
       .filter(({ features }) =>

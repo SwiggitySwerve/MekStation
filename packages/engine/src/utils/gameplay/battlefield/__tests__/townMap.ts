@@ -7,6 +7,7 @@ import type {
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { type IBattlefieldBoard, boardOf, hexGap } from '../board';
 import { stepsOn } from '../crossing';
@@ -14,7 +15,7 @@ import { parts, range } from '../draft';
 import { generateBattlefield } from '../generate';
 import { mainGround } from '../lanes';
 import { canMake } from '../pairs';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
 
 /** The trial sites a town can stand on, without one. */
 export const TOWN_SITES: readonly ISiteProfile[] = Object.values(TRIAL_SITES)
@@ -50,7 +51,7 @@ export interface ITownMap {
 }
 
 export function readTown({ hexes, recipe }: IBattlefield): ITownMap {
-  const board = boardOf(recipe.radius);
+  const board = boardOf(hexagonOf(recipe.radius));
   const features = hexes.map((hex) => hex.features);
   const level = hexes.map((hex) => hex.elevation);
   const all = range(board.count);
@@ -62,7 +63,10 @@ export function readTown({ hexes, recipe }: IBattlefield): ITownMap {
     for (const { type, buildingId } of features[i]!)
       if (type === TerrainType.Building)
         buildings.set(buildingId!, [...(buildings.get(buildingId!) ?? []), i]);
-  const main = mainGround(board, stepsOn(hexes, recipe.radius, 'walk'));
+  const main = mainGround(
+    board,
+    stepsOn(hexes, hexagonOf(recipe.radius), 'walk'),
+  );
   return {
     board,
     all,

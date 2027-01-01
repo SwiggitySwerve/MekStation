@@ -302,7 +302,7 @@ export function buildTown(work: ISettlementWork): string[] {
   const { board, site } = draft;
   if (site.style === 'sealed')
     throw new RangeError('A town cannot be built under a seal.');
-  const walking = () => stepsOn(hexesOf(draft), board.radius, 'walk');
+  const walking = () => stepsOn(hexesOf(draft), board.size, 'walk');
   const before = mainGround(board, walking());
   const plan = choosePlan(work);
   if (!plan) return ['No streets fit on this ground.'];

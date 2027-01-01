@@ -5,6 +5,8 @@
 import { useRouter } from 'next/router';
 
 import type { AppIconName } from '@/components/ui/AppIcon';
+import type { IMapPlace } from '@/types/battlefield/MapChoice';
+import type { IClimateFacts } from '@/types/battlefield/SiteOptions';
 
 import {
   readSandboxSetup,
@@ -12,9 +14,12 @@ import {
   saveSandboxSetup,
 } from '@/lib/sandbox/sandboxSetup';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { campaignDateFrom } from '@/types/campaign/campaignStart';
 import { TerrainPreset } from '@/types/encounter';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
+import { numberedMap } from '@/utils/gameplay/battlefield/siteChoice';
 import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
+import { logger } from '@/utils/logger';
 
 export interface ISandboxAction {
   readonly icon: AppIconName;
@@ -29,21 +34,41 @@ export interface ISandboxAction {
 export const LOST = 'Everything since the start is lost.';
 
 /**
- * The setup as it stands with another map number (a generated map takes it as
- * its seed) and other dice. A loaded board is one map and stays.
+ * The setup as it stands with another map number and other dice; the number of
+ * a generated map is its place too, on a planet a place of that planet. A
+ * loaded board is one map and stays.
  */
-function onNewMap(): void {
+function onNewMap(facts?: IClimateFacts): void {
   const setup = readSandboxSetup();
   const map = setup?.map;
   if (!setup || !map || map.kind === 'board') return;
+  const number = newMapNumber();
   saveSandboxSetup({
     ...setup,
     map:
       map.kind === 'generated'
-        ? { ...map, recipe: { ...map.recipe, seed: newMapNumber() } }
-        : { ...map, mapNumber: newMapNumber() },
+        ? { kind: 'generated', ...numberedMap(map, number, facts) }
+        : { ...map, mapNumber: number },
     seed: newMapNumber(),
   });
+}
+
+/** Nothing where the star map cannot be had: the site then stays as it is. */
+async function planetFacts({
+  system,
+  date,
+}: IMapPlace): Promise<IClimateFacts | undefined> {
+  try {
+    const [{ loadStarMap }, { climateFactsOf }] = await Promise.all([
+      import('@/lib/starmap/starMap'),
+      import('@/lib/starmap/climateFacts'),
+    ]);
+    await loadStarMap();
+    return climateFactsOf(system, campaignDateFrom(date));
+  } catch (error) {
+    logger.error('The star map could not be loaded:', error);
+    return undefined;
+  }
 }
 
 /** Null outside the sandbox battle. */
@@ -76,8 +101,14 @@ export function useSandboxActions(
     detail: `${LOST} New map and dice.`,
     testId: 'sandbox-new-map',
     run: () => {
-      onNewMap();
-      restart();
+      const place = map?.kind === 'generated' ? map.place : undefined;
+      const go = (facts?: IClimateFacts) => {
+        onNewMap(facts);
+        restart();
+      };
+      // Only a planet has something to wait for.
+      if (place) void planetFacts(place).then(go);
+      else go();
     },
   };
   const changeSetup: ISandboxAction = {

@@ -38,6 +38,8 @@ function wrongWith(
   const { landform, water, settlement, celsius } = site;
   const liquid = water === 'river' || water === 'lake' || water === 'sea';
   const frozen = water.startsWith('frozen_');
+  // The sea, being salt, stays open a little below zero.
+  const freezes = water === 'sea' ? -5 : 0;
   return [
     !row.landforms[landform] && `${site.climate} has no ${landform}`,
     !row.waters[water] && `${site.climate} has no ${water}`,
@@ -45,7 +47,7 @@ function wrongWith(
     !canMake(landform, water, settlement) && `cannot make ${landform} ${water}`,
     radius < 8 && /mountains|coast|islands/.test(landform) && 'too small',
     site.airless && water !== 'none' && 'water without air',
-    liquid && (celsius >= 100 || celsius < 0) && `liquid at ${celsius}`,
+    liquid && (celsius >= 100 || celsius < freezes) && `liquid at ${celsius}`,
     frozen && celsius >= 0 && `ice at ${celsius}`,
     (site.vegetation === 0) !== (site.plants === 'none') && 'plants',
     celsius > 50 && site.vegetation > 0 && `plants at ${celsius}`,
@@ -186,11 +188,11 @@ it('keeps the first site of 12 known worlds', () => {
   "desert": "desert hills dry_bed town 18 0.4 0.03 0.01",
   "galatea": "tropical plain river town 35 0.03 0.65 0.36",
   "hot-springs": "tropical plain river none 26 0.08 0.58 0.41",
-  "luthien": "dry valley river none 26 0.58 0.28 0.02",
-  "new-avalon": "temperate canyon river none 25 0.66 0.41 0.19",
+  "luthien": "dry coast sea none 26 0.23 0.28 0.02",
+  "new-avalon": "temperate coast sea none 25 0.21 0.41 0.19",
   "sian": "frozen mountains none none -10 0.81 0.66 0.04",
-  "solaris-vii": "cold valley river town 4 0.66 0.38 0.17",
-  "terra": "wet valley river none 11 0.58 0.83 0.27",
+  "solaris-vii": "cold coast sea none 4 0.31 0.38 0.17",
+  "terra": "wet coast sea none 11 0.23 0.83 0.27",
   "tharkad": "cold plain frozen_river town -1 0.12 0.87 0.2",
   "toxic": "toxic mountains none none 43 0.76 0.38 0",
 }

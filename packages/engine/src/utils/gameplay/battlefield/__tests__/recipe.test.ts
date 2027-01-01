@@ -2,7 +2,7 @@ import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 
 import { GENERATOR_VERSION } from '../generatorVersion';
 import { readRecipe, recipeText } from '../recipe';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
 
 const RECIPE: IBattlefieldRecipe = {
   site: {

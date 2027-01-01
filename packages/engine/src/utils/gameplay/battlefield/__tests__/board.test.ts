@@ -1,5 +1,6 @@
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { AXIAL_DIRECTION_DELTAS } from '@/types/gameplay/HexGridInterfaces';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 
 import {
@@ -55,9 +56,9 @@ describe('boardOf', () => {
     [12, 469],
     [17, 919],
   ])('radius %i has %i hexes and six neighbours by direction', (radius, n) => {
-    const board = boardOf(radius);
+    const board = boardOf(hexagonOf(radius));
     expect(board.count).toBe(n);
-    expect(boardOf(radius)).toBe(board);
+    expect(boardOf(hexagonOf(radius))).toBe(board);
     expect(board.beside).toHaveLength(n * 6);
 
     const wrong: string[] = [];
@@ -87,7 +88,7 @@ describe('boardOf', () => {
   });
 
   it('has one v for a row, growing with it, and u along the row', () => {
-    const board = boardOf(8);
+    const board = boardOf(hexagonOf(8));
     for (const i of every(board))
       for (const j of every(board)) {
         if (board.r[i] === board.r[j]) expect(board.v[i]).toBe(board.v[j]);
@@ -99,7 +100,7 @@ describe('boardOf', () => {
   });
 
   it('counts the steps between two hexes and finds the nearest hex', () => {
-    const board = boardOf(5);
+    const board = boardOf(hexagonOf(5));
     const middle = indexOf(board, 0, 0);
     expect(hexGap(board, middle, indexOf(board, 2, -5))).toBe(5);
     expect(hexGap(board, indexOf(board, -3, 0), indexOf(board, 3, 0))).toBe(6);
@@ -119,7 +120,7 @@ describe('boardOf', () => {
 });
 
 describe('cheapestWay', () => {
-  const board = boardOf(2);
+  const board = boardOf(hexagonOf(2));
   const start = indexOf(board, -2, 0);
   const goal = indexOf(board, 2, 0);
   const dear = indexOf(board, 1, 0);
@@ -163,7 +164,7 @@ describe('spreadFrom', () => {
   it.each([5, 12])(
     'counts steps to the nearest source, radius %i',
     (radius) => {
-      const board = boardOf(radius);
+      const board = boardOf(hexagonOf(radius));
       const sources = [0, 0, 17, board.count - 9];
       const { gap, owner } = spreadFrom(board, sources);
       for (const i of every(board)) {
@@ -178,7 +179,7 @@ describe('spreadFrom', () => {
 
 describe('withoutLoops', () => {
   it('cuts the corner of a course that comes back beside itself', () => {
-    const board = boardOf(2);
+    const board = boardOf(hexagonOf(2));
     const way = [
       indexOf(board, 0, 0),
       indexOf(board, 1, -1),
@@ -189,7 +190,7 @@ describe('withoutLoops', () => {
   });
 
   it('ends a course that returns to its start there', () => {
-    const board = boardOf(2);
+    const board = boardOf(hexagonOf(2));
     const [a, b] = [board.at(0, 0), board.at(1, 0)];
     expect(withoutLoops(board, [a, b, a])).toEqual([a]);
   });
@@ -197,7 +198,7 @@ describe('withoutLoops', () => {
 
 describe('at and coordOf', () => {
   it('turn a coordinate into an index and back', () => {
-    const board = boardOf(3);
+    const board = boardOf(hexagonOf(3));
     for (const i of every(board)) {
       const { q, r } = coordOf(board, i);
       expect([q, r]).toEqual([board.q[i], board.r[i]]);
@@ -209,11 +210,12 @@ describe('at and coordOf', () => {
 });
 
 describe('noiseField', () => {
-  const field = () => noiseField(boardOf(8), new SeededRandom(12345), 3);
+  const field = () =>
+    noiseField(boardOf(hexagonOf(8)), new SeededRandom(12345), 3);
 
   it('gives the same field for the same seed, whatever was made between', () => {
     const first = field();
-    noiseField(boardOf(12), new SeededRandom(7), 5, 3);
+    noiseField(boardOf(hexagonOf(12)), new SeededRandom(7), 5, 3);
     expect(field()).toEqual(first);
     // The value of the prototype for this seed.
     expect(identitySeed(first.join(','))).toBe(3295945561);
@@ -239,7 +241,7 @@ describe('mixSeed', () => {
 });
 
 describe('straightest', () => {
-  const board = boardOf(8);
+  const board = boardOf(hexagonOf(8));
   const line = (hexes: readonly (readonly [number, number])[]) =>
     hexes.map(([q, r]) => board.at(q, r));
 

@@ -1,16 +1,16 @@
-/** The sites the sandbox offers until a planet can describe its own. */
-import {
-  type ISiteProfile,
-  type Landform,
-  type Settlement,
-  type SiteWater,
-  LANDFORMS,
-  SETTLEMENTS,
+/**
+ * Fixed sites for the tests that pin maps: the ones the sandbox offered before
+ * it asked the climates.
+ */
+import type {
+  ISiteProfile,
+  Landform,
+  SiteWater,
 } from '@/types/battlefield/SiteProfile';
+
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
-import { type SiteLevel, withLevels } from './levels';
-import { canMake } from './pairs';
+import { type SiteLevel, withLevels } from '../levels';
 
 /** What every trial site shares: a temperate place without a settlement. */
 const TEMPERATE = {
@@ -56,6 +56,33 @@ const HILLS: ISiteProfile = {
   moisture: 0.6,
   vegetation: 0.3,
   groundCover: [{ terrain: TerrainType.Rough, share: 0.05 }],
+};
+
+const COAST: ISiteProfile = {
+  ...TEMPERATE,
+  landform: 'coast',
+  water: 'sea',
+  relief: 0.3,
+  moisture: 0.5,
+  vegetation: 0.2,
+  groundCover: [
+    { terrain: TerrainType.Sand, share: 0.16 },
+    { terrain: TerrainType.Rough, share: 0.05 },
+  ],
+};
+
+const ISLANDS: ISiteProfile = {
+  ...TEMPERATE,
+  climate: 'tropical',
+  latitude: 'tropical',
+  celsius: 28,
+  plants: 'jungle',
+  landform: 'islands',
+  water: 'sea',
+  relief: 0.35,
+  moisture: 0.7,
+  vegetation: 0.35,
+  groundCover: [{ terrain: TerrainType.Sand, share: 0.25 }],
 };
 
 const MOUNTAINS: ISiteProfile = {
@@ -141,30 +168,21 @@ export const TRIAL_SITES: Partial<
     lake: { ...MOUNTAINS, water: 'lake' },
   },
   canyon: { dry_bed: DRY_CANYON, river: CANYON },
+  coast: { sea: COAST },
+  islands: { sea: ISLANDS },
   crater_field: { none: CRATER_FIELD },
 };
 
-/** For each landform the settlements it is offered with: all it can have. */
-export const TRIAL_SETTLEMENTS: Partial<
-  Record<Landform, readonly Settlement[]>
-> = Object.fromEntries(
-  LANDFORMS.map((landform) => [
-    landform,
-    SETTLEMENTS.filter((kind) => canMake(landform, undefined, kind)),
-  ]),
-);
-
 /**
  * The site of a landform and water with fewer or more woods and hills
- * (`withLevels`), and a settlement on it. Throws for a pair that is not offered.
+ * (`withLevels`). Throws for a pair that is not offered.
  */
 export function trialSite(
   landform: Landform,
   water: SiteWater,
   levels: { readonly woods: SiteLevel; readonly hills: SiteLevel },
-  settlement: Settlement = 'none',
 ): ISiteProfile {
   const site = TRIAL_SITES[landform]?.[water];
   if (!site) throw new Error(`No ${landform} site with ${water} is offered.`);
-  return { ...withLevels(site, levels), settlement };
+  return withLevels(site, levels);
 }

@@ -13,6 +13,7 @@ import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
 import { AI_FINISHES_CRIPPLED } from '@/utils/gameplay/aiFinishesCrippledId';
 import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
 import { noMapText } from '@/utils/gameplay/battlefield/prepare';
+import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 import { c3RolesForUnit } from '@/utils/gameplay/c3Network/automaticFormation';
 import { createInitialUnitState } from '@/utils/gameplay/gameState/initialization';
 import { withForceLeaders } from '@/utils/gameplay/pilotAbilityProjection';
@@ -20,7 +21,7 @@ import { skirmishGameUnit } from '@/utils/gameplay/preBattleSessionBuilder';
 import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
 import {
   createEncounterGrid,
-  createGridFromHexTerrain,
+  createGridWithTerrain,
 } from '@/utils/gameplay/sessionTerrain';
 import {
   SPARE_ARRIVAL,
@@ -41,7 +42,9 @@ import { createLiveBattleEngine } from './createLiveBattleEngine';
  * The design of every unit under the unit's battle id, or an error naming all
  * that are missing or faulty. Any other error is thrown on unchanged.
  */
-async function loadSandboxUnits(units: readonly IGameUnit[]) {
+export async function loadSandboxUnits(
+  units: readonly IGameUnit[],
+): Promise<IAdaptedUnit[]> {
   const designs = await loadTogether(units, async (unit) => {
     try {
       const design = await adaptUnit(unit.unitRef, {
@@ -67,26 +70,18 @@ async function loadSandboxUnits(units: readonly IGameUnit[]) {
   return designs.flatMap((design) => design ?? []);
 }
 
-/** The radius of a setup's map and the grid the battle is fought on. */
-function sandboxGround(map: SandboxMap): { radius: number; grid: IHexGrid } {
+/** The grid the battle is fought on. */
+export function sandboxGround(map: SandboxMap): IHexGrid {
   if (map.kind === 'board') {
-    const { radius } = map.board;
-    return { radius, grid: createEncounterGrid({ radius, board: map.board }) };
+    return createEncounterGrid({ ...storedSize(map.board), board: map.board });
   }
   if (map.kind === 'preset') {
     const { radius, terrain, mapNumber } = map;
-    return {
-      radius,
-      grid: createEncounterGrid({ radius, terrain, mapNumber }),
-    };
+    return createEncounterGrid({ radius, terrain, mapNumber });
   }
   const made = battlefieldOf(map.recipe, undefined);
   if (!made.ok) throw new Error(noMapText(map.recipe));
-  const { radius } = map.recipe;
-  return {
-    radius,
-    grid: createGridFromHexTerrain(radius, made.battlefield.hexes),
-  };
+  return createGridWithTerrain(sizeOf(map.recipe), made.battlefield.hexes);
 }
 
 /**
@@ -117,27 +112,44 @@ function withSpares(unit: IGameUnit, design: IAdaptedUnit) {
   ];
 }
 
+/** The two sides as the battle names them, `player` starting south. */
+export function sandboxGameUnits(
+  player: ISandboxSetup['player'],
+  opponent: ISandboxSetup['opponent'],
+): IGameUnit[] {
+  return withForceLeaders([
+    ...player.map((selection, index) =>
+      skirmishGameUnit(selection, GameSide.Player, index),
+    ),
+    ...opponent.map((selection, index) =>
+      skirmishGameUnit(selection, GameSide.Opponent, index),
+    ),
+  ]);
+}
+
 /** A new battle from the setup, with no turn limit. */
 export async function createSandboxBattle(
   setup: ISandboxSetup,
 ): Promise<InteractiveSession> {
   if (!hasBothSides(setup))
     throw new Error('Choose at least one unit for each side.');
-  const gameUnits = withForceLeaders([
-    ...setup.player.map((selection, index) =>
-      skirmishGameUnit(selection, GameSide.Player, index),
-    ),
-    ...setup.opponent.map((selection, index) =>
-      skirmishGameUnit(selection, GameSide.Opponent, index),
-    ),
-  ]);
-  const designs = await loadSandboxUnits(gameUnits);
-  const { radius, grid } = sandboxGround(setup.map);
+  const gameUnits = sandboxGameUnits(setup.player, setup.opponent);
+  return sandboxSession(setup, gameUnits, await loadSandboxUnits(gameUnits));
+}
+
+/**
+ * That battle from units already loaded, `designs` in the order of `gameUnits`.
+ * It reads no file, so a worker can build it.
+ */
+export function sandboxSession(
+  setup: Pick<ISandboxSetup, 'map' | 'seed' | 'finishCrippled'>,
+  gameUnits: readonly IGameUnit[],
+  designs: readonly IAdaptedUnit[],
+): InteractiveSession {
   const engine = createLiveBattleEngine({
     seed: setup.seed,
-    mapRadius: radius,
     turnLimit: 0,
-    grid,
+    grid: sandboxGround(setup.map),
     // On unless the setup says not to.
     optionalRules: setup.finishCrippled === false ? [] : [AI_FINISHES_CRIPPLED],
     // A generated map has water and woods on its start rows as anywhere else.

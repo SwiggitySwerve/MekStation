@@ -14,6 +14,7 @@ import type {
 
 import { hexToPixel } from '@/constants/hexMap';
 import { useAccessibilityStore } from '@/stores/useAccessibilityStore';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { projectMapPoint } from '../projection';
@@ -36,7 +37,7 @@ const surface = {
   hexes: generateHexesInRadius(RADIUS),
   terrainLookup: new Map([[coordToKey(hill), terrain]]),
 };
-const viewBox = buildMapViewBox(RADIUS);
+const viewBox = buildMapViewBox(hexagonOf(RADIUS));
 const VIEWPORT = { width: 720, height: 360 };
 
 function mount(
@@ -46,7 +47,9 @@ function mount(
 ) {
   const hook = renderHook(
     ({ fit }: { fit: readonly IHexCoordinate[] }) =>
-      useMapInteraction(RADIUS, mode, fit, surface, undefined, { framing }),
+      useMapInteraction(hexagonOf(RADIUS), mode, fit, surface, undefined, {
+        framing,
+      }),
     { initialProps: { fit: fitHexes } },
   );
   (
@@ -184,6 +187,18 @@ describe('camera rotation pivot', () => {
     expect(result.current.isometricRotationStep).toBe(0);
     expect(result.current.pan).toEqual({ x: 0, y: 0 });
     expect(result.current.zoom).toBe(1);
+  });
+
+  it('turns a long board back to the heading it opened on', () => {
+    const { result } = renderHook(() =>
+      useMapInteraction({ radius: 8, halfWidth: 5 }, 'tabletop'),
+    );
+    expect(result.current.isometricRotationStep).toBe(1);
+    act(() => result.current.rotateIsometricRight());
+    act(() => result.current.rotateIsometricRight());
+    expect(result.current.isometricRotationStep).toBe(3);
+    act(() => result.current.resetView());
+    expect(result.current.isometricRotationStep).toBe(1);
   });
 });
 

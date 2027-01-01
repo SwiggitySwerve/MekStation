@@ -1,6 +1,7 @@
 import type { IHexTerrain } from '@/types/gameplay/TerrainTypes';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 import { asImportedBoard } from '../asBoard';
@@ -11,7 +12,10 @@ const namesOf = (
   hexes: readonly IHexTerrain[],
   radius: number,
   rows?: { north: number; south: number },
-) => guaranteeFaults(hexes, radius, rows).map((fault) => fault.guarantee);
+) =>
+  guaranteeFaults(hexes, hexagonOf(radius), rows).map(
+    (fault) => fault.guarantee,
+  );
 
 const VEHICLE_ROUTES = ['tracked_route', 'wheeled_route', 'hover_route'];
 const ALL_ROUTES = ['walker_routes', ...VEHICLE_ROUTES];
@@ -20,7 +24,9 @@ const ICE_ROUTES = ['tracked_route', 'wheeled_route'];
 
 /** The faults but for start room, which a map without a way across lacks too. */
 const routeFaults = (hexes: readonly IHexTerrain[], radius: number) =>
-  guaranteeFaults(hexes, radius).filter((f) => f.guarantee !== 'start_room');
+  guaranteeFaults(hexes, hexagonOf(radius)).filter(
+    (f) => f.guarantee !== 'start_room',
+  );
 const routeNames = (hexes: readonly IHexTerrain[], radius: number) =>
   routeFaults(hexes, radius).map((fault) => fault.guarantee);
 
@@ -34,7 +40,7 @@ describe('guaranteeFaults', () => {
   it.each(SUPPORTED_MAP_RADII)(
     'finds nothing wrong with flat ground of radius %i',
     (radius) => {
-      expect(guaranteeFaults(mapOf(radius), radius)).toEqual([]);
+      expect(guaranteeFaults(mapOf(radius), hexagonOf(radius))).toEqual([]);
     },
   );
 
@@ -55,17 +61,17 @@ describe('guaranteeFaults', () => {
   });
 
   it('counts one gap as one way, which only a small map may have alone', () => {
-    expect(guaranteeFaults(wall(8, 3, 0), 8)).toEqual([
+    expect(guaranteeFaults(wall(8, 3, 0), hexagonOf(8))).toEqual([
       {
         guarantee: 'walker_routes',
         text: 'Walkers have 1 of 2 separate ways across.',
       },
     ]);
-    expect(guaranteeFaults(wall(5, 3, 0), 5)).toEqual([]);
+    expect(guaranteeFaults(wall(5, 3, 0), hexagonOf(5))).toEqual([]);
   });
 
   it('is content with two gaps', () => {
-    expect(guaranteeFaults(wall(8, 3, -3, 3), 8)).toEqual([]);
+    expect(guaranteeFaults(wall(8, 3, -3, 3), hexagonOf(8))).toEqual([]);
   });
 
   it('stops only vehicles at a wall of two levels', () => {
@@ -82,7 +88,7 @@ describe('guaranteeFaults', () => {
             : water(1, ICE),
       );
     expect(routeNames(river(false), 8)).toEqual(ICE_ROUTES);
-    expect(guaranteeFaults(river(true), 8)).toEqual([]);
+    expect(guaranteeFaults(river(true), hexagonOf(8))).toEqual([]);
   });
 
   it.each([5, -5])(
@@ -103,7 +109,7 @@ describe('guaranteeFaults', () => {
     ['deep water', water(2)],
   ])('lets no walker through a row of %s', (_, ground) => {
     const barred = mapOf(8, (__, r) => (r === 0 ? ground : undefined));
-    expect(guaranteeFaults(barred, 8)).toContainEqual({
+    expect(guaranteeFaults(barred, hexagonOf(8))).toContainEqual({
       guarantee: 'walker_routes',
       text: 'Walkers have 0 of 2 separate ways across.',
     });
@@ -144,7 +150,7 @@ describe('guaranteeFaults', () => {
           ? { elevation: 3 }
           : undefined,
     );
-    expect(guaranteeFaults(blocked, 8)).toContainEqual({
+    expect(guaranteeFaults(blocked, hexagonOf(8))).toContainEqual({
       guarantee: 'start_room',
       text: 'Your side has 2 of 12 start hexes for walkers.',
     });
@@ -154,7 +160,7 @@ describe('guaranteeFaults', () => {
     const iced = mapOf(8, (_, r) =>
       r === 0 ? { features: [ICE] } : undefined,
     );
-    expect(guaranteeFaults(iced, 8)).toEqual([]);
+    expect(guaranteeFaults(iced, hexagonOf(8))).toEqual([]);
   });
 
   it('counts the start hexes of each side by itself', () => {
@@ -164,7 +170,7 @@ describe('guaranteeFaults', () => {
         ? water(2)
         : undefined,
     );
-    const faults = guaranteeFaults(flooded, 8);
+    const faults = guaranteeFaults(flooded, hexagonOf(8));
     expect(faults).toEqual(
       // Hovercraft start on water.
       ['walkers', 'tracks', 'wheels'].map((who) => ({
@@ -176,7 +182,7 @@ describe('guaranteeFaults', () => {
 
   it('asks for four start hexes on the edge of a small map', () => {
     const edge = mapOf(5, (q, r) => (r === -5 && q > 2 ? water(2) : undefined));
-    expect(guaranteeFaults(edge, 5)).toContainEqual({
+    expect(guaranteeFaults(edge, hexagonOf(5))).toContainEqual({
       guarantee: 'start_room',
       text: "The enemy's side has 3 of 4 start hexes for wheels.",
     });
@@ -203,14 +209,16 @@ describe('guaranteeFaults', () => {
       }));
 
     it('is content with flat ground on the edge of radius 8', () => {
-      expect(guaranteeFaults(mapOf(8), 8, edge)).toEqual([]);
+      expect(guaranteeFaults(mapOf(8), hexagonOf(8), edge)).toEqual([]);
     });
 
     it('asks for two thirds of the nine hexes of that edge', () => {
-      expect(guaranteeFaults(taken(8, 8, 3, water(2)), 8, edge)).toEqual([]);
-      expect(guaranteeFaults(taken(8, 8, 4, water(2)), 8, edge)).toEqual(
-        short('5 of 6', 'walkers', 'tracks', 'wheels'),
-      );
+      expect(
+        guaranteeFaults(taken(8, 8, 3, water(2)), hexagonOf(8), edge),
+      ).toEqual([]);
+      expect(
+        guaranteeFaults(taken(8, 8, 4, water(2)), hexagonOf(8), edge),
+      ).toEqual(short('5 of 6', 'walkers', 'tracks', 'wheels'));
     });
 
     it('rounds two thirds down', () => {
@@ -224,7 +232,7 @@ describe('guaranteeFaults', () => {
         );
       // Row 4 has 7 hexes; with row 5 flooded only they can be dry.
       expect(namesOf(dry(7), 5, rows)).toContain('start_room');
-      expect(guaranteeFaults(dry(7), 5, rows)[0]!.text).toBe(
+      expect(guaranteeFaults(dry(7), hexagonOf(5), rows)[0]!.text).toBe(
         'Your side has 7 of 8 start hexes for walkers.',
       );
       const eight = dry(7).map((hex) =>
@@ -236,11 +244,15 @@ describe('guaranteeFaults', () => {
     });
 
     it('lets no tracks or wheels start on breakable ice, but the others', () => {
-      expect(guaranteeFaults(taken(8, 8, 4, water(1, ICE)), 8, edge)).toEqual(
-        short('5 of 6', 'tracks', 'wheels'),
-      );
       expect(
-        guaranteeFaults(taken(8, 8, 4, water(1, ICE, BRIDGE)), 8, edge),
+        guaranteeFaults(taken(8, 8, 4, water(1, ICE)), hexagonOf(8), edge),
+      ).toEqual(short('5 of 6', 'tracks', 'wheels'));
+      expect(
+        guaranteeFaults(
+          taken(8, 8, 4, water(1, ICE, BRIDGE)),
+          hexagonOf(8),
+          edge,
+        ),
       ).toEqual([]);
     });
   });
@@ -253,20 +265,20 @@ describe('guaranteeFaults', () => {
     const split = mapOf(8, (q, r) =>
       r === 0 && (q === -3 || q === 3) ? house : undefined,
     );
-    expect(guaranteeFaults(split, 8)).toEqual([
+    expect(guaranteeFaults(split, hexagonOf(8))).toEqual([
       { guarantee: 'buildings', text: 'A building is split.' },
     ]);
     const whole = mapOf(8, (q, r) =>
       r === 0 && (q === 0 || q === 1) ? house : undefined,
     );
-    expect(guaranteeFaults(whole, 8)).toEqual([]);
+    expect(guaranteeFaults(whole, hexagonOf(8))).toEqual([]);
   });
 
   it('refuses what cannot be loaded as a board', () => {
     const high = mapOf(8, (q, r) =>
       q === 0 && r === 0 ? { elevation: 101 } : undefined,
     );
-    const faults = guaranteeFaults(high, 8);
+    const faults = guaranteeFaults(high, hexagonOf(8));
     expect(faults.map((fault) => fault.guarantee)).toEqual(['board_format']);
     expect(faults[0]!.text).toMatch(/^The board cannot be used \(hexes\.0\./);
   });
@@ -283,17 +295,17 @@ describe('guaranteeFaults', () => {
       });
 
     it('counts from those rows and not from the usual ones', () => {
-      expect(guaranteeFaults(band(5), 12, rows)).toEqual([]);
+      expect(guaranteeFaults(band(5), hexagonOf(12), rows)).toEqual([]);
       expect(namesOf(band(5), 12)).toContain('start_room');
       for (const first of [8, -8]) {
         expect(namesOf(band(first), 12, rows)).toContain('start_room');
-        expect(guaranteeFaults(band(first), 12)).toEqual([]);
+        expect(guaranteeFaults(band(first), hexagonOf(12))).toEqual([]);
       }
     });
 
     it('takes the edge for a row beyond the board', () => {
       const beyond = { north: -20, south: 20 };
-      expect(guaranteeFaults(mapOf(5), 5, beyond)).toEqual([]);
+      expect(guaranteeFaults(mapOf(5), hexagonOf(5), beyond)).toEqual([]);
     });
   });
 });
@@ -309,7 +321,7 @@ describe('asImportedBoard', () => {
             ? water(0)
             : {},
     );
-    expect(asImportedBoard(hexes, 5, 'Ford')).toEqual({
+    expect(asImportedBoard(hexes, hexagonOf(5), 'Ford')).toEqual({
       name: 'Ford',
       radius: 5,
       width: 11,

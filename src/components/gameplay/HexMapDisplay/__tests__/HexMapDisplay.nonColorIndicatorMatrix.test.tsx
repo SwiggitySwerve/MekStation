@@ -8,6 +8,7 @@ import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapPr
 
 import { withSameHexMovementOptions } from '@/lib/battle-session/planning/movementRangeOptions';
 import { MovementType, RangeBracket, TerrainType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { buildTacticalMapHexProjectionLookup } from '@/utils/gameplay/tacticalMapProjection';
 
@@ -161,7 +162,7 @@ describe('HexMapDisplay non-color tactical indicator matrix', () => {
     (projectionMode) => {
       render(
         <HexMapDisplay
-          radius={1}
+          size={hexagonOf(1)}
           projectionMode={projectionMode}
           tokens={[]}
           selectedHex={null}
@@ -212,7 +213,7 @@ describe('HexMapDisplay non-color tactical indicator matrix', () => {
     render(
       <HexMapDisplay
         mapId="non-color-indicator-matrix"
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[]}
         selectedHex={null}
         tacticalProjectionFrame={matrixFrame()}

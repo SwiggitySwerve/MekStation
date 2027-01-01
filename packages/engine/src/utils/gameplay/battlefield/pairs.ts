@@ -5,10 +5,14 @@
  */
 import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
 import type {
+  ISiteProfile,
   Landform,
   Settlement,
   SiteWater,
 } from '@/types/battlefield/SiteProfile';
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
+
+import { isOfferedSize } from '@/utils/gameplay/mapRadii';
 
 import { LANDFORM_WORDS, some } from './siteWords';
 
@@ -29,6 +33,8 @@ const PAIRS: Partial<Record<Landform, readonly SiteWater[]>> = {
   canyon: ['dry_bed', 'river'],
   crater_field: ['none'],
   mountains: ['none', 'river', 'lake'],
+  coast: ['sea'],
+  islands: ['sea'],
 };
 /** For each settlement that can be built, the landforms it can stand on. */
 const SETTLED: Partial<Record<Settlement, readonly Landform[]>> = {
@@ -37,11 +43,13 @@ const SETTLED: Partial<Record<Settlement, readonly Landform[]>> = {
 
 /** The smallest map radius of a landform; absent means any size. */
 export const LEAST_RADIUS: Partial<Record<Landform, BattlefieldRadius>> = {
+  coast: 8,
+  islands: 8,
   mountains: 8,
 };
 
-/** Why a map of this radius is too small for a landform, or nothing. */
-export function sizeRefusal(
+/** Why a hexagon of this radius is too small for a landform, or nothing. */
+export function tooSmallFor(
   landform: Landform,
   radius: number,
 ): string | undefined {
@@ -67,3 +75,23 @@ export const canMake = (
   (water === undefined
     ? PAIRS[landform] !== undefined
     : (PAIRS[landform]?.includes(water) ?? false));
+
+/**
+ * Why a site cannot be made on a board of this size, or nothing. A hexagon on
+ * offer takes every site that it is not too small for: `canMake` says what goes
+ * together on every board.
+ */
+export function sizeRefusal(
+  size: IBoardSize,
+  { landform, settlement }: Pick<ISiteProfile, 'landform' | 'settlement'>,
+  convoy = false,
+): string | undefined {
+  if (!isOfferedSize(size)) return 'No map of this size can be made.';
+  const { radius, halfWidth } = size;
+  if (halfWidth === undefined) return tooSmallFor(landform, radius);
+  if (halfWidth > radius) return 'A wide map cannot be made yet.';
+  if (settlement !== 'none') return 'A long map cannot have a settlement yet.';
+  if (convoy) return 'A long map cannot have a convoy yet.';
+  if (landform !== 'valley') return 'A long map can only be a valley so far.';
+  return undefined;
+}

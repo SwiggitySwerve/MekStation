@@ -13,6 +13,7 @@ import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 import type { IHexTerrain } from '@/types/gameplay/TerrainTypes';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 
 import { boardOf } from './board';
 import { layConvoyRoad } from './convoyWay';
@@ -43,7 +44,7 @@ export interface ITry {
   /** Finished only once `faults` has run. */
   readonly draft: IBattlefieldDraft;
   readonly uneven: boolean;
-  /** A frozen site with ice over water on a start row. */
+  /** A hexagon of a frozen site with ice over water on a start row. */
   readonly iced?: boolean;
   /** Finishes the map and says what it lacks. To be called once. */
   faults(): readonly IGuaranteeFault[];
@@ -96,23 +97,26 @@ export function pickTry(
 /** Try `k` of a site: the ground now, lanes and guarantees when asked. */
 function tryOf(
   site: ISiteProfile,
-  { seed, radius }: IBattlefieldRequest,
+  request: IBattlefieldRequest,
   { rows, convoy }: IGeneratorNeeds,
   k: number,
 ): ITry {
-  const random = new SeededRandom(mixSeed(seed, k));
-  const draft = makeGround(site, radius, random, rows);
+  const size = sizeOf(request);
+  const random = new SeededRandom(mixSeed(request.seed, k));
+  const draft = makeGround(site, size, random, rows);
   return {
     draft,
     uneven: uneven(draft) > 1,
-    iced: icedStarts(draft) > 0,
+    // Down the length of a rectangle a river crosses both start rows in every
+    // try, so there is nothing to choose.
+    iced: size.halfWidth === undefined && icedStarts(draft) > 0,
     faults: () => {
       openLanes(draft);
       joinRows(draft);
       // Roads and houses draw from their own stream and share one network.
       const work = newWork(
         draft,
-        new SeededRandom(mixSeed(mixSeed(seed, k), SETTLEMENT)),
+        new SeededRandom(mixSeed(mixSeed(request.seed, k), SETTLEMENT)),
       );
       const drivable = convoy && layConvoyRoad(work, convoy);
       const place = layOutSettlement(work);
@@ -145,14 +149,14 @@ function tryOf(
             ]
           : []),
         ...ridgeFaults(draft),
-        ...guaranteeFaults(hexesOf(draft), radius, draft.board.rows),
+        ...guaranteeFaults(hexesOf(draft), size, draft.board.rows),
         ...road,
       ];
     },
     ...(site.settlement !== 'none' && {
       lopsided: () =>
         figureWarnings(
-          battlefieldFigures(hexesOf(draft), radius, draft.board.rows),
+          battlefieldFigures(hexesOf(draft), size, draft.board.rows),
         ).length > 0,
     }),
   };
@@ -174,35 +178,29 @@ function hexesFromZero(draft: IBattlefieldDraft): IHexTerrain[] {
  * gives none and the site has a settlement, 8 more without it. The same
  * request and needs give the same answer. `onTry` hears the faults of each try
  * that was finished.
- *
- * @throws RangeError for a map below the smallest of a landform that can be
- * made.
  */
 export function generateBattlefield(
   request: IBattlefieldRequest,
   needs: IGeneratorNeeds = {},
   onTry?: (faults: readonly IGuaranteeFault[]) => void,
 ): BattlefieldResult {
-  const { site, seed, radius } = request;
+  const { site, seed } = request;
+  const size = sizeOf(request);
   const recipe: IBattlefieldRecipe = {
     site,
     seed,
-    radius,
+    ...storedSize(request),
     generatorVersion: GENERATOR_VERSION,
   };
-  if (!canMake(site.landform))
+  const refusal = canMake(site.landform)
+    ? sizeRefusal(size, site, needs.convoy !== undefined)
+    : `No ${site.landform} map can be made yet.`;
+  if (refusal !== undefined)
     return {
       ok: false,
       recipe,
-      faults: [
-        {
-          guarantee: 'board_format',
-          text: `No ${site.landform} map can be made yet.`,
-        },
-      ],
+      faults: [{ guarantee: 'board_format', text: refusal }],
     };
-  const tooSmall = sizeRefusal(site.landform, radius);
-  if (tooSmall) throw new RangeError(tooSmall);
   const triesOf = (of: ISiteProfile) =>
     pickTry((k) => {
       const attempt = tryOf(of, request, needs, k);
@@ -226,7 +224,7 @@ export function generateBattlefield(
   if (!picked.found) return { ok: false, recipe, faults: picked.last };
 
   const hexes = hexesFromZero(picked.found.draft);
-  const figures = battlefieldFigures(hexes, radius, needs.rows);
+  const figures = battlefieldFigures(hexes, size, needs.rows);
   return {
     ok: true,
     battlefield: {
@@ -254,7 +252,7 @@ export function battlefieldOf(
 ): BattlefieldResult {
   const ofRecipe = made.get(recipe) ?? new Map<string, BattlefieldResult>();
   made.set(recipe, ofRecipe);
-  const { north, south } = needs?.rows ?? boardOf(recipe.radius).rows;
+  const { north, south } = needs?.rows ?? boardOf(sizeOf(recipe)).rows;
   const key = JSON.stringify([north, south, needs?.convoy]);
   const known = ofRecipe.get(key) ?? generateBattlefield(recipe, needs);
   ofRecipe.set(key, known);

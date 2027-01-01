@@ -27,6 +27,7 @@ import {
 } from '@/lib/battle-session/planning/movementIntent.composition';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { GamePhase } from '@/types/gameplay';
+import { boardOfBattle } from '@/utils/gameplay/boardShape';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 import {
   cutShortMoveLabel,
@@ -387,11 +388,12 @@ export function GameplayMapPanel({
       ),
     [hexTerrain, tacticalProjectionFrame],
   );
+  const boardSize = boardOfBattle(session.config);
   const board = (
     <div className="relative min-w-0 flex-1" data-testid="map-panel">
       <HexMapDisplay
         projectionMode="tabletop"
-        radius={session.config.mapRadius}
+        size={boardSize}
         tokens={shownTokens}
         mapId={session.id}
         movementUsed={movementUsed}
@@ -444,7 +446,11 @@ export function GameplayMapPanel({
                   zoomRef={orbitZoom}
                   viewerSide={watching ? null : playerSide}
                   fitFormation={surface?.phone}
-                  radius={session.config.mapRadius}
+                  // This board knows hexagons alone and adds every hex that has
+                  // ground, which is all of them: a rectangle takes only those.
+                  radius={
+                    boardSize.halfWidth === undefined ? boardSize.radius : 0
+                  }
                   hexTerrain={boardTerrain}
                   tokens={shownTokens}
                   movementBands={bands}
@@ -502,7 +508,7 @@ export function GameplayMapPanel({
         overlayChildren={
           <>
             <MapOverlayChildren
-              mapRadius={session.config.mapRadius}
+              size={boardSize}
               tokens={mapTokens}
               onCenterAt={controls.handleMinimapCenterAt}
               onDragPan={controls.handleMinimapDragPan}
