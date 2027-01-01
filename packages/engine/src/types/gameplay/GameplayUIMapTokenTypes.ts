@@ -45,7 +45,24 @@ export type MapProjectionMode =
   | 'isometric2d'
   | 'isometricPreview';
 
-export type MapIsometricRotationStep = 0 | 1 | 2 | 3 | 4 | 5;
+/**
+ * How far the camera has turned the board, in clockwise turns of 60 degrees. At
+ * a whole heading the hexes lie on a flat side. At a half one, where a wide
+ * board lies level, they stand on a point.
+ */
+export type MapIsometricRotationStep =
+  | 0
+  | 0.5
+  | 1
+  | 1.5
+  | 2
+  | 2.5
+  | 3
+  | 3.5
+  | 4
+  | 4.5
+  | 5
+  | 5.5;
 
 export const MAP_LAYER_IDS = [
   'terrain',

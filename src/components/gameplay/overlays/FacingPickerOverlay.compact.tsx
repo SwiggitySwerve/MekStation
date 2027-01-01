@@ -10,7 +10,6 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 
 import type { Facing } from '@/types/gameplay';
 
-import { FACING_LABELS } from '@/components/gameplay/FacingPicker.model';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import {
   rotateFacingClockwise,
@@ -22,7 +21,7 @@ import type { IMovementSteps } from '../battleMovement/useIntentComposerMap';
 import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { PAD_ARM, PAD_GRID, PAD_KEY } from '../compactBattle/directionPad';
 import { useNamedBoard } from '../HexMapDisplay/BoardDirections';
-import { shownFacing } from '../HexMapDisplay/projection';
+import { facingLabel } from '../HexMapDisplay/projection';
 import { CompactFacingGlyphIcon } from './CompactFacingGlyphIcon';
 
 export interface CompactFacingBubbleProps {
@@ -145,7 +144,7 @@ export function CompactFacingBubble({
     }
   };
 
-  const facing = FACING_LABELS[shownFacing(selected, useNamedBoard())];
+  const facing = facingLabel(selected, useNamedBoard());
   const name = `${label} ${facing}`;
 
   return (

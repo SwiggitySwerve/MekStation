@@ -54,9 +54,10 @@ export function formatSvgCoordinate(value: number): string {
 }
 
 /**
- * Generate the tile perimeter, or its three complete viewer-facing sides.
- * The parent rotates the ground before projecting it, so start the half
- * outline at the corner that will be rightmost on screen.
+ * Generate the tile perimeter, or its complete viewer-facing sides: three, or
+ * the two of a hex that stands on a point. The parent rotates the ground before
+ * projecting it, so start the half outline at its corner furthest right on
+ * screen.
  */
 export function hexPath(
   cx: number,
@@ -66,8 +67,10 @@ export function hexPath(
 ): string {
   const full = frontHalfAt === undefined;
   const points: string[] = [];
-  for (let i = 0; i < (full ? 6 : 4); i++) {
-    const angleDeg = 60 * (full ? i : (i + 6 - frontHalfAt) % 6);
+  const corners = full ? 6 : Number.isInteger(frontHalfAt) ? 4 : 3;
+  const first = full ? 0 : 6 - Math.floor(frontHalfAt);
+  for (let i = 0; i < corners; i++) {
+    const angleDeg = 60 * ((i + first) % 6);
     const angleRad = (Math.PI / 180) * angleDeg;
     const x = cx + size * Math.cos(angleRad);
     const y = cy + size * Math.sin(angleRad);

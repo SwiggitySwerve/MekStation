@@ -198,7 +198,7 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
   onHoverZone,
   still,
 }: BattlefieldPictureProps): React.ReactElement {
-  // A turned board keeps its hexes upright: an edge moves on one corner a turn.
+  // An edge moves on one corner a turn.
   const { hexes, turn } = picture;
   const zoneColors = useZoneColors();
 
@@ -261,7 +261,7 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
         data-testid="deployment-zone-svg"
       >
         {still ? (
-          <StillGround placed={placed} />
+          <StillGround placed={placed} turn={turn} />
         ) : (
           placed.map(({ hex, x, y }) => {
             const key = `${hex.q},${hex.r}`;
@@ -278,7 +278,7 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
                 data-terrain={hex.terrain}
               >
                 <polygon
-                  points={hexPoints(x, y)}
+                  points={hexPoints(x, y, HEX_SIZE, turn)}
                   fill={hex.fill}
                   stroke="#374151"
                   strokeWidth={0.5}
@@ -288,7 +288,7 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
                 {hex.frozen && hex.depth !== undefined && (
                   <polygon
                     data-testid="ice-water"
-                    points={lowerThirdPoints(x, y)}
+                    points={lowerThirdPoints(x, y, turn)}
                     fill={UNDER_ICE}
                     pointerEvents="none"
                   />
@@ -461,14 +461,14 @@ export function InspectedHex({
       aria-hidden
     >
       <polygon
-        points={hexPoints(x, y)}
+        points={hexPoints(x, y, HEX_SIZE, picture.turn)}
         fill="none"
         stroke="#fff"
         strokeWidth={5.5}
       />
       <polygon
         data-testid="inspected-outline"
-        points={hexPoints(x, y)}
+        points={hexPoints(x, y, HEX_SIZE, picture.turn)}
         fill="none"
         stroke={INSPECTED}
         strokeWidth={3}

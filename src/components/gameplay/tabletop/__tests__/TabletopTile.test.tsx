@@ -34,7 +34,7 @@ jest.mock('../TabletopScenery', () => ({
   ),
 }));
 
-const steps: readonly MapIsometricRotationStep[] = [0, 1, 2, 3, 4, 5];
+const steps = [0, 1, 2, 3, 4, 5] as const;
 const hexes = generateHexesInRadius(2);
 const origin = { q: 0, r: 0 };
 

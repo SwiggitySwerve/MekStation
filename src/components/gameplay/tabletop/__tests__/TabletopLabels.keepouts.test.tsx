@@ -11,7 +11,7 @@ import type {
 
 import {
   createTabletopProjection,
-  tabletopFrontNeighbour,
+  tabletopFrontNeighbours,
 } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { HEX_SIZE } from '@/constants/hexMap';
 import { buildMovementBands } from '@/lib/battle-session/planning/movementBands';
@@ -623,7 +623,7 @@ describe('movementChipKeepouts', () => {
     'protects the tap centre as well as the displaced cost behind a unit at heading %i',
     (rotationStep) => {
       const hex = { q: 0, r: 0 };
-      const front = tabletopFrontNeighbour(hex, rotationStep);
+      const [front] = tabletopFrontNeighbours(hex, rotationStep);
       const occupied = new Set([coordToKey(front)]);
       const layer = lookupOf([walk(hex)]);
       const [badge] = movementChipKeepouts([front], layer, screen, 1, {

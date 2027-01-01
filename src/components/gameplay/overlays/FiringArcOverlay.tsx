@@ -21,7 +21,7 @@ import {
   useTabletopOccupied,
   useTabletopScale,
 } from '@/components/gameplay/HexMapDisplay/TabletopContext';
-import { tabletopFrontNeighbour } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import { tabletopFrontNeighbours } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { useMapFillStrengths } from '@/components/gameplay/HexMapDisplay/useMapFillStrengths';
 import { MAP_ARC_PAINT, MAP_FRONT_EDGE } from '@/constants/mapOverlays';
 import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
@@ -332,8 +332,8 @@ function FiringArcOverlayComponent({
           tabletop &&
           occupied.size > 0 &&
           (occupied.has(key) ||
-            occupied.has(
-              coordToKey(tabletopFrontNeighbour(hex, tabletop.rotationStep)),
+            tabletopFrontNeighbours(hex, tabletop.rotationStep).some((front) =>
+              occupied.has(coordToKey(front)),
             ));
         const combatProjection = combatProjectionLookup?.get(key);
         const combatSummary =

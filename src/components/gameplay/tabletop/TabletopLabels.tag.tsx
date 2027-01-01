@@ -4,7 +4,6 @@ import type { IUnitToken } from '@/types/gameplay';
 import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import { GameSide } from '@/types/gameplay';
-import { getFacingName } from '@/utils/gameplay/unitPosition';
 
 import type { ILabelName } from './labelNames';
 
@@ -12,7 +11,7 @@ import { useBattleSides } from '../battleSidesContext';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { NewlyFound } from '../FoundNotice';
 import { useNamedBoard } from '../HexMapDisplay/BoardDirections';
-import { shownFacing } from '../HexMapDisplay/projection';
+import { facingName } from '../HexMapDisplay/projection';
 import { sideLook, spokenSide } from '../sideLook';
 import { PRONE_FILL } from '../UnitToken/TokenStatusMarkers';
 import { LabelDetail, type ILabelPlacement } from './labelLayout';
@@ -55,7 +54,7 @@ export function tabletopLabelAccessibleName(
   const ordinal = name.ordinal === null ? '' : ` ${name.ordinal}`;
   const state = token.isDestroyed
     ? 'destroyed'
-    : `facing ${getFacingName(shownFacing(token.facing, board))?.toLowerCase() ?? 'unknown'}`;
+    : `facing ${facingName(token.facing, board)?.toLowerCase() ?? 'unknown'}`;
   const target = chosenTarget ? ', chosen target' : '';
   const player = token.playedBy ? ', played by the computer' : '';
   return `${name.accessible}${ordinal}, ${side}${player}, ${state}${target}`;

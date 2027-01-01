@@ -8,8 +8,12 @@
 
 import React from 'react';
 
-import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
-import { HEX_HEIGHT } from '@/constants/hexMap';
+import { TABLETOP_DEPTH } from '@/components/gameplay/HexMapDisplay/projection';
+import {
+  POINT_EDGE_SLOPE,
+  projectTabletopVertex,
+} from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import { HEX_HEIGHT, HEX_SIZE } from '@/constants/hexMap';
 
 /** Base outline: round for the player, hex for the opponent, square for a
  * third side or later. */
@@ -23,6 +27,8 @@ export interface ITabletopMechBaseProps {
   readonly clipId: string;
   /** Lowest visible y before foreground ground covers the base. */
   readonly clearance: number;
+  /** The same for the right and left half where the hex stands on a point. */
+  readonly halves?: readonly [right: number, left: number] | null;
   readonly radius: number;
   readonly shape: TabletopBaseShape;
   readonly cameraSteps: number;
@@ -38,6 +44,26 @@ const PLINTH = 3.2;
 export const SELECTION_COLOR = '#fbbf24';
 const CLIP_HALF_WIDTH = 120;
 const CLIP_TOP = -240;
+
+/**
+ * What the two hexes in front of a hex on its point leave clear of it, as SVG
+ * `points`. The far edge of a higher one rises from the middle line to its own
+ * far corner. One that is no higher covers nothing of a base.
+ */
+function clearOfTops([right, left]: readonly [number, number]): string {
+  const level = TABLETOP_DEPTH * HEX_SIZE;
+  const apart = HEX_HEIGHT / 2;
+  const side = (foot: number, sign: 1 | -1): string[] => {
+    const far = foot < level ? foot - POINT_EDGE_SLOPE * apart : foot;
+    return [
+      `0,${foot}`,
+      `${sign * apart},${far}`,
+      `${sign * CLIP_HALF_WIDTH},${far}`,
+      `${sign * CLIP_HALF_WIDTH},${CLIP_TOP}`,
+    ];
+  };
+  return [...side(right, 1), ...side(left, -1).reverse()].join(' ');
+}
 
 function groundPoints(
   pts: ReadonlyArray<readonly [number, number]>,
@@ -71,6 +97,7 @@ export function tabletopWedge(
   headingSteps: number,
   clearance?: number,
   facesForegroundUnit = false,
+  onPoint = false,
 ): readonly ReturnType<typeof projectTabletopVertex>[] {
   // On a crowded column the foreground helmet can cover the rear rim.
   // Centre the dart on the boots without moving the unit or its hit area.
@@ -80,7 +107,11 @@ export function tabletopWedge(
     const axis = projectTabletopVertex(0, -1, 0, headingSteps);
     // Leave room for the outline on both the top and cliff.
     const rim = HEX_HEIGHT / 2 - 1.5;
-    const cliff = axis.y > 0 ? (clearance - 1) / axis.y : Infinity;
+    // In front of a hex on its point the cover rises to both sides.
+    const down = onPoint
+      ? axis.y + POINT_EDGE_SLOPE * Math.abs(axis.x)
+      : axis.y;
+    const cliff = down > 0 ? (clearance - 1) / down : Infinity;
     reach = Math.min(reach, rim, cliff);
   }
   return [
@@ -94,6 +125,7 @@ export function tabletopWedge(
 export function TabletopMechBase({
   clipId,
   clearance,
+  halves,
   radius,
   shape,
   cameraSteps,
@@ -110,12 +142,16 @@ export function TabletopMechBase({
     <>
       <defs>
         <clipPath id={clipId}>
-          <rect
-            x={-CLIP_HALF_WIDTH}
-            y={CLIP_TOP}
-            width={CLIP_HALF_WIDTH * 2}
-            height={clearance - CLIP_TOP}
-          />
+          {halves ? (
+            <polygon points={clearOfTops(halves)} />
+          ) : (
+            <rect
+              x={-CLIP_HALF_WIDTH}
+              y={CLIP_TOP}
+              width={CLIP_HALF_WIDTH * 2}
+              height={clearance - CLIP_TOP}
+            />
+          )}
         </clipPath>
       </defs>
       <g data-testid="tabletop-mech-ground" clipPath={`url(#${clipId})`}>

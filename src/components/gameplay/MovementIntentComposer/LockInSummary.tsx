@@ -2,9 +2,8 @@ import React from 'react';
 
 import type { Facing, IBudgetOption } from '@/types/gameplay';
 
-import { FACING_LABELS } from '../FacingPicker.model';
 import { useNamedBoard } from '../HexMapDisplay/BoardDirections';
-import { shownFacing } from '../HexMapDisplay/projection';
+import { facingLabel } from '../HexMapDisplay/projection';
 import { MOVEMENT_TYPE_LABEL } from '../movementTypeLabels';
 import { formatConsequenceLine, signed } from './movementConsequences';
 
@@ -46,7 +45,7 @@ export function LockInSummary({
                 <span className="sr-only @min-[365px]/battle:not-sr-only">
                   Facing{' '}
                 </span>
-                {FACING_LABELS[shownFacing(facing, board)]}
+                {facingLabel(facing, board)}
               </span>
             )}
           </span>
@@ -70,7 +69,7 @@ export function LockInSummary({
                   <span className="sr-only @min-[365px]/battle:not-sr-only">
                     Facing{' '}
                   </span>
-                  {FACING_LABELS[shownFacing(facing, board)]}
+                  {facingLabel(facing, board)}
                 </span>
               )}
               {facing != null && budget.evasion !== undefined && ' · '}

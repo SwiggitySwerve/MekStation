@@ -56,7 +56,6 @@ import {
 } from './tabletopProjection';
 import { useMapCameraActions } from './useMapInteraction.actions';
 import {
-  buildMapViewBox,
   cameraViewBox,
   fitBoardCamera,
   type BoardFraming,
@@ -65,6 +64,7 @@ import {
   transformedViewBoxForCamera,
   type CameraPoint,
   type CameraState,
+  viewBoxesOf,
   zoomRange,
   type ViewBox,
 } from './useMapInteraction.camera';
@@ -221,11 +221,7 @@ export function useMapInteraction(
     automaticArcs,
   );
   const { projectionMode, isometricRotationStep } = layerInteraction;
-  // The flat view covers the board as it lies there.
-  const viewBoxes = useMemo(() => {
-    const raised = buildMapViewBox(size);
-    return { raised, flat: home ? buildMapViewBox(size, home) : raised };
-  }, [size, home]);
+  const viewBoxes = useMemo(() => viewBoxesOf(size), [size]);
   const viewBox =
     projectionMode === 'topDown' ? viewBoxes.flat : viewBoxes.raised;
   const hexes = surface?.hexes;

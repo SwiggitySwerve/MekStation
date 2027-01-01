@@ -6,6 +6,7 @@
  */
 import { test, expect, type Locator, Page } from '@playwright/test';
 
+import { beginPlayerMovement } from './helpers/interactiveQuickSkirmish';
 import {
   battleMenu,
   battlePanel,
@@ -713,6 +714,134 @@ for (const [width, height, hasTouch] of WINDOWS) {
         4: 'NW',
         5: 'N',
       });
+    });
+  });
+}
+
+/** The middle of a hex on the screen. */
+const hexCentre = (page: Page, q: number, r: number) =>
+  page
+    .getByTestId(`hex-${q}-${r}`)
+    .locator(':scope > path[data-terrain]')
+    .evaluate((node: SVGGraphicsElement) => {
+      const box = node.getBBox();
+      const { x, y } = new DOMPoint(
+        box.x + box.width / 2,
+        box.y + box.height / 2,
+      ).matrixTransform(node.getScreenCTM()!);
+      return { x, y };
+    });
+
+for (const [width, height, hasTouch] of WINDOWS) {
+  test.describe(`a wide map at ${width} x ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch });
+
+    test('lies level, and moves and turns a unit where it is clicked', async ({
+      page,
+    }) => {
+      const fight = await chooseShapedMap(page, hasTouch, 'Wide');
+      await fight.click();
+      await expect(page.locator('[data-battle-root]')).toBeVisible({
+        timeout: 30_000,
+      });
+      await beginPlayerMovement(page);
+      const unit = await page.evaluate(() => {
+        const { session, ui } = window.__ZUSTAND_STORES__!.gameplay.getState();
+        const id = ui.selectedUnitId!;
+        const { position, facing } = session!.currentState.units[id];
+        return { id, position, facing };
+      });
+      const { q, r } = unit.position;
+      const start = await hexCentre(page, q, r);
+      const beside = await hexCentre(page, q + 1, r);
+      expect(beside.x).toBeGreaterThan(start.x);
+      expect(Math.abs(beside.y - start.y)).toBeLessThan(
+        (beside.x - start.x) / 2,
+      );
+
+      // A hex above the unit: toward the enemy, and clear of the controls.
+      const goal = await page.evaluate((from) => {
+        for (const cell of document.querySelectorAll(
+          '[data-reachable="true"][data-movement-option-costs*="walk:"]',
+        )) {
+          const [, q, r] =
+            /^hex-(-?\d+)-(-?\d+)$/.exec(
+              cell.getAttribute('data-testid') ?? '',
+            ) ?? [];
+          const ground = cell.querySelector<SVGGraphicsElement>(
+            ':scope > path[data-terrain]',
+          );
+          if (!q || !ground) continue;
+          const box = ground.getBBox();
+          const { x, y } = new DOMPoint(
+            box.x + box.width / 2,
+            box.y + box.height / 2,
+          ).matrixTransform(ground.getScreenCTM()!);
+          if (y < from.y - 10 && cell.contains(document.elementFromPoint(x, y)))
+            return { q: Number(q), r: Number(r), x, y };
+        }
+        return null;
+      }, start);
+      expect(goal).not.toBeNull();
+      if (hasTouch) await page.touchscreen.tap(goal!.x, goal!.y);
+      else await page.mouse.click(goal!.x, goal!.y);
+      const planned = () =>
+        page.evaluate(() => {
+          const move = window
+            .__ZUSTAND_STORES__!.gameplay.getState()
+            .movementIntent.items.find((item) => item.kind === 'locomotion');
+          return move?.kind === 'locomotion'
+            ? { to: move.legs.at(-1)?.to.hex, facing: move.finalFacing }
+            : null;
+        });
+      await expect
+        .poll(async () => (await planned())?.to)
+        .toEqual({ q: goal!.q, r: goal!.r });
+
+      const dial = page.getByTestId('facing-picker-trigger');
+      const right = page.getByRole('button', {
+        name: 'Turn right',
+        exact: true,
+      });
+      if (!(await dial.isVisible()))
+        await page.getByTestId('compact-orders').click();
+      await expect(dial).toBeVisible();
+      if (!(await right.isVisible())) await dial.click();
+      const before = (await planned())!.facing;
+      await right.click();
+      const facing = (before + 1) % 6;
+      await expect.poll(async () => (await planned())?.facing).toBe(facing);
+      // A wide board opens with its facings half way between the six sides.
+      const arrow = dial.getByTestId('facing-picker-glyph');
+      await expect(arrow).toHaveAttribute('data-facing', String(facing));
+      const aside =
+        Number(await arrow.getAttribute('data-heading')) -
+        [-30, 30, 90, 150, 210, 270][facing];
+      // The tilt of the board moves an arrow by up to 8 degrees.
+      expect(Math.cos((aside * Math.PI) / 180)).toBeGreaterThan(0.98);
+      await expect(page.getByTestId('facing-picker-selection')).toHaveText(
+        ['NW', 'NE', 'E', 'SE', 'SW', 'W'][facing],
+      );
+
+      // The turn may cost more than a walk allows.
+      const run = page.getByTestId('budget-option-run');
+      if (!(await run.isVisible()))
+        await page.getByTestId('compact-orders').click();
+      await run.click();
+      const commit = page.getByTestId('movement-lock-in-btn');
+      if (!(await commit.isVisible()))
+        await page.getByTestId('compact-orders').click();
+      await commit.click();
+      await expect
+        .poll(() =>
+          page.evaluate((id) => {
+            const { position, facing } =
+              window.__ZUSTAND_STORES__!.gameplay.getState().session!
+                .currentState.units[id];
+            return { position, facing };
+          }, unit.id),
+        )
+        .toEqual({ position: { q: goal!.q, r: goal!.r }, facing });
     });
   });
 }

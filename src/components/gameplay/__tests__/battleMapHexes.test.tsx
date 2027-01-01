@@ -127,7 +127,7 @@ const keys = (hexes: Iterable<IHexCoordinate>) =>
 
 it.each([
   ['a long map', { radius: 19, halfWidth: 11 }, 877, '1'],
-  ['a wide map', { radius: 10, halfWidth: 20 }, 851, '0'],
+  ['a wide map', { radius: 10, halfWidth: 20 }, 851, '5.5'],
   ['a hexagon of radius 12', { radius: 12 }, 469, '0'],
 ] as const)(
   'draws every hex of %s and no other',
@@ -170,8 +170,8 @@ it.each([
       'data-hex-count',
       String(count),
     );
-    // A long map opens level, the forces at left and right; no turn levels
-    // a wide one.
+    // A long map opens level, the forces at left and right; a wide one too,
+    // the own force below.
     expect(screen.getByTestId('map-projection-layer')).toHaveAttribute(
       'data-isometric-rotation-step',
       heading,
