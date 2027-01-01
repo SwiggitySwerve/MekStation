@@ -7,7 +7,7 @@ import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 import { GENERATOR_VERSION } from './generatorVersion';
-import { canMake } from './pairs';
+import { canMake, sizeRefusal } from './pairs';
 import { mapSeedSchema, siteProfileSchema } from './siteSchema';
 import {
   LANDFORM_WORDS,
@@ -31,14 +31,14 @@ const OTHER_VERSION =
   'This map code was made by another version of the map generator. It cannot be drawn here.';
 
 /**
- * Why a site cannot be made, or nothing: `canMake` says which landform, water
- * and settlement go together.
+ * Why a site cannot be made at this radius, or nothing: `canMake` says which
+ * landform, water and settlement go together, `sizeRefusal` how small a map of
+ * the landform may be.
  */
-export function siteRefusal({
-  landform,
-  water,
-  settlement,
-}: ISiteProfile): string | undefined {
+export function siteRefusal(
+  { landform, water, settlement }: ISiteProfile,
+  radius: number,
+): string | undefined {
   const asked = !canMake(landform, water)
     ? `${some(LANDFORM_WORDS[landform])} ${water === 'none' ? 'without water' : `with ${some(WATER_WORDS[water])}`}`
     : !canMake(landform, water, settlement)
@@ -46,7 +46,9 @@ export function siteRefusal({
         ? 'no settlement'
         : some(SETTLEMENT_WORDS[settlement])
       : undefined;
-  return asked && `This map code asks for ${asked}, which cannot be made yet.`;
+  return asked
+    ? `This map code asks for ${asked}, which cannot be made yet.`
+    : sizeRefusal(landform, radius);
 }
 
 /** For JSON: the keys of every object in the recipe by name, lists as they are. */
@@ -103,6 +105,7 @@ export function readRecipe(
     return { error: OTHER_VERSION };
   const parsed = battlefieldRecipeSchema.safeParse(value);
   if (!parsed.success) return { error: NOT_A_CODE };
-  const refusal = siteRefusal(parsed.data.site);
+  const { site, radius } = parsed.data;
+  const refusal = siteRefusal(site, radius);
   return refusal ? { error: refusal } : { recipe: parsed.data };
 }
