@@ -18,13 +18,34 @@ import { createContract } from '@/types/campaign/Mission';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 import { arrivalTurnsSchema } from '@/utils/gameplay/arrivalTurn';
+import {
+  GENERATOR_VERSION,
+  generateBattlefield,
+} from '@/utils/gameplay/battlefield/generate';
 
 import type { MissionArrivals } from '../missionArrivals';
 
 import { enemyForceName, selectBattleOpponents } from '../battleOpponents';
 import { battleSetup } from '../buildEncounterFromScenario';
+import { type IMissionBoard, missionBoard } from '../missionBoard';
+import { galateaSite } from './contractSite.test-helpers';
+
+jest.mock('@/utils/gameplay/battlefield/generate', () => {
+  const actual = jest.requireActual<
+    typeof import('@/utils/gameplay/battlefield/generate')
+  >('@/utils/gameplay/battlefield/generate');
+  return {
+    ...actual,
+    generateBattlefield: jest.fn(actual.generateBattlefield),
+  };
+});
+const generate = jest.mocked(generateBattlefield);
+const { generateBattlefield: realGenerate } = jest.requireActual<
+  typeof import('@/utils/gameplay/battlefield/generate')
+>('@/utils/gameplay/battlefield/generate');
 
 beforeAll(loadStarMap);
+beforeEach(() => generate.mockClear());
 
 const BATTLE: IContractBattle = {
   id: 'scn-1',
@@ -268,6 +289,50 @@ const unitsOf = (calls: Awaited<ReturnType<typeof launched>>['calls']) =>
 const enemiesOf = (calls: Awaited<ReturnType<typeof launched>>['calls']) =>
   unitsOf(calls)[1].map(({ unitId }) => unitId);
 
+it('opens a battle that names its site on the map made there for every unit', async () => {
+  const site = await galateaSite();
+  const allies = [{ unitRef: 'griffin-grf-1n', name: 'Griffin GRF-1N' }];
+  const battle = { ...BATTLE, site, allies };
+  const { result, calls } = await launched(9, lateUnits(9, 9), battle);
+  expect(generate).toHaveBeenCalledTimes(1);
+  // Nine units and the employer's one.
+  const { board, origin } = (await missionBoard(battle, 10)) as IMissionBoard;
+  expect(settingsOf(calls).mapConfig).toMatchObject({
+    radius: 12,
+    board,
+    origin,
+    // What a battle without a site is sent with stays.
+    arrivals: { 'slot-1-8': 7 },
+    terrain: 'light_woods',
+    conditions: FELT,
+  });
+  expect(result).not.toHaveProperty('mapNote');
+});
+
+it.each([
+  ['no map', undefined, 'No map of this site could be made. '],
+  [
+    'an older generator',
+    { generatorVersion: 0 },
+    'MekStation makes maps differently ',
+  ],
+])('tells the player about %s', async (_name, older, note) => {
+  if (!older)
+    generate.mockImplementation((recipe) => ({
+      ok: false,
+      recipe: { ...recipe, generatorVersion: GENERATOR_VERSION },
+      faults: [],
+    }));
+  const site = { ...(await galateaSite()), ...older };
+  const { result, calls } = await launched(4, undefined, { ...BATTLE, site });
+  generate.mockImplementation(realGenerate);
+  expect(result.mapNote).toContain(note);
+  const { mapConfig } = settingsOf(calls) as { mapConfig: object };
+  if (older) expect(mapConfig).toHaveProperty('board');
+  else
+    expect(mapConfig).toEqual(settingsOf((await launched(4)).calls).mapConfig);
+});
+
 it('opens a new encounter with the battle’s map, goal and enemy', async () => {
   const { result, calls } = await launched(1);
   expect(result).toMatchObject({ encounterId: 'enc-battle', reused: false });
@@ -498,7 +563,8 @@ it.each<
 ])(
   'opened again for %s: the unfought encounter is kept only when it fields them',
   async (_name, held, unitId, reused, turn, pilotId = 'p1') => {
-    const opened = { ...BATTLE, encounterId: 'enc-old' };
+    const site = await galateaSite();
+    const opened = { ...BATTLE, site, encounterId: 'enc-old' };
     const contract = createContract({
       id: 'contract-1',
       name: 'Border Raid',
@@ -576,6 +642,8 @@ it.each<
       reused,
       encounterId: reused ? 'enc-old' : 'enc-new',
     });
+    // The encounter that is kept has its map already.
+    expect(generate).toHaveBeenCalledTimes(reused ? 0 : 1);
     if (!reused) {
       const namesSentTo = (path: string) =>
         fetchImpl.mock.calls

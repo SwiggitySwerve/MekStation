@@ -248,6 +248,7 @@ Waiting until the generated battlefields and the sandbox are built.
 - **Building heights on the tabletop map** that follow the building's levels.
 - **A few MegaMek boards, credited,** for a landform that is still marked Bad after two rounds.
 - **A blind mix of official and generated maps.**
+- **Leaving while a map is made anew.** When Hidden Information changes before a battle on a generated map, the map is made anew for the other start rows. Closing the page in that moment stores the choice with the old map, and nothing makes it anew on the next visit: at radius 8 about 4 in 10 such maps lack start room on the hidden rows. At radius 17 the board is larger than a closing page may send, so the choice itself is lost. _Where:_ `movedStarts.ts` and `useEncounterEdits.ts` in `src/pages-modules/gameplay/encounters/`.
 
 ## Units, sheets and designs
 
@@ -375,6 +376,7 @@ The [models repository](https://github.com/SwiggitySwerve/MekStation-miniatures)
   - In the browser: the shared log of an old campaign with its backup, Restore Backup and a blocked folder; late arrivals and reinforcement rolls with two players; a rewind in an open co-op mission whose host deploys nothing; a campaign battle with battle armor aboard, and a won one with the platoon dead in the wreck; the game master's live map with a unit that came in damaged.
   - With real old data: a save an older version wrote, and a battle saved before piloting checks moved to every phase. The tests build both themselves.
 - **Tests that fail without a fault.**
+  - "finished volley" in `e2e/finished-battle-roster.spec.ts` always fails, on main too (10 of 10 on 31 December 2026). The panel it opens closes by itself. Likely cause, not proven: the test adds its own ending to what the browser receives, and the page then reads the true history again. The server should play that ending instead.
   - `convertedSoloCopy.test.ts` expects the working folder to be outside the temporary folder, so it always fails in a worktree under `TMPDIR`. It passes on GitHub.
   - `coopTenMissions.test.ts` must win mission 10, and few dice seeds do. The next change to the order of dice may need another seed or a weaker enemy. It can also take over 30 s on a busy machine.
   - On a busy machine these pass their time limit: `desktop/services/local/__tests__/dataImport.test.ts` (5 s), "keeps one map and one order…" in `GameplayLayout.desktopBattle.test.tsx` (30 s), `e2e/campaign-recovery-file.spec.ts`, the scenario pack `combat-midbattle`, `coopMissionAnnouncement.reconnect.test.ts` and `CoopMissionTacticalPanel.test.tsx`. All that were tried again passed alone.

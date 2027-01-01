@@ -121,6 +121,10 @@ export function orderBattle(
 ): IContract {
   const others = (contract.battles ?? []).filter(({ id }) => id !== battle.id);
   const before = contract.battles?.find(({ id }) => id === battle.id);
+  // Its ground is that of the first time: another version of the app may draw
+  // another site, and Planet Maps may have been switched since.
+  const { site, conditions } = before ?? battle;
+  const { site: _drawn, ...ordered } = battle;
   return {
     ...contract,
     battles: [
@@ -129,7 +133,9 @@ export function orderBattle(
       // another force others are the reinforcements, so its rolls are dropped; a
       // force that comes again gets the same dice, against the target of that day.
       {
-        ...battle,
+        ...ordered,
+        conditions,
+        ...(site && { site }),
         ...(before?.encounterId && { encounterId: before.encounterId }),
         ...(before?.replacedEncounterIds && {
           replacedEncounterIds: before.replacedEncounterIds,

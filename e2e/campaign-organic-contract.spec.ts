@@ -8,7 +8,8 @@
  * playing it, reviews the result and applies it. A third does so while another
  * window has saved, takes the server's version and applies the result again. A
  * fourth signs a contract far away, travels there and fights only then. A fifth
- * fights with hidden information until an enemy is found.
+ * fights with hidden information until an enemy is found. A sixth orders a convoy
+ * stopped and fights on the map of the site the offer names.
  *
  * @tags @campaign @economy @strict
  */
@@ -455,6 +456,77 @@ test.describe('organic campaign contract acceptance', () => {
       }).toPass({ intervals: [50], timeout: 60_000 });
       const { enemies } = await readHiddenBattle(page);
       expect(enemies).toBeGreaterThan(0);
+    },
+  );
+
+  test(
+    'fights a battle on the ground its offer names, also after a reload',
+    { tag: ['@campaign', '@strict'] },
+    async ({ page }) => {
+      const campaignId = await createCampaignViaWizard(page);
+      await page.goto(`/gameplay/campaigns/${campaignId}/contract-market`);
+      const accept = page.locator('[data-testid^="offer-accept-"]').first();
+      await expect(accept).toBeVisible();
+      await placeOffers(page);
+      await accept.click();
+      await saveCampaignInContext(page);
+
+      // A new campaign has Planet Maps, and a convoy needs no dice to be offered.
+      await page.goto(`/gameplay/campaigns/${campaignId}/missions`);
+      await page.locator('[data-testid^="contract-interdict-"]').click();
+      await page.getByTestId('contract-interdict-confirm').click();
+      const offer = page.locator('[data-testid^="contract-battle-scn-"]');
+      await expect(offer).toContainText(
+        /(Plain|Hills|Mountains|Valley|Canyon|Coast|Islands)/,
+      );
+      await saveCampaignInContext(page);
+
+      await page.locator('[data-testid^="mission-launch-"]').click();
+      await page.getByTestId('launch-mission-direct').click();
+      await page.waitForURL(/\/gameplay\/encounters\//, { timeout: 30_000 });
+      const encounterId = page.url().match(/encounters\/([^/?#]+)/)![1];
+      const { encounter } = await (
+        await page.request.get(`/api/encounters/${encounterId}`)
+      ).json();
+      const { board, origin } = encounter.mapConfig;
+      expect(board.hexes.length).toBeGreaterThan(0);
+      expect(origin.recipe.radius).toBe(board.radius);
+
+      await page.getByTestId('play-manually-btn').click();
+      await page.waitForURL(/\/gameplay\/games\//, { timeout: 30_000 });
+      type Hex = {
+        coordinate: { q: number; r: number };
+        elevation: number;
+        features: { type: string }[];
+      };
+      const ground = (hexes: readonly Hex[]) =>
+        hexes
+          .map(({ coordinate: { q, r }, elevation, features }) => {
+            const on = features
+              .map(({ type }) => type)
+              .filter((type) => type !== 'clear')
+              .sort();
+            return `${q},${r} ${elevation} ${on.join(' ')}`;
+          })
+          .filter((hex) => !hex.endsWith(' 0 '))
+          .sort();
+      const fought = async () => {
+        await expect(page.locator('[data-battle-root]')).toBeVisible();
+        await page.waitForFunction(
+          () => !!window.__ZUSTAND_STORES__?.gameplay.getState().session,
+        );
+        const hexes = await page.evaluate(() => {
+          const { session } = window.__ZUSTAND_STORES__!.gameplay.getState();
+          const first = session!.events.find(
+            ({ payload }) => 'hexTerrain' in payload,
+          )!.payload as { hexTerrain?: unknown };
+          return first.hexTerrain;
+        });
+        return ground(hexes as Hex[]);
+      };
+      expect(await fought()).toEqual(ground(board.hexes));
+      await page.reload();
+      expect(await fought()).toEqual(ground(board.hexes));
     },
   );
 

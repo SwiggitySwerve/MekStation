@@ -31,6 +31,7 @@ import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesi
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { selectedRosterUnitsForLaunch } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { buildEncounterPreBattleHref } from '@/lib/encounters/encounterRouteIdentity';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { untilLaunchesStored } from '@/pages-modules/gameplay/encounters/launchesBeingStored';
 import { commandRoster } from '@/stores/campaign/campaignForceActions';
 import { deliverKeptBattles } from '@/stores/campaign/campaignKeptBattles';
@@ -52,6 +53,7 @@ import {
   surfacePageLaunchFailure,
 } from './missionLaunchPage.guards';
 import { withLaunchedEncounter } from './missionLaunchPage.helpers';
+import { sayAboutTheMap } from './missionLaunchPage.site';
 
 interface ISinglePlayerLaunchMissionInput extends ILaunchMissionInput {
   readonly campaign: ICampaign;
@@ -227,6 +229,8 @@ async function rollReinforcements(
   const sent = readinessProjection.selectedRosterUnitIds;
   const forces = terms ? forcesToRoll(terms, sent) : [];
   if (!mission || !battle || forces.length === 0) return [];
+  // A force caught on its way fights at a site near this one.
+  if (battle.site) await loadStarMap();
   const rolled = withReinforcementRolls(battle, terms, sent);
   await syncLaunchedMission({
     store,
@@ -361,5 +365,6 @@ export async function prepareSoloMissionEncounter({
       );
     },
   });
+  sayAboutTheMap(result.mapNote);
   return result.encounterId;
 }

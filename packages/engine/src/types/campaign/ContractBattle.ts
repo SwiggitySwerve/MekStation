@@ -1,4 +1,5 @@
 /** A battle a contract offers the player, saved with that contract. */
+import type { ISiteProfile } from '../battlefield/SiteProfile';
 import type { CombatRole, IScenarioConditions } from './scenario/scenarioTypes';
 
 /** What became of a force sent to a battle from elsewhere. */
@@ -23,6 +24,17 @@ export interface IBattleAlly {
   readonly name: string;
 }
 
+/** The place of its planet a battle is fought at. */
+export interface IBattleSite {
+  /** As it was drawn; never drawn again from `siteNumber`. */
+  readonly profile: ISiteProfile;
+  /** The map number. */
+  readonly seed: number;
+  /** Which site of the planet it is. */
+  readonly siteNumber: number;
+  readonly generatorVersion: number;
+}
+
 export interface IContractBattle {
   /** The scenario id; a repeated day offers the same battle, not a second. */
   readonly id: string;
@@ -38,6 +50,8 @@ export interface IContractBattle {
    */
   readonly isAttacker?: boolean;
   readonly conditions: IScenarioConditions;
+  /** Absent on a battle offered without Planet Maps. */
+  readonly site?: IBattleSite;
   /** Enemy Battle Value as a percentage of the units the player sends. */
   readonly strengthPercent: number;
   /** First and last campaign day it can be fought, `YYYY-MM-DD`. */

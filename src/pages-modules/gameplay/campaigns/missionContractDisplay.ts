@@ -37,6 +37,7 @@ import {
 } from '@/types/campaign/scenario/scenarioTypes';
 import { VictoryConditionType } from '@/types/encounter';
 import { titleWords } from '@/utils/formatting/titleWords';
+import { siteTitle } from '@/utils/gameplay/battlefield/siteWords';
 import { convoyTrucksIn } from '@/utils/gameplay/convoy/convoy';
 import { missionGoal } from '@/utils/gameplay/objectives/battleMissionText';
 
@@ -170,6 +171,12 @@ function isBattleAirAssumed(
   return !!contract && isAirAssumed(contract.systemId, currentDate);
 }
 
+/** The ground of a battle in words: its site, or its preset without one. */
+export const battleGround = (battle: IContractBattle): string =>
+  battle.site
+    ? siteTitle(battle.site.profile)
+    : titleWords(battleSetup(battle).mapConfig.terrain);
+
 /** What the player knows about an open battle before fighting it. */
 export function battleFacts(
   battle: IContractBattle,
@@ -182,7 +189,7 @@ export function battleFacts(
   /** The words for the ground, where it is not simply the battle's own. */
   groundText = (own: string) => own,
 ): readonly { readonly label: string; readonly value: string }[] {
-  const { terrain, conditions } = battleSetup(battle).mapConfig;
+  const { conditions } = battleSetup(battle).mapConfig;
   const allies = battle.allies ?? [];
   const role = FORCE_ROLES.find(({ value }) => value === battle.role)?.label;
   return [
@@ -213,7 +220,7 @@ export function battleFacts(
       ? [{ label: 'Enemy Aircraft', value: 'Fighters seen nearby' }]
       : []),
     { label: 'Goal', value: battleGoalLabel(battle) },
-    { label: 'Ground', value: groundText(titleWords(terrain)) },
+    { label: 'Ground', value: groundText(battleGround(battle)) },
     {
       label: 'Conditions',
       value: [

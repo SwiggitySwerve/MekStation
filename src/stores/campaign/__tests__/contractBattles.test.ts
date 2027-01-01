@@ -41,6 +41,7 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '../useCampaignStore';
+import { createMissionsStore } from '../useMissionsStore';
 import { serveCampaign } from './fakeCampaignRecord.test-helpers';
 import { finishCampaignSave } from './finishCampaignSave.test-helpers';
 import { signBorderRaid } from './signedContract.test-helpers';
@@ -439,6 +440,21 @@ describe('a convoy to interdict', () => {
     await orderConvoyInterdiction(CONTRACT, force());
     expect(openBattles(contract())).toEqual([battle]);
     expect(contract().battles).toHaveLength(1);
+  });
+
+  // Planet Maps is on in a new campaign.
+  it('is at one site of the planet, which the browser keeps', async () => {
+    sign();
+    const onTerra = { ...contract(), systemId: 'Terra' };
+    state().updateCampaign({ missions: new Map([[CONTRACT, onTerra]]) });
+    await orderConvoyInterdiction(CONTRACT, force());
+    const [battle] = openBattles(contract());
+    expect(battle!.site).toBeDefined();
+    const rehydrated = createMissionsStore(state().campaign!.id).getState();
+    expect(openBattles(rehydrated.getMission(CONTRACT))).toEqual([battle]);
+    declineContractBattle(CONTRACT, battle!.id);
+    await orderConvoyInterdiction(CONTRACT, force());
+    expect(openBattles(contract())).toEqual([battle]);
   });
 
   it('is not offered on a contract without weekly battles', async () => {

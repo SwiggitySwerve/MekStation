@@ -54,6 +54,7 @@ import {
   getEncounterTemplate,
 } from '@/pages-modules/gameplay/encounters/encounterDetailPage.helpers';
 import { ModeSelection } from '@/pages-modules/gameplay/encounters/ModeSelection';
+import { withMovedStarts } from '@/pages-modules/gameplay/encounters/movedStarts';
 import {
   PilotsNotLoadedNotice,
   usePilotsMissing,
@@ -361,17 +362,22 @@ export default function PreBattlePage(): React.ReactElement {
     playerForce,
     opponentForce,
   );
-  const { withEdits, change, isSaving } = useEncounterEdits(
-    encounter?.id,
-    async (edit) => {
-      if (encounterId) await updateEncounter(encounterId, edit);
-    },
-  );
-  const rules = useEncounterBattleRules(encounter?.id, resolvedCampaign);
   const launchGameConfig = encounter
     ? buildGameConfigFromEncounter(encounter, launchLinkage)
     : undefined;
   const mission = recordedMission(launchGameConfig?.victoryConditions);
+  const { withEdits, change, isSaving } = useEncounterEdits(
+    encounter?.id,
+    async (edit) => {
+      const stored = encounterId && getEncounter(encounterId)?.mapConfig;
+      if (!stored) return;
+      const moved = await withMovedStarts(edit, stored, mission);
+      if (moved.note)
+        showToast({ message: moved.note, variant: 'warning', duration: 0 });
+      await updateEncounter(encounterId, moved.edit);
+    },
+  );
+  const rules = useEncounterBattleRules(encounter?.id, resolvedCampaign);
 
   const {
     playerUnits: skirmishPlayerUnits,

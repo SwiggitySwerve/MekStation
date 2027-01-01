@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 
 import type {
+  IBattleSite,
   IContractBattle,
   IReinforcementResult,
 } from '@/types/campaign/ContractBattle';
@@ -15,6 +16,8 @@ import {
   newContractRules,
   recordContractResult,
 } from '@/lib/campaign/contracts/contractCompletion';
+import { climateFactsOf } from '@/lib/starmap/climateFacts';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import {
   readCampaign,
   saveCampaign,
@@ -22,6 +25,7 @@ import {
 import { createContract } from '@/types/campaign/Mission';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import { GameSide } from '@/types/gameplay';
+import { siteProfile } from '@/utils/gameplay/battlefield/climate';
 
 import { getCampaignHostRegistry } from '../CampaignHostRegistry';
 import { coopReinforcementTerms } from '../coopReinforcements';
@@ -79,10 +83,12 @@ async function openBattle(
     option = true,
     evaded = false,
     fatigue,
+    site,
   }: {
     readonly option?: boolean;
     readonly evaded?: boolean;
     readonly fatigue?: number;
+    readonly site?: IBattleSite;
   } = {},
 ): Promise<IContractBattle> {
   fixture = await openRevisionFixture(() => ({
@@ -101,6 +107,7 @@ async function openBattle(
     name: 'Raid',
     employerId: 'Davion',
     targetId: 'Kurita',
+    systemId: 'Terra',
     startDate: '3025-07-01T12:00:00.000Z',
     endDate: '3025-10-01T12:00:00.000Z',
   });
@@ -137,6 +144,7 @@ async function openBattle(
       strengthPercent: 100,
       offeredOn: '3025-07-04',
       dueOn: '3025-07-10',
+      ...(site && { site }),
     }),
   );
   const battle = option
@@ -325,6 +333,31 @@ it('gives a caught force a battle of its own', async () => {
   const { units } = await opened(await launch(own!.id, false, 'host'));
   expect(units.get('unit-guest')?.arrivesOnTurn).toBeUndefined();
   expect(units.has('unit-host')).toBe(false);
+});
+
+it('keeps the site of a battle in the record and finds hills near it', async () => {
+  await loadStarMap();
+  const site: IBattleSite = {
+    profile: siteProfile(
+      climateFactsOf('terra', new Date('3025-07-04T00:00:00.000Z')),
+      1,
+      {},
+      8,
+    ),
+    seed: 1,
+    siteNumber: 1,
+    generatorVersion: 1,
+  };
+  const { id } = await openBattle('intercepted', { site });
+  expect(await launch(id)).toEqual(ROLLED);
+  const [first, own] = savedBattles();
+  expect(first!.site).toEqual(site);
+  const { climate, latitude, celsius } = site.profile;
+  expect(own!.site).toMatchObject({
+    siteNumber: 1,
+    profile: { climate, latitude, celsius, landform: 'hills' },
+  });
+  expect(own!.site!.seed).not.toBe(site.seed);
 });
 
 it('tires a crew that got away once', async () => {
