@@ -21,6 +21,11 @@ import {
 } from '@/components/gameplay/generatedEncounterMap';
 import { HiddenInformationSelect } from '@/components/gameplay/HiddenInformationSelect';
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
+import { GeneratedMapChoice } from '@/components/gameplay/mapPicker/GeneratedMapChoice';
+import {
+  MAP_KINDS,
+  type MapKind,
+} from '@/components/gameplay/mapPicker/mapKinds';
 import { Badge, Card, Notice, Select, TabPanel, Tabs } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import {
@@ -40,7 +45,8 @@ import {
 } from '@/utils/gameplay/minefields/minefieldSetting';
 import { mapGroundWords } from '@/utils/gameplay/terrainSummary';
 
-import { GeneratedMapChoice } from './GeneratedMapChoice';
+import type { IEncounterMap } from './useEncounterMap';
+
 import {
   ArrivalNote,
   SlotArrival,
@@ -49,7 +55,6 @@ import {
   type SlotsOnGround,
 } from './SlotArrival';
 import { rideOf, SlotRide, type SlotRides } from './SlotRide';
-import { type IEncounterMap, MAP_KINDS, type MapKind } from './useEncounterMap';
 
 function resolveAssignedUnitName(
   unitNameByRef: ReadonlyMap<string, string>,

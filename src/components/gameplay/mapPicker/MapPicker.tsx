@@ -36,7 +36,7 @@ export function MapPicker({
   /** An encounter's battle, for its start marks; absent: the sandbox's. */
   readonly battle?: Pick<
     DeploymentZonePreviewProps,
-    'startsOn' | 'hiddenInformation' | 'mission'
+    'startsOn' | 'hiddenInformation' | 'mission' | 'serverStarts'
   >;
 }): React.ReactElement {
   const board = useMemo(

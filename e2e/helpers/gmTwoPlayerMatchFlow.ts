@@ -15,7 +15,7 @@ import {
   type Page,
 } from '@playwright/test';
 
-import { createMatch } from './createMatch';
+import { createMatch, setMapRadius } from './createMatch';
 import {
   captureAuthToken,
   captureMatchCreation,
@@ -183,7 +183,7 @@ export async function launchOneVersusOne(input: {
     });
     await hostPage.getByLabel('Vault Password').fill(input.hostPassword);
     await hostPage.getByLabel('Display name').fill(input.hostName);
-    await hostPage.getByLabel('Map radius').fill(String(input.mapRadius ?? 4));
+    await setMapRadius(hostPage, input.mapRadius ?? 4);
     await hostPage.getByLabel('Turn limit').fill(input.turnLimit ?? '5');
     const { hostToken, match } = await captureMatchCreation(hostPage, () =>
       createMatch(hostPage, input.units),

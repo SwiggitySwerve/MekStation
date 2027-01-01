@@ -1282,6 +1282,11 @@ export const LobbyUpdatedSchema = z.object({
       /** The ready-made terrain it is fought on; absent on open ground. */
       terrain: z.enum(TerrainPreset).optional(),
       mapNumber: mapNumberSchema.optional(),
+      /**
+       * Names a board (`hashHexes`). The board is too large to send with every
+       * change; a player with a seat reads it once from the stored match.
+       */
+      boardHash: z.string().min(1).optional(),
       /** What it is about, when that puts a road on the map. */
       mission: encounterMissionSchema.optional(),
       /** What decides the battle, in the words the battle uses. */

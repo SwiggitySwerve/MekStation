@@ -88,6 +88,12 @@ export interface IMatchConfig {
   readonly mapNumber?: number;
   /** A loaded board; it replaces `terrain`. */
   readonly board?: IImportedBoard;
+  /**
+   * The board was generated, so units start on open ground within reach
+   * (`preferOpenStarts`). Only ever with a `board`. Absent: the usual start
+   * hexes. Read when the opening is made, which records the hexes alone.
+   */
+  readonly onGeneratedMap?: true;
   readonly turnLimit: number;
   /** The Cripple victory condition, in percent of a force. Absent: none. */
   readonly crippleThreshold?: number;

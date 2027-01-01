@@ -1,21 +1,22 @@
-/** The generated map of an encounter: the map picker and New Map over it. */
+/** The generated map of a battle being set up: the map picker and New Map over it. */
 import React, { useState } from 'react';
 
-import { MapPicker } from '@/components/gameplay/mapPicker/MapPicker';
-import { STAR_MAP_STATE_ID } from '@/components/gameplay/mapPicker/PlanetField';
-import { usePlanets } from '@/components/gameplay/mapPicker/usePlanets';
 import { Button, IconButton, Notice } from '@/components/ui';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { numberedMap } from '@/utils/gameplay/battlefield/siteChoice';
 
-import type { IEncounterMap } from './useEncounterMap';
+import type { IGeneratedMap } from './useGeneratedMap';
+
+import { MapPicker } from './MapPicker';
+import { STAR_MAP_STATE_ID } from './PlanetField';
+import { usePlanets } from './usePlanets';
 
 export function GeneratedMapChoice({
   map: { asked, ask, battlefield, note, saveAgain },
   disabled = false,
   battle,
 }: {
-  readonly map: IEncounterMap;
+  readonly map: IGeneratedMap;
   readonly disabled?: boolean;
   readonly battle: React.ComponentProps<typeof MapPicker>['battle'];
 }): React.ReactElement | null {

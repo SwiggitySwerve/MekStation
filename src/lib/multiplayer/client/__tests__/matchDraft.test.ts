@@ -51,6 +51,23 @@ describe('matchDraft', () => {
     },
   );
 
+  it('keeps how a generated map was made, and opens a draft from before it', () => {
+    const origin = { recipe: { seed: 7 }, hexesHash: '0123abcd' };
+    const place = { system: 'galatea', date: '3050-01-01' };
+    reload().updateMatchDraft({ origin, place } as never);
+    reload().updateMatchDraft({ turnLimit: 9 });
+    const kept = JSON.parse(sessionStorage.getItem(KEY) ?? 'null');
+    expect(kept).toMatchObject({ origin, place, turnLimit: 9 });
+
+    const { origin: _origin, place: _place, ...older } = kept;
+    sessionStorage.setItem(KEY, JSON.stringify(older));
+    reload().updateMatchDraft({ turnLimit: 10 });
+    expect(JSON.parse(sessionStorage.getItem(KEY) ?? 'null')).toEqual({
+      ...older,
+      turnLimit: 10,
+    });
+  });
+
   it('sets up one person against three computers', () => {
     const draft = reload();
     draft.updateMatchDraft({

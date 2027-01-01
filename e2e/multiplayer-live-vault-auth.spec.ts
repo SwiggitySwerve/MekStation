@@ -27,7 +27,7 @@ import {
   type TestInfo,
 } from '@playwright/test';
 
-import { createMatch } from './helpers/createMatch';
+import { createMatch, setMapRadius } from './helpers/createMatch';
 import {
   e2eRunId,
   RUN_ID_HEADER,
@@ -728,7 +728,7 @@ test.describe('multiplayer live vault-auth flow', () => {
       await expect(hostPage).toHaveURL(/\/multiplayer$/);
       await hostPage.getByLabel('Vault Password').fill(HOST_PASSWORD);
       await hostPage.getByLabel('Display name').fill('Host Commander');
-      await hostPage.getByLabel('Map radius').fill('4');
+      await setMapRadius(hostPage, 4);
       await hostPage.getByLabel('Turn limit').fill('5');
 
       const hostTokenResponse = hostPage.waitForResponse(

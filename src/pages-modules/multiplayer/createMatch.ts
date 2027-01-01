@@ -10,6 +10,7 @@ import { battleConditions } from '@/constants/scenario/battleConditions';
 import {
   hostSeats,
   type IMatchDraft,
+  playedBoard,
   playedUnits,
   seatLayout,
   seatPlayer,
@@ -18,7 +19,12 @@ import { TerrainPreset } from '@/types/encounter';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { hiddenInformationOf } from '@/utils/gameplay/hiddenInformation';
 import { minefieldSettingOf } from '@/utils/gameplay/minefields/minefieldSetting';
-import { readJson, refusalText, sendRequest } from '@/utils/loadJson';
+import {
+  NoAnswerError,
+  readJson,
+  refusalText,
+  sendRequest,
+} from '@/utils/loadJson';
 
 interface ICreateMatchResponse {
   readonly matchId: string;
@@ -42,7 +48,8 @@ export type CreateMatchResult =
 
 /** The battle the draft describes, as the server stores it. */
 export function matchConfigOf(draft: IMatchDraft): IMatchConfig {
-  const { terrain, mapNumber, board, turnLimit, optionalRules } = draft;
+  const { terrain, mapNumber, turnLimit, optionalRules } = draft;
+  const board = playedBoard(draft);
   const minefields = minefieldSettingOf(draft.minefields ?? '');
   const conditions = draft.conditions ?? {};
   return {
@@ -63,6 +70,24 @@ export function matchConfigOf(draft: IMatchDraft): IMatchConfig {
       ? { environmentalConditions: battleConditions(conditions) }
       : {}),
   };
+}
+
+/**
+ * The battle as the server is asked for it. It says that the board was
+ * generated, for the dry starts, and not how: `origin` stays in the draft. The
+ * check needs the generator's code, so it loads for such a map only.
+ */
+async function sentConfig(
+  draft: IMatchDraft,
+  failed: string,
+): Promise<IMatchConfig> {
+  const config = matchConfigOf(draft);
+  if (!config.board || !draft.origin) return config;
+  const { isGeneratedBoard } =
+    await import('@/utils/gameplay/battlefield/origin').catch(() => {
+      throw new NoAnswerError(failed);
+    });
+  return isGeneratedBoard(draft) ? { ...config, onGeneratedMap: true } : config;
 }
 
 /**
@@ -93,6 +118,7 @@ export async function createMatch(
   units?: readonly IMatchUnitBootstrapEntry[],
 ): Promise<CreateMatchResult> {
   const failed = 'The match could not be created';
+  const config = await sentConfig(draft, failed);
   const res = await sendRequest(failed, '/api/multiplayer/matches', {
     method: 'POST',
     headers: {
@@ -100,7 +126,7 @@ export async function createMatch(
       Authorization: `Bearer ${session.wireToken}`,
     },
     body: JSON.stringify({
-      config: matchConfigOf(draft),
+      config,
       layout: seatLayout(draft),
       displayName: draft.displayName ?? session.displayName,
       unitBootstrap: units,

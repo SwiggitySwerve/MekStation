@@ -11,6 +11,7 @@ import type { IPilot } from '@/types/pilot';
 import type { IForceSummary } from '@/utils/gameplay/forceSummary';
 
 import { ForceComparisonPanel } from '@/components/gameplay/ForceComparisonPanel';
+import { WAITING_FOR_MAP } from '@/components/gameplay/mapPicker/mapKinds';
 import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
 import { useToast } from '@/components/shared/Toast';
 import { Button, Card, PageLayout, Notice } from '@/components/ui';
@@ -62,10 +63,7 @@ import {
   SLOTS_PER_SIDE,
 } from '@/pages-modules/gameplay/encounters/SkirmishLauncher';
 import { useEncounterEdits } from '@/pages-modules/gameplay/encounters/useEncounterEdits';
-import {
-  useEncounterMap,
-  WAITING_FOR_MAP,
-} from '@/pages-modules/gameplay/encounters/useEncounterMap';
+import { useEncounterMap } from '@/pages-modules/gameplay/encounters/useEncounterMap';
 import { useIsContractBattle } from '@/pages-modules/gameplay/encounters/useIsContractBattle';
 import {
   useBattleCheck,

@@ -19,7 +19,7 @@ import {
 import { measurePage } from '../scripts/qc/ui-score/measurePage';
 import { chooseBattleValue } from './helpers/battleChoices';
 import { concede } from './helpers/coopMission';
-import { chooseUnit, createMatch } from './helpers/createMatch';
+import { chooseUnit, createMatch, setMapRadius } from './helpers/createMatch';
 import {
   advancePhase,
   deferToOtherSeat,
@@ -220,7 +220,7 @@ async function hostMatch(
   await page.goto('/multiplayer');
   await page.getByLabel('Vault Password').fill(PASSWORD);
   await page.getByLabel('Display name').fill(displayName);
-  await page.getByLabel('Map radius').fill('8');
+  await setMapRadius(page, 8);
   await page.getByLabel('Turn limit').fill('5');
   await page
     .getByLabel('Hidden Information')
