@@ -86,6 +86,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
   const [hasReturn, setHasReturn] = useState(false);
   const [waitingForHost, setWaitingForHost] = useState(false);
   const [joiningFriend, setJoiningFriend] = useState(false);
+  const [codeTyped, setCodeTyped] = useState(false);
   // A manual Join or Create may still be waiting when a rename signs us in again.
   const latest = useRef({ revision: 0, auth: tokenState });
   const remember = useCallback(
@@ -302,6 +303,8 @@ export default function MultiplayerHubPage(): React.ReactElement {
   }
 
   const secondary = showSignIn || editingName || !!createdRoom;
+  // Create Match leads until something else is begun; a typed code is that.
+  const elsewhere = secondary || hasResume || hasReturn || joiningFriend;
   // Keep the keyed panels mounted when a refresh moves a saved game first.
   const browser = (
     <Card
@@ -325,9 +328,10 @@ export default function MultiplayerHubPage(): React.ReactElement {
       </h2>
       <JoinMatchForm
         onSubmit={handleJoin}
+        onTypedChange={setCodeTyped}
         busy={busy.join}
         error={errorOf('join')}
-        secondary={secondary || hasResume || hasReturn || joiningFriend}
+        secondary={elsewhere || !codeTyped}
       />
     </section>
   );
@@ -514,7 +518,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
                 busy={busy.create}
                 error={errorOf('create')}
                 defaultName={tokenState?.displayName}
-                secondary
+                secondary={elsewhere || codeTyped}
               />
             </>
           )}

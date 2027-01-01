@@ -181,6 +181,13 @@ export const useQuickGameStore = create<QuickGameStore>()(
 
       ...createScenarioActions(set, get),
 
+      setBattlefield: (scenarioId, battlefield) => {
+        const { game } = get();
+        if (game?.scenario?.id !== scenarioId) return;
+        const scenario = { ...game.scenario, battlefield };
+        set({ game: { ...game, scenario } });
+      },
+
       // =========================================================================
       // Step Navigation
       // =========================================================================

@@ -19,7 +19,7 @@
 
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
-import { createMatch } from './helpers/createMatch';
+import { createMatch, setMapRadius } from './helpers/createMatch';
 import {
   EXPIRED_INVITE_WIRE,
   refuseExpiredRoomCodeOnCampaignWire,
@@ -112,7 +112,7 @@ test('E2E-16 expired participant reauthenticates without a URL bearer @E2E-16', 
     await hostPage.goto('/multiplayer');
     await hostPage.getByLabel('Vault Password').fill(HOST_PASSWORD);
     await hostPage.getByLabel('Display name').fill('Token Host');
-    await hostPage.getByLabel('Map radius').fill('4');
+    await setMapRadius(hostPage, 4);
     await hostPage.getByLabel('Turn limit').fill('5');
     const createdResponse = hostPage.waitForResponse(
       (response) =>

@@ -484,7 +484,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
     it('rejects a listed exception that is gone', () => {
       assert.deepEqual(
         found({
-          'src/components/ui/Input.tsx': "export const a = 'pr-3';\n",
+          'src/components/ui/Input.tsx': "export const a = 'pl-9 pr-3';\n",
         }),
         [
           'Input.tsx:1 Listed for "pr-9" in scripts/qc/design-system.mjs, but no longer has it',

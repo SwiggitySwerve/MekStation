@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
 import { startBox, browsers, pages } from '../scripts/e2e/play-box-network';
-import { chooseUnit, createMatch } from './helpers/createMatch';
+import { chooseUnit, createMatch, setMapRadius } from './helpers/createMatch';
 import {
   seedIdentity,
   markReady,
@@ -77,12 +77,12 @@ async function run() {
       await host.getByLabel('Team Size').selectOption('2v1');
       await host.getByLabel('Turn Limit').fill('5');
       if (hidden) {
-        await host.getByLabel('Map Radius').fill('8');
+        await setMapRadius(host, 8);
         await host.getByLabel('Hidden Information').selectOption('identified');
         await host.getByRole('button', { name: 'Create Match' }).click();
         return;
       }
-      if (combat) await host.getByLabel('Map Radius').fill('4');
+      if (combat) await setMapRadius(host, 4);
       await createMatch(
         host,
         combat

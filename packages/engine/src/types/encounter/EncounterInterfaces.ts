@@ -3,6 +3,7 @@
  * Type definitions for encounter configuration and game setup.
  */
 import type { IBattlefieldOrigin } from '@/types/battlefield/Battlefield';
+import type { IMapPlace } from '@/types/battlefield/MapChoice';
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 import type { FogDetail } from '@/types/gameplay/FogView';
 import type { IHexTerrain } from '@/types/gameplay/TerrainTypeDefinitions';
@@ -198,6 +199,11 @@ export interface IMapConfiguration {
    * says whether it still counts. `null` only appears in an update.
    */
   readonly origin?: IBattlefieldOrigin | null;
+  /**
+   * The planet a generated map was chosen on, for the map picker. Counts only
+   * beside a board with its origin. `null` only appears in an update.
+   */
+  readonly place?: IMapPlace | null;
   /**
    * Why the stored board cannot be used. Set when an encounter is read, never
    * stored; no battle is launched while it is set.

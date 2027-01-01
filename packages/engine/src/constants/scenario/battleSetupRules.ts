@@ -53,7 +53,8 @@ export interface IBattleSetupRule {
 export const USE_DESIGN_QUIRKS: IBattleSetupRule = {
   id: QUIRKS_OFF,
   label: 'Use Design Quirks',
-  description: "Every unit's design quirks apply in this battle.",
+  description:
+    "A design's built-in strengths and flaws count, such as a cramped cockpit.",
   listedWhenOff: true,
 };
 

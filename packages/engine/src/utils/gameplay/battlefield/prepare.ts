@@ -11,12 +11,16 @@ import type {
 } from '@/types/battlefield/Battlefield';
 import type { SandboxMap } from '@/types/battlefield/SandboxSetup';
 import type { IHexTerrain } from '@/types/gameplay/TerrainTypes';
+import type { EncounterMission } from '@/types/scenario/BattleMission';
 
 import {
+  hexagonOf,
   type IBoardSize,
   sizeOf,
   storedSize,
 } from '@/utils/gameplay/boardShape';
+import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
+import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import { strainsIce } from '@/utils/gameplay/movement/iceStep';
 import {
   createEncounterGrid,
@@ -24,7 +28,7 @@ import {
   createGridWithTerrain,
 } from '@/utils/gameplay/sessionTerrain';
 
-import { rowOfSide } from './crossing';
+import { rowOfSide, startRowsOf } from './crossing';
 import { battlefieldOf, GENERATOR_VERSION } from './generate';
 import { guaranteeFaults, SIDE } from './guarantees';
 import { WORKS_ELSEWHERE } from './recipe';
@@ -47,6 +51,29 @@ export const generatorNeeds = ({
   rows,
   ...(mission?.kind === 'convoy' && { convoy: mission.attacker }),
 });
+
+/**
+ * What the generator has to know of an encounter's battle: a convoy has a road,
+ * and it or hidden sides start on rows of their own.
+ */
+export const encounterNeeds = (
+  radius: number,
+  {
+    mission,
+    hidden = false,
+  }: {
+    readonly mission?: EncounterMission;
+    /** The sides may not see each other, and so start further apart. */
+    readonly hidden?: boolean;
+  },
+): IGeneratorNeeds =>
+  generatorNeeds({
+    mission,
+    rows: startRowsOf(
+      hexagonOf(radius),
+      hidden ? hiddenDeployRow(radius) : convoyDeployRow(mission, radius),
+    ),
+  });
 
 /** The hexes of a recipe's map for a battle. Throws when there is none. */
 function generatedHexes(

@@ -4,7 +4,7 @@
  * On a narrow screen they fold to one line. The choice is the state (`siteChoice.ts` reads
  * and changes it); every change hands on a new one.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 
 import type {
   BattlefieldRadius,
@@ -175,6 +175,9 @@ export const canyonNames = ({
   ...(canyonRuns ? [titleWords(canyonRuns)] : []),
   ...(canyonFloor ? [`${titleWords(canyonFloor)} Floor`] : []),
 ];
+/** A choice where its field does not stand beside it: None alone says little. */
+const choiceName = (key: ChoiceKey, value: string): string =>
+  value === 'none' ? `No ${titleWords(key)}` : valueName(value);
 /** The entry that leaves a value to the map number. */
 const ANY = '';
 
@@ -194,12 +197,15 @@ export const lockedChoices = (
 const SOURCE_NOTES: Partial<
   Record<ValueSource, { readonly word: string; readonly text: string }>
 > = {
-  planet: { word: 'Planet', text: 'Planet: recorded for this world.' },
-  planet_unpublished: {
-    word: 'Planet, Unpublished',
-    text: 'Planet, Unpublished: in the data of this world, but no published book gives it.',
+  planet: {
+    word: 'From Planet',
+    text: 'From Planet: recorded for this world.',
   },
-  drawn: { word: 'Drawn', text: 'Drawn: the map number decides it.' },
+  planet_unpublished: {
+    word: 'From Planet, Unpublished',
+    text: 'From Planet, Unpublished: in the data of this world, but no published book gives it.',
+  },
+  drawn: { word: 'Random', text: 'Random: the map number decides it.' },
   assumed: {
     word: 'Usual',
     text: 'Usual: nobody recorded it, so the usual value stands.',
@@ -216,7 +222,7 @@ function LevelSelect({
   value,
   unknown,
   disabled,
-  description,
+  hint,
   onChange,
 }: {
   readonly label: string;
@@ -224,29 +230,42 @@ function LevelSelect({
   /** What stands there without a value. */
   readonly unknown: string;
   readonly disabled?: boolean;
-  readonly description?: string;
+  /** Stands under the field, so that it stays level with its neighbour. */
+  readonly hint?: string;
   readonly onChange: (level: SiteLevel) => void;
 }): React.ReactElement {
+  const hintId = useId();
   return (
-    <Select
-      label={label}
-      value={value ?? ''}
-      disabled={disabled}
-      description={description}
-      onChange={(event) => {
-        const level = SITE_LEVELS.find((l) => l === event.target.value);
-        if (level) onChange(level);
-      }}
-      options={[
-        ...(value ? [] : [{ value: '', label: unknown, disabled: true }]),
-        ...SITE_LEVELS.map((level) => ({
-          value: level,
-          label: titleWords(level),
-        })),
-      ]}
-    />
+    <div>
+      <Select
+        label={label}
+        value={value ?? ''}
+        disabled={disabled}
+        aria-describedby={hint && hintId}
+        onChange={(event) => {
+          const level = SITE_LEVELS.find((l) => l === event.target.value);
+          if (level) onChange(level);
+        }}
+        options={[
+          ...(value ? [] : [{ value: '', label: unknown, disabled: true }]),
+          ...SITE_LEVELS.map((level) => ({
+            value: level,
+            label: titleWords(level),
+          })),
+        ]}
+      />
+      {hint && (
+        <p id={hintId} className="text-text-theme-secondary mt-1 text-xs">
+          {hint}
+        </p>
+      )}
+    </div>
   );
 }
+
+/** Whether the Woods setting does anything on this site. */
+const grows = (site: ISiteProfile): boolean =>
+  site.plants !== 'none' || site.vegetation > 0;
 
 /**
  * The settings in one line, e.g. "Valley, River, Small, More Woods". What is
@@ -268,7 +287,7 @@ function summaryOf(
       ? undefined
       : valueName(site.climate),
     valueName(site.landform),
-    valueName(site.water),
+    choiceName('water', site.water),
     shape === 'hexagon'
       ? sizes.find((size) => size.radius === radius)?.label
       : rectangleName({ radius, halfWidth }),
@@ -276,7 +295,7 @@ function summaryOf(
     ...canyonNames(site),
     ...(levels
       ? (['woods', 'hills'] as const).map((key) =>
-          levels[key] === 'usual' || (key === 'hills' && mountain)
+          levels[key] === 'usual' || (key === 'hills' ? mountain : !grows(site))
             ? undefined
             : `${titleWords(levels[key])} ${titleWords(key)}`,
         )
@@ -291,8 +310,8 @@ function summaryOf(
 function saidOf({ dropped, refused }: IChangedSite): readonly string[] {
   if (refused) return [`Not changed. ${refused}`];
   return dropped.map(
-    ({ key, reason }) =>
-      `${titleWords(key)} is now Any: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`,
+    ({ key, value, reason }) =>
+      `${choiceName(key, value)} dropped: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`,
   );
 }
 
@@ -401,7 +420,6 @@ export function MapSiteForm({
         : undefined,
     );
   };
-  const grows = site.plants !== 'none' || site.vegetation > 0;
   const lines = said?.of === recipeText(recipe) ? said.lines : [];
 
   /** One of the lists that `choiceOptions` gives. */
@@ -452,14 +470,14 @@ export function MapSiteForm({
           {levels ? titleWords(levels[key]) : 'From Code'}
         </LockedValue>
       );
-    const bare = key === 'woods' && !grows;
+    const bare = key === 'woods' && !grows(site);
     return (
       <LevelSelect
         label={titleWords(key)}
         value={levels?.[key]}
         unknown={unread ? 'Not Known' : 'From Code'}
         disabled={unread || bare}
-        description={bare ? 'Nothing grows here.' : undefined}
+        hint={bare ? 'Nothing grows here.' : undefined}
         onChange={(to) => apply({ levels: { [key]: to } }, place)}
       />
     );

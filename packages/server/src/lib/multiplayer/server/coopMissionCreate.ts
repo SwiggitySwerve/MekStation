@@ -91,7 +91,8 @@ export async function createCoopMissionMatch(
   body: CreateCoopMissionMatchBody,
   actorId: string,
 ): Promise<IMatchMeta> {
-  const mission = body.coopCampaign;
+  // Not part of `mission`: a battle launched without the word is the same one.
+  const { onGeneratedMap, ...mission } = body.coopCampaign;
   const entry = await openCoopMissionSession(mission, actorId);
   const store = getDefaultMatchStore();
   const config = { ...body.config, fogOfWar: body.config.fogOfWar ?? false };
@@ -192,6 +193,7 @@ export async function createCoopMissionMatch(
           pinnedCustomVersions: admitted.pinnedCustomVersions,
           assignedDesigns: admitted.assignedDesigns,
           unitRecords: admitted.unitRecords,
+          preferOpenStarts: onGeneratedMap,
         });
       } catch (error) {
         if (error instanceof MatchUnitReferenceError) {

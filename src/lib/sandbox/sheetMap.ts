@@ -6,17 +6,17 @@
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
-import type { IGameUnit } from '@/types/gameplay';
+import type { IGameCreatedPayload, IGameUnit } from '@/types/gameplay';
 
 import {
   loadSandboxUnits,
   sandboxGameUnits,
   sandboxSession,
 } from '@/engine/sandboxBattle';
+import { startFactsOf } from '@/lib/gameplay/startFacts';
 import { logger } from '@/utils/logger';
 
 import { type IMadeMap, makeMap } from './makeMap';
-import { startFactsOf } from './startFacts';
 
 /** The units of both sides, loaded; a worker takes a copy. */
 export interface ISheetForce {
@@ -55,7 +55,12 @@ export function makeSheetMap(
       force.units,
       force.designs,
     );
-    return { ...made, opening: startFactsOf(battle).opening };
+    return {
+      ...made,
+      opening: startFactsOf(
+        battle.getSession().events[0]!.payload as IGameCreatedPayload,
+      ).opening,
+    };
   } catch (error) {
     logger.warn('Start places were not checked:', error);
     return made;

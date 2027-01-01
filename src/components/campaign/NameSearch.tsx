@@ -7,6 +7,8 @@ import React, {
   useState,
 } from 'react';
 
+import type { AppIconName } from '@/components/ui/AppIcon';
+
 import { type IListPlace, Input, placeOfList } from '@/components/ui';
 
 const MAX_MATCHES = 12;
@@ -34,6 +36,7 @@ interface NameSearchProps {
   /** Typing drops the earlier choice, so that no button acts on it unseen. */
   readonly onClear?: () => void;
   readonly placeholder: string;
+  readonly icon?: AppIconName;
   /** What to say when no name holds the text. */
   readonly noMatch: string;
   readonly testId: string;
@@ -80,6 +83,7 @@ export function NameSearch({
   onSelect,
   onClear,
   placeholder,
+  icon,
   noMatch,
   testId,
 }: NameSearchProps): React.ReactElement {
@@ -161,6 +165,7 @@ export function NameSearch({
           isOpen && shown[active] ? `${id}-${shown[active].id}` : undefined
         }
         placeholder={placeholder}
+        icon={icon}
         value={query ?? selected?.name ?? ''}
         onFocus={() => inputRef.current?.select()}
         onChange={(event) => {

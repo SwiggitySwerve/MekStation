@@ -455,7 +455,7 @@ const RECTANGLES = [
   {
     shape: 'Wide',
     landform: 'Mountain Side',
-    summary: 'Mountain Side, None, Wide, Mountain Left',
+    summary: 'Mountain Side, No Water, Wide, Mountain Left',
     board: { recorded: [10, 20], drawn: 851 },
   },
 ] as const;
@@ -1525,7 +1525,7 @@ for (const [width, height, hasTouch, inARow] of [
       await bad.click();
       await expect(bad).toHaveAttribute('aria-pressed', 'true');
       await expect(
-        page.getByText(/0 good, 1 bad/).filter({ visible: true }),
+        page.getByText(/^1 bad$/).filter({ visible: true }),
       ).toBeVisible();
       // A mark moves no map.
       expect(Math.abs((await at()) - before)).toBeLessThan(1);
@@ -1548,6 +1548,8 @@ for (const [width, height, hasTouch, inARow] of [
       const opened = page.getByRole('button', { name: `Open ${name}` });
       await expect(opened).toBeFocused();
       await expect(opened).toBeInViewport();
+      // Its ring shows also after a touch.
+      await expect(opened).toHaveCSS('box-shadow', /0px 0px 0px 2px/);
       await expect(pictures).toHaveCount(24);
       // Two marked maps stand side by side.
       await pictures
@@ -1560,8 +1562,12 @@ for (const [width, height, hasTouch, inARow] of [
       const options = page
         .getByTestId('marked-maps')
         .getByRole('button', { name: 'Options: No Resets' });
-      if (hasTouch) await expect(options).toBeVisible();
-      else await expect(options).toBeHidden();
+      if (hasTouch) {
+        // Over the choice of the two maps.
+        expect((await options.boundingBox())!.y).toBeLessThan(
+          (await page.getByLabel('First Map').boundingBox())!.y,
+        );
+      } else await expect(options).toBeHidden();
       // At the top of the list, Fight on This Map stands above the bar.
       await page
         .getByTestId('marked-maps')

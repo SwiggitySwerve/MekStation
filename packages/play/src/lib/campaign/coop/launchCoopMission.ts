@@ -68,6 +68,7 @@ import {
 } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds } from '@/types/campaign/Mission';
+import { isGeneratedBoard } from '@/utils/gameplay/battlefield/origin';
 
 import {
   readRecordedCoopEncounter,
@@ -227,6 +228,9 @@ export async function launchCoopMission(
         missionId: mission.missionId,
         expectedHead: mission.expectedHead,
         ...(mission.forcesArriveLater && { forcesArriveLater: true as const }),
+        ...(isGeneratedBoard(baseEncounter.mapConfig) && {
+          onGeneratedMap: true as const,
+        }),
         contributions: contributions.map((contribution) => ({
           forceId: contribution.force.id,
           choice: contribution.participation,

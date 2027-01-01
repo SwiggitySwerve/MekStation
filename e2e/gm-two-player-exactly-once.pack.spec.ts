@@ -27,7 +27,7 @@ import {
   type Page,
 } from '@playwright/test';
 
-import { createMatch } from './helpers/createMatch';
+import { createMatch, setMapRadius } from './helpers/createMatch';
 import {
   advancePhase,
   advanceToMovement,
@@ -256,7 +256,7 @@ async function openTacticalFixture(
     await hostPage.goto('/multiplayer');
     await hostPage.getByLabel('Vault Password').fill(HOST_PASSWORD);
     await hostPage.getByLabel('Display name').fill('Exactly Once Host');
-    await hostPage.getByLabel('Map radius').fill('4');
+    await setMapRadius(hostPage, 4);
     await hostPage.getByLabel('Turn limit').fill('5');
     const created = await captureMatchCreation(hostPage, () =>
       createMatch(hostPage),

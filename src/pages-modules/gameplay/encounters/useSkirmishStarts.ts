@@ -52,6 +52,8 @@ export function useSkirmishStarts(
   opponent: Selections,
   slots: number,
   hiddenInformation?: IMapConfiguration['hiddenInformation'],
+  /** On a generated map units start on dry, open ground, as the launch does. */
+  isGenerated = false,
 ): StartsOnMap {
   const [loaded, setLoaded] = useState<{
     readonly player: Selections;
@@ -101,10 +103,14 @@ export function useSkirmishStarts(
           optionalRules: [],
         },
         units,
-        { sequencedTurns: true, hexTerrain: seedHexTerrainFromGrid(grid) },
+        {
+          sequencedTurns: true,
+          hexTerrain: seedHexTerrainFromGrid(grid),
+          preferOpenStarts: isGenerated,
+        },
       );
       return Object.values(currentState.units);
     },
-    [player, opponent, slots, loaded, hiddenInformation],
+    [player, opponent, slots, loaded, hiddenInformation, isGenerated],
   );
 }
