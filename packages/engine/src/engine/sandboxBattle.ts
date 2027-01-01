@@ -41,7 +41,9 @@ import { createLiveBattleEngine } from './createLiveBattleEngine';
  * The design of every unit under the unit's battle id, or an error naming all
  * that are missing or faulty. Any other error is thrown on unchanged.
  */
-async function loadSandboxUnits(units: readonly IGameUnit[]) {
+export async function loadSandboxUnits(
+  units: readonly IGameUnit[],
+): Promise<IAdaptedUnit[]> {
   const designs = await loadTogether(units, async (unit) => {
     try {
       const design = await adaptUnit(unit.unitRef, {
@@ -68,7 +70,10 @@ async function loadSandboxUnits(units: readonly IGameUnit[]) {
 }
 
 /** The radius of a setup's map and the grid the battle is fought on. */
-function sandboxGround(map: SandboxMap): { radius: number; grid: IHexGrid } {
+export function sandboxGround(map: SandboxMap): {
+  radius: number;
+  grid: IHexGrid;
+} {
   if (map.kind === 'board') {
     const { radius } = map.board;
     return { radius, grid: createEncounterGrid({ radius, board: map.board }) };
@@ -117,21 +122,40 @@ function withSpares(unit: IGameUnit, design: IAdaptedUnit) {
   ];
 }
 
+/** The two sides as the battle names them, `player` starting south. */
+export function sandboxGameUnits(
+  player: ISandboxSetup['player'],
+  opponent: ISandboxSetup['opponent'],
+): IGameUnit[] {
+  return withForceLeaders([
+    ...player.map((selection, index) =>
+      skirmishGameUnit(selection, GameSide.Player, index),
+    ),
+    ...opponent.map((selection, index) =>
+      skirmishGameUnit(selection, GameSide.Opponent, index),
+    ),
+  ]);
+}
+
 /** A new battle from the setup, with no turn limit. */
 export async function createSandboxBattle(
   setup: ISandboxSetup,
 ): Promise<InteractiveSession> {
   if (!hasBothSides(setup))
     throw new Error('Choose at least one unit for each side.');
-  const gameUnits = withForceLeaders([
-    ...setup.player.map((selection, index) =>
-      skirmishGameUnit(selection, GameSide.Player, index),
-    ),
-    ...setup.opponent.map((selection, index) =>
-      skirmishGameUnit(selection, GameSide.Opponent, index),
-    ),
-  ]);
-  const designs = await loadSandboxUnits(gameUnits);
+  const gameUnits = sandboxGameUnits(setup.player, setup.opponent);
+  return sandboxSession(setup, gameUnits, await loadSandboxUnits(gameUnits));
+}
+
+/**
+ * That battle from units already loaded, `designs` in the order of `gameUnits`.
+ * It reads no file, so a worker can build it.
+ */
+export function sandboxSession(
+  setup: Pick<ISandboxSetup, 'map' | 'seed' | 'finishCrippled'>,
+  gameUnits: readonly IGameUnit[],
+  designs: readonly IAdaptedUnit[],
+): InteractiveSession {
   const { radius, grid } = sandboxGround(setup.map);
   const engine = createLiveBattleEngine({
     seed: setup.seed,

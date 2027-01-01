@@ -67,7 +67,11 @@ export function MapPicker({
       <div className="@container">
         <div className="flex max-w-md flex-col gap-3">
           {!result && <LoadingState message="Drawing the map..." />}
-          {column}
+          {/* The first map makes the choices anew beside its picture: a list
+              opened before it would close under the player's hand. */}
+          <div className="flex flex-col gap-3" inert={!result}>
+            {column}
+          </div>
         </div>
       </div>
     );

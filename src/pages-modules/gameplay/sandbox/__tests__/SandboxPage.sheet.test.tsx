@@ -99,8 +99,11 @@ it('opens the same map from the same tile of a later sheet, also a bare one', as
   await screen.findByTestId('many-maps');
   await later();
   expect(sheet()).toEqual(sheetFrom(first));
-  await press('Stop');
-  await press('Next 24');
+  // Over the sheet, and in the bar that a phone has instead.
+  fireEvent.click(screen.getAllByRole('button', { name: 'Stop' })[0]!);
+  await later();
+  fireEvent.click(screen.getAllByRole('button', { name: 'Next 24' })[0]!);
+  await later();
   const second = sheetFrom(first + 24);
   expect(sheet()).toEqual(second);
 

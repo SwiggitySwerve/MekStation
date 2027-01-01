@@ -15,7 +15,10 @@
  */
 
 import type { IGameEngineConfig, IAdaptedUnit } from '@/engine/types';
-import type { IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
+import type {
+  IGameSession,
+  IGameUnit,
+} from '@/types/gameplay/GameSessionInterfaces';
 
 import { playBattle } from '@/engine/createLiveBattleEngine';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
@@ -159,6 +162,8 @@ export function playRun(
   battle: IQuickResolveBattleConfig,
   baseSeed: number,
   runIndex: number,
+  /** Told the whole battle, of which the outcome keeps a part. */
+  onSession?: (session: IGameSession) => void,
 ): IBatchOutcome {
   const seed = baseSeed + runIndex;
   const startedAt = performance.now();
@@ -172,6 +177,7 @@ export function playRun(
       opponentUnits: cloneForEngine(battle.opponentUnits),
       gameUnits: cloneForEngine(battle.gameUnits),
     });
+    onSession?.(session);
     const report = withCountedEventsOnly(derivePostBattleReport(session));
     return {
       runIndex,
