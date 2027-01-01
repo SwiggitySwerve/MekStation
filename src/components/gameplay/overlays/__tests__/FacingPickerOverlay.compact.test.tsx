@@ -10,15 +10,22 @@ import type {
   IHexCoordinate,
   MapIsometricRotationStep,
 } from '@/types/gameplay';
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import { BattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
-import { mapDirections } from '@/components/gameplay/HexMapDisplay/projection';
+import { BoardDirectionsProvider } from '@/components/gameplay/HexMapDisplay/BoardDirections';
+import {
+  facingDegrees,
+  mapDirections,
+  shownFacing,
+} from '@/components/gameplay/HexMapDisplay/projection';
 import { TabletopProjectionContext } from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import {
   createTabletopProjection,
   tabletopHeadingDegrees,
 } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { compactFacingGlyph } from '@/components/gameplay/overlays/compactFacingGlyph';
+import { CompactFacingGlyphIcon } from '@/components/gameplay/overlays/CompactFacingGlyphIcon';
 import { FacingPickerOverlay } from '@/components/gameplay/overlays/FacingPickerOverlay';
 import { Facing } from '@/types/gameplay';
 
@@ -96,6 +103,44 @@ describe('compactFacingGlyph', () => {
       ).toBeLessThan(0.25);
     },
   );
+
+  it.each(STEPS)(
+    'keeps the tick of a long map at the facing called north (camera step %i)',
+    (step) => {
+      const long = { radius: 19, halfWidth: 11 };
+      const called = FACINGS.find(
+        (f) => shownFacing(f, long) === Facing.North,
+      )!;
+      for (const view of [
+        mapDirections('tabletop', step),
+        mapDirections('topDown', step),
+      ]) {
+        const { north, centre } = compactFacingGlyph(Facing.South, view, long);
+        const mid = bearing(
+          (north.x1 + north.x2) / 2 - centre,
+          (north.y1 + north.y2) / 2 - centre,
+        );
+        expect(angleGap(mid, facingDegrees(view, called))).toBeLessThan(0.25);
+      }
+    },
+  );
+
+  it('draws the tick for the board of the battle', () => {
+    const line = (size?: IBoardSize) => {
+      const { container, unmount } = render(
+        <BoardDirectionsProvider size={size}>
+          <CompactFacingGlyphIcon selected={Facing.South} />
+        </BoardDirectionsProvider>,
+      );
+      const tick = container.querySelector('[data-part="north"]')!;
+      const y =
+        Number(tick.getAttribute('y1')) + Number(tick.getAttribute('y2'));
+      unmount();
+      return y;
+    };
+    expect(line({ radius: 10, halfWidth: 20 })).toBe(line());
+    expect(line({ radius: 19, halfWidth: 11 })).toBeGreaterThan(line());
+  });
 
   it('foreshortens the tabletop hex but not the flat one', () => {
     const span = (points: string) => {

@@ -2,7 +2,7 @@ import type { IMovementBandCell } from '@/lib/battle-session/planning/movementBa
 
 import { HEX_SIZE } from '@/constants/hexMap';
 
-import type { ITabletopProjection } from '../HexMapDisplay/tabletopProjection';
+import type { ITabletopOverlayProjection } from '../HexMapDisplay/Overlays.tabletopAnchor';
 import type { ILabelRect } from '../tabletop/labelTypes';
 
 import { projectMapPoint } from '../HexMapDisplay/projection';
@@ -51,7 +51,7 @@ export function layoutThresholdMarks(
     occupied,
     viewport,
   }: Pick<IMarkView, 'scale' | 'occupied' | 'viewport'> & {
-    readonly projection: ITabletopProjection | null;
+    readonly projection: ITabletopOverlayProjection | null;
   },
 ): IThresholdMarks {
   const font = cameraWorldSize(MARK_FONT, scale, MARK_FONT_BOUNDS);
@@ -67,7 +67,9 @@ export function layoutThresholdMarks(
     markSize,
     traces,
     viewport,
-    ...(projection ? { rotationStep: projection.rotationStep } : {}),
+    ...(projection
+      ? { rotationStep: projection.rotationStep, flat: projection.flat }
+      : {}),
   }).map(({ at, key, evasion }) => {
     // Round once for both the SVG and the screen-space keepout.
     const { width, height } = markSize(evasion);
@@ -86,16 +88,17 @@ export function layoutThresholdMarks(
   });
   // Includes the keyline and a small clear margin.
   const inset = (stroke * scale) / 2 + 2;
-  const bounds = projection
-    ? marks.map(({ at, rect }) => {
-        const xy = projectMapPoint(at, 'tabletop', projection.rotationStep);
-        return {
-          x: (xy.x + rect.x) * scale - inset,
-          y: (xy.y + rect.y) * scale - inset,
-          width: rect.width * scale + 2 * inset,
-          height: rect.height * scale + 2 * inset,
-        };
-      })
-    : [];
+  const bounds =
+    projection && !projection.flat
+      ? marks.map(({ at, rect }) => {
+          const xy = projectMapPoint(at, 'tabletop', projection.rotationStep);
+          return {
+            x: (xy.x + rect.x) * scale - inset,
+            y: (xy.y + rect.y) * scale - inset,
+            width: rect.width * scale + 2 * inset,
+            height: rect.height * scale + 2 * inset,
+          };
+        })
+      : [];
   return { marks, bounds, font, stroke };
 }

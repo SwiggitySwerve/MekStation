@@ -237,6 +237,8 @@ function FiringArcOverlayComponent({
   outlineFront = false,
 }: FiringArcOverlayProps): React.ReactElement {
   const projection = useOverlayTabletopProjection();
+  // Raised units, screen-sized type and prices at the centre are its own.
+  const tabletop = projection?.flat ? null : projection;
   const strengths = useMapFillStrengths();
   const occupied = useTabletopOccupied();
   const arcHexes = useMemo(() => {
@@ -270,7 +272,7 @@ function FiringArcOverlayComponent({
   const showBadges =
     !subdued &&
     zoom >= LABEL_ZOOM_THRESHOLD &&
-    (!projection || scale * ARC_BADGE_FONT_SIZE >= MIN_TABLETOP_BADGE_PX);
+    (!tabletop || scale * ARC_BADGE_FONT_SIZE >= MIN_TABLETOP_BADGE_PX);
   const renderedArcHexes = useMemo(
     () =>
       subdued
@@ -283,8 +285,8 @@ function FiringArcOverlayComponent({
   // right-hand margin of the same tile in every camera view. Only the
   // anchor shifts, so the shape still turns with the board.
   const markerOffset =
-    subdued && projection
-      ? rotateMapPoint({ x: 25, y: 0 }, -projection.rotationStep)
+    subdued && tabletop
+      ? rotateMapPoint({ x: 25, y: 0 }, -tabletop.rotationStep)
       : null;
 
   return (
@@ -327,11 +329,11 @@ function FiringArcOverlayComponent({
         // marks sit at the side and have no fill to take their place.
         const covered =
           !subdued &&
-          projection &&
+          tabletop &&
           occupied.size > 0 &&
           (occupied.has(key) ||
             occupied.has(
-              coordToKey(tabletopFrontNeighbour(hex, projection.rotationStep)),
+              coordToKey(tabletopFrontNeighbour(hex, tabletop.rotationStep)),
             ));
         const combatProjection = combatProjectionLookup?.get(key);
         const combatSummary =

@@ -6,6 +6,8 @@ import type {
   MapProjectionMode,
 } from '@/types/gameplay';
 
+import { pixelToHex } from '@/constants/hexMap';
+
 import type { ITabletopProjection } from './tabletopProjection';
 import type { CameraTarget } from './useMapInteraction.actions';
 import type { MapInteractionLatestRefs } from './useMapInteraction.refs';
@@ -14,6 +16,7 @@ import { groundFromScreen, mapDirections, projectMapPoint } from './projection';
 import {
   cameraHexCenter,
   clampPanToViewBox,
+  fitScale,
   type CameraPoint,
   type ViewBox,
 } from './useMapInteraction.camera';
@@ -44,43 +47,75 @@ function subjectLift(
   return best ? tabletop.lift(best) : 0;
 }
 
+/** What a camera's numbers refer to. */
+interface IDrawnBoard {
+  readonly projectionMode: MapProjectionMode;
+  readonly step: MapIsometricRotationStep;
+  readonly viewBox: ViewBox;
+  readonly tabletop?: ITabletopProjection | null;
+}
+
+const middleOf = ({ x, y, width, height }: ViewBox): CameraPoint => ({
+  x: x + width / 2,
+  y: y + height / 2,
+});
+
 /**
  * The camera that keeps a moved view's subject at the screen centre, at the
- * same zoom, after the board turns from one heading to another. The subject
- * is the ground point under the centre, on the drawn top of the hex there
- * (lift does not depend on heading). The pan stays within the map bounds.
+ * same size, after the board turns from one heading to another, or changes to a
+ * view that frames it in another box. The subject is the ground point under the
+ * centre, on the drawn top of the hex there (lift does not depend on heading).
+ * The pan stays within the map bounds.
  */
 function rotationPivotCamera({
-  camera,
-  viewBox,
-  projectionMode,
+  camera: { pan, zoom: drawnZoom },
   from,
   to,
-  tabletop,
   hexes,
+  viewport,
 }: {
   readonly camera: CameraTarget;
-  readonly viewBox: ViewBox;
-  readonly projectionMode: MapProjectionMode;
-  readonly from: MapIsometricRotationStep;
-  readonly to: MapIsometricRotationStep;
-  readonly tabletop?: ITabletopProjection | null;
+  readonly from: IDrawnBoard;
+  readonly to: IDrawnBoard;
   readonly hexes: readonly IHexCoordinate[];
+  readonly viewport: { readonly width: number; readonly height: number } | null;
 }): CameraTarget {
-  const { pan, zoom } = camera;
-  const midX = viewBox.x + viewBox.width / 2;
-  const midY = viewBox.y + viewBox.height / 2;
-  const centre = { x: midX - pan.x / zoom, y: midY - pan.y / zoom };
-  const lift = subjectLift(centre, projectionMode, from, tabletop, hexes);
-  const unproject = groundFromScreen(mapDirections(projectionMode, from));
+  const oldMiddle = middleOf(from.viewBox);
+  const middle = middleOf(to.viewBox);
+  const zoom =
+    viewport && from.viewBox !== to.viewBox
+      ? (drawnZoom * fitScale(from.viewBox, viewport)) /
+        fitScale(to.viewBox, viewport)
+      : drawnZoom;
+  const centre = {
+    x: oldMiddle.x - pan.x / drawnZoom,
+    y: oldMiddle.y - pan.y / drawnZoom,
+  };
+  const lift = subjectLift(
+    centre,
+    from.projectionMode,
+    from.step,
+    from.tabletop,
+    hexes,
+  );
+  const unproject = groundFromScreen(
+    mapDirections(from.projectionMode, from.step),
+  );
   const ground = unproject({ x: centre.x, y: centre.y + lift });
-  const turned = projectMapPoint(ground, projectionMode, to);
+  const turned = projectMapPoint(ground, to.projectionMode, to.step);
+  const rise =
+    from.projectionMode === to.projectionMode
+      ? lift
+      : (to.tabletop?.lift(pixelToHex(ground.x, ground.y)) ?? 0);
   return {
     zoom,
     pan: clampPanToViewBox(
-      { x: (midX - turned.x) * zoom, y: (midY - turned.y + lift) * zoom },
+      {
+        x: (middle.x - turned.x) * zoom,
+        y: (middle.y - turned.y + rise) * zoom,
+      },
       zoom,
-      viewBox,
+      to.viewBox,
     ),
   };
 }
@@ -90,8 +125,9 @@ const NO_HEXES: readonly IHexCoordinate[] = [];
 /**
  * Call once per camera layout pass with the committed heading. It returns
  * the action that turns a kept camera about its subject; the action does
- * nothing unless only the heading changed since the previous pass. It
- * cancels an ease aimed at a hex framed for the old heading.
+ * nothing unless the heading changed in the same view since the previous pass,
+ * or another view came with another viewBox. It cancels an ease aimed at a hex
+ * framed for the old heading.
  */
 export function useHeadingPivot(
   hexes: readonly IHexCoordinate[] | undefined,
@@ -103,27 +139,34 @@ export function useHeadingPivot(
   }: MapInteractionLatestRefs,
   easeRafRef: MutableRefObject<number | null>,
   setCamera: (next: CameraTarget) => void,
+  viewportRect: () => {
+    readonly width: number;
+    readonly height: number;
+  } | null,
 ): (
   projectionMode: MapProjectionMode,
   step: MapIsometricRotationStep,
 ) => () => void {
   const hexesRef = useRef(hexes);
   hexesRef.current = hexes;
-  const last = useRef<{
-    readonly projectionMode: MapProjectionMode;
-    readonly step: MapIsometricRotationStep;
-  } | null>(null);
+  const last = useRef<IDrawnBoard | null>(null);
   return useCallback(
     (projectionMode, step) => {
-      const previous = last.current;
-      last.current = { projectionMode, step };
+      const from = last.current;
+      const to: IDrawnBoard = {
+        projectionMode,
+        step,
+        viewBox: viewBoxRef.current,
+        tabletop: layerInteractionRef.current.tabletop,
+      };
+      last.current = to;
       return () => {
-        if (
-          !previous ||
-          previous.projectionMode !== projectionMode ||
-          previous.step === step
-        )
-          return;
+        if (!from) return;
+        const turned =
+          from.projectionMode === projectionMode
+            ? from.step !== step
+            : from.viewBox !== to.viewBox;
+        if (!turned) return;
         if (easeRafRef.current !== null) {
           cancelAnimationFrame(easeRafRef.current);
           easeRafRef.current = null;
@@ -131,16 +174,22 @@ export function useHeadingPivot(
         setCamera(
           rotationPivotCamera({
             camera: { pan: panRef.current, zoom: zoomRef.current },
-            viewBox: viewBoxRef.current,
-            projectionMode,
-            from: previous.step,
-            to: step,
-            tabletop: layerInteractionRef.current.tabletop,
+            from,
+            to,
             hexes: hexesRef.current ?? NO_HEXES,
+            viewport: viewportRect(),
           }),
         );
       };
     },
-    [easeRafRef, layerInteractionRef, panRef, setCamera, viewBoxRef, zoomRef],
+    [
+      easeRafRef,
+      layerInteractionRef,
+      panRef,
+      setCamera,
+      viewBoxRef,
+      viewportRect,
+      zoomRef,
+    ],
   );
 }

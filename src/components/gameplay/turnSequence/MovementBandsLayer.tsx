@@ -7,11 +7,11 @@ import type {
 
 import { HEX_COLORS, HEX_SIZE } from '@/constants/hexMap';
 
+import { useOverlayTabletopProjection } from '../HexMapDisplay/Overlays.tabletopAnchor';
 import { hexToPixel } from '../HexMapDisplay/renderHelpers';
 import {
   PlacedMovementMarks,
   useTabletopOccupied,
-  useTabletopProjection,
   useTabletopScale,
   useTabletopVisibleRect,
 } from '../HexMapDisplay/TabletopContext';
@@ -87,7 +87,7 @@ export const MovementBands = React.memo(function MovementBands({
   readonly traces?: IMarkView['traces'];
   readonly cells: readonly IMovementBandCell[];
 }): React.ReactElement | null {
-  const projection = useTabletopProjection();
+  const projection = useOverlayTabletopProjection();
   const scale = useTabletopScale();
   const center = projection?.center ?? hexToPixel;
   const viewport = useTabletopVisibleRect();

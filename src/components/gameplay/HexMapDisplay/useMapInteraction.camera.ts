@@ -12,7 +12,7 @@ import {
 import { type IBoardSize, boardHexes } from '@/utils/gameplay/boardShape';
 
 import { TABLETOP_PLINTH_DEPTH } from '../tabletop/TabletopTile.model';
-import { TABLETOP_DEPTH } from './projection';
+import { rotateAxialCamera, TABLETOP_DEPTH } from './projection';
 import {
   COMPACT_ZOOM_MAX,
   ZOOM_MAX,
@@ -55,22 +55,30 @@ export function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * How far the centres of the outer hexes lie from the middle of the unturned
- * board, across and down. Both are the radius on a hexagon.
+ * How far the centres of the outer hexes lie from the middle of the board,
+ * across and down, on the ground turned by `step`. Both are the radius on a
+ * hexagon.
  */
-export function boardReach(size: IBoardSize): CameraPoint {
+export function boardReach(
+  size: IBoardSize,
+  step: MapIsometricRotationStep = 0,
+): CameraPoint {
   let columns = 0;
   let rows = 0;
-  for (const { q, r } of boardHexes(size)) {
+  for (const hex of boardHexes(size)) {
+    const { q, r } = rotateAxialCamera(hex, step);
     columns = Math.max(columns, Math.abs(q));
     rows = Math.max(rows, Math.abs(r + q / 2));
   }
   return { x: columns * HEX_WIDTH * 0.75, y: rows * HEX_HEIGHT };
 }
 
-export function buildMapViewBox(size: IBoardSize): ViewBox {
+export function buildMapViewBox(
+  size: IBoardSize,
+  step: MapIsometricRotationStep = 0,
+): ViewBox {
   const padding = HEX_SIZE * 2;
-  const reach = boardReach(size);
+  const reach = boardReach(size, step);
   const minX = -reach.x - padding;
   const maxX = reach.x + padding;
   const minY = -reach.y - padding;
@@ -129,7 +137,7 @@ export const IDENTITY_SCREEN_TRANSFORM: ScreenTransform = {
 };
 
 /** Screen px per world unit of `viewBox` in a box of `size` px (xMidYMid meet). */
-function fitScale(
+export function fitScale(
   viewBox: ViewBox,
   size: { readonly width: number; readonly height: number },
 ): number {

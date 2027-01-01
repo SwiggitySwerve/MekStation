@@ -36,10 +36,16 @@ describe('tabletop projection', () => {
     expect(getMapProjectionTransform('isometric2d', 2)).toBe(
       'matrix(1 0 0.28 0.72 0 0) rotate(120)',
     );
-    expect(projectMapPoint({ x: 10, y: 20 }, 'topDown', 3)).toEqual({
+    expect(getMapProjectionTransform('topDown')).toBeUndefined();
+    expect(projectMapPoint({ x: 10, y: 20 }, 'topDown')).toEqual({
       x: 10,
       y: 20,
     });
+    // A flat board that lies turned is neither sheared nor foreshortened.
+    expect(getMapProjectionTransform('topDown', 1)).toBe('rotate(60)');
+    const turned = projectMapPoint({ x: 10, y: 20 }, 'topDown', 1);
+    expect(turned.x).toBeCloseTo(5 - 10 * Math.sqrt(3), 8);
+    expect(turned.y).toBeCloseTo(10 + 5 * Math.sqrt(3), 8);
   });
   it.each(steps)(
     'keeps world up vertical and the lifted hit point registered at heading %d',

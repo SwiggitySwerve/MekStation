@@ -205,7 +205,6 @@ export function useMapInteraction(
   // Derived, not state: the first render already has the board's
   // viewBox (an effect used to set it, costing a second full render).
   const size = useBoardSize(givenSize);
-  const viewBox = useMemo<ViewBox>(() => buildMapViewBox(size), [size]);
   const home = homeHeading(size);
   const [pan, setPanState] = useState<CameraPoint>({ x: 0, y: 0 });
   const [zoom, setZoomState] = useState(1);
@@ -221,6 +220,12 @@ export function useMapInteraction(
     automaticArcs,
   );
   const { projectionMode, isometricRotationStep } = layerInteraction;
+  // The flat view covers the board as it lies there.
+  const flatStep = projectionMode === 'topDown' ? home : 0;
+  const viewBox = useMemo<ViewBox>(
+    () => buildMapViewBox(size, flatStep),
+    [size, flatStep],
+  );
   const hexes = surface?.hexes;
   const terrainLookup = surface?.terrainLookup;
   const tabletop = useMemo(
@@ -372,7 +377,13 @@ export function useMapInteraction(
     [setCamera, layerInteractionRef],
   );
   // A camera the player moved turns about its subject. An untouched fit reframes.
-  const headingTurn = useHeadingPivot(hexes, refs, easeRafRef, setCamera);
+  const headingTurn = useHeadingPivot(
+    hexes,
+    refs,
+    easeRafRef,
+    setCamera,
+    viewportRect,
+  );
   const reframe = useCallback(() => {
     const rect = viewportRect();
     const fit = fittedCamera(isometricRotationStep);

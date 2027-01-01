@@ -5,13 +5,18 @@
  */
 import React, { createContext, useContext, useMemo } from 'react';
 
-import type { IUnitToken, MapIsometricRotationStep } from '@/types/gameplay';
+import type {
+  IHexCoordinate,
+  IUnitToken,
+  MapIsometricRotationStep,
+} from '@/types/gameplay';
 
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { IWaypointBadge } from '../overlays/waypointBadge';
 import type { ILabelRect } from '../tabletop/labelTypes';
+import type { IBoardDirections } from './projection';
 import type { ITabletopProjection } from './tabletopProjection';
 import type { MapInteractionState } from './useMapInteraction';
 
@@ -28,7 +33,12 @@ import {
   hexStackKey,
   hexStacks,
 } from './hexStack';
-import { isIsometricProjection } from './projection';
+import {
+  isIsometricProjection,
+  mapDirections,
+  rotateMapPoint,
+} from './projection';
+import { hexToPixel } from './renderHelpers';
 import {
   cameraViewBox,
   overscanViewBox,
@@ -51,6 +61,68 @@ export const MapCameraContext = createContext<
 
 export const TabletopProjectionContext =
   createContext<ITabletopProjection | null>(null);
+/**
+ * The flat view of a board that lies turned, null where nothing is turned. It
+ * has no lift: a centre is the ground's. What stands upright on the board takes
+ * `upright` at its own origin.
+ */
+export interface IFlatProjection {
+  readonly flat: true;
+  readonly rotationStep: MapIsometricRotationStep;
+  readonly upright: string;
+  readonly center: (hex: IHexCoordinate) => { x: number; y: number };
+  readonly screen: (hex: IHexCoordinate) => { x: number; y: number };
+}
+const FlatProjectionContext = createContext<IFlatProjection | null>(null);
+export const useFlatProjection = (): IFlatProjection | null =>
+  useContext(FlatProjectionContext);
+const flatProjection = (
+  rotationStep: MapIsometricRotationStep,
+): IFlatProjection => ({
+  flat: true,
+  rotationStep,
+  upright: `rotate(${-60 * rotationStep})`,
+  center: hexToPixel,
+  screen: (hex) => rotateMapPoint(hexToPixel(hex), rotationStep),
+});
+
+/**
+ * Stands its children upright at a ground point of a turned flat board. Inside,
+ * nothing is turned a second time. Elsewhere the children are drawn as they are.
+ */
+export function FlatUpright({
+  x,
+  y,
+  children,
+}: {
+  readonly x: number;
+  readonly y: number;
+  readonly children: React.ReactNode;
+}): React.ReactElement {
+  const flat = useFlatProjection();
+  if (!flat) return <>{children}</>;
+  return (
+    <g transform={`rotate(${-60 * flat.rotationStep} ${x} ${y})`}>
+      <FlatProjectionContext.Provider value={null}>
+        {children}
+      </FlatProjectionContext.Provider>
+    </g>
+  );
+}
+
+/** The ground's axes for scenery that stands up out of it. */
+export function useSceneryView(): IBoardDirections {
+  const heading = useContext(IsometricHeading);
+  const flatStep = useFlatProjection()?.rotationStep ?? 0;
+  return useMemo(
+    () =>
+      heading === null
+        ? mapDirections('topDown', flatStep)
+        : mapDirections('isometric2d', heading),
+    [heading, flatStep],
+  );
+}
+
 /** The angle used by this SVG, including boards shown without battle controls. */
 export const IsometricHeading = createContext<MapIsometricRotationStep | null>(
   null,
@@ -161,6 +233,14 @@ export function BoardProjectionProvider({
   const heading = isIsometricProjection(interaction.projectionMode)
     ? interaction.isometricRotationStep
     : null;
+  const flatStep =
+    interaction.projectionMode === 'topDown'
+      ? interaction.isometricRotationStep
+      : 0;
+  const flat = useMemo(
+    () => (flatStep === 0 ? null : flatProjection(flatStep)),
+    [flatStep],
+  );
   const bands = useMemo(
     () =>
       compactTabletop && movementBands?.length
@@ -223,29 +303,31 @@ export function BoardProjectionProvider({
   return (
     <MapCameraContext.Provider value={interaction}>
       <TabletopProjectionContext.Provider value={tabletop ?? null}>
-        <TabletopScaleContext.Provider value={scale}>
-          <TabletopVisibleRectContext.Provider value={visible}>
-            <TabletopOccupiedContext.Provider value={occupied}>
-              <TabletopSpacingContext.Provider value={spacing}>
-                <TabletopCompactContext.Provider value={compactTabletop}>
-                  <HexStackContext.Provider value={stack}>
-                    <PlacedMovementMarks.Provider value={marks}>
-                      <MovementMarkBounds.Provider
-                        value={marks?.bounds ?? NO_BOUNDS}
-                      >
-                        <TagFeedbackProvider enabled={!!tabletop && watching}>
-                          <IsometricHeading.Provider value={heading}>
-                            {children}
-                          </IsometricHeading.Provider>
-                        </TagFeedbackProvider>
-                      </MovementMarkBounds.Provider>
-                    </PlacedMovementMarks.Provider>
-                  </HexStackContext.Provider>
-                </TabletopCompactContext.Provider>
-              </TabletopSpacingContext.Provider>
-            </TabletopOccupiedContext.Provider>
-          </TabletopVisibleRectContext.Provider>
-        </TabletopScaleContext.Provider>
+        <FlatProjectionContext.Provider value={flat}>
+          <TabletopScaleContext.Provider value={scale}>
+            <TabletopVisibleRectContext.Provider value={visible}>
+              <TabletopOccupiedContext.Provider value={occupied}>
+                <TabletopSpacingContext.Provider value={spacing}>
+                  <TabletopCompactContext.Provider value={compactTabletop}>
+                    <HexStackContext.Provider value={stack}>
+                      <PlacedMovementMarks.Provider value={marks}>
+                        <MovementMarkBounds.Provider
+                          value={marks?.bounds ?? NO_BOUNDS}
+                        >
+                          <TagFeedbackProvider enabled={!!tabletop && watching}>
+                            <IsometricHeading.Provider value={heading}>
+                              {children}
+                            </IsometricHeading.Provider>
+                          </TagFeedbackProvider>
+                        </MovementMarkBounds.Provider>
+                      </PlacedMovementMarks.Provider>
+                    </HexStackContext.Provider>
+                  </TabletopCompactContext.Provider>
+                </TabletopSpacingContext.Provider>
+              </TabletopOccupiedContext.Provider>
+            </TabletopVisibleRectContext.Provider>
+          </TabletopScaleContext.Provider>
+        </FlatProjectionContext.Provider>
       </TabletopProjectionContext.Provider>
     </MapCameraContext.Provider>
   );

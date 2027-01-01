@@ -4,19 +4,22 @@ import React from 'react';
 import { HEX_SIZE } from '@/constants/hexMap';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
-import { hexToPixel } from './renderHelpers';
-import { useHexStacks, useTabletopProjection } from './TabletopContext';
+import {
+  overlayHexCenter,
+  useOverlayTabletopProjection,
+} from './Overlays.tabletopAnchor';
+import { useHexStacks } from './TabletopContext';
 
 const RADIUS = 9;
 
 export function HexStackBadges(): React.ReactElement | null {
-  const projection = useTabletopProjection();
+  const projection = useOverlayTabletopProjection();
   const stacks = useHexStacks();
   if (stacks.length === 0) return null;
   return (
     <g data-testid="hex-stack-badges" pointerEvents="none" aria-hidden="true">
       {stacks.map(({ hex, unitIds }) => {
-        const { x, y } = projection ? projection.center(hex) : hexToPixel(hex);
+        const { x, y } = overlayHexCenter(projection, hex);
         return (
           <g
             key={coordToKey(hex)}

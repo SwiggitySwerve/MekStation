@@ -17,6 +17,7 @@ export interface IMapLayerInteractionState {
   readonly tabletop?: ITabletopProjection | null;
   projectionMode: MapProjectionMode;
   setProjectionMode: React.Dispatch<React.SetStateAction<MapProjectionMode>>;
+  /** The heading drawn: the board's own in the flat view, else the player's. */
   isometricRotationStep: MapIsometricRotationStep;
   setIsometricRotationStep: React.Dispatch<
     React.SetStateAction<MapIsometricRotationStep>
@@ -42,7 +43,7 @@ export interface IMapLayerInteractionState {
 
 export function useMapLayerState(
   initialProjectionMode: MapProjectionMode,
-  initialHeading: MapIsometricRotationStep,
+  home: MapIsometricRotationStep,
   initialFiringArcs?: boolean,
   automaticArcs = true,
 ): {
@@ -55,11 +56,13 @@ export function useMapLayerState(
   );
   // A resize can request several fits before React paints. Commit the
   // heading and who chose it together so these never look like user turns.
-  const [{ step: isometricRotationStep, manual: manualHeading }, setHeading] =
-    useState<{ step: MapIsometricRotationStep; manual: boolean }>({
-      step: initialHeading,
-      manual: false,
-    });
+  const [{ step: chosenStep, manual: manualHeading }, setHeading] = useState<{
+    step: MapIsometricRotationStep;
+    manual: boolean;
+  }>({ step: home, manual: false });
+  // The player does not turn the flat view. Their heading waits for the others.
+  const isometricRotationStep =
+    projectionMode === 'topDown' ? home : chosenStep;
   const fitHeading = useCallback((step: MapIsometricRotationStep) => {
     setHeading((prev) =>
       prev.step === step && !prev.manual ? prev : { step, manual: false },

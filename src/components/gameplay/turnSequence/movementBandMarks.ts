@@ -44,8 +44,10 @@ export interface IMarkView {
   readonly viewport?: ViewBox | null;
   readonly traces?: readonly Pick<IMovementTrace, 'path'>[];
   readonly center: (hex: IHexCoordinate) => Point;
-  /** Absent on the flat board, where world and screen axes agree. */
+  /** Absent on a flat board that is not turned: world and screen axes agree. */
   readonly rotationStep?: MapIsometricRotationStep;
+  /** The step turns a flat board: nothing is foreshortened or raised. */
+  readonly flat?: boolean;
   readonly occupied: ReadonlySet<string>;
   readonly scale: number;
   /** Badge size in the upright frame (world units). */
@@ -94,7 +96,11 @@ export function placeThresholdMarks(
   const upright = (p: Point): Point =>
     view.rotationStep === undefined
       ? p
-      : projectMapPoint(p, 'tabletop', view.rotationStep);
+      : projectMapPoint(
+          p,
+          view.flat ? 'topDown' : 'tabletop',
+          view.rotationStep,
+        );
   // Use the chip the cell draws, including wider double-digit costs.
   const chips: IBox[] = [];
   for (const cell of cells) {
@@ -102,7 +108,7 @@ export function placeThresholdMarks(
     const chip = compactMovementChip(cell.movement, 0, 0, {
       scale: view.scale,
       occupied: view.occupied,
-      ...(view.rotationStep === undefined
+      ...(view.rotationStep === undefined || view.flat
         ? {}
         : { rotationStep: view.rotationStep }),
     });

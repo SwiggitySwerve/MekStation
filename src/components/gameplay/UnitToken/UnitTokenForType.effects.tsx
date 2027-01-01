@@ -10,6 +10,7 @@ import type {
   IGameEvent,
   IHexCoordinate,
   IUnitToken,
+  MapIsometricRotationStep,
 } from '@/types/gameplay';
 
 import { AmmoExplosionAura } from '@/components/gameplay/effects/AmmoExplosionAura';
@@ -17,6 +18,7 @@ import { HeatGlow } from '@/components/gameplay/effects/HeatGlow';
 import { HitLocationFlash } from '@/components/gameplay/effects/HitLocationFlash';
 import { ShutdownOverlay } from '@/components/gameplay/effects/ShutdownOverlay';
 import { StartupPulse } from '@/components/gameplay/effects/StartupPulse';
+import { rotateMapPoint } from '@/components/gameplay/HexMapDisplay/projection';
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { sideLook } from '@/components/gameplay/sideLook';
 import { MovementType } from '@/types/gameplay';
@@ -153,6 +155,7 @@ export function renderJumpArc(
   movementAnimation: TacticalAnimation | undefined,
   tween: MovementTweenFrame,
   projectHex: (hex: IHexCoordinate) => TweenPoint = hexToPixel,
+  flatStep: MapIsometricRotationStep = 0,
 ): React.ReactElement | null {
   const path = movementAnimation?.path;
   if (!path || path.length <= 1) return null;
@@ -163,9 +166,11 @@ export function renderJumpArc(
   const end = projectHex(path[path.length - 1]);
   const distance = Math.hypot(end.x - start.x, end.y - start.y);
   const lift = Math.max(24, distance * 0.2);
+  // Up the screen, also where a flat board lies turned.
+  const rise = rotateMapPoint({ x: 0, y: -lift }, -flatStep);
   const control = {
-    x: start.x + (end.x - start.x) / 2,
-    y: start.y + (end.y - start.y) / 2 - lift,
+    x: start.x + (end.x - start.x) / 2 + rise.x,
+    y: start.y + (end.y - start.y) / 2 + rise.y,
   };
 
   return (
