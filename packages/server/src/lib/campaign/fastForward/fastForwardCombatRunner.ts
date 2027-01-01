@@ -15,7 +15,8 @@
  * `CampaignMissionSource` one-mission view per bridged scenario and
  * driving `materializeCampaignMissionEncounter` UNCHANGED through the
  * in-process router. Of the contract battle the scenario offered, only its
- * site is handed over, so a battle with a site is fought on the site's map.
+ * site is handed over, so a battle with a site is fought on the site's map,
+ * in the size for the units sent: a convoy gets a smaller one than its offer.
  * Trade-off recorded: otherwise the
  * materializer stamps its own deterministic OpFor/map/victory config —
  * NOT the bridge's BV-matched `opForConfig` or scenario-derived

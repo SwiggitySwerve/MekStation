@@ -52,7 +52,10 @@ afterEach(() => {
   resetWorld();
 });
 
-/** Fights the fixture's first battle, offered at a site on Galatea. */
+/**
+ * Fights the fixture's first battle, offered at a site on Galatea as a convoy
+ * in a sandstorm with an ally, and followed by a battle on another map.
+ */
 async function fightAtSite() {
   const { campaign } = buildFastForwardFixture({ useRoleBasedSalaries: false });
   establishFastForwardCampaign(campaign);
@@ -65,11 +68,17 @@ async function fightAtSite() {
   const { contractId } = bridged.campaignMeta!;
   const contract = after.missions.get(contractId)!;
   if (!isContract(contract)) throw new Error('the mission is no contract');
+  const plain = contract.battles!.find(({ id }) => id === scenarioId)!;
+  const site = await galateaSite();
   const battle: IContractBattle = {
-    ...contract.battles!.find(({ id }) => id === scenarioId)!,
-    site: await galateaSite(),
+    ...plain,
+    site,
+    scenarioType: 'convoy_interdiction',
+    conditions: { ...plain.conditions, weather: 'sandstorm' },
+    allies: [{ unitRef: 'griffin-grf-1n', name: 'Griffin GRF-1N' }],
   };
-  const offered = { ...contract, battles: [battle] };
+  const later = { ...battle, id: 'later', site: { ...site, seed: 1 } };
+  const offered = { ...contract, battles: [battle, later] };
   store.getState().updateCampaign({
     missions: new Map(after.missions).set(contractId, offered),
   });
@@ -80,13 +89,14 @@ async function fightAtSite() {
   );
   const { session } = detail!;
   const sent = session.units.filter(({ side }) => side === GameSide.Player);
-  return { session, battle, sent: sent.length };
+  return { session, plain: { ...plain, site }, sent: sent.length };
 }
 
-it('opens on the hexes of the map the offer shows', async () => {
-  const { session, battle, sent } = await fightAtSite();
+it('opens on the hexes of its own site and takes nothing else of the offer', async () => {
+  const { session, plain, sent } = await fightAtSite();
 
-  const { board } = (await missionBoard(battle, sent)) as IMissionBoard;
+  const { board } = (await missionBoard(plain, sent)) as IMissionBoard;
+  expect(session.config.environmentalConditions).toBeUndefined();
   expect(session.config.mapRadius).toBe(board.radius);
   expect(initialSessionTerrain(session)).toEqual(
     seedHexTerrainFromGrid(
