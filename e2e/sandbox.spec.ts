@@ -555,6 +555,53 @@ for (const [width, height, hasTouch] of [
         'Withdrawing west',
       );
     });
+
+    test('names each facing by where its arrow points', async ({ page }) => {
+      const fight = await chooseLongMap(page, hasTouch);
+      await fight.click();
+      await expect(page.locator('[data-battle-root]')).toBeVisible({
+        timeout: 30_000,
+      });
+      await page.getByTestId('sp-advance-phase-button').click();
+      const first = page.getByRole('button', { name: 'Go first', exact: true });
+      const dial = page.getByTestId('facing-picker-trigger');
+      await expect(first.or(dial).first()).toBeVisible({ timeout: 30_000 });
+      if (await first.isVisible()) await first.click();
+      await expect(dial).toBeVisible({ timeout: 30_000 });
+      if ((await dial.getAttribute('aria-expanded')) === 'false')
+        await dial.click();
+      const right = page.getByRole('button', {
+        name: 'Turn right',
+        exact: true,
+      });
+      const arrow = dial.getByTestId('facing-picker-glyph');
+      const seen: Record<string, string> = {};
+      for (let turn = 0; turn < 6; turn += 1) {
+        const facing = (await arrow.getAttribute('data-facing'))!;
+        // Clockwise screen degrees from up.
+        const angle =
+          (Number(await arrow.getAttribute('data-heading')) * Math.PI) / 180;
+        const across = Math.sin(angle);
+        const points =
+          (Math.cos(angle) > 0 ? 'N' : 'S') +
+          (Math.abs(across) < 0.3 ? '' : across > 0 ? 'E' : 'W');
+        await expect(page.getByTestId('facing-picker-selection')).toHaveText(
+          points,
+        );
+        seen[facing] = points;
+        await right.click();
+        await expect(arrow).not.toHaveAttribute('data-facing', facing);
+      }
+      // The order keeps the number of the facing.
+      expect(seen).toEqual({
+        0: 'NE',
+        1: 'SE',
+        2: 'S',
+        3: 'SW',
+        4: 'NW',
+        5: 'N',
+      });
+    });
   });
 }
 

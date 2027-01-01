@@ -136,7 +136,7 @@ import {
 import { roundLabel } from './battleLog/roundLabel';
 import { humanLocation } from './damageFeedback';
 import { FACING_LABELS } from './FacingPicker.model';
-import { edgeName } from './HexMapDisplay/projection';
+import { edgeName, shownFacing } from './HexMapDisplay/projection';
 import { rollComparison } from './rollReadout';
 import { turnSideLabel } from './turnSequence/turnPresentation';
 
@@ -345,12 +345,13 @@ export function gmCorrectionText(
   p: IGmCorrectionAppliedPayload,
   unitName: UnitName,
   sides: readonly GameSide[],
+  board?: IBoardSize,
 ): string {
   switch (p.family) {
     case 'heat':
       return p.heat === undefined ? 'Heat corrected' : `Heat: ${p.heat}`;
     case 'position-facing':
-      return `Placed: ${p.position.q},${p.position.r} ${FACING_LABELS[p.facing]}`;
+      return `Placed: ${p.position.q},${p.position.r} ${FACING_LABELS[shownFacing(p.facing, board)]}`;
     case 'damage':
       if (p.location === undefined) return 'Damage corrected';
       return correctedLocation(p);
@@ -792,7 +793,8 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     ),
   [GameEventType.GmCorrectionApplied]: condition<IGmCorrectionAppliedPayload>(
     'GM correction',
-    (p, unitName, sides) => `${gmCorrectionText(p, unitName, sides)} (GM)`,
+    (p, unitName, sides, board) =>
+      `${gmCorrectionText(p, unitName, sides, board)} (GM)`,
   ),
   [GameEventType.PlayerDeviceChanged]: condition<IPlayerDeviceChangedPayload>(
     `A player ${DEVICE_CHANGE_TEXT}`,

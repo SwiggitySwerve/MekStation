@@ -16,6 +16,7 @@ import type {
 
 import { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
 import { deriveReplayState } from '@/hooks/replay/useSharedReplayPlayer.helpers';
+import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import {
   open,
   playerId,
@@ -28,6 +29,7 @@ import { deriveState } from '@/utils/gameplay/gameState';
 import { projectMaterialLosses } from '@/utils/gameplay/materialLoss';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
+import { SoloBattleReplay } from '../SoloBattleReplay';
 import { SoloBattleReview } from '../SoloBattleReview';
 
 const battle = playCampaignBattle(open());
@@ -179,6 +181,25 @@ describe('solo replay from the verified opening state', () => {
     expect(slider).toHaveAttribute(
       'aria-valuetext',
       `Event ${total} of ${total}`,
+    );
+  });
+
+  it('names the facings as the board of the battle lies', () => {
+    const shown = (config: IGameSession['config']) => {
+      const { unmount } = render(
+        <SoloBattleReplay
+          session={{ ...finished, config }}
+          source={{ kind: 'verified-opening', openingState }}
+        />,
+      );
+      const facing = playerCells()[2];
+      unmount();
+      return facing;
+    };
+    const { facing } = openingState.units[playerId];
+    expect(shown(finished.config)).toBe(HEX6_LABELS[facing]);
+    expect(shown({ ...finished.config, mapRadius: 19, mapHalfWidth: 11 })).toBe(
+      HEX6_LABELS[(facing + 1) % 6],
     );
   });
 

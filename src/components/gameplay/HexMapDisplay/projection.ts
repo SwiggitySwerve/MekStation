@@ -1,4 +1,5 @@
 import type {
+  Facing,
   IHexCoordinate,
   IHexTerrain,
   ITerrainFeature,
@@ -9,6 +10,7 @@ import type {
 import type { MapEdge } from '@/types/gameplay/GameSessionStatusEvents';
 import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
+import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { TerrainType } from '@/types/gameplay';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { viewerKnownTokenPosition } from '@/utils/gameplay/viewerTokenVisibility';
@@ -66,6 +68,17 @@ export function edgeName(edge: MapEdge, size?: IBoardSize): MapEdge {
   const at = EDGES.indexOf(edge);
   if (!size || at < 0) return edge;
   return EDGES[(at + quarterTurns(homeHeading(size))) % EDGES.length];
+}
+
+/**
+ * The facing whose word says where `facing` points on the board as it opens.
+ * It is for a list of names alone: an order, a record and an arrow take the
+ * facing itself. Without a size it is called as on a hexagon, and what is no
+ * facing comes back as it is.
+ */
+export function shownFacing(facing: Facing, size?: IBoardSize): Facing {
+  if (!size || !(facing in HEX6_LABELS)) return facing;
+  return ((facing + homeHeading(size)) % HEX6_LABELS.length) as Facing;
 }
 
 /** Wraps any count of 60-degree turns into the six camera headings. */

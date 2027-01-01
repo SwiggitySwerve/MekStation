@@ -47,6 +47,8 @@ import {
 import { facingToAngle } from '@/utils/gameplay/hexMath';
 import { getFacingName } from '@/utils/gameplay/unitPosition';
 
+import { useNamedBoard } from '../HexMapDisplay/BoardDirections';
+import { shownFacing } from '../HexMapDisplay/projection';
 import { hexToPixel } from '../HexMapDisplay/renderHelpers';
 import {
   TabletopWaypointContext,
@@ -131,8 +133,11 @@ export function WaypointMarker({
   const pop = isLast ? onPopLastWaypoint : undefined;
   const heading = isLast ? facing : undefined;
   const action = pop ? `Remove last waypoint at ${hex.q}, ${hex.r}` : undefined;
+  const board = useNamedBoard();
   const direction =
-    heading !== undefined ? `Facing ${getFacingName(heading)}` : undefined;
+    heading !== undefined
+      ? `Facing ${getFacingName(shownFacing(heading, board))}`
+      : undefined;
   return (
     <g
       data-testid={`waypoint-marker-${hex.q}-${hex.r}`}
