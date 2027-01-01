@@ -118,11 +118,11 @@ interface ICoopMissionLaunchSurfaceProps {
   readonly battleOpen: boolean;
 }
 
-/** Why the launch is off while the map is made. */
 /** What a switched-off launch button names as its reason. */
 const WAITING_FOR_MAP_ID = 'launch-waiting-for-map';
 const BARRED_ID = 'coop-launch-barred';
 
+/** Why the launch is off while the map is made. */
 function WaitingForMap(): React.ReactElement {
   return (
     <p
