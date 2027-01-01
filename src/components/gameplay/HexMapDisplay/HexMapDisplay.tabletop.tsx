@@ -39,6 +39,7 @@ import {
   MovementMarkBounds,
   TabletopWaypointContext,
   useCompactTabletop,
+  useFlatProjection,
   useTabletopOccupied,
   useTabletopProjection,
   useTabletopScale,
@@ -101,6 +102,7 @@ export function MapHeadingPlates({
   readonly publishFootprints?: boolean;
 }): React.ReactElement | null {
   const projection = useTabletopProjection();
+  const flat = useFlatProjection();
   // Detail view draws long cost badges and keeps today's plate layout.
   const compact = useCompactTabletop();
   const occupied = useTabletopOccupied();
@@ -158,7 +160,7 @@ export function MapHeadingPlates({
     return waypointBadge(
       last,
       waypoints.routeTotal,
-      projection,
+      projection ?? flat,
       scale,
       visibleRect,
       [...reserved, ...chips],
@@ -166,6 +168,7 @@ export function MapHeadingPlates({
   }, [
     waypoints,
     projection,
+    flat,
     scale,
     visibleRect,
     compact,

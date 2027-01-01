@@ -25,7 +25,14 @@ import type { IUnitToken } from '@/types/gameplay';
 import { type IBoardSize, boardHexes } from '@/utils/gameplay/boardShape';
 
 import { battleWindowClass } from '../compactBattle/BattleWindow';
-import { useTabletopProjection } from '../HexMapDisplay/TabletopContext';
+import {
+  getMapProjectionTransform,
+  rotateMapPoint,
+} from '../HexMapDisplay/projection';
+import {
+  useFlatProjection,
+  useTabletopProjection,
+} from '../HexMapDisplay/TabletopContext';
 import { useBoardSize } from '../useBoardSize';
 import {
   buildMinimapDots,
@@ -95,7 +102,12 @@ export function Minimap({
   const host = layout.host;
   const viewportAspect = host ? host.width / host.height : undefined;
   const size = useBoardSize(givenSize);
-  const cameraBounds = useMemo(() => worldBoundsOf(size), [size]);
+  const flat = useFlatProjection();
+  const flatStep = flat?.rotationStep ?? 0;
+  const cameraBounds = useMemo(
+    () => worldBoundsOf(size, flatStep),
+    [size, flatStep],
+  );
   // Under the tabletop camera the locator works in the shared projection's
   // screen-aligned world space, the space the camera pan already uses.
   const projection = useTabletopProjection();
@@ -104,7 +116,10 @@ export function Minimap({
     () => (projection ? buildTabletopMinimapBoard(projection, hexes) : null),
     [projection, hexes],
   );
-  const flatBounds = useMemo(() => minimapBoundsOf(size), [size]);
+  const flatBounds = useMemo(
+    () => minimapBoundsOf(size, flatStep),
+    [size, flatStep],
+  );
   const bounds = tabletopBoard?.bounds ?? flatBounds;
   const inset = useMemo(
     () => compactInsetPlacement(bounds, host),
@@ -137,22 +152,19 @@ export function Minimap({
   );
 
   const dots = useMemo(
-    () =>
-      buildMinimapDots(
-        tokens,
-        bounds,
-        frame,
-        projection ? (hex) => projection.screen(hex) : undefined,
-      ),
-    [tokens, bounds, frame, projection],
+    () => buildMinimapDots(tokens, bounds, frame, (projection ?? flat)?.screen),
+    [tokens, bounds, frame, projection, flat],
   );
   const resolveCenter = useMemo(
     () =>
       projection
         ? (point: { readonly x: number; readonly y: number }) =>
             tabletopCenterTarget(projection, hexes, point)
-        : undefined,
-    [projection, hexes],
+        : flatStep
+          ? (point: { readonly x: number; readonly y: number }) =>
+              rotateMapPoint(point, -flatStep)
+          : undefined,
+    [projection, hexes, flatStep],
   );
 
   const { svgRef, events } = useMinimapInteractions({
@@ -207,7 +219,12 @@ export function Minimap({
             frame={frame}
           />
         ) : (
-          <MinimapBoard hexes={hexes} bounds={bounds} frame={frame} />
+          <MinimapBoard
+            hexes={hexes}
+            bounds={bounds}
+            frame={frame}
+            turn={getMapProjectionTransform('topDown', flatStep)}
+          />
         )}
         <MinimapDots dots={dots} />
 

@@ -2,7 +2,10 @@ import React from 'react';
 
 import type { Facing } from '@/types/gameplay';
 
-import { useBoardDirections } from '../HexMapDisplay/BoardDirections';
+import {
+  useBoardDirections,
+  useNamedBoard,
+} from '../HexMapDisplay/BoardDirections';
 import { compactFacingGlyph } from './compactFacingGlyph';
 
 export function CompactFacingGlyphIcon({
@@ -12,7 +15,7 @@ export function CompactFacingGlyphIcon({
   readonly testId?: string;
   readonly selected: Facing;
 }): React.ReactElement {
-  const g = compactFacingGlyph(selected, useBoardDirections());
+  const g = compactFacingGlyph(selected, useBoardDirections(), useNamedBoard());
   return (
     <svg
       width={g.size}

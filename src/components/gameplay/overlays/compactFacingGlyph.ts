@@ -3,8 +3,11 @@
  * flat-top ground hex and passed through the visible camera's ground axes.
  * The outline, north tick and arrow turn together, including during an orbit.
  */
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
+
 import {
   facingDegrees,
+  homeHeading,
   rotateMapPoint,
   type IBoardDirections,
 } from '@/components/gameplay/HexMapDisplay/projection';
@@ -17,7 +20,7 @@ interface IGlyphPoint {
 export interface ICompactFacingGlyph {
   readonly size: number;
   readonly centre: number;
-  /** Camera step drawn, or null on the flat map. */
+  /** Camera step drawn, or null on a flat map that is not turned. */
   readonly step: number | null;
   /** Rounded clockwise screen degrees from up for the arrow. */
   readonly heading: number;
@@ -42,6 +45,7 @@ function round(v: number): number {
 export function compactFacingGlyph(
   facing: number,
   view: IBoardDirections,
+  board?: IBoardSize,
   size = 36,
 ): ICompactFacingGlyph {
   const centre = size / 2;
@@ -60,15 +64,17 @@ export function compactFacingGlyph(
     outline.push(xy(pt(R * Math.cos(a), R * Math.sin(a))));
   }
 
-  // Map north: a short stroke along the middle of ground edge 0.
-  const nd = { x: 0, y: -1 };
+  // North as the names have it: a short stroke along the middle of the ground
+  // edge that lies up on the board as it opens.
+  const up = { x: 0, y: -1 };
+  const nd = board ? rotateMapPoint(up, -homeHeading(board)) : up;
   const tangent = { x: -nd.y, y: nd.x };
   const half = R * 0.24;
   const n1 = pt(nd.x * A - tangent.x * half, nd.y * A - tangent.y * half);
   const n2 = pt(nd.x * A + tangent.x * half, nd.y * A + tangent.y * half);
 
   // Arrow built in the ground plane along the chosen facing.
-  const d = rotateMapPoint(nd, facing);
+  const d = rotateMapPoint(up, facing);
   const side = { x: -d.y, y: d.x };
   const tipGround = { x: d.x * A * 0.8, y: d.y * A * 0.8 };
   const back = A * 0.38;

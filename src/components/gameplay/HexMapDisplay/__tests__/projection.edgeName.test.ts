@@ -14,6 +14,11 @@ it('names the edges of a long map as it opens, one step turned', () => {
   ]);
 });
 
+it('keeps every word on a wide map, which opens as it is', () => {
+  const wide = { radius: 10, halfWidth: 20 };
+  expect(EDGES.map((edge) => edgeName(edge, wide))).toEqual(EDGES);
+});
+
 it('keeps every word on a hexagon and where the board is not known', () => {
   expect(EDGES.map((edge) => edgeName(edge, hexagonOf(8)))).toEqual(EDGES);
   expect(EDGES.map((edge) => edgeName(edge))).toEqual(EDGES);

@@ -290,11 +290,7 @@ function renderCoverMark(
       hex={hex}
       terrain={terrainLookup.get(key)}
       projectionExplanation={projection?.explanation}
-      rotationStep={
-        interaction.projectionMode === 'topDown'
-          ? 0
-          : interaction.isometricRotationStep
-      }
+      rotationStep={interaction.isometricRotationStep}
       combatInfo={projection?.combat}
     />
   );

@@ -4,7 +4,10 @@ import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
 import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
-import { useTabletopProjection } from '@/components/gameplay/HexMapDisplay/TabletopContext';
+import {
+  FlatUpright,
+  useTabletopProjection,
+} from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { TokenUnitType } from '@/types/gameplay';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 
@@ -85,7 +88,7 @@ export function PersistentEffectsLayer({
         pointerEvents="none"
       >
         {wrecks.map((state) => (
-          <React.Fragment key={state.token.unitId}>
+          <FlatUpright key={state.token.unitId} x={state.x} y={state.y}>
             <WreckMarker token={state.token} x={state.x} y={state.y} />
             <SmokePuff
               unitId={state.token.unitId}
@@ -102,7 +105,7 @@ export function PersistentEffectsLayer({
               prefersReducedMotion={reducedMotion}
             />
             {underUnits.has(state) && <WreckBadge {...state} />}
-          </React.Fragment>
+          </FlatUpright>
         ))}
       </g>
     ) : null;
@@ -112,7 +115,7 @@ export function PersistentEffectsLayer({
       {effectStates.map(
         (state) =>
           !state.destroyed && (
-            <React.Fragment key={state.token.unitId}>
+            <FlatUpright key={state.token.unitId} x={state.x} y={state.y}>
               {state.smokeLocations.map((location) => (
                 <SmokePuff
                   key={`${state.token.unitId}-${location}`}
@@ -130,14 +133,16 @@ export function PersistentEffectsLayer({
                 y={state.y}
                 prefersReducedMotion={reducedMotion}
               />
-            </React.Fragment>
+            </FlatUpright>
           ),
       )}
       {children}
       {wrecks.map(
         (state) =>
           !underUnits.has(state) && (
-            <WreckBadge key={state.token.unitId} {...state} />
+            <FlatUpright key={state.token.unitId} x={state.x} y={state.y}>
+              <WreckBadge {...state} />
+            </FlatUpright>
           ),
       )}
     </>

@@ -9,7 +9,7 @@ import type { MapProjectionMode } from '@/types/gameplay';
 import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import { mapDirections, type IBoardDirections } from './projection';
-import { useTabletopProjection } from './TabletopContext';
+import { useFlatProjection, useTabletopProjection } from './TabletopContext';
 
 // Menus are siblings of the board. Only directional controls subscribe to
 // the camera, so turning Orbit doesn't rerender the terrain or the battle.
@@ -53,8 +53,11 @@ export function useMapDirections(
 export function useBoardDirections(): IBoardDirections {
   const view = useContext(Directions);
   const tabletop = useTabletopProjection();
+  const flat = useFlatProjection();
   return (
     view ??
-    mapDirections(tabletop ? 'tabletop' : 'topDown', tabletop?.rotationStep)
+    (tabletop
+      ? mapDirections('tabletop', tabletop.rotationStep)
+      : mapDirections('topDown', flat?.rotationStep))
   );
 }

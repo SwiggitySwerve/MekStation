@@ -20,14 +20,13 @@ import {
   cursorAnchoredPan,
   panForCenteredHex,
   type CameraPoint,
+  type IZoomRange,
   type ViewBox,
 } from './useMapInteraction.camera';
 import {
   CENTER_EASE_MS,
   FOCUS_BUMP_ZOOM,
   FOCUS_MIN_ZOOM,
-  ZOOM_MAX,
-  ZOOM_MIN,
 } from './useMapInteraction.constants';
 
 export interface CameraTarget {
@@ -78,9 +77,9 @@ export function useMapCameraActions({
   zoomRef,
   layerInteractionRef,
   easeRafRef,
-  zoomLimit = ZOOM_MAX,
+  zoomEnds,
 }: {
-  readonly zoomLimit?: number;
+  readonly zoomEnds: () => IZoomRange;
   readonly preview: Pick<MapGesturePreview, 'commit' | 'viewportRect'>;
   readonly dragRefs: Pick<MapDragRefs, 'isPanningRef' | 'panStartRef'>;
   readonly viewBoxRef: MutableRefObject<ViewBox>;
@@ -168,7 +167,11 @@ export function useMapCameraActions({
 
   const zoomedCamera = useCallback(
     (nextZoom: number, cursorPoint?: { x: number; y: number }) => {
-      const zoom = clamp(nextZoom, ZOOM_MIN, zoomLimit);
+      // A screen that turned can leave the camera beyond an end. It stays
+      // there rather than zoom against what was asked.
+      const { min, max } = zoomEnds();
+      const drawn = zoomRef.current;
+      const zoom = clamp(nextZoom, Math.min(min, drawn), Math.max(max, drawn));
       const rect = cursorPoint ? viewportRect() : null;
       if (!cursorPoint || !rect || rect.width === 0 || rect.height === 0) {
         return { pan: panRef.current, zoom };
@@ -183,7 +186,7 @@ export function useMapCameraActions({
       });
       return { pan, zoom };
     },
-    [panRef, viewBoxRef, viewportRect, zoomRef, zoomLimit],
+    [panRef, viewBoxRef, viewportRect, zoomRef, zoomEnds],
   );
 
   const zoomTo = useCallback(

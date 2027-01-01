@@ -7,6 +7,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { hexToPixel } from '../HexMapDisplay/renderHelpers';
 import {
+  useFlatProjection,
   useTabletopProjection,
   useTabletopScale,
 } from '../HexMapDisplay/TabletopContext';
@@ -79,6 +80,9 @@ function GroundArrow({
   readonly still: boolean;
 }): React.ReactElement | null {
   const projection = useTabletopProjection();
+  const flat = useFlatProjection();
+  // The tabletop draws these marks on the ground, as the arrow is.
+  const upright = flat ? ' ' + flat.upright : '';
   const k = movementArrowScale(useTabletopScale());
   const w = (n: number) => fmt(n * k);
   const dashOf = (pattern: readonly number[]) => pattern.map(w).join(' ');
@@ -272,7 +276,15 @@ function GroundArrow({
           key={i}
           data-backward-mark=""
           transform={
-            'translate(' + fmt(at.x) + ' ' + fmt(at.y) + ') scale(' + k + ')'
+            'translate(' +
+            fmt(at.x) +
+            ' ' +
+            fmt(at.y) +
+            ')' +
+            upright +
+            ' scale(' +
+            k +
+            ')'
           }
         >
           <circle r={BACKWARD_MARK_RADIUS} fill={OUTLINE} />
@@ -341,7 +353,9 @@ function GroundArrow({
             fmt(lockAt.x) +
             ' ' +
             fmt(lockAt.y) +
-            ') scale(' +
+            ')' +
+            upright +
+            ' scale(' +
             fmt(k) +
             ')'
           }

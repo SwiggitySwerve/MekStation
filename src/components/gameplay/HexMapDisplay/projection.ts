@@ -30,7 +30,9 @@ export function getMapProjectionTransform(
   mode: MapProjectionMode,
   rotationStep: MapIsometricRotationStep = 0,
 ): string | undefined {
-  if (mode === 'topDown') return undefined;
+  // A flat board that is not turned carries no transform at all.
+  if (mode === 'topDown')
+    return rotationStep === 0 ? undefined : `rotate(${rotationStep * 60})`;
   const { shear, depth } = planeFor(mode);
   // SVG applies transforms from right to left. Rotate the world before
   // foreshortening it so the camera and ground depth order stay in sync.
@@ -57,6 +59,17 @@ export const homeHeading = ({
  */
 export const quarterTurns = (step: number): number =>
   Math.round(Math.round(step * 60 * 1e6) / 90e6);
+
+/**
+ * How many quarter turns clockwise the recorded north of a board lies from up,
+ * at a heading. The ends of a rectangle point 30 degrees clockwise of up on the
+ * board that is not turned, those of a hexagon straight up. Opposite edges lie
+ * half a turn apart and neighbours a quarter on the ground, so this gives every
+ * edge a side of its own. Foreshortening does not change which side is nearest
+ * to all four together.
+ */
+export const edgeQuarterTurns = (step: number, size?: IBoardSize): number =>
+  quarterTurns(step + (size?.halfWidth === undefined ? 0 : 0.5));
 
 /** Clockwise, as they lie on a board that is not turned. */
 const EDGES: readonly MapEdge[] = ['north', 'east', 'south', 'west'];
@@ -108,7 +121,8 @@ type GroundVector = { readonly x: number; readonly y: number };
 
 /** The visible board's ground axes, without translation, zoom or elevation. */
 export interface IBoardDirections {
-  /** Clockwise turns of 60 degrees. Orbit can be between two headings. */
+  /** Clockwise turns of 60 degrees. Orbit can be between two headings.
+   * Undefined on a flat board that is not turned. */
   readonly step: number | undefined;
   readonly project: (point: GroundVector) => GroundVector;
 }
@@ -118,7 +132,7 @@ export function mapDirections(
   step = 0,
 ): IBoardDirections {
   return {
-    step: mode === 'topDown' ? undefined : step,
+    step: mode === 'topDown' ? step || undefined : step,
     project: (point) => projectMapPoint(point, mode, step),
   };
 }
@@ -149,9 +163,11 @@ export function projectMapPoint(
   mode: MapProjectionMode,
   rotationStep = 0,
 ): { x: number; y: number } {
-  if (mode === 'topDown') return { x: point.x, y: point.y };
-  const { shear, depth } = planeFor(mode);
+  if (mode === 'topDown' && rotationStep === 0)
+    return { x: point.x, y: point.y };
   const rotated = rotateMapPoint(point, rotationStep);
+  if (mode === 'topDown') return rotated;
+  const { shear, depth } = planeFor(mode);
   return { x: rotated.x + shear * rotated.y, y: depth * rotated.y };
 }
 

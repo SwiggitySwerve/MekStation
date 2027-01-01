@@ -1,5 +1,6 @@
 /** Minimap geometry helpers. */
 
+import type { MapIsometricRotationStep } from '@/types/gameplay';
 import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import { HEX_HEIGHT, HEX_SIZE } from '@/constants/hexMap';
@@ -34,10 +35,14 @@ export type MinimapSize = { readonly width: number; readonly height: number };
 
 /**
  * The camera's world bounds: the main map's viewBox (`buildMapViewBox`,
- * the one owner of that padding model), as min/max bounds.
+ * the one owner of that padding model), as min/max bounds. `flatStep` is how
+ * far the flat view lies turned.
  */
-export function worldBoundsOf(size: IBoardSize): IWorldBounds {
-  const box = buildMapViewBox(size);
+export function worldBoundsOf(
+  size: IBoardSize,
+  flatStep: MapIsometricRotationStep = 0,
+): IWorldBounds {
+  const box = buildMapViewBox(size, flatStep);
   return {
     minX: box.x,
     minY: box.y,
@@ -50,11 +55,14 @@ export function worldBoundsOf(size: IBoardSize): IWorldBounds {
 
 /**
  * The locator's world bounds: the board's own extent (outer hex corners
- * of the unturned board) plus a thin margin, without the
+ * of the board as the flat view lays it) plus a thin margin, without the
  * camera's two-hex pan padding.
  */
-export function minimapBoundsOf(size: IBoardSize): IWorldBounds {
-  const reach = boardReach(size);
+export function minimapBoundsOf(
+  size: IBoardSize,
+  flatStep: MapIsometricRotationStep = 0,
+): IWorldBounds {
+  const reach = boardReach(size, flatStep);
   const halfWidth = reach.x + HEX_SIZE + MINIMAP_BOARD_MARGIN;
   const halfHeight = reach.y + HEX_HEIGHT / 2 + MINIMAP_BOARD_MARGIN;
   return {

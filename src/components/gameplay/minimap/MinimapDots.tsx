@@ -161,8 +161,11 @@ export function MinimapBoard({
   hexes,
   bounds,
   frame,
+  turn,
 }: {
   readonly hexes: readonly IHexCoordinate[];
+  /** The transform of a flat board that lies turned. */
+  readonly turn?: string;
   readonly bounds: IWorldBounds;
   readonly frame: { readonly width: number; readonly height: number };
 }): React.ReactElement {
@@ -177,7 +180,7 @@ export function MinimapBoard({
     [hexes],
   );
   const scale = frame.width / bounds.width;
-  const transform = `scale(${scale}) translate(${-bounds.minX} ${-bounds.minY})`;
+  const transform = `scale(${scale}) translate(${-bounds.minX} ${-bounds.minY})${turn ? ` ${turn}` : ''}`;
   return (
     <g transform={transform} data-testid="minimap-backdrop">
       <path

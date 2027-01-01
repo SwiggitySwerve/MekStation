@@ -20,8 +20,7 @@ import React from 'react';
 
 import { TERRAIN_VISUAL_KEYS } from '@/utils/terrain/terrainVisualMap';
 
-import { mapDirections } from '../HexMapDisplay/projection';
-import { IsometricHeading } from '../HexMapDisplay/TabletopContext';
+import { useSceneryView } from '../HexMapDisplay/TabletopContext';
 import { GroundPatterns } from './GroundPatterns';
 import {
   variantCountFor,
@@ -29,7 +28,6 @@ import {
 } from './TerrainCartography.model';
 import { TerrainFeatureTextureDefs } from './TerrainFeatureTextures';
 import { renderSymbolBody } from './TerrainSymbolBodies';
-import { FLAT_VIEW } from './TerrainSymbolWoods';
 
 const SYMBOLS = TERRAIN_VISUAL_KEYS.flatMap((key) =>
   Array.from({ length: variantCountFor(key) }, (_, variant) => ({
@@ -48,9 +46,7 @@ const SYMBOLS = TERRAIN_VISUAL_KEYS.flatMap((key) =>
  */
 export const TerrainSymbolDefs = React.memo(
   function TerrainSymbolDefs(): React.ReactElement {
-    const heading = React.useContext(IsometricHeading);
-    const view =
-      heading === null ? FLAT_VIEW : mapDirections('isometric2d', heading);
+    const view = useSceneryView();
     return (
       <>
         <GroundPatterns />
