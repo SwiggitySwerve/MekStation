@@ -17,6 +17,7 @@ release
 # Testing
 coverage
 test-results
+.jest-cache
 *.test.ts
 *.test.tsx
 *.spec.ts
