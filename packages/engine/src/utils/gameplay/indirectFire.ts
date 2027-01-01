@@ -540,6 +540,19 @@ export function rejectedIndirectResult(reason: string): IIndirectFireResult {
   };
 }
 
+/**
+ * Whether the missiles home on a Narc beacon. Mortar, Thunderbolt and improved
+ * ATM ammunition is never Narc-capable, so a pod does not spot for it
+ * (ComputeToHit.java:363-372, AmmoType.java createCLIATM3Ammo).
+ */
+export function homesOnBeacon(weaponId: string, weaponName?: string): boolean {
+  return (
+    !isMortar(weaponId, weaponName) &&
+    !isImprovedATM(weaponId, weaponName) &&
+    !weaponTypeText(weaponId, weaponName).toLowerCase().includes('thunderbolt')
+  );
+}
+
 export function resolveIndirectFire(
   request: IIndirectFireRequest,
 ): IIndirectFireResult {
@@ -587,16 +600,12 @@ export function resolveIndirectFire(
   }
 
   const mortar = isMortar(request.weaponId, request.weaponName);
-  // Mortar, Thunderbolt and improved ATM ammunition is never Narc-capable, so a pod
-  // does not spot for it (ComputeToHit.java:363-372, AmmoType.java
-  // createCLIATM3Ammo).
-  const homes =
-    !mortar &&
-    !isImprovedATM(request.weaponId, request.weaponName) &&
-    !weaponTypeText(request.weaponId, request.weaponName)
-      .toLowerCase()
-      .includes('thunderbolt');
-  const beaconBasis = !homes
+  // MegaMek gives this pilot an empty line of sight, which is never one inside
+  // the building (ComputeToHit.java:412-414, ComputeToHitIsImpossible.java:521).
+  if (request.targetProtected && obliqueAttackerApplied)
+    return rejectedIndirectResult(INFANTRY_PROTECTED);
+
+  const beaconBasis = !homesOnBeacon(request.weaponId, request.weaponName)
     ? undefined
     : request.targetNarcMarkedByTeam
       ? 'narc'

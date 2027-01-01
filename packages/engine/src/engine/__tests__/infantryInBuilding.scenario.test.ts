@@ -1,5 +1,7 @@
 /** Nobody outside a building can shoot at the infantry inside it: not in the
  * forecast, the order, the resolution or the computer's choice. */
+import type { IAttackEvent } from '@/simulation/ai/AIPlayerEvents';
+import type { IAIPlayer } from '@/simulation/ai/IAIPlayer';
 import type {
   IAttackInvalidPayload,
   IHexCoordinate,
@@ -11,14 +13,19 @@ import { withAttackSight } from '@/simulation/ai/AIAttackSight';
 import { GameEventType, GameSide, GameStatus } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { INFANTRY_PROTECTED } from '@/utils/gameplay/attackRefusal';
+import { getDeclaredAttackLifecycle } from '@/utils/gameplay/attackResolutionLifecycle';
+import { averageCollapseHarm } from '@/utils/gameplay/buildingCollapse';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { createTerrainChangedEvent } from '@/utils/gameplay/gameEvents';
 import { previewHexAttack } from '@/utils/gameplay/hexAttack';
 import { coordToKey, hexLine } from '@/utils/gameplay/hexMath';
+import { resolveIndirectFireWithSemiGuided } from '@/utils/gameplay/indirectFire';
 import { weaponRangeProfile } from '@/utils/gameplay/range';
 import { spotRefusal } from '@/utils/gameplay/spotRefusal';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
-import { toAIUnitState } from '../GameEngine.helpers';
+import { chooseShelterFire } from '../aiShelterFire';
+import { createMinimalGrid, toAIUnitState } from '../GameEngine.helpers';
 import {
   catalogBattle,
   changeUnit,
@@ -227,8 +234,72 @@ describe('infantry in a building, shot at from outside', () => {
     expect(refusalsOf(battle)).toEqual([
       expect.objectContaining({ details: INFANTRY_PROTECTED }),
     ]);
+    // The order is done with: nothing of it waits to be fired or refused again.
+    const { events } = battle.session.getSession();
+    const order = events.find(
+      ({ type }) => type === GameEventType.AttackDeclared,
+    )!;
+    expect(
+      getDeclaredAttackLifecycle(events, order)!.slots.map(
+        ({ status }) => status,
+      ),
+    ).toEqual(['rejected']);
     expectReplay(battle);
   });
+});
+
+describe('a line between two hexes', () => {
+  /** Both units in the block, but for the hexes beside the line in `without`. */
+  function across(without: readonly number[]) {
+    const battle = open(PLATOON);
+    const from = at(battle, 'attacker').position;
+    const to = { q: from.q + 1, r: from.r - 2 };
+    place(battle.session, { target: to });
+    const sides = [
+      { q: from.q, r: from.r - 1 },
+      { q: from.q + 1, r: from.r - 1 },
+    ];
+    build(
+      battle,
+      [from, ...sides.filter((_, side) => !without.includes(side)), to],
+      3,
+    );
+    return battle;
+  }
+
+  it('may stay inside the building on both sides', () => {
+    const battle = across([]);
+    expect(forecast(battle).attackable).toBe(true);
+    expect(shoot(battle)).toEqual(FIRED);
+  });
+
+  it.each([0, 1])('may not leave it on side %d', (side) => {
+    const battle = across([side]);
+    expect(forecast(battle).attackInvalidDetails).toBe(INFANTRY_PROTECTED);
+    expect(shoot(battle)).toEqual([GameEventType.AttackInvalid]);
+  });
+});
+
+it('blames the hill, not the building, when the shooter sees nothing', () => {
+  const battle = open(PLATOON);
+  const { position } = at(battle, 'target');
+  const hexes = battle.session.getGrid().hexes as Map<
+    string,
+    { elevation: number }
+  >;
+  const key = coordToKey({ q: position.q, r: position.r + 1 });
+  hexes.set(key, { ...hexes.get(key)!, elevation: 9 });
+  const refusal = () =>
+    spotRefusal(
+      battle.session.getSession(),
+      'attacker',
+      'target',
+      battle.session.getGrid(),
+    );
+  const unbuilt = refusal();
+  expect(unbuilt).not.toBeNull();
+  build(battle, [position]);
+  expect(refusal()).toBe(unbuilt);
 });
 
 describe('a shot the building does not stop', () => {
@@ -292,6 +363,161 @@ describe('indirect fire at infantry in a building', () => {
     build(battle, inside ? [position, beside] : [position]);
     return battle;
   }
+
+  const indirect = (battle: ICatalogBattle) =>
+    shoot(battle, 'lrm-20', 'Indirect');
+  const beacon = (battle: ICatalogBattle) =>
+    changeUnit(battle.session, 'target', () => ({
+      narcedBy: [GameSide.Player],
+    }));
+
+  const makeOblique = (battle: ICatalogBattle) =>
+    changeUnit(battle.session, 'attacker', () => ({
+      abilities: ['oblique_attacker'],
+    }));
+
+  it('serves a beacon on the target', () => {
+    for (const mode of ['Indirect', undefined] as const) {
+      const battle = spotted(false);
+      beacon(battle);
+      expect(shoot(battle, 'lrm-20', mode)).toEqual(FIRED);
+    }
+  });
+
+  it('takes a spotter inside when no way to fire is named', () => {
+    expect(shoot(spotted(true), 'lrm-20')).toEqual(FIRED);
+  });
+
+  it('is no use to an Oblique Attacker, whatever spots for it', () => {
+    const battle = spotted(true);
+    beacon(battle);
+    makeOblique(battle);
+    expect(indirect(battle)).toEqual([GameEventType.AttackInvalid]);
+    expect(refusalsOf(battle)).toEqual([
+      expect.objectContaining({ details: INFANTRY_PROTECTED }),
+    ]);
+  });
+
+  it('takes no TAG mark from outside', () => {
+    const { position } = at(open(PLATOON), 'target');
+    const marked = (targetProtected: boolean) =>
+      resolveIndirectFireWithSemiGuided(
+        {
+          attackerEntityId: 'attacker',
+          attackerTeamId: GameSide.Player,
+          targetPosition: position,
+          weaponId: 'lrm-20',
+          attackerHasLOS: false,
+          targetProtected,
+          spotterCandidates: [],
+          grid: createMinimalGrid(5),
+          targetTagDesignated: true,
+        },
+        {
+          weaponId: 'lrm-20',
+          equipment: { isSemiGuided: true },
+          targetStatus: { tagDesignated: true },
+        },
+      );
+    expect(marked(false)).toMatchObject({
+      permitted: true,
+      basis: 'semi-guided-tag',
+    });
+    expect(marked(true)).toMatchObject({
+      permitted: false,
+      reason: INFANTRY_PROTECTED,
+    });
+  });
+
+  it('takes no mortar without a spotter', () => {
+    const fired = (built: boolean) => {
+      const battle = catalogBattle(
+        'battlemechs/5-civil-war/standard/Osteon A',
+        8,
+        PLATOON,
+      );
+      if (built) build(battle, [at(battle, 'target').position]);
+      return shoot(battle, 'mortar', 'Indirect');
+    };
+    expect(fired(false)).toEqual(FIRED);
+    expect(fired(true)).toEqual([GameEventType.AttackInvalid]);
+  });
+
+  /** Ordered over woods before the building counted, resolved after. */
+  function olderSave(inside: boolean, beaconed = false, oblique = false) {
+    const battle = open(PLATOON, 9, { friend: SQUAD });
+    const { position } = at(battle, 'target');
+    const beside = { q: position.q + 1, r: position.r };
+    place(battle.session, { friend: beside });
+    const hexes = battle.session.getGrid().hexes as Map<
+      string,
+      { terrain: string }
+    >;
+    for (const r of [3, 4]) {
+      const key = coordToKey({ q: position.q, r: position.r + r });
+      hexes.set(key, { ...hexes.get(key)!, terrain: TerrainType.HeavyWoods });
+    }
+    if (beaconed) beacon(battle);
+    if (oblique) makeOblique(battle);
+    const id = gun(battle, 'lrm-20');
+    battle.session.applyAttack('attacker', 'target', [id], {
+      [id]: 'Indirect',
+    });
+    expect(refusalsOf(battle)).toEqual([]);
+    build(battle, inside ? [position, beside] : [position]);
+    const before = at(battle, 'attacker').ammoState;
+    battle.load([6, 6, 3, 4]);
+    battle.session.advancePhase();
+    return { battle, before };
+  }
+
+  const resolved = ({ session }: ICatalogBattle) =>
+    session
+      .getSession()
+      .events.filter(({ type }) => type === GameEventType.AttackResolved);
+
+  it('is refused when an order from an older save is resolved', () => {
+    const { battle, before } = olderSave(false);
+    const { events } = battle.session.getSession();
+    expect(events.map(({ type }) => type)).toContain(
+      GameEventType.IndirectFireSpotterSelected,
+    );
+    expect(resolved(battle)).toEqual([]);
+    expect(refusalsOf(battle)).toEqual([
+      expect.objectContaining({
+        reason: 'NoLineOfSight',
+        details: INFANTRY_PROTECTED,
+      }),
+    ]);
+    expect(at(battle, 'attacker').ammoState).toEqual(before);
+    battle.nextWeaponPhase();
+    expect(
+      battle.session
+        .getSession()
+        .events.filter(
+          ({ type, payload, actorId }) =>
+            type === GameEventType.HeatGenerated &&
+            actorId === 'attacker' &&
+            (payload as { source: string }).source === 'firing',
+        ),
+    ).toEqual([]);
+    expect(refusalsOf(battle)).toHaveLength(1);
+  });
+
+  it('refuses the older order of an Oblique Attacker', () => {
+    const { battle } = olderSave(true, true, true);
+    expect(resolved(battle)).toEqual([]);
+    expect(refusalsOf(battle)).toHaveLength(1);
+  });
+
+  it.each([
+    ['a spotter inside', true, false],
+    ['a beacon', false, true],
+  ])('resolves an older order with %s', (_name, inside, beaconed) => {
+    const { battle } = olderSave(inside, beaconed);
+    expect(refusalsOf(battle)).toEqual([]);
+    expect(resolved(battle)).toHaveLength(1);
+  });
 
   it('needs a spotter inside the same building', () => {
     const outside = spotted(false);
@@ -407,5 +633,56 @@ describe('the computer against infantry in a hardened bunker', () => {
     expect(stands()).toBe(false);
     expect(state().status).toBe(GameStatus.Completed);
     expectReplay(battle);
+  });
+
+  it('counts what it shoots beyond the strength of the building for nothing', () => {
+    const battle = open(PLATOON);
+    const { position } = at(battle, 'target');
+    const session = battle.session.getSession();
+    build(battle, [position]);
+    const built = battle.session.getGrid().hexes.get(coordToKey(position))!;
+    build(battle, [position], 1, 5);
+    const now = battle.session.getGrid().hexes.get(coordToKey(position))!;
+    const { turn, phase } = session.currentState;
+    // Built hardened, so nothing but the collapse reaches the platoon.
+    const worn = createTerrainChangedEvent(
+      session.id,
+      session.events.length,
+      turn - 1,
+      phase,
+      {
+        hex: position,
+        previousTerrain: built.terrain,
+        terrain: now.terrain,
+        reason: 'weapons_fire',
+      },
+    );
+    const collapse = averageCollapseHarm(at(battle, 'target'), {
+      constructionFactor: 5,
+      floors: 1,
+    });
+    expect(collapse).toBeGreaterThan(0);
+    const choice = (volley: number) =>
+      chooseShelterFire({
+        session: { ...session, events: [...session.events, worn] },
+        grid: battle.session.getGrid(),
+        unit: at(battle, 'attacker'),
+        weapons: battle.attacker.weapons,
+        shooter: toAIUnitState(
+          at(battle, 'attacker'),
+          battle.attacker.weapons,
+          4,
+        ),
+        enemies: [
+          toAIUnitState(at(battle, 'target'), battle.target.weapons, 4),
+        ],
+        botPlayer: {
+          volleyWorth: () => volley,
+          withinHeat: (_unit: unknown, weapons: readonly unknown[]) => weapons,
+        } as unknown as IAIPlayer,
+        attack: {} as IAttackEvent,
+      });
+    expect(choice(collapse * 0.9)).toBeDefined();
+    expect(choice(collapse * 1.1)).toBeUndefined();
   });
 });

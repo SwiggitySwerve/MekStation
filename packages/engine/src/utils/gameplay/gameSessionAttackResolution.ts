@@ -5,6 +5,7 @@ import {
   type IGameEvent,
   type IGameSession,
   type IHexGrid,
+  type IUnitGameState,
 } from '@/types/gameplay';
 import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { entryAt } from '@/utils/indexed';
@@ -44,6 +45,7 @@ import {
 } from './gameEvents';
 import { assignPhaseAMS } from './gameSessionAttackResolution.ams';
 import {
+  indirectShotReachesInside,
   isTagShot,
   markedToHitNumber,
   rollNemesisShots,
@@ -208,15 +210,10 @@ function resolveDeclaration(
   const board = effectiveSessionGrid(currentSession, grid);
   const attacker = units[attackerId];
   const target = units[targetId];
-  const isProtected =
-    !!board &&
-    !!attacker &&
-    !!target &&
-    isProtectedInfantry(
-      { events: currentSession.events, turn, phase, board },
-      attacker,
-      target,
-    );
+  const scene = { events: currentSession.events, turn, phase, board };
+  const isProtectedFrom = (unit: IUnitGameState | undefined): boolean =>
+    !!board && !!unit && !!target && isProtectedInfantry(scene, unit, target);
+  const isProtected = isProtectedFrom(attacker);
 
   for (const slot of pendingSlots) {
     const weaponId = slot.weaponId;
@@ -228,7 +225,18 @@ function resolveDeclaration(
       continue;
     }
     const isIndirect = isExplicitIndirectWeapon(payload, weaponData, weaponId);
-    if (isProtected && !isIndirect) {
+    if (
+      isProtected &&
+      !(
+        isIndirect &&
+        indirectShotReachesInside(
+          currentSession,
+          attackEvent,
+          weaponData,
+          isProtectedFrom,
+        )
+      )
+    ) {
       currentSession = appendAttackInvalid(
         currentSession,
         attackerId,

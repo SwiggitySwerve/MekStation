@@ -19,17 +19,28 @@ construction factor (CF) does any of this.
 - Infantry inside, platoon or battle armor, is no target from outside: shoot at
   the building (`sightOfShot`, `LosEffects.java:1168-1205` and `:1047-1049`,
   `ComputeToHitIsImpossible.java:520-523`, `BattleArmor.java:69`). A shooter wholly
-  inside the same building may, if no hex of the line leaves it. On a line
-  between two hexes both sides must stay inside, as the comment at
-  `LosEffects.java:1200-1204` says; the code there refuses every such shot. The
+  inside the same building may, if no hex of the line leaves it. The
   infantry is still seen (`LosEffects.java:933-939`): only the shot is
   stopped, so sight, spotting distance and hidden information do not change.
+- Intended difference: a line between two hexes may be fired along when the
+  hexes on both sides stay inside the building. Example: shooter and platoon two
+  hexes apart along such a line, in a building that fills both end hexes and the
+  two between them: the shot is allowed; with either of those two in the open it
+  is refused. That is the tabletop rule, and what MegaMek's comment states
+  ("Infantry inside a building can only be targeted by units in the same
+  building", `LosEffects.java:1200-1204` for a straight line, `:1296-1304` for a
+  divided one). Its code refuses both cases, because the totals of the two sides
+  lose the building when they are added up (`:275-276`, `:1424-1431`).
 - An indirect shot follows the spotter's line (`ComputeToHit.java:405-477`): it
   needs a spotter inside, or a Narc beacon on the target. A TAG mark from
   outside or a mortar without a spotter does not serve. Fire at the hex or the
-  building, artillery and bombs never ask. Orders, forecasts, the computer and the automatic simulator
-  read the same check, and it is made again when a shot resolves, for an order
-  left open in a battle saved before the rule.
+  building, artillery and bombs never ask. An Oblique Attacker outside gets no such shot
+  at all, as MegaMek gives that pilot an empty line of sight
+  (`ComputeToHit.java:412-414`, `ComputeToHitIsImpossible.java:521`).
+- Orders, forecasts, the computer and the automatic simulator read the same
+  check. It is made again when a shot resolves, an indirect one from its bound
+  spotter (`indirectShotReachesInside`), for an order left open in a battle saved
+  before the rule.
 - An attack on the building itself, by fire or in melee, also reaches each infantry unit inside: 75,
   50, 25 and 0 percent for light, medium, heavy and hardened
   (`IBuilding.java:349-371`, `BuildingOccupantDamageHandler.java:88-200`). The
