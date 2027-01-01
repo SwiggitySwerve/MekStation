@@ -68,6 +68,16 @@ it.each([
   );
 });
 
+it('leaves out the sizes a landform cannot be made on', () => {
+  const radiiOf = (landform: string) =>
+    parseArgs(['--landform', landform]).sizes.map(({ radius }) => radius);
+  expect(radiiOf('coast')).toEqual([8, 12, 17]);
+  expect(radiiOf('islands')).toEqual([8, 12, 17]);
+  expect(() => parseArgs(['--landform', 'islands', '--radius', '5'])).toThrow(
+    'Islands need a map of radius 8 or more.',
+  );
+});
+
 it('takes the pairs of a climate that can be made', () => {
   const of = (landform: string, climate: string) =>
     parseArgs(['--landform', landform, '--climate', climate]).waters;
