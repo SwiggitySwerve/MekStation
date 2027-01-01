@@ -20,25 +20,19 @@
 import type Database from 'better-sqlite3';
 
 import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
-import type { IAuthoritativePersonnelOffer } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
   ICampaignIntent,
 } from '@/types/campaign/CampaignSync';
-import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { authoritativePersonnelOfferOf } from '@/lib/campaign/markets/authoritativeOffers';
-import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
-import { hireTransactionId } from '@/lib/campaign/markets/offerLifecycle';
-import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import { applyCampaignSourceRow } from '@/services/campaignPersistence/campaignSourceMaterialization';
-import { TransactionType } from '@/types/campaign/enums/TransactionType';
 
 import type { ICampaignCommandRequest } from './campaignCommandPipeline';
 
@@ -49,11 +43,13 @@ import {
 import {
   lostRaceConflict,
   preparedJournalOf,
+  recordedOfferCommand,
   refusePrepared,
   type PreparedSourceOutcome,
 } from './campaignAcceptContractCommand';
 import { campaignWorkFingerprint } from './campaignCommandProjection';
 import { canWriteCampaignMarket } from './campaignHealth';
+import { bodyWithHires } from './hiredRecruitBody';
 import { asRecord, readStoredSourceRecord } from './storedSourceRecord';
 
 /** A stored personnel offer, still in its JSON form. */
@@ -67,8 +63,6 @@ export interface ICampaignSourcePersonnelRead {
   readonly campaignDate: string;
   readonly storedRecord: Readonly<Record<string, unknown>>;
   readonly storedBody: Readonly<Record<string, unknown>>;
-  readonly storedFinances: Readonly<Record<string, unknown>>;
-  readonly storedTransactions: readonly unknown[];
   readonly storedOffers: readonly StoredOffer[];
 }
 
@@ -79,9 +73,10 @@ export interface ICampaignSourcePersonnelRead {
  *
  * `null` means the source holds nothing a hire can be judged against: no
  * row, an unreadable body, a non-source row (D2's source-mutation gate), a
- * body with no readable clock, or a market or ledger in a shape the row
- * write could not put back faithfully. An ABSENT market is an empty one:
- * the offer is then simply not found.
+ * body with no readable clock, a market or ledger in a shape the row
+ * write could not put back faithfully, or no roster. Campaigns were once saved
+ * without theirs, so the company is unknown until its page saves it. An ABSENT
+ * market is an empty one: the offer is then simply not found.
  */
 export function readCampaignSourcePersonnelMarket(
   db: Database.Database,
@@ -99,6 +94,7 @@ export function readCampaignSourcePersonnelMarket(
   }
   const storedFinances = asRecord(storedBody.finances);
   if (storedFinances === null) return null;
+  if (asRecord(storedBody.rosterProjection) === null) return null;
   const transactions = storedFinances.transactions ?? [];
   if (!Array.isArray(transactions)) return null;
   const market = storedBody.personnelMarket ?? [];
@@ -110,57 +106,19 @@ export function readCampaignSourcePersonnelMarket(
     campaignDate,
     storedRecord,
     storedBody,
-    storedFinances,
-    storedTransactions: transactions,
     storedOffers: storedOffers as readonly StoredOffer[],
   };
 }
 
 /**
- * The stored roster with the recruit on it. A record without a roster gets
- * none: the host's next whole save writes it, as before.
- */
-function withRecruit(
-  source: ICampaignSourcePersonnelRead,
-  stored: StoredOffer,
-): Pick<SerializedCampaign['body'], 'rosterProjection'> {
-  const roster = source.storedBody.rosterProjection as
-    | SerializedCampaign['body']['rosterProjection']
-    | undefined;
-  if (!roster) return {};
-  const recruit = serializeRosterEntry(
-    recruitRosterEntry(
-      {
-        ...(stored as unknown as IPersonnelMarketOffer),
-        skills: (asRecord(stored.skills) ??
-          {}) as IPersonnelMarketOffer['skills'],
-      },
-      new Date(source.campaignDate),
-    ),
-  );
-  return {
-    rosterProjection: {
-      ...roster,
-      pilots: [
-        ...roster.pilots.filter(({ pilotId }) => pilotId !== recruit.pilotId),
-        recruit,
-      ],
-    },
-  };
-}
-
-/**
- * The `campaigns` row the source record becomes once the hire commits: the
- * offer leaves the market, the recruit joins the roster, the ledger gains a
- * paid hire's expense under the id
- * K14a's `isPersonnelOfferConsumed` reads, and the balance is the journal's
- * post-hire balance. Everything else rides along as stored. The fence is
- * stamped by `materializeCampaignSourceRow`, which performs the write.
+ * The `campaigns` row the source record becomes once the hire in `events`
+ * commits (`bodyWithHires`), with the journal's post-hire balance. Everything
+ * else rides along as stored. The fence is stamped by
+ * `materializeCampaignSourceRow`, which performs the write.
  */
 function nextSourceRecordAfterHire(
   source: ICampaignSourcePersonnelRead,
-  stored: StoredOffer,
-  offer: IAuthoritativePersonnelOffer,
+  events: readonly ICampaignEvent[],
   balance: number,
 ): {
   readonly expectedRowVersion: number;
@@ -169,32 +127,10 @@ function nextSourceRecordAfterHire(
   readonly record: SerializedCampaign;
 } {
   const version = source.sourceRowVersion + 1;
-  const role = typeof stored.role === 'string' ? ` (${stored.role})` : '';
-  const nextBody = {
-    ...source.storedBody,
-    personnelMarket: source.storedOffers.filter(
-      (one) => one.id !== offer.offerId,
-    ),
-    ...withRecruit(source, stored),
-    finances: {
-      ...source.storedFinances,
-      balance,
-      // A free hire has no ledger entry.
-      transactions:
-        offer.hireCost === 0
-          ? source.storedTransactions
-          : [
-              ...source.storedTransactions,
-              {
-                id: hireTransactionId(offer.offerId),
-                type: TransactionType.Expense,
-                amount: offer.hireCost,
-                date: source.campaignDate,
-                description: `Hired ${offer.name}${role}`,
-              },
-            ],
-    },
-  };
+  const body = bodyWithHires(
+    source.storedBody as unknown as SerializedCampaign['body'],
+    events,
+  );
   return {
     expectedRowVersion: source.sourceRowVersion,
     version,
@@ -202,7 +138,7 @@ function nextSourceRecordAfterHire(
     record: {
       ...source.storedRecord,
       version,
-      body: nextBody,
+      body: { ...body, finances: { ...body.finances, balance } },
     } as unknown as SerializedCampaign,
   };
 }
@@ -237,18 +173,14 @@ export async function appendDurableHireOffer(
   const offerId = intent.payload.offerId;
   const prepared = preparedJournalOf(journal);
   if (prepared === null) return rejectHire('offer-source-unavailable');
-  // A retry of a hire that committed must read as the duplicate it is. The
-  // committed hire consumed the offer, so the source read below would
-  // otherwise answer `offer-not-found` and tell the caller its hire failed.
-  if ((await journal.getCommandReceipt(request.commandId)) !== null) {
-    return refusePrepared({ kind: 'duplicate', commandId: request.commandId });
-  }
 
   return prepared.appendPreparedWithExtension<
     IPreparedHireContext,
     PreparedHireOutcome
   >(
     (db) => {
+      const recorded = recordedOfferCommand(prepared, request.commandId);
+      if (recorded) return recorded;
       const source = readCampaignSourcePersonnelMarket(db, request.campaignId);
       if (source === null || !canWriteCampaignMarket(db, request.campaignId)) {
         return {
@@ -301,8 +233,7 @@ export async function appendDurableHireOffer(
           fenceRevision: priorEvents.length + sequenced.length,
           sourceRecord: nextSourceRecordAfterHire(
             source,
-            stored,
-            offer,
+            sequenced,
             postState.balance,
           ),
         },

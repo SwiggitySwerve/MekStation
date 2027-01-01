@@ -10,7 +10,15 @@ import {
 import { itemAt } from '@/utils/indexed';
 
 /** A definitive refusal permits a fresh review. A missing reply does not. */
-export class EncounterSessionRefused extends Error {}
+export class EncounterSessionRefused extends Error {
+  constructor(
+    message: string,
+    /** The server has no such encounter, so no launch of it can work. */
+    readonly encounterGone = false,
+  ) {
+    super(message);
+  }
+}
 
 /** Only an explicit pre-battle launch opts into replacing an active session. */
 export interface IEncounterSessionLinkOptions {

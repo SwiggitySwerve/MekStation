@@ -26,6 +26,11 @@ export interface IGameplaySessionPort {
   getMovementCapability(unitId: string): IMovementCapability | null;
   /** The weight melee is resolved with; undefined for an unknown unit. */
   getUnitTonnage?(unitId: string): number | undefined;
+  /**
+   * Whether another tab went on with this battle, so that its end here does not
+   * count. Known once that end is saved, or could not be.
+   */
+  isTaken?(): Promise<boolean>;
 }
 
 /**

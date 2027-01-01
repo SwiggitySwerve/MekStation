@@ -178,6 +178,17 @@ it('answers a map that throws with a failed one, and goes on', async () => {
   expect(got.map((map) => map.result.ok)).toEqual([false, false]);
 });
 
+it('makes the maps with the works asked for', async () => {
+  const got: IMadeMap[] = [];
+  const works = { kind: 'ramparts', holder: 'south' } as const;
+  const recipe = { ...RECIPES[0]!, radius: 8 as const, works };
+  makeMaps([recipe], (map) => got.push(map));
+  await settle();
+  expect(results(got)).toEqual([
+    generateBattlefield({ site, seed: 5, radius: 8, works }),
+  ]);
+});
+
 describe('with units', () => {
   const forces = { player: [], opponent: [] };
   const checkedWith = () => jest.mocked(makeSheetMap).mock.calls;

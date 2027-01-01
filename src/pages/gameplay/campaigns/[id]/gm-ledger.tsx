@@ -7,6 +7,7 @@ import {
 import { toast } from '@/components/shared/Toast';
 import { canUseCampaignGmControls } from '@/lib/campaign/campaignAuthority';
 import {
+  coopCorrectionProblem,
   gmFundsInterventionIntent,
   sendCoopGmIntervention,
 } from '@/lib/campaign/coop/coopGmIntervention';
@@ -17,6 +18,7 @@ import {
   renderPendingCampaignPage,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { UnansweredCorrections } from '@/pages-modules/gameplay/campaigns/UnansweredCorrections';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
 const GM_LEDGER_LOADING = {
@@ -49,8 +51,21 @@ export default function GmLedgerPage(): React.ReactElement {
     coopRouteId: canUseGmControls ? undefined : 'gm-ledger',
   } as const;
 
+  const readAppliedCorrection = (): Promise<boolean> =>
+    useCampaignPersistenceStore.getState().refreshAfterCommittedCommand({
+      kind: 'committed',
+      state: { campaignId: campaign.id },
+    });
+
   return (
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
+      {canUseGmControls ? (
+        <UnansweredCorrections
+          key={campaign.id}
+          campaign={campaign}
+          onApplied={readAppliedCorrection}
+        />
+      ) : null}
       {canUseGmControls ? (
         <GmCampaignInterventionControlPlane
           campaign={campaign}
@@ -65,20 +80,14 @@ export default function GmLedgerPage(): React.ReactElement {
             if (intent) {
               // The host's balance comes from the command, never from a
               // local write of `updates`.
-              refusal = await sendCoopGmIntervention(campaign, intent);
-              if (refusal === null) {
-                await useCampaignPersistenceStore
-                  .getState()
-                  .refreshAfterCommittedCommand({
-                    kind: 'committed',
-                    state: { campaignId: campaign.id },
-                  });
+              const answer = await sendCoopGmIntervention(campaign, intent);
+              if (answer.kind === 'accepted') {
+                await readAppliedCorrection();
+              } else if (answer.kind === 'unconfirmed') {
+                return { unconfirmed: coopCorrectionProblem(answer) };
               } else {
-                toast({
-                  message: `GM correction was not applied by the co-op host: ${refusal}.`,
-                  variant: 'error',
-                  duration: 7000,
-                });
+                refusal = coopCorrectionProblem(answer);
+                toast({ message: refusal, variant: 'error', duration: 7000 });
               }
             } else {
               const saved = await shell.store

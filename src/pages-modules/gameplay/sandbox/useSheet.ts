@@ -72,7 +72,7 @@ const emptyOf = (run: string): ISheet => ({
 });
 
 export function useSheet({
-  value: { recipe, place, levels },
+  value: { recipe, place, levels, works },
   first,
   facts,
   typed,
@@ -96,7 +96,12 @@ export function useSheet({
   const units = hasBothSides(forces)
     ? JSON.stringify({ player: forces.player, opponent: forces.opponent })
     : '';
-  const choice = JSON.stringify([recipeText(recipe), levels, facts && place]);
+  const choice = JSON.stringify([
+    recipeText(recipe),
+    levels,
+    works,
+    facts && place,
+  ]);
   const run = `${choice} ${first} ${units}`;
   const delay = typed ? TYPING_MS : 0;
   const [sheet, setSheet] = useState<ISheet>(() =>
@@ -130,7 +135,8 @@ export function useSheet({
       const recipes = Array.from(
         { length: SHEET },
         (_, at) =>
-          numberedMap({ recipe, levels }, (first + at) >>> 0, facts).recipe,
+          numberedMap({ recipe, levels, works }, (first + at) >>> 0, facts)
+            .recipe,
       );
       end = makeMaps(
         recipes,
@@ -158,7 +164,7 @@ export function useSheet({
       end?.();
     };
     return () => stopMaking.current?.();
-  }, [run, recipe, levels, facts, waiting, first, delay, checked, kept]);
+  }, [run, recipe, levels, works, facts, waiting, first, delay, checked, kept]);
 
   // Until the effect of a new choice has run, the sheet is of the old one.
   const now = sheet.run === run ? sheet : emptyOf(run);

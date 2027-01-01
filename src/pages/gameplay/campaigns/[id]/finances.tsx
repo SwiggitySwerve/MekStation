@@ -40,6 +40,7 @@ import {
   useCampaignLoadStatus,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { whileOpen } from '@/stores/campaign/campaignVisit';
 import { type ITakeLoanParams, takeLoan } from '@/stores/campaign/loanActions';
 import {
   defaultOnLoan,
@@ -81,13 +82,13 @@ export default function FinancesPage(): React.ReactElement {
     coopRouteId: 'finances',
   } as const;
 
-  const handleTakeLoan = (params: ITakeLoanParams): void => {
+  const handleTakeLoan = async (params: ITakeLoanParams): Promise<void> => {
     setActionError(null);
-    const result = takeLoan(params);
-    if (!result.applied) {
+    const isHere = whileOpen();
+    const result = await takeLoan(params);
+    // This page may show another campaign by now.
+    if (!result.applied && isHere())
       setActionError(result.reason ?? 'The loan could not be processed.');
-      return;
-    }
   };
 
   const pledge = defaulting ? pledgeNow(campaign) : undefined;
@@ -124,7 +125,7 @@ export default function FinancesPage(): React.ReactElement {
               : null
           }
           loanLimits={loanLimits(campaign, pilots, vault)}
-          onTakeLoan={handleTakeLoan}
+          onTakeLoan={(params) => void handleTakeLoan(params)}
           onDefault={setDefaulting}
         />
         {defaulting && pledge && (

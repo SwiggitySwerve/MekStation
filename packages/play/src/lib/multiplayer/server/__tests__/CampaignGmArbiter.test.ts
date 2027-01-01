@@ -569,7 +569,7 @@ describe('CampaignGmArbiter — host-review proposal timeout (gap #3)', () => {
 });
 
 describe('CampaignGmArbiter - an approval whose commit throws', () => {
-  it('rethrows and consumes the proposal, so it cannot be approved again', async () => {
+  it('answers not saved and consumes the proposal, so it cannot be approved again', async () => {
     const { arbiter, host } = await makeArbiter(
       'host-review',
       stateWith({ balance: 600_000 }),
@@ -579,7 +579,10 @@ describe('CampaignGmArbiter - an approval whose commit throws', () => {
     const commit = jest.spyOn(host, 'applyHostIntent');
     commit.mockRejectedValue(lost);
 
-    await expect(arbiter.decide('p-lost', 'approve')).rejects.toBe(lost);
+    await expect(arbiter.decide('p-lost', 'approve')).resolves.toMatchObject({
+      status: 'mechanically-rejected',
+      reason: 'not-saved',
+    });
 
     expect(arbiter.getPendingProposals()).toEqual([]);
     expect(await arbiter.decide('p-lost', 'approve')).toBeNull();

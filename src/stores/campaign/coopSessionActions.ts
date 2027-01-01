@@ -5,14 +5,21 @@
  * out from the server and catches up (leaveEndedCoopSession).
  */
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+
 import { toast } from '@/components/shared/Toast';
 import { getActiveCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
 import {
   clearCoopCampaignToken,
   readCoopCampaignToken,
   readHostedCoopMatch,
+  rememberHostedCoopMatch,
   storeCoopCampaignToken,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  COOP_ROOM_IN_USE,
+  END_ONLY_UNUSED_HEADER,
+} from '@/lib/campaign/coop/coopParticipants';
 import { markCoopSessionEnded } from '@/lib/campaign/coop/coopSessionEnded';
 import { createCoopCampaignMatch } from '@/lib/campaign/coop/createCoopCampaignMatch';
 import { shareRenewedHostSession } from '@/lib/campaign/coop/hostSessionHandover';
@@ -34,6 +41,7 @@ import {
   coopRecordAuthHeaders,
   readServerCopy,
   useCampaignPersistenceStore,
+  type CampaignPersistenceSaveResult,
 } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
@@ -53,15 +61,81 @@ export function clearLiveCampaign(): void {
   useCampaignPersistenceStore.getState().reset();
 }
 
-/** Save the open campaign to the server, or throw why it was not saved. */
-async function saveOrThrow(): Promise<void> {
-  const saved = await useCampaignPersistenceStore.getState().saveCampaign();
+/** A co-op action can go on only after a confirmed save. */
+function requireSaved(saved: CampaignPersistenceSaveResult): void {
   if (saved.status === 'saved') return;
   throw new Error(
     saved.status === 'error'
       ? `The campaign could not be saved first: ${saved.errorMessage}`
       : 'The campaign could not be saved first. Check its save status, then try again.',
   );
+}
+
+/** A co-op session on the server. */
+interface ICoopRoom {
+  readonly matchId: string;
+  readonly roomCode?: string;
+}
+
+/**
+ * The open session that refused the last save of `campaignId`, if the server
+ * says that `auth` hosts it: it was created, but its answer was lost.
+ */
+async function findOwnRoom(
+  campaignId: string,
+  matchId: string,
+  auth: IMintedCoopCredential,
+): Promise<ICoopRoom | undefined> {
+  const response = await fetch(
+    `/api/multiplayer/matches/${encodeURIComponent(matchId)}`,
+    {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${auth.wireToken}` },
+    },
+  ).catch(() => null);
+  const body = (await response?.json().catch(() => null)) as {
+    meta?: Partial<IMatchMeta>;
+  } | null;
+  const meta = response?.ok ? body?.meta : undefined;
+  return meta?.matchId === matchId &&
+    meta.hostPlayerId === auth.token.playerId &&
+    meta.coopCampaign?.campaignId === campaignId &&
+    !meta.coopSessionEndedAt
+    ? { matchId, roomCode: meta.roomCode }
+    : undefined;
+}
+
+/**
+ * Save the open campaign so that `auth` can host it. Returns the session they
+ * already have open for it, if there is one.
+ */
+async function saveToHost(
+  auth: IMintedCoopCredential,
+  isOpen: () => boolean,
+): Promise<ICoopRoom | undefined> {
+  const saved = await useCampaignPersistenceStore.getState().saveCampaign();
+  const refusal = saved.status === 'error' ? saved.refusal : undefined;
+  const id = getCampaignStore().getState().campaign?.id;
+  if (
+    isOpen() &&
+    id &&
+    refusal?.code === 'HOST_SESSION_REQUIRED' &&
+    refusal.matchId
+  ) {
+    const own = await findOwnRoom(id, refusal.matchId, auth);
+    if (own && isOpen()) {
+      // Save any edits before naming the session. A refused co-op save
+      // otherwise rolls them back with the session.
+      requireSaved(
+        await useCampaignPersistenceStore
+          .getState()
+          .saveCampaign({ hostToken: auth.wireToken }),
+      );
+      return own;
+    }
+  }
+  requireSaved(saved);
+  return undefined;
 }
 
 function storeHostToken(matchId: string, auth: IMintedCoopCredential): void {
@@ -126,7 +200,8 @@ export async function endHostedCoopSession(password: string): Promise<void> {
   if (!campaign || !matchId) return;
   if (password || needsHostSignIn(matchId))
     storeHostToken(matchId, await signInToCoop('primary', password));
-  if (useCampaignPersistenceStore.getState().dirty) await saveOrThrow();
+  if (useCampaignPersistenceStore.getState().dirty)
+    requireSaved(await useCampaignPersistenceStore.getState().saveCampaign());
   const response = await requestEnd(matchId, coopRecordAuthHeaders(campaign));
   if (response.status === 401) {
     clearCoopCampaignToken(matchId);
@@ -154,14 +229,33 @@ function requestEnd(
   });
 }
 
-/** The room was created, but no campaign took it over. End only that room. */
+/** How long the server may still count this window's own closed connection. */
+const OWN_CONNECTION_WAITS_MS = [100, 400, 1000];
+
+/**
+ * The room was created, but this window could not put it on its campaign. End
+ * it unless the server finds it in use: then it stays, with its sign-in, and
+ * this throws.
+ */
 export async function endUnattachedCoopSession(
   matchId: string,
   wireToken: string,
 ): Promise<void> {
-  const response = await requestEnd(matchId, {
-    Authorization: `Bearer ${wireToken}`,
-  });
+  const end = () =>
+    requestEnd(matchId, {
+      Authorization: `Bearer ${wireToken}`,
+      [END_ONLY_UNUSED_HEADER]: '1',
+    });
+  // The page connects as soon as its campaign names the room, saved or not.
+  const own = getActiveCampaignSyncTransport(matchId);
+  own?.close();
+  let response = await end();
+  for (const wait of own ? OWN_CONNECTION_WAITS_MS : []) {
+    if (response.status !== 409) break;
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    response = await end();
+  }
+  if (response.status === 409) throw new Error(COOP_ROOM_IN_USE);
   if (!response.ok && response.status !== 404)
     throw new Error(
       `The new co-op room could not be closed (error ${response.status}).`,
@@ -182,7 +276,10 @@ export async function leaveEndedCoopSession(matchId: string): Promise<void> {
   getActiveCampaignSyncTransport(matchId)?.close();
   clearCoopCampaignToken(matchId);
   if (session?.mode === 'guest') {
-    useCampaignMirrorStore.getState().reset();
+    // The tab's one mirror may by now be that of another campaign it follows.
+    const mirror = useCampaignMirrorStore.getState();
+    if (mirror.campaign?.campaignId === store.getState().campaign?.id)
+      mirror.reset();
     clearLiveCampaign();
     return;
   }
@@ -215,36 +312,47 @@ export async function checkRoomAttachment(
   throw new Error(message);
 }
 
-/** Host the open single-player campaign in a new co-op session. */
+/**
+ * Host the open single-player campaign in a new co-op session, or in the one
+ * its player already has open. Throws the reason when any step fails. The
+ * campaign is then still single-player, unless its last save got no answer.
+ */
 export async function hostOpenCampaign(password: string): Promise<void> {
   const store = getCampaignStore();
   const isOpen = whileOpen();
   const auth = await signInToCoop('primary', password);
-  if (isOpen())
-    await saveOrThrow().catch((error: unknown) => {
-      if (isOpen()) throw error;
-    });
+  const own = isOpen()
+    ? await saveToHost(auth, isOpen).catch((error: unknown) => {
+        if (isOpen()) throw error;
+        return undefined;
+      })
+    : undefined;
   if (!isOpen()) throw new Error(tellCampaignLeft());
   const campaign = store.getState().campaign;
   if (!campaign) throw new Error('No campaign is open.');
-  const { matchId, roomCode } = await createCoopCampaignMatch(
-    campaign,
-    useCampaignRosterStore.getState().units,
-    auth,
-  );
+  const { matchId, roomCode } =
+    own ??
+    (await createCoopCampaignMatch(
+      campaign,
+      useCampaignRosterStore.getState().units,
+      auth,
+    ));
+  if (own) rememberHostedCoopMatch(matchId, auth.token.playerId);
   storeHostToken(matchId, auth);
   if (isOpen()) {
     const saved = await store.getState().updateCampaign({
       coopSession: createHostCoopSession(roomCode, matchId),
     });
-    // The server can have attached the room before the player left. The
-    // campaign open now cannot tell us whether that save succeeded.
-    if (saved?.committed) return;
     if (saved?.unconfirmed) return checkRoomAttachment(campaign.id, matchId);
+    // The server can have attached the room before the player left. The
+    // campaign open now cannot tell us whether that save succeeded. The one
+    // still open can: a later saved version may no longer name the room.
+    if (saved?.committed && !isOpen()) return;
   }
   // updateCampaign takes the session back off when its save is refused.
   if (getCoopMatchId(store.getState().campaign?.coopSession) !== matchId) {
-    await endUnattachedCoopSession(matchId, auth.wireToken);
+    // Others may be in a session that was open before.
+    if (!own) await endUnattachedCoopSession(matchId, auth.wireToken);
     throw new Error(
       isOpen()
         ? 'The campaign could not be saved with its new session.'

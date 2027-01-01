@@ -94,6 +94,7 @@ export function MapPicker({
         size={sizeOf(board)}
         preset={TerrainPreset.Clear}
         board={board}
+        ramparts={shown!.works?.ramparts}
         beside={column}
         foldKey
         sandbox

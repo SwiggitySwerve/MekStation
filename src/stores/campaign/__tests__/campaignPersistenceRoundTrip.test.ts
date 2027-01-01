@@ -333,7 +333,7 @@ describe('D-1 — campaign persistence round-trip (save → reload seam)', () =>
     resetCampaignStore();
   });
 
-  it('unit battle damage and the loan ledger survive saveCampaign → loadCampaign', () => {
+  it('unit battle damage and the loan ledger survive saveCampaign → loadCampaign', async () => {
     seedCampaign();
     const store = useCampaignStore();
 
@@ -348,7 +348,7 @@ describe('D-1 — campaign persistence round-trip (save → reload seam)', () =>
 
     // Take a loan through the REAL command action: credits the cash as a
     // finances transaction AND appends to the campaign.loans ledger.
-    const loanResult = takeLoan({
+    const loanResult = await takeLoan({
       principal: 500_000,
       interestRate: 0.1,
       termDays: 100,

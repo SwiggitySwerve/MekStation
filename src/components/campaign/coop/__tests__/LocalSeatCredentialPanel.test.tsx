@@ -70,10 +70,8 @@ import {
   type IPlayerToken,
 } from '@/types/multiplayer/Player';
 
-import {
-  CoopCredentialRenewal,
-  LocalSeatCredentialPanel,
-} from '../LocalSeatCredentialPanel';
+import { JoinAsPanel } from '../JoinAsPanel';
+import { CoopCredentialRenewal } from '../LocalSeatCredentialPanel';
 
 const CHOICE_KEY = 'mekstation.coopCredential.choice';
 const SEATS_URL = '/api/multiplayer/auth/local-seats';
@@ -211,7 +209,7 @@ afterEach(() => {
   _resetCampaignSyncTransportsForTest();
 });
 
-describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
+describe('JoinAsPanel chooser (LS12-LS15)', () => {
   const seatList = (first: string, second: string) => ({
     seats: [
       ['local-seat-1', first, 'pid_seatone'],
@@ -227,17 +225,18 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
   });
 
   it('LS12 offers primary and both local seats, defaults to primary, stores only the public choice and refreshes with a GET', async () => {
-    render(<LocalSeatCredentialPanel />);
+    render(<JoinAsPanel />);
     const region = screen.getByRole('region', {
-      name: 'Co-op credential choice',
+      name: 'Who Joins',
     });
     const chooser = within(region).getByRole('combobox', {
-      name: 'This Browser Profile Joins As',
+      name: 'Join As',
+      hidden: true,
     }) as HTMLSelectElement;
     expect(
       Array.from(chooser.options).map((o) => [o.value, o.textContent]),
     ).toEqual([
-      ['primary', 'Primary vault identity'],
+      ['primary', 'This Device'],
       ['seat1', 'Local Seat 1'],
       ['seat2', 'Local Seat 2'],
     ]);
@@ -255,11 +254,12 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
     );
     fireEvent.click(
       within(region).getByRole('button', {
-        name: 'Show / Refresh Local Seat Availability',
+        name: 'Check Local Seats',
+        hidden: true,
       }),
     );
     expect(await within(region).findByRole('alert')).toHaveTextContent(
-      'Ask the operator to provision this seat before signing in.',
+      'This seat is not ready. Ask whoever runs this computer to set it up.',
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(SEATS_URL, {
@@ -269,7 +269,8 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
     });
     expect(
       within(region).getByRole('list', {
-        name: 'Public local seat availability',
+        name: 'Local Seats',
+        hidden: true,
       }),
     ).toHaveTextContent('Local Seat 1');
 
@@ -281,11 +282,12 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
     );
     fireEvent.click(
       within(region).getByRole('button', {
-        name: 'Show / Refresh Local Seat Availability',
+        name: 'Check Local Seats',
+        hidden: true,
       }),
     );
     expect(await within(region).findByRole('alert')).toHaveTextContent(
-      'Ask the operator to provision this seat before signing in.',
+      'This seat is not ready. Ask whoever runs this computer to set it up.',
     );
     expect(
       fetchMock.mock.calls.every(([, init]) => init.method === 'GET'),
@@ -293,7 +295,7 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
   });
 
   it('LS13 shows a sanitized message for storage failures and mints nothing', () => {
-    const view = render(<LocalSeatCredentialPanel />);
+    const view = render(<JoinAsPanel />);
     const chooser = screen.getByRole('combobox');
     jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('SECRET-STORAGE-DETAIL');
@@ -311,7 +313,7 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
     jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('SECRET-STORAGE-DETAIL');
     });
-    const unreadable = render(<LocalSeatCredentialPanel />);
+    const unreadable = render(<JoinAsPanel />);
     expect(flatText(unreadable.container)).toContain(
       'Browser storage is unavailable.',
     );
@@ -324,15 +326,17 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
 
   it('LS13 never uses a bad stored choice; forgetting it returns to primary', () => {
     window.localStorage.setItem(CHOICE_KEY, 'seat9');
-    const view = render(<LocalSeatCredentialPanel />);
+    const view = render(<JoinAsPanel />);
     expect(flatText(view.container)).toContain(
       'Saved credential choice is invalid. Forget it and choose again.',
     );
+    // The way on is in the fold, so it is open.
+    expect(view.container.querySelector('details')).toHaveAttribute('open');
     expect(screen.getByRole('combobox')).toBeDisabled();
     expect(fetchMock).not.toHaveBeenCalled();
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Forget Next-Join Choice' }),
+      screen.getByRole('button', { name: 'Forget This Choice', hidden: true }),
     );
     expect(screen.getByRole('combobox')).toHaveValue('primary');
     expect(screen.getByRole('combobox')).toBeEnabled();
@@ -343,11 +347,11 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
   it('LS14 forgetting the next-join choice resets to primary and removes no match bearer', () => {
     seedJoined('seat1', PID.one);
     window.localStorage.setItem(CHOICE_KEY, 'seat2');
-    render(<LocalSeatCredentialPanel />);
+    render(<JoinAsPanel />);
     expect(screen.getByRole('combobox')).toHaveValue('seat2');
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Forget Next-Join Choice' }),
+      screen.getByRole('button', { name: 'Forget This Choice', hidden: true }),
     );
     expect(screen.getByRole('combobox')).toHaveValue('primary');
     expect(window.localStorage.getItem(CHOICE_KEY)).toBeNull();
@@ -361,32 +365,41 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
   });
 
   it('LS15 discloses the trust limits, the readmission and the old bearer lifetime without claiming eviction', () => {
-    render(<LocalSeatCredentialPanel />);
+    render(<JoinAsPanel />);
+    const folded = screen.getByRole('region', { name: 'Who Joins' });
+    expect(folded.querySelector('details')).not.toHaveAttribute('open');
+    for (const fact of [
+      'Choosing a seat gives you no role in the campaign.',
+      'whoever runs this computer can join as any seat, and so can others who share its user account',
+      'A seat that is set up again is a new player. The host has to let it in again.',
+      'its old password stops working, but a sign-in it already has works for up to one hour',
+      'Its old player stays in the campaign until the host removes them.',
+      'This browser remembers the choice, never a password.',
+      'Forgetting the choice signs you out of nothing.',
+    ])
+      expect(flatText(folded)).toContain(fact);
     seedJoined('seat1', PID.one);
     mountRenewal();
-    const disclosures = [
-      flatText(screen.getByRole('region', { name: 'Co-op credential choice' })),
-      flatText(renewalRegion()),
-    ];
-    for (const text of disclosures) {
-      expect(text).toContain('grants no campaign role');
-      expect(text).toContain(
-        'The computer operator can impersonate any local seat',
-      );
-      expect(text).toContain(
-        'Re-provisioning creates a new player identity requiring GM readmission',
-      );
-      expect(text).toContain(
-        'Revocation or re-provisioning stops the next mint or renewal',
-      );
-      expect(text).toContain(
-        'old bearers still work until their original expiry (local seats: at most one hour)',
-      );
-      expect(text).toContain(
-        'Old campaign membership remains until removed by the GM',
-      );
-      expect(text).not.toMatch(/evict|immediate|retroactive|instantly/i);
-    }
+    const text = flatText(renewalRegion());
+    expect(text).toContain('grants no campaign role');
+    expect(text).toContain(
+      'The computer operator can impersonate any local seat',
+    );
+    expect(text).toContain(
+      'Re-provisioning creates a new player identity requiring GM readmission',
+    );
+    expect(text).toContain(
+      'Revocation or re-provisioning stops the next mint or renewal',
+    );
+    expect(text).toContain(
+      'old bearers still work until their original expiry (local seats: at most one hour)',
+    );
+    expect(text).toContain(
+      'Old campaign membership remains until removed by the GM',
+    );
+    expect(text + flatText(folded)).not.toMatch(
+      /evict|immediate|retroactive|instantly/i,
+    );
   });
 });
 

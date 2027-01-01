@@ -782,6 +782,50 @@ describe('CAMPAIGN-LIVE-WRITE-1 who may save or delete a campaign a live co-op h
         await Promise.race([entered.promise, request]);
         expect(boundary).toHaveBeenCalledTimes(1);
         entry.host.close();
+        if (change === 'replaced-same-match' && phase !== 'verification') {
+          // The old host is on this very save, so the registry opens its
+          // replacement only once the save has been answered.
+          const frozen = entry.host.getState();
+          getCampaignHostRegistry().dispose(entry.matchId);
+          let opened = false;
+          const opening = registerHostFor(
+            record.campaignId,
+            entry.matchId,
+            authoritativeStateFromSerializedCampaign(record),
+            { rebuilt: true },
+          ).then((next) => {
+            opened = true;
+            return next;
+          });
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          expect(opened).toBe(false);
+          const before = await observe(record.campaignId, entry);
+          release.resolve();
+          expect(await request).toMatchObject({
+            status: 403,
+            json: {
+              kind: 'refused',
+              code: 'HOST_SESSION_REQUIRED',
+              reason: 'live-session-changed',
+            },
+          });
+          const next = await opening;
+          expect(await observe(record.campaignId, entry)).toEqual(before);
+          expect(next.host.getState()).toEqual(frozen);
+          if (commit) {
+            const outcome = await next.host.applyHostIntent(
+              intentOf(record.campaignId, 'replacement-spend', 'SpendFunds', {
+                amount: 1_000,
+                reason: 'repairs',
+              }),
+            );
+            expect(outcome.ok).toBe(true);
+            expect(storedRow(record.campaignId).balance).toBe(379_000);
+          }
+          expect(entry.host.getState()).toBe(frozen);
+          expect(guestFrames).toEqual([]);
+          return;
+        }
         let replacement: ICampaignHostRegistryEntry | undefined;
         const replacementFrames: string[] = [];
         if (change !== 'closed') {
@@ -998,7 +1042,7 @@ describe('CAMPAIGN-LIVE-WRITE-1 F1 on the dashboard', () => {
       );
       expect(screen.queryByText(/playing offline/i)).not.toBeInTheDocument();
       expect(screen.getByTestId('campaign-save-status-card')).toHaveTextContent(
-        'Save failed',
+        'Save Failed',
       );
       expect(storedRow('lw-page-a')).toEqual(before);
       expect(entry.host.getState().day).toBe(hostDayBefore);
@@ -1067,10 +1111,13 @@ describe('CAMPAIGN-LIVE-WRITE-1 F1 on the dashboard', () => {
     await screen.findByTestId('coop-session-badge', {}, { timeout: 15000 });
     await userEvent.click(screen.getByTestId('delete-campaign-btn'));
     await userEvent.click(screen.getByTestId('confirm-delete-btn'));
-    const message = await screen.findByTestId('delete-campaign-error');
-    expect(message).toHaveTextContent(
-      'end the live co-op session before deleting this campaign',
+    const message = await screen.findByText(
+      /end the live co-op session before deleting this campaign/,
     );
+    expect(screen.getByTestId('delete-confirm-dialog')).toContainElement(
+      message,
+    );
+    expect(screen.getByTestId('confirm-delete-btn')).toBeEnabled();
     expect(requests.filter((r) => r.method === 'DELETE')).toEqual([
       {
         method: 'DELETE',

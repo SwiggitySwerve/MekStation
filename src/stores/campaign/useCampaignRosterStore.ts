@@ -32,18 +32,9 @@ import type {
 } from './campaignRosterStore.types';
 
 import { forgetLapsedCommanders } from './campaignLapsedCommanders';
-import { generateId } from './campaignRosterStore.helpers';
+import { emptyRoster, generateId } from './campaignRosterStore.helpers';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import { rosterWindowStorage } from './campaignWindowCopies';
-
-/** The roster's fields with nothing in them, in fresh arrays. */
-const emptyRoster = () => ({
-  units: [],
-  pilots: [],
-  missions: [],
-  activeMissionId: null,
-  missionCount: 0,
-});
 
 // =============================================================================
 // Store

@@ -206,6 +206,14 @@ it('asks for 24 maps from the map number and shows each as it comes', () => {
   expect(button('Open Map 1')).toBeInTheDocument();
 });
 
+it('asks for the works of the recipe on each map', () => {
+  const works = { kind: 'ramparts', holder: 'south' } as const;
+  render(<Sheet recipe={{ ...recipe, radius: 8, works }} />);
+  start();
+  expect(run().recipes).toHaveLength(24);
+  for (const asked of run().recipes) expect(asked.works).toEqual(works);
+});
+
 it('asks for maps of the whole size, and again when only the shape changes', () => {
   const view = render(<Sheet recipe={{ ...recipe, radius: 19 }} />);
   start();
@@ -751,6 +759,20 @@ it('sets Copy All Marks on the line of the totals', () => {
     .closest('ul')!.parentElement!;
   expect(line).toHaveClass('flex');
   expect(line).toContainElement(button('Copy All Marks'));
+});
+
+it('tells a marked map with ramparts from the same one without', () => {
+  const works = { kind: 'ramparts', holder: 'south' } as const;
+  const larger = { ...recipe, radius: 8 } as const;
+  for (const made of [larger, { ...larger, works }])
+    saveMapMark({ recipe: recipeText(made), mark: 'good' });
+  render(<Sheet />);
+  openMarked();
+  const name = 'Map 1, Valley, River, Radius 8';
+  for (const [side, said] of [`${name}, Ramparts`, name].entries())
+    expect(within(compared()[side]!).getByRole('img')).toHaveAccessibleName(
+      said,
+    );
 });
 
 it('fights on the compared map that was chosen', () => {

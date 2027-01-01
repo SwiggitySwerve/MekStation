@@ -55,7 +55,7 @@ function publishStorageWriteReceipt(receipt: StorageWriteReceipt): void {
   });
 }
 
-const STORAGE_FULL = "this browser's storage is full";
+export const STORAGE_FULL = "this browser's storage is full";
 
 /** Whether an error, or a message made from one, says the storage is full. */
 export function isStorageFull(error: unknown): boolean {

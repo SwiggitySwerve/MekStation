@@ -31,9 +31,13 @@ import {
   type IUnitGameState,
   type IWeaponStatus,
 } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { INFANTRY_PROTECTED } from '@/utils/gameplay/attackRefusal';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { determineArc } from '@/utils/gameplay/firingArcs';
+import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
 import type { IGameplayLayoutViewProps } from '../../GameplayLayout.render';
@@ -1246,4 +1250,61 @@ it('renders nothing when inactive', () => {
     <AttackIntentComposer context={context({ active: false })} />,
   );
   expect(container).toBeEmptyDOMElement();
+});
+
+it('offers the building instead of the platoon inside it', () => {
+  const session = makeSession();
+  const hex = { q: 0, r: -3 };
+  session.currentState.units.t2 = {
+    ...enemyState(hex.q, hex.r),
+    unitType: UnitType.INFANTRY,
+    unitHeight: 0,
+  };
+  const grid = makeGrid();
+  grid.hexes.set('0,-3', {
+    ...grid.hexes.get('0,-3')!,
+    terrain: terrainStringFromFeatures([
+      { type: TerrainType.Building, level: 1, constructionFactor: 40 },
+    ]),
+  });
+  const ctx = seen(context({ session, grid }));
+  const clickHex = jest.fn();
+  const clickToken = jest.fn();
+  function Battle() {
+    const shots = useBattleShots({
+      session: {
+        ...ctx.session,
+        currentState: {
+          ...ctx.session!.currentState,
+          phase: GamePhase.WeaponAttack,
+        },
+      },
+      attackComposerContext: ctx,
+      phaseQueueProjection: { activeSide: GameSide.Player, activeUnitId: 'a1' },
+      playerSide: GameSide.Player,
+      selectedUnitId: 'a1',
+      isPlayerTurn: true,
+      visibleEvents: [],
+      controls: { handleTokenClick: clickToken, handleHexClick: clickHex },
+    } as unknown as IGameplayLayoutViewProps);
+    return (
+      <BattleSurface.Provider
+        value={{ ...shots, panel: null } as unknown as IBattleSurface}
+      >
+        <AttackIntentComposer context={ctx} compact />
+      </BattleSurface.Provider>
+    );
+  }
+  render(<Battle />);
+  press('lock-facing');
+  expect(enemies()).toEqual(['t1']);
+  fireEvent.click(screen.getByText('1 without a shot'));
+  const row = screen.getByRole('button', { name: /^Enemy Two/ });
+  expect(row).toHaveAccessibleName(new RegExp(INFANTRY_PROTECTED));
+  expect(row).toHaveTextContent('Inside a Building');
+  fireEvent.click(row);
+  expect(clickHex).toHaveBeenCalledWith(hex);
+  expect(clickToken).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: /^Enemy One/ }));
+  expect(clickToken).toHaveBeenCalledWith('t1');
 });

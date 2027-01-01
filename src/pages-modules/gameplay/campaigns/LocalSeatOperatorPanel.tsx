@@ -1,5 +1,6 @@
 import React, { useId, useRef, useState } from 'react';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { Badge, Button, Checkbox, Input, Select } from '@/components/ui';
 import {
@@ -144,8 +145,9 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
     }
   }
   return (
-    <div className="border-edge-box mt-4 border-t pt-4 text-sm">
+    <CampaignPanel title="Local Players" level={3} className="mt-4 text-sm">
       <Button
+        className="w-full sm:max-w-80"
         disabled={busy}
         aria-expanded={open}
         onClick={() => {
@@ -278,6 +280,6 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
           </form>
         </div>
       )}
-    </div>
+    </CampaignPanel>
   );
 }

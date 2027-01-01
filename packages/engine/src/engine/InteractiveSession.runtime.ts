@@ -40,4 +40,10 @@ export interface IInteractiveSessionRuntimeContext {
   readonly getDeferCommandEffects?: () => boolean;
   readonly markMatchLogDiverged: () => void;
   readonly hasMatchLogDiverged: () => boolean;
+  /** `taken`: another tab has gone on with this match and saved it. */
+  readonly noteFailedSave: (why: 'failed' | 'taken') => void;
+  readonly getFailedSave: () => 'failed' | 'taken' | undefined;
+  /** The save of the match's ending while it runs. */
+  readonly noteEndingSave: (saved: Promise<void>) => void;
+  readonly getEndingSave: () => Promise<void> | undefined;
 }

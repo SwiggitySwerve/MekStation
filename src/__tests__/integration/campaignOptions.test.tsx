@@ -133,6 +133,23 @@ it('refuses a value out of range, an option that does nothing and a guest', () =
   expect(live().options).toEqual(before);
 });
 
+it('shows the contract market when the browser has no room for its offers', () => {
+  const setItem = jest
+    .spyOn(Storage.prototype, 'setItem')
+    .mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+  try {
+    render(<ContractMarketPage />);
+    expect(
+      screen.getByRole('heading', { name: 'Contract Market' }),
+    ).toBeInTheDocument();
+    expect(live()).toHaveProperty('contractMarket.offers');
+  } finally {
+    setItem.mockRestore();
+  }
+});
+
 describe('events of the calendar', () => {
   const goTo = (date: string) =>
     campaignStore()

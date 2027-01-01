@@ -64,7 +64,6 @@ export async function buyEdge(pilotId: string): Promise<ICommandActionResult> {
     record = {
       route: 'buy-edge',
       request: { edge, campaign: priceTerms(campaign, entry) },
-      gain: () => ({ edge: edge + 1 }),
       refused: 'Edge was not bought.',
     };
     return 'Paying from the pilot record.';

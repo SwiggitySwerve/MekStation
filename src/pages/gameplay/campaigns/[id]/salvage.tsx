@@ -16,6 +16,7 @@ import {
   setSalvageItemStatus,
   type SalvageDecision,
 } from '@/stores/campaign/campaignBayActions';
+import { whileOpen } from '@/stores/campaign/campaignVisit';
 
 const SALVAGE_LOADING = {
   title: 'Salvage',
@@ -53,14 +54,17 @@ export default function SalvagePage(): React.ReactElement {
   const handleDecide = (partId: string, decision: SalvageDecision): void => {
     setDeciding(true);
     setDecisionError(null);
+    const isHere = whileOpen();
     void Promise.resolve(setSalvageItemStatus(partId, decision))
       .then((result) => {
-        if (!result.applied)
+        // This page may show another campaign by now.
+        if (!result.applied && isHere())
           setDecisionError(
             result.reason ?? 'The salvage decision could not be saved.',
           );
       })
       .catch((error: unknown) => {
+        if (!isHere()) return;
         setDecisionError(
           error instanceof Error
             ? error.message

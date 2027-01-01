@@ -238,6 +238,10 @@ const PAGES = [
   },
 ] as const;
 
+/** A force without units, in the list of forces. */
+const listedForce = (id: string) =>
+  ({ id, name: id, assignments: [] }) as unknown as IForce;
+
 /** A force as an encounter refers to it, named by its ID. */
 const reference = (forceId: string) => ({
   forceId,
@@ -384,10 +388,12 @@ it('hides stale battle settings until a saved edit can be reloaded without anoth
   try {
     const { loadEncounters, updateEncounter } =
       useEncounterStore.getInitialState();
-    await renderPage(PreBattlePage, encounter, {
-      loadEncounters,
-      updateEncounter,
-    });
+    await renderPage(
+      PreBattlePage,
+      encounter,
+      { loadEncounters, updateEncounter },
+      { forces: [listedForce('a'), listedForce('b')] },
+    );
     expect(screen.getByTestId('auto-resolve-btn')).toBeEnabled();
     await act(async () => {
       fireEvent.change(screen.getByTestId('terrain-preset-select'), {
@@ -618,10 +624,12 @@ describe('a battle of a campaign', () => {
 
   it('can be started again from Pre-Battle while it is unfinished', async () => {
     routeTo('pre-battle', 'campaignId=camp+1');
-    await renderPage(PreBattlePage, {
-      ...encounter,
-      status: EncounterStatus.Launched,
-    });
+    await renderPage(
+      PreBattlePage,
+      { ...encounter, status: EncounterStatus.Launched },
+      undefined,
+      { forces: [listedForce('own'), listedForce('enemy')] },
+    );
     expect(mockReplace).not.toHaveBeenCalled();
     expect(screen.getByTestId('auto-resolve-btn')).toBeEnabled();
   });

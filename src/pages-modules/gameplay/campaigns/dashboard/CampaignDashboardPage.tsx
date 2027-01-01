@@ -5,16 +5,9 @@ import { useStore } from 'zustand';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvailabilityFooter';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
-import {
-  DamagedCampaignPage,
-  forgetDeletedCampaign,
-} from '@/components/campaign/CampaignRepair';
-import {
-  CampaignCoopRouteSurfaceConnected,
-  CoopSessionControls,
-} from '@/components/campaign/coop';
+import { DamagedCampaignPage } from '@/components/campaign/CampaignRepair';
+import { CampaignCoopRouteSurfaceConnected } from '@/components/campaign/coop';
 import { CampaignHomeDoor } from '@/components/campaign/coop/CampaignHomeDoor';
 import { CoopBattleNotice } from '@/components/campaign/coop/CoopBattleNotice';
 import { CoopPlayersPanel } from '@/components/campaign/coop/CoopPlayersPanel';
@@ -23,9 +16,8 @@ import { useCoopBattles } from '@/components/campaign/coop/useCoopBattles';
 import { CampaignDashboard } from '@/components/campaign/dashboard/CampaignDashboard';
 import { ForceCounts } from '@/components/campaign/dashboard/CampaignDashboardCards';
 import { DayReportPanel } from '@/components/campaign/DayReportPanel';
-import { CampaignSharePanelConnected } from '@/components/campaign/share';
-import { Button, Notice, PageLayout } from '@/components/ui';
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Notice, PageLayout } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { canUseCampaignGmControls } from '@/lib/campaign/campaignAuthority';
@@ -51,14 +43,14 @@ import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssigne
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
 import { buildEncounterPreBattleHref } from '@/lib/encounters/encounterRouteIdentity';
 import { CampaignLoadFailurePage } from '@/pages-modules/gameplay/campaigns/CampaignLoadFailure';
-import {
-  CampaignLoadingState,
-  useCampaignRouteLoader,
-} from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { useCampaignRouteLoader } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { requireReadyUnits } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.guards';
+import { withLaunchedEncounter } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.helpers';
 import { syncLaunchedMission } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import { generateId } from '@/stores/campaign/campaignRosterStore.helpers';
 import { withRoomAdvice } from '@/stores/campaign/campaignStorageFull';
+import { whileStaying } from '@/stores/campaign/campaignVisit';
 import {
   coopRecordAuthHeaders,
   readSaveRefusal,
@@ -71,7 +63,6 @@ import {
   pendingQuarantineKey,
 } from '@/types/campaign/LegacyCombatStateMigration';
 import { createMission as createCampaignMission } from '@/types/campaign/Mission';
-import { plural } from '@/utils/formatting/plural';
 
 import { BattleLossOffers } from './BattleLossOffers';
 import {
@@ -87,19 +78,29 @@ import {
   resolveDashboardLaunchForces,
 } from './CampaignDashboardPage.launch';
 import {
+  CampaignAccessRow,
   CampaignHeaderContent,
   CampaignNotFoundState,
   CampaignOperationsCard,
   CampaignRosterCard,
 } from './CampaignDashboardPage.sections';
 import { finishedMissionCount } from './CampaignDashboardPage.utils';
+import {
+  dashboardFooter,
+  dashboardRowFigures,
+  dashboardRowReason,
+  dashboardRowValue,
+} from './CampaignDashboardRow';
+import { CampaignDeleteButton } from './CampaignDeleteButton';
 import { CampaignSaveStatusCard } from './CampaignSaveStatusCard';
 import { DailyBattleAuditFeed } from './DailyBattleAuditFeed';
 import { LegacyCombatStateFlagsBanner } from './LegacyCombatStateFlagsBanner';
+import { missionReason } from './missionReason';
 import {
   hasRecoveredResults,
   PendingOutcomesBanner,
 } from './PendingOutcomesBanner';
+import { rosterCanCrew } from './rosterCanCrew';
 
 export default function CampaignDashboardPage(): React.ReactElement {
   const router = useRouter();
@@ -114,8 +115,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
   const isAdvancing = useDayAdvanceInFlight();
 
   const isClient = useClientReady();
-  const [resyncs, setResyncs] = useState(0);
-  const launchHead = useCampaignLaunchHead(liveCampaign?.id, resyncs);
+  const launchHead = useCampaignLaunchHead(liveCampaign?.id);
   const rehydratedCampaignId = useStore(
     store,
     (state) => state.rehydratedCampaignId,
@@ -161,12 +161,9 @@ export default function CampaignDashboardPage(): React.ReactElement {
   });
   const [isGenerating, setIsGenerating] = useState(false);
   const untilLeft = useLeaveSignal(readOnly ? null : campaign?.id);
-  const untilDeleted = useLeaveSignal(readOnly ? null : campaign?.id);
   const [missionGenerationError, setMissionGenerationError] = useState<
     string | null
   >(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   const reportLaunchConflict = useCampaignPersistenceStore(
     (s) => s.reportLaunchConflict,
   );
@@ -215,10 +212,6 @@ export default function CampaignDashboardPage(): React.ReactElement {
     ],
   );
   const units = missionReadinessProjection.units.map((entry) => entry.unit);
-  const missionReadinessSummary = missionReadinessProjection.canLaunch
-    ? `${plural(missionReadinessProjection.selectedUnits.length, 'roster unit')} selected for generated mission.`
-    : (missionReadinessProjection.unresolvedBlockers[0]?.message ??
-      'Resolve roster readiness before generating a mission.');
 
   const {
     dayReports,
@@ -242,6 +235,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
     const blocked = () =>
       useCampaignDamageStore.getState().damaged[currentCampaign.id];
     if (blocked()) return;
+    const isHere = whileStaying(currentCampaign.id);
     const left = untilLeft();
     setIsGenerating(true);
     setMissionGenerationError(null);
@@ -260,7 +254,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         currentCampaign.id,
         deployableUnits,
       );
-      if (blocked()) return;
+      if (blocked() || !isHere()) return;
       const launchGate = admitCampaignLaunch({
         snapshot: {
           campaignId: currentCampaign.id,
@@ -296,7 +290,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
           : { sessionId: currentCampaign.coopSession.matchId }),
       });
 
-      if (blocked()) return;
+      if (blocked() || !isHere()) return;
       const result = await materializeCampaignMissionEncounter({
         campaign: launchCampaign,
         missionId,
@@ -317,20 +311,29 @@ export default function CampaignDashboardPage(): React.ReactElement {
         await result.withdraw?.();
         return;
       }
-      rosterStore
-        .getState()
-        .createMission(
-          missionName,
-          deployedUnitIds,
-          result.encounterId,
-          missionId,
-        );
-      await syncLaunchedMission(
-        launchCampaign,
-        missionId,
-        result.encounterId,
+      await syncLaunchedMission({
         store,
-      );
+        isHere,
+        withdraw: result.withdraw,
+        change: (open) => {
+          requireReadyUnits(
+            deployableUnits,
+            currentCampaign,
+            open,
+            readinessAuthority,
+          );
+          return withLaunchedEncounter(mission, result.encounterId);
+        },
+        changeRoster: () =>
+          rosterStore
+            .getState()
+            .createMission(
+              missionName,
+              deployedUnitIds,
+              result.encounterId,
+              missionId,
+            ),
+      });
 
       if (left.aborted) return;
       await router.push(
@@ -340,7 +343,8 @@ export default function CampaignDashboardPage(): React.ReactElement {
         }),
       );
     } catch (error) {
-      if (left.aborted) return;
+      // The conflict card is about the open campaign.
+      if (left.aborted || !isHere()) return;
       const failure = classifyLaunchFailure(error);
       if (failure.kind === 'conflict') {
         reportLaunchConflict(failure.conflict);
@@ -378,28 +382,36 @@ export default function CampaignDashboardPage(): React.ReactElement {
     }
   };
 
-  const handleDeleteCampaign = async () => {
-    if (!campaign || readOnly || deletingId !== campaign.id) return;
-    const left = untilDeleted();
-    setDeleteError(null);
-    try {
-      await deleteCampaign();
-      const isOpen = store.getState().campaign?.id === campaign.id;
-      forgetDeletedCampaign(campaign.id);
-      if (left.aborted || !isOpen) return;
-      setDeletingId(null);
-      await router.push('/gameplay/campaigns');
-    } catch (error) {
-      if (left.aborted) return;
-      const message =
-        error instanceof Error ? error.message : 'failed to delete campaign';
-      setDeleteError(`Campaign could not be deleted: ${message}`);
-    }
-  };
-
   if (!isClient || routeLoader.isLoadingCampaign) {
     return (
-      <CampaignLoadingState title="Campaign" subtitle="Loading campaign..." />
+      <PageLayout
+        title={isClient && campaign ? campaign.name : 'Opening Campaign'}
+        backLink="/gameplay/campaigns"
+        backLabel="Back to Campaigns"
+        compact
+      >
+        <div
+          role="status"
+          data-testid="command-loading"
+          className="border-t-2 border-sky-400 pt-3"
+        >
+          <div className="text-text-theme-primary text-card flex items-center gap-2">
+            <AppIcon
+              name="loader"
+              size="inline"
+              className="text-sky-400 motion-safe:animate-spin"
+            />
+            Checking the server save…
+          </div>
+          <div
+            aria-hidden="true"
+            className="mt-3 flex gap-4 motion-safe:animate-pulse"
+          >
+            <div className="bg-surface-raised rounded-control h-3 w-24" />
+            <div className="bg-surface-raised rounded-control h-3 w-40" />
+          </div>
+        </div>
+      </PageLayout>
     );
   }
 
@@ -419,26 +431,12 @@ export default function CampaignDashboardPage(): React.ReactElement {
     );
   }
 
-  /*
-   * Share surface (task 2.2). Reads the campaign's STORED authority,
-   * so a replica shows the shared-copy notice rather than share
-   * controls that the server would refuse anyway. The local co-op
-   * role goes with it: on a shared server a guest reads the HOST's
-   * record, so the authority alone cannot tell the two browsers
-   * apart, and only the mode keeps a guest from asking for the GM's
-   * grant list.
-   */
-  // Only the browser that hosts a co-op campaign can list or revoke access.
-  const sharePanel =
-    readOnly || (campaign.coopSession && !hostsSession) ? null : (
-      <CampaignSharePanelConnected
-        campaignId={campaign.id}
-        coopMode={campaign.coopSession?.mode}
-        matchId={getCoopMatchId(campaign.coopSession)}
-      >
-        {!campaign.coopSession && <CoopSessionControls />}
-      </CampaignSharePanelConnected>
-    );
+  const access = {
+    campaignId: campaign.id,
+    coopSession: campaign.coopSession,
+    hostsSession,
+    readOnly,
+  };
 
   // Keep the actions on the same side when a long title wraps the date row.
   const guest = campaign.coopSession?.mode === 'guest';
@@ -469,9 +467,9 @@ export default function CampaignDashboardPage(): React.ReactElement {
   return (
     <PageLayout
       title={campaign.name}
-      backLink={readOnly || repair ? '/gameplay/campaigns' : undefined}
+      backLink="/gameplay/campaigns"
       backLabel="Back to Campaigns"
-      subtitle={`Faction: ${factionName(campaign.factionId)}`}
+      subtitle={`Faction: ${factionName(campaign.factionId)}${campaign.coopSession ? '' : ' · Single-player'}`}
       headerContent={
         <>
           {repair && !readOnly && (
@@ -495,7 +493,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
             <div
               role="group"
               aria-label="Advance and Review"
-              className="flex min-w-0 flex-col gap-3 max-sm:w-full"
+              className="flex min-w-0 grow flex-col gap-3 max-sm:w-full"
             >
               {dayControls}
               {results}
@@ -505,6 +503,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
           )}
         </>
       }
+      compact
     >
       {!reviewWithDay && results}
       <CampaignNavigation
@@ -512,44 +511,45 @@ export default function CampaignDashboardPage(): React.ReactElement {
         campaignId={campaign.id}
         currentPage="dashboard"
         coopSession={campaign.coopSession}
+        availabilityInPage
+        // The repair notice of a damaged campaign pushes the save bar down.
+        saveStatusInPage={!readOnly}
       />
+      <HostOnly evenDamaged>
+        <CampaignSaveStatusCard readOnly={readOnly} />
+      </HostOnly>
+      <CampaignAccessRow {...access}>
+        {battles
+          .filter(({ state }) => state === 'fighting')
+          .map((battle) => (
+            <CoopBattleNotice
+              key={battle.matchId}
+              campaignId={campaign.id}
+              sessionId={getCoopMatchId(campaign.coopSession)}
+              battle={battle}
+              isHost={campaign.coopSession?.mode === 'host'}
+              name={campaign.missions.get(battle.missionId)?.name}
+              onRecorded={readBattles}
+            />
+          ))}
 
-      {battles
-        .filter(({ state }) => state === 'fighting')
-        .map((battle) => (
-          <CoopBattleNotice
-            key={battle.matchId}
-            campaignId={campaign.id}
-            sessionId={getCoopMatchId(campaign.coopSession)}
-            battle={battle}
-            isHost={campaign.coopSession?.mode === 'host'}
-            missionName={campaign.missions.get(battle.missionId)?.name}
-            onRecorded={readBattles}
-          />
-        ))}
+        <CampaignCoopRouteSurfaceConnected
+          campaign={campaign}
+          routeId="dashboard"
+          dashboardMount
+          onBattleNews={readBattles}
+        >
+          {/* A guest waits for the host's answer, so proposals come first: one
+              line while there are none. Then inviting and who came, before the
+              long rules. The order never depends on who is here: moving a
+              panel would restart it. */}
+          <div className="mb-4 flex flex-wrap gap-4 empty:hidden">
+            <CampaignHomeDoor coopSession={campaign.coopSession} />
+            <CoopPlayersPanel coopSession={campaign.coopSession} />
+          </div>
+        </CampaignCoopRouteSurfaceConnected>
+      </CampaignAccessRow>
 
-      {/*
-       * Co-op route surface mount (`wire-coop-campaign-route` task 2.1).
-       * Renders <HostGmReviewSurface> on the dashboard when this campaign
-       * is a host-mode co-op session with `host-review` arbitration.
-       * Renders nothing on single-player or guest-mode (the guest sees
-       * proposal overlays on mutation routes, not on the dashboard).
-       * The connected co-op surface subscribes to the opened runtime
-       * session so host-review proposals are visible from the dashboard.
-       */}
-      <CampaignCoopRouteSurfaceConnected
-        campaign={campaign}
-        routeId="dashboard"
-        dashboardMount
-        onBattleNews={readBattles}
-      />
-      {campaign.coopSession && (
-        <CoopSessionControls coopSession={campaign.coopSession} />
-      )}
-      <CoopPlayersPanel coopSession={campaign.coopSession} />
-      <CampaignHomeDoor coopSession={campaign.coopSession} />
-
-      {campaign.coopSession && sharePanel}
       {!readOnly && dayWarningDialog}
 
       {liveCampaign && (
@@ -588,18 +588,26 @@ export default function CampaignDashboardPage(): React.ReactElement {
       )}
 
       <CampaignDashboard
-        readOnly={readOnly}
+        readOnly={readOnly || guest}
         pendingInBanner={pendingOutcomes.length > 0}
       />
 
       <CampaignOperationsCard
+        guest={guest}
         finishedCount={finishedMissionCount(missions, liveCampaign?.missions)}
         missions={missions}
         isGenerating={isGenerating}
         isGenerateDisabled={
           isGenerating || !missionReadinessProjection.canLaunch
         }
-        readinessSummary={missionReadinessSummary}
+        readinessSummary={missionReason(missionReadinessProjection, (unit) =>
+          rosterCanCrew(unit, campaign, pilots),
+        )}
+        unitMarketHref={
+          units.length === 0
+            ? `/gameplay/campaigns/${encodeURIComponent(campaign.id)}/unit-market`
+            : undefined
+        }
         onGenerateMission={handleGenerateMission}
       />
 
@@ -615,6 +623,11 @@ export default function CampaignDashboardPage(): React.ReactElement {
           />
         }
         units={units}
+        hirePilotHref={(unit) =>
+          rosterCanCrew(unit, campaign, pilots)
+            ? undefined
+            : `/gameplay/campaigns/${encodeURIComponent(campaign.id)}/hiring`
+        }
         readinessByUnitId={
           new Map(
             missionReadinessProjection.units.map((entry) => [
@@ -629,47 +642,34 @@ export default function CampaignDashboardPage(): React.ReactElement {
         contracts={liveCampaign?.missions}
       />
 
-      <HostOnly evenDamaged>
-        <CampaignSaveStatusCard
-          readOnly={readOnly}
-          onResynced={() => setResyncs((count) => count + 1)}
-        />
-      </HostOnly>
+      {!campaign.coopSession && <CampaignAccessRow {...access} />}
 
-      {!campaign.coopSession && sharePanel}
-
-      <Notice className="my-4" data-testid="delete-campaign-error">
-        {deleteError}
-      </Notice>
-
-      <div className="border-edge-box mt-6 flex flex-wrap items-center justify-between gap-4 border-t pt-6">
-        <p className="text-text-theme-secondary text-sm">
-          Created {new Date(campaign.createdAt).toLocaleDateString()}
+      <footer className={dashboardFooter}>
+        <p
+          className={`text-text-theme-secondary whitespace-nowrap ${guest ? 'max-sm:col-span-full' : 'sm:col-span-2'}`}
+        >
+          Created{' '}
+          <time dateTime={campaign.createdAt} className="whitespace-nowrap">
+            {new Date(campaign.createdAt).toLocaleDateString(undefined, {
+              dateStyle: 'medium',
+            })}
+          </time>
         </p>
-        <HostOnly to="delete this campaign">
-          <Button
-            variant="danger"
-            onClick={() => setDeletingId(campaign.id)}
-            data-testid="delete-campaign-btn"
-          >
-            Delete Campaign
-          </Button>
+        {guest && (
+          <div className={`${dashboardRowValue} ${dashboardRowFigures}`}>
+            <div className={dashboardRowReason}>
+              <HostOnly to="delete this campaign" />
+            </div>
+          </div>
+        )}
+        <HostOnly>
+          <CampaignDeleteButton
+            key={campaign.id}
+            campaign={campaign}
+            remove={deleteCampaign}
+          />
         </HostOnly>
-      </div>
-      <ConfirmDialog
-        isOpen={!readOnly && deletingId === campaign.id}
-        title="Delete Campaign?"
-        confirmLabel="Delete Campaign"
-        onCancel={() => setDeletingId(null)}
-        onConfirm={handleDeleteCampaign}
-      >
-        This will permanently delete &quot;{campaign.name}&quot; and all its
-        progress. This action cannot be undone.
-      </ConfirmDialog>
-      <CampaignAvailabilityFooter
-        campaignId={campaign.id}
-        coopSession={campaign.coopSession}
-      />
+      </footer>
     </PageLayout>
   );
 }

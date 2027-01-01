@@ -221,7 +221,8 @@ describe('campaign activity feed UI cutover', () => {
     render(<CampaignDashboard />);
     const rendered = dashboardRowMessages();
     expect(rendered).toHaveLength(GUEST_ENTRIES.length);
-    GUEST_ENTRIES.forEach((entry, index) => {
+    // The newest of them first.
+    [...GUEST_ENTRIES].reverse().forEach((entry, index) => {
       expect(
         screen.getByTestId(`activity-log-entry-${entry.ordinal}`),
       ).toHaveTextContent(entry.message);
@@ -246,15 +247,16 @@ describe('campaign activity feed UI cutover', () => {
     const fromLog = logRowMessages();
     expect(fromDashboard).toHaveLength(2);
     expect(fromLog).toHaveLength(2);
+    // The dashboard starts with the newest row, the whole log with the oldest.
     expect(fromDashboard.map((text) => text.includes(SERVER_MESSAGE))).toEqual([
-      true,
       false,
+      true,
     ]);
     expect(fromLog.map((text) => text.includes(SERVER_MESSAGE))).toEqual([
       true,
       false,
     ]);
-    expect(fromDashboard[1]).toContain(GUEST_PUBLIC);
+    expect(fromDashboard[0]).toContain(GUEST_PUBLIC);
     expect(fromLog[1]).toContain(GUEST_PUBLIC);
     expect(screen.queryByText(FIFO_MESSAGE)).not.toBeInTheDocument();
   });

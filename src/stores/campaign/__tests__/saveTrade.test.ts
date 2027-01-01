@@ -12,6 +12,7 @@ import { hireFromMarket, saveTrade } from '../saveTrade';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { resetCampaignStore, useCampaignStore } from '../useCampaignStore';
+import { acknowledgeTradeSave } from './acknowledgeTradeSave.test-helpers';
 
 jest.mock('../campaignPilotRecords', () => ({
   syncCampaignPilotRecords: jest.fn(),
@@ -44,7 +45,7 @@ beforeEach(() => {
     personnelMarket: SAMPLE_CANDIDATES,
   } as Partial<ICampaign>);
   useCampaignRosterStore.setState({ campaignId: campaign().id, pilots: [] });
-  saveCampaign.mockResolvedValue({ status: 'saved' });
+  saveCampaign.mockImplementation(acknowledgeTradeSave);
   useCampaignPersistenceStore.setState({ dirty: false, saveCampaign });
 });
 
@@ -130,7 +131,7 @@ it('saves an open change before the trade, and trades nothing if that fails', as
   let ordersAtFirstSave = -1;
   saveCampaign.mockImplementationOnce(async () => {
     ordersAtFirstSave = campaign().shoppingList?.items.length ?? 0;
-    return { status: 'saved' };
+    return acknowledgeTradeSave();
   });
   expect((await saveTrade(order)).applied).toBe(true);
   expect(ordersAtFirstSave).toBe(0);
@@ -139,6 +140,28 @@ it('saves an open change before the trade, and trades nothing if that fails', as
   useCampaignPersistenceStore.setState({ dirty: true });
   saveCampaign.mockResolvedValueOnce(refused);
   expect((await saveTrade(order)).applied).toBe(false);
+  expect(campaign().shoppingList!.items).toHaveLength(1);
+});
+
+it('holds back an order if the successful save did not cover a newer edit', async () => {
+  useCampaignPersistenceStore.setState({ dirty: true });
+  saveCampaign.mockImplementationOnce(async () => {
+    useCampaignStore().getState().updateCampaign({ name: 'Newer change' });
+    useCampaignPersistenceStore.getState().markDirty();
+    return { status: 'saved' };
+  });
+  const trade = jest.fn(order);
+  expect(await saveTrade(trade)).toEqual({
+    applied: false,
+    reason: expect.stringMatching(/changed.*try again/i),
+  });
+  expect(trade).not.toHaveBeenCalled();
+  expect(saveCampaign).toHaveBeenCalledTimes(1);
+  expect(campaign().name).toBe('Newer change');
+  expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
+
+  expect((await saveTrade(trade)).applied).toBe(true);
+  expect(trade).toHaveBeenCalledTimes(1);
   expect(campaign().shoppingList!.items).toHaveLength(1);
 });
 

@@ -63,7 +63,19 @@ it.each([
     };
     db.prepare('INSERT INTO campaigns VALUES (?, 1, ?)').run(
       'saved',
-      JSON.stringify({ body: serializeCampaign(campaign as ICampaign) }),
+      JSON.stringify({
+        body: {
+          ...serializeCampaign(campaign as ICampaign),
+          rosterProjection: {
+            campaignId: campaign.id,
+            units: [],
+            pilots: [],
+            missions: [],
+            activeMissionId: null,
+            missionCount: 0,
+          },
+        },
+      }),
     );
     const context = sourceRowMarketIntentContext('saved', () => db);
 

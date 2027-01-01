@@ -43,9 +43,10 @@ const nameOf = ({
   seed,
   radius,
   halfWidth,
+  works,
 }: IBattlefieldRecipe): string => {
   const shape = shapeOf({ radius, halfWidth });
-  return `Map ${seed}, ${titleWords(site.landform)}, ${titleWords(site.water)}, ${shape === 'hexagon' ? `Radius ${radius}` : titleWords(shape)}`;
+  return `Map ${seed}, ${titleWords(site.landform)}, ${titleWords(site.water)}, ${shape === 'hexagon' ? `Radius ${radius}` : titleWords(shape)}${works ? ', Ramparts' : ''}`;
 };
 
 function ComparedMap({

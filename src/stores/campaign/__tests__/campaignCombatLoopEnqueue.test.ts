@@ -122,6 +122,24 @@ describe('automatic outcome enqueue trigger (D7)', () => {
   beforeEach(resetWorld);
   afterEach(resetWorld);
 
+  it('takes a result only while the campaign it names is open', () => {
+    const store = useCampaignStore();
+    const outcome = makeOutcome({
+      matchId: 'match-of-a-campaign',
+      contractId: 'contract-1',
+      scenarioId: null,
+    });
+    const offer = (campaignId: string) =>
+      publishCombatOutcome({ matchId: outcome.matchId, outcome, campaignId });
+    expect(offer('left-campaign')).toBe(false);
+    store.getState().createCampaign('Enqueue Test Co.', 'mercenary');
+    expect(offer('left-campaign')).toBe(false);
+    expect(store.getState().getPendingOutcomes()).toEqual([]);
+
+    expect(offer(store.getState().campaign!.id)).toBe(true);
+    expect(store.getState().getPendingOutcomes()).toEqual([outcome]);
+  });
+
   it('a campaign-linked session completion enqueues the outcome exactly once', () => {
     const store = useCampaignStore();
     store.getState().createCampaign('Enqueue Test Co.', 'mercenary');

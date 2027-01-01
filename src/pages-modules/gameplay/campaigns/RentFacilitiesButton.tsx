@@ -4,6 +4,7 @@ import { useStore } from 'zustand';
 
 import type { IContract, IRentedFacilities } from '@/types/campaign/Mission';
 
+import { useHostChoice } from '@/components/campaign/useHostChoice';
 import { Button, Dialog, IconButton, Notice } from '@/components/ui';
 import {
   MOST_RENTED,
@@ -29,7 +30,7 @@ export function RentFacilitiesButton({
   const campaign = useStore(useCampaignStore(), (state) => state.campaign);
   const [open, setOpen] = useState(false);
   const [more, setMore] = useState(NOTHING);
-  const [refusal, setRefusal] = useState<string>();
+  const { busy, refusal, run, clearRefusal } = useHostChoice();
   if (!campaign || campaign.coopSession?.mode === 'guest') return null;
   const { options } = campaign;
   const offered = offeredRentals(options);
@@ -39,14 +40,16 @@ export function RentFacilitiesButton({
   const monthly = offered.reduce(
     (sum, one) =>
       sum +
-      ((rented[one.kind] ?? 0) + more[one.kind]) * rentalPrice(options, one),
+      // While it is saved, the contract already counts what is added.
+      ((rented[one.kind] ?? 0) + (busy ? 0 : more[one.kind])) *
+        rentalPrice(options, one),
     0,
   );
   const chosen = offered.some(({ kind }) => more[kind] > 0);
   const close = (): void => {
     setOpen(false);
     setMore(NOTHING);
-    setRefusal(undefined);
+    clearRefusal();
   };
   const add = (kind: RentalKind, change: 1 | -1): void =>
     setMore((now) => ({ ...now, [kind]: now[kind] + change }));
@@ -62,22 +65,27 @@ export function RentFacilitiesButton({
       <Dialog
         isOpen={open}
         onClose={close}
+        preventClose={busy}
         title="Rent Facilities"
         subtitle={contract.name}
         footer={
           <>
-            <Button variant="ghost" onClick={close}>
+            <Button variant="ghost" disabled={busy} onClick={close}>
               Cancel
             </Button>
             <Button
               variant="primary"
+              isLoading={busy}
               disabled={!chosen}
               aria-describedby="rent-about"
-              onClick={() => {
-                const result = rentForContract(contract.id, more);
-                if (result.applied) close();
-                else setRefusal(result.reason);
-              }}
+              onClick={() =>
+                run(
+                  () => rentForContract(contract.id, more),
+                  ({ applied }) => {
+                    if (applied) close();
+                  },
+                )
+              }
             >
               Rent
             </Button>
@@ -109,7 +117,7 @@ export function RentFacilitiesButton({
                   <IconButton
                     icon="remove"
                     label={`Fewer: ${label}`}
-                    disabled={more[kind] === 0}
+                    disabled={busy || more[kind] === 0}
                     className="disabled:opacity-40"
                     onClick={() => add(kind, -1)}
                   />
@@ -122,7 +130,7 @@ export function RentFacilitiesButton({
                   <IconButton
                     icon="add"
                     label={`More: ${label}`}
-                    disabled={more[kind] >= MOST_RENTED}
+                    disabled={busy || more[kind] >= MOST_RENTED}
                     className="disabled:opacity-40"
                     onClick={() => add(kind, 1)}
                   />

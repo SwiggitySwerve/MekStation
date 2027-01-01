@@ -1,5 +1,5 @@
 /** Turns the heights of a map into whole levels, and measures its steps. */
-import { type IBattlefieldDraft, DRY, range } from './draft';
+import { type IBattlefieldDraft, DRY, isWet, range } from './draft';
 
 /**
  * Rounds the height to levels, lowers what is steeper than its limit, then
@@ -8,13 +8,12 @@ import { type IBattlefieldDraft, DRY, range } from './draft';
  */
 export function settle(draft: IBattlefieldDraft): void {
   const { board, level } = draft;
-  const isWet = (i: number) => draft.depth[i] !== DRY || draft.bed[i] === 1;
   for (let i = 0; i < board.count; i++) level[i] = Math.round(draft.height[i]!);
   smooth(draft);
   for (let i = 0; i < board.count; i++) {
-    if (isWet(i)) continue;
+    if (isWet(draft, i)) continue;
     for (const n of board.near[i]!)
-      if (isWet(n)) level[i] = Math.max(level[i]!, level[n]!);
+      if (isWet(draft, n)) level[i] = Math.max(level[i]!, level[n]!);
   }
 }
 

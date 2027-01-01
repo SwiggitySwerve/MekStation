@@ -204,7 +204,7 @@ test.describe(
           ).toContainText('1');
 
           await addSaved;
-          await page.reload({ waitUntil: 'networkidle' });
+          await page.reload();
           await waitForCampaignStoresReady(page);
           await expect(
             page.getByTestId(`acquisition-status-${seeded.dueRequestId}`),
@@ -230,7 +230,7 @@ test.describe(
           ).toHaveAttribute('datetime', '3025-02-02');
 
           await advanceSaved;
-          await page.reload({ waitUntil: 'networkidle' });
+          await page.reload();
           await waitForCampaignStoresReady(page);
           await openDeliveries(page);
           await expect(

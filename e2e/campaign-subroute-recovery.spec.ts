@@ -234,14 +234,14 @@ async function assertRouteRecovery(
 ): Promise<void> {
   await clearCampaignClientStateAndKeys(page);
 
-  await page.goto(route.path(snapshot), { waitUntil: 'networkidle' });
+  await page.goto(route.path(snapshot));
   await waitForE2EHydration(page);
   await expect(route.surface(page, snapshot), route.label).toBeVisible({
     timeout: 20_000,
   });
   await expectLoadedCampaignId(page, snapshot.campaignId);
 
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload();
   await waitForE2EHydration(page);
   await expect(
     route.surface(page, snapshot),

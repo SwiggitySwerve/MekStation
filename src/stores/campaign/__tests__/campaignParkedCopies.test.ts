@@ -1,4 +1,9 @@
 /** Copies put aside during a switch, in the same window or another one. */
+import {
+  CAMPAIGN_CHANGES_HEADER,
+  CAMPAIGN_WRITE_ID_HEADER,
+  CAMPAIGN_WRITE_VERSION_HEADER,
+} from '@/lib/campaign/persistence/campaignDelivery';
 import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
 
 import {
@@ -233,6 +238,31 @@ describe('copies of one campaign in two windows', () => {
       expect(page(reload).saveState).toBe('conflict');
     },
   );
+
+  it('forgets only the copy whose own save lands, under a newer one', async () => {
+    const { a, b, w } = await twoCampaigns();
+    const other = openWindow();
+    await other.open(a);
+    w.rename('A sent');
+    const save = hold(a, 'PUT');
+    const saving = w.save();
+    await save.reached;
+    await w.open(b);
+    other.rename('A by the other');
+    await other.open(b);
+    await save.release();
+    await saving;
+    expect(row(a).body.name).toBe('A sent');
+    const kept = localStorage.getItem(`unsaved-campaign-${a}`);
+    expect(kept).toContain('A by the other');
+    expect(kept).not.toContain('A sent');
+
+    await w.open(a);
+    expect(openName(w)).toBe('A by the other');
+    expect(page(w).saveState).toBe('conflict');
+    await page(w).resolveConflictTakeServer();
+    expect(w.copies.holdsForeignEdits(a)).toBe(false);
+  });
 
   it.each(['name', 'roster'])(
     'keeps a %s change during a conflict when the earlier save answers',
@@ -513,21 +543,106 @@ describe('a campaign that was left while the server took it over', () => {
     },
   );
 
-  it.each(['adoption', 'first save'] as const)(
-    'asks about a change made before a reload when the answer to the %s never came',
-    async (how) => {
-      const { a, w } = await takenOver(how);
-      const { envelope } = JSON.parse(
-        String(jest.mocked(fetch).mock.calls.at(-1)![1]!.body),
-      );
+  /** The change is made, the answer never comes, and the page closes. */
+  async function closedUnanswered(
+    how: 'adoption' | 'first save',
+    change: object = {},
+  ) {
+    const { a, w } = await takenOver(how);
+    const { envelope } = JSON.parse(
+      String(jest.mocked(fetch).mock.calls.at(-1)![1]!.body),
+    );
+    w.rename('Later');
+    rows.set(a, { ...envelope, version: 1, instanceId: 'host-a', ...change });
+    return a;
+  }
+
+  /** A new page opens `a` and has the time to save it. */
+  async function reloaded(a: string) {
+    jest.clearAllTimers();
+    puts.length = 0;
+    const next = openWindow();
+    await next.open(a);
+    await pass(3000);
+    return next;
+  }
+
+  /** Two pages in turn show both changes and send none, until one is chosen. */
+  async function expectBothKept(a: string) {
+    const theirs = row(a);
+    let next = await reloaded(a);
+    for (const again of [true, false]) {
+      expect(openName(next)).toBe('Later');
+      expect(page(next)).toMatchObject({ saveState: 'conflict', dirty: true });
+      expect(page(next).conflictServerRecord).toMatchObject({
+        version: theirs.version,
+        body: { name: theirs.body.name },
+      });
+      expect(puts).toEqual([]);
+      expect(row(a)).toBe(theirs);
+      if (again) next = await reloaded(a);
+    }
+    await page(next).resolveConflictTakeServer();
+    next = await reloaded(a);
+    expect(openName(next)).toBe(theirs.body.name);
+    expect(page(next)).toMatchObject({ saveState: 'saved', dirty: false });
+    expect(row(a)).toBe(theirs);
+  }
+
+  it('asks about a change made before a reload when the answer to the adoption never came', async () => {
+    await expectBothKept(await closedUnanswered('adoption'));
+  });
+
+  it('saves a change made before a reload on top of its own first save', async () => {
+    const a = await closedUnanswered('first save');
+    const next = await reloaded(a);
+    expect(puts).toEqual([{ to: a, holds: a }]);
+    expect(row(a)).toMatchObject({ version: 2, body: { name: 'Later' } });
+    expect(page(next)).toMatchObject({
+      saveState: 'saved',
+      dirty: false,
+      baseVersion: 2,
+    });
+    const again = await reloaded(a);
+    expect(openName(again)).toBe('Later');
+    expect(page(again).saveState).toBe('saved');
+    expect(puts).toEqual([]);
+  });
+
+  it.each([
+    ['another device sent it', { originDeviceId: 'other-device' }],
+    ['it was sent at another time', { savedAt: '3025-01-01T00:00:00.000Z' }],
+    ['it was saved again', { version: 2 }],
+  ])(
+    'keeps both after a reload when the first record looks the same but %s',
+    async (_what, change) => {
+      await expectBothKept(await closedUnanswered('first save', change));
+    },
+  );
+
+  it('keeps both after a reload when the first record has other contents', async () => {
+    const a = await closedUnanswered('first save');
+    rows.set(a, { ...row(a), body: { ...row(a).body, name: 'Theirs' } });
+    await expectBothKept(a);
+  });
+
+  it.each([
+    ['the same server', 'host-a'],
+    ['another server', 'host-b'],
+  ])(
+    'knows its own later save after a reload only on the same server (%s)',
+    async (_what, instanceId) => {
+      const { a, w } = await twoCampaigns();
+      w.rename('Sent');
+      const save = hold(a, 'PUT', true);
+      void w.save();
+      await save.reached;
       w.rename('Later');
-      rows.set(a, { ...envelope, version: 1, instanceId: 'host-a' });
-      jest.clearAllTimers();
-      const reload = openWindow();
-      await reload.open(a);
-      expect(openName(reload)).toBe('Later');
-      expect(page(reload).saveState).toBe('conflict');
-      expect(row(a).body.name).toBe('A');
+      rows.set(a, { ...row(a), instanceId });
+      if (instanceId === 'host-b') return expectBothKept(a);
+      const next = await reloaded(a);
+      expect(row(a)).toMatchObject({ version: 3, body: { name: 'Later' } });
+      expect(page(next)).toMatchObject({ saveState: 'saved', dirty: false });
     },
   );
 
@@ -628,6 +743,130 @@ describe('a campaign that was left while the server took it over', () => {
       expect(aside(a)).toBeNull();
     },
   );
+
+  /**
+   * The first save lands, another device changes that campaign, and the answer
+   * is lost. The receipt read then proves the save with the newer row.
+   */
+  async function answeredByNewerRow(a: string, arrive: () => Promise<void>) {
+    const { headers } = jest
+      .mocked(fetch)
+      .mock.calls.findLast(
+        ([url, init]) => init?.method === 'PUT' && String(url).includes(a),
+      )![1]!;
+    const proof = hold(a, 'GET');
+    await arrive();
+    await proof.reached;
+    await proof.release(
+      Object.assign(reply(200, row(a)), {
+        headers: new Headers({
+          [CAMPAIGN_CHANGES_HEADER]: '1',
+          [CAMPAIGN_WRITE_ID_HEADER]: new Headers(headers).get(
+            CAMPAIGN_WRITE_ID_HEADER,
+          )!,
+          [CAMPAIGN_WRITE_VERSION_HEADER]: '1',
+        }),
+      }),
+    );
+  }
+
+  async function firstSaveLeft() {
+    const { b } = await twoCampaigns();
+    const w = openWindow();
+    await w.open(b);
+    const a = w.campaign.getState().createCampaign('A', 'davion') as string;
+    w.roster.getState().initRoster(a);
+    const save = hold(a, 'PUT');
+    void w.save();
+    await save.reached;
+    const { envelope } = JSON.parse(
+      String(jest.mocked(fetch).mock.calls.at(-1)![1]!.body),
+    );
+    const land = () => {
+      rows.set(a, { ...envelope, version: 1, instanceId: 'host-a' });
+      conflictWith(a, 'From another device');
+    };
+    const lose = () => save.release(new TypeError('Failed to fetch'));
+    return { a, b, w, land, lose };
+  }
+
+  it.each([
+    'and stays away',
+    'and returns before the save lands',
+    'and returns after the other device saved',
+    'after a return',
+  ])(
+    'keeps a later edit and the change of another device when the player leaves %s',
+    async (how) => {
+      const { a, b, w, land, lose } = await firstSaveLeft();
+      if (how === 'after a return') {
+        await w.open(b);
+        await w.open(a);
+      }
+      w.rename('Later here');
+      await w.open(b);
+      if (how === 'and returns before the save lands') await w.open(a);
+      land();
+      if (how === 'and returns after the other device saved') await w.open(a);
+      await answeredByNewerRow(a, lose);
+      await w.open(a);
+
+      const reload = async () => {
+        const next = openWindow();
+        await next.open(a);
+        return next;
+      };
+      for (const current of [w, await reload()]) {
+        await pass(3000);
+        expect(openName(current)).toBe('Later here');
+        expect(page(current)).toMatchObject({
+          campaignId: a,
+          saveState: 'conflict',
+          dirty: true,
+          conflictServerRecord: {
+            version: 2,
+            body: { name: 'From another device' },
+          },
+        });
+        expect(row(a)).toMatchObject({
+          version: 2,
+          body: { name: 'From another device' },
+        });
+      }
+    },
+  );
+
+  it('asks at once in a campaign opened again, also after a reload', async () => {
+    const { a, b, w, land, lose } = await firstSaveLeft();
+    w.rename('Later here');
+    await w.open(b);
+    await w.open(a);
+    land();
+    await answeredByNewerRow(a, lose);
+    // The page shows it without another read, and its copy does so too.
+    expect(page(w)).toMatchObject({
+      saveState: 'conflict',
+      legacyUnadopted: false,
+      saveConflict: { localBaseVersion: 1, currentVersion: 2 },
+    });
+    const next = openWindow();
+    await next.open(a);
+    await pass(3000);
+    expect(openName(next)).toBe('Later here');
+    expect(page(next).saveState).toBe('conflict');
+    expect(row(a).body.name).toBe('From another device');
+  });
+
+  it('opens the change of another device when nothing was edited here', async () => {
+    const { a, b, w, land, lose } = await firstSaveLeft();
+    await w.open(b);
+    land();
+    await answeredByNewerRow(a, lose);
+    expect(aside(a)).toBeNull();
+    await w.open(a);
+    expect(openName(w)).toBe('From another device');
+    expect(page(w)).toMatchObject({ saveState: 'saved', dirty: false });
+  });
 });
 
 it.each([true, false])(

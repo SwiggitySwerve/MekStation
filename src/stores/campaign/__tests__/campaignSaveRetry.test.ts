@@ -11,8 +11,15 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { toast } from '@/components/shared/Toast';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
+import {
+  CAMPAIGN_WRITE_DIGEST_HEADER,
+  CAMPAIGN_WRITE_ID_HEADER,
+  campaignWriteDigest,
+} from '@/lib/campaign/persistence/campaignDelivery';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { lifecycleRulesRequestHeaders } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
+import { isValidUUID } from '@/utils/uuid';
 
 import {
   installCampaignPersistenceWiring,
@@ -53,14 +60,40 @@ describe('retry of a failed campaign save', () => {
     await pass(2000);
   }
 
-  /** Each wait sends nothing until its last millisecond, then one request. */
-  async function expectAttemptsAfter(waits: number[]): Promise<void> {
+  /** The first save has no previous record to advertise support. Only a
+   * lost answer calls for a separate read proving the submitted write. */
+  function expectAttempt(start: number, lost: boolean): void {
+    const calls = jest.mocked(fetch).mock.calls.slice(start);
+    expect(calls.map(([, init]) => init?.method ?? 'GET')).toEqual(
+      lost ? ['PUT', 'GET'] : ['PUT'],
+    );
+    if (!lost) return;
+    const [[url, put], [checked, get]] = calls;
+    const id = new Headers(put?.headers).get(CAMPAIGN_WRITE_ID_HEADER)!;
+    expect(isValidUUID(id)).toBe(true);
+    expect(checked).toBe(url);
+    expect(get?.cache).toBe('no-store');
+    expect(get?.body).toBeUndefined();
+    const headers = new Headers(get?.headers);
+    expect(headers.get(CAMPAIGN_WRITE_ID_HEADER)).toBe(id);
+    expect(headers.get(CAMPAIGN_WRITE_DIGEST_HEADER)).toBe(
+      campaignWriteDigest(String(put?.body)),
+    );
+    for (const [name, value] of Object.entries(lifecycleRulesRequestHeaders()))
+      expect(headers.get(name)).toBe(value);
+  }
+
+  /** Each wait sends nothing until its last millisecond, then one PUT. */
+  async function expectAttemptsAfter(
+    waits: number[],
+    lost = false,
+  ): Promise<void> {
     for (const wait of waits) {
       const before = fetchMock.mock.calls.length;
       await pass(wait - 1);
       expect(fetchMock).toHaveBeenCalledTimes(before);
       await pass(1);
-      expect(fetchMock).toHaveBeenCalledTimes(before + 1);
+      expectAttempt(before, lost);
     }
   }
 
@@ -98,7 +131,8 @@ describe('retry of a failed campaign save', () => {
     expect(persistence().retriesFailedSave).toBe(true);
     expect(hasUnsettledCampaignPersistence()).toBe(true);
 
-    await expectAttemptsAfter([2000, 5000, 15_000, 60_000, 60_000]);
+    expectAttempt(0, true);
+    await expectAttemptsAfter([2000, 5000, 15_000, 60_000, 60_000], true);
     expect(toast).toHaveBeenCalledTimes(1);
 
     fetchMock.mockResolvedValue(saved());
@@ -248,11 +282,16 @@ describe('retry of a failed campaign save', () => {
   it('tries at once when the browser comes back online', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
     await editAndAutoSave();
-    await expectAttemptsAfter([2000, 5000]);
+    expectAttempt(0, true);
+    await expectAttemptsAfter([2000, 5000], true);
+    const before = fetchMock.mock.calls.length;
     fetchMock.mockResolvedValue(saved());
     window.dispatchEvent(new Event('online'));
     await pass(0);
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expectAttempt(before, false);
+    expect(
+      fetchMock.mock.calls.filter(([, init]) => init.method === 'PUT'),
+    ).toHaveLength(4);
     expect(persistence().saveState).toBe('saved');
     await expectNoMoreAttempts();
   });

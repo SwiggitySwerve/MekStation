@@ -9,6 +9,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { useEffect, useLayoutEffect } from 'react';
 
+import { QuickGameError } from '@/components/quickgame/QuickGameError';
 import { QuickGameReview } from '@/components/quickgame/QuickGameReview';
 import { QuickGameScreenLoading } from '@/components/quickgame/QuickGameScreenLoading';
 import { QuickGameSetup } from '@/components/quickgame/QuickGameSetup';
@@ -97,8 +98,6 @@ export function QuickGameScreens({
   const setSeedOverride = useQuickGameSelector(
     (state) => state.setSeedOverride,
   );
-  const error = useQuickGameSelector((state) => state.error);
-  const clearError = useQuickGameSelector((state) => state.clearError);
 
   // Before the first paint, so the start screen does not show a second time.
   useLayoutEffect(() => {
@@ -180,20 +179,10 @@ export function QuickGameScreens({
           </div>
         </header>
 
-        {/* Error banner */}
-        {error && (
-          <div className="border-b border-red-700 bg-red-900/50 px-4 py-2">
-            <div className="mx-auto flex max-w-6xl items-center justify-between">
-              <p className="text-sm text-red-300">{error}</p>
-              <button
-                onClick={clearError}
-                className="text-red-400 hover:text-red-300"
-                aria-label="Dismiss error"
-              >
-                <AppIcon name="close" size="inline" />
-              </button>
-            </div>
-          </div>
+        {/* The other steps show it beside the buttons that try again. */}
+        {(game.step === QuickGameStep.SelectUnits ||
+          game.step === QuickGameStep.Results) && (
+          <QuickGameError className="mx-4 mt-4 lg:mx-auto lg:max-w-4xl" />
         )}
 
         {/* Main content */}

@@ -7,15 +7,16 @@ import { changeBays } from '@/lib/campaign/facilities/repairBays';
 import { isContract } from '@/types/campaign/Mission';
 
 import type { ICommandActionResult } from './campaignCommandActions';
+import type { MaybePromise } from './useCampaignStore.types';
 
-import { applyHostChoice } from './contractBattleActions';
+import { saveHostChoice } from './contractBattleActions';
 
 /** Rents `more` facilities until the contract ends. */
 export function rentForContract(
   contractId: string,
   more: Partial<IRentedFacilities>,
-): ICommandActionResult {
-  return applyHostChoice((campaign) => {
+): MaybePromise<ICommandActionResult> {
+  return saveHostChoice((campaign) => {
     const mission = campaign.missions.get(contractId);
     return rentFacilities(
       campaign,
@@ -28,6 +29,6 @@ export function rentForContract(
 /** Moves units into rented bays, or back to the usual site with `null`. */
 export function rentRepairBays(
   wanted: Readonly<Record<string, RepairBayKind | null>>,
-): ICommandActionResult {
-  return applyHostChoice((campaign) => changeBays(campaign, wanted));
+): MaybePromise<ICommandActionResult> {
+  return saveHostChoice((campaign) => changeBays(campaign, wanted));
 }

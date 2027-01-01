@@ -7,12 +7,15 @@ import {
   getUnitStore,
 } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
+import { getUnitDraftFingerprint } from '@/unit-editor/unitEditSnapshot';
 import { generateUUID } from '@/utils/uuid';
 
-import { saveRefitDesign } from '../saveRefitDesign';
+import { REFIT_DESIGN_CHANGED, saveRefitDesign } from '../saveRefitDesign';
 
 let editorId: string;
+let priced: string;
 
 beforeEach(() => {
   editorId = generateUUID();
@@ -29,6 +32,7 @@ beforeEach(() => {
       rulesLevel: RulesLevel.STANDARD,
     }),
   );
+  priced = getUnitDraftFingerprint(getUnitStore(editorId)!.getState());
   useTabManagerStore
     .getState()
     .addTab({ id: editorId, name: 'Centurion', tonnage: 50 });
@@ -46,7 +50,7 @@ it('saves a new library design and returns its exact version', async () => {
     .spyOn(customUnitApiService, 'create')
     .mockResolvedValue({ success: true, id: 'custom-9', version: 1 });
   const save = jest.spyOn(customUnitApiService, 'save');
-  expect(await saveRefitDesign(editorId)).toEqual({
+  expect(await saveRefitDesign(editorId, priced)).toEqual({
     unitRef: 'custom-9',
     sourceVersion: 1,
     chassis: 'Centurion',
@@ -68,7 +72,7 @@ it('reports why the library refused the design', async () => {
   jest
     .spyOn(customUnitApiService, 'create')
     .mockResolvedValue({ success: false, error: 'Disk full' });
-  await expect(saveRefitDesign(editorId)).rejects.toThrow('Disk full');
+  await expect(saveRefitDesign(editorId, priced)).rejects.toThrow('Disk full');
   expect(getUnitStore(editorId)?.getState().librarySave).toBeUndefined();
 });
 
@@ -93,8 +97,23 @@ it('takes the next free name when another save took the suggested one', async ()
       requiresRename: true,
     })
     .mockResolvedValueOnce({ success: true, id: 'custom-10', version: 1 });
-  expect(await saveRefitDesign(editorId)).toMatchObject({
+  expect(await saveRefitDesign(editorId, priced)).toMatchObject({
     unitRef: 'custom-10',
     variant: 'CN9-A-Custom-2',
   });
+});
+
+it('saves nothing when the design changes before another name is tried', async () => {
+  const create = jest
+    .spyOn(customUnitApiService, 'create')
+    .mockImplementation(async () => {
+      getUnitStore(editorId)!
+        .getState()
+        .setLocationArmor(MechLocation.LEFT_ARM, 1);
+      return { success: false, error: 'exists', requiresRename: true };
+    });
+  await expect(saveRefitDesign(editorId, priced)).rejects.toThrow(
+    REFIT_DESIGN_CHANGED,
+  );
+  expect(create).toHaveBeenCalledTimes(1);
 });

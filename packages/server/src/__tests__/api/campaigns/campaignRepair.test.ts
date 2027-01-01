@@ -10,6 +10,7 @@ import { createMocks, type Body } from 'node-mocks-http';
 import fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { setImmediate as microtasksDone } from 'node:timers/promises';
 import { gzipSync, gunzipSync } from 'node:zlib';
 
 import type { ICampaignRepairResponse } from '@/types/campaign/CampaignRepair';
@@ -35,6 +36,7 @@ import {
 } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import {
   saveCoopRecord,
   writableCoopRecord,
@@ -77,6 +79,7 @@ import { GameSide } from '@/types/gameplay';
 import { PilotType } from '@/types/pilot';
 
 import { campaignBattleFixture, WHOLE } from './campaignBattleFixture';
+import { gate } from './campaignOpeningFixture';
 
 jest.mock('@/lib/campaign/sync/campaignJournalAuthorityEnabled', () => ({
   isCampaignJournalAuthorityEnabled: () => true,
@@ -84,13 +87,25 @@ jest.mock('@/lib/campaign/sync/campaignJournalAuthorityEnabled', () => ({
 const mockLive = jest.fn();
 const mockEnd = jest.fn();
 const mockMatches = jest.fn();
-jest.mock('@/lib/multiplayer/server/CampaignHostRegistry', () => ({
-  getCampaignHostRegistry: () => ({
-    liveEntryFor: mockLive,
-    endIdleSession: mockEnd,
-    getOrCreate: async () => null,
-  }),
-}));
+// The hosts are told by each test; the turns are the registry's own.
+jest.mock('@/lib/multiplayer/server/CampaignHostRegistry', () => {
+  const { CampaignHostRegistry } = jest.requireActual<
+    typeof import('@/lib/multiplayer/server/CampaignHostRegistry')
+  >('@/lib/multiplayer/server/CampaignHostRegistry');
+  const registry = new CampaignHostRegistry();
+  registry.hasEnded = async () => false;
+  return {
+    getCampaignHostRegistry: () => ({
+      liveEntryFor: mockLive,
+      hasOpeningOrLiveSession: (id: string) => !!mockLive(id),
+      endIdleSession: mockEnd,
+      getOrCreate: async () => null,
+      withRoomAttachment: registry.withRoomAttachment,
+      inTurn: registry.inTurn,
+      inTurnAfterHosts: registry.inTurnAfterHosts,
+    }),
+  };
+});
 jest.mock('@/lib/multiplayer/server/getDefaultMatchStore', () => ({
   getDefaultMatchStore: () => ({ listMatches: mockMatches }),
 }));
@@ -616,6 +631,28 @@ describe('a co-op campaign', () => {
     expect(mockEnd.mock.calls).toEqual([['m', ID]]);
     expect(repaired.body.coopSession).toBeUndefined();
     expect(repaired.campaignId).not.toBe(ID);
+  });
+
+  it('refuses repair if an earlier host opening finishes after the session check', async () => {
+    const { save } = (await look())!;
+    const release = gate();
+    const opening = getCampaignHostRegistry().inTurn(ID, async () => {
+      await release.opened;
+      mockLive.mockReturnValue({ matchId: 'm' });
+    });
+    const repairing = call(repairHandler, 'POST', {
+      source: save!.source,
+      version: save!.version,
+    });
+    // Drain the session checks while the host is not yet visible.
+    await microtasksDone();
+    release.open();
+    await opening;
+    expect(await repairing).toMatchObject({
+      status: 409,
+      body: { error: expect.stringMatching(/session .* is running/) },
+    });
+    expect((await look())!.repaired).toBeNull();
   });
 
   it('is not repaired while one of its battles is fought', async () => {

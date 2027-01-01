@@ -655,19 +655,31 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
     }
   });
 
-  it('keeps vessel requests distinct when their bodies are repeated', async () => {
-    // Given
+  it('refuses a second live host, then gives the same request a distinct room after the first ends', async () => {
     const original = fixture.entry.matchId;
-    // When
+    const registry = getCampaignHostRegistry();
+    const before = fixture.census();
+    expect(await post(fixture.vessel, fixture.host)).toMatchObject({
+      status: 409,
+      body: { code: 'CAMPAIGN_ALREADY_HOSTED' },
+    });
+    expect(fixture.census()).toEqual(before);
+    expect(registry.get(original)).toBe(fixture.entry);
+    expect(await registry.endSession(original)).toBe('ended');
     const response = await post(fixture.vessel, fixture.host);
-    // Then
     expect(response.status).toBe(201);
     const matches = await fixture.store.listMatches();
     expect(matches).toHaveLength(2);
-    expect(
-      matches.filter((meta) => meta.matchId !== original)[0]?.coopCampaign,
-    ).toBeDefined();
-    expect(getCampaignHostRegistry().size()).toBe(2);
+    const replacement = matches.find((meta) => meta.matchId !== original);
+    expect(replacement?.coopCampaign?.campaignId).toBe(
+      fixture.entry.campaignId,
+    );
+    expect(response.body).toMatchObject({ matchId: replacement?.matchId });
+    expect(registry.size()).toBe(1);
+    expect(registry.get(original)).toBeNull();
+    expect(registry.liveEntryFor(fixture.entry.campaignId)?.matchId).toBe(
+      replacement?.matchId,
+    );
     expect(getMatchHostRegistry().size()).toBe(0);
   });
 });

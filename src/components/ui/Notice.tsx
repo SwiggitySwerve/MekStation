@@ -8,6 +8,8 @@ interface NoticeProps {
   /** Nothing is drawn while there is neither text nor a title. */
   children?: React.ReactNode;
   tone?: NoticeTone;
+  /** Keep the amber warning icon while the action carries the emphasis. */
+  quietWarning?: boolean;
   title?: string;
   /** The title is the page's heading: there is nothing else on the page. */
   asPageHeading?: boolean;
@@ -47,6 +49,7 @@ const tones: Record<
 export function Notice({
   children,
   tone = 'error',
+  quietWarning = false,
   title,
   asPageHeading = false,
   action,
@@ -55,12 +58,16 @@ export function Notice({
 }: NoticeProps): React.ReactElement | null {
   if (!children && !title) return null;
   const { icon, box, mark } = tones[tone];
+  const frame =
+    quietWarning && tone === 'warning'
+      ? '!border-edge-box !bg-surface-raised/50'
+      : box;
   const Title = asPageHeading ? 'h1' : 'p';
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
       data-testid={testId}
-      className={`text-text-theme-primary rounded-control flex flex-wrap items-center gap-x-3 gap-y-2 border px-3 py-2 text-sm ${box} ${className}`}
+      className={`text-text-theme-primary rounded-control flex flex-wrap items-center gap-x-3 gap-y-2 border px-3 py-2 text-sm ${frame} ${className}`}
     >
       <AppIcon name={icon} size="inline" className={mark} />
       <div className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">

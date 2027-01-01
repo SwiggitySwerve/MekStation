@@ -220,6 +220,12 @@ const ALLOWED: Record<string, string> = {
     'shows a badge for a status its caller read; never writes',
   'pages-modules/gameplay/campaigns/missionLaunchPage.launch.ts':
     'asks the rules owner, which knows no rule of a newer contract',
+  'pages-modules/gameplay/campaigns/missionLaunchPage.coop.ts':
+    'finds the recorded encounter a guest opens; the host launched it; never writes',
+  'pages-modules/gameplay/campaigns/missionContractDisplay.ts':
+    'finds the contract that offers a battle, for the words on the page; never writes',
+  'lib/multiplayer/server/coopMissionAdmission.ts':
+    'only refuses a battle already decided or waiting; openBattles offers none of an inert contract',
   'pages/gameplay/games/[id]/review.tsx':
     'asks the rules owner, which knows no rule of a newer contract',
 };

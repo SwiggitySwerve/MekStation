@@ -8,6 +8,7 @@ import type { IHexTerrain, ITerrainFeature } from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay';
 import { foliageLevel } from '@/utils/gameplay/foliage';
+import { isBunker } from '@/utils/terrain/bunker';
 
 import { populateScenery } from './sceneryPopulate';
 import { createSceneryRandom, type ISceneryRandom } from './sceneryRandom';
@@ -16,6 +17,7 @@ import {
   SCENERY_OCCUPIED_CLEAR_RADIUS,
   SCENERY_OCCUPIED_MAX_HEIGHT,
   SceneryPropKind,
+  type ISceneryBlock,
   type ISceneryPlan,
   type ISceneryPlanInput,
   type ISceneryProp,
@@ -43,7 +45,7 @@ function themeFor(terrain: IHexTerrain | undefined): SceneryTheme | null {
   const has = (type: TerrainType) =>
     terrain.features.find((feature) => feature.type === type);
   const building = has(TerrainType.Building);
-  if (building) return buildingTheme(building);
+  if (building) return isBunker(building) ? 'bunker' : buildingTheme(building);
   if (has(TerrainType.HeavyIndustrial)) return 'industrial';
   const trees = canopyDensity(terrain.features);
   if (trees > 0) return trees === 1 ? 'lightWoods' : 'heavyWoods';
@@ -52,7 +54,7 @@ function themeFor(terrain: IHexTerrain | undefined): SceneryTheme | null {
   return null;
 }
 
-const THEME_SALT: Record<SceneryTheme, number> = {
+const THEME_SALT: Record<Exclude<SceneryTheme, 'bunker'>, number> = {
   lightUrban: 11,
   mediumUrban: 12,
   heavyUrban: 13,
@@ -62,6 +64,37 @@ const THEME_SALT: Record<SceneryTheme, number> = {
   rubble: 41,
   rough: 42,
 };
+
+/** A bunker block `away` from the middle of the hex, its width across that line. */
+function bunkerBlock(
+  angle: number,
+  away: number,
+  size: { width: number; depth: number; height: number },
+): ISceneryBlock {
+  return {
+    kind: SceneryPropKind.Block,
+    bunker: true,
+    x: Math.cos(angle) * away,
+    y: Math.sin(angle) * away,
+    radius: Math.hypot(size.width, size.depth) / 2,
+    ...size,
+    yaw: angle - Math.PI / 2,
+    tone: 0,
+    variant: 0,
+  };
+}
+
+const BUNKER = [
+  bunkerBlock(Math.PI / 2, 0, { width: 42, depth: 28, height: 9 }),
+];
+/**
+ * A unit in the bunker hides the middle of it, and shrunk to the edge it would
+ * be a crate. So its walls stand round the unit, one along each side of the hex
+ * and outside the ring of a selected unit.
+ */
+const BUNKER_ROUND_UNIT = [1, 3, 5, 7, 9, 11].map((side) =>
+  bunkerBlock((side * Math.PI) / 6, 32.4, { width: 26, depth: 4, height: 8 }),
+);
 
 function fitEdge(prop: ISceneryProp, fallbackAngle: number): ISceneryProp {
   const band = SCENERY_FOOTPRINT_RADIUS - SCENERY_OCCUPIED_CLEAR_RADIUS;
@@ -127,6 +160,11 @@ function clearForUnit(
 export function buildSceneryPlan(input: ISceneryPlanInput): ISceneryPlan {
   const theme = themeFor(input.terrain);
   if (!theme) return { props: [], subdued: input.subdued };
+  if (theme === 'bunker')
+    return {
+      props: input.occupied ? BUNKER_ROUND_UNIT : BUNKER,
+      subdued: input.subdued,
+    };
   const { q, r } = input.hex;
   const rng = createSceneryRandom(q, r, THEME_SALT[theme]);
   let props = populateScenery(theme, rng);

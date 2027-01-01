@@ -24,10 +24,13 @@ import { companyReputation } from '@/lib/campaign/reputation/companyReputation';
 import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 
+import type { MaybePromise } from './useCampaignStore.types';
+
 import { usePilotStore } from '../usePilotStore';
 import {
   applyCampaignMutation,
   type ICommandActionResult,
+  onceSaved,
 } from './campaignCommandActions';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
@@ -55,6 +58,7 @@ function freeRaisesNow(campaign: ICampaignWithCommand): number {
   );
 }
 
+/** Changes an offer's terms. A co-op campaign answers once that is saved. */
 function changeTerms(
   offerId: string,
   change: (
@@ -62,12 +66,12 @@ function changeTerms(
     employerId: string,
     campaign: ICampaignWithCommand,
   ) => IContractTerms | string,
-): ICommandActionResult {
+): MaybePromise<ICommandActionResult> {
   let result: ICommandActionResult = {
     applied: false,
     reason: 'No campaign loaded',
   };
-  applyCampaignMutation((campaign) => {
+  const saving = applyCampaignMutation((campaign) => {
     const market = campaign.contractMarket;
     const offer = market?.offers.find(({ id }) => id === offerId);
     const next =
@@ -95,14 +99,14 @@ function changeTerms(
       },
     } as Partial<ICampaignWithCommand>;
   });
-  return result;
+  return onceSaved(saving, result);
 }
 
 /** Settles an offer on these terms, if the employer allows them. */
 export const agreeContractTerms = (
   offerId: string,
   agreed: IContractTermSteps,
-): ICommandActionResult =>
+): MaybePromise<ICommandActionResult> =>
   changeTerms(
     offerId,
     (terms, _employerId, campaign) =>
@@ -121,7 +125,7 @@ const attempt = (
   offerId: string,
   refusalOf: typeof haggleRefusal,
   play: typeof haggle,
-): ICommandActionResult =>
+): MaybePromise<ICommandActionResult> =>
   changeTerms(offerId, (terms, employerId, campaign) => {
     const negotiator = companyNegotiator(campaign.id);
     const refusal = refusalOf(terms, negotiator);
@@ -134,8 +138,12 @@ const attempt = (
     );
   });
 
-export const haggleOverOffer = (offerId: string): ICommandActionResult =>
+export const haggleOverOffer = (
+  offerId: string,
+): MaybePromise<ICommandActionResult> =>
   attempt(offerId, haggleRefusal, haggle);
 
-export const askOfferException = (offerId: string): ICommandActionResult =>
+export const askOfferException = (
+  offerId: string,
+): MaybePromise<ICommandActionResult> =>
   attempt(offerId, exceptionRefusal, askForException);

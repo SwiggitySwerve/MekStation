@@ -120,7 +120,9 @@ keep their old class, price and time.
   (`Refit.java` 1408-1446). The share of the order is set aside for the refit
   (`takenOver`), is not paid for again and is waited for. Cancelled before work
   starts, it is an ordinary order again, or a spare in stores if it has
-  arrived. An order still looked for is not taken.
+  arrived. An order still looked for is not taken. A share never takes the ID
+  of one refunded that day (`setAsideForRefit`), as the server takes one refund
+  for each ID.
 - Ammunition that is still missing is bought in whole tons of each kind, and
   armor in lots of five tons. What the unit does not hold goes into stores with
   the finished refit, as in MekHQ (`Refit.java` 1229-1237, 1273-1290,

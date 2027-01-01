@@ -12,7 +12,8 @@
  * to N events by the host's own commit path before any socket joins.
  *
  * Each measured GM command is one CampaignHostIntent frame (SpendFunds or
- * AdvanceDay); the guest acknowledges each head. Steps are timed by
+ * AdvanceDay); the guest confirms each view, and the command counts until
+ * that confirmation is applied. Steps are timed by
  * wrapping the functions from the test only (no product instrumentation):
  * the heal read, the gate and commit highest-sequence reads, the gate,
  * appendCommandBatch, the record rewrite inside it, publish, the grant
@@ -149,6 +150,10 @@ describe('U89 campaign host-intent server time by step and log size', () => {
       expect(puts).toHaveLength(PUTS);
       expect(samples.every((sample) => sample.refused === 0)).toBe(true);
       expect(samples.every((sample) => sample.deliveredEvents > 0)).toBe(true);
+      // A median skips a command that missed the step; none may.
+      expect(
+        samples.every((sample) => sample.commitHighestSequenceWork > 0),
+      ).toBe(true);
       expect(puts.every((put) => put.putStatus === 200)).toBe(true);
       if (PERF_ASSERTIONS) {
         expect(
@@ -194,8 +199,8 @@ describe('U89 campaign host-intent server time by step and log size', () => {
 
   // U89: the reads that fix owns. U98: the grant wake after publish (its
   // journal page reads and the epoch's sequence assignment). Last everything
-  // else a command does, from the GM's frame in to the frames out, except the
-  // append itself.
+  // else a command does, from the GM's frame in to the guest's confirmation,
+  // except the append itself.
   it('a command reads no more of the log when the log is longer', () => {
     const rows = rowsOf(
       [

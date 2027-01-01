@@ -205,10 +205,13 @@ it('recovers the battle once for all who ask at the same time', async () => {
 it.each([false, true])(
   "opens no other session of the campaign before the battle's own (closed: %s)",
   async (closed) => {
-    const other = await post(fixture.vessel, fixture.host);
-    expect(other.status).toBe(201);
-    const { matchId } = other.body as { matchId: string };
-    expect(matchId).not.toBe(fixture.entry.matchId);
+    // Left by a version that let a campaign have two sessions open.
+    const matchId = 'other-session';
+    await fixture.store.createMatch({
+      ...(await fixture.store.getMatchMeta(fixture.entry.matchId)),
+      matchId,
+      roomCode: 'QRS234',
+    });
     if (closed) await fixture.store.closeMatch(matchId);
     await begin();
     await ask(`/api/multiplayer/matches/${matchId}/battles`);

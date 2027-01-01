@@ -22,6 +22,9 @@ const CAMPAIGN_ID = 'campaign 7';
 const SESSION_ID = 'match/7';
 const ROUTE = '/api/campaigns/campaign%207/battle-rules?sessionId=match%2F7';
 const OFFER_ID = '6f1c7a52-6a4e-4d43-9b7a-3c1f0e2d9a11';
+const OTHER_OFFER_ID = '0b9d8a5e-2f7c-4c1d-8e64-5a7b9c3d1e22';
+const SCOPE =
+  'Changes the host saves apply to new battles only. Battles in progress and replays keep their original rules.';
 const V1 = {
   baseId: 'mekstation',
   baseVersion: 1,
@@ -108,6 +111,11 @@ function mount(refreshKey = 0, missionLaunch = false) {
 }
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
+/** Opens the rules a review is due for, then gives it. */
+async function giveReview(): Promise<void> {
+  await userEvent.click(button('Review Rules'));
+  await userEvent.click(button('I Have Reviewed These Rules'));
+}
 const noButton = (name: string) =>
   expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
 
@@ -155,14 +163,186 @@ describe('SharedBattleRulesPanelConnected', () => {
     expect(saved).toHaveTextContent('Using defaults');
     expect(saved).toHaveTextContent('MekStation v1');
     expect(
-      screen.getByText('3 members have not reviewed these rules yet.'),
+      screen.getByText(
+        'You and 2 other members have not reviewed these rules yet.',
+      ),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/battles already in progress/i),
-    ).toBeInTheDocument();
+    // Which battles a change reaches belongs to the rules once they are read.
+    expect(screen.queryByText(SCOPE)).toBeNull();
+    await userEvent.click(button('Review Rules'));
+    expect(screen.getByText(SCOPE)).toBeVisible();
     expect(
       screen.queryByRole('button', { name: 'Edit Battle Rules' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('names the saved rules, their value and a worded toggle in one row, with every change in view', async () => {
+    installServer(
+      ok(
+        view({
+          reviewed: true,
+          selection: {
+            ...V1,
+            overrides: { hullDownCover: 'stack' },
+            revision: 2,
+          },
+        }),
+      ),
+    );
+    mount();
+    await settle();
+    await userEvent.click(screen.getByText('1 house rule'));
+    const saved = screen.getByRole('region', {
+      name: 'Saved Rules for Future Battles',
+    });
+    const toggle = within(saved).getByRole('button', {
+      name: 'Show All Rules',
+    });
+    expect(toggle).toHaveTextContent('Show All Rules');
+    const row = toggle.parentElement!;
+    expect(
+      within(row).getByRole('heading', {
+        name: 'Saved Rules for Future Battles',
+      }),
+    ).toBeVisible();
+    expect(within(row).getByText('1 house rule · MekStation v1')).toBeVisible();
+    expect(
+      within(saved).getByRole('list', { name: 'Changed Rules' }),
+    ).toHaveTextContent('Hull-down in partial cover, Replace → to Stack');
+
+    const wounds = within(saved).getByText('Ranged penalty per pilot wound');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(wounds).not.toBeVisible();
+    await userEvent.click(toggle);
+    expect(toggle).toHaveTextContent('Hide All Rules');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(wounds).toBeVisible();
+  });
+
+  it.each([
+    [1, 'You have not reviewed these rules yet.'],
+    [2, 'You and 1 other member have not reviewed these rules yet.'],
+    [3, 'You and 2 other members have not reviewed these rules yet.'],
+  ])(
+    'tells a member among %i waiting that the review is theirs, before the button that gives it',
+    async (awaitingCount, text) => {
+      installServer(ok(view({ awaitingCount })));
+      mount();
+      await settle();
+      await userEvent.click(button('Review Rules'));
+      expect(
+        screen
+          .getByText(text)
+          .compareDocumentPosition(button('I Have Reviewed These Rules')),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    },
+  );
+
+  it('says Refresh in words on the dashboard and names what it refreshes', async () => {
+    installServer(ok(view()));
+    mount();
+    await settle();
+    expect(button('Refresh Rules')).toHaveTextContent(/^Refresh$/);
+  });
+
+  it.each([
+    ['a guest on the dashboard', null, false],
+    ['the host on the dashboard', GM_HEAD, false],
+    ['a guest before a mission', null, true],
+    ['the host before a mission', GM_HEAD, true],
+  ])(
+    'takes the review of %s only while every rule is in view',
+    async (_, editHead, launch) => {
+      installServer(ok(view({ editHead })));
+      mount(0, launch);
+      await settle();
+      noButton('I Have Reviewed These Rules');
+      const open = button('Review Rules');
+      expect(open).toHaveAttribute('aria-expanded', 'false');
+      await userEvent.click(open);
+      expect(screen.getByText('Hull-down in partial cover')).toBeVisible();
+      expect(
+        screen
+          .getByText('Hull-down in partial cover')
+          .compareDocumentPosition(button('I Have Reviewed These Rules')),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      await userEvent.click(button('Hide All Rules'));
+      noButton('I Have Reviewed These Rules');
+    },
+  );
+
+  it('gives a guest the review as the host has it: what is missing, then the button', async () => {
+    installServer(ok(view()));
+    mount();
+    await settle();
+    await userEvent.click(button('Review Rules'));
+    const review = button('I Have Reviewed These Rules');
+    expect(review.previousElementSibling).toHaveTextContent(
+      /^You and 2 other members have not reviewed these rules yet\.$/,
+    );
+    expect(review).toHaveClass('max-sm:w-full');
+  });
+
+  it('tells the host which battles a change reaches while the change is made', async () => {
+    installServer(ok(view({ editHead: GM_HEAD })));
+    mount();
+    await settle();
+    await userEvent.click(button('Review Rules'));
+    expect(screen.queryByText(SCOPE)).toBeNull();
+    await userEvent.click(button('Edit Battle Rules'));
+    expect(screen.getByText(SCOPE)).toBeVisible();
+    await userEvent.click(button('Cancel Rule Changes'));
+    expect(screen.queryByText(SCOPE)).toBeNull();
+  });
+
+  it('never folds an open draft, also when the review was given in another window', async () => {
+    installServer(
+      ok(view({ editHead: GM_HEAD })),
+      ok(view({ editHead: GM_HEAD, reviewed: true, awaitingCount: 0 })),
+    );
+    const { rerenderWith } = mount();
+    await settle();
+    await userEvent.click(button('Edit Battle Rules'));
+    await userEvent.click(screen.getByRole('radio', { name: 'Stack' }));
+    rerenderWith(1);
+    await settle();
+    const rules = screen
+      .getByTestId('shared-battle-rules')
+      .querySelector('details')!;
+    expect(rules).toHaveAttribute('open');
+    // No line to close it with either.
+    expect(rules).toHaveClass('[&>summary]:hidden');
+    expect(screen.getByRole('radio', { name: 'Stack' })).toBeChecked();
+
+    await userEvent.click(button('Cancel Rule Changes'));
+    expect(rules).toHaveAttribute('open');
+    expect(rules).not.toHaveClass('[&>summary]:hidden');
+  });
+
+  it.each([
+    ['leaves space below it on the dashboard', false],
+    ['adds no space of its own before a mission', true],
+  ])('%s', async (_, launch) => {
+    installServer(ok(view()));
+    mount(0, launch);
+    await settle();
+    const { classList } = screen.getByTestId('shared-battle-rules');
+    expect(classList.contains('mb-6')).toBe(!launch);
+  });
+
+  it('puts the two actions of the host side by side, under what is missing', async () => {
+    installServer(ok(view({ editHead: GM_HEAD, awaitingCount: 1 })));
+    mount();
+    await settle();
+    await userEvent.click(button('Review Rules'));
+    const edit = button('Edit Battle Rules');
+    const review = button('I Have Reviewed These Rules');
+    expect(edit.nextElementSibling).toBe(review);
+    expect(
+      screen
+        .getByText('You have not reviewed these rules yet.')
+        .compareDocumentPosition(edit),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('acknowledges only when the member confirms, with the offer and the digest of the shown rules', async () => {
@@ -174,7 +354,7 @@ describe('SharedBattleRulesPanelConnected', () => {
     await settle();
     expect(kinds(calls)).toEqual(['ReviewHouseRules']);
 
-    await userEvent.click(button('I Have Reviewed These Rules'));
+    await giveReview();
     await settle();
 
     expect(calls[1].body).toEqual({
@@ -198,6 +378,10 @@ describe('SharedBattleRulesPanelConnected', () => {
     expect(
       screen.getByText('Every member has reviewed these rules.'),
     ).toBeInTheDocument();
+    expect(screen.queryByText('You reviewed these rules.')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'I Have Reviewed These Rules' }),
+    ).toBeNull();
   });
 
   it('keeps launch review visible until acknowledged, then reopens for changed rules and errors', async () => {
@@ -211,8 +395,8 @@ describe('SharedBattleRulesPanelConnected', () => {
     const { rerenderWith } = mount(0, true);
     await settle();
     const rules = screen.getByTestId('shared-battle-rules');
-    expect(button('I Have Reviewed These Rules')).toBeVisible();
-    await userEvent.click(button('I Have Reviewed These Rules'));
+    expect(button('Review Rules')).toBeVisible();
+    await giveReview();
     await settle();
     expect(rules.tagName).toBe('DETAILS');
     expect(rules).not.toHaveAttribute('open');
@@ -241,6 +425,172 @@ describe('SharedBattleRulesPanelConnected', () => {
     ).toHaveLength(1);
   });
 
+  it('folds reviewed rules on the dashboard into one line and opens them again for a changed offer', async () => {
+    installServer(
+      ok(view({ editHead: GM_HEAD, awaitingCount: 1 })),
+      ok(view({ editHead: GM_HEAD, reviewed: true, awaitingCount: 0 })),
+      ok(
+        view({ editHead: GM_HEAD, offerId: OTHER_OFFER_ID, awaitingCount: 2 }),
+      ),
+    );
+    const { rerenderWith } = mount();
+    await settle();
+    const panel = screen.getByRole('region', { name: 'Campaign Battle Rules' });
+    const rules = panel.querySelector('details')!;
+    const summary = rules.querySelector('summary')!;
+    // Nothing to close while a review is missing.
+    expect(rules).toHaveAttribute('open');
+    expect(rules).toHaveClass('[&>summary]:hidden');
+
+    await giveReview();
+    await settle();
+    expect(rules).not.toHaveAttribute('open');
+    expect(rules).not.toHaveClass('[&>summary]:hidden');
+    expect(summary).toHaveTextContent(
+      /^Using defaults\s*Every member has reviewed these rules\.$/,
+    );
+    expect(button('Refresh Rules')).toBeVisible();
+    await userEvent.click(summary);
+    expect(button('Edit Battle Rules')).toBeVisible();
+    await userEvent.click(summary);
+
+    rerenderWith(1);
+    await settle();
+    expect(button('I Have Reviewed These Rules')).toBeVisible();
+  });
+
+  describe('rules the host changed', () => {
+    const STACK = { ...V1, overrides: { hullDownCover: 'stack' }, revision: 2 };
+    const BACK = { ...V1, revision: 3 };
+    const changedText = () => screen.queryByText(/^The host changed/);
+
+    it('names the rule that changed since the offer in view, for a guest who gave no review yet', async () => {
+      installServer(
+        ok(view()),
+        ok(view({ offerId: OTHER_OFFER_ID, selection: STACK } as never)),
+      );
+      const { rerenderWith } = mount();
+      await settle();
+      expect(changedText()).toBeNull();
+      rerenderWith(1);
+      await settle();
+      expect(changedText()).toHaveTextContent(
+        'The host changed Hull-down in partial cover.',
+      );
+      // The value and what it does stand in the list of house rules.
+      const changes = screen.getByRole('list', { name: 'Changed Rules' });
+      expect(changes).toHaveTextContent(
+        /Replace → to Stack.*stack both for \+3/,
+      );
+      await userEvent.click(button('Review Rules'));
+      expect(changes).not.toHaveTextContent(/stack both/);
+    });
+
+    it('compares with the rules last reviewed, also when a change goes back to the default', async () => {
+      installServer(
+        ok(view({ reviewed: true, selection: STACK } as never)),
+        ok(view({ offerId: OTHER_OFFER_ID, selection: BACK })),
+        ok(view({ offerId: OTHER_OFFER_ID, selection: BACK, reviewed: true })),
+        ok(view({ offerId: OFFER_ID, selection: { ...BACK, revision: 4 } })),
+      );
+      const { rerenderWith } = mount();
+      await settle();
+      expect(changedText()).toBeNull();
+      rerenderWith(1);
+      await settle();
+      expect(changedText()).toHaveTextContent(
+        'The host changed Hull-down in partial cover.',
+      );
+      await giveReview();
+      await settle();
+      expect(changedText()).toBeNull();
+      // Saved again with the same choices: a new review, but no changed rule.
+      rerenderWith(2);
+      await settle();
+      // Every rule is still in view from the last review.
+      expect(button('I Have Reviewed These Rules')).toBeVisible();
+      expect(changedText()).toBeNull();
+    });
+
+    it('tells the host nothing about a change of their own', async () => {
+      installServer(
+        ok(view({ editHead: GM_HEAD })),
+        ok(
+          view({
+            editHead: GM_HEAD,
+            offerId: OTHER_OFFER_ID,
+            selection: STACK,
+          } as never),
+        ),
+      );
+      const { rerenderWith } = mount();
+      await settle();
+      rerenderWith(1);
+      await settle();
+      expect(screen.getByText(/1 house rule/)).toBeVisible();
+      expect(changedText()).toBeNull();
+    });
+  });
+
+  it('sets the draft apart from the saved rules and its review right after the choices', async () => {
+    installServer(ok(view({ editHead: GM_HEAD })));
+    mount();
+    await settle();
+    await userEvent.click(button('Edit Battle Rules'));
+    const draft = screen.getByRole('region', { name: 'Draft Rules' });
+    const saved = screen.getByRole('heading', {
+      name: 'Saved Rules for Future Battles',
+    });
+    expect(saved).toAppearBefore(draft);
+    expect(within(draft).queryByText(/not saved/)).toBeNull();
+    const cover = within(draft).getByRole('radiogroup', {
+      name: 'Hull-down in partial cover',
+    });
+    await userEvent.click(within(cover).getByRole('radio', { name: 'Stack' }));
+    expect(within(draft).getByText('1 change not saved.')).toBeVisible();
+    const review = within(draft).getByRole('button', {
+      name: 'Review Rule Changes',
+    });
+    expect(cover).toAppearBefore(review);
+    for (const later of [
+      within(draft).getByRole('button', { name: 'Reset All Choices' }),
+      within(draft).getByRole('heading', { name: 'Presets' }),
+    ])
+      expect(review).toAppearBefore(later);
+    // Which battles a change reaches is said once.
+    expect(screen.getAllByText(/new battles only|battles launched/)).toEqual([
+      screen.getByText(SCOPE),
+    ]);
+
+    await userEvent.click(review);
+    const changes = within(draft).getByRole('heading', {
+      name: 'Changes from the saved rules',
+    });
+    expect(changes).toAppearBefore(button('Save Battle Rules'));
+    expect(button('Save Battle Rules')).toAppearBefore(
+      within(draft).getByRole('heading', { name: 'Presets' }),
+    );
+  });
+
+  it('puts a second changed offer back in view before a mission, though the first was closed', async () => {
+    installServer(
+      ok(view()),
+      ok(view()),
+      ok(view({ offerId: OTHER_OFFER_ID })),
+    );
+    const { rerenderWith } = mount(0, true);
+    await settle();
+    const rules = screen.getByTestId<HTMLDetailsElement>('shared-battle-rules');
+    rules.open = false;
+    fireEvent(rules, new Event('toggle'));
+    rerenderWith(1);
+    await settle();
+    expect(rules).not.toHaveAttribute('open');
+    rerenderWith(2);
+    await settle();
+    expect(rules).toHaveAttribute('open');
+  });
+
   it('keeps the host draft when launch rules are closed and reopened', async () => {
     installServer(
       ok(view({ editHead: GM_HEAD, reviewed: true, awaitingCount: 0 })),
@@ -255,9 +605,12 @@ describe('SharedBattleRulesPanelConnected', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Stack' }));
     await userEvent.click(summary);
     expect(rules).not.toHaveAttribute('open');
+    expect(summary).toHaveTextContent('Unsaved Rule Changes');
     await userEvent.click(summary);
     expect(screen.getByRole('radio', { name: 'Stack' })).toBeChecked();
     expect(button('Review Rule Changes')).toBeEnabled();
+    await userEvent.click(button('Cancel Rule Changes'));
+    expect(summary).not.toHaveTextContent('Unsaved Rule Changes');
   });
 
   it('notices an automatic MekStation v1 pin for an equivalent campaign', async () => {
@@ -310,7 +663,7 @@ describe('SharedBattleRulesPanelConnected', () => {
         }),
       ).toBeInTheDocument();
       expect(
-        screen.getByText(/waiting for the GM to confirm/i),
+        screen.getByText(/waiting for the host to confirm/i),
       ).toBeInTheDocument();
       expect(
         screen.queryByRole('button', { name: 'I Have Reviewed These Rules' }),
@@ -547,7 +900,7 @@ describe('SharedBattleRulesPanelConnected', () => {
     releaseFirst();
     await settle();
     expect(
-      screen.getByText('1 member has not reviewed these rules yet.'),
+      screen.getByText('You have not reviewed these rules yet.'),
     ).toBeInTheDocument();
   });
 

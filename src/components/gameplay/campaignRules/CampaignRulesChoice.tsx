@@ -12,7 +12,7 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import type { SetHouseRules, SoloHead } from '@/types/campaign/SoloCampaign';
 import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
 
-import { Button } from '@/components/ui';
+import { AppIcon, Button } from '@/components/ui';
 import { sameCampaignHead } from '@/lib/campaign/authority/campaignHeadEquality';
 
 import { BattleRulesDraftFlow } from './BattleRulesDraftFlow';
@@ -70,8 +70,21 @@ export interface ICampaignRulesChoiceProps {
   readonly waitingNotice?: string;
   /** Shown once the rules are saved. */
   readonly reviewStatus?: ReactNode;
+  /**
+   * For saved rules while no draft is open: beside the edit button, or alone for
+   * a reader. On a campaign page it waits until every rule is in view, and the
+   * toggle names the review until then.
+   */
+  readonly savedAction?: ReactNode;
   /** Saved rules only; a pending choice always reports a moved head. */
   readonly staleNotice?: string;
+  /**
+   * The rules' title, value and toggle in one row, for a campaign page. The
+   * scope note then waits for whoever edits or, without that right, reads on.
+   */
+  readonly pageRow?: boolean;
+  /** Told when a draft opens and when it is saved, cancelled or gone. */
+  readonly onDraftChange?: (drafting: boolean) => void;
 }
 
 export function CampaignRulesChoice({
@@ -83,12 +96,16 @@ export function CampaignRulesChoice({
   scopeNote,
   waitingNotice,
   reviewStatus,
+  savedAction,
   staleNotice,
+  pageRow,
+  onDraftChange,
 }: ICampaignRulesChoiceProps): ReactElement {
   const head = useHeldHead(currentHead, migration);
   const [confirming, setConfirming] = useState<SetHouseRules>();
   const [notice, setNotice] = useState('');
   const pending = isPendingMigration(migration);
+  const action = !pending && savedAction;
   const confirm =
     head && confirming?.expected === head ? confirming : undefined;
 
@@ -109,84 +126,121 @@ export function CampaignRulesChoice({
       )}
       <BattleRulesSummary
         rules={rules.recorded}
+        expandedNote={pageRow && !head ? scopeNote : undefined}
+        renderPageToggle={
+          pageRow
+            ? ({ label, icon, ...props }) => {
+                const due = action && !props['aria-expanded'];
+                return (
+                  <Button
+                    type="button"
+                    variant={due ? 'secondary' : 'ghost'}
+                    className={due ? undefined : '-mx-3'}
+                    rightIcon={<AppIcon name={icon} size="inline" />}
+                    {...props}
+                  >
+                    {due ? 'Review Rules' : label}
+                  </Button>
+                );
+              }
+            : undefined
+        }
         title={
           pending
             ? 'Proposed Rules for Future Battles'
             : 'Saved Rules for Future Battles'
         }
       >
-        {scopeNote}
-        {pending
-          ? !head &&
-            waitingNotice && (
-              <p className="text-text-theme-secondary text-sm">
-                {waitingNotice}
-              </p>
-            )
-          : reviewStatus}
-        {head && confirm ? (
-          <ConfirmStrip
-            title="Use these rules for future battles?"
-            confirmLabel="Confirm Battle Rules"
-            cancelLabel="Keep Reviewing"
-            disabled={busy}
-            onConfirm={() => void confirmProposed(confirm)}
-            onCancel={() => setConfirming(undefined)}
-          >
-            Future battles in this campaign will use the proposed rules shown
-            above. Battles already played keep their original rules.
-          </ConfirmStrip>
-        ) : (
-          head && (
-            <BattleRulesDraftFlow
-              saved={rules}
-              head={head}
-              busy={busy}
-              onSave={onSave}
-              allowUnchanged={pending}
-              editLabel={pending ? 'Edit Proposed Rules' : 'Edit Battle Rules'}
-              changesTitle={
-                pending
-                  ? 'Changes from the proposed rules'
-                  : 'Changes from the saved rules'
-              }
-              saveLabel={pending ? 'Confirm Battle Rules' : 'Save Battle Rules'}
-              savedMessage={
-                pending ? CONFIRMED : 'Battle rules saved for future battles.'
-              }
-              staleNotice={pending ? STALE_RULES_NOTICE : staleNotice}
-              idleActions={
-                pending && (
-                  <Button
-                    variant="primary"
-                    disabled={busy}
-                    onClick={() => {
-                      setNotice('');
-                      setConfirming({
-                        kind: 'SetHouseRules',
-                        expected: head,
-                        commandId: crypto.randomUUID(),
-                        selection: draftOf(rules.selection),
-                      });
-                    }}
-                  >
-                    Confirm Proposed Rules
-                  </Button>
+        {(allShown) => {
+          const offered = action && (!pageRow || allShown) ? action : undefined;
+          return (
+            <>
+              {!pageRow && scopeNote}
+              {pending
+                ? !head &&
+                  waitingNotice && (
+                    <p className="text-text-theme-secondary text-sm">
+                      {waitingNotice}
+                    </p>
+                  )
+                : reviewStatus}
+              {!head && offered}
+              {head && confirm ? (
+                <ConfirmStrip
+                  title="Use these rules for future battles?"
+                  confirmLabel="Confirm Battle Rules"
+                  cancelLabel="Keep Reviewing"
+                  disabled={busy}
+                  onConfirm={() => void confirmProposed(confirm)}
+                  onCancel={() => setConfirming(undefined)}
+                >
+                  Future battles in this campaign will use the proposed rules
+                  shown above. Battles already played keep their original rules.
+                </ConfirmStrip>
+              ) : (
+                head && (
+                  <BattleRulesDraftFlow
+                    saved={rules}
+                    head={head}
+                    busy={busy}
+                    onSave={onSave}
+                    allowUnchanged={pending}
+                    editLabel={
+                      pending ? 'Edit Proposed Rules' : 'Edit Battle Rules'
+                    }
+                    changesTitle={
+                      pending
+                        ? 'Changes from the proposed rules'
+                        : 'Changes from the saved rules'
+                    }
+                    saveLabel={
+                      pending ? 'Confirm Battle Rules' : 'Save Battle Rules'
+                    }
+                    savedMessage={
+                      pending
+                        ? CONFIRMED
+                        : 'Battle rules saved for future battles.'
+                    }
+                    staleNotice={pending ? STALE_RULES_NOTICE : staleNotice}
+                    draftNote={pageRow ? scopeNote : undefined}
+                    onDraftChange={onDraftChange}
+                    idleActions={
+                      pending ? (
+                        <Button
+                          variant="primary"
+                          disabled={busy}
+                          onClick={() => {
+                            setNotice('');
+                            setConfirming({
+                              kind: 'SetHouseRules',
+                              expected: head,
+                              commandId: crypto.randomUUID(),
+                              selection: draftOf(rules.selection),
+                            });
+                          }}
+                        >
+                          Confirm Proposed Rules
+                        </Button>
+                      ) : (
+                        offered
+                      )
+                    }
+                  />
                 )
-              }
-            />
-          )
-        )}
-        {pending && confirming && !confirm && (
-          <p role="status" className="text-text-theme-secondary text-sm">
-            {STALE_RULES_NOTICE}
-          </p>
-        )}
-        {notice && (
-          <p role="status" className="text-text-theme-secondary text-sm">
-            {notice}
-          </p>
-        )}
+              )}
+              {pending && confirming && !confirm && (
+                <p role="status" className="text-text-theme-secondary text-sm">
+                  {STALE_RULES_NOTICE}
+                </p>
+              )}
+              {notice && (
+                <p role="status" className="text-text-theme-secondary text-sm">
+                  {notice}
+                </p>
+              )}
+            </>
+          );
+        }}
       </BattleRulesSummary>
     </>
   );

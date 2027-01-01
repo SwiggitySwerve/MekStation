@@ -11,7 +11,12 @@
  *          from the verified bearer - its principal is the entry's
  *          `hostPlayerId` - and never from the envelope's co-op session, which
  *          any client can write. Every refusal writes nothing and tells the
- *          live host nothing.
+ *          live host nothing. A save cannot put a co-op room on the campaign
+ *          that has ended.
+ * PATCH  — `{ spend: ids, instanceId, rootForceId }`: whether any of these writes
+ *          is stored. If none is, the ids are spent, and a copy of such a save
+ *          that is still on its way is refused. Changes no campaign. Taken from
+ *          whoever may save the campaign.
  * DELETE — removes the server record; `204`. Idempotent. Refused to everyone
  *          while a live co-op host holds the campaign; with no live host it
  *          is unprotected. Failed creation cleanup sends a single If-Match
@@ -20,9 +25,22 @@
 
 import type { NextApiRequest, NextApiResponse, PageConfig } from 'next';
 
+import { isDeepStrictEqual } from 'node:util';
+
+import type { ICampaignWriteSettlement } from '@/lib/campaign/persistence/campaignDelivery';
 import type { IDayPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
+import type { ICampaignHostRegistryEntry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import type { CampaignReadResult } from '@/services/campaignPersistence/CampaignReads';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import {
+  acknowledgeCampaignWrite,
+  deliveryRefusal,
+  offerCampaignDelivery,
+  settleSubmittedWrites,
+  stillCampaignWriter,
+  submittedCampaignWrite,
+} from '@/api-routes/campaignDelivery';
 import { isCampaignEnvelope } from '@/api-routes/campaignEnvelope';
 import {
   refuseCampaignLifecycle,
@@ -36,6 +54,7 @@ import { isDoorGuest, recordFor } from '@/api-routes/doorGuest';
 import { SOLO_WORKSPACE_REFUSAL } from '@/api-routes/legacySoloWorkspaceGuard';
 import { judgeLiveWrite } from '@/api-routes/liveCampaignWriter';
 import {
+  type ILiveDayRefusal,
   announceDayWithoutLog,
   liveDayAdvanceRefusal,
 } from '@/api-routes/liveDayAdvance';
@@ -54,11 +73,22 @@ import {
   NEWER_CAMPAIGN,
 } from '@/lib/campaign/authority/campaignHealth';
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
+import { UNSETTLED_LOG_MESSAGE } from '@/lib/campaign/authority/campaignLogWithoutMarker';
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
-import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
-import { lacksSharedLog } from '@/lib/campaign/authority/sharedLogForOldCampaign';
+import {
+  saveOrdinaryCampaign,
+  wasCreatedByWrite,
+} from '@/lib/campaign/authority/newCampaignRules';
+import {
+  lacksSharedLog,
+  standsApartFromLog,
+  unsettledLogRefusal,
+} from '@/lib/campaign/authority/sharedLogForOldCampaign';
 import { shareCountedBattles } from '@/lib/campaign/battle/countedBattles';
+import { endedRoomRefusal } from '@/lib/campaign/coop/coopParticipants';
+import { claimCampaignSave } from '@/lib/campaign/delivery/campaignSavesInFlight';
 import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
+import { CAMPAIGN_LOG_HEAD_HEADER } from '@/lib/campaign/persistence/campaignDelivery';
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
 import { CAMPAIGN_SAVE_BODY_LIMIT } from '@/lib/campaign/persistence/campaignSaveLimit';
 import { canLoadCampaignRecord } from '@/lib/campaign/persistence/serializeCampaign';
@@ -77,6 +107,11 @@ import {
   deleteCampaign,
   readCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
+import {
+  CampaignWriteIdInUse,
+  readCampaignWrite,
+  saveCampaignWrite,
+} from '@/services/campaignPersistence/CampaignWriteReceipts';
 import { CampaignAssignmentError } from '@/services/campaignPersistence/captureAssignedConstructions';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { storedRefitWork } from '@/services/campaignPersistence/storedRefitWork';
@@ -87,12 +122,16 @@ import {
   SavedTrainingError,
   trainSavedPilots,
 } from '@/services/pilots/trainSavedPilots';
-import { NO_SHARED_LOG_HEADER } from '@/types/campaign/CampaignBackup';
+import {
+  APART_FROM_LOG_HEADER,
+  NO_SHARED_LOG_HEADER,
+} from '@/types/campaign/CampaignBackup';
 import {
   CAMPAIGN_DAMAGED_CODE,
   CAMPAIGN_DAMAGED_HEADER,
   type CampaignDamage,
 } from '@/types/campaign/CampaignRepair';
+import { getCoopMatchId } from '@/types/campaign/CoopSession';
 
 /**
  * The typed stale-write refusal (umbrella 8.3/8.4). Carries the server's
@@ -195,6 +234,7 @@ type TradeRefusalCause =
   | { code: typeof PART_NOT_ALLOWED; reason: 'part-not-allowed' }
   | { code: typeof REFIT_ALREADY_OPEN; reason: 'refit-already-open' }
   | { code: typeof MONEY_MISMATCH; reason: 'money-mismatch' }
+  | Pick<typeof endedRoomRefusal, 'code' | 'reason'>
   | { code: 'CAMPAIGN_NOT_CONVERGED' | 'SYSTEM_CLOSED'; reason: string };
 
 type TradeRefusal = { error: string; kind: 'refused' } & TradeRefusalCause;
@@ -221,6 +261,25 @@ type LiveWriteRefusal = {
   reason: string;
   matchId: string;
 };
+
+/** A refused save, and the session and stored row it was judged against. */
+interface ISaveRefusal {
+  readonly live: ICampaignHostRegistryEntry | null;
+  readonly stored: CampaignReadResult;
+  readonly body: TradeRefusal | LiveWriteRefusal;
+}
+
+/** One pass over a request, from its sign-in to its answer. */
+interface ITurn {
+  /** What refused the same submission while this request waited for it. */
+  readonly known?: ISaveRefusal;
+  /** Ends the wait of the copies of the save this pass decides. */
+  settle?: (refusal?: ISaveRefusal) => void;
+  /** What this pass, or the one it waited for, refused the save for. */
+  refusal?: ISaveRefusal;
+  /** Not answered yet: what this pass read is out of date. */
+  again?: true;
+}
 
 /**
  * Answers a live-write refusal: `401` when no usable bearer was presented,
@@ -320,18 +379,72 @@ function sendAuthorityRefusal(
  */
 export const config: PageConfig = { api: { bodyParser: false } };
 
+/**
+ * Tell the game master how far the log is, once the record to answer with was
+ * read: the page then knows which frames it is still to hear. Only right before
+ * an answer: a save must not wait between its checks and its write. A log that
+ * cannot be read says nothing, and does not make a stored save fail.
+ */
+async function answerAsWriter(
+  res: NextApiResponse,
+  id: string,
+  live: ICampaignHostRegistryEntry | null,
+  answer: () => void,
+  changed?: () => void,
+): Promise<void> {
+  const head = live && (await live.host.headRevision().catch(() => undefined));
+  // The room may have closed during the read. Check once, immediately before
+  // offering either the log position or delivery of future changes.
+  if (!stillCampaignWriter(id, live)) return changed?.();
+  if (head != null) res.setHeader(CAMPAIGN_LOG_HEAD_HEADER, String(head));
+  answer();
+}
+
+/**
+ * Tell whoever may save the campaign that this row stands beside its log, so
+ * that the page puts nothing it heard of the room on it. For a row stored
+ * before: the save that decides it says so by itself.
+ */
+function sayApart(res: NextApiResponse, record: SerializedCampaign): void {
+  if (standsApartFromLog(getSQLiteService().getDatabase(), record))
+    res.setHeader(APART_FROM_LOG_HEADER, '1');
+}
+
 export default acceptPackedBody(CAMPAIGN_SAVE_BODY_LIMIT, handler);
 
-/** GET reads, PUT saves and DELETE removes one campaign record (see the header). */
-async function handler(
+type ItemResponse = NextApiResponse<
+  | ICampaignWriteSettlement
+  | SerializedCampaign
+  | ConflictResponse
+  | ErrorResponse
+  | LiveWriteRefusal
+  | TradeRefusal
+>;
+
+/**
+ * Takes the request from the start again when a wait made its reads old, so
+ * the sender, the session, the reader and the row are all checked as they are
+ * at the answer.
+ */
+async function handler(req: NextApiRequest, res: ItemResponse): Promise<void> {
+  let turn: ITurn;
+  let known: ISaveRefusal | undefined;
+  do {
+    turn = { known };
+    try {
+      await answer(req, res, turn);
+    } finally {
+      turn.settle?.(turn.refusal);
+    }
+    known = turn.refusal;
+  } while (turn.again);
+}
+
+/** Read, save or remove a campaign, or resolve an unanswered save. */
+async function answer(
   req: NextApiRequest,
-  res: NextApiResponse<
-    | SerializedCampaign
-    | ConflictResponse
-    | ErrorResponse
-    | LiveWriteRefusal
-    | TradeRefusal
-  >,
+  res: ItemResponse,
+  turn: ITurn,
 ): Promise<void> {
   if (req.method === 'GET') varyByLifecycleRules(res);
   if (!initCampaignDb(res)) return;
@@ -411,11 +524,25 @@ async function handler(
         lacksSharedLog(getSQLiteService().getDatabase(), result.record)
       )
         res.setHeader(NO_SHARED_LOG_HEADER, '1');
+      if (!damage && !isDoorGuest(req)) {
+        const live = getCampaignHostRegistry().liveEntryFor(id);
+        if (!(await deliveryRefusal(req, live)))
+          await answerAsWriter(res, id, live, () => {
+            offerCampaignDelivery(req, res, result.record);
+            sayApart(res, result.record);
+          });
+      }
       res.status(200).json(recordFor(req, result.record));
       return;
     }
 
     case 'PUT': {
+      if (isDoorGuest(req)) {
+        res
+          .status(403)
+          .json({ error: 'Only the host can save this campaign.' });
+        return;
+      }
       const body = req.body as unknown;
       if (!isValidPutBody(body)) {
         res.status(400).json({ error: 'missing or invalid request body' });
@@ -479,6 +606,99 @@ async function handler(
         refuseForLiveSession(res, id, live.matchId);
         return;
       }
+      const write = submittedCampaignWrite(req);
+      if (write === 'invalid') {
+        res.status(400).json({ error: 'Invalid campaign save id.' });
+        return;
+      }
+      const db = getSQLiteService().getDatabase();
+      // A retry is already an accepted change. Do not run a second order,
+      // training or day check against the state that change produced.
+      const answerFromStored = (
+        current: SerializedCampaign,
+        version: ReturnType<typeof readCampaignWrite>,
+      ): void => {
+        if (version === 'mismatch') {
+          res.status(422).json({ error: new CampaignWriteIdInUse().message });
+          return;
+        }
+        if (write && version !== undefined) {
+          if (version === current.version) {
+            sayApart(res, current);
+            offerCampaignDelivery(req, res, current, write);
+            res.status(200).json(current);
+            return;
+          }
+          acknowledgeCampaignWrite(res, write.id, version);
+        }
+        sayApart(res, current);
+        // A later edit is still a stale result, even with proof of this write.
+        res.status(409).json({
+          kind: 'conflict',
+          reason: 'base-state-unavailable',
+          recoveryAction: EXPECTED_HEAD_RESYNC_ACTION,
+          conflictingFields: [],
+          currentVersion: current.version,
+          current,
+        });
+      };
+      const refuseChangedSession = () => {
+        const session = live ?? getCampaignHostRegistry().liveEntryFor(id);
+        if (session)
+          refuseLiveWrite(res, session.matchId, 403, 'live-session-changed');
+        else res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
+      };
+      if (!stillCampaignWriter(id, live)) {
+        refuseChangedSession();
+        return;
+      }
+      if (write && stored.kind === 'ok') {
+        const receipt = readCampaignWrite(db, write, stored.record);
+        if (receipt !== undefined) {
+          await answerAsWriter(
+            res,
+            id,
+            live,
+            () => answerFromStored(stored.record, receipt),
+            refuseChangedSession,
+          );
+          return;
+        }
+      }
+      if (
+        turn.known?.live === live &&
+        isDeepStrictEqual(turn.known.stored, stored)
+      ) {
+        res.status(403).json(turn.known.body);
+        return;
+      }
+      if (write) {
+        const claim = claimCampaignSave<ISaveRefusal>(
+          id,
+          stored.kind === 'ok'
+            ? stored.record.instanceId
+            : getOrCreateHostInstanceId(),
+          write,
+        );
+        if (claim.first) {
+          turn.refusal = await claim.first;
+          if (stillCampaignWriter(id, live)) turn.again = true;
+          else refuseChangedSession();
+          return;
+        }
+        turn.settle = claim.settle;
+      }
+      // Several checks below wait, and the row can move meanwhile, even by
+      // this same save. Only a refusal of the row that still stands is given.
+      const refuseSave = (body: ISaveRefusal['body']): void => {
+        if (!stillCampaignWriter(id, live)) refuseChangedSession();
+        else if (!isDeepStrictEqual(readCampaign(id), stored))
+          turn.again = true;
+        else {
+          turn.refusal = { live, stored, body };
+          res.status(403).json(body);
+        }
+      };
       if (live !== null && stored.kind === 'ok') {
         const change = [
           live.matchId,
@@ -491,7 +711,7 @@ async function handler(
             ? 'This unit is in a battle being fought. Correct it there, or after it.'
             : null;
         if (inBattle) {
-          res.status(403).json({
+          refuseSave({
             error: inBattle,
             kind: 'refused',
             code: UNIT_IN_BATTLE,
@@ -503,7 +723,7 @@ async function handler(
       }
 
       const refuse = (error: string, cause: TradeRefusalCause): void =>
-        void res.status(403).json({ error, kind: 'refused', ...cause });
+        refuseSave({ error, kind: 'refused', ...cause });
 
       const orderRefusal =
         stored.kind === 'ok' &&
@@ -557,19 +777,27 @@ async function handler(
         return;
       }
 
-      const dayRefusal =
-        live &&
-        base &&
-        (await liveDayAdvanceRefusal(live, base, body.envelope.body));
-      if (dayRefusal) {
-        refuse('The host cannot move the date yet.', dayRefusal);
+      const dayRefusal = async (atOnce: boolean) =>
+        live && base
+          ? liveDayAdvanceRefusal(live, base, body.envelope.body, atOnce)
+          : undefined;
+      const refuseDay = (cause: ILiveDayRefusal): void =>
+        refuse('The host cannot move the date yet.', cause);
+      const earlyDayRefusal = await dayRefusal(false);
+      if (earlyDayRefusal) {
+        refuseDay(earlyDayRefusal);
         return;
       }
 
+      let lateDayRefusal: ILiveDayRefusal | undefined;
       const sessionChanged = new Error('live-session-changed');
+      const campaignDeleted = new Error('campaign-deleted');
+      const roomEnded = new Error('coop-session-ended');
+      // Whose campaign it is once the save is answered.
+      let host = live;
       try {
         // Journal-native: checkpoint; a create under journal authority:
-        // genesis; both with the row in the writer's one transaction.
+        // genesis, unless it finds a log; both with the row in the writer's one transaction.
         const purpose = hasLog
           ? 'checkpoint'
           : body.baseVersion === 0 && isCampaignJournalAuthorityEnabled()
@@ -577,7 +805,7 @@ async function handler(
             : null;
         // Paid training takes its experience with the save or not at all, and
         // a day gives its pilots what they gained the same way.
-        const writePilots = () => {
+        const alongside = (handle: typeof db, record: SerializedCampaign) => {
           if (stored.kind === 'ok')
             trainSavedPilots(
               stored.record.body,
@@ -585,24 +813,36 @@ async function handler(
               live !== null,
             );
           saveDayPilotRecords(body.envelope.body, body.pilotRecords ?? []);
+          if (write) saveCampaignWrite(handle, write, record);
         };
-        const saveWithTraining = getSQLiteService()
-          .getDatabase()
-          .transaction(() => {
-            const saved = saveOrdinaryCampaign(body.envelope, body.baseVersion);
-            if (saved.kind === 'ok') writePilots();
-            return saved;
-          }).immediate;
-        const save = async () => {
+        const saveWithTraining = db.transaction(() => {
+          const saved = saveOrdinaryCampaign(
+            body.envelope,
+            body.baseVersion,
+            write?.id,
+          );
+          if (saved.kind === 'ok') alongside(db, saved.record);
+          return saved;
+        }).immediate;
+        const writeRecord = async (ended?: () => boolean) => {
+          // The players the day waited for can have fallen behind in the queue.
+          lateDayRefusal = await dayRefusal(true);
+          if (lateDayRefusal) throw new Error('live-day-refused');
           // Verification and the writer queue can yield. Recheck at the write
           // boundary; both persistence paths start their SQLite work synchronously.
-          if (
-            live !== null &&
-            getCampaignHostRegistry().liveEntryFor(id) !== live
-          ) {
+          if (!stillCampaignWriter(id, live)) {
             // A returned refusal would still let the adopter fold the journal tail.
             throw sessionChanged;
           }
+          // A late copy of the save that created a campaign since deleted.
+          if (
+            write &&
+            body.baseVersion === 0 &&
+            wasCreatedByWrite(db, id, write.id) &&
+            readCampaign(id).kind === 'not_found'
+          )
+            throw campaignDeleted;
+          if (ended?.()) throw roomEnded;
           // The campaign can have got its shared log since the check above.
           const marker = readCampaignMigrationMarker(id);
           const through =
@@ -611,22 +851,54 @@ async function handler(
             marker.marker.state === 'journal'
               ? 'checkpoint'
               : purpose;
-          return through === null
-            ? saveWithTraining()
-            : saveCampaignRecordThroughJournal(
-                new SQLiteEventJournal(getSQLiteService().getDatabase(), () =>
-                  new Date().toISOString(),
-                ),
-                {
-                  purpose: through,
-                  envelope: body.envelope,
-                  baseVersion: body.baseVersion,
-                  hostInstanceId: getOrCreateHostInstanceId(),
-                  occurredAt: new Date().toISOString(),
-                  origin: 'ordinary-put',
-                  alongside: writePilots,
-                },
-              );
+          const saved =
+            through === null
+              ? saveWithTraining()
+              : await saveCampaignRecordThroughJournal(
+                  new SQLiteEventJournal(getSQLiteService().getDatabase(), () =>
+                    new Date().toISOString(),
+                  ),
+                  {
+                    purpose: through,
+                    envelope: body.envelope,
+                    baseVersion: body.baseVersion,
+                    hostInstanceId: getOrCreateHostInstanceId(),
+                    occurredAt: new Date().toISOString(),
+                    origin: 'ordinary-put',
+                    writeId: write?.id,
+                    host: live
+                      ? { foldSequence: body.foldSequence }
+                      : undefined,
+                    alongside,
+                  },
+                );
+          // A live host plays on from the log it opened on. A save that cannot
+          // join that log is stored beside it: refused, it would leave the
+          // campaign without a saved copy, and the page unable to make one.
+          // Neither may replace the other from then on, so co-op stops with it.
+          if (saved.kind !== 'unsettled-log' || !saved.keepSeparate || !live)
+            return saved;
+          if (ended?.()) throw roomEnded;
+          const refusal = unsettledLogRefusal(id);
+          const apart = saveWithTraining();
+          if (apart.kind === 'ok') {
+            // From the decision itself: a read now could fail a stored save.
+            res.setHeader(APART_FROM_LOG_HEADER, '1');
+            getCampaignHostRegistry().stopUnsettled(live.matchId, refusal);
+            host = null;
+          }
+          return apart;
+        };
+        const save = () => {
+          // A delayed save must not attach a room the page has since closed.
+          // A stale save still gets a conflict and an existing link may stay.
+          const room = getCoopMatchId(body.envelope.body.coopSession);
+          const attaching = base
+            ? room !== getCoopMatchId(base.coopSession)
+            : stored.kind === 'not_found' && body.baseVersion === 0;
+          return room && attaching
+            ? getCampaignHostRegistry().withRoomAttachment(room, writeRecord)
+            : writeRecord();
         };
         // Without a shared log the save cannot carry what a battle brings.
         if (purpose === null && base)
@@ -636,11 +908,14 @@ async function handler(
             body.envelope,
           );
         // The live host's own save runs under its lock and is adopted.
+        // Either way in the campaign's turn: a host that opens reads the log
+        // before `stillCampaignWriter` can see it.
+        const saveInTurn = () => getCampaignHostRegistry().inTurn(id, save);
         const result =
           live === null
-            ? await save()
+            ? await getCampaignHostRegistry().inTurnAfterHosts(id, save)
             : await live.host.adoptSavedCheckpoint(
-                save,
+                saveInTurn,
                 body.foldSequence,
                 (saved) => saved.kind === 'ok',
               );
@@ -651,10 +926,18 @@ async function handler(
           });
           return;
         }
+        if (result.kind === 'unsettled-log') {
+          res.status(409).json({
+            error: UNSETTLED_LOG_MESSAGE,
+            kind: 'blocked',
+            reason: result.kind,
+          });
+          return;
+        }
         if (result.kind === 'conflict') {
           // A solo enrollment can win the race while this PUT awaits its lock.
-          if (findSoloWorkspace(getSQLiteService().getDatabase(), id)) {
-            res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
+          if (!stillCampaignWriter(id, live)) {
+            refuseChangedSession();
             return;
           }
           // A stale save. It carries a whole campaign, so there are no fields
@@ -670,14 +953,17 @@ async function handler(
           ) {
             return;
           }
-          res.status(409).json({
-            kind: 'conflict',
-            reason: 'base-state-unavailable',
-            recoveryAction: EXPECTED_HEAD_RESYNC_ACTION,
-            conflictingFields: [],
-            currentVersion: result.current.version,
-            current: result.current,
-          });
+          await answerAsWriter(
+            res,
+            id,
+            live,
+            () =>
+              answerFromStored(
+                result.current,
+                write && readCampaignWrite(db, write, result.current),
+              ),
+            refuseChangedSession,
+          );
           return;
         }
         if (result.kind === 'refused' || result.kind === 'failed') {
@@ -688,17 +974,40 @@ async function handler(
           await announceDayWithoutLog(live, base, body.envelope.body);
         if (live !== null && stored.kind === 'ok')
           announceForceDetails(live, stored.record.body, result.record.body);
+        await answerAsWriter(res, id, host, () =>
+          offerCampaignDelivery(req, res, result.record, write),
+        );
         res.status(200).json(result.record);
       } catch (error) {
-        if (error === sessionChanged && live !== null) {
-          refuseLiveWrite(res, live.matchId, 403, 'live-session-changed');
+        if (lateDayRefusal) {
+          // A row that moved in the queue is answered as a stale save instead.
+          refuseDay(lateDayRefusal);
+          return;
+        }
+        if (error === sessionChanged) {
+          refuseChangedSession();
+          return;
+        }
+        if (error === roomEnded) {
+          refuseSave(endedRoomRefusal);
+          return;
+        }
+        if (error === campaignDeleted) {
+          res.status(409).json({
+            error: 'This campaign was saved and then deleted.',
+            kind: 'blocked',
+            reason: 'campaign-deleted',
+          });
           return;
         }
         if (error instanceof SavedTrainingError) {
           refuseMoney(error.message);
           return;
         }
-        if (error instanceof CampaignAssignmentError) {
+        if (
+          error instanceof CampaignAssignmentError ||
+          error instanceof CampaignWriteIdInUse
+        ) {
           res.status(422).json({ error: error.message });
           return;
         }
@@ -707,26 +1016,41 @@ async function handler(
       return;
     }
 
-    case 'DELETE': {
-      const live = getCampaignHostRegistry().liveEntryFor(id);
-      if (live !== null) {
-        const verdict = await judgeLiveWrite(req, live);
-        refuseLiveWrite(
-          res,
-          live.matchId,
-          verdict.kind === 'unverified' ? 401 : 403,
-          verdict.kind === 'host' ? LIVE_COOP_SESSION_REASON : verdict.reason,
-          'DELETE',
-        );
-        return;
+    case 'PATCH': {
+      try {
+        const result = await settleSubmittedWrites(req, id);
+        res.status(result.status).json(result.body);
+      } catch (error) {
+        sendCampaignError(res, error, 'failed to settle campaign saves');
       }
+      return;
+    }
+
+    case 'DELETE': {
       try {
         const expected = req.headers['if-match'];
         if (Array.isArray(expected)) {
           res.status(400).json({ error: 'Expected one campaign record tag.' });
           return;
         }
-        const result = deleteCampaign(id, expected);
+        // In the campaign's turn: a host that opens reads the log before
+        // `liveEntryFor` can find it.
+        const registry = getCampaignHostRegistry();
+        const result = await registry.inTurnAfterHosts(
+          id,
+          async () => registry.liveEntryFor(id) ?? deleteCampaign(id, expected),
+        );
+        if ('host' in result) {
+          const verdict = await judgeLiveWrite(req, result);
+          refuseLiveWrite(
+            res,
+            result.matchId,
+            verdict.kind === 'unverified' ? 401 : 403,
+            verdict.kind === 'host' ? LIVE_COOP_SESSION_REASON : verdict.reason,
+            'DELETE',
+          );
+          return;
+        }
         if (result.kind === 'changed') {
           res
             .status(412)
@@ -753,7 +1077,7 @@ async function handler(
     }
 
     default:
-      res.setHeader('Allow', 'GET, PUT, DELETE');
+      res.setHeader('Allow', 'GET, PUT, PATCH, DELETE');
       res.status(405).json({ error: 'method not allowed' });
   }
 }

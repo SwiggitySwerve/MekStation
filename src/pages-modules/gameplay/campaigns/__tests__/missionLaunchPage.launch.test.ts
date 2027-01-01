@@ -17,6 +17,7 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IEncounter } from '@/types/encounter';
 
 import { toast } from '@/components/shared/Toast';
+import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { launchCoopMission } from '@/lib/campaign/coop/launchCoopMission';
 import { galateaSite } from '@/lib/campaign/encounter/__tests__/contractSite.test-helpers';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
@@ -26,7 +27,11 @@ import {
   launchMissionFromPage,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import { syncCampaignPilotRecords } from '@/stores/campaign/campaignPilotRecords';
-import { noteAskedFor } from '@/stores/campaign/campaignVisit';
+import {
+  CAMPAIGN_LEFT,
+  noteAskedFor,
+  noteOpenCampaign,
+} from '@/stores/campaign/campaignVisit';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign, type ICampaign } from '@/types/campaign/Campaign';
@@ -44,6 +49,8 @@ import { TerrainPreset } from '@/types/encounter';
 import { generateBattlefield } from '@/utils/gameplay/battlefield/generate';
 
 import { BOARD } from './lakesBoard.test-support';
+
+const HOSTED = coopMissionMatchId('campaign', 'match-1', 'mission');
 
 // Stored copies have their own suite (*.assignedDesign.test.ts); these
 // units are unbound, so launch keeps the catalog rules this suite pins.
@@ -235,6 +242,7 @@ function coopInput() {
     ...fakeStore().getState(),
     campaign,
     dayAdvanceInFlight: false,
+    pendingBattleOutcomes: [],
   };
   const store: CampaignPageStore = {
     getState: () => state,
@@ -573,6 +581,239 @@ describe('launchMissionFromPage', () => {
     expect(input.router.push).toHaveBeenCalledTimes(1);
   });
 
+  /** Opens `next`, or closes the campaign, as the campaign store reports it. */
+  function open(
+    input: ReturnType<typeof coopInput>,
+    next: { readonly id: string } | null,
+  ): void {
+    const state = input.state as { campaign: { readonly id: string } | null };
+    const previous = state.campaign;
+    state.campaign = next && { ...input.campaign, ...next };
+    noteOpenCampaign({ campaign: state.campaign }, { campaign: previous });
+  }
+  const ANOTHER = { id: 'another' };
+  const OWN = { id: 'campaign-1' };
+  const rolled: LaunchCoopMissionResult = {
+    ok: false,
+    retryable: true,
+    error: 'rolled',
+    rolled: ['Fire Lance'],
+  };
+
+  it.each([
+    ['launch', 'another campaign was opened', okCoopLaunch(), [ANOTHER]],
+    [
+      'launch',
+      'the player had left and returned',
+      okCoopLaunch(),
+      [ANOTHER, OWN],
+    ],
+    ['launch', 'the campaign was closed', okCoopLaunch(), [null]],
+    ['roll', 'another campaign was opened', rolled, [ANOTHER]],
+    ['roll', 'the player had left and returned', rolled, [ANOTHER, OWN]],
+    ['roll', 'the campaign was closed', rolled, [null]],
+  ])(
+    'a %s answered after %s changes and opens nothing',
+    async (_answer, _when, reply, visits) => {
+      answerLaunchAuthority();
+      const input = coopInput();
+      open(input, OWN);
+      const { loadCampaign } = useCampaignPersistenceStore.getState();
+      launchCoopMissionMock.mockImplementationOnce(async () => {
+        for (const next of visits) open(input, next);
+        return reply;
+      });
+      await launchMissionFromPage(input);
+      expect(loadCampaign).not.toHaveBeenCalled();
+      expect(input.state.saveCampaign).not.toHaveBeenCalled();
+      expect(input.router.push).not.toHaveBeenCalled();
+      // Launching again in its campaign goes on from there.
+      open(input, OWN);
+      await launchMissionFromPage(input);
+      expect(input.router.push).toHaveBeenCalledTimes(1);
+      expect(launchCoopMissionMock).toHaveBeenCalledTimes(reply.ok ? 1 : 2);
+    },
+  );
+
+  it.each([
+    ['another campaign was opened', [ANOTHER]],
+    ['the player left and returned', [ANOTHER, OWN]],
+  ])('opens no battle when %s during the checkpoint', async (_when, visits) => {
+    answerLaunchAuthority();
+    const input = coopInput();
+    open(input, OWN);
+    input.state.saveCampaign = jest.fn(async () => {
+      for (const next of visits) open(input, next);
+      return { committed: true as const };
+    });
+    await launchMissionFromPage(input);
+    expect(input.state.saveCampaign).toHaveBeenCalledTimes(1);
+    expect(input.router.push).not.toHaveBeenCalled();
+  });
+
+  it('opens nothing once another campaign was asked for, which had failed before and fails again', async () => {
+    answerLaunchAuthority();
+    const input = coopInput();
+    open(input, OWN);
+    const failToOpen = () => {
+      noteAskedFor(ANOTHER.id, OWN.id);
+      noteAskedFor(null);
+    };
+    failToOpen();
+    launchCoopMissionMock.mockImplementationOnce(async () => {
+      failToOpen();
+      return okCoopLaunch();
+    });
+    await launchMissionFromPage(input);
+    expect(input.state.saveCampaign).not.toHaveBeenCalled();
+    expect(input.router.push).not.toHaveBeenCalled();
+  });
+
+  it('starts no battle for a player who left and returned during its preparation', async () => {
+    const input = coopInput();
+    open(input, OWN);
+    globalThis.fetch = fetchAnswering((url) => {
+      if (!url.endsWith('/head'))
+        return {
+          status: 200,
+          body: { kind: 'materialized', head: SERVER_HEAD, slots: [] },
+        };
+      open(input, ANOTHER);
+      open(input, OWN);
+      return { status: 200, body: SERVER_HEAD };
+    });
+    await launchMissionFromPage(input);
+    expect(launchCoopMissionMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['another campaign was opened', [ANOTHER]],
+    ['the player left and returned', [ANOTHER, OWN]],
+    ['the campaign was closed', [null]],
+  ])(
+    'reports no stale launch to the open campaign after %s',
+    async (_when, visits) => {
+      const input = coopInput();
+      open(input, OWN);
+      globalThis.fetch = fetchAnswering((url) => {
+        if (url.endsWith('/head')) return { status: 200, body: SERVER_HEAD };
+        for (const next of visits) open(input, next);
+        return {
+          status: 409,
+          body: {
+            kind: 'refused',
+            code: 'STALE_REVISION',
+            reason: 'launch head is stale (STALE_REVISION)',
+            activeHead: ACTIVE,
+            resyncAction: 'resync-to-active-head',
+          },
+        };
+      });
+      await launchMissionFromPage(input);
+      expect(useCampaignPersistenceStore.getState().launchConflict).toBeNull();
+      expect(input.setLaunchError).toHaveBeenLastCalledWith(CAMPAIGN_LEFT);
+      expect(launchCoopMissionMock).not.toHaveBeenCalled();
+
+      // The next launch in its campaign is told as before.
+      open(input, OWN);
+      visits = [];
+      await launchMissionFromPage(input);
+      expect(useCampaignPersistenceStore.getState().launchConflict?.code).toBe(
+        'STALE_REVISION',
+      );
+    },
+  );
+
+  it.each([
+    ['stays', 'Could not refresh the host mission'],
+    ['went on to another campaign', CAMPAIGN_LEFT],
+  ])('tells a guest who %s why the join failed', async (how, words) => {
+    const input = coopInput();
+    const guest = {
+      ...input.campaign,
+      coopSession: createGuestCoopSession('match-1', 'ROOM1'),
+    };
+    open(input, OWN);
+    useCampaignPersistenceStore.setState({
+      loadCampaign: jest.fn(async () => {
+        if (how !== 'stays') open(input, ANOTHER);
+        return false;
+      }),
+    });
+    await launchMissionFromPage({ ...input, campaign: guest });
+    expect(input.setLaunchError).toHaveBeenLastCalledWith(
+      expect.stringContaining(words),
+    );
+    expect(input.setIsLaunching).toHaveBeenLastCalledWith(false);
+    expect(input.router.push).not.toHaveBeenCalled();
+  });
+
+  it('records the battle but does not open it for a player who left the page', async () => {
+    answerLaunchAuthority();
+    const page = new AbortController();
+    const input = { ...coopInput(), left: page.signal };
+    launchCoopMissionMock.mockImplementationOnce(async () => {
+      page.abort();
+      return okCoopLaunch();
+    });
+    await launchMissionFromPage(input);
+    expect(input.state.saveCampaign).toHaveBeenCalledTimes(1);
+    expect(input.router.push).not.toHaveBeenCalled();
+  });
+
+  it('says that an earlier launch is still unanswered', async () => {
+    answerLaunchAuthority();
+    const input = coopInput();
+    let answer!: (reply: LaunchCoopMissionResult) => void;
+    launchCoopMissionMock.mockReturnValueOnce(
+      new Promise((resolve) => (answer = resolve)),
+    );
+    const first = launchMissionFromPage(input);
+    const again = { ...input, setLaunchError: jest.fn() };
+    await launchMissionFromPage(again);
+    expect(again.setLaunchError).toHaveBeenLastCalledWith(
+      expect.stringContaining('not answered the last launch yet'),
+    );
+    while (!launchCoopMissionMock.mock.calls.length) await Promise.resolve();
+    answer(okCoopLaunch());
+    await first;
+    expect(launchCoopMissionMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['left and returned', 'left the page'])(
+    'joins no mission for a guest who %s during the read',
+    async (how) => {
+      const page = new AbortController();
+      const input = { ...coopInput(), left: page.signal };
+      const guest = {
+        ...input.campaign,
+        coopSession: createGuestCoopSession('match-1', 'ROOM1'),
+        missions: new Map([
+          [
+            input.missionKey,
+            { ...makeMission(), scenarioIds: ['host-encounter'] },
+          ],
+        ]),
+      };
+      input.state.campaign = guest;
+      globalThis.fetch = fetchAnswering(() => {
+        if (how === 'left the page') page.abort();
+        else {
+          noteOpenCampaign({ campaign: ANOTHER }, { campaign: guest });
+          noteOpenCampaign({ campaign: guest }, { campaign: ANOTHER });
+        }
+        return {
+          status: 200,
+          body: {
+            encounter: { id: 'host-encounter', gameSessionId: HOSTED },
+          },
+        };
+      });
+      await launchMissionFromPage({ ...input, campaign: guest });
+      expect(input.router.push).not.toHaveBeenCalled();
+    },
+  );
+
   describe('a contract battle that names its site', () => {
     let galatea: IBattleSite;
     beforeAll(async () => {
@@ -717,7 +958,7 @@ describe('launchMissionFromPage', () => {
     globalThis.fetch = fetchAnswering(() => ({
       status: 200,
       body: {
-        encounter: { id: 'host-encounter', gameSessionId: 'host-session' },
+        encounter: { id: 'host-encounter', gameSessionId: HOSTED },
       },
     }));
     const input = coopInput();

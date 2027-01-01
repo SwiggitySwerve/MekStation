@@ -202,14 +202,16 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
     const strip = () => screen.getByTestId('gm-lifecycle-state');
     const signedOut = mount('host', true);
     await settled();
-    expect(strip()).toHaveTextContent(/not signed in as the host here/i);
+    expect(strip()).toHaveTextContent(/^Sign in as host to receive/);
     expect(strip()).toHaveAttribute('data-state', 'blocked');
     signedOut.unmount();
 
     storeToken('host-player');
     mount('host', true);
     await settled();
-    expect(strip()).toHaveTextContent('Campaign is up to date.');
+    expect(strip()).toHaveTextContent(
+      'This window receives guest proposals and shared updates.',
+    );
 
     act(() => mockSockets[0].close());
     expect(strip()).toHaveAttribute('data-state', 'reconnecting');
@@ -304,6 +306,73 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
     expect(socket.readyState).toBe(1);
   });
 
+  describe('a guest’s connection', () => {
+    beforeEach(() => storeToken('guest-player'));
+    const status = (): HTMLElement => screen.getByTestId('campaign-sync-state');
+    const say = (frame: unknown): void =>
+      act(() => mockSockets.at(-1)?.inject(frame));
+    /** A frame of the current server, which asks for a receipt. */
+    const view = async (
+      viewId: string,
+      ...frame: Parameters<typeof legacyFrame>
+    ): Promise<void> => {
+      say({ ...legacyFrame(...frame), viewId });
+      await settled();
+    };
+    const follow = async () => {
+      const page = mount('guest', true);
+      await settled();
+      expect(status()).toHaveAttribute('data-sync-state', 'catching-up');
+      await view('opening', -1, 'CampaignSnapshotPublished');
+      expect(status()).toHaveAttribute('data-sync-state', 'live');
+      return page;
+    };
+    const NOT_CONNECTED = /This window is not connected to the session\./;
+
+    it('is up to date only until it closes for good', async () => {
+      await follow();
+      act(() => mockSockets[0].close());
+      expect(status()).toHaveAttribute('data-sync-state', 'retrying');
+      act(() => getActiveCampaignSyncTransport(MATCH_ID)?.close());
+      expect(status()).toHaveAttribute('data-sync-state', 'blocked');
+      expect(status()).toHaveTextContent(NOT_CONNECTED);
+      // What was shared stays readable.
+      expect(screen.getByTestId('guest-mirror-salvage')).toBeVisible();
+    });
+
+    it('is not up to date from a kept copy while a new one still waits', async () => {
+      const page = await follow();
+      page.unmount();
+      act(() => getActiveCampaignSyncTransport(MATCH_ID)?.close());
+      mount('guest', true);
+      await settled();
+      expect(mockSockets).toHaveLength(2);
+      expect(status()).toHaveAttribute('data-sync-state', 'behind');
+      await view('again', -1, 'CampaignSnapshotPublished');
+      expect(status()).toHaveAttribute('data-sync-state', 'live');
+    });
+
+    it('is not up to date from a kept copy without a sign-in', async () => {
+      const page = await follow();
+      page.unmount();
+      act(() => getActiveCampaignSyncTransport(MATCH_ID)?.close());
+      window.sessionStorage.clear();
+      mount('guest', true);
+      await settled();
+      expect(mockSockets).toHaveLength(1);
+      expect(status()).toHaveTextContent(NOT_CONNECTED);
+    });
+
+    it('stays up to date on the next page while it is open', async () => {
+      const page = await follow();
+      page.unmount();
+      mount('guest', true);
+      await settled();
+      expect(mockSockets).toHaveLength(1);
+      expect(status()).toHaveAttribute('data-sync-state', 'live');
+    });
+  });
+
   describe('a guest whose access the host ended', () => {
     beforeEach(() => {
       _resetEndedCoopSessionsForTest();
@@ -327,15 +396,19 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
       async (reason) => {
         const page = mount('guest', true);
         await settled();
-        say(legacyFrame(0, 'CampaignSnapshotPublished'));
+        say({
+          ...legacyFrame(-1, 'CampaignSnapshotPublished'),
+          viewId: 'opening',
+        });
+        await settled();
         expect(status()).toHaveTextContent('Up to date');
-        expect(screen.getByTestId('guest-mirror-balance')).toBeVisible();
+        expect(screen.getByTestId('guest-mirror-salvage')).toBeVisible();
 
         say(refusal(reason));
         act(() => mockSockets.at(-1)?.close());
         expect(status()).toHaveTextContent(ENDED);
         expect(status()).toHaveAttribute('data-state', 'blocked');
-        expect(screen.queryByTestId('guest-mirror-balance')).toBeNull();
+        expect(screen.queryByTestId('guest-mirror-salvage')).toBeNull();
         expect(mockSockets).toHaveLength(1);
 
         page.unmount();
@@ -343,7 +416,17 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
         expect(status()).toHaveTextContent(ENDED);
         await settled();
         expect(mockSockets).toHaveLength(2);
-        say(legacyFrame(1, 'CampaignDayAdvanced'));
+        const again = {
+          ...legacyFrame(-1, 'CampaignSnapshotPublished'),
+          viewId: 'again',
+        };
+        say(again);
+        await settled();
+        // Not installed while the page still held that access had ended; the
+        // server hands a view over again until it is.
+        expect(status()).not.toHaveTextContent('Up to date');
+        say(again);
+        await settled();
         expect(status()).toHaveTextContent('Up to date');
       },
     );
@@ -369,10 +452,11 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
       mount('guest', true);
       await settled();
       say(legacyFrame(0, 'CampaignSnapshotPublished'));
-      expect(screen.getByText(/You can propose spending/)).toBeVisible();
+      const offers = () => screen.queryAllByRole('link', { name: /^Propose/ });
+      expect(offers()).toHaveLength(2);
       say(refusal('no-active-membership'));
       expect(status()).toHaveTextContent(ENDED);
-      expect(screen.queryByText(/You can propose spending/)).toBeNull();
+      expect(offers()).toHaveLength(0);
     });
 
     // The server never lets a removed player back into the same session, so
@@ -394,12 +478,14 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
       mount('guest', true, next);
       await settled();
       say({
-        ...legacyFrame(0, 'CampaignSnapshotPublished'),
+        ...legacyFrame(-1, 'CampaignSnapshotPublished'),
         matchId: next,
+        viewId: 'opening',
       });
+      await settled();
       say({ kind: 'MatchResumed', matchId: next, ts: TS });
       expect(status()).toHaveTextContent('Up to date');
-      expect(screen.getByTestId('guest-mirror-balance')).toBeVisible();
+      expect(screen.getByTestId('guest-mirror-salvage')).toBeVisible();
     });
 
     it('stays so on a page loaded afterwards, without trying to connect again', async () => {

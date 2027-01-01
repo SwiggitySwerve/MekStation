@@ -1,5 +1,6 @@
-import type { IUnitSaleQuote } from '@/lib/finances/unitSaleValue';
 /** Buying a unit from the market and selling one from the roster. */
+import type { IUnitSaleQuote } from '@/lib/finances/unitSaleValue';
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
@@ -36,12 +37,14 @@ export type UnitSaleQuote =
 export const refuse = (reason: string) => ({ applied: false, reason }) as const;
 
 export function logUnitEvent(
+  campaign: ICampaign,
   event: 'purchase' | 'sale' | 'wreck-paid' | 'wreck-kept',
   id: string,
   message: string,
   severity: 'info' | 'warning' = 'info',
 ): void {
   logAction({
+    campaign,
     id: `act-unit-${event}-${id}`,
     category: 'acquisitions',
     message,
@@ -74,6 +77,7 @@ export async function buyUnit(offerId: string): Promise<UnitTradeResult> {
     if (bought.swindled) {
       const { unitName } = bought.swindled;
       logUnitEvent(
+        campaign,
         'purchase',
         offerId,
         `Swindled: ${unitName}, no unit delivered`,
@@ -85,6 +89,7 @@ export async function buyUnit(offerId: string): Promise<UnitTradeResult> {
       };
     }
     logUnitEvent(
+      campaign,
       'purchase',
       offerId,
       `Bought ${design.name}, arrives ${bought.arrivesOn}`,
@@ -106,7 +111,7 @@ export async function buyUnit(offerId: string): Promise<UnitTradeResult> {
   );
   if (!result.committed)
     return refuse(result.reason ?? 'The campaign could not be saved.');
-  logUnitEvent('purchase', unitId, `Bought ${design.name}`);
+  logUnitEvent(campaign, 'purchase', unitId, `Bought ${design.name}`);
   // The server now stores the unit, so its armor and structure can be read.
   await ensureCampaignUnitMaxStates(campaign.id);
   return { applied: true };
@@ -186,6 +191,6 @@ export async function sellUnit(
   );
   if (!result.committed)
     return refuse(result.reason ?? 'The campaign could not be saved.');
-  logUnitEvent('sale', unitId, `Sold ${unit.unitName}`);
+  logUnitEvent(campaign, 'sale', unitId, `Sold ${unit.unitName}`);
   return { applied: true };
 }

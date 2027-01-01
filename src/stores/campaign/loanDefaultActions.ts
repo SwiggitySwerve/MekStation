@@ -92,6 +92,7 @@ export async function defaultOnLoan(
       reason: done.reason ?? 'The campaign could not be saved.',
     };
   logAction({
+    campaign,
     id: `act-loan-default-${loanId}`,
     category: 'finances',
     message: `Defaulted on a loan of ${formatCBills(principal)}: ${names ? `handed over ${names.join(', ')}` : 'collateral refused'}`,
