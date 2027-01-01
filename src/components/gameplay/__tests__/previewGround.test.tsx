@@ -117,16 +117,17 @@ it('keys and draws rock, and grass when not told', () => {
       screen.getByTestId(id).querySelector('polygon')!.getAttribute('fill');
     const found = {
       clear: keyFill(`legend-terrain-${TerrainType.Clear}`),
+      rough: keyFill(`legend-terrain-${TerrainType.Rough}`),
       step: keyFill('legend-edge-1'),
     };
     view.unmount();
     return found;
   };
   const grass = TERRAIN_COLORS[TerrainType.Clear];
-  expect(at()).toEqual({ clear: grass, step: grass });
+  expect(at()).toEqual({ clear: grass, rough: grass, step: grass });
   const rock = fillAt('rock', TerrainType.Clear);
   expect(rock).not.toBe(grass);
-  expect(at('rock')).toEqual({ clear: rock, step: rock });
+  expect(at('rock')).toEqual({ clear: rock, rough: rock, step: rock });
 });
 
 /*
@@ -153,4 +154,45 @@ it('keeps the grounds apart at every level from 0 up', () => {
       }),
     ),
   );
+});
+
+/** One rough hex on level ground. */
+const roughBoard: IImportedBoard = {
+  ...board,
+  hexes: [
+    {
+      coordinate: { q: 0, r: 0 },
+      elevation: 0,
+      features: [{ type: TerrainType.Rough, level: 1 }],
+    },
+  ],
+};
+
+it('draws rough at 3 to 1 or more on level ground of every kind', () => {
+  const luminance = (hex: string) =>
+    [1, 3, 5]
+      .map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)
+      .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i]!, 0);
+  for (const ground of GROUNDS) {
+    const view = render(
+      <DeploymentZonePreview
+        radius={12}
+        preset={TerrainPreset.Clear}
+        board={roughBoard}
+        ground={ground}
+      />,
+    );
+    // The mark in the key and the mark on the map.
+    const marks = screen.getAllByTestId(`mark-${TerrainType.Rough}`);
+    expect(marks).toHaveLength(2);
+    const under = luminance(fillAt(ground, TerrainType.Rough));
+    for (const mark of marks) {
+      const ink = mark.querySelectorAll('path')[1]!.getAttribute('fill')!;
+      expect((under + 0.05) / (luminance(ink) + 0.05)).toBeGreaterThanOrEqual(
+        3,
+      );
+    }
+    view.unmount();
+  }
 });

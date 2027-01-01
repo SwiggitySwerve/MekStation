@@ -181,7 +181,7 @@ it('keeps the first site of 12 known worlds', () => {
     desert: of('cohagen'),
   }).toMatchInlineSnapshot(`
 {
-  "airless": "airless plain none none 2 0.22 0 0",
+  "airless": "airless crater_field none none 2 0.45 0 0",
   "atreus": "tropical plain river none 43 0.17 0.62 0.27",
   "desert": "desert plain dry_bed none 18 0.1 0.03 0.01",
   "galatea": "tropical plain river none 35 0.03 0.65 0.36",

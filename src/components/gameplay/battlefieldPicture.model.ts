@@ -120,7 +120,10 @@ const EDGE_LABELS: Readonly<Record<EdgeStep, string>> = {
 export const edgeStep = (drop: number): EdgeStep =>
   drop >= 3 ? 3 : drop === 2 ? 2 : 1;
 
-/** The share of `HIGH_GROUND` at `level` on a map whose highest is `top`. */
+/**
+ * How far toward its ground's high colour clear ground lies at `level`, on a
+ * map whose highest level is `top`.
+ */
 function highShade(level: number, top: number): number {
   const at = (level * SHADED_LEVELS) / Math.max(top, SHADED_LEVELS);
   const below = Math.floor(at);

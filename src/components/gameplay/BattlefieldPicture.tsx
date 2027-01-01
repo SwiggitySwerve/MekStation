@@ -146,7 +146,7 @@ export function KeySample({
         </>
       )}
       {swatch.kind !== 'edge' && swatch.kind !== 'start' && swatch.mark && (
-        <GroundMark mark={swatch.mark} x={0} y={0} />
+        <GroundMark mark={swatch.mark} x={0} y={0} under={ground} />
       )}
       {swatch.kind === 'ford' && <FordDots x={0} y={0} />}
       {swatch.kind === 'edge' && (
@@ -358,6 +358,7 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
                   x={x}
                   y={y}
                   level={hex.level}
+                  under={hex.fill}
                 />
               ),
           )}

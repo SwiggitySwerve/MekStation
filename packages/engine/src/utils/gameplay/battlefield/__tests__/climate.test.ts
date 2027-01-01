@@ -83,7 +83,12 @@ describe('which entries are listed', () => {
     const values = (d: (typeof DIMENSIONS)[number]) =>
       options[d].map((o) => o.value);
     expect(values('climate')).toEqual([...SITE_CLIMATES]);
-    expect(values('landform')).toEqual(['plain', 'hills', 'valley']);
+    expect(values('landform')).toEqual([
+      'plain',
+      'hills',
+      'valley',
+      'crater_field',
+    ]);
     expect(values('water')).toEqual([
       'none',
       'dry_bed',

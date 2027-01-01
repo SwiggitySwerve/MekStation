@@ -190,8 +190,66 @@ describe('crater field, on average, at radius 12', () => {
   });
 });
 
+/**
+ * Whether a map has a crater the edge has not cut: level ground of 5 hexes or
+ * more off the edge, with ground two levels higher within 4 hexes of its middle
+ * in at least 5 of the 6 directions.
+ */
+const hasWholeCrater = (radius: number, levels: readonly number[]): boolean => {
+  const { u, v, near, beside } = boardOf(radius);
+  return Array.from(new Set(levels)).some((level) =>
+    parts(boardOf(radius), (i) => levels[i] === level).some((floor) => {
+      if (floor.length < 5 || floor.some((i) => near[i]!.length < 6))
+        return false;
+      const mean = (of: ArrayLike<number>) =>
+        floor.reduce((sum, i) => sum + of[i]!, 0) / floor.length;
+      const [x, y] = [mean(u), mean(v)];
+      const off = (i: number) => (u[i]! - x) ** 2 + (v[i]! - y) ** 2;
+      const middle = floor.reduce((a, b) => (off(b) < off(a) ? b : a));
+      const walled = [0, 1, 2, 3, 4, 5].filter((way) => {
+        let at = middle;
+        for (let step = 0; step < 4; step++) {
+          at = beside[at * 6 + way]!;
+          if (at < 0) return false;
+          if (levels[at]! >= level + 2) return true;
+        }
+        return false;
+      });
+      return walled.length >= 5;
+    }),
+  );
+};
+
+// With the first large crater placed as on a large map, 56% of the maps of
+// radius 5 and 20% of radius 8 have none; with it held in, 2%.
+it.each([5, 8] as const)(
+  'has a whole crater on nearly every map of radius %i',
+  (radius) => {
+    let without = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const result = generateBattlefield({ site: site(), seed, radius });
+      if (!result.ok) throw new Error(`seed ${seed} has no map`);
+      const levels = result.battlefield.hexes.map((hex) => hex.elevation);
+      if (!hasWholeCrater(radius, levels)) without += 1;
+    }
+    expect(without).toBeLessThanOrEqual(12);
+  },
+);
+
+/** The site's relief deepens the large craters, as well as the noise between. */
+it('cuts large craters deeper on high ground and shallower on low', () => {
+  const span = (relief: number) =>
+    SEEDS.reduce((sum, seed) => {
+      const { height } = make(seed, 12, { ...site(), relief });
+      return sum + Math.max(...height) - Math.min(...height);
+    }, 0) / SEEDS.length;
+  const usual = span(0.35);
+  expect(usual - span(0.15)).toBeGreaterThanOrEqual(0.7);
+  expect(span(0.55) - usual).toBeGreaterThanOrEqual(0.7);
+});
+
 it.each([
-  [8, [4041769607, 2985700885]],
+  [8, [685182416, 2107244582]],
   [12, [1514417301, 2219808935]],
 ] as const)('makes the pinned maps at radius %i', (radius, hashes) => {
   expect(

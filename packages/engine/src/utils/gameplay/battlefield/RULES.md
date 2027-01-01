@@ -15,4 +15,4 @@ The same site, seed and radius give the same hexes on every machine.
 - On a frozen site a try with ice over water on a start row is used only when no try without it has a map.
 - `scripts/battlefield/check-maps.ts` makes many maps and checks them; a step that changes the generator runs it.
 - A site without air grows nothing and holds no open water, whatever else it says (`ground.ts`, `grows` in `draft.ts`). `previewGround.ts` only paints a map's preview.
-- `shapes/craterField.ts` cuts the large craters first; each rimmed one hands a slide to `lanes.ts`, which lowers and clears it so that wheels get in and out.
+- `shapes/craterField.ts` cuts the large craters first; each rimmed one hands a slide to `lanes.ts`, which lowers and clears it so that wheels get in and out. Up to radius 8 the first large crater is held near the middle, so that the edge leaves one whole. The site's relief deepens or flattens the large craters.

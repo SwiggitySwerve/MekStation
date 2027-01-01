@@ -5,8 +5,10 @@ import { addNoise, bearing } from './shapeTools';
 
 /**
  * A bowl around a point of the plane, `size` hexes from its middle to its
- * wall: a floor one to three levels below the ground at the middle as it is
- * now, so that a crater in an older one lies deeper. From size 1.7 the ground
+ * wall: a floor below the ground at the middle as it is now, so that a crater
+ * in an older one lies deeper. It is one level deep, two from size 1.4, and
+ * three from 2.8: two on low ground (relief under 0.25), four on high (over
+ * 0.45). From size 1.7 the ground
  * around it is raised to one level above that, and a slide is cut through the
  * wall; from 4.4 a peak stands in the middle.
  */
@@ -16,8 +18,9 @@ function crater(
   v: number,
   size: number,
 ): void {
-  const { board, height, limit } = draft;
-  const deep = size < 1.4 ? 1 : size < 2.8 ? 2 : 3;
+  const { board, height, limit, site } = draft;
+  const hills = site.relief < 0.25 ? -1 : site.relief > 0.45 ? 1 : 0;
+  const deep = size < 1.4 ? 1 : size < 2.8 ? 2 : 3 + hills;
   const base = height[nearestTo(board, u, v)]!;
   const rimmed = size >= 1.7;
   const rim = 1 + 1.1 / size;
@@ -62,21 +65,23 @@ function slide(
 
 /**
  * A place for a crater of `size`: of `tries` points, the one farthest from
- * those already taken, so that the large craters stand apart.
+ * those already taken, so that the large craters stand apart. The points lie
+ * within `across` radii of the middle east to west and `down` north to south.
  */
 function apart(
   draft: IBattlefieldDraft,
   taken: readonly (readonly [number, number, number])[],
   size: number,
   tries: number,
+  [across, down]: readonly [number, number],
 ): readonly [number, number] {
   const { random, board } = draft;
   const R = board.radius;
   let best: readonly [number, number] = [0, 0];
   let widest = -Infinity;
   for (let n = 0; n < tries; n++) {
-    const u = between(random, -0.8, 0.8) * R;
-    const v = between(random, -0.75, 0.75) * R;
+    const u = between(random, -across, across) * R;
+    const v = between(random, -down, down) * R;
     let gap = Infinity;
     for (const [au, av, other] of taken)
       gap = Math.min(
@@ -107,7 +112,11 @@ export function craterField(draft: IBattlefieldDraft): void {
   const taken: (readonly [number, number, number])[] = [];
   for (let n = 0; n < big; n++) {
     const size = between(random, 3, R <= 8 ? 3.8 : 5.4);
-    const [u, v] = apart(draft, taken, size, 8);
+    // On a small map the edge would cut every crater: the first one stays in.
+    const reach = Math.max(0, 0.866 * R - size - 1.5) / R;
+    const within: readonly [number, number] =
+      n === 0 && R <= 8 ? [reach, 0.8 * reach] : [0.8, 0.75];
+    const [u, v] = apart(draft, taken, size, 8, within);
     taken.push([u, v, size]);
     crater(draft, u, v, size);
   }
