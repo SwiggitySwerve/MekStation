@@ -33,10 +33,14 @@ const PAIRS: Partial<Record<Landform, readonly SiteWater[]>> = {
   canyon: ['dry_bed', 'river'],
   crater_field: ['none'],
   mountains: ['none', 'river', 'lake'],
+  coast: ['sea'],
+  islands: ['sea'],
 };
 
 /** The smallest map radius of a landform; absent means any size. */
 export const LEAST_RADIUS: Partial<Record<Landform, BattlefieldRadius>> = {
+  coast: 8,
+  islands: 8,
   mountains: 8,
 };
 
