@@ -186,7 +186,7 @@ export interface IBattlefield {
   readonly tries: number;
   /** One side has more height, woods or water than is allowed; no try was better. */
   readonly uneven: boolean;
-  /** The town did not fit, so the ground stands without it. */
+  /** The settlement did not fit, so the ground stands without it. */
   readonly settlementDropped: boolean;
   /** The works laid; absent when none were asked for or they were dropped. */
   readonly works?: IFieldWorks;

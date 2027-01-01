@@ -5,8 +5,11 @@
  * a mesh of blocks whose sides may have any length: all sides of one family in
  * one line share theirs, so that every block closes.
  */
+import { hexGap } from '../board';
+import { pick, range } from '../draft';
+import { isBetween } from './centre';
 import { type RoadLevel, isRoad, layRoad, paveGround } from './roads';
-import { type ISettlementWork, Use, isWater } from './site';
+import { type ISettlementWork, Use, around, isWater } from './site';
 
 /** The three ways out of a fork: along `heading`, and a third of a circle on. */
 export type Family = 0 | 1 | 2;
@@ -164,6 +167,48 @@ export function firstBlock(
   return inside;
 }
 
+/** A straight way over water: the dry hex it starts on, its heading and width. */
+export interface ICrossing {
+  readonly bank: number;
+  /** A place in AXIAL_DIRECTION_DELTAS. */
+  readonly way: number;
+  /** Hexes of water. */
+  readonly wide: number;
+}
+
+/**
+ * One of the narrowest straight ways over water from within three hexes of a
+ * hex, at most `span` wide and with its far end between the start rows.
+ */
+export function narrowest(
+  work: ISettlementWork,
+  centre: number,
+  span: number,
+): ICrossing | undefined {
+  const { board } = work.draft;
+  const spans = around(work, centre, 3).flatMap((bank) =>
+    isWater(work, bank)
+      ? []
+      : range(6).flatMap((way) => {
+          let over = board.beside[bank * 6 + way]!;
+          let wide = 0;
+          while (over >= 0 && isWater(work, over) && wide <= span) {
+            over = board.beside[over * 6 + way]!;
+            wide++;
+          }
+          const fits =
+            over >= 0 && wide > 0 && wide <= span && isBetween(work, over, 2);
+          return fits ? [{ bank, way, wide }] : [];
+        }),
+  );
+  if (spans.length === 0) return undefined;
+  const least = Math.min(...spans.map(({ wide }) => wide));
+  return pick(
+    work.random,
+    spans.filter(({ wide }) => wide === least),
+  );
+}
+
 /** The streets of some pieces: each hex with those it leads to. */
 export type Streets = Map<number, Set<number>>;
 
@@ -221,3 +266,13 @@ export function layStreets(
   for (const [i, ways] of streets)
     for (const n of ways) if (i < n) layRoad(work, [i, n], level);
 }
+
+/** The street hex nearest to a hex, where the roads out of a place start. */
+export const nearestStreet = (
+  { draft: { board } }: ISettlementWork,
+  streets: Streets,
+  middle: number,
+): number =>
+  Array.from(streets.keys()).reduce((best, i) =>
+    hexGap(board, i, middle) < hexGap(board, best, middle) ? i : best,
+  );

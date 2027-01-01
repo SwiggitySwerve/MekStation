@@ -3,7 +3,9 @@ import type { Settlement } from '@/types/battlefield/SiteProfile';
 
 import type { ISettlementWork } from './site';
 
+import { buildFarmland } from './farms';
 import { buildTown } from './town';
+import { buildVillage } from './village';
 
 /** One kind of settlement: how far it reaches and what builds it. */
 export interface IKind {
@@ -18,5 +20,7 @@ export interface IKind {
 }
 
 export const KINDS: Partial<Record<Exclude<Settlement, 'none'>, IKind>> = {
+  village: { reach: 0.5, most: 7, build: buildVillage },
+  farmland: { reach: 1, most: 17, build: buildFarmland },
   town: { reach: 0.6, most: 9, build: buildTown },
 };

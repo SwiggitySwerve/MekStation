@@ -167,7 +167,8 @@ export function fillLots(work: ISettlementWork, houses: IHouses): void {
   }
 }
 
-const GARDEN = [{ type: TerrainType.LightWoods, level: 1 }];
+/** Light woods, as in a garden, an orchard or a hedge. */
+export const GARDEN = [{ type: TerrainType.LightWoods, level: 1 }];
 
 /**
  * Clears wild trees and rough ground beside streets and buildings, and plants a

@@ -213,7 +213,12 @@ describe('what can be chosen', () => {
     expect(landform.map((entry) => entry.value)).toEqual(
       LANDFORMS.filter((one) => canMake(one)),
     );
-    expect(settlement).toEqual([{ value: 'none' }, { value: 'town' }]);
+    expect(settlement.map((entry) => entry.value)).toEqual([
+      'none',
+      'farmland',
+      'village',
+      'town',
+    ]);
     expect(reasonOf('water', 'lake', { climate: 'frozen' })).toBe(
       'Lakes freeze below 0 °C.',
     );

@@ -9,14 +9,16 @@ import { grows, hexesOf, parts, range } from '../draft';
 import { mainGround } from '../lanes';
 import { isRiver } from '../water';
 import { chooseCentres, isBetween } from './centre';
+import { layFarms } from './farms';
+import { layFields } from './fields';
 import { type IHouses, fillLots, layGardens, onStreet } from './houses';
 import {
   grade,
-  isRoad,
   layTrunks,
+  linkTouching,
   paveGround,
   ROAD_LEVEL_PAVED,
-  roadsReach,
+  wayFaults,
 } from './roads';
 import { type ISettlementWork, Use, around, isWater, lot, near } from './site';
 import {
@@ -27,6 +29,8 @@ import {
   firstBlock,
   layStreets,
   meshPieces,
+  narrowest,
+  nearestStreet,
   streetsOf,
 } from './streets';
 
@@ -98,25 +102,9 @@ function planTown(
   let heading = random.nextInt(6);
   if (sort === 'bridge') {
     // From a bank straight over to the other one.
-    const spans = around(work, centre, 3).flatMap((bank) =>
-      isWater(work, bank)
-        ? []
-        : range(6).flatMap((way) => {
-            let over = board.beside[bank * 6 + way]!;
-            let wide = 0;
-            while (over >= 0 && isWater(work, over) && wide <= SPAN) {
-              over = board.beside[over * 6 + way]!;
-              wide++;
-            }
-            const fits =
-              over >= 0 && wide > 0 && wide <= SPAN && isBetween(work, over, 2);
-            return fits ? [{ bank, way, wide }] : [];
-          }),
-    );
-    if (spans.length === 0) return undefined;
-    const least = Math.min(...spans.map(({ wide }) => wide));
-    const short = spans.filter(({ wide }) => wide === least);
-    const { bank, way, wide } = short[random.nextInt(short.length)]!;
+    const crossing = narrowest(work, centre, SPAN);
+    if (!crossing) return undefined;
+    const { bank, way, wide } = crossing;
     from = bank;
     heading = (way + 2) % 6;
     set(2, 0, wide + 1);
@@ -291,6 +279,25 @@ function buildHouses(
   layGardens(work, zone, !grows(site) ? 0 : site.style === 'open' ? 0.3 : 0.08);
 }
 
+/** Farms and fields at the edge of a town that has the room. */
+function layOutskirts(work: ISettlementWork, middle: number): void {
+  const { board } = work.draft;
+  const far = (i: number) => hexGap(board, i, middle);
+  layFarms(work, {
+    count: board.radius < 17 ? 1 : 2,
+    may: (i) => far(i) > work.reach + 3,
+    apart: [8],
+  });
+  layFields(work, {
+    may: (i) => far(i) > work.reach + 1 && far(i) <= work.reach + 7,
+    share: 0.35,
+    fallow: 0.1,
+    orchards: 0.08,
+    wide: [3, 4],
+    long: [4, 5],
+  });
+}
+
 /**
  * Builds a town and says what it lacks: buildings enough, a road that wheels
  * can drive to the edge behind each side, or ground that it shut in.
@@ -308,7 +315,7 @@ export function buildTown(work: ISettlementWork): string[] {
   if (!plan) return ['No streets fit on this ground.'];
   paveGround(work, plan.square);
   layStreets(work, plan.streets, ROAD_LEVEL_PAVED);
-  work.centre = hexNearest(work, plan);
+  work.centre = nearestStreet(work, plan.streets, plan.middle);
   layTrunks(work, {
     road: ROAD_LEVEL_PAVED,
     exits: board.radius < 8 ? 2 : 4,
@@ -318,39 +325,14 @@ export function buildTown(work: ISettlementWork): string[] {
   linkTouching(work);
   grade(work);
   const steps = walking();
-  const main = mainGround(board, steps);
   buildHouses(work, plan.middle, steps);
 
   const faults: string[] = [];
   const houses = use.filter((u) => u === Use.Building).length;
+  if (board.radius >= 12) layOutskirts(work, plan.middle);
   const least = leastHouses(board.radius);
   if (houses < least)
     faults.push(`The town has ${houses} of ${least} hexes of buildings.`);
-  if (!roadsReach(work, [board.radius, -board.radius]))
-    faults.push('The town has no road to the edge behind each side.');
-  if (
-    work.links.some(([x, y]) => Math.abs(draft.level[x]! - draft.level[y]!) > 1)
-  )
-    faults.push('A road of the town is too steep.');
-  if (Array.from(before).some((i) => !main.has(i)))
-    faults.push('The town shuts in some ground.');
+  faults.push(...wayFaults(work, 'town', before));
   return faults;
 }
-
-/** Notes for `grade` the road hexes that touch without a road between them. */
-function linkTouching(work: ISettlementWork): void {
-  const { near: beside, count } = work.draft.board;
-  for (const i of range(count))
-    if (isRoad(work, i))
-      for (const n of beside[i]!)
-        if (n > i && isRoad(work, n)) work.links.push([i, n]);
-}
-
-/** The street hex the roads out of the town start from. */
-const hexNearest = (
-  { draft: { board } }: ISettlementWork,
-  { middle, streets }: ITownPlan,
-): number =>
-  Array.from(streets.keys()).reduce((best, i) =>
-    hexGap(board, i, middle) < hexGap(board, best, middle) ? i : best,
-  );

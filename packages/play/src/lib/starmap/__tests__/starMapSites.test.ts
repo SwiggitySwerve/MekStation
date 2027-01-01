@@ -187,7 +187,7 @@ it('keeps the first site of 12 known worlds', () => {
   "atreus": "tropical plain river none 43 0.17 0.62 0.27",
   "desert": "desert hills dry_bed town 18 0.4 0.03 0.01",
   "galatea": "tropical plain river town 35 0.03 0.65 0.36",
-  "hot-springs": "tropical plain river none 26 0.08 0.58 0.41",
+  "hot-springs": "tropical plain river farmland 26 0.08 0.58 0.41",
   "luthien": "dry coast sea none 26 0.23 0.28 0.02",
   "new-avalon": "temperate coast sea none 25 0.21 0.41 0.19",
   "sian": "frozen mountains none none -10 0.81 0.66 0.04",

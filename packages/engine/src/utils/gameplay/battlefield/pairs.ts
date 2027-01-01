@@ -14,7 +14,7 @@ import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import { isOfferedSize } from '@/utils/gameplay/mapRadii';
 
-import { LANDFORM_WORDS, some } from './siteWords';
+import { LANDFORM_WORDS, SETTLEMENT_WORDS, some } from './siteWords';
 
 /** The waters the plain and the hills are made with. */
 const OPEN_GROUND: readonly SiteWater[] = [
@@ -36,9 +36,13 @@ const PAIRS: Partial<Record<Landform, readonly SiteWater[]>> = {
   coast: ['sea'],
   islands: ['sea'],
 };
+/** Ground gentle enough for streets and fields. */
+const GENTLE: readonly Landform[] = ['plain', 'hills', 'valley'];
 /** For each settlement that can be built, the landforms it can stand on. */
 const SETTLED: Partial<Record<Settlement, readonly Landform[]>> = {
-  town: ['plain', 'hills', 'valley'],
+  village: GENTLE,
+  farmland: GENTLE,
+  town: GENTLE,
 };
 
 /** The smallest map radius of a landform; absent means any size. */
@@ -51,23 +55,32 @@ export const LEAST_RADIUS: Partial<Record<Landform, BattlefieldRadius>> = {
 /** That something needs a larger map than one of this radius, or nothing. */
 const tooSmall = (
   needs: string,
-  least: BattlefieldRadius | undefined,
+  least: number | undefined,
   radius: number,
 ): string | undefined =>
   least === undefined || radius >= least
     ? undefined
     : `${needs} a map of radius ${least} or more.`;
 
-/** Why a hexagon of this radius is too small for a landform, or nothing. */
+/** The smallest map radius of a settlement; absent means any size. */
+const LEAST_SETTLED: Partial<Record<Settlement, BattlefieldRadius>> = {
+  farmland: 8,
+};
+
+/** Why a hexagon of this radius is too small for a landform and settlement, or nothing. */
 export function tooSmallFor(
   landform: Landform,
   radius: number,
+  settlement: Settlement = 'none',
 ): string | undefined {
-  const word = LANDFORM_WORDS[landform];
+  const ofLand = LEAST_RADIUS[landform] ?? 0;
+  const least = Math.max(ofLand, LEAST_SETTLED[settlement] ?? 0);
+  const word =
+    radius < ofLand ? LANDFORM_WORDS[landform] : SETTLEMENT_WORDS[settlement];
   const named = some(word);
   return tooSmall(
     `${named[0]!.toUpperCase()}${named.slice(1)} ${word.endsWith('s') ? 'need' : 'needs'}`,
-    LEAST_RADIUS[landform],
+    least,
     radius,
   );
 }
@@ -123,7 +136,7 @@ export function sizeRefusal(
 ): string | undefined {
   if (!isOfferedSize(size)) return 'No map of this size can be made.';
   const { radius, halfWidth } = size;
-  if (halfWidth === undefined) return tooSmallFor(landform, radius);
+  if (halfWidth === undefined) return tooSmallFor(landform, radius, settlement);
   if (halfWidth > radius) return 'A wide map cannot be made yet.';
   if (settlement !== 'none') return 'A long map cannot have a settlement yet.';
   if (convoy) return 'A long map cannot have a convoy yet.';

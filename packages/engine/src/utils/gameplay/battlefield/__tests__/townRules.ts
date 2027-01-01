@@ -3,6 +3,7 @@ import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { hexagonOf } from '@/utils/gameplay/boardShape';
+import { ROAD_LEVEL_DIRT } from '@/utils/gameplay/movement/terrainRules';
 
 import { hexGap } from '../board';
 import { guaranteeFaults } from '../guarantees';
@@ -111,16 +112,21 @@ export const townsAt = (radius: BattlefieldRadius) =>
               ),
             );
           for (const i of all) {
-            if (depth(made, i) !== depth(bare, i))
+            // The dirt track of a farm may ford a shallow.
+            const track = map.roadLevel(i) === ROAD_LEVEL_DIRT;
+            if (!track && depth(made, i) !== depth(bare, i))
               twinWrongs.push(`${name}: water moved at ${i}`);
             if (isRoad(i)) continue;
             if (level[i]! - twin.level[i]! !== shift)
               twinWrongs.push(`${name}: ground moved at ${i}`);
             // Gardens and cleared ground lie beside a house, street or square.
             const outside = middle.every((h) => hexGap(board, i, h) > 3);
-            if (outside && woods(made, i) !== woods(bare, i))
-              if (!board.near[i]!.some((n) => isRoad(n)))
-                twinWrongs.push(`${name}: trees moved at ${i}`);
+            const farmed = [i, ...board.near[i]!].some(
+              (n) => isRoad(n) || is(n, TerrainType.PlantedField),
+            );
+            // Fallow ground and orchards show no crop; only large towns have them.
+            if (outside && radius < 12 && woods(made, i) !== woods(bare, i))
+              if (!farmed) twinWrongs.push(`${name}: trees moved at ${i}`);
           }
         }
     });

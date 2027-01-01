@@ -22,7 +22,7 @@ it('reads the rows of hidden forces', () => {
 it('reads the settlement, and refuses one that cannot stand there', () => {
   const args = ['--settlement', 'town', '--landform', 'hills'];
   expect(parseArgs(args)).toMatchObject({ settlement: 'town' });
-  for (const kind of ['village', 'castle'])
+  for (const kind of ['city', 'castle'])
     expect(() => parseArgs(['--settlement', kind])).toThrow(Error);
 });
 

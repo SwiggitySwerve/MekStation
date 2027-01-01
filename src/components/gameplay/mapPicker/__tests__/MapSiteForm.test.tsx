@@ -807,6 +807,7 @@ describe('Works', () => {
     render(<Form offersWorks />);
     choose('Works', 'ramparts');
     pick('Landform', 'Plain');
+    pick('Settlement', 'None');
     choose('Woods', 'more');
     choose('Size', '12');
     choose('Map Number', '9');
