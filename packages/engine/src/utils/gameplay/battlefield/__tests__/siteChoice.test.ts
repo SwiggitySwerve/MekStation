@@ -9,7 +9,7 @@ import { sizeOf } from '@/utils/gameplay/boardShape';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import { siteProfile } from '../climate';
-import { GENERATOR_VERSION } from '../generate';
+import { GENERATOR_VERSION, generateBattlefield } from '../generate';
 import { canMake, sizeRefusal } from '../pairs';
 import { battlefieldRecipeSchema, readRecipe, recipeText } from '../recipe';
 import {
@@ -214,7 +214,12 @@ describe('what can be chosen', () => {
     expect(landform.map((entry) => entry.value)).toEqual(
       LANDFORMS.filter((one) => canMake(one)),
     );
-    expect(settlement).toEqual([{ value: 'none' }]);
+    expect(settlement.map((entry) => entry.value)).toEqual([
+      'none',
+      'farmland',
+      'village',
+      'town',
+    ]);
     expect(reasonOf('water', 'lake', { climate: 'frozen' })).toBe(
       'Lakes freeze below 0 °C.',
     );
@@ -384,6 +389,16 @@ describe('changing one choice', () => {
 });
 
 describe('a site that is kept as it is', () => {
+  it('gives up a settlement that cannot stand on the new size', () => {
+    const town = { ...OLD, site: { ...OLD.site, settlement: 'town' } } as const;
+    const long = changeSite({ recipe: town }, undefined, {
+      size: RECTANGLE_SIZES.long,
+    });
+    expect(long.recipe.site.settlement).toBe('none');
+    expect(long.dropped).toMatchObject([{ key: 'settlement', value: 'town' }]);
+    expect(generateBattlefield(long.recipe).ok).toBe(true);
+  });
+
   it('keeps its values as choices once one is changed', () => {
     const { recipe } = changeSite({ recipe: OLD }, undefined, {
       choices: { landform: 'hills' },
@@ -422,8 +437,9 @@ describe('works', () => {
   });
 
   it('go along with another number, size, landform and level', () => {
-    expect(numberedMap(walled, 9).recipe).toEqual({
-      ...numberedMap({ recipe: FIRST }, 9).recipe,
+    // The site of number 4 has no settlement, beside which there is less room.
+    expect(numberedMap(walled, 4).recipe).toEqual({
+      ...numberedMap({ recipe: FIRST }, 4).recipe,
       works,
     });
     for (const change of [
@@ -436,7 +452,7 @@ describe('works', () => {
         works,
       });
     const old = withWorks({ recipe: OLD }, works);
-    expect(numberedMap(old, 9).recipe.works).toEqual(works);
+    expect(numberedMap(old, 4).recipe.works).toEqual(works);
     expect(
       changeSite(old, undefined, { size: { radius: 12 } }).recipe.works,
     ).toEqual(works);

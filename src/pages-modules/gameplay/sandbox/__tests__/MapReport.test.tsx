@@ -129,15 +129,23 @@ it('is one state, with its warnings counted and no line of reach', () => {
   expect(checks()).toHaveTextContent('Playable, 1 Warning');
   expect(checks()).not.toHaveTextContent('Playable:');
   expect(checks()).toHaveTextContent(
-    'No even map came in 24 tries, so one side has more height, woods or water.',
+    'One side has more height, woods or water.',
   );
-  view.rerender(
-    <Report result={made({}, { uneven: true, settlementDropped: true })} />,
-  );
-  expect(checks()).toHaveTextContent('Playable, 2 Warnings');
-  expect(checks()).toHaveTextContent(
-    'The town did not fit, so there are no buildings.',
-  );
+  for (const settlement of ['town', 'farmland'] as const) {
+    const asked = { ...recipe, site: { ...recipe.site, settlement } };
+    view.rerender(
+      <Report
+        result={made(
+          {},
+          { recipe: asked, uneven: true, settlementDropped: true },
+        )}
+      />,
+    );
+    expect(checks()).toHaveTextContent('Playable, 2 Warnings');
+    expect(checks()).toHaveTextContent(
+      `The ${settlement} did not fit, so the map has no buildings.`,
+    );
+  }
 });
 
 it('does not warn for a figure on the warning limit', () => {

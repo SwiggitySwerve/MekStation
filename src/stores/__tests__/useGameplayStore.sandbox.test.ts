@@ -14,7 +14,7 @@ import {
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { TerrainPreset } from '@/types/encounter';
 import { GameSide, MovementType } from '@/types/gameplay';
-import { withSize } from '@/utils/gameplay/battlefield/recipe';
+import { changeSite } from '@/utils/gameplay/battlefield/siteChoice';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 jest.mock('@/services/units/CustomUnitApiService', () => ({
@@ -108,7 +108,8 @@ it.each([
       ...readSandboxSetup()!,
       map: {
         kind: 'generated',
-        recipe: withSize(FIRST_RECIPE, size),
+        recipe: changeSite({ recipe: FIRST_RECIPE }, undefined, { size })
+          .recipe,
       },
     });
     await load('sandbox');

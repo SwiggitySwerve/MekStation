@@ -33,6 +33,7 @@ import {
 } from '@/types/encounter';
 import { ForceStatus, ForceType, type IForce } from '@/types/force';
 import { GameSide, type IGameCreatedPayload } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { type IPilot, PilotStatus, PilotType } from '@/types/pilot';
 import { TRIAL_SITES } from '@/utils/gameplay/battlefield/__tests__/trialSites';
 import {
@@ -365,6 +366,48 @@ it('makes the same number anew for another size, and says so', async () => {
   expect(stored.mapConfig.radius).toBe(12);
   expect(screen.getByTestId('map-made-anew')).toHaveTextContent(
     `Map ${recipe.seed} was made anew for the new size.`,
+  );
+});
+
+const chooseTown = () =>
+  waitsFor(async () => {
+    await click(screen.getByLabelText('Settlement'));
+    await click(screen.getByRole('option', { name: 'Town' }));
+  });
+
+it('fights in a town that was chosen', async () => {
+  await openPicked();
+  await choose('Generated Maps');
+  await canLaunch();
+  await chooseTown();
+  expect(stored.mapConfig.origin!.recipe.site.settlement).toBe('town');
+  const buildings = stored.mapConfig.board!.hexes.filter(({ features }) =>
+    features.some(({ type }) => type === TerrainType.Building),
+  );
+  expect(buildings.length).toBeGreaterThan(8);
+  expect(screen.getByTestId('map-made-anew')).toBeEmptyDOMElement();
+  await click(launchButton());
+  expect(byHex(openingOf().hexTerrain)).toEqual(
+    byHex(stored.mapConfig.board!.hexes),
+  );
+});
+
+it('says when the town did not fit on the map', async () => {
+  await openPicked();
+  await choose('Generated Maps');
+  await canLaunch();
+  made.mockImplementation((recipe, needs) => {
+    const result = realBattlefieldOf(recipe, needs);
+    return result.ok
+      ? {
+          ...result,
+          battlefield: { ...result.battlefield, settlementDropped: true },
+        }
+      : result;
+  });
+  await chooseTown();
+  expect(screen.getByTestId('map-made-anew')).toHaveTextContent(
+    'The town did not fit, so the map has no buildings.',
   );
 });
 

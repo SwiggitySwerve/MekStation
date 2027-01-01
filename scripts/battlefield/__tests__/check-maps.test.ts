@@ -11,11 +11,30 @@ it('reads the landforms, radii and seeds', () => {
     seeds: 250,
     from: 751,
     rows: 'usual',
+    settlement: 'none',
   });
 });
 
 it('reads the rows of hidden forces', () => {
   expect(parseArgs(['--rows', 'hidden']).rows).toBe('hidden');
+});
+
+it('reads the settlement, and refuses one that cannot stand there', () => {
+  const args = ['--settlement', 'town', '--landform', 'hills'];
+  expect(parseArgs(args)).toMatchObject({ settlement: 'town' });
+  for (const kind of ['city', 'castle'])
+    expect(() => parseArgs(['--settlement', kind])).toThrow(Error);
+});
+
+it('says what cannot go together', () => {
+  expect(() =>
+    parseArgs(['--settlement', 'farmland', '--climate', 'frozen']),
+  ).toThrow(
+    'These cannot go together: --climate frozen --landform valley --settlement farmland',
+  );
+  expect(() => parseArgs(['--water', 'lake'])).toThrow(
+    'These cannot go together: --climate temperate --landform valley --water lake',
+  );
 });
 
 it('reads who holds ramparts', () => {
@@ -47,6 +66,7 @@ it('has a default for each', () => {
     seeds: 1000,
     from: 1,
     rows: 'usual',
+    settlement: 'none',
   });
 });
 

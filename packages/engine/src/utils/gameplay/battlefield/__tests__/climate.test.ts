@@ -105,7 +105,12 @@ describe('which entries are listed', () => {
       'frozen_lake',
       'frozen_river',
     ]);
-    expect(values('settlement')).toEqual(['none']);
+    expect(values('settlement')).toEqual([
+      'none',
+      'farmland',
+      'village',
+      'town',
+    ]);
   });
 
   it('lists every entry once everything can be made', () => {

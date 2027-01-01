@@ -965,8 +965,11 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     const shown = () =>
       jest.mocked(DeploymentZonePreview).mock.lastCall?.[0].board;
     const drawn = () =>
-      waitFor(() =>
-        expect(screen.queryByText('Drawing the map')).not.toBeInTheDocument(),
+      waitFor(
+        () =>
+          expect(screen.queryByText('Drawing the map')).not.toBeInTheDocument(),
+        // The largest map, with a town, takes over a second on a busy machine.
+        { timeout: 10_000 },
       );
     const open = async () => {
       let page!: ReturnType<typeof render>;
@@ -1123,7 +1126,9 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       const site = shown();
       const terrain = screen.getByLabelText('Terrain');
       expect(
-        within(terrain).getByText('From the Mission (Tropical Plain, River)'),
+        within(terrain).getByText(
+          'From the Mission (Tropical Plain, River, Town)',
+        ),
       ).toBeInTheDocument();
       fireEvent.change(terrain, { target: { value: 'heavy_woods' } });
       const panel = screen.getByTestId('coop-mission-ground');
@@ -1274,7 +1279,7 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       await drawn();
       const panel = screen.getByTestId('mission-site');
       expect(panel).toHaveTextContent(
-        'Tropical Plain, River, Unless the Host Changes It or Hides Forces',
+        'Tropical Plain, River, Town, Unless the Host Changes It or Hides Forces',
       );
       // The host can change the climate, so it has no padlock.
       const { Climate, ...fixed } = GALATEA;
@@ -1517,7 +1522,12 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       const campaign = await host({
         site: {
           ...(await galateaSite()),
-          profile: { ...(await galateaSite()).profile, water: 'none' },
+          // Scorched country has neither a river nor a town.
+          profile: {
+            ...(await galateaSite()).profile,
+            water: 'none',
+            settlement: 'none',
+          },
         },
       });
       window.sessionStorage.setItem(

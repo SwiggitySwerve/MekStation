@@ -246,6 +246,24 @@ it('makes the map anew on the next visit after the page was closed too early', a
   );
 });
 
+it('does so too when the town does not fit on the new map', async () => {
+  closedTooEarly();
+  generate.mockImplementation((...asked) => {
+    const made = realGenerate(...asked);
+    return made.ok
+      ? {
+          ...made,
+          battlefield: { ...made.battlefield, settlementDropped: true },
+        }
+      : made;
+  });
+  render(<PreBattlePage />);
+  expect(await screen.findByTestId('play-manually-btn')).toBeDisabled();
+  await saveNext();
+  const { board, origin } = hidden;
+  expect(stored.mapConfig).toMatchObject({ board, origin });
+});
+
 it('leaves a map that fits, and one of another generator version, as stored', async () => {
   const visit = render(<PreBattlePage />);
   await waitFor(() =>

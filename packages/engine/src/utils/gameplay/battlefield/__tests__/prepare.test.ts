@@ -42,6 +42,7 @@ import {
   generateBattlefield,
 } from '../generate';
 import { prepareBattlefield } from '../prepare';
+import { newWork } from '../settlement/site';
 import { ICE, mapOf, water } from './maps';
 import { TRIAL_SITES } from './trialSites';
 
@@ -169,20 +170,24 @@ it('starts the trucks of a generated map on its road', () => {
 
 /** Flat ground of radius 12 with the trucks of the south side on row 11. */
 const flat = () =>
-  newDraft(
-    RIVER,
-    hexagonOf(12),
+  newWork(
+    newDraft(
+      RIVER,
+      hexagonOf(12),
+      new SeededRandom(1),
+      startRowsOf(hexagonOf(12), 11),
+    ),
     new SeededRandom(1),
-    startRowsOf(hexagonOf(12), 11),
   );
 
 it('cuts its road through a wall no truck could climb and bridges a river', () => {
-  const draft = flat();
+  const work = flat();
+  const { draft } = work;
   for (let i = 0; i < draft.board.count; i++) {
     if (draft.board.r[i] === 0) draft.level[i] = 3;
     if (draft.board.r[i] === 4) draft.depth[i] = 2;
   }
-  expect(layConvoyRoad(draft, 'player')()).toBe(true);
+  expect(layConvoyRoad(work, 'player')()).toBe(true);
   const onRiver = Array.from(draft.built).filter(
     ([i]) => draft.board.r[i] === 4,
   );
@@ -192,14 +197,15 @@ it('cuts its road through a wall no truck could climb and bridges a river', () =
 });
 
 it('says that there is no road where a ridge closes the way', () => {
-  const draft = flat();
+  const work = flat();
+  const { draft } = work;
   const crest = new Set(
     Array.from({ length: draft.board.count }, (_, i) => i).filter(
       (i) => draft.board.r[i] === 0,
     ),
   );
   draft.ridge = { across: true, crest, passes: new Set(), foot: [] };
-  expect(layConvoyRoad(draft, 'player')()).toBe(false);
+  expect(layConvoyRoad(work, 'player')()).toBe(false);
 });
 
 function recipeOf(seed: number, radius: BattlefieldRadius): IBattlefieldRecipe {
@@ -393,17 +399,17 @@ function breakRoad(draft: IBattlefieldDraft): void {
 }
 
 it('sees that a road broken after it was laid cannot be driven', () => {
-  const draft = flat();
-  const drivable = layConvoyRoad(draft, 'player');
+  const work = flat();
+  const drivable = layConvoyRoad(work, 'player');
   expect(drivable()).toBe(true);
-  breakRoad(draft);
+  breakRoad(work.draft);
   expect(drivable()).toBe(false);
 });
 
 it('refuses a try whose road cannot be driven', () => {
-  jest.mocked(layConvoyRoad).mockImplementationOnce((draft, attacker) => {
-    const drivable = realRoad(draft, attacker);
-    breakRoad(draft);
+  jest.mocked(layConvoyRoad).mockImplementationOnce((work, attacker) => {
+    const drivable = realRoad(work, attacker);
+    breakRoad(work.draft);
     return drivable;
   });
   const tries: string[][] = [];

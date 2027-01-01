@@ -9,8 +9,10 @@ import {
   ROAD_LEVEL_GRAVEL,
 } from '@/utils/gameplay/movement/terrainRules';
 
-import type { IBuiltFeature } from '../draft';
-
+import { hexGap } from '../board';
+import { stepsOn } from '../crossing';
+import { type IBuiltFeature, hexesOf, range } from '../draft';
+import { mainGround } from '../lanes';
 import { type ISettlementWork, Use, isWater, near, strip } from './site';
 
 /** Road level of a paved road (MegaMek 48fcb2f64 Terrains.java:67-78). */
@@ -27,6 +29,10 @@ export interface ITrunkPlan {
   readonly road: RoadLevel;
   /** How many of the board's sides get a road, 5 at most. */
   readonly exits: number;
+  /** As for `route`: no three road hexes side by side. */
+  readonly clearForks?: boolean;
+  /** Fewest hexes along the edge from a sideways road to any other road's end. */
+  readonly apart?: number;
 }
 
 /** Construction factor of a bridge of a paved road, and of any other. */
@@ -38,6 +44,21 @@ const NO_DIRECTION = 6;
 
 /** What a bend on a water hex adds to the price of a road. */
 const BEND_ON_WATER = 120;
+/** What a road pays for three road hexes side by side where it wants none. */
+const TRIANGLE = 60;
+/**
+ * What a track pays for a hex of water under ice, which it has to bridge: five
+ * steps, so that it goes round where that is about twice as long at most.
+ */
+const ICE_FOR_TRACK = 50;
+
+/** How a road chooses its way. */
+export interface IRouteWishes {
+  /** A dirt or gravel track, which keeps off the ice. */
+  readonly track?: boolean;
+  /** Leaves and joins other roads where no three road hexes touch each other. */
+  readonly clearForks?: boolean;
+}
 
 const roadFeature = (level: RoadLevel): IBuiltFeature => ({
   type: TerrainType.Road,
@@ -47,23 +68,41 @@ const roadFeature = (level: RoadLevel): IBuiltFeature => ({
 const roadLevelAt = ({ draft }: ISettlementWork, i: number) =>
   draft.built.get(i)?.find(({ type }) => type === TerrainType.Road)?.level;
 
+/** Whether a hex has a road, a ford or bridge of one included. */
+export const isRoad = ({ use }: ISettlementWork, i: number): boolean =>
+  use[i] === Use.Road || use[i] === Use.Bridge;
+
+/**
+ * Whether a road on hex `i` makes three road hexes side by side, with those
+ * that are there and one on `from`, where it comes from.
+ */
+export function inTriangle(
+  work: ISettlementWork,
+  i: number,
+  from = -1,
+): boolean {
+  const { near: beside } = work.draft.board;
+  const roads = beside[i]!.filter((x) => x === from || isRoad(work, x));
+  return roads.some((x) => roads.some((y) => beside[x]!.includes(y)));
+}
+
 /**
  * The cheapest way for a road from a hex to the goal with the lowest sum of its
  * price and `goal(i)`, both ends included: gentle, straight, over short and
- * straight crossings and along old roads. `goal` is Infinity for a hex that is no goal, and a hex
- * with water is none. Empty when no goal can be reached. It never enters a
+ * straight crossings and along old roads. `goal` is Infinity for a hex that is
+ * no goal, and a hex with water is none. Empty when no goal can be reached. It never enters a
  * building, a tank, a kept hex or the crest of a ridge.
  */
 export function route(
   work: ISettlementWork,
   from: number,
   goal: (i: number) => number,
-  avoidBridge = 1,
-  onRoad = 3,
+  { track = false, clearForks = false }: IRouteWishes = {},
 ): number[] {
   const { draft, use } = work;
   const { board, level, depth } = draft;
   // Water too deep for a ford, with neither ice nor a road's bridge over it.
+  const iced = (i: number) => depth[i]! > 0 && draft.ice[i] === 1;
   const wet = (i: number) =>
     depth[i]! > 0 &&
     !draft.ice[i] &&
@@ -97,11 +136,13 @@ export function route(
           ? 0
           : Math.min((d - was + 6) % 6, (was - d + 6) % 6);
       if (turn === 3) continue;
-      const old = u === Use.Road || u === Use.Bridge;
+      const old = isRoad(work, j);
       const deep = !old && wet(j);
       const wasDeep = wet(i);
-      let step = old ? onRoad : u === Use.Paved ? 16 : 10;
+      let step = old ? 3 : u === Use.Paved ? 16 : 10;
       step += turn === 0 ? 0 : turn === 1 ? 4 : 25;
+      if (clearForks && (turn === 2 || (!old && inTriangle(work, j, i))))
+        step += TRIANGLE;
       // Crossings are straight: a bend on a water hex is dear, fords, ice and
       // old roads included, so a road turns on the bank. It is a price, so the
       // road still bends in water where there is no other way.
@@ -111,8 +152,9 @@ export function route(
         step += climb === 0 ? 0 : climb === 1 ? 12 : climb === 2 ? 50 : 200;
         const ground = draft.ground[j];
         const trees = draft.woods[j]!;
-        if (isWater(work, j) && !deep) step += 14;
-        else if (deep) step += (depth[j]! > 1 ? 55 : 35) * avoidBridge;
+        if (track && iced(j)) step += ICE_FOR_TRACK;
+        else if (isWater(work, j) && !deep) step += 14;
+        else if (deep) step += depth[j]! > 1 ? 55 : 35;
         else if (
           trees === 2 ||
           (trees > 0 && draft.site.plants === 'jungle') ||
@@ -163,9 +205,10 @@ function build(
 
 /**
  * Makes one hex part of a road of this level. A dry hex gets the road. A dirt
- * or gravel track stays on the ice, and fords water of depth 1 or less that has
- * no deeper water beside it, as gravel at depth 0. All other water gets a
- * bridge and stays as it is. A paved road paves a track it runs along, and
+ * or gravel track stays on the ice of a ford, and fords open water of depth 1 or
+ * less that has no deeper water beside it, as gravel at depth 0. All other water
+ * gets a bridge and stays as it is, ice over it included: a truck breaks it. A
+ * paved road paves a track it runs along, and
  * brings the track's ford, ice or weaker bridge to a bridge of its own
  * strength, over the water as it then is. A hex paved as ground (`Use.Paved`)
  * is left, and so is a road by a road of the same or a lower kind.
@@ -192,7 +235,7 @@ export function pave(work: ISettlementWork, i: number, level: RoadLevel): void {
     return;
   }
   const ice = draft.ice[i] === 1;
-  if (ice && !paved) {
+  if (ice && !paved && draft.depth[i]! < 1) {
     build(work, i, Use.Bridge, []);
     return;
   }
@@ -213,6 +256,18 @@ export function pave(work: ISettlementWork, i: number, level: RoadLevel): void {
   ]);
 }
 
+const PAVEMENT: readonly IBuiltFeature[] = [
+  { type: TerrainType.Pavement, level: 1 },
+];
+
+/** Paves dry ground as a square: open, and no road. */
+export function paveGround(
+  work: ISettlementWork,
+  hexes: Iterable<number>,
+): void {
+  for (const i of hexes) build(work, i, Use.Paved, PAVEMENT);
+}
+
 /** Paves a path and notes each of its steps for `grade`. */
 export function layRoad(
   work: ISettlementWork,
@@ -229,15 +284,15 @@ export function layRoad(
  * Roads from the centre out of the place: to both sides' edges of the board,
  * then sideways, as many as `exits`. The first two have the plan's level, the
  * others that level when paved and else dirt. A road that cannot reach its side
- * is left out. Returns how many were laid.
+ * is left out. `clearForks` as for `route`.
  */
 export function layTrunks(
   work: ISettlementWork,
-  { road, exits }: ITrunkPlan,
-): number {
-  let laid = 0;
+  { road, exits, clearForks, apart = 0 }: ITrunkPlan,
+): void {
   const { random } = work;
-  const { radius: R, q, r } = work.draft.board;
+  const { board } = work.draft;
+  const { radius: R, q, r } = board;
   const side = random.next() < 0.5 ? 1 : -1;
   const edges: ((i: number) => boolean)[] = [
     (i) => r[i] === R,
@@ -249,17 +304,28 @@ export function layTrunks(
   edges.slice(0, exits).forEach((edge, k) => {
     // A small random price per hex of the edge says where the road leaves.
     const jitter = random.nextInt(1 << 30);
-    const path = route(work, work.centre, (i) =>
-      edge(i) ? ((i * 2654435761 + jitter) >>> 0) % 24 : Infinity,
+    const level = k < 2 || road === ROAD_LEVEL_PAVED ? road : ROAD_LEVEL_DIRT;
+    const ends = range(board.count).filter(
+      (i) => k > 1 && board.onEdge[i] && work.use[i] === Use.Road,
     );
-    layRoad(
+    const path = route(
       work,
-      path,
-      k < 2 || road === ROAD_LEVEL_PAVED ? road : ROAD_LEVEL_DIRT,
+      work.centre,
+      (i) =>
+        edge(i) && ends.every((end) => hexGap(board, i, end) >= apart)
+          ? ((i * 2654435761 + jitter) >>> 0) % 24
+          : Infinity,
+      { track: level !== ROAD_LEVEL_PAVED, clearForks },
     );
-    if (path.length > 0) laid++;
+    const fresh = path.filter((i) => work.use[i] === Use.Free);
+    layRoad(work, path, level);
+    // Where it cannot leave or join a straight road at a fork, the hex beside
+    // that road is paved ground instead.
+    if (clearForks)
+      for (const i of fresh)
+        if (work.use[i] === Use.Road && inTriangle(work, i))
+          paveGround(work, [i]);
   });
-  return laid;
 }
 
 /**
@@ -292,4 +358,65 @@ export function grade(work: ISettlementWork): void {
     }
     if (!moved) return;
   }
+}
+
+/** Notes for `grade` the road hexes that touch without a road between them. */
+export function linkTouching(work: ISettlementWork): void {
+  const { near: beside, count } = work.draft.board;
+  for (const i of range(count))
+    if (isRoad(work, i))
+      for (const n of beside[i]!)
+        if (n > i && isRoad(work, n)) work.links.push([i, n]);
+}
+
+/**
+ * Whether wheels get from the centre of a finished place to each of these rows
+ * and back, on road, bridge and paved ground alone.
+ */
+export function roadsReach(
+  { draft, use, centre }: ISettlementWork,
+  rows: readonly number[],
+): boolean {
+  const { board } = draft;
+  const steps = stepsOn(hexesOf(draft), board.size, 'wheeled');
+  const isPaved = (i: number) =>
+    use[i] === Use.Road || use[i] === Use.Bridge || use[i] === Use.Paved;
+  const reached = new Set([centre]);
+  for (const i of reached)
+    for (let k = 0; k < 6; k++) {
+      const n = board.beside[i * 6 + k]!;
+      // The step back is the neighbour's in the opposite direction.
+      if (steps[i * 6 + k] && isPaved(n) && steps[n * 6 + ((k + 3) % 6)])
+        reached.add(n);
+    }
+  return rows.every((row) =>
+    Array.from(reached).some((i) => board.r[i] === row),
+  );
+}
+
+/**
+ * What a finished place lacks for who drives or walks there: a road to the edge
+ * behind each side, roads that climb a level at most, and a way out for walkers
+ * of all ground they could reach before it was built, `before`.
+ */
+export function wayFaults(
+  work: ISettlementWork,
+  name: string,
+  before: ReadonlySet<number>,
+): string[] {
+  const { draft, use, links } = work;
+  const { board, level } = draft;
+  const faults: string[] = [];
+  if (!roadsReach(work, [board.radius, -board.radius]))
+    faults.push(`The ${name} has no road to the edge behind each side.`);
+  if (links.some(([x, y]) => Math.abs(level[x]! - level[y]!) > 1))
+    faults.push(`A road of the ${name} is too steep.`);
+  const main = mainGround(board, stepsOn(hexesOf(draft), board.size, 'walk'));
+  if (
+    Array.from(before).some(
+      (i) => !main.has(i) && use[i] !== Use.Building && use[i] !== Use.Tank,
+    )
+  )
+    faults.push(`The ${name} shuts in some ground.`);
+  return faults;
 }

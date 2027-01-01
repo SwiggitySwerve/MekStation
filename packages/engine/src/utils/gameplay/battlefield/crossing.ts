@@ -118,25 +118,38 @@ const probeOf = (move: GroundMove): IGameUnit => ({
     : { unitType: UnitType.VEHICLE, motionType: move }),
 });
 
+/** The price of the step from a hex in direction `k`, 0 where it is barred. */
+export type StepPrice = (i: number, k: number) => number;
+
+const stepPrice =
+  (
+    board: IBattlefieldBoard,
+    grid: IHexGrid,
+    features: ICrossingGround['features'],
+    move: GroundMove,
+  ): StepPrice =>
+  (i, k) => {
+    const next = board.beside[i * 6 + k]!;
+    if (next < 0 || isClosed(features[next]!, move)) return 0;
+    const step = getMovementStepCostBreakdown(
+      grid,
+      coordOf(board, next),
+      move,
+      coordOf(board, i),
+    );
+    return step.blockedReason ? 0 : step.mpCost;
+  };
+
 function stepCosts(
   board: IBattlefieldBoard,
   grid: IHexGrid,
   features: ICrossingGround['features'],
   move: GroundMove,
 ): StepCosts {
+  const price = stepPrice(board, grid, features, move);
   const costs = new Float64Array(board.count * 6);
   for (let i = 0; i < board.count; i++)
-    for (let k = 0; k < 6; k++) {
-      const next = board.beside[i * 6 + k]!;
-      if (next < 0 || isClosed(features[next]!, move)) continue;
-      const step = getMovementStepCostBreakdown(
-        grid,
-        coordOf(board, next),
-        move,
-        coordOf(board, i),
-      );
-      if (!step.blockedReason) costs[i * 6 + k] = step.mpCost;
-    }
+    for (let k = 0; k < 6; k++) costs[i * 6 + k] = price(i, k);
   return costs;
 }
 
@@ -160,6 +173,26 @@ export function stepsOn(
 ): StepCosts {
   const { board, grid, features } = readMap(hexes, size);
   return stepCosts(board, grid, features, move);
+}
+
+/**
+ * The same prices for who asks about a part of a map only: each step is priced
+ * when it is first asked for.
+ */
+export function stepPrices(
+  hexes: readonly IHexTerrain[],
+  size: IBoardSize,
+): (move: GroundMove) => StepPrice {
+  const { board, grid, features } = readMap(hexes, size);
+  return (move) => {
+    const price = stepPrice(board, grid, features, move);
+    const known = new Float64Array(board.count * 6).fill(-1);
+    return (i, k) => {
+      const at = i * 6 + k;
+      if (known[at]! < 0) known[at] = price(i, k);
+      return known[at]!;
+    };
+  };
 }
 
 /** Reads a map and, for each way of moving, its steps and start hexes. */

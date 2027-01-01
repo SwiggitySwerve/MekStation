@@ -246,6 +246,7 @@ function summaryOf(
       : valueName(site.climate),
     valueName(site.landform),
     choiceName('water', site.water),
+    site.settlement === 'none' ? undefined : valueName(site.settlement),
     shape === 'hexagon'
       ? sizes.find((size) => size.radius === radius)?.label
       : titleWords(shape),
@@ -436,7 +437,7 @@ export function MapSiteForm({
       />
     );
   };
-  const noWorks = worksRefusal(site.landform, sizeOf(recipe));
+  const noWorks = worksRefusal(site, sizeOf(recipe));
 
   return (
     <div className="flex flex-col gap-2">

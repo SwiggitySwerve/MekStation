@@ -247,6 +247,9 @@ export function MissionSitePanel({
       {/* Always here, so that a screen reader hears each new line. */}
       <div aria-live="polite" className="text-sm [&>p]:mb-3">
         {onSite && drawn.change && <p>{drawn.change}</p>}
+        {shown && !keptOwn && drawn.shown?.dropped && (
+          <p>{drawn.shown.dropped}</p>
+        )}
         {stored && <p>You opened this battle before, so its map is kept.</p>}
       </div>
       {!unseen && (shown || other || failed) ? (
