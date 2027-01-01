@@ -16,6 +16,7 @@ import {
   wetHexes,
 } from '../draft';
 import { generateBattlefield } from '../generate';
+import { GENERATOR_VERSION } from '../generatorVersion';
 import { makeGround } from '../ground';
 import { guaranteeFaults } from '../guarantees';
 import { LEAST_RADIUS } from '../pairs';
@@ -136,7 +137,12 @@ it.each([
   expect(() => generateBattlefield({ site, seed: 1, radius: 5 })).toThrow(
     new RangeError(why),
   );
-  const recipe = { site, seed: 3, radius: 5, generatorVersion: 1 } as const;
+  const recipe = {
+    site,
+    seed: 3,
+    radius: 5,
+    generatorVersion: GENERATOR_VERSION,
+  } as const;
   expect(readRecipe(recipeText(recipe))).toEqual({ error: why });
 });
 
@@ -153,6 +159,19 @@ it.each([
         : result.faults;
       expect({ radius, seed, faults }).toEqual({ radius, seed, faults: [] });
     }
+});
+
+// A battle may start its sides elsewhere: hidden forces do.
+it('lays the islands under the rows the battle asks for', () => {
+  const rows = { north: -11, south: 11 };
+  const under = SEEDS.map((seed) => {
+    const d = makeGround(islandSite(), 12, new SeededRandom(seed), rows);
+    const onRows = hexes(d).filter((i) => Math.abs(d.board.r[i]!) === 11);
+    return onRows.filter((i) => d.depth[i] === DRY).length / onRows.length;
+  });
+  // Share of those rows that is dry: 0.82 to 0.87 in ten runs of 40, and only
+  // 0.66 to 0.68 where the islands lie under the usual rows.
+  expect(mean(under)).toBeGreaterThanOrEqual(0.75);
 });
 
 // No map of seeds 1 to 40 is warned about cover or height on one side.

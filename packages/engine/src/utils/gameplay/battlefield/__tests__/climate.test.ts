@@ -87,8 +87,10 @@ describe('which entries are listed', () => {
       'plain',
       'hills',
       'valley',
+      'canyon',
       'coast',
       'islands',
+      'crater_field',
     ]);
     expect(values('water')).toEqual([
       'none',

@@ -82,6 +82,49 @@ const ISLANDS: ISiteProfile = {
   groundCover: [{ terrain: TerrainType.Sand, share: 0.25 }],
 };
 
+const CANYON: ISiteProfile = {
+  ...TEMPERATE,
+  landform: 'canyon',
+  water: 'river',
+  relief: 0.5,
+  moisture: 0.5,
+  vegetation: 0.25,
+  groundCover: [{ terrain: TerrainType.Rough, share: 0.1 }],
+};
+
+const DRY_CANYON: ISiteProfile = {
+  ...TEMPERATE,
+  landform: 'canyon',
+  water: 'dry_bed',
+  climate: 'desert',
+  celsius: 35,
+  relief: 0.6,
+  moisture: 0.1,
+  vegetation: 0.04,
+  groundCover: [
+    { terrain: TerrainType.Rough, share: 0.15 },
+    { terrain: TerrainType.Sand, share: 0.45 },
+  ],
+  style: 'dry',
+};
+
+/** A world without air: nothing grows, no water lies, frost-cold. */
+const CRATER_FIELD: ISiteProfile = {
+  ...TEMPERATE,
+  climate: 'airless',
+  latitude: 'polar',
+  celsius: -60,
+  landform: 'crater_field',
+  water: 'none',
+  relief: 0.35,
+  moisture: 0,
+  plants: 'none',
+  vegetation: 0,
+  groundCover: [{ terrain: TerrainType.Rough, share: 0.2 }],
+  style: 'sealed',
+  airless: true,
+};
+
 /** For each landform the waters it is offered with; the first is the usual one. */
 export const TRIAL_SITES: Partial<
   Record<Landform, Partial<Record<SiteWater, ISiteProfile>>>
@@ -105,8 +148,10 @@ export const TRIAL_SITES: Partial<
     },
   },
   valley: { river: VALLEY },
+  canyon: { dry_bed: DRY_CANYON, river: CANYON },
   coast: { sea: COAST },
   islands: { sea: ISLANDS },
+  crater_field: { none: CRATER_FIELD },
 };
 
 /**

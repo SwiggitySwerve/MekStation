@@ -6,6 +6,8 @@
  */
 import { test, expect, type Locator, Page } from '@playwright/test';
 
+import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generatorVersion';
+
 import { battleMenu, battlePanel } from './helpers/sharedBattle';
 
 test.setTimeout(90_000);
@@ -302,7 +304,7 @@ const FAILING_CODE = `mekmap1-${Buffer.from(
     },
     seed: 1,
     radius: 8,
-    generatorVersion: 1,
+    generatorVersion: GENERATOR_VERSION,
   }),
 ).toString('base64url')}`;
 

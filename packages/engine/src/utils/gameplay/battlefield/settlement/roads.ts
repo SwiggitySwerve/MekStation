@@ -14,7 +14,7 @@ import type { IBuiltFeature } from '../draft';
 import { type ISettlementWork, Use, isWater, near, strip } from './site';
 
 /** Road level of a paved road (MegaMek 48fcb2f64 Terrains.java:67-78). */
-const ROAD_LEVEL_PAVED = 1;
+export const ROAD_LEVEL_PAVED = 1;
 
 /** The level of a road: paved, dirt or gravel. */
 export type RoadLevel =

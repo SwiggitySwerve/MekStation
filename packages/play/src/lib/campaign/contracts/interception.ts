@@ -9,6 +9,7 @@ import type { IContract, IMission } from '@/types/campaign/Mission';
 
 import { isContract } from '@/types/campaign/Mission';
 
+import { interceptionSite } from '../scenario/battleSite';
 import { battleOfResult, campaignDay, offerBattle } from './contractBattles';
 
 /** The scenario type of such a battle. */
@@ -16,39 +17,42 @@ export const INTERCEPTION = 'reinforcements_intercepted';
 
 /**
  * The mission with a battle for every force that was intercepted on its way to
- * `battle`. It is fought that day. One it already has is left as it is.
+ * `battle`. It is fought that day. One it already has is left as it is. Needs
+ * loadStarMap when `battle` has a site.
  */
 export function withInterceptions<T extends IMission>(
   mission: T,
   battle: IContractBattle,
-  { currentDate, combatTeams }: Pick<ICampaign, 'currentDate' | 'combatTeams'>,
+  campaign: Pick<ICampaign, 'id' | 'currentDate' | 'combatTeams'>,
 ): T | IContract {
   if (!isContract(mission)) return mission;
+  const { currentDate, combatTeams } = campaign;
   const today = campaignDay(currentDate);
   return Object.entries(battle.reinforcements ?? {})
     .filter(([, { result }]) => result === 'intercepted')
-    .reduce<IContract>(
-      (contract, [forceId, { unitIds }]) =>
-        offerBattle(contract, {
-          id: interceptionId(battle, forceId),
-          forceId,
-          role:
-            combatTeams?.find((team) => team.forceId === forceId)?.role ??
-            battle.role,
-          enemy: battle.enemy,
-          scenarioType: INTERCEPTION,
-          isAttacker: false,
-          conditions: battle.conditions,
-          strengthPercent: 100,
-          ...(battle.turningPoint !== undefined && {
-            turningPoint: battle.turningPoint,
-          }),
-          offeredOn: today,
-          dueOn: today,
-          interceptedFrom: { battleId: battle.id, unitIds },
+    .reduce<IContract>((contract, [forceId, { unitIds }]) => {
+      const id = interceptionId(battle, forceId);
+      const site = interceptionSite(campaign, contract, battle, id);
+      return offerBattle(contract, {
+        id,
+        forceId,
+        role:
+          combatTeams?.find((team) => team.forceId === forceId)?.role ??
+          battle.role,
+        enemy: battle.enemy,
+        scenarioType: INTERCEPTION,
+        isAttacker: false,
+        conditions: battle.conditions,
+        ...(site && { site }),
+        strengthPercent: 100,
+        ...(battle.turningPoint !== undefined && {
+          turningPoint: battle.turningPoint,
         }),
-      mission,
-    );
+        offeredOn: today,
+        dueOn: today,
+        interceptedFrom: { battleId: battle.id, unitIds },
+      });
+    }, mission);
 }
 
 export const interceptionId = (

@@ -1,11 +1,11 @@
 import React, { useId, useMemo } from 'react';
 
-import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
+import { Select } from '@/components/ui';
 
-import type { IMiniatureAsset, IMiniatureCredit } from './pack';
+import type { IMiniatureAsset } from './pack';
 
 import { fittedBody } from '../miniatureSwaps/fittedBody';
-import { availableModels, stockModel, modelCredit } from './catalog';
+import { availableModels, modelBody, stockModel, modelCredit } from './catalog';
 import { liveStockBody } from './liveBody';
 import {
   effectiveChoices,
@@ -14,6 +14,7 @@ import {
   useMountSwitch,
   setMiniatureChoice,
 } from './preferences';
+import undrawnWeapons from './undrawnWeapons.json';
 
 const NO_CHOICES: ReadonlyMap<string, string> = new Map();
 
@@ -25,10 +26,12 @@ const modelName = (asset: IMiniatureAsset): string =>
 
 /** A print in the list: its name, who made it and, for a print after another
  * person's design, whose design. */
-function optionName(
-  name: string,
-  { author, originalAuthor, licenseCovers }: IMiniatureCredit,
-): string {
+function optionName(asset: IMiniatureAsset): string {
+  const { author, originalAuthor, licenseCovers, title } = modelCredit(asset);
+  // The source title names the variant that distinguishes each alternate.
+  const name = asset.automaticFor
+    ? modelName(asset) + ' · ' + title
+    : modelName(asset);
   const by = (licenseCovers === 'changes' ? 'adapted from ' : '') + author;
   return (
     name + ' · ' + by + (originalAuthor ? ', after ' + originalAuthor : '')
@@ -65,7 +68,12 @@ export function AppearanceSelect({
   const preferred = stockModel(designId);
   const mount = automatic ? stockModel(designId, automatic) : undefined;
   const live = liveStockBody(designId, undefined, tonnage);
-  const armed = live || fittedBody(designId, undefined, tonnage);
+  // Connection points are shared. A stock design can leave all of them empty.
+  const armed =
+    (live || fittedBody(designId, undefined, tonnage)) &&
+    !modelBody(designId, tonnage)?.emptyRosterIds?.includes(designId) &&
+    // TAG and C3 can be the only combat weapons. Neither has a gun model.
+    !undrawnWeapons.includes(designId);
   const drawn = stockModel(designId, shown);
   // A print keeps the weapons it was sculpted with, whatever the design has.
   const fixed =
@@ -78,14 +86,12 @@ export function AppearanceSelect({
       >
         Battle Miniature
       </label>
-      <select
+      <Select
+        variant="compact"
         id={select}
         aria-label={'Battle Miniature' + (unit ? ' For ' + unit : '')}
         aria-describedby={note}
-        className={
-          CONTROL_HEIGHT +
-          ' bg-surface-base focus-visible:ring-tactical-primary border-edge-box text-text-theme-primary rounded-control w-full min-w-0 truncate border pr-8 pl-2 text-sm focus-visible:ring-2 max-[359px]:text-xs'
-        }
+        className="min-w-0 max-[359px]:text-xs"
         value={choice}
         onChange={(event) => {
           setMiniatureChoice(designId, event.currentTarget.value);
@@ -104,12 +110,10 @@ export function AppearanceSelect({
         )}
         {models.map((m) => (
           <option key={m.id} value={m.id}>
-            {m.mountTrial
-              ? 'Weapon Mount · ' + m.name
-              : optionName(modelName(m), modelCredit(m))}
+            {m.mountTrial ? 'Weapon Mount · ' + m.name : optionName(m)}
           </option>
         ))}
-      </select>
+      </Select>
       <p id={note} className="text-text-theme-secondary text-sm">
         {shortNote ??
           (fixed

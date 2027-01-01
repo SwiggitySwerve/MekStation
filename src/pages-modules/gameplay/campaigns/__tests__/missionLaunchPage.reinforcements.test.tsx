@@ -26,6 +26,7 @@ import {
   buildMissionReadinessProjection,
   type IMissionReadinessProjection,
 } from '@/lib/campaign/readiness/missionReadinessProjection';
+import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import { commandRoster } from '@/stores/campaign/campaignForceActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -34,6 +35,7 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract, isContract } from '@/types/campaign/Mission';
+import { siteProfile } from '@/utils/gameplay/battlefield/climate';
 
 import {
   type CampaignPageStore,
@@ -84,6 +86,7 @@ const lance = (id: string, name: string): IForce => ({
 function openCampaign(
   battleId = 'scn-1',
   options: Partial<ICampaign['options']> = {},
+  offered: Partial<IContractBattle> = {},
 ) {
   let campaign: ICampaign = {
     ...createCampaign('Gray Dawn', 'mercenary', {
@@ -112,6 +115,7 @@ function openCampaign(
               id: battleId,
               forceId: 'near',
               dueOn: '3025-02-01',
+              ...offered,
             } as IContractBattle,
           ],
         },
@@ -322,6 +326,30 @@ describe('a force the enemy caught', () => {
     expect(mission.router.push).toHaveBeenCalledTimes(1);
     expect(mission.contract().battles).toHaveLength(2);
     expect(fatigueOf('far-pilot')).toBeUndefined();
+  });
+
+  // The page may still be fetching the star map, which the site is drawn from.
+  it('is caught near the site of the first battle, whether the map is there or not', async () => {
+    const profile = siteProfile(
+      undefined,
+      1,
+      { climate: 'temperate', landform: 'plain' },
+      8,
+    );
+    const site = { profile, seed: 1, siteNumber: 1, generatorVersion: 1 };
+    const mission = openCampaign(
+      battleWhere(({ result }) => result === 'intercepted'),
+      {},
+      { site },
+    );
+    expect(isStarMapLoaded()).toBe(false);
+    await mission.launch(['near-1', 'far-1']);
+    expect(mission.setLaunchError).toHaveBeenLastCalledWith(null);
+    expect(mission.battle().site).toEqual(site);
+    expect(mission.contract().battles![1]!.site).toMatchObject({
+      siteNumber: 1,
+      profile: { climate: 'temperate', latitude: profile.latitude },
+    });
   });
 
   it.each([

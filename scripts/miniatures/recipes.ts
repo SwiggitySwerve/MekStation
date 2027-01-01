@@ -66,6 +66,8 @@ const recipe = z.strictObject({
         /** Built without any guns. A held tool such as a hatchet may be
          * modelled: it is still cut free and put back. */
         bare: z.literal(true).optional(),
+        /** Alternative arm or cockpit configuration within this stock profile. */
+        automaticFor: z.array(text).nonempty().optional(),
         /** Hash of the reviewed armor.json alongside this body and parts.json. */
         stockArmor: z
           .string()
@@ -120,12 +122,17 @@ export function readRecipes(): IRecipe[] {
     });
 }
 
+/** @spec docs/miniature-weapon-mounts.md
+ * Each stock armor needs a design to fit. The shared default gets the
+ * designs left after collecting all alternate assignments for its profile. */
 export function checkRecipes(
   recipes: readonly IRecipe[],
   entries: readonly WorkshopEntry[],
 ): Map<string, WorkshopEntry> {
   const roster = new Map(entries.map((entry) => [entry.id, entry]));
   const defaults = new Set<string>();
+  const armorDefaults = new Map<string, readonly string[]>();
+  const assigned = new Set<string>();
   const models = new Set<string>();
   const designs = new Set<string>();
   for (const row of recipes) {
@@ -140,6 +147,8 @@ export function checkRecipes(
       )
         throw Error('Ambiguous or missing default for ' + referenceId);
       defaults.add(referenceId);
+      if (versions.some((m) => m.id === row.default && m.stockArmor))
+        armorDefaults.set(referenceId, body.variantIds);
     }
     for (const entry of versions) {
       const { id, designId } = entry;
@@ -154,6 +163,23 @@ export function checkRecipes(
         throw Error('Stock armor requires an original unarmed body ' + id);
       if (models.has(id)) throw Error('Duplicate miniature ' + id);
       models.add(id);
+      if (entry.stockArmor && id !== row.default && !entry.automaticFor)
+        throw Error('Missing automatic assignments for alternate armor ' + id);
+      if (entry.automaticFor) {
+        if (
+          !entry.stockArmor ||
+          id === row.default ||
+          !entry.automaticFor.length
+        )
+          throw Error(
+            'Expected alternate armor for automatic assignment ' + id,
+          );
+        for (const design of entry.automaticFor) {
+          if (!body.variantIds.includes(design) || assigned.has(design))
+            throw Error('Invalid or duplicate automatic assignment ' + design);
+          assigned.add(design);
+        }
+      }
       if (!designId) continue;
       if (!body.variantIds.includes(designId) || designs.has(designId))
         throw Error(
@@ -162,9 +188,21 @@ export function checkRecipes(
       designs.add(designId);
     }
   }
-  for (const row of recipes)
+  for (const row of recipes) {
     if (!defaults.has(row.referenceId))
       throw Error('Missing default for ' + row.referenceId);
+    if (
+      row.models.some((m) => m.automaticFor) &&
+      !armorDefaults.has(row.referenceId)
+    )
+      throw Error(
+        'Automatic assignments need a shared armor default for ' +
+          row.referenceId,
+      );
+  }
+  for (const [referenceId, variants] of armorDefaults)
+    if (variants.every((id) => assigned.has(id)))
+      throw Error('No design left for the shared armor default ' + referenceId);
   return roster;
 }
 

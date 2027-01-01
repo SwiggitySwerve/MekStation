@@ -144,8 +144,10 @@ it('offers plain and hills, each dry, with a river and with a lake', () => {
     'Plain',
     'Hills',
     'Valley',
+    'Canyon',
     'Coast',
     'Islands',
+    'Crater Field',
   ]);
   for (const landform of ['plain', 'hills']) {
     choose('Landform', landform);
@@ -371,4 +373,17 @@ it('drops the code error once another code is typed', () => {
   expect(screen.getByRole('alert')).toBeInTheDocument();
   choose('Map Code', 'mekmap1-');
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('names the dry bed of a canyon a dry river bed, everywhere it shows', () => {
+  render(<Form />);
+  choose('Landform', 'canyon');
+  expect(last().site).toEqual(trialSite('canyon', 'river', usual));
+  choose('Water', 'dry_bed');
+  expect(
+    Array.from(field('Water').querySelectorAll('option'), (o) => o.textContent),
+  ).toEqual(['Dry River Bed', 'River']);
+  expect(
+    screen.getByRole('button', { name: 'Canyon, Dry River Bed, Small' }),
+  ).toBeInTheDocument();
 });

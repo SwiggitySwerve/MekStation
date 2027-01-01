@@ -3,9 +3,8 @@
  * site, the floor of a dry bed and ice.
  */
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { startRowOf } from '@/utils/gameplay/deployRows';
 
-import { noiseField, spreadFrom } from './board';
+import { boardOf, noiseField, spreadFrom } from './board';
 import {
   type IBattlefieldDraft,
   DRY,
@@ -39,10 +38,11 @@ function take(
  */
 function nearStartRows(draft: IBattlefieldDraft): (i: number) => boolean {
   const { board, random } = draft;
-  const row = startRowOf('player', board.radius);
+  const { north, south } = board.rows;
   const ragged = noiseField(board, random, 3);
   return (i) => {
-    const off = Math.abs(Math.abs(board.r[i]!) - row);
+    const r = board.r[i]!;
+    const off = Math.min(Math.abs(r - north), Math.abs(r - south));
     return off === 0 || (off <= 3 && ragged[i]! > (off - 2) * 0.3);
   };
 }
@@ -56,7 +56,8 @@ const HEAVY_SHARE = 0.38;
  * lays the ground cover and ice. Jungle is not planted on the start rows nor in
  * ragged patches beside them. A lake's islands get trees or rough. On the start rows
  * it then takes away jungle, turns heavy woods into light, removes rough, rubble
- * and swamp, and thins deep snow.
+ * and swamp, and thins deep snow. On start rows of a battle's own (hidden
+ * forces, a convoy) and behind them no tree is left.
  */
 export function cover(draft: IBattlefieldDraft): void {
   const { board, random, site } = draft;
@@ -85,8 +86,16 @@ export function cover(draft: IBattlefieldDraft): void {
       isSea(site) && site.plants === 'jungle'
         ? nearStartRows(draft)
         : () => false;
+    // The start row of a tiny canyon is six hexes and the river takes some:
+    // trees there too often leave wheels no room, so they grow elsewhere.
+    const tiny = draft.walls && board.radius <= 5;
     // No trees on a field of rough the shape laid.
-    const soil = land.filter((i) => draft.ground[i] === undefined && !bare(i));
+    const soil = land.filter(
+      (i) =>
+        draft.ground[i] === undefined &&
+        !bare(i) &&
+        !(tiny && isStart(board, i)),
+    );
     take(soil, score, land.length * site.vegetation).forEach((i, rank, all) => {
       draft.woods[i] = rank < all.length * HEAVY_SHARE ? 2 : 1;
     });
@@ -153,12 +162,21 @@ export function cover(draft: IBattlefieldDraft): void {
   }
   // Nobody chose their start hex: no jungle, heavy woods, rough, rubble, swamp
   // or deep snow there. Light woods, mud, water and ice stay.
+  // Rows of a battle's own lie at the edge, with little ground behind them.
+  const { north, south } = board.rows;
+  const usual = boardOf(board.radius).rows;
+  const own = north !== usual.north || south !== usual.south;
   for (let i = 0; i < board.count; i++) {
+    if (own && (board.r[i]! <= north || board.r[i]! >= south))
+      draft.woods[i] = 0;
     if (!isStart(board, i)) continue;
     // Jungle keeps every vehicle out, light woods only wheels and hovercraft.
     if (site.plants === 'jungle') draft.woods[i] = 0;
     else if (draft.woods[i] === 2) draft.woods[i] = 1;
     clearGround(draft, i);
+    // A dry river stays sand where its rough was taken away.
+    if (draft.bed[i] && site.water === 'dry_bed')
+      draft.ground[i] ??= TerrainType.Sand;
     // A 'Mech entering swamp must roll or bogs down (`terrainPsrTriggers.ts`).
     if (draft.ground[i] === TerrainType.Swamp) draft.ground[i] = undefined;
   }

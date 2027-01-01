@@ -93,14 +93,15 @@ const HEIGHT_PRICE = 8;
 const START_PRICE = 20;
 
 /**
- * The course of a river the shape did not lay: from edge to edge, winding from
+ * The course of a river: from edge to edge, winding from
  * one side to the other on flat ground and keeping low where it is not. The
  * first course without a straight stretch longer than the radius; if each of
  * them has one, the course with the shortest. A frozen river runs across the
  * field with small bends and pays for coming near a start row, so that no unit
- * starts on its ice where the ground allows it.
+ * starts on its ice where the ground allows it. It is laid for a shape that has
+ * none, and by the valley for its frozen river.
  */
-function findRiver(draft: IBattlefieldDraft): void {
+export function findRiver(draft: IBattlefieldDraft): void {
   const { board, random } = draft;
   const frozen = isFrozen(draft.site);
   const nearStart =
@@ -307,8 +308,9 @@ function sideStream(draft: IBattlefieldDraft, river: readonly number[]): void {
 
 /**
  * Cuts the river whose course the shape laid, or one found along low ground,
- * maybe with a side stream (none into a frozen river), and lays fords where there is water. The floor of a
- * course the shape laid falls along the river.
+ * maybe with a side stream (none into a frozen river), and lays fords where
+ * there is water. The floor of a course the shape laid falls along the river,
+ * except on ground with walls.
  */
 export function rivers(draft: IBattlefieldDraft): void {
   const { board, random, site } = draft;
@@ -323,10 +325,17 @@ export function rivers(draft: IBattlefieldDraft): void {
         : board.radius <= 12
           ? 0.6
           : 1;
-  cutRiver(draft, main, broad, flatFloor ? fallAlong(draft, main) : undefined);
+  // A canyon's river lies level: a fall raises the ground beside it hex by hex,
+  // which would break the ravines into steps no unit climbs.
+  const surface = !flatFloor
+    ? undefined
+    : draft.walls
+      ? main.map(() => 0)
+      : fallAlong(draft, main);
+  cutRiver(draft, main, broad, surface);
   if (
     board.radius > 8 &&
-    site.landform !== 'canyon' &&
+    !draft.walls &&
     site.landform !== 'mountains' &&
     !isFrozen(site) &&
     random.next() < 0.65

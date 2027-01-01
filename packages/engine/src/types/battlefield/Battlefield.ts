@@ -1,5 +1,9 @@
 /** A generated battlefield: what asks for it, what it must have and what comes back. */
 import type { IHexTerrain } from '@/types/gameplay';
+import type {
+  EncounterMission,
+  MissionSide,
+} from '@/types/scenario/BattleMission';
 import type { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 import type { ISiteProfile } from './SiteProfile';
@@ -12,6 +16,36 @@ export interface IBattlefieldRequest {
   /** 0 to 4294967295. */
   readonly seed: number;
   readonly radius: BattlefieldRadius;
+}
+
+/** The start row of each side, as a value of `r`. The north side's is below 0. */
+export interface IStartRows {
+  readonly north: number;
+  readonly south: number;
+}
+
+/** What the generator has to know of the battle beyond its recipe. */
+export interface IGeneratorNeeds {
+  /** Where the sides start; the usual rows unless given. */
+  readonly rows?: IStartRows;
+  /** The side whose trucks need a road from their row to the far edge. */
+  readonly convoy?: MissionSide;
+}
+
+/** What a battle needs besides its map. */
+export interface IBattlefieldNeeds {
+  readonly radius: number;
+  readonly mission?: EncounterMission;
+  /** Row of each side; hidden deployment and convoys move them. */
+  readonly rows: IStartRows;
+}
+
+/** The final grid of a battle, the same for the picture, the setup and the launch. */
+export interface IPreparedBattlefield {
+  readonly radius: number;
+  readonly hexes: readonly IHexTerrain[];
+  /** Faults of a board the player loaded. They warn; a generated map has none. */
+  readonly faults: readonly IGuaranteeFault[];
 }
 
 /** A request with the generator that answers it. The same recipe gives the same hexes. */

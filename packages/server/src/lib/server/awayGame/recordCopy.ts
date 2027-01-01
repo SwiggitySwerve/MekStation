@@ -39,6 +39,8 @@ const NOT_YET: ReadonlySet<IMatchRecordRefusal['reason']> = new Set([
 ]);
 
 export interface ICopySource {
+  /** A finished page may be installed only by the join that asked for it. */
+  readonly current: () => boolean;
   readonly door: IDoorClient;
   readonly store: IRecordStore;
   readonly book: AwayGameBook;
@@ -99,6 +101,7 @@ export async function copyRecord(
   for (;;) {
     const last = book.lastEntry(matchId);
     const page = await askPage(matchId, last.sequence + 1, door);
+    if (!source.current()) return here(false, null);
     if (page.kind !== 'copy') return page;
 
     const other = wentBack(page, last);
@@ -131,11 +134,12 @@ export async function copyRecord(
 /** Fetches the whole record, and only then puts it in place of the copy. */
 async function takeAnew(
   matchId: string,
-  { door, store, signer, keptFrom }: ICopySource,
+  { current, door, store, signer, keptFrom }: ICopySource,
 ): Promise<CopyStep> {
   const entries: IMatchRecordEntry[] = [];
   for (;;) {
     const page = await askPage(matchId, entries.length, door);
+    if (!current()) return here(false, null);
     if (page.kind !== 'copy') return page;
     entries.push(...page.entries);
     if (page.more && page.entries.length > 0) continue;

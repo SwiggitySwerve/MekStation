@@ -103,7 +103,7 @@ const USUAL = { woods: 'usual', hills: 'usual' } as const;
 /** A stored setup whose generated map this version cannot draw. */
 const withMap = (change: object) => {
   const site = trialSite('valley', 'river', USUAL);
-  const recipe = { site, seed: 9, radius: 12, generatorVersion: 1 };
+  const recipe = { ...FIRST_RECIPE, site, seed: 9, radius: 12 };
   return {
     ...setup,
     map: { kind: 'generated', recipe: { ...recipe, ...change } },

@@ -229,6 +229,7 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 - **Thunder and Swarm LRMs.** Those of one launcher size fire as the standard round, and no launcher fires the loose ones; the customizer says so (`roundBattleNote.ts`). A Thunder salvo is ordered at a hex and lays mines there as strong as the rack is large; a miss drifts by the margin of failure and is 5 weaker (`LRMScatterableHandler.java:68-150`). Swarm missiles that miss attack another unit, friend or foe, in the target's hex or next to it, until none are left (`LRMSwarmHandler.java`, `Compute.java:6568`, `ComputeToHit.java:1303-1400`). _Where:_ `LOOSE_MISSILES` in `ammoTracking/state.ts`, `minefields/scatteredMines.ts` and `hexAttackResolution.ts` in `packages/engine/src/utils/gameplay/`.
 - **Mortars, the rest.** A mortar that sees its target always fires directly (+3); MegaMek lets the player lob it instead. The player cannot choose to lob without a spotter when there is one: the lower penalty is taken, whatever stands between the target and the spotter. In one volley with missile launchers that fire indirectly, a mortar uses their line and their spotter. A pilot with Oblique Attacker needs no spotter in MegaMek for any indirect fire; here only mortars go without. _Where:_ `packages/engine/src/utils/gameplay/indirectFire.ts`, `combatProjection.indirectFire.ts`.
 - **Two units in one start hex.** A unit with no hex it can start in (a boat with no water on its half) stays where it is, though that hex may already have been given to a unit that had to move. Seen with a boat and a wheeled vehicle on map 115 of the river valley at radius 5. The sandbox setup and Launch Skirmish name such a unit and refuse the battle (`noStartReason`); encounter and campaign battles do not, and Launch Skirmish says it only when pressed. _Where:_ `withStartHexes` in `packages/engine/src/utils/gameplay/startHexes.ts`.
+- **A hosted convoy with hidden forces at radius 5.** Its road lies on row 4 while the forces start on row 5, an older fault. _Where:_ `matchUnitBootstrap.ts` builds the grid without the hidden deploy row; `packages/server/src/lib/multiplayer/server/`.
 
 ## Battle maps and planets
 
@@ -245,6 +246,8 @@ Waiting until the generated battlefields and the sandbox are built.
 - **Building heights on the tabletop map** that follow the building's levels.
 - **A few MegaMek boards, credited,** for a landform that is still marked Bad after two rounds.
 - **A blind mix of official and generated maps.**
+- **A crater field in vacuum.** Its sandbox battle is fought in normal air, and the screen says so; vacuum and low gravity are not applied. _Where:_ `packages/engine/src/utils/gameplay/battlefield/trialSites.ts`.
+- **Leaving while a map is made anew.** When Hidden Information changes before a battle on a generated map, the map is made anew for the other start rows. Closing the page in that moment stores the choice with the old map, and nothing makes it anew on the next visit: at radius 8 about 4 in 10 such maps lack start room on the hidden rows. At radius 17 the board is larger than a closing page may send, so the choice itself is lost. _Where:_ `movedStarts.ts` and `useEncounterEdits.ts` in `src/pages-modules/gameplay/encounters/`.
 
 ## Units, sheets and designs
 
@@ -328,12 +331,12 @@ Waiting until the generated battlefields and the sandbox are built.
 
 ## Miniatures
 
-This work moves to its own repository. Until then its records stay where its scripts read them.
+The [models repository](https://github.com/SwiggitySwerve/MekStation-miniatures) holds the packs and [connection point tools](https://github.com/SwiggitySwerve/MekStation-miniatures/tree/main/weapons/points). The game keeps the pin, manifests and [finished points](../src/components/gameplay/miniatureSwaps/points).
 
 - **Docker has no models.** The image draws the simple built-in pieces. Desktop downloads the models in the background.
-- **Bodies without guns.** 30 classic bodies have connection points and carry the weapons of the design. The other 434 unarmed bodies show no guns, whatever the design carries. _Where:_ [bodies shown without guns](../scripts/miniatures/README.md#bodies-shown-without-guns).
+- **Workshop designs without swaps.** All 464 unarmed bodies have points. Another 243 designs on 74 chassis and weight profiles have fixed prints but need unarmed bodies and points. The remaining 638 designs on 216 profiles have no gallery model. Keep different weights and configurations separate.
 - **More bodies and mounts.** Panther and Wasp are covered; Catapult is partly done; the rest need work. _Where:_ [connection plan and open tasks](miniature-weapon-mounts.md), [classic list](audits/2026-12-20-classic-miniatures.md), [wish list](audits/2026-12-17-miniature-wishlist.md).
-- **Weapons on unarmed bodies.** The force paint preview and the preview pictures show the bare body. Custom designs always use the usual shapes. The tools which find the connection points are not in a repository yet. _Where:_ [fitted weapons](miniature-weapon-mounts.md#fitted-weapons-on-unarmed-bodies), `src/components/quickgame/ForcePaintPreview.tsx`.
+- **Weapon appearance.** The force paint preview and preview pictures show the bare body. Custom designs use the usual shapes. Some older points allow close fits that can clip a neighbor or obstruct a muzzle. Check both mesh levels when revising them. See [fitted weapons](miniature-weapon-mounts.md#fitted-weapons-on-unarmed-bodies) and [ForcePaintPreview](../src/components/quickgame/ForcePaintPreview.tsx).
 - **Smaller gaps.** The Wasp WSP-3S does not draw its TAG. Quick Game has no switch for fitted mounts. Orbit's frame rate is not measured on a real graphics card. Details: [19 December record](audits/2026-12-19-miniatures-ship.md#what-is-not-done).
 - **Leftovers in the 3D board.** The name labels of small vehicles can stand one hex row above them (seen in a picture of a convoy battle). Unused: the tone `glass` in `BattleView3D/`. _Where:_ `src/components/gameplay/BattleView3D/` and `labelLayout.ts` in `src/components/gameplay/tabletop/`.
 

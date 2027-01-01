@@ -10,6 +10,7 @@ import {
   modelBody,
   mountBodyForBase,
 } from '../catalog';
+import { automaticModel } from '../gallery';
 import { createModelLoader } from '../load';
 import { assetFile, assetUrl } from '../pack';
 import { itWithModels } from './modelFiles.test-support';
@@ -147,30 +148,77 @@ it('defaults every 50 ton Centurion to its body and honors explicit prints', asy
 it('defaults to the unarmed body without losing saved gallery choices', () => {
   const defaults = new Set<string>();
   let covered = 0;
+  let assigned = 0;
   for (const body of manifest.bodies) {
     const base = body.models.find((model) => model.id === body.defaultModel);
     if (!base || !('unarmed' in base) || !base.unarmed) continue;
     defaults.add(base.id);
+    const overrides = new Map<string, string>();
+    for (const model of body.models) {
+      if (!('automaticFor' in model)) continue;
+      for (const id of model.automaticFor ?? []) {
+        expect(body.variantIds).toContain(id);
+        expect(overrides.has(id)).toBe(false);
+        overrides.set(id, model.id);
+        assigned++;
+      }
+    }
     for (const id of body.variantIds) {
       covered++;
       expect(
         stockModel(id, undefined, body.tonnage, body.referenceId)?.id,
-      ).toBe(base.id);
+      ).toBe(overrides.get(id) ?? base.id);
       for (const model of body.models)
         expect(
           stockModel(id, model.id, body.tonnage, body.referenceId)?.id,
         ).toBe(model.id);
     }
   }
-  expect(defaults.size).toBe(464);
-  expect(covered).toBe(3382);
+  expect(defaults.size).toBe(538);
+  expect(covered).toBe(3625);
+  expect(assigned).toBe(50);
 });
+// @spec docs/miniature-weapon-mounts.md
+it('chooses armor by exact stock ID and keeps saved appearances ahead of Automatic', () => {
+  const design = 'preta-c-prt-od-luminos';
+  const reference = 'preta-c-prt-o-invictus';
+  expect(stockModel(design)?.id).toBe('preta-l4r4-original');
+  expect(stockModel(design, 'unknown')?.id).toBe('preta-l4r4-original');
+  expect(stockModel('preta-c-prt-oe-eminus')?.id).toBe('preta-l4r3-original');
+  expect(stockModel(reference)?.id).toBe('preta-original');
+  expect(stockModel(design, 'preta-original')?.id).toBe('preta-original');
+  expect(stockModel(design, design)?.designId).toBe(design);
+  expect(stockModel(design, undefined, 45, 'other')).toBeUndefined();
+  expect(stockModel(design, undefined, 50, reference)).toBeUndefined();
+});
+
+it('ignores armed overrides and keeps ordinary maker matches and fallbacks', () => {
+  const design = 'preta-c-prt-od-luminos';
+  const body = modelBody(design)!;
+  const models = body.models.map((model) =>
+    model.automaticFor ? { ...model, unarmed: undefined } : model,
+  );
+  expect(automaticModel({ ...body, models }, design)?.id).toBe(
+    body.defaultModel,
+  );
+  const ordinary = { ...body, defaultModel: body.referenceId };
+  expect(automaticModel(ordinary, design)?.id).toBe(design);
+  const withoutMatch = {
+    ...ordinary,
+    models: body.models.filter((m) => m.designId !== design),
+  };
+  expect(automaticModel(withoutMatch, design)?.id).toBe(body.referenceId);
+});
+
 it('uses the unarmed default or an exact print and restricts choices to this body', () => {
   expect(stockModel('argus-ags-6f')?.id).toBe('argus-original');
   expect(stockModel('argus-ags-6f', 'argus-ags-6f')?.designId).toBe(
     'argus-ags-6f',
   );
-  expect(stockModel('anzu-zu-j70')?.designId).toBe('anzu-zu-j70');
+  expect(stockModel('anzu-zu-j70')?.id).toBe('anzu-original');
+  expect(stockModel('anzu-zu-j70', 'anzu-zu-j70')?.designId).toBe(
+    'anzu-zu-j70',
+  );
   expect(stockModel('atlas-as7-k')?.id).toBe('atlas-original');
   expect(stockModel('marauder-mad-3d', 'marauder-leaning')?.id).toBe(
     'marauder-leaning',
@@ -190,12 +238,17 @@ it('uses the unarmed default or an exact print and restricts choices to this bod
 it('keeps same-mass chassis from one maker listing separate and binds both VP designs', () => {
   const normal = stockModel('wendigo-prime')!;
   const vp = stockModel('wendigo-vp-prime')!;
-  expect(vp).toMatchObject({
+  expect(normal.id).toBe('wendigo-original');
+  expect(vp.id).toBe('wendigo-vp-original');
+  const maker = stockModel('wendigo-prime', 'wendigo-prime')!;
+  expect(stockModel('wendigo-vp-prime', 'wendigo-vp-prime')).toMatchObject({
     original: 'B-WendigoVPPrimeposed.stl',
     designId: 'wendigo-vp-prime',
-    source: normal.source,
+    source: maker.source,
   });
-  expect(stockModel('wendigo-vp-a')?.original).toBe('B-WendigoVPAposed.stl');
+  expect(stockModel('wendigo-vp-a', 'wendigo-vp-a')?.original).toBe(
+    'B-WendigoVPAposed.stl',
+  );
   expect(stockModel('wendigo-vp-prime', normal.id)).toBe(vp);
   expect(stockModel('wendigo-prime', vp.id)).toBe(normal);
   expect(modelBody('wendigo-vp-a', 50, 'wendigo-prime')).toBeUndefined();
@@ -291,16 +344,17 @@ it('distinguishes assembled turret variants and leaves the unmatched Ares on its
     const ids = ['prime', 'a', 'b', 'c', 'd'].map(
       (code) => family + '-' + code,
     );
-    const models = ids.map((id) => stockModel(id));
+    const models = ids.map((id) => stockModel(id, id));
     expect(models.map((model) => model?.designId)).toEqual(ids);
     expect(new Set(models.map((model) => model?.sourceHash)).size).toBe(
       ids.length,
     );
   }
-  expect(stockModel('ares-ars-v1d-hephaestus')?.designId).toBe(
-    'ares-ars-v1d-hephaestus',
-  );
-  expect(stockModel('ares-ars-v1e-apollo')?.designId).toBe('ares-ars-v1-zeus');
+  expect(
+    stockModel('ares-ars-v1d-hephaestus', 'ares-ars-v1d-hephaestus')?.designId,
+  ).toBe('ares-ars-v1d-hephaestus');
+  expect(stockModel('ares-ars-v1a-hera')?.id).toBe('ares-l4r2-original');
+  expect(stockModel('ares-ars-v1e-apollo')?.id).toBe('ares-original');
 });
 itWithModels(
   'uses one same-origin request for simultaneous copies and verifies a file even on an HTTP success',

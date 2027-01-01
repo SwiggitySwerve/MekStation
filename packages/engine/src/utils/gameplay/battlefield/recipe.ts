@@ -2,22 +2,13 @@
 import { z } from 'zod';
 
 import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
+import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
-import {
-  type ISiteProfile,
-  BUILDING_STYLES,
-  LANDFORMS,
-  LATITUDES,
-  SETTLEMENTS,
-  SITE_CLIMATES,
-  SITE_WATERS,
-  VALUE_SOURCES,
-} from '@/types/battlefield/SiteProfile';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
-import { GENERATOR_VERSION } from './generate';
+import { GENERATOR_VERSION } from './generatorVersion';
 import { canMake, sizeRefusal } from './pairs';
+import { mapSeedSchema, siteProfileSchema } from './siteSchema';
 import {
   LANDFORM_WORDS,
   SETTLEMENT_WORDS,
@@ -25,54 +16,10 @@ import {
   some,
 } from './siteWords';
 
-const share = z.number().min(0).max(1);
-
-/** The terrain a code may ask to be laid on the ground. */
-const COVER_TERRAIN = [
-  TerrainType.Rough,
-  TerrainType.Rubble,
-  TerrainType.Sand,
-  TerrainType.Mud,
-  TerrainType.Snow,
-  TerrainType.Swamp,
-  TerrainType.Ice,
-] as const;
-
-const siteValues = {
-  climate: z.enum(SITE_CLIMATES),
-  latitude: z.enum(LATITUDES),
-  celsius: z.number(),
-  landform: z.enum(LANDFORMS),
-  water: z.enum(SITE_WATERS),
-  relief: share,
-  moisture: share,
-  plants: z.enum(['none', 'woods', 'jungle']),
-  vegetation: share,
-  groundCover: z
-    .array(
-      z.strictObject({
-        terrain: z.enum(COVER_TERRAIN),
-        share,
-        level: z.literal([1, 2]).optional(),
-      }),
-    )
-    .max(20),
-  settlement: z.enum(SETTLEMENTS),
-  style: z.enum(BUILDING_STYLES),
-  airless: z.boolean(),
-};
-
 export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> =
   z.strictObject({
-    site: z.strictObject({
-      version: z.literal(1),
-      ...siteValues,
-      sources: z.partialRecord(
-        z.enum(Object.keys(siteValues) as (keyof typeof siteValues)[]),
-        z.enum(VALUE_SOURCES),
-      ),
-    }),
-    seed: z.number().int().min(0).max(0xffffffff),
+    site: siteProfileSchema,
+    seed: mapSeedSchema,
     radius: z.literal([...SUPPORTED_MAP_RADII]),
     generatorVersion: z.literal(GENERATOR_VERSION),
   });

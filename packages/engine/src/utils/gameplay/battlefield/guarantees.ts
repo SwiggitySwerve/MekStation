@@ -40,7 +40,7 @@ const WHO: Record<GroundMove, string> = {
   hover: 'Hovercraft',
 };
 /** A side as the player knows it: the player starts in the south. */
-const SIDE = { north: "The enemy's side", south: 'Your side' } as const;
+export const SIDE = { north: "The enemy's side", south: 'Your side' } as const;
 const ROUTE_GUARANTEE: Record<GroundMove, Guarantee> = {
   walk: 'walker_routes',
   tracked: 'tracked_route',

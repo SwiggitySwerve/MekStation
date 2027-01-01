@@ -1,5 +1,3 @@
-import { startRowOf } from '@/utils/gameplay/deployRows';
-
 /**
  * The shape of islands: one under each start row, others beside them, and small
  * ones in the strait between.
@@ -51,7 +49,6 @@ interface IIsle {
 function isles(draft: IBattlefieldDraft): IIsle[] {
   const { board, random } = draft;
   const R = board.radius;
-  const row = startRowOf('player', R) * 0.866;
   const isle = (u: number, v: number, size: number, long: number): IIsle => ({
     u,
     v,
@@ -59,10 +56,11 @@ function isles(draft: IBattlefieldDraft): IIsle[] {
     axis: bearing(random),
     long,
   });
-  const out = [1, -1].map((side) => ({
+  // South first, then north: each under the row its side starts on.
+  const out = [board.rows.south, board.rows.north].map((row) => ({
     ...isle(
       between(random, -0.3, 0.3) * R,
-      side * (row + between(random, 0.3, 1.8)),
+      row * 0.866 + Math.sign(row) * between(random, 0.3, 1.8),
       R * 0.18 + between(random, 1.8, 3),
       between(random, 1.4, 2.6),
     ),
