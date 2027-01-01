@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import type { IHex } from '@/types/gameplay';
 import type {
   IGameEvent,
   IGameSession,
@@ -26,8 +27,14 @@ import { MEKSTATION_TUNNELS } from '@/types/battlefield/Tunnel';
 import { GameEventType, GameSide, GameStatus } from '@/types/gameplay';
 import { IntentPayloadSchema } from '@/types/multiplayer/Protocol';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
+import { hexDistance } from '@/utils/gameplay/hexMath';
 
-import { openPage, quoteHeads } from './comparedBattles.test-helpers';
+import {
+  comparable,
+  openPage,
+  quoteHeads,
+  ridge,
+} from './comparedBattles.test-helpers';
 import {
   CREW_MATCH,
   CrewBattle,
@@ -39,6 +46,7 @@ import { publicCatalogFetch } from './publicCatalogFetch.test-helpers';
 import {
   EAST,
   ENTRANCE,
+  FAR,
   FRIEND,
   goBelow,
   layTunnel,
@@ -134,6 +142,45 @@ describe('the order', () => {
     expect(await send(NEAR, 'host')).toEqual(REFUSED);
     expect(events()).toEqual(before);
   });
+
+  it.each([
+    ['taken', 12, 0],
+    ['refused, it would come up too late', 2, 1],
+  ] as const)(
+    'tells its player nothing of an unseen enemy at the exit when it is %s',
+    async (_, turnLimit, refused) => {
+      const answers: string[] = [];
+      for (const enemy of [FAR, { q: 9, r: 2 }]) {
+        await toTheEntrance({
+          fog: true,
+          turnLimit,
+          options: {
+            terrain: (grid) => {
+              ridge(grid);
+              // High ground all round the exit hides who stands in it.
+              const hexes = grid.hexes as Map<string, IHex>;
+              for (const [key, hex] of Array.from(hexes))
+                if (hexDistance(hex.coord, FAR) === 1)
+                  hexes.set(key, { ...hex, elevation: 9 });
+              layTunnel(grid);
+            },
+          },
+        });
+        await place(battle, { 'unit-host': enemy });
+        const seen = battle.sockets.get('guest')!.frames.length;
+        const answer = await battle.order('guest', goBelow(FAR), {
+          intentId: 'the-trip',
+        });
+        expect(refusals(answer)).toHaveLength(refused);
+        const told = battle.sockets.get('guest')!.frames.slice(seen);
+        expect(JSON.stringify(told)).not.toContain('unit-host');
+        answers.push(comparable(told));
+        await battle.dispose();
+        resetCanonicalUnitService();
+      }
+      expect(answers[0]).toEqual(answers[1]);
+    },
+  );
 
   it.each(MODES)('counts once when sent twice, in %s', async (_, mode) => {
     await toTheEntrance(mode);
