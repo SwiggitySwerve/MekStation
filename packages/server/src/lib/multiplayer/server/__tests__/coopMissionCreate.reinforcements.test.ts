@@ -132,8 +132,10 @@ async function openBattle(
         ] as (typeof record.body.missions)[number],
     ),
   });
+  // The dice also depend on the campaign's random id. A late force that got away
+  // is the rarest result, one battle in 460: 3,000 held none once in 650 runs.
   const battles = Array.from(
-    { length: 3000 },
+    { length: 20_000 },
     (_, index): IContractBattle => ({
       id: `scn-${index}`,
       forceId: 'force-host',
