@@ -43,7 +43,7 @@ function openingIn(value: unknown): { hexTerrain?: IHex[] } | undefined {
 interface IPlayer {
   readonly page: Page;
   readonly openings: { hexTerrain?: IHex[] }[];
-  /** The paths of matches this browser read. */
+  /** The paths of matches this browser read to the end. */
   readonly reads: string[];
 }
 
@@ -64,7 +64,8 @@ async function openPlayer(browser: Browser): Promise<IPlayer> {
       });
   });
   const reads: string[] = [];
-  page.on('request', (request) => {
+  // The development server runs effects twice and breaks the first read off.
+  page.on('requestfinished', (request) => {
     const { pathname } = new URL(request.url());
     if (
       request.method() === 'GET' &&
@@ -161,7 +162,7 @@ test('a host and a guest see and fight on the same generated map', async ({
       timeout: 60_000,
     });
     expect(await hexesOf(lobbyMap(guest.page))).toEqual(chosen);
-    expect(guest.reads).toHaveLength(1);
+    await expect.poll(() => guest.reads).toHaveLength(1);
 
     // Seats change, and the map is not read again.
     await markReady(guest.page, 'bravo-1');
@@ -176,7 +177,7 @@ test('a host and a guest see and fight on the same generated map', async ({
     // A reload is another visit: the same map, read again once.
     await guest.page.reload();
     expect(await hexesOf(lobbyMap(guest.page))).toEqual(chosen);
-    expect(guest.reads).toHaveLength(2);
+    await expect.poll(() => guest.reads).toHaveLength(2);
 
     await launchHomeBattle(host.page, guest.page);
     for (const { openings } of [host, guest]) {

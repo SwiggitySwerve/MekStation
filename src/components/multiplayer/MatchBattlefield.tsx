@@ -2,6 +2,8 @@
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
 
+import type { IMatchDraft } from '@/lib/multiplayer/client/matchDraft';
+
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
 import { MAP_KINDS } from '@/components/gameplay/mapPicker/mapKinds';
 import {
@@ -14,10 +16,6 @@ import {
   Tabs,
 } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
-import {
-  type IMatchDraft,
-  playedBoard,
-} from '@/lib/multiplayer/client/matchDraft';
 import { TerrainPreset } from '@/types/encounter';
 import { titleWords } from '@/utils/formatting/titleWords';
 import { hexagonOf } from '@/utils/gameplay/boardShape';
@@ -98,7 +96,7 @@ export function MatchBattlefield({
   // Once chosen it stays, so that its choices outlast a look at another kind.
   const [wasGenerated, setWasGenerated] = useState(false);
   if (kind === 'generated' && !wasGenerated) setWasGenerated(true);
-  const board = kind === 'board' ? playedBoard(draft) : undefined;
+  const board = kind === 'board' ? map.board : undefined;
   const radius = board?.radius ?? draft.mapRadius;
   const terrain = draft.terrain ?? TerrainPreset.Clear;
   const chosen =

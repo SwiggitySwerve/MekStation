@@ -207,6 +207,49 @@ it('sends a loaded board without the word of a generated one', async () => {
   );
 });
 
+it('takes a board file under Load Board after a generated map', async () => {
+  open();
+  choose('Generated Maps');
+  await drawn();
+  const made = draft.board;
+  choose('Load Board');
+  expect(screen.getByRole('tab', { selected: true })).toHaveTextContent(
+    'Load Board',
+  );
+  // A generated map is no loaded board: there is none to show or remove.
+  expect(screen.queryByRole('button', { name: 'Remove Board' })).toBeNull();
+  expect(screen.queryByTestId('hex-0-0')).toBeNull();
+  expect(create()).toHaveAccessibleDescription(
+    'Load a board, or choose another map.',
+  );
+
+  const content = [
+    'size 11 11',
+    ...Array.from({ length: 121 }, () => 'hex 0101 0 "" ""'),
+    'end',
+  ].join('\n');
+  const file = new File([content], 'Ridge.board');
+  // jsdom has no File.text.
+  Object.defineProperty(file, 'text', { value: async () => content });
+  fireEvent.change(screen.getByTestId('map-board-input'), {
+    target: { files: [file] },
+  });
+  expect(
+    await screen.findByRole('button', { name: 'Remove Board' }),
+  ).toBeVisible();
+  expect(create()).toBeEnabled();
+  const { config } = await sent();
+  expect(config).toMatchObject({
+    mapRadius: 5,
+    board: { name: 'Ridge', width: 11 },
+  });
+  expect(config).not.toHaveProperty('onGeneratedMap');
+
+  choose('Generated Maps');
+  await drawn();
+  expect(draft.board).toEqual(made);
+}, 60_000);
+
 it('keeps another day on the same map, and sends no planet', async () => {
   await loadStarMap();
   open();

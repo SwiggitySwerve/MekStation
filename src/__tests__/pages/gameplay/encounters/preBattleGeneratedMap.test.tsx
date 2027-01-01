@@ -331,6 +331,20 @@ it('launches the battle on the map in the picture, as it is stored', async () =>
   expect(byHex(openingOf().hexTerrain)).toEqual(byHex(board!.hexes));
 });
 
+it('takes the nearest size for a radius no generated map has, and says so', async () => {
+  stored = encounterWith({ radius: 14 });
+  await openPicked();
+  await choose('Generated Maps');
+  await canLaunch();
+  expect(stored.mapConfig.radius).toBe(12);
+  expect(stored.mapConfig.origin!.recipe.radius).toBe(12);
+  expect(
+    screen.getByText(
+      'Generated maps have no radius 14, so this one has radius 12.',
+    ),
+  ).toBeVisible();
+});
+
 it('makes the same number anew for another size, and says so', async () => {
   await openPicked();
   await choose('Generated Maps');

@@ -1,5 +1,8 @@
 import { useState } from 'react';
 
+import type { IMatchDraft } from '@/lib/multiplayer/client/matchDraft';
+import type { IImportedBoard } from '@/types/encounter';
+
 import {
   type IMapKindChoice,
   type MapKind,
@@ -7,15 +10,13 @@ import {
   useMapKind,
   WAITING_FOR_MAP,
 } from '@/components/gameplay/mapPicker/mapKinds';
-import {
-  type IMatchDraft,
-  playedBoard,
-} from '@/lib/multiplayer/client/matchDraft';
 import { hasTwoSides } from '@/types/multiplayer/Lobby';
 
 export interface IMatchMap extends IMapKindChoice {
   /** Generated maps are made for two sides; for more they are off. */
   readonly twoSides: boolean;
+  /** The loaded board; a generated map in the draft is none. */
+  readonly board?: IImportedBoard;
   /** Why the match cannot be created on this map, or not yet. */
   readonly reason?: string;
   /** Takes what the generated map is waiting for. */
@@ -29,11 +30,12 @@ export function useMatchMap(
 ): IMatchMap {
   const { board, origin, mapRadius, layout } = draft;
   const stored: MapKind = !board ? 'preset' : origin ? 'generated' : 'board';
+  const loaded = stored === 'board' ? board : undefined;
   const choice = useMapKind({
     id: 'draft',
     stored,
     radius: mapRadius,
-    loaded: stored === 'board' ? board : undefined,
+    loaded,
     // The radius typed for the presets stays in the draft beside a board.
     save: (next) =>
       onChange({
@@ -55,10 +57,11 @@ export function useMatchMap(
         choice.choose(next);
     },
     twoSides,
+    board: loaded,
     reason:
       kind === 'generated'
         ? drawn
-        : kind === 'board' && (stored !== 'board' || !playedBoard(draft))
+        : kind === 'board' && !loaded
           ? NO_BOARD
           : undefined,
     onDrawn: setDrawn,
