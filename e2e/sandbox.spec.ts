@@ -357,11 +357,16 @@ for (const { shape, landform, summary, apart, board } of RECTANGLES)
         ).toBeVisible();
         await page.getByLabel('Map Number').fill('4');
         await expect(page.getByTestId('map-checks')).toHaveText(/^Playable/);
-        // The picture lies as the battle will: wider than high.
-        const picture = (await page
-          .getByRole('img', { name: 'Map preview' })
-          .boundingBox())!;
-        expect(picture.width).toBeGreaterThan(picture.height * 1.2);
+        // The picture lies as the battle will: wider than high. The map before
+        // it may show until the new one is drawn.
+        await expect
+          .poll(async () => {
+            const picture = (await page
+              .getByRole('img', { name: 'Map preview' })
+              .boundingBox())!;
+            return picture.width / picture.height;
+          })
+          .toBeGreaterThan(1.2);
 
         await page.getByRole('button', { name: 'Fight', exact: true }).click();
         await expect(page.locator('[data-battle-root]')).toBeVisible({

@@ -240,8 +240,8 @@ describe('the flank of a mountain side', () => {
           const [x, y] = [wall.x - all.x, wall.y - all.y];
           // Farther toward the side the words name than along it.
           const far = Math.min(...[x, y].map(Math.abs));
-          const named = words!.match(/Top|Bottom/)?.[0] ?? words!;
-          const toward = { Top: -y, Bottom: y, Left: -x, Right: x }[named]!;
+          const named = words!.match(/Above|Below/)?.[0] ?? words!;
+          const toward = { Above: -y, Below: y, Left: -x, Right: x }[named]!;
           expect(toward).toBeGreaterThan(far);
           // And on that hand of the player, who looks at the enemy.
           const ahead = { x: all.x - mine.x, y: all.y - mine.y };

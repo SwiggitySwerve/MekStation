@@ -78,7 +78,7 @@ const hexagonFor = (site: ISiteProfile): IBattlefieldSize | undefined =>
  */
 const flankName = (flank: MountainFlank, shape: MapShape): string =>
   shape === 'long'
-    ? `${titleWords(flank)}, at the ${flank === 'left' ? 'Top' : 'Bottom'}`
+    ? `${titleWords(flank)} (${flank === 'left' ? 'Above' : 'Below'})`
     : titleWords(flank);
 
 /** A water as the player reads it. */
