@@ -2,6 +2,7 @@
 import type { SiteLevel } from '@/utils/gameplay/battlefield/levels';
 
 import type { IBattlefieldRecipe, IWorksRequest } from './Battlefield';
+import type { MountainFlank } from './SiteProfile';
 
 /** A planet on a day. */
 export interface IMapPlace {
@@ -11,17 +12,19 @@ export interface IMapPlace {
   readonly date: string;
 }
 
-/** How much of woods and of hills the player asks for. */
+/** How much of woods and of hills the player asks for, and where the mountain. */
 export interface ISiteLevels {
   readonly woods: SiteLevel;
   readonly hills: SiteLevel;
+  /** Read by a mountain side only. Absent: either. */
+  readonly mountainOn?: MountainFlank;
 }
 
 /**
  * The recipe holds a finished site and says nothing of planets, so the planet
  * stands beside it. What the player fixed is read from the site itself
  * (`siteChoice.ts`), but for the levels: a place where nothing grows does not
- * say how many woods were asked for.
+ * say how many woods were asked for, nor a valley on which flank a mountain.
  */
 export interface IMapChoice {
   readonly recipe: IBattlefieldRecipe;

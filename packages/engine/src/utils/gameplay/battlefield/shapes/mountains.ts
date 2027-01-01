@@ -23,6 +23,7 @@ import {
   parts,
   pick,
   range,
+  rangeOf,
 } from '../draft';
 import { bankOf, smooth } from '../slopes';
 import { type Direction, addHills, addNoise, course } from './shapeTools';
@@ -206,6 +207,7 @@ export function mountains(draft: IBattlefieldDraft): void {
   // The open end of a spur counts as a pass.
   const passes = new Set([...carved, ...range(board.count).filter(open)]);
   draft.ridge = {
+    across: true,
     spur,
     crest,
     passes,
@@ -227,13 +229,15 @@ function cliffSide(board: IBattlefieldBoard, ridge: IRidge): Set<number> {
 }
 
 /**
- * On the finished levels, makes the two sides of the crest what they are. On
+ * On the finished levels of a range, makes the two sides of the crest what they
+ * are. On
  * the gentle side no crest hex stands more than two levels above a hex beside
  * it, so a 'Mech climbs up. At the foot of the cliff each dry hex lies at least
  * three levels below the crest beside it. Neither goes below water beside it.
  */
 export function closeRange(draft: IBattlefieldDraft): void {
-  const { board, level, ridge } = draft;
+  const { board, level } = draft;
+  const ridge = rangeOf(draft);
   if (!ridge) return;
   const steep = cliffSide(board, ridge);
   for (const i of ridge.crest) {
@@ -264,11 +268,11 @@ export function closeRange(draft: IBattlefieldDraft): void {
  * The guarantee `ridge`: with the passes shut, no walking 'Mech gets from one
  * edge to the other. Asked of the levels alone, two a step at most.
  */
-export function ridgeFaults({
-  board,
-  level,
-  ridge,
-}: IBattlefieldDraft): readonly IGuaranteeFault[] {
+export function ridgeFaults(
+  draft: IBattlefieldDraft,
+): readonly IGuaranteeFault[] {
+  const { board, level } = draft;
+  const ridge = rangeOf(draft);
   if (!ridge) return [];
   const shut = ridge.passes;
   const seen = new Set(

@@ -301,21 +301,24 @@ describe('keeping the record of a match another device leads', () => {
     refuses({ finished: false }, JSON.parse(NOT_OVER_YET));
   });
 
-  it('refuses the record of a battle on a long map', () => {
+  it.each([
+    ['long', { mapRadius: 19, mapHalfWidth: 11 }],
+    ['wide', { mapRadius: 10, mapHalfWidth: 20 }],
+  ])('refuses the record of a battle on a %s map', (_shape, size) => {
     const { header, entries, keptFrom } = offer();
     const [first, ...rest] = entries;
     const payload = first!.event.payload as IGameCreatedPayload;
-    const long = {
+    const rectangle = {
       ...first!,
       event: {
         ...first!.event,
         payload: {
           ...payload,
-          config: { ...payload.config, mapHalfWidth: 11 },
+          config: { ...payload.config, ...size },
         },
       } as IGameEvent,
     };
-    const { signer, entries: signed } = resigned(header, [long, ...rest]);
+    const { signer, entries: signed } = resigned(header, [rectangle, ...rest]);
     const before = everythingIn(friend);
     expect(
       friend.adoptMatchRecord({

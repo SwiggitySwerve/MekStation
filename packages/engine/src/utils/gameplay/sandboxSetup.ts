@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { IMapPlace } from '@/types/battlefield/MapChoice';
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 
+import { MOUNTAIN_FLANKS } from '@/types/battlefield/SiteProfile';
 import { TerrainPreset } from '@/types/encounter';
 import {
   battleSeedSchema,
@@ -65,6 +66,7 @@ export const sandboxDraftSchema: z.ZodType<ISandboxSetup> = z.strictObject({
         .strictObject({
           woods: z.enum(SITE_LEVELS),
           hills: z.enum(SITE_LEVELS),
+          mountainOn: z.enum(MOUNTAIN_FLANKS).optional(),
         })
         .optional(),
       works: worksRequestSchema.optional(),

@@ -3,12 +3,14 @@
  * a recorded state or report; nothing here decides a game rule.
  */
 import type { IGameState, IGameUnit, IUnitGameState } from '@/types/gameplay';
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { GameSide } from '@/types/gameplay';
 import { sumLocationValues } from '@/types/gameplay/CombatLocationHelpers';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 
+import { shownFacing } from '../HexMapDisplay/projection';
 import {
   pilotOrCrewState,
   type PilotOrCrewState,
@@ -51,23 +53,25 @@ type ReviewRosterUnit = SoloUnitIdentity &
 export function reviewUnitRows(
   state: IGameState,
   roster: readonly ReviewRosterUnit[],
+  board?: IBoardSize,
 ): readonly IReviewUnitRow[] {
   return roster.flatMap((opening) => {
     const unit = state.units[opening.id];
-    return unit ? [rowFor(unit, opening)] : [];
+    return unit ? [rowFor(unit, opening, board)] : [];
   });
 }
 
 function rowFor(
   unit: IUnitGameState,
   opening: ReviewRosterUnit,
+  board: IBoardSize | undefined,
 ): IReviewUnitRow {
   return {
     unitId: unit.id,
     name: soloUnitPresentation(opening).name,
     side: unit.side,
     hex: `${unit.position.q}, ${unit.position.r}`,
-    facing: HEX6_LABELS[unit.facing] ?? String(unit.facing),
+    facing: HEX6_LABELS[shownFacing(unit.facing, board)] ?? String(unit.facing),
     heat: tracksHeat(unit) ? unit.heat : null,
     armor: sumLocationValues(unit.armor),
     structure: remainingStructure(unit, opening),

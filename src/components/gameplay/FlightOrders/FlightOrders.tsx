@@ -25,6 +25,8 @@ import {
   BattleCount,
 } from '../compactBattle/BattleFields';
 import { FACING_LABELS } from '../FacingPicker.model';
+import { useNamedBoard } from '../HexMapDisplay/BoardDirections';
+import { shownFacing } from '../HexMapDisplay/projection';
 import { BombLoads, OrdnanceButton, ordnanceFor } from './BombLoads';
 import { Field } from './Field';
 import { FlightOptions } from './FlightOptions';
@@ -123,6 +125,7 @@ export function FlightOrders({
 }: IFlightOrdersProps): React.ReactElement | null {
   const unit = session.currentState.units[unitId];
   const draft = useFlightDraft(unit);
+  const board = useNamedBoard();
   const setFlightOrders = useGameplaySelector((state) => state.setFlightOrders);
   const commitFlight = useGameplaySelector((state) => state.commitFlight);
   const [turnAt, setTurnAt] = useState(0);
@@ -366,7 +369,7 @@ export function FlightOrders({
               value={String(orders.entry.facing)}
               options={(entry?.facings ?? []).map((facing) => ({
                 value: String(facing),
-                label: FACING_LABELS[facing],
+                label: FACING_LABELS[shownFacing(facing, board)],
               }))}
               onChange={(event) => {
                 const facing = entry?.facings.find(

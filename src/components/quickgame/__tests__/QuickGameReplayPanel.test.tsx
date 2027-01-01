@@ -234,13 +234,13 @@ describe('QuickGameReplayPanel', () => {
     });
   });
 
-  it('refuses a battle on a long map instead of drawing a hexagon', () => {
+  it.each([
+    ['long', { mapRadius: 19, mapHalfWidth: 11 }],
+    ['wide', { mapRadius: 10, mapHalfWidth: 20 }],
+  ])('refuses a battle on a %s map instead of drawing a hexagon', (_, size) => {
     const { config, units } = makeStandardEvents()[0]!
       .payload as IGameCreatedPayload;
-    const { events } = createGameSession(
-      { ...config, mapRadius: 19, mapHalfWidth: 11 },
-      units,
-    );
+    const { events } = createGameSession({ ...config, ...size }, units);
     render(<QuickGameReplayPanel gameId="long" events={events} {...results} />);
     expect(screen.getByRole('alert')).toHaveTextContent(SANDBOX_ONLY);
     expect(screen.queryByTestId('hex-map-display-mock')).toBeNull();

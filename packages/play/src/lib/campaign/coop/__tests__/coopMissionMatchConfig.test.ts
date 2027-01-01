@@ -135,13 +135,15 @@ it('gives no settings for an encounter whose stored board cannot be used', () =>
   ).toThrow(boardError);
 });
 
-it('gives no settings for an encounter on a long map', () => {
+it.each([
+  ['Long', { radius: 19, halfWidth: 11 }],
+  ['Wide', { radius: 10, halfWidth: 20 }],
+])('gives no settings for an encounter on %s', (name, size) => {
   const board = {
-    name: 'Long',
-    radius: 19,
-    halfWidth: 11,
-    width: 23,
-    height: 39,
+    name,
+    ...size,
+    width: 2 * size.halfWidth + 1,
+    height: 2 * size.radius + 1,
     hexesOutside: 0,
     hexes: [],
     leftOut: [],
@@ -150,7 +152,7 @@ it('gives no settings for an encounter on a long map', () => {
   expect(() =>
     coopMissionMatchConfig({
       ...PAGE,
-      mapConfig: { ...PAGE.mapConfig, radius: 19, board },
+      mapConfig: { ...PAGE.mapConfig, radius: size.radius, board },
     }),
   ).toThrow(SANDBOX_ONLY);
 });
