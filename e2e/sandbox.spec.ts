@@ -535,7 +535,7 @@ test.describe('a great long map on a phone', () => {
   }) => {
     const fight = await chooseShapedMap(page, true);
     const size = page.getByLabel('Size', { exact: true });
-    await size.selectOption('47 by 33 Hexes');
+    await size.selectOption('47 × 33');
     await expect(
       page.getByText('The forces start 42 hexes apart.'),
     ).toBeVisible();
@@ -544,7 +544,7 @@ test.describe('a great long map on a phone', () => {
     await page
       .getByRole('button', { name: /^Valley, River, Long, 47 by 33/ })
       .click();
-    await expect(size.locator('option:checked')).toHaveText('47 by 33 Hexes');
+    await expect(size.locator('option:checked')).toHaveText('47 × 33');
     await expect(fight).toBeEnabled();
 
     await fight.click();

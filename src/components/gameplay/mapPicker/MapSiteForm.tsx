@@ -106,15 +106,20 @@ function keepHexagon(radius: BattlefieldRadius): void {
   }
 }
 
-/** A rectangle in words, e.g. "39 by 23 Hexes", the longer side first. */
-const hexesAcross = ({
-  radius,
-  halfWidth,
-}: {
+interface IRectangle {
   readonly radius: number;
   readonly halfWidth: number;
-}): string =>
-  `${2 * Math.max(radius, halfWidth) + 1} by ${2 * Math.min(radius, halfWidth) + 1} Hexes`;
+}
+
+/** The sides of a rectangle in hexes, e.g. "39 × 23", the longer one first. */
+const sidesOf = ({ radius, halfWidth }: IRectangle, between = ' × '): string =>
+  [Math.max(radius, halfWidth), Math.min(radius, halfWidth)]
+    .map((half) => 2 * half + 1)
+    .join(between);
+
+/** The same in words, e.g. "39 by 23 Hexes". */
+const hexesAcross = (size: IRectangle): string =>
+  `${sidesOf(size, ' by ')} Hexes`;
 
 /** Which board a map lies on, e.g. "Long", and of a great one its size too. */
 export const rectangleName = (size: IBattlefieldSize): string => {
@@ -517,11 +522,18 @@ export function MapSiteForm({
                 );
                 if (size) apply({ size }, place);
               }}
-              options={rectanglesOf(shape).map((one) => ({
-                value: String(one.radius),
-                label: hexesAcross(one),
-              }))}
-            />
+            >
+              {/* The words do not fit beside the shape on a phone. */}
+              {rectanglesOf(shape).map((one) => (
+                <option
+                  key={one.radius}
+                  value={one.radius}
+                  aria-label={hexesAcross(one)}
+                >
+                  {sidesOf(one)}
+                </option>
+              ))}
+            </Select>
           ) : (
             <Select
               label="Size"
