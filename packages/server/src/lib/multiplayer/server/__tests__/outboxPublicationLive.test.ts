@@ -243,8 +243,8 @@ describe('live commands commit as durable publication batches (7.1)', () => {
     expect(await store.listPendingPublications(matchId)).toEqual([]);
   });
 
-  // A journaled battle stays open after a failed write; the older host,
-  // without a journal, closes it.
+  // A whole order is saved or none of it, with or without a journal, so the
+  // battle stays open after a failed write and takes the same order again.
   it.each<[string, 'enabled' | 'off']>([
     ['a journaled battle', 'enabled'],
     ['a battle without a journal', 'off'],
@@ -263,10 +263,6 @@ describe('live commands commit as durable publication batches (7.1)', () => {
       // What the submitter held when it sent the order.
       const held = { ...sockA, sent: [...sockA.sent] };
       for (const socket of [sockA, sockB, secondSockA]) socket.sent.length = 0;
-      const closes = mode === 'off';
-      // Keep lifecycle timestamps stable so complete Close frames can be compared.
-      const at = '2026-11-10T00:00:00.000Z';
-      jest.useFakeTimers({ now: new Date(at) });
       const refused = jest.spyOn(logger, 'warn').mockImplementation(() => {});
       const before = eventFrames(sockA).length;
       const storedBefore = (await store.getEvents(matchId)).length;
@@ -280,7 +276,6 @@ describe('live commands commit as durable publication batches (7.1)', () => {
         errorFrames(sockA).some((frame) => frame.code === 'STORE_FAILURE'),
       ).toBe(true);
       expect(eventFrames(sockA).length).toBe(before);
-      const close = { kind: 'Close', matchId, ts: at, reason: 'Match closed' };
       expect(sockA.sent).toEqual([
         expect.objectContaining({
           kind: 'Error',
@@ -289,16 +284,13 @@ describe('live commands commit as durable publication batches (7.1)', () => {
           reason: 'Unable to save the command.',
           intentId: 'adv-' + matchId + '-0',
         }),
-        ...(closes ? [close] : []),
       ]);
       for (const peer of [sockB, secondSockA]) {
         expect(errorFrames(peer)).toEqual([]);
         expect(eventFrames(peer)).toEqual([]);
-        // Exact equality rejects actor, intent, unit, engine or command details,
-        // and also rejects any additional frame or extra Close field.
-        expect(peer.sent).toEqual(closes ? [close] : []);
+        // Nobody else learns of the order.
+        expect(peer.sent).toEqual([]);
       }
-      expect(sockB.sent).toEqual(secondSockA.sent);
       expect(refused).toHaveBeenCalledWith(
         '[multiplayer] intent refused',
         expect.objectContaining({
@@ -311,6 +303,20 @@ describe('live commands commit as durable publication batches (7.1)', () => {
       // Nothing durable either: the transaction rolled back events and
       // outbox rows together, so there is nothing to resume later.
       expect((await store.getEvents(matchId)).length).toBe(storedBefore);
+      expect(await store.listPendingPublications(matchId)).toEqual([]);
+
+      expect(host.isClosed()).toBe(false);
+      expect((await store.getMatchMeta(matchId)).status).toBe('active');
+      for (const socket of [sockA, sockB, secondSockA]) socket.sent.length = 0;
+      await advance(host, matchId, 0, held);
+      const stored = (await store.getEvents(matchId)).slice(storedBefore);
+      expect(stored.length).toBeGreaterThan(0);
+      for (const socket of [sockA, sockB, secondSockA]) {
+        expect(errorFrames(socket)).toEqual([]);
+        expect(eventFrames(socket).map(({ id }) => id)).toEqual(
+          stored.map(({ id }) => id),
+        );
+      }
       expect(await store.listPendingPublications(matchId)).toEqual([]);
     },
   );

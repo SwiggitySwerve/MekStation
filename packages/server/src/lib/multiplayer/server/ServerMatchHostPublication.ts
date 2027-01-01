@@ -63,6 +63,7 @@ export interface ICommitThenPublishDeps extends IRefusalContext {
    * the capability.
    */
   readonly commitBatch?: {
+    readonly combatOutcome?: IMatchCommandBatch['combatOutcome'];
     readonly commandId: string;
     readonly actorId: string;
     readonly append: (
@@ -80,33 +81,41 @@ export interface ICommitThenPublishDeps extends IRefusalContext {
   ) => Promise<void>;
 }
 
-/**
- * Persist a command's events, and publish them ONLY once every one of
- * them is down.
- *
- * The two passes are the point. Appending and broadcasting in the same
- * pass meant a failure partway through had ALREADY told every client
- * about the events that landed before it - so a command that did not
- * succeed was still, in part, published. Recipients applied half a
- * command, the match then closed underneath them, and no reader
- * afterwards could tell that half-state from a command that
- * legitimately produced fewer events.
- *
- * NOT CLAIMED HERE: atomicity. The events still go down one at a time,
- * so a mid-command failure still leaves the earlier ones committed.
- * That boundary is the store adapters' `appendCommandBatch`. What this
- * guarantees is narrower: a partial commit is not PUBLISHED.
- *
- * With `commitBatch` supplied, both limits above fall
- * away: the whole command commits in one transaction that writes the
- * events and their outbox rows together, and publication comes off
- * those durable rows via `commitBatchThenPublishFromRows`. The
- * event-at-a-time passes below remain for stores without the batch
- * capability; they record no delivery.
- */
+/** Publish after every event is stored. Batch stores commit the events,
+ * result and outbox rows in one transaction. An event-at-a-time store
+ * closes after a partial append and never broadcasts the partial order. */
 export async function commitThenPublish(
   input: ICommitThenPublishDeps,
 ): Promise<ICommitThenPublishResult> {
+  const saved = await commitForPublication(input);
+  return 'publish' in saved ? saved.publish() : saved;
+}
+
+/** Keep an adopted order pending through every step of delivery, including
+ * completion and the campaign notification. An outer caller may handle the
+ * error without passing it on to the host queue. */
+export async function publishAdopted<T>(
+  host: { readonly deferPublication?: (commandId: string) => void },
+  commandId: string | undefined,
+  publish: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await publish();
+  } catch (error) {
+    if (commandId !== undefined) host.deferPublication?.(commandId);
+    throw error;
+  }
+}
+
+interface ISavedCommand {
+  readonly publish: () => Promise<ICommitThenPublishResult>;
+}
+
+/** Only a new commit can be adopted. A repeat or a refusal leaves the
+ * staged command to be rolled back before the caller returns its answer. */
+export async function commitForPublication(
+  input: ICommitThenPublishDeps,
+): Promise<ISavedCommand | ICommitThenPublishResult> {
   // Check the complete batch before any commit or publication side effect,
   // including stores that keep events in memory rather than serializing them.
   let deps: ICommitThenPublishDeps;
@@ -153,11 +162,7 @@ export async function commitThenPublish(
   // durable rows. An empty command skips it - the store refuses an
   // empty batch by design, and there is nothing to publish anyway.
   if (deps.commitBatch && deps.publications && deps.events.length > 0) {
-    return commitBatchThenPublishFromRows(
-      deps,
-      deps.commitBatch,
-      deps.publications,
-    );
+    return commitBatchForPublication(deps, deps.commitBatch, deps.publications);
   }
 
   // Pass 1 - commit. Nothing reaches a recipient from in here.
@@ -179,6 +184,12 @@ export async function commitThenPublish(
     }
   }
 
+  return { publish: () => publishCommittedEvents(deps) };
+}
+
+async function publishCommittedEvents(
+  deps: ICommitThenPublishDeps,
+): Promise<ICommitThenPublishResult> {
   // Pass 2 - publish. Reached only when the whole command is durable.
   const messages: IServerMessage[] = [];
   for (const event of deps.events) {
@@ -253,13 +264,13 @@ export function outboxCommitDeps(
  * by pass 0 moments ago, so there is nothing new to say and no failure
  * to report. The conflict kinds mean the engine session and the store
  * disagree about the head - on this path that is a broken invariant,
- * answered exactly like an append failure: truthful typed frame, close.
+ * answered with a typed frame and close.
  */
-async function commitBatchThenPublishFromRows(
+async function commitBatchForPublication(
   deps: ICommitThenPublishDeps,
   commitBatch: NonNullable<ICommitThenPublishDeps['commitBatch']>,
   publications: IPublicationOutboxStore,
-): Promise<ICommitThenPublishResult> {
+): Promise<ISavedCommand | ICommitThenPublishResult> {
   let result: MatchBatchAppendResult;
   try {
     result = await commitBatch.append({
@@ -267,6 +278,9 @@ async function commitBatchThenPublishFromRows(
       actorId: commitBatch.actorId,
       expectedRevision: itemAt(deps.events, 0).sequence,
       events: deps.events,
+      ...(commitBatch.combatOutcome && {
+        combatOutcome: commitBatch.combatOutcome,
+      }),
     });
   } catch (e) {
     const err = intentRefusalMessage(
@@ -275,8 +289,9 @@ async function commitBatchThenPublishFromRows(
       e instanceof Error ? e.message : 'Store append failed',
       deps,
     );
+    // An atomic append that failed left the battle at its old head.
+    // The owner can roll back this decision and accept the same order again.
     deps.sendRefusal(err);
-    await deps.closeMatch();
     return { committed: false, messages: [err] };
   }
   if (result.kind === 'duplicate-command') {
@@ -303,11 +318,20 @@ async function commitBatchThenPublishFromRows(
   // sent. A death here is exactly the crash the restart drain recovers.
   exitForE2EFault('process-exit-after-commit', deps.matchId);
 
+  return {
+    publish: () => publishCommittedRows(deps, publications),
+  };
+}
+
+async function publishCommittedRows(
+  deps: ICommitThenPublishDeps,
+  publications: IPublicationOutboxStore,
+): Promise<ICommitThenPublishResult> {
   const batchSequences = new Set(deps.events.map((event) => event.sequence));
+  const messages: IServerMessage[] = [];
   const rows = (
     await publications.listPendingPublications(deps.matchId)
   ).filter((row) => batchSequences.has(row.sequence));
-  const messages: IServerMessage[] = [];
   for (const row of rows) {
     const envelopeOut: IEventMessage = {
       kind: 'Event',

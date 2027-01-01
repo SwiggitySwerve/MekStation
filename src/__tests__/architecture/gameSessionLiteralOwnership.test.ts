@@ -189,10 +189,9 @@ const NOT_SESSIONS: Readonly<Record<string, readonly string[]>> = {
   'src/lib/multiplayer/server/DurableMatchStore.ts#recoverJournalBatches': [
     '...commandRequestFields()',
   ],
-  'src/lib/multiplayer/server/ServerMatchHostIntent.ts#handleIntent': [
-    '...outboxCommitDeps()',
-  ],
-  'src/lib/multiplayer/server/ServerMatchHostPublication.ts#commitThenPublish':
+  'src/lib/multiplayer/server/ServerMatchHostJournalAuthority.ts#commitJournalAuthorityCommand':
+    ['...terminalOutcomeFields()'],
+  'src/lib/multiplayer/server/ServerMatchHostPublication.ts#commitForPublication':
     ['...input'],
   'src/lib/multiplayer/server/projection/ViewerPublicationBoundary.ts#guardReplayChunk':
     ['...chunk'],

@@ -15,8 +15,31 @@ import type {
   IMatchCommandReceipt,
   MatchBatchAppendResult,
 } from '@/lib/multiplayer/server/matchCommandBatchTypes';
+import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { itemAt } from '@/utils/indexed';
+
+/** Only a committed event can carry the sender's correlation id. */
+export function requireIntentProgress(events: readonly IGameEvent[]): void {
+  if (events.length === 0) throw new Error('command-produced-no-events');
+}
+
+/** Write the campaign result with the order that ended this battle. */
+export function terminalOutcomeFields(
+  matchId: string,
+  outcome?: ICombatOutcome,
+): Pick<IMatchCommandBatch, 'combatOutcome'> {
+  return outcome
+    ? {
+        combatOutcome: {
+          outcomeId: matchId,
+          outcomeVersion: outcome.version,
+          outcome,
+        },
+      }
+    : {};
+}
 
 /** Only the second database can raise this, after the match transaction
  * has committed. A failed transaction must never trigger automatic replay. */
