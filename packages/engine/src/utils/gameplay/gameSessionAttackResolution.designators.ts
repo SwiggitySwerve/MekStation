@@ -2,6 +2,7 @@ import type {
   IGameEvent,
   IGameSession,
   IToHitModifier,
+  IUnitGameState,
   IWeaponAttackData,
 } from '@/types/gameplay';
 
@@ -31,11 +32,49 @@ import { createAttackResolvedEvent } from './gameEvents';
 import { createEventBase } from './gameEvents/base';
 import { resolveBattleMechHitLocation } from './gameSessionAttackResolution.hitLocation';
 import { appendEvent } from './gameSessionCore';
+import { homesOnBeacon } from './indirectFire';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
+import { extractTargetIndirectBeaconStatus } from './indirectFireSpotters';
+import { getObliqueAttackerBonus } from './spaModifiers/catalog';
 import { semiGuidedTagResolutionToHit } from './toHit/semiGuidedTagModifiers';
 
 export const isTagShot = (weaponId: string, weaponName?: string): boolean =>
   isTagDesignatorWeapon({ id: weaponId, name: weaponName });
+
+/**
+ * Whether the bound spotter or a beacon lets an indirect shot reach infantry
+ * that a building protects from the attacker, by the rule of a new order
+ * (`resolveIndirectFire`).
+ */
+export function indirectShotReachesInside(
+  session: IGameSession,
+  attackEvent: IGameEvent,
+  weapon: Pick<IWeaponAttackData, 'weaponId' | 'weaponName'>,
+  isProtectedFrom: (unit: IUnitGameState) => boolean,
+): boolean {
+  const { attackerId, targetId } =
+    attackEvent.payload as IResolveWeaponHitInput['payload'];
+  const { currentState, events } = session;
+  const { abilities, pilotSpas, side } = entryAt(
+    currentState.units,
+    attackerId,
+  );
+  if (getObliqueAttackerBonus(pilotSpas ?? abilities ?? []) < 0) return false;
+  const { weaponId, weaponName } = weapon;
+  const spotterId = findBoundIndirectSpotter(
+    events,
+    attackEvent,
+    weaponId,
+    true,
+  )?.spotterId;
+  const spotter = spotterId && currentState.units[spotterId];
+  if (spotter && !isProtectedFrom(spotter)) return true;
+  const beacons = extractTargetIndirectBeaconStatus(currentState, targetId);
+  return (
+    homesOnBeacon(weaponId, weaponName) &&
+    [...beacons.narcMarkedByTeams, ...beacons.inarcMarkedByTeams].includes(side)
+  );
+}
 
 /** The number to roll: the declared one, less what a mark made since allows. */
 export function markedToHitNumber(
