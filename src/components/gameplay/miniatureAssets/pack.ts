@@ -74,6 +74,8 @@ export interface IMiniatureAsset {
   readonly designId?: string;
   /** A body modelled without any guns, so it shows none of a design's. */
   readonly unarmed?: boolean;
+  /** Stock designs that use this arm or cockpit layout instead of the shared body. */
+  readonly automaticFor?: readonly string[];
   /** Reviewed reduction and damage plan of a stock armor body. */
   readonly armorHash?: string;
   readonly mountTrial?: IMountTrial;

@@ -32,9 +32,8 @@ import {
   NO_GROUND,
   USUAL_CELSIUS,
   USUAL_WATER,
-  WIDE,
 } from './climateTable';
-import { canMake } from './pairs';
+import { canMake, LEAST_RADIUS, sizeRefusal } from './pairs';
 import {
   LANDFORM_WORDS,
   SETTLEMENT_WORDS,
@@ -291,13 +290,8 @@ function broken(
   settlement: Settlement,
   radius: number,
 ): IBroken | undefined {
-  if (radius < WIDE && (landform === 'mountains' || isCoastal(landform))) {
-    return {
-      rank: 1,
-      reason: () =>
-        `${landform === 'coast' ? 'A coast needs' : `${capital(LANDFORM_WORDS[landform])} need`} a map of radius ${WIDE} or more.`,
-    };
-  }
+  if (radius < (LEAST_RADIUS[landform] ?? 0))
+    return { rank: 1, reason: () => sizeRefusal(landform, radius)! };
   if (isCoastal(landform) !== isSea(water))
     return {
       rank: 2,

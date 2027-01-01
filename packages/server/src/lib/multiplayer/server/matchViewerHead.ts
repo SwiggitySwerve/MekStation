@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import type { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
-import type { FogAccess } from './fogFrames';
+import type { SentStream } from './fogStreamChanges';
 
 export type MatchViewerHead = NonNullable<IIntent['expectedHead']>;
 
@@ -26,7 +26,7 @@ export function matchViewerHead(
    * Which stream of a match with hidden information the player gets. A tab
    * that was away while it changed must not go on from its old position.
    */
-  stream?: FogAccess,
+  stream?: SentStream,
 ): MatchViewerHead | undefined {
   const numbering = cursors.numberingMark();
   // Without a journal a stream needs a name only once all were numbered again.

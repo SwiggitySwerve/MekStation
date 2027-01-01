@@ -16,6 +16,7 @@ import {
 
 import { asImportedBoard } from '../asBoard';
 import { GENERATOR_VERSION } from '../generate';
+import { sizeRefusal } from '../pairs';
 import { mapOf } from './maps';
 import { savedValley } from './savedValley';
 import { TRIAL_SITES } from './trialSites';
@@ -35,9 +36,11 @@ describe.each([5, 8, 12, 17] as const)(
       (attacker) => {
         const mission: EncounterMission = { kind: 'convoy', attacker };
         const changed: number[] = [];
-        for (let seed = 1; seed <= 2 * SITES.length; seed++) {
+        // A landform too large for this size has no map to store.
+        const sites = SITES.filter((s) => !sizeRefusal(s.landform, radius));
+        for (let seed = 1; seed <= 2 * sites.length; seed++) {
           const recipe = {
-            site: SITES[seed % SITES.length]!,
+            site: sites[seed % sites.length]!,
             seed,
             radius,
             generatorVersion: GENERATOR_VERSION,

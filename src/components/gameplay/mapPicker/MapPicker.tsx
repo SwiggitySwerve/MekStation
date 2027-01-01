@@ -9,6 +9,7 @@ import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePrevi
 import { Button, LoadingState, Notice } from '@/components/ui';
 import { TerrainPreset } from '@/types/encounter';
 import { asImportedBoard } from '@/utils/gameplay/battlefield/asBoard';
+import { previewGround } from '@/utils/gameplay/battlefield/previewGround';
 
 import type { IDrawnMap } from './useBattlefield';
 
@@ -81,6 +82,13 @@ export function MapPicker({
         foldKey
         sandbox
         stale={drawing || !!failed}
+        // The site of the map drawn, not of the choice still being drawn.
+        ground={previewGround(shown!.recipe.site)}
+        note={
+          shown!.recipe.site.airless
+            ? 'The battle is fought in normal air.'
+            : undefined
+        }
       />
     </div>
   );

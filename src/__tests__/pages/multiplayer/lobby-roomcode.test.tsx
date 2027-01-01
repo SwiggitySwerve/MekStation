@@ -34,6 +34,8 @@ import { commitGmCombatRewind } from '@/lib/multiplayer/client/commitGmCombatRew
 import { previewGmCombatRewind } from '@/lib/multiplayer/client/previewGmCombatRewind';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import {
+  readLaunchedMatchId,
+  readMultiplayerMatchId,
   readMultiplayerToken,
   storeMultiplayerToken,
 } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
@@ -2210,5 +2212,101 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
         .closest('[role="status"]'),
     ).not.toBeNull();
     expect(screen.getAllByText('Guest is now the host.')).toHaveLength(1);
+  });
+});
+
+describe('Multiplayer lobby page — another room code in the same page', () => {
+  let answer: (match: { matchId: string } | null) => void;
+  const invites = (room: string) =>
+    jest
+      .mocked(global.fetch)
+      .mock.calls.filter(([url]) => String(url).endsWith(`/invites/${room}`))
+      .length;
+  const settle = () => act(async () => undefined);
+
+  /** ROOM01 is match-1, whose battle runs. ROOM02 waits for `answer`. */
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    mockFetch();
+    const others = global.fetch;
+    const second = new Promise<Response>((resolve) => {
+      answer = (match) =>
+        resolve({
+          ok: match !== null,
+          status: match ? 200 : 404,
+          json: async () => ({ ...match, status: 'lobby' }),
+        } as Response);
+    });
+    global.fetch = jest.fn((...request: Parameters<typeof fetch>) =>
+      String(request[0]).endsWith('/invites/ROOM02')
+        ? second
+        : others(...request),
+    );
+    mockUseSession.mockImplementation((_url, matchId) =>
+      matchId === 'match-1'
+        ? baseSession('active')
+        : { ...baseSession('lobby'), status: 'connecting', lobbyState: null },
+    );
+    rememberSignIn();
+  });
+
+  afterEach(() => {
+    mockRoom = 'ROOM01';
+    mockUseSession.mockImplementation(() => mockSession);
+    window.sessionStorage.clear();
+  });
+
+  async function moveToSecondRoom() {
+    const page = render(<LobbyPage />);
+    await screen.findByTestId('compact-menu');
+    expect(readLaunchedMatchId('ROOM01')).toBe('match-1');
+    mockRoom = 'ROOM02';
+    page.rerender(<LobbyPage />);
+    await settle();
+    return page;
+  }
+
+  it('keeps the match of the first room out of the second', async () => {
+    await moveToSecondRoom();
+    expect(readMultiplayerMatchId('ROOM02')).toBeNull();
+    expect(readLaunchedMatchId('ROOM02')).toBeNull();
+    expect(screen.queryByTestId('compact-menu')).toBeNull();
+
+    await act(async () => answer({ matchId: 'match-2' }));
+    await unlockVault();
+    await waitFor(() =>
+      expect(readMultiplayerMatchId('ROOM02')).toBe('match-2'),
+    );
+    expect(mockUseSession.mock.lastCall?.[1]).toBe('match-2');
+    expect(readMultiplayerMatchId('ROOM01')).toBe('match-1');
+    expect(readLaunchedMatchId('ROOM02')).toBeNull();
+  });
+
+  it('says that the second room is gone instead of opening the first', async () => {
+    await moveToSecondRoom();
+    await act(async () => answer(null));
+    expect(
+      await screen.findByText('Room Code Not Found or Expired'),
+    ).toBeVisible();
+    expect(screen.queryByTestId('compact-menu')).toBeNull();
+  });
+
+  it('returns to the first room with its own sign-in', async () => {
+    const page = await moveToSecondRoom();
+    mockRoom = 'ROOM01';
+    page.rerender(<LobbyPage />);
+    await screen.findByTestId('compact-menu');
+    await act(async () => answer({ matchId: 'match-2' }));
+    expect(readMultiplayerMatchId('ROOM01')).toBe('match-1');
+    expect(mockUseSession.mock.lastCall?.[1]).toBe('match-1');
+  });
+
+  it('asks for the invite once while the code stays the same', async () => {
+    mockUseSession.mockImplementation(() => baseSession('lobby'));
+    const page = render(<LobbyPage />);
+    await screen.findByTestId('multiplayer-lobby-page');
+    page.rerender(<LobbyPage />);
+    await settle();
+    expect(invites('ROOM01')).toBe(1);
   });
 });

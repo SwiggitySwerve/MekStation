@@ -52,6 +52,9 @@ const SIZES: readonly IMapSize[] = [
   { radius: 17, label: 'Large' },
   { radius: 5, label: 'Tiny' },
 ];
+/** A value of a list as the player reads it. */
+const valueName = (value: string): string =>
+  value === 'dry_bed' ? 'Dry River Bed' : titleWords(value);
 /** The entry that leaves a value to the map number. */
 const ANY = '';
 
@@ -139,9 +142,9 @@ function summaryOf(
     planet,
     !place && site.climate === 'temperate'
       ? undefined
-      : titleWords(site.climate),
-    titleWords(site.landform),
-    titleWords(site.water),
+      : valueName(site.climate),
+    valueName(site.landform),
+    valueName(site.water),
     sizes.find((size) => size.radius === radius)?.label,
     ...(levels
       ? (['woods', 'hills'] as const).map((key) =>
@@ -261,7 +264,7 @@ export function MapSiteForm({
     if (by)
       return (
         <LockedValue label={titleWords(key)} by={by}>
-          {titleWords(site[key])}
+          {valueName(site[key])}
         </LockedValue>
       );
     const source = site.sources[key];
@@ -270,7 +273,7 @@ export function MapSiteForm({
       <ReasonSelect
         label={titleWords(key)}
         value={choices[key] ?? (known ? ANY : site[key])}
-        shown={titleWords(site[key])}
+        shown={valueName(site[key])}
         // A code's planet is not told, so its words would mislead.
         note={known && !levels && !unread ? FROM_CODE : known}
         disabled={unread}
@@ -278,7 +281,7 @@ export function MapSiteForm({
           { value: ANY, label: 'Any' },
           ...options[key].map(({ value: name, reason }) => ({
             value: name,
-            label: titleWords(name),
+            label: valueName(name),
             reason,
           })),
         ]}

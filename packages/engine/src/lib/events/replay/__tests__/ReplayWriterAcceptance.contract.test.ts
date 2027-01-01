@@ -5,8 +5,13 @@ import {
   UnreadableStoredEventError,
 } from '@/utils/gameplay/gameEvents/serialization';
 
+import { canonicalizeJsonV1 } from '../../journal/EventJournalCanonicalizer';
+import { digestReplayCheckpointState } from '../ReplayCheckpointCompatibility';
 import { loadReplayLibraryNdjson } from '../ReplayLibraryLoadPipeline';
-import { gateReplaySurfaceHistory } from '../ReplaySurfaceGate';
+import {
+  buildReplaySurfaceReport,
+  gateReplaySurfaceHistory,
+} from '../ReplaySurfaceGate';
 
 function created(name: string) {
   return createGameCreatedEvent({
@@ -124,4 +129,23 @@ describe('writer calls the same acceptance owner as both readers', () => {
       UnreadableStoredEventError,
     );
   });
+});
+
+it('binds the canonical history before returning a report to its reader', () => {
+  const event = created('First pilot');
+  const image = JSON.parse(JSON.stringify(event));
+  const lines = Proxy.revocable([canonicalizeJsonV1(image)], {});
+  const report = buildReplaySurfaceReport({
+    surfaceId: 'unicode',
+    streamId: event.gameId,
+    formatId: 'match-log-idb',
+    formatVersion: 2,
+    events: [event],
+    canonicalEvents: lines.proxy,
+    census: { eventsApplied: 1 },
+  });
+  // The reader is free to release its input before inspecting the report.
+  lines.revoke();
+  expect(report.stateDigest).toBe(digestReplayCheckpointState([image]));
+  expect({ ...report }).toEqual(report);
 });

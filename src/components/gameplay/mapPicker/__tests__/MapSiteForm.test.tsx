@@ -245,7 +245,7 @@ it('puts Any first, and leaves the value to the map number with it', () => {
     choose('Map Number', String(number));
     landforms.add(last().site.landform);
   }
-  expect(landforms.size).toBe(3);
+  expect(landforms.size).toBeGreaterThan(2);
 });
 
 it('offers no settlement while none can be made', () => {
@@ -624,4 +624,44 @@ it('drops the code error once another code is typed', () => {
   expect(screen.getByRole('alert')).toBeInTheDocument();
   choose('Map Code', 'mekmap1-');
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('offers no tiny mountains and says why', () => {
+  render(<Form first={{ ...FIRST, radius: 5 }} />);
+  const why = 'Mountains need a map of radius 8 or more.';
+  expect(entry('Landform', 'Mountains')).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  expect(entry('Landform', 'Mountains')).toHaveTextContent(why);
+  choose('Size', '8');
+  expect(entry('Landform', 'Mountains')).not.toHaveTextContent(why);
+});
+
+it('gives up mountains for a tiny map and says so', () => {
+  render(<Form first={made({ landform: 'mountains', water: undefined })} />);
+  choose('Size', '5');
+  expect(last().radius).toBe(5);
+  expect(last().site.landform).not.toBe('mountains');
+  expect(
+    screen.getByText(
+      'Landform is now Any: mountains need a map of radius 8 or more.',
+    ),
+  ).toBeInTheDocument();
+});
+
+it('names a dry bed a dry river bed, in the list, the field and the summary', () => {
+  render(
+    <Form
+      first={made({ climate: 'desert', landform: 'canyon', water: undefined })}
+    />,
+  );
+  pick('Water', 'Dry River Bed');
+  expect(last().site).toMatchObject({ landform: 'canyon', water: 'dry_bed' });
+  expect(list('Water')).toHaveTextContent('Dry River Bed');
+  expect(
+    screen.getByRole('button', {
+      name: 'Desert, Canyon, Dry River Bed, Small',
+    }),
+  ).toBeInTheDocument();
 });

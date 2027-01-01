@@ -36,11 +36,22 @@ export function WeaponShapes({
   readonly fit: IWeaponFit;
 }): React.ReactElement | null {
   const title = useId();
+  const fixedHint = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const { weapons, leftOff } = fit;
   if (!weapons.length) return null;
-  const labels = weaponLabels(weapons);
-  const rows = weapons.map(({ seat, shape, options }, i) => ({
+  const rear = weapons.filter(({ mount }) => mount.isRearMounted);
+  const rearLocations = [
+    ...new Set(rear.map(({ mount }) => mount.location).filter(Boolean)),
+  ];
+  // Keep rear mounts beside their summary on a phone. Only the display order
+  // changes. The fitter and saved choices still use the original seats.
+  const displayed = [
+    ...rear,
+    ...weapons.filter(({ mount }) => !mount.isRearMounted),
+  ];
+  const labels = weaponLabels(displayed);
+  const rows = displayed.map(({ seat, shape, options }, i) => ({
     seat,
     shape,
     shapes: options,
@@ -58,6 +69,11 @@ export function WeaponShapes({
         >
           Weapon Shapes
         </h3>
+        <span className="text-text-theme-secondary text-sm tabular-nums">
+          {weapons.length} {weapons.length === 1 ? 'weapon' : 'weapons'}
+          {rear.length > 0 && ` · ${rear.length} rear`}
+          {rearLocations.length > 0 && ` (${rearLocations.join(', ')})`}
+        </span>
         {rows.some(({ shape, usual }) => shape !== usual) && (
           <Button
             type="button"
@@ -71,6 +87,11 @@ export function WeaponShapes({
           </Button>
         )}
       </div>
+      {rows.some(({ shapes }) => shapes.length < 2) && (
+        <p id={fixedHint} className="text-text-theme-secondary text-sm">
+          Only one shape fits each fixed mount.
+        </p>
+      )}
       <div className="grid gap-2 sm:grid-cols-2">
         {rows.map(({ seat, shape, usual, label, shapes }) => (
           <Select
@@ -79,9 +100,12 @@ export function WeaponShapes({
             label={label}
             value={shape.id}
             disabled={shapes.length < 2}
+            className="disabled:border-transparent disabled:bg-transparent disabled:bg-none disabled:pr-2 disabled:opacity-100"
+            aria-describedby={shapes.length < 2 ? fixedHint : undefined}
             options={shapes.map(({ id, name }) => ({
               value: id,
-              label: titleCase(name, ' '),
+              label:
+                titleCase(name, ' ') + (shapes.length < 2 ? ' · Fixed' : ''),
             }))}
             onChange={({ currentTarget: { value } }) =>
               setWeaponShape(designId, seat.id, value === usual.id ? '' : value)
