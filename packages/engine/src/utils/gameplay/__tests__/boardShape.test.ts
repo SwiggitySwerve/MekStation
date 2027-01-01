@@ -1,5 +1,6 @@
 /** Which hexes a board has, and which edge is which (`boardShape.ts`). */
 import type { IHexCoordinate } from '@/types/gameplay';
+import type { MapEdge } from '@/types/gameplay/GameSessionStatusEvents';
 
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
 import { holdsFireToLeave } from '@/engine/aiHoldFire';
@@ -10,7 +11,6 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { Facing, TerrainType } from '@/types/gameplay';
 
 import {
-  type BoardEdge,
   boardHexes,
   hexagonOf,
   type IBoardSize,
@@ -30,7 +30,7 @@ import {
 import { terrainStringFromFeatures } from '../terrainEncoding';
 
 const { long: LONG, wide: WIDE } = RECTANGLE_SIZES;
-const EDGES: readonly BoardEdge[] = ['north', 'south', 'east', 'west'];
+const EDGES: readonly MapEdge[] = ['north', 'south', 'east', 'west'];
 const RECTANGLES = [
   ['Long', LONG, 877],
   ['Wide', WIDE, 851],

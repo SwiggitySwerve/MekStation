@@ -4,6 +4,7 @@
  * as the start rows are. Code that has a grid asks the grid which hexes exist.
  */
 import type { IGameConfig, IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type { MapEdge } from '@/types/gameplay/GameSessionStatusEvents';
 
 import { hexDistance, hexesInRange } from './hexMath';
 
@@ -14,8 +15,6 @@ export interface IBoardSize {
   /** Hexes from the middle to the west and east side; undefined for a hexagon. */
   readonly halfWidth: number | undefined;
 }
-
-export type BoardEdge = 'north' | 'south' | 'east' | 'west';
 
 const MIDDLE: IHexCoordinate = { q: 0, r: 0 };
 
@@ -95,7 +94,7 @@ export function boardHexes(size: IBoardSize): readonly IHexCoordinate[] {
 export function stepsToEdge(
   { radius, halfWidth }: IBoardSize,
   hex: IHexCoordinate,
-  edge: BoardEdge,
+  edge: MapEdge,
 ): number {
   switch (edge) {
     case 'north':

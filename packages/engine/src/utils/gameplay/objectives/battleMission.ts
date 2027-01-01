@@ -35,7 +35,7 @@ import type {
 import { GameSide } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
-import { hexagonOf } from '../boardShape';
+import { hexagonOf, type IBoardSize, sizeOfGrid } from '../boardShape';
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { CONVOY_TRUCK } from '../convoy/convoy';
 import { isUnitCrippled } from '../crippledUnit';
@@ -65,8 +65,8 @@ export function farEdge(side: MissionSide): 'north' | 'south' {
 }
 
 /** Points sit three fifths of the way from the middle to a side's own row. */
-function pointRow(side: MissionSide, radius: number): number {
-  return Math.round(startRowOf(side, hexagonOf(radius)) * 0.6);
+function pointRow(side: MissionSide, size: IBoardSize): number {
+  return Math.round(startRowOf(side, size) * 0.6);
 }
 
 function pointMarker(
@@ -92,10 +92,10 @@ function missionPoints(
   { kind, attacker }: IBattleMissionSetting,
   grid: IHexGrid,
 ): IObjectiveMarker[] {
-  const { radius } = grid.config;
+  const size = sizeOfGrid(grid);
   const taken = new Set<string>();
   const place = (side: MissionSide, across: number) => {
-    const r = pointRow(side, radius);
+    const r = pointRow(side, size);
     const coord = clearHexNearest(
       grid,
       { q: Math.round(across - r / 2), r },
@@ -110,7 +110,7 @@ function missionPoints(
     return coord ? [pointMarker('base', coord, defender, BASE_HOLD_TURNS)] : [];
   }
   if (kind !== 'control_points') return [];
-  const across = Math.max(1, Math.round(radius / 2));
+  const across = Math.max(1, Math.round(size.radius / 2));
   return (['player', 'opponent'] as const).flatMap((side) =>
     [-across, across].flatMap((offset, index) => {
       const coord = place(side, offset);

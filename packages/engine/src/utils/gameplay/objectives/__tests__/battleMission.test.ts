@@ -15,6 +15,7 @@ import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { hexDistance, keyToCoord } from '@/utils/gameplay/hexMath';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import { CONVOY_TRUCK } from '../../convoy/convoy';
 import { battleMissionOpening } from '../battleMission';
@@ -284,6 +285,23 @@ describe('control points', () => {
     });
     // Undecided here: elimination names the side still standing.
     expect(outcome(last)).toBeNull();
+  });
+
+  it.each([
+    ['Long', RECTANGLE_SIZES.long, 10],
+    ['Wide', RECTANGLE_SIZES.wide, 5],
+  ])('lie three fifths of the way to the start rows of %s', (_, size, row) => {
+    const { objectives = {} } = battleMissionOpening(
+      { kind: 'control_points', attacker: 'player' },
+      createHexGrid(size),
+      FORCE,
+    );
+    expect(Object.keys(objectives).map((key) => keyToCoord(key).r)).toEqual([
+      row,
+      row,
+      -row,
+      -row,
+    ]);
   });
 
   it('stand apart, two on each side', () => {
