@@ -115,7 +115,9 @@ it.each(['loading', 'failed'] as const)(
   'draws no new map of a planet while the star map is %s',
   async (state) => {
     await open(THERE, planetsWith(state));
-    expect(screen.getByRole('button', { name: 'New Map' })).toBeDisabled();
+    const again = screen.getByRole('button', { name: 'New Map' });
+    expect(again).toBeDisabled();
+    expect(again).toHaveAccessibleDescription(/star map/);
     fireEvent.keyDown(document.body, { key: 'n' });
     expect(value).toBe(THERE);
     // A rating is kept, and brings no next map.

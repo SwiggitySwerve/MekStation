@@ -17,6 +17,10 @@ import type { IPlanets } from './usePlanets';
 import { LockedValue } from './LockedValue';
 
 const LOADING = 'Loading the star map...';
+const FAILED = 'The star map could not be loaded.';
+
+/** Why a planet's map cannot be changed yet, for what is off until then. */
+export const STAR_MAP_STATE_ID = 'star-map-state';
 
 /** The planet of the map and the day on it; empty, there is no planet. */
 export function PlanetField({
@@ -55,8 +59,16 @@ export function PlanetField({
           label="Planet"
           systems={systems}
           selected={selected}
-          placeholder={place ? LOADING : 'No Planet'}
-          noMatch={state === 'ready' ? undefined : LOADING}
+          placeholder={
+            !place ? 'No Planet' : state === 'failed' ? 'Not Known' : LOADING
+          }
+          noMatch={
+            state === 'ready'
+              ? undefined
+              : state === 'failed'
+                ? FAILED
+                : LOADING
+          }
           onSelect={(system) =>
             onChange({ system, date: place?.date ?? DEFAULT_CAMPAIGN_START })
           }
@@ -92,7 +104,11 @@ export function PlanetField({
         </>
       )}
       {state === 'loading' && (
-        <p role="status" className="text-text-theme-secondary w-full text-xs">
+        <p
+          id={STAR_MAP_STATE_ID}
+          role="status"
+          className="text-text-theme-secondary w-full text-xs"
+        >
           {LOADING}
         </p>
       )}
@@ -111,8 +127,8 @@ export function StarMapFailed({
 }): React.ReactElement {
   return (
     <div role="alert" className="flex items-center justify-between gap-2">
-      <p className="text-sm text-red-400">
-        The star map could not be loaded.
+      <p id={STAR_MAP_STATE_ID} className="text-sm text-red-400">
+        {FAILED}
         {held && ' Without it this map cannot be changed.'}
       </p>
       <Button

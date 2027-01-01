@@ -409,6 +409,7 @@ describe('a planet chosen', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'The star map could not be loaded. Without it this map cannot be changed.',
     );
+    expect(screen.queryByPlaceholderText(/Loading/)).toBeNull();
     for (const name of ['Climate', 'Landform', 'Water'])
       expect(list(name)).toBeDisabled();
     for (const name of ['Size', 'Woods', 'Hills', 'Map Number'])
