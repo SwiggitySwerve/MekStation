@@ -36,7 +36,6 @@ export interface RenderHexCellInput {
   readonly showCoordinates: boolean;
   readonly showElevationBadges: boolean;
   readonly showCombatBadges?: boolean;
-  readonly elevationOrigin?: number;
   readonly tacticalMapProjectionLookup: ReadonlyMap<
     string,
     ITacticalMapHexProjection
@@ -160,7 +159,6 @@ export function renderHexCell(
     showCoordinates,
     showElevationBadges,
     showCombatBadges,
-    elevationOrigin,
     tacticalMapProjectionLookup,
     terrainLookup,
   }: RenderHexCellInput,
@@ -205,7 +203,6 @@ export function renderHexCell(
       isometricOccluderInfo={isometricOccluderInfo || undefined}
       showCoordinate={showCoordinates}
       showElevationBadge={showElevationBadges}
-      elevationOrigin={showElevationBadges ? elevationOrigin : undefined}
       projectionMode={projectionMode}
       hoverMpCost={previewCost(projection, isHovered, hoverMpCost)}
       isUnreachableHover={

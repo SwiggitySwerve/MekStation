@@ -58,6 +58,11 @@ export const IsometricHeading = createContext<MapIsometricRotationStep | null>(
 export const TabletopOccupiedContext = createContext<ReadonlySet<string>>(
   new Set(),
 );
+/** The level the chosen unit stands on. Apart from the cells: another unit
+ * changes the number on every hex, but the rest of only those in its reach. */
+export const ElevationOriginContext = createContext<number | undefined>(
+  undefined,
+);
 export const TabletopScaleContext = createContext(1);
 /** Projected CSS pixels already occupied by the visible models, plates and HUD. */
 export const TabletopFootprintsContext = createContext<{

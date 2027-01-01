@@ -70,7 +70,6 @@ export function useCellInteractions({
   showCoordinates,
   showElevationBadges,
   showCombatBadges,
-  elevationOrigin,
   tacticalMapProjectionLookup,
   terrainLookup,
   projectionMode,
@@ -151,7 +150,6 @@ export function useCellInteractions({
         showCoordinates,
         showElevationBadges,
         showCombatBadges,
-        elevationOrigin,
         tacticalMapProjectionLookup,
         terrainLookup,
       });
@@ -169,7 +167,6 @@ export function useCellInteractions({
       showCoordinates,
       showElevationBadges,
       showCombatBadges,
-      elevationOrigin,
       tacticalMapProjectionLookup,
       terrainLookup,
     ],

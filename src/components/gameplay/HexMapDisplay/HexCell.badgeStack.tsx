@@ -47,7 +47,6 @@ export function HexCellBadgeStack({
   combatLosBlockerFor,
   elevation,
   elevationLabel,
-  elevationOrigin,
   hex,
   hoverMpCost,
   movementInfo,
@@ -74,7 +73,6 @@ export function HexCellBadgeStack({
   readonly combatLosBlockerFor?: readonly ITacticalMapCombatLosBlockerReference[];
   readonly elevation: number;
   readonly elevationLabel: string;
-  readonly elevationOrigin?: number;
   readonly hex: IHexCoordinate;
   readonly hoverMpCost?: number;
   readonly movementInfo?: IMovementRangeHex;
@@ -104,15 +102,13 @@ export function HexCellBadgeStack({
   return (
     <>
       {showElevationBadge &&
-        (projectionMode === 'topDown' || projectionMode === 'tabletop') &&
-        elevation !== (elevationOrigin ?? 0) && (
+        (projectionMode === 'topDown' || projectionMode === 'tabletop') && (
           <ElevationBadge
             x={x}
             y={blocked ? y - 6 : y}
             hex={hex}
             elevation={elevation}
             label={elevationLabel}
-            origin={elevationOrigin}
             belowBlocker={Boolean(combatLosBlockerFor?.length)}
             projectionMode={projectionMode}
             projectionIntent={tacticalProjectionIntent}
