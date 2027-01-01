@@ -1596,6 +1596,7 @@
   "src/__tests__/integration/clientAgainstFogServer.integration.test.ts": 1240,
   "packages/server/src/lib/multiplayer/__tests__/mirrorConvergence.integration.test.ts": 820,
   "packages/play/src/lib/multiplayer/__tests__/mirrorMatchSession.aerospaceFog.test.ts": 920,
+  "packages/play/src/lib/multiplayer/__tests__/mirrorMatchSession.everyEvent.test.ts": 12000,
   "packages/play/src/lib/multiplayer/__tests__/mirrorMatchSession.gated.test.ts": 600,
   "packages/play/src/lib/multiplayer/__tests__/mirrorMatchSession.test.ts": 540,
   "packages/server/src/lib/multiplayer/server/__tests__/AcceptedIntentTracker.test.ts": 1050,

@@ -41,19 +41,28 @@ function addChanges(
   }
 }
 
-/** `value` with the change made. Untouched parts keep their identity. */
+/**
+ * `value` with the change made. Untouched parts keep their identity. Parts in
+ * `made` were copied for this call and nobody else holds them, so they are
+ * changed in place; anything else, a value just told included, is copied.
+ */
 function withChange(
   value: unknown,
   change: FogViewChange,
   depth: number,
+  made: Set<unknown>,
 ): unknown {
   const key = change.at[depth];
   if (key === undefined) return 'to' in change ? change.to : undefined;
-  const copy: Record<string, unknown> = isRecord(value) ? { ...value } : {};
+  const copy = (
+    made.has(value) ? value : isRecord(value) ? { ...value } : {}
+  ) as Record<string, unknown>;
+  made.add(copy);
   const next = withChange(
     Object.hasOwn(copy, key) ? copy[key] : undefined,
     change,
     depth + 1,
+    made,
   );
   delete copy[key];
   if (next === undefined) return copy;
@@ -70,8 +79,9 @@ export function applyViewChanges(
   view: unknown,
   changes: readonly FogViewChange[],
 ): unknown {
+  const made = new Set<unknown>();
   return changes.reduce<unknown>(
-    (current, change) => withChange(current, change, 0),
+    (current, change) => withChange(current, change, 0, made),
     view,
   );
 }
