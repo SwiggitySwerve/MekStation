@@ -13,7 +13,12 @@ import type {
   IBattleMissionSetting,
 } from '@/types/scenario/BattleMission';
 
-import { BiomeType, ScenarioObjectiveType } from '@/types/scenario';
+import {
+  BiomeType,
+  type IGeneratedScenario,
+  ScenarioObjectiveType,
+} from '@/types/scenario';
+import { LANDFORM_WORDS } from '@/utils/gameplay/battlefield/siteWords';
 
 export type QuickGameScenarioType = NonNullable<
   IQuickGameScenarioConfig['scenarioType']
@@ -158,5 +163,24 @@ export function quickGameMission({
   return {
     ...mission,
     convoy: units.filter((u) => u.isConvoy).map((u) => u.instanceId),
+  };
+}
+
+const titleCase = (words: string): string =>
+  words.replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+/** What the map a scenario is fought on is called, and what ground it is. */
+export function quickGameMapWords({
+  battlefield,
+  mapPreset,
+}: Pick<IGeneratedScenario, 'battlefield' | 'mapPreset'>): {
+  readonly name: string;
+  readonly detail: string;
+} {
+  if (!battlefield) return { name: mapPreset.name, detail: mapPreset.biome };
+  const { climate, landform } = battlefield.origin.recipe.site;
+  return {
+    name: battlefield.board.name,
+    detail: titleCase(`${climate} ${LANDFORM_WORDS[landform]}`),
   };
 }
