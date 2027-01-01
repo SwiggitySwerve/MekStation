@@ -123,11 +123,13 @@ it('gives the faults of a map that cannot be fought on', () => {
 });
 
 it('is one state, with its warnings counted and no line of reach', () => {
-  const view = render(<Report result={made({}, { uneven: true })} />);
+  const view = render(
+    <Report result={made({}, { uneven: true, tries: 24 })} />,
+  );
   expect(checks()).toHaveTextContent('Playable, 1 Warning');
   expect(checks()).not.toHaveTextContent('Playable:');
   expect(checks()).toHaveTextContent(
-    'No even map came in 8 tries, so one side has more height, woods or water.',
+    'No even map came in 24 tries, so one side has more height, woods or water.',
   );
   view.rerender(
     <Report result={made({}, { uneven: true, settlementDropped: true })} />,

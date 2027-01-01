@@ -158,15 +158,15 @@ export interface IBattlefield {
   readonly hexes: readonly IHexTerrain[];
   readonly figures: IBattlefieldFigures;
   readonly warnings: readonly FigureWarning[];
-  /** Attempts used: up to 8, and 8 more for each thing left out. */
+  /** Attempts used, those with what was left out counted too. */
   readonly tries: number;
   /** No even map came in the tries, so this is the first playable one. */
   readonly uneven: boolean;
-  /** The town did not fit in 8 tries, so the ground stands without it. */
+  /** The town did not fit, so the ground stands without it. */
   readonly settlementDropped: boolean;
   /** The works laid; absent when none were asked for or they were dropped. */
   readonly works?: IFieldWorks;
-  /** The works did not fit in 8 tries, so the ground stands without them. */
+  /** The works did not fit, so the ground stands without them. */
   readonly worksDropped: boolean;
 }
 

@@ -75,7 +75,7 @@ export function layWorks(
       raisable.has(i) ? k * WISH : 0,
     );
     if (!line) continue;
-    const pieces = placeRamparts(front, line, wanted, viewFrom, random);
+    const pieces = placeRamparts(front, line, wanted, viewFrom);
     if (pieces.length > (best?.pieces.length ?? 0)) best = { line, pieces };
   }
   if (!best) return undefined;

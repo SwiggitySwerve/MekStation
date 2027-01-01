@@ -1,22 +1,19 @@
 /** Which pieces of the line become ramparts: banks high enough for a 'Mech. */
-import type { SeededRandom } from '@/simulation/core/SeededRandom';
-
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 
 import { coordOf, hexGap } from './board';
-import { hexesOf, range } from './draft';
-import { type IFront, type ILine, isWet, mayBuild } from './worksLine';
+import { hexesOf, isWet, range } from './draft';
+import { type IFront, type ILine, mayBuild } from './worksLine';
 
 /** Hexes of one rampart. */
 const SHORTEST = 2;
 const LONGEST = 4;
 /** Rows a rampart lies in at most. */
 const ROWS = 2;
-/** Two ramparts stand this far apart, or face each other over a gap. */
-const APART = 3;
-const OVER_GAP = 2;
+/** Two ramparts stand at least this far apart. */
+const APART = 4;
 /** A 'Mech behind a rampart saw at least this part of what lies ahead before. */
 const VIEW = 0.5;
 /** How far a ford or bridge ahead is watched, in rows. */
@@ -27,16 +24,12 @@ const WORTH = { gate: 1, crossing: 0.9, low: 0.7 } as const;
 
 /** What each place for a 'Mech behind it adds, so that a longer one is better. */
 const ROOM = 0.35;
-/** What a step towards the enemy and a hex on the edge of the map cost. */
+/** What a step towards the enemy costs. */
 const ASKEW = 0.5;
-const EDGE = 0.5;
-/** The most that chance adds. */
-const CHANCE = 0.3;
 
 /** A piece of the line that can be raised, and how good a place it is. */
 interface IPiece {
   readonly hexes: readonly number[];
-  readonly gate: boolean;
   readonly score: number;
 }
 
@@ -55,6 +48,7 @@ export function canRaise(
   const top = (i: number) => level[i]! + (on(i) ? 1 : 0);
   return piece.every(
     (i) =>
+      !board.onEdge[i] &&
       behind(i).some((j) => !on(j) && level[j] === level[i]) &&
       ahead(i, 1).every((j) => level[j]! <= level[i]!) &&
       board.near[i]!.every(
@@ -129,7 +123,6 @@ export function placeRamparts(
   { way, gaps }: ILine,
   most: number,
   viewFrom: (i: number) => number,
-  random: SeededRandom,
 ): readonly (readonly number[])[] {
   const { draft, out, ahead, behind, kept } = front;
   const { board, level, fords, built } = draft;
@@ -144,7 +137,7 @@ export function placeRamparts(
     if (!canRaise(front, hexes)) return;
     // It faces the enemy: a column towards them shelters nobody.
     const rows = new Set(hexes.map(out)).size;
-    if (rows > ROWS) return;
+    if (rows > ROWS || rows === hexes.length) return;
     const places = Array.from(new Set(hexes.flatMap(behind))).filter(
       (i) => !hexes.includes(i) && !isWet(draft, i) && !built.has(i),
     );
@@ -171,27 +164,17 @@ export function placeRamparts(
       (low ? WORTH.low : 0);
     if (reasons === 0) return;
     const view = good.reduce((sum, i) => sum + viewFrom(i), 0) / places.length;
-    const score =
-      reasons +
-      view +
-      good.length * ROOM -
-      (rows - 1) * ASKEW -
-      hexes.filter((i) => board.onEdge[i]).length * EDGE;
-    return { hexes, gate, score };
+    const score = reasons + view + good.length * ROOM - (rows - 1) * ASKEW;
+    return { hexes, score };
   };
 
   const pieces: IPiece[] = [];
   for (let from = 0; from < way.length; from++)
     for (let to = from + SHORTEST - 1; to < from + LONGEST; to++) {
-      if (to >= way.length) break;
-      const piece = pieceOf(from, to);
-      if (piece)
-        pieces.push({ ...piece, score: piece.score + random.next() * CHANCE });
+      const piece = to < way.length && pieceOf(from, to);
+      if (piece) pieces.push(piece);
     }
-  return bestRow(pieces, most, (a, b) => {
-    const apart = a.gate && b.gate ? OVER_GAP : APART;
-    return a.hexes.every((i) =>
-      b.hexes.every((j) => hexGap(board, i, j) >= apart),
-    );
-  });
+  const clear = (a: IPiece, b: IPiece) =>
+    a.hexes.every((i) => b.hexes.every((j) => hexGap(board, i, j) >= APART));
+  return bestRow(pieces, most, clear);
 }

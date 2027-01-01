@@ -412,6 +412,21 @@ it('opens two marked maps side by side, the newest two first', () => {
   expect(compared()[0]).toHaveTextContent('Map 2, Valley, River, Radius 5');
 });
 
+it('tells a marked map with ramparts from the same one without', () => {
+  const works = { kind: 'ramparts', holder: 'south' } as const;
+  const larger = { ...recipe, radius: 8 } as const;
+  for (const made of [larger, { ...larger, works }])
+    saveMapMark({ recipe: recipeText(made), mark: 'good' });
+  render(<Sheet />);
+  openMarked();
+  const [first, second] = screen
+    .getAllByText(/^Map \d+, [^:]+, Radius \d+/, {
+      selector: '[data-testid="compared-map"] *',
+    })
+    .map(({ textContent }) => textContent);
+  expect(first).toBe(`${second}, Ramparts`);
+});
+
 it('fights on the compared map that was chosen', () => {
   marked();
   fireEvent.click(

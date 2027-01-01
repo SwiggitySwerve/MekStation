@@ -50,9 +50,9 @@ export interface ITry {
 }
 
 /** How many tries a map gets with its site. */
-export const TRIES = 8;
-/** And with works, as in a small river valley one ground in six has room for them. */
-export const WORKS_TRIES = 24;
+const TRIES = 8;
+/** And with works, as small hills with a dry bed have room for them in one try of six. */
+const WORKS_TRIES = 24;
 
 /** How much a try is to be avoided: ice on a start row before unevenness. */
 const drawbacks = ({ iced, uneven }: ITry): number =>

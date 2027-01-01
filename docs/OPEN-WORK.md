@@ -248,6 +248,7 @@ Waiting until the generated battlefields and the sandbox are built.
 - **A few MegaMek boards, credited,** for a landform that is still marked Bad after two rounds.
 - **A blind mix of official and generated maps.**
 - **A crater field in vacuum.** Its sandbox battle is fought in normal air, and the screen says so; vacuum and low gravity are not applied. _Where:_ `packages/engine/src/utils/gameplay/battlefield/trialSites.ts`.
+- **A battle that says its ramparts were left out.** A battle takes only the hexes of a generated map, so outside the sandbox nothing would tell that works did not fit. To be solved when such a battle first offers works. _Where:_ `generatedHexes` in `packages/engine/src/utils/gameplay/battlefield/prepare.ts`.
 - **Leaving while a map is made anew.** When Hidden Information changes before a battle on a generated map, the map is made anew for the other start rows. Closing the page in that moment stores the choice with the old map, and nothing makes it anew on the next visit: at radius 8 about 4 in 10 such maps lack start room on the hidden rows. At radius 17 the board is larger than a closing page may send, so the choice itself is lost. _Where:_ `movedStarts.ts` and `useEncounterEdits.ts` in `src/pages-modules/gameplay/encounters/`.
 
 ## Units, sheets and designs

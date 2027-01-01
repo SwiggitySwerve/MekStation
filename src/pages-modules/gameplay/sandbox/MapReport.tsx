@@ -24,7 +24,6 @@ import {
   type MapSide,
 } from '@/types/battlefield/Battlefield';
 import { plural } from '@/utils/formatting/plural';
-import { TRIES } from '@/utils/gameplay/battlefield/generate';
 import {
   type IOpeningFigures,
   OPENING_HEIGHT_LIMIT,
@@ -102,6 +101,7 @@ function warningText(
 
 /** What was found on a playable map that the player should know. */
 export function warningsOf({
+  tries,
   uneven,
   settlementDropped,
   worksDropped,
@@ -111,7 +111,7 @@ export function warningsOf({
   return [
     ...(uneven
       ? [
-          `No even map came in ${TRIES} tries, so one side has more height, woods or water.`,
+          `No even map came in ${tries} tries, so one side has more height, woods or water.`,
         ]
       : []),
     ...(settlementDropped

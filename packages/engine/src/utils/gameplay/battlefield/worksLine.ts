@@ -14,6 +14,7 @@ import {
   clamp,
   DRY,
   isStart,
+  isWet,
   range,
 } from './draft';
 
@@ -69,10 +70,6 @@ export function frontOf(draft: IBattlefieldDraft, holder: MapSide): IFront {
     land,
   };
 }
-
-/** Whether a hex is water, ice or the bed of a dry river. */
-export const isWet = ({ depth, bed }: IBattlefieldDraft, i: number): boolean =>
-  depth[i] !== DRY || bed[i] === 1;
 
 /** Ground nothing is built on: it does not hold, or cannot be dug. */
 const UNFIT: ReadonlySet<TerrainType | undefined> = new Set([
@@ -290,7 +287,13 @@ export function findLine(
 ): ILine | undefined {
   const { board } = front.draft;
   const length = amounts.held + amounts.gaps;
-  const half = Math.min(board.radius - 1.5, length / 2 + board.radius * 0.25);
+  const half = Math.min(
+    board.radius - 1.5,
+    length / 2 + board.radius * 0.25,
+    // No wider than the widest row of the band: before a start row near the edge
+    // all of them are short.
+    board.radius - 0.5 - (Math.abs(board.rows[front.holder]) - BAND) / 2,
+  );
   const price = groundPrice(front, random, half).map((cost, i) =>
     Math.max(0.3, cost - wish(i)),
   );

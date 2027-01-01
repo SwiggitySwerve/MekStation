@@ -137,6 +137,10 @@ export const between = (
 export const pick = <T>(random: SeededRandom, of: readonly T[]): T =>
   of[random.nextInt(of.length)]!;
 
+/** Whether a hex is water, ice or the bed of a dry river. */
+export const isWet = ({ depth, bed }: IBattlefieldDraft, i: number): boolean =>
+  depth[i] !== DRY || bed[i] === 1;
+
 /** 0 up to but not including `n`. */
 export const range = (n: number): number[] =>
   Array.from({ length: n }, (_, i) => i);

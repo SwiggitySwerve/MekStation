@@ -8,7 +8,9 @@ import type { ISiteProfile, Landform } from '@/types/battlefield/SiteProfile';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
+import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import { hexDistance } from '@/utils/gameplay/hexMath';
+import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
@@ -17,6 +19,7 @@ import { getTargetCoverInfo } from '@/utils/gameplay/terrainCover';
 import { isBunker } from '@/utils/terrain/bunker';
 
 import { boardOf, coordOf } from '../board';
+import { startRowsOf } from '../crossing';
 import { type IBattlefieldDraft, DRY, hexesOf, range } from '../draft';
 import { figureWarnings } from '../figures';
 import { GENERATOR_VERSION, generateBattlefield } from '../generate';
@@ -221,8 +224,8 @@ describe.each(SITES)('ramparts on %s', (_, site) => {
   });
 
   it("stand where they are needed, with room for a 'Mech behind", () => {
-    for (const radius of [5, 8, 12] as const)
-      for (let seed = 1; seed <= 20; seed++) {
+    for (const radius of [5, 8, 12, 17] as const)
+      for (let seed = 1; seed <= (radius > 12 ? 8 : 20); seed++) {
         const holder = sideOf(seed);
         const { draft, level, works } = laid(site, seed, radius, holder);
         if (!works) continue;
@@ -244,14 +247,28 @@ describe.each(SITES)('ramparts on %s', (_, site) => {
           );
         const ways = new Set(draft.lanes.flat());
         const grid = createGridFromHexTerrain(radius, hexesOf(draft));
-        for (const piece of piecesOf(works.ramparts, board)) {
+        const pieces = piecesOf(works.ramparts, board);
+        for (const piece of pieces) {
           const at = `${seed} ${piece.join()}`;
-          // It faces the enemy, with one step back at most.
+          // It faces the enemy, with one step back at most, and none in two hexes.
           const rows = piece.map((i) => board.r[i]!);
           expect({
             at,
-            rows: Math.max(...rows) - Math.min(...rows) <= 1,
-          }).toEqual({ at, rows: true });
+            rows:
+              Math.max(...rows) - Math.min(...rows) <=
+              (piece.length > 2 ? 1 : 0),
+            edge: piece.filter((i) => board.onEdge[i]),
+          }).toEqual({ at, rows: true, edge: [] });
+          // Never one long wall, by a gap or elsewhere.
+          const others = works.ramparts.filter((i) => !piece.includes(i));
+          expect({
+            at,
+            close: others.filter((j) =>
+              piece.some(
+                (i) => hexDistance(coordOf(board, i), coordOf(board, j)) < 4,
+              ),
+            ),
+          }).toEqual({ at, close: [] });
           // The ground does not do the work already: nothing lower behind, as on
           // a crest, and nothing higher in front.
           for (const i of piece) {
@@ -312,6 +329,35 @@ describe.each(SITES)('ramparts on %s', (_, site) => {
         }
       }
   });
+});
+
+// Hidden forces and convoys start near the edge, where the rows are shorter.
+it.each(
+  ([12, 17] as const).flatMap((radius) =>
+    SITES.map(([name, site]) => [name, radius, site] as const),
+  ),
+)('fits before start rows near the edge: %s, radius %i', (_, radius, site) => {
+  const hidden = { rows: startRowsOf(radius, hiddenDeployRow(radius)) };
+  const row = convoyDeployRow({ kind: 'convoy', attacker: 'player' }, radius);
+  const convoy = { rows: startRowsOf(radius, row), convoy: 'player' } as const;
+  const dropped = [hidden, convoy].flatMap((needs) =>
+    (['north', 'south'] as const).flatMap((holder) =>
+      [1, 2].flatMap((seed) => {
+        const result = generateBattlefield(
+          { site, seed, radius, works: ramparts(holder) },
+          needs,
+        );
+        if (!result.ok) throw new Error(JSON.stringify(result.faults));
+        const { works, hexes } = result.battlefield;
+        expect(guaranteeFaults(hexes, radius, needs.rows)).toEqual([]);
+        const start = needs.rows[holder];
+        for (const { r } of works?.ramparts ?? [])
+          expect(r * start > 0 && Math.abs(r) < Math.abs(start)).toBe(true);
+        return works ? [] : [`${needs.rows.south} ${holder} ${seed}`];
+      }),
+    ),
+  );
+  expect(dropped).toEqual([]);
 });
 
 it('builds nothing on an island', () => {
@@ -527,26 +573,26 @@ const measured = (site: ISiteProfile) => {
 /**
  * Limits from seeds 1 to 400 in ten lots of 40, a little under the worst lot.
  * `gain`: how much more often a shot finds partial cover than without the bank;
- * the averages are 0.67, 0.67, 0.63, 0.60, 0.59, 0.54 and 0.53, the worst lots
- * 0.58, 0.64, 0.58, 0.54, 0.51, 0.48 and 0.47. Without it, it is 0.02 at most.
+ * the averages are 0.68, 0.69, 0.65, 0.61, 0.62, 0.55 and 0.56, the worst lots
+ * 0.63, 0.66, 0.59, 0.54, 0.56, 0.47 and 0.49. Without it, it is 0.02 at most.
  * `seen`: the share of the ground ahead that the bunkers watch; the worst lots
- * are 0.84, 0.91, 0.83, 0.82, 0.82, 0.77 and 0.81. `number`: ramparts on a map,
- * at worst 2.1, 2.1, 2.1, 1.8, 1.3, 1.4 and 1.3: fewer where the ground shelters
- * by itself. `maps`: first tries with room, at worst 30, 34, 30, 35, 27, 25 and
- * 28 of 40. Bunkers watch 0.96 of the ground right before the ramparts, and the
- * works keep to 2.4 rows or more, in every lot.
+ * are 0.83, 0.90, 0.83, 0.83, 0.85, 0.77 and 0.81. `number`: ramparts on a map,
+ * at worst 1.9, 1.8, 1.7, 1.5, 1.1, 1.2 and 1.2: fewer where the ground shelters
+ * by itself. `maps`: first tries with room, at worst 33, 36, 32, 35, 25, 24 and
+ * 22 of 40. Bunkers watch 0.92 of the ground right before the ramparts, and the
+ * works keep to 2.3 rows or more, in every lot.
  */
 const LEAST: Record<
   string,
   { gain: number; seen: number; number: number; maps: number }
 > = {
-  'plain none': { gain: 0.55, seen: 0.8, number: 1.9, maps: 27 },
-  'plain river': { gain: 0.57, seen: 0.87, number: 1.9, maps: 31 },
-  'plain lake': { gain: 0.53, seen: 0.79, number: 1.9, maps: 27 },
-  'hills none': { gain: 0.49, seen: 0.78, number: 1.5, maps: 32 },
-  'hills river': { gain: 0.42, seen: 0.78, number: 1.15, maps: 23 },
-  'hills lake': { gain: 0.44, seen: 0.73, number: 1.25, maps: 22 },
-  'valley river': { gain: 0.41, seen: 0.77, number: 1.2, maps: 24 },
+  'plain none': { gain: 0.61, seen: 0.81, number: 1.85, maps: 31 },
+  'plain river': { gain: 0.64, seen: 0.88, number: 1.75, maps: 34 },
+  'plain lake': { gain: 0.57, seen: 0.81, number: 1.65, maps: 30 },
+  'hills none': { gain: 0.52, seen: 0.81, number: 1.4, maps: 33 },
+  'hills river': { gain: 0.54, seen: 0.83, number: 1.03, maps: 23 },
+  'hills lake': { gain: 0.45, seen: 0.75, number: 1.17, maps: 22 },
+  'valley river': { gain: 0.47, seen: 0.79, number: 1.13, maps: 20 },
 };
 it.each(SITES)('shelters, watches and bends on %s', (name, site) => {
   const { maps, gain, bare, seen, banks, rows, number } = measured(site);
@@ -570,7 +616,7 @@ it('has more ramparts on a larger plain', () => {
   };
   expect(average(5)).toBe(1);
   const [small, medium, large] = [average(8), average(12), average(17)];
-  expect(small).toBeGreaterThan(1.1);
+  expect(small).toBeGreaterThan(1);
   expect(small).toBeLessThan(1.9);
   expect(medium).toBeGreaterThan(1.8);
   expect(large).toBeGreaterThan(2.4);
@@ -667,8 +713,8 @@ it('warns of the ground only, not of the works', () => {
 });
 
 it.each([
-  ['plain none', [3092093419, 2806224253]],
-  ['hills none', [3437118066, 3692415626]],
+  ['plain none', [1733485005, 3835078649]],
+  ['hills none', [2664946294, 1006254127]],
   ['valley river', [1699043271, 3274298677]],
 ])('lays the pinned ramparts on %s', (name, hashes) => {
   const site = SITES.find(([known]) => known === name)![1];
