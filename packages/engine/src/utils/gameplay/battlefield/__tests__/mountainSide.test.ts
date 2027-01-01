@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 
 import type { IBattlefield } from '@/types/battlefield/Battlefield';
-import type { ISiteProfile, Landform } from '@/types/battlefield/SiteProfile';
+import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
@@ -20,9 +20,9 @@ import { joinRows, mainGround, openLanes } from '../lanes';
 import { withLevels, withMountainOn } from '../levels';
 import { readRecipe, recipeText } from '../recipe';
 import { closeRange, ridgeFaults } from '../shapes/mountains';
-import { COMING_SITES, TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from '../trialSites';
 
-const MOUNTAIN = COMING_SITES.mountain_side!.none!;
+const MOUNTAIN = TRIAL_SITES.mountain_side!.none!;
 const SHAPES = ['long', 'wide'] as const;
 type Shape = (typeof SHAPES)[number];
 /** Ground this high is on the wall: the shelf ends at 5. */
@@ -344,8 +344,7 @@ describe('the choices of a mountain side', () => {
       );
   });
 
-  it('are not offered yet, neither by the sandbox list nor for a planet', () => {
-    expect(TRIAL_SITES).not.toHaveProperty('mountain_side');
+  it('are not offered for a planet yet, whose battles are on hexagons', () => {
     const offered = siteOptions({}, 17).landform.map(({ value }) => value);
     expect(offered).toContain('hills');
     expect(offered).not.toContain('mountain_side');
@@ -446,13 +445,11 @@ it.each([
   ['hills', 'long', '174d738df8c0a254'],
 ] as const)('a %s on the %s map is the same map again', (...pinned) => {
   const [landform, shape, hash] = pinned;
-  const sites: Partial<Record<Landform, { none?: ISiteProfile }>> = {
-    ...TRIAL_SITES,
-    ...COMING_SITES,
-  };
   expect(
     createHash('sha256')
-      .update(JSON.stringify(make(sites[landform]!.none!, shape, 1).map.hexes))
+      .update(
+        JSON.stringify(make(TRIAL_SITES[landform]!.none!, shape, 1).map.hexes),
+      )
       .digest('hex')
       .slice(0, 16),
   ).toBe(hash);

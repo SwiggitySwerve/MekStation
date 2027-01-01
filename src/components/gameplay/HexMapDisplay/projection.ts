@@ -38,12 +38,15 @@ export function getMapProjectionTransform(
 
 /**
  * The heading a board is shown on until the player turns it. The rows of a
- * rectangle are drawn 30 degrees off level; one turn lays it level, with the
- * forces at left and right.
+ * rectangle are drawn 30 degrees off level. One turn lays a long one level, with
+ * the player at the left. No turn lays a wide one level, as the turns are of 60
+ * degrees: it is left as it is, with the player at the bottom.
  */
 export const homeHeading = ({
+  radius,
   halfWidth,
-}: IBoardSize): MapIsometricRotationStep => (halfWidth === undefined ? 0 : 1);
+}: IBoardSize): MapIsometricRotationStep =>
+  halfWidth !== undefined && radius > halfWidth ? 1 : 0;
 
 /** Wraps any count of 60-degree turns into the six camera headings. */
 export function normalizeRotationStep(step: number): MapIsometricRotationStep {

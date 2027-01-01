@@ -120,12 +120,10 @@ const MOUNTAIN_SIDE: ISiteProfile = {
   groundCover: [{ terrain: TerrainType.Rough, share: 0.06 }],
 };
 
-type Sites = Partial<
-  Record<Landform, Partial<Record<SiteWater, ISiteProfile>>>
->;
-
 /** For each landform the waters it is offered with; the first is the usual one. */
-export const TRIAL_SITES: Sites = {
+export const TRIAL_SITES: Partial<
+  Record<Landform, Partial<Record<SiteWater, ISiteProfile>>>
+> = {
   plain: {
     none: PLAIN,
     river: { ...PLAIN, water: 'river' },
@@ -152,14 +150,6 @@ export const TRIAL_SITES: Sites = {
   },
   canyon: { dry_bed: DRY_CANYON, river: CANYON },
   crater_field: { none: CRATER_FIELD },
-};
-
-/**
- * Sites that can be made and that the sandbox does not offer yet, because its
- * form has no field for the flank of the mountain nor for the shape of the map
- * it needs. To offer one, move its line into TRIAL_SITES.
- */
-export const COMING_SITES: Sites = {
   mountain_side: { none: MOUNTAIN_SIDE },
 };
 

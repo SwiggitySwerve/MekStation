@@ -10,11 +10,6 @@ import type {
   IBattlefieldRecipe,
   IBattlefieldSize,
 } from '@/types/battlefield/Battlefield';
-import type {
-  ISiteProfile,
-  Landform,
-  SiteWater,
-} from '@/types/battlefield/SiteProfile';
 
 import {
   ActionMenu,
@@ -26,12 +21,20 @@ import {
   Textarea,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import {
+  type ISiteProfile,
+  type Landform,
+  type MountainFlank,
+  type SiteWater,
+  MOUNTAIN_FLANKS,
+} from '@/types/battlefield/SiteProfile';
 import { titleWords } from '@/utils/formatting/titleWords';
 import {
   SITE_LEVELS,
   type SiteLevel,
+  withMountainOn,
 } from '@/utils/gameplay/battlefield/levels';
-import { LEAST_RADIUS, sizeRefusal } from '@/utils/gameplay/battlefield/pairs';
+import { sizeRefusal } from '@/utils/gameplay/battlefield/pairs';
 import {
   readRecipe,
   recipeText,
@@ -43,7 +46,11 @@ import {
 } from '@/utils/gameplay/battlefield/trialSites';
 import { type IBoardSize, sizeOf } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
-import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
+import {
+  type MapShape,
+  RECTANGLE_SIZES,
+  shapeOf,
+} from '@/utils/gameplay/mapRadii';
 
 const SIZES: readonly { radius: BattlefieldRadius; label: string }[] = [
   { radius: 8, label: 'Small' },
@@ -51,13 +58,28 @@ const SIZES: readonly { radius: BattlefieldRadius; label: string }[] = [
   { radius: 17, label: 'Large' },
   { radius: 5, label: 'Tiny' },
 ];
-const { long: LONG } = RECTANGLE_SIZES;
-/** The hexagon that was made long last, to come back to. */
+const SHAPES: readonly MapShape[] = ['hexagon', 'long', 'wide'];
+/** The last hexagon before a long or wide map, to come back to. */
 let hexagonBefore: BattlefieldRadius = SIZES[0]!.radius;
 
 /** Steps between the start rows of the two sides, at the least. */
 const startsApart = (size: IBoardSize): number =>
   startRowOf('player', size) - startRowOf('opponent', size);
+
+/** The last hexagon, or else the first on offer that a site can be made on. */
+const hexagonFor = (site: ISiteProfile): IBattlefieldSize | undefined =>
+  [{ radius: hexagonBefore }, ...SIZES].find(
+    (size) => !sizeRefusal(sizeOf(size), site),
+  );
+
+/**
+ * The flanks a mountain can stand on, as the player faces the enemy. The
+ * picture of a long map lies on its side, with the player at the left.
+ */
+const flankName = (flank: MountainFlank, shape: MapShape): string =>
+  shape === 'long'
+    ? `${titleWords(flank)}, at the ${flank === 'left' ? 'Top' : 'Bottom'}`
+    : titleWords(flank);
 
 /** A water as the player reads it. */
 const waterName = (water: SiteWater): string =>
@@ -157,18 +179,22 @@ function summaryOf(
     woods || hills
       ? [
           { name: 'Woods', level: woods },
-          { name: 'Hills', level: hills },
+          ...(site.landform === 'mountain_side'
+            ? []
+            : [{ name: 'Hills', level: hills }]),
         ].flatMap(({ name, level }) => {
           if (!level) return [`${name} From Code`];
           return level === 'usual' ? [] : [`${titleWords(level)} ${name}`];
         })
       : ['From Code'];
+  const shape = shapeOf({ radius, halfWidth });
   return [
     titleWords(site.landform),
     waterName(site.water),
-    halfWidth === undefined
+    shape === 'hexagon'
       ? SIZES.find((size) => size.radius === radius)?.label
-      : 'Long',
+      : titleWords(shape),
+    ...(site.mountainOn ? [`Mountain ${titleWords(site.mountainOn)}`] : []),
     ...levels,
   ].join(', ');
 }
@@ -246,19 +272,24 @@ export function GeneratedMapForm({
 }): React.ReactElement {
   const { site } = recipe;
   const size = sizeOf(recipe);
-  const long = size.halfWidth !== undefined;
-  const resize = (next: IBattlefieldSize) => onChange(withSize(recipe, next));
-  /** Why the present site cannot be long; a long map's own is never refused. */
-  const noLong = sizeRefusal(sizeOf(LONG), site);
-  const landforms = (Object.keys(TRIAL_SITES) as Landform[]).map(
-    (landform) => ({
-      landform,
-      // One that needs a larger hexagon is offered: choosing it takes that size.
-      refusal: long ? sizeRefusal(size, { ...site, landform }) : undefined,
-    }),
-  );
-  /** Why a landform is not offered on a board of this size. */
-  const notOffered = landforms.find(({ refusal }) => refusal)?.refusal;
+  const shape = shapeOf(recipe);
+  /** Takes a site and a size; a site that cannot have it takes one it can. */
+  const take = (next: ISiteProfile, wanted: IBattlefieldSize) => {
+    if (shape === 'hexagon') hexagonBefore = recipe.radius;
+    const fitting = sizeRefusal(sizeOf(wanted), next)
+      ? (hexagonFor(next) ?? RECTANGLE_SIZES.long)
+      : wanted;
+    onChange(withSize({ ...recipe, site: next }, fitting));
+  };
+  const shapes = SHAPES.map((of) => {
+    const made: IBattlefieldSize =
+      of === 'hexagon'
+        ? (hexagonFor(site) ?? { radius: hexagonBefore })
+        : RECTANGLE_SIZES[of];
+    return { of, made, refusal: sizeRefusal(sizeOf(made), site) };
+  });
+  /** Why a shape is greyed out for this landform, if one is. */
+  const noShape = shapes.find(({ refusal }) => refusal)?.refusal;
   const reasonId = useId();
   const { woods, hills } = levelsOf(site);
   // What is in the number field while it is being typed, for the seed it made;
@@ -283,15 +314,16 @@ export function GeneratedMapForm({
     water: SiteWater,
     levels: ILevels = { woods, hills },
   ) => {
-    const least = LEAST_RADIUS[landform] ?? recipe.radius;
-    change({
-      site: trialSite(landform, water, {
-        woods: levels.woods ?? 'usual',
-        hills: levels.hills ?? 'usual',
-      }),
-      // A landform that needs a size takes it from a smaller map.
-      radius: recipe.radius < least ? least : recipe.radius,
+    const made = trialSite(landform, water, {
+      woods: levels.woods ?? 'usual',
+      hills: levels.hills ?? 'usual',
     });
+    take(
+      landform === 'mountain_side'
+        ? withMountainOn(made, site.mountainOn ?? 'either')
+        : made,
+      recipe,
+    );
   };
   const waters = Object.keys(TRIAL_SITES[site.landform] ?? {}) as SiteWater[];
   const refusalAt = (radius: BattlefieldRadius) =>
@@ -328,23 +360,22 @@ export function GeneratedMapForm({
       >
         <Select
           label="Map Shape"
-          value={long ? 'long' : 'hexagon'}
-          aria-describedby={noLong && reasonId}
+          value={shape}
+          aria-describedby={noShape && reasonId}
           onChange={(event) => {
-            if (event.target.value === 'long') {
-              hexagonBefore = recipe.radius;
-              resize(LONG);
-            } else resize({ radius: hexagonBefore });
+            const chosen = shapes.find(({ of }) => of === event.target.value);
+            if (chosen) take(site, chosen.made);
           }}
-          options={[
-            { value: 'hexagon', label: 'Hexagon' },
-            { value: 'long', label: 'Long', disabled: !!noLong },
-          ]}
+          options={shapes.map(({ of, refusal }) => ({
+            value: of,
+            label: titleWords(of),
+            disabled: !!refusal,
+          }))}
         />
-        {long ? (
+        {size.halfWidth !== undefined ? (
           <OnlyChoice
             label="Size"
-            value={`${2 * size.radius + 1} by ${2 * LONG.halfWidth + 1} Hexes`}
+            value={`${2 * Math.max(size.radius, size.halfWidth) + 1} by ${2 * Math.min(size.radius, size.halfWidth) + 1} Hexes`}
           />
         ) : (
           <Select
@@ -354,7 +385,7 @@ export function GeneratedMapForm({
               const chosen = SIZES.find(
                 ({ radius }) => String(radius) === event.target.value,
               );
-              if (chosen) resize({ radius: chosen.radius });
+              if (chosen) take(site, { radius: chosen.radius });
             }}
             description={tooSmall}
             options={SIZES.map(({ radius, label }) => ({
@@ -364,15 +395,13 @@ export function GeneratedMapForm({
             }))}
           />
         )}
-        {/* Under Map Shape and over Landform, whose options the reason is for. */}
         <p className="text-text-theme-secondary col-span-2 text-xs">
           {`The forces start ${startsApart(size)} hexes apart. `}
-          <span id={reasonId}>{noLong ?? notOffered}</span>
+          <span id={reasonId}>{noShape}</span>
         </p>
         <Select
           label="Landform"
           value={site.landform}
-          aria-describedby={notOffered && reasonId}
           onChange={(event) => {
             const landform = event.target.value as Landform;
             const offered = Object.keys(
@@ -383,10 +412,10 @@ export function GeneratedMapForm({
               : offered[0];
             if (water) place(landform, water);
           }}
-          options={landforms.map(({ landform, refusal }) => ({
+          // One that needs another size or shape takes it when it is chosen.
+          options={Object.keys(TRIAL_SITES).map((landform) => ({
             value: landform,
             label: titleWords(landform),
-            disabled: !!refusal,
           }))}
         />
         <div data-testid="generated-water">
@@ -415,13 +444,34 @@ export function GeneratedMapForm({
             place(site.landform, site.water, { woods: level, hills })
           }
         />
-        <LevelSelect
-          label="Hills"
-          value={hills}
-          onChange={(level) =>
-            place(site.landform, site.water, { woods, hills: level })
-          }
-        />
+        {/* A mountain side has no hills to choose, but a flank. */}
+        {site.landform === 'mountain_side' ? (
+          <Select
+            label="Mountain On"
+            value={site.mountainOn ?? 'either'}
+            onChange={(event) => {
+              const flank = MOUNTAIN_FLANKS.find(
+                (known) => known === event.target.value,
+              );
+              change({ site: withMountainOn(site, flank ?? 'either') });
+            }}
+            options={[
+              ...MOUNTAIN_FLANKS.map((flank) => ({
+                value: flank,
+                label: flankName(flank, shape),
+              })),
+              { value: 'either', label: 'Either' },
+            ]}
+          />
+        ) : (
+          <LevelSelect
+            label="Hills"
+            value={hills}
+            onChange={(level) =>
+              place(site.landform, site.water, { woods, hills: level })
+            }
+          />
+        )}
         <div className="col-span-2 flex items-start gap-2">
           {/* 12 characters and the field's own padding. */}
           <div className="w-[calc(12ch+1.75rem)] shrink-0">

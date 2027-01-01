@@ -2,16 +2,28 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React, { useState } from 'react';
 
+import type { IPictureHex } from '@/components/gameplay/battlefieldPicture.model';
 import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 
-import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
-import { recipeText } from '@/utils/gameplay/battlefield/recipe';
+import { frameOf } from '@/components/gameplay/battlefieldPicture.geometry';
+import { type Landform } from '@/types/battlefield/SiteProfile';
+import { titleWords } from '@/utils/formatting/titleWords';
+import {
+  GENERATOR_VERSION,
+  battlefieldOf,
+} from '@/utils/gameplay/battlefield/generate';
+import { sizeRefusal } from '@/utils/gameplay/battlefield/pairs';
+import { readRecipe, recipeText } from '@/utils/gameplay/battlefield/recipe';
 import {
   TRIAL_SITES,
   trialSite,
 } from '@/utils/gameplay/battlefield/trialSites';
+import { sizeOf } from '@/utils/gameplay/boardShape';
+import { startRowOf } from '@/utils/gameplay/deployRows';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import { GeneratedMapForm } from '../GeneratedMapForm';
+import { mapPictureOf } from '../mapPictureOf';
 
 const usual = { woods: 'usual', hills: 'usual' } as const;
 const FIRST: IBattlefieldRecipe = {
@@ -95,31 +107,149 @@ it('makes the map long and a hexagon again, both numbers at once', () => {
   expect(field('Size')).toHaveValue('12');
 });
 
-it('offers a long map only the landforms it can have, and says why', () => {
-  render(<Form first={LONG} />);
-  expect(optionsOf('Landform')).toEqual([
-    ['Plain', true],
-    ['Hills', true],
-    ['Valley', false],
-    ['Mountains', true],
-    ['Canyon', true],
-    ['Crater Field', true],
+it('offers each shape where the landform can have it, and says why not', () => {
+  render(<Form />);
+  const all = [
+    ['Hexagon', false],
+    ['Long', false],
+    ['Wide', false],
+  ];
+  for (const landform of ['plain', 'hills', 'valley']) {
+    choose('Landform', landform);
+    expect(optionsOf('Map Shape')).toEqual(all);
+  }
+  choose('Landform', 'canyon');
+  expect(optionsOf('Map Shape')).toEqual([
+    ['Hexagon', false],
+    ['Long', true],
+    ['Wide', true],
   ]);
-  expect(field('Landform')).toHaveAccessibleDescription(
-    'A long map can only be a valley so far.',
+  expect(field('Map Shape')).toHaveAccessibleDescription(
+    'A long or wide map cannot be a canyon yet.',
+  );
+  choose('Landform', 'mountain_side');
+  expect(optionsOf('Map Shape')).toEqual([
+    ['Hexagon', true],
+    ['Long', false],
+    ['Wide', false],
+  ]);
+  expect(field('Map Shape')).toHaveAccessibleDescription(
+    'A mountain side needs a long or wide map.',
   );
 });
 
-it('does not offer Long for a landform it cannot have, and says why', () => {
+it('lets every landform follow every other, in a shape it can have', () => {
   render(<Form />);
-  expect(optionsOf('Map Shape')).toEqual([
-    ['Hexagon', false],
-    ['Long', false],
-  ]);
-  choose('Landform', 'hills');
-  expect(optionsOf('Map Shape')[1]).toEqual(['Long', true]);
-  expect(field('Map Shape')).toHaveAccessibleDescription(
-    'A long map can only be a valley so far.',
+  choose('Size', '12');
+  const landforms = Object.keys(TRIAL_SITES) as Landform[];
+  for (const shape of ['hexagon', 'long', 'wide'])
+    for (const before of landforms)
+      for (const after of landforms) {
+        choose('Landform', before);
+        const offered = optionsOf('Map Shape').find(
+          ([name]) => name === titleWords(shape),
+        )!;
+        if (!offered[1]) choose('Map Shape', shape);
+        choose('Landform', after);
+        const { site } = last();
+        expect(site.landform).toBe(after);
+        expect(sizeRefusal(sizeOf(last()), site)).toBeUndefined();
+        expect(readRecipe(recipeText(last()))).toEqual({ recipe: last() });
+      }
+  // A hexagon gives way to a long map, and is there again after it.
+  choose('Landform', 'crater_field');
+  choose('Landform', 'mountain_side');
+  expect(last()).toMatchObject(RECTANGLE_SIZES.long);
+  choose('Landform', 'crater_field');
+  expect(last()).toMatchObject({ radius: 12 });
+  expect(last().halfWidth).toBeUndefined();
+});
+
+it('makes the map wide and names its size', () => {
+  render(<Form />);
+  choose('Map Shape', 'wide');
+  expect(last()).toEqual({ ...FIRST, radius: 10, halfWidth: 20 });
+  expect(screen.getByText('The forces start 16 hexes apart.')).toBeVisible();
+  expect(screen.getByText('41 by 21 Hexes')).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Valley, River, Wide' }),
+  ).toBeInTheDocument();
+});
+
+describe('the flank of a mountain side', () => {
+  const MOUNTAIN = {
+    ...FIRST,
+    site: trialSite('mountain_side', 'none', usual),
+  };
+  const shaped = (shape: 'long' | 'wide') => ({
+    ...MOUNTAIN,
+    ...RECTANGLE_SIZES[shape],
+  });
+
+  it('is asked for a mountain side only, in place of the hills', () => {
+    render(<Form />);
+    expect(screen.queryByLabelText('Mountain On')).toBeNull();
+    choose('Landform', 'mountain_side');
+    expect(field('Mountain On')).toHaveDisplayValue('Either');
+    expect(screen.queryByLabelText('Hills')).toBeNull();
+    expect(last().site).not.toHaveProperty('mountainOn');
+    choose('Mountain On', 'left');
+    expect(last().site.mountainOn).toBe('left');
+    // Another shape, other woods and another number keep it.
+    choose('Map Shape', 'wide');
+    choose('Woods', 'more');
+    expect(last().site.mountainOn).toBe('left');
+    expect(
+      screen.getByRole('button', {
+        name: 'Mountain Side, None, Wide, Mountain Left, More Woods',
+      }),
+    ).toBeInTheDocument();
+    choose('Mountain On', 'either');
+    expect(last().site).not.toHaveProperty('mountainOn');
+    choose('Mountain On', 'right');
+    choose('Landform', 'valley');
+    expect(last().site).not.toHaveProperty('mountainOn');
+  });
+
+  it.each(['long', 'wide'] as const)(
+    'is where its words say in the picture of a %s map',
+    (shape) => {
+      render(<Form first={shaped(shape)} />);
+      const options = [
+        ...field('Mountain On').querySelectorAll('option'),
+      ].filter(({ value }) => value !== 'either');
+      expect(options).toHaveLength(2);
+      for (const { value, textContent: words } of options) {
+        choose('Mountain On', value);
+        for (let seed = 1; seed <= 5; seed++) {
+          const made = battlefieldOf({ ...last(), seed }, undefined);
+          if (!made.ok) throw new Error('no map');
+          const picture = mapPictureOf(made.battlefield);
+          const { placed } = frameOf(picture.hexes, picture.turn);
+          const middle = (of: (hex: IPictureHex) => boolean) => {
+            const some = placed.filter(({ hex }) => of(hex));
+            const mean = (axis: 'x' | 'y') =>
+              some.reduce((sum, hex) => sum + hex[axis], 0) / some.length;
+            return { x: mean('x'), y: mean('y') };
+          };
+          const all = middle(() => true);
+          const wall = middle(({ level }) => level >= 6);
+          const mine = middle(
+            ({ r }) => r === startRowOf('player', sizeOf(last())),
+          );
+          const [x, y] = [wall.x - all.x, wall.y - all.y];
+          // Farther toward the side the words name than along it.
+          const far = Math.min(...[x, y].map(Math.abs));
+          const named = words!.match(/Top|Bottom/)?.[0] ?? words!;
+          const toward = { Top: -y, Bottom: y, Left: -x, Right: x }[named]!;
+          expect(toward).toBeGreaterThan(far);
+          // And on that hand of the player, who looks at the enemy.
+          const ahead = { x: all.x - mine.x, y: all.y - mine.y };
+          const right = ahead.x * y - ahead.y * x;
+          expect(Math.sign(right)).toBe(words!.startsWith('Right') ? 1 : -1);
+        }
+      }
+    },
   );
 });
 
@@ -208,6 +338,7 @@ it('offers plain and hills, each dry, with a river and with a lake', () => {
     'Mountains',
     'Canyon',
     'Crater Field',
+    'Mountain Side',
   ]);
   for (const landform of ['plain', 'hills']) {
     choose('Landform', landform);

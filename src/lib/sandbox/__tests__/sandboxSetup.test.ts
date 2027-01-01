@@ -1,6 +1,7 @@
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 
 import { TerrainPreset } from '@/types/encounter';
+import { withMountainOn } from '@/utils/gameplay/battlefield/levels';
 import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 
 import {
@@ -114,19 +115,23 @@ const withMap = (change: object) => {
 const siteOf = () => withMap({}).map.recipe.site;
 
 const LONG = { radius: 19, halfWidth: 11 };
+const WIDE = { radius: 10, halfWidth: 20 };
+const usual = { woods: 'usual', hills: 'usual' } as const;
+const MOUNTAIN = withMountainOn(
+  trialSite('mountain_side', 'none', usual),
+  'left',
+);
 
 it.each([
   ['another version', { generatorVersion: 0 }],
   ['a site not offered', { site: { ...siteOf(), water: 'lake' } }],
   ['a size not offered', { radius: 19 }],
-  ['a wide map', { radius: 10, halfWidth: 20 }],
+  ['a rectangle not offered', { radius: 10, halfWidth: 11 }],
   [
-    'hills on a long board',
-    {
-      ...LONG,
-      site: trialSite('hills', 'none', { woods: 'usual', hills: 'usual' }),
-    },
+    'a canyon on a wide board',
+    { ...WIDE, site: trialSite('canyon', 'river', usual) },
   ],
+  ['a mountain side on a hexagon', { site: MOUNTAIN }],
 ])('makes no battle of %s until a map is chosen', (_what, change) => {
   const stored = withMap(change);
   localStorage.setItem(KEY, JSON.stringify(stored));
@@ -155,8 +160,16 @@ it.each([
   expect(readSandboxSetup()).toEqual({ ...setup, seed: 7 });
 });
 
-it('gives back a long river valley as it was stored', () => {
-  const stored = withMap(LONG);
+it.each([
+  ['a hexagon', {}],
+  ['a long river valley', LONG],
+  [
+    'hills on a long board',
+    { ...LONG, site: trialSite('hills', 'none', usual) },
+  ],
+  ['a wide mountain side with its flank', { ...WIDE, site: MOUNTAIN }],
+])('gives back %s as it was stored', (_what, change) => {
+  const stored = withMap(change);
   localStorage.setItem(KEY, JSON.stringify(stored));
   expect(readSandboxSetup()).toEqual(stored);
   expect(savedMapIsUnread()).toBe(false);

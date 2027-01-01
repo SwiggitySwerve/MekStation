@@ -29,7 +29,7 @@ import { mixSeed } from '../mixSeed';
 import { hashHexes, originOf } from '../origin';
 import { prepareBattlefield } from '../prepare';
 import { readRecipe, recipeText, withSize } from '../recipe';
-import { COMING_SITES, TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from '../trialSites';
 import { type Ground, hexesOn } from './maps';
 
 const LONG = RECTANGLE_SIZES.long;
@@ -273,7 +273,7 @@ describe('the code of a long map', () => {
   });
 
   it('is refused for what cannot be made at that size', () => {
-    const site = COMING_SITES.mountain_side!.none!;
+    const site = TRIAL_SITES.mountain_side!.none!;
     const mountain = { ...LONG_RECIPE, site };
     expect(readRecipe(recipeText(mountain))).toEqual({ recipe: mountain });
     expect(readRecipe(recipeText(withSize(mountain, { radius: 12 })))).toEqual({

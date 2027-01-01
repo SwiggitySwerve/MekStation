@@ -18,6 +18,7 @@ import { mapPictureOf } from '../mapPictureOf';
 it.each([
   [{ radius: 8 }, 217],
   [{ radius: 19, halfWidth: 11 }, 877],
+  [{ radius: 10, halfWidth: 20 }, 851],
 ] as const)('draws every hex of %j', (size, count) => {
   const site = TRIAL_SITES.valley!.river!;
   const result = generateBattlefield({ site, seed: 3, ...size });

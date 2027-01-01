@@ -21,6 +21,7 @@ import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
 import { previewGround } from '@/utils/gameplay/battlefield/previewGround';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import { sizeOf } from '@/utils/gameplay/boardShape';
+import { type MapShape, shapeOf } from '@/utils/gameplay/mapRadii';
 import { logger } from '@/utils/logger';
 
 import { GeneratedMapForm } from './GeneratedMapForm';
@@ -33,6 +34,16 @@ const NEXT_KEY = 'mekstation.sandbox.nextAfterRating';
 const AT_ONCE_MS = 30;
 /** A typed number is drawn when the typing pauses. */
 const TYPING_MS = 300;
+
+/**
+ * The widest map and settings together: as broad as the picture of the shape is
+ * at the window's height.
+ */
+const WIDEST: Readonly<Record<MapShape, string>> = {
+  hexagon: 'max-w-[min(64rem,calc((100dvh_-_15rem)*0.87_+_25rem))]',
+  long: 'max-w-[calc((100dvh_-_15rem)*1.45_+_25rem)]',
+  wide: 'max-w-[calc((100dvh_-_15rem)*1.22_+_25rem)]',
+};
 
 /** A new recipe and whether its number is still being typed. */
 export interface IRecipeChoice {
@@ -206,13 +217,7 @@ export function GeneratedMapPanel({
     );
   return (
     // No wider than a map that fits the window's height, and its column.
-    <div
-      className={`max-md:max-w-none ${
-        board.halfWidth === undefined
-          ? 'max-w-[min(64rem,calc((100dvh_-_15rem)*0.87_+_25rem))]'
-          : 'max-w-[calc((100dvh_-_15rem)*1.45_+_25rem)]'
-      }`}
-    >
+    <div className={`max-md:max-w-none ${WIDEST[shapeOf(board)]}`}>
       <DeploymentZonePreview
         size={sizeOf(board)}
         preset={TerrainPreset.Clear}
