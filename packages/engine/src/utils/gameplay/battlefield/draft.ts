@@ -45,10 +45,15 @@ export interface IBattlefieldDraft {
   readonly islands: Set<number>;
   /** Where trees are wanted before anywhere else. */
   readonly grove: Set<number>;
-  /** Ways between the start rows that were opened for wheels. */
+  /**
+   * Ways opened for wheels: those a shape asks for, as the slides of craters,
+   * then those between the start rows.
+   */
   readonly lanes: number[][];
   /** Set by the mountains only. */
   ridge?: IRidge;
+  /** Set by the canyon only: the ground has cliffs that are to stay. */
+  walls?: boolean;
   /** Roads and buildings, laid after the ground is finished. */
   readonly built: Map<number, readonly IBuiltFeature[]>;
 }
@@ -58,6 +63,8 @@ export type IBuiltFeature = IHexTerrain['features'][number];
 
 /** One range with passes cut through it. */
 export interface IRidge {
+  /** Whether it ends short of one flank; that open end is among the passes. */
+  readonly spur?: boolean;
   /** Hexes no lane may be opened through. */
   readonly crest: ReadonlySet<number>;
   /** The only ground on which a walking 'Mech can cross. */

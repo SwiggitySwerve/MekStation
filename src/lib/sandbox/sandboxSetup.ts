@@ -10,10 +10,8 @@ import type {
 
 import { TerrainPreset } from '@/types/encounter';
 import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
-import { sizeRefusal } from '@/utils/gameplay/battlefield/pairs';
 import { siteRefusal } from '@/utils/gameplay/battlefield/recipe';
 import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
-import { sizeOf } from '@/utils/gameplay/boardShape';
 import {
   hasBothSides,
   sandboxDraftSchema,
@@ -68,7 +66,7 @@ export function forgetHeldSandboxSetup(): void {
 function mapRefusal(map: SandboxMap): string | undefined {
   if (map.kind !== 'generated') return undefined;
   const { recipe } = map;
-  return siteRefusal(recipe.site) ?? sizeRefusal(sizeOf(recipe), recipe.site);
+  return siteRefusal(recipe.site, recipe);
 }
 
 /**

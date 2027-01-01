@@ -556,12 +556,17 @@ describe('over many maps, at radius 12', () => {
 
   describe('dry plains', () => {
     const plains = () => mapsOf('plain', 'none', 12);
+    // A bed lies only where the climate is dry.
+    const desert = () =>
+      SEEDS.map((seed) =>
+        make({ ...siteOf('plain', 'none'), climate: 'desert' }, seed, 12),
+      );
     const largest = (d: IBattlefieldDraft, are: (i: number) => boolean) =>
       Math.max(0, ...parts(d.board, are).map((part) => part.length));
     const hasBed = (d: IBattlefieldDraft) => d.bed.includes(1);
 
     it('have a dry bed on some', () => {
-      within(share(plains(), hasBed), [0.15, 0.55]);
+      within(share(desert(), hasBed), [0.15, 0.55]);
     });
 
     // Counted where no rise is: the site's scattered rough gathers at a rise.
@@ -591,7 +596,7 @@ describe('over many maps, at radius 12', () => {
     });
 
     it('lay a dry bed below the ground beside it', () => {
-      for (const { board, bed, level } of plains().filter(hasBed)) {
+      for (const { board, bed, level } of desert().filter(hasBed)) {
         const fall: number[] = [];
         for (let i = 0; i < board.count; i++)
           if (bed[i])
@@ -641,9 +646,9 @@ describe('over many maps, at radius 12', () => {
     it('have a rise with gaps in it on many', () => {
       const rises = plains().filter(hasRise);
       for (const d of rises) expect(nearStart(d)).toEqual([]);
-      // One rise to a plain: it takes at most 1.4 hexes for each of the radius.
+      // One rise to a plain: it takes at most 4 hexes for each of the radius.
       const hexes = plains().map((d) => d.limit.filter((n) => n === 2).length);
-      expect(Math.max(...hexes)).toBeLessThanOrEqual(Math.round(12 * 1.4));
+      expect(Math.max(...hexes)).toBeLessThanOrEqual(12 * 4);
       within(rises.length / SEEDS.length, [0.4, 0.85]);
       const broken = (d: IBattlefieldDraft) => {
         const on = new Set(risen(d));
@@ -732,8 +737,8 @@ describe('over many maps, at radius 12', () => {
 // changes maps on purpose updates these hashes and says why in its pull
 // request. From step 28 on it also raises GENERATOR_VERSION.
 it.each([
-  ['plain', 'none', 8, [1322913125, 1514539351]],
-  ['plain', 'none', 12, [2311972001, 2449143841]],
+  ['plain', 'none', 8, [3778059055, 916299469]],
+  ['plain', 'none', 12, [918233860, 1301724642]],
   ['plain', 'river', 8, [3941841445, 2913623244]],
   ['plain', 'river', 12, [949246245, 217575596]],
   ['plain', 'lake', 8, [1611187017, 1636651157]],

@@ -137,7 +137,9 @@ describe.each([
           SITE_RADIUS,
         ),
       );
-      expect(siteRefusal(site!.profile)).toBeUndefined();
+      expect(
+        siteRefusal(site!.profile, { radius: SITE_RADIUS }),
+      ).toBeUndefined();
     }
     const numbers = (of: 'seed' | 'siteNumber') =>
       new Set(battles.map(({ site }) => site![of])).size;

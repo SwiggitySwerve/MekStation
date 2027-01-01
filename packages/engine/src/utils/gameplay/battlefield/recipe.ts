@@ -39,14 +39,14 @@ const OTHER_VERSION =
   'This map code was made by another version of the map generator. It cannot be drawn here.';
 
 /**
- * Why a site cannot be made, or nothing: `canMake` says which landform, water
- * and settlement go together.
+ * Why a site cannot be made at this size, or nothing: `canMake` says which
+ * landform, water and settlement go together, `sizeRefusal` on which boards.
  */
-export function siteRefusal({
-  landform,
-  water,
-  settlement,
-}: ISiteProfile): string | undefined {
+export function siteRefusal(
+  site: ISiteProfile,
+  size: IBattlefieldSize,
+): string | undefined {
+  const { landform, water, settlement } = site;
   const asked = !canMake(landform, water)
     ? `${some(LANDFORM_WORDS[landform])} ${water === 'none' ? 'without water' : `with ${some(WATER_WORDS[water])}`}`
     : !canMake(landform, water, settlement)
@@ -54,7 +54,9 @@ export function siteRefusal({
         ? 'no settlement'
         : some(SETTLEMENT_WORDS[settlement])
       : undefined;
-  return asked && `This map code asks for ${asked}, which cannot be made yet.`;
+  return asked
+    ? `This map code asks for ${asked}, which cannot be made yet.`
+    : sizeRefusal(sizeOf(size), site);
 }
 
 /** The same map at another size: both numbers of the old one are replaced. */
@@ -123,6 +125,6 @@ export function readRecipe(
   const parsed = battlefieldRecipeSchema.safeParse(value);
   if (!parsed.success) return { error: NOT_A_CODE };
   const { site } = parsed.data;
-  const refusal = siteRefusal(site) ?? sizeRefusal(sizeOf(parsed.data), site);
+  const refusal = siteRefusal(site, parsed.data);
   return refusal ? { error: refusal } : { recipe: parsed.data };
 }

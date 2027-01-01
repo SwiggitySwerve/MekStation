@@ -84,13 +84,15 @@ function turns(
 /**
  * A winding line of hexes from edge to edge: with two bends on a hexagon, and
  * on a rectangle with more the longer it is against its breadth. `extra` adds
- * to the price of a hex, so that the line can keep to low ground.
+ * to the price of a hex, so that the line can keep to low ground. The line
+ * leaves the hexes for which `within` is true only where it has to.
  */
 export function course(
   draft: IBattlefieldDraft,
   [du, dv]: Direction,
   wiggle: number,
   extra: (i: number) => number = () => 0,
+  within: (i: number) => boolean = () => true,
 ): number[] {
   const { board, random } = draft;
   const { halfWide, halfLong } = board;
@@ -109,12 +111,12 @@ export function course(
     nearestTo(
       board,
       ...point(along * 1.2, between(random, -0.3, 0.3) * room),
-      (i) => board.onEdge[i]!,
+      (i) => board.onEdge[i]! && within(i),
     );
   const stops = [
     edge(way),
     ...turns(random, way, Math.round((2 * run) / room), bend, room).map((at) =>
-      nearestTo(board, ...point(...at)),
+      nearestTo(board, ...point(...at), within),
     ),
     edge(-way),
   ];
@@ -128,6 +130,7 @@ export function course(
       (board.onEdge[to] && to !== finish ? 6 : 0) +
       (isStart(board, to) ? 1 : 0) +
       (isNearEnd(board, to) ? 5 : 0) +
+      (within(to) ? 0 : 12) +
       extra(to)
     );
   };
@@ -232,18 +235,16 @@ export function oval(
 }
 
 /**
- * A broken rise: a thin line of hexes from flank to flank with gaps in it, two
- * levels above the ground beside it, so that it cuts sight and can be walked
- * through. The dry ground beside it is levelled to the average there, so that
- * the rise does not stack on a hump. It takes no hex on a start row, behind one
- * or just before, nor one `may` refuses. Returns its hexes.
+ * A broken rise: a thin line of hexes from flank to flank with gaps in it, so
+ * that it cuts sight and can be walked through, raised by `raise`. It takes no
+ * hex on a start row, behind one or just before, nor one `may` refuses.
  */
 export function brokenRise(
   draft: IBattlefieldDraft,
   at: readonly [number, number],
   may: (i: number) => boolean = () => true,
-): number[] {
-  const { board, random, height } = draft;
+): void {
+  const { board, random } = draft;
   const row = startRowOf('player', board.size);
   const open = (i: number) => Math.abs(board.r[i]!) < row - 1 && may(i);
   const count = Math.round(board.radius * 1.4);
@@ -260,6 +261,16 @@ export function brokenRise(
     const along = board.u[i]! * axis[0] + board.v[i]! * axis[1];
     return (((Math.floor(along) + offset) % 4) + 4) % 4 !== 0;
   });
+  raise(draft, line);
+}
+
+/**
+ * Raises these hexes two levels above the ground beside them. The dry ground
+ * beside them is levelled to the average there, so that the rise does not stack
+ * on a hump.
+ */
+export function raise(draft: IBattlefieldDraft, line: readonly number[]): void {
+  const { board, height } = draft;
   const on = new Set(line);
   const beside = line.flatMap((i) => board.near[i]!.filter((n) => !on.has(n)));
   const around = [...line, ...beside];
@@ -272,7 +283,6 @@ export function brokenRise(
     height[i] = foot + 2;
     draft.limit[i] = Math.max(draft.limit[i]!, 2);
   }
-  return line;
 }
 
 /**

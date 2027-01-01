@@ -105,7 +105,7 @@ const withMap = (change: object) => {
     woods: 'usual',
     hills: 'usual',
   });
-  const recipe = { site, seed: 9, radius: 12, generatorVersion: 1 };
+  const recipe = { ...FIRST_RECIPE, site, seed: 9, radius: 12 };
   return {
     ...setup,
     map: { kind: 'generated', recipe: { ...recipe, ...change } },

@@ -60,11 +60,11 @@ const codeOf = (value: unknown) =>
   `mekmap1-${Buffer.from(JSON.stringify(value)).toString('base64url')}`;
 
 describe('hexagon maps', () => {
-  // Taken on the last commit before there were rectangles: the whole answer
+  // Taken at generator version 2 from code without rectangles: the whole answer
   // with its figures, the map code and the label of the stored board.
   it.each([
-    ['valley', 'river', 17, 1, '731ed367b106b156'],
-    ['hills', 'lake', 8, 2, 'f6aae84cd5b601fc'],
+    ['valley', 'river', 17, 1, '73ee7fe67e0723c8'],
+    ['hills', 'lake', 8, 2, '55af224828168fba'],
   ] as const)('%s with a %s at radius %i, seed %i', (...pinned) => {
     const [landform, water, radius, seed, hash] = pinned;
     const site = { ...Object.values(TRIAL_SITES[landform]!)[0]!, water };
@@ -254,7 +254,9 @@ describe('the code of a long map', () => {
   it('reads back, with the half width after the radius', () => {
     const code = recipeText(LONG_RECIPE);
     const json = Buffer.from(code.slice(8), 'base64url').toString();
-    expect(json).toContain('"radius":19,"halfWidth":11,"generatorVersion":1}');
+    expect(json).toContain(
+      `"radius":19,"halfWidth":11,"generatorVersion":${GENERATOR_VERSION}}`,
+    );
     expect(readRecipe(code)).toEqual({ recipe: LONG_RECIPE });
   });
 
@@ -284,7 +286,12 @@ describe('the code of a long map', () => {
     const hexagon = withSize(LONG_RECIPE, { radius: 12 });
     expect(Object.keys(hexagon)).not.toContain('halfWidth');
     expect(readRecipe(recipeText(hexagon))).toEqual({
-      recipe: { site: RIVER, seed: 7, radius: 12, generatorVersion: 1 },
+      recipe: {
+        site: RIVER,
+        seed: 7,
+        radius: 12,
+        generatorVersion: GENERATOR_VERSION,
+      },
     });
     expect(withSize(hexagon, LONG)).toEqual(LONG_RECIPE);
   });

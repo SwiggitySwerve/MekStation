@@ -31,7 +31,7 @@ import {
   SITE_LEVELS,
   type SiteLevel,
 } from '@/utils/gameplay/battlefield/levels';
-import { sizeRefusal } from '@/utils/gameplay/battlefield/pairs';
+import { LEAST_RADIUS, sizeRefusal } from '@/utils/gameplay/battlefield/pairs';
 import {
   readRecipe,
   recipeText,
@@ -59,6 +59,9 @@ let hexagonBefore: BattlefieldRadius = SIZES[0]!.radius;
 const startsApart = (size: IBoardSize): number =>
   startRowOf('player', size) - startRowOf('opponent', size);
 
+/** A water as the player reads it. */
+const waterName = (water: SiteWater): string =>
+  water === 'dry_bed' ? 'Dry River Bed' : titleWords(water);
 const LARGEST_SEED = 0xffffffff;
 /** How long the copy icon stays a tick. */
 const COPIED_MS = 2000;
@@ -162,7 +165,7 @@ function summaryOf(
       : ['From Code'];
   return [
     titleWords(site.landform),
-    titleWords(site.water),
+    waterName(site.water),
     halfWidth === undefined
       ? SIZES.find((size) => size.radius === radius)?.label
       : 'Long',
@@ -250,7 +253,8 @@ export function GeneratedMapForm({
   const landforms = (Object.keys(TRIAL_SITES) as Landform[]).map(
     (landform) => ({
       landform,
-      refusal: sizeRefusal(size, { ...site, landform }),
+      // One that needs a larger hexagon is offered: choosing it takes that size.
+      refusal: long ? sizeRefusal(size, { ...site, landform }) : undefined,
     }),
   );
   /** Why a landform is not offered on a board of this size. */
@@ -278,14 +282,22 @@ export function GeneratedMapForm({
     landform: Landform,
     water: SiteWater,
     levels: ILevels = { woods, hills },
-  ) =>
+  ) => {
+    const least = LEAST_RADIUS[landform] ?? recipe.radius;
     change({
       site: trialSite(landform, water, {
         woods: levels.woods ?? 'usual',
         hills: levels.hills ?? 'usual',
       }),
+      // A landform that needs a size takes it from a smaller map.
+      radius: recipe.radius < least ? least : recipe.radius,
     });
+  };
   const waters = Object.keys(TRIAL_SITES[site.landform] ?? {}) as SiteWater[];
+  const refusalAt = (radius: BattlefieldRadius) =>
+    sizeRefusal(sizeOf({ radius }), site);
+  /** Why a size is greyed out for this landform, if one is. */
+  const tooSmall = SIZES.map(({ radius }) => refusalAt(radius)).find(Boolean);
   const grows = site.plants !== 'none' || site.vegetation > 0;
 
   const copy = async () => {
@@ -344,9 +356,11 @@ export function GeneratedMapForm({
               );
               if (chosen) resize({ radius: chosen.radius });
             }}
+            description={tooSmall}
             options={SIZES.map(({ radius, label }) => ({
               value: String(radius),
               label: `${label}, Radius ${radius}`,
+              disabled: !!refusalAt(radius),
             }))}
           />
         )}
@@ -385,11 +399,11 @@ export function GeneratedMapForm({
               }
               options={waters.map((water) => ({
                 value: water,
-                label: titleWords(water),
+                label: waterName(water),
               }))}
             />
           ) : (
-            <OnlyChoice label="Water" value={titleWords(site.water)} />
+            <OnlyChoice label="Water" value={waterName(site.water)} />
           )}
         </div>
         <LevelSelect

@@ -1,6 +1,7 @@
 /** The shape of a river valley. */
 import { noiseField, spreadFrom } from '../board';
-import { type IBattlefieldDraft, pick } from '../draft';
+import { type IBattlefieldDraft, isFrozen, pick } from '../draft';
+import { findRiver } from '../water';
 import {
   ACROSS_THE_FIELD,
   DOWN_THE_LENGTH,
@@ -12,26 +13,31 @@ import {
 
 /**
  * Lays out the course of the main river and its height: a flat floor along it,
- * then slopes on both sides.
+ * then slopes on both sides. On a hexagon a frozen river takes the
+ * course of one on open ground, which keeps off the start rows.
  */
 export function valley(draft: IBattlefieldDraft): void {
   const { board, random, site } = draft;
   const narrow = board.halfWide <= 8;
-  // On a board longer than wide the river runs its whole length.
+  // On a board longer than wide the river runs its whole length, frozen or not.
   const long = board.halfLong > board.halfWide;
-  const line = course(
-    draft,
-    pick(
-      random,
-      long
-        ? DOWN_THE_LENGTH
-        : random.next() < 0.6
-          ? ACROSS_THE_FIELD
-          : SIDE_TO_SIDE,
-    ),
-    long ? 0.65 : 0.32,
-  );
-  draft.rivers.push(line);
+  if (isFrozen(site) && !long) findRiver(draft);
+  else
+    draft.rivers.push(
+      course(
+        draft,
+        pick(
+          random,
+          long
+            ? DOWN_THE_LENGTH
+            : random.next() < 0.6
+              ? ACROSS_THE_FIELD
+              : SIDE_TO_SIDE,
+        ),
+        long ? 0.65 : 0.32,
+      ),
+    );
+  const line = draft.rivers[0]!;
   const { gap } = spreadFrom(board, line);
   const floor = noiseField(board, random, 6);
   const top = 2 + site.relief * 5;

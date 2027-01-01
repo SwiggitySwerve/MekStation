@@ -30,6 +30,12 @@ const mayEnd = (draft: IBattlefieldDraft, i: number): boolean =>
 const STILL_WATER = 40;
 
 /**
+ * What a lane pays on top to cut through a wall of a canyon: it is to take a
+ * ravine, so that the walls stay.
+ */
+const CANYON_WALL = 60;
+
+/**
  * The price of a step for a lane: the movement points where wheels may take it,
  * else a high price that grows with the climb and the depth to be removed, and
  * far higher into a lake. Infinity into the crest of a ridge. Hexes on the edge
@@ -55,7 +61,8 @@ export function openingPrice(draft: IBattlefieldDraft, steps: StepCosts) {
       Math.max(0, rise - 1) * 5 +
       Math.max(0, depth[to]!) * 4 +
       (depth[to] !== DRY && rise > 1 ? 40 : 0) +
-      (depth[to] !== DRY && still ? STILL_WATER : 0)
+      (depth[to] !== DRY && still ? STILL_WATER : 0) +
+      (rise > 1 && draft.walls ? CANYON_WALL : 0)
     );
   };
 }
@@ -84,7 +91,8 @@ function clearLane(draft: IBattlefieldDraft, lane: readonly number[]): void {
  * Opens two lanes on boards up to 17 hexes wide and three above, from the
  * north start row to the south one. A lane takes the ground that needs the
  * fewest changes, so it finds the passes and fords by itself, and keeps away
- * from the lanes before it where it can.
+ * from the lanes it laid before where it can. Lanes a shape already listed in
+ * the draft are cleared with these.
  */
 export function openLanes(draft: IBattlefieldDraft): void {
   const { board } = draft;

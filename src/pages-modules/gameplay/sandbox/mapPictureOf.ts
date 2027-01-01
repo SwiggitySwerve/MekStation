@@ -5,8 +5,12 @@ import {
   type IMapPicture,
   pictureOf,
 } from '@/components/gameplay/battlefieldPicture.model';
+import { previewGround } from '@/utils/gameplay/battlefield/previewGround';
 import { sizeOf } from '@/utils/gameplay/boardShape';
 import { createGridWithTerrain } from '@/utils/gameplay/sessionTerrain';
 
 export const mapPictureOf = ({ hexes, recipe }: IBattlefield): IMapPicture =>
-  pictureOf(createGridWithTerrain(sizeOf(recipe), hexes));
+  pictureOf(
+    createGridWithTerrain(sizeOf(recipe), hexes),
+    previewGround(recipe.site),
+  );

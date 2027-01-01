@@ -407,7 +407,8 @@ const FAILING_CODE = `mekmap1-${Buffer.from(
     },
     seed: 1,
     radius: 8,
-    generatorVersion: 1,
+    // GENERATOR_VERSION of the app, which a browser test may not import.
+    generatorVersion: 2,
   }),
 ).toString('base64url')}`;
 

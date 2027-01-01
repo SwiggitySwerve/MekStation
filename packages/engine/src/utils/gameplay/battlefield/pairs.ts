@@ -3,6 +3,7 @@
  * recipe can ask without loading the ground: a step that adds a landform or a
  * water adds its line here.
  */
+import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
 import type {
   ISiteProfile,
   Landform,
@@ -12,6 +13,8 @@ import type {
 import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import { isOfferedSize } from '@/utils/gameplay/mapRadii';
+
+import { LANDFORM_WORDS, some } from './siteWords';
 
 /** The waters the plain and the hills are made with. */
 const OPEN_GROUND: readonly SiteWater[] = [
@@ -27,7 +30,28 @@ const PAIRS: Partial<Record<Landform, readonly SiteWater[]>> = {
   plain: OPEN_GROUND,
   hills: OPEN_GROUND,
   valley: ['river', 'dry_bed', 'frozen_river'],
+  canyon: ['dry_bed', 'river'],
+  crater_field: ['none'],
+  mountains: ['none', 'river', 'lake'],
 };
+
+/** The smallest map radius of a landform; absent means any size. */
+export const LEAST_RADIUS: Partial<Record<Landform, BattlefieldRadius>> = {
+  mountains: 8,
+};
+
+/** Why a hexagon of this radius is too small for a landform, or nothing. */
+export function tooSmallFor(
+  landform: Landform,
+  radius: number,
+): string | undefined {
+  const least = LEAST_RADIUS[landform];
+  if (least === undefined || radius >= least) return undefined;
+  const word = LANDFORM_WORDS[landform];
+  const named = some(word);
+  const needs = word.endsWith('s') ? 'need' : 'needs';
+  return `${named[0]!.toUpperCase()}${named.slice(1)} ${needs} a map of radius ${least} or more.`;
+}
 
 /**
  * Whether a map can be made of a landform, and of it with a water and a
@@ -45,7 +69,8 @@ export const canMake = (
 
 /**
  * Why a site cannot be made on a board of this size, or nothing. A hexagon on
- * offer takes every site: `canMake` says what goes together on every board.
+ * offer takes every site that it is not too small for: `canMake` says what goes
+ * together on every board.
  */
 export function sizeRefusal(
   size: IBoardSize,
@@ -54,7 +79,7 @@ export function sizeRefusal(
 ): string | undefined {
   if (!isOfferedSize(size)) return 'No map of this size can be made.';
   const { radius, halfWidth } = size;
-  if (halfWidth === undefined) return undefined;
+  if (halfWidth === undefined) return tooSmallFor(landform, radius);
   if (halfWidth > radius) return 'A wide map cannot be made yet.';
   if (settlement !== 'none') return 'A long map cannot have a settlement yet.';
   if (convoy) return 'A long map cannot have a convoy yet.';
