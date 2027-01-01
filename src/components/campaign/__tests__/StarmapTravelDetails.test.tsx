@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import React from 'react';
 
 import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
@@ -19,8 +25,8 @@ const PLANET_ROWS = [
   'Temperature',
   'Water',
   'Highest Life',
-  'HPG Station',
 ];
+const MARKED_ROWS = [...PLANET_ROWS, 'HPG Station'];
 
 beforeAll(loadStarMap);
 
@@ -50,11 +56,11 @@ const textOf = (label: string): string => {
   return shown.textContent!.replace(/\u00a0/g, ' ').replace('†', '');
 };
 const marked = (): string[] =>
-  PLANET_ROWS.filter((label) => row(label).textContent!.includes('†'));
+  MARKED_ROWS.filter((label) => row(label).textContent!.includes('†'));
 
 it('shows a published world without any mark', () => {
   const panel = show('galatea', 3025);
-  expect(PLANET_ROWS.map(textOf)).toEqual([
+  expect(MARKED_ROWS.map(textOf)).toEqual([
     '1 G',
     'Breathable',
     'Hot, 55 °C at the equator',
@@ -78,9 +84,33 @@ it('puts the planet under its own heading in one column', () => {
   ).toEqual(PLANET_ROWS);
 });
 
+it('shows the HPG station with the facts that decide about work', () => {
+  show('galatea', 3025);
+  const facts = row('Contracts').parentElement!;
+  expect(facts).toContainElement(row('HPG Station'));
+  expect(facts).not.toContainElement(row('Gravity'));
+});
+
+it('explains a mark on a phone only while the marked row shows', () => {
+  // Albiero's air is marked and folded away; Trelleborg's station is not.
+  show('albiero', 3025);
+  expect(screen.getByText(/Not from a published book/)).toHaveClass(
+    'max-sm:hidden',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Planet' }));
+  expect(screen.getByText(/Not from a published book/)).not.toHaveClass(
+    'max-sm:hidden',
+  );
+  cleanup();
+  show('trelleborg', 3050);
+  expect(screen.getByText(/Not from a published book/)).not.toHaveClass(
+    'max-sm:hidden',
+  );
+});
+
 it('marks every unpublished value with a dagger and explains it once', () => {
   const panel = show('aalzorg', 3025);
-  expect(PLANET_ROWS.map(textOf)).toEqual([
+  expect(MARKED_ROWS.map(textOf)).toEqual([
     '1.02 G',
     'Thin',
     'Warm, 31 °C at the equator',
@@ -88,7 +118,7 @@ it('marks every unpublished value with a dagger and explains it once', () => {
     'Birds',
     'None',
   ]);
-  expect(marked()).toEqual(PLANET_ROWS);
+  expect(marked()).toEqual(MARKED_ROWS);
   expect(panel.textContent!.split(NOTE)).toHaveLength(2);
   // Read out as words, not as the sign.
   expect(within(row('Water')).getByText('†')).toHaveAttribute(
@@ -104,7 +134,7 @@ it('marks every unpublished value with a dagger and explains it once', () => {
 
 it('says how battles play a temperature nobody recorded', () => {
   const panel = show('trelleborg', 3050);
-  expect(PLANET_ROWS.map(textOf)).toEqual([
+  expect(MARKED_ROWS.map(textOf)).toEqual([
     '1.32 G',
     'Very High Pressure, Toxic',
     'Not Recorded, Plays as Extreme Cold',

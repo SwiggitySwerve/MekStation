@@ -58,8 +58,7 @@ function unrecordedWarmth(celsius: number | undefined): string {
 /**
  * One row for each of gravity, air, temperature, water and life. `air` is the
  * air a battle on this planet has (`contractPlanet`); a number and its unit are
- * kept on one line by a no-break space. With `station`, one more row for the
- * system's HPG station.
+ * kept on one line by a no-break space.
  */
 export function planetFactLines(
   facts: IPlanetFacts,
@@ -68,7 +67,6 @@ export function planetFactLines(
     taint,
     taintKind,
   }: Pick<PlanetConditions, 'atmosphere' | 'taint' | 'taintKind'>,
-  station?: IHpgStation,
 ): readonly IPlanetFactLine[] {
   const { gravity, pressure, temperature, celsius, water, life } = facts;
   const unpublished = (...named: PlanetPublishable[]): boolean =>
@@ -116,17 +114,15 @@ export function planetFactLines(
     ),
     line('Water', water === undefined ? undefined : `${water}%`, 'water'),
     line('Highest Life', life && titleWords(life), 'life'),
-    ...(station
-      ? [
-          {
-            label: 'HPG Station',
-            text:
-              station.hpgClass === 'none'
-                ? 'None'
-                : `Class ${station.hpgClass}`,
-            unpublished: !station.published,
-          },
-        ]
-      : []),
   ];
 }
+
+/** The row for a system's best HPG station on one day. */
+export const hpgFactLine = ({
+  hpgClass,
+  published,
+}: IHpgStation): IPlanetFactLine => ({
+  label: 'HPG Station',
+  text: hpgClass === 'none' ? 'None' : `Class ${hpgClass}`,
+  unpublished: !published,
+});

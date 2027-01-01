@@ -5,9 +5,12 @@ import { Button, ConfirmDialog } from '@/components/ui';
 /** "Settle Without Playing" for the host of a co-op mission, with its question. */
 export function SettleCoopBattleButton({
   disabled = false,
+  reasonId,
   onSettle,
 }: {
   readonly disabled?: boolean;
+  /** The element that says why it is disabled. */
+  readonly reasonId?: string;
   /** Rejects with the reason, which the question then shows. */
   readonly onSettle: () => Promise<void>;
 }): React.ReactElement {
@@ -32,6 +35,7 @@ export function SettleCoopBattleButton({
     <>
       <Button
         disabled={disabled}
+        aria-describedby={reasonId}
         onClick={() => {
           setError(null);
           setAsking(true);

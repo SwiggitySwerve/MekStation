@@ -23,18 +23,19 @@ const board = {
 describe('the ground kept for a co-op battle', () => {
   beforeEach(() => sessionStorage.clear());
 
-  it.each([{ terrain: TerrainPreset.HeavyWoods, mapNumber: 7 }, { board }])(
-    'comes back for its own battle only',
-    (ground) => {
-      saveMissionGround(battle, ground);
-      expect(readMissionGround(battle)).toEqual(ground);
-      expect(
-        readMissionGround(missionGroundKey('campaign', 'mission', 'battle-2')),
-      ).toBeNull();
-      saveMissionGround(battle, null);
-      expect(readMissionGround(battle)).toBeNull();
-    },
-  );
+  it.each([
+    { terrain: TerrainPreset.HeavyWoods, mapNumber: 7 },
+    { board },
+    { climate: 'frozen' as const },
+  ])('comes back for its own battle only', (ground) => {
+    saveMissionGround(battle, ground);
+    expect(readMissionGround(battle)).toEqual(ground);
+    expect(
+      readMissionGround(missionGroundKey('campaign', 'mission', 'battle-2')),
+    ).toBeNull();
+    saveMissionGround(battle, null);
+    expect(readMissionGround(battle)).toBeNull();
+  });
 
   it('does not fall back to an older choice when the new one does not fit', () => {
     saveMissionGround(battle, { terrain: TerrainPreset.HeavyWoods });
@@ -51,6 +52,14 @@ describe('the ground kept for a co-op battle', () => {
   it('is nothing when the stored text cannot be used', () => {
     saveMissionGround(battle, { board: { ...board, name: '' } });
     expect(readMissionGround(battle)).toBeNull();
+    for (const ground of [
+      { climate: 'balmy' },
+      { climate: 'frozen', terrain: 'clear' },
+      { planet: 'terra' },
+    ]) {
+      saveMissionGround(battle, ground as never);
+      expect(readMissionGround(battle)).toBeNull();
+    }
     sessionStorage.setItem('mekstation.campaign.missionGround', '{');
     expect(readMissionGround(battle)).toBeNull();
   });
