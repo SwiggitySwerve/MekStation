@@ -408,8 +408,10 @@ function createStarMap(file: IStarMapFile): IStarMap {
       if (!row) return {};
       const rating = valueOn(row[7], dayOf(date));
       const letters = rating === undefined ? undefined : file.ratings[rating];
-      // 0 is ordinary air, a pressure of null air nobody recorded.
-      const [pressure = 'standard', taint, temperature] = row[11] || [];
+      // 0 is ordinary air, a pressure of null air nobody recorded. A row ends
+      // before it where the source has no planet, so nobody recorded any.
+      const [pressure = 'standard', taint, temperature] =
+        (row[11] ?? [null]) || [];
       const facts: IPlanetFacts = {
         ...(row[5] ? { gravity: row[5] } : {}),
         ...(pressure === null && { airUnrecorded: true }),

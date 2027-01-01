@@ -1,4 +1,5 @@
 /** Limit presentation facts before consulting a model index or any caches.
+ * @spec docs/miniature-weapon-mounts.md
  */
 import type {
   IGameUnit,
@@ -11,6 +12,7 @@ import type {
 import { TokenUnitType } from '@/types/gameplay';
 import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { isQuadVee } from '@/utils/gameplay/movement/quadVee';
 import {
   isTokenVisibleToViewer,
   viewerKnownTokenPosition,
@@ -30,6 +32,9 @@ type SessionUnit = Pick<
   | 'unitRef'
   | 'tonnage'
   | 'unitType'
+  | 'isQuad'
+  | 'isTripod'
+  | 'conversionMode'
   | 'customUnitDefinition'
   | 'criticalSlotManifest'
 >;
@@ -115,12 +120,27 @@ function requestFor(
     adapted !== unit.tonnage
   )
     return;
-  if (token.isQuad && token.isLAM) return;
-  const configuration = token.isQuad
-    ? MechConfiguration.QUAD
-    : token.isLAM
-      ? MechConfiguration.LAM
-      : undefined;
+  // The map sprite does not distinguish QuadVees or tripods. Read those
+  // construction facts only for units whose loadout the viewer may see.
+  const construction = !roster.solo || own ? unit : undefined;
+  const quad = token.isQuad ?? construction?.isQuad;
+  const tripod = construction?.isTripod;
+  if (
+    (token.isQuad !== undefined &&
+      construction?.isQuad !== undefined &&
+      token.isQuad !== construction.isQuad) ||
+    (quad && tripod) ||
+    (token.isLAM && (quad || tripod))
+  )
+    return;
+  let configuration: MechConfiguration | undefined;
+  if (quad) {
+    configuration =
+      construction && isQuadVee(construction)
+        ? MechConfiguration.QUADVEE
+        : MechConfiguration.QUAD;
+  } else if (tripod) configuration = MechConfiguration.TRIPOD;
+  else if (token.isLAM) configuration = MechConfiguration.LAM;
   const common = {
     reference: unit.unitRef,
     tonnage: unit.tonnage ?? adapted,
@@ -129,11 +149,13 @@ function requestFor(
   };
   const snapshot = unit.customUnitDefinition;
   const disclosedLoss =
-    configuration === undefined &&
-    (!roster.solo || own) &&
+    construction &&
     roster.destroyedLocations &&
     Object.hasOwn(roster.destroyedLocations, unitId)
-      ? omittedSectionsForLocations(roster.destroyedLocations[unitId] ?? [])
+      ? omittedSectionsForLocations(
+          roster.destroyedLocations[unitId] ?? [],
+          configuration,
+        )
       : [];
   const sectionLoss =
     disclosedLoss.length > 0 ? { sectionLoss: true as const } : {};
@@ -165,7 +187,7 @@ function requestFor(
     };
   }
   const rows =
-    (!roster.solo || own) && Object.hasOwn(roster.weapons, unitId)
+    construction && Object.hasOwn(roster.weapons, unitId)
       ? roster.weapons[unitId]
       : undefined;
   return {

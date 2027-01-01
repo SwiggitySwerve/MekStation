@@ -9,6 +9,96 @@ const shapeIds = (point: IWeaponSeat) =>
   point.fits.map((i) => WEAPON_FITTINGS.shapes[i].id);
 
 describe('measured weapon clearance', () => {
+  it.each([
+    ['AC/2', 'ac-2', 'ac-ac2-pintle'],
+    ['Medium Pulse Laser', 'medium-pulse-laser', 'pulse-watchlight'],
+  ])(
+    'clears the Archer rear deck with a raised %s',
+    async (name, id, shape) => {
+      const points = await loadBodySeats('archer-original');
+      const rear = { ...gun(name, id, MechLocation.HEAD), isRearMounted: true };
+      const fit = fitWeapons(points, [rear], 70);
+      expect(fit.leftOff).toEqual([]);
+      expect(fit.weapons).toHaveLength(1);
+      expect(fit.weapons[0]).toMatchObject({
+        mount: rear,
+        seat: { location: MechLocation.HEAD, rear: true, reserve: true },
+        shape: { id: shape },
+      });
+      expect(fit.weapons[0].frame.forward[1]).toBeLessThan(0);
+    },
+  );
+
+  it('uses the extra Longbow launcher point only when the ordinary points cannot keep every weapon', async () => {
+    const points = await loadBodySeats('longbow-original');
+    const left = MechLocation.LEFT_TORSO;
+    const rockets = Array.from({ length: 3 }, (_, i) => ({
+      ...gun('Rocket Launcher 10', 'rocket-launcher-10', left),
+      instanceId: `rocket-${i}`,
+    }));
+    const four = [gun('LRM 10', 'lrm-10', left), ...rockets];
+    const full = fitWeapons(points, four, 85);
+    expect(full.leftOff).toEqual([]);
+    expect(full.weapons.some((w) => w.seat.reserve)).toBe(true);
+
+    // On the LGB-0H a laser can take a different ordinary point, leaving
+    // the original pair of launcher housings available to the player.
+    const mixed = [gun('Medium Laser', 'medium-laser', left), ...rockets];
+    const ordinary = points.filter((p) => !p.reserve);
+    const old = fitWeapons(ordinary, mixed, 85);
+    expect(old.leftOff).toEqual([]);
+    expect(old.weapons[3].options.map((o) => o.id)).toEqual([
+      'lrm-lrm-10-prow',
+      'rack-lrm-10',
+    ]);
+    const saved = { 'left-torso-1': 'rack-lrm-10' };
+    const next = fitWeapons(points, mixed, 85, saved);
+    expect(next.weapons[3].shape.id).toBe('rack-lrm-10');
+    expect(next).toEqual(fitWeapons(ordinary, mixed, 85, saved));
+
+    // A move must restore a launcher choice without losing a laser choice.
+    // Remove each benefit separately, keeping all four weapons placeable.
+    for (const [seat, shape] of [
+      ['left-torso-x2', 'laser-chin-collar'],
+      ['left-torso-1', 'rack-lrm-10'],
+    ]) {
+      const restricted = points.map((p) =>
+        p.id === seat
+          ? {
+              ...p,
+              fits: p.fits.filter(
+                (i) => WEAPON_FITTINGS.shapes[i].id !== shape,
+              ),
+            }
+          : p,
+      );
+      const kept = fitWeapons(restricted, mixed, 85);
+      expect(kept.leftOff).toEqual([]);
+      expect(kept.weapons[3].seat.reserve).toBe(true);
+      expect(kept.weapons[0].seat.id).toBe('left-torso-1');
+    }
+  });
+
+  it('keeps the ARC-6W arm arrangement when its multipurpose reserve has one matching housing', async () => {
+    const points = await loadBodySeats('archer-original');
+    const { LEFT_ARM, LEFT_TORSO } = MechLocation;
+    const arm = [
+      gun('SRM 4', 'srm-4', LEFT_ARM),
+      gun('Medium Laser', 'medium-laser', LEFT_ARM),
+    ];
+    const launchers = Array.from({ length: 4 }, (_, i) => ({
+      ...gun('Rocket Launcher 20', 'rl20', LEFT_TORSO),
+      instanceId: `rl20-${i}`,
+    }));
+    const fit = fitWeapons(points, [...arm, ...launchers], 70);
+    expect(fit.leftOff).toEqual([]);
+    const [srm, laser] = fit.weapons;
+    expect(srm.options).toHaveLength(1);
+    expect(srm.seat.fits.length).toBeGreaterThan(1);
+    expect(srm.seat.id).toBe('left-arm-x3');
+    expect(laser.seat.id).toBe('left-arm-1');
+  });
+
   it('excludes both mortar housings on the Whitworth arms and keeps them on its torso', async () => {
     const points = await loadBodySeats('whitworth-original');
     const mortars = ['artillery-mortar-box', 'artillery-mortar-plate'];

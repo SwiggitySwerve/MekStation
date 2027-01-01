@@ -22,7 +22,13 @@ import {
 import { generateKeyPair } from '@/services/vault/IdentityService';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
-import { getHomeDoor, setHomeDoor, type IHomeDoor } from '../homeDoorRegistry';
+import {
+  getHomeDoor,
+  setHomeDoor,
+  noteTurnedOff,
+  watchTurnedOff,
+  type IHomeDoor,
+} from '../homeDoorRegistry';
 import { attachLateHomeDoor } from '../lateHomeDoor';
 import * as putOffBattles from '../putOffBattles';
 
@@ -100,7 +106,7 @@ function matchServer() {
   };
 }
 
-async function start(): Promise<number> {
+async function start(atRoute?: (request: object) => void): Promise<number> {
   const started: Server = await startMultiplayerHttpServer({
     hostname: '127.0.0.1',
     port: 0,
@@ -110,10 +116,13 @@ async function start(): Promise<number> {
     loadSoloStart: () => ({
       startWithoutMatchServer,
       attachLateHomeDoor,
+      watchTurnedOff,
       ...putOffBattles,
     }),
-    handleRequest: async (_req: unknown, res: { end(body: string): void }) =>
-      answer(res),
+    handleRequest: async (req: object, res: { end(body: string): void }) => {
+      atRoute?.(req);
+      answer(res);
+    },
   });
   server = started;
   await new Promise((resolve) => started.once('listening', resolve));
@@ -287,6 +296,28 @@ describe('running battles the start put off', () => {
   const get = async (port: number, path: string, method = 'GET') =>
     (await fetch(`http://127.0.0.1:${port}${path}`, { method })).text();
   const battle = '/api/multiplayer/matches/';
+
+  it.each(['home-door', 'home-door-designs'])(
+    'remembers a Turn Off during recovery before a %s opening reaches the route',
+    async (route) => {
+      let finish = () => {};
+      holds.set('a', new Promise((resolve) => (finish = resolve)));
+      putOff('a', 'b');
+      const cancelled: boolean[] = [];
+      const port = await start((request) => {
+        cancelled.push(watchTurnedOff(request)());
+      });
+      const path = '/api/multiplayer/' + route;
+      const request = get(port, path, 'POST');
+      await called(recoverPutOffBattle);
+      // Hold the request at the entry while Turn Off reaches the door.
+      noteTurnedOff();
+      finish();
+      await request;
+      await get(port, path, 'POST');
+      expect(cancelled).toEqual([true, false]);
+    },
+  );
 
   it('recovers them by itself once nobody asks for anything', async () => {
     putOff('a', 'b');

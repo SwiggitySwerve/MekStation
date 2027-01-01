@@ -40,6 +40,7 @@ import {
   type IDayProcessor,
   type IDayProcessorResult,
 } from '../dayPipeline';
+import { drawBattleSite, siteConditions } from '../scenario/battleSite';
 import { calculateOpForBV } from '../scenario/opForGeneration';
 import {
   contractPlanetConditions,
@@ -137,19 +138,22 @@ function applyEffect(
       random,
     ) * (effect.scenarioType === 'big_battle' ? BIG_BATTLE_FACTOR : 1);
   const dueOn = lastBattleDay(date);
+  const id = `scn-${contract.id}-event-${key}`;
+  const site = drawBattleSite(campaign, contract, id, date);
   return {
     campaign: withContract(
       offerBattle(contract, {
-        id: `scn-${contract.id}-event-${key}`,
+        id,
         forceId: team.forceId,
         role: team.role,
         enemy: contract.targetId,
         scenarioType: effect.scenarioType,
         conditions: generateRandomConditions(
           random,
-          contractPlanetConditions(contract, date),
-          weatherLimits(campaign, contract, date),
+          siteConditions(contractPlanetConditions(contract, date), site),
+          weatherLimits(campaign, contract, date, site),
         ),
+        ...(site && { site }),
         strengthPercent: enemyStrengthPercent(contract, enemy, REFERENCE_BV),
         offeredOn: campaignDay(date),
         dueOn,

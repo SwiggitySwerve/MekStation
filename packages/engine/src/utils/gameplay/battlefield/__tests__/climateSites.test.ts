@@ -9,6 +9,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 
 import { generateBattlefield } from '../generate';
+import { GENERATOR_VERSION } from '../generatorVersion';
 import { canMake } from '../pairs';
 import { readRecipe, recipeText, siteRefusal } from '../recipe';
 import { TRIAL_SITES } from '../trialSites';
@@ -25,8 +26,10 @@ describe('the pairs that can be made', () => {
     for (const water of waters) {
       expect(canMake(landform as Landform, water)).toBe(true);
       const site = { ...PLAIN, landform: landform as Landform, water };
-      expect(siteRefusal(site)).toBeUndefined();
-      expect(canMake(landform as Landform, water, 'town')).toBe(true);
+      expect(siteRefusal(site, 12)).toBeUndefined();
+      expect(canMake(landform as Landform, water, 'town')).toBe(
+        ['plain', 'hills', 'valley'].includes(landform),
+      );
       expect(canMake(landform as Landform, water, 'village')).toBe(false);
     }
   });
@@ -51,7 +54,7 @@ describe('the pairs that can be made', () => {
       },
       seed: 1,
       radius: 8,
-      generatorVersion: 1,
+      generatorVersion: GENERATOR_VERSION,
     } as const;
     expect(readRecipe(recipeText(recipe))).toEqual({ recipe });
   });

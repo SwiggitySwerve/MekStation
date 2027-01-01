@@ -60,7 +60,7 @@ it.each([
   ['--seeds', '0'],
   ['--seeds', 'many'],
   ['--from', '1.5'],
-  ['--landform', 'canyon'],
+  ['--landform', 'nowhere'],
   ['--color', 'red'],
   ['--rows', 'edge'],
   ['--seeds', undefined],

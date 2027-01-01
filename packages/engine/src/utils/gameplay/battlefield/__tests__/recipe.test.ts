@@ -1,5 +1,6 @@
 import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 
+import { GENERATOR_VERSION } from '../generatorVersion';
 import { readRecipe, recipeText } from '../recipe';
 import { TRIAL_SITES } from '../trialSites';
 
@@ -10,7 +11,7 @@ const RECIPE: IBattlefieldRecipe = {
   },
   seed: 4294967295,
   radius: 12,
-  generatorVersion: 1,
+  generatorVersion: GENERATOR_VERSION,
 };
 
 const textOf = (value: unknown) =>
@@ -69,10 +70,12 @@ it.each([
 });
 
 it('says when another version of the generator made the code', () => {
-  expect(readRecipe(textOf({ ...RECIPE, generatorVersion: 2 }))).toEqual(OTHER);
-  expect(readRecipe(textOf({ generatorVersion: 2, place: 'x' }))).toEqual(
-    OTHER,
-  );
+  expect(
+    readRecipe(textOf({ ...RECIPE, generatorVersion: GENERATOR_VERSION - 1 })),
+  ).toEqual(OTHER);
+  expect(
+    readRecipe(textOf({ generatorVersion: GENERATOR_VERSION - 1, place: 'x' })),
+  ).toEqual(OTHER);
 });
 
 it('reads 20 entries of ground cover', () => {
@@ -91,12 +94,20 @@ it.each([
   });
 });
 
-it('refuses a settlement the site is not offered with', () => {
-  const site = { ...RECIPE.site, settlement: 'village' };
-  expect(readRecipe(textOf({ ...RECIPE, site }))).toEqual({
-    error: 'This map code asks for a village, which cannot be made yet.',
-  });
-});
+it.each([
+  ['valley', 'river', 'village', 'a village with a valley'],
+  ['mountains', 'river', 'town', 'a town with mountains'],
+  ['canyon', 'river', 'town', 'a town with a canyon'],
+  ['crater_field', 'none', 'town', 'a town with a crater field'],
+])(
+  'refuses on %s (%s) a %s, which is not offered there',
+  (landform, water, settlement, words) => {
+    const site = { ...RECIPE.site, landform, water, settlement };
+    expect(readRecipe(textOf({ ...RECIPE, radius: 12, site }))).toEqual({
+      error: `This map code asks for ${words}, which cannot be made yet.`,
+    });
+  },
+);
 
 it('reads the code of a town', () => {
   const recipe = {

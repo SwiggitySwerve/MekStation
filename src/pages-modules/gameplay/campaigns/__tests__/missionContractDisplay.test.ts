@@ -15,6 +15,7 @@ import {
   AtBMoraleLevel,
   CombatRole,
 } from '@/types/campaign/scenario/scenarioTypes';
+import { siteProfile } from '@/utils/gameplay/battlefield/climate';
 
 import {
   battleFacts,
@@ -118,6 +119,22 @@ it('tells the player what a battle will be fought in', () => {
     label: 'Conditions',
     value: 'Moonless Night, Clear, Moderate Gale, 0.8 G',
   });
+});
+
+it('names the ground of its site, or of its preset without one', () => {
+  const ground = (battle: IContractBattle) =>
+    battleFacts(battle, { forces: new Map() }).find(
+      ({ label }) => label === 'Ground',
+    )?.value;
+  const profile = siteProfile(
+    undefined,
+    1,
+    { climate: 'temperate', landform: 'hills', water: 'river' },
+    8,
+  );
+  const site = { profile, seed: 1, siteNumber: 1, generatorVersion: 1 };
+  expect(ground({ ...PATROL_BATTLE, site })).toBe('Temperate Hills, River');
+  expect(ground(PATROL_BATTLE)).toBe('Clear');
 });
 
 it('warns of enemy aircraft before the player picks units', () => {

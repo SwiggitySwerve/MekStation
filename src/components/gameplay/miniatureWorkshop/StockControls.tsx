@@ -3,15 +3,26 @@
  */
 import React, { useId } from 'react';
 
+import {
+  Button,
+  Disclosure,
+  IconButton,
+  pressedTint,
+  Select,
+} from '@/components/ui';
+import { CONTROL_HEIGHT, CONTROL_SQUARE } from '@/components/ui/controlSize';
+
 import type { IMiniatureMount, VoxelDetail } from './loadout/types';
 import type { StockLoadState } from './stockLoadout';
 import type { IWorkshopVariant } from './stockVariants';
 
 import { mountStyle } from './loadout/mountStyle';
 import { MINIATURE_DETAILS as VOXEL_DETAILS } from './loadout/view';
+import { stockDesignName } from './stockVariants';
 
 const control =
-  'border-tactical-border bg-tactical-surface text-tactical-text focus-visible:ring-tactical-primary min-h-11 rounded-control border text-sm focus-visible:ring-2';
+  CONTROL_HEIGHT +
+  ' border-tactical-border bg-tactical-surface text-tactical-text focus-visible:ring-tactical-primary rounded-control border text-sm focus-visible:ring-2';
 const pressed =
   'aria-pressed:border-tactical-primary aria-pressed:bg-tactical-primary/10 aria-pressed:text-tactical-primary';
 
@@ -21,6 +32,7 @@ export function mountPlacement(mount: IMiniatureMount): string {
 }
 
 export function StockControls(props: {
+  readonly chassis: string;
   readonly variants: readonly IWorkshopVariant[];
   readonly variantId: string;
   readonly onVariant: (id: string) => void;
@@ -36,40 +48,82 @@ export function StockControls(props: {
 }): React.ReactElement {
   const { variants, variantId, state } = props;
   const detailName = useId();
+  const designId = useId();
   const position = variants.findIndex((v) => v.id === variantId) + 1;
+  const step = (direction: -1 | 1) => {
+    const index =
+      (position - 1 + direction + variants.length) % variants.length;
+    props.onVariant(variants[index].id);
+  };
   const mounts = state.status === 'ready' ? state.mounts : [];
   const internal = mounts.filter((m) => mountStyle(m).internal).length;
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="flex min-w-0 flex-[1_1_11rem] flex-col gap-1">
-          <span className="text-tactical-text-secondary text-xs tabular-nums">
-            Stock design · {position} of {variants.length}
+      <div className="space-y-1">
+        <label
+          htmlFor={designId}
+          className="text-text-theme-primary flex items-center justify-between gap-2 text-sm font-semibold"
+        >
+          Stock Design
+          <span className="text-text-theme-secondary font-normal tabular-nums">
+            {variants.length === 1
+              ? 'Only design'
+              : `${position} of ${variants.length}`}
           </span>
-          <select
-            aria-label="Stock variant"
-            className={control + ' w-full min-w-0 px-2'}
-            value={variantId}
-            disabled={variants.length < 2}
-            onChange={(e) => props.onVariant(e.currentTarget.value)}
-          >
-            {variants.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </select>
         </label>
+        <div className="flex items-center gap-2">
+          {variants.length > 1 && (
+            <IconButton
+              label="Previous Design"
+              icon="chevron-left"
+              className="border-edge-press border"
+              onClick={() => step(-1)}
+            />
+          )}
+          <div className="min-w-0 flex-1">
+            <Select
+              id={designId}
+              variant="compact"
+              aria-label="Stock variant"
+              value={variantId}
+              disabled={variants.length < 2}
+              onChange={(e) => props.onVariant(e.currentTarget.value)}
+            >
+              {variants.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {stockDesignName(props.chassis, v.name)}
+                </option>
+              ))}
+            </Select>
+          </div>
+          {variants.length > 1 && (
+            <IconButton
+              label="Next Design"
+              icon="chevron-right"
+              className="border-edge-press border"
+              onClick={() => step(1)}
+            />
+          )}
+          <Button
+            type="button"
+            aria-pressed={props.showInternals}
+            className={pressedTint}
+            title="Show internal equipment"
+            onClick={() => props.onInternals(!props.showInternals)}
+          >
+            Internals
+          </Button>
+        </div>
         {!props.fixed && (
           <div
             role="radiogroup"
             aria-label="Voxel detail"
-            className="border-tactical-border rounded-control flex shrink-0 border p-0.5"
+            className="border-tactical-border rounded-control flex w-fit border p-0.5"
           >
             {VOXEL_DETAILS.map((value) => (
               <label
                 key={value}
-                className="relative size-11"
+                className={'relative ' + CONTROL_SQUARE}
                 title={
                   value === 1
                     ? 'Original blocks'
@@ -92,45 +146,40 @@ export function StockControls(props: {
             ))}
           </div>
         )}
-        <button
-          type="button"
-          aria-pressed={props.showInternals}
-          className={control + ' ' + pressed + ' shrink-0 px-3 font-normal'}
-          onClick={() => props.onInternals(!props.showInternals)}
-        >
-          Internals
-        </button>
       </div>
       {state.status === 'loading' && (
-        <p role="status" className="text-tactical-text-secondary text-xs">
+        <p role="status" className="text-tactical-text-secondary text-sm">
           Loading stock equipment…
-          {!props.fixed && ' The bare body is shown until it arrives.'}
         </p>
       )}
       {state.status === 'error' && (
         <div
           role="alert"
-          className="text-tactical-text-secondary flex flex-wrap items-center gap-2 text-xs"
+          className="text-text-theme-primary border-warning flex flex-wrap items-center gap-2 border-l-2 pl-3 text-sm"
         >
           <span className="min-w-0 flex-1">
-            Stock equipment could not be loaded.
-            {!props.fixed && ' The model shows the bare body.'}
+            Stock equipment could not be loaded. Stock weapons cannot be
+            verified.
           </span>
-          <button
-            type="button"
-            className={control + ' px-3 font-normal'}
-            onClick={props.retry}
-          >
+          <Button type="button" onClick={props.retry}>
             Retry
-          </button>
+          </Button>
         </div>
       )}
       {state.status === 'ready' && (
-        <details className="text-xs">
-          <summary className="text-tactical-text min-h-11 cursor-pointer py-3 text-sm">
-            {mounts.length} stock {mounts.length === 1 ? 'item' : 'items'}
-            {internal ? ' · ' + internal + ' internal' : ''}
-          </summary>
+        <Disclosure
+          title={
+            <>
+              <span className="text-text-theme-primary font-semibold">
+                Equipment
+              </span>
+              <span className="flex-1 text-right">
+                {mounts.length} stock {mounts.length === 1 ? 'item' : 'items'}
+                {internal ? ' · ' + internal + ' internal' : ''}
+              </span>
+            </>
+          }
+        >
           {mounts.length ? (
             <ul
               aria-label="Stock equipment"
@@ -149,7 +198,7 @@ export function StockControls(props: {
                         control +
                         ' ' +
                         pressed +
-                        ' flex min-h-8 w-full min-w-0 items-center gap-2 px-3 py-1 text-left'
+                        ' flex w-full min-w-0 items-center gap-2 px-3 py-1 text-left'
                       }
                       onClick={() => props.onSelect(active ? undefined : mount)}
                     >
@@ -177,7 +226,7 @@ export function StockControls(props: {
               {!props.fixed && ' The model shows the bare body.'}
             </p>
           )}
-        </details>
+        </Disclosure>
       )}
     </div>
   );

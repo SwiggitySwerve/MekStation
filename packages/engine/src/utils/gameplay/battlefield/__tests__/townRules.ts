@@ -6,16 +6,13 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { hexGap } from '../board';
 import { guaranteeFaults } from '../guarantees';
 import { leastHouses } from '../settlement/town';
-import { TRIAL_SITES } from '../trialSites';
-import { type ITownMap, madeMap, readTown } from './townMap';
+import { type ITownMap, madeMap, readTown, TOWN_SITES } from './townMap';
 
 const SEEDS = 40;
 /** Seeds whose map is also compared with the one without a town. */
 const TWINS = 10;
 
-const SITES = Object.values(TRIAL_SITES).flatMap((waters) =>
-  Object.values(waters!),
-);
+const SITES = TOWN_SITES;
 
 /** Everything wrong with one town, in words. */
 function wrongs(map: ITownMap, radius: number): string[] {

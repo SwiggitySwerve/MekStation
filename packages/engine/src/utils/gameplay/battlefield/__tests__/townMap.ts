@@ -13,6 +13,13 @@ import { stepsOn } from '../crossing';
 import { parts, range } from '../draft';
 import { generateBattlefield } from '../generate';
 import { mainGround } from '../lanes';
+import { canMake } from '../pairs';
+import { TRIAL_SITES } from '../trialSites';
+
+/** The trial sites a town can stand on, without one. */
+export const TOWN_SITES: readonly ISiteProfile[] = Object.values(TRIAL_SITES)
+  .flatMap((waters) => Object.values(waters!))
+  .filter(({ landform, water }) => canMake(landform, water, 'town'));
 
 /** The map of a site and seed; a test without one fails. */
 export function madeMap(

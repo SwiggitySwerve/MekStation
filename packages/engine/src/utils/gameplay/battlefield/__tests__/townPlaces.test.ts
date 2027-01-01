@@ -16,7 +16,7 @@ import { layOutSettlement } from '../settlement';
 import { layRoad } from '../settlement/roads';
 import { Use, newWork } from '../settlement/site';
 import { TRIAL_SITES } from '../trialSites';
-import { madeMap, readTown, townFigures } from './townMap';
+import { madeMap, readTown, townFigures, TOWN_SITES } from './townMap';
 
 const townOn = (site: ISiteProfile): ISiteProfile => ({
   ...site,
@@ -57,22 +57,20 @@ describe('what makes it a town and no scatter of houses', () => {
 });
 
 it('gives the same town for the same seed', () => {
-  const hashes = Object.entries(TRIAL_SITES).flatMap(([landform, waters]) =>
-    Object.entries(waters!).flatMap(([water, site]) =>
-      ([8, 12] as const).flatMap((radius) =>
-        [1, 2].map((seed) => {
-          const { hexes } = madeMap(townOn(site), seed, radius);
-          const hash = createHash('sha256').update(JSON.stringify(hexes));
-          return `${landform} ${water} ${radius} ${seed} ${hash.digest('hex').slice(0, 16)}`;
-        }),
-      ),
+  const hashes = TOWN_SITES.flatMap((site) =>
+    ([8, 12] as const).flatMap((radius) =>
+      [1, 2].map((seed) => {
+        const { hexes } = madeMap(townOn(site), seed, radius);
+        const hash = createHash('sha256').update(JSON.stringify(hexes));
+        return `${site.landform} ${site.water} ${radius} ${seed} ${hash.digest('hex').slice(0, 16)}`;
+      }),
     ),
   );
   expect(hashes).toEqual([
-    'plain none 8 1 076f3b8353f72944',
-    'plain none 8 2 0cdac22fcfa7e8e0',
-    'plain none 12 1 ea64680598803d40',
-    'plain none 12 2 86f29656d7e6b0df',
+    'plain none 8 1 df6100f77a308e80',
+    'plain none 8 2 ad6f8b8ae04db339',
+    'plain none 12 1 655296928cebe057',
+    'plain none 12 2 2f79b34f77532c5e',
     'plain river 8 1 351cabe72d108382',
     'plain river 8 2 85c37b11d27f0f01',
     'plain river 12 1 a716cd466e25d090',
