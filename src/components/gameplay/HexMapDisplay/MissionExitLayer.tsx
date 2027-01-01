@@ -1,6 +1,5 @@
 import React from 'react';
 
-/** The board edge a breakthrough or a convoy has to leave over. */
 import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import { HEX_SIZE } from '@/constants/hexMap';
@@ -14,6 +13,7 @@ import {
 } from './Overlays.tabletopAnchor';
 import { hexPath } from './renderHelpers';
 
+/** The board edge a breakthrough or a convoy has to leave over. */
 export function MissionExitLayer({
   edge,
   size,

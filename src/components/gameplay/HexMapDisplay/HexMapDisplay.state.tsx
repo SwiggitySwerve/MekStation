@@ -6,7 +6,10 @@ import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapPr
 import { viewerKnownTokenPosition } from '@/components/gameplay/fogVisibility';
 import { useScreenShake } from '@/hooks/useScreenShake';
 import { useSandboxPlacingIn } from '@/lib/sandbox/sandboxPlacing';
-import { useMovementAnimations } from '@/stores/useAnimationQueue';
+import {
+  useEndAnimationsWithMap,
+  useMovementAnimations,
+} from '@/stores/useAnimationQueue';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { boardHexes } from '@/utils/gameplay/boardShape';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -95,6 +98,7 @@ export function useHexMapDisplayState({
   projectionMode = 'topDown',
   showCoordinates = false,
 }: HexMapDisplayProps): HexMapDisplayState {
+  useEndAnimationsWithMap(mapId);
   const activeAnimations = useMovementAnimations('active');
   const size = useBoardSize(givenSize);
   const hexes = useMemo(() => boardHexes(size), [size]);

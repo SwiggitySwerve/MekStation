@@ -18,6 +18,11 @@ import {
   newFold,
 } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
+import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import {
+  MatchSeatMembershipSource,
+  MembershipSourceUnavailableError,
+} from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import {
   GameEventType,
   GameSide,
@@ -27,9 +32,11 @@ import { FOG_FRAME_TYPE, type FogAudience } from '@/types/gameplay/FogView';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 
 import type { InMemoryMatchStore } from '../InMemoryMatchStore';
+import type { ServerMatchHost } from '../ServerMatchHost';
 
 import { fogAccess } from '../fogFrames';
 import { matchMetaFor } from '../fogMatchMeta';
+import { FogStreamChanges } from '../fogStreamChanges';
 import { MAX_BUFFERED_BYTES } from '../ServerMatchBroadcaster';
 import {
   BLUE,
@@ -374,6 +381,125 @@ describe('somebody who is given another stream', () => {
     expect(changesOf(kept(old))).toEqual(framesOf('watcher', 60));
     await publish(host, store, RECORD[60]!);
     expect(changesOf(kept(old))).toEqual(framesOf('watcher', 61));
+  });
+
+  /** The next check of `playerId`'s stream cannot read the match. */
+  function failNextCheck(
+    store: InMemoryMatchStore,
+    host: ServerMatchHost,
+    playerId: string,
+  ): jest.SpyInstance {
+    const { fogStreamChanges: checks } = host as unknown as {
+      fogStreamChanges: FogStreamChanges;
+    };
+    const check = checks.changed.bind(checks);
+    const read = jest.spyOn(store, 'getMatchMeta');
+    const spy = jest.spyOn(checks, 'changed').mockImplementation((id) => {
+      if (id === playerId) {
+        spy.mockImplementation(check);
+        read.mockRejectedValueOnce(new Error('disk busy'));
+      }
+      return check(id);
+    });
+    return spy;
+  }
+
+  it('restarts a tab when the read that would notice the new seat fails', async () => {
+    const store = await storeWith(RECORD.slice(0, 60));
+    const host = await hostOf(store);
+    const tabs = [await join(host, RED), await join(host, RED)];
+    await swapSeats(store);
+    failNextCheck(store, host, RED);
+    await publish(host, store, RECORD[60]!);
+    for (const tab of tabs)
+      expect(changesOf(kept(tab))).toEqual(framesOf('watcher', 61));
+    await publish(host, store, RECORD[61]!);
+    for (const tab of tabs)
+      expect(changesOf(kept(tab))).toEqual(framesOf('watcher', 62));
+  });
+
+  it('restarts all tabs when the read at the return of one fails', async () => {
+    const store = await storeWith(RECORD.slice(0, 60));
+    const host = await hostOf(store);
+    const old = await join(host, RED);
+    await swapSeats(store);
+    failNextCheck(store, host, RED);
+    const back = await join(host, RED);
+    for (const tab of [old, back])
+      expect(changesOf(kept(tab))).toEqual(framesOf('watcher', 60));
+  });
+
+  it('keeps a watcher and their seat when the read of their stream fails', async () => {
+    const store = await storeWith(RECORD.slice(0, 60));
+    const host = await hostOf(store);
+    const eyes = await join(host, EYES);
+    const { seats } = await store.getMatchMeta(MATCH);
+    failNextCheck(store, host, EYES);
+    await publish(host, store, RECORD[60]!);
+    await publish(host, store, RECORD[61]!);
+    await host.whenIdle();
+    expect(changesOf(kept(eyes))).toEqual(framesOf('watcher', 62));
+    expect((await store.getMatchMeta(MATCH)).seats).toEqual(seats);
+  });
+
+  it('gives a host without a side the whole record when the read at the launch fails', async () => {
+    const store = await storeWith(RECORD.slice(0, OPENING), 'lobby');
+    await ledByWatcher(store);
+    const host = await hostOf(store);
+    const master = await join(host, MASTER);
+    await store.updateMatchMeta(MATCH, { status: 'active' });
+    failNextCheck(store, host, MASTER);
+    const { session } = host as unknown as { session: InteractiveSession };
+    session.appendEvent(RECORD[OPENING]!);
+    await publish(host, store, RECORD[OPENING]!);
+    expect(kept(master).map(({ event }) => event.id)).toEqual(
+      RECORD.slice(0, OPENING + 1).map(({ id }) => id),
+    );
+  });
+
+  it('closes a connection once, and drops its player once, when their first read fails', async () => {
+    const store = await storeWith(RECORD.slice(0, 60));
+    const host = await hostOf(store);
+    const dropped = jest.spyOn(
+      host as unknown as { handleSocketDropped(id: string): Promise<void> },
+      'handleSocketDropped',
+    );
+    const closes: unknown[] = [];
+    const joining = {
+      ...socket(),
+      readyState: 1,
+      close(...reason: unknown[]) {
+        // Like the real connection, which closes once and then says so.
+        if (this.readyState !== 1) return;
+        this.readyState = 2;
+        closes.push(reason);
+        host.detachSocket(this as never);
+      },
+    };
+    host.attachSocket(joining as never, RED);
+    failNextCheck(store, host, RED);
+    await host.handleSessionJoin(joining as never, RED, undefined, MATCH);
+    await host.whenIdle();
+    expect(closes).toEqual([[1011, 'membership verification unavailable']]);
+    expect(dropped.mock.calls).toEqual([[RED]]);
+    expect(delivered(joining as never)).toEqual([]);
+  });
+
+  it.each([
+    ['refuses to answer', new MembershipSourceUnavailableError('busy')],
+    ['sees no change for a stranger', undefined],
+  ])('%s before anything was sent', async (_, failure) => {
+    const store = await storeWith(RECORD.slice(0, OPENING));
+    const viewers = new AuthorizedViewerResolver(
+      failure
+        ? { lookupMembership: () => Promise.reject(failure) }
+        : new MatchSeatMembershipSource(store),
+    );
+    const checks = new FogStreamChanges(MATCH, store, viewers);
+    const asked = checks.changed('stranger');
+    if (failure) await expect(asked).rejects.toBe(failure);
+    else await expect(asked).resolves.toBe(false);
+    expect(checks.last('stranger')).toBeUndefined();
   });
 
   it('restarts a tab that was away while the seat changed hands', async () => {

@@ -20,6 +20,7 @@ import { layConvoyRoad } from './convoyWay';
 import { type IBattlefieldDraft, DRY, hexesOf, icedStarts } from './draft';
 import { uneven } from './evenness';
 import { battlefieldFigures, figureWarnings } from './figures';
+import { GENERATOR_VERSION } from './generatorVersion';
 import { makeGround } from './ground';
 import { guaranteeFaults } from './guarantees';
 import { joinRows, openLanes } from './lanes';
@@ -27,8 +28,7 @@ import { mixSeed } from './mixSeed';
 import { canMake, sizeRefusal } from './pairs';
 import { waterFaults } from './water';
 
-/** Raised when a change moves any hex of a map that may have been stored. */
-export const GENERATOR_VERSION = 1;
+export { GENERATOR_VERSION };
 
 /** One attempt at a map. */
 export interface ITry {

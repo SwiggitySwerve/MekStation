@@ -29,6 +29,7 @@ export function MissionGroundControl({
   map,
   mission,
   hidden,
+  atSite,
   units,
   disabled,
   onChange,
@@ -42,6 +43,8 @@ export function MissionGroundControl({
   readonly mission?: EncounterMission;
   /** The Hidden Information chosen for the mission; empty for off. */
   readonly hidden?: string;
+  /** The battle has a map of its own site, made at launch. */
+  readonly atSite?: boolean;
   /** `unitsOnMap`; only the employer's until all players have picked. */
   readonly units: number;
   readonly disabled: boolean;
@@ -85,19 +88,27 @@ export function MissionGroundControl({
             disabled={disabled}
             onChange={(next) => onChange(next && { board: next })}
           />
-          <DeploymentZonePreview
-            size={hexagonOf(map.radius)}
-            preset={map.terrain}
-            mapNumber={map.mapNumber}
-            board={map.board}
-            mission={mission}
-            hiddenInformation={FOG_DETAILS.find((detail) => detail === hidden)}
-            serverStarts="sides"
-            onNewMap={(mapNumber) =>
-              onChange({ terrain: map.terrain, mapNumber })
-            }
-            disabled={disabled}
-          />
+          {atSite && !ground ? (
+            <p className="text-text-theme-secondary text-sm">
+              The map of this site is made when the mission launches.
+            </p>
+          ) : (
+            <DeploymentZonePreview
+              size={hexagonOf(map.radius)}
+              preset={map.terrain}
+              mapNumber={map.mapNumber}
+              board={map.board}
+              mission={mission}
+              hiddenInformation={FOG_DETAILS.find(
+                (detail) => detail === hidden,
+              )}
+              serverStarts="sides"
+              onNewMap={(mapNumber) =>
+                onChange({ terrain: map.terrain, mapNumber })
+              }
+              disabled={disabled}
+            />
+          )}
         </div>
       </Disclosure>
       {board && isCrowded(board.radius, units) && (
