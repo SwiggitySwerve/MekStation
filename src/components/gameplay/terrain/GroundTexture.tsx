@@ -307,7 +307,7 @@ function BankReeds({
         tabletopHeading !== undefined ? undefined : `translate(${x} ${y})`
       }
       fill={fill}
-      opacity={0.62}
+      fillOpacity={0.62}
     />
   );
 }
@@ -343,7 +343,7 @@ export function GroundTexture(props: IGroundTextureProps): React.ReactElement {
           d={shorelinePath(hex, banks)}
           transform={local ? undefined : `translate(${x} ${y})`}
           fill={wet ? ink.light : ink.dark}
-          opacity={wet ? 0.45 : 0.16}
+          fillOpacity={wet ? 0.45 : 0.16}
         />
       )}
       {reeds.length > 0 && (

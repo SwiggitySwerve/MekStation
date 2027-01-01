@@ -217,10 +217,14 @@ describe('ground transitions', () => {
         expect(path).toHaveAttribute('data-ground-edge', 'reeds');
       expect(bank).toHaveAttribute('data-ground-edge', 'bank');
       expect(bank).toHaveAttribute('fill', terrainInk.grass.dark);
-      const far = attributes(edgesOf(THERE, rows), 'fill');
-      expect(far).toEqual(
-        water === LAKE ? [terrainInk.shallowWater.light] : [],
+      // A tint over the ground, not a solid band.
+      expect(bank).toHaveAttribute('fill-opacity', '0.16');
+      const far = edgesOf(THERE, rows);
+      const isLake = water === LAKE;
+      expect(attributes(far, 'fill')).toEqual(
+        isLake ? [terrainInk.shallowWater.light] : [],
       );
+      expect(attributes(far, 'fill-opacity')).toEqual(isLake ? ['0.45'] : []);
     }
   });
 

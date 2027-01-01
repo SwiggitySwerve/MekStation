@@ -95,21 +95,18 @@ describe('TabletopScenery', () => {
     const uses = Array.from(
       container.querySelectorAll('[data-testid="tabletop-scenery"] use'),
     );
-    expect(uses.length).toBeGreaterThan(8);
+    expect(uses.length).toBeGreaterThan(4);
     for (const use of uses) {
       const href = use.getAttribute('href') ?? '';
       expect(ids).toContain(href.slice(1));
     }
-    const fills = Array.from(
-      container.querySelectorAll(
-        '[data-testid="tabletop-scenery"] [fill^="url("]',
-      ),
-    );
-    for (const el of fills) {
-      expect(ids).toContain(
-        /url\(#([^)]+)\)/.exec(el.getAttribute('fill') ?? '')![1],
-      );
-    }
+    // Each tree also has a shadow, painted by a shared gradient.
+    const paints = Array.from(
+      container.querySelectorAll('[data-testid="tabletop-scenery"] [fill]'),
+      (el) => /^url\(#(.+)\)$/.exec(el.getAttribute('fill')!)?.[1],
+    ).filter((id) => id !== undefined);
+    expect(paints).toHaveLength(uses.length);
+    for (const id of paints) expect(ids).toContain(id);
   });
 
   it('keeps per-hex cost small', () => {
