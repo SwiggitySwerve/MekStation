@@ -232,9 +232,9 @@ describe('campaignBayActions', () => {
   });
 
   describe('reorderRepairTicketPriority', () => {
-    it('writes ascending priority ordinals onto the named tickets', () => {
+    it('writes ascending priority ordinals onto the named tickets', async () => {
       seedCampaign();
-      const result = reorderRepairTicketPriority([
+      const result = await reorderRepairTicketPriority([
         'ticket-3',
         'ticket-1',
         'ticket-2',
@@ -297,8 +297,8 @@ describe('campaignBayActions', () => {
       expect(ticket1?.expectedHours).toBe(6);
     });
 
-    it('reports applied=false when no campaign is loaded', () => {
-      const result = reorderRepairTicketPriority(['ticket-1']);
+    it('reports applied=false when no campaign is loaded', async () => {
+      const result = await reorderRepairTicketPriority(['ticket-1']);
       expect(result.applied).toBe(false);
     });
   });

@@ -79,6 +79,11 @@ export interface IContractBattle {
   readonly encounterId?: string;
   readonly matchId?: string;
   /**
+   * Encounters opened for it before that one, which took their place. None of
+   * them can be started any more, and what was begun in one does not count.
+   */
+  readonly replacedEncounterIds?: readonly string[];
+  /**
    * The reinforcement rolls made at its launch, by force; empty when nobody
    * was sent from elsewhere. Absent before its first launch, and on a battle
    * launched before results were kept.

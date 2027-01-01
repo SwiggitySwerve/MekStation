@@ -53,6 +53,13 @@ function spendProposal(
   };
 }
 
+/** The log is asked for a receipt before a proposal is queued. */
+async function untilQueued(matchId: string): Promise<void> {
+  const queued = () =>
+    getCoopRuntimeSessionByMatch(matchId)?.arbiter.getPendingProposals();
+  for (let i = 0; i < 50 && !queued()?.length; i += 1) await Promise.resolve();
+}
+
 describe('coopRuntimeSession', () => {
   beforeEach(() => {
     _resetCoopRuntimeSessions();
@@ -171,7 +178,7 @@ describe('coopRuntimeSession', () => {
       'match-runtime-1',
       spendProposal(50_000),
     );
-    await Promise.resolve();
+    await untilQueued('match-runtime-1');
 
     expect(
       getCoopRuntimeSessionByMatch(
@@ -207,7 +214,7 @@ describe('coopRuntimeSession', () => {
       'match-runtime-1',
       spendProposal(50_000),
     );
-    await Promise.resolve();
+    await untilQueued('match-runtime-1');
 
     const decision = await decideGuestProposal(
       'match-runtime-1',

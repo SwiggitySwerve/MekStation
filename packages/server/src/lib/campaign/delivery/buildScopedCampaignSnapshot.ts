@@ -172,6 +172,17 @@ function scopedSnapshotFromProjectedPage(args: {
 }
 
 /**
+ * The projection's dependencies for one grant. Everything numbered for a
+ * grant goes through these, so its view keeps its own numbering.
+ */
+export function depsForGrant(
+  deps: IProjectCampaignStreamDeps,
+  grantId: string,
+): IProjectCampaignStreamDeps {
+  return { ...deps, viewerResolver: deps.viewerResolver.forGrant(grantId) };
+}
+
+/**
  * Builds a scoped snapshot for one grant by reusing the delivery
  * projector (the only scope filter). asOfDeliverySequence omitted
  * means the projected head, which is the late-join compression cut.
@@ -180,11 +191,14 @@ export async function buildScopedCampaignSnapshot(
   deps: IProjectCampaignStreamDeps,
   request: IBuildScopedCampaignSnapshotRequest,
 ): Promise<BuildScopedCampaignSnapshotResult> {
-  const projected = await projectCampaignStreamForGrant(deps, {
-    principal: request.principal,
-    grantId: request.grantId,
-    cursor: null,
-  });
+  const projected = await projectCampaignStreamForGrant(
+    depsForGrant(deps, request.grantId),
+    {
+      principal: request.principal,
+      grantId: request.grantId,
+      cursor: null,
+    },
+  );
   if (projected.kind !== 'page') {
     return projected;
   }

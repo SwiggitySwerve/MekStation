@@ -9,8 +9,12 @@ import type {
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { CampaignType } from '@/types/campaign/CampaignType';
+import type { IMission } from '@/types/campaign/Mission';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
-import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
+import type {
+  SerializedCampaignBody,
+  SerializedCampaignRosterEntry,
+} from '@/types/campaign/SerializedCampaign';
 import type { IGameUnit } from '@/types/gameplay';
 import type { IPilotSkills } from '@/types/pilot';
 
@@ -37,7 +41,11 @@ import {
 } from '@/lib/campaign/battle/opponentCanFight';
 import { sideRoom } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import { unstartedContractRefusal } from '@/lib/campaign/contracts/contractArrival';
-import { openBattles } from '@/lib/campaign/contracts/contractBattles';
+import {
+  openBattles,
+  waitingResult,
+} from '@/lib/campaign/contracts/contractBattles';
+import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
 import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import {
@@ -57,6 +65,7 @@ import {
   crewAtLaunch,
   launchCrewSkills,
 } from '@/lib/campaign/personnel/vehicleCrew';
+import { isBattleOutcomeApplied } from '@/lib/campaign/processors/planBattleOutcome';
 import {
   selectUnitReadiness,
   projectReadinessAuthority,
@@ -71,11 +80,13 @@ import {
   listActiveCampaignSessionParticipants,
 } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { hasSoloBinding } from '@/services/campaignPersistence/SoloCampaignStore';
+import { getEncounterRepository } from '@/services/encounter/EncounterRepository';
 import { fieldedBattleValue } from '@/services/forces/ForceRepository.helpers.server';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
-import { contractBattleIds } from '@/types/campaign/Mission';
+import { contractBattleIds, isContract } from '@/types/campaign/Mission';
+import { EncounterStatus } from '@/types/encounter';
 import { convoyTrucksIn } from '@/utils/gameplay/convoy/convoy';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
 import {
@@ -223,6 +234,40 @@ export function coopBattlesFought(mission: {
   };
 }
 
+/**
+ * Refuses a contract battle that a result has decided, whether the campaign
+ * counts that result or still keeps it waiting, and one that was begun in
+ * single-player and is not closed on the campaign: both games would count. One
+ * let pass is not refused.
+ */
+function refuseDecidedBattle(
+  body: SerializedCampaignBody,
+  mission: IMission | undefined,
+  scenarioId: string | null | undefined,
+): void {
+  const battle =
+    mission && isContract(mission)
+      ? mission.battles?.find(({ id }) => id === scenarioId)
+      : undefined;
+  if (!battle) return;
+  if (
+    battle.matchId !== undefined ||
+    waitingResult(battle, body.pendingBattleOutcomes ?? [])
+  )
+    throw new CoopMissionRefusal(409, 'COOP_MISSION_BATTLE_DECIDED');
+  const begun = battle.encounterId
+    ? getEncounterRepository().getEncounterById(battle.encounterId)
+    : null;
+  if (
+    begun?.gameSessionId &&
+    (begun.status === EncounterStatus.Launched ||
+      begun.status === EncounterStatus.Completed) &&
+    !isCoopMissionMatchId(begun.gameSessionId) &&
+    !isBattleOutcomeApplied(body, begun.gameSessionId)
+  )
+    throw new CoopMissionRefusal(409, 'COOP_MISSION_BATTLE_BEGUN_ALONE');
+}
+
 export function admitCoopMission(
   body: CreateCoopMissionMatchBody,
   entry: ICampaignHostRegistryEntry,
@@ -241,6 +286,16 @@ export function admitCoopMission(
   const mission = body.coopCampaign;
   requireCoopMissionMember(mission, actorId);
   const { battlesFought } = coopBattlesFought(mission);
+  const campaign = readCampaign(mission.campaignId);
+  const stored =
+    campaign.kind === 'ok'
+      ? campaign.record.body.missions.find(
+          ([id]) => id === mission.missionId,
+        )?.[1]
+      : undefined;
+  // Before the head: the result that decided the battle has moved it too.
+  if (campaign.kind === 'ok')
+    refuseDecidedBattle(campaign.record.body, stored, body.config?.scenarioId);
   const current = resolveCampaignLaunchHead(
     campaignLaunchHeadPorts(),
     mission.campaignId,
@@ -255,13 +310,6 @@ export function admitCoopMission(
   ) {
     throw new CoopMissionRefusal(409, 'COOP_MISSION_STALE_HEAD');
   }
-  const campaign = readCampaign(mission.campaignId);
-  const stored =
-    campaign.kind === 'ok'
-      ? campaign.record.body.missions.find(
-          ([id]) => id === mission.missionId,
-        )?.[1]
-      : undefined;
   if (campaign.kind !== 'ok' || !stored) {
     throw new CoopMissionRefusal(400, 'COOP_MISSION_UNKNOWN');
   }

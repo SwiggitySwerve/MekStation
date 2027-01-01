@@ -20,6 +20,7 @@ import {
   connectCampaignSyncTransport,
   getActiveCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
+import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import {
   openIdentity,
@@ -173,6 +174,14 @@ jest.mock('@/types/multiplayer/Player', () => ({
 
 beforeEach(protectIdentity);
 
+/** Why the join was refused: at a field, or by itself when no field is wrong. */
+const joinRefusal = () => {
+  const dialog = screen.queryByTestId('join-coop-dialog');
+  return dialog && within(dialog).queryByRole('alert');
+};
+const findJoinRefusal = () =>
+  within(screen.getByTestId('join-coop-dialog')).findByRole('alert');
+
 describe('CampaignCoopEntryPanel onboarding affordances', () => {
   beforeEach(() => {
     mockPreviousCampaign = null;
@@ -210,12 +219,17 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     });
   }
 
-  function submitCreation(): void {
-    render(<CampaignCoopEntryPanel />);
+  /** The one message for a campaign that is still to be removed. */
+  const LEFT_OVER =
+    /^Unfinished Campaign Not RemovedCo-op did not start, and its new campaign may still be on the server\. Check that MekStation is running, then remove it to create another\./;
+
+  function submitCreation(onCleanupOwed?: (owed: boolean) => void): void {
+    render(<CampaignCoopEntryPanel onCleanupOwed={onCleanupOwed} />);
+    fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
     fireEvent.change(screen.getByTestId('create-coop-password-input'), {
       target: { value: 'vault-password' },
     });
-    fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
+    fireEvent.click(screen.getByTestId('create-coop-submit-btn'));
   }
 
   function deletedCampaignUrls(): string[] {
@@ -230,6 +244,10 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
       status: 500,
       json: async () => ({ error: 'Room creation failed' }),
     }) as Response;
+
+  /** What a crash of the server becomes. */
+  const REFUSED =
+    'The campaign could not be opened for others. Check that MekStation is running, then try again.';
 
   const createdMatch = async (): Promise<Response> =>
     ({
@@ -255,9 +273,9 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     );
     expect(mockPersistenceReset).toHaveBeenCalledTimes(1);
     expect(mockPersistenceSetState).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('create-coop-campaign-btn')).toBeEnabled();
+    expect(screen.getByTestId('create-coop-submit-btn')).toBeEnabled();
 
-    fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
+    fireEvent.click(screen.getByTestId('create-coop-submit-btn'));
     await waitFor(() => expect(deletedCampaignUrls()).toHaveLength(2));
     expect(mockCreateCampaign).toHaveBeenCalledTimes(2);
   });
@@ -272,7 +290,7 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     serveCreationRequests(refusedMatch);
     submitCreation();
     const errorNotice = await screen.findByTestId('create-coop-unavailable');
-    expect(errorNotice).toHaveTextContent('did not identify the new campaign');
+    expect(errorNotice).toHaveTextContent('confirmed another campaign');
     expect(deletedCampaignUrls()).toEqual([]);
     expect(
       mockFetch.mock.calls.some(([url]) => url === '/api/multiplayer/matches'),
@@ -290,7 +308,7 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
       method: 'DELETE',
       headers: { 'If-Match': expect.stringMatching(/^"[0-9a-f]{64}"$/) },
     });
-    expect(error).not.toHaveTextContent('Retry cleanup');
+    expect(error).not.toHaveTextContent(/unfinished|remove/i);
     expect(mockCampaignSetState).not.toHaveBeenCalled();
     expect(mockPersistenceReset).not.toHaveBeenCalled();
   });
@@ -377,17 +395,90 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
       .mockResolvedValue({ ok: true, status: 204 });
     serveCreationRequests(refusedMatch, cleanupResponse);
     submitCreation();
-    expect(
-      await screen.findByTestId('create-coop-unavailable'),
-    ).toHaveTextContent('Cleanup failed');
-    expect(screen.getByTestId('create-coop-campaign-btn')).toHaveTextContent(
-      'Retry Cleanup',
-    );
+    const failure = await screen.findByTestId('create-coop-unavailable');
+    expect(failure).toHaveTextContent(LEFT_OVER);
+    const submit = screen.getByTestId('create-coop-submit-btn');
+    expect(submit).toHaveTextContent('Remove Unfinished Campaign');
     expect(mockCampaignSetState).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
+    fireEvent.click(submit);
     await waitFor(() => expect(mockCampaignSetState).toHaveBeenCalledTimes(1));
     expect(cleanupResponse).toHaveBeenCalledTimes(2);
     expect(mockCreateCampaign).toHaveBeenCalledTimes(1);
+    // Then the form is back, with the reason that was held back.
+    expect(submit).toHaveTextContent('Create Campaign');
+    expect(submit).toBeEnabled();
+    expect(screen.getByTestId('create-coop-unavailable')).toHaveTextContent(
+      REFUSED,
+    );
+    expect(screen.getByLabelText('Start Era')).toBeVisible();
+  });
+
+  it('shows only what is left to do while an unfinished campaign is there', async () => {
+    let answer!: (response: Response) => void;
+    const cleanupResponse = jest
+      .fn<Promise<Response>, []>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+    serveCreationRequests(async () => {
+      // Cleared meanwhile: the date is hidden, so it must not stop the removal.
+      fireEvent.change(screen.getByLabelText('Start Date'), {
+        target: { value: '' },
+      });
+      return refusedMatch();
+    }, cleanupResponse);
+    submitCreation();
+    await screen.findByRole('alert');
+    const dialog = screen.getByTestId('create-coop-dialog');
+    // One message in the words of the app: none of the form or the browser.
+    expect(dialog.querySelectorAll('input, select')).toHaveLength(0);
+    expect(within(dialog).queryByText('Co-op Preview Limits')).toBeNull();
+    expect(dialog).not.toHaveTextContent(
+      /fetch|cleanup|error \d|Room creation/i,
+    );
+    const submit = screen.getByTestId('create-coop-submit-btn');
+    expect(submit).toBeEnabled();
+
+    submit.focus();
+    fireEvent.click(submit);
+    expect(submit).toBeDisabled();
+    expect(submit).toHaveTextContent('Removing…');
+    expect(within(dialog).getByRole('status')).toHaveTextContent(
+      'Removing Unfinished CampaignWaiting for the server…',
+    );
+    // A browser drops the focus of a button that is switched off.
+    submit.blur();
+    await act(async () => answer({ ok: false, status: 500 } as Response));
+    expect(screen.getByRole('alert')).toHaveTextContent(LEFT_OVER);
+    expect(submit).toHaveFocus();
+  });
+
+  it.each([
+    ['a browser error', new TypeError('Failed to fetch')],
+    ['an unreadable answer', new SyntaxError('Unexpected token <')],
+  ])('puts %s in words of its own', async (_what, thrown) => {
+    mockSaveCampaign.mockRejectedValueOnce(thrown);
+    serveCreationRequests(refusedMatch);
+    submitCreation();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The co-op campaign could not be created. Check that MekStation is running, then try again.',
+    );
+  });
+
+  it('says what to do about a save that a later try can get past', async () => {
+    mockSaveCampaign.mockResolvedValueOnce({
+      status: 'error',
+      errorMessage: 'MekStation answered with error 500',
+      temporary: 'busy',
+    } as never);
+    serveCreationRequests(refusedMatch);
+    submitCreation();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The new campaign could not be saved. Check that MekStation is running, then try again.',
+    );
   });
 
   it('preserves an acknowledged room when navigation fails and offers the created campaign', async () => {
@@ -396,13 +487,13 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     submitCreation();
     expect(
       await screen.findByTestId('create-coop-unavailable'),
-    ).toHaveTextContent('Navigation failed');
+    ).toHaveTextContent('was created, but did not open');
     expect(deletedCampaignUrls()).toEqual([]);
     expect(mockCampaignSetState).not.toHaveBeenCalled();
     expect(
       screen.getByRole('link', { name: 'Open created co-op campaign' }),
     ).toHaveAttribute('href', '/gameplay/campaigns/campaign-host');
-    expect(screen.getByTestId('create-coop-campaign-btn')).toBeDisabled();
+    expect(screen.getByTestId('create-coop-submit-btn')).toBeDisabled();
   });
 
   it('does not restore over another campaign selected while room creation was in flight', async () => {
@@ -586,17 +677,211 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     );
   });
 
+  describe('the two choices', () => {
+    const choices = () => [
+      screen.getByTestId('create-coop-campaign-btn'),
+      screen.getByTestId('join-coop-campaign-btn'),
+    ];
+    const warning = modeAvailability.coop.sentence;
+
+    it('stand alone under the warning until one is chosen', () => {
+      render(<CampaignCoopEntryPanel />);
+      const [create, join] = choices();
+      expect(create).toHaveTextContent('Create Co-op');
+      expect(join).toHaveTextContent('Join Co-op');
+      expect(create.parentElement).toBe(join.parentElement);
+      expect(
+        screen.getByText(warning).compareDocumentPosition(create) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      // The preview is named once, and the warning says what it is about.
+      expect(screen.getAllByText('Preview')).toHaveLength(1);
+      expect(screen.getByText('While Playing Co-op')).toBeVisible();
+      // The seats are a group of their own under the two choices.
+      const seats = screen.getByRole('region', {
+        name: 'Local Players',
+      });
+      expect(
+        within(seats).getByRole('button', { name: 'Manage Local Seats' }),
+      ).toBeVisible();
+      expect(seats).not.toContainElement(join);
+      // What only one of them needs is not on the page.
+      expect(document.querySelector('input, select')).toBeNull();
+      expect(screen.queryByRole('group')).toBeNull();
+    });
+
+    it('repeats the warning and asks for era, date and password before creating', () => {
+      render(<CampaignCoopEntryPanel />);
+      fireEvent.click(choices()[0]);
+      const dialog = within(screen.getByTestId('create-coop-dialog'));
+      expect(dialog.getByText(warning)).toBeInTheDocument();
+      // A warning here; beside the list the triangle is for a campaign at risk.
+      const icons = screen
+        .getAllByText(warning)
+        .map(
+          (text) => text.parentElement!.parentElement!.querySelector('svg')!,
+        );
+      expect(
+        icons.map((icon) => icon.classList.contains('text-accent')),
+      ).toEqual([false, true]);
+      expect(dialog.getByText('Co-op Preview Limits')).toBeInTheDocument();
+      const password = dialog.getByLabelText('Vault Password');
+      expect(password).toHaveAccessibleDescription(
+        // jsdom puts a space behind the link.
+        /^Signs you in as the host\. You set it in Settings ?\.$/,
+      );
+      expect(dialog.getByRole('link', { name: 'Settings' })).toHaveAttribute(
+        'href',
+        '/settings#vault',
+      );
+      // No role yet, so neither a step nor a way to a campaign's missions.
+      expect(dialog.queryByRole('link', { name: 'Check Missions' })).toBeNull();
+      // Both explanations have one size.
+      for (const text of [/^Starts with/, /^Signs you in/])
+        expect(dialog.getByText(text)).toHaveClass('text-sm');
+      const era = dialog.getByLabelText('Start Era');
+      const date = dialog.getByLabelText('Start Date');
+      const eraName = () =>
+        (era as HTMLSelectElement).selectedOptions[0].textContent;
+      expect(eraName()).toBe('3025 Renaissance');
+      // What the campaign starts with stands with the start, before the password.
+      const start = dialog.getByText(/^Starts with the Mercenary faction/);
+      for (const [first, second] of [
+        [date, start],
+        [start, password],
+      ])
+        expect(
+          first.compareDocumentPosition(second) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+      fireEvent.change(era, { target: { value: '3050-01-01' } });
+      expect(date).toHaveValue('3050-01-01');
+      fireEvent.change(date, { target: { value: '3051-05-05' } });
+      expect(eraName()).toBe('Another Date');
+      expect(screen.getByTestId('create-coop-submit-btn')).toBeEnabled();
+      fireEvent.change(date, { target: { value: '' } });
+      expect(dialog.getByText('Choose a start date.')).toBeInTheDocument();
+      expect(screen.getByTestId('create-coop-submit-btn')).toBeDisabled();
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('forgets an ordinary error when the dialog is closed', async () => {
+      serveCreationRequests(refusedMatch);
+      submitCreation();
+      await screen.findByTestId('create-coop-unavailable');
+      await waitFor(() =>
+        expect(screen.getByTestId('create-coop-cancel-btn')).toBeEnabled(),
+      );
+      fireEvent.click(screen.getByTestId('create-coop-cancel-btn'));
+      expect(screen.queryByTestId('create-coop-dialog')).toBeNull();
+      expect(screen.queryByTestId('create-coop-unavailable')).toBeNull();
+    });
+
+    it.each(['create', 'join'])(
+      'can be closed with the cross: %s',
+      (choice) => {
+        render(<CampaignCoopEntryPanel />);
+        fireEvent.click(screen.getByTestId(`${choice}-coop-campaign-btn`));
+        fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+        expect(screen.queryByTestId(`${choice}-coop-dialog`)).toBeNull();
+        expect(mockFetch).not.toHaveBeenCalled();
+      },
+    );
+
+    it('stays open while the campaign is being created', async () => {
+      serveCreationRequests(() => new Promise<Response>(() => undefined));
+      submitCreation();
+      const dialog = screen.getByTestId('create-coop-dialog');
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+      fireEvent.mouseDown(dialog.parentElement!);
+      fireEvent.click(dialog.parentElement!);
+      expect(screen.getByTestId('create-coop-dialog')).toBeInTheDocument();
+      expect(screen.getByTestId('create-coop-cancel-btn')).toBeDisabled();
+    });
+
+    it('keeps an unfinished cleanup on the page, one press away', async () => {
+      const cleanup = jest
+        .fn()
+        .mockResolvedValueOnce({ ok: false, status: 500 })
+        .mockResolvedValue({ ok: true, status: 204 });
+      const owed = jest.fn();
+      serveCreationRequests(refusedMatch, cleanup);
+      submitCreation(owed);
+      await screen.findByTestId('create-coop-unavailable');
+      expect(owed).toHaveBeenLastCalledWith(true);
+      // The dialog has its own button for it; the page follows when it closes.
+      expect(screen.queryByTestId('create-coop-cleanup-btn')).toBeNull();
+      fireEvent.click(screen.getByTestId('create-coop-cancel-btn'));
+      expect(screen.queryByTestId('create-coop-dialog')).toBeNull();
+      const failure = screen.getByTestId('create-coop-unavailable');
+      expect(failure).toHaveTextContent(LEFT_OVER);
+      const remove = within(failure).getByRole('button', {
+        name: 'Remove Unfinished Campaign',
+      });
+      expect(remove).toHaveFocus();
+      // It comes before the choices. Create waits and says why; Join does not.
+      const [create, join] = choices();
+      expect(
+        failure.compareDocumentPosition(screen.getByText(warning)) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(create).toHaveTextContent('Create Co-op');
+      expect(create).toBeDisabled();
+      expect(create).toHaveAccessibleDescription(/remove it to create another/);
+      expect(join).toBeEnabled();
+      fireEvent.click(remove);
+      await waitFor(() => expect(create).toBeEnabled());
+      expect(create).toHaveFocus();
+      expect(create).not.toHaveAccessibleDescription();
+      expect(owed).toHaveBeenLastCalledWith(false);
+      expect(cleanup).toHaveBeenCalledTimes(2);
+      expect(screen.queryByTestId('create-coop-unavailable')).toBeNull();
+      expect(mockCreateCampaign).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers no way out to Settings while it creates', async () => {
+      mockFetch.mockReturnValue(new Promise(() => undefined));
+      submitCreation();
+      const dialog = within(screen.getByTestId('create-coop-dialog'));
+      await waitFor(() =>
+        expect(dialog.getByTestId('create-coop-submit-btn')).toBeDisabled(),
+      );
+      expect(
+        dialog.getByLabelText('Vault Password'),
+      ).toHaveAccessibleDescription(
+        'Signs you in as the host. You set it in Settings.',
+      );
+      expect(dialog.queryByRole('link', { name: 'Settings' })).toBeNull();
+    });
+
+    it('keeps the way to a created campaign on the page', async () => {
+      mockRouterPush.mockRejectedValueOnce(new Error('Navigation failed'));
+      serveCreationRequests(createdMatch);
+      submitCreation();
+      await screen.findByText(/was created, but did not open/);
+      fireEvent.click(screen.getByTestId('create-coop-cancel-btn'));
+      expect(screen.queryByTestId('create-coop-dialog')).toBeNull();
+      expect(
+        screen.getByRole('link', { name: 'Open created co-op campaign' }),
+      ).toHaveAttribute('href', '/gameplay/campaigns/campaign-host');
+      expect(choices()[0]).toBeDisabled();
+    });
+  });
+
   it('discloses the one-click co-op defaults near the create control', () => {
     render(<CampaignCoopEntryPanel />);
+    expect(screen.queryByText(/standard campaign options/)).toBeNull();
+    fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
 
-    expect(screen.getByTestId('create-coop-campaign-btn')).toBeInTheDocument();
+    expect(screen.getByTestId('create-coop-submit-btn')).toBeInTheDocument();
     expect(
       screen.getByText(
-        /Mercenary faction, Standard preset, and an empty roster/i,
+        /Mercenary faction, standard campaign options, and an empty roster/i,
       ),
     ).toBeInTheDocument();
+    // Neither the faction nor the name can be changed afterwards.
     expect(
-      screen.getByText(/campaign dashboard after creation/i),
+      screen.getByText(/You can change the options later\.$/),
     ).toBeInTheDocument();
   });
 
@@ -609,10 +894,11 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     } as unknown as Response);
 
     render(<CampaignCoopEntryPanel />);
+    fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
     fireEvent.change(screen.getByTestId('create-coop-password-input'), {
       target: { value: 'vault-password' },
     });
-    fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
+    fireEvent.click(screen.getByTestId('create-coop-submit-btn'));
 
     const errorNotice = await screen.findByTestId('create-coop-unavailable');
     expect(
@@ -640,7 +926,7 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     });
     fireEvent.click(screen.getByTestId('join-coop-submit-btn'));
 
-    const errorNotice = await screen.findByTestId('join-coop-error');
+    const errorNotice = await findJoinRefusal();
     expect(
       within(errorNotice).getByRole('link', {
         name: 'Set up your vault identity in Settings',
@@ -698,7 +984,7 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     });
     fireEvent.click(screen.getByTestId('join-coop-submit-btn'));
 
-    const errorNotice = await screen.findByTestId('join-coop-error');
+    const errorNotice = await findJoinRefusal();
     expect(errorNotice).toHaveTextContent(
       'No active co-op campaign with room code ABCDEF',
     );
@@ -776,6 +1062,7 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     });
     render(<CampaignCoopEntryPanel />);
     fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
+    fireEvent.click(screen.getByTestId('create-coop-submit-btn'));
 
     const errorNotice = await screen.findByTestId('create-coop-unavailable');
     expect(errorNotice).toHaveTextContent(
@@ -894,9 +1181,11 @@ describe('CampaignCoopEntryPanel guest creator binding (P2CG1G2, G2-BOOT-1)', ()
   /** Waits until the join failed visibly or took the next step. */
   async function joinOutcome(next: () => boolean): Promise<void> {
     await waitFor(() =>
-      expect(screen.queryByTestId('join-coop-error') !== null || next()).toBe(
-        true,
-      ),
+      expect(
+        screen.queryByTestId('join-coop-dialog') === null ||
+          joinRefusal() !== null ||
+          next(),
+      ).toBe(true),
     );
   }
 
@@ -1022,9 +1311,7 @@ describe('CampaignCoopEntryPanel guest creator binding (P2CG1G2, G2-BOOT-1)', ()
 
     await act(async () => mockEntrySockets[0].inject(snapshot()));
 
-    expect(await screen.findByTestId('join-coop-error')).toHaveTextContent(
-      message,
-    );
+    expect(await findJoinRefusal()).toHaveTextContent(message);
     expect(mockEntrySockets[0].readyState).toBe(3);
     expect(mockRouterPush).not.toHaveBeenCalled();
   });
@@ -1049,7 +1336,7 @@ describe('CampaignCoopEntryPanel guest creator binding (P2CG1G2, G2-BOOT-1)', ()
 
     await joinOutcome(() => mockEntrySockets.length > 0);
     expect(mockEntrySockets).toHaveLength(0);
-    expect(screen.getByTestId('join-coop-error')).toBeInTheDocument();
+    expect(joinRefusal()).toBeInTheDocument();
     expect(mockCreateGuestMirrorCampaign).not.toHaveBeenCalled();
   });
 
@@ -1065,7 +1352,7 @@ describe('CampaignCoopEntryPanel guest creator binding (P2CG1G2, G2-BOOT-1)', ()
 
       await joinOutcome(() => mockEntrySockets.length > 0);
       expect(mockEntrySockets).toHaveLength(0);
-      expect(screen.getByTestId('join-coop-error')).toHaveTextContent(message);
+      expect(joinRefusal()).toHaveTextContent(message);
       const inviteCalls = mockFetch.mock.calls
         .map(([url]) => String(url))
         .filter((url) => url.startsWith('/api/multiplayer/invites/'));
@@ -1091,7 +1378,7 @@ describe('CampaignCoopEntryPanel guest creator binding (P2CG1G2, G2-BOOT-1)', ()
         () => mockCreateGuestMirrorCampaign.mock.calls.length > 0,
       );
       expect(mockCreateGuestMirrorCampaign).not.toHaveBeenCalled();
-      expect(screen.getByTestId('join-coop-error')).toBeInTheDocument();
+      expect(joinRefusal()).toBeInTheDocument();
       expect(useCampaignMirrorStore.getState().peers).toBeNull();
       expect(mockRouterPush).not.toHaveBeenCalled();
     },
@@ -1123,7 +1410,7 @@ describe('CampaignCoopEntryPanel guest creator binding (P2CG1G2, G2-BOOT-1)', ()
       foreign.socket.inject(snapshot('campaign-other'));
       jest.advanceTimersByTime(10_000);
     });
-    await screen.findByTestId('join-coop-error');
+    await findJoinRefusal();
     expect(mockCreateGuestMirrorCampaign).not.toHaveBeenCalled();
     expect(foreign.socket.readyState).toBe(1);
     expect(getActiveCampaignSyncTransport(MATCH)).toBe(foreign.transport);
@@ -1139,7 +1426,7 @@ describe('CampaignCoopEntryPanel guest creator binding (P2CG1G2, G2-BOOT-1)', ()
     await act(async () => {
       jest.advanceTimersByTime(10_000);
     });
-    await screen.findByTestId('join-coop-error');
+    await findJoinRefusal();
     expect(mockEntrySockets[0].readyState).toBe(3);
     expect(replacement.socket.readyState).toBe(1);
     expect(getActiveCampaignSyncTransport(MATCH)).toBe(replacement.transport);
@@ -1267,7 +1554,7 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
     });
   }
   const chooser = () =>
-    screen.getByRole('combobox', { name: 'This Browser Profile Joins As' });
+    screen.getByRole('combobox', { name: 'Join As', hidden: true });
   // Primary is the default; only a seat choice needs the chooser.
   const choose = (value: string) => {
     if (value !== 'primary') fireEvent.change(chooser(), { target: { value } });
@@ -1279,10 +1566,11 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
     fireEvent.click(screen.getByTestId('join-coop-submit-btn'));
   }
   function submitCreate(secret = 'vault-password') {
+    fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
     fireEvent.change(screen.getByTestId('create-coop-password-input'), {
       target: { value: secret },
     });
-    fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
+    fireEvent.click(screen.getByTestId('create-coop-submit-btn'));
   }
   const storageDump = () =>
     JSON.stringify([{ ...window.localStorage }, { ...window.sessionStorage }]);
@@ -1317,12 +1605,10 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
 
   it('LS01 mounts the credential chooser in the join panel; opening or changing it mints nothing and stores only the public choice', () => {
     render(<CampaignCoopEntryPanel />);
-    expect(
-      screen.queryByRole('region', { name: 'Co-op credential choice' }),
-    ).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Who Joins' })).toBeNull();
     openJoin();
     expect(
-      screen.getByRole('region', { name: 'Co-op credential choice' }),
+      screen.getByRole('region', { name: 'Who Joins' }),
     ).toBeInTheDocument();
     expect(chooser()).toHaveValue('primary');
     choose('seat2');
@@ -1375,8 +1661,9 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
     route();
     render(<CampaignCoopEntryPanel />);
     expect(screen.getByTestId('device-name')).toHaveTextContent('den-pc');
-    expect(screen.queryByTestId('create-coop-password-input')).toBeNull();
     fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
+    expect(screen.queryByTestId('create-coop-password-input')).toBeNull();
+    fireEvent.click(screen.getByTestId('create-coop-submit-btn'));
     await waitFor(() =>
       expect(mockRouterPush).toHaveBeenCalledWith(
         '/gameplay/campaigns/campaign-host',
@@ -1394,8 +1681,8 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
     choose('seat1');
     expect(screen.getByTestId('join-coop-password-input')).toBeVisible();
     fireEvent.click(screen.getByTestId('join-coop-submit-btn'));
-    expect(await screen.findByTestId('join-coop-error')).toHaveTextContent(
-      'Enter the password for your selected credential to join co-op.',
+    expect(await findJoinRefusal()).toHaveTextContent(
+      'Enter your password to join.',
     );
     expect(mintCalls()).toHaveLength(0);
 
@@ -1404,6 +1691,128 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
     await waitFor(() => expect(mockEntrySockets).toHaveLength(1));
     expect(mintCalls()).toHaveLength(1);
     expect(mintCalls()[0][0]).toBe(TOKEN_URL);
+  });
+
+  describe('what the guest has to correct', () => {
+    const code = () => screen.getByTestId('join-coop-room-code-input');
+    const password = () => screen.getByTestId('join-coop-password-input');
+    const wrong = () =>
+      [code(), password()].filter(
+        (field) => field.getAttribute('aria-invalid') === 'true',
+      );
+    const whoJoins = () => screen.getByRole('region', { name: 'Who Joins' });
+    const isOpen = () => whoJoins().querySelector('details')!.open;
+
+    it('opens on the code, says what is missing and keeps the password beside it', () => {
+      route();
+      render(<CampaignCoopEntryPanel />);
+      fireEvent.click(screen.getByTestId('join-coop-campaign-btn'));
+      expect(code()).toHaveFocus();
+      expect(screen.getByTestId('join-coop-submit-btn')).toBeDisabled();
+      expect(
+        screen.getByTestId('join-coop-submit-btn'),
+      ).toHaveAccessibleDescription('Enter the room code.');
+      const inOrder = [code(), password(), whoJoins()];
+      for (const [i, later] of inOrder.slice(1).entries())
+        expect(
+          inOrder[i].compareDocumentPosition(later) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+      fireEvent.change(code(), { target: { value: 'ABC' } });
+      expect(screen.getByTestId('join-coop-submit-btn')).toBeEnabled();
+      expect(
+        screen.getByTestId('join-coop-submit-btn'),
+      ).not.toHaveAccessibleDescription();
+    });
+
+    it('returns to a code that cannot be one, before anything is sent', () => {
+      route();
+      render(<CampaignCoopEntryPanel />);
+      openJoin();
+      fireEvent.change(code(), { target: { value: 'ABC' } });
+      password().focus();
+      submitJoin('join-secret');
+      expect(wrong()).toEqual([code()]);
+      expect(code()).toHaveFocus();
+      expect(code()).toHaveValue('ABC');
+      expect(code()).toHaveAccessibleDescription(
+        /Enter all 6 letters and numbers/,
+      );
+      expect(password()).toHaveValue('');
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, string, IRoutes, () => HTMLElement]>([
+      ['a code nobody hosts', 'GHJKLM', {}, code],
+      ['a refused password', 'ABCDEF', { token: () => reply(401) }, password],
+    ])(
+      'returns to the field of %s once the answer is there',
+      async (_label, typed, routes, field) => {
+        route(routes);
+        render(<CampaignCoopEntryPanel />);
+        openJoin();
+        fireEvent.change(code(), { target: { value: typed } });
+        submitJoin();
+        expect(field()).toBeDisabled();
+        await findJoinRefusal();
+        expect(wrong()).toEqual([field()]);
+        expect(field()).toHaveFocus();
+        expect(code()).toHaveValue(typed);
+      },
+    );
+
+    it('blames no field when none is wrong, and is ready for the password again', async () => {
+      route({ token: () => reply(500) });
+      render(<CampaignCoopEntryPanel />);
+      openJoin();
+      submitJoin();
+      expect(await screen.findByTestId('join-coop-error')).toHaveTextContent(
+        'Local seat request failed.',
+      );
+      expect(wrong()).toEqual([]);
+      expect(password()).toHaveFocus();
+    });
+
+    it('shows a refused password that no field asks for', async () => {
+      openIdentity();
+      route({ token: () => reply(401) });
+      render(<CampaignCoopEntryPanel />);
+      openJoin();
+      fireEvent.click(screen.getByTestId('join-coop-submit-btn'));
+      expect(await screen.findByTestId('join-coop-error')).toHaveTextContent(
+        'Primary vault password was refused.',
+      );
+      expect(screen.getByTestId('join-coop-submit-btn')).toHaveFocus();
+    });
+
+    it('names who joins, keeps the rest folded and opens it for a player who cannot join', async () => {
+      openIdentity();
+      route();
+      window.sessionStorage.setItem(
+        'mekstation.coopCampaign.token.match-3',
+        JSON.stringify({
+          matchId: MATCH,
+          playerId: 'pid_earlier',
+          wireToken: 'earlier-token',
+          displayName: 'Earlier',
+        }),
+      );
+      render(<CampaignCoopEntryPanel />);
+      openJoin();
+      expect(whoJoins()).toHaveTextContent('Joining as den-pc');
+      expect(isOpen()).toBe(false);
+      fireEvent.click(screen.getByTestId('join-coop-submit-btn'));
+      expect(await findJoinRefusal()).toHaveTextContent(
+        'This credential now belongs to a different player.',
+      );
+      await waitFor(() => expect(chooser()).toHaveFocus());
+      expect(isOpen()).toBe(true);
+      expect(mockEntrySockets).toHaveLength(0);
+
+      choose('seat1');
+      expect(joinRefusal()).toBeNull();
+      expect(whoJoins()).toHaveTextContent('Joining as Local Seat 1');
+    });
   });
 
   it('LS03 create-host mints once through the shared adapter, sends the same bearer to the match route and binds choice primary', async () => {
@@ -1484,7 +1893,7 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
         openJoin();
         choose(choice);
         submitJoin();
-        notice = await screen.findByTestId('join-coop-error');
+        notice = await findJoinRefusal();
       }
       expect(notice).toHaveTextContent(expected);
       expect(notice).not.toHaveTextContent('SERVER-DETAIL-LEAK');
@@ -1527,7 +1936,7 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
       openJoin();
       choose(choice);
       submitJoin();
-      const notice = await screen.findByTestId('join-coop-error');
+      const notice = await findJoinRefusal();
       expect(notice).toHaveTextContent(expected);
       expect(notice).not.toHaveTextContent('SECRET-NETWORK-DETAIL');
 
@@ -1548,6 +1957,7 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
     const pending = deferredResponse();
     route({ token: () => pending.promise });
     render(<CampaignCoopEntryPanel />);
+    fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
     openJoin();
 
     for (const id of [
@@ -1570,7 +1980,7 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
     await act(async () => {
       pending.resolve(reply(401));
     });
-    await screen.findByTestId('join-coop-error');
+    await findJoinRefusal();
     expect(join.value).toBe('');
     // A re-render must not bring it back from state.
     fireEvent.change(screen.getByTestId('join-coop-room-code-input'), {
@@ -1643,7 +2053,7 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
         openJoin();
         choose(choice);
         submitJoin();
-        expect(await screen.findByTestId('join-coop-error')).toHaveTextContent(
+        expect(await findJoinRefusal()).toHaveTextContent(
           'The server returned an invalid or expired sign-in.',
         );
         expect(window.sessionStorage.length).toBe(0);
@@ -1699,7 +2109,7 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
       openJoin();
       choose(choice);
       submitJoin();
-      expect(await screen.findByTestId('join-coop-error')).toHaveTextContent(
+      expect(await findJoinRefusal()).toHaveTextContent(
         'The server returned an invalid or expired sign-in.',
       );
       expect(window.sessionStorage.length).toBe(0);
@@ -1722,7 +2132,7 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
         openJoin();
         choose(choice);
         submitJoin();
-        expect(await screen.findByTestId('join-coop-error')).toHaveTextContent(
+        expect(await findJoinRefusal()).toHaveTextContent(
           'The server returned an invalid or expired sign-in.',
         );
         expect(window.sessionStorage.length).toBe(0);
@@ -1764,7 +2174,7 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
     openJoin();
     choose('seat2');
     submitJoin('join-secret');
-    expect(await screen.findByTestId('join-coop-error')).toHaveTextContent(
+    expect(await findJoinRefusal()).toHaveTextContent(
       'This credential now belongs to a different player. Forget this sign-in and reclaim through co-op entry; the GM must admit the new identity.',
     );
     expect(
@@ -1785,7 +2195,7 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
     render(<CampaignCoopEntryPanel />);
     openJoin();
     submitJoin('join-secret');
-    expect(await screen.findByTestId('join-coop-error')).toHaveTextContent(
+    expect(await findJoinRefusal()).toHaveTextContent(
       'Saved credential choice is invalid. Forget it and choose again.',
     );
     expect(mintCalls()).toHaveLength(0);
@@ -1806,7 +2216,7 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
       });
       await waitFor(() => expect(mockRouterPush).toHaveBeenCalledTimes(round));
     }
-    expect(screen.queryByTestId('join-coop-error')).toBeNull();
+    expect(joinRefusal()).toBeNull();
     expect(JSON.parse(window.sessionStorage.getItem(BINDING_KEY)!)).toEqual({
       matchId: MATCH,
       choice: 'seat1',

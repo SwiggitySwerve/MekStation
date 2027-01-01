@@ -143,14 +143,17 @@ describe('row 4 - the frame the socket actually sends', () => {
 
     // The host's own answer is proven above; what is under test here is
     // whether the frame carries it or quietly drops it.
-    jest.spyOn(entry!.host, 'applyHostIntent').mockResolvedValue({
+    const applyHostIntent = jest.fn().mockResolvedValue({
       ok: false,
       code: 'CAMPAIGN_STALE_HEAD',
       reason: 'lost-race',
       head: { branchId: 'root', revision: 7 },
       recoveryAction: 'resync-to-active-head',
       conflictingFields: [],
-    } as never);
+    });
+    jest
+      .spyOn(entry!.host, 'runBatchExclusive')
+      .mockImplementation((work) => work({ applyHostIntent } as never));
 
     const socket = new MockWireSocket();
     await bindCampaignSyncConnection({

@@ -165,7 +165,7 @@ export interface IActivityAbout {
  * and `payload` is category-narrowed.
  */
 interface IActivityLogEntryBase {
-  /** Stable unique id for React keys + dedup (uuid-like). */
+  /** Stable id within this campaign, used for React keys and deduplication. */
   readonly id: string;
   /** ISO8601 timestamp of when the entry was emitted (wall-clock). */
   readonly timestamp: string;
@@ -220,6 +220,17 @@ export type IActivityLogEntry =
       readonly category: Exclude<ActivityLogCategory, 'travel'>;
       readonly payload: IDayEventActivityPayload;
     });
+
+/**
+ * Older entries have no campaign id. They remain visible as they did before
+ * the log distinguished campaigns. An explicitly named campaign always wins.
+ */
+export function activityBelongsTo(
+  entry: Pick<IActivityLogEntry, 'campaignId'>,
+  campaignId: string | undefined,
+): boolean {
+  return (entry.campaignId ?? campaignId) === campaignId;
+}
 
 // Retention cap
 

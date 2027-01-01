@@ -3,7 +3,9 @@
  *
  * THE ORDERING IS THE POINT, and none of it survives rearranging:
  *
- * 1. Stamp one contiguous sequence run from the current head.
+ * 1. Stamp one contiguous sequence run from the end of the live state, never
+ *    from a fresh read of the log. The command was judged by that state, so
+ *    the append must refuse it when another writer has added to the log.
  * 2. Derive the expected post-state on a SCRATCH projection, so the live
  *    state is untouched until the batch is durably committed.
  * 3. Append the batch and that digest atomically.
@@ -20,6 +22,8 @@
 import type {
   CampaignCommandBatchResult,
   ICampaignCommandBatchInput,
+  ICampaignCommandReceipt,
+  ICampaignCombatOutcomeReceipt,
 } from '@/lib/campaign/sync/ICampaignEventStore';
 import type { ICampaignIntentCommandIdentity } from '@/lib/multiplayer/server/campaignIntentIdentity';
 import type { UnsequencedCampaignEvent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
@@ -35,6 +39,7 @@ import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import { CampaignProjectionDivergenceError } from '@/lib/campaign/sync/ICampaignEventStore';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
+import { SourceCommandPrefix } from '@/lib/events/journal/SourceCommandIds';
 import { CampaignIntentIdentityConflictError } from '@/lib/multiplayer/server/campaignIntentIdentity';
 import { campaignStaleHeadRefusal } from '@/types/campaign/CampaignSync';
 
@@ -48,9 +53,14 @@ export type CampaignCommitOutcome =
   | { readonly kind: 'lost-race'; readonly head: ICampaignHeadRef }
   /**
    * The append threw: durability unknown until the owner reads the command
-   * back. Nothing was applied or published.
+   * back. Nothing was applied or published. `from` is the sequence its first
+   * event has if it was saved after all.
    */
-  | { readonly kind: 'commit-uncertain'; readonly error: unknown }
+  | {
+      readonly kind: 'commit-uncertain';
+      readonly error: unknown;
+      readonly from: number;
+    }
   /** Durable, then a later step failed: never compensated or retried; errors kept in order. */
   | {
       readonly kind: 'committed-unsettled';
@@ -94,10 +104,22 @@ export function throwCommitFailure(
 /** The host state this commit reads and moves, passed explicitly. */
 export interface ICampaignBatchCommitHost {
   readonly campaignId: string;
-  /** The sequence the next event should carry. */
+  /** The sequence after the last event in the log. */
   readonly nextSequence: () => Promise<number>;
+  /** The sequence after the last event `readState` includes. */
+  readonly stateSequence: () => number;
   readonly readState: () => ICampaignAuthoritativeState;
-  readonly writeState: (state: ICampaignAuthoritativeState) => void;
+  /** Set the state, and the sequence after the last event it includes. */
+  readonly writeState: (
+    state: ICampaignAuthoritativeState,
+    sequence: number,
+  ) => void;
+  /** A receipt proves the log reaches at least that order, even if a read is short. */
+  readonly catchUp: (
+    receipt?:
+      | Pick<ICampaignCommandReceipt, 'events'>
+      | Pick<ICampaignCombatOutcomeReceipt, 'lastStreamRevision'>,
+  ) => Promise<void>;
   /** Replay the durable log after a divergence. */
   readonly rebuildState: () => Promise<ICampaignAuthoritativeState>;
   /** Record that a divergence happened; diagnostic, never cleared. */
@@ -139,7 +161,7 @@ export async function commitCampaignEventBatch(
   ) => Promise<CampaignCommandBatchResult>,
   identity?: ICampaignIntentCommandIdentity,
 ): Promise<CampaignCommitOutcome> {
-  const base = await host.nextSequence();
+  const base = host.stateSequence();
   const sequenced = events.map((unsequenced, index) =>
     sequenceCampaignEvent(unsequenced, base + index),
   );
@@ -157,7 +179,8 @@ export async function commitCampaignEventBatch(
   // an intent id; it never dedupes by design because no retry identity was
   // offered.
   const commandId =
-    identity?.commandId ?? `campaign-cmd:${host.campaignId}:${base}`;
+    identity?.commandId ??
+    `${SourceCommandPrefix.HostBatch}${host.campaignId}:${base}`;
   const append = appendCommandBatch(host.campaignId, {
     commandId,
     intentFingerprint: identity?.intentFingerprint,
@@ -181,20 +204,28 @@ export async function commitCampaignEventBatch(
   try {
     result = await append;
   } catch (error) {
-    return { kind: 'commit-uncertain', error };
+    return { kind: 'commit-uncertain', error, from: base };
   }
-  if (result.kind === 'duplicate-command') {
-    return { kind: 'committed', events: result.receipt.events };
-  }
-  if (result.kind === 'command-identity-conflict') {
-    throw new CampaignIntentIdentityConflictError(result.commandId);
+  // Without an identity the id names only the position. Another writer that
+  // took the position took the id too, and its events are no answer to this.
+  if (identity !== undefined) {
+    if (result.kind === 'duplicate-command') {
+      await host.catchUp(result.receipt);
+      return { kind: 'committed', events: result.receipt.events };
+    }
+    if (result.kind === 'command-identity-conflict') {
+      throw new CampaignIntentIdentityConflictError(result.commandId);
+    }
   }
   if (result.kind !== 'committed') {
     // With the write lock held this host cannot race ITSELF, so reaching
     // here means another writer moved the head - a second host instance,
     // or the HTTP command route. That is not fatal and not the client's
     // fault, so it is answered rather than thrown: the throw used to
-    // escape `applyHostIntent` and close the GM's socket.
+    // escape `applyHostIntent` and close the GM's socket. A failed catch-up
+    // is no answer to the command either: the next door tries it again, and
+    // until one works no append from this state can land.
+    await host.catchUp().catch(() => undefined);
     return {
       kind: 'lost-race',
       head: {
@@ -228,12 +259,12 @@ export async function commitCampaignEventBatch(
       ),
     );
     try {
-      host.writeState(await host.rebuildState());
+      host.writeState(await host.rebuildState(), base + sequenced.length);
     } catch (error) {
       errors.push(error);
     }
   } else {
-    host.writeState(applied);
+    host.writeState(applied, base + sequenced.length);
     for (const event of sequenced) {
       try {
         host.publish(event);

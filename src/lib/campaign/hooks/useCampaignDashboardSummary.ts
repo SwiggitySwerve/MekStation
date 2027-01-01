@@ -58,7 +58,7 @@ export interface IForceSnapshotSummary {
  * data lives on the contract-market sub-route.
  */
 export interface IActiveContractSummary {
-  /** Null when no contract is active — card renders an empty state. */
+  /** Without an active contract, the operations queue offers the next one. */
   readonly contract: {
     readonly id: string;
     readonly name: string;
@@ -325,7 +325,7 @@ function buildCampaignOperationsSummary(
     items.push({
       id: 'choose-contract',
       title: 'Choose a Contract',
-      detail: 'A contract brings battles and pay.',
+      detail: 'Find battles and earn pay.',
       href: `${campaignHref}/contract-market`,
       ctaLabel: 'Browse Contracts',
       priority: 'ready',

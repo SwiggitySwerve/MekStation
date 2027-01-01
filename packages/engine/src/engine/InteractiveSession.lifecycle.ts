@@ -135,6 +135,18 @@ export function tryFinalizeAndPublishInteractiveSession(
   // A staged command may still be refused. Finalize its state, but do not
   // mutate the publication journal or announce an outcome before validation.
   if (context.getDeferCommandEffects?.()) return;
+  // A campaign keeps the first result it gets for a match. Two tabs can end the
+  // same match in two ways, and only the log knows which of them went on with
+  // it: so the ending is saved first, and a tab that was refused there gives no
+  // result. How long it waits after any other failed save, `endingSave` knows.
+  if (context.getFailedSave() === 'taken') return;
+  const endingSave = context.getEndingSave();
+  if (endingSave) {
+    void endingSave.then(() =>
+      tryFinalizeAndPublishInteractiveSession(context),
+    );
+    return;
+  }
   const pending = context.outcomeJournal.begin(result.session);
   if (!pending) return;
   if (context.getSuppressOutcomePublication()) {
@@ -145,6 +157,7 @@ export function tryFinalizeAndPublishInteractiveSession(
     !publishCombatOutcome({
       matchId: result.outcome.matchId,
       outcome: result.outcome,
+      campaignId: context.linkage.campaignId,
     })
   ) {
     context.outcomeJournal.retry(pending);

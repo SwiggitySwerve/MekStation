@@ -1,10 +1,10 @@
 /** The captured people of the loaded campaign, and paying for them. */
-import React, { useState } from 'react';
+import React from 'react';
 
-import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { HostOnly } from '@/components/campaign/coop/HostOnly';
+import { useHostChoice } from '@/components/campaign/useHostChoice';
 import { Notice } from '@/components/ui';
 import { capturedPeopleView } from '@/lib/campaign/prisoners/heldPeople';
 import { ransomCaptives } from '@/stores/campaign/prisonerActions';
@@ -18,20 +18,18 @@ export function CapturedPeopleCard({
   readonly campaign: ICampaign;
 }): React.ReactElement | null {
   const pilots = useCampaignRosterStore((state) => state.pilots);
-  const [refusal, setRefusal] = useState<string>();
+  const { busy, refusal, run } = useHostChoice();
   const view = capturedPeopleView(campaign, pilots);
-  if (!view) return null;
-
-  const run = (result: ICommandActionResult): void =>
-    setRefusal(result.applied ? undefined : result.reason);
+  if (!view) return refusal ? <Notice>{refusal}</Notice> : null;
 
   return (
     <CapturedPeoplePanel
       view={view}
+      busy={busy}
       className="mb-4"
       {...(campaign.coopSession?.mode !== 'guest' && {
-        onPayRansom: () => run(ransomCaptives()),
-        onBuyBack: (pilotId: string) => run(ransomCaptives(pilotId)),
+        onPayRansom: () => run(() => ransomCaptives()),
+        onBuyBack: (pilotId: string) => run(() => ransomCaptives(pilotId)),
       })}
     >
       <HostOnly to="pay a ransom" />

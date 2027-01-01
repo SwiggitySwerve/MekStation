@@ -38,7 +38,9 @@ const waiting = new Map<string, () => void>();
 const asked = new Map<string, Promise<void>>();
 
 /** This window's unexpired sign-in as the remembered host of `matchId`. */
-function heldHostSession(matchId: string): ICoopCampaignStoredToken | null {
+export function heldHostSession(
+  matchId: string,
+): ICoopCampaignStoredToken | null {
   const token = readCoopCampaignToken(matchId);
   return token && isLiveHostSession(token) ? token : null;
 }

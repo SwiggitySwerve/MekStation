@@ -146,9 +146,15 @@ describe('CampaignSharePanelConnected grants request', () => {
         campaignId={CAMPAIGN_ID}
         coopMode="host"
         matchId="match-1"
-      />,
+      >
+        <h2>Shared Access</h2>
+      </CampaignSharePanelConnected>,
     );
     const button = await screen.findByTestId('share-grant-revoke-grant-guest');
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(2);
+    expect(
+      screen.getAllByRole('heading', { name: 'Shared Access' }),
+    ).toHaveLength(1);
     await waitFor(() => {
       fireEvent.click(button);
       expect(screen.getByRole('dialog')).toBeInTheDocument();

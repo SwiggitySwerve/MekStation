@@ -5,6 +5,7 @@ import {
   type RecordedHouseRules,
 } from '@/types/gameplay/HouseRules';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
+import { loadJson } from '@/utils/loadJson';
 
 import { encounterPath } from './encounterApiPath';
 
@@ -38,19 +39,11 @@ export async function fetchEncounterPreview(
   signal: AbortSignal,
 ): Promise<EncounterRulePreview> {
   const params = new URLSearchParams({ campaignId });
-  const response = await fetch(
+  const value = await loadJson<unknown>(
+    'The battle rules of this campaign could not be checked',
     `${encounterPath(encounterId)}/battle-rules?${params}`,
     { cache: 'no-store', signal },
   );
-  const value: unknown = await response.json();
-  if (!response.ok) {
-    const message = z.object({ error: z.string().min(1) }).safeParse(value);
-    throw new Error(
-      message.success
-        ? message.data.error
-        : 'Cannot verify this campaign’s battle rules.',
-    );
-  }
   return readPreview(value, campaignId, encounterId);
 }
 

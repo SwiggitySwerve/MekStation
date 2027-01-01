@@ -1,8 +1,16 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
@@ -17,17 +25,25 @@ import {
   openCoopRuntimeSession,
 } from '@/lib/campaign/coop/coopRuntimeSession';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { uninstallCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
+import {
+  noteCampaignBlocked,
+  useCampaignDamageStore,
+} from '@/stores/campaign/campaignRepair';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import {
   createGuestCoopSession,
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import CampaignDashboardPage from '../CampaignDashboardPage';
 import { jsonResponse } from './jsonResponse.test-support';
@@ -165,6 +181,7 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
 
   afterEach(() => {
     cleanup();
+    useCampaignDamageStore.setState({ damaged: {} });
     jest.restoreAllMocks();
     uninstallCampaignPersistenceWiring();
     resetCampaignStore();
@@ -172,6 +189,345 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     useCampaignMirrorStore.getState().reset();
     useCampaignPersistenceStore.getState().reset();
     window.localStorage.clear();
+  });
+
+  it('puts the solo save before missions and keeps hosting and deletion in separate rows', async () => {
+    const store = useCampaignStore();
+    store.getState().createCampaign('Patrol', 'mercenary');
+    const campaign = store.getState().campaign!;
+    routeCampaignId = campaign.id;
+    const server = installCampaignServer(campaign, 1);
+    render(
+      <ToastProvider>
+        <CampaignDashboardPage />
+      </ToastProvider>,
+    );
+    const save = await screen.findByTestId('campaign-save-status-card');
+    const access = screen.getByRole('region', { name: 'Shared Access' });
+    const remove = screen.getByTestId('delete-campaign-btn');
+    expect(
+      screen.getByRole('link', { name: 'Back to Campaigns' }),
+    ).toHaveAttribute('href', '/gameplay/campaigns');
+    expect(screen.queryByText(modeAvailability.coop.sentence)).toBeNull();
+    expect(
+      screen.getByText(/Faction: Mercenary · Single-player/),
+    ).toBeVisible();
+    expect(access).toHaveTextContent('Local network or this computer');
+    expect(
+      within(access).getByRole('button', { name: 'Host Co-op Session' }),
+    ).toBeEnabled();
+    expect(screen.queryByTestId('campaign-share-empty')).toBeNull();
+    const missions = within(screen.getByRole('region', { name: 'Missions' }));
+    const generate = missions.getByRole('button', { name: 'Generate Mission' });
+    expect(generate).toBeDisabled();
+    expect(generate).toHaveAccessibleDescription('A mission needs a unit.');
+    expect(missions.getByRole('link', { name: 'Unit Market' })).toHaveAttribute(
+      'href',
+      `/gameplay/campaigns/${encodeURIComponent(campaign.id)}/unit-market`,
+    );
+    expect(screen.queryByText(/^Only the host can/)).toBeNull();
+    expect(
+      screen.getByTestId('operations-queue-link-choose-contract'),
+    ).toHaveTextContent('Browse Contracts');
+    expect(
+      screen.queryByTestId('operations-queue-priority-choose-contract'),
+    ).toBeNull();
+    expect(remove.closest('footer')?.querySelector('time')).toHaveAttribute(
+      'datetime',
+      campaign.createdAt,
+    );
+    const order = [
+      screen.getByRole('navigation', { name: 'Campaign sections' }),
+      save,
+      screen.getByRole('region', { name: 'Missions' }),
+      screen.getByRole('region', { name: 'Roster' }),
+      access,
+      remove,
+    ];
+    order.slice(1).forEach((element, i) => {
+      expect(order[i].compareDocumentPosition(element)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+    await userEvent.click(remove);
+    expect(screen.getByRole('dialog')).toHaveTextContent('Patrol');
+    await userEvent.click(screen.getByTestId('cancel-delete-btn'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      server.fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE'),
+    ).toBe(false);
+  });
+
+  it('opens a long campaign name in full on a phone, beside the date and the day buttons', async () => {
+    const name =
+      'Galatea Lancers — Seventh Independent Expeditionary Reconnaissance Company, Northern District';
+    jest.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: query === '(width < 40rem)',
+          media: query,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        }) as unknown as MediaQueryList,
+    );
+    jest
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockReturnValue(144);
+    jest
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockReturnValue(72);
+    const store = useCampaignStore();
+    store.getState().createCampaign(name, 'mercenary');
+    const campaign = store.getState().campaign!;
+    routeCampaignId = campaign.id;
+    installCampaignServer(campaign, 1);
+    render(
+      <ToastProvider>
+        <CampaignDashboardPage />
+      </ToastProvider>,
+    );
+    await screen.findByTestId('campaign-save-status-card');
+    expect(screen.getByTestId('page-title')).toHaveTextContent(name);
+    const opener = screen.getByRole('button', { name });
+    expect(opener).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(opener);
+    expect(opener).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('day-advance-current-date')).toBeVisible();
+    expect(screen.getByTestId('advance-day-btn')).toBeEnabled();
+  });
+
+  it('advises hiring until somebody on the roster can take the unit, then assigning', async () => {
+    const store = useCampaignStore();
+    store.getState().createCampaign('Patrol', 'mercenary');
+    const campaign = store.getState().campaign!;
+    routeCampaignId = campaign.id;
+    const { fetchMock } = installCampaignServer(campaign, 1);
+    // With the unit in the catalog and its state read, only its pilot is missing.
+    const answer = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input) === '/api/units')
+        return jsonResponse(200, {
+          success: true,
+          data: [{ id: 'atlas-as7-d' }],
+        });
+      return String(input).endsWith('/head')
+        ? jsonResponse(200, { kind: 'no-authoritative-stream' })
+        : answer(input, init);
+    });
+    render(
+      <ToastProvider>
+        <CampaignDashboardPage />
+      </ToastProvider>,
+    );
+    await screen.findByTestId('campaign-save-status-card');
+    act(() =>
+      useCampaignRosterStore.setState({
+        units: [
+          {
+            unitId: 'unit-0',
+            unitRef: 'atlas-as7-d',
+            unitName: 'Atlas',
+            chassisVariant: 'AS7-D',
+            readiness: 'Ready',
+          },
+        ],
+        pilots: [],
+      }),
+    );
+    const base = `/gameplay/campaigns/${encodeURIComponent(campaign.id)}`;
+    const roster = within(screen.getByRole('region', { name: 'Roster' }));
+    const generate = screen.getByTestId('generate-mission-btn');
+    expect(roster.getByRole('link', { name: '0 pilots' })).toBeVisible();
+    expect(roster.getByRole('link', { name: 'Hire Pilot' })).toHaveAttribute(
+      'href',
+      `${base}/hiring`,
+    );
+    expect(roster.queryByRole('link', { name: 'Assign Pilot' })).toBeNull();
+    await waitFor(() =>
+      expect(generate).toHaveAccessibleDescription('Hire a pilot for Atlas.'),
+    );
+
+    act(() =>
+      useCampaignRosterStore.setState({
+        pilots: [
+          {
+            pilotId: 'ann',
+            pilotName: 'Ann',
+            status: CampaignPilotStatus.Active,
+          } as ICampaignRosterEntry,
+        ],
+      }),
+    );
+    expect(roster.getByRole('link', { name: '1 pilot' })).toBeVisible();
+    expect(roster.queryByRole('link', { name: 'Hire Pilot' })).toBeNull();
+    expect(roster.getByRole('link', { name: 'Assign Pilot' })).toHaveAttribute(
+      'href',
+      `${base}/personnel?intent=assign-pilot&unit=unit-0`,
+    );
+    expect(generate).toHaveAccessibleDescription('Assign a pilot to Atlas.');
+    expect(generate).toBeDisabled();
+
+    // Neither a grave nor another trade can fill the seat: still one pilot.
+    const onlyAnn = (person: Partial<ICampaignRosterEntry>) =>
+      act(() =>
+        useCampaignRosterStore.setState(({ pilots }) => ({
+          pilots: [{ ...pilots[0], ...person }],
+        })),
+      );
+    const advice = () => [
+      roster.getByRole('link', { name: /^(Hire|Assign) Pilot$/ }).textContent,
+      document.getElementById(generate.getAttribute('aria-describedby')!)
+        ?.textContent,
+    ];
+    const hire = ['Hire Pilot', 'Hire a pilot for Atlas.'];
+    onlyAnn({ status: CampaignPilotStatus.KIA });
+    expect(roster.getByRole('link', { name: '1 pilot' })).toBeVisible();
+    expect(advice()).toEqual(hire);
+    // What the unit asks for is known now, so any combat trade is not enough.
+    act(() =>
+      store.getState().updateCampaign({
+        unitMaxStates: {
+          'unit-0': {
+            unitId: 'unit-0',
+            maxArmorPerLocation: {},
+            maxStructurePerLocation: {},
+            maxAmmoPerBin: {},
+            crewRole: CampaignPersonnelRole.PILOT,
+          },
+        },
+      }),
+    );
+    onlyAnn({
+      status: CampaignPilotStatus.Active,
+      primaryRole: CampaignPersonnelRole.VEHICLE_DRIVER,
+    });
+    await waitFor(() => expect(advice()).toEqual(hire));
+    onlyAnn({ primaryRole: CampaignPersonnelRole.PILOT });
+    expect(advice()).toEqual(['Assign Pilot', 'Assign a pilot to Atlas.']);
+
+    // A damaged campaign takes no more changes, so it advises none.
+    act(() => noteCampaignBlocked(campaign.id));
+    expect(roster.getByText('No pilot assigned.')).toBeVisible();
+    expect(
+      roster.queryByRole('link', { name: /^(Hire|Assign) Pilot$/ }),
+    ).toBeNull();
+  });
+
+  it('shows the save state once, in the save bar, until a damaged campaign puts repair above it', async () => {
+    const campaign = seedHostCampaign();
+    installCampaignServer(campaign, 1);
+    render(
+      <ToastProvider>
+        <CampaignDashboardPage />
+      </ToastProvider>,
+    );
+    const save = await screen.findByTestId('campaign-save-status-card');
+    act(() =>
+      useCampaignPersistenceStore.setState({
+        campaignId: campaign.id,
+        saveState: 'idle',
+        dirty: true,
+      }),
+    );
+    const shown = () =>
+      screen
+        .getAllByText('Unsaved Changes')
+        .filter((label) => !label.classList.contains('sr-only'));
+    expect(shown()).toHaveLength(1);
+    expect(save).toContainElement(shown()[0]);
+    expect(
+      within(save).getByRole('button', { name: 'Save Now' }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole('status', { name: 'Campaign save status' }),
+    ).toHaveTextContent('Unsaved Changes');
+    expect(screen.queryByRole('link', { name: /Campaign save:/ })).toBeNull();
+
+    // The repair notice stands between the header and the bar, so the way
+    // down to the bar stays.
+    act(() => noteCampaignBlocked(campaign.id));
+    expect(
+      screen.getByRole('link', { name: /Campaign save: Unsaved Changes/ }),
+    ).toHaveAttribute(
+      'href',
+      `/gameplay/campaigns/${campaign.id}#campaign-save-status`,
+    );
+  });
+
+  it('keeps one linked co-op warning on the host dashboard, ahead of mission choices', async () => {
+    const campaign = seedHostCampaign();
+    installCampaignServer(campaign, 1);
+    render(
+      <ToastProvider>
+        <CampaignDashboardPage />
+      </ToastProvider>,
+    );
+    const save = await screen.findByTestId('campaign-save-status-card');
+    expect(screen.queryByText(/· Single-player/)).toBeNull();
+    const sentence = screen.getByText(modeAvailability.coop.sentence);
+    const access = screen.getByRole('region', { name: 'Shared Access' });
+    expect(access).toContainElement(sentence);
+    expect(access).toHaveTextContent(
+      'If a result is missing, don’t advance the day.',
+    );
+    expect(access).not.toHaveTextContent(
+      'Tell the host if a result is missing.',
+    );
+    // The page that asks the server for the result and lets the host record it.
+    expect(
+      within(access).getByRole('link', { name: 'Check Missions' }),
+    ).toHaveAttribute('href', `/gameplay/campaigns/${campaign.id}/missions`);
+    expect(sentence).toHaveAttribute(
+      'id',
+      `campaign-${campaign.id}-availability`,
+    );
+    expect(
+      screen.getByText('Preview').closest('[aria-describedby]'),
+    ).toHaveAttribute('aria-describedby', sentence.id);
+    expect(screen.queryByTestId('host-coop-session-btn')).toBeNull();
+    expect(screen.getByTestId('end-coop-session-btn')).toBeEnabled();
+    const end = within(access).getByTestId('end-coop-session-btn');
+    expect(end.compareDocumentPosition(sentence)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(within(access).getByText('Co-op Preview Limits')).toBeVisible();
+    // Ending the session acts on all of Shared Access, so it stands beside
+    // that title and not between two of its blocks.
+    const row = within(access).getByRole('heading', {
+      name: 'Shared Access',
+    }).parentElement!;
+    expect(row).toContainElement(end);
+    expect(row).not.toHaveClass('sm:border-t-0');
+    // This window holds no sign-in, so the way back in stands there too.
+    expect(
+      screen.getAllByText('You are not signed in as the host here.'),
+    ).toHaveLength(1);
+    expect(row).toHaveTextContent(
+      'You are not signed in as the host here.You must sign in to save changes.',
+    );
+    // Its lines start at the left, the first one beside the title.
+    expect(
+      within(row).getByRole('heading', { name: 'Shared Access' }),
+    ).toHaveClass('sm:self-start');
+    expect(
+      within(access).getByRole('region', { name: 'Guest Proposals' }),
+    ).toHaveTextContent(
+      /^Guest ProposalsSign in as host to receive shared updates and answer proposals\.$/,
+    );
+    expect(within(access).getAllByTestId('coop-session-controls')).toHaveLength(
+      1,
+    );
+    // Home Network has no margin, so the warning brings its own.
+    expect(screen.getByTestId('coop-preview-limits')).toHaveClass('my-6');
+    expect(within(access).queryByText(/session active/i)).toBeNull();
+    expect(save.compareDocumentPosition(access)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(
+      access.compareDocumentPosition(
+        screen.getByRole('region', { name: 'Missions' }),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('keeps the host dashboard mounted when route-loaded co-op day advance conflicts and rolls back', async () => {
@@ -326,6 +682,33 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
 
     expect(await screen.findByText('Sam')).toBeInTheDocument();
     expect(screen.getByTestId('coop-players')).toBeInTheDocument();
+    // A waiting guest comes first, then inviting; the rules are the longest.
+    const access = within(
+      screen.getByRole('region', { name: 'Shared Access' }),
+    );
+    const blocks = await Promise.all(
+      [
+        'Guest Proposals',
+        'Home Network',
+        'Players',
+        'Campaign Battle Rules',
+        'Co-op Preview Limits',
+      ].map((name) => access.findByRole('heading', { name, level: 3 })),
+    );
+    blocks.slice(1).forEach((block, i) => {
+      expect(blocks[i].compareDocumentPosition(block)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+    // Its colour is enough of a warning beside a calm save.
+    expect(access.getByTestId('end-coop-session-btn')).toHaveClass(
+      'text-danger',
+      'border-transparent!',
+    );
+    // Both stand in one row where there is room for two.
+    expect(screen.getByTestId('home-door-control').parentElement).toBe(
+      screen.getByTestId('coop-players').parentElement,
+    );
     window.sessionStorage.clear();
   });
 
@@ -409,5 +792,55 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
       'datetime',
       '3025-07-10',
     );
+    expect(
+      screen.getByRole('region', { name: 'Shared Access' }),
+    ).toContainElement(screen.getByText(modeAvailability.coop.sentence));
+    const warning = screen.getByTestId('coop-preview-limits');
+    expect(warning).toHaveTextContent('Tell the host if a result is missing.');
+    // The navigation above draws the line there; the host's save bar has none.
+    expect(
+      screen.getByRole('heading', { name: 'Shared Access' }).parentElement,
+    ).toHaveClass('sm:border-t-0');
+    expect(warning).not.toHaveTextContent('advance the day');
+    expect(within(warning).queryByRole('link')).toBeNull();
+    expect(screen.queryByTestId('campaign-share-panel')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Back to Campaigns' }),
+    ).toHaveAttribute('href', '/gameplay/campaigns');
+    expect(screen.getByText('Co-op Preview Limits')).toBeVisible();
+    expect(screen.getByTestId('coop-preview-limits')).toHaveClass('my-6');
+    expect(screen.queryByTestId('coop-session-controls')).toBeNull();
+    expect(screen.queryByText(/· Single-player/)).toBeNull();
+    expect(screen.queryByTestId('campaign-save-status-card')).toBeNull();
+    expect(
+      screen.queryByRole('status', { name: 'Campaign save status' }),
+    ).toBeNull();
+    expect(screen.queryByTestId('delete-campaign-btn')).toBeNull();
+
+    // A guest reads who can act, in the column of the host's own reasons.
+    expect(
+      screen.getByRole('heading', {
+        name: 'Waiting for the host to choose a contract.',
+      }),
+    ).toBeVisible();
+    expect(screen.queryByText('View Only')).toBeNull();
+    expect(screen.queryByText('Choose a Contract')).toBeNull();
+    const missions = screen.getByRole('region', { name: 'Missions' });
+    const footer = document.querySelector('footer')!;
+    expect(footer.querySelector('time')).toHaveAttribute('datetime');
+    const generate = within(missions).getByText(
+      'Only the host can generate a mission.',
+    );
+    const remove = within(footer).getByText(
+      'Only the host can delete this campaign.',
+    );
+    expect(generate.parentElement).toHaveClass('min-[640px]:col-start-2');
+    expect(remove.parentElement!.className).toBe(
+      generate.parentElement!.className,
+    );
+    for (const row of [missions, footer]) {
+      expect(within(row).queryByRole('button')).toBeNull();
+      expect(within(row).queryByRole('link')).toBeNull();
+    }
   });
 });

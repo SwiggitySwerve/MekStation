@@ -50,6 +50,21 @@ describe('shared ToastProvider', () => {
     expect(container).not.toHaveClass('bottom-4');
   });
 
+  it('withdraws just the toast whose reason has ended', () => {
+    render(
+      <ToastProvider>
+        <p>Page</p>
+      </ToastProvider>,
+    );
+    let withdraw: ReturnType<typeof toast>;
+    act(() => {
+      withdraw = toast({ message: 'Not stored', variant: 'warning' });
+      toast({ message: 'Another notice', variant: 'info' });
+    });
+    act(() => withdraw?.());
+    expect(screen.getByRole('alert')).toHaveTextContent('Another notice');
+  });
+
   it('clears routine success toasts quickly by default', () => {
     render(
       <ToastProvider>

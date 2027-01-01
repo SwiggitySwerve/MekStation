@@ -49,6 +49,7 @@ import {
   getVersionRepository,
   resetVersionRepository,
 } from '@/services/units/VersionRepository';
+import { acknowledgeTradeSave } from '@/stores/campaign/__tests__/acknowledgeTradeSave.test-helpers';
 import {
   addAcquisitionRequest,
   removeAcquisitionRequest,
@@ -255,7 +256,9 @@ beforeEach(() => {
   roster().addUnit(atlasUnit);
   useCampaignPersistenceStore.setState({
     dirty: false,
-    saveCampaign: saveOrder.mockReset().mockResolvedValue({ status: 'saved' }),
+    saveCampaign: saveOrder
+      .mockReset()
+      .mockImplementation(acknowledgeTradeSave),
   });
 });
 
@@ -646,6 +649,7 @@ describe('with PPCs on their way to stores', () => {
   it.each([
     ['still looked for', { status: 'pending' as const }],
     ['bought by another refit', { refitOrderId: 'refit-other' }],
+    ['delivered and gone', { status: 'delivered' as const }],
   ])('buys its own when they are %s', (_, more) => {
     underway(spare(2, more));
     expect(quoteRefit(need)).toMatchObject({ price: 400_000, onTheWay: [] });

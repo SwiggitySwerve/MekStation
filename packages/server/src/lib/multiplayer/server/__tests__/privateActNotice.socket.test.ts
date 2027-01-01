@@ -16,27 +16,27 @@ import {
 
 type Fixture = Awaited<ReturnType<typeof openAnnouncementFixture>>;
 
-const SECRET = 'a-private-hire';
+const SECRET = 'a-private-act';
 
 async function actInPrivate({ entry, host }: Fixture, gm: ObservedSocket) {
   const ts = new Date().toISOString();
   const arrived = nextFrame(gm, 'FundsChanged');
   await entry.host._commitEventsForTests([
     {
-      type: 'PilotHired',
+      type: 'ParticipantRemoved',
       campaignId: entry.campaignId,
       ts,
       authorPlayerId: host.playerId,
       scope: 'gm',
-      payload: { pilot: { pilotId: SECRET, name: SECRET }, cost: 0 },
+      payload: { participantId: SECRET },
     },
     {
-      type: 'PilotHired',
+      type: 'ParticipantRemoved',
       campaignId: entry.campaignId,
       ts,
       authorPlayerId: host.playerId,
       scope: 'gm',
-      payload: { pilot: { pilotId: `${SECRET}-2`, name: SECRET }, cost: 0 },
+      payload: { participantId: `${SECRET}-2` },
     },
     {
       type: 'FundsChanged',

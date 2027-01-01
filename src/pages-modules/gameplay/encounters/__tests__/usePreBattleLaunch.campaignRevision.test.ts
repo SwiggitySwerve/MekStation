@@ -305,7 +305,7 @@ describe('usePreBattleLaunch campaign revision binding', () => {
     },
   );
   it.each<BattleMode>(['interactive', 'auto', 'spectator'])(
-    'does not persist, record a manifest or publish a rejected campaign %s launch',
+    'does not record a manifest or publish a rejected campaign %s launch',
     async (mode) => {
       loadLinkedCampaign();
       jest
@@ -319,7 +319,10 @@ describe('usePreBattleLaunch campaign revision binding', () => {
         variant: 'error',
         message: 'Review the saved rules.',
       });
-      expect(persistInteractiveLaunchRecoveryLog).not.toHaveBeenCalled();
+      // One that was fought is stored first: its link may only seem rejected.
+      expect(persistInteractiveLaunchRecoveryLog).toHaveBeenCalledTimes(
+        mode === 'auto' ? 1 : 0,
+      );
       expect(recordCampaignBattleUnitManifest).not.toHaveBeenCalled();
       expect(hook.launched()).toBeUndefined();
     },
@@ -389,43 +392,70 @@ describe('usePreBattleLaunch campaign revision binding', () => {
       expect(persistInteractiveLaunchRecoveryLog).toHaveBeenCalledTimes(2);
     });
 
-    it('discards a refused launch and requests a fresh review before building a new attempt', async () => {
-      const hook = launchHook({ campaignId: CAMPAIGN, scenarioId: 'scn-1' });
-      const real = jest.requireActual<
-        typeof import('@/services/encounter/encounterLifecycleClient')
-      >('@/services/encounter/encounterLifecycleClient');
-      const link = jest.mocked(linkEncounterSession);
-      link.mockImplementationOnce((session, options) =>
-        real.linkEncounterSession(
-          {
-            ...session,
-            config: { ...session.config, encounterId: 'enc-test' },
-          },
-          options,
-          async () =>
-            ({
-              ok: false,
-              status: 409,
-              json: async () => ({
-                success: false,
-                error: 'Review the saved rules.',
-              }),
-            }) as Response,
-        ),
-      );
-      await act(async () => hook.result.current('interactive'));
-      expect(hook.refreshReview).toHaveBeenCalledTimes(1);
-      expect(hook.showToast).toHaveBeenCalledWith({
-        variant: 'error',
+    it.each([
+      {
+        answer: 'a reason',
+        status: 409,
+        body: '{"success":false,"error":"Review the saved rules."}',
         message: 'Review the saved rules.',
-      });
-      expect(hook.onRetryChange).toHaveBeenLastCalledWith(null);
-      hook.rerender();
-      await act(async () => hook.result.current('interactive'));
-      expect(link.mock.calls[1][0]).not.toBe(link.mock.calls[0][0]);
-      expect(fetchAssignedDesign).toHaveBeenCalledTimes(2);
-      expect(hook.push).toHaveBeenCalledTimes(1);
-    });
+        first: 'interactive',
+      },
+      {
+        answer: 'plain text, before the route runs',
+        status: 413,
+        body: 'Body exceeded 16mb limit',
+        message:
+          'The battle could not be saved, because its record is too large.',
+        first: 'auto',
+      },
+    ] as const)(
+      'discards a launch refused with $answer and requests a fresh review before building a new attempt',
+      async ({ status, body, message, first }) => {
+        const hook = launchHook({ campaignId: CAMPAIGN, scenarioId: 'scn-1' });
+        const real = jest.requireActual<
+          typeof import('@/services/encounter/encounterLifecycleClient')
+        >('@/services/encounter/encounterLifecycleClient');
+        const link = jest.mocked(linkEncounterSession);
+        link.mockImplementationOnce((session, options) =>
+          real.linkEncounterSession(
+            {
+              ...session,
+              config: { ...session.config, encounterId: 'enc-test' },
+            },
+            options,
+            async () =>
+              ({
+                ok: false,
+                status,
+                json: async () => JSON.parse(body),
+              }) as Response,
+          ),
+        );
+        await act(async () => hook.result.current(first));
+        expect(hook.refreshReview).toHaveBeenCalledTimes(1);
+        expect(hook.showToast).toHaveBeenCalledWith({
+          variant: 'error',
+          message,
+        });
+        expect(hook.onRetryChange).toHaveBeenLastCalledWith(null);
+        // One that was fought is stored first: its link may only seem refused.
+        expect(persistInteractiveLaunchRecoveryLog).toHaveBeenCalledTimes(
+          first === 'auto' ? 1 : 0,
+        );
+        expect(recordCampaignBattleUnitManifest).not.toHaveBeenCalled();
+        hook.rerender();
+        await act(async () => hook.result.current('interactive'));
+        expect(link).toHaveBeenCalledTimes(2);
+        expect(link.mock.calls[1][0]).not.toBe(link.mock.calls[0][0]);
+        expect(fetchAssignedDesign).toHaveBeenCalledTimes(2);
+        expect(completeEncounterSession).not.toHaveBeenCalled();
+        expect(hook.showToast).toHaveBeenLastCalledWith({
+          variant: 'success',
+          message: 'Launching interactive battle...',
+        });
+        expect(hook.push).toHaveBeenCalledTimes(1);
+      },
+    );
   });
 
   it('can launch a deleted library design from the stored campaign copy', async () => {
@@ -660,7 +690,11 @@ describe('usePreBattleLaunch campaign revision binding', () => {
       status: 409,
       json: async () => ({
         kind: 'conflict',
-        record: buildSerializedCampaign(other, 'elsewhere', 5),
+        reason: 'base-state-unavailable',
+        recoveryAction: 'resync-to-active-head',
+        conflictingFields: [],
+        currentVersion: 5,
+        current: buildSerializedCampaign(other, 'elsewhere', 5),
       }),
     } as Response);
     const hook = launchHook({ campaignId: CAMPAIGN, scenarioId: 'scn-1' });

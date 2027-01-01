@@ -12,6 +12,7 @@
 
 import type { IProjectCampaignStreamDeps } from '@/lib/campaign/delivery/projectCampaignStreamForGrant';
 import type { ICampaignGrantSigner } from '@/lib/campaign/grants/ICampaignGrantStore';
+import type { IDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
@@ -52,6 +53,8 @@ export interface IHandleRoomCodeGuestJoinDeps {
   readonly cleanupFns: Set<() => void>;
   readonly grantChannel: ICampaignGrantChannelDeps | null;
   readonly send: (message: IServerMessage) => void;
+  /** Recheck this same grant before retrying a view already admitted to the wire. */
+  readonly protectDelivery?: (active: () => boolean) => void;
   readonly closeTyped: (code: IErrorCode, reason: string) => void;
   readonly issuer?: ICampaignGrantSigner;
   readonly membership?: ICampaignSessionMembershipPort | null;
@@ -149,6 +152,8 @@ export async function handleRoomCodeGuestJoin(
   }
 
   const grant = resolved.grant;
+  const grantActive = () => grantStillActive(deps, channel, grant.grantId);
+  deps.protectDelivery?.(grantActive);
 
   const projectDeps = projectDepsOverHostLog(channel.projectDeps, deps.entry);
   const principal = mintVerifiedPrincipal(grant.participantId);
@@ -191,11 +196,12 @@ export async function handleRoomCodeGuestJoin(
   deps.entry.syncSession.retainHydratedParticipant(
     deps.verifiedPlayerId,
     joinHead,
+    deps.envelope.guestViews,
   );
   const detachLive = deps.entry.syncSession.attachLiveParticipant(function (
     event,
   ) {
-    if (!grantStillActive(deps, channel, grant.grantId)) return;
+    if (!grantActive()) return;
     sendAfterSnapshot(
       campaignEventWireFrame(deps.matchId, event, channel.nowIso()),
     );
@@ -258,6 +264,12 @@ function grantStillActive(
  * projection sees live co-op commits while the flag-off host still
  * writes ICampaignEventStore. Each adapter read asks the host log for
  * the page's events only, not the whole log.
+ *
+ * The numbers this projection hands out are never stored. The guest gets a
+ * state, not numbered items, and the stored numbering belongs to the devices
+ * paired with the player's grants. This adapter names events differently from
+ * the journal those devices read, so storing here would number every event a
+ * second time and leave each device a gap it cannot pass.
  */
 function projectDepsOverHostLog(
   base: IProjectCampaignStreamDeps,
@@ -271,7 +283,30 @@ function projectDepsOverHostLog(
         return entry.host.getEventLog().getCampaignEvents(fromSequence, limit);
       },
     ),
+    deliveryStore: UNSTORED_NUMBERING,
   };
+}
+
+/** For one projection read from the start: numbers its items 1, 2, 3. */
+const UNSTORED_NUMBERING: IDeliveryEpochStore = {
+  resolveEpoch: () => ({
+    deliveryEpochId: 'room-code-join',
+    effectiveGeneration: 1,
+  }),
+  assignSequences: (_epoch, identities) =>
+    identities.map((projectedEventIdentity, index) => ({
+      projectedEventIdentity,
+      deliverySequence: index + 1,
+      reused: false,
+    })),
+  validateCursor: refuseStoredNumbering,
+  readMappings: refuseStoredNumbering,
+  bumpGeneration: refuseStoredNumbering,
+};
+
+/** The join has no cursor and keeps no numbers, so nothing may ask for them. */
+function refuseStoredNumbering(): never {
+  throw new Error('A room-code join stores no delivery numbering');
 }
 
 /**

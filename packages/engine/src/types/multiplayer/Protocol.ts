@@ -752,6 +752,8 @@ export const CampaignJoinSchema = z.object({
   token: z.string().min(1).optional(),
   roomCode: z.string().min(1).optional(),
   lastSeq: z.number().int().nonnegative().optional(),
+  /** This window confirms each view after installing it, in either role. */
+  guestViews: z.literal(true).optional(),
 });
 
 export const CampaignProposalSchema = z.object({
@@ -896,6 +898,17 @@ const CampaignAckSchema = z.object({
   appliedView: z.never().optional(),
 });
 
+// A per-socket receipt names no sequence, private change or grant cursor.
+const guestViewId = z.string().min(1).max(64);
+const CampaignViewAppliedSchema = z.strictObject({
+  kind: z.literal('CampaignViewApplied'),
+  matchId: matchIdSchema,
+  ts: tsSchema,
+  playerId: z.string().min(1),
+  campaignId: z.string().min(1),
+  viewId: guestViewId,
+});
+
 const CampaignSyncClientKindSchema = z.enum([
   'CampaignJoin',
   'CampaignGrantJoin',
@@ -905,6 +918,7 @@ const CampaignSyncClientKindSchema = z.enum([
   'CampaignHostIntent',
   'CampaignParticipation',
   'CampaignAck',
+  'CampaignViewApplied',
 ]);
 export type CampaignSyncClientKind = z.infer<
   typeof CampaignSyncClientKindSchema
@@ -939,6 +953,7 @@ export const ClientMessageSchema = z.discriminatedUnion('kind', [
   CampaignHostIntentSchema,
   CampaignParticipationSchema,
   CampaignAckSchema,
+  CampaignViewAppliedSchema,
 ]);
 export type IClientMessage = z.infer<typeof ClientMessageSchema>;
 export type ICampaignClientMessage = Extract<
@@ -1412,6 +1427,7 @@ const HostMigratedSchema = z.object({
 const CampaignSnapshotMessageSchema = z.object({
   kind: z.literal('CampaignSnapshot'),
   matchId: matchIdSchema,
+  viewId: guestViewId.optional(),
   ts: tsSchema,
   event: CampaignEventEnvelopeSchema,
 });
@@ -1422,6 +1438,7 @@ export type ICampaignSnapshotMessage = z.infer<
 export const CampaignEventMessageSchema = z.object({
   kind: z.literal('CampaignEvent'),
   matchId: matchIdSchema,
+  viewId: guestViewId.optional(),
   ts: tsSchema,
   event: CampaignEventEnvelopeSchema,
 });
@@ -1473,6 +1490,7 @@ const CampaignRulesChangedMessageSchema = z.strictObject({
 const CampaignForcesChangedMessageSchema = z.strictObject({
   kind: z.literal('CampaignForcesChanged'),
   matchId: matchIdSchema,
+  viewId: guestViewId.optional(),
   ts: tsSchema,
 });
 
@@ -1538,6 +1556,10 @@ export const ServerMessageSchema = z.discriminatedUnion('kind', [
   GameMasterActedMessageSchema,
 ]);
 export type IServerMessage = z.infer<typeof ServerMessageSchema>;
+export type CampaignGuestView = Extract<
+  IServerMessage,
+  { kind: 'CampaignSnapshot' | 'CampaignEvent' | 'CampaignForcesChanged' }
+>;
 
 /**
  * Heartbeat interval: server sends one every 20s.

@@ -6,8 +6,10 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { ICampaign, ICampaignOptions } from '@/types/campaign/Campaign';
 
+import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { applyPreset, newCampaignOptions } from '@/lib/campaign/presetService';
 import CampaignOptionsPage from '@/pages/gameplay/campaigns/[id]/options';
+import { serveCampaign } from '@/stores/campaign/__tests__/fakeCampaignRecord.test-helpers';
 import {
   changeCampaignOption,
   resetCampaignOptions,
@@ -41,6 +43,23 @@ jest.mock('next/router', () => ({
 }));
 
 const live = (): ICampaign => campaignStore().getState().campaign!;
+let server: ReturnType<typeof serveCampaign>;
+
+/** Time for the save, the request for the backup and one more. */
+const settle = () =>
+  act(async () => {
+    for (let turn = 0; turn < 3; turn += 1)
+      await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+/** A guest reads the record of the host. */
+function openAsGuest(): void {
+  server.record = buildSerializedCampaign(live(), 'host', 1);
+  campaignStore().setState({
+    campaign: { ...live(), coopSession: createGuestCoopSession('s', 'ROOM') },
+  });
+}
+
 const fields = () =>
   allCampaignOptionSections(live().options, newCampaignOptions(live())).flatMap(
     (s) => s.fields,
@@ -61,6 +80,7 @@ const create = (preset: CampaignPreset) =>
     );
 
 beforeEach(() => {
+  server = serveCampaign();
   window.localStorage.clear();
   useCampaignPersistenceStore.getState().reset();
   resetCampaignStore();
@@ -68,9 +88,14 @@ beforeEach(() => {
   create(CampaignPreset.CUSTOM);
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // What the page asked for is answered here, inside the test that opened it.
+  await settle();
+  const { saveState } = useCampaignPersistenceStore.getState();
   useCampaignPersistenceStore.getState().reset();
   resetCampaignStore();
+  jest.restoreAllMocks();
+  expect(['idle', 'saved']).toContain(saveState);
 });
 
 /** The options the page offered before it listed the unavailable ones. */
@@ -204,9 +229,7 @@ describe('resetting through the store', () => {
     expect(resetCampaignOptions(['nonsense'])).toMatchObject({
       applied: false,
     });
-    campaignStore()
-      .getState()
-      .updateCampaign({ coopSession: createGuestCoopSession('s', 'ROOM') });
+    openAsGuest();
     expect(resetCampaignOptions(['salaryMultiplier'])).toEqual({
       applied: false,
       reason: 'Only the host can change the options.',
@@ -517,38 +540,27 @@ describe('the page', () => {
   });
 
   it('asks for the backup of the own campaign, never as a guest', async () => {
-    const before = global.fetch;
-    const asked = jest.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ backup: null }),
-    });
-    global.fetch = asked;
     const backupRequests = () =>
-      asked.mock.calls.filter(([url]) => String(url).endsWith('/shared-log'));
-    try {
-      useCampaignPersistenceStore.setState({ dirty: false });
-      const own = render(<CampaignOptionsPage />);
-      await act(async () => undefined);
-      expect(backupRequests()).toHaveLength(1);
-      own.unmount();
+      jest
+        .mocked(global.fetch)
+        .mock.calls.filter(([url]) => String(url).endsWith('/shared-log'));
+    useCampaignPersistenceStore.setState({ dirty: false });
+    const own = render(<CampaignOptionsPage />);
+    await settle();
+    expect(backupRequests()).toHaveLength(1);
+    own.unmount();
 
-      campaignStore()
-        .getState()
-        .updateCampaign({ coopSession: createGuestCoopSession('s', 'ROOM') });
-      useCampaignPersistenceStore.setState({ dirty: false });
-      render(<CampaignOptionsPage />);
-      await act(async () => undefined);
-      expect(backupRequests()).toHaveLength(1);
-    } finally {
-      global.fetch = before;
-    }
+    openAsGuest();
+    useCampaignPersistenceStore.setState({ dirty: false });
+    render(<CampaignOptionsPage />);
+    await settle();
+    expect(live().coopSession?.mode).toBe('guest');
+    expect(backupRequests()).toHaveLength(1);
   });
 
   it('lets a guest read everything and change nothing, and says why', () => {
     changeCampaignOption('salaryMultiplier', 2);
-    campaignStore()
-      .getState()
-      .updateCampaign({ coopSession: createGuestCoopSession('s', 'ROOM') });
+    openAsGuest();
     render(<CampaignOptionsPage />);
     openAll();
     // Said once for the whole page.

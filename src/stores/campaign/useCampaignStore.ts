@@ -16,6 +16,7 @@ import {
   subscribeToCombatOutcome,
   type ICombatOutcomeReadyEvent,
 } from '@/engine/combatOutcomeBus';
+import { restoreCampaignHostBase } from '@/lib/campaign/coop/campaignHostFoldStore';
 import { parsePendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
 import { createWaitingLogPacker } from '@/lib/campaign/persistence/waitingLogs';
@@ -75,6 +76,7 @@ const SAVED_FIELDS = [
   'activityLog',
   'cachedCampaignKey',
   'pendingWrite',
+  'hostEdits',
 ] as const satisfies readonly (keyof CampaignStore)[];
 
 export function createCampaignStore(): StoreApi<CampaignStore> {
@@ -95,6 +97,13 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
           const written = writeIfRoom(() => set({ pendingWrite: marker }));
           const { campaign } = get();
           if (!written && marker === null && campaign)
+            clearStoredClaim(campaign.id);
+        },
+        hostEdits: null,
+        setHostEdits: (campaignId) => {
+          const written = writeIfRoom(() => set({ hostEdits: campaignId }));
+          const { campaign } = get();
+          if (!written && campaignId === null && campaign)
             clearStoredClaim(campaign.id);
         },
         pendingBattleOutcomes: [],
@@ -145,9 +154,10 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
               ),
             },
             activityLog: state.activityLog,
-            // Both describe this copy, so they are stored with it.
+            // They describe this copy, so they are stored with it.
             cachedCampaignKey: state.cachedCampaignKey,
             pendingWrite: state.pendingWrite,
+            ...(state.hostEdits !== null && { hostEdits: state.hostEdits }),
           };
         }),
         merge: (persisted: unknown, current) => {
@@ -156,6 +166,8 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
             activityLog?: IActivityLogEntry[];
             cachedCampaignKey?: ICampaignCacheKey | null;
             pendingWrite?: unknown;
+            hostEdits?: unknown;
+            hostBase?: unknown;
           };
           const cachedCampaignKey = readCampaignCacheKey(
             persistedData?.cachedCampaignKey,
@@ -175,6 +187,7 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
               rehydratedCampaignId: null,
               cachedCampaignKey: null,
               pendingWrite: null,
+              hostEdits: null,
               forcesStore: null,
               missionsStore: null,
               activityLog,
@@ -183,12 +196,19 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
           const serialized = persistedData.campaign;
           waitingLogs.noteStored(serialized.pendingBattleOutcomes);
           const campaign = deserializeCampaign(serialized);
+          restoreCampaignHostBase(
+            campaign,
+            persistedData.hostBase,
+            cachedCampaignKey !== null,
+          );
           return {
             ...current,
             ...hydrateCampaignBattleState(campaign, current),
             rehydratedCampaignId: campaign.id,
             cachedCampaignKey,
             pendingWrite,
+            hostEdits:
+              persistedData.hostEdits === campaign.id ? campaign.id : null,
             forcesStore: null,
             missionsStore: null,
             activityLog,
@@ -211,6 +231,12 @@ export function useCampaignStore(): StoreApi<CampaignStore> {
         const store = campaignStoreInstance;
         if (!store) return;
         if (!isCampaignLinkedOutcome(event.outcome)) return;
+        // Thrown, so the publisher keeps the result for its own campaign.
+        if (
+          event.campaignId &&
+          event.campaignId !== store.getState().campaign?.id
+        )
+          throw new Error('The campaign of this battle is not open');
         store.getState().enqueueOutcome(event.outcome);
       },
     );

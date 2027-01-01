@@ -3,7 +3,13 @@
  * the same frame stream and projection as a guest, with the all-scopes grant.
  */
 
-import { act, cleanup, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react';
 
 import type {
   CampaignSyncFrameHandler,
@@ -29,6 +35,10 @@ import {
   storeCoopCampaignToken,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import { useMissionForces } from '@/pages-modules/gameplay/campaigns/useMissionForces';
+import { leaveEndedCoopSession } from '@/stores/campaign/coopSessionActions';
+import { bindGuestCampaignViews } from '@/stores/campaign/guestCampaignView';
+import { useGuestRecordDue } from '@/stores/campaign/guestRecordDue';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -699,6 +709,7 @@ describe('CampaignCoopRouteSurfaceConnected - a guest on a bound transport', () 
   });
 
   afterEach(() => {
+    useGuestRecordDue.setState(null, true);
     cleanup();
     _resetCampaignSyncTransportsForTest();
     useCampaignMirrorStore.getState().reset();
@@ -741,6 +752,415 @@ describe('CampaignCoopRouteSurfaceConnected - a guest on a bound transport', () 
       jest.useRealTimers();
     }
   });
+
+  function receipts(connection: IBoundConnection) {
+    return connection.sockets[0].sent
+      .map((raw) => JSON.parse(raw) as Record<string, unknown>)
+      .filter((message) => message.kind === 'CampaignViewApplied')
+      .map((message) => message.viewId);
+  }
+
+  it('installs the guest handler when mission forces open the connection before any dashboard', async () => {
+    const connection = installBoundTransport('guest');
+    const campaign = guestCampaign();
+    const { unmount } = renderHook(() => useMissionForces(campaign, 'mission'));
+    unmount();
+    await inject(connection, {
+      ...joinBaselineFrame(825_000),
+      viewId: 'mission',
+    });
+    expect(receipts(connection)).toEqual(['mission']);
+    expect(storedBalance()).toBe(825_000);
+  });
+
+  it('releases the previous guest seat only when a different campaign accepts this guest', async () => {
+    const old = mockCampaignSocket();
+    const previous = connectCampaignSyncTransport({
+      expectedCampaignId: 'previous-campaign',
+      matchId: 'previous-match',
+      role: 'guest',
+      playerId: 'guest-player',
+      wireToken: 'wire-token',
+      socketFactory: () => old,
+    });
+    old.onopen?.({});
+    const initial = baselineFrame(
+      3,
+      createEmptyCampaignState('previous-campaign'),
+    ) as { event: ICampaignEvent<'CampaignSnapshotPublished'> };
+    old.inject({
+      ...initial,
+      kind: 'CampaignSnapshot',
+      matchId: 'previous-match',
+      event: {
+        ...initial.event,
+        campaignId: 'previous-campaign',
+        payload: { ...initial.event.payload, matchId: 'previous-match' },
+      },
+    });
+    const next = await mountGuest();
+    expect(getActiveCampaignSyncTransport('previous-match')).toBe(previous);
+    expect(old.readyState).toBe(1);
+    await inject(next, { ...joinBaselineFrame(825_000), viewId: 'accepted' });
+    expect(getActiveCampaignSyncTransport('previous-match')).toBeNull();
+    expect(old.readyState).toBe(3);
+    expect(receipts(next)).toEqual(['accepted']);
+  });
+
+  it('confirms only the installed guest campaign and retries a failed read without repeating a successful one', async () => {
+    const connection = await mountGuest();
+    const loadCampaign = useCampaignPersistenceStore.getState().loadCampaign;
+    const read = jest
+      .fn()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    useCampaignPersistenceStore.setState({ loadCampaign: read });
+    try {
+      const wake = {
+        kind: 'CampaignForcesChanged',
+        matchId: MATCH_ID,
+        ts: '3025-01-01T00:00:00.000Z',
+        viewId: 'wake',
+      };
+      await inject(connection, wake);
+      expect(receipts(connection)).toEqual([]);
+      await inject(connection, wake);
+      expect(receipts(connection)).toEqual(['wake']);
+      await inject(connection, wake);
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(receipts(connection)).toEqual(['wake', 'wake']);
+    } finally {
+      useCampaignPersistenceStore.setState({ loadCampaign });
+    }
+  });
+
+  it('still owes the saved read after the record page unmounts during a failed refresh', async () => {
+    const connection = await mountGuest();
+    await inject(connection, {
+      ...joinBaselineFrame(810_000),
+      viewId: 'opening',
+    });
+    const stop = bindGuestCampaignViews(connection.transports[0], true);
+    const loadCampaign = useCampaignPersistenceStore.getState().loadCampaign;
+    const read = jest
+      .fn()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    useCampaignPersistenceStore.setState({ loadCampaign: read });
+    try {
+      const event = { ...fundsChangedFrame(1, 720_000), viewId: 'saved' };
+      await inject(connection, event);
+      expect(receipts(connection)).toEqual(['opening']);
+      stop();
+      cleanup();
+      await inject(connection, event);
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(receipts(connection)).toEqual(['opening', 'saved']);
+      expect(storedBalance()).toBe(720_000);
+    } finally {
+      useCampaignPersistenceStore.setState({ loadCampaign });
+    }
+  });
+
+  it('confirms a projected guest balance but refuses a different snapshot at the same revision', async () => {
+    const connection = await mountGuest();
+    await inject(connection, {
+      ...joinBaselineFrame(800_000),
+      viewId: 'opening',
+    });
+    await inject(connection, {
+      ...fundsChangedFrame(1, 900_000),
+      viewId: 'spend',
+    });
+    const conflicting = baselineFrame(1, {
+      ...createEmptyCampaignState(CAMPAIGN_ID),
+      balance: 1,
+    });
+    await inject(connection, { ...conflicting, viewId: 'conflict' });
+    expect(storedBalance()).toBe(900_000);
+    expect(receipts(connection)).toEqual(['opening', 'spend']);
+  });
+
+  it('keeps a resumed guest connected when a record refresh is the only view needed', async () => {
+    const loadCampaign = useCampaignPersistenceStore.getState().loadCampaign;
+    jest.useFakeTimers();
+    useCampaignPersistenceStore.setState({
+      loadCampaign: jest.fn().mockResolvedValue(true),
+    });
+    try {
+      const connection = await mountGuest();
+      await inject(connection, {
+        kind: 'CampaignForcesChanged',
+        ts: '3025-01-01T00:00:00.000Z',
+        matchId: MATCH_ID,
+        viewId: 'resume',
+      });
+      expect(receipts(connection)).toEqual(['resume']);
+      await act(async () => {
+        jest.advanceTimersByTime(QUIET_WINDOW_MS);
+      });
+      expect(connection.sockets).toHaveLength(1);
+      expect(connection.sockets[0].readyState).toBe(1);
+    } finally {
+      useCampaignPersistenceStore.setState({ loadCampaign });
+      jest.useRealTimers();
+    }
+  });
+
+  it('withholds the receipt for a committed record checkpoint until a failed saved-only change is read again', async () => {
+    const connection = await mountGuest();
+    const loadCampaign = useCampaignPersistenceStore.getState().loadCampaign;
+    const read = jest
+      .fn()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    useCampaignPersistenceStore.setState({ loadCampaign: read });
+    try {
+      const event = (
+        baselineFrame(3, createEmptyCampaignState(CAMPAIGN_ID)) as {
+          event: ICampaignEvent;
+        }
+      ).event;
+      const checkpoint = {
+        kind: 'CampaignSnapshot',
+        ts: event.ts,
+        matchId: MATCH_ID,
+        event: { ...event, sequence: 3 },
+        viewId: 'checkpoint',
+      };
+      await inject(connection, checkpoint);
+      expect(receipts(connection)).toEqual([]);
+      await inject(connection, checkpoint);
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(receipts(connection)).toEqual(['checkpoint']);
+    } finally {
+      useCampaignPersistenceStore.setState({ loadCampaign });
+    }
+  });
+
+  it('continues applying between routes, resumes a large gap at the actual baseline and leaves a different campaign alone', async () => {
+    const connection = await mountGuest();
+    await inject(connection, {
+      ...baselineFrame(14, {
+        ...createEmptyCampaignState(CAMPAIGN_ID),
+        balance: 810_000,
+      }),
+      viewId: 'initial',
+    });
+    cleanup();
+    await inject(connection, {
+      ...baselineFrame(74, {
+        ...createEmptyCampaignState(CAMPAIGN_ID),
+        balance: 740_000,
+      }),
+      viewId: 'large-gap',
+    });
+    expect(useCampaignMirrorStore.getState().lastSequence).toBe(74);
+    expect(storedBalance()).toBe(740_000);
+    expect(receipts(connection)).toEqual(['initial', 'large-gap']);
+    useCampaignStore()
+      .getState()
+      .switchCampaign({ ...hostCampaign(), id: 'other-campaign' });
+    await inject(connection, {
+      ...fundsChangedFrame(75, 1),
+      viewId: 'still-owed',
+    });
+    expect(storedBalance()).toBe(START_BALANCE);
+    expect(useCampaignMirrorStore.getState().campaign?.balance).toBe(1);
+    expect(connection.transports[0].lastSeq()).toBe(75);
+    expect(receipts(connection)).toEqual([
+      'initial',
+      'large-gap',
+      'still-owed',
+    ]);
+  });
+
+  it('defers a hidden record read, never loading it over a different foreground campaign', async () => {
+    const connection = await mountGuest();
+    await inject(connection, {
+      ...joinBaselineFrame(820_000),
+      viewId: 'opening',
+    });
+    cleanup();
+    useCampaignStore()
+      .getState()
+      .switchCampaign({ ...hostCampaign(), id: 'own' });
+    const loadCampaign = useCampaignPersistenceStore.getState().loadCampaign;
+    const read = jest.fn().mockResolvedValue(true);
+    useCampaignPersistenceStore.setState({ loadCampaign: read });
+    try {
+      const wake = {
+        kind: 'CampaignForcesChanged',
+        ts: '3025-01-01T00:00:00.000Z',
+        matchId: MATCH_ID,
+        viewId: 'wake',
+      };
+      await inject(connection, wake);
+      const ticket = useGuestRecordDue.getState();
+      expect(ticket).toEqual({ campaignId: CAMPAIGN_ID, matchId: MATCH_ID });
+      await inject(connection, wake);
+      expect(useGuestRecordDue.getState()).toBe(ticket);
+      expect(receipts(connection)).toEqual(['opening', 'wake', 'wake']);
+      expect(read).not.toHaveBeenCalled();
+      expect(useCampaignStore().getState().campaign?.id).toBe('own');
+    } finally {
+      useCampaignPersistenceStore.setState({ loadCampaign });
+    }
+  });
+
+  it('installs a verified opening in its own hidden mirror while another campaign with unsaved edits is on screen', async () => {
+    const connection = await mountGuest();
+    cleanup();
+    useCampaignStore()
+      .getState()
+      .switchCampaign({ ...hostCampaign(), id: 'own' });
+    const own = useCampaignStore().getState().campaign;
+    const { loadCampaign, dirty } = useCampaignPersistenceStore.getState();
+    const read = jest.fn().mockResolvedValue(true);
+    useCampaignPersistenceStore.setState({ loadCampaign: read, dirty: true });
+    try {
+      await inject(connection, {
+        ...joinBaselineFrame(825_000),
+        viewId: 'opening',
+      });
+      await inject(connection, {
+        ...fundsChangedFrame(1, 720_000),
+        viewId: 'spend',
+      });
+      expect(receipts(connection)).toEqual(['opening', 'spend']);
+      expect(useCampaignMirrorStore.getState()).toMatchObject({
+        campaign: { campaignId: CAMPAIGN_ID, balance: 720_000 },
+        localPeerId: 'guest-player',
+      });
+      expect(useGuestRecordDue.getState()).toEqual({
+        campaignId: CAMPAIGN_ID,
+        matchId: MATCH_ID,
+      });
+      expect(read).not.toHaveBeenCalled();
+      expect(useCampaignStore().getState().campaign).toBe(own);
+      expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
+    } finally {
+      useCampaignPersistenceStore.setState({ loadCampaign, dirty });
+    }
+  });
+
+  it('leaves an ended session without taking the mirror of another guest campaign along', async () => {
+    const connection = await mountGuest();
+    await inject(connection, { ...joinBaselineFrame(825_000), viewId: 'a' });
+    cleanup();
+    useCampaignStore()
+      .getState()
+      .switchCampaign({
+        ...guestCampaign(),
+        id: 'ended',
+        coopSession: createGuestCoopSession('ended-match', ROOM_CODE),
+      });
+    await leaveEndedCoopSession('ended-match');
+    await inject(connection, { ...fundsChangedFrame(1, 720_000), viewId: 'b' });
+    expect(receipts(connection)).toEqual(['a', 'b']);
+    useCampaignStore().getState().switchCampaign(guestCampaign());
+    await leaveEndedCoopSession(MATCH_ID);
+    expect(useCampaignMirrorStore.getState().campaign).toBeNull();
+  });
+
+  it('starts no hidden mirror from a checkpoint that did not open the connection', async () => {
+    const connection = await mountGuest();
+    cleanup();
+    useCampaignStore()
+      .getState()
+      .switchCampaign({ ...hostCampaign(), id: 'own' });
+    const opening = joinBaselineFrame(825_000) as { event: ICampaignEvent };
+    await inject(connection, {
+      ...opening,
+      event: { ...opening.event, sequence: 5 },
+      viewId: 'checkpoint',
+    });
+    expect(receipts(connection)).toEqual([]);
+    expect(useCampaignMirrorStore.getState().campaign).toBeNull();
+  });
+
+  it('never shows the mirror of one guest campaign as the state of another on screen', async () => {
+    const connection = await mountGuest();
+    await inject(connection, { ...joinBaselineFrame(825_000), viewId: 'a' });
+    const upToDate = 'Up to date with the host’s shared updates.';
+    expect(document.body.textContent).toContain(upToDate);
+    cleanup();
+    const shown = {
+      ...guestCampaign(),
+      id: 'other-guest',
+      coopSession: createGuestCoopSession('other-match', ROOM_CODE),
+    };
+    useCampaignStore().getState().switchCampaign(shown);
+    render(
+      <CampaignCoopRouteSurfaceConnected
+        campaign={shown}
+        routeId="dashboard"
+      />,
+    );
+    await flush();
+    expect(document.body.textContent).not.toContain(upToDate);
+  });
+
+  it('adopts the actual revision of an untagged opening snapshot from an older server', async () => {
+    const connection = await mountGuest();
+    await inject(
+      connection,
+      baselineFrame(74, {
+        ...createEmptyCampaignState(CAMPAIGN_ID),
+        balance: 740_000,
+      }),
+    );
+    await inject(connection, fundsChangedFrame(72, 1));
+    expect(storedBalance()).toBe(740_000);
+    expect(useCampaignMirrorStore.getState().lastSequence).toBe(74);
+  });
+
+  it.each([5, 0])(
+    'adopts a verified fresh opening at revision %i over divergent state at 5, never a later conflicting baseline',
+    async (revision) => {
+      const mirror = useCampaignMirrorStore.getState();
+      mirror.beginMirror(
+        { hostPeerId: 'host-player', guestPeerId: 'guest-player' },
+        'guest-player',
+      );
+      mirror.applySnapshot(
+        (
+          baselineFrame(5, createEmptyCampaignState(CAMPAIGN_ID)) as {
+            event: ICampaignEvent;
+          }
+        ).event,
+      );
+      const connection = await mountGuest();
+      const baseline = (balance: number, viewId: string) => ({
+        ...baselineFrame(revision, {
+          ...createEmptyCampaignState(CAMPAIGN_ID),
+          balance,
+        }),
+        kind: 'CampaignSnapshot',
+        viewId,
+      });
+      const { loadCampaign } = useCampaignPersistenceStore.getState();
+      // Offers, repairs and salvage of the replaced history are only in the record.
+      const read = jest
+        .fn()
+        .mockResolvedValueOnce(false)
+        .mockResolvedValue(true);
+      useCampaignPersistenceStore.setState({ loadCampaign: read });
+      try {
+        await inject(connection, baseline(820_000, 'verified-join'));
+        expect(receipts(connection)).toEqual([]);
+        await inject(connection, baseline(820_000, 'verified-join'));
+        expect(read).toHaveBeenCalledTimes(2);
+        expect(receipts(connection)).toEqual(['verified-join']);
+        await inject(connection, baseline(1, 'not-a-join'));
+        expect(receipts(connection)).toEqual(['verified-join']);
+        expect(storedBalance()).toBe(820_000);
+        expect(useCampaignMirrorStore.getState().lastSequence).toBe(revision);
+      } finally {
+        useCampaignPersistenceStore.setState({ loadCampaign });
+      }
+    },
+  );
 
   it('keeps legacy traffic on an unbound transport: folded, numeric observation ACK', async () => {
     const connection = await mountGuest(null);
@@ -1127,7 +1547,7 @@ describe('CampaignCoopRouteSurfaceConnected - a GM on its live bound transport (
 
   // --- Continue only a current lineage (CF-H3) and never an unbound one (CF-H4) ---
 
-  it('does not re-show a lineage that missed a frame while no surface was mounted (CF-H3)', async () => {
+  it('shows a frame that came while no surface was mounted (CF-H3)', async () => {
     const connection = installReusedBoundTransport();
     const first = await mountHost();
     await settled();
@@ -1143,8 +1563,8 @@ describe('CampaignCoopRouteSurfaceConnected - a GM on its live bound transport (
     await mountHost();
     await settled();
 
-    // The held fold stops at 1 while the transport is at 2: not current.
-    expect(storedBalance()).toBe(START_BALANCE);
+    // The connection folded it, so the lineage is current.
+    expect(storedBalance()).toBe(700_000);
   });
 
   it('continues a bound lineage whose framing baseline is adopted ahead of the transport cursor (CF-H3)', async () => {

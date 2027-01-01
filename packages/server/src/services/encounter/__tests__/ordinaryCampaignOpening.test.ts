@@ -4,6 +4,9 @@ import { createMocks } from 'node-mocks-http';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
+import type { IContract } from '@/types/campaign/Mission';
+
 import { commitHouseRules } from '@/lib/campaign/authority/campaignRulesCommand';
 import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
 import {
@@ -12,6 +15,7 @@ import {
   setupSolo,
   nondefault,
 } from '@/lib/campaign/battle/__tests__/soloFixture';
+import { linkBattleEncounter } from '@/lib/campaign/contracts/contractBattles';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { replayCampaignLink } from '@/lib/replay-library/eventMetadata';
@@ -26,6 +30,7 @@ import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGa
 import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { installCatalogJsonReader } from '@/services/units/CanonicalUnitService';
+import { createContract } from '@/types/campaign/Mission';
 import { EncounterStatus } from '@/types/encounter';
 import { ForceType } from '@/types/force';
 import {
@@ -331,6 +336,78 @@ it('refuses a re-signed opening whose rules or campaign the owner rejects, then 
     'UPDATE encounter_battle_openings SET campaign_id=?,opening=?,digest=? WHERE match_id=?',
   ).run(stored.campaign_id, stored.opening, stored.digest, session.id);
   expect(service.canPublishEncounter(id, session.id, terminal)).toBe(true);
+  expect(service.completeEncounter(id, session.id, terminal)).toMatchObject({
+    success: true,
+  });
+});
+
+/** Saves a contract battle that these encounters were opened for, in order. */
+function openedFor(...encounterIds: readonly string[]) {
+  const saved = record();
+  let contract: IContract = {
+    ...createContract({
+      id: 'contract-1',
+      name: 'Raid',
+      employerId: 'davion',
+      targetId: 'liao',
+    }),
+    battles: [{ id: 'battle-1' } as IContractBattle],
+  };
+  for (const encounterId of encounterIds)
+    contract = linkBattleEncounter(contract, 'battle-1', encounterId);
+  getSQLiteService()
+    .getDatabase()
+    .prepare('UPDATE campaigns SET payload=? WHERE id=?')
+    .run(
+      JSON.stringify({
+        ...saved,
+        body: { ...saved.body, missions: [[contract.id, contract]] },
+      }),
+      campaignId,
+    );
+}
+
+it('starts a contract battle only in the encounter the saved campaign names for it', () => {
+  const { service, id, encounter, create } = fixture();
+  const session = create();
+  // Reviewed while it was the battle's own; replaced before the launch.
+  openedFor(id);
+  expect(
+    getEncounterRepository().battleRules(encounter, campaignId),
+  ).toBeDefined();
+  openedFor(id, 'encounter-2');
+  const refusal = /^This battle was launched again/;
+  expect(service.linkGameSession(id, session.id, session.events)).toMatchObject(
+    { success: false, error: expect.stringMatching(refusal) },
+  );
+  expect(() =>
+    getEncounterRepository().battleRules(encounter, campaignId),
+  ).toThrow(refusal);
+  expect(service.getEncounter(id)?.status).toBe(EncounterStatus.Ready);
+  expect(service.getEncounter(id)?.gameSessionId).toBeUndefined();
+
+  // Its own again, as when the server's copy takes a battle fought here.
+  openedFor(id, 'encounter-2', id);
+  expect(service.linkGameSession(id, session.id, session.events)).toMatchObject(
+    { success: true },
+  );
+});
+
+it('keeps a started battle’s own match after its encounter was replaced, but starts no other in it', () => {
+  const { service, id, create, session } = linkedFixture();
+  openedFor(id, 'encounter-2');
+  const second = create();
+  expect(
+    service.linkGameSession(id, second.id, second.events, { restart: true }),
+  ).toMatchObject({
+    success: false,
+    error: expect.stringMatching(/^This battle was launched again/),
+  });
+  expect(service.getEncounter(id)?.gameSessionId).toBe(session.id);
+  expect(
+    service.linkGameSession(id, session.id, session.events, { restart: true }),
+  ).toMatchObject({ success: true });
+  const terminal = endGame(session, GameSide.Player, 'concede').events;
   expect(service.completeEncounter(id, session.id, terminal)).toMatchObject({
     success: true,
   });

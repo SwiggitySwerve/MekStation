@@ -338,6 +338,7 @@ async function openCoopSession(page: Page, seed: string): Promise<string> {
   await expect(page.getByTestId('create-coop-campaign-btn')).toBeVisible({
     timeout: 30_000,
   });
+  await page.getByTestId('create-coop-campaign-btn').click();
   await page
     .getByTestId('create-coop-password-input')
     .fill(fixturePassword('future-gm', seed));
@@ -350,7 +351,7 @@ async function openCoopSession(page: Page, seed: string): Promise<string> {
   );
   await Promise.all([
     page.waitForURL(/\/gameplay\/campaigns\/[^/]+$/, { timeout: 30_000 }),
-    page.getByTestId('create-coop-campaign-btn').click(),
+    page.getByTestId('create-coop-submit-btn').click(),
   ]);
   const body = (await (await created).json()) as {
     readonly roomCode?: string;

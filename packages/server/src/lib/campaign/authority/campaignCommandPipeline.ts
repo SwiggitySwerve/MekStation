@@ -42,6 +42,7 @@ import type { StreamRebuildRefusal } from '@/lib/events/journal/EventHistoryComm
 import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
 import type { CampaignArtifactUseReader } from '@/lib/interventions/GmCampaignArtifactUseDurable';
 import type { InvalidatedCampaignArtifactRefusal } from '@/lib/interventions/GmCampaignArtifactUseGuard';
+import type { ICampaignWireViewer } from '@/lib/multiplayer/server/campaignWireScopeBoundary';
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
@@ -56,16 +57,19 @@ import { diffCampaignFields } from '@/lib/campaign/authority/campaignCommandFiel
 import { decideCampaignConflict } from '@/lib/campaign/authority/campaignConflictDecision';
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
+import { projectCampaignForViewer } from '@/lib/campaign/sync/campaignViewerProjection';
 import { readDurableStreamRebuild } from '@/lib/events/journal/EventHistoryDurableRebuild';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
+import { campaignScopeAdmits } from '@/lib/multiplayer/server/campaignWireScopeBoundary';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { logger } from '@/utils/logger';
 
 import type { CampaignOfferDurabilityReason } from './campaignAcceptContractCommand';
 
 import {
-  appendCampaignCommandBatch,
+  appendControlledCampaignBatch,
   JournalCampaignEventStore,
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
@@ -84,6 +88,7 @@ import { canAppendCampaignCommand } from './campaignHealth';
 import { appendDurableHireOffer } from './campaignHireOfferCommand';
 import { campaignStreamRef } from './campaignLaunchHead';
 import { rewriteCampaignRecordAfterCommand } from './campaignRecordJournalState';
+import { sourceRowMarketIntentContext } from './campaignSourceMarketContext';
 import { soloDatabase } from './soloAuthority';
 import { commitSoloHouseRules } from './soloCampaign';
 
@@ -213,6 +218,8 @@ export type CampaignRebuildReader = (
 
 export interface ICampaignCommandDeps {
   readonly journal: IEventJournal<ICampaignJournalEnvelope>;
+  /** The verified recipient of a wire reply. Internal calls keep the source view. */
+  readonly replyTo?: ICampaignWireViewer;
   /** Per-campaign authority. Commands run only where a log is. */
   readonly authority: CampaignAuthorityMode;
   /**
@@ -380,6 +387,7 @@ async function acknowledgeCommit(
   commandId: string,
   events: readonly ICampaignEvent[],
   expectedDigest: string,
+  viewer: ICampaignWireViewer | undefined,
 ): Promise<CampaignCommandResult> {
   // After the commit, deliberately: a command the journal refused is not a
   // journal-authority command, and a marker that recorded one would close
@@ -391,7 +399,24 @@ async function acknowledgeCommit(
 
   const committedEvents = await store.getEvents(campaignId, 0);
   const projected = replayCampaignEvents(campaignId, committedEvents);
-  return checkCampaignCommandProjection(projected, events, expectedDigest);
+  const checked = checkCampaignCommandProjection(
+    projected,
+    events,
+    expectedDigest,
+  );
+  if (checked.kind !== 'committed' || !viewer || viewer.isGm) return checked;
+
+  // Verify the complete source first. Reuse that same read for the player's
+  // view so a checkpoint after a private event cannot expose its effects.
+  const view = projectCampaignForViewer(campaignId, committedEvents, (scope) =>
+    campaignScopeAdmits(scope, viewer),
+  );
+  const batch = new Set(events.map((event) => event.sequence));
+  return {
+    kind: 'committed',
+    events: view.visible.filter((event) => batch.has(event.sequence)),
+    state: view.state,
+  };
 }
 
 /**
@@ -567,6 +592,7 @@ async function runCampaignCommand(
           request.commandId,
           outcome.events,
           outcome.expectedDigest,
+          deps.replyTo,
         );
   }
 
@@ -596,20 +622,48 @@ async function runCampaignCommand(
 
   // The saved record follows the command in the append's transaction, so a
   // whole-envelope save built before it is refused instead of erasing it.
-  const appended = await appendCampaignCommandBatch(
+  // A journey must leave the same work owing as a socket command. Read the
+  // company's current standing inside the transaction, even with no host.
+  const travelToSystemId =
+    intent.kind === 'AdvanceDay' ? intent.payload.travelToSystemId : undefined;
+  if (travelToSystemId) await loadStarMap();
+  const appended = await appendControlledCampaignBatch(
     deps.journal,
-    { ...batch, intentFingerprint: campaignWorkFingerprint(request.intent) },
+    {
+      ...batch,
+      intentFingerprint: campaignWorkFingerprint(intent),
+      travelToSystemId,
+    },
     rewriteCampaignRecordAfterCommand,
+    travelToSystemId
+      ? {
+          guard: (db) => {
+            const source = sourceRowMarketIntentContext(
+              request.campaignId,
+              () => db,
+            );
+            return source.journeyClosed?.(travelToSystemId)
+              ? { kind: 'refused', reason: 'system-closed' }
+              : null;
+          },
+        }
+      : {},
     canAppendCampaignCommand,
   );
+  if (appended.kind === 'refused') {
+    return { kind: 'rejected', reason: appended.reason };
+  }
   if (appended.kind === 'sequence-conflict') {
     return lostRaceConflict(
       appended.expectedNextSequence,
       appended.actualNextSequence,
     );
   }
-  if (appended.kind === 'command-identity-conflict') {
-    return { kind: 'duplicate', commandId: appended.commandId };
+  if (
+    appended.kind === 'command-identity-conflict' ||
+    (appended.kind === 'committed' && appended.recordedBefore)
+  ) {
+    return { kind: 'duplicate', commandId: request.commandId };
   }
   if (appended.kind !== 'committed') {
     return { kind: 'rejected', reason: 'journal-rejected-batch' };
@@ -621,5 +675,6 @@ async function runCampaignCommand(
     request.commandId,
     sequenced,
     batch.expectedPostStateDigest,
+    deps.replyTo,
   );
 }

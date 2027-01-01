@@ -32,6 +32,7 @@ import {
   squadWreckIsLost,
   type SalvageDiceCampaign,
 } from '@/lib/campaign/salvage/salvageEngine';
+import { SourceIntentPrefix } from '@/types/campaign/SourceIntentIds';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -78,13 +79,20 @@ export interface ICoopReconciliationResult {
  *
  * @param host - the campaign host owning the shared campaign event log
  * @param consequences - the battle's campaign-facing consequences
+ * @param refused - asked once under the lock, before anything commits: a
+ *   sender may have lost the right to report while the result waited. Left out
+ *   by a caller that records what the server itself resolved
  */
 export async function reconcileCoopBattle(
   host: CampaignMatchHost,
   consequences: ICoopBattleConsequences,
+  refused?: () => boolean,
 ): Promise<ICoopReconciliationResult> {
   if (host.hasCombatOutcomeInbox()) {
-    const result = await host.commitCombatOutcomeConsequences(consequences);
+    const result = await host.commitCombatOutcomeConsequences(
+      consequences,
+      refused,
+    );
     if (result.kind === 'committed' || result.kind === 'duplicate') {
       return { ok: true, events: result.events };
     }
@@ -99,8 +107,10 @@ export async function reconcileCoopBattle(
     return { ok: false, events: [], error: result.reason };
   }
 
-  return host.runBatchExclusive((doors) =>
-    walkReconciliationDoors(doors, consequences),
+  return host.runBatchExclusive(async (doors) =>
+    refused?.()
+      ? { ok: false, events: [], error: 'refused-in-turn' }
+      : walkReconciliationDoors(doors, consequences),
   );
 }
 
@@ -120,7 +130,7 @@ async function walkReconciliationDoors(
     const result = await host.applyHostIntent({
       kind: 'SpendFunds',
       campaignId: consequences.campaignId,
-      intentId: `coop-recon-funds-${consequences.matchId}`,
+      intentId: `${SourceIntentPrefix.BattleFunds}${consequences.matchId}`,
       payload: {
         amount: Math.abs(consequences.fundsDelta),
         reason: consequences.fundsReason,

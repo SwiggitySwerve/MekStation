@@ -192,24 +192,24 @@ export function CatalogControls({
     >
       {setFamily && (
         <>
-          <Select
-            variant="compact"
-            value={family}
-            aria-label={`Unit family for ${title}`}
-            onChange={(event) => {
-              const value = event.target.value;
-              if (isUnitFamily(value) && isSkirmishFamily(value))
-                setFamily(value);
-            }}
-            options={SKIRMISH_UNIT_FAMILIES.map((value) => ({
-              value,
-              label: FAMILY_LABELS[value],
-            }))}
-          />
-          {(!sandbox || family === 'aerospace') && (
-            <p
-              className={`text-text-theme-muted text-xs ${sandbox ? 'xl:order-last xl:basis-full!' : ''}`}
-            >
+          <div className="md:col-span-2">
+            <Select
+              variant="compact"
+              value={family}
+              aria-label={`Unit family for ${title}`}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (isUnitFamily(value) && isSkirmishFamily(value))
+                  setFamily(value);
+              }}
+              options={SKIRMISH_UNIT_FAMILIES.map((value) => ({
+                value,
+                label: FAMILY_LABELS[value],
+              }))}
+            />
+          </div>
+          {sandbox && family === 'aerospace' && (
+            <p className="text-text-theme-muted text-xs xl:order-last xl:basis-full!">
               Capital ships are read-only.
             </p>
           )}
@@ -441,7 +441,7 @@ function CatalogUnitRow({
         >
           {available && (
             <span
-              className={`text-cyan-400 ${plain ? '' : 'rounded-tag border border-cyan-400/30 px-1 py-0.5'}`}
+              className={`text-cyan-400 ${plain ? '' : 'rounded-tag bg-cyan-400/10 px-1 py-0.5'}`}
             >
               3D
             </span>

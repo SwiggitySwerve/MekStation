@@ -15,8 +15,6 @@
  *   journal-native campaign stamps firstJournalAuthorityCommandId.
  * - (adopt) Adopting a legacy campaign produces a journal-native campaign:
  *   the genesis snapshot plus a journal-native marker, not a shadowing one.
- *   The row sets the hook's `enabled` switch itself, so it does not depend on
- *   the production flag.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -341,20 +339,13 @@ describe('U35a campaign commit gates', () => {
     // A browser copy that has been played elsewhere: version 7.
     const envelope = envelopeFor(id, 7);
 
-    const result = await maybeAdoptLegacyCampaign({
-      // The hook's own switch; the adopt route feeds it the production flag.
-      enabled: true,
-      envelope,
-      importedAt: NOW,
-      journal,
-      markerIo: durableCampaignMarkerIo,
-    });
+    const result = await maybeAdoptLegacyCampaign(envelope);
 
     const marker = storedMarker(id);
     expect(marker.state).toBe('journal');
     expect(marker.importedBaseline).toBeNull();
     expect(marker.firstJournalAuthorityCommandId).toBeNull();
-    expect(result.kind).toBe('adopted');
+    expect(result.kind).toBe('ok');
     const events = await new JournalCampaignEventStore(journal()).getEvents(
       id,
       0,

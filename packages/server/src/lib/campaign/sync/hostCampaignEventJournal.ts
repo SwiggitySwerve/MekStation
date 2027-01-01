@@ -77,7 +77,8 @@ class HostCampaignEventJournal implements IEventJournal<ICampaignJournalEnvelope
    * Pages host-log events as stored journal rows. streamRevision is
    * sequence + 1 so sequence 0 (genesis) occupies revision 1, matching
    * JournalCampaignEventStore. Identities are digests of the campaign
-   * event so delivery sequences stay stable across rejoins. Only the
+   * event alone, not the digests the stored journal gives the same events,
+   * so numbers assigned to them must never be stored. Only the
    * page's events from sequence afterRevision on (the rows after that
    * revision) are read from the host log. A page the filters leave short
    * would read as the end of the log, so it is filled from the rest.

@@ -5,6 +5,7 @@ import type {
   ICampaignSaveMetadata,
   ICampaignSourceReplayFence,
   SerializedCampaign,
+  SerializedCampaignRosterState,
 } from '@/types/campaign/SerializedCampaign';
 
 export type CampaignFlushSkipReason = 'envelope-over-keepalive-cap';
@@ -36,6 +37,8 @@ export interface ICampaignSaveRefusal {
   readonly code: string;
   readonly reason: string;
   readonly message: string;
+  /** The live co-op session that holds the campaign, if that is why. */
+  readonly matchId?: string;
 }
 
 /** What a server that did not hand over the campaign answered instead. */
@@ -54,6 +57,8 @@ export interface ICampaignSaveContext {
   baseVersion: number;
   launchConflict: ICampaignLaunchConflict | null;
   lastPersistedCampaign: ICampaign | null;
+  /** A host rolls back the whole saved copy, including its separate roster. */
+  lastPersistedRoster: SerializedCampaignRosterState | undefined;
   /** A storage-rehydrated copy awaiting explicit adoption must not auto-save. */
   legacyUnadopted: boolean;
   /** A skipped-flush diagnostic survives subsequent saves until reset. */
@@ -65,6 +70,8 @@ export interface ICampaignSaveContext {
    * (`pending-write-adopted`) until a save acknowledges them. Display only.
    */
   recoveredPendingWrite: boolean;
+  /** The last co-op rollback took unsaved changes back: `areChangesUndone`. */
+  changesUndone: boolean;
 }
 
 /** What each save state may hold follows from the type. */
@@ -89,6 +96,7 @@ export type CampaignSavePosture =
       saveState: 'saved';
       dirty: false;
       recoveredPendingWrite: false;
+      changesUndone: false;
       errorMessage: null;
       conflictServerRecord: null;
       saveConflict: null;
@@ -128,6 +136,7 @@ export type CampaignSaveEvent =
   | { type: 'operation-started' }
   | ({ type: 'save-acknowledged'; savedEditSeq?: number } & IRecordAdoption)
   | { type: 'older-save-acknowledged' }
+  | { type: 'opening-stopped'; before: CampaignSaveSnapshot }
   | {
       type: 'save-conflicted';
       record: SerializedCampaign;
@@ -152,7 +161,7 @@ export type CampaignSaveEvent =
   | ({
       type: 'record-loaded';
       campaignId: string;
-      /** A commit refresh read the row the client already holds (2.3.61). */
+      /** A reloaded host edit or a local fold (2.3.61) is absent from this row. */
       keepsUnsaved?: boolean;
     } & IRecordAdoption)
   | ({ type: 'conflict-record-taken' } & IRecordAdoption)
@@ -161,7 +170,11 @@ export type CampaignSaveEvent =
       record: SerializedCampaign;
       campaign: ICampaign | null;
     }
-  | { type: 'coop-rollback-settled' }
+  | {
+      type: 'coop-rollback-settled';
+      /** Unsaved changes were replaced by the saved copy. */
+      undone: boolean;
+    }
   | { type: 'legacy-adopted' }
   | { type: 'flush-skipped'; diagnostic: ICampaignFlushSkip }
   | { type: 'flush-acknowledgement-owed' }
@@ -175,6 +188,7 @@ export type CampaignSaveEvent =
       type: 'pending-write-conflicted';
       record: SerializedCampaign;
       localBaseVersion: number;
+      ledgerDiverged?: boolean;
     }
   | { type: 'edited'; liveCampaignId: string | null }
   | { type: 'launch-conflict-reported'; conflict: ICampaignLaunchConflict }

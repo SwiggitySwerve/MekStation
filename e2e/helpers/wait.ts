@@ -19,9 +19,43 @@ export async function waitForPageReady(
   page: Page,
   timeout = DEFAULT_TIMEOUT,
 ): Promise<void> {
-  await page.waitForLoadState('networkidle', { timeout });
+  if (
+    /^\/gameplay\/campaigns\/(?!create\b)[^/]+/.test(
+      new URL(page.url()).pathname,
+    )
+  ) {
+    await waitForOpenCampaign(page, timeout);
+  } else {
+    await page.waitForLoadState('networkidle', { timeout });
+  }
   // Wait for React hydration
   await page.waitForTimeout(500);
+}
+
+/**
+ * An open campaign always has one request waiting for other windows' saves, so
+ * its page never reaches `networkidle`. Wait until the page has started, shows
+ * no loading text and has received nothing for half a second.
+ */
+async function waitForOpenCampaign(page: Page, timeout: number): Promise<void> {
+  await waitForHydration(page);
+  await assertNoMekStationLoading(page, timeout);
+  await expect(
+    page.getByText(/^Loading\b.*(…|\.\.\.)$/i).filter({ visible: true }),
+  ).toHaveCount(0, { timeout });
+  await page.waitForFunction(
+    () =>
+      performance.now() -
+        Math.max(
+          0,
+          ...performance
+            .getEntriesByType('resource')
+            .map((entry) => (entry as PerformanceResourceTiming).responseEnd),
+        ) >
+      500,
+    undefined,
+    { timeout },
+  );
 }
 
 export async function assertNoMekStationLoading(

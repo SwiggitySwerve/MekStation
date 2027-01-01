@@ -6,6 +6,10 @@ import type {
   ISalvageCandidate,
 } from '@/types/campaign/Salvage';
 
+import { isBattleLossPaid } from '../contracts/battleLossCompensation';
+import { unitSaleId } from '../markets/unitSale';
+import { soleUnitAward } from './salvageUnitAward';
+
 interface IBoundSalvageRoster {
   readonly campaignId: string | null;
   readonly units: readonly { readonly unitId: string }[];
@@ -73,19 +77,49 @@ export function salvageLotId({
   return `salvage-${candidate.destroyedFromBattle}-${itemId}`;
 }
 
-/** An award still needs the player's acceptance, for units and parts. */
+/**
+ * Whether the ledger shows that this unit left the company, for older saves,
+ * which kept an accepted unit `awarded`. Its entries name the unit and not the
+ * battle it came from, so they count only while one award has the id.
+ */
+function leftByLedger(
+  {
+    finances,
+    salvageAllocations,
+  }: Pick<ICampaign, 'finances' | 'salvageAllocations'>,
+  { unitId }: ISalvageCandidate,
+): boolean {
+  const saleId = unitSaleId(unitId);
+  return (
+    (finances.transactions.some(({ id }) => id === saleId) ||
+      isBattleLossPaid(finances.transactions, unitId)) &&
+    soleUnitAward(salvageAllocations, unitId) !== undefined
+  );
+}
+
+/**
+ * An award still needs the player's acceptance, for units and parts. Once taken
+ * it stays accepted, also after the unit left or the part was used.
+ */
 export function salvageAcceptanceStatus(
-  campaign: Pick<ICampaign, 'id' | 'forces' | 'partsInventory'>,
+  campaign: Pick<
+    ICampaign,
+    'id' | 'forces' | 'partsInventory' | 'finances' | 'salvageAllocations'
+  >,
   entry: Pick<ISalvageBayEntry, 'itemId' | 'candidate'>,
 ): ISalvageBayItem['status'] {
   const { candidate } = entry;
-  if (isSalvageUnitEnrolled(campaign, candidate)) return 'accepted';
+  if (
+    candidate.status === 'accepted' ||
+    isSalvageUnitEnrolled(campaign, candidate) ||
+    (candidate.source === 'unit' && leftByLedger(campaign, candidate))
+  )
+    return 'accepted';
   if (candidate.status === 'declined') return 'declined';
   if (candidate.source === 'unit') return 'pending';
   // Older saves left an accepted part `awarded`; its lot shows it was taken.
   const lotId = salvageLotId(entry);
-  return candidate.status === 'accepted' ||
-    campaign.partsInventory?.some((lot) => lot.inventoryId === lotId)
+  return campaign.partsInventory?.some((lot) => lot.inventoryId === lotId)
     ? 'accepted'
     : 'pending';
 }

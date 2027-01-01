@@ -435,7 +435,9 @@ describe('a campaign that cannot be opened', () => {
 
   it('keeps no copy of the deleted original when the player leaves before the answer', async () => {
     const copy = 'unsaved-campaign-c';
+    const opened = 'campaign-opened-roster:c';
     localStorage.setItem(copy, '{}');
+    localStorage.setItem(opened, '{}');
     let finish!: (reply: Partial<Response>) => void;
     const page = render(<DamagedCampaignPage campaignId="c" />);
     await act(async () => {});
@@ -450,6 +452,7 @@ describe('a campaign that cannot be opened', () => {
     expect(localStorage.getItem(copy)).not.toBeNull();
     await act(async () => finish({ ok: true }));
     expect(localStorage.getItem(copy)).toBeNull();
+    expect(localStorage.getItem(opened)).toBeNull();
     expect(mockPush).not.toHaveBeenCalled();
   });
 

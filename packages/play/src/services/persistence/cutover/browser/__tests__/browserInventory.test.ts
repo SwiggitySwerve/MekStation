@@ -319,7 +319,9 @@ function expectEveryRecordListedOnce(
     ...snapshot.localStorage.entries.map((e) => `localStorage|${e.key}`),
     ...snapshot.databases.flatMap((db) =>
       db.stores.flatMap((s) =>
-        s.records.map((r) => `${db.name}/${s.name}|${r.key}`),
+        s.records
+          .filter((r) => !r.key.includes('saving:'))
+          .map((r) => `${db.name}/${s.name}|${r.key}`),
       ),
     ),
   ].sort();
@@ -490,6 +492,19 @@ describe('semantic browser inventory', () => {
     expect(inventory.counts.reduce((sum, count) => sum + count.count, 0)).toBe(
       inventory.items.length,
     );
+  });
+
+  it('leaves out the marks that saves keep among the events', async () => {
+    const factory = new IDBFactory();
+    await populate(factory);
+    const snapshot = await capture(memoryStorage(healthyLocal()), factory);
+    const rows = snapshot.databases
+      .flatMap(({ stores }) => stores)
+      .find(({ name }) => name === MATCH_LOG_STORES.MATCH_EVENTS)!.records;
+    const events = inventoryOf(snapshot).items.filter(
+      ({ kind }) => kind === Kind.MatchEvent,
+    );
+    expect(rows).toHaveLength(events.length + 1);
   });
 
   it('hands back the exact captured bytes for any item, and nothing for a stale proof', async () => {

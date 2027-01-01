@@ -243,11 +243,11 @@ describe('U35e journal-only campaign effects survive a whole-envelope save', () 
 
   it('(c1) HireOffer through the co-op host door survives the host fold save and the current save', async () => {
     const id = 'u35e-coop';
-    const { record, genesisBy } = await createJournalNative(id);
-    const host = await openCoopHost(
-      record,
-      marketOf([fixtureOffer('offer-c1', 'Co-op Recruit')]),
-    );
+    const recruits = [fixtureOffer('offer-c1', 'Co-op Recruit')];
+    const { record, genesisBy } = await createJournalNative(id, {
+      personnelMarket: recruits,
+    });
+    const host = await openCoopHost(record, marketOf(recruits));
     const hire = await host.applyHostIntent(
       intentOf(id, 'intent-c1', 'HireOffer', { offerId: 'offer-c1' }),
     );

@@ -51,7 +51,7 @@ export interface CampaignSharePanelConnectedProps {
    * Absent means single-player, where the local player is the owner.
    */
   readonly coopMode?: CoopSessionMode | null;
-  /** Stands inside the panel. */
+  /** Shared Access stays usable while the authority and grants load. */
   readonly children?: React.ReactNode;
 }
 

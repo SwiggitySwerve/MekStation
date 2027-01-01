@@ -4,6 +4,7 @@ import { useStore } from 'zustand';
 
 import type { RepairBayKind } from '@/types/campaign/RentedBays';
 
+import { useHostChoice } from '@/components/campaign/useHostChoice';
 import { Button, Dialog, Notice, Select } from '@/components/ui';
 import {
   bayPrice,
@@ -30,7 +31,7 @@ export function RentBaysButton({
   const campaign = useStore(useCampaignStore(), (state) => state.campaign);
   const [open, setOpen] = useState(false);
   const [wanted, setWanted] = useState<Wanted>({});
-  const [refusal, setRefusal] = useState<string>();
+  const { busy, refusal, run, clearRefusal } = useHostChoice();
   if (!campaign || campaign.coopSession?.mode === 'guest') return null;
   const { options } = campaign;
   const housed = units.filter(({ unitId }) => !needsNoBay(campaign, unitId));
@@ -54,7 +55,7 @@ export function RentBaysButton({
   const close = (): void => {
     setOpen(false);
     setWanted({});
-    setRefusal(undefined);
+    clearRefusal();
   };
 
   return (
@@ -63,12 +64,13 @@ export function RentBaysButton({
       <Dialog
         isOpen={open}
         onClose={close}
+        preventClose={busy}
         title="Rent Repair Bays"
         className="max-w-2xl"
         footer={
           <>
             <Notice className="mr-auto">{refusal}</Notice>
-            {!unavailable && !refusal && (
+            {!unavailable && !refusal && !busy && (
               <p className="text-text-theme-secondary mr-auto flex flex-wrap gap-x-4 text-sm">
                 <span>
                   Due now:{' '}
@@ -84,18 +86,22 @@ export function RentBaysButton({
                 </span>
               </p>
             )}
-            <Button variant="ghost" onClick={close}>
+            <Button variant="ghost" disabled={busy} onClick={close}>
               Cancel
             </Button>
             <Button
               variant="primary"
+              isLoading={busy}
               disabled={!changed.length}
               aria-describedby="bays-about"
-              onClick={() => {
-                const result = rentRepairBays(wanted);
-                if (result.applied) close();
-                else setRefusal(result.reason);
-              }}
+              onClick={() =>
+                run(
+                  () => rentRepairBays(wanted),
+                  ({ applied }) => {
+                    if (applied) close();
+                  },
+                )
+              }
             >
               Confirm
             </Button>
@@ -121,8 +127,9 @@ export function RentBaysButton({
                     <Select
                       aria-label={`Repair Bay for ${unitName}`}
                       value={next ?? ''}
+                      disabled={busy}
                       onChange={({ target }) => {
-                        setRefusal(undefined);
+                        clearRefusal();
                         setWanted((before) => ({
                           ...before,
                           [unitId]: (target.value || null) as RepairBayKind,

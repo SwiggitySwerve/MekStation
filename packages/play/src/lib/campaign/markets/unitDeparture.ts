@@ -1,6 +1,8 @@
 /** Everything in the campaign that leaves with a unit, however it leaves. */
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { withUnitTaken } from '../salvage/salvageUnitAward';
+
 function without<T>(
   record: Readonly<Record<string, T>> | undefined,
   unitId: string,
@@ -10,12 +12,17 @@ function without<T>(
   return rest;
 }
 
-/** The campaign with nothing of the unit left. The roster is not part of it. */
+/**
+ * The campaign with nothing of the unit left. The roster is not part of it. The
+ * award of a salvaged unit is recorded as accepted, which an older save does not
+ * have.
+ */
 export function campaignWithoutUnit(
   campaign: ICampaign,
   unitId: string,
 ): Partial<ICampaign> & Pick<ICampaign, 'forces'> {
   const now = new Date().toISOString();
+  const salvageAllocations = withUnitTaken(campaign.salvageAllocations, unitId);
   return {
     forces: new Map(
       Array.from(campaign.forces, ([id, force]) => [
@@ -47,5 +54,6 @@ export function campaignWithoutUnit(
         (offer) => offer.unitId !== unitId,
       ),
     }),
+    ...(salvageAllocations && { salvageAllocations }),
   };
 }

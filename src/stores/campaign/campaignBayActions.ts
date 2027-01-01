@@ -8,7 +8,6 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
-import type { SalvageStatus } from '@/types/campaign/Salvage';
 
 import { projectCampaignInventory } from '@/lib/campaign/inventory/projectCampaignInventory';
 import { partIdFor } from '@/lib/campaign/partIdentity';
@@ -28,8 +27,9 @@ import { declineIsFinal } from '@/lib/campaign/salvage/salvageRepayment';
 
 import type { MaybePromise } from './useCampaignStore.types';
 
-import { applyCampaignMutation } from './campaignCommandActions';
+import { applyCampaignMutation, onceSaved } from './campaignCommandActions';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
+import { hostChoiceRefusal } from './hostChoiceRefusal';
 import {
   enrollSalvageUnit,
   type ISalvageEnrollmentResult,
@@ -52,8 +52,8 @@ import { useCampaignRosterStore } from './useCampaignRosterStore';
  */
 function applyBayMutation(
   mutate: (campaign: ICampaign) => Partial<ICampaign>,
-): void {
-  applyCampaignMutation((campaign) => {
+): ReturnType<typeof applyCampaignMutation> {
+  return applyCampaignMutation((campaign) => {
     const updates = mutate(campaign);
     return {
       ...updates,
@@ -76,6 +76,8 @@ function applyBayMutation(
 export interface IReorderResult {
   /** True when the reorder was applied (campaign loaded, ticket found). */
   readonly applied: boolean;
+  /** Why the campaign cannot change now. */
+  readonly reason?: string;
 }
 
 /**
@@ -87,16 +89,20 @@ export interface IReorderResult {
  * its place as `priority`; ticket content is untouched.
  *
  * Marks the campaign dirty so the persistence store auto-saves
- * (design D6 — the reorder mutates the live `ICampaign`).
+ * (design D6 — the reorder mutates the live `ICampaign`). A co-op campaign
+ * answers once that save has.
  *
  * @param orderedTicketIds - ticket ids in their new work order
  */
 export function reorderRepairTicketPriority(
   orderedTicketIds: readonly string[],
-): IReorderResult {
+): MaybePromise<IReorderResult> {
+  const open = getCampaignStoreForRoster()?.getState().campaign;
+  const reason = open && hostChoiceRefusal(open);
+  if (reason) return { applied: false, reason };
   let applied = false;
 
-  applyBayMutation((campaign) => {
+  const saving = applyBayMutation((campaign) => {
     const queue = campaign.repairQueue ?? [];
     const order = inWorkOrder(queue.filter(isActiveRepairTicket)).map(
       ({ ticketId }) => ticketId,
@@ -118,7 +124,7 @@ export function reorderRepairTicketPriority(
     return { repairQueue: nextQueue } as Partial<ICampaign>;
   });
 
-  return { applied };
+  return applied ? onceSaved(saving, { applied }) : { applied };
 }
 
 // =============================================================================
@@ -131,20 +137,6 @@ export function reorderRepairTicketPriority(
  * two terminal decisions.)
  */
 export type SalvageDecision = 'accepted' | 'declined';
-
-/**
- * Map the bay UI's `accepted | declined` decision onto the engine's
- * `ISalvageCandidate.status` vocabulary. An accepted unit stays `awarded`,
- * since the bay derives its acceptance from enrollment; an accepted part has
- * no such evidence once a repair uses it, so it is recorded as `accepted`.
- */
-function decisionToCandidateStatus(
-  decision: SalvageDecision,
-  source: ISalvageBayEntry['candidate']['source'],
-): SalvageStatus {
-  if (decision === 'declined') return 'declined';
-  return source === 'part' ? 'accepted' : 'awarded';
-}
 
 function salvageInventoryItem(entry: ISalvageBayEntry): IPartsInventoryItem {
   const { candidate } = entry;
@@ -187,11 +179,11 @@ export function setSalvageItemStatus(
 ): MaybePromise<ISalvageEnrollmentResult> {
   const campaign = getCampaignStoreForRoster()?.getState().campaign;
   if (!campaign) return { applied: false, reason: 'No campaign is loaded.' };
-  if (campaign.coopSession?.mode === 'guest')
-    return {
-      applied: false,
-      reason: 'Only the campaign host may decide salvage.',
-    };
+  const refusal = hostChoiceRefusal(
+    campaign,
+    'Only the campaign host may decide salvage.',
+  );
+  if (refusal) return { applied: false, reason: refusal };
   const matches = salvageBayEntries(campaign.salvageAllocations).filter(
     (entry) => entry.itemId === partId,
   );
@@ -202,12 +194,21 @@ export function setSalvageItemStatus(
     };
   const entry = matches[0];
   const { candidate, allocationId } = entry;
-  // A stored part may already be in a repair, so its decision is final.
-  if (
-    candidate.source === 'part' &&
-    salvageAcceptanceStatus(campaign, entry) === 'accepted'
-  )
-    return { applied: false, reason: 'This part is already in stores.' };
+  const isEnrolled = isSalvageUnitEnrolled(
+    campaign,
+    candidate,
+    useCampaignRosterStore.getState(),
+  );
+  // A stored part may already be in a repair, and a unit may have left the
+  // company, so the decision is final.
+  if (!isEnrolled && salvageAcceptanceStatus(campaign, entry) === 'accepted')
+    return {
+      applied: false,
+      reason:
+        candidate.source === 'part'
+          ? 'This part is already in stores.'
+          : 'This salvage was already taken.',
+    };
   if (
     decision === 'accepted' &&
     candidate.status === 'declined' &&
@@ -217,20 +218,13 @@ export function setSalvageItemStatus(
       applied: false,
       reason: 'The contract has ended, so declined salvage stays declined.',
     };
-  const nextStatus = decisionToCandidateStatus(decision, candidate.source);
   const key = `${campaign.id}\0${partId}`;
   const pending = pendingSalvageDecisions.get(key);
   // K5: decline cannot undo custody or report an in-flight accept as a decline.
   if (decision === 'declined') {
     if (pending)
       return { applied: false, reason: 'Salvage acceptance is still saving.' };
-    if (
-      isSalvageUnitEnrolled(
-        campaign,
-        candidate,
-        useCampaignRosterStore.getState(),
-      )
-    )
+    if (isEnrolled)
       return { applied: false, reason: 'Enrolled salvage cannot be declined.' };
   }
   if (pending) return pending;
@@ -245,13 +239,13 @@ export function setSalvageItemStatus(
           mercenaryAward: {
             ...allocation.mercenaryAward,
             candidates: allocation.mercenaryAward.candidates.map((other) =>
-              other === candidate ? { ...other, status: nextStatus } : other,
+              other === candidate ? { ...other, status: decision } : other,
             ),
           },
         },
       },
       partsInventory:
-        nextStatus === 'accepted'
+        decision === 'accepted' && candidate.source === 'part'
           ? addInventoryItem(
               campaign.partsInventory,
               salvageInventoryItem(entry),
@@ -269,7 +263,5 @@ export function setSalvageItemStatus(
     pendingSalvageDecisions.set(key, result);
     return result;
   }
-  applyBayMutation(mutate);
-
-  return { applied: true };
+  return onceSaved(applyBayMutation(mutate), { applied: true });
 }
