@@ -119,7 +119,7 @@ const probeOf = (move: GroundMove): IGameUnit => ({
 });
 
 /** The price of the step from a hex in direction `k`, 0 where it is barred. */
-type StepPrice = (i: number, k: number) => number;
+export type StepPrice = (i: number, k: number) => number;
 
 const stepPrice =
   (

@@ -10,7 +10,15 @@ import { type IBattlefieldBoard, hexGap } from '../board';
 import { type IBuiltFeature, grows, parts, pick, range } from '../draft';
 import { GARDEN } from './houses';
 import { pocketsOf } from './pockets';
-import { type ISettlementWork, Use, around, lot, rowsOff, strip } from './site';
+import {
+  type ISettlementWork,
+  Use,
+  around,
+  lot,
+  near,
+  rowsOff,
+  strip,
+} from './site';
 
 /** Where fields lie and how large they are. */
 export interface IFields {
@@ -176,8 +184,13 @@ export function layFields(work: ISettlementWork, fields: IFields): void {
   if (!hasFields(work)) return;
   const { random, use, draft } = work;
   const { board, site, built, bed } = draft;
+  // Trees and rough ground beside a building stay: a field there could open a
+  // pocket for vehicles between the two.
+  const keepsWild = (i: number) =>
+    (draft.woods[i]! > 0 || draft.ground[i] !== undefined) &&
+    near(work, i, (n) => use[n] === Use.Building || use[n] === Use.Tank);
   const usable = (i: number) =>
-    lot(work, i) && !built.has(i) && !bed[i] && fields.may(i);
+    lot(work, i) && !built.has(i) && !bed[i] && !keepsWild(i) && fields.may(i);
   if (site.style === 'dry') return layRound(work, fields, usable);
 
   const lanes = new Set(draft.lanes.flat());
