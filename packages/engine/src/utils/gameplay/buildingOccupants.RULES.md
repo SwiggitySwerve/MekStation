@@ -38,10 +38,25 @@ construction factor (CF) does any of this.
   building, artillery and bombs never ask. An Oblique Attacker outside gets no such shot
   at all, as MegaMek gives that pilot an empty line of sight
   (`ComputeToHit.java:412-414`, `ComputeToHitIsImpossible.java:521`).
+- No unit inside, 'Mechs too, can be struck in melee from outside or from another
+  building: no punch, kick, push, charge, hand weapon, club, trip, grapple or
+  jump jet attack (`shelterFromMelee`, `PhysicalAttackAction.java:145-158`,
+  `ChargeAttackAction.java:254-262`, `PushAttackAction.java:267-274`). From inside
+  the same building they may, and a unit inside may strike out. Death from above
+  reaches nobody inside, wherever it comes from (`DfaAttackAction.java:310-313`).
+  Here a unit is inside when it stands below the roof, even if its head is out
+  (`Compute.java:6450-6490`). MegaMek does not ask this of brushing off, nor of
+  attacks within one hex: thrashing, gas, a frenzy, leg attacks and swarms
+  (`BrushOffAttackAction.java:123-210`, `ThrashAttackAction.java:82-180`,
+  `ProtoMekPhysicalAttackAction.java:116-202`,
+  `ComputeToHitIsImpossible.java:1744-1774`). A unit locked in a grapple may
+  always break free (`PhysicalAttackAction.java:142-145`,
+  `BreakGrappleAttackAction.java:96-99`). To hurt whoever is inside, strike the
+  building itself.
 - Orders, forecasts, the computer and the automatic simulator read the same
-  check. It is made again when a shot resolves, an indirect one from its bound
-  spotter (`indirectShotReachesInside`), for an order left open in a battle saved
-  before the rule.
+  checks. They are made again when a shot or blow resolves, an indirect shot from
+  its bound spotter (`indirectShotReachesInside`), for an order left open in a
+  battle saved before the rule.
 - An attack on the building itself, by fire or in melee, also reaches each infantry unit inside: 75,
   50, 25 and 0 percent for light, medium, heavy and hardened
   (`IBuilding.java:349-371`, `BuildingOccupantDamageHandler.java:88-200`). The
@@ -101,8 +116,11 @@ construction factor (CF) does any of this.
   above each hex's own ground and leaves such a unit, shoved or skidding, on the
   ground floor (`TWGameManager.java:24848-24865`).
 
-Limits. MegaMek also refuses melee from outside at any unit inside
-(`PhysicalAttackAction.java:145-158`); here such a blow lands, lowered as above.
+Limits. A unit that skids into a building can hit a unit inside. MegaMek asks its
+charge rule there too (`TWGameManager.java:5127-5156`), which allows no hit while
+the skidding unit does not stand inside itself.
+When the computer picks a move, or weighs lying prone, it still counts blows that
+a building would keep out.
 The board records no building armor and no hangar, fortress or gun
 emplacement, so no armor and no damage scaling (`IBuilding.java:304-321`,
 `TWGameManager.java:29040`). It records no basements,

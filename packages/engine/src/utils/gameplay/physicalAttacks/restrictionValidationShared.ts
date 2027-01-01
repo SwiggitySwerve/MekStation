@@ -156,15 +156,35 @@ function targetPhysicalStateRestriction(
   return undefined;
 }
 
+/**
+ * Whether the target stands in a building that the attacker does not
+ * (PhysicalAttackAction.java:147-158); Death From Above reaches nobody inside
+ * any (DfaAttackAction.java:310-313). MegaMek does not ask it of attacks made
+ * in the attacker's own hex, of brushing off or of units locked in a grapple
+ * (PhysicalAttackAction.java:142-145).
+ */
+function buildingKeepsOut(input: IPhysicalAttackInput): boolean {
+  const { attackType } = input;
+  if (
+    SAME_HEX_ATTACKS[attackType] ||
+    attackType === 'brush-off' ||
+    isLockedInGrapple(input)
+  )
+    return false;
+  const shelter = input.terrainContext?.targetShelter;
+  return attackType === 'dfa' ? shelter !== undefined : shelter === 'closed';
+}
+
 function targetRelationshipRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction | undefined {
   if (
-    input.targetOccupiedBuildingId &&
-    input.targetOccupiedBuildingId !== input.attackerOccupiedBuildingId
+    (input.targetOccupiedBuildingId &&
+      input.targetOccupiedBuildingId !== input.attackerOccupiedBuildingId) ||
+    buildingKeepsOut(input)
   ) {
     return blocked(
-      'Physical attacks cannot target units inside another building',
+      'Physical attacks cannot target units inside a building',
       'TargetInsideBuilding',
     );
   }
@@ -250,17 +270,23 @@ const GRAPPLE_BARS: ReadonlySet<string> = new Set([
   'jump-jet-attack',
 ]);
 
+/** Held by both sides; a chain whip grip holds one and has its own rule. */
+function isLockedInGrapple(input: IPhysicalAttackInput): boolean {
+  return (
+    input.attackerGrappledTargetId !== undefined &&
+    input.attackerChainWhipGrappled !== true
+  );
+}
+
 /**
- * A fully grappled 'Mech, held by both sides, can only break free
- * (PhysicalAttackAction.java:142-145). A chain whip grip holds one side and has
- * its own rule.
+ * A fully grappled 'Mech can only break free
+ * (PhysicalAttackAction.java:142-145).
  */
 function grappleLockRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction | undefined {
   const barred =
-    input.attackerGrappledTargetId !== undefined &&
-    input.attackerChainWhipGrappled !== true &&
+    isLockedInGrapple(input) &&
     (GRAPPLE_BARS.has(input.attackType) ||
       isPhysicalWeaponAttack(input.attackType));
   return barred

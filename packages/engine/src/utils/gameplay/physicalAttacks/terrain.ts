@@ -8,6 +8,7 @@ import { TerrainType } from '@/types/gameplay';
 
 import type { IPhysicalAttackTerrainContext } from './types';
 
+import { isSameBuilding, shelterFromMelee } from '../buildingShelter';
 import { coordToKey } from '../hexMath';
 import { terrainFeaturesFromString } from '../terrainEncoding';
 import { calculateTargetTerrainModifierFromHex } from '../toHit/environmentModifiers';
@@ -20,19 +21,6 @@ function buildingFeatureForUnit(
   const hex = grid.hexes.get(coordToKey(unit.position));
   return terrainFeaturesFromString(hex?.terrain ?? '').find(
     (feature) => feature.type === TerrainType.Building && feature.level > 0,
-  );
-}
-
-/** Two units in one building; hexes without a building id count as one. */
-function shareBuilding(
-  attacker: ITerrainFeature | undefined,
-  target: ITerrainFeature | undefined,
-): boolean {
-  if (!attacker || !target) return false;
-  return (
-    attacker.buildingId === undefined ||
-    target.buildingId === undefined ||
-    attacker.buildingId === target.buildingId
   );
 }
 
@@ -64,9 +52,10 @@ export function buildPhysicalTerrainContext(
     targetInBuilding: targetBuilding !== undefined,
     attackerBuildingId: attackerBuilding?.buildingId,
     targetBuildingId: targetBuilding?.buildingId,
+    targetShelter: shelterFromMelee(grid, attacker, target),
     targetTerrainModifier:
       (calculateTargetTerrainModifierFromHex(targetHex, target)?.value ?? 0) +
-      (shareBuilding(attackerBuilding, targetBuilding) ? 1 : 0),
+      (isSameBuilding(attackerBuilding, targetBuilding) ? 1 : 0),
     targetStuck: target.isStuck === true,
   };
 }
