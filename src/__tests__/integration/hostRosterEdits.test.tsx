@@ -14,6 +14,7 @@ import {
   screen,
 } from '@testing-library/react';
 
+import type { IForce } from '@/types/campaign/Force';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
@@ -65,6 +66,7 @@ import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
+import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
@@ -1550,13 +1552,27 @@ describe('two windows on a campaign saved without a roster', () => {
     }
   }
 
-  it.each([
+  const OTHER_WINDOWS: [string, string[]][] = [
     ['opened it once', [OTHER, CAMPAIGN_ID]],
     ['opened it twice', [OTHER, CAMPAIGN_ID, CAMPAIGN_ID]],
     ['opened it and read a purchase', [OTHER, CAMPAIGN_ID, 'purchase']],
-  ])('goes back to the company after another %s', async (_name, steps) => {
+  ];
+
+  /** An edit, a reload and a guest's purchase after the other window. */
+  async function takeBackAfter(steps: readonly string[]): Promise<void> {
     const { rosterProjection: _people, ...body } = row.body;
-    row = { ...row, version: row.version + 1, body };
+    const force: IForce = {
+      id: body.rootForceId,
+      name: 'GM Campaign',
+      subForceIds: [],
+      unitIds: ['one'],
+      forceType: ForceRole.STANDARD,
+      formationLevel: FormationLevel.REGIMENT,
+      createdAt: '3025-01-01T00:00:00.000Z',
+      updatedAt: '3025-01-01T00:00:00.000Z',
+    };
+    const forces = [[force.id, force] as const];
+    row = { ...row, version: row.version + 1, body: { ...body, forces } };
     await act(async () => {
       expect(await persistence().loadCampaign(CAMPAIGN_ID)).toBe(true);
     });
@@ -1597,7 +1613,36 @@ describe('two windows on a campaign saved without a roster', () => {
     expect(roster().units.map(({ unitId }) => unitId)).toEqual(['one', 'two']);
     await spend();
     expect(campaign().name).toBe('GM Campaign');
-    expect(roster().units.map(({ unitId }) => unitId)).toEqual(['one']);
-    expect(roster().pilots).toHaveLength(2);
-  });
+  }
+
+  it.each(OTHER_WINDOWS)(
+    'goes back to the company after another %s',
+    async (_name, steps) => {
+      await takeBackAfter(steps);
+      expect(roster().units.map(({ unitId }) => unitId)).toEqual(['one']);
+      expect(roster().pilots).toHaveLength(2);
+    },
+  );
+
+  it.each(OTHER_WINDOWS)(
+    'keeps the company when its note does not fit and another %s',
+    async (_name, steps) => {
+      const write = Storage.prototype.setItem;
+      const full = jest
+        .spyOn(Storage.prototype, 'setItem')
+        .mockImplementation(function (this: Storage, key, value) {
+          if (key.startsWith('campaign-opened-roster:') && value.length > 300)
+            throw new DOMException('full', 'QuotaExceededError');
+          write.call(this, key, value);
+        });
+      try {
+        await takeBackAfter(steps);
+      } finally {
+        full.mockRestore();
+      }
+      // Without a note the unpaid unit stays too.
+      expect(roster().units.map(({ unitId }) => unitId)).toContain('one');
+      expect(roster().pilots).toHaveLength(2);
+    },
+  );
 });

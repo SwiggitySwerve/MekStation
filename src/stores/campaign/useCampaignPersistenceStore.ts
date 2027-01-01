@@ -968,11 +968,24 @@ const isUntouchedRoster = (
   !roster?.missions.length &&
   !roster?.missionCount;
 
+/** The forces have units and this roster has nothing: another browser has it. */
+const isCompanyElsewhere = (
+  roster: SerializedCampaignRosterState | undefined,
+  forces: readonly { readonly unitIds: readonly string[] }[],
+): boolean =>
+  isUntouchedRoster(roster) && forces.some(({ unitIds }) => unitIds.length);
+
+export function forgetOpenedRoster(campaignId: string): void {
+  if (rosterWithoutRow?.campaignId === campaignId) rosterWithoutRow = undefined;
+  clientSafeStorage.removeItem(openedRosterKey(campaignId));
+}
+
 /**
  * Notes the page's roster before a row without one replaces anything. A note
  * stands while the page has changes to take back: a read after a command, or
  * any read under a host's unsaved edits. All windows share it, so one that does
- * not have the company leaves it alone.
+ * not have the company leaves it alone, and writes none in its place: the
+ * company's own may not have fitted.
  */
 function noteOpenedRoster(
   { campaignId, body }: SerializedCampaign,
@@ -984,6 +997,8 @@ function noteOpenedRoster(
     return;
   }
   const roster = readLiveRosterSnapshot(campaignId);
+  const forces = body.forces.map(([, force]) => force);
+  if (isCompanyElsewhere(roster, forces)) return;
   const mayReplace =
     !refresh &&
     !isUntouchedRoster(roster) &&
@@ -1020,11 +1035,8 @@ function rosterToSave(
   const saved =
     lastPersistedCampaign?.id === campaign.id ? lastPersistedRoster : undefined;
   const mine = readLiveRosterSnapshot(campaign.id);
-  const isElsewhere =
-    !saved &&
-    isUntouchedRoster(mine) &&
-    Array.from(campaign.forces.values()).some(({ unitIds }) => unitIds.length);
-  if (isElsewhere) return undefined;
+  if (!saved && isCompanyElsewhere(mine, Array.from(campaign.forces.values())))
+    return undefined;
   return (
     mine ??
     saved ??
