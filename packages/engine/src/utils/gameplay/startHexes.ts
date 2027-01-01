@@ -322,8 +322,11 @@ function ranks(
  * The opening's units, each with the hex it starts in where that had to move.
  * With `preferOpenStarts` a unit in water or woods moves too, to the nearest
  * open hex within `OPEN_REACH` that it may start in, and stays when there is
- * none; one above the height limit of its force goes as far as it must. A unit that had to move anyway looks there first. Underwater motors
- * mean a unit wants the water; no dry hex takes a ship or a submarine.
+ * none. One above the height limit of its force (`heightLimits`) goes as far as
+ * it must to get below. A unit that had to move anyway looks for open ground
+ * first, and goes above the limit only where its half has no lower hex with a way
+ * out. Underwater motors mean a unit wants the water; no dry hex takes a ship or
+ * a submarine.
  */
 export function withStartHexes(
   payload: IGameCreatedPayload,
@@ -349,7 +352,9 @@ export function withStartHexes(
   const grid = openingGrid(payload);
   const { placements } = readBattleDeployment({ ...payload, units });
   const size = boardOfBattle(payload.config);
-  const limitOf = heightLimits(grid, size, units, placements);
+  const limitOf = preferOpenStarts
+    ? heightLimits(grid, size, units, placements)
+    : () => Infinity;
   // Units that move alike share one search of the map.
   const searched = new Map<string, ReturnType<typeof waysOut>>();
   const getsAwayFrom = (starter: IStarter) => {
@@ -370,28 +375,31 @@ export function withStartHexes(
     const starter = starterOf(unit);
     const possible = needs.allows(position);
     const getsAway = occupant ? getsAwayFrom(starter) : () => true;
-    const tooHigh = (hex: IHexCoordinate) =>
-      (getHex(grid, hex)?.elevation ?? 0) > limitOf(unit.side);
-    const open = (hex: IHexCoordinate) =>
+    const low = (hex: IHexCoordinate) =>
       needs
         .cells(hex)
-        .every((cell) => isOpenGround(grid, cell) && !tooHigh(cell));
+        .every(
+          (cell) => (getHex(grid, cell)?.elevation ?? 0) <= limitOf(unit.side),
+        );
+    const open = (hex: IHexCoordinate) =>
+      low(hex) && needs.cells(hex).every((cell) => isOpenGround(grid, cell));
     return {
       position,
       ...needs,
       possible,
       getsAway,
+      low,
+      tooHigh: occupant && !low(position),
       open,
-      reach: tooHigh(position) ? Infinity : OPEN_REACH,
       stuck: !(possible && getsAway(position)),
       wantsOpen: preferOpenStarts && occupant && starter.movementType !== 'umu',
     };
   });
   const misplaced = [...facts.keys()].filter((index) => {
-    const { position, stuck, wantsOpen, open } = itemAt(facts, index);
+    const { position, stuck, tooHigh, wantsOpen, open } = itemAt(facts, index);
     return (
       getHex(grid, position) !== undefined &&
-      (stuck || (wantsOpen && !open(position)))
+      (stuck || tooHigh || (wantsOpen && !open(position)))
     );
   });
   if (misplaced.length === 0) return units;
@@ -460,17 +468,21 @@ export function withStartHexes(
     const openNear = fact.wantsOpen
       ? nearest(
           (hex) =>
-            hexDistance(position, hex) <= fact.reach &&
+            (fact.tooHigh || hexDistance(position, hex) <= OPEN_REACH) &&
             fact.open(hex) &&
             getsAway(hex) &&
             keepsApart(hex),
         )
       : undefined;
     // To be shut in is better than to start in sight of others.
+    const leaves = (hex: IHexCoordinate) => getsAway(hex) && keepsApart(hex);
     const best =
       openNear ??
+      (fact.stuck || fact.tooHigh
+        ? nearest((hex) => fact.low(hex) && leaves(hex))
+        : undefined) ??
       (fact.stuck
-        ? (nearest((hex) => getsAway(hex) && keepsApart(hex)) ??
+        ? (nearest(leaves) ??
           (possible ? undefined : (nearest(keepsApart) ?? nearest(() => true))))
         : undefined);
     // A board with no such hex leaves the unit where it was.
