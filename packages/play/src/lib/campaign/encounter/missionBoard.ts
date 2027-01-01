@@ -11,13 +11,15 @@ import type { EncounterMission } from '@/types/scenario/BattleMission';
 import { titleWords } from '@/utils/formatting/titleWords';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
+import type { IGeneratedBoard } from './generatedBoard';
+
 import { battleSetup } from './buildEncounterFromScenario';
 
 export interface IMissionBoard {
   readonly board: IImportedBoard;
   readonly origin: IBattlefieldOrigin;
-  /** Said when another version of the generator made the site's offer. */
-  readonly changed?: string;
+  /** What the player should be told about the map, if anything. */
+  readonly note?: string;
 }
 
 /** Why there is no generated map, in a sentence for the player. */
@@ -30,8 +32,25 @@ const CHANGED =
 
 const loadGenerator = () => import('./generatedBoard');
 
-const changedSince = (offered: number, now: number) =>
-  offered !== now && { changed: CHANGED };
+/**
+ * A generated map, with a note when its settlement did not fit or another
+ * version of the generator made the site's offer.
+ */
+function withNote(
+  { settlementDropped, ...map }: IGeneratedBoard,
+  offered: number,
+  now: number,
+): IMissionBoard {
+  const note = [
+    ...(settlementDropped
+      ? [
+          `The ${map.origin.recipe.site.settlement} did not fit, so the map has no buildings.`,
+        ]
+      : []),
+    ...(offered !== now ? [CHANGED] : []),
+  ].join(' ');
+  return { ...map, ...(note && { note }) };
+}
 
 /**
  * The generated map of `battle` for `units` on the players' side, or why there
@@ -61,10 +80,7 @@ export async function missionBoard(
     hidden,
   });
   if (!made) return { failed: `No map of this site could be made. ${instead}` };
-  return {
-    ...made,
-    ...changedSince(site.generatorVersion, GENERATOR_VERSION),
-  };
+  return withNote(made, site.generatorVersion, GENERATOR_VERSION);
 }
 
 /**
@@ -78,7 +94,7 @@ export async function onItsSite(
   const made = await missionBoard(...asked);
   if (!made) return { mapConfig };
   if ('failed' in made) return { mapConfig, note: made.failed };
-  const { board, origin, changed: note } = made;
+  const { board, origin, note } = made;
   return {
     mapConfig: { ...mapConfig, radius: board.radius, board, origin },
     note,
@@ -107,8 +123,5 @@ export async function movedStartsBoard(
   if (!recipe) return undefined;
   const made = generatedBoard({ ...recipe, mission, hidden });
   if (!made) return { failed: MAP_STAYS };
-  return {
-    ...made,
-    ...changedSince(recipe.generatorVersion, GENERATOR_VERSION),
-  };
+  return withNote(made, recipe.generatorVersion, GENERATOR_VERSION);
 }

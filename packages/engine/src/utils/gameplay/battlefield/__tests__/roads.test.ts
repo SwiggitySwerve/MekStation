@@ -426,18 +426,13 @@ describe('what a step of a road costs', () => {
     plain: number,
     plainCost: number,
     price: number,
-    avoidBridge = 1,
   ) => {
     for (const [off, chosen] of [
       [-1, plain],
       [1, priced],
     ] as const) {
-      const way = route(
-        work,
-        from,
-        (i) =>
-          i === priced ? 0 : i === plain ? price - plainCost + off : Infinity,
-        { avoidBridge },
+      const way = route(work, from, (i) =>
+        i === priced ? 0 : i === plain ? price - plainCost + off : Infinity,
       );
       expect(way.at(-1)).toBe(chosen);
     }
@@ -491,35 +486,19 @@ describe('what a step of a road costs', () => {
   });
 
   /** Across the river along row -1, or two steps the other way. */
-  const crossing = (
-    price: number,
-    depth: number,
-    avoidBridge = 1,
-  ): ISettlementWork => {
+  const crossing = (price: number, depth: number) => {
     const work = open();
     onRow(work, -1, (i) => (work.draft.depth[i] = depth));
-    costs(
-      work,
-      work.centre,
-      at(work, 0, -2),
-      at(work, 0, 2),
-      20,
-      price,
-      avoidBridge,
-    );
-    return work;
+    costs(work, work.centre, at(work, 0, -2), at(work, 0, 2), 20, price);
   };
 
   // Each price holds the step off the water, 10, and the ford the shore twice,
   // 5 on the way in and 5 on the way out.
   it.each([
-    ['a ford', 44, 0, 1],
-    ['a bridge over shallow water', 55, 1, 1],
-    ['a bridge over deep water', 75, 2, 1],
-    ['a bridge that is avoided twice as much', 90, 1, 2],
-  ])('prices %s', (_, price, depth, avoidBridge) => {
-    crossing(price, depth, avoidBridge);
-  });
+    ['a ford', 44, 0],
+    ['a bridge over shallow water', 55, 1],
+    ['a bridge over deep water', 75, 2],
+  ])('prices %s', (_, price, depth) => crossing(price, depth));
 });
 
 describe('a crossing', () => {
@@ -616,6 +595,11 @@ describe('one road, one surface', () => {
 describe('layTrunks', () => {
   const laid = (work: ISettlementWork, road: 1 | 3 | 4, exits: number) =>
     layTrunks(work, { road, exits });
+  /** The last hex of each road, which all start from the centre. */
+  const endsOf = ({ links, centre }: ISettlementWork) =>
+    links
+      .filter((_, k) => k === links.length - 1 || links[k + 1]![0] === centre)
+      .map(([, end]) => end);
 
   it('lets the roads leave by different hexes of an edge', () => {
     const ends = new Set(
@@ -636,19 +620,20 @@ describe('layTrunks', () => {
     (road, levels) => {
       const work = open();
       laid(work, road, 3);
-      const { links, centre } = work;
-      const ends = links
-        .filter((_, k) => k === links.length - 1 || links[k + 1]![0] === centre)
-        .map(([, end]) => end);
-      expect(ends.map((i) => featuresAt(work, i)[0]!.level)).toEqual(levels);
+      expect(endsOf(work).map((i) => featuresAt(work, i)[0]!.level)).toEqual(
+        levels,
+      );
     },
   );
 
-  it('says how many of the asked roads it laid', () => {
-    expect(laid(open(), 1, 4)).toBe(4);
+  it('leaves out the road to a closed edge', () => {
     const work = open();
-    onRow(work, 5, (i) => (work.use[i] = Use.Kept));
-    expect(laid(work, 1, 4)).toBe(3);
+    laid(work, 1, 4);
+    expect(endsOf(work)).toHaveLength(4);
+    const closed = open();
+    onRow(closed, 5, (i) => (closed.use[i] = Use.Kept));
+    laid(closed, 1, 4);
+    expect(endsOf(closed)).toHaveLength(3);
   });
 });
 

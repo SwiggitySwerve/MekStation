@@ -140,9 +140,9 @@ export interface IBattlefield {
   readonly warnings: readonly FigureWarning[];
   /** Attempts used, 1 to 16. */
   readonly tries: number;
-  /** No even map came in the tries, so this is the first playable one. */
+  /** One side has more height, woods or water than is allowed; no try was better. */
   readonly uneven: boolean;
-  /** The town did not fit in 8 tries, so the ground stands without it. */
+  /** The settlement did not fit in 8 tries, so the ground stands without it. */
   readonly settlementDropped: boolean;
 }
 

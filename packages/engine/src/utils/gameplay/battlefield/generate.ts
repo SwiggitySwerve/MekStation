@@ -55,7 +55,7 @@ export interface ITry {
 }
 
 /** How many tries a map gets with its site. */
-export const TRIES = 8;
+const TRIES = 8;
 
 /** The step of `mixSeed` for the stream of a settlement. */
 const SETTLEMENT = 0x5e7;

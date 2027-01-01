@@ -54,10 +54,6 @@ const ICE_FOR_TRACK = 50;
 
 /** How a road chooses its way. */
 export interface IRouteWishes {
-  /** Times the usual price of a bridge. */
-  readonly avoidBridge?: number;
-  /** The price of a hex that already has a road. */
-  readonly onRoad?: number;
   /** A dirt or gravel track, which keeps off the ice. */
   readonly track?: boolean;
   /** Leaves and joins other roads where no three road hexes touch each other. */
@@ -101,12 +97,7 @@ export function route(
   work: ISettlementWork,
   from: number,
   goal: (i: number) => number,
-  {
-    avoidBridge = 1,
-    onRoad = 3,
-    track = false,
-    clearForks = false,
-  }: IRouteWishes = {},
+  { track = false, clearForks = false }: IRouteWishes = {},
 ): number[] {
   const { draft, use } = work;
   const { board, level, depth } = draft;
@@ -148,7 +139,7 @@ export function route(
       const old = isRoad(work, j);
       const deep = !old && wet(j);
       const wasDeep = wet(i);
-      let step = old ? onRoad : u === Use.Paved ? 16 : 10;
+      let step = old ? 3 : u === Use.Paved ? 16 : 10;
       step += turn === 0 ? 0 : turn === 1 ? 4 : 25;
       if (clearForks && (turn === 2 || (!old && inTriangle(work, j, i))))
         step += TRIANGLE;
@@ -163,7 +154,7 @@ export function route(
         const trees = draft.woods[j]!;
         if (track && iced(j)) step += ICE_FOR_TRACK;
         else if (isWater(work, j) && !deep) step += 14;
-        else if (deep) step += (depth[j]! > 1 ? 55 : 35) * avoidBridge;
+        else if (deep) step += depth[j]! > 1 ? 55 : 35;
         else if (
           trees === 2 ||
           (trees > 0 && draft.site.plants === 'jungle') ||
@@ -293,13 +284,12 @@ export function layRoad(
  * Roads from the centre out of the place: to both sides' edges of the board,
  * then sideways, as many as `exits`. The first two have the plan's level, the
  * others that level when paved and else dirt. A road that cannot reach its side
- * is left out. `clearForks` as for `route`. Returns how many were laid.
+ * is left out. `clearForks` as for `route`.
  */
 export function layTrunks(
   work: ISettlementWork,
   { road, exits, clearForks, apart = 0 }: ITrunkPlan,
-): number {
-  let laid = 0;
+): void {
   const { random } = work;
   const { board } = work.draft;
   const { radius: R, q, r } = board;
@@ -335,9 +325,7 @@ export function layTrunks(
       for (const i of fresh)
         if (work.use[i] === Use.Road && inTriangle(work, i))
           paveGround(work, [i]);
-    if (path.length > 0) laid++;
   });
-  return laid;
 }
 
 /**

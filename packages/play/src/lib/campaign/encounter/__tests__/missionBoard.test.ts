@@ -30,6 +30,7 @@ import {
   type IMissionBoard,
   missionBoard,
   movedStartsBoard,
+  onItsSite,
 } from '../missionBoard';
 import { galateaSite } from './contractSite.test-helpers';
 
@@ -107,7 +108,7 @@ it.each([
   'gives %i units a map of radius %i, of the same site',
   async (units, radius) => {
     const battle = battleAt(site);
-    const { board, origin, changed } = await made(battle, units);
+    const { board, origin, note } = await made(battle, units);
     expect(board.radius).toBe(radius);
     expect(board.radius).toBeGreaterThanOrEqual(
       battleSetup(battle, units).mapConfig.radius,
@@ -118,7 +119,7 @@ it.each([
       radius,
       generatorVersion: GENERATOR_VERSION,
     });
-    expect(changed).toBeUndefined();
+    expect(note).toBeUndefined();
     // It is stored, checked and named like any other generated map.
     expect(
       importedBoardSchema.parse(JSON.parse(JSON.stringify(board))),
@@ -169,11 +170,36 @@ it('gives up after three more numbers, the first after the last, and says so', a
 
 it('says when an earlier generator knew the site', async () => {
   const older = { ...site, generatorVersion: 0 };
-  const { origin, changed } = await made(battleAt(older), 4);
+  const { origin, note } = await made(battleAt(older), 4);
   expect(origin.recipe.generatorVersion).toBe(GENERATOR_VERSION);
-  expect(changed).toBe(
+  expect(note).toBe(
     'MekStation makes maps differently since this battle was offered, so its map can look different.',
   );
+});
+
+it('says when the town of a site did not fit, and stores the site as it was', async () => {
+  generate.mockImplementation((request, ...rest) => {
+    const result = real(request, ...rest);
+    if (!result.ok) return result;
+    const battlefield = { ...result.battlefield, settlementDropped: true };
+    return { ...result, battlefield };
+  });
+  const profile = { ...site.profile, settlement: 'town' } as const;
+  const battle = battleAt({ ...site, profile, generatorVersion: 0 });
+  const { mapConfig, note } = await onItsSite(
+    battleSetup(battle, 4).mapConfig,
+    battle,
+    4,
+  );
+  expect(note).toBe(
+    'The town did not fit, so the map has no buildings. MekStation makes maps differently since this battle was offered, so its map can look different.',
+  );
+  expect(mapConfig.origin?.recipe.site).toEqual(profile);
+  expect(mapConfig).not.toHaveProperty('settlementDropped');
+  const moved = (await movedStartsBoard(mapConfig, {
+    hidden: true,
+  })) as IMissionBoard;
+  expect(moved.note).toBe('The town did not fit, so the map has no buildings.');
 });
 
 it.each([8, 12, 17])(
@@ -265,7 +291,7 @@ describe('moving the starts of a map already made', () => {
     const moved = (await movedStartsBoard(other, {
       hidden: true,
     })) as IMissionBoard;
-    expect(moved.changed).toMatch(/makes maps differently/);
+    expect(moved.note).toMatch(/makes maps differently/);
     expect(moved.origin.recipe.generatorVersion).toBe(GENERATOR_VERSION);
   });
 

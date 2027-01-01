@@ -217,6 +217,8 @@ export function GeneratedMapForm({
   // What is in the number field while it is being typed, for the seed it made;
   // a seed set any other way shows itself.
   const [typed, setTyped] = useState<{ text: string; of: number }>();
+  /** The settlement chosen before a landform that has none took it away. */
+  const [waiting, setWaiting] = useState<Settlement>('none');
   const hintId = useId();
   const [using, setUsing] = useState(false);
   /** The code just copied; the tick shows while it is the map's code. */
@@ -235,11 +237,11 @@ export function GeneratedMapForm({
     landform: Landform,
     water: SiteWater,
     levels: ILevels = { woods, hills },
-    settlement: Settlement = site.settlement,
+    settlement = site.settlement === 'none' ? waiting : site.settlement,
   ) => {
-    const settled = TRIAL_SETTLEMENTS[landform]?.includes(settlement)
-      ? settlement
-      : 'none';
+    const fits = TRIAL_SETTLEMENTS[landform]?.includes(settlement);
+    setWaiting(fits ? 'none' : settlement);
+    const settled = fits ? settlement : 'none';
     const least = leastRadius(landform, settled);
     change({
       site: trialSite(
@@ -436,7 +438,13 @@ export function GeneratedMapForm({
       </div>
 
       {using && (
-        <UseCodeDialog onClose={() => setUsing(false)} onUse={onChange} />
+        <UseCodeDialog
+          onClose={() => setUsing(false)}
+          onUse={(used) => {
+            setWaiting('none');
+            onChange(used);
+          }}
+        />
       )}
       {byHand && (
         <Dialog

@@ -24,12 +24,12 @@ import {
   type MapSide,
 } from '@/types/battlefield/Battlefield';
 import { plural } from '@/utils/formatting/plural';
-import { TRIES } from '@/utils/gameplay/battlefield/generate';
 import {
   type IOpeningFigures,
   OPENING_HEIGHT_LIMIT,
 } from '@/utils/gameplay/battlefield/opening';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
+import { SETTLEMENT_WORDS } from '@/utils/gameplay/battlefield/siteWords';
 
 /**
  * How a warned figure reads: its scale, unit and digits, and the sentence for
@@ -102,19 +102,18 @@ function warningText(
 
 /** What was found on a playable map that the player should know. */
 export function warningsOf({
+  recipe,
   uneven,
   settlementDropped,
   warnings,
   figures,
 }: IBattlefield): readonly string[] {
   return [
-    ...(uneven
-      ? [
-          `No even map came in ${TRIES} tries, so one side has more height, woods or water.`,
-        ]
-      : []),
+    ...(uneven ? ['One side has more height, woods or water.'] : []),
     ...(settlementDropped
-      ? ['The town did not fit, so there are no buildings.']
+      ? [
+          `The ${SETTLEMENT_WORDS[recipe.site.settlement]} did not fit, so there are no buildings.`,
+        ]
       : []),
     ...warnings.map((name) =>
       warningText(

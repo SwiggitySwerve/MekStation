@@ -381,6 +381,21 @@ describe('the settlement', () => {
     expect(field('Size')).toHaveAccessibleDescription('');
   });
 
+  it('comes back with the landform that can have it, unless none was chosen', () => {
+    render(<Form />);
+    choose('Settlement', 'town');
+    choose('Landform', 'mountains');
+    choose('Woods', 'more');
+    choose('Landform', 'canyon');
+    expect(last().site.settlement).toBe('none');
+    choose('Landform', 'plain');
+    expect(last().site.settlement).toBe('town');
+    choose('Settlement', 'none');
+    choose('Landform', 'mountains');
+    choose('Landform', 'plain');
+    expect(last().site.settlement).toBe('none');
+  });
+
   it('is named in the line of a narrow screen', () => {
     render(<Form />);
     choose('Settlement', 'town');

@@ -39,7 +39,7 @@ export async function withMovedStarts(
   );
   if (!made) return { edit };
   if ('failed' in made) return { edit, note: made.failed };
-  const { board, origin, changed: note } = made;
+  const { board, origin, note } = made;
   return {
     edit: { ...edit, mapConfig: { ...mapConfig, board, origin } },
     note,
