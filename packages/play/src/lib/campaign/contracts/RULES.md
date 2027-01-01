@@ -58,7 +58,12 @@ CampaignNewDayManager.java:2230-2258).
   towards enemy morale. A
   result that arrives later still replaces the refusal, for a battle let pass
   while it was played. After the player declined it, only a hosted co-op result
-  does (`wasDecidedOtherwise`). A contract that ends
+  does (`wasDecidedOtherwise`). A battle is fought in one encounter: launched
+  again with other units, pilots or designs it gets another, and the save that
+  links it keeps the old id in `replacedEncounterIds` (`linkBattleEncounter`).
+  The server starts nothing in a replaced encounter (`readEncounterRules`), a
+  battle begun in one ends without a result, as when it is settled, and no
+  engagement of the player's own reuses it. A contract that ends
   without any battle fought is a partial success at best. MekHQ would call it a
   success; full pay for no fighting is what the option is there to end.
 - **The enemy** is sized at launch: the saved percentage of the units that

@@ -27,6 +27,11 @@ import { logger } from '@/utils/logger';
 export interface ICombatOutcomeReadyEvent {
   readonly matchId: string;
   readonly outcome: ICombatOutcome;
+  /**
+   * The campaign the battle was launched for, when the publisher knows it. A
+   * subscriber with another one open must throw, so the publisher keeps it.
+   */
+  readonly campaignId?: string | null;
 }
 
 type CombatOutcomeListener = (event: ICombatOutcomeReadyEvent) => void;

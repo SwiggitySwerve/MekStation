@@ -131,6 +131,9 @@ export function orderBattle(
       {
         ...battle,
         ...(before?.encounterId && { encounterId: before.encounterId }),
+        ...(before?.replacedEncounterIds && {
+          replacedEncounterIds: before.replacedEncounterIds,
+        }),
         ...(before?.forceId !== battle.forceId
           ? before && { reinforcements: {} }
           : before.reinforcements && { reinforcements: before.reinforcements }),
@@ -180,6 +183,27 @@ export function refuseOverdueBattles(
   };
 }
 
+/** Whether another encounter took this one's place in the battle. */
+const wasReplaced = (
+  { replacedEncounterIds }: IContractBattle,
+  encounterId: string,
+): boolean => !!replacedEncounterIds?.includes(encounterId);
+
+/** Whether the encounter was opened for the battle, replaced since or not. */
+const wasOpenedFor = (battle: IContractBattle, encounterId: string): boolean =>
+  battle.encounterId === encounterId || wasReplaced(battle, encounterId);
+
+/** Whether another encounter took this one's place in a battle of `missions`. */
+export const isReplacedEncounter = (
+  missions: readonly IMission[],
+  encounterId: string,
+): boolean =>
+  missions.some(
+    (mission) =>
+      isContract(mission) &&
+      mission.battles?.some((battle) => wasReplaced(battle, encounterId)),
+  );
+
 /** Whether an encounter was opened for one of the contract's battles. */
 export const isBattleEncounter = (
   mission: IMission | undefined,
@@ -189,10 +213,21 @@ export const isBattleEncounter = (
   isContract(mission) &&
   !!mission.battles?.some((battle) => battle.encounterId === encounterId);
 
+/** The encounters opened for engagements of the player's own, not for a battle. */
+export const ownEncounters = (
+  mission: IMission | undefined,
+): readonly string[] => {
+  const battles = mission && isContract(mission) ? mission.battles : undefined;
+  return (mission?.scenarioIds ?? []).filter(
+    (id) => !battles?.some((battle) => wasOpenedFor(battle, id)),
+  );
+};
+
 /**
  * Whether the mission still waits for the battle fought in this encounter: it
  * is active, and a battle the contract offered was neither declined nor
- * counted. One whose week passed while it was played still is.
+ * counted, nor launched again in another encounter. One whose week passed
+ * while it was played still is.
  */
 export const awaitsBattle = (
   mission: IMission | undefined,
@@ -201,7 +236,9 @@ export const awaitsBattle = (
   mission?.status === MissionStatus.ACTIVE &&
   (!isContract(mission) ||
     !mission.battles?.some(
-      (battle) => battle.encounterId === encounterId && !takesResult(battle),
+      (battle) =>
+        wasReplaced(battle, encounterId) ||
+        (battle.encounterId === encounterId && !takesResult(battle)),
     ));
 
 /** The employer's units in the battle an encounter was opened for. */
@@ -218,13 +255,26 @@ export function encounterAllies(
   return [];
 }
 
-/** Links the encounter opened for a battle, so its result finds the way back. */
+/**
+ * Links the encounter opened for a battle, so its result finds the way back.
+ * One linked before is replaced, in the same save: a battle is fought once.
+ */
 export function linkBattleEncounter<T extends IMission>(
   mission: T,
   battleId: string,
   encounterId: string,
 ): T {
-  return updateBattle(mission, battleId, { encounterId });
+  const before = isContract(mission)
+    ? mission.battles?.find(({ id }) => id === battleId)
+    : undefined;
+  const replaced = [
+    ...(before?.replacedEncounterIds ?? []),
+    ...(before?.encounterId ? [before.encounterId] : []),
+  ].filter((id) => id !== encounterId);
+  return updateBattle(mission, battleId, {
+    encounterId,
+    ...(replaced.length > 0 && { replacedEncounterIds: replaced }),
+  });
 }
 
 /**
@@ -232,9 +282,11 @@ export function linkBattleEncounter<T extends IMission>(
  * result names the encounter it was fought in; a hosted one names the battle.
  */
 const isResultOf = (
-  { id, encounterId }: IContractBattle,
+  battle: IContractBattle,
   scenarioId: string | null,
-): boolean => !!scenarioId && (id === scenarioId || encounterId === scenarioId);
+): boolean =>
+  !!scenarioId &&
+  (battle.id === scenarioId || wasOpenedFor(battle, scenarioId));
 
 /** The contract battle a result decided, or the one with `battleId`. */
 export const battleOfResult = (
@@ -263,8 +315,8 @@ export const waitingResult = <T extends { readonly scenarioId: string | null }>(
 
 /**
  * Whether the contract battle a result names was decided without it: another
- * result of it was applied or waits, or the player declined it. A hosted battle
- * always counts, as on the server.
+ * result of it was applied or waits, the player declined it, or launched it
+ * again in another encounter. A hosted battle always counts, as on the server.
  */
 export function wasDecidedOtherwise(
   mission: IMission | undefined,
@@ -278,7 +330,11 @@ export function wasDecidedOtherwise(
     isCoopMissionMatchId(outcome.matchId)
   )
     return false;
-  return !takesResult(battle) || waitingResult(battle, pending) !== undefined;
+  return (
+    !takesResult(battle) ||
+    wasReplaced(battle, outcome.scenarioId ?? '') ||
+    waitingResult(battle, pending) !== undefined
+  );
 }
 
 /** Why a battle with a waiting result can be neither fought nor declined. */

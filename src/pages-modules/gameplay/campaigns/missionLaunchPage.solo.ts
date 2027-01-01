@@ -31,7 +31,9 @@ import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesi
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { selectedRosterUnitsForLaunch } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { buildEncounterPreBattleHref } from '@/lib/encounters/encounterRouteIdentity';
+import { untilLaunchesStored } from '@/pages-modules/gameplay/encounters/launchesBeingStored';
 import { commandRoster } from '@/stores/campaign/campaignForceActions';
+import { deliverKeptBattles } from '@/stores/campaign/campaignKeptBattles';
 import { whileStaying } from '@/stores/campaign/campaignVisit';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -277,6 +279,14 @@ export async function prepareSoloMissionEncounter({
   readonly left: AbortSignal;
 }): Promise<string> {
   const { campaign, missionKey, readinessProjection, store, isHere } = launch;
+  // A battle that ended while its campaign was closed is not fought again, nor
+  // is one whose launch the server has not answered yet.
+  const { encounterId: earlier } =
+    battleToFight(campaign.missions.get(missionKey), launch.battleKey) ?? {};
+  if (earlier) {
+    await untilLaunchesStored(campaign.id, earlier);
+    await deliverKeptBattles(campaign.id, earlier);
+  }
   await requirePilotRecords();
   const rosterUnits = selectedRosterUnitsForLaunch(readinessProjection);
   const catalog = await fetchCanonicalCatalogSnapshot();

@@ -79,6 +79,7 @@ import { APART_FROM_LOG_HEADER } from '@/types/campaign/CampaignBackup';
 import { CAMPAIGN_DAMAGED_HEADER } from '@/types/campaign/CampaignRepair';
 import { Money } from '@/types/campaign/Money';
 import { sha256Sync, toCanonicalJson } from '@/utils/events/hashUtils';
+import { logger } from '@/utils/logger';
 
 import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState';
 import type { CampaignRosterState } from './campaignRosterStore.types';
@@ -2429,8 +2430,25 @@ function loadCampaignAction(
   return (id, signal) => {
     if (signal?.aborted) return Promise.resolve(false);
     restartSaveRetries();
-    return startLoad(set, get, id, signal);
+    const load = startLoad(set, get, id, signal);
+    void load.then(
+      (opened) => (opened ? takeKeptBattles(id) : undefined),
+      () => undefined,
+    );
+    return load;
   };
+}
+
+/** Results of battles that ended while this campaign was not open. */
+async function takeKeptBattles(id: string): Promise<void> {
+  // They bring the battle engine, which a browser without storage never needs.
+  if (typeof indexedDB === 'undefined') return;
+  try {
+    const { deliverKeptBattles } = await import('./campaignKeptBattles');
+    await deliverKeptBattles(id);
+  } catch (error) {
+    logger.warn('A finished battle still waits for its campaign', error);
+  }
 }
 
 /** The server answered a load, but not with the campaign. */

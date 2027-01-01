@@ -60,6 +60,7 @@ jest.mock('@/services/encounter/encounterLifecycleClient', () => ({
   completeEncounterSession: jest.fn(),
 }));
 jest.mock('@/engine/combatOutcomeBus', () => ({
+  ...jest.requireActual<object>('@/engine/combatOutcomeBus'),
   publishCombatOutcome: jest.fn(),
 }));
 jest.mock('@/lib/battle-session/outcome/combatOutcome', () => ({
@@ -82,7 +83,7 @@ type Place = (typeof PLACES)[number];
 
 /** The writes of a launch, in order. */
 const writesOf = (place: Place, mode: BattleMode, battle: string) => [
-  ...(place === 'campaign'
+  ...(place === 'campaign' && mode !== 'auto'
     ? [`link ${battle}`, `store ${battle}`]
     : [`store ${battle}`, `link ${battle}`]),
   ...(mode === 'auto' ? [`complete ${battle}`] : []),
@@ -216,7 +217,8 @@ const LEAVE = [
   ['turning to another encounter', (page: Page) => page.turnTo('b')],
 ] as const;
 
-const firstWrite = (place: Place) => (place === 'campaign' ? 'link' : 'store');
+const firstWrite = (place: Place, mode: BattleMode) =>
+  place === 'campaign' && mode !== 'auto' ? 'link' : 'store';
 
 describe.each(CASES)('a %s launch (%s)', (place, mode) => {
   it('is shown and opened once for a player who stays', async () => {
@@ -257,7 +259,7 @@ describe.each(CASES)('a %s launch (%s)', (place, mode) => {
     'is stored whole and left alone after %s',
     async (_how, leave) => {
       const page = openPage(place);
-      const write = hold(firstWrite(place));
+      const write = hold(firstWrite(place, mode));
       const finish = await page.launch(mode);
       expect(done).toHaveLength(2);
       leave(page);
@@ -270,7 +272,7 @@ describe.each(CASES)('a %s launch (%s)', (place, mode) => {
 
   it('opens the same battle, without new writes, for a player who returned', async () => {
     const page = openPage(place);
-    const write = hold(firstWrite(place));
+    const write = hold(firstWrite(place, mode));
     const finish = await page.launch(mode);
     page.turnTo('b');
     page.turnTo('a');
@@ -297,7 +299,7 @@ describe.each(CASES)('a %s launch (%s)', (place, mode) => {
 
   it('lets the other encounter start its own battle', async () => {
     const page = openPage(place);
-    const write = hold(firstWrite(place));
+    const write = hold(firstWrite(place, mode));
     const finish = await page.launch(mode);
     page.turnTo('b');
     await finish(write.resolve);

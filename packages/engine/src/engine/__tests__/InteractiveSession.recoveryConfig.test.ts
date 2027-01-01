@@ -174,14 +174,16 @@ describe('R4b InteractiveSession recovery config and linkage synchronization', (
     }
   });
 
-  it('preserves campaign contractId and scenarioId in published CombatOutcomeReady and getOutcome after recovery', async () => {
+  it('preserves the campaign, contractId and scenarioId in published CombatOutcomeReady and getOutcome after recovery', async () => {
     const persisted = makePersistedFullSession();
     const published: Array<{
+      campaignId?: string | null;
       contractId: string | null;
       scenarioId: string | null;
     }> = [];
     subscribeToCombatOutcome((evt) => {
       published.push({
+        campaignId: evt.campaignId,
         contractId: evt.outcome.contractId,
         scenarioId: evt.outcome.scenarioId,
       });
@@ -196,7 +198,7 @@ describe('R4b InteractiveSession recovery config and linkage synchronization', (
     expect(outcome.contractId).toBe('cont-55');
     expect(outcome.scenarioId).toBe('scen-33');
     expect(published).toEqual([
-      { contractId: 'cont-55', scenarioId: 'scen-33' },
+      { campaignId: 'camp-77', contractId: 'cont-55', scenarioId: 'scen-33' },
     ]);
   });
 

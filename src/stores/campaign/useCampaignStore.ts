@@ -231,6 +231,12 @@ export function useCampaignStore(): StoreApi<CampaignStore> {
         const store = campaignStoreInstance;
         if (!store) return;
         if (!isCampaignLinkedOutcome(event.outcome)) return;
+        // Thrown, so the publisher keeps the result for its own campaign.
+        if (
+          event.campaignId &&
+          event.campaignId !== store.getState().campaign?.id
+        )
+          throw new Error('The campaign of this battle is not open');
         store.getState().enqueueOutcome(event.outcome);
       },
     );

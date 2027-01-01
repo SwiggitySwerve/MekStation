@@ -143,6 +143,18 @@ it('retains an acknowledged encounter through a failed PATCH and reuses a launch
   ]);
 });
 
+it('releases a missing encounter response before a later retry', async () => {
+  const cancel = jest.fn(async () => undefined);
+  const fetchImpl = makeFetch().mockResolvedValueOnce({
+    ...reply({ error: 'missing' }, 404),
+    body: { cancel },
+  } as unknown as Response);
+  expect(
+    await createEncounterApiLauncher(fetchImpl).getEncounter('gone'),
+  ).toBeNull();
+  expect(cancel).toHaveBeenCalledTimes(1);
+});
+
 it('returns null only for a missing encounter and rejects unavailable or malformed reads', async () => {
   const fetchImpl = makeFetch()
     .mockResolvedValueOnce(reply({ error: 'missing' }, 404))

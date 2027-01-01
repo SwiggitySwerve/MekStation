@@ -87,6 +87,7 @@ export function useInteractiveBattleBeforeUnloadWarning(
 
 function persistSessionArtifact(
   session: IGameSession,
+  interactiveSession: IGameplaySessionPort | null,
   attempted: Set<string>,
   persist: () => Promise<unknown>,
   failureMessage: string,
@@ -96,6 +97,9 @@ function persistSessionArtifact(
   // page has redirected to victory. A rerender must not cancel or repeat them.
   void (async () => {
     try {
+      // The battle another tab went on with is not over: posting the end it had
+      // here would close its encounter.
+      if (await interactiveSession?.isTaken?.()) return;
       await persist();
     } catch (error) {
       logger.warn(failureMessage, { sessionId: session.id, error });
@@ -173,6 +177,7 @@ export function useGameSessionLifecycle({
     }
     persistSessionArtifact(
       session,
+      interactiveSession,
       matchLogAttempts.current,
       async () => {
         const { finalize } = await import('@/lib/combat/combatResolution');
@@ -180,7 +185,7 @@ export function useGameSessionLifecycle({
       },
       'Failed to save match log. Battle results are still available.',
     );
-  }, [session, completedRouteId]);
+  }, [session, interactiveSession, completedRouteId]);
 
   useEffect(() => {
     if (
@@ -192,6 +197,7 @@ export function useGameSessionLifecycle({
     }
     persistSessionArtifact(
       session,
+      interactiveSession,
       encounterReplayAttempts.current,
       async () => {
         const { persistEncounterFromSession } =
@@ -206,7 +212,7 @@ export function useGameSessionLifecycle({
       },
       'Failed to save encounter replay. Battle results are still available.',
     );
-  }, [session, completedRouteId]);
+  }, [session, interactiveSession, completedRouteId]);
 
   useEffect(() => {
     // A watched battle shows its results where it is.

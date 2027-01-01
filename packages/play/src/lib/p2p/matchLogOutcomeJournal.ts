@@ -77,6 +77,32 @@ export function readOutcomePublication(
   });
 }
 
+/** The results nobody has taken yet. A receipt that cannot be read is none. */
+export function readPendingOutcomes(
+  db: IDBDatabase,
+): Promise<readonly IPendingOutcomePublication[]> {
+  return new Promise((resolve, reject) => {
+    const request = db
+      .transaction(MATCH_LOG_STORES.OUTCOME_PUBLICATIONS, 'readonly')
+      .objectStore(MATCH_LOG_STORES.OUTCOME_PUBLICATIONS)
+      .getAll();
+    request.onsuccess = () =>
+      resolve(
+        request.result.flatMap((record) => {
+          const { data } = pendingOutcomePublicationSchema.safeParse(record);
+          return data ? [data] : [];
+        }),
+      );
+    request.onerror = () =>
+      reject(
+        new MatchLogStorageError(
+          'Failed to read the waiting outcomes',
+          request.error,
+        ),
+      );
+  });
+}
+
 export function acknowledgeOutcomePublicationInDatabase(
   db: IDBDatabase,
   matchId: string,

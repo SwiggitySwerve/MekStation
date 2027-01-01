@@ -35,7 +35,7 @@ import { logger } from '@/utils/logger';
 import type { OwnedForceMaterializationResult } from './campaignOwnedForceMaterialization';
 import type { MissionArrivals } from './missionArrivals';
 
-import { isBattleEncounter } from '../contracts/contractBattles';
+import { ownEncounters } from '../contracts/contractBattles';
 import { enemyForceName, missionBattleTerms } from './battleOpponents';
 import { formatScenarioType } from './buildEncounterFromScenario';
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
@@ -259,9 +259,7 @@ export async function materializeCampaignMissionEncounter({
       ? battle.encounterId
         ? [battle.encounterId]
         : []
-      : (mission?.scenarioIds ?? []).filter(
-          (id) => !isBattleEncounter(mission, id),
-        );
+      : ownEncounters(mission);
     for (const scenarioId of reusable) {
       if (await encounterExists(scenarioId, fetchImpl)) {
         if (await encounterWasFought(scenarioId, fought, fetchImpl)) continue;

@@ -305,7 +305,7 @@ describe('usePreBattleLaunch campaign revision binding', () => {
     },
   );
   it.each<BattleMode>(['interactive', 'auto', 'spectator'])(
-    'does not persist, record a manifest or publish a rejected campaign %s launch',
+    'does not record a manifest or publish a rejected campaign %s launch',
     async (mode) => {
       loadLinkedCampaign();
       jest
@@ -319,7 +319,10 @@ describe('usePreBattleLaunch campaign revision binding', () => {
         variant: 'error',
         message: 'Review the saved rules.',
       });
-      expect(persistInteractiveLaunchRecoveryLog).not.toHaveBeenCalled();
+      // One that was fought is stored first: its link may only seem rejected.
+      expect(persistInteractiveLaunchRecoveryLog).toHaveBeenCalledTimes(
+        mode === 'auto' ? 1 : 0,
+      );
       expect(recordCampaignBattleUnitManifest).not.toHaveBeenCalled();
       expect(hook.launched()).toBeUndefined();
     },

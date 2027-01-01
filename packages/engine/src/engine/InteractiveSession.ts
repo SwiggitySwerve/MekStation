@@ -286,6 +286,8 @@ export class InteractiveSession
   private suppressOutcomePublication = false;
   private deferCommandEffects = false;
   private matchLogDiverged = false;
+  private failedSave: 'failed' | 'taken' | undefined;
+  private endingSave: Promise<void> | undefined;
   private linkage: IBattleLaunchLinkage;
   private readonly localRandom?: LocalRandomRecorder;
 
@@ -449,6 +451,16 @@ export class InteractiveSession
         this.matchLogDiverged = true;
       },
       hasMatchLogDiverged: () => this.matchLogDiverged,
+      noteFailedSave: (why) => {
+        if (this.failedSave !== 'taken') this.failedSave = why;
+      },
+      getFailedSave: () => this.failedSave,
+      noteEndingSave: (saved) => {
+        this.endingSave = saved.then(() => {
+          this.endingSave = undefined;
+        });
+      },
+      getEndingSave: () => this.endingSave,
     };
   }
 
@@ -1308,6 +1320,11 @@ export class InteractiveSession
     return this.matchLogDiverged;
   };
 
+  isTaken = async (): Promise<boolean> => {
+    await this.endingSave;
+    return this.failedSave === 'taken';
+  };
+
   isMatchLogHealthy = (): boolean => {
     return !this.matchLogDiverged;
   };
@@ -1341,19 +1358,25 @@ export async function recoverInteractiveSession(
   readCustom?: ReadCustomCombatDefinition,
 ): Promise<InteractiveSession> {
   const session = await hydrateRecoverableSessionFromMatchLog(matchId, storage);
+  const metadata = session.config.campaignId
+    ? await storage.getMatchMetadata?.(matchId)
+    : undefined;
   const acknowledge = storage.acknowledgeOutcomePublication;
   const publicationStorage: IOutcomePublicationStorage = {
+    // A battle fought in one go is counted by its campaign, with its launch
+    // record (`campaignKeptBattles.ts`). To look at it publishes nothing.
     getOutcomePublication: (publicationMatchId, terminalEventId) =>
-      storage.getOutcomePublication?.(publicationMatchId, terminalEventId) ??
-      Promise.resolve(undefined),
+      (metadata?.campaignLaunch
+        ? undefined
+        : storage.getOutcomePublication?.(
+            publicationMatchId,
+            terminalEventId,
+          )) ?? Promise.resolve(undefined),
     acknowledgeOutcomePublication: acknowledge
       ? (publicationMatchId, terminalEventId) =>
           acknowledge.call(storage, publicationMatchId, terminalEventId)
       : undefined,
   };
-  const metadata = session.config.campaignId
-    ? await storage.getMatchMetadata?.(matchId)
-    : undefined;
   const recovered = await InteractiveSession.fromSessionAsync(
     session,
     readCustom,

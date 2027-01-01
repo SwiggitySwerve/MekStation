@@ -3,10 +3,11 @@
  * and the match log. Each captured record yields one item (a quarantine
  * set also yields one item per quarantined record). Values are decoded with
  * the snapshot codec and checked with their owners' validators; nothing is
- * repaired or dropped.
+ * repaired or dropped. Only the marks of the match log's saves are left out.
  */
 
 import { outcomePublicationRecordSchema } from '@/engine/combatOutcomeJournal';
+import { isSaveMark } from '@/lib/p2p/matchLogSaveGuard';
 import {
   MATCH_LOG_DB_NAME,
   MATCH_LOG_STORES,
@@ -400,7 +401,7 @@ export function readIndexedDbItems(
     ...each(mek, STORES.LEGACY_COMBAT_STATE_QUARANTINE, readQuarantine),
   );
   const events = each(MATCH_LOG_DB_NAME, MATCH_LOG_STORES.MATCH_EVENTS, (ctx) =>
-    readMatchEvent(ctx, index),
+    isSaveMark(ctx.key) ? [] : readMatchEvent(ctx, index),
   );
   flagSequenceGaps(events, index);
   out.push(

@@ -25,13 +25,18 @@ jest.mock('@/stores/campaign/campaignBattleUnitManifests', () => ({
   recordCampaignBattleUnitManifest: jest.fn(),
 }));
 jest.mock('@/engine/combatOutcomeBus', () => ({
+  ...jest.requireActual<object>('@/engine/combatOutcomeBus'),
   publishCombatOutcome: jest.fn(),
 }));
 jest.mock('@/lib/battle-session/outcome/combatOutcome', () => ({
   deriveCombatOutcome: () => ({ matchId: 'match' }),
 }));
 
-const session = { id: 'match', units: [] } as unknown as IGameSession;
+const session = {
+  id: 'match',
+  units: [],
+  currentState: {},
+} as unknown as IGameSession;
 const campaign = { campaignId: 'campaign', scenarioId: 'scenario' };
 
 let done: string[] = [];
@@ -82,8 +87,8 @@ beforeEach(() => {
 });
 
 const CAMPAIGN_AUTO = [
-  'link',
   'store',
+  'link',
   'complete',
   'publish',
   'show',
@@ -151,7 +156,7 @@ describe('the steps of a launch', () => {
   it('shows on a later visit, with its result, what an ended one stored', async () => {
     const resume = launch('auto', campaign);
     await expect(resume(visit(true))).resolves.toBe(false);
-    expect(done).toEqual(['link', 'store', 'complete', 'publish']);
+    expect(done).toEqual(['store', 'link', 'complete', 'publish']);
     done = [];
     await expect(resume()).resolves.toBe(true);
     expect(done).toEqual(['show', 'open']);
@@ -162,7 +167,7 @@ describe('the steps of a launch', () => {
     const resume = launch('auto', campaign, 'complete');
     const both = await Promise.allSettled([resume(), resume()]);
     expect(both.map(({ status }) => status)).toEqual(['rejected', 'rejected']);
-    expect(done).toEqual(['link', 'store', 'complete']);
+    expect(done).toEqual(['store', 'link', 'complete']);
     await resume();
     expect(done.slice(3)).toEqual(['complete', 'publish', 'show', 'open']);
   });

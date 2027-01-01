@@ -14,6 +14,7 @@ import type {
 import { applyOrTakeBack, applyWhenReady } from './campaignApplyKeeping';
 import {
   isOutcomeApplied,
+  isOutcomeDecided,
   mergeBattleOutcomeState,
 } from './campaignBattleOutcomeState';
 import { emitBattleActivityEntries } from './campaignDayActivity';
@@ -101,7 +102,7 @@ export function enqueueCampaignOutcome(
     }
     return;
   }
-  if (isOutcomeApplied(get(), campaign, outcome.matchId)) return;
+  if (isOutcomeDecided(get(), campaign, outcome.matchId)) return;
   const mission = campaign?.missions.get(outcome.contractId ?? '');
   if (wasDecidedOtherwise(mission, outcome, pendingBattleOutcomes)) {
     toastResultNotCounted();

@@ -17,6 +17,7 @@ import { withCampaignConditions } from '@/lib/campaign/battle/battleCondition';
 import { encounterAllies } from '@/lib/campaign/contracts/contractBattles';
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { withCrewSkills } from '@/lib/campaign/personnel/vehicleCrew';
+import { deliverBeforeBattle } from '@/stores/campaign/campaignKeptBattles';
 import { guardBattleCampaign } from '@/stores/campaign/openCampaignForBattle';
 import { requireUnitsAsSent } from '@/stores/campaign/requireUnitsAsSent';
 import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
@@ -26,6 +27,7 @@ import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 
+import { untilLaunchesStored } from './launchesBeingStored';
 import { linkedCampaignRoster } from './linkedCampaignRoster';
 
 export type EncounterBattleConfig = Pick<
@@ -91,8 +93,17 @@ export async function prepareEncounterBattle({
     ? guardBattleCampaign(campaignId)
     : undefined;
   const roster = await linkedCampaignRoster(resolved, playerForce);
-  if (roster) {
+  if (roster && campaignId) {
     requireCampaign?.();
+    try {
+      // Opening the campaign brings these too, but nobody waits for that. One
+      // that cannot be brought now stays kept, and no battle starts without it.
+      await untilLaunchesStored(campaignId);
+      await deliverBeforeBattle(campaignId, playerForce.assignments);
+    } finally {
+      // That the campaign was left says more than what failed because of it.
+      requireCampaign?.();
+    }
     await settleQueuedBattles();
     requireCampaign?.();
   }

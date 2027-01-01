@@ -18,6 +18,7 @@ import {
   reviewedEncounterRules,
   type EncounterRulePreview,
 } from '@/services/encounter/encounterRulePreview';
+import { deliverKeptBattles } from '@/stores/campaign/campaignKeptBattles';
 import { whyResultHasNoPlace } from '@/stores/campaign/campaignResultKeeping';
 import { logger } from '@/utils/logger';
 
@@ -25,6 +26,7 @@ import {
   buildGameSessionRoute,
   type IPreBattleLaunchLinkage,
 } from './gameSessionRoute';
+import { launchBeingStored, storeLaunch } from './launchesBeingStored';
 import { battleFailureToast, type IBattleToast } from './openCampaignConflict';
 import {
   createBattleLaunchCommit,
@@ -74,6 +76,41 @@ const LAUNCH_ERROR_MESSAGES: Record<BattleMode, string> = {
   interactive: 'Failed to start interactive mode',
   spectator: 'Failed to start spectator mode',
 };
+
+/**
+ * Opens the battle already fought in a campaign's encounter instead of a second
+ * one: finishes one kept for the campaign, or joins one still being stored.
+ * False when there is none.
+ */
+export async function openFoughtBattle(
+  linkage: IPreBattleLaunchLinkage | undefined,
+  {
+    router,
+    setSession,
+    showToast,
+  }: Pick<IPreBattleLaunchOptions, 'router' | 'setSession' | 'showToast'>,
+  left: AbortSignal,
+): Promise<boolean> {
+  if (!linkage?.campaignId || !linkage.encounterId) return false;
+  const [session] = await deliverKeptBattles(
+    linkage.campaignId,
+    linkage.encounterId,
+  );
+  if (!session) {
+    const resume = launchBeingStored(linkage);
+    if (!resume) return false;
+    await resume(left);
+    return true;
+  }
+  if (left.aborted) return true;
+  setSession(session);
+  showToast({
+    message: 'Battle resolved! Reviewing results...',
+    variant: 'success',
+  });
+  await router.push(buildGameSessionRoute(session.id, linkage));
+  return true;
+}
 
 /**
  * Prepares, fights or opens, saves and publishes one battle. Failures are
@@ -145,7 +182,10 @@ export async function launchPreBattle(
       resume: IUnfinishedLaunch['resume'],
       launch: IUnfinishedLaunch | null,
     ) => {
-      const opened = await resume(left);
+      const opened =
+        mode === 'auto' && sessionLinkage
+          ? await storeLaunch(sessionLinkage, resume, left)
+          : await resume(left);
       pending.current = opened ? null : launch;
       offerRetry();
     };
@@ -157,6 +197,14 @@ export async function launchPreBattle(
       await finish(pending.current.resume, pending.current);
       return;
     }
+    if (
+      await openFoughtBattle(
+        sessionLinkage,
+        { router, setSession, showToast },
+        left,
+      )
+    )
+      return;
     const { prepared, engineConfig } = await prepareEncounterBattle({
       playerForce,
       opponentForce,
