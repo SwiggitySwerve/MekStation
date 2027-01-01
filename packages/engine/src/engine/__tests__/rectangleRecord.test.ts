@@ -21,17 +21,29 @@ import { SeededRandom } from '@/simulation/core';
 import { runnerCombatLog } from '@/simulation/runner/phases/runnerUnitFall';
 import { TerrainPreset } from '@/types/encounter';
 import { Facing, GameEventType, GameSide } from '@/types/gameplay';
+import {
+  LIVE_TURN_RELEASE,
+  readReplayFidelityVersion,
+} from '@/types/gameplay/ReplayFidelityVersion';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import {
+  sequencedConfig,
+  turnUnit,
+} from '@/utils/gameplay/__tests__/sequencedRoster';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
 import {
   boardOfBattle,
   hexagonOf,
   isOnBoard,
   stepsToEdge,
+  type IBoardSize,
 } from '@/utils/gameplay/boardShape';
 import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
 import { recordedBattlefield } from '@/utils/gameplay/ejection';
-import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
+import {
+  createGameSession,
+  hydrateGameSessionFromEvents,
+} from '@/utils/gameplay/gameSessionCore';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { applyTerrainChanged } from '@/utils/gameplay/gameState/terrainReducer';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
@@ -292,6 +304,59 @@ describe('the record of the shape', () => {
       'mapHalfWidth',
     );
   });
+
+  it.each([
+    ['alternating', true, 4],
+    ['six-phase', false, 3],
+  ] as const)(
+    'is version 5 in an %s battle, and a hexagon stays at the usual one',
+    (turnSequence, sequencedTurns, usual) => {
+      const opening = (size: IBoardSize) =>
+        openingOf(
+          createGameSession(
+            {
+              ...sequencedConfig(5),
+              mapRadius: size.radius,
+              ...(size.halfWidth && { mapHalfWidth: size.halfWidth }),
+            },
+            [turnUnit('p1'), turnUnit('o1')],
+            { id: 'shape', sequencedTurns },
+          ),
+        );
+      const long = opening(RECTANGLE_SIZES.long);
+
+      expect(long).toMatchObject({ replayFidelityVersion: 5, turnSequence });
+      expect(readBattleOpening(long)).toEqual(long);
+      expect(() =>
+        readReplayFidelityVersion(long, LIVE_TURN_RELEASE.writer),
+      ).toThrow('reload-required');
+      expect(opening(hexagonOf(17)).replayFidelityVersion).toBe(usual);
+    },
+  );
+
+  // Sandbox battles on a long map were recorded so before the rule had a name.
+  it.each([3, 4] as const)(
+    'still opens on its board from a record of version %i',
+    (version) => {
+      const session = battleOn(groundOn(RECTANGLE_SIZES.long), 1).getSession();
+      const { turnSequence: _order, ...opening } = openingOf(session);
+      const old = {
+        ...opening,
+        replayFidelityVersion: version,
+        ...(version === 4 && { turnSequence: 'alternating' as const }),
+      };
+      const events = [
+        { ...session.events[0]!, payload: old },
+        ...session.events.slice(1),
+      ];
+
+      expect(readBattleOpening(old)).toEqual(old);
+      const again = hydrateGameSessionFromEvents(session.id, events);
+      const board = InteractiveSession.fromSession(again, die).getGrid();
+      expect(ground(board)).toEqual(ground(groundOn(RECTANGLE_SIZES.long)));
+      expect(openingOf(again).replayFidelityVersion).toBe(version);
+    },
+  );
 
   it('adds nothing to a battle on a hexagon', () => {
     const { config: hexagon } = battleOn(

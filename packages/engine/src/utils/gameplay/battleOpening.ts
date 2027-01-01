@@ -30,6 +30,7 @@ import { toCanonicalJson } from '@/utils/events/hashUtils';
 import { itemAt } from '@/utils/indexed';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
+import { boardOfBattle } from './boardShape';
 import { validateBattleFlags } from './houseRules';
 import { identitySeed } from './identitySeed';
 import { opensOnRectangle } from './rectangleDoors';
@@ -77,12 +78,16 @@ export function battleConfigForRecording(
  * question here.
  */
 export function openingStamp({
+  config,
   hexTerrain,
   sequencedTurns,
 }: Pick<IGameCreatedPayload, 'config' | 'hexTerrain'> & {
   readonly sequencedTurns: boolean;
 }): Pick<IGameCreatedPayload, 'replayFidelityVersion' | 'turnSequence'> {
-  if (hasFieldWorks(hexTerrain))
+  if (
+    hasFieldWorks(hexTerrain) ||
+    boardOfBattle(config).halfWidth !== undefined
+  )
     return {
       replayFidelityVersion: BATTLEFIELD_RELEASE.writer,
       turnSequence: sequencedTurns ? 'alternating' : 'six-phase',

@@ -58,6 +58,11 @@ export const BATTLEFIELD_RELEASE = Object.freeze({
       definition:
         'A hex with the trench terrain is a fortified hex: infantry and battle armor in it are 2 harder to hit except by flamers and area-effect weapons, and a conventional platoon in it is not in the open.',
     }),
+    rectangularBoards: Object.freeze({
+      introducedIn: 5,
+      definition:
+        'A configuration with mapHalfWidth is fought on a rectangle: the hexes whose r is at most mapRadius and whose q + r / 2 is at most mapHalfWidth from zero. Without it the board is the hexagon of mapRadius.',
+    }),
   }),
 } as const);
 export type ReplayFidelityVersion =
