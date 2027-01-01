@@ -222,6 +222,11 @@ export interface ICampaignOptions
   readonly variableContractLength?: boolean;
   /** Light years around the company that contract sides are drawn from. */
   readonly contractSearchRadius?: number;
+  /**
+   * HPG stations count in new contract offers (`contractLocation.ts`,
+   * `enemySkill.ts`). Absent in older saves, where they count for nothing.
+   */
+  readonly hpgStations?: boolean;
   /** Who looks for parts; 'nobody' rolls at fixed odds, as older saves do. */
   readonly partSearchSkill?:
     | 'anyTech'
