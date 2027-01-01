@@ -77,6 +77,8 @@ export interface DeploymentZonePreviewProps {
   disabled?: boolean;
   /** A loaded board file, drawn instead of the preset. */
   board?: IImportedBoard | null;
+  /** Hexes of the board to mark as ramparts, which it holds as height only. */
+  ramparts?: readonly IHexCoordinate[];
   /** Absent: the map only. Another function draws the start hexes again. */
   startsOn?: StartsOnMap;
   /** What the battle is about; a convoy has a road and its own start rows. */
@@ -216,6 +218,7 @@ export function DeploymentZonePreview({
   onNewMap,
   disabled,
   board,
+  ramparts,
   startsOn,
   mission: given,
   hiddenInformation,
@@ -257,7 +260,10 @@ export function DeploymentZonePreview({
       }),
     [boardSize, preset, mapNumber, board, mission, roadRow],
   );
-  const picture = useMemo(() => pictureOf(grid, ground), [grid, ground]);
+  const picture = useMemo(
+    () => pictureOf(grid, ground, ramparts),
+    [grid, ground, ramparts],
+  );
   const clear = GROUND_COLORS[ground].flat;
   const zones = useMemo(() => {
     const names = startNames(

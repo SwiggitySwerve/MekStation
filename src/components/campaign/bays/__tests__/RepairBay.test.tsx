@@ -131,11 +131,29 @@ describe('RepairBay', () => {
     expect(onReorder).toHaveBeenCalledTimes(1);
     // The atlas group is ticket-1, ticket-2, ticket-3 — after moving
     // ticket-2 up it becomes ticket-2, ticket-1, ticket-3.
-    expect(onReorder).toHaveBeenCalledWith([
-      'ticket-2',
-      'ticket-1',
-      'ticket-3',
-    ]);
+    expect(onReorder).toHaveBeenCalledWith(
+      ['ticket-2', 'ticket-1', 'ticket-3'],
+      'unit-atlas/RA',
+    );
+  });
+
+  it('explains a refused move only at the unit it was pressed for', () => {
+    const [ticket] = SAMPLE_REPAIR_BAY;
+    render(
+      <RepairBay
+        units={SAMPLE_ROSTER_UNITS}
+        repairBay={[
+          ticket,
+          { ...ticket, ticketId: 'ticket-9', unitId: 'unit-locust' },
+        ]}
+        onReorder={() => {}}
+        refusedMove={{ at: 'unit-locust/CT', reason: 'Not now.' }}
+      />,
+    );
+    expect(screen.getAllByRole('alert', { hidden: true })).toHaveLength(1);
+    expect(
+      screen.getByTestId('repair-unit-group-unit-locust'),
+    ).toHaveTextContent('Not now.');
   });
 
   it('disables the up control on the first ticket and down on the last', () => {
@@ -192,9 +210,12 @@ describe('RepairBay', () => {
           .map(({ textContent }) => textContent),
       ).toEqual(['Right Arm', 'Structure', 'Autocannon/20']);
       fireEvent.click(screen.getByTestId('repair-ticket-up-ac'));
-      expect(onReorder).toHaveBeenLastCalledWith(['ac', 'arm', 'leg']);
+      expect(onReorder).toHaveBeenLastCalledWith(['ac', 'arm', 'leg'], 'ac');
       fireEvent.click(screen.getByTestId('repair-location-down-right_arm'));
-      expect(onReorder).toHaveBeenLastCalledWith(['leg', 'arm', 'ac']);
+      expect(onReorder).toHaveBeenLastCalledWith(
+        ['leg', 'arm', 'ac'],
+        'unit-atlas/right_arm',
+      );
     });
 
     it('orders all it lacks for the price shown, if there is money', () => {

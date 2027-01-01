@@ -26,6 +26,7 @@ import {
   expect,
   test,
   type APIRequestContext,
+  type Locator,
   type Page,
 } from '@playwright/test';
 
@@ -67,7 +68,7 @@ interface ICampaignRecordResponse {
 }
 
 async function readGuestMirrorBalance(page: Page): Promise<number> {
-  return readRenderedNumber(page, 'guest-mirror-balance');
+  return readRenderedNumber(page, 'finances-balance');
 }
 
 async function readGuestMirrorSalvage(page: Page): Promise<number> {
@@ -77,7 +78,7 @@ async function readGuestMirrorSalvage(page: Page): Promise<number> {
 async function readRenderedNumber(page: Page, testId: string): Promise<number> {
   const text = (await page.getByTestId(testId).textContent()) ?? '';
   expect(text.toLowerCase()).not.toContain('pending');
-  const numeric = Number(text.replace(/[^\d-]/g, ''));
+  const numeric = Number(text.match(/-?\d[\d,]*/)?.[0].replaceAll(',', ''));
   if (!Number.isFinite(numeric)) {
     throw new Error(`Unable to parse ${testId} from "${text}"`);
   }
@@ -256,10 +257,20 @@ async function reviewSharedRules(host: Page, guest: Page): Promise<void> {
   const guestPanel = guest.getByTestId('shared-battle-rules');
   const edit = { name: 'Edit Battle Rules' };
   const acknowledge = { name: 'I Have Reviewed These Rules' };
+  const review = async (panel: Locator, last: boolean, open = false) => {
+    if (!open)
+      await panel.getByRole('button', { name: 'Review Rules' }).click();
+    await panel.getByRole('button', acknowledge).click();
+    await expect(panel.getByRole('button', acknowledge)).toHaveCount(0);
+    await expect(panel).toContainText(
+      last
+        ? 'Every member has reviewed these rules.'
+        : 'You reviewed these rules.',
+    );
+  };
   for (const panel of [hostPanel, guestPanel]) {
     await expect(panel).toContainText('Using defaults');
-    await panel.getByRole('button', acknowledge).click();
-    await expect(panel).toContainText('You reviewed these rules.');
+    await review(panel, panel === guestPanel);
   }
   await expect(guestPanel.getByRole('button', edit)).toHaveCount(0);
   const [refreshed] = await Promise.all([
@@ -277,6 +288,8 @@ async function reviewSharedRules(host: Page, guest: Page): Promise<void> {
   await expect(hostPanel).toContainText(
     'Every member has reviewed these rules.',
   );
+  // Reviewed rules are folded into one line.
+  await hostPanel.locator('summary').click();
   await hostPanel.getByRole('button', edit).click();
   await hostPanel.getByRole('radio', { name: 'Stack', exact: true }).check();
   await hostPanel.getByRole('button', { name: 'Review Rule Changes' }).click();
@@ -291,17 +304,13 @@ async function reviewSharedRules(host: Page, guest: Page): Promise<void> {
       'Stack',
     );
     await expect(panel).toContainText(
-      '2 members have not reviewed these rules yet.',
+      'You and 1 other member have not reviewed these rules yet.',
     );
     await expect(panel.getByRole('button', acknowledge)).toBeEnabled();
   }
-  for (const panel of [guestPanel, hostPanel]) {
-    await panel.getByRole('button', acknowledge).click();
-    await expect(panel).toContainText('You reviewed these rules.');
-  }
-  await expect(hostPanel).toContainText(
-    'Every member has reviewed these rules.',
-  );
+  // Changed rules are shown at once, with the button below them.
+  await review(guestPanel, false, true);
+  await review(hostPanel, true, true);
 }
 
 /** The guest is on Finances; the host's page leaves the campaign and returns. */
@@ -346,6 +355,7 @@ test.describe('live co-op campaign two-browser journey', () => {
 
       await hostPage.goto('/gameplay/campaigns');
       await hostPage.waitForLoadState('domcontentloaded');
+      await hostPage.getByTestId('create-coop-campaign-btn').click();
       await hostPage
         .getByTestId('create-coop-password-input')
         .fill(HOST_PASSWORD);
@@ -368,7 +378,7 @@ test.describe('live co-op campaign two-browser journey', () => {
         hostPage.waitForURL(/\/gameplay\/campaigns\/[^/]+$/, {
           timeout: 30_000,
         }),
-        hostPage.getByTestId('create-coop-campaign-btn').click(),
+        hostPage.getByTestId('create-coop-submit-btn').click(),
       ]);
 
       const hostToken = (await (
@@ -545,7 +555,9 @@ test.describe('live co-op campaign two-browser journey', () => {
       ]);
       await expectReadOnlyGuestDashboard(guestPage);
       const savedRules = guestPage.getByTestId('shared-battle-rules');
-      await expect(savedRules).toContainText('You reviewed these rules.');
+      await expect(
+        savedRules.getByRole('button', { name: 'I Have Reviewed These Rules' }),
+      ).toHaveCount(0);
       await expect(savedRules).toContainText(
         'Every member has reviewed these rules.',
       );

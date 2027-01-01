@@ -22,6 +22,7 @@ import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
 import type { IMatchHostBootstrap } from './ServerMatchHostBootstrap';
 
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
+import { openMatchOfBattle, settleMatchesOfBattle } from './coopBattleMatches';
 import {
   admitCoopMission,
   coopBattlesFought,
@@ -81,7 +82,11 @@ export async function openCoopMissionSession(
   return entry;
 }
 
-/** The route's create of a co-op mission match. */
+/**
+ * The route's create of a co-op mission match. A battle gets one match at a
+ * time: until that one is counted or closed without a result, the request that
+ * made it gets it back and any other is refused.
+ */
 export async function createCoopMissionMatch(
   body: CreateCoopMissionMatchBody,
   actorId: string,
@@ -91,6 +96,8 @@ export async function createCoopMissionMatch(
   const entry = await openCoopMissionSession(mission, actorId);
   const store = getDefaultMatchStore();
   const config = { ...body.config, fogOfWar: body.config.fogOfWar ?? false };
+  // Settling takes the lock that the launch holds below.
+  await settleMatchesOfBattle(store, body);
   const created = await entry.host.runBatchExclusive(async () => {
     requireCoopMissionMember(mission, actorId);
     const fingerprintFor = (
@@ -113,6 +120,22 @@ export async function createCoopMissionMatch(
     });
     const { matchId } = current;
     let meta = current.match;
+    // The next id can be free, or belong to another battle of the contract.
+    if (!meta || meta.config.scenarioId !== config.scenarioId) {
+      const open = await openMatchOfBattle(store, body);
+      if (
+        open &&
+        open.coopMission?.requestFingerprint !==
+          fingerprintFor(open.unitBootstrap ?? [], open.config.houseRules)
+      )
+        throw new CoopMissionRefusal(
+          409,
+          open.status === 'completed'
+            ? 'COOP_MISSION_BATTLE_DECIDED'
+            : 'COOP_MISSION_BATTLE_RUNNING',
+        );
+      meta = open ?? meta;
+    }
     if (!meta) {
       const speeds = await readCoopArrivalSpeeds(body);
       const admitted = admitCoopMission(body, entry, actorId, speeds);
@@ -237,9 +260,9 @@ export async function createCoopMissionMatch(
     if (
       meta.status === 'active' &&
       !(await getMatchHostRegistry()
-        .getOrCreate(matchId)
+        .getOrCreate(meta.matchId)
         .catch(() => null)) &&
-      !getMatchHostRegistry().isSettling(matchId)
+      !getMatchHostRegistry().isSettling(meta.matchId)
     ) {
       throw new CoopMissionRefusal(409, 'COOP_MISSION_RECOVERY_REFUSED');
     }

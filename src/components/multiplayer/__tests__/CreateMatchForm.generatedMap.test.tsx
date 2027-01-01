@@ -21,6 +21,7 @@ import { createMatch } from '@/pages-modules/multiplayer/createMatch';
 import { startRowsOf } from '@/utils/gameplay/battlefield/crossing';
 import { guaranteeFaults } from '@/utils/gameplay/battlefield/guarantees';
 import { originOf } from '@/utils/gameplay/battlefield/origin';
+import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 
@@ -248,6 +249,27 @@ it('takes a board file under Load Board after a generated map', async () => {
   choose('Generated Maps');
   await drawn();
   expect(draft.board).toEqual(made);
+}, 60_000);
+
+it('offers no ramparts, and refuses a map code with them', async () => {
+  open();
+  choose('Generated Maps');
+  await drawn();
+  const made = draft.board;
+  expect(screen.queryByLabelText('Works')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'More Map Actions' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Use Map Code' }));
+  const code = screen.getByLabelText('Map Code');
+  const works = { kind: 'ramparts', holder: 'south' } as const;
+  fireEvent.change(code, {
+    target: { value: recipeText({ ...draft.origin!.recipe, works }) },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Use Code' }));
+  expect(code).toHaveAccessibleDescription(
+    'Ramparts can only be laid in the sandbox for now.',
+  );
+  expect(create()).toBeEnabled();
+  expect(draft.board).toBe(made);
 }, 60_000);
 
 it('keeps another day on the same map, and sends no planet', async () => {

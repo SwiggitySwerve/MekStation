@@ -283,7 +283,7 @@ test.describe('campaign starmap logistics', () => {
         );
 
         await travelSaved;
-        await page.reload({ waitUntil: 'networkidle' });
+        await page.reload();
         await assertNoMekStationLoading(page);
         await waitForCampaignStoresReady(page);
         await expect(page.getByTestId('starmap-current-system')).toContainText(
@@ -345,7 +345,7 @@ test.describe('campaign starmap logistics', () => {
         expect(arrived.balance).toBeLessThan(seeded.startingFunds);
 
         await travelSaved;
-        await page.reload({ waitUntil: 'networkidle' });
+        await page.reload();
         await assertNoMekStationLoading(page);
         await waitForCampaignStoresReady(page);
         await expect(page.getByTestId('starmap-current-system')).toContainText(

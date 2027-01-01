@@ -70,7 +70,7 @@ describe('ending a contract by choice', () => {
     const after = regard();
     expect(after).toBeLessThan(-5);
 
-    expect(endContract(CONTRACT).applied).toBe(false);
+    expect(endContract(CONTRACT)).toMatchObject({ applied: false });
     state().saveCampaign();
     resetCampaignStore();
     expect(contract().status).toBe(MissionStatus.BREACH);
@@ -82,7 +82,7 @@ describe('ending a contract by choice', () => {
 
   it('refuses a contract that is not running', () => {
     sign();
-    expect(endContract('nothing').applied).toBe(false);
+    expect(endContract('nothing')).toMatchObject({ applied: false });
   });
 });
 

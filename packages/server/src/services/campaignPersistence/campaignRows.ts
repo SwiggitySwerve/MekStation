@@ -9,6 +9,17 @@ export interface IStoredCampaignRow {
   readonly payload: string;
 }
 
+/** The compare-and-swap counter, without reading the serialized state. */
+export function readCampaignRowVersion(
+  db: Database.Database,
+  id: string,
+): number | undefined {
+  return db
+    .prepare('SELECT version FROM campaigns WHERE id = ?')
+    .pluck()
+    .get(id) as number | undefined;
+}
+
 export function readCampaignRows(
   db: Database.Database = getSQLiteService().getDatabase(),
 ): readonly IStoredCampaignRow[] {

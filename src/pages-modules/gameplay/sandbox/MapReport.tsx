@@ -31,7 +31,6 @@ import {
   type IBattlefield,
 } from '@/types/battlefield/Battlefield';
 import { plural } from '@/utils/formatting/plural';
-import { TRIES } from '@/utils/gameplay/battlefield/generate';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 
 const WARNINGS: Record<FigureWarning, IWording> = {
@@ -64,19 +63,24 @@ const WARNINGS: Record<FigureWarning, IWording> = {
 
 /** What was found on a playable map that the player should know. */
 export function warningsOf({
+  tries,
   uneven,
   settlementDropped,
+  worksDropped,
   warnings,
   figures,
 }: IBattlefield): readonly string[] {
   return [
     ...(uneven
       ? [
-          `No even map came in ${TRIES} tries, so one side has more height, woods or water.`,
+          `No even map came in ${tries} tries, so one side has more height, woods or water.`,
         ]
       : []),
     ...(settlementDropped
       ? ['The town did not fit, so there are no buildings.']
+      : []),
+    ...(worksDropped
+      ? ['The ramparts did not fit, so they were left out.']
       : []),
     ...warnings.map((name) =>
       warningText(

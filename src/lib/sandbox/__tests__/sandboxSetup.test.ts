@@ -127,6 +127,14 @@ it.each([
     },
   ],
   [
+    'ramparts where none can be laid',
+    { radius: 5, works: { kind: 'ramparts', holder: 'south' } },
+  ],
+  [
+    'ramparts on a long map',
+    { ...LONG, works: { kind: 'ramparts', holder: 'south' } },
+  ],
+  [
     'islands too small to draw',
     { site: trialSite('islands', 'sea', USUAL), radius: 5 },
   ],
@@ -207,4 +215,15 @@ it('opens a map stored before the planets with the hexes it had', () => {
   saveSandboxSetup({ ...setup, map: { kind: 'generated', recipe } });
   reload();
   expect(readSandboxSetup()!.map).toEqual({ kind: 'generated', recipe });
+});
+
+it('keeps ramparts asked for where the map can have none', () => {
+  const works = { kind: 'ramparts', holder: 'south' } as const;
+  const tiny: ISandboxSetup = {
+    ...setup,
+    map: { kind: 'generated', recipe: { ...FIRST_RECIPE, radius: 5 }, works },
+  };
+  saveSandboxSetup(tiny);
+  reload();
+  expect(readSandboxSetup()).toEqual(tiny);
 });

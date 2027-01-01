@@ -36,15 +36,18 @@ const LEAVE_EVENTS = ['beforeunload', 'pagehide'] as const;
 /**
  * The edit without a board that is stored already, as an update keeps what it
  * does not name. A closing page may send little, and a large map would take
- * the other map settings down with it.
+ * the other map settings down with it. While `running`, the save on its way,
+ * brings another board, the one stored is about to go and is sent after all.
  */
 function withoutStoredBoard(
   encounterId: string,
   edit: EncounterEdit,
+  { mapConfig: running }: EncounterEdit,
 ): EncounterEdit {
   const stored = useEncounterStore.getState().getEncounter(encounterId);
   const { board, origin: _, ...settings } = edit.mapConfig ?? {};
-  return board && board === stored?.mapConfig.board
+  const stays = !running || !('board' in running) || running.board === board;
+  return board && stays && board === stored?.mapConfig.board
     ? { ...edit, mapConfig: settings }
     : edit;
 }
@@ -55,13 +58,17 @@ async function saveInTurn(
   first: EncounterEdit,
   save: (edit: EncounterEdit) => Promise<unknown>,
 ): Promise<void> {
+  let edit: EncounterEdit | null | undefined = first;
   const onLeave = (): void =>
     sendEncounterEditsOnLeave(
       encounterId,
-      withoutStoredBoard(encounterId, useUnsavedEdits.getState()[encounterId]),
+      withoutStoredBoard(
+        encounterId,
+        useUnsavedEdits.getState()[encounterId],
+        edit ?? {},
+      ),
     );
   LEAVE_EVENTS.forEach((name) => window.addEventListener(name, onLeave));
-  let edit: EncounterEdit | null | undefined = first;
   while (edit) {
     nextSaves.set(encounterId, null);
     try {

@@ -469,6 +469,55 @@ describe('auto-resolve navigation recovery', () => {
     });
   });
 
+  it('leaves a battle that can be read back when the page closes while it is stored', async () => {
+    const session = completedSession();
+    mockRunToCompletion.mockReturnValue(session);
+    const storage = new MatchLogStorage({
+      dbName: 'left-launch-recovery',
+      indexedDB: new IDBFactory(),
+      scheduleFrame: () => undefined,
+    });
+    const committed = Promise.withResolvers<void>();
+    const flush = storage.flushPendingWrites.bind(storage);
+    jest.spyOn(storage, 'flushPendingWrites').mockImplementation(async () => {
+      await committed.promise;
+      await flush();
+    });
+    const persist = launchPersistence.persistInteractiveLaunchRecoveryLog;
+    jest
+      .spyOn(launchPersistence, 'persistInteractiveLaunchRecoveryLog')
+      .mockImplementation((value) => persist(value, storage));
+    const push = jest.fn(async () => true);
+    const hook = launchHook(push);
+    let launch = Promise.resolve();
+    try {
+      await act(async () => {
+        launch = hook.result.current('auto');
+      });
+      expect(await storage.getEventsForMatch(session.id)).toEqual([]);
+      hook.unmount();
+      committed.resolve();
+      await launch;
+
+      expect(mockLinkEncounterSession).toHaveBeenCalledTimes(1);
+      expect(mockCompleteEncounterSession).toHaveBeenCalledTimes(1);
+      expect(push).not.toHaveBeenCalled();
+      const recovered =
+        await launchPersistence.hydrateRecoverableSessionFromMatchLog(
+          session.id,
+          storage,
+        );
+      expect(recovered.currentState).toEqual(session.currentState);
+      expect(recovered.events.map(({ id }) => id)).toEqual(
+        session.events.map(({ id }) => id),
+      );
+    } finally {
+      committed.resolve();
+      await launch;
+      storage.close();
+    }
+  });
+
   it('commits completed recovery history before a navigation can discard memory', async () => {
     const session = completedSession();
     mockRunToCompletion.mockReturnValue(session);

@@ -16,12 +16,12 @@ import {
   test,
   type APIRequestContext,
   type Page,
-  type Route,
 } from '@playwright/test';
 
 import {
   advanceDayInUi,
   campaignDateText,
+  holdSaves,
   openDashboard,
   seedSavedCampaign,
 } from './helpers/campaignFlow';
@@ -40,30 +40,6 @@ function savedInWindow(page: Page, campaignId: string) {
   );
 }
 
-/** Keeps the window's campaign saves from leaving until `release`. */
-async function holdSaves(page: Page, campaignId: string) {
-  let release = (): void => undefined;
-  const released = new Promise<void>((resolve) => (release = resolve));
-  let arrive = (): void => undefined;
-  const reached = new Promise<void>((resolve) => (arrive = resolve));
-  const url = `**/api/campaigns/${campaignId}`;
-  const hold = async (route: Route): Promise<void> => {
-    if (route.request().method() === 'PUT') {
-      arrive();
-      await released;
-    }
-    await route.fallback();
-  };
-  await page.route(url, hold);
-  return {
-    reached,
-    release: async () => {
-      release();
-      await page.unroute(url, hold);
-    },
-  };
-}
-
 /** The vault identity routes exist only for this run's id. */
 function runHeaders(): Record<string, string> {
   return { 'x-playwright-e2e-run-id': process.env.PLAYWRIGHT_E2E_RUN_ID ?? '' };
@@ -80,8 +56,9 @@ async function hostCampaign(
   expect(identity.status(), await identity.text()).toBe(201);
   const { id: identityId } = (await identity.json()) as { id: string };
   await page.goto('/gameplay/campaigns');
-  await page.getByTestId('create-coop-password-input').fill(PASSWORD);
   await page.getByTestId('create-coop-campaign-btn').click();
+  await page.getByTestId('create-coop-password-input').fill(PASSWORD);
+  await page.getByTestId('create-coop-submit-btn').click();
   await page.waitForURL(/\/gameplay\/campaigns\/[^/]+$/, { timeout: 30_000 });
   await expect(page.getByTestId('end-coop-session-btn')).toBeVisible({
     timeout: 20_000,
@@ -139,6 +116,13 @@ test('a save in one window shows in the other, and unsaved work is kept', async 
   });
   expect(await campaignDateText(first)).toBe(own);
   await first.getByTestId('campaign-conflict-take-server-btn').click();
+  await first
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Cancel' })
+    .click();
+  expect(await campaignDateText(first)).toBe(own);
+  await first.getByTestId('campaign-conflict-take-server-btn').click();
+  await first.getByTestId('campaign-conflict-confirm-server-btn').click();
   await expect.poll(() => campaignDateText(first)).toBe(theirs);
 });
 
@@ -209,7 +193,7 @@ test('a campaign only this browser has survives opening the list first', async (
   await expect(adopt).toBeEnabled();
   await adopt.click();
   await expect(page.getByTestId(`campaign-card-${local}`)).toContainText(
-    'Available on this server.',
+    'Saved to the Server',
   );
   const saved = await request.get(`/api/campaigns/${local}`);
   expect(saved.status()).toBe(200);
@@ -244,6 +228,82 @@ test('a campaign only this browser has is kept when another one is opened', asyn
   await switchCampaign(page, onlyHereId);
   await expect.poll(() => campaignDateText(page)).toBe(day);
   await expectSaved(page);
+});
+
+/** An edit of the host that waits for Save Now, as a changed note does. */
+async function editNotes(page: Page, description: string): Promise<void> {
+  await page.evaluate((notes) => {
+    type Campaign = { description?: string } | null;
+    interface IStore {
+      setState: (
+        change: (state: { campaign: Campaign }) => { campaign: Campaign },
+      ) => void;
+    }
+    const { __ZUSTAND_STORES__: stores } = window as unknown as {
+      __ZUSTAND_STORES__: { campaign: IStore | (() => IStore) };
+    };
+    const { campaign: raw } = stores;
+    const store = 'setState' in raw ? raw : raw();
+    store.setState(({ campaign }) => ({
+      campaign: { ...campaign, description: notes },
+    }));
+  }, description);
+}
+
+test('a host reviews what another window left and discards it only on purpose', async ({
+  context,
+  page: first,
+  request,
+}) => {
+  const { campaignId, identityId } = await hostCampaign(first, request);
+  const serverNotes = async (): Promise<string | undefined> => {
+    const row = await request.get(`/api/campaigns/${campaignId}`);
+    return ((await row.json()) as { body: { description?: string } }).body
+      .description;
+  };
+  try {
+    const second = await context.newPage();
+    await openDashboard(second, campaignId);
+    await expectSaved(second);
+    await editNotes(second, 'Notes of the other window');
+    await second.close();
+
+    await editNotes(first, 'Notes of this window');
+    const saved = savedInWindow(first, campaignId);
+    await first.getByTestId('campaign-save-now-btn').click();
+    expect((await saved).status()).toBe(200);
+    await expect(first.getByTestId('campaign-other-edits')).toBeVisible();
+
+    // Shown beside the server's version, also after a reload.
+    await first.getByRole('button', { name: 'Review Changes' }).click();
+    const review = first.getByTestId('campaign-pending-write-conflict');
+    await expect(review).toContainText('Notes of the other window');
+    await expect(review).toContainText('Notes of this window');
+    await first.reload();
+    await expect(review).toContainText('Notes of the other window', {
+      timeout: 20_000,
+    });
+    expect(await serverNotes()).toBe('Notes of this window');
+
+    const discard = review.getByTestId('campaign-conflict-take-server-btn');
+    const question = first.getByRole('dialog', { name: 'Discard My Edits?' });
+    await discard.click();
+    await expect(question).toContainText('This cannot be undone.');
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(question).toHaveCount(0);
+    await expect(review).toContainText('Notes of the other window');
+
+    await discard.click();
+    await question.getByTestId('campaign-conflict-confirm-server-btn').click();
+    await expect(review).toHaveCount(0);
+    await expect(first.getByTestId('campaign-other-edits')).toHaveCount(0);
+    expect(await serverNotes()).toBe('Notes of this window');
+  } finally {
+    await request.delete('/api/e2e/vault-identity', {
+      headers: runHeaders(),
+      data: { ids: [identityId] },
+    });
+  }
 });
 
 test("the host's other windows are the host too", async ({

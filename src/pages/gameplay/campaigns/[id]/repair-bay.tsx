@@ -7,21 +7,27 @@
  * ordinal onto the campaign's `repairQueue` via the persistence store.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import { PlanetRepairNotice } from '@/components/campaign/bays/PlanetRepairNotice';
-import { RepairBay } from '@/components/campaign/bays/RepairBay';
+import {
+  RepairBay,
+  type IRefusedMove,
+} from '@/components/campaign/bays/RepairBay';
 import { usePlanetTimeFactor } from '@/components/campaign/bays/usePlanetTimeFactor';
 import { Notice } from '@/components/ui';
 import { ordersAsShown } from '@/lib/campaign/acquisition/heldDeliveries';
 import { unitPartsOrder } from '@/lib/campaign/acquisition/unitPartsOrder';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
+import { dayAdvanceRefusal } from '@/lib/campaign/dayAdvanceRefusal';
+import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import {
   ticketsFilledFromStores,
   ticketsOnOrder,
 } from '@/lib/campaign/repair/partsNeeded';
 import * as CampaignShell from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { reorderRepairTicketPriority } from '@/stores/campaign/campaignBayActions';
+import { whileOpen } from '@/stores/campaign/campaignVisit';
 import { orderUnitParts } from '@/stores/campaign/unitPartsOrderActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
@@ -39,6 +45,15 @@ export default function RepairBayPage(): React.ReactElement {
   const units = useCampaignRosterStore((state) => state.units);
   const [isOrdering, setIsOrdering] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
+  const [refusedMove, setRefusedMove] = useState<IRefusedMove | null>(null);
+  const dayAdvanceInFlight = useDayAdvanceInFlight();
+  // What a running day refused can be done once it is over, so its reason goes.
+  // Any other answer stays.
+  useEffect(() => {
+    const wait = dayAdvanceRefusal(true);
+    setRefusedMove((move) => (move?.reason === wait ? null : move));
+    setOrderError((reason) => (reason === wait ? null : reason));
+  }, [dayAdvanceInFlight]);
   const timeFactorOf = usePlanetTimeFactor(shell.campaign);
 
   const pendingPage = CampaignShell.renderPendingCampaignPage(
@@ -70,6 +85,21 @@ export default function RepairBayPage(): React.ReactElement {
     setIsOrdering(false);
     if (!result.applied)
       setOrderError(result.reason ?? 'The parts were not ordered.');
+  };
+
+  const handleReorder = async (
+    ticketIds: readonly string[],
+    at: string,
+  ): Promise<void> => {
+    const isHere = whileOpen();
+    const { applied, reason } = await reorderRepairTicketPriority(ticketIds);
+    // This page may show another campaign by now.
+    if (!isHere()) return;
+    setRefusedMove(
+      applied
+        ? null
+        : { at, reason: reason ?? 'The repair order was not changed.' },
+    );
   };
 
   return (
@@ -104,7 +134,8 @@ export default function RepairBayPage(): React.ReactElement {
           onOrderParts={(unitId) => void handleOrder(unitId)}
           isOrdering={isOrdering}
           funds={campaign.finances.balance.amount}
-          onReorder={reorderRepairTicketPriority}
+          onReorder={(ticketIds, at) => void handleReorder(ticketIds, at)}
+          refusedMove={refusedMove}
           campaignId={campaign.id}
           focusUnitId={focusUnitId}
         />

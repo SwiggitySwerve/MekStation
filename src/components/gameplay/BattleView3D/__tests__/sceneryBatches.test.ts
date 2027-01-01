@@ -12,12 +12,14 @@ import type {
 
 import { HEX_SIZE } from '@/constants/hexMap';
 import { GameSide, TerrainType } from '@/types/gameplay';
+import { bunkerAt } from '@/utils/terrain/bunker';
 
 import { makeToken } from '../../HexMapDisplay/__tests__/mapFixtures.test-helpers';
 import {
   SCENERY_OCCUPIED_CLEAR_RADIUS,
   SCENERY_OCCUPIED_MAX_HEIGHT,
 } from '../../tabletop/sceneryModel';
+import { SCENERY_BUNKER } from '../../tabletop/sceneryPalette';
 import { roadHalfWidth } from '../../terrain/TerrainRoadNetwork.model';
 import {
   buildBoard3D,
@@ -214,6 +216,31 @@ describe('Orbit terrain props', () => {
       }
     },
   );
+
+  it('builds a bunker dark with a yellow edge, round a unit and beside a road', () => {
+    const bunker = cell(0, TerrainType.Clear, [bunkerAt(0, 0)]);
+    const colours = (hex: IBoardHex3D, occupied = empty) =>
+      sceneryBatches([hex], occupied)
+        .get(OrbitShape.Box)!
+        .map(({ colour }) => colour);
+    const { wall, slit, edge, roof } = SCENERY_BUNKER;
+    expect(colours(bunker)).toEqual([wall, slit, edge, roof]);
+    const around = sceneryBatches([bunker], new Set([bunker.key])).get(
+      OrbitShape.Box,
+    )!;
+    expect(around).toHaveLength(6 * 4);
+    for (const { x, z, depth } of around)
+      expect(Math.hypot(x, z) - depth / 2).toBeGreaterThanOrEqual(
+        SCENERY_OCCUPIED_CLEAR_RADIUS / HEX_SIZE,
+      );
+    const road = cell(0, TerrainType.Road, [bunkerAt(0, 0)]);
+    expect(road.links).toEqual([0, 3]);
+    expect(colours(road)).toContain(edge);
+    for (const part of pieces(road))
+      expect(Math.abs(part.x) - part.radius).toBeGreaterThanOrEqual(
+        roadHalfWidth(false) - 1e-6,
+      );
+  });
 
   it('leaves a lane for every road arm including the isolated north-south road', () => {
     const road = cell(0, TerrainType.HeavyWoods, [

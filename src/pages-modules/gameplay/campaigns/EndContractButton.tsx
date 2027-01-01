@@ -4,6 +4,8 @@ import { useStore } from 'zustand';
 
 import type { IContract } from '@/types/campaign/Mission';
 
+import { useHostChoice } from '@/components/campaign/useHostChoice';
+import { toast } from '@/components/shared/Toast';
 import { Button, ConfirmDialog, Notice } from '@/components/ui';
 import { endContract } from '@/stores/campaign/endContractAction';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -18,8 +20,24 @@ export function EndContractButton({
 }): React.ReactElement | null {
   const campaign = useStore(useCampaignStore(), (state) => state.campaign);
   const [asking, setAsking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { refusal, run } = useHostChoice();
   if (campaign?.coopSession?.mode === 'guest') return null;
+
+  const end = (): void => {
+    let isSaved = false;
+    run(
+      () => endContract(contract.id),
+      ({ applied, reason }) => {
+        // The contract shows as ended while that is saved, without this button.
+        if (isSaved && !applied)
+          toast({
+            message: `${contract.name} was not ended. ${reason}`,
+            variant: 'error',
+          });
+      },
+    );
+    isSaved = true;
+  };
 
   return (
     <>
@@ -36,7 +54,7 @@ export function EndContractButton({
       >
         End Contract
       </Button>
-      <Notice className="w-full">{error}</Notice>
+      <Notice className="w-full">{refusal}</Notice>
       <ConfirmDialog
         isOpen={asking}
         title="End This Contract?"
@@ -44,8 +62,7 @@ export function EndContractButton({
         confirmTestId="contract-end-confirm"
         onCancel={() => setAsking(false)}
         onConfirm={() => {
-          const result = endContract(contract.id);
-          setError(result.applied ? null : (result.reason ?? null));
+          end();
           setAsking(false);
         }}
       >

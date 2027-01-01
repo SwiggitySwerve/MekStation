@@ -1,5 +1,5 @@
-import type { CampaignRosterBinding } from '@/lib/battle-session/preBattleSessionBuilder';
 import type { IResolvedLaunchCampaign } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IForce } from '@/types/force';
 
 import { openCampaignForBattle } from '@/stores/campaign/openCampaignForBattle';
@@ -18,7 +18,7 @@ import { OpenCampaignConflict } from './openCampaignConflict';
 export async function linkedCampaignRoster(
   resolved: IResolvedLaunchCampaign,
   force: IForce,
-): Promise<readonly CampaignRosterBinding[] | null | undefined> {
+): Promise<readonly IRosterUnitProjection[] | null | undefined> {
   if (!force.assignments?.some((slot) => slot.unitId && slot.rosterUnitId))
     return undefined;
   if (resolved.conflict) return null;

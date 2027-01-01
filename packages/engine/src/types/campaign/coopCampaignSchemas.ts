@@ -18,19 +18,23 @@ import { z } from 'zod';
 import type { IGuestProposal } from './CoopCampaign';
 
 import { CampaignIntentSchema } from './campaignSyncSchemas';
+import { isSourceIntentId } from './SourceIntentIds';
 
 /**
  * The schema for an `IGuestProposal`. The wrapped `intent` reuses the
  * `CampaignIntentSchema` discriminated union, so a malformed intent
  * fails the whole proposal parse — the proposal boundary is the single
- * boundary for both shapes.
+ * boundary for both shapes. So does an id of the source's own orders: under
+ * it, the proposal would keep the source's order from committing later.
  */
 const GuestProposalSchema = z.object({
   proposalId: z.string().min(1),
   campaignId: z.string().min(1),
   proposingPlayerId: z.string().min(1),
   ts: z.string().min(1),
-  intent: CampaignIntentSchema,
+  intent: CampaignIntentSchema.refine(
+    ({ intentId }) => !isSourceIntentId(intentId),
+  ),
 });
 
 /**

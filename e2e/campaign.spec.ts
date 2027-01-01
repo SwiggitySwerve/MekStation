@@ -92,7 +92,7 @@ test.describe('Campaign List Page @smoke @campaign', () => {
       const card = page.getByTestId(`campaign-card-${id}`);
       await expect(card).toHaveCount(1);
       await expect(card.getByRole('heading')).toHaveText(name);
-      await expect(card).toContainText('Only in this browser.');
+      await expect(card).toContainText('Only in This Browser');
     }
     // Nor is either listed a second time under another ID.
     const names = await listReadPage.getCampaignNames();

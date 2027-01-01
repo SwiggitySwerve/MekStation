@@ -119,7 +119,15 @@ beforeEach(() => {
     }
     return String(url) === '/api/encounters'
       ? answer({ encounters: [stored] })
-      : answer({ forces: [], pilots: [], units: [] });
+      : answer({
+          forces: ['Lance A', 'Lance B'].map((id) => ({
+            id,
+            name: id,
+            assignments: [],
+          })),
+          pilots: [],
+          units: [],
+        });
   }) as typeof fetch;
 });
 afterEach(() => {

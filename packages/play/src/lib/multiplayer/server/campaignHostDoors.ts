@@ -17,8 +17,8 @@
  */
 
 import type {
+  CampaignHostCommand,
   CampaignIntentResult,
-  ICampaignIntent,
   ICampaignRosterUnit,
   IRosterUnitChangedPayload,
 } from '@/types/campaign/CampaignSync';
@@ -39,7 +39,7 @@ export type CampaignRosterChangeKind = IRosterUnitChangedPayload['change'];
  */
 export interface ICampaignHostBatchDoors {
   readonly applyHostIntent: (
-    intent: ICampaignIntent,
+    intent: CampaignHostCommand,
   ) => Promise<CampaignIntentResult>;
   readonly creditSalvagePool: (value: number) => Promise<CampaignIntentResult>;
   readonly applyRosterUnitChange: (

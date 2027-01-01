@@ -16,7 +16,6 @@ import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
-import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
   campaignRecordRow,
   saveCampaign,
@@ -27,8 +26,10 @@ import {
   readRuleReceipt,
   storedRuleCommandIds,
 } from '@/services/campaignPersistence/CampaignRuleReceipts';
-import { hasSoloBinding } from '@/services/campaignPersistence/SoloCampaignStore';
-import { tableExists } from '@/services/persistence/sqliteSchema';
+import {
+  hasCampaignRecord,
+  hasStoredCampaignTrace,
+} from '@/services/campaignPersistence/campaignTraces';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { setHouseRulesSchema } from '@/types/campaign/SoloCampaign';
 import {
@@ -92,18 +93,18 @@ export function hasOrdinarySnapshotOrigin(
   return true;
 }
 
-/** Whether `table` exists and has a row whose `column` names this campaign. */
-function names(
+/**
+ * Whether the identified save `writeId` created this campaign. The rule
+ * receipt outlives a deletion, unlike the save's own receipt. It covers only
+ * the first creation of an id made since creations carry their save id.
+ */
+export function wasCreatedByWrite(
   db: Database.Database,
-  table: string,
-  column: string,
   campaignId: string,
+  writeId: string,
 ): boolean {
-  return (
-    tableExists(db, table) &&
-    !!db
-      .prepare(`SELECT 1 FROM ${table} WHERE ${column} = ? LIMIT 1`)
-      .get(campaignId)
+  return storedRuleCommandIds(db, campaignId).includes(
+    CREATION_COMMAND_PREFIX + writeId,
   );
 }
 
@@ -117,12 +118,9 @@ export function isUnestablishedCampaign(
   campaignId: string,
 ): boolean {
   return (
-    !names(db, 'campaigns', 'id', campaignId) &&
-    readCampaignMigrationMarker(campaignId, db).kind === 'not_found' &&
-    !hasJournalStream(db, campaignStreamRef(campaignId)) &&
-    !hasSoloBinding(db, campaignId) &&
-    !names(db, 'solo_rule_receipts', 'campaign_id', campaignId) &&
-    !names(db, 'campaign_battle_rule_migrations', 'campaignId', campaignId)
+    !hasCampaignRecord(db, campaignId) &&
+    !hasStoredCampaignTrace(db, campaignId) &&
+    !hasJournalStream(db, campaignStreamRef(campaignId))
   );
 }
 
@@ -175,14 +173,17 @@ function readCommittedRules(
  * planned `record` from no prior row. It writes the row and the receipt. In
  * journal mode the caller has already appended a genesis carrying
  * `withNewCampaignRules`, so the receipt names the head after that genesis.
+ * The receipt is named after `writeId`, the save that creates the campaign,
+ * so that `wasCreatedByWrite` knows it again.
  */
 export function commitNewCampaignRules(
   db: Database.Database,
   record: SerializedCampaign,
   mode: 'snapshot' | 'journal',
+  writeId: string = randomUUID(),
 ): void {
   ensureRuleReceipts(db);
-  const command = creationCommand(CREATION_COMMAND_PREFIX + randomUUID());
+  const command = creationCommand(CREATION_COMMAND_PREFIX + writeId);
   commitHouseRules(
     db,
     {
@@ -203,6 +204,7 @@ export function commitNewCampaignRules(
 export function saveOrdinaryCampaign(
   envelope: SerializedCampaign,
   baseVersion: number,
+  writeId?: string,
 ): CampaignSaveResult {
   if (baseVersion !== 0) return saveCampaign(envelope, baseVersion);
   const db = getSQLiteService().getDatabase();
@@ -214,7 +216,7 @@ export function saveOrdinaryCampaign(
       const plan = campaignRecordRow.plan(db, envelope, 0, hostInstanceId);
       if (plan.kind !== 'ok') return plan;
       const record = withNewCampaignRules(plan.record);
-      commitNewCampaignRules(db, record, 'snapshot');
+      commitNewCampaignRules(db, record, 'snapshot', writeId);
       return { kind: 'ok', record };
     })
     .immediate();

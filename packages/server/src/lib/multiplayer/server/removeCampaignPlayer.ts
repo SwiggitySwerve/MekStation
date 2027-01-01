@@ -9,6 +9,7 @@ import {
   activeCampaignSessionMembership,
   listCampaignPlayerSeats,
 } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import { SourceIntentPrefix } from '@/types/campaign/SourceIntentIds';
 
 import { commitCampaignHostIntent } from './bindCampaignSyncConnection';
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
@@ -41,7 +42,7 @@ export async function removeCampaignPlayer(
       {
         kind: 'RemoveParticipant',
         campaignId,
-        intentId: `remove-participant-${participantId}-${seat.sessionId}`,
+        intentId: `${SourceIntentPrefix.Removal}${participantId}-${seat.sessionId}`,
         payload: { participantId },
       },
       createCampaignSessionMembershipPort(),

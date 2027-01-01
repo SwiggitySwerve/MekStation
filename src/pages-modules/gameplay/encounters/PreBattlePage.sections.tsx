@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 
 import type {
   IForceReference,
@@ -28,10 +28,7 @@ import {
 } from '@/components/gameplay/mapPicker/mapKinds';
 import { Badge, Card, Notice, Select, TabPanel, Tabs } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
-import {
-  battleConditions,
-  describeBattleConditions,
-} from '@/constants/scenario/battleConditions';
+import { battleConditions } from '@/constants/scenario/battleConditions';
 import { TerrainPreset } from '@/types/encounter';
 import { normalizeUnitReferenceSafe } from '@/types/unit/UnitReference';
 import { plural } from '@/utils/formatting/plural';
@@ -48,7 +45,6 @@ import { mapGroundWords } from '@/utils/gameplay/terrainSummary';
 import type { IEncounterMap } from './useEncounterMap';
 
 import {
-  ArrivalNote,
   SlotArrival,
   SlotOnGround,
   type SlotArrivals,
@@ -259,7 +255,6 @@ export function ForceCard({
                 </div>
               </div>
             ))}
-            {onArrivals && <ArrivalNote />}
           </div>
         ) : (
           <p className="text-text-theme-muted text-sm">
@@ -289,11 +284,12 @@ export function BVComparison({
         <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold">
           Force Balance
         </h3>
-        <div className="bg-surface-raised relative h-4 overflow-hidden rounded-full">
+        <div className="flex h-4 overflow-hidden rounded-full">
           <div
-            className="absolute inset-y-0 left-0 bg-cyan-500 transition-all duration-500"
+            className="bg-cyan-500 transition-all duration-500"
             style={{ width: `${playerPercent}%` }}
           />
+          <div className="flex-1 bg-red-500" />
         </div>
         <div className="mt-2 flex justify-between text-xs">
           <span className="text-cyan-400">
@@ -303,59 +299,12 @@ export function BVComparison({
             Opponent: {opponentBV.toLocaleString()} BV
           </span>
         </div>
-        {totalBV > 0 && (
-          <p className="text-text-theme-muted mt-2 text-center text-xs">
-            Ratio:{' '}
-            {playerBV > 0 ? ((opponentBV / playerBV) * 100).toFixed(0) : '∞'}%
-            opponent vs player
+        {playerBV > 0 && (
+          <p className="text-text-theme-secondary mt-2 text-center text-sm">
+            The opponent has {((opponentBV / playerBV) * 100).toFixed(0)}% of
+            your Battle Value.
           </p>
         )}
-      </div>
-    </Card>
-  );
-}
-
-interface BattlefieldCardProps {
-  mapConfig: IMapConfiguration;
-}
-
-export function BattlefieldCard({
-  mapConfig,
-}: BattlefieldCardProps): React.ReactElement {
-  return (
-    <Card className="mb-6" data-testid="map-info-card">
-      <div className="p-4">
-        <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold">
-          Battlefield
-        </h3>
-        <Notice className="mb-3">{mapConfig.boardError}</Notice>
-        <div className="grid grid-cols-3 gap-4 text-sm">
-          <div>
-            <p className="text-text-theme-muted">Map Size</p>
-            <p className="text-text-theme-primary">
-              {mapConfig.radius * 2 + 1}x{mapConfig.radius * 2 + 1} hex grid
-            </p>
-          </div>
-          <div>
-            <p className="text-text-theme-muted">Terrain</p>
-            <p className="text-text-theme-primary">
-              {mapGroundWords(mapConfig)}
-            </p>
-          </div>
-          <div>
-            <p className="text-text-theme-muted">Deployment</p>
-            <p className="text-text-theme-primary capitalize">
-              {mapConfig.playerDeploymentZone} vs{' '}
-              {mapConfig.opponentDeploymentZone}
-            </p>
-          </div>
-          <div className="col-span-3">
-            <p className="text-text-theme-muted">Conditions</p>
-            <p className="text-text-theme-primary">
-              {describeBattleConditions(mapConfig.conditions)}
-            </p>
-          </div>
-        </div>
       </div>
     </Card>
   );
@@ -365,6 +314,8 @@ interface MapConfigEditorProps {
   mapConfig: IMapConfiguration;
   onChange: (next: Partial<IMapConfiguration>) => void;
   disabled?: boolean;
+  /** Why `disabled` is set, in words. */
+  lockReason?: string | null;
   /** Set when no other part of the page draws the map. */
   showMap?: boolean;
   /** Solo operations fight it; they have no hidden information yet. */
@@ -381,18 +332,31 @@ export function MapConfigEditor({
   mapConfig,
   onChange,
   disabled = false,
+  lockReason = null,
   showMap = false,
   soloOperation = false,
   mission,
   map,
   startsOn,
 }: MapConfigEditorProps): React.ReactElement {
+  const reasonId = useId();
+  const lock = {
+    className: 'min-w-0',
+    disabled,
+    'aria-describedby': lockReason ? reasonId : undefined,
+  };
+  const width = mapConfig.radius * 2 + 1;
   const shows = (kind: MapKind) => !map || map.kind === kind;
   // `null`, not absent: an update keeps every key it does not name.
   const setBoard =
     map?.setBoard ??
     ((board: IImportedBoard | null) =>
       onChange(board ? { board, radius: board.radius } : { board }));
+  const locked = lockReason && (
+    <p id={reasonId} className="text-text-theme-secondary min-w-0 text-xs">
+      {lockReason}
+    </p>
+  );
   const ground = (
     <>
       {/* A loaded board decides the size and the terrain. */}
@@ -430,26 +394,34 @@ export function MapConfigEditor({
               Map Board
             </h4>
           )}
-          <MapBoardControl
-            board={map ? map.board : mapConfig.board}
-            unusable={!!mapConfig.boardError}
-            disabled={disabled}
-            onChange={setBoard}
-          />
+          <div className="flex items-center gap-3">
+            {/* As wide as its button; the reason beside it takes the rest. */}
+            <fieldset {...lock} className="min-w-min">
+              <MapBoardControl
+                board={map ? map.board : mapConfig.board}
+                unusable={!!mapConfig.boardError}
+                disabled={disabled}
+                onChange={setBoard}
+              />
+            </fieldset>
+            {!map && locked}
+          </div>
           {showMap && !mapConfig.boardError && (
             <Disclosure title="Map" frame="line" className="mt-3">
-              <DeploymentZonePreview
-                size={hexagonOf(mapConfig.radius)}
-                preset={mapConfig.terrain}
-                mapNumber={mapConfig.mapNumber}
-                board={mapConfig.board}
-                mission={mission}
-                hiddenInformation={
-                  soloOperation ? null : mapConfig.hiddenInformation
-                }
-                onNewMap={(mapNumber) => onChange({ mapNumber })}
-                disabled={disabled}
-              />
+              <fieldset {...lock}>
+                <DeploymentZonePreview
+                  size={hexagonOf(mapConfig.radius)}
+                  preset={mapConfig.terrain}
+                  mapNumber={mapConfig.mapNumber}
+                  board={mapConfig.board}
+                  mission={mission}
+                  hiddenInformation={
+                    soloOperation ? null : mapConfig.hiddenInformation
+                  }
+                  onNewMap={(mapNumber) => onChange({ mapNumber })}
+                  disabled={disabled}
+                />
+              </fieldset>
             </Disclosure>
           )}
         </div>
@@ -467,12 +439,23 @@ export function MapConfigEditor({
       )}
     </>
   );
+
   return (
     <Card className="mb-6" data-testid="map-config-editor">
       <div className="p-4">
         <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold">
-          Battlefield Configuration
+          Battlefield
         </h3>
+        <Notice className="mb-3">{mapConfig.boardError}</Notice>
+        {/* What the fields below do not say: its width, and who starts where. */}
+        <p
+          className="text-text-theme-secondary mb-3 text-sm"
+          data-testid="map-info-card"
+        >
+          {width}x{width} hexes, {mapGroundWords(mapConfig)}. You start in the{' '}
+          {mapConfig.playerDeploymentZone}, the opponent in the{' '}
+          {mapConfig.opponentDeploymentZone}.
+        </p>
         {map ? (
           <>
             <Tabs
@@ -487,6 +470,7 @@ export function MapConfigEditor({
               }}
             />
             <TabPanel idBase="encounter-map" active={map.kind}>
+              {locked && <div className="mb-3">{locked}</div>}
               {map.aside && (
                 <p className="text-text-theme-primary mb-3 text-sm">
                   {map.aside} is set aside. Load Board brings it back until you

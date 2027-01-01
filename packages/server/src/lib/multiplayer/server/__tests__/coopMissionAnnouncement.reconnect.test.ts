@@ -136,12 +136,12 @@ describe('durable mission launch reconnect', () => {
     const host = entry.host;
     await host._commitEventsForTests([
       {
-        type: 'PilotHired',
+        type: 'ParticipantRemoved',
         campaignId: host.campaignId,
         ts: new Date().toISOString(),
         authorPlayerId: fixture.host.playerId,
         scope: 'gm',
-        payload: { pilot: { pilotId: SECRET, name: SECRET }, cost: 0 },
+        payload: { participantId: SECRET },
       },
       {
         type: 'CampaignSnapshotPublished',

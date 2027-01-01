@@ -3,7 +3,7 @@ import type { ITerrainFeature } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay';
 import {
   TerrainVisualKey,
-  visualKeyFor,
+  visualKeyOf,
 } from '@/utils/terrain/terrainVisualMap';
 
 import {
@@ -25,6 +25,7 @@ const SECONDARY_VISUAL_KEYS = new Set<TerrainVisualKey>([
   'medium-building',
   'heavy-building',
   'hardened-building',
+  'bunker-building',
   'rubble',
 ]);
 
@@ -40,10 +41,8 @@ function resolveRubbleStack(
     (feature) => feature.type === TerrainType.Pavement,
   );
   return {
-    base: pavementFeature
-      ? visualKeyFor(pavementFeature.type, pavementFeature.level)
-      : null,
-    secondary: visualKeyFor(rubbleFeature.type, rubbleFeature.level),
+    base: pavementFeature ? visualKeyOf(pavementFeature) : null,
+    secondary: visualKeyOf(rubbleFeature),
   };
 }
 
@@ -57,7 +56,7 @@ function resolveStack(features: readonly ITerrainFeature[]): TerrainArtStack {
   let secondary: TerrainVisualKey | null = null;
 
   for (const feature of features) {
-    const key = visualKeyFor(feature.type, feature.level);
+    const key = visualKeyOf(feature);
     if (!key) continue;
     if (SECONDARY_VISUAL_KEYS.has(key)) {
       secondary = key;

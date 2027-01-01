@@ -10,6 +10,7 @@
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 
 import {
+  type AcquisitionStatus,
   AvailabilityRating,
   type IAcquisitionRequest,
   type IShoppingList,
@@ -186,11 +187,38 @@ export function removeRequest(
   };
 }
 
+/** Where an order may go from each status (`RULES.md`). */
+const REQUEST_MOVES: Readonly<
+  Record<AcquisitionStatus, readonly AcquisitionStatus[]>
+> = {
+  pending: ['pending', 'in_transit'],
+  rolling: [],
+  in_transit: ['delivered'],
+  delivered: [],
+  failed: [],
+};
+
+/** Whether the order may go where `updates` puts it, if they name a status. */
+const mayUpdate = (
+  request: IAcquisitionRequest,
+  updates: Partial<IAcquisitionRequest>,
+): boolean =>
+  !('status' in updates) ||
+  (updates.status !== undefined &&
+    REQUEST_MOVES[request.status].includes(updates.status));
+
+/**
+ * The only writer of an order's status once `normalizeShoppingList` has read an
+ * old save. The same list when it does not hold the order, or the order may not
+ * go there.
+ */
 export function updateRequest(
   list: IShoppingList,
   requestId: string,
   updates: Partial<IAcquisitionRequest>,
 ): IShoppingList {
+  const request = findRequest(list, requestId);
+  if (!request || !mayUpdate(request, updates)) return list;
   return {
     items: list.items.map((item) =>
       item.id === requestId ? { ...item, ...updates } : item,
@@ -213,17 +241,22 @@ export const orderOfBatch = (id: string): string =>
 /**
  * `count` of an order's units take `updates`. All of them: the order itself
  * does. Fewer: they become an order of their own, `id`, with their share of the
- * price, and the order keeps the rest.
+ * price, and the order keeps the rest. Units and price are those the list holds
+ * now. The same list when the order has not that many units, or `updateRequest`
+ * would refuse the updates. Throws when the list already holds the order `id`.
  */
 export function takeFromRequest(
   list: IShoppingList,
-  request: IAcquisitionRequest,
+  { id: requestId }: Pick<IAcquisitionRequest, 'id'>,
   count: number,
   id: string,
   updates: Partial<IAcquisitionRequest>,
 ): IShoppingList {
-  if (count >= request.quantity)
-    return updateRequest(list, request.id, updates);
+  const request = findRequest(list, requestId);
+  if (!request || !mayUpdate(request, updates)) return list;
+  if (!(count > 0 && count <= request.quantity)) return list;
+  if (count === request.quantity)
+    return updateRequest(list, requestId, updates);
   const { price } = request;
   const share =
     price === undefined

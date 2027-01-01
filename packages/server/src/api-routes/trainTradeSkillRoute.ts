@@ -15,6 +15,8 @@ import { priceTermsSchema, spendPilotXp } from './spendPilotXp';
 
 const schema = z.object({
   skill: z.string().max(64),
+  // Older requests omitted the starting value when the pilot record held it.
+  value: z.number().int().optional(),
   person: tradesSchema,
   campaign: priceTermsSchema,
 });
@@ -27,8 +29,12 @@ export const trainTradeSkillRoute = (
     what: 'trade-skill',
     schema,
     invalid: 'Invalid trade skill request',
-    price: ({ skill, person, campaign }, { skills }) =>
-      tradeSkillStep(person, skill, skills, campaign)?.cost ??
-      'They cannot train that skill further.',
+    price: ({ skill, value, person, campaign }, { skills }) => {
+      const step = tradeSkillStep(person, skill, skills, campaign);
+      return step?.cost !== undefined &&
+        (value === undefined || value === step.value)
+        ? step.cost
+        : 'They cannot train that skill further.';
+    },
     failed: 'Failed to train the skill',
   });

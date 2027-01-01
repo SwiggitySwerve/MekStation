@@ -17,6 +17,7 @@ import {
   type IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { hostMayWrite } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 
 import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
 
@@ -60,7 +61,11 @@ export async function correctCoopBattle(
     async () => {
       // Launches and results take the same lock, so none can come between.
       await refuseOpenBattle(store, campaignId);
-      if (getCampaignHostRegistry().liveEntryFor(campaignId) !== entry)
+      // The seat can have gone while the correction waited.
+      if (
+        getCampaignHostRegistry().liveEntryFor(campaignId) !== entry ||
+        !hostMayWrite(entry)
+      )
         throw new BattleCorrectionError(
           'The co-op session has changed. Load the page again.',
         );

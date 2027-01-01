@@ -29,7 +29,7 @@ export function MapPicker({
 }: IMapSiteFormProps & {
   /** `useBattlefield` of the value: the page has it, as Fight waits for it. */
   readonly battlefield: Omit<IDrawnMap, 'shown'> & {
-    readonly shown?: Pick<IBattlefield, 'recipe' | 'hexes'>;
+    readonly shown?: Pick<IBattlefield, 'recipe' | 'hexes' | 'works'>;
   };
   /** Stands over the choices. */
   readonly beside?: React.ReactNode;
@@ -102,6 +102,7 @@ export function MapPicker({
         size={sizeOf(board)}
         preset={TerrainPreset.Clear}
         board={board}
+        ramparts={shown!.works?.ramparts}
         beside={column}
         foldKey
         sandbox={!battle}

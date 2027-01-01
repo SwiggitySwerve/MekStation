@@ -35,6 +35,7 @@ const STATES: readonly CampaignSyncUxState[] = [
   'paused',
   'catching-up',
   'behind',
+  'unconfirmed',
   'live',
 ];
 
@@ -51,6 +52,7 @@ const LIFECYCLE_NAME: Readonly<Record<CampaignSyncUxState, LifecycleState>> = {
   paused: 'paused',
   'catching-up': 'syncing',
   behind: 'behind',
+  unconfirmed: 'behind',
   live: 'live',
 };
 

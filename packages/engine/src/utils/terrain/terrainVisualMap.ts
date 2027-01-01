@@ -11,7 +11,12 @@
  * Water level 0..1 -> shallow, 2+ -> deep.
  */
 
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import {
+  type ITerrainFeature,
+  TerrainType,
+} from '@/types/gameplay/TerrainTypes';
+
+import { isBunker } from './bunker';
 
 /**
  * All visual keys this project ships art for. Exhaustive list used by
@@ -25,6 +30,7 @@ export type TerrainVisualKey =
   | 'medium-building'
   | 'heavy-building'
   | 'hardened-building'
+  | 'bunker-building'
   | 'shallow-water'
   | 'deep-water'
   | 'rough'
@@ -43,6 +49,7 @@ export const TERRAIN_VISUAL_KEYS: readonly TerrainVisualKey[] = [
   'medium-building',
   'heavy-building',
   'hardened-building',
+  'bunker-building',
   'shallow-water',
   'deep-water',
   'rough',
@@ -67,6 +74,7 @@ export const TERRAIN_ART_BASE_FILLS: Readonly<
   'medium-building': '#a29d92',
   'heavy-building': '#9b968b',
   'hardened-building': '#928e84',
+  'bunker-building': '#928e84',
   'shallow-water': '#8aa3a0',
   'deep-water': '#4d6b78',
   rough: '#a69a78',
@@ -106,6 +114,14 @@ export function visualKeyFor(
   // road, sand, mud, snow, ice, swamp, bridge, fire, smoke
   return null;
 }
+
+/** The visual key of a feature: a bunker has its own, others by type and level. */
+export const visualKeyOf = (
+  feature: ITerrainFeature,
+): TerrainVisualKey | null =>
+  isBunker(feature)
+    ? 'bunker-building'
+    : visualKeyFor(feature.type, feature.level);
 
 function waterVisualKey(level: number): TerrainVisualKey {
   // Why: BattleTech water depth 0-1 is wade-able (shallow); depth 2+

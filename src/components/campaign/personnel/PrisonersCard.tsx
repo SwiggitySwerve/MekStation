@@ -5,9 +5,9 @@
  */
 import React, { useState } from 'react';
 
-import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { useHostChoice } from '@/components/campaign/useHostChoice';
 import { Notice } from '@/components/ui';
 import { prisonerCapacity } from '@/lib/campaign/prisoners/capacity';
 import { openPrisonerDecision } from '@/lib/campaign/prisoners/decisions';
@@ -28,33 +28,28 @@ export function PrisonersCard({
 }: {
   readonly campaign: ICampaign;
 }): React.ReactElement | null {
-  const [refusal, setRefusal] = useState<string>();
+  const { busy, refusal, run } = useHostChoice();
   const [outcome, setOutcome] = useState<string>();
   const pilots = useCampaignRosterStore((state) => state.pilots);
   const units = useCampaignRosterStore((state) => state.units);
   const roster = { pilots, units };
   const view = prisonersView(campaign, roster);
-  if (!view && !outcome) return null;
+  if (!view && !outcome && !refusal) return null;
   const decision = openPrisonerDecision(campaign, roster);
 
-  const run = (result: ICommandActionResult): void => {
-    setRefusal(result.applied ? undefined : result.reason);
-    setOutcome(undefined);
-  };
-  const answer = (openedOn: string, answerId: string): void => {
-    const result = answerPrisonerDecision(openedOn, answerId);
-    run(result);
-    setOutcome(result.note);
-  };
-  const recruit = (id: string): void => run(recruitPrisoner(id));
+  const choose = (
+    action: () => ReturnType<typeof answerPrisonerDecision>,
+  ): void => run(action, ({ note }) => setOutcome(note));
+  const recruit = (id: string): void => choose(() => recruitPrisoner(id));
 
   return (
     <PrisonersPanel
       view={view}
+      busy={busy}
       className="mb-4"
       {...(campaign.coopSession?.mode !== 'guest' && {
-        onAcceptRansom: () => run(ransomPrisoner()),
-        onRelease: (id: string) => run(releasePrisoner(id)),
+        onAcceptRansom: () => choose(ransomPrisoner),
+        onRelease: (id: string) => choose(() => releasePrisoner(id)),
         onRecruit: recruit,
       })}
       onTakeIntoService={campaign.coopSession ? undefined : recruit}
@@ -65,7 +60,12 @@ export function PrisonersCard({
               campaign={campaign}
               decision={decision}
               capacity={prisonerCapacity(campaign, roster).total}
-              onAnswer={(answerId) => answer(decision.openedOn, answerId)}
+              busy={busy}
+              onAnswer={(answerId) =>
+                choose(() =>
+                  answerPrisonerDecision(decision.openedOn, answerId),
+                )
+              }
             />
           )}
           <Notice tone="info">{outcome}</Notice>

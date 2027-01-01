@@ -2,7 +2,8 @@
  * `GET /api/multiplayer/matches/:id/battles`: the launched battles of the
  * co-op session `id` that its campaign does not count yet, for its members.
  * Anyone else, and an id that is no open session, gets 404. A finished battle
- * is put on the campaign first when the server can do it.
+ * is put on the campaign first when the server can do it. Several battles of
+ * one mission can be open at once ("Weekly battles" in contracts/RULES.md).
  *
  * Through the home door a member reads only which battles run now and where
  * they open. Nothing is written for them, and anyone else gets the door's own
@@ -23,9 +24,11 @@ import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import { isBattleOutcomeApplied } from '@/lib/campaign/processors/planBattleOutcome';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { openMatchesOfSession } from '@/lib/multiplayer/server/coopBattleMatches';
 import { settleCoopMission } from '@/lib/multiplayer/server/coopBattleSettlement';
 import { readCurrentCoopMission } from '@/lib/multiplayer/server/coopMissionOutcome';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import { findMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import { getMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
 import { settlementOfOpenBattle } from '@/lib/multiplayer/server/settleCoopBattle';
 import { writeRefusal } from '@/lib/server/homeDoorPages';
@@ -59,7 +62,42 @@ async function settlementOf(
   return state && (now ?? { state });
 }
 
-/** Each open mission's current battle, if one was launched and still counts for nothing. */
+/** Tells the battles of one contract apart. */
+const scenarioOf = (meta: IMatchMeta | null): string | undefined =>
+  meta?.config.scenarioId ?? undefined;
+
+/** A launched battle as the members read it, or null once it counts. */
+async function listed(
+  meta: IMatchMeta,
+  forDoor: boolean,
+): Promise<CoopBattle | null> {
+  const { matchId, coopMission } = meta;
+  const state = coopMission && (await battleState(meta, forDoor));
+  if (!state) return null;
+  const encounterId = readLinkedEncounterId(
+    getSQLiteService().getDatabase(),
+    matchId,
+  );
+  return {
+    matchId,
+    missionId: coopMission.missionId,
+    scenarioId: scenarioOf(meta),
+    state,
+    ...(state === 'fighting'
+      ? { settlement: await settlementOf(matchId) }
+      : {}),
+    ...(encounterId ? { encounterId } : {}),
+  };
+}
+
+/**
+ * The session's battles that still count for nothing, each once: those being
+ * fought first, because some pages show only the first of a mission. The match
+ * id of a mission's current battle follows how many battles the contract
+ * counts, so battles launched before the last one was counted are looked up in
+ * the session. A battle closed without a result is named until its mission
+ * launches or counts another.
+ */
 async function openCoopBattles(
   campaignId: string,
   sessionId: string,
@@ -70,44 +108,46 @@ async function openCoopBattles(
   const { body } = stored.record;
   const store = getDefaultMatchStore();
   const lost = lostBattleIds(body);
-  const battles = await Promise.all(
-    body.missions.map(async ([missionId, mission]) => {
-      if (isTerminalMissionStatus(mission.status)) return [];
-      const { matchId, match, closed } = await readCurrentCoopMission(store, {
-        campaignId,
-        sessionId,
+  const current = await Promise.all(
+    body.missions
+      .filter(([, { status }]) => !isTerminalMissionStatus(status))
+      .map(async ([missionId, mission]) => ({
         missionId,
-        battlesFought: contractBattleIds(mission).length,
-        lostBattles: lost,
-      });
-      if (isBattleOutcomeApplied(body, matchId)) return [];
-      if (!match) {
-        const last = closed.filter((id) => !lost.includes(id)).at(-1);
-        return last
-          ? [{ matchId: last, missionId, state: 'no-result' as const }]
-          : [];
-      }
-      const state = await battleState(match, forDoor);
-      if (!state) return [];
-      const encounterId = readLinkedEncounterId(
-        getSQLiteService().getDatabase(),
-        matchId,
-      );
-      return [
-        {
-          matchId,
+        ...(await readCurrentCoopMission(store, {
+          campaignId,
+          sessionId,
           missionId,
-          scenarioId: match.config.scenarioId ?? undefined,
-          state,
-          ...(state === 'fighting'
-            ? { settlement: await settlementOf(matchId) }
-            : {}),
-          ...(encounterId ? { encounterId } : {}),
-        },
-      ];
-    }),
+          battlesFought: contractBattleIds(mission).length,
+          lostBattles: lost,
+        })),
+      })),
   );
-  return battles.flat();
+  const matches = new Map<string, IMatchMeta>();
+  const withoutResult: CoopBattle[] = [];
+  for (const { matchId, match, missionId, closed } of current) {
+    if (isBattleOutcomeApplied(body, matchId)) continue;
+    const last = closed.filter((id) => !lost.includes(id)).at(-1);
+    if (match) matches.set(matchId, match);
+    else if (last)
+      withoutResult.push({
+        matchId: last,
+        missionId,
+        scenarioId: scenarioOf(await findMatchMeta(store, last)),
+        state: 'no-result',
+      });
+  }
+  for (const meta of await openMatchesOfSession(store, body, sessionId))
+    matches.set(meta.matchId, meta);
+  const battles = (
+    await Promise.all(
+      Array.from(matches.values(), (meta) => listed(meta, forDoor)),
+    )
+  ).filter((battle) => battle !== null);
+  return [
+    ...battles.filter(({ state }) => state === 'fighting'),
+    ...battles.filter(({ state }) => state !== 'fighting'),
+    ...withoutResult,
+  ];
 }
 
 /** What "Open Battle" needs, for a friend who asks through the home door. */
@@ -116,11 +156,8 @@ const runningBattles = (
 ): readonly CoopBattle[] =>
   battles
     .filter(({ state }) => state === 'fighting')
-    .map(({ matchId, missionId, state, encounterId, settlement }) => ({
-      matchId,
-      missionId,
-      state,
-      encounterId,
+    .map(({ settlement, ...battle }) => ({
+      ...battle,
       // There is nothing to open while the server fights it.
       ...(settlement?.state === 'running' ? { settlement } : {}),
     }));

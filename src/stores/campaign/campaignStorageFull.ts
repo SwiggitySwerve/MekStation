@@ -5,7 +5,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { toast } from '@/components/shared/Toast';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
-import { isStorageFull } from '@/stores/utils/clientSafeStorage';
+import { isStorageFull, STORAGE_FULL } from '@/stores/utils/clientSafeStorage';
 import { lifecycleAwareStorage } from '@/stores/utils/lifecycleAwareStorage';
 
 interface IQueuedResults {
@@ -22,6 +22,42 @@ export const MAKE_ROOM = `Keep this page open and make room: ${HOW_TO_MAKE_ROOM}
 /** A refusal, with what to do about it when a full storage is the reason. */
 export const withRoomAdvice = (message: string): string =>
   isStorageFull(message) ? `${message}. ${MAKE_ROOM} Then try again.` : message;
+
+/** Why no other campaign is created or opened: this one would be lost. */
+export const unsavedCopyStays = (name = 'Another campaign'): string =>
+  `${name} has unsaved changes and ${STORAGE_FULL}. Open it and save it first.`;
+
+/** Tell the player that an edit waits on this page for the server alone.
+ * Returns what withdraws the notice. */
+export function toastEditOnlyHere({
+  full,
+  otherWindow,
+}: {
+  /** The storage has no room, rather than failing in another way. */
+  readonly full: boolean;
+  /** It still has another window's edits. */
+  readonly otherWindow: boolean;
+}): (() => void) | undefined {
+  const because = !full
+    ? 'this browser could not store them'
+    : otherWindow
+      ? `${STORAGE_FULL}, and it still has unsaved changes from another window`
+      : STORAGE_FULL;
+  return toast({
+    message: `Your latest changes are only on this page: ${because}. Keep this page open until the campaign is saved.${full ? ` To make room: ${HOW_TO_MAKE_ROOM}` : ''}`,
+    variant: 'warning',
+    duration: 0,
+  });
+}
+
+/** Tell the player that edits made on a day went with it when they left. */
+export function toastDayEditsLost(name = 'the campaign you left'): void {
+  toast({
+    message: `What you changed in ${name} while its day was being saved was not kept, because you opened another campaign first. Open it again and make those changes again.`,
+    variant: 'warning',
+    duration: 0,
+  });
+}
 
 /** Whether a queued battle result is missing from the browser's copy. */
 export function lacksStoredResult({
@@ -64,7 +100,7 @@ export const battleNotStored = (reason: string): string =>
 export function toastResultNotCounted(): void {
   toast({
     message:
-      'This battle was already settled or declined, so this result does not count.',
+      'This battle was already settled or declined, or launched again, so this result does not count.',
     variant: 'warning',
     duration: 0,
   });

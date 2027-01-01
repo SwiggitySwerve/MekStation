@@ -2,7 +2,6 @@ import type { IDayEvent } from '@/lib/campaign/dayPipeline';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { wasDecidedOtherwise } from '@/lib/campaign/contracts/contractBattles';
-import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import { isStorageFull, writeIfRoom } from '@/stores/utils/clientSafeStorage';
 
@@ -12,13 +11,13 @@ import type {
   MaybePromise,
 } from './useCampaignStore.types';
 
-import { applyOrTakeBack, openBeforeApply } from './campaignApplyKeeping';
+import { applyOrTakeBack, applyWhenReady } from './campaignApplyKeeping';
 import {
   isOutcomeApplied,
+  isOutcomeDecided,
   mergeBattleOutcomeState,
 } from './campaignBattleOutcomeState';
 import { emitBattleActivityEntries } from './campaignDayActivity';
-import { campaignDayStores } from './campaignDayStores';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { isResultOnServer, sendResultToServer } from './campaignResultKeeping';
 import {
@@ -103,7 +102,7 @@ export function enqueueCampaignOutcome(
     }
     return;
   }
-  if (isOutcomeApplied(get(), campaign, outcome.matchId)) return;
+  if (isOutcomeDecided(get(), campaign, outcome.matchId)) return;
   const mission = campaign?.missions.get(outcome.contractId ?? '');
   if (wasDecidedOtherwise(mission, outcome, pendingBattleOutcomes)) {
     toastResultNotCounted();
@@ -167,25 +166,13 @@ export function retryCampaignOutcomeApplication(
   set: SetCampaignStore,
   matchId: string,
 ): MaybePromise<boolean> {
-  const opening = matchId ? openBeforeApply() : null;
-  if (opening) return opening.then(() => loadVaultAndRetry(get, set, matchId));
-  return loadVaultAndRetry(get, set, matchId);
-}
-
-function loadVaultAndRetry(
-  get: GetCampaignStore,
-  set: SetCampaignStore,
-  matchId: string,
-): MaybePromise<boolean> {
-  const { campaign, pendingBattleOutcomes } = get();
-  const outcome = pendingBattleOutcomes.find((o) => o.matchId === matchId);
-  const vaultLoad =
-    campaign && outcome
-      ? loadPilotVaultFor(campaign, [outcome], campaignDayStores)
-      : null;
-  return vaultLoad
-    ? vaultLoad.then(() => retryLoadedOutcome(get, set, matchId))
-    : retryLoadedOutcome(get, set, matchId);
+  if (!matchId) return false;
+  return applyWhenReady(
+    get,
+    () => get().pendingBattleOutcomes.find((o) => o.matchId === matchId),
+    () => retryLoadedOutcome(get, set, matchId),
+    false,
+  );
 }
 
 function retryLoadedOutcome(
@@ -193,7 +180,6 @@ function retryLoadedOutcome(
   set: SetCampaignStore,
   matchId: string,
 ): MaybePromise<boolean> {
-  if (!matchId) return false;
   const { campaign, pendingBattleOutcomes, outcomeApplyErrors } = get();
   if (!campaign) return false;
   if (isOutcomeApplied(get(), campaign, matchId)) return false;

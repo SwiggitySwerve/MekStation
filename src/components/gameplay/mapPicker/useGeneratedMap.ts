@@ -55,7 +55,7 @@ export interface IGeneratedMap {
   readonly asked?: IAskedMap;
   readonly ask: (choice: IAskedMap) => void;
   readonly battlefield: Omit<IDrawnMap, 'shown'> & {
-    readonly shown?: Pick<IBattlefield, 'recipe' | 'hexes'>;
+    readonly shown?: Pick<IBattlefield, 'recipe' | 'hexes' | 'works'>;
   };
   /** Why the map was made anew, for the player. */
   readonly note?: string;

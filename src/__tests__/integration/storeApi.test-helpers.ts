@@ -73,16 +73,23 @@ export async function appFetch(
   return reply();
 }
 
-/** The pauses before a silent server is asked again take no time. */
+let withoutPauses: typeof window.setTimeout | undefined;
+
+/**
+ * The pauses before a silent server is asked again take no time, until
+ * jest.restoreAllMocks. The spy is only there to be restored: Testing Library
+ * takes a spied setTimeout for fake timers and would advance the real clock.
+ */
 export function skipPauses(): void {
   const { setTimeout } = window;
-  jest
-    .spyOn(window, 'setTimeout')
-    .mockImplementation(((run: () => void, ms?: number) =>
-      setTimeout(
-        run,
-        ms === ASK_AGAIN_AFTER_MS ? 0 : ms,
-      )) as typeof window.setTimeout);
+  if (setTimeout === withoutPauses) return;
+  jest.spyOn(window, 'setTimeout');
+  withoutPauses = ((run: () => void, ms?: number) =>
+    setTimeout(
+      run,
+      ms === ASK_AGAIN_AFTER_MS ? 0 : ms,
+    )) as typeof window.setTimeout;
+  window.setTimeout = withoutPauses;
 }
 
 /**

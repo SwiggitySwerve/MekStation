@@ -304,6 +304,8 @@ async function startMultiplayerHttpServer({
   // From the first signal on: nothing new is taken in.
   let stopping = false;
   const unanswered = new Set();
+  // Of those, the ones that only wait for news, each with how to end its wait.
+  const waiting = new Map();
   let lastAnswered = 0;
   /** Answer a request, unless the server is stopping. */
   async function answer(req, res, parsedUrl) {
@@ -313,8 +315,16 @@ async function startMultiplayerHttpServer({
       return;
     }
     unanswered.add(res);
+    // A route calls this once its request has nothing to do but wait. It then
+    // no longer keeps the server from being quiet, and a stop calls `leave`: at
+    // once if it has begun. The stop still waits for the answer.
+    req._mpWait = (leave) => {
+      if (stopping) leave();
+      else waiting.set(res, leave);
+    };
     res.once('close', () => {
       unanswered.delete(res);
+      waiting.delete(res);
       lastAnswered = performance.now();
     });
     // Recovery and Next's request parsing can let Turn Off overtake an opening.
@@ -632,6 +642,7 @@ async function startMultiplayerHttpServer({
       }, STOP_LIMIT_MS);
     server.close();
     for (const ws of wss.clients) ws.pause();
+    for (const leave of waiting.values()) leave();
     await Promise.all(
       [...unanswered].map(
         (res) => new Promise((done) => res.once('close', done)),
@@ -835,7 +846,8 @@ async function startMultiplayerHttpServer({
     await new Promise((resolve) => setTimeout(resolve, LET_IN_MS).unref());
     for (;;) {
       const now = performance.now();
-      const pause = unanswered.size > 0 ? 0 : now - lastAnswered;
+      const busy = unanswered.size > waiting.size;
+      const pause = busy ? 0 : now - lastAnswered;
       if (pause >= QUIET_MS || now >= latest) return;
       const wait = Math.min(QUIET_MS - pause, latest - now);
       await new Promise((resolve) => setTimeout(resolve, wait).unref());

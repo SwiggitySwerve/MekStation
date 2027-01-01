@@ -10,9 +10,11 @@ import {
   expect,
   request as playwrightRequest,
   test,
+  type Browser,
   type Page,
   type Request,
   type Response,
+  type Route,
 } from '@playwright/test';
 
 import { placeOffers } from './offerPlace';
@@ -523,6 +525,61 @@ export function waitForCampaignPut(page: Page, campaignId: string) {
   );
 }
 
+/**
+ * Keeps the window's campaign saves from leaving until `release`. An open page
+ * loads a newer save as soon as it hears of one, unless it has an edit of its
+ * own to save. So an edit has to be held back like this before another writer
+ * can overtake it.
+ */
+export async function holdSaves(page: Page, campaignId: string) {
+  let release = (): void => undefined;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let arrive = (): void => undefined;
+  const reached = new Promise<void>((resolve) => (arrive = resolve));
+  const url = `**/api/campaigns/${campaignId}`;
+  const hold = async (route: Route): Promise<void> => {
+    if (route.request().method() === 'PUT') {
+      arrive();
+      await released;
+    }
+    await route.fallback();
+  };
+  await page.route(url, hold);
+  return {
+    reached,
+    release: async () => {
+      release();
+      await page.unroute(url, hold);
+    },
+  };
+}
+
+/**
+ * A second writer that moves the server two days on through the real UI in its
+ * own browser context, and returns the date it wrote.
+ */
+export async function moveServerOn(
+  browser: Browser,
+  baseURL: string | undefined,
+  campaignId: string,
+): Promise<string> {
+  const writerContext = await browser.newContext({
+    baseURL,
+    serviceWorkers: 'block',
+  });
+  try {
+    const writer = await writerContext.newPage();
+    await openDashboard(writer, campaignId);
+    const written = waitForCampaignPut(writer, campaignId);
+    await advanceDayInUi(writer);
+    const writerDate = await advanceDayInUi(writer);
+    expect((await written).status()).toBe(200);
+    return writerDate;
+  } finally {
+    await writerContext.close();
+  }
+}
+
 /** Timestamp every campaign PUT the page issues from now on, in order. */
 export function recordCampaignPuts(page: Page, campaignId: string): number[] {
   const issuedAt: number[] = [];
@@ -665,7 +722,7 @@ export async function getCampaignContractSnapshot(
  * Save the current campaign to the server through the dashboard save card.
  * Waits for the actual save PUT to
  * resolve rather than a loose text match — the card's "Last saved: Never
- * saved" fallback and its "Unsaved changes" badge both satisfy a bare
+ * saved" fallback and its "Unsaved Changes" badge both satisfy a bare
  * /saved|server|sync|clean/i regex even when nothing has persisted, which
  * would let a holdSafe checkpoint record `ok` with zero evidence of server
  * persistence (design D3's holdSafe honesty contract). Leaves the save

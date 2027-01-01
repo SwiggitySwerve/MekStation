@@ -145,12 +145,17 @@ it('plays a Quick Game without quirks when the player says so', () => {
   render(<ScenarioConfigStep />);
   const rules = () =>
     useQuickGameStore.getState().game?.scenarioConfig.optionalRules ?? [];
-  const toggle = screen.getByRole('switch', { name: 'Use Design Quirks' });
+  const fold = screen.getByText(/^Optional Rules/);
+  const toggle = screen.getByLabelText('Use Design Quirks');
+  expect(toggle).not.toBeVisible();
+  fireEvent.click(fold);
+  expect(toggle).toBeVisible();
 
   expect(toggle).toBeChecked();
   fireEvent.click(toggle);
   expect(toggle).not.toBeChecked();
   expect(rules()).toEqual(['quirks_off']);
+  expect(fold).toHaveTextContent('Optional Rules (1 Changed)');
   fireEvent.click(toggle);
   expect(rules()).toEqual([]);
 });
@@ -202,6 +207,21 @@ describe('ScenarioConfigStep — accessible controls and force summary', () => {
     expect(
       screen.getByRole('combobox', { name: 'Enemy Faction' }),
     ).toHaveDisplayValue('Pirates');
+  });
+
+  it('keeps both values beside the next step while the difficulty changes', () => {
+    render(<ScenarioConfigStep />);
+    const bar = screen
+      .getByTestId('generate-scenario-btn')
+      .closest<HTMLElement>('[data-action-bar]')!;
+    const expected = () =>
+      within(bar).getByText('Expected Opposition').nextElementSibling;
+    expect(within(bar).getByText('1 unit, 1,897 BV')).toBeVisible();
+    expect(expected()).toHaveTextContent('~1,897 BV');
+    fireEvent.change(screen.getByRole('slider', { name: 'Difficulty' }), {
+      target: { value: '2' },
+    });
+    expect(expected()).toHaveTextContent('~3,794 BV');
   });
 
   it('counts a single player unit in the singular', async () => {
@@ -258,7 +278,7 @@ describe('ScenarioConfigStep generates the selected scenario and opposing pilots
     });
   }
 
-  /** Presses Generate Scenario and lets the draw finish. */
+  /** Presses Draw Opponent and lets the draw finish. */
   async function press(): Promise<void> {
     fireEvent.click(screen.getByTestId('generate-scenario-btn'));
     await act(async () => {
@@ -272,9 +292,7 @@ describe('ScenarioConfigStep generates the selected scenario and opposing pilots
     expect(error).toBeNull();
     expect(isLoading).toBe(false);
     if (!game?.scenario || !game.opponentForce)
-      throw new Error(
-        'Generate Scenario did not produce a scenario and opponent.',
-      );
+      throw new Error('Draw Opponent did not produce a scenario and opponent.');
     return { game, scenario: game.scenario, opponent: game.opponentForce };
   }
 

@@ -353,7 +353,7 @@ export function QuickGamePlay(): React.ReactElement {
             Resolving Battle...
           </h2>
           <p className="text-text-theme-muted mb-8 text-sm">
-            The GameEngine is auto-resolving combat between forces
+            The results open when the battle ends.
           </p>
 
           <Card className="border-cyan-500/30 bg-gradient-to-r from-cyan-900/20 to-purple-900/20">

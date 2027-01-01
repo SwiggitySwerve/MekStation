@@ -143,20 +143,147 @@ describe('guest proposal transport waiter ownership', () => {
     await expect(result).resolves.toMatchObject({ status: 'committed' });
   });
 
-  it('ends a proposal the server turned away while rebuilding the campaign', async () => {
-    const { transport, proposal, frames } = fixture();
+  it('sends a proposal again after each lost connection until it is answered', async () => {
+    const { transport, proposal, frames, errors, decision } = fixture();
+    const retry = new Set<(retrying: boolean) => void>();
+    transport.onReconnecting = (handler) => {
+      retry.add(handler);
+      return () => {
+        retry.delete(handler);
+      };
+    };
+    const say = (message: IServerMessage): void =>
+      [...frames].forEach((handler) => handler(message));
+    const drop = (): void => {
+      // The order of a real loss: the socket's event, then the transport.
+      [...errors].forEach((handler) => handler({ type: 'error' }));
+      [...retry].forEach((handler) => handler(true));
+      [...errors].forEach((handler) => handler(new Error('lost')));
+      [...retry].forEach((handler) => handler(false));
+    };
     const result = submitGuestProposalOverTransport(transport, proposal);
-    [...frames].forEach((handler) =>
-      handler({
-        kind: 'Error',
+    for (const times of [2, 3]) {
+      drop();
+      say({
+        kind: 'MatchPaused',
         matchId: 'match',
         ts: proposal.ts,
-        code: 'PROJECTION_REBUILDING',
-        intentId: 'proposal',
-      }),
+        reason: 'gm-absent',
+        pendingSlots: [],
+      });
+      expect(transport.sendProposal).toHaveBeenCalledTimes(times - 1);
+      say({ kind: 'MatchResumed', matchId: 'match', ts: proposal.ts });
+      say({ kind: 'MatchResumed', matchId: 'match', ts: proposal.ts });
+      expect(transport.sendProposal).toHaveBeenCalledTimes(times);
+      expect(transport.sendProposal).toHaveBeenLastCalledWith(proposal);
+      say(decision({ status: 'pending', proposalId: 'proposal' }));
+    }
+    say(decision({ status: 'committed', proposalId: 'proposal', events: [] }));
+    await expect(result).resolves.toMatchObject({ status: 'committed' });
+    expect([frames.size, errors.size, retry.size]).toEqual([0, 0, 0]);
+  });
+
+  it('stops waiting when an older server only refuses the used id', async () => {
+    const { transport, proposal, frames } = fixture();
+    const result = submitGuestProposalOverTransport(transport, proposal);
+    const refuse = (intentId: string): void =>
+      [...frames].forEach((handler) =>
+        handler({
+          kind: 'Error',
+          matchId: 'match',
+          ts: proposal.ts,
+          code: 'INVALID_INTENT',
+          reason: 'malformed-intent',
+          intentId,
+        }),
+      );
+    refuse('another');
+    expect(frames.size).toBe(1);
+    refuse('proposal');
+    await expect(result).resolves.toMatchObject({ reason: 'session-closed' });
+  });
+
+  it.each([
+    ['PROJECTION_REBUILDING', undefined, 'rebuilding the campaign'],
+    ['CAMPAIGN_NOT_CONVERGED', 'behind', 'not every player has caught up'],
+    ['AUTH_REJECTED', 'campaign-not-a-member', 'takes no proposals from you'],
+    ['AUTH_REJECTED', 'membership-revoked', 'takes no proposals from you'],
+    ['RATE_LIMITED', undefined, 'the server refused it (RATE_LIMITED)'],
+  ] as const)(
+    'ends only the refused proposal on %s (%s)',
+    async (code, reason, text) => {
+      const { transport, proposal, frames, errors, closes, decision } =
+        fixture();
+      const refuse = (intentId?: string): void =>
+        [...frames].forEach((handler) =>
+          handler({
+            kind: 'Error',
+            matchId: 'match',
+            ts: proposal.ts,
+            code,
+            reason,
+            intentId,
+          }),
+        );
+      const outcome = jest.fn();
+      void submitGuestProposalOverTransport(transport, proposal).then(
+        outcome,
+        (error: Error) => outcome(error.message),
+      );
+      const second = jest.fn();
+      void submitGuestProposalOverTransport(transport, {
+        ...proposal,
+        proposalId: 'second',
+      }).then(second, second);
+      refuse('another');
+      refuse();
+      await Promise.resolve();
+      expect(outcome).not.toHaveBeenCalled();
+
+      refuse('proposal');
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(outcome.mock.calls).toEqual([[expect.stringContaining(text)]]);
+      // Nothing is sent again, and the other proposal still waits.
+      expect(transport.sendProposal).toHaveBeenCalledTimes(2);
+      expect(frames.size).toBe(1);
+      [...frames].forEach((handler) =>
+        handler(
+          decision({ status: 'committed', proposalId: 'second', events: [] }),
+        ),
+      );
+      await Promise.resolve();
+      expect(second.mock.calls).toEqual([
+        [expect.objectContaining({ status: 'committed' })],
+      ]);
+      expect([frames.size, errors.size, closes.size]).toEqual([0, 0, 0]);
+    },
+  );
+
+  it('waits on for an order that may be saved', async () => {
+    const { transport, proposal, frames, decision } = fixture();
+    const outcome = jest.fn();
+    void submitGuestProposalOverTransport(transport, proposal).then(
+      outcome,
+      outcome,
     );
-    await expect(result).rejects.toThrow('rebuilding the campaign');
-    expect(frames.size).toBe(0);
+    const say = (message: IServerMessage): void =>
+      [...frames].forEach((handler) => handler(message));
+    say({
+      kind: 'Error',
+      matchId: 'match',
+      ts: proposal.ts,
+      code: 'STORE_FAILURE',
+      reason: 'proposal-save-unconfirmed',
+      intentId: 'proposal',
+    });
+    await Promise.resolve();
+    expect(outcome).not.toHaveBeenCalled();
+    say(decision({ status: 'committed', proposalId: 'proposal', events: [] }));
+    await Promise.resolve();
+    expect(outcome.mock.calls).toEqual([
+      [expect.objectContaining({ status: 'committed' })],
+    ]);
   });
 
   it('settles the old waiter on replacement without closing a foreign socket or replaying a proposal', async () => {

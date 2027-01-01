@@ -16,7 +16,7 @@ import { savedValley } from '@/utils/gameplay/battlefield/__tests__/savedValley'
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
 import { EncounterBattleSettingsCard } from '../EncounterDetailPage.sections';
-import { BattlefieldCard } from '../PreBattlePage.sections';
+import { MapConfigEditor } from '../PreBattlePage.sections';
 import { prepareEncounterBattle } from '../prepareEncounterBattle';
 import { SkirmishLauncher } from '../SkirmishLauncher';
 
@@ -42,7 +42,7 @@ function pages(mapConfig: IMapConfiguration) {
   };
   return render(
     <>
-      <BattlefieldCard mapConfig={mapConfig} />
+      <MapConfigEditor mapConfig={mapConfig} onChange={jest.fn()} />
       <EncounterBattleSettingsCard
         encounter={encounter}
         template={null}
@@ -57,7 +57,9 @@ it.each([
   [{ ...MAP, board }, 'MegaMek Board Generated Map 773832'],
 ])('names the board on both pages', (mapConfig, words) => {
   pages(mapConfig);
-  expect(screen.getByTestId('map-info-card')).toHaveTextContent(words);
+  expect(screen.getByTestId('map-info-card')).toHaveTextContent(
+    `hexes, ${words}`,
+  );
   expect(screen.getByTestId('map-terrain')).toHaveTextContent(words);
 });
 
@@ -102,6 +104,7 @@ it('draws no preview of an unreadable board in the skirmish setup', () => {
       onRemoveOpponentUnit={nothing}
       onAssignOpponentPilot={nothing}
       startsOn={() => []}
+      onLaunch={() => undefined}
       onNewMap={nothing}
     />
   );

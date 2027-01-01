@@ -21,6 +21,7 @@ import type {
 } from '@/types/campaign/CampaignSync';
 
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
+import { SourceCommandPrefix } from '@/lib/events/journal/SourceCommandIds';
 import {
   INTENT_IDENTITY_CONFLICT_REASON,
   INVALID_CAMPAIGN_INTENT,
@@ -75,7 +76,7 @@ export function intentCommandIdentity(
     return undefined;
   }
   return {
-    commandId: `campaign-intent:${campaignId}:${intent.intentId}`,
+    commandId: `${SourceCommandPrefix.Intent}${campaignId}:${intent.intentId}`,
     intentFingerprint: sha256(canonicalizeJsonV1(intent)),
     ...(intent.kind === 'ApplyGmIntervention'
       ? { gmInterventionId: intent.payload.interventionId }

@@ -235,6 +235,8 @@ export interface IQuickGameState {
   game: IQuickGameInstance | null;
   /** Is loading */
   isLoading: boolean;
+  /** A battle to play or watch is being stored: its setup is settled */
+  isStoringBattle: boolean;
   /** Error message */
   error: string | null;
   /**
@@ -277,6 +279,8 @@ export interface IQuickGameActions {
   ) => void;
   /** Draw a new enemy force; keep the player's force, map and scenario */
   drawAnotherOpponent: () => void;
+  /** Give up the opponent being drawn; a late answer changes nothing */
+  stopDrawing: () => void;
   /** Advance to next setup step */
   nextStep: () => void;
   /** Go back to previous step */
@@ -291,7 +295,10 @@ export interface IQuickGameActions {
   setSeedOverride: (seed: number | null) => void;
   /** Play the whole battle without the player and record its result */
   startBattle: () => Promise<void>;
-  /** Give up the battle `startBattle` is still playing; nothing is recorded */
+  /**
+   * Give up the battle being started; nothing is recorded. One already being
+   * stored stays with its game, but is not opened.
+   */
   stopBattle: () => void;
   /** Launch spectator mode (AI vs AI) via InteractiveSession */
   startSpectatorMode: () => Promise<void>;

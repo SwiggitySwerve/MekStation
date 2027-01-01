@@ -7,7 +7,7 @@ import { Button, buttonClasses, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { requestCoopSettlement } from '@/lib/campaign/coop/requestCoopSettlement';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
-import { recordCoopMissionOutcome } from '@/stores/campaign/coopMissionOutcomes';
+import { recordCoopBattle } from '@/stores/campaign/coopMissionOutcomes';
 
 import { SettleCoopBattleButton } from './SettleCoopBattleButton';
 
@@ -31,15 +31,15 @@ export function CoopBattleNotice({
   sessionId,
   battle,
   isHost,
-  missionName,
+  name,
   onRecorded,
 }: {
   readonly campaignId: string;
   readonly sessionId: string | undefined;
   readonly battle: CoopBattle;
   readonly isHost: boolean;
-  /** Named where the notice does not stand on the mission's own card or page. */
-  readonly missionName?: string;
+  /** Given where the page alone does not tell which battle this is. */
+  readonly name?: string;
   /** Reads the list again: a result was recorded, or a settlement started. */
   readonly onRecorded: () => Promise<void>;
 }): React.ReactElement {
@@ -48,14 +48,14 @@ export function CoopBattleNotice({
   const { encounterId, missionId, scenarioId, state, settlement } = battle;
 
   const titled = (title: string): string =>
-    missionName ? `${missionName}: ${title}` : title;
+    name ? `${name}: ${title}` : title;
 
   if (state === 'no-result')
     return (
       <Notice
         tone="warning"
         className="mb-3"
-        title="Battle Without a Result"
+        title={titled('Battle Without a Result')}
         data-testid={`coop-battle-${missionId}`}
       >
         The last battle was closed before it ended, so nothing was recorded. The
@@ -125,7 +125,9 @@ export function CoopBattleNotice({
     setRecording(true);
     setError(null);
     try {
-      await recordCoopMissionOutcome(campaignId, missionId);
+      const result = await recordCoopBattle(campaignId, battle);
+      if (result === 'withdrawn')
+        setError('The game master withdrew this result, so it does not count.');
       await onRecorded();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
@@ -138,7 +140,7 @@ export function CoopBattleNotice({
     <Notice
       tone={error ? 'error' : 'warning'}
       className="mb-3"
-      title="Battle Result Pending"
+      title={titled('Battle Result Pending')}
       data-testid={`coop-battle-${missionId}`}
       action={
         isHost ? (

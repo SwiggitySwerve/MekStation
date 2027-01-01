@@ -113,6 +113,30 @@ describe('room-code guest rejoin', () => {
     }
   });
 
+  it('rechecks the grant before retrying a lost baseline, without waiting for another commit', async () => {
+    const socket = new MockWireSocket();
+    jest.useFakeTimers();
+    try {
+      await bindGuest(socket);
+      socket.inbound({ ...joinEnvelope(), guestViews: true });
+      await jest.advanceTimersByTimeAsync(0);
+      expect(framesOf(socket, 'CampaignSnapshot')).toHaveLength(1);
+      harness.grantStore.revokeGrant(activeGuestGrantId(), REVOKED_AT);
+      await jest.advanceTimersByTimeAsync(5000);
+      expect(framesOf(socket, 'CampaignSnapshot')).toHaveLength(1);
+      expect(framesOf(socket, 'Close')).toEqual([
+        expect.objectContaining({
+          code: 'AUTH_REJECTED',
+          reason: 'no-active-membership',
+        }),
+      ]);
+      expect(entry().syncSession.isParticipantAttached(GUEST_ID)).toBe(false);
+    } finally {
+      socket.close();
+      jest.useRealTimers();
+    }
+  });
+
   it('cuts the guest off at the next event once the grant is withdrawn', async () => {
     const socket = await joinGuest();
     harness.grantStore.revokeGrant(activeGuestGrantId(), REVOKED_AT);

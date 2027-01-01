@@ -94,10 +94,10 @@ describe('getSkirmishConfigError', () => {
   it('rejects an empty roster on either side', () => {
     expect(
       getSkirmishConfigError(makeConfig({ player: { units: [] } })),
-    ).toMatch(/Player force is empty/);
+    ).toMatch(/at least one player unit/);
     expect(
       getSkirmishConfigError(makeConfig({ opponent: { units: [] } })),
-    ).toMatch(/Opponent force is empty/);
+    ).toMatch(/at least one opponent unit/);
   });
 });
 

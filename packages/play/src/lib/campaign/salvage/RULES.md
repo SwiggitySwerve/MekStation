@@ -22,6 +22,19 @@ roster, force, recovered-damage and acknowledged-save boundary, including its
 rollback, idempotency and host-only safeguards. Accepted panel decisions are
 disabled.
 
+A wreck is taken once. Accepting a whole unit records its candidate as
+`accepted` in the save that enrolls it, and that record stays when the unit
+leaves: a unit sold, handed over for a loan or paid for by the employer cannot
+be accepted or declined again. Older saves kept a taken unit `awarded`.
+`campaignWithoutUnit`, which every departure goes through, records the
+acceptance then. For a unit that had already left, the ledger entry of its
+sale (`unitSaleId`) or of the employer's payment (`isBattleLossPaid`) shows it;
+a hand-over left no entry, so such a unit is still offered.
+
+Enemy unit ids repeat between battles, and neither a unit nor its ledger entry
+names the battle. When several awards have one id, a departure marks none of
+them, the ledger is not read for them, and the decision is refused as ambiguous.
+
 An awarded part also displays pending until the player accepts it. Accepting
 puts one lot in stores under its `partIdFor` name and records the candidate as
 `accepted`; that record, not the lot, keeps the part from being taken twice once
@@ -72,4 +85,7 @@ With Repay Excess Salvage on, the day that settles a contract takes out of the
 funds what the company kept beyond its share of all that contract's salvage
 ([salvageRepayment](salvageRepayment.ts)). Salvage not declined counts as
 kept, and after settlement declined salvage can no longer be accepted.
+An older save can show a declined wreck that was already sold or paid for.
+The payment prevents another claim. The decline still excludes it from
+repayment unless the company still has it in a force.
 Contracts saved before staged settlement are not charged.

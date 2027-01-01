@@ -242,6 +242,36 @@ it('sends no board on leaving that is stored already, and one that is not', asyn
   expect(left()).toEqual({ mapConfig: { ...boarded, board: other } });
 });
 
+it('sends the stored board on leaving while a save replaces it', async () => {
+  const boardNamed = (name: string) => ({
+    name,
+    radius: 6,
+    width: 13,
+    height: 13,
+    hexesOutside: 0,
+    hexes: [],
+    leftOut: [],
+    simplified: [],
+  });
+  const boarded = { ...encounter.mapConfig, board: boardNamed('Ridge') };
+  useEncounterStore.setState({
+    encounters: [{ ...encounter, mapConfig: boarded }],
+  });
+  const { result } = renderHook(() =>
+    useEncounterEdits(encounter.id, async (edit) => {
+      await store().updateEncounter(encounter.id, edit);
+    }),
+  );
+  act(() =>
+    result.current.change({
+      mapConfig: { ...boarded, board: boardNamed('Valley') },
+    }),
+  );
+  act(() => result.current.change({ mapConfig: boarded }));
+  leavePage();
+  expect(bodies.at(-1)).toEqual({ mapConfig: boarded });
+});
+
 describe('one changed encounter', () => {
   it('goes first in the list, with its stored force ids', async () => {
     const force = {

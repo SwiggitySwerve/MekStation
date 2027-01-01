@@ -62,7 +62,8 @@ export function storedMapOf({
 /**
  * A recipe of any positive generator version, so that a saved map keeps its
  * label after the generator changes. Its other fields must be a recipe's of
- * today; `battlefieldRecipeSchema` alone would refuse every other version.
+ * today; `battlefieldRecipeSchema` alone would refuse every other version. None
+ * has works: a map made anew for other start rows would lose them.
  */
 const savedRecipeSchema = z.custom<IBattlefieldRecipe>((value) => {
   const recipe = value as Partial<IBattlefieldRecipe> | null | undefined;
@@ -70,6 +71,7 @@ const savedRecipeSchema = z.custom<IBattlefieldRecipe>((value) => {
   return (
     Number.isInteger(version) &&
     version! > 0 &&
+    !recipe?.works &&
     battlefieldRecipeSchema.safeParse({
       ...recipe,
       generatorVersion: GENERATOR_VERSION,

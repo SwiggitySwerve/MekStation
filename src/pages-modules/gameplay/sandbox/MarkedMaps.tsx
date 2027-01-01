@@ -38,8 +38,9 @@ const nameOf = ({
   seed,
   radius,
   halfWidth,
+  works,
 }: IBattlefieldRecipe): string =>
-  `Map ${seed}, ${titleWords(site.landform)}, ${titleWords(site.water)}, ${halfWidth === undefined ? `Radius ${radius}` : 'Long'}`;
+  `Map ${seed}, ${titleWords(site.landform)}, ${titleWords(site.water)}, ${halfWidth === undefined ? `Radius ${radius}` : 'Long'}${works ? ', Ramparts' : ''}`;
 
 function ComparedMap({
   marked,

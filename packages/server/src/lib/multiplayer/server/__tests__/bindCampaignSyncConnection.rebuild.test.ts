@@ -74,7 +74,8 @@ function spendProposal(suffix: string) {
 }
 
 async function flushAsyncHandlers(): Promise<void> {
-  for (let i = 0; i < 32; i += 1) {
+  // Only a drain: enough turns for a commit to the real journal under the lock.
+  for (let i = 0; i < 64; i += 1) {
     await Promise.resolve();
   }
 }

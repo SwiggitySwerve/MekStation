@@ -246,6 +246,13 @@ export interface IMatchMeta {
    */
   readonly coopSessionEndedAt?: string;
   /**
+   * This co-op session is open only once its campaign has a game master's seat
+   * for it, the last thing its creation writes. Without one the creation failed
+   * or was cut short, and the session is nothing. Absent on a session created
+   * without a campaign database or before this existed: open as it is stored.
+   */
+  readonly coopOpensWithSeat?: true;
+  /**
    * Who hosted this match before the role first moved to somebody else.
    * `claim` is there while they can still get it back: by returning to a
    * seat they held when they lost it, `returnBy` (ISO) at the latest.

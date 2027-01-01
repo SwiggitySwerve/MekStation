@@ -67,7 +67,7 @@ export function useSkirmishCheck(
   player: readonly ISkirmishUnitSelection[],
   opponent: readonly ISkirmishUnitSelection[],
   blocked: string | undefined,
-): IStartFacts & { readonly config?: ISkirmishLaunchConfig } {
+): IStartFacts {
   const setup = useMemo<ISkirmishSetup | undefined>(
     () =>
       encounter && {
@@ -82,17 +82,14 @@ export function useSkirmishCheck(
       },
     [encounter, player, opponent],
   );
-  const refusal = setup && getSkirmishConfigError(setup.config);
+  // The launcher says itself what the setup still lacks.
+  const lacks = setup && getSkirmishConfigError(setup.config);
   const facts = useOpeningCheck(
-    blocked || refusal ? undefined : setup,
+    blocked || lacks ? undefined : setup,
     skirmishOpening,
   );
   const known = knownFacts(facts, encounter);
-  return {
-    config: setup?.config,
-    opening: known.opening,
-    reason: refusal ?? blocked ?? known.reason,
-  };
+  return { ...known, reason: blocked ?? known.reason };
 }
 
 interface IBattleSetup {

@@ -21,7 +21,11 @@ import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 
 export interface ICoopMissionEntryPorts {
   /** The campaign's co-op session id, or null when it is not a co-op campaign. */
-  readonly readSessionId: (campaignId: string) => Promise<string | null>;
+  readonly readSessionId: (
+    campaignId: string,
+    /** True once the player left; nothing is opened from then on. */
+    hasLeft?: () => boolean,
+  ) => Promise<string | null>;
   readonly readCredential: (
     sessionId: string,
   ) => ICoopCampaignStoredToken | null;
@@ -54,25 +58,30 @@ export type CoopMissionEntryState =
 
 async function readHeldCoopSessionId(
   campaignId: string,
+  hasLeft: () => boolean = () => false,
 ): Promise<string | null> {
   // Loaded on demand: the campaign stores and the co-op runtime stay out of
   // the bundle of every encounter page that is not a hosted mission.
   const [
     { useCampaignStore: getCampaignStore },
-    { useCampaignPersistenceStore },
+    { stopOpeningAnother, useCampaignPersistenceStore },
     runtime,
   ] = await Promise.all([
     import('@/stores/campaign/useCampaignStore'),
     import('@/stores/campaign/useCampaignPersistenceStore'),
     import('@/lib/campaign/coop/coopRuntimeSession'),
   ]);
+  if (hasLeft()) return null;
   const read = (): string | null | undefined => {
     const campaign = getCampaignStore().getState().campaign;
     if (campaign?.id !== campaignId) return undefined;
     return runtime.getCoopMatchId(campaign.coopSession) ?? null;
   };
   const held = read();
-  if (held !== undefined) return held;
+  if (held !== undefined) {
+    stopOpeningAnother(campaignId);
+    return held;
+  }
   if (!(await useCampaignPersistenceStore.getState().loadCampaign(campaignId)))
     return null;
   return read() ?? null;
@@ -94,8 +103,9 @@ async function verifyCoopMissionEntry(
   campaignId: string,
   missionId: string,
   ports: ICoopMissionEntryPorts,
+  hasLeft: () => boolean,
 ): Promise<CoopMissionEntryState> {
-  const sessionId = await ports.readSessionId(campaignId);
+  const sessionId = await ports.readSessionId(campaignId, hasLeft);
   if (!sessionId) return refused('credential-required');
   const stored = ports.readCredential(sessionId);
   const token = stored ? decodeTokenFromWire(stored.wireToken) : null;
@@ -182,6 +192,7 @@ export function useCoopMissionEntry({
       campaignId,
       routeMissionId,
       ports,
+      () => cancelled,
     )
       .catch((): CoopMissionEntryState => refused('unavailable'))
       .then((next) => {

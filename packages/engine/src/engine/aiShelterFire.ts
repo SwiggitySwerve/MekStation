@@ -1,7 +1,8 @@
 /**
  * When the computer shoots at a building instead of a unit: infantry inside
- * loses more to the share of the attack that reaches it than the volley the
- * computer would fire otherwise does (`buildingOccupants.RULES.md`). Next door
+ * loses more to the share of the attack that reaches it, and to the collapse
+ * the attack brings nearer, than the volley the computer would fire otherwise
+ * does (`buildingOccupants.RULES.md`). Next door
  * a 'Mech also strikes it, for the same reason.
  */
 import type { IAttackEvent } from '@/simulation/ai/AIPlayerEvents';
@@ -26,7 +27,10 @@ import {
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking/state';
 import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { withArmsFlipped } from '@/utils/gameplay/armFlip';
-import { averageHarmInside } from '@/utils/gameplay/buildingCollapse';
+import {
+  averageCollapseHarm,
+  averageHarmInside,
+} from '@/utils/gameplay/buildingCollapse';
 import { averageBurnInside } from '@/utils/gameplay/buildingInfernos';
 import { standingBuildingOf } from '@/utils/gameplay/buildingShelter';
 import { averageBlows } from '@/utils/gameplay/buildingStrike';
@@ -177,6 +181,8 @@ function strikeAt(
   hex: IHexCoordinate,
   inside: readonly IUnitGameState[],
   chosenWeaponIds: readonly string[],
+  /** What a point off the building is worth. */
+  wearWorth: number,
 ): { readonly weaponIds: readonly string[]; readonly worth: number } {
   const { units } = log.currentState;
   const from = units[attackerId]?.position;
@@ -208,6 +214,7 @@ function strikeAt(
     if (strike.reasons.length > 0) continue;
     const worth = averageBlows(strikes, strike).reduce(
       (sum, { damage, id, name }) =>
+        damage * wearWorth +
         inside.reduce(
           (harm, target) =>
             harm +
@@ -263,6 +270,23 @@ function fireAt(
     preview.range,
     board.hexes.get(coordToKey(hex)),
   );
+  const building = standingBuildingOf(
+    board.hexes.get(coordToKey(hex))?.terrain,
+  );
+  // Nothing says how soon it falls, so each point off it earns its part of
+  // what the collapse would cost those inside now.
+  const collapse = building
+    ? inside.reduce(
+        (sum, target) =>
+          sum +
+          averageCollapseHarm(target, {
+            constructionFactor: building.constructionFactor,
+            floors: building.level,
+          }),
+        0,
+      )
+    : 0;
+  const wearWorth = building ? collapse / building.constructionFactor : 0;
   /** What each weapon takes off the building on average. */
   const wear = new Map<string, number>();
   const worthwhile = preview.weapons.flatMap(
@@ -297,27 +321,26 @@ function fireAt(
         hasGunneryAptitude(unit.abilities),
       );
       wear.set(weaponId, blow.damage * odds);
-      return harm * odds > 0
-        ? [{ ...weapon, damage: harm * odds, heat: shot.heat }]
-        : [];
+      const worth = (harm + blow.damage * wearWorth) * odds;
+      return worth > 0 ? [{ ...weapon, damage: worth, heat: shot.heat }] : [];
     },
   );
   const fired =
     botPlayer.withinHeat?.(aimed, ofBestGroup(aimed, worthwhile)) ?? [];
   const guns = fired.map(({ id }) => id);
   // A building its own guns bring down is gone before the melee phase.
-  const factor = standingBuildingOf(
-    board.hexes.get(coordToKey(hex))?.terrain,
-  )?.constructionFactor;
-  const falls =
-    factor !== undefined &&
-    guns.reduce((sum, id) => sum + (wear.get(id) ?? 0), 0) >= factor;
+  const worn = guns.reduce((sum, id) => sum + (wear.get(id) ?? 0), 0);
+  const excess = worn - (building?.constructionFactor ?? Infinity);
+  const falls = excess >= 0;
   const strike = falls
     ? { weaponIds: [], worth: 0 }
-    : strikeAt(choice, log, unit.id, board, hex, inside, guns);
+    : strikeAt(choice, log, unit.id, board, hex, inside, guns, wearWorth);
   return {
     weaponIds: [...guns, ...strike.weaponIds],
-    worth: fired.reduce((sum, { damage }) => sum + damage, strike.worth),
+    // It falls once: what is shot at it beyond that earns nothing.
+    worth:
+      fired.reduce((sum, { damage }) => sum + damage, strike.worth) -
+      Math.max(0, excess) * wearWorth,
   };
 }
 

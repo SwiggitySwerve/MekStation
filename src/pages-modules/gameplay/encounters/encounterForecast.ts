@@ -12,6 +12,7 @@ import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
+import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import {
   buildPreBattleLaunchLinkage,
@@ -85,6 +86,7 @@ function forecastHouseRules(
 
 async function prepareEncounterForecast(
   input: IPrepareInput,
+  assertCurrent: () => void,
 ): Promise<IPrepared> {
   const { encounter, playerForce, opponentForce, pilots, resolved } = input;
   if (!encounter) refuse('Encounter not loaded');
@@ -99,6 +101,8 @@ async function prepareEncounterForecast(
   });
   // Loaded on demand: it brings the unit adapters and the catalog.
   const { prepareEncounterBattle } = await import('./prepareEncounterBattle');
+  // From here on it opens the campaign of the battle, in place of the open one.
+  assertCurrent();
   const { roster, prepared, engineConfig } = await prepareEncounterBattle({
     playerForce,
     opponentForce,
@@ -148,8 +152,11 @@ export interface IPreparedEncounterForecast {
 export interface IEncounterForecast {
   /** What a forecast prepared now would depend on. */
   readonly selection: EncounterForecastSelection;
-  /** Prepare from the current selection, or throw a refusal. */
-  readonly prepare: () => Promise<IPreparedEncounterForecast>;
+  /**
+   * Prepare from the current selection, or throw a refusal. Null once the
+   * player left the encounter or asked again: nobody waits for that answer.
+   */
+  readonly prepare: () => Promise<IPreparedEncounterForecast | null>;
   /** The battle-rule review is loaded, refused, or not needed. */
   readonly settled: boolean;
 }
@@ -214,27 +221,38 @@ export function useEncounterForecast(
   const request = useRef({ input, resolved, rules });
   request.current = { input, resolved, rules };
 
-  const prepare = useCallback(async (): Promise<IPreparedEncounterForecast> => {
-    const started = latest.current;
-    const {
-      input: current,
-      resolved: campaign,
-      rules: review,
-    } = request.current;
-    const { battle, roster } = await prepareEncounterForecast({
-      ...current,
-      resolved: campaign,
-      rules: review,
-    });
-    if (!isSameForecastSelection(started, latest.current, INPUT_PARTS))
-      refuse(
-        'The encounter changed while Quick Resolve was preparing. Run it again for a current forecast.',
-      );
-    return {
-      battle,
-      selection: [...started.slice(0, INPUT_PARTS), roster ?? null],
-    };
-  }, []);
+  const untilLeft = useLeaveSignal(encounter?.id);
+  const prepare =
+    useCallback(async (): Promise<IPreparedEncounterForecast | null> => {
+      const left = untilLeft();
+      const started = latest.current;
+      const {
+        input: current,
+        resolved: campaign,
+        rules: review,
+      } = request.current;
+      const assertCurrent = () => {
+        left.throwIfAborted();
+        if (!isSameForecastSelection(started, latest.current, INPUT_PARTS))
+          refuse(
+            'The encounter changed while Quick Resolve was preparing. Run it again for a current forecast.',
+          );
+      };
+      try {
+        const { battle, roster } = await prepareEncounterForecast(
+          { ...current, resolved: campaign, rules: review },
+          assertCurrent,
+        );
+        assertCurrent();
+        return {
+          battle,
+          selection: [...started.slice(0, INPUT_PARTS), roster ?? null],
+        };
+      } catch (error) {
+        if (left.aborted) return null;
+        throw error;
+      }
+    }, [untilLeft]);
 
   const settled =
     resolved.conflict || !resolved.campaignId || rules.ready || !!rules.error;

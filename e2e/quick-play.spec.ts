@@ -235,6 +235,31 @@ test.describe('Quick Play Unit Selection', () => {
       await expect(
         page.getByRole('button', { name: /auto-resolve/i }),
       ).toBeVisible();
+
+      // At phone width Back moves to the second row. Check the actual
+      // tab order against the controls on screen, including on browsers
+      // that cannot reorder keyboard focus with a grid.
+      const buttons = [
+        page.getByRole('button', { name: 'Back to Configuration' }),
+        page.getByTestId('watch-ai-battle-btn'),
+        page.getByTestId('interactive-skirmish-btn'),
+        page.getByTestId('start-game-btn'),
+      ];
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        const visible = await Promise.all(
+          buttons.map(async (button) => {
+            const { x, y } = (await button.boundingBox())!;
+            return { x, y, button };
+          }),
+        );
+        visible.sort((a, b) => a.y - b.y || a.x - b.x);
+        await visible[0].button.focus();
+        for (const { button } of visible.slice(1)) {
+          await page.keyboard.press('Tab');
+          await expect(button).toBeFocused();
+        }
+      }
     },
   );
 

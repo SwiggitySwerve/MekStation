@@ -92,6 +92,7 @@ export function ManyMaps({
   const choice = JSON.stringify([
     recipeText(value.recipe),
     value.levels,
+    value.works,
     planets.facts && value.place,
   ]);
   const [turned, setTurned] = useState({ of: choice, first: from ?? seed });
@@ -190,6 +191,7 @@ export function ManyMaps({
         <MapSiteForm
           value={value}
           planets={planets}
+          offersWorks
           onChange={onChange}
           shapes
           open={open}

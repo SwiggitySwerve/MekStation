@@ -126,6 +126,10 @@ beforeEach(() => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    onGuestDelivery: (handler) => {
+      handler('current');
+      return () => undefined;
+    },
     onError: () => () => undefined,
     close: jest.fn(),
     lastSeq: () => -1,

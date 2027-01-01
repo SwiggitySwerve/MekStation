@@ -13,6 +13,7 @@
  * never supplied by the person being hired.
  */
 
+import Database from 'better-sqlite3';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -114,6 +115,14 @@ describe('durable hire-offer command', () => {
       currentDate: NOW,
       finances: { balance: 500_000, transactions: [] },
       missions: [],
+      rosterProjection: {
+        campaignId: CAMPAIGN_ID,
+        units: [],
+        pilots: [],
+        missions: [],
+        activeMissionId: null,
+        missionCount: 0,
+      },
       ...bodyPatch,
     };
     const record = {
@@ -215,6 +224,65 @@ describe('durable hire-offer command', () => {
     });
     expect(storedRow()).toEqual(after);
   });
+
+  it.each([
+    ['a retry', AUTHOR, OFFER_ID, { kind: 'duplicate', commandId: 'cmd-race' }],
+    [
+      'another author',
+      'pid-other',
+      OFFER_ID,
+      { kind: 'rejected', reason: 'command-id-reused' },
+    ],
+    [
+      'another offer',
+      AUTHOR,
+      'other',
+      { kind: 'rejected', reason: 'command-id-reused' },
+    ],
+  ] as const)(
+    'answers %s racing the same hire id on a second connection',
+    async (_, authorPlayerId, offerId, expected) => {
+      seedSourceRecord({ personnelMarket: [storedOffer(OFFER_ID)] });
+      const db = new Database(path.join(directory, 'hire.db'));
+      try {
+        const other = new SQLiteEventJournal<ICampaignJournalEnvelope>(
+          db,
+          () => NOW,
+        );
+        const [first, second] = await Promise.all([
+          run(hireOffer(OFFER_ID), 'cmd-race'),
+          executeCampaignCommand(
+            { journal: other, authority: JOURNAL_AUTHORITY },
+            {
+              campaignId: CAMPAIGN_ID,
+              intent: { ...hireOffer(offerId), intentId: 'retry' },
+              authorPlayerId,
+              commandId: 'cmd-race',
+              ts: '3025-01-03T00:00:01.000Z',
+            },
+          ),
+        ]);
+        expect(first.kind).toBe('committed');
+        expect(second).toEqual(expected);
+        const row = storedRow();
+        expect(row).toMatchObject({ version: 5, balance: 380_000 });
+        expect(JSON.parse(row.payload)).toMatchObject({
+          body: { personnelMarket: [] },
+        });
+        const receipt = await other.getCommandReceipt('cmd-race');
+        expect(receipt).not.toBeNull();
+        expect(await run(hireOffer(OFFER_ID), 'fresh')).toEqual({
+          kind: 'rejected',
+          reason: 'offer-not-found',
+        });
+        expect(await journal.getCommandReceipt('fresh')).toBeNull();
+        expect(await journal.getCommandReceipt('cmd-race')).toEqual(receipt);
+        expect(storedRow()).toEqual(row);
+      } finally {
+        db.close();
+      }
+    },
+  );
 
   it('derives the recruit and the price from the stored offer and consumes it in the row', async () => {
     seedSourceRecord({

@@ -24,6 +24,7 @@ import {
 
 import { resolveDropshipIsSpheroid } from './aerospace/groundedDropshipHit';
 import { artilleryWeapon } from './artillery/artilleryWeapons';
+import { INFANTRY_PROTECTED } from './attackRefusal';
 import { isImprovedATM } from './clusterWeapons/streak';
 import { hexDistance } from './hexMath';
 import {
@@ -157,6 +158,11 @@ export interface IIndirectFireRequest {
    * data leave this undefined and receive no iNarc override.
    */
   readonly targetINarcMarkedByTeam?: boolean;
+  /**
+   * A building protects the target from the attacker, so only a spotter inside
+   * it or a beacon on the target serves.
+   */
+  readonly targetProtected?: boolean;
 }
 
 /** Result of indirect fire eligibility check */
@@ -534,6 +540,19 @@ export function rejectedIndirectResult(reason: string): IIndirectFireResult {
   };
 }
 
+/**
+ * Whether the missiles home on a Narc beacon. Mortar, Thunderbolt and improved
+ * ATM ammunition is never Narc-capable, so a pod does not spot for it
+ * (ComputeToHit.java:363-372, AmmoType.java createCLIATM3Ammo).
+ */
+export function homesOnBeacon(weaponId: string, weaponName?: string): boolean {
+  return (
+    !isMortar(weaponId, weaponName) &&
+    !isImprovedATM(weaponId, weaponName) &&
+    !weaponTypeText(weaponId, weaponName).toLowerCase().includes('thunderbolt')
+  );
+}
+
 export function resolveIndirectFire(
   request: IIndirectFireRequest,
 ): IIndirectFireResult {
@@ -581,22 +600,21 @@ export function resolveIndirectFire(
   }
 
   const mortar = isMortar(request.weaponId, request.weaponName);
-  // Mortar, Thunderbolt and improved ATM ammunition is never Narc-capable, so a pod
-  // does not spot for it (ComputeToHit.java:363-372, AmmoType.java
-  // createCLIATM3Ammo).
-  const homes =
-    !mortar &&
-    !isImprovedATM(request.weaponId, request.weaponName) &&
-    !weaponTypeText(request.weaponId, request.weaponName)
-      .toLowerCase()
-      .includes('thunderbolt');
-  const beaconBasis = !homes
+  // MegaMek gives this pilot an empty line of sight, which is never one inside
+  // the building (ComputeToHit.java:412-414, ComputeToHitIsImpossible.java:521).
+  if (request.targetProtected && obliqueAttackerApplied)
+    return rejectedIndirectResult(INFANTRY_PROTECTED);
+
+  const beaconBasis = !homesOnBeacon(request.weaponId, request.weaponName)
     ? undefined
     : request.targetNarcMarkedByTeam
       ? 'narc'
       : request.targetINarcMarkedByTeam
         ? 'inarc'
         : undefined;
+  // Fired unspotted, a mortar is held to the attacker's own line, which the
+  // building stops (ComputeToHit.java:405, ComputeToHitIsImpossible.java:521).
+  const blind = mortar && !request.targetProtected;
   const beaconPenalty = Math.max(0, 1 + obliqueAttackerModifier);
 
   const blindPenalty = Math.max(
@@ -660,7 +678,7 @@ export function resolveIndirectFire(
     // Nor does a mortar need the spotter that costs more than none.
     if (
       (!beaconBasis || toHitPenalty <= beaconPenalty) &&
-      (!mortar || toHitPenalty <= blindPenalty)
+      (!blind || toHitPenalty <= blindPenalty)
     ) {
       return {
         permitted: true,
@@ -694,7 +712,7 @@ export function resolveIndirectFire(
     };
   }
 
-  if (mortar) {
+  if (blind) {
     return {
       permitted: true,
       isIndirect: true,
@@ -708,7 +726,9 @@ export function resolveIndirectFire(
   // No spotter and no NARC/iNarc override — reject.
 
   return rejectedIndirectResult(
-    'No friendly unit with line of sight to target is available as spotter',
+    request.targetProtected
+      ? INFANTRY_PROTECTED
+      : 'No friendly unit with line of sight to target is available as spotter',
   );
 }
 
@@ -737,6 +757,7 @@ export function resolveIndirectFireWithSemiGuided(
     request.targetOffMap !== true &&
     request.attackerAirborne !== true &&
     request.targetAirborne !== true &&
+    request.targetProtected !== true &&
     isIndirectFireCapable(request.weaponId, request.weaponName) &&
     !baseResult.permitted
   ) {

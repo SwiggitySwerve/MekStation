@@ -10,9 +10,8 @@ import type {
 } from '@/types/campaign/CampaignSync';
 
 import { formatAuditEventType } from '@/components/audit/auditEventFormatters';
-import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { campaignScopeLabel } from '@/components/campaign/campaignScopeLabels';
-import { Badge } from '@/components/ui';
+import { Badge, Disclosure } from '@/components/ui';
 import { KindLogRow, type LogKind } from '@/components/ui/LogKind';
 
 import { guestName } from './useCoopParticipants';
@@ -82,13 +81,21 @@ function auditRow(
 }
 
 /**
- * The GM's per-event scope audit panel. Renders nothing when the stream
- * is empty so an idle campaign shows no empty chrome.
+ * The snapshot each connection starts from. It is sent with a negative
+ * sequence because it is not an event of the campaign's log.
+ */
+const isConnectionBaseline = ({ type, sequence }: ICampaignEvent): boolean =>
+  type === 'CampaignSnapshotPublished' && sequence < 0;
+
+/**
+ * The GM's per-event scope audit, without connection baselines: a folded line
+ * of the panel it stands in. Renders nothing when no event is left so an idle
+ * campaign shows no empty chrome.
  */
 export function GmScopeAuditList(
   props: GmScopeAuditListProps,
 ): React.ReactElement | null {
-  const { events } = props;
+  const events = props.events.filter((event) => !isConnectionBaseline(event));
   if (events.length === 0) return null;
   const rows = [...events].reverse().slice(0, DEFAULT_LIMIT);
   // Players named in the stream, in the order it first names them.
@@ -103,15 +110,21 @@ export function GmScopeAuditList(
     guestName(participantId, guestIds);
 
   return (
-    <CampaignPanel
-      title="Event Scope Audit"
-      level={3}
+    <Disclosure
+      title="Who Can See Recent Changes"
       data-testid="gm-scope-audit"
-      className="mt-4"
+      frame="line"
+      className="mt-3"
     >
+      <p
+        data-testid="host-command-authority-private"
+        className="text-text-theme-secondary mb-2 text-sm"
+      >
+        Only the host sees this list, private changes included.
+      </p>
       <ul className="space-y-1">
         {rows.map((event) => auditRow(event, playerName))}
       </ul>
-    </CampaignPanel>
+    </Disclosure>
   );
 }

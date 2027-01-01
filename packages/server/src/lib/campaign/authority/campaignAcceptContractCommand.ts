@@ -317,14 +317,15 @@ function nextSourceRecordAfterAccept(
 type PreparedCampaignJournal = IEventJournal<ICampaignJournalEnvelope> &
   Pick<
     SQLiteEventJournalWriter<ICampaignJournalEnvelope>,
-    'appendPreparedWithExtension'
+    'appendPreparedWithExtension' | 'hasCommandId'
   >;
 
 export function preparedJournalOf(
   journal: IEventJournal<ICampaignJournalEnvelope>,
 ): PreparedCampaignJournal | null {
   const candidate = journal as Partial<PreparedCampaignJournal>;
-  return typeof candidate.appendPreparedWithExtension === 'function'
+  return typeof candidate.appendPreparedWithExtension === 'function' &&
+    typeof candidate.hasCommandId === 'function'
     ? (journal as PreparedCampaignJournal)
     : null;
 }
@@ -364,6 +365,22 @@ export function refusePrepared(
 }
 
 /**
+ * A competing copy can consume the offer after the pipeline's first read.
+ * Check again under the same write lock as the market. The pipeline checks
+ * the campaign, author and work before acknowledging a taken id.
+ */
+export function recordedOfferCommand(
+  journal: PreparedCampaignJournal,
+  commandId: string,
+) {
+  if (!journal.hasCommandId(commandId)) return null;
+  return {
+    kind: 'refused',
+    result: refusePrepared({ kind: 'duplicate', commandId }),
+  } as const;
+}
+
+/**
  * Accept a contract against the offer the SOURCE holds, in one transaction.
  *
  * The market read and the append share a single immediate transaction, so a
@@ -393,11 +410,6 @@ export async function appendDurableAcceptContract(
 
   const prepared = preparedJournalOf(journal);
   if (prepared === null) return notDurable('source-read-unavailable');
-  // A committed acceptance consumed its offer. Recognize the receipt first
-  // so a retry cannot mistake that missing offer for a failed acceptance.
-  if ((await journal.getCommandReceipt(request.commandId)) !== null) {
-    return refusePrepared({ kind: 'duplicate', commandId: request.commandId });
-  }
 
   // The contract starts when the company can be there, which the map tells.
   await loadStarMap();
@@ -407,6 +419,8 @@ export async function appendDurableAcceptContract(
     PreparedSourceOutcome
   >(
     (db) => {
+      const recorded = recordedOfferCommand(prepared, request.commandId);
+      if (recorded) return recorded;
       const source = readCampaignSourceMarket(db, request.campaignId);
       if (source === null || !canWriteCampaignMarket(db, request.campaignId)) {
         return { kind: 'refused', result: notDurable('source-record-absent') };

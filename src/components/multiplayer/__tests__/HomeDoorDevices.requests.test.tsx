@@ -181,7 +181,7 @@ it('explains lost access beside Forget without assuming a matching name is conne
   expect(
     screen.getByRole('button', { name: 'Forget' }),
   ).toHaveAccessibleDescription(
-    /may disconnect and must ask again or use a code\. Turn Off disconnects all\./,
+    /may disconnect and must ask again or use a code\. Turn Off Network disconnects all\./,
   );
   expect(screen.getByTestId('home-door-device')).toHaveTextContent(
     'Approved for future lobbies.',
@@ -259,7 +259,7 @@ it('puts the pending decision before setup and hands priority back after Decline
       name: 'Network Controls',
     });
     expect(
-      within(controls).getByRole('button', { name: 'Turn Off' }),
+      within(controls).getByRole('button', { name: 'Turn Off Network' }),
     ).toBeVisible();
     expect(within(controls).getByText('Network Help')).toBeVisible();
     expect(screen.getByText('Invitation Code')).toAppearBefore(controls);

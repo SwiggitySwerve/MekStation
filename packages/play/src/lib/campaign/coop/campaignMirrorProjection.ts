@@ -23,22 +23,9 @@ export function applyAuthoritativeStateToGuestCampaign(
   campaign: ICampaignWithCommand,
   state: ICampaignAuthoritativeState,
 ): ICampaign {
-  const currentDate = latestCampaignDate(
-    campaign.currentDate,
-    dateForCampaignDay(campaign, state.day),
-  );
   return {
     ...campaign,
-    currentDate,
-    ...(campaign.coopSession?.mode === 'host'
-      ? {
-          owedDayWork: withOwedDayWork(
-            campaign.owedDayWork,
-            campaign.currentDate,
-            currentDate,
-          ),
-        }
-      : {}),
+    ...campaignDateFrom(campaign, dateForCampaignDay(campaign, state.day)),
     finances: {
       ...campaign.finances,
       balance: new Money(state.balance),
@@ -49,6 +36,30 @@ export function applyAuthoritativeStateToGuestCampaign(
     ),
     ...withoutConsumedOffers(campaign, state),
     updatedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * The date of `campaign` once the server's copy is on `date`: the later of the
+ * two, so that taking the same date again adds nothing. The host's copy owes
+ * the work of the days this moves it over, and of no day it is past already.
+ */
+export function campaignDateFrom(
+  campaign: Pick<ICampaign, 'currentDate' | 'owedDayWork' | 'coopSession'>,
+  date: Date,
+): Pick<ICampaign, 'currentDate' | 'owedDayWork'> {
+  const currentDate = latestCampaignDate(campaign.currentDate, date);
+  return {
+    currentDate,
+    ...(campaign.coopSession?.mode === 'host'
+      ? {
+          owedDayWork: withOwedDayWork(
+            campaign.owedDayWork,
+            campaign.currentDate,
+            currentDate,
+          ),
+        }
+      : {}),
   };
 }
 

@@ -6,6 +6,7 @@
 import { z } from 'zod';
 
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
+import { SourceCommandPrefix } from '@/lib/events/journal/SourceCommandIds';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
 import { appendPilotExperience } from './pilotExperienceJournal';
@@ -40,7 +41,7 @@ export function buyOnce(
 ): PurchaseResult {
   if (purchaseId === undefined) return buy();
   const db = getSQLiteService().getDatabase();
-  const commandId = `pilot-purchase:${purchaseId}`;
+  const commandId = `${SourceCommandPrefix.PilotPurchase}${purchaseId}`;
   const wanted = canonicalizeJsonV1(asked);
   return db
     .transaction((): PurchaseResult => {

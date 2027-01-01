@@ -20,6 +20,7 @@ import {
 } from '@/stores/campaign/campaignRepair';
 import { forgetUnsavedCopy } from '@/stores/campaign/campaignWindowCopies';
 import { clearLiveCampaign } from '@/stores/campaign/coopSessionActions';
+import { forgetOpenedRoster } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import { showDeletedOriginal } from './CampaignDeletionNotice';
@@ -51,6 +52,7 @@ export function forgetDeletedCampaign(campaignId: string): void {
   if (getCampaignStore().getState().campaign?.id === campaignId)
     clearLiveCampaign();
   forgetUnsavedCopy(campaignId);
+  forgetOpenedRoster(campaignId);
 }
 
 async function removeUnreadable(campaignId: string) {

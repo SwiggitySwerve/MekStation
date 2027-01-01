@@ -5,7 +5,10 @@
 
 import type { ICampaignSessionMembershipPort } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import type { ICampaignHostRegistryEntry } from '@/lib/multiplayer/server/CampaignHostRegistry';
-import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
+import type {
+  ICampaignAuthoritativeState,
+  ICampaignEvent,
+} from '@/types/campaign/CampaignSync';
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
 import {
@@ -15,7 +18,9 @@ import {
   openCampaignDeliveryHarness,
 } from '@/lib/campaign/delivery/__tests__/grantProjectionHarness';
 import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
+import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import { CampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { selectCampaignEventStore } from '@/lib/multiplayer/server/getCampaignEventStore';
@@ -173,6 +178,22 @@ export function guestSnapshotState(
   return payload.state;
 }
 
+/** Commits `event` as another writer of the log would, digest included. */
+async function appendBesideHost(
+  host: ICampaignHostRegistryEntry['host'],
+  event: ICampaignEvent,
+): Promise<void> {
+  const events = await host.getEventLog().getCampaignEvents(0);
+  await appendCampaignEvent(
+    selectCampaignEventStore().store,
+    CAMPAIGN_ID,
+    event,
+    computeCampaignStateDigest(
+      replayCampaignEvents(CAMPAIGN_ID, [...events, event]),
+    ),
+  );
+}
+
 /**
  * Appends a campaign-scope SetHouseRules save. Its whole state carries a
  * GM-only pilot and balance, so only its committed rules may reach a guest;
@@ -183,9 +204,8 @@ export async function appendWithheldRulesSave(
   houseRules: CampaignHouseRules | undefined,
 ): Promise<void> {
   const sequence = await host.getEventLog().nextSequence();
-  await appendCampaignEvent(
-    selectCampaignEventStore().store,
-    CAMPAIGN_ID,
+  await appendBesideHost(
+    host,
     freezeCampaignEvent({
       type: 'CampaignSnapshotPublished',
       sequence,
@@ -215,9 +235,8 @@ export async function appendGmFunds(
   balance: number,
 ): Promise<void> {
   const sequence = await host.getEventLog().nextSequence();
-  await appendCampaignEvent(
-    selectCampaignEventStore().store,
-    CAMPAIGN_ID,
+  await appendBesideHost(
+    host,
     freezeCampaignEvent({
       type: 'FundsChanged',
       sequence,

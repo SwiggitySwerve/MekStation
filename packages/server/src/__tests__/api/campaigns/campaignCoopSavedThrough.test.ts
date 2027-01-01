@@ -70,9 +70,11 @@ function registerHost(
 }
 
 /** The revision and saved-through the baseline a (re)connecting host folds carries. */
-async function baselineOf(
-  entry: ICampaignHostRegistryEntry,
-): Promise<{ readonly revision?: number; readonly savedThrough?: number }> {
+async function baselineOf(entry: ICampaignHostRegistryEntry): Promise<{
+  readonly revision?: number;
+  readonly savedThrough?: number;
+  readonly rowFollowsLog?: boolean;
+}> {
   const joined = await entry.syncSession.joinMember(() => undefined);
   joined.disconnect();
   const baseline = joined
@@ -80,6 +82,7 @@ async function baselineOf(
   return {
     revision: baseline.payload.revision,
     savedThrough: baseline.payload.savedThrough,
+    rowFollowsLog: baseline.payload.rowFollowsLog,
   };
 }
 
@@ -144,11 +147,11 @@ describe('2.3.61 a live co-op host stamps the revision its saved row includes on
       saveStatus: saved.status,
       afterSave,
     }).toEqual({
-      opened: { revision: 0, savedThrough: 0 },
-      afterCommit: { revision: 1, savedThrough: 0 },
+      opened: { revision: 0, savedThrough: 0, rowFollowsLog: false },
+      afterCommit: { revision: 1, savedThrough: 0, rowFollowsLog: false },
       rowVersionAfterCommit: record.version,
       saveStatus: 200,
-      afterSave: { revision: 1, savedThrough: 1 },
+      afterSave: { revision: 1, savedThrough: 1, rowFollowsLog: false },
     });
   });
 
@@ -171,8 +174,8 @@ describe('2.3.61 a live co-op host stamps the revision its saved row includes on
       afterAhead,
     }).toEqual({
       statuses: [200, 200],
-      afterOlder: { revision: 2, savedThrough: 1 },
-      afterAhead: { revision: 2, savedThrough: 2 },
+      afterOlder: { revision: 2, savedThrough: 1, rowFollowsLog: false },
+      afterAhead: { revision: 2, savedThrough: 2, rowFollowsLog: false },
     });
   });
 
@@ -192,8 +195,8 @@ describe('2.3.61 a live co-op host stamps the revision its saved row includes on
       afterStale,
     }).toEqual({
       statuses: [200, 409],
-      afterPlain: { revision: 1, savedThrough: 0 },
-      afterStale: { revision: 1, savedThrough: 0 },
+      afterPlain: { revision: 1, savedThrough: 0, rowFollowsLog: false },
+      afterStale: { revision: 1, savedThrough: 0, rowFollowsLog: false },
     });
   });
 
@@ -207,6 +210,10 @@ describe('2.3.61 a live co-op host stamps the revision its saved row includes on
 
     expect(storedRow('st-journal').version).toBe(record.version + 1);
     expect(opened.savedThrough).toBe(opened.revision);
+    expect([opened.rowFollowsLog, afterCommit.rowFollowsLog]).toEqual([
+      true,
+      true,
+    ]);
     expect(afterCommit.revision).toBe((opened.revision ?? 0) + 1);
     expect(afterCommit.savedThrough).toBe(afterCommit.revision);
   });

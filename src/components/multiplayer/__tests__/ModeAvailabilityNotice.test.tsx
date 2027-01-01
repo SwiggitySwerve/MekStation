@@ -79,7 +79,10 @@ describe('availability on selection surfaces', () => {
       );
       if (status === 'available')
         expect(screen.getByTestId('networked-1v1-btn')).toBeEnabled();
-      else expect(screen.getByTestId('networked-1v1-btn')).toBeDisabled();
+      else
+        expect(
+          screen.queryByTestId('networked-1v1-btn'),
+        ).not.toBeInTheDocument();
     },
   );
 });

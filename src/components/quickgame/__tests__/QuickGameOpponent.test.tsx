@@ -16,6 +16,10 @@ const game = () => useQuickGameStore.getState().game!;
 const balance = () => screen.getByRole('region', { name: 'Force Balance' });
 const shown = (term: string) =>
   within(balance()).getByText(term).nextElementSibling?.textContent;
+const force = (name: 'Your Force' | 'Opposition') =>
+  screen.getByRole('region', { name });
+const share = (value: number, of: number) =>
+  `${Math.round((value / of) * 100)}%`;
 const bv = (value: number) => `${value.toLocaleString()} BV`;
 
 async function review(
@@ -50,21 +54,85 @@ const idle = () =>
 beforeAll(loadFactionForces);
 afterEach(() => act(() => useQuickGameStore.getState().clearGame()));
 
-it('shows the asked-for and actual Battle Value, pilots and why they differ', async () => {
+it('shows each force once with its value, weight and pilots, and why the enemy differs', async () => {
   await review({ scenarioType: 'Defend', difficulty: 1, aiTier: 'Veteran' });
   const { opFor } = game().scenario!;
   // A Base Defense asks for 120% of the player's force.
   expect(opFor.targetBV).toBe(Math.round(2 * 1897 * 1.2));
   expect(shown('Asked For')).toContain(bv(opFor.targetBV));
   expect(shown('Asked For')).toContain('120% Base Defense');
-  expect(shown('Actual')).toContain(bv(game().opponentForce!.totalBV));
-  expect(shown('Enemy Pilots')).toBe('Veteran · Gunnery 3, Piloting 4');
-  expect(shown('Your Pilots')).toBe('Gunnery 4, Piloting 5');
+  const { playerForce, opponentForce } = game();
+  const enemy = opponentForce!;
+  expect(force('Your Force')).toHaveTextContent('3,794 BV / 200 tons');
+  expect(force('Your Force')).toHaveTextContent('Gunnery 4, Piloting 5');
+  expect(force('Opposition')).toHaveTextContent(
+    `${bv(enemy.totalBV)} / ${enemy.totalTonnage} tons`,
+  );
+  expect(force('Opposition')).toHaveTextContent(
+    'Veteran · Gunnery 3, Piloting 4',
+  );
+  expect(shown('Enemy Strength')).toBe(
+    `${share(enemy.totalBV, opFor.targetBV)} of asked`,
+  );
+  expect(balance()).toHaveTextContent(
+    `The enemy has ${share(enemy.totalBV, playerForce.totalBV)} of your Battle Value (BV).`,
+  );
+  // The balance compares; the forces' own figures stand on their cards.
+  expect(screen.getAllByText('Your Force')).toHaveLength(1);
+  expect(within(balance()).queryByText(bv(playerForce.totalBV))).toBeNull();
+  expect(within(balance()).queryByText(/Gunnery/)).toBeNull();
   const added = game().opponentForce!.totalBV - opFor.totalBV;
   expect(added).toBeGreaterThan(0);
   expect(balance()).toHaveTextContent(
     `Veteran pilots raise its value by ${bv(added)}.`,
   );
+});
+
+it('gives one figure when the scenario asks for as much as the player has', async () => {
+  await review({ difficulty: 1 });
+  const { playerForce, opponentForce, scenario } = game();
+  expect(scenario!.opFor.targetBV).toBe(playerForce.totalBV);
+  expect(balance()).toHaveTextContent(
+    `The enemy has ${share(opponentForce!.totalBV, playerForce.totalBV)} of your Battle Value (BV).`,
+  );
+  expect(within(balance()).queryByText('Asked For')).toBeNull();
+  expect(within(balance()).queryByText('Enemy Strength')).toBeNull();
+});
+
+it('explains a force that pilots lift above the target by the pilots first', async () => {
+  await review({ aiTier: 'Elite' });
+  const reasons = () =>
+    within(balance())
+      .getAllByRole('listitem')
+      .map((item) => item.textContent!.replace(/[\d,]+/, 'N'));
+  const become = (roster: number, withPilots: number) =>
+    act(() => {
+      const now = game();
+      const { targetBV } = now.scenario!.opFor;
+      useQuickGameStore.setState({
+        game: {
+          ...now,
+          scenario: {
+            ...now.scenario!,
+            opFor: { ...now.scenario!.opFor, totalBV: targetBV * roster },
+          },
+          opponentForce: {
+            ...now.opponentForce!,
+            totalBV: targetBV * withPilots,
+          },
+        },
+      });
+    });
+  become(0.8, 1.3);
+  expect(balance()).toHaveTextContent('Stronger Than Asked');
+  expect(reasons()[0]).toBe('Elite pilots raise its value by N BV.');
+  expect(reasons()[1]).toMatch(/short|left/);
+  become(1.6, 1.3);
+  expect(balance()).toHaveTextContent('Stronger Than Asked');
+  expect(reasons()).toEqual([
+    'The last unit picked took the roster N BV past the target.',
+    'Elite pilots lower its value by N BV.',
+  ]);
 });
 
 it('says when the roster ran out of places', async () => {
@@ -94,7 +162,7 @@ it('draws another opponent and keeps the force, map and scenario', async () => {
   expect(rest).toEqual(oldRest);
   expect({ ...scenario, opFor: null }).toEqual({ ...oldScenario, opFor: null });
   expect(scenario!.opFor.targetBV).toBe(oldScenario!.opFor.targetBV);
-  expect(shown('Actual')).toContain(bv(opponentForce!.totalBV));
+  expect(force('Opposition')).toHaveTextContent(bv(opponentForce!.totalBV));
   expect(
     screen.getAllByText(opponentForce!.units[0].name).length,
   ).toBeGreaterThan(0);

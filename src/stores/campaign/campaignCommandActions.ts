@@ -7,7 +7,6 @@
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
-import type { IContract } from '@/types/campaign/Mission';
 
 import { partOrderRefusal } from '@/lib/campaign/acquisition/orderableParts';
 import { asOrdered } from '@/lib/campaign/acquisition/searchPlaces';
@@ -44,14 +43,27 @@ import {
 } from '@/lib/campaign/repair/orderPayment';
 import { forUnitOf, unitPartOrder } from '@/lib/campaign/repair/supplyPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
+import {
+  isStorageFull,
+  STORAGE_FULL,
+  writeIfRoom,
+} from '@/stores/utils/clientSafeStorage';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
+import type {
+  CampaignCommitResult,
+  ICampaignUpdateOptions,
+  MaybePromise,
+} from './useCampaignStore.types';
+
 import { logAction } from './campaignActionLog';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import { hostChoiceRefusal } from './hostChoiceRefusal';
-import { addMissionsToStore } from './missionsStoreSync';
+import { isPromiseLike } from './maybePromise';
+import { addMissionsToStore, takeBackMissions } from './missionsStoreSync';
+import { restoreTradeCampaign } from './restoreTradeCampaign';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 // This public API returns the singleton StoreApi; it is not a React hook.
@@ -61,29 +73,40 @@ import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 // Campaign Mutation Surface
 // =============================================================================
 
+type CampaignMutation = (
+  campaign: ICampaignWithCommand,
+) => Partial<ICampaign> | null;
+
 /**
  * Apply an update to the live campaign and mark it for saving. A `null` from
- * `mutate` writes nothing.
+ * `mutate` writes nothing. Answers what `updateCampaign` does: a co-op campaign
+ * is saved at once, and a refused save takes the update back (`onceSaved`).
  */
 export function applyCampaignMutation(
-  mutate: (campaign: ICampaignWithCommand) => Partial<ICampaign> | null,
-): boolean {
+  mutate: CampaignMutation,
+  options?: ICampaignUpdateOptions,
+): MaybePromise<CampaignCommitResult | void> {
   const store = getCampaignStoreForRoster();
-  if (!store) return false;
+  if (!store) return;
   const campaign = store.getState().campaign as ICampaignWithCommand | null;
-  if (!campaign) return false;
+  if (!campaign) return;
 
   const updates = mutate(campaign);
-  if (!updates) return false;
+  if (!updates) return;
 
-  store.getState().updateCampaign(updates);
-  if (updates.missions instanceof Map) {
-    addMissionsToStore(store.getState().getMissionsStore?.(), updates.missions);
-  }
-  // Route through the persistence store so the debounced auto-save picks
-  // up the change (design D6). No direct server write.
+  const { missions } = updates;
+  // A save reads the missions from their own store, so that one changes first.
+  if (missions)
+    addMissionsToStore(store.getState().getMissionsStore?.(), missions);
+  const saving = store.getState().updateCampaign(updates, options);
   useCampaignPersistenceStore.getState().markDirty();
-  return true;
+  if (!missions || !isPromiseLike(saving)) return saving;
+  return saving.then((saved) => {
+    const { campaign: now, getMissionsStore } = store.getState();
+    if (saved && !saved.committed && now?.id === campaign.id)
+      takeBackMissions(getMissionsStore?.(), missions, now.missions);
+    return saved;
+  });
 }
 
 /** Result of a command action. `applied` is false on a stale/invalid action. */
@@ -92,6 +115,33 @@ export interface ICommandActionResult {
   readonly applied: boolean;
   /** Human-readable failure reason when `applied` is false. */
   readonly reason?: string;
+}
+
+/**
+ * `result`, or why the save did not store the action. Known at once unless a
+ * co-op campaign is `saving`.
+ */
+export function onceSaved(
+  saving: MaybePromise<CampaignCommitResult | void>,
+  result: ICommandActionResult,
+): MaybePromise<ICommandActionResult> {
+  if (!isPromiseLike(saving)) return result;
+  return saving.then((saved) => {
+    if (!saved || saved.committed) return result;
+    const { isConflict, recoverable, reason: why } = saved;
+    const reason = why ?? 'The campaign could not be saved.';
+    return {
+      applied: false,
+      // The server's copy can hold this very change, from a save whose answer
+      // was lost. It is open now, or waits for the player to choose a copy.
+      reason: isConflict
+        ? 'The server has a newer copy of this campaign. Check the save status and the campaign before you try again.'
+        : // A later edit can have kept the change, to be saved with it.
+          recoverable
+          ? `${reason.replace(/\.?$/, '.')} Check the save status before you try again.`
+          : reason,
+    };
+  });
 }
 
 // =============================================================================
@@ -130,6 +180,14 @@ function orderChangeRefusal(campaign: ICampaign): string | undefined {
 }
 
 /**
+ * The Acquisitions and Repair Bay actions call saveTrade once for the whole
+ * order. A second save could acknowledge the rollback of a refused first one.
+ */
+function stageOrderChange(mutate: CampaignMutation): void {
+  applyCampaignMutation(mutate, { saveWithTrade: true });
+}
+
+/**
  * Order a part for stores and pay for it. An order the campaign cannot pay
  * for is refused and changes nothing. The acquisition day processor remains
  * responsible for rolls, transit, delivery, and parts inventory
@@ -154,7 +212,7 @@ export function addAcquisitionRequest(
     reason: 'No campaign loaded',
   };
 
-  applyCampaignMutation((campaign) => {
+  stageOrderChange((campaign) => {
     const partId = partIdFor(params.partId?.trim() || partName);
     const price = companyPartPrice(campaign, partId, params.quantity);
     const refusal =
@@ -220,7 +278,7 @@ export function removeAcquisitionRequest(
     reason: 'No campaign loaded',
   };
 
-  applyCampaignMutation((campaign) => {
+  stageOrderChange((campaign) => {
     const shoppingList = normalizeShoppingList(
       campaign.shoppingList,
       campaign.currentDate,
@@ -290,6 +348,7 @@ export function hireCandidate(
         }),
       };
   const recruit = recruitRosterEntry(hired, campaign.currentDate);
+  const saveBefore = useCampaignPersistenceStore.getState();
   try {
     // Commit both first: a reentrant hire sees the consumed offer and payment.
     store.getState().updateCampaign({
@@ -298,8 +357,15 @@ export function hireCandidate(
     } as Partial<ICampaign>);
     roster.addPilot(recruit);
   } catch (error) {
-    store.setState({ campaign });
-    useCampaignRosterStore.setState({ pilots: roster.pilots });
+    // A full cache throws after the store changes. Restore the roster first
+    // so the campaign can say whether its cached roster is up to date.
+    if (useCampaignRosterStore.getState().pilots !== roster.pilots)
+      writeIfRoom(() =>
+        useCampaignRosterStore.setState({ pilots: roster.pilots }),
+      );
+    restoreTradeCampaign(campaign.id, saveBefore, () =>
+      store.setState({ campaign }),
+    );
     return {
       applied: false,
       reason:
@@ -309,6 +375,7 @@ export function hireCandidate(
     };
   }
   log({
+    campaign,
     id: `act-hired-${offerId}`,
     category: 'personnel',
     message: hiredMessage(hired.name, cost.amount),
@@ -326,14 +393,18 @@ export function hireCandidate(
 // Contract Market — Accept / Decline
 // =============================================================================
 
-/** Accept a contract-market offer; refused when it is no longer on the market. */
+/**
+ * Accept a contract-market offer; refused when it is no longer on the market.
+ * Solo only, so the answer is there at once: a co-op campaign's host signs.
+ */
 export function acceptContractOffer(contractId: string): ICommandActionResult {
+  let entry: Parameters<typeof logAction>[0] | undefined;
   let result: ICommandActionResult = {
     applied: false,
     reason: 'No campaign loaded',
   };
 
-  applyCampaignMutation((campaign) => {
+  const sign: CampaignMutation = (campaign) => {
     const refusal =
       localMarketRefusal(
         campaign,
@@ -355,12 +426,9 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
       signedContract(campaign, offer),
     );
 
-    const nextOffers: readonly IContract[] = offers.filter(
-      (o) => o.id !== contractId,
-    );
-
     result = { applied: true };
-    logAction({
+    entry = {
+      campaign,
       id: `act-contract-accepted-${contractId}`,
       category: 'finances',
       message: acceptedContractMessage(offer.name, offer.employerId),
@@ -369,7 +437,7 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
         dayEventType: 'contract_accepted',
         severity: 'info',
       },
-    });
+    };
     return {
       missions: accepted.missions,
       finances: accepted.finances,
@@ -380,28 +448,49 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
       ),
       contractMarket: {
         ...market,
-        offers: nextOffers,
+        offers: offers.filter((o) => o.id !== contractId),
         declinedOfferIds: (market?.declinedOfferIds ?? []).filter(
           (id) => id !== contractId,
         ),
       },
     } as Partial<ICampaign>;
-  });
+  };
 
+  const store = getCampaignStore();
+  const { campaign: before, getMissionsStore } = store.getState();
+  const missions = getMissionsStore();
+  const held = missions?.getState().missions;
+  const saveBefore = useCampaignPersistenceStore.getState();
+  try {
+    applyCampaignMutation(sign);
+  } catch (error) {
+    if (!before || !isStorageFull(error)) throw error;
+    // A full storage throws after a store changed. A contract that only one of
+    // the two holds would be lost, or free, with the next save.
+    writeIfRoom(() => missions?.setState({ missions: held }));
+    restoreTradeCampaign(before.id, saveBefore, () =>
+      store.setState({ campaign: before }),
+    );
+    return { applied: false, reason: `Nothing was signed: ${STORAGE_FULL}.` };
+  }
+  if (entry) logAction(entry);
   return result;
 }
 
 /**
  * Decline a contract-market offer: its id is recorded so the Contract Market
- * page hides it, and the offer stays in the list.
+ * page hides it, and the offer stays in the list. A co-op campaign answers once
+ * that is saved.
  */
-export function declineContractOffer(contractId: string): ICommandActionResult {
+export function declineContractOffer(
+  contractId: string,
+): MaybePromise<ICommandActionResult> {
   let result: ICommandActionResult = {
     applied: false,
     reason: 'No campaign loaded',
   };
 
-  applyCampaignMutation((campaign) => {
+  const saving = applyCampaignMutation((campaign) => {
     const refusal =
       coopMarketActionRefusal(
         campaign,
@@ -425,5 +514,5 @@ export function declineContractOffer(contractId: string): ICommandActionResult {
     } as Partial<ICampaign>;
   });
 
-  return result;
+  return onceSaved(saving, result);
 }

@@ -7,6 +7,8 @@ import type {
   SerializedCampaign,
 } from '@/types/campaign/SerializedCampaign';
 
+import { notifyAfterCampaignWrite } from '@/lib/campaign/delivery/campaignSaveNotices';
+
 export type CampaignMaterializeResult =
   | { readonly kind: 'ok'; readonly version: number }
   /** The row already stands AT this watermark; a second apply is not a write. */
@@ -86,6 +88,7 @@ export function materializeCampaignSourceRow(
   if (changes === 0) {
     return { kind: 'conflict', currentVersion: row.version };
   }
+  notifyAfterCampaignWrite(db, args.campaignId, stored.version);
   return { kind: 'ok', version: stored.version };
 }
 

@@ -38,6 +38,8 @@ import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersis
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign } from '@/types/campaign/Campaign';
 
+import { intentAck } from './coopCampaign.test-support';
+
 const CAMPAIGN_ID = 'campaign-u97-ledger';
 const MATCH_ID = 'match-u97-ledger';
 
@@ -63,7 +65,7 @@ jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
 
 /**
  * A host-role transport for MATCH_ID that records each host intent and
- * delivers the live host's FundsChanged answer only when `release()` runs.
+ * delivers the live host's FundsChanged and ack only when `release()` runs.
  */
 function heldHostTransport(): {
   transport: ICampaignSyncTransport;
@@ -92,11 +94,16 @@ function heldHostTransport(): {
   };
   const release = (): void => {
     for (const intent of sent) {
-      const frame = fundsChangedAnswer(intent, {
-        campaignId: CAMPAIGN_ID,
-        matchId: MATCH_ID,
-      });
-      listeners.forEach((listener) => listener(frame));
+      const frames = [
+        fundsChangedAnswer(intent, {
+          campaignId: CAMPAIGN_ID,
+          matchId: MATCH_ID,
+        }),
+        intentAck(MATCH_ID, intent.intentId),
+      ];
+      frames.forEach((frame) =>
+        [...listeners].forEach((listener) => listener(frame)),
+      );
     }
   };
   return { transport, sent, release };

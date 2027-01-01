@@ -329,6 +329,12 @@ export interface ICampaignSnapshotPublishedPayload {
    * older server do not, and a reader treats it missing as `revision`.
    */
   readonly savedThrough?: number;
+  /**
+   * Whether each committed event also rewrites the campaign's saved row, so a
+   * row read after an event includes it. Carried like `savedThrough`; missing
+   * says nothing.
+   */
+  readonly rowFollowsLog?: boolean;
 }
 
 /** Only development snapshots that carry a solo selection use this schema. */
@@ -659,8 +665,12 @@ export type CampaignIntentRejectionReason =
   | 'insufficient-funds'
   | 'insufficient-salvage'
   | 'host-only'
+  /** The player whose proposal it was has no seat in the session any more. */
+  | 'not-a-participant'
   | 'malformed-intent'
   | 'session-closed'
+  /** Saving the order failed, and the log holds nothing of it. */
+  | 'not-saved'
   | 'campaign-mismatch'
   | 'intent-identity-conflict'
   /** A retired `HirePilot`: a hire must name a market offer (K14b). */
