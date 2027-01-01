@@ -215,6 +215,16 @@ function waysOut(
     (grounds.get(coordToKey(hex))?.size ?? 0) * 2 >= Math.max(1, largest);
 }
 
+const WHEELED: IStarter = {
+  movementType: 'wheeled',
+  context: {},
+  infantry: false,
+  altitude: 0,
+};
+
+/** Whether wheels can go from a hex to a good part of the map: `waysOut`. */
+export const wheeledGround = (grid: IHexGrid) => waysOut(grid, WHEELED);
+
 /**
  * A grounded DropShip needs all seven hexes free of woods, rough, water,
  * rubble, deep snow and buildings, like a wheeled vehicle, and no more than one
@@ -222,16 +232,10 @@ function waysOut(
  */
 function canLandOn(grid: IHexGrid, center: IHexCoordinate): boolean {
   const cells = groundedDropShipFootprint(center);
-  const wheeled: IStarter = {
-    movementType: 'wheeled',
-    context: {},
-    infantry: false,
-    altitude: 0,
-  };
   const levels = cells.map((cell) => getHex(grid, cell)?.elevation ?? Infinity);
   return (
     Math.max(...levels) - Math.min(...levels) <= 1 &&
-    cells.every((cell) => canStartIn(grid, cell, wheeled))
+    cells.every((cell) => canStartIn(grid, cell, WHEELED))
   );
 }
 

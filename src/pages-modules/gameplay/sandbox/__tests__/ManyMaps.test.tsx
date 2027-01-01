@@ -591,6 +591,8 @@ it('takes a mark on a map, keeps it in this browser and counts it', () => {
   start();
   send(...all());
   fireEvent.click(button('Good, Map 3'));
+  // No count of none.
+  expect(screen.getByText('1 good')).toBeInTheDocument();
   fireEvent.click(button('Bad, Map 4'));
   expect(button('Good, Map 3')).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByText('1 good, 1 bad')).toBeInTheDocument();
@@ -695,8 +697,8 @@ const compared = () => screen.queryAllByTestId('compared-map');
 
 it('totals Good and Bad for each landform', () => {
   const { list } = marked();
-  expect(list).toHaveTextContent('Hills: 0 good, 1 bad');
-  expect(list).toHaveTextContent('Plain: 1 good, 0 bad');
+  expect(list).toHaveTextContent(/Hills: 1 bad/);
+  expect(list).toHaveTextContent(/Plain: 1 good(?!,)/);
   expect(list).toHaveTextContent('Valley: 1 good, 1 bad');
 });
 
@@ -781,6 +783,18 @@ it('fights on the compared map that was chosen', () => {
     within(compared()[1]!).getByRole('button', { name: 'Fight on This Map' }),
   );
   expect(onFightOn).toHaveBeenCalledWith({ ...recipe, seed: 1 });
+});
+
+it('sets Fight on This Map right under the mark, over any warning', () => {
+  marked();
+  for (const map of compared()) {
+    const mark = within(map)
+      .getByText(/^(Good|Bad)/)
+      .closest('p')!;
+    expect(mark.nextElementSibling).toContainElement(
+      within(map).getByRole('button', { name: 'Fight on This Map' }),
+    );
+  }
 });
 
 it('holds Fight on This Map while a side has no unit, and says why', () => {

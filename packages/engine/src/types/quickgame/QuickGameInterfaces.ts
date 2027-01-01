@@ -3,9 +3,11 @@
  * Type definitions for quick session mode - standalone games without campaign persistence.
  */
 
+import type { Landform } from '../battlefield/SiteProfile';
 import type { IEnvironmentalConditions } from '../gameplay/EnvironmentalConditions';
 import type { FogDetail } from '../gameplay/FogView';
 import type { IGeneratedScenario } from '../scenario';
+import type { IScenarioBattlefield } from '../scenario/ScenarioGeneration';
 
 import {
   GameStatus,
@@ -179,6 +181,11 @@ export interface IQuickGameScenarioConfig {
   readonly hiddenInformation?: FogDetail;
   /** Biome preference */
   readonly biome?: string;
+  /**
+   * Set when the battle is fought on a generated map, with its landform; none
+   * is any. The biome is then not chosen.
+   */
+  readonly battlefield?: { readonly landform?: Landform };
   /** Campaign year for unit filtering (optional). When set, units are filtered by introduction/extinction dates. Defaults to 3025 (Late Succession Wars). See isAvailableInYear() in types/core/ITemporalEntity for filtering logic. */
   readonly year?: number;
 }
@@ -265,6 +272,11 @@ export interface IQuickGameActions {
   setScenarioConfig: (config: Partial<IQuickGameScenarioConfig>) => void;
   /** Generate scenario and opponent force */
   generateScenario: () => void;
+  /** Store the generated map of scenario `scenarioId`, or take it off */
+  setBattlefield: (
+    scenarioId: string,
+    battlefield: IScenarioBattlefield | undefined,
+  ) => void;
   /** Draw a new enemy force; keep the player's force, map and scenario */
   drawAnotherOpponent: () => void;
   /** Give up the opponent being drawn; a late answer changes nothing */
@@ -398,6 +410,14 @@ export function hasReadyQuickGameForces(
   );
 }
 
+/** False while a chosen generated map is not on the scenario. */
+export function isQuickGameMapMade({
+  scenario,
+  scenarioConfig,
+}: Pick<IQuickGameInstance, 'scenario' | 'scenarioConfig'>): boolean {
+  return !scenarioConfig.battlefield || !!scenario?.battlefield;
+}
+
 /**
  * Check if a quick game can advance to playing.
  */
@@ -405,6 +425,7 @@ export function canStartGame(game: IQuickGameInstance): boolean {
   return (
     hasReadyQuickGameForces(game) &&
     game.scenario !== null &&
+    isQuickGameMapMade(game) &&
     game.step === QuickGameStep.Review
   );
 }

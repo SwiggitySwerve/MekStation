@@ -9,10 +9,11 @@ import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 import { BattlefieldPicture } from '@/components/gameplay/BattlefieldPicture';
 import { frameOf } from '@/components/gameplay/battlefieldPicture.geometry';
 import { useLaidOutSize } from '@/components/gameplay/battlefieldPicture.starts';
+import { heightWarningOf } from '@/components/gameplay/mapPicker/openingWords';
 import { Button, Disclosure, Select } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { type IMapMark } from '@/lib/sandbox/mapMarks';
-import { RATINGS } from '@/lib/sandbox/mapRating';
+import { ratedCounts, RATINGS } from '@/lib/sandbox/mapRating';
 import { type IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 import { titleWords } from '@/utils/formatting/titleWords';
 import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
@@ -22,12 +23,7 @@ import { shapeOf } from '@/utils/gameplay/mapRadii';
 import { CopyMarks } from './CopyMarks';
 import { CHECKING_STARTS, NO_MAP } from './fightReasons';
 import { mapPictureOf, startZonesOf } from './mapPictureOf';
-import {
-  heightWarningOf,
-  MapWarning,
-  RATED_FILL,
-  warningsOf,
-} from './MapReport';
+import { MapWarning, RATED_FILL, warningsOf } from './MapReport';
 import { useStartCheck } from './useStartCheck';
 
 /** A mark whose map this version can draw. */
@@ -120,11 +116,7 @@ function ComparedMap({
         </span>
         <span className="min-w-0 break-words">{markText(marked)}</span>
       </p>
-      {result.ok &&
-        [
-          ...warningsOf(result.battlefield),
-          ...heightWarningOf(starts.opening),
-        ].map((text) => <MapWarning key={text} text={text} />)}
+      {/* Over the warnings, so that the buttons of both maps stand level. */}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
@@ -142,6 +134,11 @@ function ComparedMap({
           </p>
         )}
       </div>
+      {result.ok &&
+        [
+          ...warningsOf(result.battlefield),
+          ...heightWarningOf(starts.opening),
+        ].map((text) => <MapWarning key={text} text={text} />)}
     </div>
   );
 }
@@ -207,7 +204,7 @@ export function MarkedMaps({
             const good = of.filter((one) => one.mark === 'good').length;
             return (
               <li key={landform}>
-                {`${titleWords(landform)}: ${good} good, ${of.length - good} bad`}
+                {`${titleWords(landform)}: ${ratedCounts(good, of.length - good)}`}
               </li>
             );
           })}
@@ -216,6 +213,7 @@ export function MarkedMaps({
       </div>
       {open && (
         <div className="flex flex-col gap-3">
+          {options && <div className="flex md:hidden">{options}</div>}
           <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-4">
             {two.map((one, side) => (
               <Select
@@ -236,7 +234,6 @@ export function MarkedMaps({
               />
             ))}
           </div>
-          {options && <div className="flex md:hidden">{options}</div>}
           {/* Side by side at every width, on a phone to the card's edges. */}
           <div className="grid grid-cols-2 items-start gap-2 max-md:-mx-6 md:gap-4">
             {two.map((one) => (

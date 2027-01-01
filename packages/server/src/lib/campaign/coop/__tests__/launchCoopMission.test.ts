@@ -24,6 +24,7 @@ import {
 } from '@/lib/multiplayer/server/__tests__/coopMissionCreate.harness';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
+import { wetValley } from '@/utils/gameplay/battlefield/__tests__/wetStarts';
 
 import { coopLaunchInputs } from './coopLaunchInputs.test-helpers';
 
@@ -286,6 +287,27 @@ describe('launchCoopMission - authenticated shared mission creation', () => {
       { unitId: 'u-h1', unitRef: 'locust-lct-1v', side: 'player' },
       { unitId: 'u-h2', unitRef: 'hunchback-hbk-4g', side: 'player' },
     ]);
+  });
+
+  it('says that the map was generated, and only of a map that was', async () => {
+    const { board, origin } = wetValley();
+    const sent = [];
+    for (const map of [{ board, origin }, { board }, {}]) {
+      await launchCoopMission(
+        {
+          ...BASE_ENCOUNTER,
+          mapConfig: { ...BASE_ENCOUNTER.mapConfig, radius: 12, ...map },
+        },
+        hostDeploy(),
+        fakeService().service,
+        launchAdmission(),
+      );
+      const [, init] = missionFetch.mock.lastCall ?? [];
+      const body = JSON.parse(String(init?.body)) as CreateCoopMissionMatchBody;
+      expect(body.config).not.toHaveProperty('origin');
+      sent.push(body.coopCampaign.onGeneratedMap);
+    }
+    expect(sent).toEqual([true, undefined, undefined]);
   });
 
   it.each([

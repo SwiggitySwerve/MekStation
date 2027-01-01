@@ -104,6 +104,14 @@ export function QuickGameScreens({
     if (startNow && !hasQuickGame()) startNewGame();
   }, [startNow, startNewGame]);
 
+  // Each step opens at its top. The app's <main>, the first on the page, is
+  // what scrolls, and it stays from step to step.
+  const step = game?.step;
+  useLayoutEffect(() => {
+    const scroller = document.querySelector('main');
+    if (scroller) scroller.scrollTop = 0;
+  }, [step]);
+
   useEffect(() => {
     // Again, for what the page's own request did not get.
     void preloadQuickGame();

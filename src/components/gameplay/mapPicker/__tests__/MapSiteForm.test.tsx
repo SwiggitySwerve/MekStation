@@ -211,7 +211,7 @@ it('gives up the landform for a long map and says so', () => {
   expect(last().site.landform).not.toBe('canyon');
   expect(
     screen.getByText(
-      'Landform is now Any: a long or wide map cannot be a canyon yet.',
+      'Canyon dropped: a long or wide map cannot be a canyon yet.',
     ),
   ).toBeVisible();
 });
@@ -276,7 +276,7 @@ describe('a mountain side', () => {
     expect(last().site.landform).not.toBe('mountain_side');
     expect(
       screen.getByText(
-        'Landform is now Any: a mountain side needs a long or wide map.',
+        'Mountain Side dropped: a mountain side needs a long or wide map.',
       ),
     ).toBeVisible();
   });
@@ -315,7 +315,7 @@ describe('a mountain side', () => {
     pick('Water', 'None');
     choose('Mountain On', 'left');
     const folded = screen.getByRole('button', {
-      name: `Mountain Side, None, ${shape === 'long' ? 'Long' : 'Wide'}, ${words}`,
+      name: `Mountain Side, No Water, ${shape === 'long' ? 'Long' : 'Wide'}, ${words}`,
     });
     expect(folded).toBeInTheDocument();
     // The word of the list, in both places.
@@ -408,29 +408,47 @@ it('keeps the water where it is offered, else draws it and says why', () => {
   pick('Water', 'Lake');
   pick('Landform', 'Plain');
   expect(last()).toEqual(made({ landform: 'plain', water: 'lake' }));
-  expect(screen.queryByText(/is now Any/)).toBeNull();
+  expect(screen.queryByText(/dropped/)).toBeNull();
   pick('Landform', 'Valley');
   expect(
-    screen.getByText('Water is now Any: a valley cannot have a lake.'),
+    screen.getByText('Lake dropped: a valley cannot have a lake.'),
   ).toBeVisible();
-  expect(list('Water')).toHaveTextContent('Drawn');
+  expect(list('Water')).toHaveTextContent('Random');
   expect(readSite({ recipe: last() }).choices).toEqual({
     climate: 'temperate',
     landform: 'valley',
   });
   // Said of that change, and of no other.
   choose('Woods', 'more');
-  expect(screen.queryByText(/is now Any/)).toBeNull();
+  expect(screen.queryByText(/dropped/)).toBeNull();
 });
 
 it('gives up only what the climate forbids', () => {
   render(<Form />);
   pick('Climate', 'Frozen');
   expect(
-    screen.getByText('Water is now Any: rivers freeze below 0 °C.'),
+    screen.getByText('River dropped: rivers freeze below 0 °C.'),
   ).toBeVisible();
   expect(list('Landform')).toHaveTextContent(/^Valley$/);
   expect(list('Climate')).toHaveTextContent(/^Frozen$/);
+});
+
+it('says each choice that one change gives up, and none given up before', () => {
+  const said = () =>
+    screen.queryAllByText(/dropped:/).map((line) => line.textContent);
+  const { unmount } = render(<Form />);
+  pick('Climate', 'Scorched');
+  expect(said()).toEqual([
+    'River dropped: a scorched site has no river.',
+    'Valley dropped: a scorched site has no valley.',
+  ]);
+  unmount();
+
+  // Frozen has let the river go already, so Scorched has only the valley to say.
+  render(<Form />);
+  pick('Climate', 'Frozen');
+  pick('Climate', 'Scorched');
+  expect(said()).toEqual(['Valley dropped: a scorched site has no valley.']);
 });
 
 it('keeps an entry that is off in the list, with its reason, and closed', () => {
@@ -486,10 +504,13 @@ it('says where a value comes from, and explains the word in the list', () => {
     world: { facts: MOON },
   });
   render(<Form first={there.recipe} facts={MOON} />);
-  expect(list('Climate')).toHaveTextContent('AirlessPlanet, Unpublished');
-  expect(list('Landform')).toHaveTextContent('Drawn');
+  expect(list('Climate')).toHaveTextContent('AirlessFrom Planet, Unpublished');
+  expect(list('Climate')).toHaveAccessibleDescription(
+    'From Planet, Unpublished: in the data of this world, but no published book gives it.',
+  );
+  expect(list('Landform')).toHaveTextContent('Random');
   expect(list('Landform')).toHaveAccessibleDescription(
-    'Drawn: the map number decides it.',
+    'Random: the map number decides it.',
   );
   expect(entry('Water', 'River')).toHaveTextContent(
     'There is no water without air.',
@@ -505,6 +526,23 @@ it('disables Woods where nothing grows, with its reason', () => {
   pick('Climate', 'Scorched');
   expect(field('Woods')).toBeDisabled();
   expect(field('Woods')).toHaveAccessibleDescription('Nothing grows here.');
+  // Under the field, so that it stays level with Hills.
+  expect(
+    field('Woods').compareDocumentPosition(
+      screen.getByText('Nothing grows here.'),
+    ) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+it('leaves woods out of the folded line where nothing grows', () => {
+  render(<Form />);
+  choose('Woods', 'more');
+  choose('Hills', 'more');
+  pick('Climate', 'Scorched');
+  // Between them stand the landform and water drawn, whichever they are.
+  const line = screen.getByRole('button', { name: /^Scorched, / });
+  expect(line).toHaveTextContent(/, Small, More Hills$/);
+  expect(line).not.toHaveTextContent('Woods');
 });
 
 it('keeps the woods chosen where nothing grows, and gives them back', () => {
@@ -625,7 +663,7 @@ describe('a planet chosen', () => {
     });
     render(<Form first={there.recipe} place={MOON_PLACE} planets={planets} />);
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'The star map could not be loaded. Without it this map cannot be changed.',
+      'The star map could not be loaded. Try again, or remove the planet to change this map.',
     );
     expect(screen.queryByPlaceholderText(/Loading/)).toBeNull();
     for (const name of ['Climate', 'Landform', 'Water'])
@@ -634,6 +672,25 @@ describe('a planet chosen', () => {
       expect(field(name)).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(planets.retry).toHaveBeenCalled();
+    // The way out that the sentence names.
+    fireEvent.click(screen.getByRole('button', { name: 'No Planet' }));
+    expect(onChange.mock.calls.at(-1)![1].place).toBeUndefined();
+    for (const name of ['Climate', 'Landform', 'Water'])
+      expect(list(name)).toBeEnabled();
+    for (const name of ['Size', 'Hills', 'Map Number'])
+      expect(field(name)).toBeEnabled();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /^The star map could not be loaded\.Try Again$/,
+    );
+  });
+
+  it('is asked for by a search field', () => {
+    render(<Form planets={planetsOf()} />);
+    const planet = screen.getByRole('combobox', { name: 'Planet' });
+    expect(planet).toHaveAttribute('placeholder', 'Search Planets');
+    expect(
+      planet.parentElement!.querySelector('[data-icon-name="search"]'),
+    ).not.toBeNull();
   });
 });
 
@@ -863,7 +920,7 @@ it('gives up mountains for a tiny map and says so', () => {
   expect(last().site.landform).not.toBe('mountains');
   expect(
     screen.getByText(
-      'Landform is now Any: mountains need a map of radius 8 or more.',
+      'Mountains dropped: mountains need a map of radius 8 or more.',
     ),
   ).toBeInTheDocument();
 });
@@ -882,6 +939,30 @@ it('names a dry bed a dry river bed, in the list, the field and the summary', ()
       name: 'Desert, Canyon, Dry River Bed, Small',
     }),
   ).toBeInTheDocument();
+});
+
+it('says No Water for a dry site, in the summary and when it is given up', () => {
+  render(<Form first={made({ landform: 'plain', water: 'none' })} />);
+  expect(
+    screen.getByRole('button', { name: 'Plain, No Water, Small' }),
+  ).toBeInTheDocument();
+  expect(list('Water')).toHaveTextContent(/^None$/);
+  pick('Landform', 'Valley');
+  expect(
+    screen.getByText('No Water dropped: a valley needs water.'),
+  ).toBeVisible();
+});
+
+it('names a dry bed that is given up as the field did', () => {
+  render(
+    <Form
+      first={made({ climate: 'desert', landform: 'canyon', water: 'dry_bed' })}
+    />,
+  );
+  pick('Climate', 'Airless');
+  expect(
+    screen.getByText('Dry River Bed dropped: there is no dry bed without air.'),
+  ).toBeVisible();
 });
 
 describe('Works', () => {

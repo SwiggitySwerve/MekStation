@@ -25,19 +25,14 @@ import {
   quickGameScenario,
 } from '@/lib/quick-game/quickGameScenarios';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
-import { BiomeType } from '@/types/scenario';
 import { plural } from '@/utils/formatting/plural';
 
+import { BiomeControl } from './QuickGameBiomeControl';
 import { EnemyControls } from './QuickGameEnemyControls';
 import { QuickGameError } from './QuickGameError';
 
 type ScenarioConfigUpdate = Partial<IQuickGameScenarioConfig>;
 type SetScenarioConfig = (config: ScenarioConfigUpdate) => void;
-
-const BIOME_OPTIONS = Object.values(BiomeType).map((b) => ({
-  value: b,
-  label: b.charAt(0).toUpperCase() + b.slice(1).replace('_', ' '),
-}));
 
 const SCENARIO_TYPE_OPTIONS = Object.entries(QUICK_GAME_SCENARIOS).map(
   ([value, { label }]) => ({ value, label }),
@@ -101,30 +96,6 @@ function DifficultyControl({
           <span>Hard</span>
         </div>
       </div>
-    </div>
-  );
-}
-
-function BiomeControl({
-  config,
-  setScenarioConfig,
-}: ScenarioControlProps): React.ReactElement {
-  return (
-    <div>
-      <label
-        className="text-text-theme-secondary mb-2 block text-sm font-normal"
-        htmlFor="quick-game-biome"
-      >
-        Biome (optional)
-      </label>
-      <Select
-        id="quick-game-biome"
-        value={config?.biome ?? ''}
-        onChange={(e) =>
-          setScenarioConfig({ biome: e.target.value || undefined })
-        }
-        options={[{ value: '', label: 'Random' }, ...BIOME_OPTIONS]}
-      />
     </div>
   );
 }

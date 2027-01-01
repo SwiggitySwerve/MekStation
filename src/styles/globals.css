@@ -258,12 +258,16 @@ body {
     cursor: not-allowed;
   }
 
-  /* Select dropdown styling */
-  select {
+  /* The arrow of a list field, also of one that is a button (ReasonSelect). */
+  select,
+  .select-arrow {
     background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24'%3e%3cpath stroke='%23cbd5e1' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m5 9 7 7 7-7'/%3e%3c/svg%3e");
     background-position: right 0.5rem center;
     background-repeat: no-repeat;
     background-size: 1.5em 1.5em;
+  }
+
+  select {
     padding-right: 2.5rem;
     appearance: none;
   }

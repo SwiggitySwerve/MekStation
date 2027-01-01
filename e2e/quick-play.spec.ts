@@ -136,6 +136,7 @@ async function addDemoUnits(
 async function prepareQuickGameReview(
   page: Page,
   first?: RegExp,
+  configure?: () => Promise<unknown>,
 ): Promise<void> {
   await startQuickGameSetup(page);
   await addDemoUnits(page, first);
@@ -144,6 +145,7 @@ async function prepareQuickGameReview(
   await expect(
     page.getByRole('heading', { name: /configure scenario/i }),
   ).toBeVisible();
+  await configure?.();
   await page.getByTestId('generate-scenario-btn').click();
 
   await expect(page.getByTestId('start-game-btn')).toBeVisible({
@@ -260,6 +262,53 @@ test.describe('Quick Play Unit Selection', () => {
       }
     },
   );
+
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const)
+    test(
+      `keeps the ways to start in view on a generated map at ${width}`,
+      { tag: ['@game', '@smoke'] },
+      async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await prepareQuickGameReview(page, undefined, () =>
+          page
+            .getByLabel('Biome (optional)')
+            .selectOption({ label: 'Generated Map' }),
+        );
+        await expect(
+          page.getByRole('img', { name: 'Map preview' }),
+        ).toBeVisible({ timeout: 20_000 });
+        // The step before was scrolled; this one opens at its top.
+        await expect(
+          page.getByRole('heading', { name: 'Quick Game', exact: true }),
+        ).toBeInViewport({ ratio: 1 });
+        expect(
+          await page
+            .locator('main')
+            .first()
+            .evaluate((main) => main.scrollTop),
+        ).toBe(0);
+        for (const id of [
+          'watch-ai-battle-btn',
+          'interactive-skirmish-btn',
+          'start-game-btn',
+        ]) {
+          // Nothing has been scrolled; the phone's navigation is not on top.
+          await expect(page.getByTestId(id)).toBeEnabled();
+          await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 });
+          await page.getByTestId(id).click({ trial: true });
+        }
+        expect(
+          await page.evaluate(
+            () =>
+              document.documentElement.scrollWidth -
+              document.documentElement.clientWidth,
+          ),
+        ).toBe(0);
+      },
+    );
 });
 
 // =============================================================================

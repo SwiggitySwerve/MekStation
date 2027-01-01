@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 import { Tabs } from '../Tabs';
 
@@ -46,4 +46,21 @@ it('brings the chosen tab into its row and never moves the page', () => {
   rerender(tabsAt('a'));
   expect(row.scrollLeft).toBe(0);
   expect(movePage).not.toHaveBeenCalled();
+});
+
+it('skips a tab that is off with the arrow keys', () => {
+  const onChange = jest.fn();
+  render(
+    <Tabs
+      idBase="test"
+      label="Kinds"
+      tabs={TABS.map((tab) => ({ ...tab, disabled: tab.id === 'b' }))}
+      active="a"
+      onChange={onChange}
+    />,
+  );
+  fireEvent.keyDown(screen.getByRole('tab', { name: 'First' }), {
+    key: 'ArrowRight',
+  });
+  expect(onChange.mock.calls).toEqual([['c']]);
 });
