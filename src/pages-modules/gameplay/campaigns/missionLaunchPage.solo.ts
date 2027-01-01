@@ -9,7 +9,7 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import {
   ALREADY_FOUGHT,
   battleToFight,
-  isBattleEncounter,
+  ownEncounters,
   keepReinforcements,
   waitingResult,
 } from '@/lib/campaign/contracts/contractBattles';
@@ -169,7 +169,7 @@ function battleBasis(
       // The enemy is drawn by how often the mission was fought before.
       contractBattleIds(mission),
       lostBattleIds(campaign),
-      mission?.scenarioIds.filter((id) => !isBattleEncounter(mission, id)),
+      ownEncounters(mission),
     ];
   return [
     mission?.status,

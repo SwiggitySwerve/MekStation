@@ -205,6 +205,29 @@ it.each([LIFECYCLE_RULES_READER_MAX + 1, 0])(
   },
 );
 
+it('keeps a personal engagement separate from a replaced weekly encounter', async () => {
+  const weekly = {
+    ...battleOf('weekly'),
+    encounterId: 'week-1',
+    refusedOn: '3025-06-20',
+  };
+  open([weekly]);
+  put('war', { scenarioIds: ['week-1'] });
+  const linked = {
+    ...weekly,
+    encounterId: 'week-2',
+    replacedEncounterIds: ['week-1'],
+  };
+  const { router, setLaunchError } = await launch(() => {
+    put('war', { scenarioIds: ['week-2', 'week-1'], battles: [linked] });
+  });
+  expect(setLaunchError).toHaveBeenLastCalledWith(null);
+  expect(router.push).toHaveBeenCalledTimes(1);
+  expect(mission().scenarioIds).toEqual(['enc-new', 'week-2', 'week-1']);
+  expect(mission().battles).toEqual([linked]);
+  expect(withdraw).not.toHaveBeenCalled();
+});
+
 describe('what changed while the battle was prepared stays', () => {
   it.each<[string, readonly IContractBattle[] | undefined, () => void]>([
     [
