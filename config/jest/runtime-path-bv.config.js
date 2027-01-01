@@ -6,6 +6,7 @@ const { SOURCE_ROOTS } = require('../../scripts/lib/package-roots.cjs');
 
 module.exports = {
   rootDir: '../..',
+  cacheDirectory: '<rootDir>/.jest-cache',
   roots: ['<rootDir>/scripts/runtime-parity/path-bv'],
   testMatch: ['<rootDir>/scripts/runtime-parity/path-bv/capture.jest.js'],
   // install-mocks first: it registers the mechBV calculator probe (and the logger/Toast mocks) before the capture
