@@ -277,10 +277,10 @@ export const liveGameCreatedSchema = recordedGameCreatedSchema.extend({
   turnSequence: z.literal('alternating'),
 });
 
-/** A battlefield of producer 5, in either order of play. */
+/** A battlefield of producer 5. It names its order of play, whichever it is. */
 export const battlefieldGameCreatedSchema = recordedGameCreatedSchema.extend({
   replayFidelityVersion: z.literal(BATTLEFIELD_RELEASE.writer),
-  turnSequence: z.literal('alternating').optional(),
+  turnSequence: z.enum(['alternating', 'six-phase']),
   hexTerrain: z.array(hexTerrainSchema).optional(),
 });
 

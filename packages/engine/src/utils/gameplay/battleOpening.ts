@@ -21,8 +21,9 @@ import {
 } from '@/types/gameplay/HouseRules';
 import {
   BATTLEFIELD_RELEASE,
+  LIVE_TURN_RELEASE,
+  RECORDED_BATTLE_RELEASE,
   ReplayFidelityVersionError,
-  type ReplayFidelityVersion,
 } from '@/types/gameplay/ReplayFidelityVersion';
 import { hasFieldWorks } from '@/types/gameplay/TerrainTypeDefinitions';
 import { toCanonicalJson } from '@/utils/events/hashUtils';
@@ -68,15 +69,29 @@ export function battleConfigForRecording(
 }
 
 /**
- * The producer a new battle records: 5 when its battlefield needs it, and
- * otherwise `usual`, which both writers of an opening keep as it was. A
- * further rule of `BATTLEFIELD_RELEASE` adds its question here.
+ * The producer and the order of play a new battle records; both writers of an
+ * opening take them from here. Producer 5 when the battlefield needs it, which
+ * names either order; otherwise 4 for alternating turns and 3, which names
+ * none, for six phases. A further rule of `BATTLEFIELD_RELEASE` adds its
+ * question here.
  */
-export function openingVersion(
-  usual: ReplayFidelityVersion,
-  battle: Pick<IGameCreatedPayload, 'config' | 'hexTerrain'>,
-): ReplayFidelityVersion {
-  return hasFieldWorks(battle.hexTerrain) ? BATTLEFIELD_RELEASE.writer : usual;
+export function openingStamp({
+  hexTerrain,
+  sequencedTurns,
+}: Pick<IGameCreatedPayload, 'config' | 'hexTerrain'> & {
+  readonly sequencedTurns: boolean;
+}): Pick<IGameCreatedPayload, 'replayFidelityVersion' | 'turnSequence'> {
+  if (hasFieldWorks(hexTerrain))
+    return {
+      replayFidelityVersion: BATTLEFIELD_RELEASE.writer,
+      turnSequence: sequencedTurns ? 'alternating' : 'six-phase',
+    };
+  return sequencedTurns
+    ? {
+        replayFidelityVersion: LIVE_TURN_RELEASE.writer,
+        turnSequence: 'alternating',
+      }
+    : { replayFidelityVersion: RECORDED_BATTLE_RELEASE.writer };
 }
 
 /** Both public replay partitions share an ID index. Keep new development

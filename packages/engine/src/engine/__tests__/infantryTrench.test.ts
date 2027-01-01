@@ -10,12 +10,17 @@ import type {
   IGameUnit,
 } from '@/types/gameplay';
 
+import { gameUnit } from '@/__tests__/helpers/roster';
+import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
+import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import { Facing, GameEventType, GameSide } from '@/types/gameplay';
 import { RECORDED_BATTLE_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
+import { replayToSequence } from '@/utils/gameplay/gameSessionReplay';
 import {
   makeInfantryUnit,
   SAMPLE_BA_INIT,
@@ -30,6 +35,9 @@ import { buildWeaponAttackTargetToHitState } from '@/utils/gameplay/toHit/stateH
 import { trenchCoverModifier } from '@/utils/gameplay/toHit/targetCoverDefense';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
+import type { IAdaptedUnit } from '../types';
+
+import { GameEngine } from '../GameEngine';
 import { applyInteractiveSessionAttack } from '../InteractiveSession.actions.attack';
 import {
   buildWeaponAttackSession,
@@ -226,4 +234,63 @@ describe('the recording of a battle with a trench', () => {
       RECORDED_BATTLE_RELEASE.writer,
     );
   });
+
+  // Two 'Mechs that close in and shoot until one side is gone or time is up.
+  const wholeBattle = (sequencedTurns: boolean) => {
+    const fighter = (id: string, side: GameSide, r: number) =>
+      ({
+        ...createMinimalUnitState(id, side, { q: 0, r }),
+        walkMP: 4,
+        runMP: 6,
+        jumpMP: 0,
+        weapons: [makeMediumLaser(`${id}-laser`)],
+      }) as unknown as IAdaptedUnit;
+    return new GameEngine({
+      seed: 42,
+      turnLimit: 5,
+      mapRadius: 8,
+      grid: trench,
+      sequencedTurns,
+    }).runToCompletion(
+      [fighter('player-1', GameSide.Player, 4)],
+      [fighter('opponent-1', GameSide.Opponent, -4)],
+      [
+        gameUnit('player-1', GameSide.Player),
+        gameUnit('opponent-1', GameSide.Opponent),
+      ],
+    );
+  };
+
+  it.each([
+    [true, 'alternating'],
+    [false, 'six-phase'],
+  ])(
+    'reopens a whole battle in its own order of play (alternating %s)',
+    (sequencedTurns, turnSequence) => {
+      const played = wholeBattle(sequencedTurns);
+      expect(opening(played)).toMatchObject({
+        replayFidelityVersion: 5,
+        turnSequence,
+      });
+      expect(played.currentState.sequencedTurns ?? false).toBe(sequencedTurns);
+      expect(played.currentState.turn).toBeGreaterThan(1);
+      expect(
+        payloads(played.events, GameEventType.AttackDeclared).length,
+      ).toBeGreaterThan(0);
+
+      // Saved as text, opened by the replay library and folded again.
+      const saved = played.events.map((e) => JSON.stringify(e)).join('\n');
+      const loaded = loadReplayLibraryNdjson(saved, 'trench-battle');
+      if (loaded.kind !== 'loaded') throw new Error(JSON.stringify(loaded));
+      expect(loaded.events).toEqual(
+        saved.split('\n').map((line) => JSON.parse(line)),
+      );
+      const reopened = hydrateGameSessionFromEvents(played.id, loaded.events);
+      expect(reopened.currentState).toEqual(played.currentState);
+      for (const { sequence } of played.events)
+        expect(
+          replayToSequence(reopened, sequence).sequencedTurns ?? false,
+        ).toBe(sequencedTurns);
+    },
+  );
 });

@@ -44,7 +44,7 @@ export function battleRuleEnabled(
 ): boolean {
   const { rules, writer } = BATTLEFIELD_RELEASE;
   const version = readReplayFidelityVersion(payload, writer);
-  // Producer 5 records both orders of play, so its opening says which.
+  // Producer 5 records both orders of play, and its opening names one.
   if (
     name === 'sequencedTurns' &&
     isReplayFidelityRuleEnabled(version, rules.infantryTrenches)

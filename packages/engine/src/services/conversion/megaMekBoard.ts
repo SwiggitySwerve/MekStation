@@ -12,7 +12,6 @@ import {
   type IHexTerrain,
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
-import { trenchFits } from '@/utils/gameplay/fieldWorks';
 import { coordToKey, hexDistance, hexNeighbor } from '@/utils/gameplay/hexMath';
 import {
   BOARD_NAME_LIMIT,
@@ -363,14 +362,9 @@ export function parseMegaMekBoard(
       inside++;
       const hex = byKey.get(coordToKey(at));
       if (!hex) continue;
-      const found = Array.from(hex.terrain).flatMap(
+      const features = Array.from(hex.terrain).flatMap(
         ([name, terrain]) => featureFor(name, terrain, hex, ids, notes) ?? [],
       );
-      const features = trenchFits(found)
-        ? found
-        : found.filter(({ type }) => type !== TerrainType.Trench);
-      if (features.length < found.length)
-        notes.leftOut.add('trenches in water, roads, pavement or buildings');
       const exits = cliffTopExits(hex, byKey);
       if (exits.length > 0) {
         const [first = { type: TerrainType.Clear, level: 0 }] = features;

@@ -27,7 +27,11 @@ export enum TerrainType {
   Mines = 'mines',
   Fire = 'fire',
   Smoke = 'smoke',
-  /** MegaMek's fortified hex. See `utils/gameplay/fieldWorks.ts`. */
+  /**
+   * An infantry trench: MegaMek's fortified hex (48fcb2f64, units/Terrains.java
+   * FORTIFIED). It may share its hex with any other terrain. What it does for
+   * infantry is in `toHit/targetCoverDefense.ts` and `infantry/platoonDamage.ts`.
+   */
   Trench = 'trench',
 }
 

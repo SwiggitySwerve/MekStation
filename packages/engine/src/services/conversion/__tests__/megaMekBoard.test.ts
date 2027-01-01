@@ -121,34 +121,35 @@ describe('parseMegaMekBoard', () => {
     ]);
   });
 
-  it('keeps fortified hexes as trenches, and only where one can be dug', () => {
-    const board = parse(
-      boardFile(11, 11, {
-        '5,5': [0, 'fortified:1'],
-        '5,4': [1, 'sand:1;fortified:1'],
-        '5,6': [0, 'fortified:1;water:1'],
-        '6,5': [0, 'road:1:9;fortified:1'],
-      }),
-    );
-    const trench = { type: TerrainType.Trench, level: 1 };
-    expect(hexAt(board, 0, 0)?.features).toEqual([trench]);
-    expect(hexAt(board, 0, -1)?.features).toEqual([
-      { type: TerrainType.Sand, level: 1 },
-      trench,
-    ]);
-    expect(hexAt(board, 0, 1)?.features).toEqual([
-      { type: TerrainType.Water, level: 1 },
-    ]);
-    expect(hexAt(board, 1, -1)?.features).toEqual([
-      { type: TerrainType.Road, level: 1 },
-    ]);
-    expect(board.leftOut).toEqual([
-      'trenches in water, roads, pavement or buildings',
-    ]);
-    expect(importedBoardError(JSON.parse(JSON.stringify(board)))).toBe(
-      undefined,
-    );
+  it.each([
+    ['sand:1', [TerrainType.Sand]],
+    ['road:1:9', [TerrainType.Road]],
+    ['pavement:1', [TerrainType.Pavement]],
+    ['water:1', [TerrainType.Water]],
+    ['building:1;bldg_elev:1;bldg_cf:15', [TerrainType.Building]],
+    [
+      'water:1;bridge:1:9;bridge_elev:1;bridge_cf:30',
+      [TerrainType.Water, TerrainType.Bridge],
+    ],
+  ])('keeps a fortified hex as a trench on %s', (ground, types) => {
+    const without = parse(boardFile(11, 11, { '5,5': [0, ground] }));
+    const plain = hexAt(without, 0, 0)?.features ?? [];
+    expect(plain.map(({ type }) => type)).toEqual(types);
+    for (const text of [`${ground};fortified:1`, `fortified:1;${ground}`]) {
+      const board = parse(boardFile(11, 11, { '5,5': [0, text] }));
+      const features = hexAt(board, 0, 0)?.features ?? [];
+      expect(features).toContainEqual({ type: TerrainType.Trench, level: 1 });
+      expect(
+        features.filter(({ type }) => type !== TerrainType.Trench),
+      ).toEqual(plain);
+      expect(board.leftOut).toEqual(without.leftOut);
+      expect(
+        importedBoardError(JSON.parse(JSON.stringify(board))),
+      ).toBeUndefined();
+    }
+  });
 
+  it('plays a board on which only a trench is drawn', () => {
     const dry = parse(boardFile(11, 11, { '5,5': [0, 'fortified:1'] }));
     expect(dry.leftOut).toEqual([]);
     const session = createGameSession(
@@ -273,20 +274,6 @@ describe('importedBoardError', () => {
     [
       'a level that is no number',
       { hexes: [{ ...hex, features: [{ type: 'rough', level: NaN }] }] },
-    ],
-    [
-      'a trench in water',
-      {
-        hexes: [
-          {
-            ...hex,
-            features: [
-              { type: 'water', level: 1 },
-              { type: 'trench', level: 1 },
-            ],
-          },
-        ],
-      },
     ],
     ['an unreasonable elevation', { hexes: [{ ...hex, elevation: 101 }] }],
     ['more hexes than any map has', { hexes: Array(920).fill(hex) }],

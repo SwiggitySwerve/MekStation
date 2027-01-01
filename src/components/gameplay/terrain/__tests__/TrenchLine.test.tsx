@@ -80,6 +80,19 @@ describe.each([
   });
 });
 
+it('lies over the roofs of the 2D map, which would hide it', () => {
+  const town = tile(TerrainType.Building, TerrainType.Trench);
+  render(
+    <svg>
+      <TerrainArtLayer hex={hex} terrain={town} terrainLookup={lookup(town)} />
+    </svg>,
+  );
+  const roofs = screen.getByTestId('terrain-secondary-0-0');
+  expect(roofs.compareDocumentPosition(screen.getByTestId('trench-line'))).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+});
+
 it('leaves the ground round the line its own colour', () => {
   expect(surfaceKindFor(dugInSand.features)).toEqual(
     surfaceKindFor(sand.features),

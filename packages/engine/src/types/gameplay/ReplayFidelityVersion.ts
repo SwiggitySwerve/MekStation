@@ -5,7 +5,7 @@
  * Producer 4 adds the chosen first side, alternating activations, early
  * melee and simultaneous shooting for new live battles.
  * Producer 5 is only for a battlefield that producers 3 and 4 cannot record
- * (`openingVersion` decides); every other battle still records 3 or 4.
+ * (`openingStamp` decides); every other battle still records 3 or 4.
  */
 import { GameEventType } from './GameSessionCoreTypes';
 

@@ -24,6 +24,8 @@ import {
   visualKeyFor,
 } from '@/utils/terrain/terrainVisualMap';
 
+import { hasTrench } from './TrenchLine';
+
 /** Rooftop layouts drawn for each building class. */
 export const BUILDING_VARIANT_COUNT = 3;
 
@@ -195,7 +197,7 @@ export function needsIllustratedGround(
   return (
     hasRoadSurface(features) ||
     featureTextureTypes(features).length > 0 ||
-    (features?.some(({ type }) => type === TerrainType.Trench) ?? false)
+    hasTrench(features)
   );
 }
 

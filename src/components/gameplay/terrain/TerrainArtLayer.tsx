@@ -5,7 +5,7 @@
  * 1. Elevation shading
  * 2. Shared ground colour, then base terrain art
  * 3. Feature textures (fields, sand, swamp, ...) and roads
- * 4. Secondary terrain art (woods, buildings, rubble)
+ * 4. Secondary terrain art (woods, buildings, rubble), then a trench over it
  * 5. Elevation relief wash
  * 6. Contour edges on elevation transitions
  * 7. Pale inner print edge
@@ -186,8 +186,9 @@ export const TerrainArtLayer = React.memo(function TerrainArtLayer({
           bridge={hasBridge(terrain?.features)}
         />
       )}
-      {hasTrench(terrain?.features) && <TrenchLine x={x} y={y} />}
       <TerrainSecondaryLayer hex={hex} x={x} y={y} stack={stack} />
+      {/* Over the roofs, which from above would hide most of the line. */}
+      {hasTrench(terrain?.features) && <TrenchLine x={x} y={y} />}
       <TerrainReliefWash
         hex={hex}
         pathD={pathD}

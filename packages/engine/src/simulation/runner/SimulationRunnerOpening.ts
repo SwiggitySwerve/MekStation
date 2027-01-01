@@ -8,9 +8,8 @@ import type {
   IHexTerrain,
 } from '@/types/gameplay';
 
-import { RECORDED_BATTLE_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import {
-  openingVersion,
+  openingStamp,
   readBattleOpening,
 } from '@/utils/gameplay/battleOpening';
 import { withBattleCoreUnitRules } from '@/utils/gameplay/coreUnitRules';
@@ -61,9 +60,10 @@ export function createRunnerOpening({
     ...badAirOpening(config),
     ...TORSO_LOSS_OPENING,
     minesMetOnTheWay: true,
-    replayFidelityVersion: openingVersion(RECORDED_BATTLE_RELEASE.writer, {
+    ...openingStamp({
       config: battleConfig,
       hexTerrain: seededHexTerrain,
+      sequencedTurns: false,
     }),
     // This log has no PhaseChanged or lock events; the fold must be told.
     directResolution: true,

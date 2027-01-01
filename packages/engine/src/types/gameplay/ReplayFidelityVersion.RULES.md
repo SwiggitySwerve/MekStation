@@ -21,14 +21,14 @@ Public replay admission requires the standalone selection or an ordinary encount
 
 ## Battles with a battlefield rule
 
-Producer 5 is for battles whose battlefield needs more than producers 3 and 4 can record: what its ground holds, or what shape it has. It retains the rules of producer 4 and adds `infantryTrenches`: a hex with the `trench` terrain is MegaMek's fortified hex. Both writers of an opening ask `openingVersion` in [`battleOpening.ts`](../../utils/gameplay/battleOpening.ts). It sees the recorded configuration and ground, and answers 5 when a battlefield rule applies and otherwise the version the battle always had. Every other battle therefore stays byte for byte what producers 3 and 4 wrote. An opening of producer 1 to 4 that has a trench is refused.
+Producer 5 is for battles whose battlefield needs more than producers 3 and 4 can record: what its ground holds, or what shape it has. It retains the rules of producer 4 and adds `infantryTrenches`: a hex with the `trench` terrain is MegaMek's fortified hex. Both writers of an opening take the producer and the order of play from `openingStamp` in [`battleOpening.ts`](../../utils/gameplay/battleOpening.ts). It sees the recorded configuration, the ground and the order, and answers 5 when a battlefield rule applies and otherwise what the battle always recorded. Every other battle therefore stays byte for byte what producers 3 and 4 wrote. An opening of producer 1 to 4 that has a trench is refused.
 
-Because producer 5 covers both orders of play, `sequencedTurns` follows the recorded `turnSequence` there: alternating with it, six phases without it. The [trench tests](../../utils/gameplay/__tests__/fieldWorks.test.ts) hold all of this.
+Because producer 5 covers both orders of play, its opening must name one: `turnSequence` is `'alternating'` or `'six-phase'`, and an opening without it is refused. `sequencedTurns` follows that name. Producer 4 still accepts only `'alternating'`, and producer 3 still cannot carry the field. The [trench tests](../../utils/gameplay/__tests__/fieldWorks.test.ts) hold all of this.
 
 **Adding a further rule before producer 5 is released.** Producer 5 is published once; until then its list is open. A new rule takes these steps; a new writer number only after a release has shipped 5.
 
 1. Name it in `BATTLEFIELD_RELEASE.rules` in `ReplayFidelityVersion.ts`, with `introducedIn: 5` and its definition.
-2. Let `openingVersion` answer 5 for it. A terrain: add the type to `FIELD_WORKS` in `TerrainTypeDefinitions.ts`, which also makes older producers refuse it. Anything else: add its question to `openingVersion`, and refuse it for producers 1 and 2 beside the trench in `readBattleOpening` (`RecordedBattleOpening.ts`).
+2. Let `openingStamp` answer 5 for it. A terrain: add the type to `FIELD_WORKS` in `TerrainTypeDefinitions.ts`, which also makes older producers refuse it. Anything else: add its question to `openingStamp`, and refuse it for producers 1 and 2 beside the trench in `readBattleOpening` (`RecordedBattleOpening.ts`).
 3. A new field of the opening goes into `battlefieldGameCreatedSchema` only, in `CombatLifecycleBaselineSchemaPack.ts`. The schemas of producers 3 and 4 stay as they are and refuse it.
 4. Extend the list of rule names in `fieldWorks.test.ts`.
 

@@ -10,10 +10,8 @@ import {
   isReplayLogAboveReaderMax,
   readReplayFidelityVersion,
 } from '@/types/gameplay/ReplayFidelityVersion';
-import { hasFieldWorks } from '@/types/gameplay/TerrainTypeDefinitions';
 import { TerrainType, type IHexTerrain } from '@/types/gameplay/TerrainTypes';
 
-import { trenchFits } from '../fieldWorks';
 import { createGameSession } from '../gameSession';
 import { cold } from './sequenced.test-helpers';
 import { sequencedConfig, turnUnit } from './sequencedRoster';
@@ -36,10 +34,6 @@ const session = (sequencedTurns: boolean, hexTerrain?: IHexTerrain[]) =>
   });
 const openingOf = (battle: ReturnType<typeof session>) =>
   battle.events[0] as IGameEvent & { payload: IGameCreatedPayload };
-const restamped = (payload: IGameCreatedPayload, version: 2 | 3 | 4 | 5) => ({
-  ...payload,
-  replayFidelityVersion: version,
-});
 
 it.each([
   ['alternating', true, 4],
@@ -56,18 +50,27 @@ it.each([
   },
 );
 
-it.each([true, false])(
-  'changes only the version and the ground of the opening (alternating %s)',
-  (sequencedTurns) => {
+// The start of an opening, in the order its keys are written.
+it.each([
+  [
+    true,
+    '{"replayFidelityVersion":4,"turnSequence":"alternating","config":{',
+    '{"replayFidelityVersion":5,"turnSequence":"alternating","config":{',
+  ],
+  [
+    false,
+    '{"replayFidelityVersion":3,"meleeDamageOnce":true,"config":{',
+    '{"replayFidelityVersion":5,"turnSequence":"six-phase","meleeDamageOnce":true,"config":{',
+  ],
+])(
+  'changes only the stamp and the ground of the opening (alternating %s)',
+  (sequencedTurns, usual, battlefield) => {
     const text = (hexTerrain: IHexTerrain[]) =>
       JSON.stringify(openingOf(session(sequencedTurns, hexTerrain)).payload);
-    const usual = sequencedTurns ? 4 : 3;
+    expect(text(SAND).slice(0, usual.length)).toBe(usual);
     expect(
       text(TRENCH)
-        .replace(
-          '"replayFidelityVersion":5',
-          `"replayFidelityVersion":${usual}`,
-        )
+        .replace(battlefield, usual)
         .replace(',{"type":"trench","level":1}', ''),
     ).toBe(text(SAND));
   },
@@ -97,9 +100,14 @@ it('records 5 for a trench in a simulated battle too', () => {
       initialState: played.currentState,
       seededHexTerrain,
       producerSeed: 1,
-    }).opening.replayFidelityVersion;
-  expect(opening(TRENCH)).toBe(5);
-  expect(opening(SAND)).toBe(3);
+    }).opening;
+  expect(opening(TRENCH)).toMatchObject({
+    replayFidelityVersion: 5,
+    turnSequence: 'six-phase',
+  });
+  expect(JSON.stringify(opening(SAND))).toContain(
+    '"minesMetOnTheWay":true,"replayFidelityVersion":3,"directResolution":true,',
+  );
 });
 
 it('asks a version 4 reader to reload, and leaves it every other battle', () => {
@@ -114,19 +122,54 @@ it('asks a version 4 reader to reload, and leaves it every other battle', () => 
   );
 });
 
-it.each([2, 3, 4] as const)('refuses a trench stamped %i', (version) => {
-  const { payload } = openingOf(session(version === 4, TRENCH));
-  expect(() => readBattleOpening(restamped(payload, version))).toThrow();
-  const { payload: sand } = openingOf(session(version !== 3, SAND));
-  if (version > 2)
-    expect(readBattleOpening(restamped(sand, version))).toBeDefined();
+it.each([3, 4] as const)('refuses a trench stamped %i', (version) => {
+  const { payload } = openingOf(session(version === 4, SAND));
+  expect(payload.replayFidelityVersion).toBe(version);
+  expect(readBattleOpening(payload)).toBe(payload);
+  expect(() => readBattleOpening({ ...payload, hexTerrain: TRENCH })).toThrow(
+    'field works require producer 5',
+  );
 });
 
-it('still requires the alternating order in version 4', () => {
-  const { turnSequence: _order, ...payload } = openingOf(
-    session(true, SAND),
-  ).payload;
-  expect(() => readBattleOpening(payload)).toThrow();
+// Versions 1 and 2 recorded neither house rules nor an order of play.
+it.each([undefined, 1, 2] as const)(
+  'refuses a trench in an old opening stamped %s, and reads sand there',
+  (replayFidelityVersion) => {
+    const old = (hexTerrain: IHexTerrain[]): IGameCreatedPayload => ({
+      ...(replayFidelityVersion && { replayFidelityVersion }),
+      config: sequencedConfig(5),
+      units: [turnUnit('p1'), turnUnit('o1')],
+      hexTerrain,
+    });
+    const sand = old(SAND);
+    expect(readBattleOpening(sand)).toBe(sand);
+    expect(() => readBattleOpening(old(TRENCH))).toThrow(
+      'A trench requires replay producer 5.',
+    );
+  },
+);
+
+it.each([
+  ['version 4', true, SAND],
+  ['version 5, alternating', true, TRENCH],
+  ['version 5, six phases', false, TRENCH],
+] as const)(
+  'refuses an opening of %s that does not name its order of play',
+  (_label, sequencedTurns, hexTerrain) => {
+    const { payload } = openingOf(session(sequencedTurns, [...hexTerrain]));
+    const { turnSequence: _order, ...nameless } = payload;
+    expect(readBattleOpening(payload)).toBeDefined();
+    expect(() => readBattleOpening(nameless)).toThrow('turnSequence');
+  },
+);
+
+it('keeps the name of six phases out of versions 3 and 4', () => {
+  for (const sequencedTurns of [true, false]) {
+    const { payload } = openingOf(session(sequencedTurns, SAND));
+    expect(() =>
+      readBattleOpening({ ...payload, turnSequence: 'six-phase' }),
+    ).toThrow('turnSequence');
+  }
 });
 
 it('introduces exactly one rule', () => {
@@ -135,16 +178,4 @@ it('introduces exactly one rule', () => {
       (name) => !Object.hasOwn(LIVE_TURN_RELEASE.rules, name),
     ),
   ).toEqual(['infantryTrenches']);
-});
-
-it.each([
-  TerrainType.Water,
-  TerrainType.Road,
-  TerrainType.Pavement,
-  TerrainType.Bridge,
-  TerrainType.Building,
-])('has no trench in %s', (type) => {
-  expect(trenchFits([{ type }])).toBe(false);
-  expect(trenchFits([{ type: TerrainType.Sand }])).toBe(true);
-  expect(hasFieldWorks(ground(type))).toBe(false);
 });

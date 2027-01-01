@@ -16,15 +16,11 @@ import {
   type IRepresentedGroundObjectState,
   type IRepresentedMinefieldState,
 } from '@/types/gameplay';
-import {
-  LIVE_TURN_RELEASE,
-  RECORDED_BATTLE_RELEASE,
-} from '@/types/gameplay/ReplayFidelityVersion';
 
 import {
   readBattleOpening,
   battleConfigForRecording,
-  openingVersion,
+  openingStamp,
 } from '../battleOpening';
 import { searchlightOpening } from '../searchlights';
 import { withStartHexes } from '../startHexes';
@@ -60,15 +56,12 @@ export function createGameCreatedEvent(
 ): IGameEvent {
   const config = battleConfigForRecording(input.config, input.gameId);
   const opening: IGameCreatedPayload = {
-    replayFidelityVersion: openingVersion(
-      input.sequencedTurns
-        ? LIVE_TURN_RELEASE.writer
-        : RECORDED_BATTLE_RELEASE.writer,
-      { config, hexTerrain: input.hexTerrain },
-    ),
-    ...(input.sequencedTurns
-      ? { turnSequence: 'alternating' as const }
-      : { meleeDamageOnce: true as const }),
+    ...openingStamp({
+      config,
+      hexTerrain: input.hexTerrain,
+      sequencedTurns: input.sequencedTurns ?? false,
+    }),
+    ...(input.sequencedTurns ? {} : { meleeDamageOnce: true as const }),
     config,
     units: input.units,
     ...searchlightOpening(input.config),
