@@ -56,7 +56,7 @@ export const BATTLEFIELD_RELEASE = Object.freeze({
     infantryTrenches: Object.freeze({
       introducedIn: 5,
       definition:
-        'A hex with the trench terrain is a fortified hex: infantry and battle armor in it are 2 harder to hit except by flamers and area-effect weapons, and a conventional platoon in it is not in the open.',
+        'A hex with the trench terrain is a fortified hex: infantry and battle armor in it are 2 harder to hit with weapons, except with flamers and artillery weapons, and a conventional platoon in it is not in the open. It changes nothing for any other unit, and nothing in melee.',
     }),
     rectangularBoards: Object.freeze({
       introducedIn: 5,
@@ -66,7 +66,7 @@ export const BATTLEFIELD_RELEASE = Object.freeze({
     infantryTunnels: Object.freeze({
       introducedIn: 5,
       definition:
-        "MekStation's own rule, in battles of two sides only: the opening names tunnels between bunkers. A foot, jump or motorized platoon without field guns or riding animals, or battle armor, that stands in a standing entrance may go in at the start of its movement. It names another standing entrance of that tunnel as its exit, spends its whole movement and is off the board. The way takes the distance in hexes divided by 8, rounded up, and at least 2 turns, the turn of going in counted. The unit comes up in the End phase of the last of them, after fires and collapses; of several that are due, the one that went in on the earliest turn comes first, then the order of the battle's unit list. On that turn it comes up only in its exit, if that stands and has room. On each later turn it takes its exit if that has room, collapsed or not, and otherwise the nearest hex with room that is not burning and is at most one level above or below the exit, in a fixed order round it, no farther from it than the turns it is late.",
+        "MekStation's own rule, in battles of two sides only: the opening names tunnels between bunkers. A foot, jump or motorized platoon without field guns or riding animals, or battle armor, that stands in a standing entrance may go in at the start of its movement. Refused are a unit that cannot act, got off a carrier this turn, swarms an enemy or is laying demolition charges, one without another unit of its side on the board that can act, and a way that ends after the last turn. It names another standing entrance of that tunnel as its exit, spends its whole movement and is off the board. The way takes the distance in hexes divided by 8, rounded up, and at least 2 turns, the turn of going in counted. The unit comes up in the End phase of the last of them, after fires and collapses; of several that are due, the one that went in on the earliest turn comes first, then the order of the battle's unit list. On that turn it comes up only in its exit, if that stands and has room. On each later turn it takes its exit if that has room, collapsed or not, and otherwise the nearest hex with room that is not burning and is at most one level above or below the exit, in a fixed order round it, no farther from it than the turns it is late.",
     }),
   }),
 } as const);

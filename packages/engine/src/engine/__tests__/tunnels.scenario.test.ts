@@ -411,6 +411,43 @@ describe('the exit', () => {
     expect(cameUp(battle)).toMatchObject([{ turn: 2, position: exits[0] }]);
   });
 
+  it('that is blocked measures the levels beside it from its own', () => {
+    const { battle, exits } = below(CROWDED);
+    const exit = exits[0]!;
+    happens(battle, GameEventType.TerrainChanged, {
+      hex: { q: exit.q, r: exit.r },
+      terrain: terrainStringFromFeatures([bunkerAt(exit.q, exit.r)]),
+      elevation: 5,
+      reason: 'melted',
+    });
+    crowd(battle, exit);
+    round(battle, exit, [
+      { terrain: 'clear', elevation: 0 },
+      { terrain: 'clear', elevation: 1 },
+      { terrain: 'clear', elevation: 4 },
+    ]);
+    toTurn(battle, 4);
+    expect(cameUp(battle)).toMatchObject([
+      { turn: 3, position: hexRing(exit, 1)[2] },
+    ]);
+  });
+
+  it('that has collapsed and burns is dug out all the same', () => {
+    const { battle, exits } = below();
+    const { q, r } = exits[0]!;
+    collapse(battle, { q, r });
+    happens(battle, GameEventType.TerrainChanged, {
+      hex: { q, r },
+      terrain: terrainStringFromFeatures([
+        { type: TerrainType.Rubble, level: 1 },
+        { type: TerrainType.Fire, level: 1 },
+      ]),
+      reason: 'fire_started',
+    });
+    toTurn(battle, 4);
+    expect(cameUp(battle)).toMatchObject([{ turn: 3, position: exits[0] }]);
+  });
+
   it('that has collapsed costs one turn, once, and is dug out', () => {
     const { battle, exits } = below();
     collapse(battle, exits[0]!);

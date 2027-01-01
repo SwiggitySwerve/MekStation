@@ -320,7 +320,7 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
     .object({
       unitId: z.string(),
       exit: hexCoordinateSchema,
-      due: finiteNumber,
+      due: z.number().int().positive(),
     })
     .strict(),
   [GameEventType.UnitCameUp]: z
@@ -328,7 +328,7 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       unitId: z.string(),
       position: hexCoordinateSchema,
       facing: z.nativeEnum(Facing),
-      turn: finiteNumber,
+      turn: z.number().int().positive(),
     })
     .strict(),
   [GameEventType.UnitEjected]: z
