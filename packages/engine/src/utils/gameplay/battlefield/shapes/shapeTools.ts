@@ -45,12 +45,14 @@ export const FLANKS: readonly Direction[] = [
 /**
  * A winding line of hexes from edge to edge that passes near the middle.
  * `extra` adds to the price of a hex, so that the line can keep to low ground.
+ * The line leaves the hexes for which `within` is true only where it has to.
  */
 export function course(
   draft: IBattlefieldDraft,
   [du, dv]: Direction,
   wiggle: number,
   extra: (i: number) => number = () => 0,
+  within: (i: number) => boolean = () => true,
 ): number[] {
   const { board, random } = draft;
   const R = board.radius;
@@ -63,7 +65,7 @@ export function course(
     nearestTo(
       board,
       ...point(along * 1.2, between(random, -0.3, 0.3) * R),
-      (i) => board.onEdge[i]!,
+      (i) => board.onEdge[i]! && within(i),
     );
   // Bends to one side and then to the other, never at the same places.
   const stops = [
@@ -71,14 +73,16 @@ export function course(
     nearestTo(
       board,
       ...point(way * between(random, 0.4, 0.6), bend * between(random, 0.5, 1)),
+      within,
     ),
-    nearestTo(board, ...point(0, between(random, -0.12, 0.12) * R)),
+    nearestTo(board, ...point(0, between(random, -0.12, 0.12) * R), within),
     nearestTo(
       board,
       ...point(
         -way * between(random, 0.4, 0.6),
         -bend * between(random, 0.5, 1),
       ),
+      within,
     ),
     edge(-way),
   ];
@@ -91,6 +95,7 @@ export function course(
       rough * rough * 1.5 +
       (board.onEdge[to] && to !== finish ? 6 : 0) +
       (isStart(board, to) ? 1 : 0) +
+      (within(to) ? 0 : 12) +
       extra(to)
     );
   };

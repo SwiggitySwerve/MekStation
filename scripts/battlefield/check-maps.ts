@@ -25,7 +25,7 @@ import { CLIMATE_TABLE } from '@/utils/gameplay/battlefield/climateTable';
 import { startRowsOf } from '@/utils/gameplay/battlefield/crossing';
 import { generateBattlefield } from '@/utils/gameplay/battlefield/generate';
 import { guaranteeFaults } from '@/utils/gameplay/battlefield/guarantees';
-import { canMake } from '@/utils/gameplay/battlefield/pairs';
+import { canMake, sizeRefusal } from '@/utils/gameplay/battlefield/pairs';
 import { TRIAL_SITES } from '@/utils/gameplay/battlefield/trialSites';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
@@ -91,11 +91,14 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
   const waters =
     water === undefined ? offered : offered.filter((w) => w === water);
   if (waters.length === 0) throw new Error(`Cannot use --water ${water}`);
+  // A size the landform cannot be made on is left out.
+  const made = radii.filter((radius) => !sizeRefusal(landform, radius));
+  if (made.length === 0) throw new Error(sizeRefusal(landform, radii[0]!));
   return {
     landform,
     ...(climate && { climate }),
     waters,
-    radii,
+    radii: made,
     seeds,
     from,
     rows,

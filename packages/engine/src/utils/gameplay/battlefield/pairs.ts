@@ -3,11 +3,14 @@
  * recipe can ask without loading the ground: a step that adds a landform or a
  * water adds its line here.
  */
+import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
 import type {
   Landform,
   Settlement,
   SiteWater,
 } from '@/types/battlefield/SiteProfile';
+
+import { LANDFORM_WORDS, some } from './siteWords';
 
 /** The waters the plain and the hills are made with. */
 const OPEN_GROUND: readonly SiteWater[] = [
@@ -25,7 +28,26 @@ const PAIRS: Partial<Record<Landform, readonly SiteWater[]>> = {
   valley: ['river', 'dry_bed', 'frozen_river'],
   canyon: ['dry_bed', 'river'],
   crater_field: ['none'],
+  mountains: ['none', 'river', 'lake'],
 };
+
+/** The smallest map radius of a landform; absent means any size. */
+export const LEAST_RADIUS: Partial<Record<Landform, BattlefieldRadius>> = {
+  mountains: 8,
+};
+
+/** Why a map of this radius is too small for a landform, or nothing. */
+export function sizeRefusal(
+  landform: Landform,
+  radius: number,
+): string | undefined {
+  const least = LEAST_RADIUS[landform];
+  if (least === undefined || radius >= least) return undefined;
+  const word = LANDFORM_WORDS[landform];
+  const named = some(word);
+  const needs = word.endsWith('s') ? 'need' : 'needs';
+  return `${named[0]!.toUpperCase()}${named.slice(1)} ${needs} a map of radius ${least} or more.`;
+}
 
 /**
  * Whether a map can be made of a landform, and of it with a water and a

@@ -26,7 +26,7 @@ describe('the pairs that can be made', () => {
     for (const water of waters) {
       expect(canMake(landform as Landform, water)).toBe(true);
       const site = { ...PLAIN, landform: landform as Landform, water };
-      expect(siteRefusal(site)).toBeUndefined();
+      expect(siteRefusal(site, 12)).toBeUndefined();
       expect(canMake(landform as Landform, water, 'town')).toBe(false);
     }
   });

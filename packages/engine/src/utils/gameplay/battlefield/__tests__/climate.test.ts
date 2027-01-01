@@ -23,6 +23,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import { siteOptions, siteProfile } from '../climate';
 import { BANDS, CHOSEN, RELIEF } from '../climateTable';
+import { LEAST_RADIUS } from '../pairs';
 import { canMake } from '../pairs';
 
 let mockEverything = true;
@@ -86,6 +87,7 @@ describe('which entries are listed', () => {
     expect(values('landform')).toEqual([
       'plain',
       'hills',
+      'mountains',
       'valley',
       'canyon',
       'crater_field',
@@ -129,7 +131,7 @@ describe('reasons', () => {
     radius = 12,
   ) => reasonOf(siteOptions(choices, radius, facts), dimension, value);
 
-  it.each(['mountains', 'coast', 'islands'])(
+  it.each(Object.keys(LEAST_RADIUS))(
     'wants a map of radius 8 for %s',
     (landform) => {
       const at = (radius: number) =>

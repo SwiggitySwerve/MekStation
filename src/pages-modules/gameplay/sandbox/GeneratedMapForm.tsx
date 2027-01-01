@@ -30,6 +30,7 @@ import {
   SITE_LEVELS,
   type SiteLevel,
 } from '@/utils/gameplay/battlefield/levels';
+import { LEAST_RADIUS, sizeRefusal } from '@/utils/gameplay/battlefield/pairs';
 import { readRecipe, recipeText } from '@/utils/gameplay/battlefield/recipe';
 import {
   TRIAL_SITES,
@@ -230,14 +231,22 @@ export function GeneratedMapForm({
     landform: Landform,
     water: SiteWater,
     levels: ILevels = { woods, hills },
-  ) =>
+  ) => {
+    const least = LEAST_RADIUS[landform] ?? recipe.radius;
     change({
       site: trialSite(landform, water, {
         woods: levels.woods ?? 'usual',
         hills: levels.hills ?? 'usual',
       }),
+      // A landform that needs a size takes it from a smaller map.
+      radius: recipe.radius < least ? least : recipe.radius,
     });
+  };
   const waters = Object.keys(TRIAL_SITES[site.landform] ?? {}) as SiteWater[];
+  /** Why a size is greyed out for this landform, if one is. */
+  const tooSmall = SIZES.map((size) =>
+    sizeRefusal(site.landform, size.radius),
+  ).find(Boolean);
   const grows = site.plants !== 'none' || site.vegetation > 0;
 
   const copy = async () => {
@@ -310,6 +319,7 @@ export function GeneratedMapForm({
           <Select
             label="Size"
             value={String(recipe.radius)}
+            description={tooSmall}
             onChange={(event) => {
               const size = SIZES.find(
                 ({ radius }) => String(radius) === event.target.value,
@@ -319,6 +329,7 @@ export function GeneratedMapForm({
             options={SIZES.map(({ radius, label }) => ({
               value: String(radius),
               label: `${label}, Radius ${radius}`,
+              disabled: !!sizeRefusal(site.landform, radius),
             }))}
           />
         </div>

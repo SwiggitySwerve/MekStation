@@ -144,6 +144,7 @@ it('offers plain and hills, each dry, with a river and with a lake', () => {
     'Plain',
     'Hills',
     'Valley',
+    'Mountains',
     'Canyon',
     'Crater Field',
   ]);
@@ -340,6 +341,23 @@ it('drops the code error once another code is typed', () => {
   expect(screen.getByRole('alert')).toBeInTheDocument();
   choose('Map Code', 'mekmap1-');
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('offers no tiny mountains and says why', () => {
+  render(<Form first={{ ...FIRST, radius: 5 }} />);
+  choose('Landform', 'mountains');
+  // A size mountains cannot have gives way to the smallest they can.
+  expect(last()).toMatchObject({ radius: 8 });
+  expect(last().site.landform).toBe('mountains');
+  expect(screen.getByRole('option', { name: 'Tiny, Radius 5' })).toBeDisabled();
+  expect(
+    screen.getByText('Mountains need a map of radius 8 or more.'),
+  ).toBeInTheDocument();
+  choose('Landform', 'valley');
+  expect(screen.getByRole('option', { name: 'Tiny, Radius 5' })).toBeEnabled();
+  expect(
+    screen.queryByText('Mountains need a map of radius 8 or more.'),
+  ).not.toBeInTheDocument();
 });
 
 it('names the dry bed of a canyon a dry river bed, everywhere it shows', () => {

@@ -297,5 +297,3 @@ export const NO_GROUND: readonly (string | undefined)[] = [
   'ice_giant',
   'belt',
 ];
-/** The radius from which mountains and a coast fit on a map. */
-export const WIDE = 8;

@@ -188,11 +188,11 @@ it('keeps the first site of 12 known worlds', () => {
   "hot-springs": "tropical plain river none 26 0.08 0.58 0.41",
   "luthien": "dry valley river none 26 0.58 0.28 0.02",
   "new-avalon": "temperate canyon river none 25 0.66 0.41 0.19",
-  "sian": "frozen hills frozen_lake none -10 0.38 0.66 0.04",
+  "sian": "frozen mountains none none -10 0.81 0.66 0.04",
   "solaris-vii": "cold valley river none 4 0.66 0.38 0.17",
   "terra": "wet valley river none 11 0.58 0.83 0.27",
   "tharkad": "cold plain frozen_river none -1 0.12 0.87 0.2",
-  "toxic": "toxic canyon dry_bed none 43 0.61 0.38 0",
+  "toxic": "toxic mountains none none 43 0.76 0.38 0",
 }
 `);
 });

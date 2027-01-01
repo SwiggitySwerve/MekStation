@@ -2719,6 +2719,7 @@
   "packages/engine/src/utils/gameplay/__tests__/battlefieldWreckTerrain.test.ts": 3070,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/craters.test.ts": 39000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/generate.test.ts": 18000,
+  "packages/engine/src/utils/gameplay/battlefield/__tests__/mountains.test.ts": 90000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/needs.test.ts": 110000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/prepare.test.ts": 25000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/storedConvoy.test.ts": 10000,
