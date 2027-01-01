@@ -16,6 +16,8 @@ import {
   battleTurnLimitSchema,
   mapNumberSchema,
 } from '@/types/gameplay/BattleLimits';
+import { battlefieldOriginSchema } from '@/utils/gameplay/battlefield/origin';
+import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
 
@@ -66,6 +68,9 @@ export const soloBattleSettingsSchema = z.object({
     opponentDeploymentZone: z.literal('north'),
     conditions: environmentalConditionsSchema.optional(),
     minefields: minefieldSettingSchema.optional(),
+    board: importedBoardSchema.optional(),
+    // Only a label: one that cannot be read is dropped alone.
+    origin: battlefieldOriginSchema.optional().catch(undefined),
   }),
   victoryConditions: z
     .array(

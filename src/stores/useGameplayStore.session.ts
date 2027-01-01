@@ -20,6 +20,10 @@ import {
   IWeaponStatus,
 } from '@/types/gameplay';
 import { nameEchoesUnitIdentity } from '@/utils/gameplay/unitIdentityName';
+import {
+  DEMO_BATTLE_ID,
+  isUnsavedBattle,
+} from '@/utils/gameplay/unsavedBattles';
 
 import { InteractivePhase } from './useGameplayStore.helpers';
 import { weaponStatusFromEngineWeapon } from './weaponStatus';
@@ -70,29 +74,32 @@ export async function loadSessionLogic(
   sessionId: string,
   get: GetFn,
   set: SetFn,
-  loadDemo: () => Promise<InteractiveSession>,
+  loadUnsaved: (id: string) => Promise<InteractiveSession>,
   recoverSession: RecoverInteractiveSessionFn = recoverInteractiveSession,
 ): Promise<void> {
   const request = Symbol();
   latestLoad.set(get, request);
   const existing = get().session;
-  const demo = sessionId === 'demo';
+  const unsaved = isUnsavedBattle(sessionId);
   const current = () =>
     latestLoad.get(get) === request && get().session === existing;
-  // Reopening the demo always starts a fresh, transient battle.
-  if (!demo && existing?.id === sessionId) {
+  // Reopening an unsaved battle always starts a fresh, transient one.
+  if (!unsaved && existing?.id === sessionId) {
     set({ isLoading: false, error: null });
     return;
   }
 
   set({ isLoading: true, error: null });
   try {
-    const interactive = await (demo ? loadDemo() : recoverSession(sessionId));
+    const interactive = await (unsaved
+      ? loadUnsaved(sessionId)
+      : recoverSession(sessionId));
     if (!current()) return;
     setInteractiveSessionLogic(
       interactive,
       set,
-      demo
+      // The demo records its pilots' names as their refs. Other units do not.
+      sessionId === DEMO_BATTLE_ID
         ? Object.fromEntries(
             interactive
               .getSession()

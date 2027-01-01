@@ -20,9 +20,10 @@ export function StarSystemSearch({
 }: StarSystemSearchProps): React.ReactElement {
   const items = useMemo(
     () =>
-      systems.map(({ id, name, faction, color, population }) => ({
+      systems.map(({ id, name, otherNames, faction, color, population }) => ({
         id,
         name,
+        otherNames,
         detail: faction,
         color,
         weight: population,

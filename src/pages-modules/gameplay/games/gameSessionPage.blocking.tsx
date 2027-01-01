@@ -8,6 +8,7 @@ import {
   GameError,
   GameLoading,
 } from '@/pages-modules/gameplay/games/GameSessionPage.states';
+import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
 
 import {
   completedInteractiveElement,
@@ -59,6 +60,10 @@ export function renderGameSessionBlockingSurface({
   // A watched battle keeps its board when it ends; the results lie over it.
   if (spectatorMode?.enabled && interactiveSession)
     return <SpectatorView unitWeapons={unitWeapons} />;
+
+  // The finished sandbox battle stays on its board: a result page would lead
+  // to a replay and a Games list that do not have it.
+  if (session.id === SANDBOX_BATTLE_ID) return null;
 
   const completedSession = completedSessionElement(
     session,

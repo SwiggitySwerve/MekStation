@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useStore } from 'zustand';
 
 import type { IStarmapLegendEntry } from '@/components/campaign/StarmapDisplay.model';
 import type { IStarSystem } from '@/types/starmap/StarSystem';
@@ -6,7 +7,9 @@ import type { IStarSystem } from '@/types/starmap/StarSystem';
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { HostOnly } from '@/components/campaign/coop/HostOnly';
+import { PlanetTravelWarning } from '@/components/campaign/PlanetTravelWarning';
 import { StarmapDisplay } from '@/components/campaign/StarmapDisplay';
+import { StarMapFailedNotice } from '@/components/campaign/StarMapFailedNotice';
 import {
   formatTravelReason,
   formatArrivalDate,
@@ -30,6 +33,7 @@ import {
   renderPendingCampaignPage,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { arrivalNewsOf } from '@/stores/campaign/campaignJourney';
 import { plural } from '@/utils/formatting/plural';
 
 type SystemAnnotationTone = 'safe' | 'warn' | 'risk';
@@ -74,15 +78,7 @@ export default function CampaignStarmapPage(): React.ReactElement {
       }}
     >
       {typeof map === 'string' ? (
-        <Notice
-          action={
-            <Button variant="primary" onClick={retry}>
-              Try Again
-            </Button>
-          }
-        >
-          The star map could not be loaded. Check the connection and try again.
-        </Notice>
+        <StarMapFailedNotice onRetry={retry} />
       ) : (
         <CampaignStarmap shell={shell} map={map} />
       )}
@@ -115,6 +111,10 @@ function CampaignStarmap({
   const legend = useMemo(() => legendOf(systems), [systems]);
 
   const selectedIsCurrentSystem = selectedSystemId === currentSystemId;
+  const activityLog = useStore(store, (state) => state.activityLog);
+  const arrivalNews = selectedIsCurrentSystem
+    ? arrivalNewsOf(activityLog, campaign)
+    : undefined;
   const travelPreview = useMemo(
     // The store plans the journey of the campaign it holds, which is this one.
     // There is no journey to the system the company is in.
@@ -293,11 +293,24 @@ function CampaignStarmap({
           }
           data-testid="starmap-lens-panel"
         >
+          {arrivalNews && (
+            <Notice
+              tone="info"
+              className="mb-3"
+              data-testid="starmap-arrival-news"
+            >
+              {arrivalNews}
+            </Notice>
+          )}
           <StarmapLensDetails
             lens={selectedLens}
             isCurrentSystem={selectedIsCurrentSystem}
           />
           <div className="mt-4">
+            <PlanetTravelWarning
+              campaign={campaign}
+              systemId={selectedSystemId}
+            />
             <HostOnly to="move the company">
               <Button
                 variant="primary"

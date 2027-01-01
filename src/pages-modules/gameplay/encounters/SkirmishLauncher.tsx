@@ -158,23 +158,26 @@ export function SkirmishLauncher({
 
       {/* A narrow map, so that it and the button fit one screen. */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <fieldset
-          className="w-full max-w-xl min-w-0"
-          disabled={isLaunching || !!lockReason}
-          aria-describedby={lockReason ? reasonId : undefined}
-        >
-          <DeploymentZonePreview
-            radius={mapConfig.radius}
-            preset={mapConfig.terrain}
-            mapNumber={mapConfig.mapNumber}
-            board={mapConfig.board}
-            onNewMap={onNewMap}
+        {/* No preview of an unreadable board: it would show open ground. */}
+        {!mapConfig.boardError && (
+          <fieldset
+            className="w-full max-w-xl min-w-0"
             disabled={isLaunching || !!lockReason}
-            startsOn={startsOn}
-            hiddenInformation={mapConfig.hiddenInformation}
-            mission={mission}
-          />
-        </fieldset>
+            aria-describedby={lockReason ? reasonId : undefined}
+          >
+            <DeploymentZonePreview
+              radius={mapConfig.radius}
+              preset={mapConfig.terrain}
+              mapNumber={mapConfig.mapNumber}
+              board={mapConfig.board}
+              onNewMap={onNewMap}
+              disabled={isLaunching || !!lockReason}
+              startsOn={startsOn}
+              hiddenInformation={mapConfig.hiddenInformation}
+              mission={mission}
+            />
+          </fieldset>
+        )}
 
         <div className="flex min-w-0 flex-col items-start gap-3">
           {showBvWarning && (

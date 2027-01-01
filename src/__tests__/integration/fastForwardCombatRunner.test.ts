@@ -458,6 +458,39 @@ describe('runFastForwardBattle', () => {
     expect(pilotAfter?.campaignMissions).toBe(1);
   });
 
+  it('refuses a battle whose stored board cannot be used', async () => {
+    const { scenarioId, bridgedEncounter, campaignMeta } =
+      await bridgeOneScenario();
+    const real = createInProcessApiFetch();
+    const sent: string[] = [];
+    const impl = (async (input: unknown, init?: RequestInit) => {
+      const url = String(input);
+      sent.push(url);
+      const response = await real(input as RequestInfo, init);
+      if (init?.method || !/\/api\/encounters\/[^/]+$/.test(url))
+        return response;
+      const body = await response.json();
+      body.encounter.mapConfig.boardError = 'The board cannot be used (test).';
+      return {
+        ok: response.ok,
+        status: response.status,
+        json: async () => body,
+      } as Response;
+    }) as unknown as typeof fetch;
+
+    await expect(
+      runFastForwardBattle(
+        {
+          scenarioId,
+          contractId: campaignMeta.contractId,
+          encounterId: bridgedEncounter.id,
+        },
+        { fetchImpl: impl },
+      ),
+    ).rejects.toThrow('The board cannot be used (test).');
+    expect(sent.some((url) => url.endsWith('/launch'))).toBe(false);
+  });
+
   it('returns null without throwing for a Draft-status bridged encounter (no resolvable player force)', async () => {
     const { scenarioId, bridgedEncounter, campaignMeta, store, afterDayOne } =
       await bridgeOneScenario({ establish: false });

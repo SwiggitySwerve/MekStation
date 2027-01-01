@@ -212,6 +212,35 @@ describe('data import', () => {
 
   afterEach(() => fs.rm(root, { recursive: true, force: true }));
 
+  it('carries the map of an encounter, its board and origin, unchanged', async () => {
+    const source = await profile('source', 'mine', 'secret');
+    const database = (userData: string) =>
+      path.join(userData, 'data', 'mekstation.db');
+    const mapConfig = JSON.stringify({
+      radius: 17,
+      board: {
+        name: 'Map 773832',
+        radius: 17,
+        hexes: [{ coordinate: { q: 1, r: -2 }, elevation: 3, features: [] }],
+      },
+      origin: { recipe: { seed: 773832 }, hexesHash: '0123abcd' },
+    });
+    const main = new DatabaseSync(database(source));
+    main.exec('CREATE TABLE encounters (map_config_json TEXT)');
+    main.prepare('INSERT INTO encounters VALUES (?)').run(mapConfig);
+    main.close();
+    await exportUserData(await sourcesOf(source), zip);
+
+    const staging = path.join(root, 'staging');
+    await stageImport(zip, staging, { versionRefusal: anyVersion });
+    expect(
+      query(
+        path.join(staging, 'new', 'data', 'mekstation.db'),
+        'SELECT map_config_json FROM encounters',
+      ),
+    ).toEqual([{ map_config_json: mapConfig }]);
+  });
+
   it('gives an empty profile the same data as the one exported', async () => {
     const from = await profile('from', 'atlas', 'from-secret');
     await exportUserData(await sourcesOf(from), zip);

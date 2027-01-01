@@ -1,4 +1,7 @@
 {
+  "packages/play/src/lib/starmap/__tests__/starMapSites.test.ts": 35000,
+  "packages/engine/src/utils/gameplay/battlefield/__tests__/climateSites.test.ts": 30000,
+  "packages/engine/src/utils/gameplay/battlefield/__tests__/climate.test.ts": 13000,
   "src/__tests__/integration/oldHostedMatchPlayed.pairs.integration.test.tsx": 60000,
   "src/__tests__/integration/oldHostedMatchPlayed.fog.integration.test.tsx": 30000,
   "src/__tests__/integration/oldHostedMatchPlayed.team.integration.test.tsx": 30000,
@@ -2711,6 +2714,11 @@
   "packages/engine/src/utils/gameplay/__tests__/attackerBattlefieldFacts.test.ts": 720,
   "packages/engine/src/utils/gameplay/__tests__/battleOpening.test.ts": 860,
   "packages/engine/src/utils/gameplay/__tests__/battlefieldWreckTerrain.test.ts": 3070,
+  "packages/engine/src/utils/gameplay/battlefield/__tests__/generate.test.ts": 18000,
+  "packages/engine/src/utils/gameplay/battlefield/__tests__/needs.test.ts": 110000,
+  "packages/engine/src/utils/gameplay/battlefield/__tests__/prepare.test.ts": 25000,
+  "packages/engine/src/utils/gameplay/battlefield/__tests__/storedConvoy.test.ts": 10000,
+  "packages/engine/src/utils/gameplay/battlefield/__tests__/plainHillsLakes.test.ts": 76000,
   "packages/engine/src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.test.ts": 3980,
   "packages/engine/src/utils/gameplay/__tests__/c3Network.test.ts": 770,
   "packages/engine/src/utils/gameplay/__tests__/campaignCondition.test.ts": 710,
@@ -2886,5 +2894,6 @@
   "packages/server/src/lib/simulation-files/__tests__/snapshotManager.simulationDevelopmentOpening.test.ts": 3980,
   "packages/server/src/lib/simulation-files/__tests__/integration.reportAndSnapshot.test.ts": 5630,
   "packages/server/src/services/forces/__tests__/ForceRepository.helpers.server.bvAdapter.catalog.test.ts": 20030,
+  "packages/engine/src/utils/gameplay/__tests__/startHexes.forces.test.ts": 10000,
   "src/__tests__/integration/forceSlotReload.test.tsx": 2800
 }

@@ -23,6 +23,9 @@ export interface IStarSystem {
   readonly isAbandoned: boolean;
   /** Whether an owner rules its realm from here. */
   readonly isCapital: boolean;
+  /** The names it has had or will have besides `name`; left out for none. */
+  readonly otherNames?: readonly string[];
+  /** The people of its main planet. */
   readonly population?: number;
 }
 
@@ -51,16 +54,74 @@ export type PlanetPressure = 'vacuum' | 'trace' | 'thin' | 'high' | 'very_high';
 export type PlanetTaint =
   `${'tainted' | 'toxic'}_${'caustic' | 'poison' | 'flame'}`;
 
+/** The highest life on a planet. The star map keeps a value's place here. */
+export const PLANET_LIFE = [
+  'none',
+  'microbes',
+  'plants',
+  'insects',
+  'fish',
+  'amphibians',
+  'reptiles',
+  'birds',
+  'mammals',
+] as const;
+export type PlanetLife = (typeof PLANET_LIFE)[number];
+
+/** What a planet is. The star map keeps a value's place here. */
+export const PLANET_KINDS = [
+  'terrestrial',
+  'dwarf',
+  'giant',
+  'gas_giant',
+  'ice_giant',
+  'belt',
+] as const;
+export type PlanetKind = (typeof PLANET_KINDS)[number];
+
+/**
+ * The facts a book may or may not publish. A fact's place here is its bit in
+ * the star map.
+ */
+export const PLANET_PUBLISHABLE = [
+  'gravity',
+  'pressure',
+  'taint',
+  'celsius',
+  'water',
+  'life',
+] as const;
+export type PlanetPublishable = (typeof PLANET_PUBLISHABLE)[number];
+
 /** What the source knows about a system's main planet on one day. */
 export interface IPlanetFacts {
   /** In G. Absent when the source does not say. */
   readonly gravity?: number;
   /** Absent at standard pressure and when the source does not say. */
   readonly pressure?: PlanetPressure;
-  /** Absent in breathable air and when the source does not say. */
+  /** The source has neither pressure nor atmosphere for this planet. */
+  readonly airUnrecorded?: true;
+  /**
+   * Absent in breathable air, with no air at all and when the source does not
+   * say (4 worlds).
+   */
   readonly taint?: PlanetTaint;
   /** In °C. Absent unless extreme (`extremeTemperature`). */
   readonly temperature?: number;
   /** Absent when nobody has rated the planet. */
   readonly ratings?: IPlanetaryRatings;
+  /** In °C, at the equator. Absent when nobody recorded it. */
+  readonly celsius?: number;
+  /** Percent of the surface under water. */
+  readonly water?: number;
+  readonly life?: PlanetLife;
+  readonly kind?: PlanetKind;
+  /** Rated as `ratings` are, and absent with them. */
+  readonly farming?: PlanetaryRating;
+  readonly materials?: PlanetaryRating;
+  /**
+   * The facts no published book gives. `pressure` and `taint` are listed even
+   * without a value; any other only with one.
+   */
+  readonly unpublished?: readonly PlanetPublishable[];
 }

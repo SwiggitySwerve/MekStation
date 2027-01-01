@@ -24,6 +24,7 @@ import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
+import { assertUsableBoard } from '@/utils/gameplay/importedBoard';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 
@@ -76,6 +77,7 @@ export async function prepareEncounterBattle({
   mapConfig,
   fights = false,
 }: IEncounterBattleInput): Promise<IPreparedEncounterBattle> {
+  assertUsableBoard(mapConfig ?? {});
   if (resolved.conflict)
     throw new Error('The encounter forces belong to different campaigns.');
   if (

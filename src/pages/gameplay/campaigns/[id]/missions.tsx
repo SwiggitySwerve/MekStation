@@ -16,6 +16,7 @@ import { WaitingContractStart } from '@/components/campaign/ContractStart';
 import { CampaignCoopRouteSurfaceConnected } from '@/components/campaign/coop/CampaignCoopRouteSurfaceConnected';
 import { LastBattleResult } from '@/components/campaign/coop/LastBattleResult';
 import { useCoopBattles } from '@/components/campaign/coop/useCoopBattles';
+import { useStarMap } from '@/components/campaign/useStarMap';
 import {
   Badge,
   buttonClasses,
@@ -28,6 +29,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { contractUnderOptions } from '@/lib/campaign/contracts/contractTerms';
+import { systemNameOn } from '@/lib/starmap/starMap';
 import {
   getLoadedCampaign,
   renderPendingCampaignPage,
@@ -117,6 +119,8 @@ export function MissionCard({
   onRetryBattles,
 }: MissionCardProps): React.ReactElement {
   const contract = isContract(mission) ? (mission as IContract) : null;
+  // Draws the card again once the map can name its system.
+  useStarMap(!!mission.systemId);
   // A contract this build cannot process is shown read-only (S1b): no launch,
   // and it says why.
   const inertReason = contract ? contractInertReason(contract) : null;
@@ -190,7 +194,9 @@ export function MissionCard({
         )}
         {mission.systemId && (
           <CampaignFact icon="location" word="System">
-            {mission.systemId}
+            {campaign
+              ? systemNameOn(mission.systemId, campaign.currentDate)
+              : mission.systemId}
           </CampaignFact>
         )}
         {contract?.startDate && contract.endDate && (

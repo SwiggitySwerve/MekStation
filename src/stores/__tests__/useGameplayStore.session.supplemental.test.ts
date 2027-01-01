@@ -430,6 +430,41 @@ describe('session load', () => {
     expect(applied().isLoading).toBe(false);
   });
 
+  it('starts the sandbox battle afresh each time it is opened', async () => {
+    const sandbox = sessionOf(
+      gameUnit('ally', GameSide.Player, 'Marcus Chen', 'Atlas AS7-D'),
+      gameUnit('foe', GameSide.Opponent, 'Sarah Walsh', 'Hunchback HBK-4G'),
+    );
+    const { set } = collect();
+    let session: ReturnType<typeof sandbox.getSession> | null = null;
+    const get = () => ({ session }) as never;
+    const loadUnsaved = jest.fn(async (_id: string) => sandbox);
+    const recover = jest.fn(async () => sandbox);
+
+    await loadSessionLogic('sandbox', get, set, loadUnsaved, recover);
+    session = { ...sandbox.getSession(), id: 'sandbox' };
+    await loadSessionLogic('sandbox', get, set, loadUnsaved, recover);
+
+    expect(loadUnsaved.mock.calls).toEqual([['sandbox'], ['sandbox']]);
+    expect(recover).not.toHaveBeenCalled();
+  });
+
+  it('names no pilot in the sandbox, whose units have none', async () => {
+    const sandbox = sessionOf(
+      gameUnit('ally', GameSide.Player, 'unknown-pilot', 'Atlas AS7-D'),
+      gameUnit('foe', GameSide.Opponent, 'unknown-pilot', 'Hunchback HBK-4G'),
+    );
+    const { set, applied } = collect();
+    await loadSessionLogic(
+      'sandbox',
+      () => ({ session: null }) as never,
+      set,
+      async () => sandbox,
+    );
+    expect(applied().interactiveSession).toBe(sandbox);
+    expect(applied().pilotNames).toEqual({});
+  });
+
   it('does not replace a newly selected game when a slower demo launch finishes', async () => {
     const demo = sessionOf(
       gameUnit('ally', GameSide.Player, 'Marcus Chen', 'Atlas AS7-D'),

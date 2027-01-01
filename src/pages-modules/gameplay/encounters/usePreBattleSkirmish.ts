@@ -14,12 +14,18 @@ import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 import { useLeaveSignal } from '@/hooks/useLeaveSignal';
+import { noStartReason } from '@/lib/gameplay/noStartReason';
 import { linkEncounterSession } from '@/services/encounter/encounterLifecycleClient';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
-import { GameSide, type IGameUnit } from '@/types/gameplay';
+import {
+  GameSide,
+  type IGameCreatedPayload,
+  type IGameUnit,
+} from '@/types/gameplay';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
 import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
+import { assertUsableBoard } from '@/utils/gameplay/importedBoard';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import {
   projectAssignedPilotAbilities,
@@ -186,6 +192,7 @@ async function createInteractiveSkirmishSession(
   encounter: IEncounter,
   seedOverride?: number,
 ): Promise<InteractiveSession> {
+  assertUsableBoard(encounter.mapConfig);
   // One set of launch inputs: the scaffold and the real session must
   // record the same seed, terrain, flags and victory conditions.
   const { turnLimit, victoryConditions, environmentalConditions } =
@@ -336,6 +343,10 @@ export function usePreBattleSkirmish({
         );
         if (left.aborted) return;
         const liveSession = interactiveSession.getSession();
+        const noStart = noStartReason(
+          liveSession.events[0]!.payload as IGameCreatedPayload,
+        );
+        if (noStart) throw new Error(noStart);
 
         await persistInteractiveLaunchRecoveryLog(liveSession);
         await linkEncounterSession(liveSession, { restart: true });

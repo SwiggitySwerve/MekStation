@@ -102,6 +102,7 @@ interface ICatalogControls {
   readonly setFamily?: (family: UnitFamily) => void;
   readonly side: 'player' | 'opponent';
   readonly title: string;
+  readonly sandbox?: boolean;
   readonly searchQuery: string;
   readonly tonnageFilter: TonnageFilter;
   readonly setSearchQuery: (value: string) => void;
@@ -118,6 +119,7 @@ export function CatalogPicker({
   remainingSlots,
   isFull,
   maxUnits,
+  replacing,
   onAdd,
   ...controls
 }: ICatalogControls & {
@@ -127,14 +129,18 @@ export function CatalogPicker({
   readonly isLoading: boolean;
   readonly loadError: string | null;
   readonly filteredCatalog: ICatalogFilterResult;
-  readonly remainingSlots: number;
+  readonly remainingSlots?: number;
   readonly isFull: boolean;
   readonly maxUnits: number;
+  /** Whether the next unit takes the place of a chosen one. */
+  readonly replacing?: boolean;
   readonly onAdd: (selection: ISkirmishUnitSelection) => void;
 }): React.ReactElement {
-  const { family, side, title } = controls;
+  const { family, side, title, sandbox } = controls;
   if (isFull) {
-    return <RosterFullMessage side={side} maxUnits={maxUnits} />;
+    return (
+      <RosterFullMessage side={side} maxUnits={maxUnits} sandbox={sandbox} />
+    );
   }
 
   return (
@@ -152,6 +158,8 @@ export function CatalogPicker({
         setPage={modelsOnly && family === 'battlemechs' ? setPage : undefined}
         side={side}
         title={title}
+        plain={sandbox}
+        replacing={replacing}
         isLoading={isLoading}
         loadError={loadError}
         filteredCatalog={filteredCatalog}
@@ -171,26 +179,41 @@ export function CatalogControls({
   tonnageFilter,
   setSearchQuery,
   setTonnageFilter,
+  sandbox,
 }: ICatalogControls): React.ReactElement {
   return (
-    <div className="mb-3 grid grid-cols-1 gap-2 md:grid-cols-2">
+    <div
+      className={
+        sandbox
+          ? // One row on a wide screen, whatever the family offers.
+            'mb-3 flex flex-col gap-2 xl:flex-row xl:flex-wrap xl:[&>*]:min-w-0 xl:[&>*]:flex-1 xl:[&>:has(input)]:grow-[2]'
+          : 'mb-3 grid grid-cols-1 gap-2 md:grid-cols-2'
+      }
+    >
       {setFamily && (
-        <div className="md:col-span-2">
-          <Select
-            variant="compact"
-            value={family}
-            aria-label={`Unit family for ${title}`}
-            onChange={(event) => {
-              const value = event.target.value;
-              if (isUnitFamily(value) && isSkirmishFamily(value))
-                setFamily(value);
-            }}
-            options={SKIRMISH_UNIT_FAMILIES.map((value) => ({
-              value,
-              label: FAMILY_LABELS[value],
-            }))}
-          />
-        </div>
+        <>
+          <div className="md:col-span-2">
+            <Select
+              variant="compact"
+              value={family}
+              aria-label={`Unit family for ${title}`}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (isUnitFamily(value) && isSkirmishFamily(value))
+                  setFamily(value);
+              }}
+              options={SKIRMISH_UNIT_FAMILIES.map((value) => ({
+                value,
+                label: FAMILY_LABELS[value],
+              }))}
+            />
+          </div>
+          {sandbox && family === 'aerospace' && (
+            <p className="text-text-theme-muted text-xs xl:order-last xl:basis-full!">
+              Capital ships are read-only.
+            </p>
+          )}
+        </>
       )}
       <SearchField
         variant="compact"
@@ -235,6 +258,8 @@ export function CatalogControls({
 export function CatalogResults({
   action = 'Add',
   disabled,
+  plain,
+  replacing,
   setPage,
   side,
   title,
@@ -247,6 +272,10 @@ export function CatalogResults({
   /** What pressing a unit does, in one word. */
   readonly action?: string;
   readonly disabled?: boolean;
+  /** The rows' own words in ordinary text, with no frame inside a row. */
+  readonly plain?: boolean;
+  /** The rows then say so instead of `action`. */
+  readonly replacing?: boolean;
   readonly setPage?: (value: number) => void;
   readonly side: 'player' | 'opponent';
   readonly title: string;
@@ -277,7 +306,9 @@ export function CatalogResults({
         className="text-text-theme-muted text-sm"
         data-testid={`${side}-no-results`}
       >
-        No units match the current filter.
+        {plain
+          ? 'No units match. Clear the search or choose another weight.'
+          : 'No units match the current filter.'}
       </p>
     );
   }
@@ -333,9 +364,11 @@ export function CatalogResults({
             key={formatUnitReference(entry.id, entry.family)}
             side={side}
             entry={entry}
-            action={action}
+            action={replacing ? 'Replace' : action}
+            label={replacing ? 'Replace With' : action}
             choice={choices.get(entry.id)}
             disabled={disabled}
+            plain={plain}
             onAdd={onAdd}
           />
         ))}
@@ -346,8 +379,10 @@ export function CatalogResults({
 
 function CatalogUnitRow({
   action,
+  label,
   choice,
   disabled,
+  plain,
   side,
   entry,
   onAdd,
@@ -355,8 +390,11 @@ function CatalogUnitRow({
   readonly side: 'player' | 'opponent';
   readonly entry: IUnitIndexEntry;
   readonly action: string;
+  /** The act as a screen reader says it, before the unit's name. */
+  readonly label: string;
   readonly choice?: string;
   readonly disabled?: boolean;
+  readonly plain?: boolean;
   readonly onAdd: (selection: ISkirmishUnitSelection) => void;
 }): React.ReactElement {
   const available = bodyForRow(entry);
@@ -369,26 +407,42 @@ function CatalogUnitRow({
         onClick={() => onAdd(toSelection(entry))}
         className="bg-surface-base border-edge-press hover:bg-surface-raised rounded-control flex w-full items-center justify-between border px-3 py-2 text-left text-sm transition-colors pointer-coarse:min-h-11"
         data-testid={`${side}-catalog-${formatUnitReference(entry.id, entry.family)}`}
-        aria-label={`${action} ${entry.chassis} ${entry.variant}`}
+        aria-label={`${label} ${entry.chassis} ${entry.variant}`}
       >
         {asset && (
           <ModelThumbnail asset={asset} className="mr-2 size-12 shrink-0" />
         )}
         <span className="min-w-0 flex-1">
           <span className="text-text-theme-primary font-normal">
-            {fullChassis(entry)} {entry.variant}
+            {fullChassis(entry)}{' '}
+            {/* Its last letter may be all that tells two variants apart. */}
+            <span className="whitespace-nowrap">{entry.variant}</span>
           </span>
-          <span className="text-text-theme-muted ml-2 text-xs">
+          <span
+            data-unit-facts
+            className={`text-text-theme-muted ml-2 text-xs ${plain ? 'max-md:ml-0 max-md:block' : ''}`}
+          >
             <SmallUnitLine
               reference={formatUnitReference(entry.id, entry.family)}
               fallback={`${entry.tonnage}T`}
             />
-            {entry.bv ? ` · ${entry.bv.toLocaleString()} BV` : ''}
+            {entry.bv ? (
+              <>
+                {' · '}
+                <span className="whitespace-nowrap">
+                  {entry.bv.toLocaleString()} BV
+                </span>
+              </>
+            ) : null}
           </span>
         </span>
-        <span className="text-text-theme-muted flex shrink-0 items-center gap-2 text-xs">
+        <span
+          className={`flex shrink-0 items-center gap-2 text-xs ${plain ? 'text-text-theme-primary' : 'text-text-theme-muted'}`}
+        >
           {available && (
-            <span className="rounded-tag bg-cyan-400/10 px-1 py-0.5 text-cyan-400">
+            <span
+              className={`text-cyan-400 ${plain ? '' : 'rounded-tag bg-cyan-400/10 px-1 py-0.5'}`}
+            >
               3D
             </span>
           )}
@@ -402,16 +456,21 @@ function CatalogUnitRow({
 function RosterFullMessage({
   side,
   maxUnits,
+  sandbox,
 }: {
   readonly side: 'player' | 'opponent';
   readonly maxUnits: number;
+  readonly sandbox?: boolean;
 }): React.ReactElement {
   return (
     <p
       className="text-text-theme-muted mt-2 text-xs"
       data-testid={`${side}-roster-full-msg`}
     >
-      Roster full ({maxUnits} of {maxUnits}). Remove a unit to swap.
+      {/* Only the sandbox can replace a unit in its place. */}
+      {sandbox
+        ? `All ${maxUnits} places are taken. Replace or remove a unit.`
+        : `Roster full (${maxUnits} of ${maxUnits}). Remove a unit to swap.`}
     </p>
   );
 }

@@ -4597,7 +4597,6 @@
   "src/pages-modules/gameplay/campaigns/dashboard/__tests__/finishedMissionCount.test.ts",
   "src/pages-modules/gameplay/campaigns/solo/__tests__/soloClient.test.ts",
   "src/pages-modules/gameplay/campaigns/solo/__tests__/useSoloOperations.windows.test.ts",
-  "src/pages-modules/gameplay/encounters/__tests__/MapBoardControl.test.tsx",
   "src/pages-modules/gameplay/encounters/__tests__/UnitReference.pureOwner.pureConsumers.test.tsx",
   "src/pages-modules/gameplay/encounters/__tests__/applyGeneratedScenario.replaced.test.ts",
   "src/pages-modules/gameplay/encounters/__tests__/encounterQuickResolveForecast.test.ts",

@@ -1,5 +1,6 @@
 /** The computer spares a crippled enemy whose side fights with honor. */
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import { AI_FINISHES_CRIPPLED } from '@/utils/gameplay/aiFinishesCrippledId';
 import {
   createPilotHitEvent,
   createUnitDestroyedEvent,
@@ -39,6 +40,14 @@ describe('a crippled enemy', () => {
     cripple(battle);
     play(battle);
     expect(ordersOf(battle, GameEventType.AttackDeclared)).toEqual([]);
+  });
+
+  it('is shot at where the battle says the computer finishes them', () => {
+    const battle = catalogBattle(ATLAS, 3, ATLAS, [AI_FINISHES_CRIPPLED]);
+    cripple(battle);
+    expect(spares(battle)).toBe(false);
+    play(battle);
+    expect(ordersOf(battle, GameEventType.AttackDeclared)).not.toEqual([]);
   });
 
   it('is kicked all the same, as in MegaMek', () => {

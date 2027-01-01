@@ -8,10 +8,13 @@ import type { IBriefedAlly } from '@/utils/gameplay/forceSummaryBuilder';
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { pickerLook } from '@/components/gameplay/forcePickerLook';
-import { MAP_RADIUS_OPTIONS } from '@/components/gameplay/generatedEncounterMap';
+import {
+  MAP_RADIUS_SELECT_OPTIONS,
+  TERRAIN_PRESET_OPTIONS,
+} from '@/components/gameplay/generatedEncounterMap';
 import { HiddenInformationSelect } from '@/components/gameplay/HiddenInformationSelect';
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
-import { Badge, Card, Select } from '@/components/ui';
+import { Badge, Card, Notice, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { battleConditions } from '@/constants/scenario/battleConditions';
 import { TerrainPreset } from '@/types/encounter';
@@ -24,6 +27,7 @@ import {
   minefieldChoiceId,
   minefieldSettingOf,
 } from '@/utils/gameplay/minefields/minefieldSetting';
+import { mapGroundWords } from '@/utils/gameplay/terrainSummary';
 
 import {
   SlotArrival,
@@ -320,7 +324,6 @@ export function MapConfigEditor({
     disabled,
     'aria-describedby': lockReason ? reasonId : undefined,
   };
-  const hexCount = (radius: number) => 1 + 3 * radius * (radius + 1);
   const width = mapConfig.radius * 2 + 1;
 
   return (
@@ -329,31 +332,31 @@ export function MapConfigEditor({
         <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold">
           Battlefield
         </h3>
+        <Notice className="mb-3">{mapConfig.boardError}</Notice>
         {/* What the fields below do not say: its width, and who starts where. */}
         <p
           className="text-text-theme-secondary mb-3 text-sm"
           data-testid="map-info-card"
         >
-          {width}x{width} hexes
-          {!mapConfig.board && `, ${titleWords(mapConfig.terrain)}`}. You start
-          in the {mapConfig.playerDeploymentZone}, the opponent in the{' '}
+          {width}x{width} hexes , {mapGroundWords(mapConfig)}. You start in the{' '}
+          {mapConfig.playerDeploymentZone}, the opponent in the{' '}
           {mapConfig.opponentDeploymentZone}.
         </p>
         {/* A loaded board decides the size and the terrain. */}
         {!mapConfig.board && (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Select
-              label="Hex Radius"
-              id="map-radius-select"
-              data-testid="map-radius-select"
-              value={mapConfig.radius}
-              disabled={disabled}
-              onChange={(e) => onChange({ radius: Number(e.target.value) })}
-              options={MAP_RADIUS_OPTIONS.map((r) => ({
-                value: String(r),
-                label: `${r} (${hexCount(r)} hexes)`,
-              }))}
-            />
+            {/* An unreadable board keeps its radius; another terrain removes it. */}
+            {!mapConfig.boardError && (
+              <Select
+                label="Hex Radius"
+                id="map-radius-select"
+                data-testid="map-radius-select"
+                value={mapConfig.radius}
+                disabled={disabled}
+                onChange={(e) => onChange({ radius: Number(e.target.value) })}
+                options={MAP_RADIUS_SELECT_OPTIONS}
+              />
+            )}
             <Select
               label="Terrain Preset"
               id="terrain-preset-select"
@@ -363,10 +366,7 @@ export function MapConfigEditor({
               onChange={(e) =>
                 onChange({ terrain: e.target.value as TerrainPreset })
               }
-              options={Object.values(TerrainPreset).map((preset) => ({
-                value: preset,
-                label: titleWords(preset),
-              }))}
+              options={TERRAIN_PRESET_OPTIONS}
             />
           </div>
         )}
@@ -379,6 +379,7 @@ export function MapConfigEditor({
             <fieldset {...lock} className="min-w-min">
               <MapBoardControl
                 board={mapConfig.board}
+                unusable={!!mapConfig.boardError}
                 disabled={disabled}
                 // `null`, not absent: an update keeps every key it does not name.
                 onChange={(board) =>
@@ -395,7 +396,7 @@ export function MapConfigEditor({
               </p>
             )}
           </div>
-          {showMap && (
+          {showMap && !mapConfig.boardError && (
             <Disclosure title="Map" frame="line" className="mt-3">
               <fieldset {...lock}>
                 <DeploymentZonePreview

@@ -1,0 +1,209 @@
+/**
+ * The map while it is being made: an empty draft, small tools for filling it,
+ * and the hexes it amounts to.
+ */
+import type { SeededRandom } from '@/simulation/core/SeededRandom';
+import type { IStartRows } from '@/types/battlefield/Battlefield';
+import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
+
+import {
+  type IHexTerrain,
+  type ITerrainFeature,
+  TerrainType,
+} from '@/types/gameplay/TerrainTypes';
+
+import { type IBattlefieldBoard, boardOf, coordOf } from './board';
+
+/** Depth of a hex without water. 0 is a ford. */
+export const DRY = -1;
+
+/** A map while it is being made: one entry for each hex of the board. */
+export interface IBattlefieldDraft {
+  readonly board: IBattlefieldBoard;
+  readonly random: SeededRandom;
+  readonly site: ISiteProfile;
+  /** Ground before it is rounded to levels. */
+  readonly height: Float64Array;
+  /** Most levels a hex may stand above a neighbour. */
+  readonly limit: Int16Array;
+  readonly level: Int16Array;
+  /** DRY, or 0 to 4. */
+  readonly depth: Int16Array;
+  readonly ice: Uint8Array;
+  readonly ground: (TerrainType | undefined)[];
+  /** 2 is deep snow, everything else 1. */
+  readonly groundLevel: Uint8Array;
+  /** 0 none, 1 light, 2 heavy. */
+  readonly woods: Uint8Array;
+  /** 1 in the bed of a dry river. */
+  readonly bed: Uint8Array;
+  /** Each from spring or edge to mouth or edge. The main one is first. */
+  readonly rivers: number[][];
+  readonly fords: Set<number>;
+  /** Dry hexes in a lake, which get trees or rough. */
+  readonly islands: Set<number>;
+  /** Where trees are wanted before anywhere else. */
+  readonly grove: Set<number>;
+  /** Ways between the start rows that were opened for wheels. */
+  readonly lanes: number[][];
+  /** Set by the mountains only. */
+  ridge?: IRidge;
+  /** Roads and buildings, laid after the ground is finished. */
+  readonly built: Map<number, readonly IBuiltFeature[]>;
+}
+
+/** What is laid on a hex on top of the ground: road, bridge, building, fuel tank. */
+export type IBuiltFeature = IHexTerrain['features'][number];
+
+/** One range with passes cut through it. */
+export interface IRidge {
+  /** Hexes no lane may be opened through. */
+  readonly crest: ReadonlySet<number>;
+  /** The only ground on which a walking 'Mech can cross. */
+  readonly passes: ReadonlySet<number>;
+  /** Under the cliff: at least three levels below the crest. */
+  readonly foot: readonly number[];
+}
+
+/**
+ * Flat dry clear ground at level 0, with a step limit of one level, on the
+ * usual start rows unless `rows` are given.
+ */
+export function newDraft(
+  site: ISiteProfile,
+  radius: number,
+  random: SeededRandom,
+  rows?: IStartRows,
+): IBattlefieldDraft {
+  const usual = boardOf(radius);
+  const board = rows ? { ...usual, rows } : usual;
+  return {
+    board,
+    random,
+    site,
+    height: new Float64Array(board.count),
+    limit: new Int16Array(board.count).fill(1),
+    level: new Int16Array(board.count),
+    depth: new Int16Array(board.count).fill(DRY),
+    ice: new Uint8Array(board.count),
+    ground: new Array<TerrainType | undefined>(board.count).fill(undefined),
+    groundLevel: new Uint8Array(board.count).fill(1),
+    woods: new Uint8Array(board.count),
+    bed: new Uint8Array(board.count),
+    rivers: [],
+    fords: new Set(),
+    islands: new Set(),
+    grove: new Set(),
+    lanes: [],
+    built: new Map(),
+  };
+}
+
+/** Whether trees grow on the site. */
+export const grows = ({ airless, plants, vegetation }: ISiteProfile): boolean =>
+  !airless && plants !== 'none' && vegetation > 0;
+
+/** `x`, held between `low` and `high`. */
+export const clamp = (x: number, low: number, high: number): number =>
+  Math.min(high, Math.max(low, x));
+
+/** A number from `low` up to but not including `high`. One draw. */
+export const between = (
+  random: SeededRandom,
+  low: number,
+  high: number,
+): number => low + random.next() * (high - low);
+
+/** One entry of a list that is not empty. One draw. */
+export const pick = <T>(random: SeededRandom, of: readonly T[]): T =>
+  of[random.nextInt(of.length)]!;
+
+/** 0 up to but not including `n`. */
+export const range = (n: number): number[] =>
+  Array.from({ length: n }, (_, i) => i);
+
+/** The hexes with water, fords included. */
+export const wetHexes = (draft: IBattlefieldDraft): number[] =>
+  range(draft.board.count).filter((i) => draft.depth[i] !== DRY);
+
+/** Connected groups of the hexes that `are`. */
+export function parts(
+  board: IBattlefieldBoard,
+  are: (i: number) => boolean,
+): number[][] {
+  const seen = new Uint8Array(board.count);
+  const out: number[][] = [];
+  for (let i = 0; i < board.count; i++) {
+    if (seen[i] || !are(i)) continue;
+    seen[i] = 1;
+    const part = [i];
+    for (const at of part)
+      for (const n of board.near[at]!)
+        if (!seen[n] && are(n)) {
+          seen[n] = 1;
+          part.push(n);
+        }
+    out.push(part);
+  }
+  return out;
+}
+
+/** Whether the site's water lies under ice. */
+export const isFrozen = ({ water }: ISiteProfile): boolean =>
+  water.startsWith('frozen_');
+
+/** Hexes of the two start rows that have water under ice. */
+export const icedStarts = (draft: IBattlefieldDraft): number =>
+  isFrozen(draft.site)
+    ? wetHexes(draft).filter((i) => isStart(draft.board, i)).length
+    : 0;
+
+/** A hex of a start row: of both with `side` 0, else of the row at `side` 1 or -1. */
+export const isStart = (
+  board: IBattlefieldBoard,
+  i: number,
+  side = 0,
+): boolean => {
+  const { north, south } = board.rows;
+  const r = board.r[i]!;
+  if (side === 0) return r === north || r === south;
+  return r === (side > 0 ? south : north);
+};
+
+/**
+ * What lies on a hex. Water, with its ice, hides ground and trees. Built
+ * features take the place of ground and trees, and stand after water and ice.
+ */
+function featuresOf(draft: IBattlefieldDraft, i: number): ITerrainFeature[] {
+  const depth = draft.depth[i]!;
+  const built = draft.built.get(i) ?? [];
+  const out: ITerrainFeature[] = [];
+  if (depth !== DRY) {
+    out.push({ type: TerrainType.Water, level: depth });
+    if (draft.ice[i]) out.push({ type: TerrainType.Ice, level: 1 });
+  } else if (built.length === 0) {
+    const ground = draft.ground[i];
+    if (ground) out.push({ type: ground, level: draft.groundLevel[i]! });
+    const woods = draft.woods[i]!;
+    if (woods)
+      out.push(
+        draft.site.plants === 'jungle'
+          ? { type: TerrainType.Jungle, level: woods }
+          : {
+              type:
+                woods === 2 ? TerrainType.HeavyWoods : TerrainType.LightWoods,
+              level: 1,
+            },
+      );
+  }
+  out.push(...built);
+  return out.length > 0 ? out : [{ type: TerrainType.Clear, level: 0 }];
+}
+
+/** Every hex of the board as the engine reads it, in the order of the board. */
+export const hexesOf = (draft: IBattlefieldDraft): IHexTerrain[] =>
+  range(draft.board.count).map((i) => ({
+    coordinate: coordOf(draft.board, i),
+    elevation: draft.level[i]!,
+    features: featuresOf(draft, i),
+  }));

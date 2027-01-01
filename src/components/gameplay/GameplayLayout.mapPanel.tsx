@@ -32,6 +32,7 @@ import {
   cutShortMoveLabel,
   mpSpentBeforeFall,
 } from '@/utils/gameplay/movement/movingOnAfterFall';
+import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
 
 import type { IBattleMapEquipment } from './battleMiniatures/mapEquipment';
 import type { GameplayLayoutControls } from './GameplayLayout.controls';
@@ -468,6 +469,11 @@ export function GameplayMapPanel({
             <BattleAimLine />
             <MovementTraces traces={traces} />
             <RunwayObstacleMark session={session} unit={selectedUnit} />
+            {/* Almost every hex takes a pick from outside: its outlines lie
+                under the units and their names. */}
+            {controls.arrival?.picking?.outside && (
+              <ArrivalHexLayer arrival={controls.arrival} />
+            )}
             {physicalAttackIntent ? (
               <PhysicalAttackIntentArrow
                 {...physicalAttackIntent}
@@ -481,7 +487,9 @@ export function GameplayMapPanel({
         foregroundSvgChildren={
           <>
             <IncomingArtilleryLayer events={visibleEvents} />
-            <ArrivalHexLayer arrival={controls.arrival} />
+            {!controls.arrival?.picking?.outside && (
+              <ArrivalHexLayer arrival={controls.arrival} />
+            )}
             <ToldContactsLayer fogView={session.currentState.fogView} />
             <BattleShotMarkers mapId={session.id} tokens={mapTokens} />
             <MovementCheckMarkers
@@ -545,6 +553,7 @@ export function GameplayMapPanel({
         <RevealNotice
           key={reader}
           reader={reader}
+          remember={session.id !== SANDBOX_BATTLE_ID}
           events={session.events}
           contacts={session.currentState.fogView.contacts}
           tokens={mapTokens}

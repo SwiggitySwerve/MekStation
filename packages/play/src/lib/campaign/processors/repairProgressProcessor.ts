@@ -15,6 +15,7 @@ import {
   DEFAULT_DAILY_REPAIR_HOURS,
   maintenanceShiftHours,
 } from '../maintenance/maintenanceHours';
+import { planetWork } from '../maintenance/planetWork';
 import { torsoToRebuildFirst } from '../repair/blownOffLimb';
 import {
   jobInStock,
@@ -28,15 +29,15 @@ import {
   pruneTerminalRepairTickets,
 } from '../repair/repairTicketLifecycle';
 
-/** Subtracting tenths of an hour can leave a fraction of a machine unit at
- * the end of a shift. For example 1.4 + 2.6 + 4 hours must finish today.
- * Bound the subtraction error by the shift and the number of tickets.
+/** Less than this is rounding, not work, in hours. */
+const ROUNDING = 1e-9;
+
+/** Subtracting tenths or thirds of an hour can leave a tiny rest. For example
+ * 1.4 + 2.6 + 4 hours must finish today, and 32 hours in six shifts at 1.5.
  */
-function hoursLeft(hours: number, work: number, ticketCount: number): number {
+function hoursLeft(hours: number, work: number): number {
   const remaining = hours - work;
-  return remaining <= Number.EPSILON * DEFAULT_DAILY_REPAIR_HOURS * ticketCount
-    ? 0
-    : remaining;
+  return remaining <= ROUNDING ? 0 : remaining;
 }
 
 export const repairProgressProcessor: IDayProcessor = {
@@ -103,9 +104,11 @@ export const repairProgressProcessor: IDayProcessor = {
       }
 
       const ticketRemaining = job.remainingHours ?? job.expectedHours;
-      const work = Math.min(ticketRemaining, remainingHours);
-      remainingHours = hoursLeft(remainingHours, work, queue.length);
-      const nextRemaining = hoursLeft(ticketRemaining, work, queue.length);
+      // Bad planets make each hour of the job take longer out of the shift.
+      const { timeFactor } = planetWork(campaign, ticket.unitId, date);
+      const work = Math.min(ticketRemaining, remainingHours / timeFactor);
+      remainingHours = hoursLeft(remainingHours, work * timeFactor);
+      const nextRemaining = hoursLeft(ticketRemaining, work);
       changed = true;
 
       // Only a job with work still on hand reports the hours left.

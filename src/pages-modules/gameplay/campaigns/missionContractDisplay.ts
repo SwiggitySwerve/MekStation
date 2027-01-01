@@ -7,10 +7,15 @@ import { describeBattleConditions } from '@/constants/scenario/battleConditions'
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
   alliesLost,
+  openBattles,
   refusalCounts,
   refusedBattles,
 } from '@/lib/campaign/contracts/contractBattles';
 import { planInstallments } from '@/lib/campaign/contracts/contractCompletion';
+import {
+  AIR_ASSUMED,
+  isAirAssumed,
+} from '@/lib/campaign/contracts/contractPlanet';
 import { describeTerm } from '@/lib/campaign/contracts/contractTerms';
 import {
   battleSetup,
@@ -21,6 +26,7 @@ import { RENTALS } from '@/lib/campaign/facilities/rentals';
 import { employerKeepsClanSalvage } from '@/lib/campaign/salvage/clanSalvageClause';
 import { resolveSalvagePercent } from '@/lib/campaign/salvage/salvageEngine.allocation';
 import { INTERDICTION } from '@/lib/quick-game/quickGameScenarios';
+import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import { isContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
@@ -146,11 +152,31 @@ export function launchedBattleName(
     : 'Extra Battle';
 }
 
+/**
+ * Whether nobody recorded the air of the planet `battle` is fought on: that of
+ * the contract that offers it. False until the star map is loaded.
+ */
+function isBattleAirAssumed(
+  { id }: IContractBattle,
+  {
+    missions,
+    currentDate,
+  }: Pick<Partial<ICampaign>, 'missions' | 'currentDate'>,
+): boolean {
+  if (!missions || !currentDate || !isStarMapLoaded()) return false;
+  const contract = Array.from(missions.values())
+    .filter(isContract)
+    .find((one) => openBattles(one).some((open) => open.id === id));
+  return !!contract && isAirAssumed(contract.systemId, currentDate);
+}
+
 /** What the player knows about an open battle before fighting it. */
 export function battleFacts(
   battle: IContractBattle,
   campaign: Pick<ICampaign, 'coopSession'> & {
     readonly options?: ICampaign['options'];
+    readonly currentDate?: Date;
+    readonly missions?: ICampaign['missions'];
     readonly forces: ReadonlyMap<string, Pick<IForce, 'name'>>;
   },
   /** The words for the ground, where it is not simply the battle's own. */
@@ -188,7 +214,13 @@ export function battleFacts(
       : []),
     { label: 'Goal', value: battleGoalLabel(battle) },
     { label: 'Ground', value: groundText(titleWords(terrain)) },
-    { label: 'Conditions', value: describeBattleConditions(conditions) },
+    {
+      label: 'Conditions',
+      value: [
+        describeBattleConditions(conditions),
+        ...(isBattleAirAssumed(battle, campaign) ? [AIR_ASSUMED] : []),
+      ].join(', '),
+    },
     {
       label: 'If Refused',
       value: refusalCounts(battle) ? 'Counts as Lost' : 'No Penalty',

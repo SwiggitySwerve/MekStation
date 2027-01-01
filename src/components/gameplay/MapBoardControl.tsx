@@ -12,6 +12,8 @@ const BOARD_FILE_LIMIT_BYTES = 2 * 1024 * 1024;
 interface MapBoardControlProps {
   readonly board: IImportedBoard | null | undefined;
   readonly disabled: boolean;
+  /** A stored board that cannot be read: there is no `board`, but one to remove. */
+  readonly unusable?: boolean;
   /** `null` removes the board and returns to the terrain preset. */
   readonly onChange: (board: IImportedBoard | null) => void;
 }
@@ -20,6 +22,7 @@ interface MapBoardControlProps {
 export function MapBoardControl({
   board,
   disabled,
+  unusable = false,
   onChange,
 }: MapBoardControlProps): React.ReactElement {
   const input = useRef<HTMLInputElement>(null);
@@ -45,6 +48,10 @@ export function MapBoardControl({
   };
 
   const span = board ? board.radius * 2 + 1 : 0;
+  // A board of the map's own size, as a generated one is, lost nothing.
+  const cut =
+    !!board &&
+    (board.hexesOutside > 0 || board.width !== span || board.height !== span);
 
   return (
     <div className="space-y-2" data-testid="map-board-control">
@@ -53,14 +60,16 @@ export function MapBoardControl({
           <p className="text-text-theme-primary font-normal [overflow-wrap:anywhere]">
             {board.name}
           </p>
-          <p className="text-text-theme-muted">
-            {span}x{span} from the middle of a {board.width}x{board.height}{' '}
-            board.
-            {board.hexesOutside > 0 &&
-              ` ${plural(board.hexesOutside, 'hex', 'hexes')} of the board ${
-                board.hexesOutside === 1 ? 'is' : 'are'
-              } outside the map.`}
-          </p>
+          {cut && (
+            <p className="text-text-theme-muted">
+              {span}x{span} from the middle of a {board.width}x{board.height}{' '}
+              board.
+              {board.hexesOutside > 0 &&
+                ` ${plural(board.hexesOutside, 'hex', 'hexes')} of the board ${
+                  board.hexesOutside === 1 ? 'is' : 'are'
+                } outside the map.`}
+            </p>
+          )}
           {board.leftOut.length > 0 && (
             <p className="text-amber-300">
               Left out, because MekStation has no rule for it:{' '}
@@ -74,27 +83,30 @@ export function MapBoardControl({
           )}
         </div>
       )}
-      {board ? (
-        <Button
-          type="button"
-          variant="secondary"
-          className="whitespace-nowrap"
-          disabled={disabled}
-          onClick={() => onChange(null)}
-        >
-          Remove Board
-        </Button>
-      ) : (
-        <Button
-          type="button"
-          variant="secondary"
-          className="whitespace-nowrap"
-          disabled={disabled}
-          onClick={() => input.current?.click()}
-        >
-          Load MegaMek Board
-        </Button>
-      )}
+      <div className="flex flex-wrap gap-2">
+        {(board || unusable) && (
+          <Button
+            type="button"
+            variant="secondary"
+            className="whitespace-nowrap"
+            disabled={disabled}
+            onClick={() => onChange(null)}
+          >
+            Remove Board
+          </Button>
+        )}
+        {!board && (
+          <Button
+            type="button"
+            variant="secondary"
+            className="whitespace-nowrap"
+            disabled={disabled}
+            onClick={() => input.current?.click()}
+          >
+            Load MegaMek Board
+          </Button>
+        )}
+      </div>
       <input
         ref={input}
         type="file"

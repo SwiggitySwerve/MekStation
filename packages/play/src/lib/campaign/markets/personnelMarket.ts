@@ -32,6 +32,7 @@ import { itemAt } from '@/utils/indexed';
 
 import { recruitTrainingCost } from '../progression/skillTrainingCost';
 import { recruitRosterEntry } from './hiredRecruit';
+import { recruitChance } from './recruitShare';
 
 /** Injectable random function for testability. */
 export type RandomFn = () => number;
@@ -276,7 +277,8 @@ export function addDays(dateStr: string, days: number): string {
   return itemAt(date.toISOString().split('T'), 0);
 }
 
-function isPersonnelMarketEnabled(campaign: ICampaign): boolean {
+/** Whether the campaign has a hiring market at all. */
+export function isPersonnelMarketEnabled(campaign: ICampaign): boolean {
   return (
     (campaign.options.personnelMarketStyle ?? PersonnelMarketStyle.DISABLED) !==
     PersonnelMarketStyle.DISABLED
@@ -329,6 +331,23 @@ function rareApplicants(
   });
 }
 
+/**
+ * The offers the world keeps (`recruitChance`). Each takes one roll from dice
+ * of its own, so the draw above is the same whatever the option says.
+ */
+function whoStays(
+  campaign: ICampaign,
+  offers: IPersonnelMarketOffer[],
+): IPersonnelMarketOffer[] {
+  const chance = recruitChance(campaign);
+  const random = createDailyRandom(
+    campaign,
+    campaign.currentDate,
+    `${PERSONNEL_MARKET_STREAM_ID}-population`,
+  );
+  return offers.filter(() => random() < chance);
+}
+
 /** Generates personnel offers for a single day. */
 export function generatePersonnelForDay(
   campaign: ICampaign,
@@ -353,7 +372,10 @@ export function generatePersonnelForDay(
     offers.push(applicant(campaign, `${marketId}-${i}`, role, random));
   }
 
-  return [...offers, ...rareApplicants(campaign, marketId, multiplier)];
+  return whoStays(campaign, [
+    ...offers,
+    ...rareApplicants(campaign, marketId, multiplier),
+  ]);
 }
 
 /**

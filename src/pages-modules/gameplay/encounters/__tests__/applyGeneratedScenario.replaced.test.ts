@@ -32,7 +32,7 @@ import { noteProvisional } from '@/services/encounter/provisionalRecords';
 import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
-import { EncounterStatus } from '@/types/encounter';
+import { EncounterStatus, TerrainPreset } from '@/types/encounter';
 import { ForceType } from '@/types/force';
 import { PilotType } from '@/types/pilot';
 import { BiomeType } from '@/types/scenario';
@@ -1127,3 +1127,41 @@ it.each([true, false])(
     expect(exists(newer)).toEqual(KEPT);
   },
 );
+
+it.each([
+  ['a readable board, the same terrain', false, TerrainPreset.Clear],
+  ['a readable board, another terrain', false, TerrainPreset.Urban],
+  ['an unreadable board, the same terrain', true, TerrainPreset.Clear],
+  ['an unreadable board, another terrain', true, TerrainPreset.Urban],
+])('takes %s off the encounter', async (_what, unreadable, terrain) => {
+  const id = newEncounter();
+  const board = {
+    name: 'Ridge',
+    radius: 17,
+    width: 35,
+    height: 35,
+    hexesOutside: 0,
+    hexes: [],
+    leftOut: [],
+    simplified: [],
+  };
+  expect(
+    getEncounterService().updateEncounter(id, {
+      mapConfig: { terrain, board },
+    }),
+  ).toMatchObject({ success: true });
+  if (unreadable)
+    db()
+      .prepare(
+        "UPDATE encounters SET map_config_json=json_set(map_config_json,'$.board.later',1) WHERE id=?",
+      )
+      .run(id);
+  expect(!!encounter(id).mapConfig.boardError).toBe(unreadable);
+
+  await generate(id);
+
+  const { mapConfig } = encounter(id);
+  expect(mapConfig).toMatchObject({ radius: 8, terrain: TerrainPreset.Clear });
+  expect(mapConfig).not.toHaveProperty('board');
+  expect(mapConfig).not.toHaveProperty('boardError');
+});

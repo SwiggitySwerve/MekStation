@@ -2,6 +2,7 @@ import {
   act,
   fireEvent,
   render,
+  within,
   screen,
   waitFor,
 } from '@testing-library/react';
@@ -898,6 +899,46 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     );
   });
 
+  it('draws the road of a convoy battle on its ground', async () => {
+    rememberHostedCoopMatch('match-launch-1', 'host');
+    mockGetCampaign.mockReturnValue(
+      makeTravelCampaign({ scenarioType: 'convoy_interdiction' }),
+    );
+    await act(async () => {
+      render(<CoopMissionLaunchPage />);
+    });
+    expect(
+      within(screen.getByTestId('coop-mission-ground')).getByTestId(
+        'legend-terrain-road',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('counts the allies when it says a board is small', async () => {
+    rememberHostedCoopMatch('match-launch-1', 'host');
+    mockGetCampaign.mockReturnValue(
+      makeTravelCampaign({
+        allies: Array(4).fill({ unitRef: 'griffin-grf-1n', name: 'Griffin' }),
+      }),
+    );
+    await act(async () => {
+      render(<CoopMissionLaunchPage />);
+    });
+    const content = [
+      'size 11 11',
+      ...Array.from({ length: 121 }, () => 'hex 0101 0 "" ""'),
+      'end',
+    ].join('\n');
+    const file = new File([content], 'Small.board');
+    Object.defineProperty(file, 'text', { value: async () => content });
+    fireEvent.change(screen.getByTestId('map-board-input'), {
+      target: { files: [file] },
+    });
+    expect(
+      await screen.findByText(/^This board is small for/),
+    ).toHaveTextContent(/the 4 units on your side\./);
+  });
+
   it('explains hidden objectives at the host’s choice before the map', async () => {
     rememberHostedCoopMatch('match-launch-1', 'host');
     mockGetCampaign.mockReturnValue(makeTravelCampaign());
@@ -916,7 +957,16 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     expect(picker).not.toHaveTextContent(/custom objective/i);
     expect(picker).toHaveTextContent(/the rules decide the result/i);
     expect(deploy.querySelector('[data-icon-name="check"]')).toBeVisible();
+    const startRows = () =>
+      new Set(
+        within(screen.getByTestId('coop-mission-ground'))
+          .getAllByTestId('start-mark-player')
+          .map((mark) => mark.dataset.row),
+      );
+    const openRows = startRows();
     fireEvent.change(setting, { target: { value: 'identified' } });
+    // Hidden information moves the sides apart, and the map shows it.
+    expect(startRows()).not.toEqual(openRows);
     expect(picker).not.toHaveTextContent(/custom objective/i);
     expect(picker).toHaveTextContent(/the rules decide the result/i);
     expect(deploy).toHaveTextContent(/the app referees/i);

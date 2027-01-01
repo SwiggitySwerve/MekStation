@@ -47,6 +47,8 @@ import {
   VictoryConditionType,
 } from '@/types/encounter';
 import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 function makeWeapon(id: string): IWeapon {
   return {
@@ -163,6 +165,79 @@ describe('usePreBattleSkirmish recovery persistence', () => {
       ) => makeAdaptedUnit(unitRef, options.side),
     );
     mockPersistInteractiveLaunchRecoveryLog.mockReset();
+  });
+
+  it('refuses a launch that leaves a unit without a place to start', async () => {
+    mockAdaptUnit.mockImplementation(
+      async (unitRef: string, options: { side: GameSide }) => ({
+        ...makeAdaptedUnit(unitRef, options.side),
+        ...(unitRef === 'boat' && {
+          unitType: UnitType.VEHICLE,
+          movementMode: 'naval',
+          vehicleInit: {
+            motionType: GroundMotionType.NAVAL,
+            originalCruiseMP: 4,
+            armor: {},
+            structure: {},
+          },
+        }),
+      }),
+    );
+    const showToast = jest.fn();
+    const push = jest.fn();
+    const { result } = renderHook(() =>
+      usePreBattleSkirmish({
+        encounter: makeEncounter(),
+        router: { push } as unknown as NextRouter,
+        setInteractiveSession: jest.fn(),
+        showToast,
+      }),
+    );
+
+    await act(() =>
+      result.current.launchSkirmish({
+        ...makeConfig(),
+        player: { units: [makeSelection('boat')] },
+      }),
+    );
+
+    expect(showToast).toHaveBeenCalledWith({
+      message:
+        'boat needs water, and your side of this map has none free. Choose another map or unit.',
+      variant: 'error',
+    });
+    expect(mockPersistInteractiveLaunchRecoveryLog).not.toHaveBeenCalled();
+    expect(mockLinkEncounterSession).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('refuses a launch whose stored board cannot be used', async () => {
+    const showToast = jest.fn();
+    const push = jest.fn();
+    const encounter = makeEncounter();
+    const { result } = renderHook(() =>
+      usePreBattleSkirmish({
+        encounter: {
+          ...encounter,
+          mapConfig: {
+            ...encounter.mapConfig,
+            boardError: 'The board cannot be used (test).',
+          },
+        },
+        router: { push } as unknown as NextRouter,
+        setInteractiveSession: jest.fn(),
+        showToast,
+      }),
+    );
+
+    await act(() => result.current.launchSkirmish(makeConfig()));
+
+    expect(showToast).toHaveBeenCalledWith({
+      message: 'The board cannot be used (test).',
+      variant: 'error',
+    });
+    expect(mockLinkEncounterSession).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('guards skirmish preparation and pending navigation against repeat launches', async () => {

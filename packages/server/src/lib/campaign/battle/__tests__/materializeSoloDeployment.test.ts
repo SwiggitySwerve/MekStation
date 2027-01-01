@@ -22,6 +22,7 @@ import {
 } from '@/types/encounter';
 import { ForcePosition, ForceType } from '@/types/force';
 import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
+import { savedValley } from '@/utils/gameplay/battlefield/__tests__/savedValley';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { materializeSoloDeployment } from '../materializeSoloDeployment';
@@ -308,6 +309,40 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
       getEncounterService().getEncounter(selection.encounterId)!.mapConfig
         .minefields,
     ).toEqual({ count: 16, density: 10 });
+  });
+
+  it('stages a deployment with its board and origin, on the board size', () => {
+    const { access } = setupCampaign(mode);
+    const { board, origin } = savedValley();
+    // The three units do not fit a map of radius 1: the board's 17 counts.
+    const selection = inCaller(() =>
+      materializeSoloDeployment(access, {
+        ...request,
+        radius: 1,
+        board,
+        origin,
+      }),
+    );
+    expect(
+      getEncounterService().getEncounter(selection.encounterId)!.mapConfig,
+    ).toMatchObject({ radius: 17, board, origin });
+  });
+
+  it('drops a board origin it cannot read and keeps the board', () => {
+    const { access } = setupCampaign(mode);
+    const { board } = savedValley();
+    const selection = inCaller(() =>
+      materializeSoloDeployment(access, {
+        ...request,
+        board,
+        origin: { nonsense: true } as never,
+      }),
+    );
+    const { mapConfig } = getEncounterService().getEncounter(
+      selection.encounterId,
+    )!;
+    expect(mapConfig.board).toEqual(board);
+    expect(mapConfig).not.toHaveProperty('origin');
   });
 
   it('stores the chosen mission in place of Destroy All', () => {

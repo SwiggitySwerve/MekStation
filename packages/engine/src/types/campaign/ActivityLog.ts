@@ -132,6 +132,11 @@ export interface ITravelActivityPayload {
   readonly toSystemId: string;
   /** Display name of the destination — denormalized so the dashboard doesn't have to re-resolve the id. */
   readonly toSystemName: string;
+  /**
+   * What the arrival says of the destination's owner, where it is not the one
+   * at departure. Absent otherwise, and on entries saved before this.
+   */
+  readonly ownerNews?: string;
 }
 
 // Discriminated union

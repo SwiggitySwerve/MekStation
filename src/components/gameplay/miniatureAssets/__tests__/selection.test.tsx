@@ -147,7 +147,7 @@ it('offers a model-only filter but always adds the exact game unit with no cosme
     />,
   );
   await screen.findByRole('button', { name: 'Add Pwwka S-PW-1LAM' });
-  fireEvent.click(screen.getByRole('checkbox', { name: '3D Models Only' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /3D Models Only/ }));
   expect(screen.queryByRole('button', { name: /Add Pwwka/ })).toBeNull();
   const pick = screen.getByRole('button', { name: 'Add Marauder MAD-3D' });
   expect(pick.querySelector('img')?.getAttribute('src')).toContain(
@@ -188,7 +188,7 @@ it('reaches every converted design beyond the first page and resets when filteri
     />,
   );
   await screen.findByTestId('opponent-catalog-list');
-  fireEvent.click(screen.getByRole('checkbox', { name: '3D Models Only' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /3D Models Only/ }));
   const observed: string[] = [];
   for (;;) {
     const list = screen.getByTestId('opponent-catalog-list');
@@ -271,6 +271,41 @@ it.each([
     );
   },
 );
+// @spec docs/miniature-weapon-mounts.md
+it('names each alternate armor layout and restores Automatic after a saved choice', () => {
+  const design = 'preta-c-prt-od-luminos';
+  const saved = 'preta-l3r3-original';
+  window.localStorage.setItem(
+    'mekstation.miniatures.v1',
+    JSON.stringify({ [design]: saved }),
+  );
+  render(<Picker designId={design} />);
+  const select = screen.getByRole('combobox', { name: 'Battle Miniature' });
+  expect(select).toHaveValue(saved);
+  expect(document.querySelector('img')?.src).toContain(
+    '/miniatures/' + saved + '.webp',
+  );
+  expect(
+    screen.getByRole('option', { name: 'No Guns Shown · MekStation' }),
+  ).toHaveValue('preta-original');
+  for (const [variant, model] of [
+    ['C-PRT-OA Dominus', 'preta-l4r4-original'],
+    ['C-PRT-OC Comminus', saved],
+    ['C-PRT-OE Eminus', 'preta-l4r3-original'],
+  ]) {
+    expect(
+      screen.getByRole('option', {
+        name: new RegExp('^No Guns Shown · Preta ' + variant),
+      }),
+    ).toHaveValue(model);
+  }
+  fireEvent.change(select, { target: { value: '' } });
+  expect(select).toHaveValue('');
+  expect(document.querySelector('img')?.src).toContain(
+    '/miniatures/preta-l4r4-original.webp',
+  );
+});
+
 it('rejects a file outside the chosen body and follows storage updates between windows', () => {
   window.localStorage.setItem(
     'mekstation.miniatures.v1',
@@ -369,6 +404,42 @@ describe('the Automatic appearance with weapon mounts', () => {
     expect(
       screen.getByRole('option', { name: 'No Guns Shown · MekStation' }),
     ).toHaveValue('marauder-original');
+  });
+  // @spec docs/miniature-weapon-mounts.md
+  it.each([
+    'celerity-clr-03-o',
+    'ostscout-iic-unknown',
+    'ostscout-ott-7k',
+    'strider-sr1-om',
+  ])(
+    'shows no guns for %s without treating a designator as an empty combat roster',
+    (designId) => {
+      expect(modelBody(designId)?.emptyRosterIds ?? []).not.toContain(designId);
+      render(<AppearanceSelect designId={designId} />);
+      expect(automatic().textContent).toBe('Automatic · No Guns Shown');
+    },
+  );
+  it('keeps stock guns for a sibling that carries them', () => {
+    render(<AppearanceSelect designId="celerity-clr-03-oa" />);
+    expect(automatic().textContent).toBe('Automatic · Stock Weapons');
+  });
+  it('distinguishes an empty weapon roster from an armed sibling on the same body', () => {
+    const empty = 'revenant-ubm-2r7';
+    const armed = 'revenant-ubm-2r';
+    expect(fittedBody(empty)?.asset.id).toBe('revenant-small-original');
+    expect(fittedBody(armed)?.asset.id).toBe('revenant-small-original');
+    const { rerender } = render(<Picker designId={empty} />);
+    expect(automatic().textContent).toBe('Automatic · No Guns Shown');
+    const select = screen.getByRole('combobox', { name: 'Battle Miniature' });
+    fireEvent.change(select, { target: { value: 'revenant-ubm-1a' } });
+    expect(select).toHaveValue('revenant-ubm-1a');
+    expect(select).toHaveAccessibleDescription(
+      'Changing equipment won’t change the weapons on this miniature.',
+    );
+    expect(automatic().textContent).toBe('Automatic · No Guns Shown');
+    rerender(<Picker designId={armed} />);
+    expect(select).toHaveValue('');
+    expect(automatic().textContent).toBe('Automatic · Stock Weapons');
   });
   it('lets an explicit choice of the original print win over the switch', () => {
     act(() => setMountSwitch(true));

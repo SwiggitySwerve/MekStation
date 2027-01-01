@@ -118,3 +118,38 @@ describe('deriveLabelNames', () => {
     });
   });
 });
+
+describe('a sandbox unit and its spares', () => {
+  const unit = (unitId: string, name = 'Atlas AS7-D') => ({
+    unitId,
+    name,
+    designation: name,
+    side: GameSide.Player,
+  });
+
+  it('share one number, so a lone design has none', () => {
+    const names = deriveLabelNames([
+      unit('player-0-atlas'),
+      unit('player-0-atlas-spare-1'),
+    ]);
+
+    expect(names.get('player-0-atlas')?.full).toBe('Atlas');
+    expect(names.get('player-0-atlas-spare-1')?.full).toBe('Atlas');
+  });
+
+  it('keep the number of their place beside the same design', () => {
+    const names = deriveLabelNames([
+      unit('player-0-atlas'),
+      unit('player-0-atlas-spare-1'),
+      unit('player-1-atlas'),
+      unit('player-1-atlas-spare-1'),
+    ]);
+
+    expect([...names.values()].map(({ full }) => full)).toEqual([
+      'Atlas 1',
+      'Atlas 1',
+      'Atlas 2',
+      'Atlas 2',
+    ]);
+  });
+});

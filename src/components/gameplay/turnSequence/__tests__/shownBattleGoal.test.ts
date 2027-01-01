@@ -82,4 +82,15 @@ describe('shownBattleGoal', () => {
       'Round 4: Enemy Reinforcements',
     );
   });
+
+  it('says nothing of the spares that wait to be called', () => {
+    const spare = { turn: 100000, unit: { side: 'opponent' } };
+    const waiting = {
+      units: {},
+      reinforcements: { 'late-spare-1': spare },
+    } as unknown as IGameState;
+    expect(
+      shownBattleGoal(waiting, 0, GameSide.Player).standing,
+    ).toBeUndefined();
+  });
 });

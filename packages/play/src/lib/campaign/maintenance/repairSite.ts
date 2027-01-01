@@ -38,3 +38,11 @@ export function repairSite(
         site.modifier < best.modifier ? site : best,
       );
 }
+
+/**
+ * Whether work at this site is done in the open: an improvised or field site,
+ * the ones that add to the roll (PlanetaryWorkConditions.java:210).
+ */
+export function isInTheOpen({ modifier }: IMaintenanceModifier): boolean {
+  return modifier > 0;
+}

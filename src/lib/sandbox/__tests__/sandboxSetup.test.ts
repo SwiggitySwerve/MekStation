@@ -1,0 +1,148 @@
+import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
+
+import { TerrainPreset } from '@/types/encounter';
+import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
+
+import {
+  FIRST_RECIPE,
+  forgetHeldSandboxSetup,
+  readSandboxDraft,
+  readSandboxSetup,
+  savedMapWasReplaced,
+  saveSandboxSetup,
+} from '../sandboxSetup';
+
+const KEY = 'mekstation.sandbox.setup';
+const pick = {
+  unitId: 'atlas-as7-d',
+  designation: 'Atlas AS7-D',
+  tonnage: 100,
+  bv: 1897,
+  pilot: null,
+};
+const setup: ISandboxSetup = {
+  version: 1,
+  player: [pick],
+  opponent: [pick],
+  map: { kind: 'preset', terrain: TerrainPreset.LightWoods, radius: 8 },
+  seed: 5,
+};
+
+/** What a reload, or another tab, does: nothing is held in memory. */
+const reload = forgetHeldSandboxSetup;
+const full = () =>
+  jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError');
+  });
+
+afterEach(() => {
+  reload();
+  jest.restoreAllMocks();
+  localStorage.clear();
+});
+
+it('gives back a stored setup as it was', () => {
+  saveSandboxSetup(setup);
+  expect(readSandboxSetup()).toEqual(setup);
+});
+
+it('reads nothing where nothing is stored', () => {
+  expect(readSandboxSetup()).toBeNull();
+});
+
+it.each([
+  ['broken JSON', '{"version":1'],
+  ['an unknown field', JSON.stringify({ ...setup, extra: true })],
+])('reads %s as nothing', (_, text) => {
+  localStorage.setItem(KEY, text);
+  expect(readSandboxSetup()).toBeNull();
+});
+
+it('neither throws nor reads when the storage refuses', () => {
+  full();
+  jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new DOMException('refused', 'SecurityError');
+  });
+  expect(readSandboxSetup()).toBeNull();
+  expect(() => saveSandboxSetup(setup)).not.toThrow();
+});
+
+it('gives the newest setup when the storage is full, until a reload', () => {
+  saveSandboxSetup(setup);
+  full();
+  saveSandboxSetup({ ...setup, seed: 9 });
+  expect(readSandboxSetup()?.seed).toBe(9);
+  reload();
+  expect(readSandboxSetup()?.seed).toBe(5);
+});
+
+it("keeps this tab's setup when another tab stores its own", () => {
+  saveSandboxSetup(setup);
+  localStorage.setItem(KEY, JSON.stringify({ ...setup, seed: 9 }));
+  expect(readSandboxSetup()?.seed).toBe(5);
+  reload();
+  expect(readSandboxSetup()?.seed).toBe(9);
+});
+
+it("keeps a tab's setup that it only read, too", () => {
+  localStorage.setItem(KEY, JSON.stringify(setup));
+  readSandboxSetup();
+  localStorage.setItem(KEY, JSON.stringify({ ...setup, seed: 9 }));
+  expect(readSandboxSetup()?.seed).toBe(5);
+});
+
+it('keeps a setup with an empty side, which is no battle yet', () => {
+  saveSandboxSetup({ ...setup, opponent: [] });
+  reload();
+  expect(readSandboxDraft()).toEqual({ ...setup, opponent: [] });
+  expect(readSandboxSetup()).toBeNull();
+});
+
+/** A stored setup whose generated map this version cannot draw. */
+const withMap = (change: object) => {
+  const site = trialSite('valley', 'river', {
+    woods: 'usual',
+    hills: 'usual',
+  });
+  const recipe = { site, seed: 9, radius: 12, generatorVersion: 1 };
+  return {
+    ...setup,
+    map: { kind: 'generated', recipe: { ...recipe, ...change } },
+  };
+};
+const siteOf = () => withMap({}).map.recipe.site;
+
+it.each([
+  ['another version', { generatorVersion: 0 }],
+  ['a site not offered', { site: { ...siteOf(), water: 'lake' } }],
+])('keeps all but the map of %s', (_what, change) => {
+  localStorage.setItem(KEY, JSON.stringify(withMap(change)));
+
+  expect(readSandboxSetup()).toEqual({
+    ...setup,
+    map: { kind: 'generated', recipe: FIRST_RECIPE },
+  });
+  expect(savedMapWasReplaced()).toBe(true);
+  saveSandboxSetup(setup);
+  expect(savedMapWasReplaced()).toBe(false);
+});
+
+it('reads nothing where more than the map is wrong', () => {
+  const broken = { ...withMap({ generatorVersion: 0 }), seed: -1 };
+  localStorage.setItem(KEY, JSON.stringify(broken));
+  expect(readSandboxDraft()).toBeNull();
+  expect(savedMapWasReplaced()).toBe(false);
+});
+
+it('gives back the resets, and opens a setup stored without any', () => {
+  saveSandboxSetup(setup);
+  reload();
+  expect(readSandboxSetup()?.resets).toBeUndefined();
+  const resets = {
+    unitLost: 'restart',
+    eachTurn: { damage: true, heat: false, ammo: true },
+  } as const;
+  saveSandboxSetup({ ...setup, resets });
+  reload();
+  expect(readSandboxSetup()?.resets).toEqual(resets);
+});

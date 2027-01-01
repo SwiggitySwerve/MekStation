@@ -28,6 +28,7 @@ import { digest, hash } from './digest';
 import { encodeMiniature } from './encode';
 import { addToPack, checkPack, writePack, type Save } from './output';
 import { thumbnail } from './preview';
+import { matchesPrint } from './printIdentity';
 import {
   readRecipes,
   checkRecipes,
@@ -112,13 +113,8 @@ function keptModel(
   if (
     !asset ||
     !credit ||
-    asset.sourceHash !== entry.sha256 ||
-    asset.armorHash !== entry.stockArmor ||
-    asset.attachment?.sha256 !== entry.attachment?.sha256 ||
-    asset.source !== row.sourceId ||
+    !matchesPrint(asset, entry, row.sourceId) ||
     asset.name !== entry.name ||
-    asset.designId !== entry.designId ||
-    asset.unarmed !== entry.bare ||
     fileCredit(credit, originalsOf(asset), pack.changes) !==
       fileCredit(row.source, originalsOf(entry))
   )
@@ -193,6 +189,7 @@ async function compile(
       : {}),
     ...(designId ? { designId } : {}),
     ...(entry.bare ? { unarmed: true as const } : {}),
+    ...(entry.automaticFor ? { automaticFor: entry.automaticFor } : {}),
     ...(entry.stockArmor ? { armorHash: entry.stockArmor } : {}),
     board: board.info,
     studio: studio.info,

@@ -213,6 +213,11 @@ export interface ICampaignOptions
   /** A running contract makes parts harder or easier to find. */
   readonly restrictPartsByMission?: boolean;
   readonly personnelMarketApplicantMultiplier?: number;
+  /**
+   * A world of few people has fewer applicants, and a journey none
+   * (`recruitShare.ts`). Absent in older saves, where it changes nothing.
+   */
+  readonly populationLimitsRecruits?: boolean;
   /** Absent means on, as every offer's length has always been rolled. */
   readonly variableContractLength?: boolean;
   /** Light years around the company that contract sides are drawn from. */
@@ -332,6 +337,11 @@ export interface ICampaignOptions
    * (`missionArrivals.ts`). Absent in older saves, where all start on the map.
    */
   readonly reinforcementsArriveLater?: boolean;
+  /**
+   * Contract battles get no weather the planet's air or heat rules out
+   * (`weatherRestrictions.ts`). Absent in older saves, where any is drawn.
+   */
+  readonly weatherFitsPlanet?: boolean;
   readonly difficultyMultiplier?: number;
   /**
    * How often an enemy lance is all 'Mechs, mixed or all vehicles, as weights
@@ -359,6 +369,11 @@ export interface ICampaignOptions
 
   readonly useAcquisitionSystem?: boolean;
   readonly planetAffectsParts?: boolean;
+  /**
+   * Gravity and air make maintenance checks harder and repairs slower
+   * (`planetWork.ts`). Absent in older saves, where they change nothing.
+   */
+  readonly planetAffectsRepairs?: boolean;
   readonly acquisitionTransitUnit?: 'day' | 'week' | 'month';
   readonly clanPartsPenalty?: boolean;
   readonly restockParts?: boolean;

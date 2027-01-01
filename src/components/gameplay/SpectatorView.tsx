@@ -4,8 +4,11 @@ import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LoadingState } from '@/components/ui/LoadingState';
+import { SANDBOX_ROUTE } from '@/lib/sandbox/sandboxSetup';
+import { keptSpeed, rememberSpeed } from '@/lib/sandbox/useSandboxResets';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { GameStatus } from '@/types/gameplay';
+import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
 
 import type { GameplayLayoutProps } from './GameplayLayout.types';
 
@@ -45,11 +48,18 @@ export function SpectatorView({
   } = useSpectatorPlayback({
     interactiveSession: completed ? null : interactiveSession,
     initialPlaying: mode?.playing ?? true,
-    initialSpeed: mode?.speed ?? 1,
+    // A sandbox battle that started again keeps the speed it was watched at.
+    initialSpeed:
+      (session?.id === SANDBOX_BATTLE_ID ? keptSpeed() : undefined) ??
+      mode?.speed ??
+      1,
   });
   if (!session || !interactiveSession)
     return <LoadingState fullPage message="Preparing spectator mode..." />;
   const finished = gameOver || completed;
+  // The sandbox battle has no recording and is not listed in Games.
+  const sandbox = session.id === SANDBOX_BATTLE_ID;
+  const back = sandbox ? 'Back to Sandbox' : 'Back to Games';
   const controls = (
     <BattleWindow
       at="playback"
@@ -60,9 +70,9 @@ export function SpectatorView({
       className="absolute bottom-[max(4px,env(safe-area-inset-bottom))] left-1/2 z-30 flex w-fit -translate-x-1/2 items-center gap-2 whitespace-nowrap"
     >
       <Link
-        href="/gameplay/games"
-        title="Back to Games"
-        aria-label="Back to Games"
+        href={sandbox ? SANDBOX_ROUTE : '/gameplay/games'}
+        title={back}
+        aria-label={back}
         data-testid="spectator-back-btn"
         className="grid size-11 place-items-center"
       >
@@ -70,15 +80,17 @@ export function SpectatorView({
       </Link>
       <span className="text-sm font-semibold">AI vs AI</span>
       {finished ? (
-        <Link
-          className="grid size-11 place-items-center"
-          href={'/gameplay/games/' + session.id + '/replay'}
-          aria-label="Watch Replay"
-          title="Watch Replay"
-          data-testid="spectator-replay-btn"
-        >
-          <AppIcon name="replay" />
-        </Link>
+        !sandbox && (
+          <Link
+            className="grid size-11 place-items-center"
+            href={'/gameplay/games/' + session.id + '/replay'}
+            aria-label="Watch Replay"
+            title="Watch Replay"
+            data-testid="spectator-replay-btn"
+          >
+            <AppIcon name="replay" />
+          </Link>
+        )
       ) : (
         <BattlePlayback
           playing={playing}
@@ -103,7 +115,9 @@ export function SpectatorView({
               const value = speeds.find(
                 (s) => String(s) === event.currentTarget.value,
               );
-              if (value) handleSetSpeed(value);
+              if (!value) return;
+              if (sandbox) rememberSpeed(value);
+              handleSetSpeed(value);
             }}
           >
             {speeds.map((s) => (

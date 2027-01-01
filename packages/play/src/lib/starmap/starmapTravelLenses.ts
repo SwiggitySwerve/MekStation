@@ -3,11 +3,13 @@ import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 
-import {
-  contractPlanet,
-  planetWords,
-} from '../campaign/contracts/contractPlanet';
+import { contractPlanet } from '../campaign/contracts/contractPlanet';
 import { homeFactionCodes } from '../campaign/homeFaction';
+import {
+  type IPlanetFactLine,
+  peopleLine,
+  planetFactLines,
+} from './planetFactLines';
 import { starMap } from './starMap';
 import { DEFAULT_STARMAP_TRAVEL_RULES } from './starmapTravelRules';
 
@@ -18,6 +20,8 @@ export interface IStarmapSystemLens {
   readonly systemId: string;
   readonly systemName: string;
   readonly faction: string;
+  /** The people of the whole system in words, `None` or `Not Recorded`. */
+  readonly people: string;
   /** Undefined when no JumpShip can get there. */
   readonly jumpsRequired?: number;
   readonly withinTravelOrderRange: boolean;
@@ -25,8 +29,10 @@ export interface IStarmapSystemLens {
   readonly nearestDeadlineDate?: string;
   readonly marketQuality: StarmapMarketQuality;
   readonly riskLevel: StarmapRiskLevel;
-  /** Gravity and air of its main planet, as battles there have them. */
-  readonly planet: string;
+  /** What its main planet is like, as far as it is recorded on that date. */
+  readonly planet: readonly IPlanetFactLine[];
+  /** The year it was abandoned; absent while somebody owns it. */
+  readonly abandonedSince?: number;
 }
 
 /** What one system means to the company. Needs the star map (loadStarMap). */
@@ -52,6 +58,7 @@ export function buildStarmapSystemLens(
     systemId,
     systemName: system.name,
     faction: system.faction,
+    people: peopleLine(map.systemPopulationOn(systemId, campaign.currentDate)),
     jumpsRequired,
     withinTravelOrderRange:
       jumpsRequired !== undefined &&
@@ -63,9 +70,11 @@ export function buildStarmapSystemLens(
       .sort()[0],
     marketQuality: marketQualityFor(system),
     riskLevel: riskLevelFor(campaign, system, contracts.length),
-    planet: planetWords(
+    planet: planetFactLines(
+      map.planetOn(systemId, campaign.currentDate),
       contractPlanet({ systemId }, campaign.currentDate).conditions,
     ),
+    abandonedSince: map.abandonedSince(systemId, campaign.currentDate),
   };
 }
 

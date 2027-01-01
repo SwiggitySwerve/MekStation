@@ -219,6 +219,7 @@ type InteractiveSessionConstructorArgs = [
     readonly minefields?: IGameCreatedPayload['minefields'];
     readonly mission?: IBattleMissionSetting | null;
     readonly hidden?: Pick<IGameConfig, 'fogOfWar' | 'fogDetail' | 'deployRow'>;
+    readonly preferOpenStarts?: boolean;
   },
   // Local GameEngine battles only: stamps the random each batch consumed.
   localRandom?: LocalRandomRecorder,
@@ -365,6 +366,7 @@ export class InteractiveSession
       id: opening?.id,
       sequencedTurns: opening?.sequencedTurns,
       minefields: opening?.minefields,
+      preferOpenStarts: opening?.preferOpenStarts,
       ...battleMissionOpening(
         opening?.mission ?? recordedMission(victoryConditions),
         this.grid,
