@@ -270,8 +270,6 @@ export const representedMinefieldStateSchema = z
 export const gameConfigSchema = z
   .object({
     mapRadius: finiteNumber,
-    // An open change to what a replay may contain: agreed for building, not yet
-    // for merging.
     mapHalfWidth: battleHalfWidthSchema.optional(),
     turnLimit: finiteNumber,
     victoryConditions: z.array(z.string()),

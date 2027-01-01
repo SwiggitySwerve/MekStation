@@ -45,8 +45,7 @@ export interface IGameConfig {
   readonly mapRadius: number;
   /**
    * Hexes from the middle to a side, written only for a rectangle; read both
-   * numbers through `boardOfBattle`. An open change to what a replay may
-   * contain: agreed for building, not yet for merging.
+   * numbers through `boardOfBattle`.
    */
   readonly mapHalfWidth?: number;
   /** Turn limit (0 = no limit) */
